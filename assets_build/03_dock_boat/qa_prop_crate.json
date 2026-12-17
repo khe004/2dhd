@@ -1,0 +1,169 @@
+{
+  "ok": true,
+  "pass": true,
+  "blender_version": "5.3.0",
+  "input_path": "/Users/kaihe/projects/2dhd/assets_build/exports/prop_crate.glb",
+  "file_size_bytes": 127492,
+  "file_size_kb": 124.5,
+  "summary": {
+    "mesh_objects": 2,
+    "estimated_drawcalls": 2,
+    "total_vertices": 2456,
+    "total_polygons": 1260,
+    "total_triangles": 1260,
+    "material_count": 2,
+    "non_manifold_edges": 2464,
+    "boundary_edges": 2464,
+    "strict_non_manifold_edges": 0,
+    "loose_vertices": 0,
+    "degenerate_faces": 0,
+    "ngons": 0,
+    "world_bbox_min": [
+      -0.2585,
+      -0.26,
+      0.0
+    ],
+    "world_bbox_max": [
+      0.2585,
+      0.26,
+      0.513
+    ],
+    "dimensions_m": [
+      0.517,
+      0.52,
+      0.513
+    ],
+    "ground_z_min": 0.0,
+    "armature_count": 0,
+    "bone_count": 0,
+    "animation_count": 0,
+    "animation_names": []
+  },
+  "materials": [
+    {
+      "name": "mat_prop_crate",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "crate_wood_albedo",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "crate_wood_roughness",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "crate_wood_normal",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_rope_hemp",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "rope_hemp_albedo",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "rope_hemp_roughness",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "rope_hemp_normal",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    }
+  ],
+  "armatures": [],
+  "animations": [],
+  "objects": [
+    {
+      "name": "PropCrate",
+      "vertices": 1920,
+      "polygons": 880,
+      "triangles": 880,
+      "materials": [
+        "mat_prop_crate"
+      ],
+      "used_material_slots": 1,
+      "unused_material_slots": [],
+      "non_manifold_edges": 1920,
+      "boundary_edges": 1920,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 0.0,
+      "z_max": 0.5
+    },
+    {
+      "name": "PropCrateRope",
+      "vertices": 536,
+      "polygons": 380,
+      "triangles": 380,
+      "materials": [
+        "mat_rope_hemp"
+      ],
+      "used_material_slots": 1,
+      "unused_material_slots": [],
+      "non_manifold_edges": 544,
+      "boundary_edges": 544,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 0.0,
+      "z_max": 0.513
+    }
+  ],
+  "skipped_helper_objects": [],
+  "errors": [],
+  "warnings": [
+    "Non-manifold edges=2464 (open boundary=2464, strict multi-face/wire=0)"
+  ]
+}

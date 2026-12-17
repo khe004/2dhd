@@ -1,0 +1,485 @@
+{
+  "ok": true,
+  "pass": true,
+  "blender_version": "5.3.0",
+  "input_path": "/Users/kaihe/projects/2dhd/assets_build/exports/teahouse.glb",
+  "file_size_bytes": 2549552,
+  "file_size_kb": 2489.8,
+  "summary": {
+    "mesh_objects": 6,
+    "estimated_drawcalls": 17,
+    "total_vertices": 62521,
+    "total_polygons": 36592,
+    "total_triangles": 36592,
+    "material_count": 9,
+    "non_manifold_edges": 59872,
+    "boundary_edges": 59872,
+    "strict_non_manifold_edges": 0,
+    "loose_vertices": 0,
+    "degenerate_faces": 0,
+    "ngons": 0,
+    "world_bbox_min": [
+      -3.5748,
+      -2.975,
+      -0.25
+    ],
+    "world_bbox_max": [
+      3.5748,
+      2.6662,
+      5.523
+    ],
+    "dimensions_m": [
+      7.1496,
+      5.6412,
+      5.773
+    ],
+    "ground_z_min": -0.25,
+    "armature_count": 0,
+    "bone_count": 0,
+    "animation_count": 0,
+    "animation_names": []
+  },
+  "materials": [
+    {
+      "name": "mat_lantern_emissive",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "lantern_emission",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "lantern_albedo",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_lattice_emissive",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "lattice_emission",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "lattice_albedo",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_plaque_cuihu",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "plaque_cuihu_emission",
+          "size": [
+            256,
+            80
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "plaque_cuihu_albedo",
+          "size": [
+            256,
+            80
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_plaster",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "plaster_albedo",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "plaster_roughness",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "plaster_normal",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_redwood",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "redwood_albedo",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "redwood_roughness",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "redwood_normal",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_roof_tile",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "roof_tile_albedo",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "roof_tile_roughness",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "roof_tile_normal",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_stone_block",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "stone_block_albedo",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "stone_block_roughness",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "stone_block_normal",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_stone_dark",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "stone_dark_albedo",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "stone_dark_roughness",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "stone_dark_normal",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_wood_plank",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "wood_plank_albedo",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "wood_plank_roughness",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "wood_plank_normal",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    }
+  ],
+  "armatures": [],
+  "animations": [],
+  "objects": [
+    {
+      "name": "Lantern_0",
+      "vertices": 1700,
+      "polygons": 1144,
+      "triangles": 1144,
+      "materials": [
+        "mat_redwood",
+        "mat_lantern_emissive"
+      ],
+      "used_material_slots": 2,
+      "unused_material_slots": [],
+      "non_manifold_edges": 1578,
+      "boundary_edges": 1578,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 2.255,
+      "z_max": 3.5364
+    },
+    {
+      "name": "Lantern_1",
+      "vertices": 1700,
+      "polygons": 1144,
+      "triangles": 1144,
+      "materials": [
+        "mat_redwood",
+        "mat_lantern_emissive"
+      ],
+      "used_material_slots": 2,
+      "unused_material_slots": [],
+      "non_manifold_edges": 1578,
+      "boundary_edges": 1578,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 2.115,
+      "z_max": 3.4592
+    },
+    {
+      "name": "Lantern_2",
+      "vertices": 1700,
+      "polygons": 1144,
+      "triangles": 1144,
+      "materials": [
+        "mat_redwood",
+        "mat_lantern_emissive"
+      ],
+      "used_material_slots": 2,
+      "unused_material_slots": [],
+      "non_manifold_edges": 1578,
+      "boundary_edges": 1578,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 2.115,
+      "z_max": 3.4542
+    },
+    {
+      "name": "Lantern_3",
+      "vertices": 1700,
+      "polygons": 1144,
+      "triangles": 1144,
+      "materials": [
+        "mat_redwood",
+        "mat_lantern_emissive"
+      ],
+      "used_material_slots": 2,
+      "unused_material_slots": [],
+      "non_manifold_edges": 1578,
+      "boundary_edges": 1578,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 2.255,
+      "z_max": 3.3998
+    },
+    {
+      "name": "Teahouse_Architecture",
+      "vertices": 54329,
+      "polygons": 31376,
+      "triangles": 31376,
+      "materials": [
+        "mat_stone_block",
+        "mat_stone_dark",
+        "mat_redwood",
+        "mat_wood_plank",
+        "mat_plaster",
+        "mat_roof_tile",
+        "mat_lattice_emissive"
+      ],
+      "used_material_slots": 7,
+      "unused_material_slots": [],
+      "non_manifold_edges": 52168,
+      "boundary_edges": 52168,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": -0.25,
+      "z_max": 5.523
+    },
+    {
+      "name": "Teahouse_Plaque",
+      "vertices": 1392,
+      "polygons": 640,
+      "triangles": 640,
+      "materials": [
+        "mat_redwood",
+        "mat_plaque_cuihu"
+      ],
+      "used_material_slots": 2,
+      "unused_material_slots": [],
+      "non_manifold_edges": 1392,
+      "boundary_edges": 1392,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 2.4656,
+      "z_max": 3.0522
+    }
+  ],
+  "skipped_helper_objects": [],
+  "errors": [],
+  "warnings": [
+    "World ground_z_min=-0.25m deviates from Z=0 by >0.005m",
+    "Non-manifold edges=59872 (open boundary=59872, strict multi-face/wire=0)"
+  ]
+}

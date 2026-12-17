@@ -1,0 +1,31 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/player_controller.gd" id="1_player"]
+[ext_resource type="Shader" path="res://shaders/pixel_sprite_normal.gdshader" id="2_shader"]
+[ext_resource type="Texture2D" path="res://assets/textures/swordsman_sheet.png" id="3_albedo"]
+[ext_resource type="Texture2D" path="res://assets/textures/swordsman_normal.png" id="4_normal"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_player"]
+size = Vector2(1.12, 1.68)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_player"]
+render_priority = 0
+shader = ExtResource("2_shader")
+shader_parameter/albedo_tex = ExtResource("3_albedo")
+shader_parameter/normal_tex = ExtResource("4_normal")
+shader_parameter/grid_size = Vector2(4, 4)
+shader_parameter/frame_coords = Vector2(0, 0)
+shader_parameter/alpha_scissor_threshold = 0.5
+shader_parameter/normal_depth = 1.05
+shader_parameter/roughness_val = 0.85
+shader_parameter/specular_val = 0.12
+shader_parameter/invert_normal_y = false
+
+[node name="Player" type="Node3D"]
+script = ExtResource("1_player")
+
+[node name="SpriteMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7875, 0)
+cast_shadow = 2
+mesh = SubResource("QuadMesh_player")
+surface_material_override/0 = SubResource("ShaderMaterial_player")

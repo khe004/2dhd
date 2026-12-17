@@ -1,0 +1,22 @@
+# 2dhd — 待办清单（Tasks）
+
+## Now
+- [~] 执行 v3 里程碑本地 Git 快照归档与 .gitignore 清理 — thread: w14-git-snapshot
+
+## Next
+
+## Done
+- [x] 明确项目目标并完善 instructions.md (2026-12-16)
+- [x] 搭建《翠湖小筑》HD-2D Godot 4.7 原生 Demo 并完成运行与截图验证 — thread: w2-godot-cuihu (2026-12-17)
+- [x] 搭建《翠湖小筑》HD-2D Three.js 可交互 Demo 并完成视觉自检 — thread: w1-threejs-cuihu (2026-12-17)
+- [x] 精建石拱桥与护岸岩块套件 stone_arch_bridge.glb / shore_rock_kit.glb — thread: w4-glb-bridge-rock (2026-12-17)
+- [x] 绘制升级高精 2D 像素白衣侠客精灵表、牌匾与荷塘/植被贴图 — thread: w7-2d-sprites-tex (2026-12-17)
+- [x] 精建垂柳、青竹丛、中式悬崖与有机灌木套件（Blender 5.3） — thread: w6-glb-nature (2026-12-17)
+- [x] 精建临水木平台、栈桥、乌篷木舟与道具套件（Blender 5.3） — thread: w5-glb-dock-boat (2026-12-17)
+- [x] 精建英雄主建筑 teahouse.glb（Blender 5.3 拆分建模） — thread: w3-glb-teahouse (2026-12-17)
+- [x] 总装 5 组精品 GLB 与 2D 精灵进 Godot 4.7 场景并实机渲染验收 — thread: w8-asm-godot (2026-12-17)
+- [x] 总装 5 组精品 GLB 与 2D 精灵进 Three.js 场景并无头渲染验收 — thread: w9-asm-threejs (2026-12-17)
+- [x] 路线 C：AI 生图制作《逸剑》风像素侠客精灵表与网格量化/法线处理 — thread: w11-char-ai-sprite (2026-12-17)
+- [x] 路线 B：Blender 5.3 3D 骨骼侠客渲染转 2D 像素精灵表与法线图 — thread: w10-char-3d2px (2026-12-17)
+- [x] 集成路线C AI侠客精灵表与像素法线受光进 Three.js 并实机验收 — thread: w13-char-threejs (2026-12-17)
+- [x] 集成路线C AI侠客精灵表与像素法线受光进 Godot 4.7 并实机验收 — thread: w12-char-godot (2026-12-17)

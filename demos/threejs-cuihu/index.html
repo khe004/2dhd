@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>《翠湖小筑》HD-2D — Three.js 演示原型</title>
+    <style>
+      :root {
+        --ink-bg: rgba(16, 22, 24, 0.72);
+        --ink-border: rgba(214, 179, 108, 0.38);
+        --gold: #e8c77b;
+        --gold-bright: #ffe39b;
+        --text-main: #ede6d6;
+        --text-dim: #b4b9b2;
+        --jade: #3c8c78;
+      }
+
+      * {
+        box-sizing: border-box;
+        user-select: none;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0d1616;
+        font-family: "PingFang SC", "Noto Serif SC", "Microsoft YaHei", serif;
+        color: var(--text-main);
+      }
+
+      #app {
+        position: fixed;
+        inset: 0;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* 雅致卷轴风悬浮 HUD */
+      .hud-root {
+        position: fixed;
+        top: 12px;
+        right: 12px;
+        z-index: 20;
+        width: 224px;
+        background: rgba(14, 20, 22, 0.68);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid var(--ink-border);
+        border-radius: 10px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 240, 200, 0.08);
+        overflow: hidden;
+        transition: width 0.25s ease, opacity 0.25s ease;
+      }
+
+      .hud-root.collapsed {
+        width: auto;
+      }
+
+      .hud-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 14px;
+        border-bottom: 1px solid rgba(214, 179, 108, 0.2);
+        cursor: pointer;
+      }
+
+      .hud-root.collapsed .hud-header {
+        border-bottom: none;
+      }
+
+      .hud-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .hud-seal {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 4px;
+        background: linear-gradient(135deg, #a83226, #7a1d14);
+        border: 1px solid rgba(242, 201, 128, 0.55);
+        color: #ffebd0;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0;
+      }
+
+      .hud-title {
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 1.5px;
+        color: var(--gold-bright);
+      }
+
+      .hud-toggle-btn {
+        background: transparent;
+        border: 1px solid rgba(214, 179, 108, 0.35);
+        color: var(--gold);
+        border-radius: 5px;
+        font-size: 11px;
+        padding: 2px 7px;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .hud-body {
+        padding: 12px 14px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
+
+      .hud-root.collapsed .hud-body {
+        display: none;
+      }
+
+      .hud-section-label {
+        font-size: 11px;
+        color: var(--text-dim);
+        letter-spacing: 0.8px;
+        margin-bottom: 6px;
+      }
+
+      .btn-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .hud-btn {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(214, 179, 108, 0.22);
+        color: var(--text-main);
+        border-radius: 6px;
+        padding: 6px 8px;
+        font-size: 12px;
+        cursor: pointer;
+        transition: all 0.18s ease;
+        text-align: center;
+      }
+
+      .hud-btn:hover {
+        background: rgba(214, 179, 108, 0.14);
+        border-color: rgba(214, 179, 108, 0.55);
+      }
+
+      .hud-btn.active {
+        background: rgba(60, 140, 120, 0.35);
+        border-color: var(--gold);
+        color: var(--gold-bright);
+        box-shadow: inset 0 0 8px rgba(232, 199, 123, 0.16);
+      }
+
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        padding: 3px 0;
+      }
+
+      .switch {
+        position: relative;
+        width: 36px;
+        height: 20px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(214, 179, 108, 0.3);
+        border-radius: 999px;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+
+      .switch.on {
+        background: rgba(60, 140, 120, 0.78);
+        border-color: var(--gold);
+      }
+
+      .switch::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #f5ebd6;
+        transition: transform 0.2s;
+      }
+
+      .switch.on::after {
+        transform: translateX(16px);
+      }
+
+      .hud-hints {
+        font-size: 11px;
+        line-height: 1.55;
+        color: var(--text-dim);
+        border-top: 1px solid rgba(214, 179, 108, 0.16);
+        padding-top: 8px;
+      }
+
+      .hud-hints b {
+        color: var(--gold);
+        font-weight: 600;
+      }
+
+      /* 左上角轻量水墨标题牌 */
+      .scene-badge {
+        position: fixed;
+        top: 16px;
+        left: 18px;
+        z-index: 15;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+      }
+
+      .scene-badge h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: 3px;
+        color: #f6e7c1;
+      }
+
+      .scene-badge span {
+        font-size: 11px;
+        letter-spacing: 1.4px;
+        color: rgba(235, 228, 212, 0.78);
+        font-family: "PingFang SC", sans-serif;
+      }
+
+      /* 简洁雅致加载提示 */
+      .loading-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 45%, rgba(22, 34, 34, 0.94), rgba(10, 15, 16, 0.98));
+        transition: opacity 0.4s ease, visibility 0.4s ease;
+      }
+
+      .loading-overlay.hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .loading-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 20px 28px;
+        background: rgba(14, 20, 22, 0.85);
+        border: 1px solid var(--ink-border);
+        border-radius: 10px;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+      }
+
+      .loading-title {
+        font-size: 16px;
+        letter-spacing: 3px;
+        color: var(--gold-bright);
+      }
+
+      .loading-bar-track {
+        width: 220px;
+        height: 4px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+
+      .loading-bar-fill {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, var(--jade), var(--gold));
+        transition: width 0.15s ease;
+      }
+
+      .loading-status {
+        font-size: 12px;
+        color: var(--text-dim);
+        font-family: "PingFang SC", sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="loading-overlay" class="loading-overlay">
+      <div class="loading-card">
+        <div class="loading-title">翠湖小筑 · 载入画境</div>
+        <div class="loading-bar-track">
+          <div id="loading-bar" class="loading-bar-fill"></div>
+        </div>
+        <div id="loading-status" class="loading-status">正在加载精品 3D 建筑与像素精灵...</div>
+      </div>
+    </div>
+
+    <div class="scene-badge">
+      <h1>翠湖小筑</h1>
+      <span>HD-2D · Three.js WebGL 原型</span>
+    </div>
+
+    <aside id="hud" class="hud-root collapsed">
+      <div id="hud-header" class="hud-header">
+        <div class="hud-title-wrap">
+          <span class="hud-seal">侠</span>
+          <span class="hud-title">翠湖游记</span>
+        </div>
+        <button id="hud-collapse" class="hud-toggle-btn" type="button">展开</button>
+      </div>
+
+      <div class="hud-body">
+        <div>
+          <div class="hud-section-label">镜头预设</div>
+          <div class="btn-grid" id="camera-presets">
+            <button class="hud-btn active" data-preset="main" type="button">画境全景</button>
+            <button class="hud-btn" data-preset="follow" type="button">侠客随行</button>
+            <button class="hud-btn" data-preset="bridge" type="button">石桥流水</button>
+            <button class="hud-btn" data-preset="dock" type="button">栈桥夜灯</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="hud-section-label">时辰光影</div>
+          <div class="btn-grid" id="time-presets">
+            <button class="hud-btn active" data-time="day" type="button">晴昼暖阳</button>
+            <button class="hud-btn" data-time="dusk" type="button">暮色灯火</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="hud-section-label">HD-2D 渲染开关</div>
+          <div class="toggle-row">
+            <span>移轴景深 (Tilt-Shift DoF)</span>
+            <div id="toggle-dof" class="switch on" role="switch" aria-checked="true"></div>
+          </div>
+          <div class="toggle-row">
+            <span>像素邻近采样 &amp; 微粒感</span>
+            <div id="toggle-pixel" class="switch on" role="switch" aria-checked="true"></div>
+          </div>
+          <div class="toggle-row">
+            <span>灯笼泛光 &amp; 丁达尔光束</span>
+            <div id="toggle-bloom" class="switch on" role="switch" aria-checked="true"></div>
+          </div>
+        </div>
+
+        <div class="hud-hints">
+          <div><b>WASD / 方向键</b>：操控白衣侠客行走于石路、拱桥、石阶与栈桥</div>
+          <div><b>左键拖拽 / 滚轮</b>：微调视角与缩放</div>
+        </div>
+      </div>
+    </aside>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

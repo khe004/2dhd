@@ -1,0 +1,170 @@
+{
+  "ok": true,
+  "pass": true,
+  "blender_version": "5.3.0",
+  "input_path": "/Users/kaihe/projects/2dhd/assets_build/exports/wooden_boat.glb",
+  "file_size_bytes": 198752,
+  "file_size_kb": 194.09,
+  "summary": {
+    "mesh_objects": 2,
+    "estimated_drawcalls": 2,
+    "total_vertices": 3320,
+    "total_polygons": 2684,
+    "total_triangles": 2684,
+    "material_count": 2,
+    "non_manifold_edges": 3176,
+    "boundary_edges": 3176,
+    "strict_non_manifold_edges": 0,
+    "loose_vertices": 0,
+    "degenerate_faces": 0,
+    "ngons": 0,
+    "world_bbox_min": [
+      -0.485,
+      -1.275,
+      -0.1
+    ],
+    "world_bbox_max": [
+      0.485,
+      1.275,
+      0.444
+    ],
+    "dimensions_m": [
+      0.97,
+      2.55,
+      0.544
+    ],
+    "ground_z_min": -0.1,
+    "armature_count": 0,
+    "bone_count": 0,
+    "animation_count": 0,
+    "animation_names": []
+  },
+  "materials": [
+    {
+      "name": "mat_boat_wood",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "boat_wood_albedo",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "boat_wood_roughness",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "boat_wood_normal",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_rope_hemp",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "rope_hemp_albedo",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "rope_hemp_roughness",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "rope_hemp_normal",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    }
+  ],
+  "armatures": [],
+  "animations": [],
+  "objects": [
+    {
+      "name": "BoatCoiledRope",
+      "vertices": 624,
+      "polygons": 612,
+      "triangles": 612,
+      "materials": [
+        "mat_rope_hemp"
+      ],
+      "used_material_slots": 1,
+      "unused_material_slots": [],
+      "non_manifold_edges": 624,
+      "boundary_edges": 624,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 0.3408,
+      "z_max": 0.3581
+    },
+    {
+      "name": "WoodenBoat",
+      "vertices": 2696,
+      "polygons": 2072,
+      "triangles": 2072,
+      "materials": [
+        "mat_boat_wood"
+      ],
+      "used_material_slots": 1,
+      "unused_material_slots": [],
+      "non_manifold_edges": 2552,
+      "boundary_edges": 2552,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": -0.1,
+      "z_max": 0.444
+    }
+  ],
+  "skipped_helper_objects": [],
+  "errors": [],
+  "warnings": [
+    "World ground_z_min=-0.1m deviates from Z=0 by >0.005m",
+    "Non-manifold edges=3176 (open boundary=3176, strict multi-face/wire=0)"
+  ]
+}

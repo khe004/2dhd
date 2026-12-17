@@ -1,0 +1,169 @@
+{
+  "ok": true,
+  "pass": true,
+  "blender_version": "5.3.0",
+  "input_path": "/Users/kaihe/projects/2dhd/assets_build/exports/prop_fence_seg.glb",
+  "file_size_bytes": 87156,
+  "file_size_kb": 85.11,
+  "summary": {
+    "mesh_objects": 2,
+    "estimated_drawcalls": 2,
+    "total_vertices": 1127,
+    "total_polygons": 745,
+    "total_triangles": 745,
+    "material_count": 2,
+    "non_manifold_edges": 1127,
+    "boundary_edges": 1127,
+    "strict_non_manifold_edges": 0,
+    "loose_vertices": 0,
+    "degenerate_faces": 0,
+    "ngons": 0,
+    "world_bbox_min": [
+      -0.7504,
+      -0.0476,
+      0.0
+    ],
+    "world_bbox_max": [
+      0.7504,
+      0.0694,
+      0.62
+    ],
+    "dimensions_m": [
+      1.5007,
+      0.1171,
+      0.62
+    ],
+    "ground_z_min": 0.0,
+    "armature_count": 0,
+    "bone_count": 0,
+    "animation_count": 0,
+    "animation_names": []
+  },
+  "materials": [
+    {
+      "name": "mat_prop_fence",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "fence_wood_albedo",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "fence_wood_roughness",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "fence_wood_normal",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_rope_hemp",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "rope_hemp_albedo",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "rope_hemp_roughness",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "rope_hemp_normal",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    }
+  ],
+  "armatures": [],
+  "animations": [],
+  "objects": [
+    {
+      "name": "PropFenceLashings",
+      "vertices": 768,
+      "polygons": 528,
+      "triangles": 528,
+      "materials": [
+        "mat_rope_hemp"
+      ],
+      "used_material_slots": 1,
+      "unused_material_slots": [],
+      "non_manifold_edges": 768,
+      "boundary_edges": 768,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 0.1759,
+      "z_max": 0.4741
+    },
+    {
+      "name": "PropFenceWood",
+      "vertices": 359,
+      "polygons": 217,
+      "triangles": 217,
+      "materials": [
+        "mat_prop_fence"
+      ],
+      "used_material_slots": 1,
+      "unused_material_slots": [],
+      "non_manifold_edges": 359,
+      "boundary_edges": 359,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 0.0,
+      "z_max": 0.62
+    }
+  ],
+  "skipped_helper_objects": [],
+  "errors": [],
+  "warnings": [
+    "Non-manifold edges=1127 (open boundary=1127, strict multi-face/wire=0)"
+  ]
+}

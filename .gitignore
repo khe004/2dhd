@@ -2,3 +2,12 @@ __pycache__/
 *.py[cod]
 .DS_Store
 .tmp.*
+node_modules/
+demos/threejs-cuihu/dist/
+.godot/
+*.blend1
+*.blend2
+*.log
+project.json
+sessions/
+.agents/

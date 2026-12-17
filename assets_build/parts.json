@@ -1,0 +1,190 @@
+{
+  "project": "2dhd-cuihu-teahouse",
+  "version": "1.0.0",
+  "reference_image": "/Users/kaihe/.gemini/antigravity/brain/7e6af96a-da28-42e4-a2e6-37e1624435c6/.user_uploaded/media_1797476269314_e10b7cc8.jpg",
+  "blender_bin": "/opt/homebrew/bin/blender",
+  "blender_version_tested": "5.3.0",
+  "coordinate_contract": {
+    "engine_system": "glTF 2.0 / Godot 4.7 / Three.js right-handed Y-up (+X right, +Y up, +Z toward main camera)",
+    "blender_authoring": "Blender right-handed Z-up (+X right, -Y toward main camera / front face, +Z up)",
+    "gltf_export_flags": {
+      "export_format": "GLB",
+      "export_yup": true,
+      "export_apply": true,
+      "export_materials": "EXPORT",
+      "export_texcoords": true,
+      "export_normals": true,
+      "export_draco_mesh_compression_enable": false
+    },
+    "texel_density_px_per_meter": 32,
+    "texture_filtering": "Closest / Nearest (pixel-art crisp, no blurry linear filtering)"
+  },
+  "world_datums_engine_yup": {
+    "water_surface_y": 0.0,
+    "pond_bed_y": -1.35,
+    "left_bank_grass_y": 0.65,
+    "left_bank_path_y": 0.67,
+    "central_island_grass_y": 0.71,
+    "central_island_plaza_y": 0.72,
+    "waterside_deck_y": 0.75,
+    "wooden_pier_y": 0.72,
+    "teahouse_plinth_top_y": 1.38,
+    "main_camera": {
+      "position": [-1.85, 8.35, 22.8],
+      "target": [1.8, 1.9, -0.5],
+      "fov_deg": 26.8
+    }
+  },
+  "sections": [
+    {
+      "id": "01_teahouse",
+      "owner": "w3-glb-teahouse",
+      "work_dir": "/Users/kaihe/projects/2dhd/assets_build/01_teahouse",
+      "exports": [
+        "/Users/kaihe/projects/2dhd/assets_build/exports/teahouse.glb"
+      ],
+      "engine_world_placement": {
+        "position": [4.2, 0.71, -1.4],
+        "rotation_deg": [0, 0, 0]
+      },
+      "envelope_engine_local_m": {
+        "x": [-3.65, 3.65],
+        "y": [-0.30, 5.55],
+        "z": [-2.75, 3.15]
+      },
+      "interfaces": {
+        "plinth_footprint_local": "x in [-2.70, 2.70], z in [-2.00, 2.00], bottom y=-0.25 (embedded in island), top y=0.67 (world Y=1.38)",
+        "front_steps_local": "x in [-1.10, 1.10], z in [2.00, 2.95], 5 stone steps descending from y=0.67 (world 1.38) to y=0.04 (world 0.75, flush with waterside deck)",
+        "columns_grid_local": "x in [-2.40, -0.85, 0.85, 2.40], z in [-1.70, 0.15, 1.75] (skip interior middle two at z=0.15, x=+-0.85), base y=0.67 with carved stone bases, eave beam y=2.97",
+        "front_door_opening_local": "x in [-0.70, 0.70], z=1.22, open double lattice doors angled outward, revealing interior floor y=0.69, tea table at (0.0, 0.69, 0.05) with stools and teapot",
+        "plaque_cuihu_local": "centered at (0.0, 2.76, 1.88), width ~1.58m x height ~0.50m, framed dark wood with gold characters '翠湖小筑', MUST be clearly visible below roof eave from main camera",
+        "xieshan_roof_local": "concave Chinese roof curve (举折) with 4 upturned flying corners (飞檐翘角), individual 3D ridge/tile ribs (筒瓦瓦垄), eaves min y=3.18 (clear of plaque), main ridge y=5.18 spanning x in [-1.90, 1.90] with roof finials (吻兽), side gable triangles (山花) with round decorative lattice windows, visible timber rafters & simplified dougong brackets beneath eaves",
+        "lantern_anchors_local": [
+          {"name": "Lantern_0", "pos": [-2.95, 2.68, 1.95]},
+          {"name": "Lantern_1", "pos": [-2.22, 2.54, 2.05]},
+          {"name": "Lantern_2", "pos": [2.18, 2.54, 2.05]},
+          {"name": "Lantern_3", "pos": [-2.95, 2.68, -1.25]}
+        ]
+      },
+      "material_slots_required": [
+        "mat_stone_block",
+        "mat_stone_dark",
+        "mat_redwood",
+        "mat_wood_plank",
+        "mat_plaster",
+        "mat_roof_tile",
+        "mat_lattice_emissive",
+        "mat_lantern_emissive",
+        "mat_plaque_cuihu"
+      ],
+      "tri_budget": 38000
+    },
+    {
+      "id": "02_bridge_rocks",
+      "owner": "w4-glb-bridge-rock",
+      "work_dir": "/Users/kaihe/projects/2dhd/assets_build/02_bridge_rocks",
+      "exports": [
+        "/Users/kaihe/projects/2dhd/assets_build/exports/stone_arch_bridge.glb",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/shore_rock_kit.glb"
+      ],
+      "engine_world_placement": {
+        "stone_arch_bridge": {"position": [-3.2, 0.0, 1.6], "rotation_deg": [0, 0, 0]},
+        "shore_rock_kit": {"note": "contains 5 distinct named boulders ShoreRock_01..05 grounded at y=0, instanced along island & bank shorelines"}
+      },
+      "interfaces": {
+        "bridge_span_local": "x in [-2.65, 2.65] (world -5.85..-0.55), z in [-0.92, 0.92] (world 0.68..2.52, width 1.84m)",
+        "bridge_walkable_deck_curve": "y_top(lx) = 0.67 + 0.94 * (1.0 - (lx / 2.60)^2) for lx in [-2.60, 2.60]; MUST match within +-0.02m so PlayerController never floats or sinks",
+        "bridge_arch_opening": "semi-elliptical arch opening for |lx| < 1.65: y_arch(lx) = 0.02 + sqrt(max(0, 1.65^2 - lx^2)) * 0.80, framed with individual protruding wedge voussoir stones (楔形拱券石)",
+        "bridge_abutments": "stone abutments descend to y=-0.35m below water surface so ends sit solidly in banks/water",
+        "bridge_parapets": "at lz = +-0.80m (leaving 1.40m clear inner walkway), 6 carved square posts (望柱) with lotus/cloud cap moldings per side, linked by curved chamfered stone rail panels following the exact deck curve",
+        "shore_rocks": "5 organic multi-faceted faceted/moss-topped riverside boulders (~0.9m to 1.6m diameter), distinct silhouettes, named ShoreRock_01..ShoreRock_05"
+      },
+      "tri_budget": 18000
+    },
+    {
+      "id": "03_dock_boat",
+      "owner": "w5-glb-dock-boat",
+      "work_dir": "/Users/kaihe/projects/2dhd/assets_build/03_dock_boat",
+      "exports": [
+        "/Users/kaihe/projects/2dhd/assets_build/exports/waterside_dock_pier.glb",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/wooden_boat.glb",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/prop_crate.glb",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/prop_barrel.glb",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/prop_fence_seg.glb"
+      ],
+      "engine_world_placement": {
+        "waterside_dock_pier": {"position": [4.2, 0.0, 1.4], "rotation_deg": [0, 0, 0]},
+        "wooden_boat": {"position": [3.45, 0.05, 4.15], "rotation_deg": [0, -24, 0]},
+        "props": {"note": "each prop grounded at y=0, centered in XZ for clean multi-instance placement"}
+      },
+      "interfaces": {
+        "deck_layout_world_coords": {
+          "note": "In waterside_dock_pier local coords: lx = world_x - 4.20, lz = world_z - 1.40, ly = world_y",
+          "left_wing": "world X [1.25, 3.05], Z [0.55, 2.45], deck top Y=0.75",
+          "center_apron": "world X [3.05, 5.35], Z [1.52, 2.45], deck top Y=0.75 (leaves recess Z [0.55, 1.52] open for teahouse stone steps)",
+          "right_wing": "world X [5.35, 7.65], Z [-0.90, 2.45], deck top Y=0.75",
+          "wooden_pier": "world X [4.70, 6.16], Z [2.45, 5.35], pier top Y=0.72, timber pilings down to Y=-1.10",
+          "railings": "carved timber balustrades around outer edges leaving pier entry opening at world X [4.68, 6.18], Z=2.40",
+          "pier_lantern_world": "named node PierLantern at world (5.96, 0.72, 5.14) -> local (1.76, 0.72, 3.74), ornate wooden framed glowing floor lantern"
+        },
+        "wooden_boat_local": "length 2.55m along Z (z in [-1.28, 1.28]), max beam 0.94m, waterline at y=0.0, keel y=-0.10, upturned bow/stern gunwales y=0.42, interior ribs, planked floor, 3 thwarts, wooden oar & coiled rope",
+        "props_local": "prop_crate (~0.50m cube with recessed planks & corner battens/rope), prop_barrel (curved staves + 2 iron/wood hoops, h=0.46m r=0.22m), prop_fence_seg (1.50m long rustic timber rail fence segment, h=0.62m)"
+      },
+      "tri_budget": 20000
+    },
+    {
+      "id": "04_nature",
+      "owner": "w6-glb-nature",
+      "work_dir": "/Users/kaihe/projects/2dhd/assets_build/04_nature",
+      "exports": [
+        "/Users/kaihe/projects/2dhd/assets_build/exports/willow_left.glb",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/willow_right.glb",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/bamboo_cluster.glb",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/cliff_kit.glb",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/shrub_kit.glb"
+      ],
+      "engine_world_placement": {
+        "willow_left": {"position": [-1.35, 0.68, -2.05], "rotation_deg": [0, 0, 0]},
+        "willow_right": {"position": [8.75, 0.68, -1.25], "rotation_deg": [0, 0, 0]},
+        "bamboo_cluster": {"note": "grounded at y=0, 4-5 varied stalks per cluster for grove instancing"},
+        "cliff_kit": {"note": "3 sculpted Chinese mountain cliff formations Cliff_Left, Cliff_Gorge, Cliff_Right grounded at y=0"},
+        "shrub_kit": {"note": "3 layered leaf-card organic shrubs Shrub_01..03 grounded at y=0 (NO sphere blobs!)"}
+      },
+      "interfaces": {
+        "willow_left_local": "gnarled curving trunk leaning slightly toward (-X, +Z), height ~5.2m, flared root base y=-0.15..0.40, 4-5 spreading main boughs, domed multi-tiered arched hanging willow frond meshes (NEVER flat-topped box curtains!), canopy radius ~2.6m, material slot mat_willow_leaves",
+        "willow_right_local": "gnarled curving trunk leaning slightly toward (-X, +Z) framing right side of teahouse, height ~5.6m, canopy radius ~2.8m, material slot mat_willow_leaves",
+        "bamboo_cluster_local": "4-5 tapered bamboo culms h=5.5..8.2m with sculpted nodal rings, fine side twigs, and arched layered leaf cards using material slot mat_bamboo_leaves",
+        "cliff_kit_local": "layered Chinese rocky strata with chamfered crags and mossy top ledges, sizes 5-9m tall so background cliffs look sculpted not boxy",
+        "shrub_kit_local": "crossed curved pixel-foliage tuft clusters (~0.6-1.1m wide, 0.5-0.8m tall) using material slot mat_shrub_leaves"
+      },
+      "tri_budget": 26000
+    },
+    {
+      "id": "05_sprites_tex",
+      "owner": "w7-2d-sprites-tex",
+      "work_dir": "/Users/kaihe/projects/2dhd/assets_build/05_sprites_tex",
+      "exports": [
+        "/Users/kaihe/projects/2dhd/assets_build/exports/textures/swordsman_sheet.png",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/textures/plaque_cuihu.png",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/textures/lotus_flower.png",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/textures/lotus_bud.png",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/textures/lotus_pad.png",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/textures/willow_leaves.png",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/textures/bamboo_leaves.png",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/textures/shrub_leaves.png",
+        "/Users/kaihe/projects/2dhd/assets_build/exports/textures/bush_fg.png"
+      ],
+      "interfaces": {
+        "swordsman_sheet": "256x384 PNG (4 cols x 4 rows, each frame strictly 64x96 crisp pixel art with 1px pixel grid or 2x clean crisp art, transparent alpha background, feet bottom anchored at y=92 in each 96px cell). Row 0: Front/Down, Row 1: Left, Row 2: Right, Row 3: Back/Up; Col 0: Idle, Col 1-3: Walk cycle. Matches Wandering Sword / reference white-robed martial artist with topknot, headband, dark sash, belted robe, and sword on back.",
+        "plaque_cuihu": "256x80 crisp dark-lacquer framed signboard with ornate carved border and crisp gold calligraphy '翠湖小筑' (must be 100% legible at 1280x720)",
+        "lotus_flower": "128x128 transparent crisp pixel-art blooming pink lotus with layered petals and golden stamen",
+        "lotus_bud": "96x128 transparent crisp pixel-art pink lotus bud on slender stem",
+        "lotus_pad": "128x128 transparent top-down crisp pixel-art emerald lotus pad with classic V-notch and radial veins",
+        "willow_leaves": "128x256 transparent arched cascading willow leaf strands (natural tapered irregular top and airy drooping tips, NO hard horizontal top edge!)",
+        "bamboo_leaves": "128x128 transparent crisp Chinese bamboo leaf sprays",
+        "shrub_leaves": "128x128 transparent lush layered pixel foliage shrub tuft with warm sunlit top highlights",
+        "bush_fg": "256x192 transparent dark green layered foreground shrub silhouette for tilt-shift DoF framing"
+      }
+    }
+  ]
+}

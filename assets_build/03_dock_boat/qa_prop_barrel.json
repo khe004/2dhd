@@ -1,0 +1,169 @@
+{
+  "ok": true,
+  "pass": true,
+  "blender_version": "5.3.0",
+  "input_path": "/Users/kaihe/projects/2dhd/assets_build/exports/prop_barrel.glb",
+  "file_size_bytes": 88940,
+  "file_size_kb": 86.86,
+  "summary": {
+    "mesh_objects": 2,
+    "estimated_drawcalls": 2,
+    "total_vertices": 609,
+    "total_polygons": 636,
+    "total_triangles": 636,
+    "material_count": 2,
+    "non_manifold_edges": 532,
+    "boundary_edges": 532,
+    "strict_non_manifold_edges": 0,
+    "loose_vertices": 0,
+    "degenerate_faces": 0,
+    "ngons": 0,
+    "world_bbox_min": [
+      -0.22,
+      -0.22,
+      0.0
+    ],
+    "world_bbox_max": [
+      0.22,
+      0.22,
+      0.46
+    ],
+    "dimensions_m": [
+      0.44,
+      0.44,
+      0.46
+    ],
+    "ground_z_min": 0.0,
+    "armature_count": 0,
+    "bone_count": 0,
+    "animation_count": 0,
+    "animation_names": []
+  },
+  "materials": [
+    {
+      "name": "mat_iron_hoop",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "iron_hoop_albedo",
+          "size": [
+            64,
+            32
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "iron_hoop_roughness",
+          "size": [
+            64,
+            32
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "iron_hoop_normal",
+          "size": [
+            64,
+            32
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_prop_barrel",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "barrel_oak_albedo",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "barrel_oak_roughness",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "barrel_oak_normal",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    }
+  ],
+  "armatures": [],
+  "animations": [],
+  "objects": [
+    {
+      "name": "PropBarrelBody",
+      "vertices": 337,
+      "polygons": 380,
+      "triangles": 380,
+      "materials": [
+        "mat_prop_barrel"
+      ],
+      "used_material_slots": 1,
+      "unused_material_slots": [],
+      "non_manifold_edges": 260,
+      "boundary_edges": 260,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 0.0,
+      "z_max": 0.46
+    },
+    {
+      "name": "PropBarrelHoops",
+      "vertices": 272,
+      "polygons": 256,
+      "triangles": 256,
+      "materials": [
+        "mat_iron_hoop"
+      ],
+      "used_material_slots": 1,
+      "unused_material_slots": [],
+      "non_manifold_edges": 272,
+      "boundary_edges": 272,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 0.097,
+      "z_max": 0.363
+    }
+  ],
+  "skipped_helper_objects": [],
+  "errors": [],
+  "warnings": [
+    "Non-manifold edges=532 (open boundary=532, strict multi-face/wire=0)"
+  ]
+}

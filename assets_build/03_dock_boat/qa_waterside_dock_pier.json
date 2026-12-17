@@ -1,0 +1,337 @@
+{
+  "ok": true,
+  "pass": true,
+  "blender_version": "5.3.0",
+  "input_path": "/Users/kaihe/projects/2dhd/assets_build/exports/waterside_dock_pier.glb",
+  "file_size_bytes": 653740,
+  "file_size_kb": 638.42,
+  "summary": {
+    "mesh_objects": 5,
+    "estimated_drawcalls": 7,
+    "total_vertices": 13364,
+    "total_polygons": 7552,
+    "total_triangles": 7552,
+    "material_count": 5,
+    "non_manifold_edges": 13452,
+    "boundary_edges": 13452,
+    "strict_non_manifold_edges": 0,
+    "loose_vertices": 0,
+    "degenerate_faces": 0,
+    "ngons": 0,
+    "world_bbox_min": [
+      -2.965,
+      -3.955,
+      -1.1
+    ],
+    "world_bbox_max": [
+      3.465,
+      2.315,
+      1.513
+    ],
+    "dimensions_m": [
+      6.43,
+      6.27,
+      2.613
+    ],
+    "ground_z_min": -1.1,
+    "armature_count": 0,
+    "bone_count": 0,
+    "animation_count": 0,
+    "animation_names": []
+  },
+  "materials": [
+    {
+      "name": "mat_dock_wood_dark",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "dock_piling_dark_albedo",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "dock_piling_dark_roughness",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "dock_piling_dark_normal",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_dock_wood_plank",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "dock_plank_albedo",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "dock_plank_roughness",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "dock_plank_normal",
+          "size": [
+            128,
+            128
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_lantern_emissive",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "lantern_core_emission",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "lantern_core_albedo",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_redwood_rail",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "redwood_rail_albedo",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "redwood_rail_roughness",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "redwood_rail_normal",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    },
+    {
+      "name": "mat_rope_hemp",
+      "surface_render_method": "DITHERED",
+      "textures": [
+        {
+          "name": "rope_hemp_albedo",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "rope_hemp_roughness",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "rope_hemp_normal",
+          "size": [
+            64,
+            64
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ]
+    }
+  ],
+  "armatures": [],
+  "animations": [],
+  "objects": [
+    {
+      "name": "DockPierPlanks",
+      "vertices": 5184,
+      "polygons": 2376,
+      "triangles": 2376,
+      "materials": [
+        "mat_dock_wood_plank"
+      ],
+      "used_material_slots": 1,
+      "unused_material_slots": [],
+      "non_manifold_edges": 5184,
+      "boundary_edges": 5184,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 0.6705,
+      "z_max": 0.7523
+    },
+    {
+      "name": "DockRailings",
+      "vertices": 2832,
+      "polygons": 1328,
+      "triangles": 1328,
+      "materials": [
+        "mat_redwood_rail"
+      ],
+      "used_material_slots": 1,
+      "unused_material_slots": [],
+      "non_manifold_edges": 2832,
+      "boundary_edges": 2832,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 0.841,
+      "z_max": 1.491
+    },
+    {
+      "name": "DockSubstructure",
+      "vertices": 3680,
+      "polygons": 2596,
+      "triangles": 2596,
+      "materials": [
+        "mat_dock_wood_dark"
+      ],
+      "used_material_slots": 1,
+      "unused_material_slots": [],
+      "non_manifold_edges": 3736,
+      "boundary_edges": 3736,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": -1.1,
+      "z_max": 1.513
+    },
+    {
+      "name": "PierLantern",
+      "vertices": 1080,
+      "polygons": 676,
+      "triangles": 676,
+      "materials": [
+        "mat_redwood_rail",
+        "mat_dock_wood_dark",
+        "mat_lantern_emissive"
+      ],
+      "used_material_slots": 3,
+      "unused_material_slots": [],
+      "non_manifold_edges": 1112,
+      "boundary_edges": 1112,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 0.72,
+      "z_max": 1.181
+    },
+    {
+      "name": "PierMooringRope",
+      "vertices": 588,
+      "polygons": 576,
+      "triangles": 576,
+      "materials": [
+        "mat_rope_hemp"
+      ],
+      "used_material_slots": 1,
+      "unused_material_slots": [],
+      "non_manifold_edges": 588,
+      "boundary_edges": 588,
+      "strict_non_manifold_edges": 0,
+      "loose_vertices": 0,
+      "degenerate_faces": 0,
+      "ngons": 0,
+      "has_uv": true,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "z_min": 0.7605,
+      "z_max": 0.8406
+    }
+  ],
+  "skipped_helper_objects": [],
+  "errors": [],
+  "warnings": [
+    "World ground_z_min=-1.1m deviates from Z=0 by >0.005m",
+    "Non-manifold edges=13452 (open boundary=13452, strict multi-face/wire=0)"
+  ]
+}
