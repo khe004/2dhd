@@ -165,9 +165,9 @@ static func _build_props(arch_root: Node3D, result: Dictionary) -> void:
 		var r := GlbLoader.instantiate_glb("prop_crate.glb", props, cfg[0], cfg[1], cfg[2], cfg[3])
 		_merge_mats(result, r)
 
-	# Barrels (left deck & right deck)
+	# Barrels (left deck nudged toward front railing for clear entry->steps corridor & right deck)
 	var barrel_configs := [
-		[Vector3(2.42, 0.75, 1.85), Vector3(0, 20, 0), Vector3.ONE, "BarrelDeckL"],
+		[Vector3(2.25, 0.75, 2.06), Vector3(0, 20, 0), Vector3.ONE, "BarrelDeckL"],
 		[Vector3(7.18, 0.75, 2.02), Vector3(0, 15, 0), Vector3(0.92, 0.94, 0.92), "BarrelDeckR"],
 	]
 	for cfg in barrel_configs:

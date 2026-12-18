@@ -9,10 +9,11 @@ static func build(parent: Node3D) -> Dictionary:
 
 	var mat_grass := TextureLoader.make_pixel_pbr("grass", true, Vector3(0.55, 0.55, 0.55))
 	var mat_cobble := TextureLoader.make_pixel_pbr("cobble", true, Vector3(0.75, 0.75, 0.75))
-	var mat_cliff := TextureLoader.make_pixel_pbr("cliff", true, Vector3(0.32, 0.32, 0.32))
+	var mat_underwater_bank := TextureLoader.make_pixel_pbr("cliff", true, Vector3(0.50, 0.50, 0.50), Color(0.32, 0.42, 0.36))
+	mat_underwater_bank.roughness = 0.94
 
-	var water_mat := _build_water_and_bed(env_root)
-	_build_banks_and_paths(env_root, mat_grass, mat_cobble)
+	var water_info := _build_water_and_bed(env_root)
+	_build_banks_and_paths(env_root, mat_grass, mat_cobble, mat_underwater_bank)
 	_build_cliffs_and_waterfall(env_root)
 	_build_ink_mountains(env_root)
 	_build_bamboo_forest(env_root)
@@ -21,7 +22,11 @@ static func build(parent: Node3D) -> Dictionary:
 	_build_foreground_foliage(env_root)
 	var god_rays := _build_god_rays_and_dust(env_root)
 
-	return {"god_rays": god_rays, "water_mat": water_mat}
+	return {
+		"god_rays": god_rays,
+		"water_mat": water_info["water_mat"],
+		"mist_mats": water_info["mist_mats"],
+	}
 
 
 static func _add_box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, name: String = "Box") -> MeshInstance3D:
@@ -37,52 +42,292 @@ static func _add_box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material,
 	return mi
 
 
-static func _build_water_and_bed(parent: Node3D) -> ShaderMaterial:
-	# Dark teal pond floor
-	var bed_mat := StandardMaterial3D.new()
-	bed_mat.albedo_color = Color(0.03, 0.10, 0.09)
-	bed_mat.roughness = 0.95
+static func _sd_box2d(px: float, pz: float, cx: float, cz: float, hx: float, hz: float, yaw_deg: float = 0.0) -> float:
+	var dx := px - cx
+	var dz := pz - cz
+	if absf(yaw_deg) > 0.01:
+		var rad := deg_to_rad(yaw_deg)
+		var ca := cos(rad)
+		var sa := sin(rad)
+		var lx := dx * ca - dz * sa
+		var lz := dx * sa + dz * ca
+		dx = lx
+		dz = lz
+	var qx := absf(dx) - hx
+	var qz := absf(dz) - hz
+	var out_len := Vector2(maxf(qx, 0.0), maxf(qz, 0.0)).length()
+	var in_d := minf(maxf(qx, qz), 0.0)
+	return out_len + in_d
+
+
+static func _sample_pond_bed(x: float, z: float) -> Vector2:
+	# Returns Vector2(bed_y, ao_factor) with natural shallow shelves, pebble stream & deep jade basin
+	var d_left := _sd_box2d(x, z, -10.5, 0.35, 5.0, 5.85, 0.0)
+	var d_left_fg := _sd_box2d(x, z, -11.2, 6.6, 3.8, 1.8, -24.0)
+	var d_island := _sd_box2d(x, z, 3.92, -1.11, 4.875, 3.39, 0.0)
+	var d_right := _sd_box2d(x, z, 9.6, -0.8, 2.1, 2.8, 12.0)
+	var d_cliff := maxf(0.0, z - (-7.2))
+	var d_shore := minf(minf(d_left, d_left_fg), minf(minf(d_island, d_right), d_cliff))
+
+	# Smooth underwater slope: -0.14m right at bank/rock shoreline -> -1.32m in open deep pond
+	var shore_t := clampf(d_shore / 2.65, 0.0, 1.0)
+	shore_t = shore_t * shore_t * (3.0 - 2.0 * shore_t)
+	var bed_y := lerpf(-0.14, -1.34, shore_t)
+
+	# Stream channel from waterfall (-5.1, -6.3) under Stone Arch Bridge (-3.2, 1.6)
+	var stream_t := clampf((z - (-6.8)) / 8.4, 0.0, 1.0)
+	var stream_cx := lerpf(-5.05, -3.15, stream_t) + maxf(0.0, z - 1.6) * 0.18
+	var stream_dist := absf(x - stream_cx)
+	var stream_lat := 1.0 - clampf((stream_dist - 0.5) / 2.2, 0.0, 1.0)
+	var stream_lon := clampf((z - (-8.5)) / 2.5, 0.0, 1.0) * (1.0 - clampf((z - 1.6) / 4.2, 0.0, 1.0))
+	var stream_w := stream_lat * stream_lon
+	var stream_target_y := lerpf(-0.32, -0.58, stream_t)
+	bed_y = lerpf(bed_y, maxf(bed_y, stream_target_y), stream_w * 0.85)
+
+	# Gentle natural river-pebble undulations across lakebed
+	var undul := sin(x * 0.85 + z * 0.60) * 0.065 + cos(x * 1.95 - z * 1.45) * 0.040 + sin(x * 3.4 + z * 2.8) * 0.020
+	bed_y = clampf(bed_y + undul * clampf(shore_t + 0.25, 0.0, 1.0), -1.52, -0.06)
+
+	# Subtle vertex Contact AO darkening beneath bridge, deck overhang, pier & shoreline ledges
+	var ao := 1.0
+	var d_bridge := _sd_box2d(x, z, -3.20, 1.60, 2.60, 1.05, 0.0)
+	if d_bridge < 0.9:
+		ao = minf(ao, lerpf(0.46, 1.0, clampf((d_bridge + 0.2) / 1.1, 0.0, 1.0)))
+	var d_deck := _sd_box2d(x, z, 4.40, 2.15, 3.30, 0.55, 0.0)
+	if d_deck < 0.8:
+		ao = minf(ao, lerpf(0.45, 1.0, clampf((d_deck + 0.15) / 0.95, 0.0, 1.0)))
+	var d_pier := _sd_box2d(x, z, 5.42, 3.88, 0.85, 1.52, 0.0)
+	if d_pier < 0.7:
+		ao = minf(ao, lerpf(0.48, 1.0, clampf((d_pier + 0.15) / 0.85, 0.0, 1.0)))
+	if d_shore < 0.45:
+		ao = minf(ao, lerpf(0.62, 1.0, clampf(d_shore / 0.45, 0.0, 1.0)))
+
+	return Vector2(bed_y, ao)
+
+
+static func _build_sculpted_pond_bed_mesh() -> ArrayMesh:
+	var cols := 96
+	var rows := 72
+	var x_min := -24.0
+	var x_max := 24.0
+	var z_min := -18.0
+	var z_max := 20.0
+
+	var heights := PackedFloat32Array()
+	var aos := PackedFloat32Array()
+	heights.resize((cols + 1) * (rows + 1))
+	aos.resize((cols + 1) * (rows + 1))
+
+	for r in range(rows + 1):
+		var vz := lerpf(z_min, z_max, float(r) / float(rows))
+		for c in range(cols + 1):
+			var vx := lerpf(x_min, x_max, float(c) / float(cols))
+			var sample := _sample_pond_bed(vx, vz)
+			var idx := r * (cols + 1) + c
+			heights[idx] = sample.x
+			aos[idx] = sample.y
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var dx := (x_max - x_min) / float(cols)
+	var dz := (z_max - z_min) / float(rows)
+
+	for r in range(rows):
+		for c in range(cols):
+			var i00 := r * (cols + 1) + c
+			var i10 := i00 + 1
+			var i01 := (r + 1) * (cols + 1) + c
+			var i11 := i01 + 1
+
+			var x0 := x_min + float(c) * dx
+			var x1 := x0 + dx
+			var z0 := z_min + float(r) * dz
+			var z1 := z0 + dz
+
+			var v00 := Vector3(x0, heights[i00], z0)
+			var v10 := Vector3(x1, heights[i10], z0)
+			var v01 := Vector3(x0, heights[i01], z1)
+			var v11 := Vector3(x1, heights[i11], z1)
+
+			var uv00 := Vector2(float(c) / float(cols), float(r) / float(rows))
+			var uv10 := Vector2(float(c + 1) / float(cols), float(r) / float(rows))
+			var uv01 := Vector2(float(c) / float(cols), float(r + 1) / float(rows))
+			var uv11 := Vector2(float(c + 1) / float(cols), float(r + 1) / float(rows))
+
+			var c00 := Color(aos[i00], aos[i00], aos[i00], 1.0)
+			var c10 := Color(aos[i10], aos[i10], aos[i10], 1.0)
+			var c01 := Color(aos[i01], aos[i01], aos[i01], 1.0)
+			var c11 := Color(aos[i11], aos[i11], aos[i11], 1.0)
+
+			# Upward-facing winding (+Y normal in Godot right-handed coords: v00 -> v10 -> v11, v00 -> v11 -> v01)
+			st.set_color(c00); st.set_uv(uv00); st.add_vertex(v00)
+			st.set_color(c10); st.set_uv(uv10); st.add_vertex(v10)
+			st.set_color(c11); st.set_uv(uv11); st.add_vertex(v11)
+
+			st.set_color(c00); st.set_uv(uv00); st.add_vertex(v00)
+			st.set_color(c11); st.set_uv(uv11); st.add_vertex(v11)
+			st.set_color(c01); st.set_uv(uv01); st.add_vertex(v01)
+
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _build_water_and_bed(parent: Node3D) -> Dictionary:
+	# 1. Sculpted dark-pebble undulating PondBed on Layer 2 (main camera only -> crisp refraction, zero reflection occlusion)
+	var bed_shader := load("res://shaders/pond_bed.gdshader") as Shader
+	var bed_mat := ShaderMaterial.new()
+	bed_mat.shader = bed_shader
+	bed_mat.set_shader_parameter("pebble_albedo", TextureLoader.load_tex("cobble_albedo.png"))
+	bed_mat.set_shader_parameter("pebble_normal", TextureLoader.load_tex("cobble_normal.png"))
+
 	var bed := MeshInstance3D.new()
 	bed.name = "PondBed"
-	var bed_m := PlaneMesh.new()
-	bed_m.size = Vector2(56, 44)
-	bed.mesh = bed_m
+	bed.mesh = _build_sculpted_pond_bed_mesh()
 	bed.material_override = bed_mat
-	bed.position = Vector3(0.0, -1.35, -1.0)
+	bed.layers = WaterSystem.LAYER_MAIN_ONLY
+	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(bed)
 
-	# Emerald water surface at Y = 0.0
+	# 2. Commercial HD-2D Cuihu Water Surface at Y = 0.0 (Layer 2: main camera only)
 	var water_shader := load("res://shaders/cuihu_water.gdshader") as Shader
 	var water_mat := ShaderMaterial.new()
 	water_mat.shader = water_shader
-	# Align golden shimmer columns with exact GLB lantern positions
-	water_mat.set_shader_parameter("light_pos_0", Vector3(1.25, 3.39, 0.55))
-	water_mat.set_shader_parameter("light_pos_1", Vector3(1.98, 3.25, 0.65))
-	water_mat.set_shader_parameter("light_pos_2", Vector3(6.38, 3.25, 0.65))
-	water_mat.set_shader_parameter("light_pos_3", Vector3(5.96, 0.96, 5.14))
-	water_mat.set_shader_parameter("light_pos_4", Vector3(4.20, 2.20, 0.30))
+	water_mat.render_priority = 0
 
 	var water := MeshInstance3D.new()
 	water.name = "CuihuWater"
 	var wm := PlaneMesh.new()
 	wm.size = Vector2(52, 40)
-	wm.subdivide_width = 72
-	wm.subdivide_depth = 56
+	wm.subdivide_width = 96
+	wm.subdivide_depth = 72
 	water.mesh = wm
 	water.material_override = water_mat
 	water.position = Vector3(0.0, 0.0, -1.0)
+	water.layers = WaterSystem.LAYER_MAIN_ONLY
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(water)
-	return water_mat
+
+	# 3. Low-lying translucent water surface mist ribbons (Layer 2: main camera only)
+	var mist_group := Node3D.new()
+	mist_group.name = "WaterSurfaceMist"
+	parent.add_child(mist_group)
+
+	var mist_shader := load("res://shaders/water_mist.gdshader") as Shader
+	var mist_mats: Array[ShaderMaterial] = []
+	# [pos, size, rot_deg, opacity_scale, flow_dir, phase_seed]
+	var mist_patches := [
+		# Waterfall plunge pool & upper gorge stream mist
+		[Vector3(-4.85, 0.28, -5.45), Vector2(6.8, 5.2), Vector3(-76, 12, 0), 1.15, Vector2(0.18, 0.92), 0.3],
+		# Mid-stream drifting haze heading toward stone arch bridge
+		[Vector3(-3.80, 0.14, -1.70), Vector2(5.4, 4.4), Vector3(-88, 6, 0), 0.85, Vector2(0.24, 0.86), 1.7],
+		# Subtle cool mist emerging beneath stone bridge arch
+		[Vector3(-2.75, 0.12, 2.55), Vector2(5.0, 3.8), Vector3(-88, -8, 0), 0.72, Vector2(0.32, 0.75), 3.1],
+		# Whisper-thin lake mist near deck pilings & moored boat
+		[Vector3(1.85, 0.13, 3.35), Vector2(4.6, 3.4), Vector3(-88, 10, 0), 0.78, Vector2(0.45, 0.35), 4.6],
+		# Delicate mist drifting around right-bank lotus & willow water edge
+		[Vector3(7.65, 0.15, 3.55), Vector2(5.6, 4.0), Vector3(-88, -14, 0), 0.80, Vector2(-0.35, 0.40), 6.2],
+	]
+	for idx in range(mist_patches.size()):
+		var cfg: Array = mist_patches[idx]
+		var mm := ShaderMaterial.new()
+		mm.shader = mist_shader
+		mm.render_priority = 1
+		mm.set_shader_parameter("mist_color", Color(0.84, 0.94, 0.91))
+		mm.set_shader_parameter("mist_opacity", 0.24)
+		mm.set_shader_parameter("density_scale", float(cfg[3]))
+		mm.set_shader_parameter("flow_dir", cfg[4])
+		mm.set_shader_parameter("phase_seed", float(cfg[5]))
+		mist_mats.append(mm)
+
+		var mi := MeshInstance3D.new()
+		mi.name = "WaterMist_%d" % idx
+		var qm := QuadMesh.new()
+		qm.size = cfg[1]
+		mi.mesh = qm
+		mi.material_override = mm
+		mi.position = cfg[0]
+		mi.rotation_degrees = cfg[2]
+		mi.layers = WaterSystem.LAYER_MAIN_ONLY
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mist_group.add_child(mi)
+
+	return {"water_mat": water_mat, "mist_mats": mist_mats}
 
 
-static func _build_banks_and_paths(parent: Node3D, mat_grass: Material, mat_cobble: Material) -> void:
+static func _add_split_bank(
+	parent: Node3D,
+	center_xz: Vector2,
+	size_xz: Vector2,
+	top_y: float,
+	rot_y_deg: float,
+	mat_top: Material,
+	mat_under: Material,
+	base_name: String
+) -> void:
+	const SPLIT_Y := 0.02
+	const UNDER_BOTTOM_Y := -1.35
+
+	# Above-water grass bank (Y in [0.16, top_y]) + damp mossy waterline stone collar (Y in [0.02, 0.16]) -> Layer 1
+	const WET_TRIM_TOP := 0.16
+	var top_h := maxf(0.05, top_y - WET_TRIM_TOP)
+	var top_box := _add_box(
+		parent,
+		Vector3(center_xz.x, WET_TRIM_TOP + top_h * 0.5, center_xz.y),
+		Vector3(size_xz.x, top_h, size_xz.y),
+		mat_top,
+		Vector3(0.0, rot_y_deg, 0.0),
+		base_name
+	)
+	top_box.layers = WaterSystem.LAYER_ABOVE_WATER
+
+	var trim_h := WET_TRIM_TOP - SPLIT_Y
+	var trim_box := _add_box(
+		parent,
+		Vector3(center_xz.x, SPLIT_Y + trim_h * 0.5, center_xz.y),
+		Vector3(size_xz.x + 0.04, trim_h, size_xz.y + 0.04),
+		mat_under,
+		Vector3(0.0, rot_y_deg, 0.0),
+		base_name + "_WetTrim"
+	)
+	trim_box.layers = WaterSystem.LAYER_ABOVE_WATER
+
+	# Underwater wet mud/stone embankment base (Y in [-1.35, 0.02]) -> Layer 2 (main camera only, zero reflection occlusion)
+	var under_h := SPLIT_Y - UNDER_BOTTOM_Y
+	var under_box := _add_box(
+		parent,
+		Vector3(center_xz.x, UNDER_BOTTOM_Y + under_h * 0.5, center_xz.y),
+		Vector3(size_xz.x + 0.16, under_h, size_xz.y + 0.16),
+		mat_under,
+		Vector3(0.0, rot_y_deg, 0.0),
+		base_name + "_UnderwaterBase"
+	)
+	under_box.layers = WaterSystem.LAYER_MAIN_ONLY
+	under_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Subtle wider submerged rocky shelf (Y in [-1.35, -0.32]) for natural shallow-water transition
+	var shelf_h := -0.32 - UNDER_BOTTOM_Y
+	var shelf_box := _add_box(
+		parent,
+		Vector3(center_xz.x, UNDER_BOTTOM_Y + shelf_h * 0.5, center_xz.y),
+		Vector3(size_xz.x + 0.52, shelf_h, size_xz.y + 0.52),
+		mat_under,
+		Vector3(0.0, rot_y_deg, 0.0),
+		base_name + "_UnderwaterShelf"
+	)
+	shelf_box.layers = WaterSystem.LAYER_MAIN_ONLY
+	shelf_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func _build_banks_and_paths(parent: Node3D, mat_grass: Material, mat_cobble: Material, mat_underwater_bank: Material) -> void:
 	var terrain := Node3D.new()
 	terrain.name = "TerrainBanks"
 	parent.add_child(terrain)
 
-	# 1. Left Bank Plateau: X in [-15.5, -5.5], Z in [-5.5, 6.2], top Y = 0.65
-	_add_box(terrain, Vector3(-10.5, -0.15, 0.35), Vector3(10.0, 1.60, 11.7), mat_grass, Vector3.ZERO, "LeftBankMain")
-	_add_box(terrain, Vector3(-11.2, -0.18, 6.6), Vector3(7.6, 1.50, 3.6), mat_grass, Vector3(0, -24, 0), "LeftBankFG")
+	# 1. Left Bank Plateau: X in [-15.5, -5.5], Z in [-5.5, 6.2], top Y = 0.65 (split at Y = 0.02)
+	_add_split_bank(terrain, Vector2(-10.5, 0.35), Vector2(10.0, 11.7), 0.65, 0.0, mat_grass, mat_underwater_bank, "LeftBankMain")
+	_add_split_bank(terrain, Vector2(-11.2, 6.6), Vector2(7.6, 3.6), 0.57, -24.0, mat_grass, mat_underwater_bank, "LeftBankFG")
 
 	# Curving Left Bank Cobblestone Path (top Y = 0.67)
 	var path_pts := [
@@ -94,13 +339,13 @@ static func _build_banks_and_paths(parent: Node3D, mat_grass: Material, mat_cobb
 		var yaw := -24.0 if i < 3 else -18.0
 		_add_box(terrain, p0 - Vector3(0, 0.04, 0), Vector3(2.2, 0.08, 1.85), mat_cobble, Vector3(0, yaw, 0), "LeftPath_%d" % i)
 
-	# 2. Central Island: X in [-0.95, 8.8], Z in [-4.5, 2.28] (recessed behind front deck rim), top Y = 0.71
-	_add_box(terrain, Vector3(3.92, -0.10, -1.11), Vector3(9.75, 1.62, 6.78), mat_grass, Vector3.ZERO, "CentralIsland")
-	_add_box(terrain, Vector3(9.6, -0.15, -0.8), Vector3(4.2, 1.50, 5.6), mat_grass, Vector3(0, 12, 0), "RightBankExtension")
+	# 2. Central Island: X in [-0.95, 8.8], Z in [-4.5, 2.28] (recessed behind front deck rim), top Y = 0.71 (split at Y = 0.02)
+	_add_split_bank(terrain, Vector2(3.92, -1.11), Vector2(9.75, 6.78), 0.71, 0.0, mat_grass, mat_underwater_bank, "CentralIsland")
+	_add_split_bank(terrain, Vector2(9.6, -0.8), Vector2(4.2, 5.6), 0.60, 12.0, mat_grass, mat_underwater_bank, "RightBankExtension")
 
-	# Cobblestone plaza on island connecting bridge east landing (-0.6, 1.6) to deck & stairs (top Y = 0.72)
-	_add_box(terrain, Vector3(0.45, 0.68, 1.55), Vector3(2.35, 0.08, 2.05), mat_cobble, Vector3.ZERO, "IslandCobblePlaza")
-	_add_box(terrain, Vector3(0.15, 0.68, 0.70), Vector3(1.6, 0.08, 1.4), mat_cobble, Vector3(0, 15, 0), "IslandCobblePlaza2")
+	# Cobblestone plaza on island connecting bridge east landing (-0.62, 1.60) smoothly to west dock entry (X=1.15)
+	_add_box(terrain, Vector3(0.265, 0.68, 1.46), Vector3(1.77, 0.08, 1.54), mat_cobble, Vector3.ZERO, "IslandCobblePlaza")
+	_add_box(terrain, Vector3(0.18, 0.679, 0.42), Vector3(1.40, 0.08, 0.54), mat_cobble, Vector3.ZERO, "IslandCobblePlaza2")
 
 	# 3. Sculpted Shoreline Boulders from shore_rock_kit.glb (ShoreRock_01..05)
 	var rock_names := ["ShoreRock_01", "ShoreRock_02", "ShoreRock_03", "ShoreRock_04", "ShoreRock_05"]
@@ -238,11 +483,12 @@ static func _build_cliffs_and_waterfall(parent: Node3D) -> void:
 		wf_mesh.rotation_degrees = Vector3(-9.0, 14.0, 0.0)
 		wf.add_child(wf_mesh)
 
-	# 3. Waterfall plunge mist GPUParticles3D
+	# 3. Waterfall plunge mist GPUParticles3D (Layer 2: main camera only so mist stays wispy & non-blocking in reflections)
 	var mist := GPUParticles3D.new()
 	mist.name = "WaterfallMist"
-	mist.amount = 32
-	mist.lifetime = 2.4
+	mist.layers = WaterSystem.LAYER_MAIN_ONLY
+	mist.amount = 36
+	mist.lifetime = 2.6
 	var p_mat := ParticleProcessMaterial.new()
 	p_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	p_mat.emission_box_extents = Vector3(1.25, 0.25, 0.75)
@@ -468,6 +714,7 @@ static func _build_foreground_foliage(parent: Node3D) -> void:
 		mi.material_override = mat_fg
 		mi.position = item[0]
 		mi.rotation_degrees = item[2]
+		mi.layers = WaterSystem.LAYER_MAIN_ONLY
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		fg.add_child(mi)
 
@@ -501,12 +748,14 @@ static func _build_god_rays_and_dust(parent: Node3D) -> Node3D:
 		mi.material_override = ray_mat
 		mi.position = cfg[0]
 		mi.rotation_degrees = cfg[2]
+		mi.layers = WaterSystem.LAYER_MAIN_ONLY
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ray_group.add_child(mi)
 
-	# 2. Floating Golden Light Motes / Fireflies (GPUParticles3D)
+	# 2. Floating Golden Light Motes / Fireflies (GPUParticles3D, Layer 2 main camera only)
 	var motes := GPUParticles3D.new()
 	motes.name = "GoldenDustMotes"
+	motes.layers = WaterSystem.LAYER_MAIN_ONLY
 	motes.position = Vector3(1.0, 2.5, 0.5)
 	motes.amount = 65
 	motes.lifetime = 5.5

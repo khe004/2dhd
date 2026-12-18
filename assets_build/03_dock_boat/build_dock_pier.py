@@ -63,7 +63,38 @@ def add_deck_plank_strip(bm, wx0, wx1, wz0, wz1, top_wy, thickness=0.052, gap_z=
         )
 
 
-def add_railing_run(bm_rail, bm_dark, p0_w, p1_w, bay_posts, height=0.64):
+def add_carved_post(bm_rail, bm_dark, pos_w, height=0.64, yaw=0.0):
+    """Build a single mortise-tenon structural post with carved cap collar & stepped finial."""
+    bp = w2b(pos_w[0], pos_w[1], pos_w[2])
+    post_h = height + 0.065
+    add_box_uv(
+        bm_dark,
+        bp + Vector((0, 0, post_h * 0.5)),
+        (0.094, 0.094, post_h),
+        uv_rect=(0.0, 0.72, 1.0, 0.98),
+        bevel_width=0.005,
+        rot_euler=(0.0, 0.0, yaw),
+    )
+    # Carved cap collar + stepped finial
+    add_box_uv(
+        bm_rail,
+        bp + Vector((0, 0, post_h + 0.018)),
+        (0.112, 0.112, 0.036),
+        uv_rect=(0.0, 0.0, 1.0, 1.0),
+        bevel_width=0.006,
+        rot_euler=(0.0, 0.0, yaw),
+    )
+    add_box_uv(
+        bm_dark,
+        bp + Vector((0, 0, post_h + 0.046)),
+        (0.072, 0.072, 0.024),
+        uv_rect=(0.0, 0.74, 1.0, 0.96),
+        bevel_width=0.006,
+        rot_euler=(0.0, 0.0, yaw),
+    )
+
+
+def add_railing_run(bm_rail, bm_dark, p0_w, p1_w, bay_posts, height=0.64, skip_posts=()):
     """Build mortise-tenon Chinese timber balustrade from p0_w to p1_w in world coords."""
     p0 = Vector(p0_w)
     p1 = Vector(p1_w)
@@ -118,34 +149,51 @@ def add_railing_run(bm_rail, bm_dark, p0_w, p1_w, bay_posts, height=0.64):
 
     # Major structural posts with mortise collar & carved cap finial
     for k in range(bay_posts):
+        if k in skip_posts:
+            continue
         t = k / float(max(1, bay_posts - 1))
-        bp = b0.lerp(b1, t)
-        post_h = height + 0.065
+        pw = p0.lerp(p1, t)
+        add_carved_post(bm_rail, bm_dark, pw, height=height, yaw=yaw)
+
+
+def add_west_entry_threshold(bm_planks, bm_rail, bm_dark):
+    """Add low wooden entry step & threshold sill at X in [1.14, 1.32], Z in [0.72, 1.72]."""
+    # Outer low step tread bridging island cobble (Y=0.72) to deck edge (X=1.25, Y=0.75)
+    for idx, (wx0, wx1, top_wy) in enumerate([
+        (1.14, 1.195, 0.732),
+        (1.197, 1.250, 0.742),
+    ]):
+        cx = 0.5 * (wx0 + wx1)
+        w = wx1 - wx0
+        thick = 0.034
+        add_box_uv(
+            bm_planks,
+            w2b(cx, top_wy - thick * 0.5, 1.22),
+            (w, 1.00, thick),
+            uv_rect=plank_band_uv(idx * 2 + 1),
+            bevel_width=0.004,
+            uv_scale=(1.0, 1.4),
+        )
+
+    # Dark timber step stringers/bearers seated cleanly into cobble (Y=0.68..0.71)
+    for sz in (0.78, 1.22, 1.66):
         add_box_uv(
             bm_dark,
-            bp + Vector((0, 0, post_h * 0.5)),
-            (0.094, 0.094, post_h),
+            w2b(1.195, 0.695, sz),
+            (0.11, 0.055, 0.034),
             uv_rect=(0.0, 0.72, 1.0, 0.98),
-            bevel_width=0.005,
-            rot_euler=(0.0, 0.0, yaw),
+            bevel_width=0.003,
         )
-        # Carved cap collar + stepped finial
-        add_box_uv(
-            bm_rail,
-            bp + Vector((0, 0, post_h + 0.018)),
-            (0.112, 0.112, 0.036),
-            uv_rect=(0.0, 0.0, 1.0, 1.0),
-            bevel_width=0.006,
-            rot_euler=(0.0, 0.0, yaw),
-        )
-        add_box_uv(
-            bm_dark,
-            bp + Vector((0, 0, post_h + 0.046)),
-            (0.072, 0.072, 0.024),
-            uv_rect=(0.0, 0.74, 1.0, 0.96),
-            bevel_width=0.006,
-            rot_euler=(0.0, 0.0, yaw),
-        )
+
+    # Low beveled redwood threshold sill (门槛) cleanly atop deck edge X in [1.25, 1.32], Z in [0.72, 1.72]
+    add_box_uv(
+        bm_rail,
+        w2b(1.285, 0.756, 1.22),
+        (0.070, 1.00, 0.012),
+        uv_rect=(0.0, 0.0, 1.0, 1.0),
+        bevel_width=0.003,
+        uv_scale=(1.0, 1.5),
+    )
 
 
 def add_rope_coil(bm, center, radius=0.075, tube_r=0.012, turns=3, seg_u=16, seg_v=6):
@@ -299,7 +347,6 @@ def build_waterside_dock_pier():
     add_deck_plank_strip(bm_planks, 5.35, 7.65, -0.90, 2.45, 0.75, rng=rng)
     # Wooden Pier: world X [4.70, 6.16], Z [2.45, 5.35], Y = 0.72
     add_deck_plank_strip(bm_planks, 4.70, 6.16, 2.45, 5.35, 0.72, thickness=0.048, gap_z=0.015, rng=rng)
-    finalize_bmesh_object("DockPierPlanks", bm_planks, [mat_plank])
 
     # 2. Substructure: Rim Beams, Joists, Timber Pilings (down to Y=-1.10), Braces
     bm_dark = bmesh.new()
@@ -410,13 +457,17 @@ def build_waterside_dock_pier():
             bevel_width=0.006,
         )
 
-    # 3. Carved Timber Balustrades around deck (leaving pier entry X [4.68, 6.18], Z=2.40 open)
+    # 3. Carved Timber Balustrades around deck (leaving pier entry X [4.68, 6.18] & west entry Z [0.68, 1.76] open)
     bm_rail = bmesh.new()
     add_railing_run(bm_rail, bm_dark, (1.32, 0.75, 2.40), (4.68, 0.75, 2.40), bay_posts=5)
     add_railing_run(bm_rail, bm_dark, (6.18, 0.75, 2.40), (7.58, 0.75, 2.40), bay_posts=3)
-    add_railing_run(bm_rail, bm_dark, (1.32, 0.75, 0.65), (1.32, 0.75, 2.40), bay_posts=3)
+    # West side: short front-corner guardrail (Z 1.82..2.40) + carved terminal post at north Z=0.63 + entry threshold
+    add_railing_run(bm_rail, bm_dark, (1.32, 0.75, 1.82), (1.32, 0.75, 2.40), bay_posts=2, skip_posts=(1,))
+    add_carved_post(bm_rail, bm_dark, (1.32, 0.75, 0.63), height=0.64)
+    add_west_entry_threshold(bm_planks, bm_rail, bm_dark)
     add_railing_run(bm_rail, bm_dark, (7.58, 0.75, -0.80), (7.58, 0.75, 2.40), bay_posts=5)
 
+    finalize_bmesh_object("DockPierPlanks", bm_planks, [mat_plank])
     finalize_bmesh_object("DockSubstructure", bm_dark, [mat_dark], smooth_angle_deg=42)
     finalize_bmesh_object("DockRailings", bm_rail, [mat_redwood])
 

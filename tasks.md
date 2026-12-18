@@ -1,7 +1,7 @@
 # 2dhd — 待办清单（Tasks）
 
 ## Now
-- [~] 执行 v3 里程碑本地 Git 快照归档与 .gitignore 清理 — thread: w14-git-snapshot
+- [~] 执行 v4 里程碑本地 Git 快照归档（Godot 碰撞与商业级水体） — thread: w17-v4-git-snapshot
 
 ## Next
 
@@ -20,3 +20,6 @@
 - [x] 路线 B：Blender 5.3 3D 骨骼侠客渲染转 2D 像素精灵表与法线图 — thread: w10-char-3d2px (2026-12-17)
 - [x] 集成路线C AI侠客精灵表与像素法线受光进 Three.js 并实机验收 — thread: w13-char-threejs (2026-12-17)
 - [x] 集成路线C AI侠客精灵表与像素法线受光进 Godot 4.7 并实机验收 — thread: w12-char-godot (2026-12-17)
+- [x] 执行 v3 里程碑本地 Git 快照归档与 .gitignore 清理 — thread: w14-git-snapshot (2026-12-17)
+- [x] 修复 Godot 4.7 建筑入口通道与全场景 3D 物理碰撞（根治穿模建筑/箱子/栏杆） — thread: w15-godot-nav-col (2026-12-18)
+- [x] 重构 Godot 4.7 翠湖 HD-2D 水体（平面真实倒影、水深折射吸收、岸边涟漪泡沫与薄雾） — thread: w16-godot-water (2026-12-18)
