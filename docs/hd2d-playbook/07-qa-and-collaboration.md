@@ -23,7 +23,7 @@ func _run_verify_camera() -> void:
 - 检查要测"效果"，不是测"代码跑了"：例如相机测角色屏幕高度倍数，倒影测镜像相机 y 和行列式，碰撞测路线能走通，
   战斗测伤害守恒和切镜俯角，像素测每个材质的 m/px。
 
-2dhd 现有门禁：collision 34、actions 39、atmosphere 36、qi-aura 37、battle 61、pixel-density 41、camera 15~16。
+2dhd 现有门禁：collision 34、actions 39、atmosphere 36、qi-aura 37、battle 61、pixel-density 41、camera 16。
 
 ## 2. 统一入口和 CI
 

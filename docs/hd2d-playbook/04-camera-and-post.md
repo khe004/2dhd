@@ -79,6 +79,6 @@ HD-2D 的水面"镜子一样"倒映建筑和灯笼，是氛围最出彩的部分
 
 漏放会出事：水下的岸体盒子挡住镜像相机 → 倒影缺一块；前景叶进了倒影 → 水里出现一片奇怪的黑影；雨雪进倒影 → 粒子翻倍。
 
-出处：任务 #2（PR 4）`main.gd` presets / `_update_dof_focus()`、`memory/hd2d-explore-follow-camera.md`（PR 4 合并后在 master）、
+出处：任务 #2（PR 4）`main.gd` presets / `_update_dof_focus()`、`memory/hd2d-explore-follow-camera.md`、
 `battle_stage.gd`（`apply_camera`、`_compute_cinematic_camera`）、`water_system.gd`、`shaders/cuihu_water.gdshader`、`scenes/main.tscn`、
 `memory/godot-hd2d-collision-and-water.md`。
