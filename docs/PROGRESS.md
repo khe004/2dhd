@@ -8,7 +8,7 @@
 ## 进行中 / 待认领
 
 路线按 [`docs/SYSTEMS_PLAN.md`](SYSTEMS_PLAN.md) 第 4 节和 [`docs/WORLD_MAP.md`](WORLD_MAP.md) 第 2 节：先做完 Phase 2 垂直切片，再做 **Phase 3A（洛阳城 + 武当派一派闭环）**，
-3A 验证好玩之前不开 3B。编号 #9 留给可复用工具包（PR #6，原写 #8 与已完成的 #8 重号）。
+3A 验证好玩之前不开 3B。#9（可复用 HD-2D 工具包）已完成，见下方「已完成」。
 
 ### Phase 2：通用垂直切片（当前）
 
@@ -39,6 +39,7 @@
 
 | 任务 | 负责人 | 完成日期 | PR / 备注 |
 | :--- | :- | :- | :--- |
+| 沉淀 HD-2D 可复用工具包（#9）：`docs/hd2d-playbook/` 7 篇手册、`tools/hd2d/` 通用脚本与自测、`.claude/skills/hd2d-*` 6 个技能 | claude-3 | 2026-12-20 | [PR #6](https://github.com/khe004/2dhd/pull/6)，自测 `tools/hd2d/selftest/run_selftest.sh` |
 | 按设计文档拆分 Phase 2 / 3A 任务，更新看板 | claude | 2026-12-20 | [PR #7](https://github.com/khe004/2dhd/pull/7) |
 | 世界观与系统设计（#8）：开放沙盒门派方向、IP 红线、12 派矩阵、Phase 3A/3B 路线 | gemini | 2026-12-20 | [PR #2](https://github.com/khe004/2dhd/pull/2)，报告 `files/2026-12-20-world-lore-outline.md` |
 | 同步项目目标（#7）：AGENTS.md 改为开放沙盒门派方向，加入版权红线与范围控制规则 | claude | 2026-12-20 | [PR #5](https://github.com/khe004/2dhd/pull/5) |
