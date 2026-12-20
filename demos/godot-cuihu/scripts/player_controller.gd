@@ -2,6 +2,8 @@ class_name PlayerController
 extends CharacterBody3D
 
 signal prompt_changed(show: bool, text: String)
+signal qi_burst_triggered(world_pos: Vector3, style_idx: int)
+signal qi_state_changed(active: bool, channeling: bool, style_idx: int)
 
 enum State {
 	IDLE,
@@ -12,10 +14,12 @@ enum State {
 	SWORD_IDLE,
 	SHEATHING,
 	SKILL_SLASH,
+	CHANNELING,
 }
 
 const CELL_W_STD := 64.0
 const CELL_W_RUN := 80.0
+const CELL_W_CHANNEL := 80.0
 const CELL_W_COMBAT := 128.0
 const CELL_H := 96.0
 # Feet bottom anchored at y=92 (bottom edge 93px, 45px below cell center 48px)
@@ -26,6 +30,7 @@ const UPPER_LAYER_Y_THRESHOLD := 1.06
 
 const WALK_FPS := 8.0
 const RUN_FPS := 10.5
+const CHANNEL_FPS := 7.0
 const SLASH_FRAME_DUR := [0.065, 0.070, 0.135, 0.115] # Col 0 -> 1 -> 2(burst) -> 3(follow-through)
 const DRAW_DURATION := 0.12
 const SHEATH_DURATION := 0.14
@@ -93,6 +98,7 @@ var sprite_mat: ShaderMaterial
 var dust_particles: CPUParticles3D
 var tea_steam_particles: CPUParticles3D
 var sword_vfx: SwordVFX
+var qi_aura_vfx: QiAuraVFX
 
 # Preloaded sprite sheets & OpenGL tangent normal maps
 var _tex_walk: Texture2D
@@ -103,6 +109,8 @@ var _tex_combat: Texture2D
 var _norm_combat: Texture2D
 var _tex_sit: Texture2D
 var _norm_sit: Texture2D
+var _tex_channel: Texture2D
+var _norm_channel: Texture2D
 
 var state: State = State.IDLE
 var active_sheet: String = "walk"
@@ -110,6 +118,8 @@ var anim_timer: float = 0.0
 var anim_frame: int = 0
 var facing_row: int = 0 # 0=down, 1=left, 2=right, 3=up
 var is_moving: bool = false
+var qi_aura_active: bool = false
+var qi_style_index: int = QiAuraVFX.QiStyle.CYAN_LOTUS
 
 # Action timers & combo state
 var state_timer: float = 0.0
@@ -148,6 +158,8 @@ func _ready() -> void:
 	_norm_combat = TextureLoader.load_tex("swordsman_combat_normal.png")
 	_tex_sit = TextureLoader.load_tex("swordsman_sit_sheet.png")
 	_norm_sit = TextureLoader.load_tex("swordsman_sit_normal.png")
+	_tex_channel = TextureLoader.load_tex("swordsman_channel_sheet.png")
+	_norm_channel = TextureLoader.load_tex("swordsman_channel_normal.png")
 
 	sprite_mesh = get_node_or_null("SpriteMesh") as MeshInstance3D
 	if sprite_mesh != null:
@@ -304,6 +316,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action("attack_skill") or event.physical_keycode == KEY_J:
 			action_slash()
 			get_viewport().set_input_as_handled()
+		elif event.is_action("toggle_qi") or event.physical_keycode == KEY_K:
+			action_toggle_qi()
+			get_viewport().set_input_as_handled()
+		elif event.is_action("cycle_qi_style") or event.physical_keycode == KEY_V:
+			action_cycle_qi_style()
+			get_viewport().set_input_as_handled()
 		elif event.physical_keycode == KEY_SPACE:
 			if action_sip_tea():
 				get_viewport().set_input_as_handled()
@@ -374,6 +392,24 @@ func _physics_process(delta: float) -> void:
 			is_moving = false
 			_set_dust_emitting(false)
 			_update_slash(delta)
+
+		State.CHANNELING:
+			velocity = Vector3.ZERO
+			is_moving = false
+			_set_dust_emitting(false)
+			_sync_collision_mask()
+			if has_move:
+				# Keep refined guard Qi aura (~72%) flowing continuously during walk/run!
+				if qi_aura_active and qi_aura_vfx != null:
+					qi_aura_vfx.set_guard_mode(true)
+				_process_locomotion(input_vec, sprint_held, delta)
+				qi_state_changed.emit(qi_aura_active, false, qi_style_index)
+			else:
+				_apply_sheet("channel")
+				anim_timer += delta * CHANNEL_FPS
+				anim_frame = int(anim_timer) % 4
+				if qi_aura_active and qi_aura_vfx != null:
+					qi_aura_vfx.set_guard_mode(false)
 
 		State.IDLE, State.WALK, State.RUN:
 			_sync_collision_mask()
@@ -558,12 +594,67 @@ func action_toggle_sword() -> bool:
 	if state == State.SWORD_IDLE:
 		_enter_sheathing()
 		return true
+	if state == State.CHANNELING and qi_aura_active and qi_aura_vfx != null:
+		qi_aura_vfx.set_guard_mode(true)
+		qi_state_changed.emit(true, false, qi_style_index)
 	state = State.DRAWING
 	state_timer = 0.0
 	_apply_sheet("combat")
 	anim_frame = 0
 	_set_dust_emitting(false)
 	return true
+
+
+func action_toggle_qi() -> bool:
+	if state == State.SKILL_SLASH or state == State.DRAWING or state == State.SHEATHING:
+		return false
+	if qi_aura_active:
+		_deactivate_qi_aura(QiAuraVFX.DEFAULT_FADE_OUT_SEC, false)
+		return true
+	if state == State.SIT:
+		_stand_up()
+	state = State.CHANNELING
+	velocity = Vector3.ZERO
+	is_moving = false
+	anim_timer = 0.0
+	anim_frame = 0
+	_apply_sheet("channel")
+	_set_dust_emitting(false)
+	_set_tea_steam_emitting(false)
+	_sync_collision_mask()
+	qi_aura_active = true
+	if qi_aura_vfx != null:
+		qi_aura_vfx.activate(qi_style_index, true)
+	qi_burst_triggered.emit(position, qi_style_index)
+	qi_state_changed.emit(true, true, qi_style_index)
+	_apply_frame()
+	_refresh_prompt()
+	return true
+
+
+func action_cycle_qi_style() -> int:
+	qi_style_index = posmod(qi_style_index + 1, QiAuraVFX.STYLES.size())
+	if qi_aura_vfx != null:
+		qi_aura_vfx.set_style(qi_style_index, not qi_aura_active)
+	qi_state_changed.emit(qi_aura_active, state == State.CHANNELING, qi_style_index)
+	_refresh_prompt()
+	return qi_style_index
+
+
+func _deactivate_qi_aura(fade_dur: float = QiAuraVFX.DEFAULT_FADE_OUT_SEC, immediate: bool = false) -> void:
+	var was_active := qi_aura_active
+	qi_aura_active = false
+	if state == State.CHANNELING:
+		state = State.IDLE
+		anim_timer = 0.0
+		anim_frame = 0
+		_apply_sheet("walk")
+	if qi_aura_vfx != null:
+		qi_aura_vfx.deactivate(fade_dur, immediate)
+	if was_active or immediate:
+		qi_state_changed.emit(false, false, qi_style_index)
+	_apply_frame()
+	_refresh_prompt()
 
 
 func action_slash() -> bool:
@@ -576,6 +667,9 @@ func action_slash() -> bool:
 			return true
 		return false
 
+	if state == State.CHANNELING and qi_aura_active and qi_aura_vfx != null:
+		qi_aura_vfx.set_guard_mode(true)
+		qi_state_changed.emit(true, false, qi_style_index)
 	var start_stage := 1 if state == State.SWORD_IDLE else 0
 	_enter_slash(start_stage)
 	return true
@@ -606,7 +700,8 @@ func _update_slash(delta: float) -> void:
 	if slash_stage == 2 and not slash_vfx_fired:
 		slash_vfx_fired = true
 		if sword_vfx != null:
-			sword_vfx.trigger_slash(position, facing_row, combo_index)
+			var qi_ov := qi_aura_vfx.get_sword_qi_override() if (qi_aura_active and qi_aura_vfx != null) else {}
+			sword_vfx.trigger_slash(position, facing_row, combo_index, qi_ov)
 
 	anim_frame = slash_stage
 	if state_timer >= dur:
@@ -617,7 +712,8 @@ func _update_slash(delta: float) -> void:
 			if slash_stage == 2 and not slash_vfx_fired:
 				slash_vfx_fired = true
 				if sword_vfx != null:
-					sword_vfx.trigger_slash(position, facing_row, combo_index)
+					var qi_ov := qi_aura_vfx.get_sword_qi_override() if (qi_aura_active and qi_aura_vfx != null) else {}
+					sword_vfx.trigger_slash(position, facing_row, combo_index, qi_ov)
 		else:
 			combo_index += 1
 			if slash_combo_queued:
@@ -630,6 +726,13 @@ func _update_slash(delta: float) -> void:
 
 
 func _sit_down(seat: Dictionary) -> void:
+	# Smoothly dissolve Qi Aura over 0.35s when sitting down to sip tea
+	if qi_aura_active:
+		qi_aura_active = false
+		if qi_aura_vfx != null:
+			qi_aura_vfx.deactivate(QiAuraVFX.DEFAULT_FADE_OUT_SEC, false)
+		qi_state_changed.emit(false, false, qi_style_index)
+
 	# Record safe stand-up spot (always guaranteed clear of stool/table)
 	safe_stand_pos = seat["stand_fallback"]
 	var cur_xz := Vector2(position.x, position.z)
@@ -702,6 +805,10 @@ func _refresh_prompt() -> void:
 	elif state == State.SKILL_SLASH or state == State.DRAWING or state == State.SHEATHING:
 		vis = false
 		txt = ""
+	elif state == State.CHANNELING:
+		var sname := qi_aura_vfx.get_style_name() if qi_aura_vfx != null else "真气"
+		vis = true
+		txt = "运功聚气 · %s  |  [V] 换功  ·  [K] 收功" % sname
 	else:
 		var seat := get_nearby_seat_info()
 		if not seat.is_empty():
@@ -726,6 +833,11 @@ func set_pose(pos: Vector3, row: int = 0, frame_idx: int = 0) -> void:
 	velocity = Vector3.ZERO
 	state = State.IDLE
 	active_seat = {}
+	if qi_aura_active or (qi_aura_vfx != null and qi_aura_vfx.aura_strength > 0.0):
+		qi_aura_active = false
+		if qi_aura_vfx != null:
+			qi_aura_vfx.deactivate(0.0, true)
+		qi_state_changed.emit(false, false, qi_style_index)
 	_apply_sheet("walk")
 	_sync_collision_mask()
 	facing_row = clampi(row, 0, 3)
@@ -733,6 +845,26 @@ func set_pose(pos: Vector3, row: int = 0, frame_idx: int = 0) -> void:
 	_set_dust_emitting(false)
 	_set_tea_steam_emitting(false)
 	_apply_frame()
+	_refresh_prompt()
+
+
+func set_qi_capture_pose(
+	sheet_name: String,
+	pos: Vector3,
+	row: int,
+	frame_idx: int,
+	target_state: State,
+	style_idx: int,
+	guard_mode: bool = false,
+	phase_val: float = 1.35,
+	burst_prog: float = 0.24
+) -> void:
+	set_action_pose(sheet_name, pos, row, frame_idx, target_state, true)
+	qi_aura_active = true
+	qi_style_index = posmod(style_idx, QiAuraVFX.STYLES.size())
+	if qi_aura_vfx != null:
+		qi_aura_vfx.set_deterministic_pose(qi_style_index, guard_mode, phase_val, burst_prog)
+	qi_state_changed.emit(true, target_state == State.CHANNELING, qi_style_index)
 	_refresh_prompt()
 
 
@@ -789,6 +921,10 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 			albedo_tex = _tex_run
 			normal_tex = _norm_run
 			cell_w = float(_tex_run.get_width()) / 4.0 if _tex_run != null else CELL_W_RUN
+		"channel":
+			albedo_tex = _tex_channel
+			normal_tex = _norm_channel
+			cell_w = float(_tex_channel.get_width()) / 4.0 if _tex_channel != null else CELL_W_CHANNEL
 		"combat":
 			albedo_tex = _tex_combat
 			normal_tex = _norm_combat

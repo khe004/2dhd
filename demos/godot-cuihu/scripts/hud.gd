@@ -6,9 +6,13 @@ signal lighting_toggled()
 signal dof_toggled()
 signal season_cycled()
 signal weather_cycled()
+signal qi_toggled()
+signal qi_style_cycled()
 
 var root_panel: Control
 var btn_presets: Array[Button] = []
+var btn_qi: Button
+var btn_qi_style: Button
 var btn_season: Button
 var btn_weather: Button
 var btn_light: Button
@@ -53,12 +57,12 @@ func _build_ui() -> void:
 	t_sub.add_theme_color_override("font_color", Color(0.78, 0.85, 0.82, 0.88))
 	tv.add_child(t_sub)
 
-	# Top-right Compact Two-Row Camera & Atmosphere Controls (never overlaps title card or teahouse roof)
+	# Top-right Compact Two-Row Camera, Qi Aura & Atmosphere Controls (never overlaps title card, plaque or teahouse roof)
 	var ctrl_stack := VBoxContainer.new()
 	ctrl_stack.name = "TopRightControls"
 	ctrl_stack.anchor_left = 1.0
 	ctrl_stack.anchor_right = 1.0
-	ctrl_stack.offset_left = -460
+	ctrl_stack.offset_left = -630
 	ctrl_stack.offset_right = -18
 	ctrl_stack.offset_top = 14
 	ctrl_stack.offset_bottom = 80
@@ -81,12 +85,20 @@ func _build_ui() -> void:
 		bar_cam.add_child(b)
 		btn_presets.append(b)
 
-	# Row 2: Orthogonal Season (C), Weather (T), Day/Dusk (L), DoF (F)
+	# Row 2: Qi Aura (K/V) + Orthogonal Season (C), Weather (T), Day/Dusk (L), DoF (F)
 	var bar_atmo := HBoxContainer.new()
 	bar_atmo.alignment = BoxContainer.ALIGNMENT_END
 	bar_atmo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_atmo.add_theme_constant_override("separation", 6)
 	ctrl_stack.add_child(bar_atmo)
+
+	btn_qi = _make_btn("K 运功")
+	btn_qi.pressed.connect(func(): qi_toggled.emit())
+	bar_atmo.add_child(btn_qi)
+
+	btn_qi_style = _make_btn("V 碧海青莲")
+	btn_qi_style.pressed.connect(func(): qi_style_cycled.emit())
+	bar_atmo.add_child(btn_qi_style)
 
 	btn_season = _make_btn("C 夏·翠荷")
 	btn_season.pressed.connect(func(): season_cycled.emit())
@@ -111,8 +123,8 @@ func _build_ui() -> void:
 	prompt_panel.anchor_right = 0.5
 	prompt_panel.anchor_top = 1.0
 	prompt_panel.anchor_bottom = 1.0
-	prompt_panel.offset_left = -138
-	prompt_panel.offset_right = 138
+	prompt_panel.offset_left = -172
+	prompt_panel.offset_right = 172
 	prompt_panel.offset_top = -90
 	prompt_panel.offset_bottom = -54
 	prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -135,14 +147,14 @@ func _build_ui() -> void:
 	prompt_label.add_theme_color_override("font_color", Color(0.98, 0.89, 0.58))
 	prompt_panel.add_child(prompt_label)
 
-	# Bottom-center Compact Controls Hint (includes C 四季 & T 天气)
+	# Bottom-center Compact Controls Hint (includes K 运功, V 功法, C 四季 & T 天气)
 	var hint_panel := PanelContainer.new()
 	hint_panel.anchor_left = 0.5
 	hint_panel.anchor_right = 0.5
 	hint_panel.anchor_top = 1.0
 	hint_panel.anchor_bottom = 1.0
-	hint_panel.offset_left = -540
-	hint_panel.offset_right = 540
+	hint_panel.offset_left = -605
+	hint_panel.offset_right = 605
 	hint_panel.offset_top = -42
 	hint_panel.offset_bottom = -14
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -151,7 +163,7 @@ func _build_ui() -> void:
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.text = "WASD 漫步  |  Shift 疾跑  |  E 饮茶  |  Q 拔/收剑  |  J/左键 剑招  |  右键 视角  |  1-4 机位  |  C 四季  |  T 天气  |  L 昼昏  |  F 景深  |  H 界面"
+	status_label.text = "WASD 漫步 | Shift 疾跑 | K 运功 | V 功法 | J/左键 剑招 | Q 拔/收剑 | E 饮茶 | 右键 视角 | 1-4 机位 | C 四季 | T 天气 | L 昼昏 | F 景深 | H 界面"
 	status_label.add_theme_font_size_override("font_size", 11)
 	status_label.add_theme_color_override("font_color", Color(0.89, 0.91, 0.86))
 	hint_panel.add_child(status_label)
@@ -196,6 +208,25 @@ func update_lighting_label(is_dusk: bool) -> void:
 func update_dof_label(enabled: bool) -> void:
 	if btn_dof != null:
 		btn_dof.text = "F 景深:开" if enabled else "F 景深:关"
+
+
+func update_qi_state(active: bool, channeling: bool, style_label: String, accent_col: Color) -> void:
+	if btn_qi != null:
+		if channeling:
+			btn_qi.text = "K 运功中"
+			btn_qi.add_theme_color_override("font_color", accent_col.lerp(Color.WHITE, 0.25))
+		elif active:
+			btn_qi.text = "K 护体中"
+			btn_qi.add_theme_color_override("font_color", accent_col.lerp(Color.WHITE, 0.30))
+		else:
+			btn_qi.text = "K 运功"
+			btn_qi.add_theme_color_override("font_color", Color(0.88, 0.90, 0.88))
+	if btn_qi_style != null:
+		btn_qi_style.text = style_label
+		if active:
+			btn_qi_style.add_theme_color_override("font_color", accent_col.lerp(Color.WHITE, 0.22))
+		else:
+			btn_qi_style.add_theme_color_override("font_color", Color(0.86, 0.90, 0.88))
 
 
 func set_hud_visible(vis: bool) -> void:

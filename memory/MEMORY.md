@@ -6,7 +6,7 @@
 - [dual-engine-hd2d-architecture](dual-engine-hd2d-architecture.md) (decision, 2026-12-17): Godot 4.7 locked as primary engine post-v3 (Three.js frozen at v3 baseline); unified pixel-art PBR, shadow, and inherit-workspace rules
 - [godot-hd2d-atmosphere-wind-season](godot-hd2d-atmosphere-wind-season.md) (decision, 2026-12-19): Godot 4.7 v6 runtime wind/season/weather shader pipeline (coupled bamboo/willow sway, indoor snow/rain exclusion box, Layer 2 particles, 36-check verify)
 - [godot-hd2d-collision-and-water](godot-hd2d-collision-and-water.md) (decision, 2026-12-17): Godot 4.7 layered 3D collision contract (CharacterBody3D + 34-check verify) and Layer 1/2 Planar Reflection + Reverse-Z water pipeline
-- [hd2d-character-sprite-normal-pipeline](hd2d-character-sprite-normal-pipeline.md) (decision, 2026-12-19): Route C/1 AI reference-locked multi-action pixel sprites (80x96 forward-lean run, 128x96 combat, 64x96 sit; head-locked scale, natural cadence) + OpenGL tangent normals for Godot 4.7
+- [hd2d-character-sprite-normal-pipeline](hd2d-character-sprite-normal-pipeline.md) (decision, 2026-12-19): Route C/1 AI reference-locked multi-action pixel sprites (walk/run/combat/sit/channel; head-locked scale, natural cadence) + OpenGL tangent normals & Layer 1 Qi aura VFX
 
 ## project
 - [local-toolchain-godot47](local-toolchain-godot47.md) (project, 2026-12-16): Local macOS Apple Silicon toolchain: Godot 4.7.2 Forward+/Metal capture rules and headless Web verification

@@ -19,11 +19,17 @@ var water_mist_mats: Array[ShaderMaterial] = []
 var water_system: WaterSystem
 var atmosphere_system: AtmosphereSystem
 var sword_vfx: SwordVFX
+var qi_aura_vfx: QiAuraVFX
 
 var elapsed: float = 0.0
 var is_dusk: bool = false
 var dof_enabled: bool = true
 var active_preset: int = 0
+
+# Subtle damped camera screen-shake on Qi activation burst (0.25s)
+var _shake_timer: float = 0.0
+var _shake_duration: float = 0.25
+var _shake_amp: float = 0.055
 
 # Camera presets: [position, target, fov, dof_far_dist, dof_near_dist]
 var presets := [
@@ -50,6 +56,7 @@ var capture_frames_waited: int = 0
 var verify_collision_mode: bool = false
 var verify_actions_mode: bool = false
 var verify_atmosphere_mode: bool = false
+var verify_qi_aura_mode: bool = false
 
 
 func _ready() -> void:
@@ -86,6 +93,13 @@ func _ready() -> void:
 	add_child(sword_vfx)
 	player.sword_vfx = sword_vfx
 
+	# Initialize 5-layer 《逸剑风云决》-grade Dynamic 3D Qi Aura VFX attached to Player (strictly Layer 1!)
+	qi_aura_vfx = QiAuraVFX.new()
+	qi_aura_vfx.name = "QiAuraVFX"
+	player.add_child(qi_aura_vfx)
+	qi_aura_vfx.setup(player.sprite_mat)
+	player.qi_aura_vfx = qi_aura_vfx
+
 	# Initialize unified v6 Wind x Four Seasons x Four Weathers Atmosphere Controller
 	atmosphere_system = AtmosphereSystem.new()
 	atmosphere_system.name = "AtmosphereSystem"
@@ -113,6 +127,7 @@ func _ready() -> void:
 		"lantern_mats": lantern_mats,
 		"plaque_mats": plaque_mats,
 		"sword_vfx": sword_vfx,
+		"qi_aura_vfx": qi_aura_vfx,
 		"lotus_root": env_info["lotus_root"],
 		"lotus_pads_group": env_info["lotus_pads_group"],
 		"lotus_flowers_group": env_info["lotus_flowers_group"],
@@ -137,16 +152,21 @@ func _ready() -> void:
 	_apply_dof(true)
 	_sync_atmosphere_hud()
 
-	# Wire HUD signals
+	# Wire HUD & Qi Aura signals
 	hud.preset_selected.connect(_on_preset_selected)
 	hud.lighting_toggled.connect(_on_lighting_toggled)
 	hud.dof_toggled.connect(_on_dof_toggled)
 	hud.season_cycled.connect(_on_season_cycled)
 	hud.weather_cycled.connect(_on_weather_cycled)
+	hud.qi_toggled.connect(_on_qi_toggled)
+	hud.qi_style_cycled.connect(_on_qi_style_cycled)
 	atmosphere_system.state_changed.connect(_on_atmosphere_state_changed)
 	player.prompt_changed.connect(hud.set_interact_prompt)
+	player.qi_burst_triggered.connect(_on_qi_burst_triggered)
+	player.qi_state_changed.connect(_on_qi_state_changed)
+	_sync_qi_hud()
 
-	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --capture=..., etc.)
+	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --capture=..., etc.)
 	_parse_cli_capture()
 	if verify_collision_mode:
 		call_deferred("_run_verify_collision")
@@ -154,6 +174,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_actions")
 	elif verify_atmosphere_mode:
 		call_deferred("_run_verify_atmosphere")
+	elif verify_qi_aura_mode:
+		call_deferred("_run_verify_qi_aura")
 
 
 func _parse_cli_capture() -> void:
@@ -165,6 +187,20 @@ func _parse_cli_capture() -> void:
 			verify_actions_mode = true
 		elif a == "--verify-atmosphere":
 			verify_atmosphere_mode = true
+		elif a == "--verify-qi-aura":
+			verify_qi_aura_mode = true
+		elif a.begins_with("--capture-qi-snow-cyan="):
+			capture_mode = "qi_snow_cyan"
+			capture_out_path = a.substr("--capture-qi-snow-cyan=".length())
+		elif a.begins_with("--capture-qi-snow-purple="):
+			capture_mode = "qi_snow_purple"
+			capture_out_path = a.substr("--capture-qi-snow-purple=".length())
+		elif a.begins_with("--capture-qi-pier-dusk="):
+			capture_mode = "qi_pier_dusk"
+			capture_out_path = a.substr("--capture-qi-pier-dusk=".length())
+		elif a.begins_with("--capture-qi-slash-purple="):
+			capture_mode = "qi_slash_purple"
+			capture_out_path = a.substr("--capture-qi-slash-purple=".length())
 		elif a.begins_with("--capture-spring-breeze="):
 			capture_mode = "spring_breeze"
 			capture_out_path = a.substr("--capture-spring-breeze=".length())
@@ -404,12 +440,96 @@ func _parse_cli_capture() -> void:
 		is_dusk = false
 		_sync_atmosphere_hud()
 		_apply_camera_immediate()
+	elif capture_mode == "qi_snow_cyan":
+		# Moonlit snowy left bank beside stone arch bridge & frozen waterfall + 碧海青莲 ice-cyan channeling (100% unobstructed snow, homage to ref left!)
+		_on_preset_selected(2)
+		atmosphere_system.set_deterministic_state(AtmosphereSystem.Season.WINTER, AtmosphereSystem.Weather.PRECIP, true, 1.35, 0.0)
+		atmosphere_system.trigger_qi_gust(0.85)
+		is_dusk = true
+		var qpos := Vector3(-7.75, 0.67, 1.98)
+		player.set_qi_capture_pose("channel", qpos, 0, 1, PlayerController.State.CHANNELING, QiAuraVFX.QiStyle.CYAN_LOTUS, false, 1.35, 0.44)
+		player.set_physics_process(false)
+		hud.set_interact_prompt(false)
+		_sync_atmosphere_hud()
+		_sync_qi_hud()
+		cam_cur_pos = Vector3(-8.65, 3.48, 8.65)
+		cam_cur_target = Vector3(-6.90, 1.22, 1.80)
+		cam_cur_fov = 26.8
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 1.6
+			attrs.dof_blur_far_distance = 18.0
+			attrs.dof_blur_amount = 0.08
+	elif capture_mode == "qi_snow_purple":
+		# Moonlit snowy left bank beside stone arch bridge & frozen waterfall + 紫霄玄功 neon-violet channeling (100% unobstructed snow, homage to ref right!)
+		_on_preset_selected(2)
+		atmosphere_system.set_deterministic_state(AtmosphereSystem.Season.WINTER, AtmosphereSystem.Weather.PRECIP, true, 1.75, 0.0)
+		atmosphere_system.trigger_qi_gust(0.85)
+		is_dusk = true
+		var qpos := Vector3(-7.75, 0.67, 1.98)
+		player.set_qi_capture_pose("channel", qpos, 0, 2, PlayerController.State.CHANNELING, QiAuraVFX.QiStyle.VIOLET_THUNDER, false, 2.15, 0.48)
+		player.set_physics_process(false)
+		hud.set_interact_prompt(false)
+		_sync_atmosphere_hud()
+		_sync_qi_hud()
+		cam_cur_pos = Vector3(-8.65, 3.48, 8.65)
+		cam_cur_target = Vector3(-6.90, 1.22, 1.80)
+		cam_cur_fov = 26.8
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 1.6
+			attrs.dof_blur_far_distance = 18.0
+			attrs.dof_blur_amount = 0.08
+	elif capture_mode == "qi_pier_dusk":
+		# Summer dusk wooden pier + 纯阳金罡 golden channeling + full blazing golden aura & lake reflection clearly above bottom bar!
+		_on_preset_selected(3)
+		atmosphere_system.set_deterministic_state(AtmosphereSystem.Season.SUMMER, AtmosphereSystem.Weather.CLEAR, true, 1.45, 0.0)
+		atmosphere_system.trigger_qi_gust(0.70)
+		is_dusk = true
+		var qpos := Vector3(5.32, 0.72, 4.42)
+		player.set_qi_capture_pose("channel", qpos, 0, 1, PlayerController.State.CHANNELING, QiAuraVFX.QiStyle.SOLAR_YANG, false, 1.65, 0.56)
+		player.set_physics_process(false)
+		hud.set_interact_prompt(false)
+		_sync_atmosphere_hud()
+		_sync_qi_hud()
+		cam_cur_pos = Vector3(3.85, 2.68, 11.55)
+		cam_cur_target = Vector3(5.32, 0.48, 4.15)
+		cam_cur_fov = 28.5
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 1.8
+			attrs.dof_blur_far_distance = 18.5
+			attrs.dof_blur_amount = 0.06
+	elif capture_mode == "qi_slash_purple":
+		# Summer dusk wooden pier + 紫霄玄功 guard aura (~72%) + purple 1.18x 翠湖一剑 + lake reflection!
+		_on_preset_selected(3)
+		atmosphere_system.set_deterministic_state(AtmosphereSystem.Season.SUMMER, AtmosphereSystem.Weather.CLEAR, true, 1.80, 0.0)
+		is_dusk = true
+		var slash_pos := Vector3(5.32, 0.72, 4.62)
+		player.set_qi_capture_pose("combat", slash_pos, 2, 2, PlayerController.State.SKILL_SLASH, QiAuraVFX.QiStyle.VIOLET_THUNDER, true, 1.90, 1.0)
+		player.set_physics_process(false)
+		sword_vfx.freeze_at_peak(slash_pos, 2, 0.28, 0, qi_aura_vfx.get_sword_qi_override())
+		hud.set_interact_prompt(false)
+		_sync_atmosphere_hud()
+		_sync_qi_hud()
+		cam_cur_pos = Vector3(4.25, 2.25, 11.20)
+		cam_cur_target = Vector3(6.15, 0.65, 4.45)
+		cam_cur_fov = 28.5
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 2.0
+			attrs.dof_blur_far_distance = 18.0
+			attrs.dof_blur_amount = 0.06
 
 
 func _process(delta: float) -> void:
 	elapsed += delta
 
-	# Smooth camera transition
+	# Smooth camera transition + subtle 0.25s damped Qi burst shake
 	var p: Dictionary = presets[active_preset]
 	if capture_mode == "":
 		var target_pos: Vector3 = p["pos"] + Vector3(cam_orbit_offset.x, cam_orbit_offset.y, 0.0)
@@ -417,7 +537,13 @@ func _process(delta: float) -> void:
 		cam_cur_pos = cam_cur_pos.lerp(target_pos, clampf(delta * 5.0, 0.0, 1.0))
 		cam_cur_target = cam_cur_target.lerp(target_look, clampf(delta * 5.0, 0.0, 1.0))
 		cam_cur_fov = lerpf(cam_cur_fov, p["fov"], clampf(delta * 5.0, 0.0, 1.0))
-		_apply_camera_immediate()
+		var shake_off := Vector3.ZERO
+		if _shake_timer > 0.0:
+			_shake_timer = maxf(0.0, _shake_timer - delta)
+			var decay := _shake_timer / maxf(_shake_duration, 0.001)
+			var freq := elapsed * 58.0
+			shake_off = Vector3(sin(freq) * 0.75, cos(freq * 1.37) * 0.65, 0.0) * (_shake_amp * decay * decay)
+		_apply_camera_immediate(shake_off)
 	elif water_system != null:
 		water_system.sync_camera(camera)
 
@@ -425,10 +551,10 @@ func _process(delta: float) -> void:
 	if capture_mode != "":
 		capture_frames_waited += 1
 		var target_frame := 16
-		if capture_mode == "action_sit":
+		if capture_mode in ["action_sit", "qi_snow_cyan", "qi_snow_purple"]:
 			target_frame = 52
-		elif capture_mode in ["spring_breeze", "summer_rain_dusk", "autumn_maple", "winter_snow_dusk", "storm_wind"]:
-			target_frame = 28
+		elif capture_mode in ["spring_breeze", "summer_rain_dusk", "autumn_maple", "winter_snow_dusk", "storm_wind", "qi_pier_dusk", "qi_slash_purple"]:
+			target_frame = 32
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
 			get_tree().quit(0)
@@ -495,6 +621,38 @@ func _on_weather_cycled() -> void:
 		atmosphere_system.cycle_weather()
 
 
+func _on_qi_toggled() -> void:
+	if player != null:
+		player.action_toggle_qi()
+
+
+func _on_qi_style_cycled() -> void:
+	if player != null:
+		player.action_cycle_qi_style()
+
+
+func _on_qi_burst_triggered(_world_pos: Vector3, _style_idx: int) -> void:
+	_shake_duration = 0.25
+	_shake_timer = 0.25
+	if atmosphere_system != null:
+		atmosphere_system.trigger_qi_gust(1.25)
+
+
+func _on_qi_state_changed(_active: bool, _channeling: bool, _style_idx: int) -> void:
+	_sync_qi_hud()
+
+
+func _sync_qi_hud() -> void:
+	if hud == null or player == null or qi_aura_vfx == null:
+		return
+	hud.update_qi_state(
+		player.qi_aura_active,
+		player.state == PlayerController.State.CHANNELING,
+		qi_aura_vfx.get_style_hud_label(),
+		qi_aura_vfx.get_style_accent_color()
+	)
+
+
 func _on_atmosphere_state_changed(_season: int, _weather: int, dusk_state: bool) -> void:
 	is_dusk = dusk_state
 	_sync_atmosphere_hud()
@@ -512,10 +670,10 @@ func _on_dof_toggled() -> void:
 	_apply_dof(not dof_enabled)
 
 
-func _apply_camera_immediate() -> void:
-	camera.position = cam_cur_pos
+func _apply_camera_immediate(shake_off: Vector3 = Vector3.ZERO) -> void:
+	camera.position = cam_cur_pos + shake_off
 	camera.fov = cam_cur_fov
-	camera.look_at(cam_cur_target, Vector3.UP)
+	camera.look_at(cam_cur_target + shake_off * 0.35, Vector3.UP)
 	if water_system != null:
 		water_system.sync_camera(camera)
 
@@ -1060,5 +1218,158 @@ func _run_verify_atmosphere() -> void:
 		for f in failures:
 			push_error("[ATMO_VERIFY_FAIL] " + f)
 		print("[ATMO_VERIFY_FAIL] %d failures, %d passed" % [failures.size(), int(stats["passed"])])
+		await get_tree().process_frame
+		get_tree().quit(1)
+
+
+func _run_verify_qi_aura() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	var failures: Array[String] = []
+	var stats := {"passed": 0}
+	var check := func(cond: bool, label: String, detail: String = "") -> void:
+		if cond:
+			stats["passed"] = int(stats["passed"]) + 1
+			print("[QI_OK] %s %s" % [label, detail])
+		else:
+			var msg := "%s FAILED %s" % [label, detail]
+			print("[QI_FAIL] " + msg)
+			failures.append(msg)
+
+	# 1. Verify QiAuraVFX & channel textures loaded losslessly (320x384 -> 80x96 cells)
+	check.call(qi_aura_vfx != null, "qi_aura_vfx_exists")
+	check.call(player._tex_channel != null and player._tex_channel.get_width() == 320 and player._tex_channel.get_height() == 384, "channel_sheet_320x384", "%dx%d" % [player._tex_channel.get_width() if player._tex_channel else 0, player._tex_channel.get_height() if player._tex_channel else 0])
+	check.call(player._norm_channel != null and player._norm_channel.get_width() == 320 and player._norm_channel.get_height() == 384, "channel_normal_320x384", "%dx%d" % [player._norm_channel.get_width() if player._norm_channel else 0, player._norm_channel.get_height() if player._norm_channel else 0])
+
+	# 2. Verify all 5 layers exist and strictly reside on Visual Layer 1 (planar reflection!)
+	var vnodes := qi_aura_vfx.get_all_visual_nodes()
+	var all_layer1 := vnodes.size() == 7
+	for vn in vnodes:
+		if vn.layers != WaterSystem.LAYER_ABOVE_WATER:
+			all_layer1 = false
+	check.call(all_layer1, "all_5_qi_layers_strictly_layer1_reflection", "nodes=%d" % vnodes.size())
+	var vq := qi_aura_vfx.ground_vortex_mesh.mesh as QuadMesh
+	check.call(vq != null and vq.size.is_equal_approx(Vector2(2.55, 2.55)) and absf(qi_aura_vfx.ground_vortex_mesh.position.y - 0.032) < 0.002, "ground_vortex_quad_255_y032", "size=%s y=%.3f" % [str(vq.size if vq else Vector2.ZERO), qi_aura_vfx.ground_vortex_mesh.position.y])
+	var back_off := float(qi_aura_vfx.back_plume_mat.get_shader_parameter("billboard_depth_offset"))
+	var front_off := float(qi_aura_vfx.front_wisp_mat.get_shader_parameter("billboard_depth_offset"))
+	var front_flag := float(qi_aura_vfx.front_wisp_mat.get_shader_parameter("is_front_wisp"))
+	check.call(back_off < -0.05 and front_off > 0.05 and front_flag > 0.5, "plume_front_back_depth_split", "back=%.2f front=%.2f" % [back_off, front_off])
+	check.call(qi_aura_vfx.helix_mesh.mesh is ArrayMesh and (qi_aura_vfx.helix_mesh.mesh as ArrayMesh).get_surface_count() >= 1, "helix_procedural_arraymesh_built")
+
+	# 3. Activate channeling with K: check state, 80x96 quad, foot lock, burst shockwave, screen shake & wind gust!
+	player.set_pose(Vector3(1.12, 0.72, 1.32), 0, 0)
+	await get_tree().physics_frame
+	var base_mesh_y := player.sprite_mesh.position.y
+	var wind_before := atmosphere_system.cur_effective_wind
+
+	var k_on := player.action_toggle_qi()
+	check.call(k_on and player.get_state_name() == "CHANNELING" and player.qi_aura_active, "k_enters_channeling_state", "state=%s active=%s" % [player.get_state_name(), str(player.qi_aura_active)])
+	check.call(player.active_sheet == "channel" and player.get_quad_size().is_equal_approx(Vector2(1.40, 1.68)), "channel_quad_80x96", "sheet=%s quad=%s" % [player.active_sheet, str(player.get_quad_size())])
+	check.call(absf(player.sprite_mesh.position.y - base_mesh_y) < 0.0005, "channel_foot_lock_zero_jump", "y=%.4f base=%.4f" % [player.sprite_mesh.position.y, base_mesh_y])
+	check.call(_shake_timer > 0.15, "qi_burst_triggers_screen_shake", "shake=%.3f" % _shake_timer)
+	check.call(atmosphere_system.qi_gust_impulse >= 1.0 and atmosphere_system.cur_effective_wind > wind_before + 0.6, "qi_burst_injects_wind_gust", "impulse=%.2f wind %.2f->%.2f" % [atmosphere_system.qi_gust_impulse, wind_before, atmosphere_system.cur_effective_wind])
+	check.call(qi_aura_vfx.burst_progress < 0.20, "burst_shockwave_started", "bp=%.3f" % qi_aura_vfx.burst_progress)
+	check.call(hud.btn_qi.text == "K 运功中", "hud_btn_qi_channeling_label", hud.btn_qi.text)
+
+	# 4. Run 24 frames (~0.40s): verify channel animation advances, helix rotates, aura reaches full ~1.0, rim glow & light active
+	var hrot0 := qi_aura_vfx.helix_root.rotation.y
+	var qph0 := qi_aura_vfx.qi_phase
+	var seen_frames := {}
+	for _i in range(28):
+		seen_frames[player.anim_frame] = true
+		await get_tree().physics_frame
+		await get_tree().process_frame
+
+	check.call(seen_frames.size() >= 3, "channel_anim_cycles_frames", "frames=%s" % str(seen_frames.keys()))
+	check.call(qi_aura_vfx.qi_phase > qph0 + 0.15 and qi_aura_vfx.helix_root.rotation.y > hrot0 + 0.25, "qi_phase_and_helix_rotating", "dph=%.2f drot=%.2f" % [qi_aura_vfx.qi_phase - qph0, qi_aura_vfx.helix_root.rotation.y - hrot0])
+	check.call(qi_aura_vfx.aura_strength >= 0.94, "full_channel_strength_reached", "str=%.3f" % qi_aura_vfx.aura_strength)
+	var rim_s := float(player.sprite_mat.get_shader_parameter("qi_glow_strength"))
+	check.call(rim_s >= 0.85, "sprite_1px_rim_glow_active", "rim=%.3f" % rim_s)
+	check.call(qi_aura_vfx.qi_light.visible and qi_aura_vfx.qi_light.light_energy >= 0.45 and qi_aura_vfx.qi_light.light_energy <= 1.65 and qi_aura_vfx.qi_light.position.y <= 0.45, "dynamic_qi_omnilight_low_and_controlled", "energy=%.2f y=%.2f" % [qi_aura_vfx.qi_light.light_energy, qi_aura_vfx.qi_light.position.y])
+	check.call(qi_aura_vfx.rising_sparks.emitting, "rising_qi_sparks_emitting")
+	check.call(qi_aura_vfx.burst_progress > 0.45, "burst_shockwave_expanding", "bp=%.3f" % qi_aura_vfx.burst_progress)
+
+	# 5. Cycle 3 classic styles with V: 碧海青莲 -> 紫霄玄功 -> 纯阳金罡 -> 碧海青莲
+	var st1 := player.action_cycle_qi_style()
+	check.call(st1 == QiAuraVFX.QiStyle.VIOLET_THUNDER and hud.btn_qi_style.text == "V 紫霄玄功", "v_cycles_to_violet_thunder", hud.btn_qi_style.text)
+	for _i in range(20):
+		await get_tree().physics_frame
+	await get_tree().process_frame
+	var rim_col_v: Color = player.sprite_mat.get_shader_parameter("qi_glow_color")
+	check.call(rim_col_v.r > 0.70 and rim_col_v.b > 0.80 and rim_col_v.g < 0.55, "violet_smooth_color_blend_applied", str(rim_col_v))
+
+	var st2 := player.action_cycle_qi_style()
+	check.call(st2 == QiAuraVFX.QiStyle.SOLAR_YANG and hud.btn_qi_style.text == "V 纯阳金罡", "v_cycles_to_solar_yang", hud.btn_qi_style.text)
+	var st3 := player.action_cycle_qi_style()
+	check.call(st3 == QiAuraVFX.QiStyle.CYAN_LOTUS and hud.btn_qi_style.text == "V 碧海青莲", "v_wraps_back_to_cyan_lotus", hud.btn_qi_style.text)
+
+	# Switch back to Violet Thunder for guard-aura walk & purple 1.18x sword slash check!
+	player.action_cycle_qi_style()
+
+	# 6. Move while channeling -> smoothly enters WALK/RUN with refined ~72% guard aura!
+	player.use_forced_input = true
+	player.forced_input = Vector2(1.0, 0.0)
+	player.forced_sprint = false
+	for _i in range(22):
+		await get_tree().physics_frame
+		await get_tree().process_frame
+	player.forced_input = Vector2.ZERO
+	player.use_forced_input = false
+	check.call(player.get_state_name() == "WALK" and player.qi_aura_active and qi_aura_vfx.is_guard_mode, "move_keeps_guard_qi_aura", "state=%s guard=%s" % [player.get_state_name(), str(qi_aura_vfx.is_guard_mode)])
+	check.call(qi_aura_vfx.aura_strength >= 0.68 and qi_aura_vfx.aura_strength <= 0.78, "guard_aura_settles_around_72pct", "str=%.3f" % qi_aura_vfx.aura_strength)
+	check.call(hud.btn_qi.text == "K 护体中", "hud_btn_qi_guard_label", hud.btn_qi.text)
+
+	# 7. Slash under Violet Thunder guard aura -> SwordVFX inherits purple palette + 1.18x radiance boost!
+	player.action_slash()
+	for _i in range(18):
+		await get_tree().physics_frame
+		await get_tree().process_frame
+	var sp := sword_vfx.get_last_slash_palette()
+	var smult := sword_vfx.get_last_slash_intensity_mult()
+	var smid: Color = sp.get("mid_color", Color.BLACK)
+	check.call(bool(sp.get("qi_enhanced", false)) and str(sp.get("style_id", "")) == "violet_thunder", "slash_inherits_violet_qi_style", str(sp))
+	check.call(absf(smult - 1.18) < 0.005 and smid.r > 0.65 and smid.b > 0.85, "slash_boosted_118x_and_purple_tint", "mult=%.2f mid=%s" % [smult, str(smid)])
+	for _i in range(26):
+		await get_tree().physics_frame
+
+	# 8. Second K press smoothly fades out over ~0.35s & exits aura cleanly
+	var k_off := player.action_toggle_qi()
+	check.call(k_off and not player.qi_aura_active, "second_k_starts_smooth_fadeout", "active=%s" % str(player.qi_aura_active))
+	for _i in range(6):
+		await get_tree().physics_frame
+	var mid_str := qi_aura_vfx.aura_strength
+	check.call(mid_str > 0.15 and mid_str < 0.72, "fadeout_is_smooth_not_instant", "at_0.10s_str=%.3f" % mid_str)
+	for _i in range(28):
+		await get_tree().physics_frame
+	await get_tree().process_frame
+	var rim_after := float(player.sprite_mat.get_shader_parameter("qi_glow_strength"))
+	check.call(qi_aura_vfx.aura_strength <= 0.01 and rim_after <= 0.01 and not qi_aura_vfx.ground_vortex_mesh.visible, "fadeout_completes_cleanly", "str=%.3f rim=%.3f" % [qi_aura_vfx.aura_strength, rim_after])
+
+	# 9. Sitting down (E) while Qi aura active smoothly dissolves aura over ~0.35s
+	player.set_pose(Vector3(2.96, 1.40, -1.35), 2, 0)
+	await get_tree().physics_frame
+	player.action_toggle_qi()
+	for _i in range(18):
+		await get_tree().physics_frame
+	var sit_ok := player.action_interact()
+	check.call(sit_ok and player.get_state_name() == "SIT" and not player.qi_aura_active, "sit_dissolves_qi_aura", "state=%s active=%s" % [player.get_state_name(), str(player.qi_aura_active)])
+	for _i in range(32):
+		await get_tree().physics_frame
+	await get_tree().process_frame
+	check.call(qi_aura_vfx.aura_strength <= 0.01 and not qi_aura_vfx.qi_light.visible, "sit_qi_fadeout_complete", "str=%.3f" % qi_aura_vfx.aura_strength)
+
+	# 10. HUD K & V buttons MOUSE_FILTER_STOP & bottom hint text check
+	check.call(hud.btn_qi != null and hud.btn_qi.mouse_filter == Control.MOUSE_FILTER_STOP and hud.btn_qi_style != null and hud.btn_qi_style.mouse_filter == Control.MOUSE_FILTER_STOP, "hud_kv_buttons_mouse_filter_stop")
+	check.call(hud.status_label.text.contains("K 运功") and hud.status_label.text.contains("V 功法"), "hud_bottom_hint_includes_kv")
+
+	if failures.is_empty():
+		print("[QI_VERIFY_PASS] All %d Qi Aura checks passed!" % int(stats["passed"]))
+		await get_tree().process_frame
+		get_tree().quit(0)
+	else:
+		for f in failures:
+			push_error("[QI_VERIFY_FAIL] " + f)
+		print("[QI_VERIFY_FAIL] %d failures, %d passed" % [failures.size(), int(stats["passed"])])
 		await get_tree().process_frame
 		get_tree().quit(1)

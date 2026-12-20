@@ -12,6 +12,8 @@ var _active_slashes: Array[Dictionary] = []
 var _is_dusk: bool = false
 var _last_primary_arc_layers: int = 0
 var _total_triggered: int = 0
+var _last_slash_palette: Dictionary = {}
+var _last_slash_intensity_mult: float = 1.0
 
 
 func _ready() -> void:
@@ -34,6 +36,14 @@ func get_primary_arc_layers() -> int:
 	return _last_primary_arc_layers
 
 
+func get_last_slash_palette() -> Dictionary:
+	return _last_slash_palette
+
+
+func get_last_slash_intensity_mult() -> float:
+	return _last_slash_intensity_mult
+
+
 func clear_all() -> void:
 	for s: Dictionary in _active_slashes:
 		var root := s["root"] as Node3D
@@ -42,13 +52,13 @@ func clear_all() -> void:
 	_active_slashes.clear()
 
 
-func trigger_slash(origin_world: Vector3, facing_row: int, combo_idx: int = 0) -> void:
-	_spawn_slash(origin_world, facing_row, combo_idx, false, 0.0)
+func trigger_slash(origin_world: Vector3, facing_row: int, combo_idx: int = 0, qi_override: Dictionary = {}) -> void:
+	_spawn_slash(origin_world, facing_row, combo_idx, false, 0.0, qi_override)
 
 
-func freeze_at_peak(origin_world: Vector3, facing_row: int, progress_val: float = 0.30, combo_idx: int = 0) -> void:
+func freeze_at_peak(origin_world: Vector3, facing_row: int, progress_val: float = 0.30, combo_idx: int = 0, qi_override: Dictionary = {}) -> void:
 	clear_all()
-	_spawn_slash(origin_world, facing_row, combo_idx, true, progress_val)
+	_spawn_slash(origin_world, facing_row, combo_idx, true, progress_val, qi_override)
 
 
 func _spawn_slash(
@@ -56,7 +66,8 @@ func _spawn_slash(
 	facing_row: int,
 	combo_idx: int,
 	frozen: bool,
-	frozen_progress: float
+	frozen_progress: float,
+	qi_override: Dictionary = {}
 ) -> void:
 	if _shader == null:
 		_shader = load(SLASH_SHADER_PATH) as Shader
@@ -100,8 +111,26 @@ func _spawn_slash(
 	root.global_position = origin_world + Vector3(0.0, 0.58, 0.0) + fwd * 0.08
 	root.rotation_degrees = Vector3(pitch_deg, yaw_deg, roll_deg)
 
+	# Resolve palette & Qi-boost multiplier (inherits active Qi Aura style + 1.18x radiance boost!)
+	var has_qi := not qi_override.is_empty()
+	var boost_mult := float(qi_override.get("intensity_mult", 1.18)) if has_qi else 1.0
+	var core_c: Color = qi_override.get("core_color", Color(0.95, 1.0, 1.0)) if has_qi else Color(0.95, 1.0, 1.0)
+	var mid_c: Color = qi_override.get("mid_color", Color(0.14, 0.88, 0.78)) if has_qi else Color(0.14, 0.88, 0.78)
+	var edge_c: Color = qi_override.get("edge_color", Color(0.06, 0.42, 0.96)) if has_qi else Color(0.06, 0.42, 0.96)
+	var light_c: Color = qi_override.get("light_color", Color(0.26, 0.94, 0.98)) if has_qi else Color(0.26, 0.94, 0.98)
+	var spark_c: Color = qi_override.get("spark_color", Color(0.18, 0.90, 0.92)) if has_qi else Color(0.18, 0.90, 0.92)
+	_last_slash_intensity_mult = boost_mult
+	_last_slash_palette = {
+		"qi_enhanced": has_qi,
+		"style_id": str(qi_override.get("style_id", "default")) if has_qi else "default",
+		"core_color": core_c,
+		"mid_color": mid_c,
+		"edge_color": edge_c,
+		"light_color": light_c,
+	}
+
 	# 1. Primary wide crescent wave (Layer 1 for real-time lake planar reflection)
-	var mat_main := _make_arc_material(sweep_dir, 1.85 if _is_dusk else 1.40)
+	var mat_main := _make_arc_material(sweep_dir, (1.85 if _is_dusk else 1.40) * boost_mult, core_c, mid_c, edge_c)
 	var arc_main := MeshInstance3D.new()
 	arc_main.name = "CrescentMain"
 	arc_main.mesh = _build_crescent_mesh(0.58, 1.96, 158.0, 0.12, 32)
@@ -112,7 +141,7 @@ func _spawn_slash(
 	_last_primary_arc_layers = arc_main.layers
 
 	# 2. Secondary gently offset inner razor echo (stays nearly co-planar, never edge-on across face!)
-	var mat_inner := _make_arc_material(sweep_dir, 2.05 if _is_dusk else 1.55)
+	var mat_inner := _make_arc_material(sweep_dir, (2.05 if _is_dusk else 1.55) * boost_mult, core_c, mid_c, edge_c)
 	mat_inner.set_shader_parameter("pixel_steps_u", 52.0)
 	mat_inner.set_shader_parameter("pixel_steps_v", 14.0)
 	var arc_inner := MeshInstance3D.new()
@@ -125,22 +154,22 @@ func _spawn_slash(
 	arc_inner.layers = WaterSystem.LAYER_ABOVE_WATER
 	root.add_child(arc_inner)
 
-	# 3. Flying cyan-white pixel spark particles along the slash arc (Layer 1)
-	var sparks := _build_spark_particles(fwd, is_backhand)
+	# 3. Flying pixel spark particles along the slash arc (Layer 1)
+	var sparks := _build_spark_particles(fwd, is_backhand, core_c, spark_c, edge_c, boost_mult)
 	sparks.layers = WaterSystem.LAYER_ABOVE_WATER
 	root.add_child(sparks)
 	sparks.emitting = true
 
-	# 4. Dynamic cyan-jade OmniLight3D placed out along the blade arc to cast crisp rim-light
+	# 4. Dynamic OmniLight3D placed out along the blade arc to cast crisp rim-light
 	# onto the swordsman's normal map and deck planks WITHOUT blowing out his robe/face
 	var light := OmniLight3D.new()
 	light.name = "SlashFlashLight"
-	light.light_color = Color(0.26, 0.94, 0.98)
-	light.omni_range = 5.8
+	light.light_color = light_c
+	light.omni_range = 5.8 * (1.08 if has_qi else 1.0)
 	light.omni_attenuation = 1.35
 	light.shadow_enabled = false
 	light.position = Vector3(0.0, 0.16, 1.82)
-	var peak_energy := 2.95 if _is_dusk else 1.85
+	var peak_energy := (2.95 if _is_dusk else 1.85) * boost_mult
 	light.light_energy = peak_energy
 	root.add_child(light)
 
@@ -159,15 +188,21 @@ func _spawn_slash(
 	_active_slashes.append(entry)
 
 
-func _make_arc_material(sweep_dir: float, intensity_val: float) -> ShaderMaterial:
+func _make_arc_material(
+	sweep_dir: float,
+	intensity_val: float,
+	core_c: Color = Color(0.95, 1.0, 1.0),
+	mid_c: Color = Color(0.14, 0.88, 0.78),
+	edge_c: Color = Color(0.06, 0.42, 0.96)
+) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = _shader
 	mat.set_shader_parameter("progress", 0.0)
 	mat.set_shader_parameter("intensity", intensity_val)
 	mat.set_shader_parameter("sweep_dir", sweep_dir)
-	mat.set_shader_parameter("core_color", Color(0.95, 1.0, 1.0))
-	mat.set_shader_parameter("mid_color", Color(0.14, 0.88, 0.78))
-	mat.set_shader_parameter("edge_color", Color(0.06, 0.42, 0.96))
+	mat.set_shader_parameter("core_color", core_c)
+	mat.set_shader_parameter("mid_color", mid_c)
+	mat.set_shader_parameter("edge_color", edge_c)
 	return mat
 
 
@@ -232,10 +267,17 @@ func _build_crescent_mesh(
 	return st.commit()
 
 
-func _build_spark_particles(_fwd: Vector3, is_backhand: bool) -> CPUParticles3D:
+func _build_spark_particles(
+	_fwd: Vector3,
+	is_backhand: bool,
+	core_c: Color = Color(0.95, 1.0, 1.0),
+	spark_c: Color = Color(0.18, 0.90, 0.92),
+	edge_c: Color = Color(0.06, 0.42, 0.96),
+	boost_mult: float = 1.0
+) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "SlashSparks"
-	p.amount = 22
+	p.amount = 26 if boost_mult > 1.05 else 22
 	p.lifetime = 0.34
 	p.one_shot = true
 	p.explosiveness = 0.92
@@ -247,10 +289,10 @@ func _build_spark_particles(_fwd: Vector3, is_backhand: bool) -> CPUParticles3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.albedo_color = Color(0.55, 0.98, 1.0)
+	mat.albedo_color = core_c.lerp(spark_c, 0.35)
 	mat.emission_enabled = true
-	mat.emission = Color(0.18, 0.90, 0.92)
-	mat.emission_energy_multiplier = 1.85 if _is_dusk else 1.45
+	mat.emission = spark_c
+	mat.emission_energy_multiplier = (1.85 if _is_dusk else 1.45) * boost_mult
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	quad.material = mat
@@ -269,9 +311,9 @@ func _build_spark_particles(_fwd: Vector3, is_backhand: bool) -> CPUParticles3D:
 	p.scale_amount_max = 1.45
 
 	var grad := Gradient.new()
-	grad.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
-	grad.add_point(0.35, Color(0.35, 0.96, 0.92, 0.95))
-	grad.set_color(1, Color(0.12, 0.55, 1.0, 0.0))
+	grad.set_color(0, Color(core_c.r, core_c.g, core_c.b, 1.0))
+	grad.add_point(0.35, Color(spark_c.r, spark_c.g, spark_c.b, 0.95))
+	grad.set_color(1, Color(edge_c.r, edge_c.g, edge_c.b, 0.0))
 	p.color_ramp = grad
 
 	return p

@@ -49,6 +49,7 @@ var boat_phase: float = 0.0
 var rain_time: float = 0.0
 var cur_gust: float = 0.5
 var cur_effective_wind: float = 1.0
+var qi_gust_impulse: float = 0.0
 var _elapsed: float = 0.0
 
 # Subtle distant horizon lightning (non-winter STORM only)
@@ -82,6 +83,7 @@ var lattice_mats: Array[StandardMaterial3D] = []
 var lantern_mats: Array[StandardMaterial3D] = []
 var plaque_mats: Array[StandardMaterial3D] = []
 var sword_vfx: SwordVFX
+var qi_aura_vfx: QiAuraVFX
 
 var lotus_root: Node3D
 var lotus_pads_group: Node3D
@@ -131,6 +133,7 @@ func setup(ctx: Dictionary) -> void:
 	lantern_mats = ctx.get("lantern_mats", [] as Array[StandardMaterial3D])
 	plaque_mats = ctx.get("plaque_mats", [] as Array[StandardMaterial3D])
 	sword_vfx = ctx.get("sword_vfx")
+	qi_aura_vfx = ctx.get("qi_aura_vfx")
 
 	lotus_root = ctx.get("lotus_root")
 	lotus_pads_group = ctx.get("lotus_pads_group")
@@ -150,6 +153,8 @@ func setup(ctx: Dictionary) -> void:
 
 func set_season(season: int, immediate: bool = false) -> void:
 	current_season = posmod(season, 4)
+	if qi_aura_vfx != null:
+		qi_aura_vfx.set_winter_mode(current_season == Season.WINTER)
 	if immediate:
 		apply_immediate()
 	else:
@@ -179,11 +184,21 @@ func set_dusk(dusk: bool, immediate: bool = false) -> void:
 	is_dusk = dusk
 	if sword_vfx != null:
 		sword_vfx.set_dusk_mode(dusk)
+	if qi_aura_vfx != null:
+		qi_aura_vfx.set_dusk_mode(dusk)
 	if immediate:
 		apply_immediate()
 	else:
 		_sync_particle_emitters()
 	state_changed.emit(current_season, current_weather, is_dusk)
+
+
+func trigger_qi_gust(impulse: float = 1.25) -> void:
+	qi_gust_impulse = maxf(qi_gust_impulse, clampf(impulse, 0.0, 2.2))
+	_update_gust_and_wind(0.0)
+	_apply_vegetation_and_world_shaders()
+	_apply_foliage_shaders()
+	_apply_lanterns_and_boat()
 
 
 func set_deterministic_state(
@@ -204,6 +219,9 @@ func set_deterministic_state(
 	_lightning_flash = clampf(fixed_lightning, 0.0, 1.0)
 	if sword_vfx != null:
 		sword_vfx.set_dusk_mode(dusk)
+	if qi_aura_vfx != null:
+		qi_aura_vfx.set_dusk_mode(dusk)
+		qi_aura_vfx.set_winter_mode(current_season == Season.WINTER)
 	apply_immediate()
 	prewarm_active_particles()
 	state_changed.emit(current_season, current_weather, is_dusk)
@@ -356,7 +374,9 @@ func _update_gust_and_wind(delta: float) -> void:
 	if _deterministic_capture and current_weather == Weather.STORM:
 		# Highlight expressive storm bend for deterministic storm stills
 		cur_gust = maxf(cur_gust, 0.84)
-	cur_effective_wind = _weather_wind_mult * (0.82 + 0.36 * cur_gust)
+	if not _deterministic_capture and qi_gust_impulse > 0.0:
+		qi_gust_impulse = maxf(0.0, qi_gust_impulse - delta * 1.15)
+	cur_effective_wind = _weather_wind_mult * (0.82 + 0.36 * cur_gust) + qi_gust_impulse
 
 
 func _update_lightning(delta: float) -> void:

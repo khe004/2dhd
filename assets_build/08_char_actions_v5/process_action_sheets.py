@@ -6,6 +6,7 @@ for the white-robed swordsman multi-action pack:
   - swordsman_run_sheet.png     / swordsman_run_normal.png     (4x4, 64x96 or 80x96)
   - swordsman_combat_sheet.png  / swordsman_combat_normal.png  (4x4, 128x96 = 512x384)
   - swordsman_sit_sheet.png     / swordsman_sit_normal.png     (4x3, 64x96  = 256x288)
+  - swordsman_channel_sheet.png / swordsman_channel_normal.png (4x4, 80x96  = 320x384)
 
 Strict invariants:
   - Exact 4-border flood-fill magenta removal + interior pure-magenta loop removal
@@ -107,6 +108,22 @@ ACTION_SPECS = {
         "is_combat": False,
         "ref_row_col": (2, 0),  # front row is row 2 in sit sheet
         "target_standing_h": None,  # calibrated strictly by Walk head height & head width!
+    },
+    "channel": {
+        "raw": RAW_DIR / "swordsman_channel_raw.jpg",
+        "sheet_name": "swordsman_channel_sheet.png",
+        "normal_name": "swordsman_channel_normal.png",
+        "rows": 4,
+        "cols": 4,
+        "row_labels": ["front", "left", "right", "back"],
+        "cell_w": 80,  # 80x96 = 320x384 guarantees generous zero-clipping margins for flaring sleeves, billowing robe & flying ribbons
+        "native_step": 4.155,
+        "accents": SLATE_TROUSER_ACCENTS,
+        "preserve_small_sparks": False,
+        "is_combat": False,
+        # Head-proportion-locked scale matched to Walk (horse-stance channeling sits naturally at ~68-72px, never big-head!)
+        "ref_row_col": (0, 0),
+        "target_standing_h": None,
     },
 }
 
@@ -863,9 +880,9 @@ def process_action(name: str, spec: dict, walk_pal: np.ndarray, walk_head_ref: d
         # Standing actions (Combat Col0): scale so upright reference pose == 74px
         # Combat: anchor strictly to standing draw-sword pose Col 0 (NOT crouched Col 1..3!)
         uniform_scale = 74.0 / float(ref_head["tot_h"])
-    elif name == "run":
-        # Forward-leaning run: align strictly to Walk HEAD height & width using row 0 median metrics
-        # so the crouched leaning sprint lands naturally at ~68-72px (never stretched to 74px big-head!)
+    elif name in ("run", "channel"):
+        # Forward-leaning run & horse-stance channeling: align strictly to Walk HEAD height & width using row 0 median metrics
+        # so crouched/horse-stance posture lands naturally at ~68-72px (never stretched to 74px big-head!)
         r0_heads = [measure_head_metrics_on_sprite(e) for rr, cc, e, _ in epx_cells if rr == 0]
         med_hh = float(np.median([m["head_h"] for m in r0_heads]))
         med_hw = float(np.median([m["head_w"] for m in r0_heads]))
@@ -968,7 +985,7 @@ def process_action(name: str, spec: dict, walk_pal: np.ndarray, walk_head_ref: d
 
 def build_preview_board(walk_sheet: np.ndarray, walk_normal: np.ndarray, results: dict[str, dict], walk_pal: np.ndarray):
     """Render high-clarity <650KB QA preview board inspecting every single frame, baseline, crosshair, head ratio & normal relighting."""
-    W, H = 1920, 1480
+    W, H = 2048, 1680
     board = Image.new("RGBA", (W, H), (20, 24, 32, 255))
     draw = ImageDraw.Draw(board)
 
@@ -977,11 +994,12 @@ def build_preview_board(walk_sheet: np.ndarray, walk_normal: np.ndarray, results
     r_qa = results["run"]["qa"]
     c_qa = results["combat"]["qa"]
     s_qa = results["sit"]["qa"]
+    q_qa = results["channel"]["qa"]
     draw.text(
         (22, 15),
-        f"v5 Swordsman Multi-Action Pack (Route 1 / Route C Cleanup)  |  Run {r_qa['size'][0]}x{r_qa['size'][1]} ({r_qa['used_colors']}c)  |  "
+        f"v7 Swordsman Multi-Action Pack (Route 1 / Route C)  |  Run {r_qa['size'][0]}x{r_qa['size'][1]} ({r_qa['used_colors']}c)  |  "
         f"Combat {c_qa['size'][0]}x{c_qa['size'][1]} ({c_qa['used_colors']}c)  |  Sit {s_qa['size'][0]}x{s_qa['size'][1]} ({s_qa['used_colors']}c)  |  "
-        f"Binary Alpha {{0,255}}  |  Foot y=92 (Red)  |  Torso X Center (Green)",
+        f"Channel {q_qa['size'][0]}x{q_qa['size'][1]} ({q_qa['used_colors']}c)  |  Alpha {{0,255}}  |  Foot y=92 (Red)",
         fill=(246, 224, 170, 255),
     )
 
@@ -1000,7 +1018,6 @@ def build_preview_board(walk_sheet: np.ndarray, walk_normal: np.ndarray, results
                 draw.line([(x0, ry), (x0 + tw, ry)], fill=(95, 110, 140, 150), width=1)
             fy = y0 + (r * CELL_H + FOOT_Y) * scale
             draw.line([(x0, fy), (x0 + tw, fy)], fill=(240, 42, 42, 220), width=1)
-            # Row dir label
             draw.text((x0 + 4, ry + 3), res["row_labels"][r].upper(), fill=(40, 50, 70, 220))
         for c in range(cols):
             cx_grid = x0 + c * cw * scale
@@ -1009,53 +1026,58 @@ def build_preview_board(walk_sheet: np.ndarray, walk_normal: np.ndarray, results
             cx_mid = x0 + (c * cw + cw // 2) * scale
             draw.line([(cx_mid, y0), (cx_mid, y0 + th)], fill=(28, 185, 78, 175), width=1)
 
-    # Top Left: RUN sheet at 2x (512x768 or 640x768)
-    r_sc = 2
+    # Top Left: CHANNEL sheet at 2x (640x768)
     draw_annotated_sheet(
-        results["run"], 22, 82, r_sc,
-        f"1. RUN ({r_qa['cell_size'][0]}x96 x 4x4 = {r_qa['size'][0]}x{r_qa['size'][1]} @2x)  h={r_qa['height_range']}  jitter={r_qa['row_cx_jitter']}"
+        results["channel"], 22, 82, 2,
+        f"1. QI CHANNEL ({q_qa['cell_size'][0]}x96 x 4x4 = {q_qa['size'][0]}x{q_qa['size'][1]} @2x)  h={q_qa['height_range']}  jitter={q_qa['row_cx_jitter']}"
     )
 
-    # Top Right: COMBAT sheet at 2x (1024x768)
-    com_x = 22 + results["run"]["sheet"].shape[1] * r_sc + 32
-    com_sc = 2
+    # Top Center: RUN sheet at 2x (640x768)
+    run_x = 22 + results["channel"]["sheet"].shape[1] * 2 + 28
     draw_annotated_sheet(
-        results["combat"], com_x, 82, com_sc,
-        f"2. COMBAT (128x96 x 4x4 = 512x384 @2x)  h={c_qa['height_range']}  jitter={c_qa['row_cx_jitter']}  [Zero Tip Clipping]"
+        results["run"], run_x, 82, 2,
+        f"2. RUN ({r_qa['cell_size'][0]}x96 x 4x4 = {r_qa['size'][0]}x{r_qa['size'][1]} @2x)  h={r_qa['height_range']}  jitter={r_qa['row_cx_jitter']}"
     )
 
-    # Bottom Left: SIT sheet at 2x (512x576)
-    sit_y = 886
+    # Top Right: SIT sheet at 2x (512x576) + Normal Previews stacked below
+    sit_x = run_x + results["run"]["sheet"].shape[1] * 2 + 28
     draw_annotated_sheet(
-        results["sit"], 22, sit_y, 2,
-        f"3. SIT TEA ({s_qa['cell_size'][0]}x96 x 4x3 = {s_qa['size'][0]}x{s_qa['size'][1]} @2x)  h={s_qa['height_range']}  jitter={s_qa['row_cx_jitter']}"
+        results["sit"], sit_x, 82, 2,
+        f"3. SIT TEA ({s_qa['cell_size'][0]}x96 x 4x3 = {s_qa['size'][0]}x{s_qa['size'][1]} @2x)  h={s_qa['height_range']}"
     )
 
-    # Bottom Center: 4-Action Proportion Lineup (Walk vs Run vs Combat Draw vs Combat Slash vs Combat Follow vs Sit) @ 3x on shared y=92!
-    line_x, line_y = 566, sit_y
-    line_w, line_h = 770, 326
-    draw.text((line_x, line_y - 20), "4. Walk / Run / Combat / Sit Head-Body Proportion Lineup (@3x, Shared y=92 Red Floor + Walk Head Rulers)", fill=(246, 224, 170, 255))
+    # Middle-Left: COMBAT sheet at 1.5x -> use 1x? No, 2x is 1024x768, fits nicely at bottom-left!
+    com_y = 886
+    draw_annotated_sheet(
+        results["combat"], 22, com_y, 2,
+        f"4. COMBAT (128x96 x 4x4 = 512x384 @2x)  h={c_qa['height_range']}  jitter={c_qa['row_cx_jitter']}  [Zero Tip Clipping]"
+    )
+
+    # Bottom-Right Top: 5-Action Proportion Lineup @ 3x on shared y=92!
+    line_x, line_y = 1076, com_y
+    line_w, line_h = 950, 326
+    draw.text((line_x, line_y - 20), "5. Walk / Channel / Run / Combat / Sit Proportion Lineup (@3x, Shared y=92 Floor + Walk Head Rulers)", fill=(246, 224, 170, 255))
     draw.rectangle([line_x, line_y, line_x + line_w, line_y + line_h], fill=(28, 33, 44, 255), outline=(85, 100, 125, 255))
     board.alpha_composite(make_checker(line_w - 4, line_h - 32, sq=12, c0=(205, 210, 220), c1=(180, 186, 198)), (line_x + 2, line_y + 2))
 
-    # Helper to paste a cell centered at slot_cx
     walk_f0 = walk_sheet[0:96, 0:64]
+    ch_f0 = results["channel"]["sheet"][0:96, 0:results["channel"]["cell_w"]]
+    ch_f1 = results["channel"]["sheet"][0:96, results["channel"]["cell_w"]:2 * results["channel"]["cell_w"]]
     run_f0 = results["run"]["sheet"][0:96, 0:results["run"]["cell_w"]]
-    run_side = results["run"]["sheet"][96:192, results["run"]["cell_w"]:2 * results["run"]["cell_w"]]
     com_c0 = results["combat"]["sheet"][0:96, 0:128]
     com_c2 = results["combat"]["sheet"][0:96, 256:384]
-    com_side_c2 = results["combat"]["sheet"][288:384, 256:384]  # back slash or left slash
     sit_f0 = results["sit"]["sheet"][192:288, 0:64]
 
     sc_cmp = 3
     y_base = line_y + 4
     slots = [
-        ("Walk\n(74px)", walk_f0, 122),
-        ("Run F\n(c0)", run_f0, 224),
-        ("Run L\n(c1)", run_side, 326),
-        ("Draw\n(c0)", com_c0, 434),
-        ("Slash F\n(c2)", com_c2, 568),
-        ("Sit F\n(c0)", sit_f0, 706),
+        ("Walk\n(74px)", walk_f0, 132),
+        ("Qi c0\n(open)", ch_f0, 252),
+        ("Qi c1\n(billow)", ch_f1, 384),
+        ("Run F\n(c0)", run_f0, 512),
+        ("Draw\n(c0)", com_c0, 628),
+        ("Slash\n(c2)", com_c2, 764),
+        ("Sit F\n(c0)", sit_f0, 892),
     ]
     for label, sp_arr, scx in slots:
         sw, sh = sp_arr.shape[1] * sc_cmp, sp_arr.shape[0] * sc_cmp
@@ -1070,7 +1092,6 @@ def build_preview_board(walk_sheet: np.ndarray, walk_normal: np.ndarray, results
         draw.line([(line_x + scx, y_base), (line_x + scx, y_base + 288)], fill=(30, 175, 75, 110), width=1)
         draw.text((line_x + scx - 24, line_y + line_h - 26), label.replace("\n", " "), fill=(220, 230, 240, 255))
 
-    # Horizontal Walk ruler lines: y=19 (bun top), y=50 (chin), y=92 (sole floor) in unobstructed left margin
     fy_cmp = y_base + FOOT_Y * sc_cmp
     top_cmp = y_base + 19 * sc_cmp
     chin_cmp = y_base + 50 * sc_cmp
@@ -1082,11 +1103,10 @@ def build_preview_board(walk_sheet: np.ndarray, walk_normal: np.ndarray, results
     draw.text((line_x + 6, chin_cmp - 7), "chin y=50", fill=(255, 200, 95, 255))
     draw.text((line_x + 6, fy_cmp - 7), "foot y=92", fill=(255, 95, 95, 255))
 
-    # Bottom Center-Lower: Normal Maps Preview (1x each) + Dual-light Relighting
-    rel_y = line_y + line_h + 24
-    draw.text((line_x, rel_y - 18), "5. OpenGL Tangent Normal Maps (+X Right, +Y Up, +Z Out)  &  Dual-Light HD-2D Relighting (Warm Lantern R + Cool Moon L)", fill=(246, 224, 170, 255))
+    # Bottom-Right Lower: Normal Maps + Qi Relighting Showcase
+    rel_y = line_y + line_h + 30
+    draw.text((line_x, rel_y - 18), "6. OpenGL Tangent Normal Maps (+X Right, +Y Up, +Z Out)  &  Qi Aura Rim-Relit Showcase (@2x)", fill=(246, 224, 170, 255))
 
-    # Compact normal previews (fit height 200)
     def paste_normal_thumb(res: dict, nx: int, ny: int, scale: float, lbl: str):
         im = Image.fromarray(res["normal"], "RGB").convert("RGBA")
         nw, nh = int(im.width * scale), int(im.height * scale)
@@ -1095,62 +1115,56 @@ def build_preview_board(walk_sheet: np.ndarray, walk_normal: np.ndarray, results
         board.alpha_composite(im, (nx, ny))
         draw.text((nx, ny + nh + 4), lbl, fill=(185, 200, 220, 255))
 
-    paste_normal_thumb(results["run"], line_x, rel_y, 0.44, "Run Normal")
-    paste_normal_thumb(results["combat"], line_x + 152, rel_y, 0.48, "Combat Normal")
-    paste_normal_thumb(results["sit"], line_x + 412, rel_y, 0.5, "Sit Normal")
+    paste_normal_thumb(results["channel"], line_x, rel_y, 0.50, "Channel Normal")
+    paste_normal_thumb(results["run"], line_x + 178, rel_y, 0.44, "Run Normal")
+    paste_normal_thumb(results["sit"], line_x + 334, rel_y, 0.48, "Sit Normal")
 
-    # Relighting cards on bottom-right (x = 1364..1898, y = sit_y..1458)
-    rx = 1362
-    draw.text((rx, sit_y - 20), "6. Dual-Light Relit Action Showcase (@2x)", fill=(246, 224, 170, 255))
-    dual_lights = [
-        ((0.88, 0.30, 0.36), (1.18, 0.62, 0.22)),  # Warm lantern right
-        ((-0.88, 0.40, 0.36), (0.45, 0.72, 1.15)), # Cool moonlight left
+    # Qi-Relit cards
+    cw_q = results["channel"]["cell_w"]
+    qi_cyan_lights = [
+        ((0.0, -0.70, 0.72), (0.32, 0.92, 1.32)),  # Below cyan ground vortex glow
+        ((0.82, 0.35, 0.45), (0.65, 0.85, 1.10)),  # Cool snow rim
     ]
-    amb = (0.20, 0.22, 0.32)
-
-    cw_r = results["run"]["cell_w"]
-    relight_items = [
-        ("Run Side (Dual)", results["run"]["sheet"][96:192, cw_r:2*cw_r], results["run"]["normal"][96:192, cw_r:2*cw_r]),
-        ("Combat Slash F", results["combat"]["sheet"][0:96, 256:384], results["combat"]["normal"][0:96, 256:384]),
-        ("Combat Slash L", results["combat"]["sheet"][96:192, 256:384], results["combat"]["normal"][96:192, 256:384]),
-        ("Combat Slash R", results["combat"]["sheet"][192:288, 256:384], results["combat"]["normal"][192:288, 256:384]),
-        ("Sit Tea Sip (R)", results["sit"]["sheet"][0:96, 128:192], results["sit"]["normal"][0:96, 128:192]),
-        ("Sit Tea Sip (F)", results["sit"]["sheet"][192:288, 128:192], results["sit"]["normal"][192:288, 128:192]),
+    qi_purple_lights = [
+        ((0.0, -0.70, 0.72), (0.98, 0.35, 1.38)),  # Below violet ground vortex glow
+        ((-0.82, 0.35, 0.45), (0.78, 0.55, 1.15)), # Neon lilac rim
     ]
-    for idx, (lbl, alb, nrm) in enumerate(relight_items):
-        row_i, col_i = divmod(idx, 2)
-        cx = rx + col_i * 270
-        cy = sit_y + row_i * 190
-        draw.rectangle([cx, cy, cx + 260, cy + 180], fill=(18, 20, 30, 255), outline=(72, 84, 108, 255))
-        lit = relight_cell(alb, nrm, dual_lights, amb)
+    qi_gold_lights = [
+        ((0.0, -0.70, 0.72), (1.35, 0.86, 0.25)),  # Below golden yang vortex glow
+        ((0.85, 0.30, 0.42), (1.15, 0.65, 0.28)),  # Dusk warm lantern
+    ]
+    amb_qi = (0.22, 0.24, 0.32)
+    relit_cards = [
+        ("Qi Front c1 (Cyan)", results["channel"]["sheet"][0:96, cw_q:2*cw_q], results["channel"]["normal"][0:96, cw_q:2*cw_q], qi_cyan_lights),
+        ("Qi Left c2 (Purple)", results["channel"]["sheet"][96:192, 2*cw_q:3*cw_q], results["channel"]["normal"][96:192, 2*cw_q:3*cw_q], qi_purple_lights),
+        ("Qi Back c1 (Gold)", results["channel"]["sheet"][288:384, cw_q:2*cw_q], results["channel"]["normal"][288:384, cw_q:2*cw_q], qi_gold_lights),
+    ]
+    for idx, (lbl, alb, nrm, lts) in enumerate(relit_cards):
+        cx = line_x + idx * 316
+        cy = rel_y + 216
+        draw.rectangle([cx, cy, cx + 302, cy + 196], fill=(16, 19, 30, 255), outline=(72, 84, 108, 255))
+        lit = relight_cell(alb, nrm, lts, amb_qi)
         sp_w, sp_h = alb.shape[1] * 2, alb.shape[0] * 2
-        if sp_w > 256:
-            sp_img = Image.fromarray(lit, "RGBA").resize((sp_w, sp_h), Image.Resampling.NEAREST).crop(((sp_w - 256) // 2, 16, (sp_w + 256) // 2, sp_h - 16))
-            board.alpha_composite(sp_img, (cx + 2, cy + 10))
-        else:
-            sp_img = Image.fromarray(lit, "RGBA").resize((sp_w, sp_h), Image.Resampling.NEAREST)
-            board.alpha_composite(sp_img, (cx + (260 - sp_w) // 2, cy - 10))
-        draw.text((cx + 10, cy + 160), lbl, fill=(235, 210, 165, 255))
+        sp_img = Image.fromarray(lit, "RGBA").resize((sp_w, sp_h), Image.Resampling.NEAREST)
+        board.alpha_composite(sp_img, (cx + (302 - sp_w) // 2, cy - 4))
+        draw.text((cx + 10, cy + 176), lbl, fill=(235, 210, 165, 255))
 
-    # Palette swatches strip bottom-right (under relight) or under sit
-    pal_x, pal_y = 1130, rel_y + 12
-    draw.text((pal_x, rel_y - 18), "", fill=(200, 200, 200))
-    # Draw Walk 42 + Accents nicely under SIT sheet (x=22, y=1470? No, 886+576 = 1462 — put inside bottom of middle row!)
-    draw.rectangle([line_x + 564, rel_y, line_x + line_w, rel_y + 210], fill=(24, 28, 38, 255), outline=(72, 84, 108, 255))
-    draw.text((line_x + 572, rel_y + 8), "Anchored Palette (42+11)", fill=(240, 220, 170, 255))
+    # Palette swatches card next to normals
+    draw.rectangle([line_x + 480, rel_y, line_x + line_w, rel_y + 198], fill=(24, 28, 38, 255), outline=(72, 84, 108, 255))
+    draw.text((line_x + 492, rel_y + 8), "Anchored Palette (Walk 42 + Accents 11)", fill=(240, 220, 170, 255))
     all_acc = np.array(SLATE_TROUSER_ACCENTS + COMBAT_BLADE_QI_ACCENTS + SIT_CELADON_ACCENTS, dtype=np.uint8)
     lum_ord = np.argsort(0.2126 * walk_pal[:, 0] + 0.7152 * walk_pal[:, 1] + 0.0722 * walk_pal[:, 2])
-    sw_cols, sw_sz = 9, 19
+    sw_cols, sw_sz = 14, 24
     for i, c in enumerate(walk_pal[lum_ord]):
         sr, sc = divmod(i, sw_cols)
-        sx = line_x + 574 + sc * sw_sz
-        sy = rel_y + 30 + sr * sw_sz
+        sx = line_x + 492 + sc * sw_sz
+        sy = rel_y + 32 + sr * sw_sz
         draw.rectangle([sx, sy, sx + sw_sz - 2, sy + sw_sz - 2], fill=(int(c[0]), int(c[1]), int(c[2]), 255))
-    draw.text((line_x + 572, rel_y + 132), "Accents (Slate/Qi/Cup)", fill=(180, 215, 225, 255))
+    draw.text((line_x + 492, rel_y + 118), "Dedicated Accents (Slate / Blade & Qi / Celadon)", fill=(180, 215, 225, 255))
     for i, c in enumerate(all_acc):
         sr, sc = divmod(i, sw_cols)
-        sx = line_x + 574 + sc * sw_sz
-        sy = rel_y + 150 + sr * sw_sz
+        sx = line_x + 492 + sc * sw_sz
+        sy = rel_y + 140 + sr * sw_sz
         draw.rectangle([sx, sy, sx + sw_sz - 2, sy + sw_sz - 2], fill=(int(c[0]), int(c[1]), int(c[2]), 255))
 
     # Save strictly < 650 KB
@@ -1172,7 +1186,7 @@ def main():
     print("Walk baseline head_ref:", walk_head_ref)
 
     results = {}
-    for name in ("run", "combat", "sit"):
+    for name in ("run", "combat", "sit", "channel"):
         results[name] = process_action(name, ACTION_SPECS[name], walk_pal, walk_head_ref)
 
     # Write unified metadata manifest swordsman_actions.json
@@ -1191,6 +1205,7 @@ def main():
         "actions": {},
     }
     for name, res in results.items():
+        fps_val = 10 if name == "run" else (11 if name == "combat" else (7 if name == "channel" else 4))
         manifest["actions"][name] = {
             "sheet": res["sheet_file"],
             "normal": res["normal_file"],
@@ -1200,8 +1215,8 @@ def main():
             "foot_y": FOOT_Y,
             "anchor_x": res["cell_w"] // 2,
             "rows": res["row_labels"],
-            "fps": 10 if name == "run" else (11 if name == "combat" else 4),
-            "loop": name in ("run", "sit"),
+            "fps": fps_val,
+            "loop": name in ("run", "sit", "channel"),
             "qa": res["qa"],
             "frames": res["frames"],
         }
