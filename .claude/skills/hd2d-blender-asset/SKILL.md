@@ -19,8 +19,8 @@ description: 用 Blender 5.3 无头脚本给 HD-2D 游戏建 3D 场景资产（�
    hb.reset_scene()
    bm = bmesh.new(); uv = hb.ensure_uv(bm)
    hb.add_box_eng(bm, x0, x1, y0, y1, z0, z1, mat_idx=0, uv=uv, tex_px=64)   # 引擎坐标
-   obj = hb.bmesh_to_object(bm, "crate", [hb.pixel_pbr_material("crate_wood", tex_dir, "crate_wood")])
-   hb.export_glb("assets_build/exports/crate.glb")
+   obj = hb.bmesh_to_object(bm, "prop_crate", [hb.pixel_pbr_material("crate_wood", tex_dir, "crate_wood")])
+   hb.export_glb("assets_build/exports/prop_crate.glb")
    ```
    跑：`blender --background --factory-startup --python build_xxx.py`。复杂形状（梁、扫掠、挤出）参考 `assets_build/01_teahouse/bmesh_utils.py`。
 4. **数值质检**（必须 `[GLB_QA_PASS]`）：

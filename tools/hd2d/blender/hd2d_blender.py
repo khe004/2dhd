@@ -8,8 +8,8 @@
     import hd2d_blender as hb
     bm = bmesh.new(); uv = hb.ensure_uv(bm)
     hb.add_box_eng(bm, -1, 1, 0, 0.5, -1, 1, mat_idx=0, uv=uv, tex_px=64)
-    obj = hb.bmesh_to_object(bm, "crate", [hb.pixel_pbr_material("crate_wood", tex_dir, "crate_wood")])
-    hb.export_glb("/path/out/crate.glb")
+    obj = hb.bmesh_to_object(bm, "prop_crate", [hb.pixel_pbr_material("crate_wood", tex_dir, "crate_wood")])
+    hb.export_glb("/path/out/prop_crate.glb")
 运行：blender --background --factory-startup --python build_crate.py
 
 约定：

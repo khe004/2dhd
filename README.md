@@ -109,7 +109,7 @@ flowchart LR
 ├── README.md                      # 本说明文档
 ├── instructions.md                # 项目目标与视觉拆解规范
 ├── tasks.md                       # 待办与已完成任务看板（28/28）
-├── memory/                        # 长期架构决策与工程红线索引（MEMORY.md + 7 条目）
+├── memory/                        # 长期架构决策与工程红线索引（MEMORY.md + 10 条目）
 ├── files/                         # 各里程碑验收报告与 1280×720 Metal 实机截图
 ├── docs/hd2d-playbook/            # HD-2D 制作手册：像素规范、Blender 建模、角色精灵、镜头后期、技能演出（可复用到新项目）
 ├── tools/hd2d/                    # 通用脚本：pixel_unify、sprite_tool、Blender 建模库与 GLB 质检、Godot 相机/倒影/门禁模板

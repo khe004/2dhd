@@ -15,12 +15,33 @@
 import argparse
 import json
 import math
+import os
 import sys
 
 import bmesh
 import bpy
 
-DATA_SOCKETS = {"Roughness", "Metallic", "Normal", "Alpha", "Color"}
+COLOR_SOCKETS = {"Base Color", "Emission Color", "Emission"}
+# 贴图到 BSDF 之间可能隔着这些"透传"节点：glTF 的 ORM 打包贴图导入后是 贴图 → Separate Color → Roughness/Metallic
+PASS_THROUGH = {"SEPARATE_COLOR", "SEPARATE_RGB", "SEPARATE_XYZ", "MATH", "VECT_MATH", "MAP_RANGE", "CLAMP",
+                "INVERT", "MIX", "MIX_RGB", "REROUTE", "GAMMA", "VALTORGB", "COMBINE_COLOR", "COMBINE_XYZ"}
+
+
+def feeds_data_socket(tex_node) -> bool:
+    """顺着连线往下找，只要最终连到 法线/凹凸 节点或 BSDF 的非颜色输入，就是数据贴图（应为 Non-Color）。"""
+    seen = set()
+    stack = [l for out in tex_node.outputs for l in out.links]
+    while stack:
+        l = stack.pop()
+        node = l.to_node
+        if node.type in {"NORMAL_MAP", "BUMP", "DISPLACEMENT"}:
+            return True
+        if node.type == "BSDF_PRINCIPLED" and l.to_socket.name not in COLOR_SOCKETS:
+            return True
+        if node.type in PASS_THROUGH and node.name not in seen:
+            seen.add(node.name)
+            stack.extend(x for out in node.outputs for x in out.links)
+    return False
 
 
 def parse_args():
@@ -122,6 +143,7 @@ def main():
         ev.to_mesh_clear()
 
     tex_issues = []
+    data_textures = []
     for mat in bpy.data.materials:
         if mat.node_tree is None or mat.name not in mats_used:
             continue
@@ -130,10 +152,10 @@ def main():
                 continue
             if n.interpolation != "Closest":
                 tex_issues.append(f"{mat.name}/{n.image.name}: interpolation={n.interpolation}（应为 Closest）")
-            to_data = any(l.to_socket.name in DATA_SOCKETS and l.to_node.type in {"NORMAL_MAP", "BSDF_PRINCIPLED"}
-                          and l.to_socket.name != "Base Color" for out in n.outputs for l in out.links)
-            if to_data and n.image.colorspace_settings.name not in {"Non-Color", "Linear Rec.709"}:
-                tex_issues.append(f"{mat.name}/{n.image.name}: 数据贴图色彩空间是 {n.image.colorspace_settings.name}（应为 Non-Color）")
+            if feeds_data_socket(n):
+                data_textures.append(f"{mat.name}/{n.image.name}")
+                if n.image.colorspace_settings.name not in {"Non-Color", "Linear Rec.709"}:
+                    tex_issues.append(f"{mat.name}/{n.image.name}: 数据贴图色彩空间是 {n.image.colorspace_settings.name}（应为 Non-Color）")
 
     dens_out = {}
     dens_bad = []
@@ -156,11 +178,12 @@ def main():
     report = {
         "input": a.input, "objects": len(objs), "tris": tris, "materials": sorted(mats_used),
         "non_manifold_edges": non_manifold, "degenerate_faces": degenerate, "z_min": round(z_min, 4),
-        "texture_issues": tex_issues, "density": dens_out, "density_out_of_range": dens_bad, "checks": checks,
+        "texture_issues": tex_issues, "data_textures": data_textures, "density": dens_out, "density_out_of_range": dens_bad, "checks": checks,
     }
     text = json.dumps(report, ensure_ascii=False, indent=2)
     print(text)
     if a.out:
+        os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         with open(a.out, "w") as fh:
             fh.write(text)
     failed = [k for k, ok in checks.items() if not ok]

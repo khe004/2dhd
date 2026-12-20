@@ -17,6 +17,9 @@
   除非人明确要求，否则不要动。
 - 项目背景、操作说明、模块分工见 [`README.md`](README.md)；视觉拆解见 [`instructions.md`](instructions.md)；
   长期决策见 [`memory/MEMORY.md`](memory/MEMORY.md)。
+- 可复用的 HD-2D 做法（像素规范、Blender 建模、角色精灵、镜头景深、技能演出、门禁）写在
+  [`docs/hd2d-playbook/`](docs/hd2d-playbook/README.md)，通用脚本在 `tools/hd2d/`，对应技能在 `.claude/skills/hd2d-*`。
+  改了这类规范级数值或管线，记得同步手册和通用脚本，并跑 `tools/hd2d/selftest/run_selftest.sh`。
 
 ### 1.1 版权边界（非商用同人项目，仓库公开）
 

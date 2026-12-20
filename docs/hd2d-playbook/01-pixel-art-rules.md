@@ -87,7 +87,7 @@ scripts/run_checks.sh pixel-density
 
 - GLB 重新从 Blender 导出后，Godot **不会覆盖**已经提取出来的 PNG；如果覆盖了，manifest 哈希对不上，重跑脚本即可。
 - `.glb` 里打包的仍是原始贴图（源），引擎用的是提取后统一过的 PNG。所以 `glb_qa.py` 对旧 GLB 报密度不合格是正常的，新资产要在建模时就做对。
-- 个别贴图缩小后整体发浅（例如木箱暗面原来采到一像素宽的木缝），用 `--value-scale 名字=0.72` 单独压明度。
+- 个别贴图缩小后整体发浅（例如木箱暗面原来采到一像素宽的木缝），用 `--value-scale <完整文件名>=0.72`（例如 `prop_crate_crate_wood_albedo.png=0.72`）单独压明度。
 
 出处：任务 #1（PR 3）`assets_build/10_pixel_unify/pixel_unify.py`、`demos/godot-cuihu/scripts/pixel_density_audit.gd`、
 `texture_loader.gd`、`memory/hd2d-pixel-density-standard.md`、`files/2026-12-20-pixel-art-unify.md`。

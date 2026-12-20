@@ -176,7 +176,7 @@ def main() -> None:
     ap.add_argument("--keep-hi", type=float, default=1.41)
     ap.add_argument("--grain", type=float, default=0.07, help="放大后补的 1px 颗粒强度")
     ap.add_argument("--skip", nargs="*", default=[], help="豁免的贴图文件名（如招牌文字）")
-    ap.add_argument("--value-scale", nargs="*", default=[], metavar="NAME=K", help="个别贴图明度修正")
+    ap.add_argument("--value-scale", nargs="*", default=[], metavar="FILE=K", help="个别贴图明度修正，按完整文件名匹配，如 prop_crate_albedo.png=0.72")
     ap.add_argument("--no-grade", action="store_true", help="只统一密度，不调色不量化")
     ap.add_argument("--manifest", default=None, help="处理记录（默认放在报告旁边 processed.json）")
     ap.add_argument("--dry-run", action="store_true")
@@ -237,6 +237,7 @@ def main() -> None:
             im.save(q, optimize=True)
             manifest[q.name] = sha256(q)
     if not args.dry_run:
+        manifest_path.parent.mkdir(parents=True, exist_ok=True)
         manifest_path.write_text(json.dumps(dict(sorted(manifest.items())), indent=2) + "\n")
     for r in rows:
         print("%-52s %4dx%-4d -> %4dx%-4d (was %.2fx)" % r)
