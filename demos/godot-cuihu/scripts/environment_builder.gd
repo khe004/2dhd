@@ -7,11 +7,11 @@ static func build(parent: Node3D) -> Dictionary:
 	env_root.name = "Environment"
 	parent.add_child(env_root)
 
-	var std_grass := TextureLoader.make_pixel_pbr("grass", true, Vector3(0.55, 0.55, 0.55))
+	var std_grass := TextureLoader.make_pixel_pbr("grass", true, TextureLoader.pixel_uv_scale_for("grass"))
 	std_grass.resource_name = "mat_terrain_grass"
-	var std_cobble := TextureLoader.make_pixel_pbr("cobble", true, Vector3(0.75, 0.75, 0.75))
+	var std_cobble := TextureLoader.make_pixel_pbr("cobble", true, TextureLoader.pixel_uv_scale_for("cobble"))
 	std_cobble.resource_name = "mat_terrain_cobble"
-	var std_underwater_bank := TextureLoader.make_pixel_pbr("cliff", true, Vector3(0.50, 0.50, 0.50), Color(0.32, 0.42, 0.36))
+	var std_underwater_bank := TextureLoader.make_pixel_pbr("cliff", true, TextureLoader.pixel_uv_scale_for("cliff"), Color(0.32, 0.42, 0.36))
 	std_underwater_bank.roughness = 0.94
 	std_underwater_bank.resource_name = "mat_underwater_bank"
 

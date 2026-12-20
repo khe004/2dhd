@@ -79,10 +79,10 @@ func build() -> Dictionary:
 
 	# Dedicated world_season_pbr materials for BattleStage open-air courtyard & rear grass bank
 	# Deep antique bluestone tint lets misty-blue / amber-gold / crimson tactical tiles pop cleanly!
-	var mat_arena_stone := _make_world_season_mat("cobble", 3, Vector3(0.46, 0.46, 0.46), Color(0.58, 0.64, 0.65), 0.90, 0.52)
-	var mat_curb_stone := _make_world_season_mat("cliff", 3, Vector3(0.55, 0.55, 0.55), Color(0.52, 0.57, 0.58), 0.90, 0.72)
-	var mat_rear_grass := _make_world_season_mat("grass", 1, Vector3(0.55, 0.55, 0.55), Color(0.95, 0.98, 0.92), 0.92, 0.80)
-	var mat_under_stone := _make_world_season_mat("cliff", 8, Vector3(0.50, 0.50, 0.50), Color(0.32, 0.42, 0.36), 0.94, 0.80)
+	var mat_arena_stone := _make_world_season_mat("cobble", 3, TextureLoader.pixel_uv_scale_for("cobble"), Color(0.58, 0.64, 0.65), 0.90, 0.52)
+	var mat_curb_stone := _make_world_season_mat("cliff", 3, TextureLoader.pixel_uv_scale_for("cliff"), Color(0.52, 0.57, 0.58), 0.90, 0.72)
+	var mat_rear_grass := _make_world_season_mat("grass", 1, TextureLoader.pixel_uv_scale_for("grass"), Color(0.95, 0.98, 0.92), 0.92, 0.80)
+	var mat_under_stone := _make_world_season_mat("cliff", 8, TextureLoader.pixel_uv_scale_for("cliff"), Color(0.32, 0.42, 0.36), 0.94, 0.80)
 	battle_world_mats = [mat_arena_stone, mat_curb_stone, mat_rear_grass, mat_under_stone]
 
 	_build_courtyard_terrace(mat_arena_stone, mat_curb_stone, mat_rear_grass, mat_under_stone)

@@ -8,6 +8,7 @@
 - [godot-hd2d-collision-and-water](godot-hd2d-collision-and-water.md) (decision, 2026-12-17): Godot 4.7 layered 3D collision contract (CharacterBody3D + 34-check verify) and Layer 1/2 Planar Reflection + Reverse-Z water pipeline
 - [godot-hd2d-tactical-grid-battle](godot-hd2d-tactical-grid-battle.md) (decision, 2026-12-20): Godot 4.7 v8.1 Wandering-Sword grid battle: shared BattleStage, 37deg-to-8.5deg eye-level skill camera, hit-flash/hit-stop/3.33s 4-act ult, 61-check verify
 - [hd2d-character-sprite-normal-pipeline](hd2d-character-sprite-normal-pipeline.md) (decision, 2026-12-19): Route C/1 AI reference-locked multi-action pixel sprites (walk/run/combat/sit/channel; head-locked scale, natural cadence) + OpenGL tangent normals & Layer 1 Qi aura VFX
+- [hd2d-pixel-density-standard](hd2d-pixel-density-standard.md) (decision, 2026-12-20): 全项目像素规范：0.0175 m/px、2 的幂缩放、调色量化管线与 --verify-pixel-density 门禁
 
 ## project
 - [local-toolchain-godot47](local-toolchain-godot47.md) (project, 2026-12-16): Local macOS Apple Silicon toolchain: Godot 4.7.2 Forward+/Metal capture rules and headless Web verification

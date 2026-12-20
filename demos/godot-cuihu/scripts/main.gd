@@ -67,6 +67,8 @@ var verify_actions_mode: bool = false
 var verify_atmosphere_mode: bool = false
 var verify_qi_aura_mode: bool = false
 var verify_battle_mode: bool = false
+var verify_pixel_density_mode: bool = false
+var dump_pixel_density_path: String = ""
 
 
 func _ready() -> void:
@@ -203,6 +205,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_qi_aura")
 	elif verify_battle_mode:
 		call_deferred("_run_verify_battle")
+	elif verify_pixel_density_mode or dump_pixel_density_path != "":
+		call_deferred("_run_verify_pixel_density")
 
 
 func _parse_cli_capture() -> void:
@@ -216,6 +220,10 @@ func _parse_cli_capture() -> void:
 			verify_atmosphere_mode = true
 		elif a == "--verify-qi-aura":
 			verify_qi_aura_mode = true
+		elif a == "--verify-pixel-density":
+			verify_pixel_density_mode = true
+		elif a.begins_with("--dump-pixel-density="):
+			dump_pixel_density_path = a.substr("--dump-pixel-density=".length())
 		elif a == "--verify-battle":
 			verify_battle_mode = true
 		elif a.begins_with("--capture-explore-dummy="):
@@ -1848,3 +1856,84 @@ func _run_verify_battle() -> void:
 		print("[BATTLE_VERIFY_FAIL] %d failures, %d passed" % [failures.size(), int(stats["passed"])])
 		await get_tree().process_frame
 		get_tree().quit(1)
+
+
+func _run_verify_pixel_density() -> void:
+	# 等两帧让 GLB 与地形全部挂进场景树
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var report := PixelDensityAudit.collect(self)
+	if dump_pixel_density_path != "":
+		var f := FileAccess.open(dump_pixel_density_path, FileAccess.WRITE)
+		f.store_string(PixelDensityAudit.to_json(report))
+		f.close()
+		print("[PIXEL_DUMP_OK] %d materials -> %s" % [report.size(), dump_pixel_density_path])
+		if not verify_pixel_density_mode:
+			get_tree().quit(0)
+			return
+	var passed := 0
+	var failed := 0
+	var keys := report.keys()
+	keys.sort()
+	for key in keys:
+		var e: Dictionary = report[key]
+		var ratio: float = float(e["m_per_px"]) / PixelDensityAudit.TARGET_M_PER_PX
+		var line := "%s %dx%d %.4f m/px (%.2fx)" % [key, e["w"], e["h"], e["m_per_px"], ratio]
+		if ratio >= PixelDensityAudit.MIN_RATIO and ratio <= PixelDensityAudit.MAX_RATIO:
+			print("[PIXEL_OK] " + line)
+			passed += 1
+		else:
+			print("[PIXEL_FAIL] " + line)
+			failed += 1
+	# 采样规则：所有场景像素贴图必须是 Nearest（不带 mipmap），着色器里的贴图采样器也不许 filter_linear
+	var filter_bad := _count_linear_filtered_world_mats(self)
+	if filter_bad == 0:
+		print("[PIXEL_OK] all scene materials (Standard + Shader) use nearest filtering")
+		passed += 1
+	else:
+		print("[PIXEL_FAIL] %d scene materials use linear filtering" % filter_bad)
+		failed += 1
+	if report.size() < 20:
+		print("[PIXEL_FAIL] only %d textured materials found, scene not built?" % report.size())
+		failed += 1
+	if failed == 0:
+		print("[PIXEL_VERIFY_PASS] All %d pixel density checks passed!" % passed)
+		get_tree().quit(0)
+	else:
+		print("[PIXEL_VERIFY_FAIL] %d failed, %d passed" % [failed, passed])
+		get_tree().quit(1)
+
+
+func _count_linear_filtered_world_mats(n: Node) -> int:
+	var bad := 0
+	if n is MeshInstance3D and n != player.sprite_mesh:
+		var mi := n as MeshInstance3D
+		if mi.mesh != null:
+			for s in range(mi.mesh.get_surface_count()):
+				var m := mi.get_active_material(s)
+				if m is StandardMaterial3D:
+					var sm := m as StandardMaterial3D
+					if sm.albedo_texture != null and sm.texture_filter != BaseMaterial3D.TEXTURE_FILTER_NEAREST:
+						print("[PIXEL_FAIL] non-nearest filter: %s" % sm.resource_name)
+						bad += 1
+				elif m is ShaderMaterial:
+					var sh := (m as ShaderMaterial).shader
+					if sh != null and _shader_has_linear_texture(sh.code):
+						print("[PIXEL_FAIL] shader samples a pixel texture with filter_linear: %s" % sh.resource_path)
+						bad += 1
+	for c in n.get_children():
+		bad += _count_linear_filtered_world_mats(c)
+	return bad
+
+
+## 着色器里像素贴图采样器（*_tex / *_albedo / *_normal）不许线性过滤；
+## 屏幕/反射这类渲染目标（hint_screen_texture、reflection_tex）本来就该线性，不算
+func _shader_has_linear_texture(code: String) -> bool:
+	for line in code.split("\n"):
+		var l := line.strip_edges()
+		if not l.begins_with("uniform sampler2D") or not l.contains("filter_linear"):
+			continue
+		if l.contains("hint_screen_texture") or l.contains("reflection_tex"):
+			continue
+		return true
+	return false

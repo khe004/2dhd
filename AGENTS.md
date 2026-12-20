@@ -36,7 +36,8 @@
 
 - **统一像素密度**：角色精灵现在是 `PIXEL_SIZE = 0.0175` 米/像素（见 `player_controller.gd`、`battle_unit.gd`）。
   场景贴图、道具、敌人、特效贴图都以这个密度为基准，同一画面里不允许出现明显更细或更粗的像素颗粒。
-  统一像素任务完成后，以它在 `memory/` 里写下的最终数值为准。
+  统一像素任务完成后，以它在 `memory/` 里写下的最终数值为准（见 `memory/hd2d-pixel-density-standard.md`）。
+  新增或改动场景贴图后，先 `--dump-pixel-density` 再跑 `assets_build/10_pixel_unify/pixel_unify.py`，`--verify-pixel-density` 必须通过。
 - **采样**：所有像素贴图一律 Nearest（点采样）、关闭 mipmap、无损导入，不允许线性过滤把像素糊掉。
 - **调色**：低饱和国风色调（青绿、黛灰、暖木、朱红点缀），新资产先对照 `files/` 里已有截图和《逸剑风云决》参考。
 - **角色精灵**：沿用 `assets_build/08_char_actions_v5/` 的管线（纯 `#FF00FF` 背景原稿 → 清洗 → OpenGL 法线），
@@ -59,7 +60,7 @@
 ## 5. 自动化门禁
 
 ```bash
-scripts/run_checks.sh                 # 全部：import + 5 套门禁（collision/actions/atmosphere/qi-aura/battle）
+scripts/run_checks.sh                 # 全部：import + 6 套门禁（collision/actions/atmosphere/qi-aura/battle/pixel-density）
 scripts/run_checks.sh battle          # 只跑某一套
 GODOT=/path/to/godot scripts/run_checks.sh
 ```

@@ -3,6 +3,21 @@ extends RefCounted
 
 static var _tex_cache: Dictionary = {}
 
+## 全项目统一像素密度：1 个贴图像素 = 0.0175 米，和角色精灵 PIXEL_SIZE 相同（见 memory 像素规范）
+const WORLD_PIXEL_SIZE := 0.0175
+
+
+## 三平面映射贴图的平铺系数：让 tex_px 宽的贴图在世界里正好是 WORLD_PIXEL_SIZE 米/像素
+static func pixel_uv_scale(tex_px: int) -> Vector3:
+	var s := 1.0 / (float(tex_px) * WORLD_PIXEL_SIZE)
+	return Vector3(s, s, s)
+
+
+## 按 <prefix>_albedo.png 的实际宽度算平铺系数，换图后不会悄悄错配
+static func pixel_uv_scale_for(prefix: String) -> Vector3:
+	var tex := load_tex(prefix + "_albedo.png")
+	return pixel_uv_scale(tex.get_width() if tex != null else 64)
+
 static func load_tex(file_name: String) -> Texture2D:
 	if _tex_cache.has(file_name):
 		return _tex_cache[file_name]

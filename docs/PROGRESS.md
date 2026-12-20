@@ -9,7 +9,7 @@
 
 | # | 任务 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :--- | :--- |
-| 1 | 统一像素美术：场景贴图、道具与角色精灵统一像素密度与调色，定下全项目像素规范并写入 memory | P0 | - | 待认领 | - | `assets_build/`、`demos/godot-cuihu/assets/`、相关着色器 | 先做，后面所有美术任务都依赖它 |
+| 1 | 统一像素美术：场景贴图、道具与角色精灵统一像素密度与调色，定下全项目像素规范并写入 memory | P0 | claude-1 | 待 review | `claude-1/pixel-art-unify` | `assets_build/`、`demos/godot-cuihu/assets/`、相关着色器 | [PR #3](https://github.com/khe004/2dhd/pull/3)：统一到 0.0175 m/px，新增 `--verify-pixel-density` 门禁，报告见 `files/2026-12-20-pixel-art-unify.md` |
 | 2 | 镜头拉近、角色变大：探索与战斗默认机位更近，角色在画面中占比接近《逸剑风云决》 | P0 | - | 待认领 | - | 相机相关脚本（`main.gd`、`battle_stage.gd`） | 和 #1 一起看效果，改完要更新 4 组预设机位截图 |
 | 3 | 第一个真实敌人 + 回合顺序条 + 半透明地格：带 AI 走位和独立招式的江湖敌人，顶部行动顺序条，地格改半透明 | P1 | - | 待认领 | - | `battle_*.gd`、`battle_grid.gdshader`、新增敌人资产 | 需要新增 `--verify-battle` 检查项 |
 | 4 | 音效与配乐：环境声（湖水、蝉鸣、风雨雪）、剑啸与击打音效、古筝琵琶战斗配乐 | P1 | - | 待认领 | - | 新增音频系统脚本与 `assets/audio/` | 注意音频授权来源，写进报告 |
