@@ -14,11 +14,12 @@
 
 ## 2. 开工流程（每个任务都走一遍）
 
-1. **认领**：在 `docs/PROGRESS.md` 里找一条 `待认领` 的任务，把负责人改成自己（例如 `claude-1`、`codex`），
-   状态改成 `进行中`，填上分支名。认领本身单独提交一次并推送，让别的 AI 马上能看到。
-   看板上没有的任务，先加一行再认领。
+1. **认领**：先 `gh pr list --state open` 和看 `docs/PROGRESS.md`，确认没人在做。然后在自己的任务分支上
+   把看板那一行的负责人改成自己（例如 `claude-1`、`codex`）、状态改成 `进行中`、填上分支名，作为第一个提交推上去，
+   **马上开一个草稿 PR**（`gh pr create --draft`）。`master` 有分支保护，不能直接推，
+   所以"开着的 PR 列表 + 看板"就是大家查看谁在做什么的地方。看板上没有的任务，在同一个提交里先加一行。
 2. **开分支**：一个任务一个分支，命名 `<负责人>/<简短主题>`，例如 `claude-1/pixel-art-unify`。
-   从最新的 `master` 切出。多个 AI 在同一台机器上时，用 `git worktree add ../2dhd-<主题> -b <分支>`
+   从最新的 `master` 切出（这一步在认领之前做）。多个 AI 在同一台机器上时，用 `git worktree add ../2dhd-<主题> -b <分支>`
    各自一个目录，**不要在同一个工作目录里同时开工**。
 3. **只改自己范围内的文件**：认领时在看板写清楚"范围"（目录或文件）。需要改别人正在改的文件，
    先在看板"备注"里写一句并等对方合并后再改。
@@ -64,7 +65,7 @@ GODOT=/path/to/godot scripts/run_checks.sh
 ```
 
 本机 Godot 在 `/opt/homebrew/bin/godot`。每个 PR 在 GitHub Actions 上会自动用 Godot 4.7.2 Linux 版
-再跑一遍（`.github/workflows/checks.yml`），CI 红了不能合并。
+再跑一遍（`.github/workflows/checks.yml`），`master` 开了分支保护：只能通过 PR 合并，CI（`headless-gates`）不通过合不进去，强推和直接推送都会被拒绝。
 无头模式只验逻辑，**画面效果必须另外用 `--windowed --resolution 1280x720` 实机截图确认**。
 
 ## 6. 互相了解进度
