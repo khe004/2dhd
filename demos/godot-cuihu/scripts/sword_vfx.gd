@@ -14,6 +14,7 @@ var _last_primary_arc_layers: int = 0
 var _total_triggered: int = 0
 var _last_slash_palette: Dictionary = {}
 var _last_slash_intensity_mult: float = 1.0
+var is_paused: bool = false
 
 
 func _ready() -> void:
@@ -348,7 +349,13 @@ func _apply_slash_state(s: Dictionary, t: float) -> void:
 		light.light_energy = peak_e * env
 
 
+func set_paused(paused: bool) -> void:
+	is_paused = paused
+
+
 func _process(delta: float) -> void:
+	if is_paused:
+		return
 	var idx := _active_slashes.size() - 1
 	while idx >= 0:
 		var s := _active_slashes[idx]

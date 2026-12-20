@@ -4,6 +4,7 @@ extends CharacterBody3D
 signal prompt_changed(show: bool, text: String)
 signal qi_burst_triggered(world_pos: Vector3, style_idx: int)
 signal qi_state_changed(active: bool, channeling: bool, style_idx: int)
+signal battle_interact_requested()
 
 enum State {
 	IDLE,
@@ -36,6 +37,7 @@ const DRAW_DURATION := 0.12
 const SHEATH_DURATION := 0.14
 const AUTO_SHEATH_TIME := 5.5
 const INTERACT_RADIUS := 0.92
+const DUMMY_INTERACT_RADIUS := 1.02
 
 # Leisurely slow tea-drinking phase timings (seconds)
 enum TeaPhase {
@@ -143,6 +145,8 @@ var _last_prompt_text: String = ""
 var use_forced_input: bool = false
 var forced_input: Vector2 = Vector2.ZERO
 var forced_sprint: bool = false
+# Locked during v8 tactical battle mode so explore input & physics remain paused cleanly
+var controls_locked: bool = false
 
 
 func _ready() -> void:
@@ -303,7 +307,7 @@ func _build_tea_steam_particles() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if use_forced_input:
+	if use_forced_input or controls_locked:
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -332,6 +336,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if controls_locked:
+		return
 	var input_vec := _read_move_input()
 	var sprint_held := _is_sprint_held()
 	var has_move := input_vec.length_squared() > 0.0001
@@ -582,10 +588,21 @@ func action_interact() -> bool:
 	if state == State.SKILL_SLASH or state == State.DRAWING or state == State.SHEATHING:
 		return false
 	var seat := get_nearby_seat_info()
-	if seat.is_empty():
+	if not seat.is_empty():
+		_sit_down(seat)
+		return true
+	if is_near_explore_dummy():
+		battle_interact_requested.emit()
+		return true
+	return false
+
+
+func is_near_explore_dummy() -> bool:
+	var on_upper := position.x >= 1.40 and position.z <= 1.25 and position.y >= UPPER_LAYER_Y_THRESHOLD
+	if on_upper:
 		return false
-	_sit_down(seat)
-	return true
+	var d := Vector2(position.x - CollisionBuilder.EXPLORE_DUMMY_POS.x, position.z - CollisionBuilder.EXPLORE_DUMMY_POS.z).length()
+	return d <= DUMMY_INTERACT_RADIUS
 
 
 func action_toggle_sword() -> bool:
@@ -814,6 +831,9 @@ func _refresh_prompt() -> void:
 		if not seat.is_empty():
 			vis = true
 			txt = "[E] " + str(seat["label"])
+		elif is_near_explore_dummy():
+			vis = true
+			txt = "[E] 演武切磋"
 
 	if vis != _last_prompt_visible or txt != _last_prompt_text:
 		_last_prompt_visible = vis

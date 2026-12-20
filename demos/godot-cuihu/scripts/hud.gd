@@ -8,11 +8,13 @@ signal season_cycled()
 signal weather_cycled()
 signal qi_toggled()
 signal qi_style_cycled()
+signal battle_toggled()
 
 var root_panel: Control
 var btn_presets: Array[Button] = []
 var btn_qi: Button
 var btn_qi_style: Button
+var btn_battle: Button
 var btn_season: Button
 var btn_weather: Button
 var btn_light: Button
@@ -62,7 +64,7 @@ func _build_ui() -> void:
 	ctrl_stack.name = "TopRightControls"
 	ctrl_stack.anchor_left = 1.0
 	ctrl_stack.anchor_right = 1.0
-	ctrl_stack.offset_left = -630
+	ctrl_stack.offset_left = -690
 	ctrl_stack.offset_right = -18
 	ctrl_stack.offset_top = 14
 	ctrl_stack.offset_bottom = 80
@@ -99,6 +101,11 @@ func _build_ui() -> void:
 	btn_qi_style = _make_btn("V 碧海青莲")
 	btn_qi_style.pressed.connect(func(): qi_style_cycled.emit())
 	bar_atmo.add_child(btn_qi_style)
+
+	btn_battle = _make_btn("B 演武")
+	btn_battle.add_theme_color_override("font_color", Color(0.98, 0.86, 0.48))
+	btn_battle.pressed.connect(func(): battle_toggled.emit())
+	bar_atmo.add_child(btn_battle)
 
 	btn_season = _make_btn("C 夏·翠荷")
 	btn_season.pressed.connect(func(): season_cycled.emit())
@@ -153,8 +160,8 @@ func _build_ui() -> void:
 	hint_panel.anchor_right = 0.5
 	hint_panel.anchor_top = 1.0
 	hint_panel.anchor_bottom = 1.0
-	hint_panel.offset_left = -605
-	hint_panel.offset_right = 605
+	hint_panel.offset_left = -622
+	hint_panel.offset_right = 622
 	hint_panel.offset_top = -42
 	hint_panel.offset_bottom = -14
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -163,7 +170,7 @@ func _build_ui() -> void:
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.text = "WASD 漫步 | Shift 疾跑 | K 运功 | V 功法 | J/左键 剑招 | Q 拔/收剑 | E 饮茶 | 右键 视角 | 1-4 机位 | C 四季 | T 天气 | L 昼昏 | F 景深 | H 界面"
+	status_label.text = "WASD 漫步 | Shift 疾跑 | B 演武 | K 运功 | V 功法 | J/左键 剑招 | Q 拔/收剑 | E 饮茶/木桩 | 右键 视角 | 1-4 机位 | C 四季 | T 天气 | L 昼昏 | F 景深 | H 界面"
 	status_label.add_theme_font_size_override("font_size", 11)
 	status_label.add_theme_color_override("font_color", Color(0.89, 0.91, 0.86))
 	hint_panel.add_child(status_label)

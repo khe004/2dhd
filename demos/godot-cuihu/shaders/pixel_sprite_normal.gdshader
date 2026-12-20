@@ -16,6 +16,10 @@ uniform float qi_glow_strength : hint_range(0.0, 2.5) = 0.0;
 uniform vec3 qi_glow_color : source_color = vec3(0.28, 0.94, 1.00);
 uniform float qi_pulse_phase = 0.0;
 
+// v8.1 Combat Impact Hit-Flash (default 0.0 -> zero impact on existing scenes!)
+uniform float hit_flash : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 hit_flash_color : source_color = vec3(1.00, 0.99, 0.96);
+
 void vertex() {
 	// Y-axis fixed billboard facing active view (camera or shadow-caster light)
 	vec2 xz = vec2(INV_VIEW_MATRIX[2].x, INV_VIEW_MATRIX[2].z);
@@ -93,5 +97,11 @@ void fragment() {
 		// Ultra-subtle lower-hem qi bounce ONLY (zero washout on chest/face!)
 		float robe_under_sheen = (1.0 - smoothstep(0.08, 0.36, h_up)) * 0.025 * qi_glow_strength * pulse;
 		EMISSION = qi_glow_color * (rim_emit + robe_under_sheen);
+	}
+
+	// Crisp pure-white combat impact flash (~0.09s)
+	if (hit_flash > 0.002 && albedo.a >= alpha_scissor_threshold) {
+		ALBEDO = mix(ALBEDO, hit_flash_color, hit_flash);
+		EMISSION += hit_flash_color * (hit_flash * 1.48);
 	}
 }

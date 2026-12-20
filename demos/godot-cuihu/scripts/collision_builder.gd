@@ -9,6 +9,9 @@ const LAYER_SHARED := 3 # Bits 1 | 2 (step cheek walls)
 const TEAHOUSE_POS := Vector3(4.2, 0.71, -1.4)
 const BARREL_DECK_L_POS := Vector3(2.25, 0.75, 2.06)
 const BARREL_DECK_R_POS := Vector3(7.18, 0.75, 2.02)
+# Explore-mode interactive training wooden dummy on central cobble plaza (100% clear of route & sprint tests)
+const EXPLORE_DUMMY_POS := Vector3(-0.08, 0.72, 0.86)
+const EXPLORE_DUMMY_RADIUS := 0.19
 
 
 static func build(parent: Node3D) -> Node3D:
@@ -102,6 +105,9 @@ static func _build_lower_layer(body: StaticBody3D) -> void:
 	# 3. Barrels (BarrelDeckL & BarrelDeckR)
 	_add_cyl_col(body, Vector3(BARREL_DECK_L_POS.x, 1.25, BARREL_DECK_L_POS.z), 0.22, 1.00, "BarrelDeckLCol")
 	_add_cyl_col(body, Vector3(BARREL_DECK_R_POS.x, 1.25, BARREL_DECK_R_POS.z), 0.205, 1.00, "BarrelDeckRCol")
+
+	# 3b. Interactive Martial Training Wooden Dummy on Island Cobble Plaza
+	_add_cyl_col(body, Vector3(EXPLORE_DUMMY_POS.x, 1.22, EXPLORE_DUMMY_POS.z), EXPLORE_DUMMY_RADIUS, 1.00, "ExploreWoodDummyCol")
 
 	# 4. Pier Floor Lantern (world 5.96, 0.72, 5.14)
 	_add_box_col(body, Vector3(5.96, 1.20, 5.14), Vector3(0.36, 1.00, 0.36), 0.0, "PierLanternCol")

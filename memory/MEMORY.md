@@ -6,6 +6,7 @@
 - [dual-engine-hd2d-architecture](dual-engine-hd2d-architecture.md) (decision, 2026-12-17): Godot 4.7 locked as primary engine post-v3 (Three.js frozen at v3 baseline); unified pixel-art PBR, shadow, and inherit-workspace rules
 - [godot-hd2d-atmosphere-wind-season](godot-hd2d-atmosphere-wind-season.md) (decision, 2026-12-19): Godot 4.7 v6 runtime wind/season/weather shader pipeline (coupled bamboo/willow sway, indoor snow/rain exclusion box, Layer 2 particles, 36-check verify)
 - [godot-hd2d-collision-and-water](godot-hd2d-collision-and-water.md) (decision, 2026-12-17): Godot 4.7 layered 3D collision contract (CharacterBody3D + 34-check verify) and Layer 1/2 Planar Reflection + Reverse-Z water pipeline
+- [godot-hd2d-tactical-grid-battle](godot-hd2d-tactical-grid-battle.md) (decision, 2026-12-20): Godot 4.7 v8.1 Wandering-Sword grid battle: shared BattleStage, 37deg-to-8.5deg eye-level skill camera, hit-flash/hit-stop/3.33s 4-act ult, 61-check verify
 - [hd2d-character-sprite-normal-pipeline](hd2d-character-sprite-normal-pipeline.md) (decision, 2026-12-19): Route C/1 AI reference-locked multi-action pixel sprites (walk/run/combat/sit/channel; head-locked scale, natural cadence) + OpenGL tangent normals & Layer 1 Qi aura VFX
 
 ## project

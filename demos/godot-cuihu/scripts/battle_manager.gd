@@ -1,0 +1,2671 @@
+class_name BattleManager
+extends Node3D
+
+# v8 《逸剑风云决》级棋盘回合制演武战斗总控 (ATB + 12x7 Grid + 6 Skills + Directional Flanking + VFX)
+
+signal battle_entered()
+signal battle_exited()
+signal atmosphere_cycle_season_requested()
+signal atmosphere_cycle_weather_requested()
+signal atmosphere_toggle_dusk_requested()
+
+enum Phase {
+	INACTIVE,
+	ATB_TICK,
+	PLAYER_TURN,
+	ANIMATING,
+	VICTORY,
+	DEFEAT,
+}
+
+const ATB_BASE_RATE := 2.65
+const HERO_START_CELL := Vector2i(3, 3)
+
+# 6 Martial Arts Skill Definitions (matches Wandering Sword 6-slot bottom bar & 5x5 AOE diagram)
+const SKILLS: Array[Dictionary] = [
+	{
+		"index": 0,
+		"key": "1",
+		"id": "basic_thrust",
+		"name": "青锋直刺",
+		"short_name": "青锋刺",
+		"tag": "单体 · 回气",
+		"icon": "icon_skill_1_basic.png",
+		"qi_cost": 0,
+		"qi_gain": 25,
+		"cd": 0,
+		"range": 1,
+		"target_mode": "CARDINAL_DIR",
+		"aoe_type": "SINGLE",
+		"mult": 1.00,
+		"ends_turn": true,
+		"desc": "疾刺前方 1 格目标造成 100% 剑伤，并回复 25 点真气；护体状态下继承三色剑气。",
+		"mini_aoe": [[2, 1]],
+		"mini_origin": [2, 2],
+	},
+	{
+		"index": 1,
+		"key": "2",
+		"id": "dragon_pierce",
+		"name": "游龙穿云",
+		"short_name": "游龙穿",
+		"tag": "直线3格穿透",
+		"icon": "icon_skill_2_pierce.png",
+		"qi_cost": 35,
+		"qi_gain": 0,
+		"cd": 1,
+		"range": 3,
+		"target_mode": "CARDINAL_DIR",
+		"aoe_type": "LINE_3",
+		"mult": 1.32,
+		"ends_turn": true,
+		"desc": "剑势如龙破空直刺，穿透前方直线 3 格全部木桩造成 132% 伤害，无视部分防御。",
+		"mini_aoe": [[2, 1], [2, 0], [2, 2]],
+		"mini_origin": [2, 3],
+	},
+	{
+		"index": 2,
+		"key": "3",
+		"id": "cuihu_sweep",
+		"name": "翠湖横扫",
+		"short_name": "翠湖扫",
+		"tag": "前方3×2扇面",
+		"icon": "icon_skill_3_sweep.png",
+		"qi_cost": 50,
+		"qi_gain": 0,
+		"cd": 2,
+		"range": 2,
+		"target_mode": "CARDINAL_DIR",
+		"aoe_type": "FAN_3X2",
+		"mult": 1.45,
+		"ends_turn": true,
+		"desc": "挥出强化翠湖月牙剑气，横扫前方宽 3 格×深 2 格共 6 格扇面，造成 145% 剑伤。",
+		"mini_aoe": [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2]],
+		"mini_origin": [2, 3],
+	},
+	{
+		"index": 3,
+		"key": "4",
+		"id": "sword_array_ult",
+		"name": "翠湖剑阵",
+		"short_name": "翠湖阵",
+		"tag": "绝式 · 3×3九宫",
+		"icon": "icon_skill_4_ult.png",
+		"qi_cost": 90,
+		"qi_gain": 0,
+		"cd": 3,
+		"range": 3,
+		"target_mode": "GROUND_CELL",
+		"aoe_type": "SQUARE_3X3",
+		"mult": 1.95,
+		"ends_turn": true,
+		"desc": "于 3 格射程内布下八卦剑阵，五柄灵剑从天齐落轰击 3×3 九宫格，造成 195% 绝式重伤！",
+		"mini_aoe": [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3]],
+		"mini_origin": [2, 2],
+	},
+	{
+		"index": 4,
+		"key": "5",
+		"id": "snow_qinggong",
+		"name": "踏雪无痕",
+		"short_name": "踏雪跃",
+		"tag": "轻功 · 不耗行动",
+		"icon": "icon_skill_5_qinggong.png",
+		"qi_cost": 30,
+		"qi_gain": 0,
+		"cd": 2,
+		"range": 4,
+		"target_mode": "EMPTY_CELL",
+		"aoe_type": "QINGGONG",
+		"mult": 0.0,
+		"ends_turn": false,
+		"desc": "残影瞬跃至 4 格内任意空地绕后背击，获「轻身」移速+2(2回合)，且不结束本回合行动！",
+		"mini_aoe": [[2, 0], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [2, 4]],
+		"mini_origin": [2, 2],
+	},
+	{
+		"index": 5,
+		"key": "6",
+		"id": "qi_channel",
+		"name": "运功聚气",
+		"short_name": "运功气",
+		"tag": "心法 · 护体增伤",
+		"icon": "icon_skill_6_qi.png",
+		"qi_cost": 0,
+		"qi_gain": 80,
+		"cd": 2,
+		"range": 0,
+		"target_mode": "SELF",
+		"aoe_type": "SELF",
+		"mult": 0.0,
+		"ends_turn": true,
+		"desc": "催动 v7 五层真气护体(V切三色功法)，回血 220、回气 80，并获 +25% 剑招增伤(3回合)。",
+		"mini_aoe": [[2, 2]],
+		"mini_origin": [2, 2],
+	},
+]
+
+# Triangle ("品字阵") Wooden Dummy Roster
+const DUMMY_PRESETS: Array[Dictionary] = [
+	{
+		"id": "dummy_green",
+		"name": "青木练功桩",
+		"subtitle": "中坚木人",
+		"cell": Vector2i(7, 3),
+		"facing": Vector2i(-1, 0),
+		"hp": 600,
+		"atk": 85,
+		"def": 32,
+		"spd": 96,
+		"init_atb": 420.0,
+		"scale": 1.00,
+		"rim_strength": 0.0,
+		"rim_color": Color(0.75, 0.85, 0.72),
+	},
+	{
+		"id": "dummy_iron",
+		"name": "铁箍重木桩",
+		"subtitle": "高防重桩",
+		"cell": Vector2i(9, 1),
+		"facing": Vector2i(-1, 0),
+		"hp": 950,
+		"atk": 108,
+		"def": 66,
+		"spd": 72,
+		"init_atb": 280.0,
+		"scale": 1.08,
+		"rim_strength": 0.22,
+		"rim_color": Color(0.55, 0.76, 0.94),
+	},
+	{
+		"id": "dummy_wind",
+		"name": "疾风转木桩",
+		"subtitle": "高速旋桩",
+		"cell": Vector2i(9, 5),
+		"facing": Vector2i(-1, 0),
+		"hp": 520,
+		"atk": 94,
+		"def": 28,
+		"spd": 144,
+		"init_atb": 560.0,
+		"scale": 0.96,
+		"rim_strength": 0.22,
+		"rim_color": Color(0.42, 0.94, 0.74),
+	},
+]
+
+# External references wired by main.gd
+var camera: Camera3D
+var water_system: WaterSystem
+var atmosphere_system: AtmosphereSystem
+
+# Owned subsystems
+var stage: BattleStage
+var grid: BattleGrid
+var hud: BattleHUD
+var battle_sword_vfx: SwordVFX
+var battle_cinematic_vfx: BattleCinematicVFX
+var units_root: Node3D
+var fx_root: Node3D
+
+# Ink-curtain transition CanvasLayer (0.40s top/bottom vignette sweep)
+var _curtain_layer: CanvasLayer
+var _curtain_top: ColorRect
+var _curtain_bottom: ColorRect
+var _curtain_vignette: ColorRect
+var _transition_busy: bool = false
+
+# Combat runtime state
+var is_active: bool = false
+var phase: Phase = Phase.INACTIVE
+var round_number: int = 1
+var hero: BattleUnit
+var dummies: Array[BattleUnit] = []
+var all_units: Array[BattleUnit] = []
+var active_unit: BattleUnit = null
+
+var has_moved_this_turn: bool = false
+var selected_skill_idx: int = -1 # -1 = Move Mode, 0..5 = Skill Aiming Mode
+var skill_cooldowns: Array[int] = [0, 0, 0, 0, 0, 0]
+var hovered_cell: Vector2i = BattleGrid.INVALID_CELL
+var aim_dir: Vector2i = Vector2i(1, 0)
+var aim_center_cell: Vector2i = Vector2i(7, 3)
+var reachable_cells: Array[Vector2i] = []
+var valid_range_cells: Array[Vector2i] = []
+var current_aoe_cells: Array[Vector2i] = []
+
+var auto_mode: bool = false
+var speed_mult: float = 1.0 # 1.0 or 2.0
+var dummy_counter_mode: bool = false # false = 站桩演武, true = 木人反击
+var hero_qi_style: int = QiAuraVFX.QiStyle.CYAN_LOTUS
+var dof_enabled: bool = true
+
+var _is_dragging_pan: bool = false
+var _auto_think_timer: float = 0.0
+var _ult_vfx_nodes: Array[Node3D] = []
+var _fx_tweens: Array[Tween] = []
+var _deterministic_frozen: bool = false
+var _cast_generation: int = 0
+var hitstop_active: bool = false
+var _hitstop_count: int = 0
+
+# v8.1 Real-Time Telemetry for automated cinematic & impact verification
+var last_skill_id: String = ""
+var last_skill_duration_sec: float = 0.0
+var last_skill_used_cinematic_cam: bool = false
+var last_skill_min_cam_pitch_deg: float = 90.0
+var last_skill_min_cam_y: float = 99.0
+var last_skill_grid_was_hidden: bool = false
+var last_skill_max_dim: float = 0.0
+var last_skill_banner_shown: bool = false
+var last_skill_hitstop_count: int = 0
+var last_skill_wave_damage_sum: int = 0
+var last_skill_expected_damage_sum: int = 0
+var last_skill_peak_hit_flash: float = 0.0
+var last_skill_peak_knockback_dist: float = 0.0
+
+
+func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -> void:
+	camera = p_camera
+	water_system = p_water
+	atmosphere_system = p_atmo
+
+	stage = BattleStage.new()
+	stage.name = "BattleStage"
+	add_child(stage)
+	var stage_ctx := stage.build()
+
+	grid = BattleGrid.new()
+	grid.name = "BattleGrid"
+	grid.visible = false
+	add_child(grid)
+
+	units_root = Node3D.new()
+	units_root.name = "BattleUnits"
+	units_root.visible = false
+	add_child(units_root)
+
+	fx_root = Node3D.new()
+	fx_root.name = "BattleFX"
+	fx_root.visible = false
+	add_child(fx_root)
+
+	battle_sword_vfx = SwordVFX.new()
+	battle_sword_vfx.name = "BattleSwordVFX"
+	fx_root.add_child(battle_sword_vfx)
+
+	battle_cinematic_vfx = BattleCinematicVFX.new()
+	battle_cinematic_vfx.name = "BattleCinematicVFX"
+	fx_root.add_child(battle_cinematic_vfx)
+
+	# Build units once & reuse cleanly across resets
+	hero = BattleUnit.new()
+	hero.name = "BattleHero"
+	units_root.add_child(hero)
+	hero.setup_hero(HERO_START_CELL, hero_qi_style)
+
+	for cfg in DUMMY_PRESETS:
+		var d := BattleUnit.new()
+		d.name = "BattleDummy_" + str(cfg["id"])
+		units_root.add_child(d)
+		d.setup_dummy(cfg)
+		dummies.append(d)
+
+	all_units = [hero]
+	for d in dummies:
+		all_units.append(d)
+
+	# Register battle stage & VFX with shared AtmosphereSystem (zero regression to explore verify suites!)
+	if atmosphere_system != null:
+		atmosphere_system.register_battle_stage(stage_ctx)
+		atmosphere_system.register_battle_vfx(battle_sword_vfx, hero.qi_aura_vfx)
+
+	hud = BattleHUD.new()
+	hud.name = "BattleHUD"
+	hud.layer = 10
+	add_child(hud)
+	hud.setup(SKILLS)
+	hud.set_battle_visible(false)
+
+	# Wire HUD interactive callbacks
+	hud.skill_clicked.connect(_on_hud_skill_clicked)
+	hud.skill_hovered.connect(_on_hud_skill_hovered)
+	hud.rest_pressed.connect(action_rest)
+	hud.restart_pressed.connect(restart_battle)
+	hud.retreat_pressed.connect(func(): request_exit_battle(false))
+	hud.auto_toggled.connect(toggle_auto_mode)
+	hud.speed_toggled.connect(toggle_speed_mult)
+	hud.dummy_mode_toggled.connect(toggle_dummy_counter_mode)
+	hud.qi_style_cycled.connect(cycle_qi_style)
+	hud.season_cycled.connect(func(): atmosphere_cycle_season_requested.emit())
+	hud.weather_cycled.connect(func(): atmosphere_cycle_weather_requested.emit())
+	hud.dusk_toggled.connect(func(): atmosphere_toggle_dusk_requested.emit())
+
+	_build_ink_curtain()
+
+
+func _build_ink_curtain() -> void:
+	_curtain_layer = CanvasLayer.new()
+	_curtain_layer.name = "InkTransitionCurtain"
+	_curtain_layer.layer = 100
+	add_child(_curtain_layer)
+
+	_curtain_vignette = ColorRect.new()
+	_curtain_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain_vignette.color = Color(0.03, 0.04, 0.05, 0.0)
+	_curtain_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain_vignette.visible = false
+	_curtain_layer.add_child(_curtain_vignette)
+
+	_curtain_top = ColorRect.new()
+	_curtain_top.anchor_left = 0.0
+	_curtain_top.anchor_right = 1.0
+	_curtain_top.anchor_top = 0.0
+	_curtain_top.anchor_bottom = 0.0
+	_curtain_top.offset_bottom = 0.0
+	_curtain_top.color = Color(0.04, 0.05, 0.06, 0.98)
+	_curtain_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain_top.visible = false
+	_curtain_layer.add_child(_curtain_top)
+
+	_curtain_bottom = ColorRect.new()
+	_curtain_bottom.anchor_left = 0.0
+	_curtain_bottom.anchor_right = 1.0
+	_curtain_bottom.anchor_top = 1.0
+	_curtain_bottom.anchor_bottom = 1.0
+	_curtain_bottom.offset_top = 0.0
+	_curtain_bottom.color = Color(0.04, 0.05, 0.06, 0.98)
+	_curtain_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain_bottom.visible = false
+	_curtain_layer.add_child(_curtain_bottom)
+
+
+func play_ink_curtain_transition(on_midpoint: Callable, immediate: bool = false) -> void:
+	if immediate:
+		on_midpoint.call()
+		return
+	if _transition_busy:
+		return
+	_transition_busy = true
+
+	var vp_h := 720.0
+	if get_viewport() != null:
+		vp_h = maxf(360.0, get_viewport().get_visible_rect().size.y)
+	var half_h := vp_h * 0.54
+
+	_curtain_vignette.visible = true
+	_curtain_top.visible = true
+	_curtain_bottom.visible = true
+	_curtain_top.offset_bottom = 0.0
+	_curtain_bottom.offset_top = 0.0
+	_curtain_vignette.color = Color(0.03, 0.04, 0.05, 0.0)
+
+	var tw := create_tween()
+	tw.tween_property(_curtain_top, "offset_bottom", half_h, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_curtain_bottom, "offset_top", -half_h, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_curtain_vignette, "color:a", 0.72, 0.18)
+	tw.tween_callback(on_midpoint)
+	tw.tween_interval(0.04)
+	tw.tween_property(_curtain_top, "offset_bottom", 0.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_curtain_bottom, "offset_top", 0.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_curtain_vignette, "color:a", 0.0, 0.18)
+	tw.tween_callback(func():
+		_curtain_vignette.visible = false
+		_curtain_top.visible = false
+		_curtain_bottom.visible = false
+		_transition_busy = false
+	)
+
+
+func enter_battle(initial_qi_style: int = -1, start_immediately_player_turn: bool = false) -> void:
+	if initial_qi_style >= 0:
+		hero_qi_style = posmod(initial_qi_style, QiAuraVFX.STYLES.size())
+	is_active = true
+	_deterministic_frozen = false
+	stage.set_stage_active(true)
+	grid.visible = true
+	units_root.visible = true
+	fx_root.visible = true
+	if atmosphere_system != null:
+		atmosphere_system.set_battle_mode(true)
+	hud.set_battle_visible(true)
+	stage.reset_camera()
+	restart_battle(start_immediately_player_turn)
+	stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+	sync_atmosphere_hud()
+	battle_entered.emit()
+
+
+func request_exit_battle(immediate: bool = false) -> void:
+	if not is_active:
+		return
+	battle_exited.emit()
+	if immediate:
+		exit_battle_immediate()
+
+
+func exit_battle_immediate() -> void:
+	_cast_generation += 1
+	_set_hitstop_state(false)
+	is_active = false
+	phase = Phase.INACTIVE
+	_deterministic_frozen = false
+	_clear_transient_fx()
+	if battle_sword_vfx != null:
+		battle_sword_vfx.clear_all()
+	if battle_cinematic_vfx != null:
+		battle_cinematic_vfx.clear_all()
+	if hero != null and hero.qi_aura_vfx != null:
+		hero.qi_aura_vfx.deactivate(0.0, true)
+	if stage != null:
+		stage.exit_cinematic_camera(0.1, true)
+		stage.set_stage_active(false)
+	grid.set_cinematic_hidden(false)
+	grid.visible = false
+	grid.clear_all_tiles()
+	units_root.visible = false
+	fx_root.visible = false
+	hud.set_battle_visible(false)
+	hud.clear_floating_texts()
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.0, true)
+		atmosphere_system.set_battle_mode(false)
+
+
+func restart_battle(immediate_hero_turn: bool = false) -> void:
+	_cast_generation += 1
+	_set_hitstop_state(false)
+	_clear_transient_fx()
+	if battle_sword_vfx != null:
+		battle_sword_vfx.clear_all()
+	if battle_cinematic_vfx != null:
+		battle_cinematic_vfx.clear_all()
+	if stage != null:
+		stage.exit_cinematic_camera(0.1, true)
+	if grid != null:
+		grid.set_cinematic_hidden(false)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.0, true)
+
+	round_number = 1
+	has_moved_this_turn = false
+	selected_skill_idx = -1
+	skill_cooldowns = [0, 0, 0, 0, 0, 0]
+	hovered_cell = BattleGrid.INVALID_CELL
+	aim_dir = Vector2i(1, 0)
+	aim_center_cell = Vector2i(7, 3)
+	active_unit = null
+	_auto_think_timer = 0.0
+
+	hero.setup_hero(HERO_START_CELL, hero_qi_style)
+	for i in range(dummies.size()):
+		dummies[i].setup_dummy(DUMMY_PRESETS[i])
+
+	grid.sync_unit_facing_markers(all_units)
+	hud.hide_result_banner()
+	hud.hide_cast_banner()
+	hud.clear_floating_texts()
+	hud.set_tooltip_skill(-1)
+	hud.update_enemy_card(null)
+
+	if immediate_hero_turn:
+		hero.atb = BattleUnit.ATB_MAX
+		_begin_hero_turn()
+	else:
+		phase = Phase.ATB_TICK
+		grid.clear_all_tiles()
+		_refresh_hud_all()
+
+
+func get_occupied_cells(exclude_unit: BattleUnit = null) -> Dictionary:
+	var occ := {}
+	for u in all_units:
+		if u == null or not u.is_alive or u == exclude_unit:
+			continue
+		occ[u.grid_cell] = u
+	return occ
+
+
+func get_unit_at_cell(cell: Vector2i) -> BattleUnit:
+	for u in all_units:
+		if u != null and u.is_alive and u.grid_cell == cell:
+			return u
+	return null
+
+
+func _begin_hero_turn() -> void:
+	active_unit = hero
+	phase = Phase.PLAYER_TURN
+	has_moved_this_turn = false
+	selected_skill_idx = -1
+
+	# Tick down skill cooldowns and buff durations at start of hero turn
+	for i in range(skill_cooldowns.size()):
+		if skill_cooldowns[i] > 0:
+			skill_cooldowns[i] -= 1
+	if hero.qi_buff_turns > 0:
+		hero.qi_buff_turns -= 1
+		if hero.qi_buff_turns == 0 and hero.qi_aura_vfx != null:
+			hero.qi_aura_vfx.deactivate(0.35, false)
+	if hero.qinggong_buff_turns > 0:
+		hero.qinggong_buff_turns -= 1
+
+	_enter_move_mode()
+	_auto_think_timer = 0.28
+	_refresh_hud_all()
+
+
+func _enter_move_mode() -> void:
+	selected_skill_idx = -1
+	valid_range_cells.clear()
+	current_aoe_cells.clear()
+	grid.clear_path_preview()
+	hud.set_selected_skill(-1)
+
+	if has_moved_this_turn:
+		reachable_cells.clear()
+		grid.clear_all_tiles()
+	else:
+		var occ := get_occupied_cells(hero)
+		# Hero's own cell is NOT shaded blue (clean Wandering Sword look)
+		reachable_cells = grid.compute_reachable_cells(hero.grid_cell, hero.get_effective_move_range(), occ)
+		var tmap := {}
+		for c in reachable_cells:
+			tmap[c] = BattleGrid.TileState.MOVE_BLUE
+		grid.set_tiles(tmap, hero.grid_cell, hovered_cell)
+	_refresh_hover_feedback()
+
+
+func select_skill(skill_idx: int) -> bool:
+	if phase != Phase.PLAYER_TURN:
+		return false
+	if skill_idx < 0 or skill_idx >= SKILLS.size():
+		return false
+	var sk := SKILLS[skill_idx]
+	if skill_cooldowns[skill_idx] > 0:
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "冷却中(%d)" % skill_cooldowns[skill_idx], Color(0.95, 0.72, 0.35))
+		return false
+	if hero.qi < int(sk["qi_cost"]):
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "真气不足", Color(0.45, 0.85, 1.0))
+		return false
+
+	selected_skill_idx = skill_idx
+	hud.set_selected_skill(skill_idx)
+	grid.clear_path_preview()
+
+	# Default aim toward nearest alive dummy so aiming feedback shows immediately even before moving mouse!
+	var nearest := _find_nearest_alive_dummy(hero.grid_cell)
+	if nearest != null:
+		aim_dir = _dominant_cardinal(nearest.grid_cell - hero.grid_cell)
+		aim_center_cell = nearest.grid_cell
+		# Clamp ult center inside range if needed
+		if str(sk["target_mode"]) == "GROUND_CELL" and BattleGrid.manhattan(hero.grid_cell, aim_center_cell) > int(sk["range"]):
+			aim_center_cell = _clamp_cell_to_range(hero.grid_cell, nearest.grid_cell, int(sk["range"]))
+	else:
+		aim_dir = hero.facing_dir
+		aim_center_cell = hero.grid_cell
+
+	_recompute_skill_preview()
+	return true
+
+
+func cancel_skill_selection() -> void:
+	if phase != Phase.PLAYER_TURN:
+		return
+	if selected_skill_idx != -1:
+		hud.set_tooltip_skill(-1)
+		_enter_move_mode()
+
+
+func get_skill_range_cells(skill_idx: int, caster_cell: Vector2i) -> Array[Vector2i]:
+	var sk := SKILLS[skill_idx]
+	var mode := str(sk["target_mode"])
+	var rng := int(sk["range"])
+	var cells: Array[Vector2i] = []
+
+	if mode == "SELF":
+		cells.append(caster_cell)
+		return cells
+
+	if mode == "CARDINAL_DIR":
+		var seen := {}
+		for d in BattleGrid.CARDINAL_DIRS:
+			for c in compute_skill_aoe_cells(skill_idx, caster_cell, d, caster_cell + d):
+				if not seen.has(c):
+					seen[c] = true
+					cells.append(c)
+		return cells
+
+	var occ := get_occupied_cells(hero)
+	for r in range(BattleStage.ROWS):
+		for c in range(BattleStage.COLS):
+			var cell := Vector2i(c, r)
+			var dist := BattleGrid.manhattan(caster_cell, cell)
+			if dist == 0 or dist > rng:
+				continue
+			if mode == "EMPTY_CELL" and occ.has(cell):
+				continue
+			cells.append(cell)
+	return cells
+
+
+func compute_skill_aoe_cells(skill_idx: int, caster_cell: Vector2i, dir: Vector2i, target_cell: Vector2i) -> Array[Vector2i]:
+	var sk := SKILLS[skill_idx]
+	var aoe_type := str(sk["aoe_type"])
+	var out: Array[Vector2i] = []
+	var d := _dominant_cardinal(dir)
+	var perp := Vector2i(-d.y, d.x)
+
+	match aoe_type:
+		"SINGLE":
+			var c := caster_cell + d
+			if BattleStage.is_in_bounds(c):
+				out.append(c)
+		"LINE_3":
+			for step in range(1, 4):
+				var c := caster_cell + d * step
+				if BattleStage.is_in_bounds(c):
+					out.append(c)
+		"FAN_3X2":
+			for depth: int in range(1, 3):
+				for lat: int in [-1, 0, 1]:
+					var c: Vector2i = caster_cell + d * depth + perp * lat
+					if BattleStage.is_in_bounds(c):
+						out.append(c)
+		"SQUARE_3X3":
+			for dz: int in [-1, 0, 1]:
+				for dx: int in [-1, 0, 1]:
+					var c: Vector2i = target_cell + Vector2i(dx, dz)
+					if BattleStage.is_in_bounds(c):
+						out.append(c)
+		"QINGGONG":
+			if BattleStage.is_in_bounds(target_cell) and target_cell != caster_cell:
+				out.append(target_cell)
+		"SELF":
+			out.append(caster_cell)
+	return out
+
+
+func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int, from_cell: Vector2i) -> Dictionary:
+	var sk := SKILLS[skill_idx]
+	var mult := float(sk["mult"])
+	var rel := BattleUnit.compute_attack_relation(from_cell, defender.grid_cell, defender.facing_dir)
+	if mult <= 0.0:
+		return {"damage": 0, "relation": rel}
+	# Pierce slightly ignores 25% of target defense
+	var def_eff := float(defender.def_stat) * (0.42 if str(sk["id"]) == "dragon_pierce" else 0.55)
+	var base := maxf(28.0, float(attacker.atk) * mult - def_eff)
+	var qi_mult := attacker.get_damage_boost_mult()
+	var total := int(round(base * qi_mult * float(rel["mult"])))
+	return {"damage": total, "relation": rel}
+
+
+func _recompute_skill_preview() -> void:
+	if selected_skill_idx < 0:
+		return
+	var sk := SKILLS[selected_skill_idx]
+	var mode := str(sk["target_mode"])
+	valid_range_cells = get_skill_range_cells(selected_skill_idx, hero.grid_cell)
+
+	if hovered_cell != BattleGrid.INVALID_CELL:
+		if mode == "CARDINAL_DIR" and hovered_cell != hero.grid_cell:
+			aim_dir = _dominant_cardinal(hovered_cell - hero.grid_cell)
+		elif mode == "GROUND_CELL" and valid_range_cells.has(hovered_cell):
+			aim_center_cell = hovered_cell
+		elif mode == "EMPTY_CELL" and valid_range_cells.has(hovered_cell):
+			aim_center_cell = hovered_cell
+
+	if mode == "SELF":
+		aim_center_cell = hero.grid_cell
+	elif mode == "EMPTY_CELL" and not valid_range_cells.has(aim_center_cell):
+		if not valid_range_cells.is_empty():
+			aim_center_cell = valid_range_cells[0]
+
+	current_aoe_cells = compute_skill_aoe_cells(selected_skill_idx, hero.grid_cell, aim_dir, aim_center_cell)
+
+	var tmap := {}
+	var range_state := BattleGrid.TileState.QINGGONG_CYAN if mode == "EMPTY_CELL" else (BattleGrid.TileState.SELF_JADE if mode == "SELF" else BattleGrid.TileState.RANGE_GOLD)
+	for rc in valid_range_cells:
+		tmap[rc] = range_state
+
+	if mode == "CARDINAL_DIR" or mode == "GROUND_CELL":
+		for ac in current_aoe_cells:
+			tmap[ac] = BattleGrid.TileState.AOE_CRIMSON
+	elif mode == "SELF":
+		tmap[hero.grid_cell] = BattleGrid.TileState.SELF_JADE
+
+	var focus_cell := hovered_cell if hovered_cell != BattleGrid.INVALID_CELL else aim_center_cell
+	grid.set_tiles(tmap, hero.grid_cell, focus_cell)
+
+	if mode == "EMPTY_CELL" and valid_range_cells.has(aim_center_cell):
+		grid.show_path_preview(hero.grid_cell, [aim_center_cell], true)
+	else:
+		grid.clear_path_preview()
+
+	# Update bottom-right enemy target preview card with live damage + flanking tag!
+	var preview_target: BattleUnit = null
+	if hovered_cell != BattleGrid.INVALID_CELL:
+		var hu := get_unit_at_cell(hovered_cell)
+		if hu != null and not hu.is_player:
+			preview_target = hu
+	if preview_target == null:
+		for ac in current_aoe_cells:
+			var au := get_unit_at_cell(ac)
+			if au != null and not au.is_player:
+				preview_target = au
+				break
+	if preview_target != null:
+		var est := estimate_damage(hero, preview_target, selected_skill_idx, hero.grid_cell)
+		hud.update_enemy_card(preview_target, est)
+	else:
+		hud.update_enemy_card(null)
+
+
+func _refresh_hover_feedback() -> void:
+	if phase != Phase.PLAYER_TURN:
+		return
+	if selected_skill_idx >= 0:
+		_recompute_skill_preview()
+		return
+
+	grid.set_hovered_cell(hovered_cell)
+	if hovered_cell != BattleGrid.INVALID_CELL and reachable_cells.has(hovered_cell):
+		var occ := get_occupied_cells(hero)
+		var path := grid.find_astar_path(hero.grid_cell, hovered_cell, occ, hero.get_effective_move_range())
+		grid.show_path_preview(hero.grid_cell, path, false)
+	else:
+		grid.clear_path_preview()
+
+	# Dynamically show bottom-right mirrored card whenever hovering any wooden dummy!
+	var hu := get_unit_at_cell(hovered_cell) if hovered_cell != BattleGrid.INVALID_CELL else null
+	if hu != null and not hu.is_player:
+		hud.update_enemy_card(hu, {})
+	else:
+		hud.update_enemy_card(null)
+
+
+func execute_hero_move(dest_cell: Vector2i, instant: bool = false) -> bool:
+	if phase != Phase.PLAYER_TURN or has_moved_this_turn:
+		return false
+	if not reachable_cells.has(dest_cell):
+		return false
+	var occ := get_occupied_cells(hero)
+	var path := grid.find_astar_path(hero.grid_cell, dest_cell, occ, hero.get_effective_move_range())
+	if path.is_empty():
+		return false
+
+	has_moved_this_turn = true
+	grid.clear_path_preview()
+	grid.clear_all_tiles()
+
+	if instant:
+		var last_dir := path[path.size() - 1] - (path[path.size() - 2] if path.size() >= 2 else hero.grid_cell)
+		hero.set_grid_cell(dest_cell, true)
+		hero.set_facing_dir(last_dir)
+		hero.set_sheet("walk")
+		hero.set_frame(0)
+		grid.sync_unit_facing_markers(all_units)
+		_enter_move_mode()
+		_refresh_hud_all()
+		return true
+
+	phase = Phase.ANIMATING
+	_animate_hero_path(path)
+	return true
+
+
+func _animate_hero_path(path: Array[Vector2i]) -> void:
+	hero.set_sheet("run")
+	hero.set_dust_emitting(true)
+	var step_dur := 0.16 / speed_mult
+	var run_idx := 0
+
+	for step_cell in path:
+		var d := step_cell - hero.grid_cell
+		hero.set_facing_dir(d)
+		var start_w := hero.position
+		var end_w := BattleStage.grid_to_world(step_cell)
+		var t := 0.0
+		while t < step_dur:
+			if not is_active:
+				return
+			t += get_process_delta_time()
+			var frac := clampf(t / step_dur, 0.0, 1.0)
+			hero.position = start_w.lerp(end_w, frac)
+			run_idx = int(floor(frac * 4.0)) % 4
+			hero.set_frame(run_idx)
+			await get_tree().process_frame
+		hero.set_grid_cell(step_cell, true)
+		grid.sync_unit_facing_markers(all_units)
+
+	hero.set_dust_emitting(false)
+	hero.set_sheet("walk")
+	hero.set_frame(0)
+	phase = Phase.PLAYER_TURN
+	_enter_move_mode()
+	_refresh_hud_all()
+
+
+func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vector2i = Vector2i.ZERO, instant: bool = false) -> Dictionary:
+	var summary := {"executed": false, "hits": [], "total_damage": 0}
+	if phase != Phase.PLAYER_TURN:
+		return summary
+	if skill_idx < 0 or skill_idx >= SKILLS.size():
+		return summary
+
+	var sk := SKILLS[skill_idx]
+	var cost := int(sk["qi_cost"])
+	if skill_cooldowns[skill_idx] > 0 or hero.qi < cost:
+		return summary
+
+	var mode := str(sk["target_mode"])
+	var range_cells := get_skill_range_cells(skill_idx, hero.grid_cell)
+	var use_dir := dir_override if dir_override != Vector2i.ZERO else (
+		_dominant_cardinal(target_cell - hero.grid_cell) if target_cell != hero.grid_cell else aim_dir
+	)
+	var use_target := target_cell
+
+	if mode == "EMPTY_CELL":
+		if not range_cells.has(use_target):
+			return summary
+	elif mode == "GROUND_CELL":
+		if not range_cells.has(use_target):
+			return summary
+	elif mode == "SELF":
+		use_target = hero.grid_cell
+
+	var aoe_cells := compute_skill_aoe_cells(skill_idx, hero.grid_cell, use_dir, use_target)
+	if aoe_cells.is_empty():
+		return summary
+
+	# Deduct Qi & start cooldown
+	hero.qi = clampi(hero.qi - cost + int(sk["qi_gain"]), 0, hero.max_qi)
+	skill_cooldowns[skill_idx] = int(sk["cd"])
+	if use_target != hero.grid_cell:
+		hero.face_toward_cell(use_target)
+	elif mode == "CARDINAL_DIR":
+		hero.set_facing_dir(use_dir)
+
+	var skill_id := str(sk["id"])
+	summary["executed"] = true
+
+	hud.set_tooltip_skill(-1)
+	grid.clear_path_preview()
+
+	# Reset per-skill telemetry before execution
+	last_skill_id = skill_id
+	last_skill_duration_sec = 0.0
+	last_skill_used_cinematic_cam = false
+	last_skill_min_cam_pitch_deg = stage.get_current_pitch_deg()
+	last_skill_min_cam_y = stage.get_camera_y()
+	last_skill_grid_was_hidden = false
+	last_skill_max_dim = atmosphere_system.get_cinematic_dim() if atmosphere_system != null else 0.0
+	last_skill_banner_shown = false
+	last_skill_hitstop_count = 0
+	last_skill_wave_damage_sum = 0
+	last_skill_expected_damage_sum = 0
+	last_skill_peak_hit_flash = 0.0
+	last_skill_peak_knockback_dist = 0.0
+
+	# v8.1 Cinematic rules:
+	# - Skill 1 (basic_thrust): STRICTLY stays top-down, NO right ink banner, NO dimming!
+	# - Skills 2/3/4/6: Immediately hide ALL grid tiles/paths/chevrons, show splashed-ink banner!
+	var is_cinematic_skill := skill_id in ["dragon_pierce", "cuihu_sweep", "sword_array_ult", "qi_channel"]
+	if is_cinematic_skill:
+		grid.clear_all_tiles()
+		grid.set_cinematic_hidden(true)
+		last_skill_grid_was_hidden = true
+		var banner_title := str(sk["name"])
+		var banner_accent := _get_skill_accent_color(skill_id)
+		var hold_s := 1.15
+		if skill_id == "qi_channel":
+			banner_title = hero.qi_aura_vfx.get_style_name() if hero.qi_aura_vfx != null else "碧海青莲"
+			banner_accent = hero.qi_aura_vfx.get_style_accent_color() if hero.qi_aura_vfx != null else banner_accent
+			hold_s = 1.48 / speed_mult
+		elif skill_id == "dragon_pierce":
+			hold_s = 1.05 / speed_mult
+		elif skill_id == "cuihu_sweep":
+			hold_s = 1.42 / speed_mult
+		elif skill_id == "sword_array_ult":
+			hold_s = 2.55 / speed_mult
+		hud.show_cast_banner(banner_title, banner_accent, false, hold_s)
+		last_skill_banner_shown = true
+	elif skill_id == "snow_qinggong":
+		grid.clear_all_tiles()
+		hud.show_cast_banner(str(sk["name"]), _get_skill_accent_color(skill_id), false, 0.72 / speed_mult)
+		last_skill_banner_shown = true
+	else:
+		# Basic thrust: clear tactical tiles without cinematic hide or ink banner
+		grid.clear_all_tiles()
+		hud.hide_cast_banner()
+
+	# Apply immediate state mutations for deterministic verification or animated execution
+	if instant:
+		_resolve_skill_effects(skill_idx, use_dir, use_target, aoe_cells, summary)
+		if is_cinematic_skill:
+			grid.set_cinematic_hidden(false)
+		if bool(sk["ends_turn"]):
+			_finish_hero_turn()
+		else:
+			selected_skill_idx = -1
+			_enter_move_mode()
+			_refresh_hud_all()
+		return summary
+
+	phase = Phase.ANIMATING
+	_animate_skill_cast(skill_idx, use_dir, use_target, aoe_cells, summary)
+	return summary
+
+
+func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary) -> void:
+	var sk := SKILLS[skill_idx]
+	var skill_id := str(sk["id"])
+	var qi_ov := hero.qi_aura_vfx.get_sword_qi_override() if (hero.qi_buff_turns > 0 and hero.qi_aura_vfx != null) else {}
+
+	if skill_id == "snow_qinggong":
+		# Vault instantly to empty destination with 3 frost-cyan afterimages & +2 move buff without ending turn!
+		var old_w := hero.position
+		var new_w := BattleStage.grid_to_world(use_target)
+		for frac in [0.15, 0.45, 0.75]:
+			var gp := old_w.lerp(new_w, frac)
+			gp.y += sin(frac * PI) * 0.48
+			hero.spawn_afterimage(fx_root, gp)
+		hero.set_grid_cell(use_target, true)
+		hero.qinggong_buff_turns = 2
+		# After vaulting, automatically face nearest dummy so follow-up strike feels intuitive!
+		var near_d := _find_nearest_alive_dummy(hero.grid_cell)
+		if near_d != null:
+			hero.face_toward_cell(near_d.grid_cell)
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "轻身 移+2", Color(0.54, 0.96, 1.00))
+		grid.sync_unit_facing_markers(all_units)
+		return
+
+	if skill_id == "qi_channel":
+		hero.apply_heal(220, 0) # Qi gain (+80) already added above
+		hero.qi_buff_turns = 3
+		if hero.qi_aura_vfx != null:
+			hero.qi_aura_vfx.activate(hero_qi_style, true)
+			hero.qi_aura_vfx.set_guard_mode(true)
+		if atmosphere_system != null:
+			atmosphere_system.trigger_qi_gust(1.30)
+		stage.trigger_camera_shake(0.08, 0.25)
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+220 气血", Color(0.36, 0.95, 0.56))
+		hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.34, 0.0), camera, "+80 真气 · 增伤25%", Color(0.42, 0.90, 1.00))
+		return
+
+	# Offensive martial skills: spawn appropriate 3D VFX
+	if skill_id == "basic_thrust":
+		battle_sword_vfx.trigger_slash(hero.position, hero.facing_row, 0, qi_ov)
+	elif skill_id == "dragon_pierce":
+		battle_sword_vfx.trigger_slash(hero.position, hero.facing_row, 1, qi_ov)
+		_spawn_pierce_beam_vfx(hero.grid_cell, use_dir, qi_ov)
+	elif skill_id == "cuihu_sweep":
+		battle_sword_vfx.trigger_slash(hero.position, hero.facing_row, 0, qi_ov)
+		var fwd_v := Vector3(float(use_dir.x), 0.0, float(use_dir.y))
+		battle_sword_vfx.trigger_slash(hero.position + fwd_v * 0.65, hero.facing_row, 1, qi_ov)
+	elif skill_id == "sword_array_ult":
+		_spawn_sword_array_ult_vfx(BattleStage.grid_to_world(use_target), qi_ov, false)
+		stage.trigger_camera_shake(0.18, 0.42)
+		if atmosphere_system != null:
+			atmosphere_system.trigger_qi_gust(1.50)
+
+	# Compute & apply directional damage to every alive dummy inside AOE
+	var is_heavy := skill_id in ["cuihu_sweep", "sword_array_ult", "dragon_pierce"]
+	for cell in aoe_cells:
+		var target_u := get_unit_at_cell(cell)
+		if target_u == null or target_u.is_player:
+			continue
+		var est := estimate_damage(hero, target_u, skill_idx, hero.grid_cell)
+		var dmg: int = int(est["damage"])
+		var rel: Dictionary = est["relation"]
+		var defeated := target_u.apply_damage(dmg, is_heavy or str(rel["type"]) == "BACK", hero.position)
+
+		summary["total_damage"] = int(summary["total_damage"]) + dmg
+		(summary["hits"] as Array).append({
+			"unit_id": target_u.unit_id,
+			"damage": dmg,
+			"relation": str(rel["type"]),
+			"mult": float(rel["mult"]),
+			"defeated": defeated,
+		})
+
+		# Bold outlined floating combat text scaled by skill tier
+		var ftxt := "-%d" % dmg
+		var fcol := Color(1.00, 0.94, 0.72)
+		var f_tier := 1 if skill_id == "basic_thrust" else (3 if skill_id == "sword_array_ult" else 2)
+		if str(rel["type"]) == "BACK":
+			ftxt = "背击! -%d" % dmg
+			fcol = Color(1.00, 0.36, 0.22)
+		elif str(rel["type"]) == "SIDE":
+			ftxt = "侧击 -%d" % dmg
+			fcol = Color(1.00, 0.78, 0.24)
+		hud.spawn_floating_text(target_u.get_head_world_pos(), camera, ftxt, fcol, f_tier >= 2, false, f_tier)
+		if defeated:
+			hud.spawn_floating_text(target_u.get_head_world_pos() + Vector3(0.0, 0.42, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
+
+	if skill_id == "basic_thrust":
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+25 真气", Color(0.40, 0.90, 1.00), false, false, 0)
+
+	grid.sync_unit_facing_markers(all_units)
+
+
+# ==============================================================================
+# v8.1 Real Hit-Stop & Cinematic Choreographed Skill Coroutines
+# ==============================================================================
+func _set_hitstop_state(paused: bool) -> void:
+	hitstop_active = paused
+	for u in all_units:
+		if is_instance_valid(u):
+			u.set_hitstop_frozen(paused)
+	if battle_sword_vfx != null:
+		battle_sword_vfx.set_paused(paused)
+	if battle_cinematic_vfx != null:
+		battle_cinematic_vfx.set_paused(paused)
+
+
+func _do_hitstop(duration_sec: float, gen: int) -> bool:
+	if not is_active or _cast_generation != gen:
+		return false
+	var real_dur := duration_sec / (1.0 if speed_mult < 1.5 else 1.45)
+	_hitstop_count += 1
+	last_skill_hitstop_count += 1
+	_set_hitstop_state(true)
+	var elapsed := 0.0
+	while elapsed < real_dur:
+		await get_tree().process_frame
+		if not is_active or _cast_generation != gen:
+			_set_hitstop_state(false)
+			return false
+		elapsed += get_process_delta_time()
+	_set_hitstop_state(false)
+	return true
+
+
+func _wait_scaled(sec: float, gen: int) -> bool:
+	var target := sec / speed_mult
+	var elapsed := 0.0
+	while elapsed < target:
+		await get_tree().process_frame
+		if not is_active or _cast_generation != gen:
+			return false
+		elapsed += get_process_delta_time()
+	return true
+
+
+func _get_cinematic_palette(skill_id: String) -> Dictionary:
+	var use_qi_style := hero_qi_style
+	var qi_buffed := hero != null and hero.qi_buff_turns > 0
+	if skill_id == "qi_channel":
+		match use_qi_style:
+			QiAuraVFX.QiStyle.SOLAR_YANG:
+				return {
+					"core": Color(1.00, 0.98, 0.84),
+					"mid": Color(1.00, 0.44, 0.08),
+					"outer": Color(0.88, 0.10, 0.02),
+				}
+			QiAuraVFX.QiStyle.VIOLET_THUNDER:
+				return {
+					"core": Color(1.00, 0.92, 1.00),
+					"mid": Color(0.82, 0.22, 1.00),
+					"outer": Color(0.36, 0.04, 0.92),
+				}
+			_:
+				return {
+					"core": Color(0.92, 1.00, 1.00),
+					"mid": Color(0.10, 0.86, 1.00),
+					"outer": Color(0.02, 0.34, 0.96),
+				}
+
+	if skill_id == "sword_array_ult":
+		if qi_buffed and use_qi_style == QiAuraVFX.QiStyle.CYAN_LOTUS:
+			return {
+				"core": Color(0.96, 1.00, 1.00),
+				"mid": Color(0.18, 0.92, 1.00),
+				"outer": Color(0.06, 0.42, 0.98),
+				"disc_mid": Color(0.14, 0.86, 0.98),
+				"disc_outer": Color(0.04, 0.36, 0.86),
+			}
+		elif qi_buffed and use_qi_style == QiAuraVFX.QiStyle.SOLAR_YANG:
+			return {
+				"core": Color(1.00, 0.98, 0.86),
+				"mid": Color(1.00, 0.66, 0.14),
+				"outer": Color(0.92, 0.20, 0.04),
+				"disc_mid": Color(1.00, 0.42, 0.14),
+				"disc_outer": Color(0.84, 0.10, 0.04),
+			}
+		# Signature 紫庭七元剑 violet-white sky lightning + deep crimson-magenta 6.8m shockwave disc!
+		return {
+			"core": Color(1.00, 0.98, 1.00),
+			"mid": Color(0.92, 0.36, 0.98),
+			"outer": Color(0.56, 0.08, 0.94),
+			"disc_mid": Color(0.90, 0.09, 0.36),
+			"disc_outer": Color(0.56, 0.02, 0.20),
+		}
+
+	if qi_buffed and hero.qi_aura_vfx != null:
+		var st := QiAuraVFX.STYLES[use_qi_style]
+		return {
+			"core": st["sword_core"],
+			"mid": st["sword_mid"],
+			"outer": st["sword_edge"],
+		}
+
+	if skill_id == "dragon_pierce":
+		return {
+			"core": Color(0.96, 1.00, 1.00),
+			"mid": Color(0.14, 0.94, 0.96),
+			"outer": Color(0.05, 0.44, 0.96),
+		}
+	# Default cuihu_sweep jade-gold crescent wave
+	return {
+		"core": Color(0.96, 1.00, 0.96),
+		"mid": Color(0.16, 0.94, 0.72),
+		"outer": Color(0.05, 0.50, 0.86),
+	}
+
+
+func _collect_aoe_targets(aoe_cells: Array[Vector2i], sort_by_dist_from: Vector2i) -> Array[BattleUnit]:
+	var targets: Array[BattleUnit] = []
+	for c in aoe_cells:
+		var u := get_unit_at_cell(c)
+		if u != null and not u.is_player and not targets.has(u):
+			targets.append(u)
+	targets.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool:
+		return BattleGrid.manhattan(sort_by_dist_from, a.grid_cell) < BattleGrid.manhattan(sort_by_dist_from, b.grid_cell)
+	)
+	return targets
+
+
+func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary) -> void:
+	var gen := _cast_generation
+	var sk := SKILLS[skill_idx]
+	var skill_id := str(sk["id"])
+	var t_start_ms := Time.get_ticks_msec()
+
+	match skill_id:
+		"basic_thrust":
+			await _animate_basic_thrust(skill_idx, use_dir, use_target, aoe_cells, summary, gen)
+		"dragon_pierce":
+			await _animate_dragon_pierce(skill_idx, use_dir, use_target, aoe_cells, summary, gen)
+		"cuihu_sweep":
+			await _animate_cuihu_sweep(skill_idx, use_dir, use_target, aoe_cells, summary, gen)
+		"qi_channel":
+			await _animate_qi_channel(skill_idx, use_dir, use_target, aoe_cells, summary, gen)
+		"sword_array_ult":
+			await _animate_sword_array_ult(skill_idx, use_dir, use_target, aoe_cells, summary, gen)
+		"snow_qinggong":
+			await _animate_snow_qinggong(skill_idx, use_dir, use_target, aoe_cells, summary, gen)
+
+	if not is_active or _cast_generation != gen:
+		return
+
+	# Ensure clean restoration of ambient dim, grid visibility, hero lunge & camera!
+	hero.set_lunge_offset(Vector3.ZERO)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.0, false, 4.5)
+	if grid != null:
+		grid.set_cinematic_hidden(false)
+	last_skill_duration_sec = float(Time.get_ticks_msec() - t_start_ms) / 1000.0
+
+	if _check_battle_end():
+		return
+
+	if bool(sk["ends_turn"]):
+		_finish_hero_turn()
+	else:
+		phase = Phase.PLAYER_TURN
+		selected_skill_idx = -1
+		_enter_move_mode()
+		_refresh_hud_all()
+
+
+# ------------------------------------------------------------------------------
+# Skill 1: 青锋直刺 (Basic Thrust) — ~0.48s crisp top-down strike, NO eye-level cut!
+# ------------------------------------------------------------------------------
+func _animate_basic_thrust(skill_idx: int, use_dir: Vector2i, _use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
+	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
+	var qi_ov := hero.qi_aura_vfx.get_sword_qi_override() if (hero.qi_buff_turns > 0 and hero.qi_aura_vfx != null) else {}
+
+	hero.set_sheet("combat")
+	hero.set_frame(0)
+	hero.set_lunge_offset(fwd * 0.16)
+	if not await _wait_scaled(0.05, gen): return
+	hero.set_frame(1)
+	hero.set_lunge_offset(fwd * 0.38)
+	if not await _wait_scaled(0.05, gen): return
+
+	# Impact frame: swift slash + pure-white flash + 0.05s Hit-Stop + 0.18m knockback + 24px text!
+	hero.set_frame(2)
+	battle_sword_vfx.trigger_slash(hero.position + fwd * 0.25, hero.facing_row, 0, qi_ov)
+
+	var targets := _collect_aoe_targets(aoe_cells, hero.grid_cell)
+	var hit_any := false
+	for u in targets:
+		hit_any = true
+		var est := estimate_damage(hero, u, skill_idx, hero.grid_cell)
+		var dmg: int = int(est["damage"])
+		var rel: Dictionary = est["relation"]
+		var is_back := str(rel["type"]) == "BACK"
+		var defeated := u.apply_damage(dmg, is_back, hero.position, 0.22 if is_back else 0.19)
+		last_skill_expected_damage_sum += dmg
+		last_skill_wave_damage_sum += dmg
+		summary["total_damage"] = int(summary["total_damage"]) + dmg
+		(summary["hits"] as Array).append({
+			"unit_id": u.unit_id, "damage": dmg, "relation": str(rel["type"]),
+			"mult": float(rel["mult"]), "defeated": defeated,
+		})
+		var ftxt := ("背击! -%d" % dmg) if is_back else (("侧击 -%d" % dmg) if str(rel["type"]) == "SIDE" else "-%d" % dmg)
+		var fcol := Color(1.00, 0.36, 0.22) if is_back else (Color(1.00, 0.78, 0.26) if str(rel["type"]) == "SIDE" else Color(1.00, 0.94, 0.72))
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, ftxt, fcol, false, false, 1)
+		if defeated:
+			hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.38, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
+
+	hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+25 真气", Color(0.40, 0.90, 1.00), false, false, 0)
+	grid.sync_unit_facing_markers(all_units)
+
+	if hit_any:
+		stage.trigger_camera_shake(0.10, 0.18, fwd)
+		if not await _do_hitstop(0.05, gen): return
+
+	if not await _wait_scaled(0.16, gen): return
+	hero.set_frame(3)
+	hero.set_lunge_offset(fwd * 0.12)
+	if not await _wait_scaled(0.11, gen): return
+	hero.set_lunge_offset(Vector3.ZERO)
+	hero.set_sheet("walk")
+	hero.set_frame(0)
+	await _wait_scaled(0.05, gen)
+
+
+# ------------------------------------------------------------------------------
+# Skill 2: 游龙穿云 (Dragon Pierce) — ~1.55s eye-level cut + 0.28s slow-mo + dragon lance!
+# ------------------------------------------------------------------------------
+func _animate_dragon_pierce(skill_idx: int, use_dir: Vector2i, _use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
+	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
+	var mid_focus := hero.position + fwd * 1.65
+	var pal := _get_cinematic_palette("dragon_pierce")
+	var qi_ov := hero.qi_aura_vfx.get_sword_qi_override() if (hero.qi_buff_turns > 0 and hero.qi_aura_vfx != null) else {}
+
+	last_skill_used_cinematic_cam = true
+	stage.enter_cinematic_camera(mid_focus, 10.0, 9.4, 31.0, 0.35 / speed_mult, 0.0, 1.08, 0.21)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.38, false, 3.6)
+
+	# 0.28s slow-mo sword-tip star gather windup
+	hero.set_sheet("combat")
+	hero.set_frame(0)
+	battle_cinematic_vfx.spawn_pierce_windup(hero.position, fwd, pal, 0.32 / speed_mult, false)
+	if not await _wait_scaled(0.14, gen): return
+	hero.set_frame(1)
+	if not await _wait_scaled(0.16, gen): return
+
+	# Launch giant spiraling dragon-flame lance + 3 penetration shock rings!
+	hero.set_frame(2)
+	hero.set_lunge_offset(fwd * 0.44)
+	battle_sword_vfx.trigger_slash(hero.position + fwd * 0.20, hero.facing_row, 1, qi_ov)
+	battle_cinematic_vfx.spawn_dragon_pierce_beam(hero.position, fwd, pal, 0.78 / speed_mult, false)
+	if atmosphere_system != null:
+		atmosphere_system.trigger_qi_gust(1.25)
+	stage.trigger_camera_shake(0.19, 0.32, fwd)
+
+	var targets := _collect_aoe_targets(aoe_cells, hero.grid_cell)
+	for ti in range(targets.size()):
+		var u := targets[ti]
+		var est := estimate_damage(hero, u, skill_idx, hero.grid_cell)
+		var dmg: int = int(est["damage"])
+		var rel: Dictionary = est["relation"]
+		var defeated := u.apply_damage(dmg, true, hero.position, 0.25)
+		last_skill_expected_damage_sum += dmg
+		last_skill_wave_damage_sum += dmg
+		summary["total_damage"] = int(summary["total_damage"]) + dmg
+		(summary["hits"] as Array).append({
+			"unit_id": u.unit_id, "damage": dmg, "relation": str(rel["type"]),
+			"mult": float(rel["mult"]), "defeated": defeated,
+		})
+		var ftxt := ("背击! -%d" % dmg) if str(rel["type"]) == "BACK" else (("侧击 -%d" % dmg) if str(rel["type"]) == "SIDE" else "-%d" % dmg)
+		var fcol := Color(1.00, 0.36, 0.20) if str(rel["type"]) == "BACK" else Color(1.00, 0.84, 0.28)
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, ftxt, fcol, true, false, 2)
+		if defeated:
+			hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.44, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
+		if ti == 0:
+			if not await _do_hitstop(0.07, gen): return
+		else:
+			if not await _wait_scaled(0.07, gen): return
+
+	grid.sync_unit_facing_markers(all_units)
+	if not await _wait_scaled(0.46, gen): return
+	hero.set_frame(3)
+	hero.set_lunge_offset(Vector3.ZERO)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.0, false, 3.8)
+	if not await _wait_scaled(0.18, gen): return
+	hero.set_sheet("walk")
+	hero.set_frame(0)
+
+	# Smooth 0.45s camera lift back to tactical top-down!
+	stage.exit_cinematic_camera(0.45 / speed_mult)
+	await _wait_scaled(0.45, gen)
+
+
+# ------------------------------------------------------------------------------
+# Skill 3: 翠湖横扫 (Cuihu Sweep) — ~1.95s eye-level + 0.45s windup + 4.8m dual wave 2-hit!
+# ------------------------------------------------------------------------------
+func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
+	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
+	var mid_focus := hero.position + fwd * 1.35
+	var pal := _get_cinematic_palette("cuihu_sweep")
+	var qi_ov := hero.qi_aura_vfx.get_sword_qi_override() if (hero.qi_buff_turns > 0 and hero.qi_aura_vfx != null) else {}
+
+	last_skill_used_cinematic_cam = true
+	stage.enter_cinematic_camera(mid_focus, 9.8, 9.6, 31.5, 0.35 / speed_mult, 0.0, 1.08, 0.22)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.42, false, 3.2)
+
+	# 0.45s dramatic slow-mo windup charge
+	hero.set_sheet("combat")
+	hero.set_frame(0)
+	battle_cinematic_vfx.spawn_pierce_windup(hero.position, fwd, pal, 0.46 / speed_mult, false)
+	if atmosphere_system != null:
+		atmosphere_system.trigger_qi_gust(1.25)
+	if not await _wait_scaled(0.20, gen): return
+	hero.set_frame(1)
+	if not await _wait_scaled(0.25, gen): return
+
+	# Precompute conserved 2-stage damage per target (55% + 45% = exact total!)
+	var targets := _collect_aoe_targets(aoe_cells, hero.grid_cell)
+	var plan: Array[Dictionary] = []
+	for u in targets:
+		var est := estimate_damage(hero, u, skill_idx, hero.grid_cell)
+		var total_d: int = int(est["damage"])
+		var d1 := int(round(float(total_d) * 0.55))
+		var d2 := total_d - d1
+		last_skill_expected_damage_sum += total_d
+		plan.append({"unit": u, "total": total_d, "d1": d1, "d2": d2, "rel": est["relation"], "defeated": false})
+
+	# Hit 1: Massive 4.8m dual-layered crescent tidal sword wave!
+	hero.set_frame(2)
+	hero.set_lunge_offset(fwd * 0.38)
+	battle_sword_vfx.trigger_slash(hero.position + fwd * 0.15, hero.facing_row, 0, qi_ov)
+	battle_cinematic_vfx.spawn_cuihu_sweep_wave(hero.position, fwd, pal, 0, 0.85 / speed_mult, false)
+	stage.trigger_camera_shake(0.22, 0.30, fwd)
+
+	for entry in plan:
+		var u: BattleUnit = entry["unit"]
+		var d1: int = int(entry["d1"])
+		var rel: Dictionary = entry["rel"]
+		var def1 := u.apply_damage(d1, true, hero.position, 0.25)
+		if def1:
+			entry["defeated"] = true
+		last_skill_wave_damage_sum += d1
+		var ftxt := ("背击! -%d" % d1) if str(rel["type"]) == "BACK" else (("侧击 -%d" % d1) if str(rel["type"]) == "SIDE" else "-%d" % d1)
+		var fcol := Color(1.00, 0.38, 0.20) if str(rel["type"]) == "BACK" else Color(1.00, 0.84, 0.26)
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, ftxt, fcol, true, false, 2, Vector2(-18.0, 0.0), -3.0)
+
+	if not plan.is_empty():
+		if not await _do_hitstop(0.07, gen): return
+	if not await _wait_scaled(0.18, gen): return
+
+	# Hit 2 (+0.18s): Secondary backhand crescent detonation!
+	battle_sword_vfx.trigger_slash(hero.position + fwd * 0.65, hero.facing_row, 1, qi_ov)
+	battle_cinematic_vfx.spawn_cuihu_sweep_wave(hero.position + fwd * 0.35, fwd, pal, 1, 0.72 / speed_mult, false)
+	stage.trigger_camera_shake(0.26, 0.34, fwd)
+	for entry in plan:
+		var u: BattleUnit = entry["unit"]
+		var d2: int = int(entry["d2"])
+		var def2 := u.apply_damage(d2, true, hero.position, 0.29)
+		if def2:
+			entry["defeated"] = true
+		last_skill_wave_damage_sum += d2
+		summary["total_damage"] = int(summary["total_damage"]) + int(entry["total"])
+		(summary["hits"] as Array).append({
+			"unit_id": u.unit_id, "damage": int(entry["total"]),
+			"relation": str((entry["rel"] as Dictionary)["type"]),
+			"mult": float((entry["rel"] as Dictionary)["mult"]),
+			"defeated": bool(entry["defeated"]),
+		})
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, "-%d" % d2, Color(1.00, 0.62, 0.16), true, false, 2, Vector2(24.0, -24.0), 4.0)
+		if bool(entry["defeated"]):
+			hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.44, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
+
+	if not plan.is_empty():
+		if not await _do_hitstop(0.07, gen): return
+
+	grid.sync_unit_facing_markers(all_units)
+	if not await _wait_scaled(0.42, gen): return
+	hero.set_frame(3)
+	hero.set_lunge_offset(Vector3.ZERO)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.0, false, 3.6)
+	if not await _wait_scaled(0.16, gen): return
+	hero.set_sheet("walk")
+	hero.set_frame(0)
+
+	stage.exit_cinematic_camera(0.45 / speed_mult)
+	await _wait_scaled(0.45, gen)
+
+
+# ------------------------------------------------------------------------------
+# Skill 6: 心法 · 运功聚气 — ~1.95s 1:1 达摩武经 Sky-Piercing Energy Pillar!
+# ------------------------------------------------------------------------------
+func _animate_qi_channel(_skill_idx: int, _use_dir: Vector2i, _use_target: Vector2i, _aoe_cells: Array[Vector2i], _summary: Dictionary, gen: int) -> void:
+	var pal := _get_cinematic_palette("qi_channel")
+	last_skill_used_cinematic_cam = true
+	# Dramatic low eye-level framing ~9° showing hero + sky pillar bursting past top edge + Teahouse backdrop!
+	stage.enter_cinematic_camera(hero.position + Vector3(0.45, 0.0, 0.0), 9.0, 9.6, 32.0, 0.35 / speed_mult, 0.0, 1.05, 0.22)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.44, false, 3.2)
+
+	hero.set_sheet("channel")
+	hero.set_frame(0)
+	if not await _wait_scaled(0.18, gen): return
+	hero.set_frame(1)
+	if not await _wait_scaled(0.20, gen): return
+
+	# Erupt 7.8m+ sky-piercing swirling pillar + 5.8m ground storm ring + flying embers + v7 5-layer Qi aura!
+	hero.set_frame(2)
+	hero.apply_heal(220, 0)
+	hero.qi_buff_turns = 3
+	if hero.qi_aura_vfx != null:
+		hero.qi_aura_vfx.activate(hero_qi_style, true)
+	battle_cinematic_vfx.spawn_qi_sky_pillar(hero.position, pal, 1.32 / speed_mult, false)
+	if atmosphere_system != null:
+		atmosphere_system.trigger_qi_gust(1.75)
+	stage.trigger_camera_shake(0.15, 0.55, Vector3.UP)
+
+	hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+220 气血", Color(0.32, 0.98, 0.54), true, false, 2, Vector2(-14.0, -8.0))
+	hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.42, 0.0), camera, "+80 真气 · 增伤25%", Color(0.42, 0.94, 1.00), false, false, 1, Vector2(18.0, -28.0))
+
+	if not await _wait_scaled(0.44, gen): return
+	hero.set_frame(3)
+	if not await _wait_scaled(0.46, gen): return
+
+	# Settle into 5-layer guard aura & lift smoothly back to tactical top-down
+	if hero.qi_aura_vfx != null:
+		hero.qi_aura_vfx.set_guard_mode(true)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.0, false, 3.6)
+	hero.set_sheet("walk")
+	hero.set_frame(0)
+	if not await _wait_scaled(0.16, gen): return
+
+	stage.exit_cinematic_camera(0.45 / speed_mult)
+	await _wait_scaled(0.45, gen)
+
+
+# ------------------------------------------------------------------------------
+# Skill 4: 绝式 · 翠湖剑阵 — ~3.30s Four-Act 1:1 Bilibili 1:31-1:34 紫庭七元剑!
+#   Act 1 (0.00-1.05s): Drop to ~8.5° eye-level + splashed ink + slow-mo raised sword pillar & dome
+#   Act 2 (1.05-1.85s): Dim 0.62 + 7x 10m sky-sword pillars + 24 full-screen lightning arcs + Wave 1 (52px gold-orange)
+#   Act 3 (1.85-2.65s): 6.8m spinning horizontal shockwave disc + dome + Waves 2/3 staggered fiery chase (46px)
+#   Act 4 (2.65-3.30s): Embers fade, dim restores, ink dissolves, 0.48s smooth camera lift back to top-down
+# ------------------------------------------------------------------------------
+func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
+	var target_world := BattleStage.grid_to_world(use_target)
+	var mid_focus := hero.position.lerp(target_world, 0.56)
+	var pal := _get_cinematic_palette("sword_array_ult")
+	var strike_dir := (target_world - hero.position)
+	strike_dir.y = 0.0
+	strike_dir = strike_dir.normalized() if strike_dir.length_squared() > 0.001 else Vector3(1, 0, 0)
+
+	# Precompute exact 3-wave conserved damage split per target (w1 + w2 + w3 == est_dmg!)
+	var targets := _collect_aoe_targets(aoe_cells, hero.grid_cell)
+	var plan: Array[Dictionary] = []
+	for u in targets:
+		var est := estimate_damage(hero, u, skill_idx, hero.grid_cell)
+		var total_d: int = int(est["damage"])
+		var w1 := int(round(float(total_d) * 0.46))
+		var w2 := int(round(float(total_d) * 0.30))
+		var w3 := total_d - w1 - w2
+		last_skill_expected_damage_sum += total_d
+		plan.append({
+			"unit": u, "total": total_d,
+			"w1": w1, "w2": w2, "w3": w3,
+			"rel": est["relation"], "defeated": false,
+		})
+
+	# === ACT 1 (0.00 - 1.05s): Low eye-level drop + slow-mo raised sword white-gold pillar & dome ===
+	last_skill_used_cinematic_cam = true
+	stage.enter_cinematic_camera(mid_focus, 8.5, 9.7, 32.5, 0.35 / speed_mult, -0.15, 1.08, 0.23)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.32, false, 1.8)
+		atmosphere_system.trigger_qi_gust(1.35)
+
+	hero.set_sheet("combat")
+	hero.set_frame(0)
+	battle_cinematic_vfx.spawn_ult_act1_windup(hero.position, pal, 1.08 / speed_mult, false)
+	if not await _wait_scaled(0.28, gen): return
+	hero.set_frame(1) # Poised sword-raise slow-motion hold inside blinding light pillar!
+	if not await _wait_scaled(0.77, gen): return
+
+	# === ACT 2 (1.05 - 1.85s): Dim 0.62 + 7 Sky-Sword Pillars + Full-Screen Sword-Lightning + Wave 1 ===
+	hero.set_frame(2)
+	hero.set_lunge_offset(strike_dir * 0.40)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.62, false, 4.8)
+		atmosphere_system.trigger_qi_gust(1.90)
+	stage.update_cinematic_focus(target_world.lerp(hero.position, 0.28), 8.4, 9.8, 33.5, 1.20)
+
+	battle_cinematic_vfx.spawn_ult_act2_sky_lightning(target_world, pal, 1.65 / speed_mult, false)
+	stage.trigger_camera_shake(0.28, 0.40, Vector3(0.0, -1.0, 0.0))
+	if not await _wait_scaled(0.17, gen): return
+
+	# Wave 1 Main Impact (52px MASSIVE bold gold-orange outlined numbers!)
+	for idx in range(plan.size()):
+		var entry := plan[idx]
+		var u: BattleUnit = entry["unit"]
+		var d1: int = int(entry["w1"])
+		var rel: Dictionary = entry["rel"]
+		var def1 := u.apply_damage(d1, true, hero.position, 0.30)
+		if def1:
+			entry["defeated"] = true
+		last_skill_wave_damage_sum += d1
+		var prefix := "背击 " if str(rel["type"]) == "BACK" else ("侧击 " if str(rel["type"]) == "SIDE" else "")
+		var off := Vector2(-24.0 + float(idx) * 20.0, -12.0 - float(idx % 2) * 18.0)
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, "%s%d" % [prefix, d1], Color(1.00, 0.84, 0.24), true, false, 3, off, -3.5 + float(idx) * 2.5)
+
+	if not plan.is_empty():
+		if not await _do_hitstop(0.08, gen): return
+	if not await _wait_scaled(0.55, gen): return
+
+	# === ACT 3 (1.85 - 2.65s): 6.8m Spinning Horizontal Shockwave Disc + Dome + Waves 2 & 3 Chase! ===
+	battle_cinematic_vfx.spawn_ult_act3_shockwave_disc(target_world, pal, 1.05 / speed_mult, false)
+	stage.trigger_camera_shake(0.26, 0.35, strike_dir)
+	if not await _wait_scaled(0.09, gen): return
+
+	# Wave 2 Staggered Fiery Chase (46px orange-red bold burst!)
+	for idx in range(plan.size()):
+		var entry := plan[idx]
+		var u: BattleUnit = entry["unit"]
+		var d2: int = int(entry["w2"])
+		var def2 := u.apply_damage(d2, true, hero.position, 0.26)
+		if def2:
+			entry["defeated"] = true
+		last_skill_wave_damage_sum += d2
+		var off := Vector2(28.0 + float(idx) * 16.0, -34.0 + float(idx % 2) * 14.0)
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, "%d" % d2, Color(1.00, 0.62, 0.16), true, false, 4, off, 3.0 - float(idx) * 2.0)
+
+	if not plan.is_empty():
+		if not await _do_hitstop(0.06, gen): return
+	if not await _wait_scaled(0.28, gen): return
+
+	# Wave 3 Final Finisher Burst (46px vermilion-orange + conserved remainder!)
+	stage.trigger_camera_shake(0.32, 0.38, strike_dir)
+	for idx in range(plan.size()):
+		var entry := plan[idx]
+		var u: BattleUnit = entry["unit"]
+		var d3: int = int(entry["w3"])
+		var def3 := u.apply_damage(d3, true, hero.position, 0.32)
+		if def3:
+			entry["defeated"] = true
+		last_skill_wave_damage_sum += d3
+		summary["total_damage"] = int(summary["total_damage"]) + int(entry["total"])
+		(summary["hits"] as Array).append({
+			"unit_id": u.unit_id, "damage": int(entry["total"]),
+			"relation": str((entry["rel"] as Dictionary)["type"]),
+			"mult": float((entry["rel"] as Dictionary)["mult"]),
+			"defeated": bool(entry["defeated"]),
+		})
+		var off := Vector2(-6.0 + float(idx) * 22.0, -58.0)
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, "%d" % d3, Color(1.00, 0.44, 0.14), true, false, 4, off, -2.5)
+		if bool(entry["defeated"]):
+			hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.50, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
+
+	if not plan.is_empty():
+		if not await _do_hitstop(0.07, gen): return
+	grid.sync_unit_facing_markers(all_units)
+	if not await _wait_scaled(0.30, gen): return
+
+	# === ACT 4 (2.65 - 3.30s): Embers dissipate, dim restores, smooth 0.48s camera lift back! ===
+	hero.set_frame(3)
+	hero.set_lunge_offset(Vector3.ZERO)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.0, false, 2.8)
+	if not await _wait_scaled(0.17, gen): return
+	hero.set_sheet("walk")
+	hero.set_frame(0)
+
+	stage.exit_cinematic_camera(0.48 / speed_mult)
+	await _wait_scaled(0.48, gen)
+
+
+# ------------------------------------------------------------------------------
+# Skill 5: 踏雪无痕 (Qinggong) — snappy tactical vault without ending turn!
+# ------------------------------------------------------------------------------
+func _animate_snow_qinggong(skill_idx: int, use_dir: Vector2i, use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
+	hero.set_sheet("run")
+	hero.set_frame(1)
+	if not await _wait_scaled(0.08, gen): return
+	_resolve_skill_effects(skill_idx, use_dir, use_target, aoe_cells, summary)
+	if not await _wait_scaled(0.22, gen): return
+	hero.set_sheet("walk")
+	hero.set_frame(0)
+
+
+func action_rest() -> bool:
+	if phase != Phase.PLAYER_TURN:
+		return false
+	hero.apply_heal(60, 45)
+	hud.show_cast_banner("调息吐纳", Color(0.38, 0.88, 0.72))
+	hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+60 气血  +45 真气", Color(0.40, 0.96, 0.66))
+	_finish_hero_turn()
+	return true
+
+
+func _finish_hero_turn() -> void:
+	hero.atb = 0.0
+	selected_skill_idx = -1
+	active_unit = null
+	grid.clear_all_tiles()
+	hud.set_selected_skill(-1)
+	hud.update_enemy_card(null)
+	if not _check_battle_end():
+		round_number += 1
+		phase = Phase.ATB_TICK
+		_refresh_hud_all()
+
+
+func _execute_dummy_turn(dummy: BattleUnit, instant: bool = false) -> void:
+	active_unit = dummy
+	grid.clear_all_tiles()
+	_refresh_hud_all()
+
+	if not dummy_counter_mode:
+		# Practice mode ("站桩演武"): wooden dummy simply creaks in place without hurting player
+		dummy.atb = 0.0
+		active_unit = null
+		phase = Phase.ATB_TICK
+		_refresh_hud_all()
+		return
+
+	# Counter mode ("木人反击"): turn toward hero & strike if within reach (or rush wind gust!)
+	dummy.face_toward_cell(hero.grid_cell)
+	grid.sync_unit_facing_markers(all_units)
+
+	var dist := BattleGrid.manhattan(dummy.grid_cell, hero.grid_cell)
+	var reach := 3 if dummy.unit_id == "dummy_wind" else 2
+	if dist <= reach:
+		var rel := BattleUnit.compute_attack_relation(dummy.grid_cell, hero.grid_cell, hero.facing_dir)
+		var raw := maxf(24.0, float(dummy.atk) * 0.92 - float(hero.def_stat) * 0.45)
+		var dmg := int(round(raw * float(rel["mult"])))
+		var move_name := "疾风旋击" if dummy.unit_id == "dummy_wind" else ("铁箍重撞" if dummy.unit_id == "dummy_iron" else "木臂横扫")
+		hud.show_cast_banner(move_name, Color(0.95, 0.45, 0.28))
+
+		if not instant:
+			phase = Phase.ANIMATING
+			var dir_v := (hero.position - dummy.position).normalized() * 0.28
+			dummy.set_lunge_offset(dir_v)
+			await get_tree().create_timer(0.14 / speed_mult).timeout
+			if not is_active: return
+			dummy.set_lunge_offset(Vector3.ZERO)
+
+		hero.apply_damage(dmg, dist <= 1, dummy.position)
+		stage.trigger_camera_shake(0.08, 0.20)
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "-%d" % dmg, Color(1.00, 0.36, 0.28), true)
+
+		if not instant:
+			await get_tree().create_timer(0.24 / speed_mult).timeout
+			if not is_active: return
+	else:
+		hud.spawn_floating_text(dummy.get_head_world_pos(), camera, "严阵以待", Color(0.92, 0.84, 0.58))
+
+	dummy.atb = 0.0
+	active_unit = null
+	if not _check_battle_end():
+		phase = Phase.ATB_TICK
+		_refresh_hud_all()
+
+
+func _check_battle_end() -> bool:
+	var any_dummy_alive := false
+	for d in dummies:
+		if d.is_alive:
+			any_dummy_alive = true
+			break
+	if not any_dummy_alive:
+		phase = Phase.VICTORY
+		grid.clear_all_tiles()
+		hud.show_result_banner(true, "三桩尽破 · 剑意通明")
+		_refresh_hud_all()
+		return true
+	if not hero.is_alive:
+		phase = Phase.DEFEAT
+		grid.clear_all_tiles()
+		hud.show_result_banner(false, "气血耗尽 · 暂且调息")
+		_refresh_hud_all()
+		return true
+	return false
+
+
+func toggle_auto_mode() -> void:
+	auto_mode = not auto_mode
+	_auto_think_timer = 0.20
+	_refresh_hud_all()
+
+
+func toggle_speed_mult() -> void:
+	speed_mult = 2.0 if speed_mult < 1.5 else 1.0
+	_refresh_hud_all()
+
+
+func toggle_dummy_counter_mode() -> void:
+	dummy_counter_mode = not dummy_counter_mode
+	_refresh_hud_all()
+
+
+func cycle_qi_style() -> int:
+	hero_qi_style = posmod(hero_qi_style + 1, QiAuraVFX.STYLES.size())
+	if hero != null and hero.qi_aura_vfx != null:
+		hero.qi_aura_vfx.set_style(hero_qi_style, not hero.qi_aura_vfx.is_active)
+	_refresh_hud_all()
+	return hero_qi_style
+
+
+func sync_atmosphere_hud() -> void:
+	if hud == null or atmosphere_system == null:
+		return
+	hud.sync_atmosphere_labels(
+		atmosphere_system.get_season_button_text(),
+		atmosphere_system.get_weather_button_text(),
+		atmosphere_system.is_dusk
+	)
+	var snow := 1.0 if atmosphere_system.current_season == AtmosphereSystem.Season.WINTER else 0.0
+	grid.sync_atmosphere(atmosphere_system.is_dusk, snow)
+	stage.sync_dusk_fill(atmosphere_system.is_dusk, atmosphere_system.current_season == AtmosphereSystem.Season.WINTER)
+
+
+func _run_auto_ai_step() -> void:
+	if phase != Phase.PLAYER_TURN:
+		return
+	# 1. If unbuffed & Qi Channel off cooldown, awaken 5-layer Qi aura!
+	if hero.qi_buff_turns == 0 and skill_cooldowns[5] == 0:
+		execute_hero_skill(5, hero.grid_cell)
+		return
+	# 2. Evaluate best move + skill combo prioritizing Backstab/Side & multi-target hits
+	var best_score := -1.0
+	var best_move_cell := hero.grid_cell
+	var best_skill := -1
+	var best_target := Vector2i.ZERO
+	var best_dir := Vector2i(1, 0)
+
+	var candidate_cells: Array[Vector2i] = [hero.grid_cell]
+	if not has_moved_this_turn:
+		for c in reachable_cells:
+			candidate_cells.append(c)
+
+	for cand_pos in candidate_cells:
+		for s_idx in [3, 2, 1, 0]:
+			var sk := SKILLS[s_idx]
+			if skill_cooldowns[s_idx] > 0 or hero.qi < int(sk["qi_cost"]):
+				continue
+			var mode := str(sk["target_mode"])
+			if mode == "CARDINAL_DIR":
+				for d in BattleGrid.CARDINAL_DIRS:
+					var aoe := compute_skill_aoe_cells(s_idx, cand_pos, d, cand_pos + d)
+					var sc := _score_aoe(s_idx, cand_pos, aoe)
+					if sc > best_score:
+						best_score = sc
+						best_move_cell = cand_pos
+						best_skill = s_idx
+						best_target = cand_pos + d
+						best_dir = d
+			elif mode == "GROUND_CELL":
+				for rc in get_skill_range_cells(s_idx, cand_pos):
+					var aoe := compute_skill_aoe_cells(s_idx, cand_pos, Vector2i(1, 0), rc)
+					var sc := _score_aoe(s_idx, cand_pos, aoe)
+					if sc > best_score:
+						best_score = sc
+						best_move_cell = cand_pos
+						best_skill = s_idx
+						best_target = rc
+						best_dir = _dominant_cardinal(rc - cand_pos)
+
+	if best_score > 0.0:
+		if best_move_cell != hero.grid_cell and not has_moved_this_turn:
+			execute_hero_move(best_move_cell)
+			return
+		execute_hero_skill(best_skill, best_target, best_dir)
+		return
+
+	# Otherwise move closer to nearest dummy
+	var nearest := _find_nearest_alive_dummy(hero.grid_cell)
+	if nearest != null and not has_moved_this_turn and not reachable_cells.is_empty():
+		var closest_c := reachable_cells[0]
+		var closest_d := 999
+		for c in reachable_cells:
+			var d := BattleGrid.manhattan(c, nearest.grid_cell)
+			if d < closest_d:
+				closest_d = d
+				closest_c = c
+		execute_hero_move(closest_c)
+		return
+
+	action_rest()
+
+
+func _score_aoe(skill_idx: int, from_cell: Vector2i, aoe: Array[Vector2i]) -> float:
+	var total := 0.0
+	for c in aoe:
+		var u := get_unit_at_cell(c)
+		if u != null and not u.is_player:
+			var est := estimate_damage(hero, u, skill_idx, from_cell)
+			total += float(est["damage"])
+			if str((est["relation"] as Dictionary)["type"]) == "BACK":
+				total += 45.0
+	return total
+
+
+func _process(delta: float) -> void:
+	if not is_active:
+		return
+
+	# Sync grid tint & stage dusk front fill light with live atmosphere
+	if atmosphere_system != null:
+		var is_win := atmosphere_system.current_season == AtmosphereSystem.Season.WINTER
+		grid.sync_atmosphere(atmosphere_system.is_dusk, 1.0 if is_win else 0.0)
+		stage.sync_dusk_fill(atmosphere_system.is_dusk, is_win)
+
+	# WASD camera panning during battle
+	if not _deterministic_frozen:
+		var pan_v := Vector2.ZERO
+		if Input.is_action_pressed("move_left"):
+			pan_v.x -= 1.0
+		if Input.is_action_pressed("move_right"):
+			pan_v.x += 1.0
+		if Input.is_action_pressed("move_up"):
+			pan_v.y -= 1.0
+		if Input.is_action_pressed("move_down"):
+			pan_v.y += 1.0
+		if pan_v.length_squared() > 0.001:
+			stage.pan_camera(pan_v.normalized(), delta)
+
+	stage.apply_camera(camera, water_system, delta, _deterministic_frozen, dof_enabled)
+
+	# Continuous v8.1 animation telemetry capture (camera pitch/Y, ambient dim, hit_flash & knockback!)
+	if phase == Phase.ANIMATING:
+		last_skill_min_cam_pitch_deg = minf(last_skill_min_cam_pitch_deg, stage.get_current_pitch_deg())
+		last_skill_min_cam_y = minf(last_skill_min_cam_y, stage.get_camera_y())
+		if atmosphere_system != null:
+			last_skill_max_dim = maxf(last_skill_max_dim, atmosphere_system.get_cinematic_dim())
+		for d in dummies:
+			if d != null:
+				last_skill_peak_hit_flash = maxf(last_skill_peak_hit_flash, d.get_hit_flash_value())
+				last_skill_peak_knockback_dist = maxf(last_skill_peak_knockback_dist, d.get_current_knockback_offset().length())
+
+	# Keep overhead HP + ATB bars & white diamond pointer locked cleanly to unit screen positions
+	hud.update_unit_overlays(all_units, active_unit, camera)
+
+	if _deterministic_frozen:
+		return
+
+	# ATB Tick Loop
+	if phase == Phase.ATB_TICK:
+		var ready_unit: BattleUnit = null
+		var best_atb := -1.0
+		for u in all_units:
+			if not u.is_alive:
+				continue
+			u.atb = minf(BattleUnit.ATB_MAX, u.atb + float(u.spd) * ATB_BASE_RATE * speed_mult * delta)
+			if u.atb >= BattleUnit.ATB_MAX and u.atb > best_atb:
+				best_atb = u.atb
+				ready_unit = u
+		if ready_unit != null:
+			if ready_unit.is_player:
+				_begin_hero_turn()
+			else:
+				_execute_dummy_turn(ready_unit, false)
+	elif phase == Phase.PLAYER_TURN and auto_mode:
+		_auto_think_timer -= delta * speed_mult
+		if _auto_think_timer <= 0.0:
+			_auto_think_timer = 0.26
+			_run_auto_ai_step()
+
+
+func handle_input(event: InputEvent) -> bool:
+	if not is_active:
+		return false
+
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
+				var idx: int = int(event.keycode) - int(KEY_1)
+				select_skill(idx)
+				return true
+			KEY_ESCAPE:
+				if selected_skill_idx != -1:
+					cancel_skill_selection()
+					return true
+			KEY_Z:
+				action_rest()
+				return true
+			KEY_R:
+				restart_battle(false)
+				return true
+			KEY_X:
+				request_exit_battle(false)
+				return true
+			KEY_V:
+				cycle_qi_style()
+				return true
+			KEY_F:
+				dof_enabled = not dof_enabled
+				return true
+
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			stage.zoom_camera(-0.08)
+			return true
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			stage.zoom_camera(0.08)
+			return true
+		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+			_is_dragging_pan = mb.pressed
+			return true
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			if selected_skill_idx != -1:
+				cancel_skill_selection()
+				return true
+			_is_dragging_pan = true
+			return true
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and not mb.pressed:
+			_is_dragging_pan = false
+			return true
+		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			if get_viewport().gui_get_hovered_control() != null:
+				return false
+			_handle_board_left_click(mb.position)
+			return true
+
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if _is_dragging_pan:
+			stage.cam_pan.x = clampf(stage.cam_pan.x - mm.relative.x * 0.018, BattleStage.CAM_PAN_MIN.x, BattleStage.CAM_PAN_MAX.x)
+			stage.cam_pan.y = clampf(stage.cam_pan.y - mm.relative.y * 0.018, BattleStage.CAM_PAN_MIN.y, BattleStage.CAM_PAN_MAX.y)
+			return true
+		if get_viewport().gui_get_hovered_control() == null:
+			var picked := grid.pick_cell_from_camera(camera, mm.position)
+			if picked != hovered_cell:
+				hovered_cell = picked
+				_refresh_hover_feedback()
+		return false
+
+	return false
+
+
+func _handle_board_left_click(screen_pos: Vector2) -> void:
+	if phase != Phase.PLAYER_TURN:
+		return
+	var cell := grid.pick_cell_from_camera(camera, screen_pos)
+	if cell == BattleGrid.INVALID_CELL:
+		return
+	hovered_cell = cell
+
+	if selected_skill_idx >= 0:
+		var sk := SKILLS[selected_skill_idx]
+		var mode := str(sk["target_mode"])
+		if mode == "SELF":
+			execute_hero_skill(selected_skill_idx, hero.grid_cell)
+		elif mode == "CARDINAL_DIR":
+			if cell != hero.grid_cell:
+				var d := _dominant_cardinal(cell - hero.grid_cell)
+				execute_hero_skill(selected_skill_idx, cell, d)
+		else:
+			if valid_range_cells.has(cell):
+				execute_hero_skill(selected_skill_idx, cell)
+	else:
+		if not has_moved_this_turn and reachable_cells.has(cell):
+			execute_hero_move(cell)
+
+
+func _on_hud_skill_clicked(idx: int) -> void:
+	if phase != Phase.PLAYER_TURN:
+		return
+	if selected_skill_idx == idx:
+		# Second click on SELF skill immediately casts!
+		if str(SKILLS[idx]["target_mode"]) == "SELF":
+			execute_hero_skill(idx, hero.grid_cell)
+		else:
+			cancel_skill_selection()
+	else:
+		select_skill(idx)
+
+
+func _on_hud_skill_hovered(idx: int) -> void:
+	hud.set_tooltip_skill(idx)
+
+
+func _refresh_hud_all() -> void:
+	if hud == null:
+		return
+	var status_str := "集气蓄势中..."
+	match phase:
+		Phase.PLAYER_TURN:
+			status_str = "清风剑客 行动中" + (" (已移动·请出招)" if has_moved_this_turn else " (可移步/出招)")
+		Phase.ANIMATING:
+			status_str = "招式施展中..."
+		Phase.VICTORY:
+			status_str = "演武大捷 · 三桩尽破"
+		Phase.DEFEAT:
+			status_str = "胜败乃兵家常事"
+	var qi_label := hero.qi_aura_vfx.get_style_hud_label() if hero.qi_aura_vfx != null else "V 碧海青莲"
+	var qi_col := hero.qi_aura_vfx.get_style_accent_color() if hero.qi_aura_vfx != null else Color(0.28, 0.94, 1.0)
+	hud.update_battle_state(
+		hero,
+		skill_cooldowns,
+		selected_skill_idx,
+		round_number,
+		status_str,
+		auto_mode,
+		speed_mult,
+		dummy_counter_mode,
+		qi_label,
+		qi_col
+	)
+	hud.update_unit_overlays(all_units, active_unit, camera)
+
+
+# ==============================================================================
+# 3D Martial Skill VFX (Strictly Layer 1 so Cuihu Lake reflects every sword & array!)
+# ==============================================================================
+func _clear_transient_fx() -> void:
+	for tw in _fx_tweens:
+		if tw != null and tw.is_valid():
+			tw.kill()
+	_fx_tweens.clear()
+	for n in _ult_vfx_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_ult_vfx_nodes.clear()
+	if battle_cinematic_vfx != null:
+		battle_cinematic_vfx.clear_all()
+	if fx_root != null:
+		for c in fx_root.get_children():
+			if c != battle_sword_vfx and c != battle_cinematic_vfx:
+				c.queue_free()
+
+
+func _spawn_pierce_beam_vfx(caster_cell: Vector2i, dir: Vector2i, qi_ov: Dictionary) -> void:
+	var beam_root := Node3D.new()
+	beam_root.name = "DragonPierceVFX"
+	var start_w := BattleStage.grid_to_world(caster_cell) + Vector3(0.0, 0.72, 0.0)
+	var fwd := Vector3(float(dir.x), 0.0, float(dir.y)).normalized()
+	beam_root.position = start_w + fwd * 1.75
+	beam_root.rotation_degrees = Vector3(0.0, BattleGrid._facing_dir_to_yaw_deg(dir), 0.0)
+	fx_root.add_child(beam_root)
+	_ult_vfx_nodes.append(beam_root)
+
+	var core_c: Color = qi_ov.get("core_color", Color(0.92, 1.00, 1.00))
+	var mid_c: Color = qi_ov.get("mid_color", Color(0.16, 0.92, 0.84))
+
+	var lance := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.03
+	cm.bottom_radius = 0.16
+	cm.height = 3.25
+	lance.mesh = cm
+	lance.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	lance.layers = WaterSystem.LAYER_ABOVE_WATER
+	lance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(mid_c.r, mid_c.g, mid_c.b, 0.90)
+	mat.emission_enabled = true
+	mat.emission = core_c
+	mat.emission_energy_multiplier = 2.6
+	lance.material_override = mat
+	beam_root.add_child(lance)
+
+	var tw := create_tween()
+	_fx_tweens.append(tw)
+	var wr_root: WeakRef = weakref(beam_root)
+	tw.tween_property(lance, "scale", Vector3(1.5, 1.08, 1.5), 0.22)
+	tw.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.30)
+	tw.tween_callback(func():
+		var nr: Object = wr_root.get_ref()
+		if nr != null and is_instance_valid(nr):
+			(nr as Node).queue_free()
+	)
+
+
+func _spawn_sword_array_ult_vfx(center_world: Vector3, qi_ov: Dictionary, frozen_peak: bool = false) -> void:
+	var ult_root := Node3D.new()
+	ult_root.name = "CuihuSwordArrayUltVFX"
+	ult_root.position = Vector3(center_world.x, BattleStage.GRID_Y + 0.032, center_world.z)
+	fx_root.add_child(ult_root)
+	_ult_vfx_nodes.append(ult_root)
+
+	var core_c: Color = qi_ov.get("core_color", Color(1.00, 0.96, 0.76))
+	var mid_c: Color = qi_ov.get("mid_color", Color(0.95, 0.74, 0.18))
+	var edge_c: Color = qi_ov.get("edge_color", Color(0.14, 0.82, 0.72))
+
+	# 1. Glowing Golden-Jade Bagua Ground Array + Expanding Shockwave Ring (Layer 1!)
+	var arr_sh := Shader.new()
+	arr_sh.code = """
+shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+uniform vec3 core_col : source_color = vec3(1.0, 0.96, 0.78);
+uniform vec3 mid_col : source_color = vec3(0.96, 0.74, 0.20);
+uniform vec3 edge_col : source_color = vec3(0.16, 0.85, 0.76);
+uniform float progress = 0.55;
+uniform float alpha_scale = 1.0;
+void fragment() {
+	vec2 p = (UV - vec2(0.5)) * 2.0;
+	float r = length(p);
+	if (r > 0.98) discard;
+	float a = atan(p.y, p.x);
+	float rot = a + progress * 2.4;
+	// Octagonal Bagua rings & 8 radial rune spokes
+	float oct_r = r * (0.94 + 0.06 * cos(rot * 8.0));
+	float ring_outer = smoothstep(0.055, 0.0, abs(oct_r - 0.84));
+	float ring_mid = smoothstep(0.045, 0.0, abs(oct_r - 0.56));
+	float ring_inner = smoothstep(0.040, 0.0, abs(r - 0.24));
+	float spokes = smoothstep(0.93, 0.99, abs(cos(rot * 4.0))) * smoothstep(0.22, 0.30, r) * (1.0 - smoothstep(0.80, 0.88, r));
+	float runes = step(0.35, fract((rot + 3.14159) / 0.3927)) * smoothstep(0.07, 0.0, abs(r - 0.70));
+	float shock = smoothstep(0.11, 0.0, abs(r - clamp(progress * 1.15, 0.08, 0.95))) * (1.0 - progress * 0.45);
+	float energy = ring_outer * 1.25 + ring_mid * 0.95 + ring_inner * 1.10 + spokes * 0.75 + runes * 0.65 + shock * 1.45;
+	float core_glow = exp(-r * r * 5.2) * 0.68;
+	vec3 col = mix(edge_col, mid_col, clamp(ring_outer + ring_mid + runes, 0.0, 1.0));
+	col = mix(col, core_col, clamp(shock * 0.85 + core_glow + ring_inner * 0.7, 0.0, 1.0));
+	float al = clamp((energy + core_glow) * alpha_scale, 0.0, 0.94);
+	if (al < 0.02) discard;
+	ALBEDO = col * 1.18;
+	ALPHA = al;
+}
+"""
+	var arr_mat := ShaderMaterial.new()
+	arr_mat.shader = arr_sh
+	arr_mat.render_priority = 4
+	arr_mat.set_shader_parameter("core_col", core_c)
+	arr_mat.set_shader_parameter("mid_col", mid_c)
+	arr_mat.set_shader_parameter("edge_col", edge_c)
+	arr_mat.set_shader_parameter("progress", 0.58 if frozen_peak else 0.08)
+	arr_mat.set_shader_parameter("alpha_scale", 1.0)
+
+	var arr_mi := MeshInstance3D.new()
+	arr_mi.name = "BaguaSwordArray"
+	var aq := QuadMesh.new()
+	aq.size = Vector2(3.85, 3.85)
+	arr_mi.mesh = aq
+	arr_mi.material_override = arr_mat
+	arr_mi.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	arr_mi.layers = WaterSystem.LAYER_ABOVE_WATER
+	arr_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ult_root.add_child(arr_mi)
+
+	# 2. Five Falling Spirit Swords (五柄灵剑从天齐落!) — sleek tapered Wuxia Jian proportions kept 100% inside viewport!
+	var sword_offsets := [
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(-1.05, 0.0, -0.78),
+		Vector3(1.05, 0.0, -0.78),
+		Vector3(-0.98, 0.0, 0.86),
+		Vector3(0.98, 0.0, 0.86),
+	]
+	var sword_mesh := _build_spirit_sword_mesh()
+	var guard_mesh := _build_spirit_sword_guard_mesh()
+	var blade_mat := StandardMaterial3D.new()
+	blade_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	blade_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	blade_mat.albedo_color = core_c.lerp(mid_c, 0.32)
+	blade_mat.emission_enabled = true
+	blade_mat.emission = mid_c.lerp(core_c, 0.42)
+	blade_mat.emission_energy_multiplier = 1.75
+
+	var guard_mat := StandardMaterial3D.new()
+	guard_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	guard_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	guard_mat.albedo_color = Color(0.96, 0.72, 0.20, 0.98)
+	guard_mat.emission_enabled = true
+	guard_mat.emission = Color(1.0, 0.68, 0.16)
+	guard_mat.emission_energy_multiplier = 1.35
+
+	var pillar_mat := StandardMaterial3D.new()
+	pillar_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pillar_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pillar_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	pillar_mat.albedo_color = Color(edge_c.r, edge_c.g, edge_c.b, 0.28)
+	pillar_mat.emission_enabled = true
+	pillar_mat.emission = mid_c
+	pillar_mat.emission_energy_multiplier = 1.15
+
+	for idx in range(sword_offsets.size()):
+		var off: Vector3 = sword_offsets[idx]
+		var sw_pivot := Node3D.new()
+		sw_pivot.name = "SpiritSword_%d" % idx
+		var is_center := (idx == 0)
+		var land_y := 0.0
+		var start_y := 5.2
+		# In frozen peak capture, show center & inner swords planted blazing while outer blades descend cleanly inside frame!
+		var cur_y := (0.0 if idx < 3 else 0.42) if frozen_peak else start_y
+		sw_pivot.position = Vector3(off.x, cur_y, off.z)
+		sw_pivot.scale = Vector3(1.18, 1.18, 1.18) if is_center else Vector3(0.92, 0.94, 0.92)
+		sw_pivot.rotation_degrees = Vector3(0.0, float(idx) * 28.0, -5.0 if off.x < 0.0 else (5.0 if off.x > 0.0 else 0.0))
+		ult_root.add_child(sw_pivot)
+
+		var blade := MeshInstance3D.new()
+		blade.mesh = sword_mesh
+		blade.material_override = blade_mat
+		blade.layers = WaterSystem.LAYER_ABOVE_WATER
+		blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sw_pivot.add_child(blade)
+
+		var guard := MeshInstance3D.new()
+		guard.mesh = guard_mesh
+		guard.material_override = guard_mat
+		guard.layers = WaterSystem.LAYER_ABOVE_WATER
+		guard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sw_pivot.add_child(guard)
+
+		var pillar := MeshInstance3D.new()
+		var pm := CylinderMesh.new()
+		pm.top_radius = 0.025
+		pm.bottom_radius = 0.095
+		pm.height = 3.2
+		pillar.mesh = pm
+		pillar.position = Vector3(0.0, 1.6, 0.0)
+		pillar.material_override = pillar_mat
+		pillar.layers = WaterSystem.LAYER_ABOVE_WATER
+		pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sw_pivot.add_child(pillar)
+
+		if not frozen_peak:
+			var delay := float(idx) * 0.045 / speed_mult
+			var tw_s := create_tween()
+			_fx_tweens.append(tw_s)
+			tw_s.tween_interval(delay)
+			tw_s.tween_property(sw_pivot, "position:y", land_y, 0.14 / speed_mult).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+
+	# 3. Impact Light Flash & Rising Golden-Jade Sword Sparks (Layer 1!)
+	var ult_light := OmniLight3D.new()
+	ult_light.light_color = mid_c.lerp(core_c, 0.45)
+	ult_light.light_energy = 4.2
+	ult_light.omni_range = 8.5
+	ult_light.position = Vector3(0.0, 1.25, 0.0)
+	ult_root.add_child(ult_light)
+
+	var sparks := CPUParticles3D.new()
+	sparks.name = "UltSparks"
+	sparks.amount = 48
+	sparks.lifetime = 0.65
+	sparks.one_shot = not frozen_peak
+	sparks.explosiveness = 0.85 if not frozen_peak else 0.25
+	sparks.local_coords = false
+	sparks.position = Vector3(0.0, 0.25, 0.0)
+	sparks.layers = WaterSystem.LAYER_ABOVE_WATER
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.09, 0.09)
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	smat.albedo_color = core_c
+	smat.emission_enabled = true
+	smat.emission = mid_c
+	smat.emission_energy_multiplier = 2.4
+	sq.material = smat
+	sparks.mesh = sq
+	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	sparks.emission_ring_radius = 1.65
+	sparks.emission_ring_inner_radius = 0.25
+	sparks.emission_ring_axis = Vector3.UP
+	sparks.direction = Vector3(0.0, 1.0, 0.0)
+	sparks.spread = 42.0
+	sparks.initial_velocity_min = 1.8
+	sparks.initial_velocity_max = 4.5
+	sparks.gravity = Vector3(0.0, -2.5, 0.0)
+	sparks.emitting = true
+	ult_root.add_child(sparks)
+
+	if not frozen_peak:
+		var tw := create_tween()
+		_fx_tweens.append(tw)
+		var wr_arr: WeakRef = weakref(arr_mat)
+		var wr_blade: WeakRef = weakref(blade_mat)
+		var wr_guard: WeakRef = weakref(guard_mat)
+		var wr_pillar: WeakRef = weakref(pillar_mat)
+		var wr_ult: WeakRef = weakref(ult_root)
+		tw.tween_method(func(v: float):
+			var m: Object = wr_arr.get_ref()
+			if m != null:
+				(m as ShaderMaterial).set_shader_parameter("progress", v)
+		, 0.05, 1.0, 0.78 / speed_mult)
+		tw.parallel().tween_property(ult_light, "light_energy", 0.0, 0.78 / speed_mult)
+		tw.tween_method(func(v: float):
+			var ma: Object = wr_arr.get_ref()
+			if ma != null:
+				(ma as ShaderMaterial).set_shader_parameter("alpha_scale", v)
+			var mb: Object = wr_blade.get_ref()
+			if mb != null:
+				(mb as StandardMaterial3D).albedo_color.a = v
+			var mg: Object = wr_guard.get_ref()
+			if mg != null:
+				(mg as StandardMaterial3D).albedo_color.a = v
+			var mp: Object = wr_pillar.get_ref()
+			if mp != null:
+				(mp as StandardMaterial3D).albedo_color.a = v * 0.28
+		, 1.0, 0.0, 0.28 / speed_mult)
+		tw.tween_callback(func():
+			var ur: Object = wr_ult.get_ref()
+			if ur != null and is_instance_valid(ur):
+				(ur as Node).queue_free()
+		)
+
+
+func _build_spirit_sword_mesh() -> ArrayMesh:
+	# Sleek upright Wuxia Jian spirit blade (needle point at Y=0.0 planted in stone, guard base at Y=1.42)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var add_quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+		var n := (b - a).cross(c - a).normalized()
+		st.set_normal(n); st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
+		st.set_normal(n); st.add_vertex(a); st.add_vertex(c); st.add_vertex(d)
+		st.set_normal(-n); st.add_vertex(a); st.add_vertex(c); st.add_vertex(b)
+		st.set_normal(-n); st.add_vertex(a); st.add_vertex(d); st.add_vertex(c)
+
+	for yaw in [0.0, PI * 0.5]:
+		var cs := cos(yaw)
+		var sn := sin(yaw)
+		var xform := func(x: float, y: float) -> Vector3:
+			return Vector3(x * cs, y, x * sn)
+		# Razor-slim double-edged Jian blade tapering cleanly from 0.065m to needle point
+		add_quad.call(xform.call(0.0, 0.0), xform.call(0.062, 0.30), xform.call(0.068, 1.42), xform.call(-0.068, 1.42))
+		add_quad.call(xform.call(0.0, 0.0), xform.call(-0.068, 1.42), xform.call(-0.062, 0.30), xform.call(0.0, 0.0))
+
+	return st.commit()
+
+
+func _build_spirit_sword_guard_mesh() -> ArrayMesh:
+	# Ornate golden winged Jian crossguard, slim hilt & pommel (Y in [1.40, 1.92])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var add_quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+		var n := (b - a).cross(c - a).normalized()
+		st.set_normal(n); st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
+		st.set_normal(n); st.add_vertex(a); st.add_vertex(c); st.add_vertex(d)
+		st.set_normal(-n); st.add_vertex(a); st.add_vertex(c); st.add_vertex(b)
+		st.set_normal(-n); st.add_vertex(a); st.add_vertex(d); st.add_vertex(c)
+
+	for yaw in [0.0, PI * 0.5]:
+		var cs := cos(yaw)
+		var sn := sin(yaw)
+		var xform := func(x: float, y: float) -> Vector3:
+			return Vector3(x * cs, y, x * sn)
+		# Classic lotus-winged bronze-gold crossguard
+		add_quad.call(xform.call(-0.24, 1.40), xform.call(0.24, 1.40), xform.call(0.18, 1.52), xform.call(-0.18, 1.52))
+		# Slim wrapped grip
+		add_quad.call(xform.call(-0.038, 1.52), xform.call(0.038, 1.52), xform.call(0.042, 1.84), xform.call(-0.042, 1.84))
+		# Diamond pommel ornament
+		add_quad.call(xform.call(-0.072, 1.84), xform.call(0.072, 1.84), xform.call(0.0, 1.94), xform.call(0.0, 1.94))
+
+	return st.commit()
+
+
+# ==============================================================================
+# Deterministic CLI Capture Presets for v8 Visual Verification Screenshots
+# ==============================================================================
+func setup_capture_scene(mode: String) -> void:
+	enter_battle(QiAuraVFX.QiStyle.CYAN_LOTUS, true)
+	_deterministic_frozen = true
+	stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+
+	match mode:
+		"cinematic_windup":
+			# 1:1 Ref 3 (final_step_586.png): Ult Act 1 low eye-level ~8.6°, grid hidden, hero clearly readable holding raised sword inside slim white-gold pillar + gossamer Fresnel dome + splashed-ink 翠湖剑阵!
+			hero.set_grid_cell(Vector2i(5, 3), true)
+			hero.set_facing_dir(Vector2i(1, 0))
+			hero.set_sheet("combat")
+			hero.set_frame(1)
+			grid.clear_all_tiles()
+			grid.set_cinematic_hidden(true)
+			var mid_focus := hero.position.lerp(BattleStage.grid_to_world(Vector2i(8, 3)), 0.42)
+			if atmosphere_system != null:
+				atmosphere_system.set_cinematic_dim(0.24, true)
+			stage.enter_cinematic_camera(mid_focus, 8.6, 9.8, 32.0, 0.35, -0.10, 1.08, 0.22, true)
+			stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+
+			var pal := _get_cinematic_palette("sword_array_ult")
+			battle_cinematic_vfx.spawn_ult_act1_windup(hero.position, pal, 1.2, true)
+			hud.show_cast_banner("翠湖剑阵", Color(1.00, 0.86, 0.38), true)
+			hud.update_enemy_card(null)
+			_refresh_hud_all()
+
+		"cinematic_ult_peak":
+			# 1:1 Ref 2 (紫庭七元剑高潮): Low eye-level ~8.4°, dim 0.56, 7 slim 10m sky-sword beams + 28 razor-crisp upper lightning arcs + 6.8m vivid crimson-magenta spinning horizontal disc + pure-white hit-flashed dummies + MASSIVE staggered gold-orange damage numbers!
+			hero.set_grid_cell(Vector2i(4, 3), true)
+			hero.set_facing_dir(Vector2i(1, 0))
+			hero.set_sheet("combat")
+			hero.set_frame(2)
+			hero.set_lunge_offset(Vector3(0.36, 0.0, 0.0))
+			grid.clear_all_tiles()
+			grid.set_cinematic_hidden(true)
+
+			var target_center := Vector2i(8, 3)
+			var target_w := BattleStage.grid_to_world(target_center)
+			if atmosphere_system != null:
+				atmosphere_system.set_cinematic_dim(0.56, true)
+			stage.enter_cinematic_camera(target_w.lerp(hero.position, 0.34), 8.4, 10.2, 33.8, 0.35, -0.10, 1.26, 0.23, true)
+			stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+
+			var pal := _get_cinematic_palette("sword_array_ult")
+			battle_cinematic_vfx.spawn_ult_act2_sky_lightning(target_w, pal, 2.0, true)
+			battle_cinematic_vfx.spawn_ult_act3_shockwave_disc(target_w, pal, 2.0, true)
+
+			dummies[0].hp = 236
+			dummies[0].set_deterministic_hit_state(1.0, Vector3(0.28, 0.05, 0.0), 2)
+			dummies[1].hp = 682
+			dummies[1].set_deterministic_hit_state(0.45, Vector3(0.24, 0.04, -0.08), 2)
+			dummies[2].hp = 198
+			dummies[2].set_deterministic_hit_state(0.35, Vector3(0.26, 0.04, 0.08), 2)
+
+			hud.show_cast_banner("翠湖剑阵", Color(0.95, 0.38, 0.96), true)
+			hud.spawn_floating_text(dummies[0].get_head_world_pos(), camera, "重击 -198", Color(1.00, 0.86, 0.24), true, true, 3, Vector2(-68.0, -20.0), -4.0)
+			hud.spawn_floating_text(dummies[0].get_head_world_pos(), camera, "-129", Color(1.00, 0.64, 0.16), true, true, 4, Vector2(56.0, -48.0), 3.0)
+			hud.spawn_floating_text(dummies[1].get_head_world_pos(), camera, "侧击 -164", Color(1.00, 0.84, 0.22), true, true, 3, Vector2(12.0, -14.0), -2.0)
+			hud.spawn_floating_text(dummies[2].get_head_world_pos(), camera, "-106", Color(1.00, 0.48, 0.14), true, true, 4, Vector2(-28.0, -36.0), 4.0)
+			hud.update_enemy_card(null)
+			_refresh_hud_all()
+
+		"cinematic_qi_pillar":
+			# 1:1 Ref 1 (达摩武经): Low eye-level ~8.8°, grid hidden, rich fiery crimson-orange 8m sky-piercing swirling energy pillar + sweeping storm rings + crisp right-ground embers + green heal & splashed-ink 纯阳金罡!
+			hero_qi_style = QiAuraVFX.QiStyle.SOLAR_YANG
+			hero.set_grid_cell(Vector2i(5, 3), true)
+			hero.set_facing_dir(Vector2i(1, 0))
+			hero.qi_buff_turns = 3
+			hero.set_sheet("channel")
+			hero.set_frame(2)
+			hero.qi_aura_vfx.set_deterministic_pose(QiAuraVFX.QiStyle.SOLAR_YANG, false, 1.55, 0.38)
+			grid.clear_all_tiles()
+			grid.set_cinematic_hidden(true)
+
+			if atmosphere_system != null:
+				atmosphere_system.set_cinematic_dim(0.38, true)
+			stage.enter_cinematic_camera(hero.position + Vector3(0.55, 0.0, 0.0), 8.8, 10.0, 32.5, 0.35, 0.0, 1.10, 0.22, true)
+			stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+
+			var pal := _get_cinematic_palette("qi_channel")
+			battle_cinematic_vfx.spawn_qi_sky_pillar(hero.position, pal, 2.0, true)
+			hud.show_cast_banner("纯阳金罡", Color(1.00, 0.72, 0.22), true)
+			hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+220 气血", Color(0.32, 0.98, 0.54), true, true, 2, Vector2(-78.0, -24.0))
+			hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.36, 0.0), camera, "+80 真气 · 增伤25%", Color(0.42, 0.94, 1.00), false, true, 1, Vector2(92.0, -40.0))
+			hud.update_enemy_card(null)
+			_refresh_hud_all()
+
+		"cinematic_sweep":
+			# Skill 3 翠湖横扫: Low eye-level ~9.6°, grid hidden, 4.8m wide dual-layered thick jade-gold crescent tidal wave + pure-white hit-flash & knockback + splinters/sparks + 34px popups + splashed-ink 翠湖横扫!
+			hero.set_grid_cell(Vector2i(6, 3), true)
+			hero.set_facing_dir(Vector2i(1, 0))
+			hero.set_sheet("combat")
+			hero.set_frame(2)
+			hero.set_lunge_offset(Vector3(0.36, 0.0, 0.0))
+			grid.clear_all_tiles()
+			grid.set_cinematic_hidden(true)
+
+			if atmosphere_system != null:
+				atmosphere_system.set_cinematic_dim(0.36, true)
+			stage.enter_cinematic_camera(hero.position + Vector3(1.15, 0.0, 0.0), 9.6, 9.5, 31.5, 0.35, 0.0, 1.08, 0.22, true)
+			stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+
+			var pal := _get_cinematic_palette("cuihu_sweep")
+			battle_cinematic_vfx.spawn_cuihu_sweep_wave(hero.position, Vector3(1, 0, 0), pal, 0, 1.5, true)
+			battle_sword_vfx.freeze_at_peak(hero.position + Vector3(0.25, 0.0, 0.0), hero.facing_row, 0.28, 0)
+
+			dummies[0].hp = 368
+			dummies[0].set_deterministic_hit_state(1.0, Vector3(0.28, 0.05, 0.0), 2)
+			dummies[1].hp = 762
+			dummies[1].set_deterministic_hit_state(0.75, Vector3(0.22, 0.04, -0.06), 1)
+
+			hud.show_cast_banner("翠湖横扫", Color(0.24, 0.94, 0.72), true)
+			hud.spawn_floating_text(dummies[0].get_head_world_pos(), camera, "-136", Color(1.00, 0.86, 0.28), true, true, 2, Vector2(-28.0, -14.0), -3.0)
+			hud.spawn_floating_text(dummies[0].get_head_world_pos(), camera, "-112", Color(1.00, 0.58, 0.16), true, true, 2, Vector2(36.0, -44.0), 4.0)
+			hud.update_enemy_card(null)
+			_refresh_hud_all()
+
+		"battle_basic_topdown":
+			# Skill 1 青锋直刺: STRICTLY stays original ~37° tactical top-down, NO eye-level cut, NO ambient dim, NO right ink banner! Crisp lunge + SwordVFX + pure-white hit-flash + 0.19m knockback + splinters/sparks + 24px popup!
+			hero.set_grid_cell(Vector2i(6, 3), true)
+			hero.set_facing_dir(Vector2i(1, 0))
+			hero.set_sheet("combat")
+			hero.set_frame(2)
+			hero.set_lunge_offset(Vector3(0.36, 0.0, 0.0))
+			grid.clear_all_tiles()
+			grid.set_cinematic_hidden(false)
+			grid.sync_unit_facing_markers(all_units)
+
+			if atmosphere_system != null:
+				atmosphere_system.set_cinematic_dim(0.0, true)
+			stage.exit_cinematic_camera(0.1, true)
+			stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+
+			battle_sword_vfx.freeze_at_peak(hero.position + Vector3(0.24, 0.0, 0.0), hero.facing_row, 0.26, 0)
+			dummies[0].hp = 470
+			dummies[0].set_deterministic_hit_state(1.0, Vector3(0.19, 0.03, 0.0), 1)
+			hud.hide_cast_banner()
+			hud.spawn_floating_text(dummies[0].get_head_world_pos(), camera, "-130", Color(1.00, 0.94, 0.72), false, true, 1)
+			hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+25 真气", Color(0.40, 0.90, 1.00), false, true, 0)
+			hud.update_enemy_card(dummies[0], {"damage": 130, "relation": {"type": "FRONT", "label": "正面", "bonus_pct": 0}})
+			_refresh_hud_all()
+
+		"battle_move":
+			# Clean move phase: misty-blue BFS diamond with enemy/hero occupation cutout + A* glowing path dots + facing triangles!
+			hovered_cell = Vector2i(6, 2)
+			_refresh_hover_feedback()
+			hud.update_enemy_card(dummies[0], {})
+			hud.update_unit_overlays(all_units, active_unit, camera)
+
+		"battle_aim_hover":
+			# Hero stepped to flank (7, 2) or behind (8, 3), aiming Skill 3 (翠湖横扫) at 青木练功桩 while hovering Skill 3 card -> shows gold range, crimson 3x2 AOE, hover tooltip with 5x5 red mini AOE diagram, AND mirrored enemy card with 侧击/背击 preview!
+			hero.set_grid_cell(Vector2i(8, 3), true)
+			hero.set_facing_dir(Vector2i(-1, 0))
+			hero.qi_buff_turns = 3
+			hero.qi_aura_vfx.set_deterministic_pose(QiAuraVFX.QiStyle.CYAN_LOTUS, true, 1.45, 0.90)
+			has_moved_this_turn = true
+			grid.sync_unit_facing_markers(all_units)
+			select_skill(2) # 翠湖横扫
+			hovered_cell = Vector2i(7, 3)
+			aim_dir = Vector2i(-1, 0)
+			_recompute_skill_preview()
+			hud.set_tooltip_skill(2)
+			var est := estimate_damage(hero, dummies[0], 2, hero.grid_cell)
+			hud.update_enemy_card(dummies[0], est)
+			_refresh_hud_all()
+
+		"battle_ult_cast":
+			# Dramatic Ultimate 翠湖剑阵: Hero in combat slash pose with Pure Solar Yang / Cyan Qi guard, 5 falling spirit swords + Bagua array + crimson 3x3 AOE + vertical calligraphy banner + hit dummies + outlined floating damage numbers!
+			hero.set_grid_cell(Vector2i(5, 3), true)
+			hero.set_facing_dir(Vector2i(1, 0))
+			hero.qi_buff_turns = 3
+			hero.qi_aura_vfx.set_deterministic_pose(QiAuraVFX.QiStyle.SOLAR_YANG, true, 1.80, 0.85)
+			hero.set_sheet("combat")
+			hero.set_frame(2)
+			hero_qi_style = QiAuraVFX.QiStyle.SOLAR_YANG
+			var target_center := Vector2i(8, 3)
+			var aoe := compute_skill_aoe_cells(3, hero.grid_cell, Vector2i(1, 0), target_center)
+			var tmap := {}
+			for ac in aoe:
+				tmap[ac] = BattleGrid.TileState.AOE_CRIMSON
+			grid.set_tiles(tmap, hero.grid_cell, target_center)
+			grid.sync_unit_facing_markers(all_units)
+
+			var qi_ov := hero.qi_aura_vfx.get_sword_qi_override()
+			_spawn_sword_array_ult_vfx(BattleStage.grid_to_world(target_center), qi_ov, true)
+			battle_sword_vfx.freeze_at_peak(hero.position, hero.facing_row, 0.28, 0, qi_ov)
+			stage.set_focus_closeup(true, BattleStage.grid_to_world(Vector2i(7, 3)) + Vector3(0.0, 0.25, -0.35), -0.06, -0.8)
+			stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+
+			# Apply visible damage & hit frames to vanguard dummy
+			dummies[0].apply_damage(312, true, hero.position)
+			dummies[0].set_frame(2) # hit_heavy recoil pose
+			dummies[1].apply_damage(246, true, hero.position)
+			dummies[1].set_frame(1)
+			hud.show_cast_banner("翠湖剑阵", Color(1.00, 0.84, 0.34), true)
+			hud.spawn_floating_text(dummies[0].get_head_world_pos(), camera, "重击 -312", Color(1.00, 0.36, 0.24), true, true)
+			hud.spawn_floating_text(dummies[1].get_head_world_pos(), camera, "侧击 -246", Color(1.00, 0.76, 0.24), true, true)
+			hud.update_enemy_card(dummies[0], {"damage": 312, "relation": {"type": "FRONT", "label": "正面", "bonus_pct": 0}})
+			_refresh_hud_all()
+
+		"battle_winter_dusk":
+			# Shared Atmosphere showcase: Winter Snow + Dusk warm lanterns on Cuīhú Battle Stage + Purple Qi Aura + Blue move tiles & lake reflection!
+			if atmosphere_system != null:
+				atmosphere_system.set_deterministic_state(AtmosphereSystem.Season.WINTER, AtmosphereSystem.Weather.PRECIP, true, 1.45, 0.0)
+			hero_qi_style = QiAuraVFX.QiStyle.VIOLET_THUNDER
+			hero.set_grid_cell(Vector2i(4, 3), true)
+			hero.set_facing_dir(Vector2i(1, 0))
+			hero.qi_buff_turns = 3
+			hero.set_sheet("channel")
+			hero.set_frame(1)
+			hero.qi_aura_vfx.set_dusk_mode(true)
+			hero.qi_aura_vfx.set_winter_mode(true)
+			hero.qi_aura_vfx.set_deterministic_pose(QiAuraVFX.QiStyle.VIOLET_THUNDER, false, 1.65, 0.45)
+			_enter_move_mode()
+			hovered_cell = Vector2i(6, 4)
+			_refresh_hover_feedback()
+			hud.update_enemy_card(dummies[2], {})
+			sync_atmosphere_hud()
+			_refresh_hud_all()
+
+
+func _find_nearest_alive_dummy(from_cell: Vector2i) -> BattleUnit:
+	var best: BattleUnit = null
+	var best_d := 999
+	for d in dummies:
+		if not d.is_alive:
+			continue
+		var dist := BattleGrid.manhattan(from_cell, d.grid_cell)
+		if dist < best_d:
+			best_d = dist
+			best = d
+	return best
+
+
+static func _dominant_cardinal(delta: Vector2i) -> Vector2i:
+	if delta == Vector2i.ZERO:
+		return Vector2i(1, 0)
+	if absi(delta.x) >= absi(delta.y):
+		return Vector2i(1, 0) if delta.x > 0 else Vector2i(-1, 0)
+	return Vector2i(0, 1) if delta.y > 0 else Vector2i(0, -1)
+
+
+static func _clamp_cell_to_range(origin: Vector2i, target: Vector2i, max_rng: int) -> Vector2i:
+	var cur := origin
+	var steps := 0
+	while cur != target and steps < max_rng:
+		var d := target - cur
+		if absi(d.x) >= absi(d.y):
+			cur.x += signi(d.x)
+		else:
+			cur.y += signi(d.y)
+		steps += 1
+	return cur
+
+
+static func _get_skill_accent_color(skill_id: String) -> Color:
+	match skill_id:
+		"basic_thrust": return Color(0.56, 0.92, 0.98)
+		"dragon_pierce": return Color(0.28, 0.96, 0.80)
+		"cuihu_sweep": return Color(0.32, 0.94, 0.68)
+		"sword_array_ult": return Color(1.00, 0.84, 0.34)
+		"snow_qinggong": return Color(0.68, 0.96, 1.00)
+		"qi_channel": return Color(1.00, 0.86, 0.42)
+	return Color(0.95, 0.92, 0.84)

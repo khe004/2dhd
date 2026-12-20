@@ -20,6 +20,15 @@ var water_system: WaterSystem
 var atmosphere_system: AtmosphereSystem
 var sword_vfx: SwordVFX
 var qi_aura_vfx: QiAuraVFX
+var explore_dummy: Node3D
+var battle_manager: BattleManager
+var in_battle_mode: bool = false
+var _saved_explore_pos: Vector3 = Vector3(0.95, 0.72, 1.25)
+var _saved_explore_facing: int = 2
+var _saved_explore_cam_pos: Vector3 = Vector3.ZERO
+var _saved_explore_cam_target: Vector3 = Vector3.ZERO
+var _saved_explore_cam_fov: float = 26.8
+var _saved_explore_hud_hidden: bool = false
 
 var elapsed: float = 0.0
 var is_dusk: bool = false
@@ -57,6 +66,7 @@ var verify_collision_mode: bool = false
 var verify_actions_mode: bool = false
 var verify_atmosphere_mode: bool = false
 var verify_qi_aura_mode: bool = false
+var verify_battle_mode: bool = false
 
 
 func _ready() -> void:
@@ -86,6 +96,9 @@ func _ready() -> void:
 
 	# Build layered 3D StaticBody3D scene collisions (Layer 1 lower, Layer 2 teahouse, Shared steps)
 	CollisionBuilder.build(self)
+
+	# Build explore-mode interactive training wooden dummy on central island cobble plaza (Layer 1)
+	_build_explore_wood_dummy()
 
 	# Initialize "翠湖一剑" 3D sword slash VFX (strictly Layer 1 for planar reflection)
 	sword_vfx = SwordVFX.new()
@@ -152,7 +165,13 @@ func _ready() -> void:
 	_apply_dof(true)
 	_sync_atmosphere_hud()
 
-	# Wire HUD & Qi Aura signals
+	# Initialize v8 Turn-Based Tactical Battle System (shares WaterSystem, AtmosphereSystem & CuihuWater)
+	battle_manager = BattleManager.new()
+	battle_manager.name = "BattleManager"
+	add_child(battle_manager)
+	battle_manager.setup(camera, water_system, atmosphere_system)
+
+	# Wire HUD, Qi Aura & Battle signals
 	hud.preset_selected.connect(_on_preset_selected)
 	hud.lighting_toggled.connect(_on_lighting_toggled)
 	hud.dof_toggled.connect(_on_dof_toggled)
@@ -160,13 +179,19 @@ func _ready() -> void:
 	hud.weather_cycled.connect(_on_weather_cycled)
 	hud.qi_toggled.connect(_on_qi_toggled)
 	hud.qi_style_cycled.connect(_on_qi_style_cycled)
+	hud.battle_toggled.connect(_on_battle_toggled)
 	atmosphere_system.state_changed.connect(_on_atmosphere_state_changed)
 	player.prompt_changed.connect(hud.set_interact_prompt)
 	player.qi_burst_triggered.connect(_on_qi_burst_triggered)
 	player.qi_state_changed.connect(_on_qi_state_changed)
+	player.battle_interact_requested.connect(_on_battle_enter_requested)
+	battle_manager.battle_exited.connect(_on_battle_exit_requested)
+	battle_manager.atmosphere_cycle_season_requested.connect(_on_season_cycled)
+	battle_manager.atmosphere_cycle_weather_requested.connect(_on_weather_cycled)
+	battle_manager.atmosphere_toggle_dusk_requested.connect(_on_lighting_toggled)
 	_sync_qi_hud()
 
-	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --capture=..., etc.)
+	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --capture=..., etc.)
 	_parse_cli_capture()
 	if verify_collision_mode:
 		call_deferred("_run_verify_collision")
@@ -176,6 +201,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_atmosphere")
 	elif verify_qi_aura_mode:
 		call_deferred("_run_verify_qi_aura")
+	elif verify_battle_mode:
+		call_deferred("_run_verify_battle")
 
 
 func _parse_cli_capture() -> void:
@@ -189,6 +216,38 @@ func _parse_cli_capture() -> void:
 			verify_atmosphere_mode = true
 		elif a == "--verify-qi-aura":
 			verify_qi_aura_mode = true
+		elif a == "--verify-battle":
+			verify_battle_mode = true
+		elif a.begins_with("--capture-explore-dummy="):
+			capture_mode = "explore_dummy"
+			capture_out_path = a.substr("--capture-explore-dummy=".length())
+		elif a.begins_with("--capture-battle-move="):
+			capture_mode = "battle_move"
+			capture_out_path = a.substr("--capture-battle-move=".length())
+		elif a.begins_with("--capture-battle-aim-hover="):
+			capture_mode = "battle_aim_hover"
+			capture_out_path = a.substr("--capture-battle-aim-hover=".length())
+		elif a.begins_with("--capture-battle-ult-cast="):
+			capture_mode = "battle_ult_cast"
+			capture_out_path = a.substr("--capture-battle-ult-cast=".length())
+		elif a.begins_with("--capture-battle-winter-dusk="):
+			capture_mode = "battle_winter_dusk"
+			capture_out_path = a.substr("--capture-battle-winter-dusk=".length())
+		elif a.begins_with("--capture-cinematic-windup="):
+			capture_mode = "cinematic_windup"
+			capture_out_path = a.substr("--capture-cinematic-windup=".length())
+		elif a.begins_with("--capture-cinematic-ult-peak="):
+			capture_mode = "cinematic_ult_peak"
+			capture_out_path = a.substr("--capture-cinematic-ult-peak=".length())
+		elif a.begins_with("--capture-cinematic-qi-pillar="):
+			capture_mode = "cinematic_qi_pillar"
+			capture_out_path = a.substr("--capture-cinematic-qi-pillar=".length())
+		elif a.begins_with("--capture-cinematic-sweep="):
+			capture_mode = "cinematic_sweep"
+			capture_out_path = a.substr("--capture-cinematic-sweep=".length())
+		elif a.begins_with("--capture-battle-basic-topdown="):
+			capture_mode = "battle_basic_topdown"
+			capture_out_path = a.substr("--capture-battle-basic-topdown=".length())
 		elif a.begins_with("--capture-qi-snow-cyan="):
 			capture_mode = "qi_snow_cyan"
 			capture_out_path = a.substr("--capture-qi-snow-cyan=".length())
@@ -524,28 +583,50 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_near_distance = 2.0
 			attrs.dof_blur_far_distance = 18.0
 			attrs.dof_blur_amount = 0.06
+	elif capture_mode == "explore_dummy":
+		# Swordsman standing beside interactive training wooden dummy on central cobble plaza with [E] 演武切磋 prompt
+		_on_preset_selected(1)
+		_apply_lighting_preset(false)
+		player.set_pose(Vector3(0.76, 0.72, 1.02), 1, 0)
+		hud.set_interact_prompt(true, "[E] 演武切磋")
+		cam_cur_pos = Vector3(-0.65, 3.75, 8.60)
+		cam_cur_target = Vector3(0.42, 1.38, 0.90)
+		cam_cur_fov = 26.5
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 2.0
+			attrs.dof_blur_far_distance = 16.5
+			attrs.dof_blur_amount = 0.07
+	elif capture_mode in [
+		"battle_move", "battle_aim_hover", "battle_ult_cast", "battle_winter_dusk",
+		"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
+	]:
+		_enter_battle_immediate(true)
+		battle_manager.setup_capture_scene(capture_mode)
 
 
 func _process(delta: float) -> void:
 	elapsed += delta
 
-	# Smooth camera transition + subtle 0.25s damped Qi burst shake
-	var p: Dictionary = presets[active_preset]
-	if capture_mode == "":
-		var target_pos: Vector3 = p["pos"] + Vector3(cam_orbit_offset.x, cam_orbit_offset.y, 0.0)
-		var target_look: Vector3 = p["target"]
-		cam_cur_pos = cam_cur_pos.lerp(target_pos, clampf(delta * 5.0, 0.0, 1.0))
-		cam_cur_target = cam_cur_target.lerp(target_look, clampf(delta * 5.0, 0.0, 1.0))
-		cam_cur_fov = lerpf(cam_cur_fov, p["fov"], clampf(delta * 5.0, 0.0, 1.0))
-		var shake_off := Vector3.ZERO
-		if _shake_timer > 0.0:
-			_shake_timer = maxf(0.0, _shake_timer - delta)
-			var decay := _shake_timer / maxf(_shake_duration, 0.001)
-			var freq := elapsed * 58.0
-			shake_off = Vector3(sin(freq) * 0.75, cos(freq * 1.37) * 0.65, 0.0) * (_shake_amp * decay * decay)
-		_apply_camera_immediate(shake_off)
-	elif water_system != null:
-		water_system.sync_camera(camera)
+	# Smooth camera transition + subtle 0.25s damped Qi burst shake (explore mode only; battle_manager owns camera in battle)
+	if not in_battle_mode:
+		var p: Dictionary = presets[active_preset]
+		if capture_mode == "":
+			var target_pos: Vector3 = p["pos"] + Vector3(cam_orbit_offset.x, cam_orbit_offset.y, 0.0)
+			var target_look: Vector3 = p["target"]
+			cam_cur_pos = cam_cur_pos.lerp(target_pos, clampf(delta * 5.0, 0.0, 1.0))
+			cam_cur_target = cam_cur_target.lerp(target_look, clampf(delta * 5.0, 0.0, 1.0))
+			cam_cur_fov = lerpf(cam_cur_fov, p["fov"], clampf(delta * 5.0, 0.0, 1.0))
+			var shake_off := Vector3.ZERO
+			if _shake_timer > 0.0:
+				_shake_timer = maxf(0.0, _shake_timer - delta)
+				var decay := _shake_timer / maxf(_shake_duration, 0.001)
+				var freq := elapsed * 58.0
+				shake_off = Vector3(sin(freq) * 0.75, cos(freq * 1.37) * 0.65, 0.0) * (_shake_amp * decay * decay)
+			_apply_camera_immediate(shake_off)
+		elif water_system != null:
+			water_system.sync_camera(camera)
 
 	# Handle automated CLI screenshot capture after rendering settles
 	if capture_mode != "":
@@ -553,8 +634,14 @@ func _process(delta: float) -> void:
 		var target_frame := 16
 		if capture_mode in ["action_sit", "qi_snow_cyan", "qi_snow_purple"]:
 			target_frame = 52
-		elif capture_mode in ["spring_breeze", "summer_rain_dusk", "autumn_maple", "winter_snow_dusk", "storm_wind", "qi_pier_dusk", "qi_slash_purple"]:
+		elif capture_mode in [
+			"spring_breeze", "summer_rain_dusk", "autumn_maple", "winter_snow_dusk", "storm_wind",
+			"qi_pier_dusk", "qi_slash_purple", "battle_winter_dusk", "battle_ult_cast",
+			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
+		]:
 			target_frame = 32
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover"]:
+			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
 			get_tree().quit(0)
@@ -574,6 +661,26 @@ func _save_screenshot(out_path: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_B:
+			_on_battle_toggled()
+			get_viewport().set_input_as_handled()
+			return
+		elif event.keycode == KEY_L:
+			_on_lighting_toggled()
+			return
+		elif event.keycode == KEY_C:
+			_on_season_cycled()
+			return
+		elif event.keycode == KEY_T:
+			_on_weather_cycled()
+			return
+
+	if in_battle_mode:
+		if battle_manager != null and battle_manager.handle_input(event):
+			get_viewport().set_input_as_handled()
+		return
+
+	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_1:
 				_on_preset_selected(0)
@@ -583,12 +690,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				_on_preset_selected(2)
 			KEY_4:
 				_on_preset_selected(3)
-			KEY_L:
-				_on_lighting_toggled()
-			KEY_C:
-				_on_season_cycled()
-			KEY_T:
-				_on_weather_cycled()
 			KEY_F:
 				_on_dof_toggled()
 			KEY_H:
@@ -655,6 +756,121 @@ func _sync_qi_hud() -> void:
 
 func _on_atmosphere_state_changed(_season: int, _weather: int, dusk_state: bool) -> void:
 	is_dusk = dusk_state
+	_sync_atmosphere_hud()
+	if battle_manager != null:
+		battle_manager.sync_atmosphere_hud()
+
+
+func _build_explore_wood_dummy() -> void:
+	explore_dummy = Node3D.new()
+	explore_dummy.name = "ExploreWoodDummy"
+	explore_dummy.position = CollisionBuilder.EXPLORE_DUMMY_POS
+	add_child(explore_dummy)
+
+	var mi := MeshInstance3D.new()
+	mi.name = "ExploreDummySprite"
+	var q := QuadMesh.new()
+	q.size = Vector2(64.0 * PlayerController.PIXEL_SIZE, 96.0 * PlayerController.PIXEL_SIZE)
+	mi.mesh = q
+	mi.position = Vector3(0.0, PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE, 0.0)
+	mi.layers = WaterSystem.LAYER_ABOVE_WATER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
+	mat.set_shader_parameter("albedo_tex", TextureLoader.load_tex("wood_dummy_sheet.png"))
+	mat.set_shader_parameter("normal_tex", TextureLoader.load_tex("wood_dummy_normal.png"))
+	mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+	mat.set_shader_parameter("frame_coords", Vector2(0.0, 2.0)) # Col 0 idle, Row 2 facing right toward swordsman
+	mat.set_shader_parameter("alpha_scissor_threshold", 0.5)
+	mat.set_shader_parameter("normal_depth", 1.05)
+	mat.set_shader_parameter("roughness_val", 0.85)
+	mat.set_shader_parameter("specular_val", 0.12)
+	mi.material_override = mat
+	explore_dummy.add_child(mi)
+
+
+func _set_explore_world_visible(vis: bool) -> void:
+	var arch := get_node_or_null("Architecture") as Node3D
+	if arch != null:
+		arch.visible = vis
+	var env := get_node_or_null("Environment") as Node3D
+	if env != null:
+		for sub_name in ["TerrainBanks", "CliffsAndWaterfall", "BambooForest", "WeepingWillows", "LotusPond", "ForegroundFoliage", "WaterSurfaceMist"]:
+			var sub := env.get_node_or_null(sub_name) as Node3D
+			if sub != null:
+				sub.visible = vis
+	if explore_dummy != null:
+		explore_dummy.visible = vis
+	if player != null:
+		player.visible = vis
+		player.controls_locked = not vis
+	if sword_vfx != null:
+		sword_vfx.visible = vis
+	for l in lantern_lights:
+		if l != null:
+			l.visible = vis
+	if interior_light != null:
+		interior_light.visible = vis
+
+
+func _on_battle_toggled() -> void:
+	if in_battle_mode:
+		_on_battle_exit_requested()
+	else:
+		_on_battle_enter_requested()
+
+
+func _on_battle_enter_requested() -> void:
+	if in_battle_mode or battle_manager == null:
+		return
+	battle_manager.play_ink_curtain_transition(func(): _enter_battle_immediate(false), false)
+
+
+func _on_battle_exit_requested() -> void:
+	if not in_battle_mode or battle_manager == null:
+		return
+	battle_manager.play_ink_curtain_transition(func(): _exit_battle_immediate(), false)
+
+
+func _enter_battle_immediate(start_player_turn: bool = false) -> void:
+	if in_battle_mode or battle_manager == null:
+		return
+	in_battle_mode = true
+	_saved_explore_pos = player.position
+	_saved_explore_facing = player.facing_row
+	_saved_explore_cam_pos = cam_cur_pos
+	_saved_explore_cam_target = cam_cur_target
+	_saved_explore_cam_fov = cam_cur_fov
+	_saved_explore_hud_hidden = hud.is_hud_hidden
+
+	is_dragging_cam = false
+	_set_explore_world_visible(false)
+	hud.set_hud_visible(false)
+	battle_manager.dof_enabled = dof_enabled
+	battle_manager.enter_battle(player.qi_style_index, start_player_turn)
+
+
+func _exit_battle_immediate() -> void:
+	if not in_battle_mode or battle_manager == null:
+		return
+	var synced_qi_style := battle_manager.hero_qi_style
+	battle_manager.exit_battle_immediate()
+	in_battle_mode = false
+
+	_set_explore_world_visible(true)
+	player.qi_style_index = synced_qi_style
+	if qi_aura_vfx != null:
+		qi_aura_vfx.set_style(synced_qi_style, true)
+	player.set_pose(_saved_explore_pos, _saved_explore_facing, 0)
+	_sync_qi_hud()
+
+	cam_cur_pos = _saved_explore_cam_pos
+	cam_cur_target = _saved_explore_cam_target
+	cam_cur_fov = _saved_explore_cam_fov
+	_apply_dof(dof_enabled)
+	_apply_camera_immediate()
+	hud.set_hud_visible(not _saved_explore_hud_hidden)
 	_sync_atmosphere_hud()
 
 
@@ -1371,5 +1587,264 @@ func _run_verify_qi_aura() -> void:
 		for f in failures:
 			push_error("[QI_VERIFY_FAIL] " + f)
 		print("[QI_VERIFY_FAIL] %d failures, %d passed" % [failures.size(), int(stats["passed"])])
+		await get_tree().process_frame
+		get_tree().quit(1)
+
+
+func _run_verify_battle() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	var failures: Array[String] = []
+	var stats := {"passed": 0}
+	var check := func(cond: bool, label: String, detail: String = "") -> void:
+		if cond:
+			stats["passed"] = int(stats["passed"]) + 1
+			print("[BTL_OK] %s %s" % [label, detail])
+		else:
+			var msg := "%s FAILED %s" % [label, detail]
+			print("[BTL_FAIL] " + msg)
+			failures.append(msg)
+
+	# 1. Explore-mode wooden dummy, Layer 1 compliance, collision, prompt & HUD B button
+	check.call(explore_dummy != null and explore_dummy.visible, "explore_dummy_exists_and_visible")
+	var ed_mesh := explore_dummy.get_node_or_null("ExploreDummySprite") as MeshInstance3D
+	check.call(ed_mesh != null and ed_mesh.layers == WaterSystem.LAYER_ABOVE_WATER, "explore_dummy_layer1_reflection")
+	var col_lower := get_node_or_null("SceneCollisions/Layer1_Lower/ExploreWoodDummyCol")
+	check.call(col_lower != null, "explore_dummy_collision_registered")
+	check.call(hud.btn_battle != null and hud.btn_battle.mouse_filter == Control.MOUSE_FILTER_STOP, "explore_hud_battle_button_ready")
+
+	# Walk near explore dummy -> [E] 演武切磋 prompt appears
+	player.set_pose(Vector3(0.55, 0.72, 0.92), 1, 0)
+	await get_tree().physics_frame
+	check.call(player.is_near_explore_dummy() and hud.prompt_panel.visible and hud.prompt_label.text.contains("演武"), "explore_dummy_proximity_prompt", hud.prompt_label.text)
+
+	# Record explore state before entering battle
+	var pre_pos := player.position
+	var pre_cam_pos := cam_cur_pos
+	var pre_cam_target := cam_cur_target
+
+	# 2. Enter battle -> explore hidden, battle stage/grid/HUD active
+	_enter_battle_immediate(true)
+	await get_tree().process_frame
+	var arch_node := get_node_or_null("Architecture") as Node3D
+	check.call(in_battle_mode and battle_manager.is_active and battle_manager.stage.visible, "battle_entered_stage_visible")
+	check.call(arch_node != null and not arch_node.visible and not player.visible and player.controls_locked, "explore_cleanly_hidden_and_locked")
+	check.call(battle_manager.hud.root.visible and battle_manager.hud.skill_cards.size() == 6, "battle_hud_visible_with_6_skill_cards")
+
+	# 3. Shared AtmosphereSystem & WaterSystem synchronization on Cuīhú Battle Stage
+	var b_floor_mat: ShaderMaterial = battle_manager.stage.battle_world_mats[0]
+	check.call(b_floor_mat != null and b_floor_mat.shader.resource_path.ends_with("world_season_pbr.gdshader"), "battle_floor_uses_world_season_pbr")
+	atmosphere_system.set_season(AtmosphereSystem.Season.WINTER, true)
+	var b_snow := float(b_floor_mat.get_shader_parameter("snow_amount"))
+	check.call(b_snow >= 0.70 and battle_manager.hud.btn_season.text == "C 冬·踏雪", "battle_shared_winter_snow_sync", "snow=%.2f btn=%s" % [b_snow, battle_manager.hud.btn_season.text])
+	atmosphere_system.set_season(AtmosphereSystem.Season.SUMMER, true)
+	atmosphere_system.set_weather(AtmosphereSystem.Weather.PRECIP, true)
+	var b_wet := float(b_floor_mat.get_shader_parameter("wetness"))
+	check.call(b_wet >= 0.70 and battle_manager.hud.btn_weather.text == "T 江南·细雨", "battle_shared_rain_wetness_sync", "wet=%.2f" % b_wet)
+	atmosphere_system.set_weather(AtmosphereSystem.Weather.CLEAR, true)
+	atmosphere_system.set_dusk(true, true)
+	check.call(battle_manager.hud.btn_dusk.text == "L 暮色", "battle_shared_dusk_sync", battle_manager.hud.btn_dusk.text)
+	atmosphere_system.set_dusk(false, true)
+
+	# 4. 12x7 Grid coordinates, Y=0.72 / tile Y=0.735, occupation cutout, BFS & A*
+	var w_33 := BattleStage.grid_to_world(Vector2i(3, 3))
+	var rt_33 := BattleStage.world_to_grid(w_33)
+	check.call(rt_33 == Vector2i(3, 3) and absf(w_33.y - 0.72) < 0.001, "grid_world_roundtrip_y072", "w=%s rt=%s" % [str(w_33), str(rt_33)])
+	check.call(absf(BattleGrid.TILE_Y - 0.735) < 0.001, "grid_tile_y_0735_no_zfight", "y=%.3f" % BattleGrid.TILE_Y)
+	check.call(battle_manager.hero.grid_cell == Vector2i(3, 3) and battle_manager.dummies.size() == 3, "initial_hero_and_3_triangle_dummies")
+	check.call(battle_manager.dummies[0].grid_cell == Vector2i(7, 3) and battle_manager.dummies[1].grid_cell == Vector2i(9, 1) and battle_manager.dummies[2].grid_cell == Vector2i(9, 5), "dummies_triangle_formation_cells")
+	check.call(battle_manager.dummies[0].max_hp == 600 and battle_manager.dummies[1].max_hp == 950 and battle_manager.dummies[2].max_hp == 520, "dummies_distinct_hp_profiles")
+
+	# Verify BFS occupation cutout: hero (3,3) move=4 reaches (6,3) but MUST carve out (7,3) occupied by dummy_green AND hero's own cell (3,3)!
+	var occ := battle_manager.get_occupied_cells(battle_manager.hero)
+	var reach := battle_manager.grid.compute_reachable_cells(Vector2i(3, 3), 4, occ)
+	check.call(reach.has(Vector2i(6, 3)) and not reach.has(Vector2i(7, 3)) and not reach.has(Vector2i(3, 3)), "bfs_occupation_cutout_verified", "reach_count=%d" % reach.size())
+	check.call(battle_manager.grid.get_tile_state(Vector2i(6, 3)) == BattleGrid.TileState.MOVE_BLUE and battle_manager.grid.get_tile_state(Vector2i(7, 3)) == BattleGrid.TileState.HIDDEN, "grid_shader_move_blue_and_cutout")
+
+	# Verify A* path avoids occupied dummy at (7,3) when routing (6,3) -> (8,3)
+	var detour := battle_manager.grid.find_astar_path(Vector2i(6, 3), Vector2i(8, 3), occ, 8)
+	check.call(detour.size() == 4 and not detour.has(Vector2i(7, 3)) and detour[detour.size() - 1] == Vector2i(8, 3), "astar_detours_around_occupied_dummy", str(detour))
+	battle_manager.grid.show_path_preview(Vector2i(3, 3), [Vector2i(4, 3), Vector2i(5, 3)], false)
+	check.call(battle_manager.grid.get_visible_path_dot_count() >= 3, "astar_path_dots_visible", "dots=%d" % battle_manager.grid.get_visible_path_dot_count())
+
+	# 5. Same-turn Move + Skill selection + Cancel back to Move + Qinggong free action!
+	var mv_ok := battle_manager.execute_hero_move(Vector2i(6, 3), true)
+	check.call(mv_ok and battle_manager.hero.grid_cell == Vector2i(6, 3) and battle_manager.has_moved_this_turn and battle_manager.phase == BattleManager.Phase.PLAYER_TURN, "move_keeps_same_turn_for_skill")
+
+	var sel3 := battle_manager.select_skill(2) # 翠湖横扫 3x2 fan
+	check.call(sel3 and battle_manager.current_aoe_cells.size() == 6 and battle_manager.grid.get_visible_tile_count(BattleGrid.TileState.AOE_CRIMSON) == 6, "skill3_sweep_6cell_crimson_aoe", "aoe=%d" % battle_manager.current_aoe_cells.size())
+	battle_manager.cancel_skill_selection()
+	check.call(battle_manager.selected_skill_idx == -1, "cancel_skill_returns_cleanly")
+
+	# Skill 5 (踏雪无痕): vault behind dummy_green to (8, 3), grant 轻身 +2 move, DOES NOT end turn!
+	var qg_res := battle_manager.execute_hero_skill(4, Vector2i(8, 3), Vector2i.ZERO, true)
+	check.call(bool(qg_res["executed"]) and battle_manager.hero.grid_cell == Vector2i(8, 3) and battle_manager.hero.qinggong_buff_turns == 2 and battle_manager.hero.get_effective_move_range() == 6, "skill5_qinggong_vault_and_move_buff", "cell=%s move=%d" % [str(battle_manager.hero.grid_cell), battle_manager.hero.get_effective_move_range()])
+	check.call(battle_manager.phase == BattleManager.Phase.PLAYER_TURN and battle_manager.skill_cooldowns[4] == 2, "skill5_does_not_end_turn_and_sets_cd")
+
+	# 6. Directional Flanking Damage Multipliers (Front 1.00 / Side 1.15 / Back 1.30)
+	var d0 := battle_manager.dummies[0] # at (7,3) facing (-1, 0)
+	var est_front := battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(6, 3))
+	var est_side := battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(7, 2))
+	var est_back := battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(8, 3))
+	check.call(str((est_front["relation"] as Dictionary)["type"]) == "FRONT" and absf(float((est_front["relation"] as Dictionary)["mult"]) - 1.00) < 0.001, "flank_front_100pct", str(est_front))
+	check.call(str((est_side["relation"] as Dictionary)["type"]) == "SIDE" and absf(float((est_side["relation"] as Dictionary)["mult"]) - 1.15) < 0.001, "flank_side_115pct", str(est_side))
+	check.call(str((est_back["relation"] as Dictionary)["type"]) == "BACK" and absf(float((est_back["relation"] as Dictionary)["mult"]) - 1.30) < 0.001, "flank_back_130pct", str(est_back))
+	check.call(int(est_back["damage"]) > int(est_side["damage"]) and int(est_side["damage"]) > int(est_front["damage"]), "flank_damage_strictly_ordered", "%d < %d < %d" % [int(est_front["damage"]), int(est_side["damage"]), int(est_back["damage"])])
+
+	# Execute Skill 1 (青锋直刺) from behind (8,3) -> BACK +30% + Qi recovery (+25)!
+	var qi_before_s1 := battle_manager.hero.qi
+	var s1_res := battle_manager.execute_hero_skill(0, Vector2i(7, 3), Vector2i(-1, 0), true)
+	check.call(bool(s1_res["executed"]) and (s1_res["hits"] as Array).size() == 1 and str((s1_res["hits"] as Array)[0]["relation"]) == "BACK" and battle_manager.hero.qi == mini(battle_manager.hero.max_qi, qi_before_s1 + 25), "skill1_backstab_hit_and_qi_gain", str(s1_res))
+
+	# 7. Skill 6 (运功聚气): 5-layer QiAuraVFX + heal + +25% damage buff + V 3-style cycle!
+	battle_manager.hero.hp = 900
+	battle_manager.hero.qi = 150
+	battle_manager._begin_hero_turn()
+	var dmg_no_qi := int(battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(6, 3))["damage"])
+	var s6_res := battle_manager.execute_hero_skill(5, battle_manager.hero.grid_cell, Vector2i.ZERO, true)
+	var dmg_with_qi := int(battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(6, 3))["damage"])
+	check.call(bool(s6_res["executed"]) and battle_manager.hero.hp == 1120 and battle_manager.hero.qi == 230 and battle_manager.hero.qi_buff_turns == 3, "skill6_qi_heal_and_buff", "hp=%d qi=%d buff=%d" % [battle_manager.hero.hp, battle_manager.hero.qi, battle_manager.hero.qi_buff_turns])
+	check.call(battle_manager.hero.qi_aura_vfx.is_active and dmg_with_qi >= int(round(float(dmg_no_qi) * 1.22)), "skill6_activates_v7_aura_and_25pct_boost", "no_qi=%d with_qi=%d" % [dmg_no_qi, dmg_with_qi])
+	var st_next := battle_manager.cycle_qi_style()
+	check.call(st_next == QiAuraVFX.QiStyle.VIOLET_THUNDER and battle_manager.hud.btn_qi_style.text == "V 紫霄玄功", "battle_v_cycles_qi_style", battle_manager.hud.btn_qi_style.text)
+
+	# 8. Skill 2 (游龙穿云 3-cell line) & Skill 4 (翠湖剑阵 3x3 nine-grid ult)
+	battle_manager._begin_hero_turn()
+	battle_manager.hero.set_grid_cell(Vector2i(5, 3), true)
+	var s2_aoe := battle_manager.compute_skill_aoe_cells(1, Vector2i(5, 3), Vector2i(1, 0), Vector2i(6, 3))
+	check.call(s2_aoe.size() == 3 and s2_aoe.has(Vector2i(7, 3)), "skill2_pierce_3cell_line", str(s2_aoe))
+	var s2_res := battle_manager.execute_hero_skill(1, Vector2i(7, 3), Vector2i(1, 0), true)
+	check.call(bool(s2_res["executed"]) and int(s2_res["total_damage"]) > 0 and battle_manager.skill_cooldowns[1] == 1, "skill2_executes_and_sets_cd", str(s2_res))
+
+	battle_manager._begin_hero_turn()
+	battle_manager.hero.qi = 300
+	battle_manager.hero.set_grid_cell(Vector2i(6, 2), true)
+	var ult_aoe := battle_manager.compute_skill_aoe_cells(3, Vector2i(6, 2), Vector2i(1, 0), Vector2i(8, 2))
+	check.call(ult_aoe.size() == 9 and ult_aoe.has(Vector2i(7, 3)) and ult_aoe.has(Vector2i(9, 1)), "skill4_ult_3x3_hits_multiple_dummies", "cells=%d" % ult_aoe.size())
+	var s4_res := battle_manager.execute_hero_skill(3, Vector2i(8, 2), Vector2i(1, 0), true)
+	check.call(bool(s4_res["executed"]) and (s4_res["hits"] as Array).size() == 2 and battle_manager.skill_cooldowns[3] == 3, "skill4_ult_multihit_and_cd3", str(s4_res))
+
+	# 9. HUD Hover Tooltip 5x5 Mini AOE, Auto/x2 Diamonds, Rest (Z), Dummy Counter Mode
+	battle_manager.hud.set_tooltip_skill(3)
+	check.call(battle_manager.hud.tooltip_panel.visible and battle_manager.hud.tip_mini_aoe.aoe_cells.size() == 9, "hud_tooltip_and_5x5_mini_aoe_diagram")
+	battle_manager.toggle_auto_mode()
+	battle_manager.toggle_speed_mult()
+	check.call(battle_manager.auto_mode and battle_manager.speed_mult >= 1.9 and battle_manager.hud.dia_auto.label_text == "自动" and battle_manager.hud.dia_speed.label_text == "x2", "hud_diamond_auto_and_x2_toggles")
+	battle_manager.toggle_auto_mode()
+	battle_manager.toggle_speed_mult()
+
+	# Verify 木人反击 mode actually deals damage to hero!
+	battle_manager.toggle_dummy_counter_mode()
+	battle_manager.hero.set_grid_cell(Vector2i(6, 3), true)
+	var hp_pre_counter := battle_manager.hero.hp
+	battle_manager._execute_dummy_turn(d0, true)
+	check.call(battle_manager.dummy_counter_mode and battle_manager.hero.hp < hp_pre_counter, "dummy_counter_mode_strikes_hero", "hp %d->%d" % [hp_pre_counter, battle_manager.hero.hp])
+	battle_manager.toggle_dummy_counter_mode()
+
+	# 10. Broken dummy Col 3, Victory detection & Restart reset
+	for dm in battle_manager.dummies:
+		dm.apply_damage(9999, true, battle_manager.hero.position)
+	check.call(not d0.is_alive and d0.anim_frame == 3, "defeated_dummy_locks_broken_col3", "alive=%s frame=%d" % [str(d0.is_alive), d0.anim_frame])
+	var end_ok := battle_manager._check_battle_end()
+	check.call(end_ok and battle_manager.phase == BattleManager.Phase.VICTORY and battle_manager.hud.result_overlay.visible, "victory_detected_and_banner_shown")
+
+	battle_manager.restart_battle(true)
+	check.call(battle_manager.hero.hp == 1200 and battle_manager.dummies[0].is_alive and battle_manager.dummies[0].hp == 600 and not battle_manager.hud.result_overlay.visible, "restart_restores_all_units_and_ui")
+
+	# 10b. v8.1 Real-Time Animated Impact, Cinematic Eye-Level Camera, Grid Hide, Hit-Stop, Hit-Flash, Knockback & 3.3s Ult Conservation!
+	# (a) Skill 1 (青锋直刺): STRICTLY top-down (~37°), NO eye-level cut, NO ink banner, NO dimming, crisp hit_flash + knockback + hit-stop!
+	battle_manager.speed_mult = 1.0
+	battle_manager.hero.set_grid_cell(Vector2i(6, 3), true)
+	battle_manager.hero.set_facing_dir(Vector2i(1, 0))
+	battle_manager.stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+	var pre_s1_pitch := battle_manager.stage.get_current_pitch_deg()
+	battle_manager.execute_hero_skill(0, Vector2i(7, 3), Vector2i(1, 0), false)
+	var wait_s1 := 0
+	while battle_manager.phase == BattleManager.Phase.ANIMATING and wait_s1 < 240:
+		await get_tree().process_frame
+		wait_s1 += 1
+	check.call(not battle_manager.last_skill_used_cinematic_cam and battle_manager.last_skill_min_cam_pitch_deg >= 30.0 and pre_s1_pitch >= 32.0, "v81_basic_thrust_stays_topdown", "pre=%.1f min=%.1f" % [pre_s1_pitch, battle_manager.last_skill_min_cam_pitch_deg])
+	check.call(not battle_manager.last_skill_banner_shown and battle_manager.last_skill_max_dim <= 0.01, "v81_basic_thrust_no_banner_no_dim", "banner=%s dim=%.3f" % [str(battle_manager.last_skill_banner_shown), battle_manager.last_skill_max_dim])
+	check.call(battle_manager.last_skill_hitstop_count >= 1 and battle_manager.last_skill_peak_hit_flash >= 0.90, "v81_basic_thrust_hitstop_and_white_flash", "hs=%d flash=%.2f" % [battle_manager.last_skill_hitstop_count, battle_manager.last_skill_peak_hit_flash])
+	check.call(battle_manager.last_skill_peak_knockback_dist >= 0.14 and battle_manager.last_skill_duration_sec >= 0.30 and battle_manager.last_skill_duration_sec <= 0.95, "v81_basic_thrust_knockback_and_snappy_dur", "kb=%.3f dur=%.2fs" % [battle_manager.last_skill_peak_knockback_dist, battle_manager.last_skill_duration_sec])
+	# Let elastic knockback & hit_flash finish cleanly (~0.45s) and verify full recovery!
+	for _i in range(30):
+		await get_tree().process_frame
+	check.call(battle_manager.dummies[0].get_hit_flash_value() <= 0.02 and battle_manager.dummies[0].get_current_knockback_offset().length() <= 0.02, "v81_hit_flash_and_knockback_recover_cleanly", "flash=%.3f kb=%.3f" % [battle_manager.dummies[0].get_hit_flash_value(), battle_manager.dummies[0].get_current_knockback_offset().length()])
+
+	# (b) Skill 6 (心法 · 运功聚气): Eye-level drop, grid hidden, splashed-ink current Qi style name, sky pillar Layer 1, dim restores!
+	battle_manager.restart_battle(true)
+	battle_manager.hero_qi_style = QiAuraVFX.QiStyle.SOLAR_YANG
+	battle_manager.hero.qi_aura_vfx.set_style(QiAuraVFX.QiStyle.SOLAR_YANG, true)
+	battle_manager.speed_mult = 2.0
+	battle_manager.execute_hero_skill(5, battle_manager.hero.grid_cell, Vector2i.ZERO, false)
+	var qi_layer1_ok := true
+	var qi_grid_hidden_mid := false
+	var wait_s6 := 0
+	while battle_manager.phase == BattleManager.Phase.ANIMATING and wait_s6 < 300:
+		await get_tree().process_frame
+		wait_s6 += 1
+		if wait_s6 == 18:
+			qi_grid_hidden_mid = battle_manager.grid.is_cinematic_hidden() and battle_manager.grid.get_visible_tile_count() == 0
+		if not battle_manager.battle_cinematic_vfx.get_active_layer1_check():
+			qi_layer1_ok = false
+	check.call(battle_manager.last_skill_used_cinematic_cam and battle_manager.last_skill_min_cam_pitch_deg <= 11.5 and battle_manager.last_skill_min_cam_y >= 2.20 and battle_manager.last_skill_min_cam_y <= 2.70, "v81_qi_channel_eye_level_camera", "min_pitch=%.2f min_y=%.2f" % [battle_manager.last_skill_min_cam_pitch_deg, battle_manager.last_skill_min_cam_y])
+	check.call(qi_grid_hidden_mid and not battle_manager.grid.is_cinematic_hidden(), "v81_qi_channel_hides_and_restores_grid", "mid_hidden=%s after_hidden=%s" % [str(qi_grid_hidden_mid), str(battle_manager.grid.is_cinematic_hidden())])
+	check.call(battle_manager.hud.cast_banner.skill_name == "纯阳金罡" and qi_layer1_ok, "v81_qi_channel_style_banner_and_layer1_vfx", "banner=%s layer1=%s" % [battle_manager.hud.cast_banner.skill_name, str(qi_layer1_ok)])
+
+	# (c) Skill 4 (绝式 · 翠湖剑阵) at x1 real-time: >=3.0s four-act, ~8.5° low eye-level, dim & restore, 3x hit-stops, exact 3-wave damage conservation!
+	battle_manager.restart_battle(true)
+	battle_manager.speed_mult = 1.0
+	battle_manager.hero.set_grid_cell(Vector2i(6, 2), true)
+	battle_manager.hero.qi = 300
+	battle_manager.dummies[0].hp = 600
+	battle_manager.dummies[1].hp = 950
+	var hp_sum_before := battle_manager.dummies[0].hp + battle_manager.dummies[1].hp + battle_manager.dummies[2].hp
+	var expected_ult_sum := 0
+	for c in battle_manager.compute_skill_aoe_cells(3, Vector2i(6, 2), Vector2i(1, 0), Vector2i(8, 2)):
+		var tu := battle_manager.get_unit_at_cell(c)
+		if tu != null and not tu.is_player:
+			expected_ult_sum += int(battle_manager.estimate_damage(battle_manager.hero, tu, 3, Vector2i(6, 2))["damage"])
+
+	var s4_anim_res := battle_manager.execute_hero_skill(3, Vector2i(8, 2), Vector2i(1, 0), false)
+	var ult_layer1_ok := true
+	var ult_grid_hidden_mid := false
+	var wait_s4 := 0
+	while battle_manager.phase == BattleManager.Phase.ANIMATING and wait_s4 < 2400:
+		await get_tree().process_frame
+		wait_s4 += 1
+		if wait_s4 == 24:
+			ult_grid_hidden_mid = battle_manager.grid.is_cinematic_hidden() and battle_manager.grid.get_visible_tile_count() == 0
+		if not battle_manager.battle_cinematic_vfx.get_active_layer1_check():
+			ult_layer1_ok = false
+	# Allow final dim & camera blend to settle cleanly
+	for _i in range(45):
+		await get_tree().process_frame
+	var hp_sum_after := battle_manager.dummies[0].hp + battle_manager.dummies[1].hp + battle_manager.dummies[2].hp
+	var actual_hp_lost := hp_sum_before - hp_sum_after
+
+	check.call(bool(s4_anim_res["executed"]) and battle_manager.last_skill_duration_sec >= 3.00 and battle_manager.last_skill_duration_sec <= 4.60, "v81_ult_x1_duration_ge_3s", "exec=%s dur=%.2fs" % [str(s4_anim_res["executed"]), battle_manager.last_skill_duration_sec])
+	check.call(battle_manager.last_skill_min_cam_pitch_deg <= 10.5 and battle_manager.last_skill_min_cam_y >= 2.20 and battle_manager.last_skill_min_cam_y <= 2.70 and battle_manager.stage.get_current_pitch_deg() >= 30.0, "v81_ult_eye_level_drop_and_lift_restore", "min_pitch=%.2f min_y=%.2f restored_pitch=%.1f" % [battle_manager.last_skill_min_cam_pitch_deg, battle_manager.last_skill_min_cam_y, battle_manager.stage.get_current_pitch_deg()])
+	check.call(ult_grid_hidden_mid and not battle_manager.grid.is_cinematic_hidden(), "v81_ult_hides_and_restores_grid", "mid=%s after=%s" % [str(ult_grid_hidden_mid), str(battle_manager.grid.is_cinematic_hidden())])
+	check.call(battle_manager.last_skill_max_dim >= 0.50 and atmosphere_system.get_cinematic_dim() <= 0.02, "v81_ult_ambient_dim_and_clean_restore", "peak_dim=%.2f after_dim=%.3f" % [battle_manager.last_skill_max_dim, atmosphere_system.get_cinematic_dim()])
+	check.call(battle_manager.last_skill_hitstop_count >= 3 and battle_manager.last_skill_peak_hit_flash >= 0.95 and battle_manager.last_skill_peak_knockback_dist >= 0.24, "v81_ult_3x_hitstop_flash_and_heavy_knockback", "hs=%d flash=%.2f kb=%.3f" % [battle_manager.last_skill_hitstop_count, battle_manager.last_skill_peak_hit_flash, battle_manager.last_skill_peak_knockback_dist])
+	check.call(expected_ult_sum > 0 and battle_manager.last_skill_wave_damage_sum == expected_ult_sum and actual_hp_lost == expected_ult_sum, "v81_ult_3wave_damage_strictly_conserved", "expected=%d waves=%d hp_lost=%d" % [expected_ult_sum, battle_manager.last_skill_wave_damage_sum, actual_hp_lost])
+	check.call(ult_layer1_ok and battle_manager.hud.cast_banner.skill_name == "翠湖剑阵", "v81_ult_layer1_vfx_and_ink_banner", "layer1=%s banner=%s" % [str(ult_layer1_ok), battle_manager.hud.cast_banner.skill_name])
+
+	# 11. Exit battle -> 100% restore explore visibility, player pose, camera & HUD
+	_exit_battle_immediate()
+	await get_tree().process_frame
+	check.call(not in_battle_mode and not battle_manager.stage.visible and arch_node.visible and player.visible and not player.controls_locked, "exit_battle_restores_explore_world")
+	check.call(player.position.distance_to(pre_pos) < 0.01 and cam_cur_pos.distance_to(pre_cam_pos) < 0.01 and cam_cur_target.distance_to(pre_cam_target) < 0.01, "exit_battle_restores_pose_and_camera")
+
+	if failures.is_empty():
+		print("[BATTLE_VERIFY_PASS] All %d battle system checks passed!" % int(stats["passed"]))
+		await get_tree().process_frame
+		get_tree().quit(0)
+	else:
+		for f in failures:
+			push_error("[BATTLE_VERIFY_FAIL] " + f)
+		print("[BATTLE_VERIFY_FAIL] %d failures, %d passed" % [failures.size(), int(stats["passed"])])
 		await get_tree().process_frame
 		get_tree().quit(1)

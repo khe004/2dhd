@@ -1,0 +1,99 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+
+// Per-instance tile encoding via MultiMesh INSTANCE_CUSTOM:
+//   r: state (0=off, 1=move_blue, 2=range_gold, 3=aoe_crimson, 4=qinggong_cyan, 5=self_jade)
+//   g: hover/active focus (0..1)
+//   b: ripple wave distance seed
+//   a: master visibility alpha (0..1)
+uniform float anim_time = 0.0;
+uniform float is_dusk = 0.0;
+uniform float snow_amount = 0.0;
+
+varying vec4 v_tile_data;
+
+float sd_rounded_box(vec2 p, vec2 b, float r) {
+	vec2 q = abs(p) - b + vec2(r);
+	return min(max(q.x, q.y), 0.0) + length(max(q, vec2(0.0))) - r;
+}
+
+void vertex() {
+	v_tile_data = INSTANCE_CUSTOM;
+}
+
+void fragment() {
+	float vis = v_tile_data.a;
+	int state = int(round(v_tile_data.r));
+	if (vis <= 0.01 || state <= 0) {
+		discard;
+	}
+
+	// Inset rounded square inside each 1.10m cell -> crisp natural bluestone gaps, zero grid clutter
+	vec2 p = (UV - vec2(0.5)) * 2.0;
+	float sdf = sd_rounded_box(p, vec2(0.86, 0.86), 0.16);
+	if (sdf > 0.0) {
+		discard;
+	}
+
+	float hover = clamp(v_tile_data.g, 0.0, 1.0);
+	float seed = v_tile_data.b;
+	float pulse = 0.5 + 0.5 * sin(anim_time * 3.1 - seed * 0.72);
+
+	// Crisp bright inner border + faint dark outer micro-bevel for readability over both wet stone & white snow
+	float border_mask = smoothstep(-0.115, -0.045, sdf);
+	float outer_ink = smoothstep(-0.032, -0.004, sdf);
+	float center_grad = 1.0 - clamp(length(p) * 0.58, 0.0, 0.65);
+
+	// Palette tuned to 《逸剑风云决》 tactical slab elegance
+	vec3 fill_col = vec3(0.22, 0.50, 0.84);
+	vec3 rim_col = vec3(0.76, 0.92, 1.00);
+	float fill_alpha = 0.34;
+	float rim_alpha = 0.86;
+
+	if (state == 1) {
+		// Move reachable: Misty lake-blue fill + crisp pale ice-white border
+		fill_col = mix(vec3(0.20, 0.48, 0.84), vec3(0.16, 0.42, 0.80), snow_amount * 0.45);
+		rim_col = vec3(0.78, 0.93, 1.00);
+		fill_alpha = mix(0.32, 0.42, snow_amount * 0.5 + hover * 0.5);
+		rim_alpha = mix(0.82, 0.98, hover);
+	} else if (state == 2) {
+		// Skill casting range: Antique amber-gold fill + bright imperial gold rim
+		fill_col = vec3(0.84, 0.62, 0.16);
+		rim_col = vec3(1.00, 0.90, 0.48);
+		fill_alpha = mix(0.28, 0.38, snow_amount * 0.45 + hover * 0.45);
+		rim_alpha = mix(0.82, 0.96, hover);
+	} else if (state == 3) {
+		// Skill AOE impact footprint: Vivid vermilion-crimson fill + fiery scarlet-gold rim
+		fill_col = vec3(0.88, 0.16, 0.13);
+		rim_col = vec3(1.00, 0.46, 0.32);
+		fill_alpha = mix(0.46, 0.58, pulse * 0.45 + hover * 0.45);
+		rim_alpha = 0.96;
+	} else if (state == 4) {
+		// Qinggong (踏雪无痕) vault destination: Frost-jade cyan fill + snow-white rim
+		fill_col = vec3(0.14, 0.72, 0.84);
+		rim_col = vec3(0.86, 0.99, 1.00);
+		fill_alpha = mix(0.34, 0.46, hover);
+		rim_alpha = mix(0.86, 0.98, hover);
+	} else if (state == 5) {
+		// Self Qi buff highlight: Luminous golden-jade pulse
+		fill_col = vec3(0.92, 0.74, 0.24);
+		rim_col = vec3(1.00, 0.95, 0.68);
+		fill_alpha = 0.42 + pulse * 0.12;
+		rim_alpha = 0.96;
+	}
+
+	// Hover elevates brightness cleanly without harsh glare
+	fill_col = mix(fill_col, rim_col, hover * 0.34 + pulse * 0.08);
+	vec3 col = mix(fill_col * (0.86 + 0.22 * center_grad), rim_col * (1.06 + 0.12 * pulse), border_mask);
+	// Subtle ink edge framing improves crispness on snow-covered bluestone
+	col = mix(col, col * 0.35, outer_ink * (0.28 + 0.32 * snow_amount));
+
+	float dusk_lift = mix(1.0, 1.12, is_dusk);
+	float alpha = mix(fill_alpha, rim_alpha, border_mask) * vis;
+	// Subtle corner ornament sparkle on hovered / AOE tiles
+	float corner_glint = smoothstep(0.68, 0.85, max(abs(p.x), abs(p.y))) * smoothstep(0.55, 0.82, min(abs(p.x), abs(p.y)));
+	col += rim_col * corner_glint * (0.22 * hover + (state == 3 ? 0.18 : 0.0));
+
+	ALBEDO = col * dusk_lift;
+	ALPHA = clamp(alpha, 0.0, 0.96);
+}

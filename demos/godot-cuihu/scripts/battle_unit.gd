@@ -1,0 +1,701 @@
+class_name BattleUnit
+extends Node3D
+
+# Tactical Combat Unit (Hero Swordsman or Wooden Training Dummy)
+# Reuses pixel_sprite_normal.gdshader, foot_y=92 lock (y=0.7875m), Layer 1 planar reflections,
+# double-sided shadows, QiAuraVFX (for Hero), and wood-splinter impact particles (for Dummies).
+
+const PIXEL_SIZE := 0.0175
+const FEET_OFFSET_PX := 45.0
+const CELL_H := 96.0
+const ATB_MAX := 1000.0
+
+var unit_id: String = ""
+var unit_name: String = ""
+var subtitle: String = ""
+var is_player: bool = false
+var is_alive: bool = true
+
+# Core combat stats
+var max_hp: int = 600
+var hp: int = 600
+var max_qi: int = 0
+var qi: int = 0
+var atk: int = 100
+var def_stat: int = 35
+var spd: int = 100
+var base_move: int = 4
+var atb: float = 0.0
+
+# Buff durations (remaining turns)
+var qi_buff_turns: int = 0       # +25% damage + 3-color Qi aura inheritance
+var qinggong_buff_turns: int = 0 # +2 movement range
+
+# Grid placement & orientation
+var grid_cell: Vector2i = Vector2i(3, 3)
+var facing_dir: Vector2i = Vector2i(1, 0) # (0,1)=front/S, (-1,0)=left/W, (1,0)=right/E, (0,-1)=back/N
+var facing_row: int = 2
+
+# Sprite & VFX nodes
+var sprite_mesh: MeshInstance3D
+var sprite_mat: ShaderMaterial
+var qi_aura_vfx: QiAuraVFX
+var splinter_particles: CPUParticles3D
+var impact_spark_particles: CPUParticles3D
+var dust_particles: CPUParticles3D
+
+# Textures
+var _tex_walk: Texture2D
+var _norm_walk: Texture2D
+var _tex_run: Texture2D
+var _norm_run: Texture2D
+var _tex_combat: Texture2D
+var _norm_combat: Texture2D
+var _tex_channel: Texture2D
+var _norm_channel: Texture2D
+var _tex_dummy: Texture2D
+var _norm_dummy: Texture2D
+
+var active_sheet: String = "walk"
+var anim_frame: int = 0
+var _base_scale: Vector3 = Vector3.ONE
+var _ambient_rim_strength: float = 0.0
+var _ambient_rim_color: Color = Color.WHITE
+
+# Hit recoil, elastic knockback & pure-white flash animation
+var _hit_timer: float = 0.0
+var _hit_duration: float = 0.34
+var _hit_heavy: bool = false
+var _hit_knock_dir: Vector3 = Vector3.ZERO
+var _hit_knock_dist: float = 0.22
+var _hit_current_offset: Vector3 = Vector3.ZERO
+var _hit_flash_timer: float = 0.0
+var _hit_flash_duration: float = 0.11
+var _hit_flash_value: float = 0.0
+var _hitstop_frozen: bool = false
+var _deterministic_hit_frozen: bool = false
+var _flash_color: Color = Color(1.0, 0.85, 0.55)
+var _lunge_offset: Vector3 = Vector3.ZERO
+
+
+func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
+	unit_id = "hero"
+	unit_name = "清风剑客"
+	subtitle = "青衫侠士"
+	is_player = true
+	is_alive = true
+
+	max_hp = 1200
+	hp = 1200
+	max_qi = 300
+	qi = 300
+	atk = 148
+	def_stat = 58
+	spd = 135
+	base_move = 4
+	atb = 920.0
+	qi_buff_turns = 0
+	qinggong_buff_turns = 0
+	_base_scale = Vector3.ONE
+	_ambient_rim_strength = 0.0
+
+	_tex_walk = TextureLoader.load_tex("swordsman_sheet.png")
+	_norm_walk = TextureLoader.load_tex("swordsman_normal.png")
+	_tex_run = TextureLoader.load_tex("swordsman_run_sheet.png")
+	_norm_run = TextureLoader.load_tex("swordsman_run_normal.png")
+	_tex_combat = TextureLoader.load_tex("swordsman_combat_sheet.png")
+	_norm_combat = TextureLoader.load_tex("swordsman_combat_normal.png")
+	_tex_channel = TextureLoader.load_tex("swordsman_channel_sheet.png")
+	_norm_channel = TextureLoader.load_tex("swordsman_channel_normal.png")
+
+	_ensure_sprite_nodes()
+	_apply_sheet("walk", true)
+	reset_impact_state()
+
+	if qi_aura_vfx == null:
+		qi_aura_vfx = QiAuraVFX.new()
+		qi_aura_vfx.name = "BattleHeroQiAura"
+		add_child(qi_aura_vfx)
+		qi_aura_vfx.setup(sprite_mat)
+	qi_aura_vfx.set_style(initial_qi_style, true)
+	qi_aura_vfx.deactivate(0.0, true)
+
+	_ensure_dust_particles()
+	set_grid_cell(start_cell, true)
+	set_facing_dir(Vector2i(1, 0))
+	set_frame(0)
+
+
+func setup_dummy(cfg: Dictionary) -> void:
+	unit_id = str(cfg["id"])
+	unit_name = str(cfg["name"])
+	subtitle = str(cfg.get("subtitle", "演武木桩"))
+	is_player = false
+	is_alive = true
+
+	max_hp = int(cfg["hp"])
+	hp = max_hp
+	max_qi = 0
+	qi = 0
+	atk = int(cfg["atk"])
+	def_stat = int(cfg["def"])
+	spd = int(cfg["spd"])
+	base_move = 0
+	atb = float(cfg.get("init_atb", 320.0))
+	qi_buff_turns = 0
+	qinggong_buff_turns = 0
+	var scl := float(cfg.get("scale", 1.0))
+	_base_scale = Vector3(scl, scl, scl)
+	_ambient_rim_strength = float(cfg.get("rim_strength", 0.0))
+	_ambient_rim_color = cfg.get("rim_color", Color(0.75, 0.85, 0.95))
+
+	_tex_dummy = TextureLoader.load_tex("wood_dummy_sheet.png")
+	_norm_dummy = TextureLoader.load_tex("wood_dummy_normal.png")
+
+	_ensure_sprite_nodes()
+	_apply_sheet("dummy", true)
+	_ensure_splinter_particles()
+	_ensure_impact_spark_particles()
+	reset_impact_state()
+
+	set_grid_cell(cfg["cell"], true)
+	set_facing_dir(cfg.get("facing", Vector2i(-1, 0)))
+	set_frame(0)
+	_restore_dummy_rim()
+
+
+func get_effective_move_range() -> int:
+	return base_move + (2 if qinggong_buff_turns > 0 else 0)
+
+
+func get_damage_boost_mult() -> float:
+	return 1.25 if qi_buff_turns > 0 else 1.00
+
+
+func set_grid_cell(cell: Vector2i, snap_world: bool = true) -> void:
+	grid_cell = cell
+	if snap_world:
+		position = BattleStage.grid_to_world(cell)
+
+
+func set_facing_dir(dir: Vector2i) -> void:
+	var norm_dir := dir
+	if abs(dir.x) >= abs(dir.y):
+		norm_dir = Vector2i(1, 0) if dir.x >= 0 else Vector2i(-1, 0)
+	else:
+		norm_dir = Vector2i(0, 1) if dir.y >= 0 else Vector2i(0, -1)
+	if dir == Vector2i.ZERO:
+		return
+	facing_dir = norm_dir
+	facing_row = facing_dir_to_row(norm_dir)
+	_apply_frame()
+
+
+func face_toward_cell(target_cell: Vector2i) -> void:
+	var d := target_cell - grid_cell
+	if d == Vector2i.ZERO:
+		return
+	set_facing_dir(d)
+
+
+static func facing_dir_to_row(dir: Vector2i) -> int:
+	if dir.y > 0:
+		return 0 # front (+Z)
+	if dir.x < 0:
+		return 1 # left (-X)
+	if dir.x > 0:
+		return 2 # right (+X)
+	return 3     # back (-Z)
+
+
+static func facing_dir_to_cn(dir: Vector2i) -> String:
+	if dir == Vector2i(0, 1):
+		return "南 ↓"
+	if dir == Vector2i(-1, 0):
+		return "西 ←"
+	if dir == Vector2i(1, 0):
+		return "东 →"
+	return "北 ↑"
+
+
+# Exact Front (100%) / Side (+15%) / Back (+30%) flanking判定
+static func compute_attack_relation(attacker_cell: Vector2i, defender_cell: Vector2i, defender_facing: Vector2i) -> Dictionary:
+	if attacker_cell == defender_cell:
+		return {"type": "FRONT", "label": "正面", "mult": 1.00, "bonus_pct": 0}
+	var v := Vector2(float(defender_cell.x - attacker_cell.x), float(defender_cell.y - attacker_cell.y)).normalized()
+	var f := Vector2(float(defender_facing.x), float(defender_facing.y)).normalized()
+	var d := v.dot(f)
+	if d > 0.50:
+		return {"type": "BACK", "label": "背击", "mult": 1.30, "bonus_pct": 30}
+	elif d < -0.50:
+		return {"type": "FRONT", "label": "正面", "mult": 1.00, "bonus_pct": 0}
+	return {"type": "SIDE", "label": "侧击", "mult": 1.15, "bonus_pct": 15}
+
+
+func set_sheet(sheet_name: String) -> void:
+	_apply_sheet(sheet_name, false)
+
+
+func set_frame(col_idx: int) -> void:
+	anim_frame = clampi(col_idx, 0, 3)
+	_apply_frame()
+
+
+func set_dust_emitting(enabled: bool) -> void:
+	if dust_particles != null and dust_particles.emitting != enabled:
+		dust_particles.emitting = enabled
+
+
+func set_lunge_offset(off: Vector3) -> void:
+	_lunge_offset = off
+	if sprite_mesh != null:
+		sprite_mesh.position = Vector3(
+			off.x + _hit_current_offset.x,
+			FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + off.y + _hit_current_offset.y,
+			off.z + _hit_current_offset.z
+		)
+
+
+func set_hitstop_frozen(paused: bool) -> void:
+	_hitstop_frozen = paused
+
+
+func reset_impact_state() -> void:
+	_hit_timer = 0.0
+	_hit_flash_timer = 0.0
+	_hit_flash_value = 0.0
+	_hit_current_offset = Vector3.ZERO
+	_hitstop_frozen = false
+	_deterministic_hit_frozen = false
+	_lunge_offset = Vector3.ZERO
+	if sprite_mat != null:
+		sprite_mat.set_shader_parameter("hit_flash", 0.0)
+	if sprite_mesh != null:
+		sprite_mesh.position = Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y, 0.0)
+
+
+func get_hit_flash_value() -> float:
+	return _hit_flash_value
+
+
+func get_current_knockback_offset() -> Vector3:
+	return _hit_current_offset
+
+
+func set_deterministic_hit_state(flash_amt: float, knock_offset: Vector3, frame_idx: int = 2) -> void:
+	_deterministic_hit_frozen = true
+	_hit_flash_value = clampf(flash_amt, 0.0, 1.0)
+	_hit_current_offset = knock_offset
+	if not is_player:
+		set_frame(frame_idx)
+	if sprite_mat != null:
+		sprite_mat.set_shader_parameter("hit_flash", _hit_flash_value)
+	if sprite_mesh != null:
+		sprite_mesh.position = Vector3(
+			_lunge_offset.x + knock_offset.x,
+			FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + knock_offset.y,
+			_lunge_offset.z + knock_offset.z
+		)
+	if splinter_particles != null:
+		splinter_particles.amount = 38
+		splinter_particles.restart()
+		splinter_particles.emitting = true
+	if impact_spark_particles != null:
+		impact_spark_particles.amount = 42
+		impact_spark_particles.restart()
+		impact_spark_particles.emitting = true
+
+
+func play_hit_reaction(heavy: bool, from_world: Vector3, freeze_broken: bool = false, knock_dist_override: float = -1.0) -> void:
+	_deterministic_hit_frozen = false
+	_hit_heavy = heavy
+	_hit_duration = 0.40 if heavy else 0.28
+	_hit_timer = _hit_duration
+	_hit_flash_duration = 0.11 if heavy else 0.095
+	_hit_flash_timer = _hit_flash_duration
+	_hit_flash_value = 1.0
+
+	var push := position - from_world
+	push.y = 0.0
+	_hit_knock_dir = push.normalized() if push.length_squared() > 0.001 else Vector3(1.0, 0.0, 0.0)
+	_hit_knock_dist = knock_dist_override if knock_dist_override > 0.0 else (0.28 if heavy else 0.19)
+	_hit_current_offset = _hit_knock_dir * (_hit_knock_dist * 0.88) + Vector3(0.0, 0.04, 0.0)
+	_flash_color = Color(1.0, 0.34, 0.22) if heavy else Color(1.0, 0.86, 0.52)
+
+	if sprite_mat != null:
+		sprite_mat.set_shader_parameter("hit_flash", 1.0)
+	if sprite_mesh != null:
+		sprite_mesh.position = Vector3(
+			_lunge_offset.x + _hit_current_offset.x,
+			FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
+			_lunge_offset.z + _hit_current_offset.z
+		)
+
+	if not is_player:
+		if freeze_broken or not is_alive:
+			set_frame(3) # Col 3 = broken wooden dummy!
+		else:
+			set_frame(2 if heavy else 1) # Col 2 = hit_heavy, Col 1 = hit_light
+		if splinter_particles != null:
+			splinter_particles.direction = (_hit_knock_dir * 0.72 + Vector3(0.0, 0.82, 0.0)).normalized()
+			splinter_particles.amount = 44 if (freeze_broken or heavy) else 26
+			splinter_particles.restart()
+			splinter_particles.emitting = true
+		if impact_spark_particles != null:
+			impact_spark_particles.direction = (_hit_knock_dir * 0.88 + Vector3(0.0, 0.48, 0.0)).normalized()
+			impact_spark_particles.amount = 48 if (freeze_broken or heavy) else 28
+			impact_spark_particles.restart()
+			impact_spark_particles.emitting = true
+
+
+func apply_damage(amount: int, heavy: bool, from_world: Vector3, knock_dist_override: float = -1.0) -> bool:
+	hp = maxi(0, hp - maxi(1, amount))
+	var just_defeated := false
+	if hp <= 0 and is_alive:
+		is_alive = false
+		just_defeated = true
+	play_hit_reaction(heavy or just_defeated, from_world, not is_alive, knock_dist_override)
+	return just_defeated
+
+
+func apply_heal(hp_gain: int, qi_gain: int = 0) -> void:
+	hp = mini(max_hp, hp + maxi(0, hp_gain))
+	if max_qi > 0:
+		qi = mini(max_qi, qi + maxi(0, qi_gain))
+
+
+func spawn_afterimage(parent_node: Node3D, world_pos: Vector3, tint: Color = Color(0.42, 0.94, 1.0)) -> void:
+	if parent_node == null or not is_player:
+		return
+	var ghost := MeshInstance3D.new()
+	ghost.name = "QinggongGhost"
+	var q := QuadMesh.new()
+	var w := 80.0 if active_sheet == "run" else 64.0
+	q.size = Vector2(w * PIXEL_SIZE, CELL_H * PIXEL_SIZE)
+	ghost.mesh = q
+	ghost.position = world_pos + Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE, 0.0)
+	ghost.layers = WaterSystem.LAYER_ABOVE_WATER
+	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var gmat := ShaderMaterial.new()
+	gmat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
+	gmat.set_shader_parameter("albedo_tex", _tex_run if active_sheet == "run" else _tex_walk)
+	gmat.set_shader_parameter("normal_tex", _norm_run if active_sheet == "run" else _norm_walk)
+	gmat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+	gmat.set_shader_parameter("frame_coords", Vector2(float(anim_frame), float(facing_row)))
+	gmat.set_shader_parameter("alpha_scissor_threshold", 0.5)
+	gmat.set_shader_parameter("qi_glow_strength", 1.85)
+	gmat.set_shader_parameter("qi_glow_color", tint)
+	ghost.material_override = gmat
+	parent_node.add_child(ghost)
+
+	var tw := ghost.create_tween()
+	var wr_mat: WeakRef = weakref(gmat)
+	tw.tween_property(ghost, "scale", Vector3(1.12, 1.04, 1.12), 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_method(func(v: float):
+		var m: Object = wr_mat.get_ref()
+		if m != null:
+			(m as ShaderMaterial).set_shader_parameter("alpha_scissor_threshold", v)
+	, 0.45, 0.99, 0.34)
+	tw.tween_callback(ghost.queue_free)
+
+
+func get_head_world_pos() -> Vector3:
+	return position + Vector3(0.0, 1.48 * _base_scale.y, 0.0)
+
+
+func get_center_world_pos() -> Vector3:
+	return position + Vector3(0.0, 0.78 * _base_scale.y, 0.0)
+
+
+func _process(delta: float) -> void:
+	if _deterministic_hit_frozen:
+		return
+	if _hitstop_frozen:
+		# Hold peak pure-white flash + micro-tremor during real Hit-Stop freeze frames!
+		if _hit_timer > 0.0 and sprite_mesh != null:
+			var j := sin(Time.get_ticks_msec() * 0.095) * 0.022
+			var perp := Vector3(-_hit_knock_dir.z, 0.0, _hit_knock_dir.x)
+			sprite_mesh.position = Vector3(
+				_lunge_offset.x + _hit_current_offset.x + perp.x * j,
+				FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
+				_lunge_offset.z + _hit_current_offset.z + perp.z * j
+			)
+		return
+
+	# Crisp ~0.09s pure-white sprite hit flash with rapid trailing release
+	if _hit_flash_timer > 0.0:
+		_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
+		var fu := _hit_flash_timer / maxf(_hit_flash_duration, 0.001)
+		# Stay solid 1.0 pure white for the first ~72% (~0.075-0.08s), then snap off smoothly
+		_hit_flash_value = 1.0 if fu > 0.28 else clampf(fu / 0.28, 0.0, 1.0)
+		if sprite_mat != null:
+			sprite_mat.set_shader_parameter("hit_flash", _hit_flash_value)
+	elif _hit_flash_value > 0.0:
+		_hit_flash_value = 0.0
+		if sprite_mat != null:
+			sprite_mat.set_shader_parameter("hit_flash", 0.0)
+
+	# Elastic directional knockback (0.18-0.32m snap-back + high-frequency damped shudder return!)
+	if _hit_timer > 0.0:
+		_hit_timer = maxf(0.0, _hit_timer - delta)
+		var elapsed_u := 1.0 - (_hit_timer / maxf(_hit_duration, 0.001))
+		var push_amt := 0.0
+		var hop_y := 0.0
+		var tremor := 0.0
+		if elapsed_u < 0.18:
+			# Snap back rapidly along strike vector
+			var k := elapsed_u / 0.18
+			push_amt = _hit_knock_dist * (1.0 - pow(1.0 - k, 2.4))
+			hop_y = sin(k * PI * 0.5) * (0.07 if _hit_heavy else 0.04)
+		else:
+			# Elastic spring return with high-frequency damped rattle
+			var rec := (elapsed_u - 0.18) / 0.82
+			var decay := pow(1.0 - rec, 1.65)
+			push_amt = _hit_knock_dist * decay
+			tremor = sin(rec * PI * 8.5) * (_hit_knock_dist * 0.26) * decay
+			hop_y = sin((1.0 - rec) * PI * 0.5) * (0.055 if _hit_heavy else 0.03) * decay
+
+		var perp := Vector3(-_hit_knock_dir.z, 0.0, _hit_knock_dir.x)
+		_hit_current_offset = _hit_knock_dir * push_amt + perp * tremor + Vector3(0.0, hop_y, 0.0)
+		if sprite_mesh != null:
+			sprite_mesh.position = Vector3(
+				_lunge_offset.x + _hit_current_offset.x,
+				FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
+				_lunge_offset.z + _hit_current_offset.z
+			)
+		var u := _hit_timer / maxf(_hit_duration, 0.001)
+		if sprite_mat != null and (not is_player or qi_aura_vfx == null or not qi_aura_vfx.is_active):
+			sprite_mat.set_shader_parameter("qi_glow_strength", 1.75 * u)
+			sprite_mat.set_shader_parameter("qi_glow_color", _flash_color)
+		if _hit_timer <= 0.001:
+			_hit_current_offset = Vector3.ZERO
+			if sprite_mesh != null:
+				sprite_mesh.position = Vector3(_lunge_offset.x, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y, _lunge_offset.z)
+			if not is_player:
+				if not is_alive:
+					set_frame(3)
+				else:
+					set_frame(0)
+				_restore_dummy_rim()
+			elif qi_aura_vfx == null or not qi_aura_vfx.is_active:
+				if sprite_mat != null:
+					sprite_mat.set_shader_parameter("qi_glow_strength", 0.0)
+
+
+func _restore_dummy_rim() -> void:
+	if sprite_mat == null or is_player:
+		return
+	if not is_alive:
+		sprite_mat.set_shader_parameter("qi_glow_strength", 0.0)
+	else:
+		sprite_mat.set_shader_parameter("qi_glow_strength", _ambient_rim_strength)
+		sprite_mat.set_shader_parameter("qi_glow_color", _ambient_rim_color)
+
+
+func _ensure_sprite_nodes() -> void:
+	if sprite_mesh != null:
+		sprite_mesh.scale = _base_scale
+		sprite_mesh.position = Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y, 0.0)
+		return
+
+	sprite_mesh = MeshInstance3D.new()
+	sprite_mesh.name = "UnitSpriteMesh"
+	var q := QuadMesh.new()
+	q.size = Vector2(64.0 * PIXEL_SIZE, CELL_H * PIXEL_SIZE)
+	sprite_mesh.mesh = q
+	sprite_mesh.scale = _base_scale
+	sprite_mesh.position = Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y, 0.0)
+	sprite_mesh.layers = WaterSystem.LAYER_ABOVE_WATER
+	sprite_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+
+	sprite_mat = ShaderMaterial.new()
+	sprite_mat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
+	sprite_mat.set_shader_parameter("alpha_scissor_threshold", 0.5)
+	sprite_mat.set_shader_parameter("normal_depth", 1.05)
+	sprite_mat.set_shader_parameter("roughness_val", 0.85)
+	sprite_mat.set_shader_parameter("specular_val", 0.12)
+	sprite_mat.set_shader_parameter("invert_normal_y", false)
+	sprite_mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+	sprite_mesh.material_override = sprite_mat
+	add_child(sprite_mesh)
+
+
+func _apply_sheet(sheet_name: String, force: bool = false) -> void:
+	if not force and active_sheet == sheet_name:
+		return
+	active_sheet = sheet_name
+
+	var alb: Texture2D = _tex_walk
+	var nrm: Texture2D = _norm_walk
+	var cell_w := 64.0
+
+	match sheet_name:
+		"dummy":
+			alb = _tex_dummy
+			nrm = _norm_dummy
+			cell_w = 64.0
+		"run":
+			alb = _tex_run
+			nrm = _norm_run
+			cell_w = 80.0
+		"channel":
+			alb = _tex_channel
+			nrm = _norm_channel
+			cell_w = 80.0
+		"combat":
+			alb = _tex_combat
+			nrm = _norm_combat
+			cell_w = 128.0
+		_:
+			alb = _tex_walk
+			nrm = _norm_walk
+			cell_w = 64.0
+
+	if sprite_mesh != null:
+		var q := sprite_mesh.mesh as QuadMesh
+		if q != null:
+			q.size = Vector2(cell_w * PIXEL_SIZE, CELL_H * PIXEL_SIZE)
+		sprite_mesh.position = Vector3(_lunge_offset.x, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y, _lunge_offset.z)
+	if sprite_mat != null:
+		if alb != null:
+			sprite_mat.set_shader_parameter("albedo_tex", alb)
+		if nrm != null:
+			sprite_mat.set_shader_parameter("normal_tex", nrm)
+		sprite_mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+	_apply_frame()
+
+
+func _apply_frame() -> void:
+	if sprite_mat != null:
+		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(clampi(anim_frame, 0, 3)), float(clampi(facing_row, 0, 3))))
+
+
+func _ensure_splinter_particles() -> void:
+	if splinter_particles != null:
+		return
+	splinter_particles = CPUParticles3D.new()
+	splinter_particles.name = "WoodSplinters"
+	splinter_particles.amount = 24
+	splinter_particles.lifetime = 0.56
+	splinter_particles.one_shot = true
+	splinter_particles.explosiveness = 0.92
+	splinter_particles.local_coords = false
+	splinter_particles.emitting = false
+	splinter_particles.position = Vector3(0.0, 0.72, 0.0)
+	splinter_particles.layers = WaterSystem.LAYER_ABOVE_WATER
+
+	var q := QuadMesh.new()
+	q.size = Vector2(0.085, 0.048)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.albedo_color = Color(0.84, 0.62, 0.36, 1.0)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	q.material = mat
+	splinter_particles.mesh = q
+
+	splinter_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	splinter_particles.emission_box_extents = Vector3(0.22, 0.32, 0.16)
+	splinter_particles.direction = Vector3(0.0, 0.85, 0.0)
+	splinter_particles.spread = 82.0
+	splinter_particles.initial_velocity_min = 2.4
+	splinter_particles.initial_velocity_max = 5.8
+	splinter_particles.gravity = Vector3(0.0, -8.8, 0.0)
+	splinter_particles.angular_velocity_min = -420.0
+	splinter_particles.angular_velocity_max = 420.0
+	splinter_particles.scale_amount_min = 0.75
+	splinter_particles.scale_amount_max = 1.65
+
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.95, 0.74, 0.44, 1.0))
+	grad.add_point(0.55, Color(0.70, 0.46, 0.24, 0.95))
+	grad.set_color(1, Color(0.45, 0.28, 0.14, 0.0))
+	splinter_particles.color_ramp = grad
+	add_child(splinter_particles)
+
+
+func _ensure_impact_spark_particles() -> void:
+	if impact_spark_particles != null:
+		return
+	impact_spark_particles = CPUParticles3D.new()
+	impact_spark_particles.name = "ImpactSparks"
+	impact_spark_particles.amount = 36
+	impact_spark_particles.lifetime = 0.42
+	impact_spark_particles.one_shot = true
+	impact_spark_particles.explosiveness = 0.95
+	impact_spark_particles.local_coords = false
+	impact_spark_particles.emitting = false
+	impact_spark_particles.position = Vector3(0.0, 0.82, 0.0)
+	impact_spark_particles.layers = WaterSystem.LAYER_ABOVE_WATER
+	impact_spark_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var q := QuadMesh.new()
+	q.size = Vector2(0.095, 0.095)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.albedo_color = Color(1.0, 0.95, 0.72, 1.0)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.68, 0.22)
+	mat.emission_energy_multiplier = 2.6
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.vertex_color_use_as_albedo = true
+	q.material = mat
+	impact_spark_particles.mesh = q
+
+	impact_spark_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	impact_spark_particles.emission_sphere_radius = 0.20
+	impact_spark_particles.direction = Vector3(1.0, 0.55, 0.0).normalized()
+	impact_spark_particles.spread = 68.0
+	impact_spark_particles.initial_velocity_min = 2.8
+	impact_spark_particles.initial_velocity_max = 6.8
+	impact_spark_particles.gravity = Vector3(0.0, -5.4, 0.0)
+	impact_spark_particles.scale_amount_min = 0.55
+	impact_spark_particles.scale_amount_max = 1.45
+
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 1.0, 0.92, 1.0))
+	grad.add_point(0.35, Color(1.0, 0.72, 0.22, 0.98))
+	grad.add_point(0.75, Color(1.0, 0.34, 0.10, 0.75))
+	grad.set_color(1, Color(0.85, 0.16, 0.04, 0.0))
+	impact_spark_particles.color_ramp = grad
+	add_child(impact_spark_particles)
+
+
+func _ensure_dust_particles() -> void:
+	if dust_particles != null:
+		return
+	dust_particles = CPUParticles3D.new()
+	dust_particles.name = "BattleRunDust"
+	dust_particles.amount = 14
+	dust_particles.lifetime = 0.36
+	dust_particles.one_shot = false
+	dust_particles.local_coords = false
+	dust_particles.emitting = false
+	dust_particles.position = Vector3(0.0, 0.05, 0.0)
+	dust_particles.layers = WaterSystem.LAYER_ABOVE_WATER
+
+	var q := QuadMesh.new()
+	q.size = Vector2(0.095, 0.095)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.albedo_color = Color(0.84, 0.82, 0.78, 0.75)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	q.material = mat
+	dust_particles.mesh = q
+
+	dust_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust_particles.emission_box_extents = Vector3(0.10, 0.02, 0.10)
+	dust_particles.direction = Vector3(0.0, 0.45, 0.0)
+	dust_particles.spread = 45.0
+	dust_particles.initial_velocity_min = 0.30
+	dust_particles.initial_velocity_max = 0.65
+	dust_particles.gravity = Vector3(0.0, -0.25, 0.0)
+	add_child(dust_particles)

@@ -56,6 +56,9 @@ var _elapsed: float = 0.0
 var _lightning_cooldown: float = 6.5
 var _lightning_timer: float = 0.0
 var _lightning_flash: float = 0.0
+var _cinematic_dim: float = 0.0
+var _cinematic_dim_target: float = 0.0
+var _cinematic_dim_speed: float = 4.2
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _deterministic_capture: bool = false
 
@@ -96,6 +99,22 @@ var fg_bush_mat: ShaderMaterial
 
 var veg_materials: Array[ShaderMaterial] = []
 var world_materials: Array[ShaderMaterial] = []
+
+# Optional v8 Battle Stage synchronized hooks (kept separate from explore arrays so explore verify gates stay 100% invariant)
+var in_battle_mode: bool = false
+var battle_shelter_min: Vector3 = Vector3(0.45, -10.0, -9.15)
+var battle_shelter_max: Vector3 = Vector3(5.15, 3.40, -5.55)
+var battle_world_materials: Array[ShaderMaterial] = []
+var battle_lantern_pivots: Array[Node3D] = []
+var battle_lantern_lights: Array[OmniLight3D] = []
+var battle_interior_light: OmniLight3D = null
+var battle_boat_node: Node3D = null
+var battle_lotus_root: Node3D = null
+var battle_lotus_pads_group: Node3D = null
+var battle_lotus_flowers_group: Node3D = null
+var battle_lotus_buds_group: Node3D = null
+var battle_qi_aura_vfx: QiAuraVFX = null
+var battle_sword_vfx: SwordVFX = null
 
 # Layer 2 procedural pixel-art weather & seasonal particle systems
 var particle_root: Node3D
@@ -151,10 +170,59 @@ func setup(ctx: Dictionary) -> void:
 	apply_immediate()
 
 
+func register_battle_stage(bctx: Dictionary) -> void:
+	battle_world_materials = bctx.get("world_materials", [] as Array[ShaderMaterial])
+	battle_lantern_pivots = bctx.get("lantern_pivots", [] as Array[Node3D])
+	battle_lantern_lights = bctx.get("lantern_lights", [] as Array[OmniLight3D])
+	battle_interior_light = bctx.get("interior_light")
+	battle_boat_node = bctx.get("boat_node")
+	battle_lotus_root = bctx.get("lotus_root")
+	battle_lotus_pads_group = bctx.get("lotus_pads_group")
+	battle_lotus_flowers_group = bctx.get("lotus_flowers_group")
+	battle_lotus_buds_group = bctx.get("lotus_buds_group")
+	battle_shelter_min = bctx.get("shelter_min", battle_shelter_min)
+	battle_shelter_max = bctx.get("shelter_max", battle_shelter_max)
+	# Also ensure any newly loaded vegetation materials from battle stage are tracked
+	for vm in GlbLoader.get_vegetation_materials():
+		if vm != null and not veg_materials.has(vm):
+			veg_materials.append(vm)
+	_sync_discrete_visibility()
+	_apply_all_visuals()
+
+
+func register_battle_vfx(p_sword_vfx: SwordVFX, p_qi_aura_vfx: QiAuraVFX) -> void:
+	battle_sword_vfx = p_sword_vfx
+	battle_qi_aura_vfx = p_qi_aura_vfx
+	if battle_sword_vfx != null:
+		battle_sword_vfx.set_dusk_mode(is_dusk)
+	if battle_qi_aura_vfx != null:
+		battle_qi_aura_vfx.set_dusk_mode(is_dusk)
+		battle_qi_aura_vfx.set_winter_mode(current_season == Season.WINTER)
+
+
+func set_battle_mode(active: bool) -> void:
+	in_battle_mode = active
+	if not active:
+		_cinematic_dim = 0.0
+		_cinematic_dim_target = 0.0
+	var smin := battle_shelter_min if active else SHELTER_MIN
+	var smax := battle_shelter_max if active else SHELTER_MAX
+	for p in [rain_particles, snow_particles, spring_petals, spring_catkins, autumn_maple_leaves]:
+		if p != null and p.mesh is QuadMesh:
+			var pm := (p.mesh as QuadMesh).material as ShaderMaterial
+			if pm != null:
+				pm.set_shader_parameter("shelter_min", smin)
+				pm.set_shader_parameter("shelter_max", smax)
+	_sync_discrete_visibility()
+	_apply_all_visuals()
+
+
 func set_season(season: int, immediate: bool = false) -> void:
 	current_season = posmod(season, 4)
 	if qi_aura_vfx != null:
 		qi_aura_vfx.set_winter_mode(current_season == Season.WINTER)
+	if battle_qi_aura_vfx != null:
+		battle_qi_aura_vfx.set_winter_mode(current_season == Season.WINTER)
 	if immediate:
 		apply_immediate()
 	else:
@@ -186,6 +254,10 @@ func set_dusk(dusk: bool, immediate: bool = false) -> void:
 		sword_vfx.set_dusk_mode(dusk)
 	if qi_aura_vfx != null:
 		qi_aura_vfx.set_dusk_mode(dusk)
+	if battle_sword_vfx != null:
+		battle_sword_vfx.set_dusk_mode(dusk)
+	if battle_qi_aura_vfx != null:
+		battle_qi_aura_vfx.set_dusk_mode(dusk)
 	if immediate:
 		apply_immediate()
 	else:
@@ -199,6 +271,18 @@ func trigger_qi_gust(impulse: float = 1.25) -> void:
 	_apply_vegetation_and_world_shaders()
 	_apply_foliage_shaders()
 	_apply_lanterns_and_boat()
+
+
+func set_cinematic_dim(amount: float, immediate: bool = false, speed: float = 4.2) -> void:
+	_cinematic_dim_target = clampf(amount, 0.0, 0.85)
+	_cinematic_dim_speed = maxf(0.5, speed)
+	if immediate:
+		_cinematic_dim = _cinematic_dim_target
+		_apply_environment_and_lighting()
+
+
+func get_cinematic_dim() -> float:
+	return _cinematic_dim
 
 
 func set_deterministic_state(
@@ -222,6 +306,11 @@ func set_deterministic_state(
 	if qi_aura_vfx != null:
 		qi_aura_vfx.set_dusk_mode(dusk)
 		qi_aura_vfx.set_winter_mode(current_season == Season.WINTER)
+	if battle_sword_vfx != null:
+		battle_sword_vfx.set_dusk_mode(dusk)
+	if battle_qi_aura_vfx != null:
+		battle_qi_aura_vfx.set_dusk_mode(dusk)
+		battle_qi_aura_vfx.set_winter_mode(current_season == Season.WINTER)
 	apply_immediate()
 	prewarm_active_particles()
 	state_changed.emit(current_season, current_weather, is_dusk)
@@ -302,6 +391,10 @@ func _process(delta: float) -> void:
 	_snow_amount = lerpf(_snow_amount, _target_snow_amount(), t)
 	_wetness = lerpf(_wetness, _target_wetness(), t)
 	_rain_intensity = lerpf(_rain_intensity, _target_rain_intensity(), t)
+	if absf(_cinematic_dim - _cinematic_dim_target) > 0.0005:
+		_cinematic_dim = move_toward(_cinematic_dim, _cinematic_dim_target, delta * _cinematic_dim_speed)
+	else:
+		_cinematic_dim = _cinematic_dim_target
 
 	_update_gust_and_wind(delta)
 	_update_lightning(delta)
@@ -402,26 +495,34 @@ func _update_lightning(delta: float) -> void:
 
 
 func _sync_discrete_visibility() -> void:
-	if lotus_root == null:
-		return
-	match current_season:
-		Season.SUMMER:
-			lotus_root.visible = true
-			if lotus_pads_group != null: lotus_pads_group.visible = true
-			if lotus_flowers_group != null: lotus_flowers_group.visible = true
-			if lotus_buds_group != null: lotus_buds_group.visible = true
-		Season.SPRING:
-			lotus_root.visible = true
-			if lotus_pads_group != null: lotus_pads_group.visible = true
-			if lotus_flowers_group != null: lotus_flowers_group.visible = false
-			if lotus_buds_group != null: lotus_buds_group.visible = true
-		Season.AUTUMN:
-			lotus_root.visible = true
-			if lotus_pads_group != null: lotus_pads_group.visible = true
-			if lotus_flowers_group != null: lotus_flowers_group.visible = false
-			if lotus_buds_group != null: lotus_buds_group.visible = false
-		Season.WINTER:
-			lotus_root.visible = false
+	for group in [
+		[lotus_root, lotus_pads_group, lotus_flowers_group, lotus_buds_group],
+		[battle_lotus_root, battle_lotus_pads_group, battle_lotus_flowers_group, battle_lotus_buds_group],
+	]:
+		var lr := group[0] as Node3D
+		if lr == null:
+			continue
+		var lp := group[1] as Node3D
+		var lf := group[2] as Node3D
+		var lb := group[3] as Node3D
+		match current_season:
+			Season.SUMMER:
+				lr.visible = true
+				if lp != null: lp.visible = true
+				if lf != null: lf.visible = true
+				if lb != null: lb.visible = true
+			Season.SPRING:
+				lr.visible = true
+				if lp != null: lp.visible = true
+				if lf != null: lf.visible = false
+				if lb != null: lb.visible = true
+			Season.AUTUMN:
+				lr.visible = true
+				if lp != null: lp.visible = true
+				if lf != null: lf.visible = false
+				if lb != null: lb.visible = false
+			Season.WINTER:
+				lr.visible = false
 
 
 func _apply_all_visuals() -> void:
@@ -453,6 +554,15 @@ func _apply_vegetation_and_world_shaders() -> void:
 		mat.set_shader_parameter("wetness", _wetness)
 		mat.set_shader_parameter("shelter_min", SHELTER_MIN)
 		mat.set_shader_parameter("shelter_max", SHELTER_MAX)
+
+	for mat in battle_world_materials:
+		if mat == null:
+			continue
+		mat.set_shader_parameter("season_weights", _season_weights)
+		mat.set_shader_parameter("snow_amount", _snow_amount)
+		mat.set_shader_parameter("wetness", _wetness)
+		mat.set_shader_parameter("shelter_min", battle_shelter_min)
+		mat.set_shader_parameter("shelter_max", battle_shelter_max)
 
 
 func _apply_foliage_shaders() -> void:
@@ -498,26 +608,33 @@ func _apply_foliage_shaders() -> void:
 func _apply_lanterns_and_boat() -> void:
 	# 1. Eaves Hanging Lanterns (Lantern_0..3) physical pendulum swing around top eave hook
 	var lantern_gale := pow(maxf(cur_effective_wind, 0.05), 1.32)
-	for i in range(lantern_pivots.size()):
-		var pivot := lantern_pivots[i]
-		if pivot == null:
-			continue
-		var seed_i := float(i) * 1.47 + 0.35
-		var lean_deg := 3.2 * lantern_gale * (0.48 + 0.52 * cur_gust)
-		var swing_deg := sin(wind_phase * 2.25 + seed_i) * (2.85 * cur_effective_wind) \
-			+ cos(wind_phase * 3.70 + seed_i * 1.6) * (0.80 * cur_effective_wind)
-		var rz := clampf((lean_deg + swing_deg) * wind_dir.x, -28.0, 28.0)
-		var rx := clampf(-(lean_deg + swing_deg * 0.72) * wind_dir.y, -22.0, 22.0)
-		pivot.rotation_degrees = Vector3(rx, 0.0, rz)
+	for pivot_list in [lantern_pivots, battle_lantern_pivots]:
+		for i in range(pivot_list.size()):
+			var pivot: Node3D = pivot_list[i]
+			if pivot == null:
+				continue
+			var seed_i := float(i) * 1.47 + 0.35
+			var lean_deg := 3.2 * lantern_gale * (0.48 + 0.52 * cur_gust)
+			var swing_deg := sin(wind_phase * 2.25 + seed_i) * (2.85 * cur_effective_wind) \
+				+ cos(wind_phase * 3.70 + seed_i * 1.6) * (0.80 * cur_effective_wind)
+			var rz := clampf((lean_deg + swing_deg) * wind_dir.x, -28.0, 28.0)
+			var rx := clampf(-(lean_deg + swing_deg * 0.72) * wind_dir.y, -22.0, 22.0)
+			pivot.rotation_degrees = Vector3(rx, 0.0, rz)
 
 	# 2. Moored Wooden Boat rocking amplitude & cadence synced to wind force
+	var wave_scale := clampf(0.55 + 0.58 * cur_effective_wind, 0.65, 2.45)
 	if boat_node != null:
-		var wave_scale := clampf(0.55 + 0.58 * cur_effective_wind, 0.65, 2.45)
 		boat_node.position.y = 0.05 + sin(boat_phase * 1.45) * (0.018 * wave_scale)
 		boat_node.rotation_degrees.z = sin(boat_phase * 1.20) * (1.65 * wave_scale)
 		boat_node.rotation_degrees.x = cos(boat_phase * 0.95) * (1.15 * wave_scale)
-		if water_system != null:
+		if water_system != null and not in_battle_mode:
 			water_system.update_boat_pose(boat_node)
+	if battle_boat_node != null:
+		battle_boat_node.position.y = 0.05 + sin(boat_phase * 1.45 + 0.7) * (0.018 * wave_scale)
+		battle_boat_node.rotation_degrees.z = sin(boat_phase * 1.20 + 0.7) * (1.65 * wave_scale)
+		battle_boat_node.rotation_degrees.x = cos(boat_phase * 0.95 + 0.7) * (1.15 * wave_scale)
+		if water_system != null and in_battle_mode:
+			water_system.update_boat_pose(battle_boat_node)
 
 
 func _blend_season_color(c_sp: Color, c_su: Color, c_au: Color, c_wi: Color) -> Color:
@@ -554,6 +671,12 @@ func _apply_environment_and_lighting() -> void:
 	sun_e *= lerpf(1.0, 0.24, heavy_dim) * lerpf(1.0, 0.74, _mist_f)
 	sun_col = sun_col.lerp(Color(0.82, 0.88, 1.00), flash * 0.75)
 	sun_e += flash * 0.52
+
+	# Cinematic battle spotlight dimming (strictly 0.0 in explore & basic attacks -> zero regression!)
+	var cdim := _cinematic_dim
+	if cdim > 0.001:
+		sun_e *= lerpf(1.0, 0.24, cdim)
+		sun_col = sun_col.lerp(Color(0.56, 0.62, 0.84), cdim * 0.45)
 
 	if sun_light != null:
 		sun_light.light_color = sun_col
@@ -633,6 +756,16 @@ func _apply_environment_and_lighting() -> void:
 	var base_fog_d := lerpf(0.010, 0.014, _dusk_f)
 	var fog_d := base_fog_d + _mist_f * 0.017 + _precip_f * 0.006 + _storm_f * 0.012
 	var glow_i := lerpf(0.52, 0.92, _dusk_f) + (_precip_f * 0.14 + _storm_f * 0.22) * (1.0 - _dusk_f)
+	var glow_b := 0.18
+	if cdim > 0.001:
+		sky_top = sky_top.lerp(Color(0.04, 0.05, 0.11), cdim * 0.78)
+		sky_hor = sky_hor.lerp(Color(0.08, 0.09, 0.17), cdim * 0.74)
+		gnd_hor = gnd_hor.lerp(Color(0.05, 0.06, 0.10), cdim * 0.76)
+		amb_col = amb_col.lerp(Color(0.14, 0.16, 0.28), cdim * 0.62)
+		amb_e *= lerpf(1.0, 0.34, cdim)
+		fog_col = fog_col.lerp(Color(0.07, 0.08, 0.15), cdim * 0.74)
+		glow_i += cdim * 0.26
+		glow_b = lerpf(0.18, 0.23, cdim)
 
 	if world_env != null and world_env.environment != null:
 		var env := world_env.environment
@@ -642,6 +775,7 @@ func _apply_environment_and_lighting() -> void:
 		env.fog_density = fog_d
 		env.fog_aerial_perspective = lerpf(0.65, 0.82, _mist_f)
 		env.glow_intensity = glow_i
+		env.glow_bloom = glow_b
 		if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
 			var sky_mat := env.sky.sky_material as ProceduralSkyMaterial
 			sky_mat.sky_top_color = sky_top
@@ -685,9 +819,16 @@ func _apply_environment_and_lighting() -> void:
 		if l != null:
 			var flicker_amp := 0.14 + 0.08 * _storm_f
 			l.light_energy = base_lantern_e + sin(_elapsed * 3.8 + float(i) * 1.9) * flicker_amp
+	for i in range(battle_lantern_lights.size()):
+		var bl := battle_lantern_lights[i]
+		if bl != null:
+			var flicker_amp := 0.14 + 0.08 * _storm_f
+			bl.light_energy = base_lantern_e + sin(_elapsed * 3.8 + float(i) * 1.9 + 0.9) * flicker_amp
 
 	if interior_light != null:
 		interior_light.light_energy = lerpf(2.2, 5.4, warm_boost)
+	if battle_interior_light != null:
+		battle_interior_light.light_energy = lerpf(2.2, 5.4, warm_boost)
 	for m in lattice_mats:
 		if m != null:
 			m.emission_energy_multiplier = lerpf(1.45, 3.55, warm_boost)

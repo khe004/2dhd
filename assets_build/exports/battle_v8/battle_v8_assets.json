@@ -1,0 +1,541 @@
+{
+  "schema": "battle_v8_assets",
+  "wood_dummy": {
+    "sheet": "wood_dummy_sheet.png",
+    "normal": "wood_dummy_normal.png",
+    "size": [
+      256,
+      384
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "foot_y": 92,
+    "anchor_x": 32,
+    "rows": [
+      "front",
+      "left",
+      "right",
+      "back"
+    ],
+    "cols": [
+      "idle",
+      "hit_light",
+      "hit_heavy",
+      "broken"
+    ],
+    "qa": {
+      "size": [
+        256,
+        384
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "binary_alpha": true,
+      "zero_rgb_when_alpha0": true,
+      "used_colors": 28,
+      "magenta_spill_gt10": 0,
+      "magenta_spill_gt20": 0,
+      "blue_over_green_gt6": 0,
+      "col0_standing_h_range": [
+        72,
+        72
+      ],
+      "all_frames_h_range": [
+        56,
+        72
+      ],
+      "all_frames_w_range": [
+        33,
+        37
+      ],
+      "min_margin_lr": 11,
+      "min_margin_top": 21,
+      "max_base_cx_err": 0.47,
+      "row_base_cx_jitter": {
+        "front": 0.29,
+        "left": 0.53,
+        "right": 0.73,
+        "back": 0.28
+      },
+      "foot_y_all_92": true,
+      "zero_clipping": true,
+      "normal_neutral_bg_ok": true,
+      "normal_z_positive": true,
+      "uniform_scale": 0.72,
+      "native_step": 5.2
+    },
+    "frames": [
+      {
+        "h": 72,
+        "w": 33,
+        "y_min": 21,
+        "y_max": 92,
+        "x_min": 16,
+        "x_max": 48,
+        "base_cx": 32.06,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 16,
+        "margin_right": 15,
+        "margin_top": 21,
+        "id": "dummy_front_idle",
+        "row": 0,
+        "col": 0,
+        "dir": "front",
+        "state": "idle",
+        "raw_box_yxhw": [
+          44,
+          39,
+          265,
+          130
+        ]
+      },
+      {
+        "h": 72,
+        "w": 33,
+        "y_min": 21,
+        "y_max": 92,
+        "x_min": 16,
+        "x_max": 48,
+        "base_cx": 32.08,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 16,
+        "margin_right": 15,
+        "margin_top": 21,
+        "id": "dummy_front_hit_light",
+        "row": 0,
+        "col": 1,
+        "dir": "front",
+        "state": "hit_light",
+        "raw_box_yxhw": [
+          44,
+          242,
+          266,
+          130
+        ]
+      },
+      {
+        "h": 71,
+        "w": 37,
+        "y_min": 22,
+        "y_max": 92,
+        "x_min": 16,
+        "x_max": 52,
+        "base_cx": 32.13,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 16,
+        "margin_right": 11,
+        "margin_top": 22,
+        "id": "dummy_front_hit_heavy",
+        "row": 0,
+        "col": 2,
+        "dir": "front",
+        "state": "hit_heavy",
+        "raw_box_yxhw": [
+          49,
+          444,
+          260,
+          141
+        ]
+      },
+      {
+        "h": 60,
+        "w": 33,
+        "y_min": 33,
+        "y_max": 92,
+        "x_min": 17,
+        "x_max": 49,
+        "base_cx": 32.35,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 17,
+        "margin_right": 14,
+        "margin_top": 33,
+        "id": "dummy_front_broken",
+        "row": 0,
+        "col": 3,
+        "dir": "front",
+        "state": "broken",
+        "raw_box_yxhw": [
+          86,
+          658,
+          224,
+          135
+        ]
+      },
+      {
+        "h": 72,
+        "w": 34,
+        "y_min": 21,
+        "y_max": 92,
+        "x_min": 16,
+        "x_max": 49,
+        "base_cx": 32.47,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 16,
+        "margin_right": 14,
+        "margin_top": 21,
+        "id": "dummy_left_idle",
+        "row": 1,
+        "col": 0,
+        "dir": "left",
+        "state": "idle",
+        "raw_box_yxhw": [
+          356,
+          34,
+          266,
+          135
+        ]
+      },
+      {
+        "h": 71,
+        "w": 33,
+        "y_min": 22,
+        "y_max": 92,
+        "x_min": 16,
+        "x_max": 48,
+        "base_cx": 32.01,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 16,
+        "margin_right": 15,
+        "margin_top": 22,
+        "id": "dummy_left_hit_light",
+        "row": 1,
+        "col": 1,
+        "dir": "left",
+        "state": "hit_light",
+        "raw_box_yxhw": [
+          356,
+          241,
+          265,
+          128
+        ]
+      },
+      {
+        "h": 69,
+        "w": 37,
+        "y_min": 24,
+        "y_max": 92,
+        "x_min": 16,
+        "x_max": 52,
+        "base_cx": 31.94,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 16,
+        "margin_right": 11,
+        "margin_top": 24,
+        "id": "dummy_left_hit_heavy",
+        "row": 1,
+        "col": 2,
+        "dir": "left",
+        "state": "hit_heavy",
+        "raw_box_yxhw": [
+          361,
+          444,
+          261,
+          141
+        ]
+      },
+      {
+        "h": 65,
+        "w": 36,
+        "y_min": 28,
+        "y_max": 92,
+        "x_min": 16,
+        "x_max": 51,
+        "base_cx": 32.29,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 16,
+        "margin_right": 12,
+        "margin_top": 28,
+        "id": "dummy_left_broken",
+        "row": 1,
+        "col": 3,
+        "dir": "left",
+        "state": "broken",
+        "raw_box_yxhw": [
+          383,
+          658,
+          238,
+          135
+        ]
+      },
+      {
+        "h": 72,
+        "w": 36,
+        "y_min": 21,
+        "y_max": 92,
+        "x_min": 16,
+        "x_max": 51,
+        "base_cx": 32.14,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 16,
+        "margin_right": 12,
+        "margin_top": 21,
+        "id": "dummy_right_idle",
+        "row": 2,
+        "col": 0,
+        "dir": "right",
+        "state": "idle",
+        "raw_box_yxhw": [
+          668,
+          39,
+          266,
+          135
+        ]
+      },
+      {
+        "h": 72,
+        "w": 33,
+        "y_min": 21,
+        "y_max": 92,
+        "x_min": 16,
+        "x_max": 48,
+        "base_cx": 31.65,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 16,
+        "margin_right": 15,
+        "margin_top": 21,
+        "id": "dummy_right_hit_light",
+        "row": 2,
+        "col": 1,
+        "dir": "right",
+        "state": "hit_light",
+        "raw_box_yxhw": [
+          668,
+          256,
+          265,
+          127
+        ]
+      },
+      {
+        "h": 71,
+        "w": 37,
+        "y_min": 22,
+        "y_max": 92,
+        "x_min": 13,
+        "x_max": 49,
+        "base_cx": 32.17,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 13,
+        "margin_right": 14,
+        "margin_top": 22,
+        "id": "dummy_right_hit_heavy",
+        "row": 2,
+        "col": 2,
+        "dir": "right",
+        "state": "hit_heavy",
+        "raw_box_yxhw": [
+          674,
+          455,
+          260,
+          140
+        ]
+      },
+      {
+        "h": 63,
+        "w": 35,
+        "y_min": 30,
+        "y_max": 92,
+        "x_min": 14,
+        "x_max": 48,
+        "base_cx": 32.38,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 14,
+        "margin_right": 15,
+        "margin_top": 30,
+        "id": "dummy_right_broken",
+        "row": 2,
+        "col": 3,
+        "dir": "right",
+        "state": "broken",
+        "raw_box_yxhw": [
+          694,
+          663,
+          240,
+          135
+        ]
+      },
+      {
+        "h": 72,
+        "w": 33,
+        "y_min": 21,
+        "y_max": 92,
+        "x_min": 16,
+        "x_max": 48,
+        "base_cx": 32.13,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 16,
+        "margin_right": 15,
+        "margin_top": 21,
+        "id": "dummy_back_idle",
+        "row": 3,
+        "col": 0,
+        "dir": "back",
+        "state": "idle",
+        "raw_box_yxhw": [
+          980,
+          39,
+          265,
+          130
+        ]
+      },
+      {
+        "h": 71,
+        "w": 33,
+        "y_min": 22,
+        "y_max": 92,
+        "x_min": 16,
+        "x_max": 48,
+        "base_cx": 32.01,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 16,
+        "margin_right": 15,
+        "margin_top": 22,
+        "id": "dummy_back_hit_light",
+        "row": 3,
+        "col": 1,
+        "dir": "back",
+        "state": "hit_light",
+        "raw_box_yxhw": [
+          980,
+          252,
+          265,
+          131
+        ]
+      },
+      {
+        "h": 71,
+        "w": 36,
+        "y_min": 22,
+        "y_max": 92,
+        "x_min": 14,
+        "x_max": 49,
+        "base_cx": 31.85,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 14,
+        "margin_right": 14,
+        "margin_top": 22,
+        "id": "dummy_back_hit_heavy",
+        "row": 3,
+        "col": 2,
+        "dir": "back",
+        "state": "hit_heavy",
+        "raw_box_yxhw": [
+          985,
+          460,
+          260,
+          136
+        ]
+      },
+      {
+        "h": 56,
+        "w": 33,
+        "y_min": 37,
+        "y_max": 92,
+        "x_min": 16,
+        "x_max": 48,
+        "base_cx": 32.05,
+        "target_cx": 32,
+        "clipped": false,
+        "margin_left": 16,
+        "margin_right": 15,
+        "margin_top": 37,
+        "id": "dummy_back_broken",
+        "row": 3,
+        "col": 3,
+        "dir": "back",
+        "state": "broken",
+        "raw_box_yxhw": [
+          1027,
+          668,
+          218,
+          130
+        ]
+      }
+    ]
+  },
+  "portraits": {
+    "swordsman": "portrait_swordsman.png",
+    "dummy": "portrait_dummy.png",
+    "size": [
+      256,
+      256
+    ],
+    "format": "RGBA diamond frame, transparent outer"
+  },
+  "skill_icons": [
+    {
+      "file": "icon_skill_1_basic.png",
+      "title": "青锋直刺",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "icon_skill_2_pierce.png",
+      "title": "游龙穿云",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "icon_skill_3_sweep.png",
+      "title": "翠湖横扫",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "icon_skill_4_ult.png",
+      "title": "翠湖剑阵",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "icon_skill_5_qinggong.png",
+      "title": "踏雪无痕",
+      "size": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "icon_skill_6_qi.png",
+      "title": "运功聚气",
+      "size": [
+        64,
+        64
+      ]
+    }
+  ]
+}
