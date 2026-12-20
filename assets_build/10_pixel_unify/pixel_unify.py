@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""统一场景像素密度与调色（任务 #1）。
+
+输入：Godot 实测的像素密度报告（--dump-pixel-density=xxx.json，见 scripts/pixel_density_audit.gd）。
+对每张 UV 映射的场景贴图：
+  1. 按实测"米/像素"把贴图重采样到角色精灵同一密度 TARGET（0.0175 m/px）：
+     太细的（屏幕上颗粒比角色小）区域平均缩小；太粗的放大后重新量化出新像素。
+     同名 _normal / _roughness / _emission 一起重采样，保证像素对齐。
+  2. 调色：黄绿往青绿偏、整体压饱和度（国风低饱和），再按调色板量化（无抖动）。
+三平面映射的地形贴图（grass/cobble/cliff）不改贴图，由 TextureLoader.pixel_uv_scale() 在代码里换算平铺。
+
+用法（在仓库根目录）：
+  godot --headless --path demos/godot-cuihu -- --dump-pixel-density=/tmp/d.json
+  python3 assets_build/10_pixel_unify/pixel_unify.py /tmp/d.json
+已经在 0.8x~1.25x 之内的贴图只做调色不重采样，所以重复运行基本是幂等的。
+GLB 重新导出后，Godot 不会覆盖 assets/models/ 下已提取的 PNG；如果覆盖了，重跑本脚本即可。
+"""
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+TARGET = 0.0175
+# 只按 2 的整数次幂缩放：贴图里常有按行分区的图集（木箱上下两段、木桩青苔带），
+# 整数倍块平均才能保证每个新像素正好对应原图一个 b×b 方块、分区边界不漂移、平铺无接缝。
+# 因此最终密度落在目标的 0.71x~1.41x 之间。
+KEEP_LO, KEEP_HI = 0.71, 1.41
+ROOT = Path(__file__).resolve().parents[2] / "demos" / "godot-cuihu"
+# 牌匾上的字缩到角色密度会糊成一团，保留原密度（它是招牌文字，不是材质纹理）
+SKIP = {"teahouse_plaque_cuihu_albedo.png"}
+
+
+def res_to_path(res: str) -> Path:
+    return ROOT / res.replace("res://", "")
+
+
+def siblings(p: Path) -> list[Path]:
+    name = p.name
+    out = [p]
+    if "_albedo.png" in name:
+        for suf in ("_normal.png", "_roughness.png", "_emission.png"):
+            q = p.with_name(name.replace("_albedo.png", suf))
+            if q.exists():
+                out.append(q)
+    return out
+
+
+def kind_of(p: Path) -> str:
+    n = p.name
+    if n.endswith("_normal.png"):
+        return "normal"
+    if n.endswith("_roughness.png"):
+        return "rough"
+    if n.endswith("_emission.png"):
+        return "emission"
+    return "albedo"
+
+
+def resize_rgba(im: Image.Image, size: tuple[int, int], up: bool) -> Image.Image:
+    a = np.asarray(im.convert("RGBA")).astype(np.float32) / 255.0
+    rgb = a[..., :3] * a[..., 3:4]  # 预乘 alpha，避免透明边缘的脏色渗进来
+    flt = Image.NEAREST if up else Image.BOX
+    chans = []
+    for c in range(3):
+        chans.append(np.asarray(Image.fromarray(rgb[..., c]).resize(size, flt)))
+    alpha = np.asarray(Image.fromarray(a[..., 3]).resize(size, flt))
+    rgb2 = np.stack(chans, -1) / np.maximum(alpha[..., None], 1e-4)
+    alpha_bin = (alpha >= 0.5).astype(np.float32)  # 叶片走 alpha scissor，二值化保证像素边缘干净
+    out = np.concatenate([np.clip(rgb2, 0, 1), alpha_bin[..., None]], -1)
+    return Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
+def resize_plain(im: Image.Image, size: tuple[int, int], up: bool, kind: str) -> Image.Image:
+    mode = im.mode
+    # 放大时用最近邻保持块面清晰，细节由 add_grain() 在新像素网格上补
+    flt = Image.NEAREST if up else Image.BOX
+    if kind == "normal":
+        a = np.asarray(im.convert("RGB")).astype(np.float32) / 255.0 * 2 - 1
+        chans = [np.asarray(Image.fromarray(a[..., c]).resize(size, flt)) for c in range(3)]
+        n = np.stack(chans, -1)
+        n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-4)
+        return Image.fromarray(((n * 0.5 + 0.5) * 255 + 0.5).astype(np.uint8), "RGB")
+    return im.resize(size, flt).convert(mode)
+
+
+def add_grain(im: Image.Image, amount: float = 0.12, seed: int = 7) -> Image.Image:
+    """放大后的贴图在新的 1×1 像素网格上加一层确定性的颗粒明暗，让颗粒和角色像素一样细。"""
+    a = np.asarray(im).astype(np.float32)
+    h, w = a.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    n = np.sin(xx * 12.9898 + yy * 78.233 + seed) * 43758.5453
+    n = n - np.floor(n)
+    a[..., :3] *= (1.0 + amount * (n[..., None] - 0.5))
+    return Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8), im.mode)
+
+
+def restore_contrast(src: Image.Image, dst: Image.Image) -> Image.Image:
+    """缩小会把木纹/石缝的暗线平均掉，按原图亮度标准差把对比拉回来（最多 1.8 倍）。"""
+    def lum_stats(im):
+        a = np.asarray(im.convert("RGB")).astype(np.float32)
+        if im.mode == "RGBA":
+            m = np.asarray(im.getchannel("A")) > 127
+            a = a[m] if m.any() else a.reshape(-1, 3)
+        else:
+            a = a.reshape(-1, 3)
+        l = a @ np.array([0.299, 0.587, 0.114], np.float32)
+        return l.std()
+    s0, s1 = lum_stats(src), lum_stats(dst)
+    if s1 < 1e-3:
+        return dst
+    k = float(np.clip(s0 / s1, 1.0, 1.8))
+    a = np.asarray(dst).astype(np.float32)
+    rgb = a[..., :3]
+    mean = rgb.reshape(-1, 3).mean(0)
+    rgb = np.clip(mean + (rgb - mean) * k, 0, 255)
+    a[..., :3] = rgb
+    return Image.fromarray((a + 0.5).astype(np.uint8), dst.mode)
+
+
+def grade(im: Image.Image) -> Image.Image:
+    """国风低饱和调色：黄绿 → 青绿，压饱和，暖木/朱红保留但收一点。"""
+    has_a = im.mode == "RGBA"
+    alpha = im.getchannel("A") if has_a else None
+    hsv = np.asarray(im.convert("RGB").convert("HSV")).astype(np.float32)
+    h = hsv[..., 0] * (360.0 / 255.0)
+    s = hsv[..., 1] / 255.0
+    v = hsv[..., 2] / 255.0
+    green = (h > 50) & (h < 165)
+    # 黄绿（60~110°）往青绿推 10~14°，越黄推得越多
+    push = np.where(green, np.clip((115 - h) / 55.0, 0, 1) * 12.0 + 2.0, 0.0)
+    h = h + push
+    s = np.where(green, s * 0.78, s * 0.88)
+    v = np.where(green, v * 0.94, v)
+    s = np.minimum(s, 0.62)
+    hsv2 = np.stack([(h % 360) * (255.0 / 360.0), s * 255, v * 255], -1)
+    out = Image.fromarray(np.clip(hsv2 + 0.5, 0, 255).astype(np.uint8), "HSV").convert("RGB")
+    if has_a:
+        out.putalpha(alpha)
+    return out
+
+
+def quantize(im: Image.Image) -> Image.Image:
+    w, h = im.size
+    n = 12 if w * h <= 32 * 32 else (20 if w * h <= 96 * 96 else 28)
+    if im.mode == "RGBA":
+        alpha = im.getchannel("A")
+        q = im.convert("RGB").quantize(n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+        q.putalpha(alpha)
+        return q
+    return im.convert("RGB").quantize(n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+
+
+def main() -> None:
+    report = json.loads(Path(sys.argv[1]).read_text())
+    done = set()
+    rows = []
+    for key, e in sorted(report.items()):
+        tri = e["triplanar"] or "@tri" in key
+        p = res_to_path(e["tex"])
+        if not p.exists() or p.name in done or p.name in SKIP:
+            continue
+        ratio = e["m_per_px"] / TARGET
+        w, h = Image.open(p).size
+        # 三平面贴图只调色，密度由代码里的 uv1_scale 统一
+        resample = not tri and not (KEEP_LO <= ratio <= KEEP_HI)
+        step = 2 ** round(math.log2(ratio)) if resample else 1
+        nw, nh = max(2, int(w * step)), max(2, int(h * step))
+        for q in siblings(p):
+            done.add(q.name)
+            im = Image.open(q)
+            src = im.copy()
+            k = kind_of(q)
+            if resample:
+                if im.mode == "RGBA" or "A" in im.getbands():
+                    im = resize_rgba(im, (nw, nh), ratio > 1)
+                else:
+                    im = resize_plain(im, (nw, nh), ratio > 1, k)
+            if k == "albedo":
+                if resample and ratio < 1:
+                    im = restore_contrast(src, im)
+                elif resample and ratio > 1:
+                    im = add_grain(im)
+                im = quantize(grade(im))
+            elif k == "emission":
+                im = quantize(im)
+            im.save(q, optimize=True)
+        rows.append((p.name, w, h, nw, nh, ratio))
+    for r in rows:
+        print("%-52s %4dx%-4d -> %4dx%-4d (was %.2fx)" % r)
+    print(f"processed {len(rows)} texture sets")
+
+
+if __name__ == "__main__":
+    main()
