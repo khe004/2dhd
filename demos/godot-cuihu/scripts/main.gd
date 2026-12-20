@@ -40,17 +40,36 @@ var _shake_timer: float = 0.0
 var _shake_duration: float = 0.25
 var _shake_amp: float = 0.055
 
-# Camera presets: [position, target, fov, dof_far_dist, dof_near_dist]
+# Camera presets（任务 #2：镜头拉近压低，角色在画面中放大到约 1.8 倍，对标《逸剑风云决》探索视角）
+# "follow" 预设跟随侠客：dist 为相机到注视点的距离，pitch 俯角（度），yaw 水平偏转（度，负值 = 相机偏左），
+# look_h 为注视点在脚底之上的高度。固定预设保留 pos/target。景深焦点一律对准侠客（或固定预设的注视点）。
 var presets := [
-	# 0: Main Panorama (matches reference 《翠湖小筑》 composition)
-	{"pos": Vector3(-1.85, 8.35, 22.80), "target": Vector3(0.45, 2.55, -0.35), "fov": 26.8, "far_d": 26.5, "near_d": 15.0},
-	# 1: Swordsman Walk / Teahouse Close-up
-	{"pos": Vector3(-1.45, 4.45, 11.40), "target": Vector3(-0.35, 1.65, 0.70), "fov": 28.5, "far_d": 14.5, "near_d": 7.2},
-	# 2: Stone Arch Bridge & Waterfall
-	{"pos": Vector3(-4.20, 4.85, 11.60), "target": Vector3(-3.30, 1.75, -0.60), "fov": 27.5, "far_d": 15.0, "near_d": 7.8},
-	# 3: Wooden Pier & Moored Boat
-	{"pos": Vector3(6.20, 4.55, 12.60), "target": Vector3(4.35, 1.25, 2.30), "fov": 27.5, "far_d": 14.5, "near_d": 7.5},
+	# 0: 跟随侠客（默认探索视角）
+	{"follow": true, "dist": 14.0, "pitch": 11.0, "yaw": -7.0, "look_h": 1.1, "fov": 26.0},
+	# 1: 侠客近景（跟随，更近更低）
+	{"follow": true, "dist": 8.6, "pitch": 9.5, "yaw": -4.0, "look_h": 1.5, "fov": 27.0},
+	# 2: Stone Arch Bridge & Waterfall（沿原视线推近约 1.26 倍，注视点压低，保住桥洞和水面倒影）
+	{"pos": Vector3(-4.01, 3.66, 9.07), "target": Vector3(-3.30, 1.20, -0.60), "fov": 27.5,
+		"dof_amount": 0.2, "dof_near_margin": 4.0, "dof_near_transition": 3.0},
+	# 3: Wooden Pier & Moored Boat（推近约 1.15 倍，注视点压低偏右，栈桥 + 木船 + 荷塘同框）
+	{"pos": Vector3(6.20, 3.76, 11.72), "target": Vector3(4.60, 0.90, 2.80), "fov": 27.5,
+		"dof_amount": 0.2, "dof_near_margin": 4.0, "dof_near_transition": 3.0},
+	# 4: 全景（原默认主视角，保留给看全貌和 README 截图；景深沿用原来的宽焦点带，前景栈桥小舟保持清晰）
+	{"pos": Vector3(-1.85, 8.35, 22.80), "target": Vector3(0.45, 2.55, -0.35), "fov": 26.8,
+		"dof_amount": 0.14, "dof_near_margin": 9.0, "dof_far_margin": 2.5, "dof_near_transition": 4.0, "dof_far_transition": 8.5},
 ]
+
+## 原默认全景机位的数值，--verify-camera 用它衡量角色放大倍数和俯角
+const LEGACY_MAIN_POS := Vector3(-1.85, 8.35, 22.80)
+const LEGACY_MAIN_TARGET := Vector3(0.45, 2.55, -0.35)
+const LEGACY_MAIN_FOV := 26.8
+## 景深：默认开启，强度从 0.14 提到 0.24，焦点带收窄到侠客前后几米
+const DOF_AMOUNT := 0.24
+const DOF_NEAR_MARGIN := 3.2
+const DOF_FAR_MARGIN := 2.6
+const DOF_NEAR_TRANSITION := 2.2
+const DOF_FAR_TRANSITION := 5.5
+const FOLLOW_LERP := 4.0
 
 var cam_cur_pos: Vector3
 var cam_cur_target: Vector3
@@ -69,6 +88,8 @@ var verify_qi_aura_mode: bool = false
 var verify_battle_mode: bool = false
 var verify_pixel_density_mode: bool = false
 var dump_pixel_density_path: String = ""
+var verify_camera_mode: bool = false
+var capture_preset_idx: int = 0
 
 
 func _ready() -> void:
@@ -158,11 +179,8 @@ func _ready() -> void:
 	# Spawn white-robed swordsman on island cobble plaza facing west dock entry
 	player.set_pose(Vector3(0.95, 0.72, 1.25), 2, 0)
 
-	# Initialize camera
-	cam_cur_pos = presets[0]["pos"]
-	cam_cur_target = presets[0]["target"]
-	cam_cur_fov = presets[0]["fov"]
-	_apply_camera_immediate()
+	# Initialize camera（默认跟随侠客）
+	_snap_camera_to_preset(0)
 	_apply_lighting_preset(false)
 	_apply_dof(true)
 	_sync_atmosphere_hud()
@@ -207,6 +225,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_battle")
 	elif verify_pixel_density_mode or dump_pixel_density_path != "":
 		call_deferred("_run_verify_pixel_density")
+	elif verify_camera_mode:
+		call_deferred("_run_verify_camera")
 
 
 func _parse_cli_capture() -> void:
@@ -224,6 +244,8 @@ func _parse_cli_capture() -> void:
 			verify_pixel_density_mode = true
 		elif a.begins_with("--dump-pixel-density="):
 			dump_pixel_density_path = a.substr("--dump-pixel-density=".length())
+		elif a == "--verify-camera":
+			verify_camera_mode = true
 		elif a == "--verify-battle":
 			verify_battle_mode = true
 		elif a.begins_with("--capture-explore-dummy="):
@@ -319,6 +341,17 @@ func _parse_cli_capture() -> void:
 		elif a.begins_with("--capture-water-close="):
 			capture_mode = "water_close"
 			capture_out_path = a.substr("--capture-water-close=".length())
+		elif a.begins_with("--capture-preset="):
+			# --capture-preset=<0-4>:<png 路径>，按机位预设截图（侠客在出生点）
+			var spec := a.substr("--capture-preset=".length())
+			var colon := spec.find(":")
+			if colon <= 0:
+				push_error("--capture-preset 格式应为 <0-4>:<png 路径>，收到：" + spec)
+				get_tree().quit(2)
+				return
+			capture_mode = "preset"
+			capture_preset_idx = int(spec.substr(0, colon))
+			capture_out_path = spec.substr(colon + 1)
 		elif a.begins_with("--capture="):
 			capture_mode = "main"
 			capture_out_path = a.substr("--capture=".length())
@@ -362,6 +395,9 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_near_distance = 3.2
 			attrs.dof_blur_far_distance = 22.0
 			attrs.dof_blur_amount = 0.08
+	elif capture_mode == "preset":
+		_on_preset_selected(capture_preset_idx)
+		_apply_camera_immediate()
 	elif capture_mode == "main" or capture_mode == "nav_main":
 		_on_preset_selected(0)
 		if capture_mode == "nav_main":
@@ -619,13 +655,16 @@ func _process(delta: float) -> void:
 
 	# Smooth camera transition + subtle 0.25s damped Qi burst shake (explore mode only; battle_manager owns camera in battle)
 	if not in_battle_mode:
-		var p: Dictionary = presets[active_preset]
 		if capture_mode == "":
-			var target_pos: Vector3 = p["pos"] + Vector3(cam_orbit_offset.x, cam_orbit_offset.y, 0.0)
-			var target_look: Vector3 = p["target"]
-			cam_cur_pos = cam_cur_pos.lerp(target_pos, clampf(delta * 5.0, 0.0, 1.0))
-			cam_cur_target = cam_cur_target.lerp(target_look, clampf(delta * 5.0, 0.0, 1.0))
-			cam_cur_fov = lerpf(cam_cur_fov, p["fov"], clampf(delta * 5.0, 0.0, 1.0))
+			var pose := get_preset_pose(active_preset)
+			var target_pos: Vector3 = pose["pos"] + Vector3(cam_orbit_offset.x, cam_orbit_offset.y, 0.0)
+			var target_look: Vector3 = pose["target"]
+			var k := clampf(delta * FOLLOW_LERP, 0.0, 1.0)
+			cam_cur_pos = cam_cur_pos.lerp(target_pos, k)
+			cam_cur_target = cam_cur_target.lerp(target_look, k)
+			cam_cur_fov = lerpf(cam_cur_fov, pose["fov"], k)
+			if dof_enabled:
+				_update_dof_focus()
 			var shake_off := Vector3.ZERO
 			if _shake_timer > 0.0:
 				_shake_timer = maxf(0.0, _shake_timer - delta)
@@ -698,6 +737,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_on_preset_selected(2)
 			KEY_4:
 				_on_preset_selected(3)
+			KEY_5:
+				_on_preset_selected(4)
 			KEY_F:
 				_on_dof_toggled()
 			KEY_H:
@@ -713,7 +754,59 @@ func _on_preset_selected(idx: int) -> void:
 	active_preset = clampi(idx, 0, presets.size() - 1)
 	cam_orbit_offset = Vector2.ZERO
 	hud.set_active_preset(active_preset)
+	if capture_mode != "":
+		# 截图模式没有平滑过渡，直接落到预设机位（各截图分支之后可以再覆盖）
+		var pose := get_preset_pose(active_preset)
+		cam_cur_pos = pose["pos"]
+		cam_cur_target = pose["target"]
+		cam_cur_fov = pose["fov"]
 	_apply_dof(dof_enabled)
+
+
+## 返回预设机位 {pos, target, fov}；跟随预设按侠客当前位置实时计算
+func get_preset_pose(idx: int) -> Dictionary:
+	var p: Dictionary = presets[clampi(idx, 0, presets.size() - 1)]
+	if p.get("follow", false):
+		var look: Vector3 = player.position + Vector3(0.0, float(p["look_h"]), 0.0)
+		var pitch := deg_to_rad(float(p["pitch"]))
+		var yaw := deg_to_rad(float(p["yaw"]))
+		var dist := float(p["dist"])
+		var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+		return {"pos": look + dir * dist, "target": look, "fov": float(p["fov"])}
+	return {"pos": p["pos"], "target": p["target"], "fov": float(p["fov"])}
+
+
+func _snap_camera_to_preset(idx: int) -> void:
+	var pose := get_preset_pose(idx)
+	cam_cur_pos = pose["pos"]
+	cam_cur_target = pose["target"]
+	cam_cur_fov = pose["fov"]
+	_apply_camera_immediate()
+
+
+## 景深焦点：跟随预设对准侠客，固定预设对准注视点
+func _dof_focus_distance() -> float:
+	var p: Dictionary = presets[active_preset]
+	if p.get("follow", false):
+		return cam_cur_pos.distance_to(player.position + Vector3(0.0, float(p["look_h"]), 0.0))
+	return cam_cur_pos.distance_to(cam_cur_target)
+
+
+## 机位级景深参数：预设里写了 dof_* 就用预设的，否则用全局默认
+func _preset_dof(key: String, fallback: float) -> float:
+	return float((presets[active_preset] as Dictionary).get(key, fallback))
+
+
+func _update_dof_focus() -> void:
+	var attrs := camera.attributes as CameraAttributesPractical
+	if attrs == null:
+		return
+	var focus := _dof_focus_distance()
+	attrs.dof_blur_far_distance = focus + _preset_dof("dof_far_margin", DOF_FAR_MARGIN)
+	attrs.dof_blur_near_distance = maxf(0.5, focus - _preset_dof("dof_near_margin", DOF_NEAR_MARGIN))
+	attrs.dof_blur_far_transition = _preset_dof("dof_far_transition", DOF_FAR_TRANSITION)
+	attrs.dof_blur_near_transition = _preset_dof("dof_near_transition", DOF_NEAR_TRANSITION)
+	attrs.dof_blur_amount = _preset_dof("dof_amount", DOF_AMOUNT)
 
 
 func _on_lighting_toggled() -> void:
@@ -909,14 +1002,9 @@ func _apply_dof(enabled: bool) -> void:
 	if attrs == null:
 		attrs = CameraAttributesPractical.new()
 		camera.attributes = attrs
-	var p: Dictionary = presets[active_preset]
 	attrs.dof_blur_far_enabled = enabled
-	attrs.dof_blur_far_distance = p["far_d"]
-	attrs.dof_blur_far_transition = 8.5
 	attrs.dof_blur_near_enabled = enabled
-	attrs.dof_blur_near_distance = p["near_d"]
-	attrs.dof_blur_near_transition = 4.0
-	attrs.dof_blur_amount = 0.14
+	_update_dof_focus()
 
 
 func _apply_lighting_preset(dusk: bool) -> void:
@@ -1625,6 +1713,8 @@ func _run_verify_battle() -> void:
 	# Walk near explore dummy -> [E] 演武切磋 prompt appears
 	player.set_pose(Vector3(0.55, 0.72, 0.92), 1, 0)
 	await get_tree().physics_frame
+	# 跟随相机：瞬移后直接落到跟随机位，之后"进出战斗相机不变"的检查才有意义
+	_snap_camera_to_preset(active_preset)
 	check.call(player.is_near_explore_dummy() and hud.prompt_panel.visible and hud.prompt_label.text.contains("演武"), "explore_dummy_proximity_prompt", hud.prompt_label.text)
 
 	# Record explore state before entering battle
@@ -1937,3 +2027,105 @@ func _shader_has_linear_texture(code: String) -> bool:
 			continue
 		return true
 	return false
+## 侠客精灵在当前相机下的屏幕高度（像素），用精灵 quad 的上下边投影
+func _player_screen_height(cam_pos: Vector3, cam_target: Vector3, fov: float) -> float:
+	var probe := Camera3D.new()
+	add_child(probe)
+	probe.keep_aspect = camera.keep_aspect
+	probe.fov = fov
+	probe.position = cam_pos
+	probe.look_at(cam_target, Vector3.UP)
+	var foot := player.global_position
+	var head := foot + Vector3(0.0, PlayerController.CELL_H * PlayerController.PIXEL_SIZE * 0.5, 0.0)
+	var h := absf(probe.unproject_position(foot).y - probe.unproject_position(head).y)
+	probe.queue_free()
+	return h
+
+
+func _run_verify_camera() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var passed := 0
+	var failed := 0
+	var checks: Array = []
+
+	# 1. 默认机位是跟随侠客，景深默认开启
+	checks.append(["default preset is follow camera", active_preset == 0 and bool(presets[0].get("follow", false))])
+	var attrs := camera.attributes as CameraAttributesPractical
+	checks.append(["DoF enabled by default (far+near)", dof_enabled and attrs != null and attrs.dof_blur_far_enabled and attrs.dof_blur_near_enabled])
+	checks.append(["DoF amount stronger (>=0.2, was 0.14)", attrs != null and attrs.dof_blur_amount >= 0.2])
+
+	# 2. 角色在画面中放大 1.5~2.2 倍（相对原全景主视角）
+	var legacy_h := _player_screen_height(LEGACY_MAIN_POS, LEGACY_MAIN_TARGET, LEGACY_MAIN_FOV)
+	var pose0 := get_preset_pose(0)
+	var new_h := _player_screen_height(pose0["pos"], pose0["target"], pose0["fov"])
+	var ratio := new_h / maxf(legacy_h, 0.001)
+	print("[CAM_INFO] sprite height legacy %.1fpx -> follow %.1fpx (%.2fx)" % [legacy_h, new_h, ratio])
+	checks.append(["follow camera enlarges swordsman 1.5x~2.2x (%.2fx)" % ratio, ratio >= 1.5 and ratio <= 2.2])
+	var pose1 := get_preset_pose(1)
+	var ratio1 := _player_screen_height(pose1["pos"], pose1["target"], pose1["fov"]) / maxf(legacy_h, 0.001)
+	checks.append(["close-up preset larger than default (%.2fx)" % ratio1, ratio1 > ratio])
+
+	# 3. 更低：俯角不高于原主视角，相机高度更低
+	var legacy_pitch := rad_to_deg(asin((LEGACY_MAIN_POS - LEGACY_MAIN_TARGET).normalized().y))
+	var new_pitch := rad_to_deg(asin(((pose0["pos"] as Vector3) - (pose0["target"] as Vector3)).normalized().y))
+	print("[CAM_INFO] pitch legacy %.1f deg -> follow %.1f deg" % [legacy_pitch, new_pitch])
+	checks.append(["follow camera pitch lower than legacy", new_pitch < legacy_pitch])
+	checks.append(["follow camera height lower than legacy", (pose0["pos"] as Vector3).y < LEGACY_MAIN_POS.y])
+
+	# 4. 景深焦点带包住侠客
+	_update_dof_focus()
+	var focus := _dof_focus_distance()
+	checks.append(["swordsman inside DoF focus band", attrs.dof_blur_near_distance < focus and focus < attrs.dof_blur_far_distance])
+
+	# 5. 跟随：侠客走 3 米后相机跟上
+	var start := player.position
+	player.set_pose(start + Vector3(-3.0, 0.0, 0.5), 2, 0)
+	await get_tree().create_timer(2.5).timeout
+	var expect := get_preset_pose(0)
+	var err := cam_cur_pos.distance_to(expect["pos"])
+	checks.append(["camera follows swordsman (err %.2fm)" % err, err < 0.25])
+	checks.append(["camera looks at swordsman", cam_cur_target.distance_to(expect["target"]) < 0.25])
+	player.set_pose(start, 2, 0)
+
+	# 6. 固定风景机位推近
+	checks.append(["bridge preset pushed in >=1.15x", (presets[2]["pos"] as Vector3).distance_to(presets[2]["target"]) * 1.15 <= Vector3(-4.20, 4.85, 11.60).distance_to(Vector3(-3.30, 1.75, -0.60)) + 0.05])
+	checks.append(["pier preset pushed in >=1.1x", (presets[3]["pos"] as Vector3).distance_to(presets[3]["target"]) * 1.1 <= Vector3(6.20, 4.55, 12.60).distance_to(Vector3(4.35, 1.25, 2.30)) + 0.05])
+	checks.append(["panorama preset kept on key 5", presets.size() == 5 and (presets[4]["pos"] as Vector3).is_equal_approx(LEGACY_MAIN_POS)])
+
+	# 6b. 全景机位：近处清晰带不比原来窄（前景栈桥、小舟、灯笼约在 17~20 m，不能被近景模糊吃掉）
+	_on_preset_selected(4)
+	_snap_camera_to_preset(4)
+	_update_dof_focus()
+	checks.append(["panorama keeps foreground sharp (near blur starts <= 15.5m, was 15.0)", attrs.dof_blur_near_distance <= 15.5 and attrs.dof_blur_amount <= 0.16])
+	_on_preset_selected(0)
+	_snap_camera_to_preset(0)
+
+	# 7. F 键开关景深
+	_on_dof_toggled()
+	var off_ok := not attrs.dof_blur_far_enabled and not attrs.dof_blur_near_enabled
+	_on_dof_toggled()
+	checks.append(["F toggles DoF off and back on", off_ok and attrs.dof_blur_far_enabled and attrs.dof_blur_amount >= 0.2])
+
+	# 8. 进出战斗后回到跟随机位
+	_on_preset_selected(0)
+	_enter_battle_immediate(true)
+	for _i in range(4):
+		await get_tree().process_frame
+	_exit_battle_immediate()
+	await get_tree().create_timer(2.5).timeout
+	checks.append(["after battle exit camera returns to follow pose", cam_cur_pos.distance_to(get_preset_pose(0)["pos"]) < 0.3])
+
+	for c in checks:
+		if c[1]:
+			print("[CAM_OK] " + str(c[0]))
+			passed += 1
+		else:
+			print("[CAM_FAIL] " + str(c[0]))
+			failed += 1
+	if failed == 0:
+		print("[CAM_VERIFY_PASS] All %d camera checks passed!" % passed)
+		get_tree().quit(0)
+	else:
+		print("[CAM_VERIFY_FAIL] %d failed, %d passed" % [failed, passed])
+		get_tree().quit(1)

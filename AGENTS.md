@@ -60,7 +60,7 @@
 ## 5. 自动化门禁
 
 ```bash
-scripts/run_checks.sh                 # 全部：import + 6 套门禁（collision/actions/atmosphere/qi-aura/battle/pixel-density）
+scripts/run_checks.sh                 # 全部：import + 7 套门禁（collision/actions/atmosphere/qi-aura/battle/pixel-density/camera）
 scripts/run_checks.sh battle          # 只跑某一套
 GODOT=/path/to/godot scripts/run_checks.sh
 ```
