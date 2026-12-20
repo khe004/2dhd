@@ -1,0 +1,74 @@
+# AGENTS.md：多 AI 协作规则
+
+本仓库会有多个 AI（Claude Code、Codex、Gemini 等）和人一起开发。所有 AI 开工前先读完本文件，
+再读 [`docs/PROGRESS.md`](docs/PROGRESS.md) 看当前谁在做什么。`CLAUDE.md` 只是指向本文件。
+
+## 1. 项目目标与风格
+
+- 做一款以《逸剑风云决》为风格标杆的国风武侠 HD-2D 游戏：低多边形像素纹理 3D 场景 +
+  2D 像素法线精灵 + 现代光影（平面倒影、移轴景深、泛光、暗角）+ 棋盘回合制战斗。
+- 主力工程是 `demos/godot-cuihu/`（Godot 4.7.2，Forward+）。`demos/threejs-cuihu/` 冻结在 v3，
+  除非人明确要求，否则不要动。
+- 项目背景、操作说明、模块分工见 [`README.md`](README.md)；视觉拆解见 [`instructions.md`](instructions.md)；
+  长期决策见 [`memory/MEMORY.md`](memory/MEMORY.md)。
+
+## 2. 开工流程（每个任务都走一遍）
+
+1. **认领**：在 `docs/PROGRESS.md` 里找一条 `待认领` 的任务，把负责人改成自己（例如 `claude-1`、`codex`），
+   状态改成 `进行中`，填上分支名。认领本身单独提交一次并推送，让别的 AI 马上能看到。
+   看板上没有的任务，先加一行再认领。
+2. **开分支**：一个任务一个分支，命名 `<负责人>/<简短主题>`，例如 `claude-1/pixel-art-unify`。
+   从最新的 `master` 切出。多个 AI 在同一台机器上时，用 `git worktree add ../2dhd-<主题> -b <分支>`
+   各自一个目录，**不要在同一个工作目录里同时开工**。
+3. **只改自己范围内的文件**：认领时在看板写清楚"范围"（目录或文件）。需要改别人正在改的文件，
+   先在看板"备注"里写一句并等对方合并后再改。
+4. **提交前必须跑门禁**（见第 5 节），全部通过才能开 PR。
+5. **开 PR**：按 PR 模板填写，写清楚改了什么、怎么验证、附截图（画面相关的改动必须附 1280×720 实机截图）。
+6. **交叉 review**：PR 由**另一个 AI 或人**审，作者不能自己批准自己。审的人至少做到：
+   本地跑一遍 `scripts/run_checks.sh`、看截图对照风格规则、读一遍 diff。意见写在 PR 评论里。
+7. **合并后**：在 `docs/PROGRESS.md` 把任务改成 `已完成`，写上 PR 链接；
+   有长期价值的结论用 `proj memory` 写进 `memory/`。
+
+## 3. 像素美术一致性规则
+
+当前最大的问题就是场景和角色像素感不统一，新增或修改任何美术资产都要遵守：
+
+- **统一像素密度**：角色精灵现在是 `PIXEL_SIZE = 0.0175` 米/像素（见 `player_controller.gd`、`battle_unit.gd`）。
+  场景贴图、道具、敌人、特效贴图都以这个密度为基准，同一画面里不允许出现明显更细或更粗的像素颗粒。
+  统一像素任务完成后，以它在 `memory/` 里写下的最终数值为准。
+- **采样**：所有像素贴图一律 Nearest（点采样）、关闭 mipmap、无损导入，不允许线性过滤把像素糊掉。
+- **调色**：低饱和国风色调（青绿、黛灰、暖木、朱红点缀），新资产先对照 `files/` 里已有截图和《逸剑风云决》参考。
+- **角色精灵**：沿用 `assets_build/08_char_actions_v5/` 的管线（纯 `#FF00FF` 背景原稿 → 清洗 → OpenGL 法线），
+  统一挂 `shaders/pixel_sprite_normal.gdshader`，脚底锁 `foot_y=92`，同一角色不同动作按头部尺寸联合缩放。
+- **特效不画死在贴图里**：发光、斗气、剑气走 Godot 实时 3D 特效（Layer 1），贴图只画角色本体。
+- **3D 资产**：遵守 [`assets_build/RULES.md`](assets_build/RULES.md)（Blender 坐标、导出参数、贴图色彩空间）。
+
+## 4. 代码约定
+
+- GDScript：用静态类型（`var x: int`、`:=`），函数和变量 `snake_case`，类和节点 `PascalCase`，常量 `UPPER_SNAKE`。
+  一个系统一个脚本，放 `demos/godot-cuihu/scripts/`；着色器放 `shaders/`。不要把新系统继续堆进 `main.gd`。
+- 新加 `.gd` 文件时把 Godot 生成的 `.uid` 一起提交；不要提交 `.godot/`。
+- 新功能要配回归门禁：在 `main.gd` 里加 `--verify-<系统名>`，打印 `[XXX_OK] ...` 和最后一行
+  `[XXX_VERIFY_PASS] All N ... passed!`，失败时 `get_tree().quit(1)`。然后把名字加进 `scripts/run_checks.sh`
+  的 `ALL_CHECKS`。
+- 报告写到 `files/YYYY-MM-DD-<主题>.md`，截图放 `files/`。不要提交超过 5MB 的单个文件。
+- 不要手改 `project.json` 和 `memory/MEMORY.md`，用 `proj` CLI 管理。
+- 提交信息用 `类型(范围): 说明`，例如 `feat(battle): add bandit enemy AI`。
+
+## 5. 自动化门禁
+
+```bash
+scripts/run_checks.sh                 # 全部：import + 5 套门禁（collision/actions/atmosphere/qi-aura/battle）
+scripts/run_checks.sh battle          # 只跑某一套
+GODOT=/path/to/godot scripts/run_checks.sh
+```
+
+本机 Godot 在 `/opt/homebrew/bin/godot`。每个 PR 在 GitHub Actions 上会自动用 Godot 4.7.2 Linux 版
+再跑一遍（`.github/workflows/checks.yml`），CI 红了不能合并。
+无头模式只验逻辑，**画面效果必须另外用 `--windowed --resolution 1280x720` 实机截图确认**。
+
+## 6. 互相了解进度
+
+- `docs/PROGRESS.md` 是唯一的任务看板，开工、卡住、完成都要更新它。
+- 卡住超过一轮对话，在看板"备注"写清楚卡在哪，方便别人接手。
+- 开 PR 前先 `git fetch && git rebase origin/master`，冲突自己解决，不要覆盖别人的改动。

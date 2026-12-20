@@ -11,3 +11,6 @@ demos/threejs-cuihu/dist/
 project.json
 sessions/
 .agents/
+
+# 本地门禁日志
+.check-logs/
