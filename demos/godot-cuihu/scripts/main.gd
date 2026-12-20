@@ -1885,10 +1885,10 @@ func _run_verify_pixel_density() -> void:
 		else:
 			print("[PIXEL_FAIL] " + line)
 			failed += 1
-	# 采样规则：所有场景像素贴图必须是 Nearest，不允许线性过滤
+	# 采样规则：所有场景像素贴图必须是 Nearest（不带 mipmap），着色器里的贴图采样器也不许 filter_linear
 	var filter_bad := _count_linear_filtered_world_mats(self)
 	if filter_bad == 0:
-		print("[PIXEL_OK] all scene StandardMaterial3D use nearest filtering")
+		print("[PIXEL_OK] all scene materials (Standard + Shader) use nearest filtering")
 		passed += 1
 	else:
 		print("[PIXEL_FAIL] %d scene materials use linear filtering" % filter_bad)
@@ -1913,10 +1913,27 @@ func _count_linear_filtered_world_mats(n: Node) -> int:
 				var m := mi.get_active_material(s)
 				if m is StandardMaterial3D:
 					var sm := m as StandardMaterial3D
-					if sm.albedo_texture != null and sm.texture_filter not in [
-						BaseMaterial3D.TEXTURE_FILTER_NEAREST, BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-					]:
+					if sm.albedo_texture != null and sm.texture_filter != BaseMaterial3D.TEXTURE_FILTER_NEAREST:
+						print("[PIXEL_FAIL] non-nearest filter: %s" % sm.resource_name)
+						bad += 1
+				elif m is ShaderMaterial:
+					var sh := (m as ShaderMaterial).shader
+					if sh != null and _shader_has_linear_texture(sh.code):
+						print("[PIXEL_FAIL] shader samples a pixel texture with filter_linear: %s" % sh.resource_path)
 						bad += 1
 	for c in n.get_children():
 		bad += _count_linear_filtered_world_mats(c)
 	return bad
+
+
+## 着色器里像素贴图采样器（*_tex / *_albedo / *_normal）不许线性过滤；
+## 屏幕/反射这类渲染目标（hint_screen_texture、reflection_tex）本来就该线性，不算
+func _shader_has_linear_texture(code: String) -> bool:
+	for line in code.split("\n"):
+		var l := line.strip_edges()
+		if not l.begins_with("uniform sampler2D") or not l.contains("filter_linear"):
+			continue
+		if l.contains("hint_screen_texture") or l.contains("reflection_tex"):
+			continue
+		return true
+	return false

@@ -27,3 +27,10 @@
    ```
    确保三角面不超标、无严重非流形/退化面、接地 `Z_min` 符合 `parts.json` 接口要求。
 2. **多视角渲染视觉自查**：用 Blender 5.3（Cycles CPU/Metal 32-48 spp 或 EEVEE，干净摄影棚光 + 中性浅灰背景）渲染每个资产的 **正面 + 3/4 主视角（模拟《翠湖小筑》俯视角度）+ 细节特写** 拼图预览，转为 `< 500 KB` JPG 保存到 `assets_build/previews/<section>_preview.jpg`，**亲自 `read_file` 查看预览图并与参考图逐项对比**，至少进行 1 轮几何/比例/材质打磨后再交付！
+
+## 4. 像素密度统一（任务 #1 之后）
+- Godot 实际使用的是 `demos/godot-cuihu/assets/models/` 下从 `.glb` 提取出来的 PNG，这些 PNG 已经被
+  `assets_build/10_pixel_unify/pixel_unify.py` 统一到 0.0175 m/px 并调过色；`.glb` 里打包的仍是原始贴图（源）。
+- 重新导出 `.glb` 后 Godot 不会覆盖已存在的 PNG。若删掉或覆盖了 PNG，处理记录 `processed.json` 的哈希会对不上，
+  重跑 `--dump-pixel-density` + `pixel_unify.py` 即可，已处理过的贴图会被跳过，不会二次调色。
+- 新资产交付前必须让 `scripts/run_checks.sh pixel-density` 通过。

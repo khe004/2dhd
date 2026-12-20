@@ -12,9 +12,13 @@
 用法（在仓库根目录）：
   godot --headless --path demos/godot-cuihu -- --dump-pixel-density=/tmp/d.json
   python3 assets_build/10_pixel_unify/pixel_unify.py /tmp/d.json
-已经在 0.8x~1.25x 之内的贴图只做调色不重采样，所以重复运行基本是幂等的。
-GLB 重新导出后，Godot 不会覆盖 assets/models/ 下已提取的 PNG；如果覆盖了，重跑本脚本即可。
+幂等：每张处理过的贴图都把输出的 sha256 记在同目录 processed.json 里。再次运行时，
+文件内容和记录一致的贴图组整组跳过（不会被二次调色/二次缩放）；新加的或被重新导出覆盖的贴图
+（哈希对不上）才会处理。要强制全部重做，先 git 还原原图并删掉 processed.json。
+已经在 0.71x~1.41x 之内的贴图（见 KEEP_LO/KEEP_HI）只调色不重采样。
+GLB 重新从 Blender 导出后，Godot 不会覆盖 assets/models/ 下已提取的 PNG；如果覆盖了，哈希对不上，重跑本脚本即可。
 """
+import hashlib
 import json
 import math
 import sys
@@ -31,6 +35,21 @@ KEEP_LO, KEEP_HI = 0.71, 1.41
 ROOT = Path(__file__).resolve().parents[2] / "demos" / "godot-cuihu"
 # 牌匾上的字缩到角色密度会糊成一团，保留原密度（它是招牌文字，不是材质纹理）
 SKIP = {"teahouse_plaque_cuihu_albedo.png"}
+# 个别贴图的明度修正：木箱的暗面原来采到一像素宽的木缝，缩小后整体发浅，压回和红木栈桥协调的深木色
+VALUE_SCALE = {"prop_crate_crate_wood_albedo.png": 0.72}
+GRAIN_AMOUNT = 0.07
+MANIFEST = Path(__file__).resolve().parent / "processed.json"
+
+
+def sha256(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def visible_mask(im: Image.Image) -> np.ndarray:
+    """可见像素掩膜：RGBA 只取 A>=128（透明背景不参与统计和调色板），其他全可见。"""
+    if im.mode == "RGBA":
+        return np.asarray(im.getchannel("A")) >= 128
+    return np.ones((im.size[1], im.size[0]), bool)
 
 
 def res_to_path(res: str) -> Path:
@@ -86,7 +105,7 @@ def resize_plain(im: Image.Image, size: tuple[int, int], up: bool, kind: str) ->
     return im.resize(size, flt).convert(mode)
 
 
-def add_grain(im: Image.Image, amount: float = 0.12, seed: int = 7) -> Image.Image:
+def add_grain(im: Image.Image, amount: float = GRAIN_AMOUNT, seed: int = 7) -> Image.Image:
     """放大后的贴图在新的 1×1 像素网格上加一层确定性的颗粒明暗，让颗粒和角色像素一样细。"""
     a = np.asarray(im).astype(np.float32)
     h, w = a.shape[:2]
@@ -99,22 +118,21 @@ def add_grain(im: Image.Image, amount: float = 0.12, seed: int = 7) -> Image.Ima
 
 def restore_contrast(src: Image.Image, dst: Image.Image) -> Image.Image:
     """缩小会把木纹/石缝的暗线平均掉，按原图亮度标准差把对比拉回来（最多 1.8 倍）。"""
-    def lum_stats(im):
+    def visible_rgb(im):
         a = np.asarray(im.convert("RGB")).astype(np.float32)
-        if im.mode == "RGBA":
-            m = np.asarray(im.getchannel("A")) > 127
-            a = a[m] if m.any() else a.reshape(-1, 3)
-        else:
-            a = a.reshape(-1, 3)
-        l = a @ np.array([0.299, 0.587, 0.114], np.float32)
-        return l.std()
-    s0, s1 = lum_stats(src), lum_stats(dst)
+        m = visible_mask(im)
+        return a[m] if m.any() else a.reshape(-1, 3)
+
+    def lum_std(im):
+        return (visible_rgb(im) @ np.array([0.299, 0.587, 0.114], np.float32)).std()
+
+    s0, s1 = lum_std(src), lum_std(dst)
     if s1 < 1e-3:
         return dst
     k = float(np.clip(s0 / s1, 1.0, 1.8))
     a = np.asarray(dst).astype(np.float32)
     rgb = a[..., :3]
-    mean = rgb.reshape(-1, 3).mean(0)
+    mean = visible_rgb(dst).mean(0)  # 只用可见像素算均值，透明背景不拉偏
     rgb = np.clip(mean + (rgb - mean) * k, 0, 255)
     a[..., :3] = rgb
     return Image.fromarray((a + 0.5).astype(np.uint8), dst.mode)
@@ -143,24 +161,44 @@ def grade(im: Image.Image) -> Image.Image:
 
 
 def quantize(im: Image.Image) -> Image.Image:
+    """无抖动调色板量化。调色板只用可见像素拟合，透明背景色不占调色板槽位。"""
     w, h = im.size
     n = 12 if w * h <= 32 * 32 else (20 if w * h <= 96 * 96 else 28)
+    rgb = im.convert("RGB")
+    m = visible_mask(im)
+    vis = np.asarray(rgb)[m]
+    if len(vis) == 0:
+        return im
+    strip = Image.fromarray(vis.reshape(1, -1, 3), "RGB")
+    pal = strip.quantize(min(n, len(vis)), method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    q = rgb.quantize(palette=pal, dither=Image.Dither.NONE).convert("RGB")
     if im.mode == "RGBA":
-        alpha = im.getchannel("A")
-        q = im.convert("RGB").quantize(n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
-        q.putalpha(alpha)
-        return q
-    return im.convert("RGB").quantize(n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+        q.putalpha(im.getchannel("A"))
+    return q
+
+
+def scale_value(im: Image.Image, k: float) -> Image.Image:
+    a = np.asarray(im).astype(np.float32)
+    a[..., :3] *= k
+    return Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8), im.mode)
 
 
 def main() -> None:
     report = json.loads(Path(sys.argv[1]).read_text())
+    manifest: dict[str, str] = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
     done = set()
     rows = []
+    skipped = 0
     for key, e in sorted(report.items()):
         tri = e["triplanar"] or "@tri" in key
         p = res_to_path(e["tex"])
         if not p.exists() or p.name in done or p.name in SKIP:
+            continue
+        group = siblings(p)
+        if all(manifest.get(q.name) == sha256(q) for q in group):
+            # 这组贴图上次已经处理过且没被改动：跳过，保证重复运行不会二次褪色/二次缩放
+            done.update(q.name for q in group)
+            skipped += 1
             continue
         ratio = e["m_per_px"] / TARGET
         w, h = Image.open(p).size
@@ -168,7 +206,7 @@ def main() -> None:
         resample = not tri and not (KEEP_LO <= ratio <= KEEP_HI)
         step = 2 ** round(math.log2(ratio)) if resample else 1
         nw, nh = max(2, int(w * step)), max(2, int(h * step))
-        for q in siblings(p):
+        for q in group:
             done.add(q.name)
             im = Image.open(q)
             src = im.copy()
@@ -183,14 +221,19 @@ def main() -> None:
                     im = restore_contrast(src, im)
                 elif resample and ratio > 1:
                     im = add_grain(im)
-                im = quantize(grade(im))
+                im = grade(im)
+                if q.name in VALUE_SCALE:
+                    im = scale_value(im, VALUE_SCALE[q.name])
+                im = quantize(im)
             elif k == "emission":
                 im = quantize(im)
             im.save(q, optimize=True)
+            manifest[q.name] = sha256(q)
         rows.append((p.name, w, h, nw, nh, ratio))
+    MANIFEST.write_text(json.dumps(dict(sorted(manifest.items())), indent=2) + "\n")
     for r in rows:
         print("%-52s %4dx%-4d -> %4dx%-4d (was %.2fx)" % r)
-    print(f"processed {len(rows)} texture sets")
+    print(f"processed {len(rows)} texture sets, skipped {skipped} already processed")
 
 
 if __name__ == "__main__":
