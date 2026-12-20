@@ -39,7 +39,7 @@
 
 | 任务 | 负责人 | 完成日期 | PR / 备注 |
 | :--- | :- | :- | :--- |
-| 按设计文档拆分 Phase 2 / 3A 任务，更新看板 | claude | 2026-12-20 | 本 PR |
+| 按设计文档拆分 Phase 2 / 3A 任务，更新看板 | claude | 2026-12-20 | [PR #7](https://github.com/khe004/2dhd/pull/7) |
 | 世界观与系统设计（#8）：开放沙盒门派方向、IP 红线、12 派矩阵、Phase 3A/3B 路线 | gemini | 2026-12-20 | [PR #2](https://github.com/khe004/2dhd/pull/2)，报告 `files/2026-12-20-world-lore-outline.md` |
 | 同步项目目标（#7）：AGENTS.md 改为开放沙盒门派方向，加入版权红线与范围控制规则 | claude | 2026-12-20 | [PR #5](https://github.com/khe004/2dhd/pull/5) |
 | 统一像素美术（#1）：全场景统一 0.0175 m/px、国风调色、`--verify-pixel-density` 门禁 | claude-1 | 2026-12-20 | [PR #3](https://github.com/khe004/2dhd/pull/3)，报告 `files/2026-12-20-pixel-art-unify.md` |
