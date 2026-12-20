@@ -72,14 +72,14 @@ func _build_ui() -> void:
 	ctrl_stack.add_theme_constant_override("separation", 5)
 	root_panel.add_child(ctrl_stack)
 
-	# Row 1: Camera Presets (1-4)
+	# Row 1: Camera Presets (1-5)
 	var bar_cam := HBoxContainer.new()
 	bar_cam.alignment = BoxContainer.ALIGNMENT_END
 	bar_cam.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_cam.add_theme_constant_override("separation", 6)
 	ctrl_stack.add_child(bar_cam)
 
-	var preset_names := ["1 全景主视角", "2 侠客近景", "3 拱桥溪瀑", "4 栈桥荷塘"]
+	var preset_names := ["1 跟随侠客", "2 侠客近景", "3 拱桥溪瀑", "4 栈桥荷塘", "5 全景"]
 	for i in range(preset_names.size()):
 		var b := _make_btn(preset_names[i])
 		var idx := i
@@ -170,7 +170,7 @@ func _build_ui() -> void:
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.text = "WASD 漫步 | Shift 疾跑 | B 演武 | K 运功 | V 功法 | J/左键 剑招 | Q 拔/收剑 | E 饮茶/木桩 | 右键 视角 | 1-4 机位 | C 四季 | T 天气 | L 昼昏 | F 景深 | H 界面"
+	status_label.text = "WASD 漫步 | Shift 疾跑 | B 演武 | K 运功 | V 功法 | J/左键 剑招 | Q 拔/收剑 | E 饮茶/木桩 | 右键 视角 | 1-5 机位 | C 四季 | T 天气 | L 昼昏 | F 景深 | H 界面"
 	status_label.add_theme_font_size_override("font_size", 11)
 	status_label.add_theme_color_override("font_color", Color(0.89, 0.91, 0.86))
 	hint_panel.add_child(status_label)
