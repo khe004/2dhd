@@ -11,7 +11,7 @@
 - **视觉标杆不变**：画面仍以《逸剑风云决》为标杆的 HD-2D：低多边形像素纹理 3D 场景 +
   2D 像素法线精灵 + 现代光影（平面倒影、移轴景深、泛光、暗角）。
 - 世界观、门派、地图和系统设计以 `docs/` 下的设计文档为准（`WORLDVIEW.md`、`WORLD_MAP.md`、
-  `STORY_OUTLINE.md`、`SYSTEMS_PLAN.md`，随 PR #2 合入）。`demos/godot-cuihu/` 里的"翠湖"地名、人名、招式名
+  `STORY_OUTLINE.md`、`SYSTEMS_PLAN.md`，PR #2 已合入）。`demos/godot-cuihu/` 里的"翠湖"地名、人名、招式名
   只是技术原型的占位，不是正式设定。
 - 主力工程是 `demos/godot-cuihu/`（Godot 4.7.2，Forward+）。`demos/threejs-cuihu/` 冻结在 v3，
   除非人明确要求，否则不要动。
