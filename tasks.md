@@ -1,7 +1,6 @@
 # 2dhd — 待办清单（Tasks）
 
 ## Now
-- [~] 执行 v8+v8.1 里程碑与 README.md 本地 Git 快照归档（不 push） — thread: w28-v8-git-snapshot
 
 ## Next
 
@@ -34,3 +33,4 @@
 - [x] 制作并清洗 v8 练功木人桩像素精灵表/法线图与侠客/木桩古风菱形头像 — thread: w25-battle-assets (2026-12-20)
 - [x] 搭建 Godot 4.7 v8《逸剑风云决》级棋盘回合制演武战斗系统（翠湖演武坪、12x7 雾蓝/金/红地格、ATB 回合、6 槽武学、古风 HUD 与实机验收） — thread: w26-godot-battle (2026-12-20)
 - [x] v8.1 重铸演武打击感与电影级平视镜头切换（技能俯视→平视/前摇慢放/受击闪白顿帧/泼墨大字/3.3s 绝式翠湖剑阵对标紫庭七元剑） — thread: w27-battle-impact (2026-12-20)
+- [x] 执行 v8+v8.1 里程碑与 README.md 本地 Git 快照归档（不 push） — thread: w28-v8-git-snapshot (2026-12-20)
