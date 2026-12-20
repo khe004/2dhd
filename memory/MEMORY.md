@@ -13,3 +13,6 @@
 
 ## project
 - [local-toolchain-godot47](local-toolchain-godot47.md) (project, 2026-12-16): Local macOS Apple Silicon toolchain: Godot 4.7.2 Forward+/Metal capture rules and headless Web verification
+
+## reference
+- [hd2d-playbook-toolkit](hd2d-playbook-toolkit.md) (reference, 2026-12-20): HD-2D 可复用工具包：docs/hd2d-playbook 七篇手册 + tools/hd2d 通用脚本 + .claude/skills/hd2d-* 六个技能
