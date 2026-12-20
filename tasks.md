@@ -1,7 +1,7 @@
 # 2dhd — 待办清单（Tasks）
 
 ## Now
-- [~] 执行 v4 里程碑本地 Git 快照归档（Godot 碰撞与商业级水体） — thread: w17-v4-git-snapshot
+- [~] 执行 v5+v6 里程碑本地 Git 快照归档（侠客多动作状态机/前倾疾跑/慢品茶 + 微风四季天气系统，不 push） — thread: w22-v6-git-snapshot
 
 ## Next
 
@@ -23,3 +23,8 @@
 - [x] 执行 v3 里程碑本地 Git 快照归档与 .gitignore 清理 — thread: w14-git-snapshot (2026-12-17)
 - [x] 修复 Godot 4.7 建筑入口通道与全场景 3D 物理碰撞（根治穿模建筑/箱子/栏杆） — thread: w15-godot-nav-col (2026-12-18)
 - [x] 重构 Godot 4.7 翠湖 HD-2D 水体（平面真实倒影、水深折射吸收、岸边涟漪泡沫与薄雾） — thread: w16-godot-water (2026-12-18)
+- [x] 执行 v4 里程碑本地 Git 快照归档（Godot 碰撞与商业级水体） — thread: w17-v4-git-snapshot (2026-12-18)
+- [x] 路线 1 生成并清洗白衣侠客多动作精灵表与法线图（疾跑/落座饮茶/拔剑挥斩） — thread: w18-char-actions-clean (2026-12-19)
+- [x] 升级 Godot 4.7 侠客动作状态机(FSM)、疾跑尘烟、茶凳落座饮茶与「翠湖一剑」3D 剑气 — thread: w19-godot-action-fsm (2026-12-19)
+- [x] 精修 v5.1 侠客动作：重绘前倾轻功疾跑精灵与法线、改造悠闲慢品茶节奏与轻量脚尘 — thread: w20-polish-run-tea (2026-12-19)
+- [x] 搭建 Godot 4.7 v6 全场景动态氛围系统：默认微风吹动竹林/垂柳/灌木/宫灯、四季更迭(春夏秋冬覆雪)与天气系统(晴/轻岚/细雨飞雪/疾风骤雨) — thread: w21-godot-weather-season (2026-12-20)

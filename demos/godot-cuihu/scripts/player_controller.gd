@@ -1,7 +1,22 @@
 class_name PlayerController
 extends CharacterBody3D
 
-const CELL_W := 64.0
+signal prompt_changed(show: bool, text: String)
+
+enum State {
+	IDLE,
+	WALK,
+	RUN,
+	SIT,
+	DRAWING,
+	SWORD_IDLE,
+	SHEATHING,
+	SKILL_SLASH,
+}
+
+const CELL_W_STD := 64.0
+const CELL_W_RUN := 80.0
+const CELL_W_COMBAT := 128.0
 const CELL_H := 96.0
 # Feet bottom anchored at y=92 (bottom edge 93px, 45px below cell center 48px)
 const FEET_OFFSET_PX := 45.0
@@ -9,7 +24,65 @@ const FEET_OFFSET_PX := 45.0
 const PIXEL_SIZE := 0.0175
 const UPPER_LAYER_Y_THRESHOLD := 1.06
 
+const WALK_FPS := 8.0
+const RUN_FPS := 10.5
+const SLASH_FRAME_DUR := [0.065, 0.070, 0.135, 0.115] # Col 0 -> 1 -> 2(burst) -> 3(follow-through)
+const DRAW_DURATION := 0.12
+const SHEATH_DURATION := 0.14
+const AUTO_SHEATH_TIME := 5.5
+const INTERACT_RADIUS := 0.92
+
+# Leisurely slow tea-drinking phase timings (seconds)
+enum TeaPhase {
+	REST,   # Col 0: serene seated view-gazing
+	LIFT,   # Col 1: gently raising celadon teacup
+	SIP,    # Col 2: eyes closed sipping tea (delicate steam rises)
+	LOWER,  # Col 3: setting teacup down & savoring
+}
+const TEA_INITIAL_REST := 1.4
+const TEA_REST_MIN := 4.2
+const TEA_REST_MAX := 6.5
+const TEA_LIFT_DUR := 0.55
+const TEA_SIP_DUR := 0.95
+const TEA_LOWER_DUR := 0.60
+
+# Exact seat definitions matching teahouse.glb (floor Y=1.40, stool height 0.36 -> seat top Y=1.76)
+# Seated hips pixel sits 12px above y=92 -> 0.21m above boot bottom, so stool player Y = 1.76 - 0.21 = 1.55
+const SEAT_SPOTS := [
+	{
+		"id": "stool_left",
+		"label": "落座饮茶",
+		"pos": Vector3(3.50, 1.40, -1.35),
+		"sit_pos": Vector3(3.50, 1.55, -1.26),
+		"sit_row": 0, # Row 0: facing right sipping tea
+		"facing_after": 2,
+		"stand_fallback": Vector3(2.96, 1.40, -1.35),
+		"require_upper": true,
+	},
+	{
+		"id": "stool_right",
+		"label": "落座饮茶",
+		"pos": Vector3(4.90, 1.40, -1.35),
+		"sit_pos": Vector3(4.90, 1.55, -1.26),
+		"sit_row": 1, # Row 1: facing left sipping tea
+		"facing_after": 1,
+		"stand_fallback": Vector3(5.46, 1.40, -1.35),
+		"require_upper": true,
+	},
+	{
+		"id": "pier_edge",
+		"label": "临水品茶",
+		"pos": Vector3(5.42, 0.72, 4.95),
+		"sit_pos": Vector3(5.42, 0.72, 4.95),
+		"sit_row": 2, # Row 2: facing front sipping tea
+		"facing_after": 0,
+		"stand_fallback": Vector3(5.32, 0.72, 4.46),
+		"require_upper": false,
+	},
+]
+
 @export var move_speed: float = 2.6
+@export var run_speed: float = 4.6
 @export var normal_depth: float = 1.05
 @export var roughness_val: float = 0.85
 @export var specular_val: float = 0.12
@@ -17,14 +90,49 @@ const UPPER_LAYER_Y_THRESHOLD := 1.06
 
 var sprite_mesh: MeshInstance3D
 var sprite_mat: ShaderMaterial
+var dust_particles: CPUParticles3D
+var tea_steam_particles: CPUParticles3D
+var sword_vfx: SwordVFX
+
+# Preloaded sprite sheets & OpenGL tangent normal maps
+var _tex_walk: Texture2D
+var _norm_walk: Texture2D
+var _tex_run: Texture2D
+var _norm_run: Texture2D
+var _tex_combat: Texture2D
+var _norm_combat: Texture2D
+var _tex_sit: Texture2D
+var _norm_sit: Texture2D
+
+var state: State = State.IDLE
+var active_sheet: String = "walk"
 var anim_timer: float = 0.0
 var anim_frame: int = 0
 var facing_row: int = 0 # 0=down, 1=left, 2=right, 3=up
 var is_moving: bool = false
 
-# Automated verification input hook (executes inside real _physics_process)
+# Action timers & combo state
+var state_timer: float = 0.0
+var sword_idle_timer: float = 0.0
+var slash_stage: int = 0
+var slash_vfx_fired: bool = false
+var slash_combo_queued: bool = false
+var combo_index: int = 0
+
+# Sitting & slow tea-drinking state
+var active_seat: Dictionary = {}
+var safe_stand_pos: Vector3 = Vector3.ZERO
+var tea_phase: TeaPhase = TeaPhase.REST
+var tea_phase_timer: float = 0.0
+var tea_rest_target: float = TEA_INITIAL_REST
+var _tea_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _last_prompt_visible: bool = false
+var _last_prompt_text: String = ""
+
+# Automated verification input hooks (execute inside real _physics_process)
 var use_forced_input: bool = false
 var forced_input: Vector2 = Vector2.ZERO
+var forced_sprint: bool = false
 
 
 func _ready() -> void:
@@ -32,11 +140,21 @@ func _ready() -> void:
 	wall_min_slide_angle = 0.0
 	collision_layer = 4
 
+	_tex_walk = TextureLoader.load_tex("swordsman_sheet.png")
+	_norm_walk = TextureLoader.load_tex("swordsman_normal.png")
+	_tex_run = TextureLoader.load_tex("swordsman_run_sheet.png")
+	_norm_run = TextureLoader.load_tex("swordsman_run_normal.png")
+	_tex_combat = TextureLoader.load_tex("swordsman_combat_sheet.png")
+	_norm_combat = TextureLoader.load_tex("swordsman_combat_normal.png")
+	_tex_sit = TextureLoader.load_tex("swordsman_sit_sheet.png")
+	_norm_sit = TextureLoader.load_tex("swordsman_sit_normal.png")
+
 	sprite_mesh = get_node_or_null("SpriteMesh") as MeshInstance3D
 	if sprite_mesh != null:
+		sprite_mesh.layers = WaterSystem.LAYER_ABOVE_WATER
 		var quad := sprite_mesh.mesh as QuadMesh
 		if quad != null:
-			quad.size = Vector2(CELL_W * PIXEL_SIZE, CELL_H * PIXEL_SIZE)
+			quad.size = Vector2(CELL_W_STD * PIXEL_SIZE, CELL_H * PIXEL_SIZE)
 		sprite_mesh.position = Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE, 0.0)
 		sprite_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 
@@ -44,75 +162,556 @@ func _ready() -> void:
 		if sprite_mat == null:
 			sprite_mat = sprite_mesh.material_override as ShaderMaterial
 		if sprite_mat != null:
-			var albedo_tex := TextureLoader.load_tex("swordsman_sheet.png")
-			var normal_tex := TextureLoader.load_tex("swordsman_normal.png")
-			if albedo_tex != null:
-				sprite_mat.set_shader_parameter("albedo_tex", albedo_tex)
-			if normal_tex != null:
-				sprite_mat.set_shader_parameter("normal_tex", normal_tex)
-			sprite_mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
 			sprite_mat.set_shader_parameter("alpha_scissor_threshold", 0.5)
 			sprite_mat.set_shader_parameter("normal_depth", normal_depth)
 			sprite_mat.set_shader_parameter("roughness_val", roughness_val)
 			sprite_mat.set_shader_parameter("specular_val", specular_val)
 			sprite_mat.set_shader_parameter("invert_normal_y", invert_normal_y)
+			_apply_sheet("walk", true)
 			_apply_frame()
+
+	_tea_rng.randomize()
+	_build_dust_particles()
+	_build_tea_steam_particles()
 
 	# Snap initial Y to walkable surface
 	var h := sample_walkable_height(Vector2(position.x, position.z), position.y >= UPPER_LAYER_Y_THRESHOLD)
 	if h > -900.0:
 		position.y = h
 	_sync_collision_mask()
+	_refresh_prompt()
+
+
+func _make_pixel_puff_texture(size_px: int, alpha_grid: Array) -> ImageTexture:
+	var img := Image.create(size_px, size_px, false, Image.FORMAT_RGBA8)
+	for y in range(size_px):
+		for x in range(size_px):
+			var a: float = float(alpha_grid[y * size_px + x])
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	return ImageTexture.create_from_image(img)
+
+
+func _build_dust_particles() -> void:
+	# Restrained, low-saturation warm-gray pixel ground dust (no bright golden bubbles)
+	dust_particles = CPUParticles3D.new()
+	dust_particles.name = "RunDustParticles"
+	dust_particles.amount = 14
+	dust_particles.lifetime = 0.42
+	dust_particles.one_shot = false
+	dust_particles.local_coords = false
+	dust_particles.emitting = false
+	dust_particles.position = Vector3(0.0, 0.05, 0.0)
+	dust_particles.layers = WaterSystem.LAYER_ABOVE_WATER
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.105, 0.105)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.albedo_texture = _make_pixel_puff_texture(4, [
+		0.00, 0.60, 0.60, 0.00,
+		0.60, 1.00, 1.00, 0.60,
+		0.60, 1.00, 1.00, 0.60,
+		0.00, 0.55, 0.55, 0.00,
+	])
+	mat.albedo_color = Color(0.84, 0.82, 0.78, 0.95)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	quad.material = mat
+	dust_particles.mesh = quad
+
+	dust_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust_particles.emission_box_extents = Vector3(0.11, 0.02, 0.11)
+	dust_particles.direction = Vector3(0.0, 0.35, 0.0)
+	dust_particles.spread = 38.0
+	dust_particles.initial_velocity_min = 0.24
+	dust_particles.initial_velocity_max = 0.56
+	dust_particles.gravity = Vector3(0.0, -0.15, 0.0)
+	dust_particles.scale_amount_min = 0.72
+	dust_particles.scale_amount_max = 1.15
+
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.74, 0.72, 0.67, 0.62))
+	grad.add_point(0.55, Color(0.66, 0.64, 0.60, 0.32))
+	grad.set_color(1, Color(0.60, 0.58, 0.54, 0.0))
+	dust_particles.color_ramp = grad
+
+	add_child(dust_particles)
+
+
+func _build_tea_steam_particles() -> void:
+	# Ultra-delicate, sparse cool-white pixel wisps drifting gently away from the teacup lip (Layer 1)
+	tea_steam_particles = CPUParticles3D.new()
+	tea_steam_particles.name = "TeaSteamParticles"
+	tea_steam_particles.amount = 6
+	tea_steam_particles.lifetime = 1.75
+	tea_steam_particles.one_shot = false
+	tea_steam_particles.local_coords = false
+	tea_steam_particles.emitting = false
+	tea_steam_particles.position = Vector3(0.20, 0.72, 0.12)
+	tea_steam_particles.layers = WaterSystem.LAYER_ABOVE_WATER
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.065, 0.065)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.albedo_texture = _make_pixel_puff_texture(4, [
+		0.00, 0.45, 0.45, 0.00,
+		0.45, 0.90, 0.90, 0.45,
+		0.45, 0.90, 0.90, 0.45,
+		0.00, 0.35, 0.35, 0.00,
+	])
+	mat.albedo_color = Color(0.97, 0.99, 0.98, 1.0)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	quad.material = mat
+	tea_steam_particles.mesh = quad
+
+	tea_steam_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	tea_steam_particles.emission_box_extents = Vector3(0.02, 0.015, 0.015)
+	tea_steam_particles.direction = Vector3(0.32, 1.0, 0.0)
+	tea_steam_particles.spread = 10.0
+	tea_steam_particles.initial_velocity_min = 0.22
+	tea_steam_particles.initial_velocity_max = 0.32
+	tea_steam_particles.gravity = Vector3(0.08, 0.05, 0.0)
+	tea_steam_particles.scale_amount_min = 0.85
+	tea_steam_particles.scale_amount_max = 1.55
+
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.86, 0.92, 0.91, 0.56))
+	grad.add_point(0.45, Color(0.90, 0.95, 0.94, 0.36))
+	grad.add_point(0.80, Color(0.92, 0.96, 0.95, 0.16))
+	grad.set_color(1, Color(0.94, 0.97, 0.96, 0.0))
+	tea_steam_particles.color_ramp = grad
+
+	add_child(tea_steam_particles)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if use_forced_input:
+		return
+
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.is_action("interact") or event.physical_keycode == KEY_E:
+			action_interact()
+			get_viewport().set_input_as_handled()
+		elif event.is_action("toggle_sword") or event.physical_keycode == KEY_Q:
+			action_toggle_sword()
+			get_viewport().set_input_as_handled()
+		elif event.is_action("attack_skill") or event.physical_keycode == KEY_J:
+			action_slash()
+			get_viewport().set_input_as_handled()
+		elif event.physical_keycode == KEY_SPACE:
+			if action_sip_tea():
+				get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		# Double guard: only trigger slash when not hovering/clicking any HUD Control
+		if get_viewport().gui_get_hovered_control() == null:
+			action_slash()
 
 
 func _physics_process(delta: float) -> void:
-	var input_vec := Vector2.ZERO
-	if use_forced_input:
-		input_vec = forced_input
-	else:
-		if Input.is_action_pressed("move_left"):
-			input_vec.x -= 1.0
-		if Input.is_action_pressed("move_right"):
-			input_vec.x += 1.0
-		if Input.is_action_pressed("move_up"):
-			input_vec.y -= 1.0
-		if Input.is_action_pressed("move_down"):
-			input_vec.y += 1.0
+	var input_vec := _read_move_input()
+	var sprint_held := _is_sprint_held()
+	var has_move := input_vec.length_squared() > 0.0001
 
-	_sync_collision_mask()
-	is_moving = input_vec.length_squared() > 0.0001
-	if is_moving:
-		input_vec = input_vec.normalized()
-		_update_facing(input_vec)
-		var prev_pos := position
-		var prev_upper := prev_pos.x >= 1.40 and prev_pos.z <= 1.25 and prev_pos.y >= UPPER_LAYER_Y_THRESHOLD
-		velocity = Vector3(input_vec.x * move_speed, 0.0, input_vec.y * move_speed)
-		move_and_slide()
-
-		# Keep vertical height smoothly bound to walkable terrain / bridge / threshold / steps
-		var h := sample_walkable_height(Vector2(position.x, position.z), prev_upper)
-		if h > -900.0:
-			position.y = h
-		else:
-			# Secondary safety clamp if grazing outside walkable polygons
-			var hx := sample_walkable_height(Vector2(position.x, prev_pos.z), prev_upper)
-			var hz := sample_walkable_height(Vector2(prev_pos.x, position.z), prev_upper)
-			if hx > -900.0:
-				position = Vector3(position.x, hx, prev_pos.z)
-			elif hz > -900.0:
-				position = Vector3(prev_pos.x, hz, position.z)
+	match state:
+		State.SIT:
+			velocity = Vector3.ZERO
+			is_moving = false
+			collision_mask = 0
+			_set_dust_emitting(false)
+			if has_move:
+				_stand_up()
+				_process_locomotion(input_vec, sprint_held, delta)
 			else:
-				position = prev_pos
+				_update_tea(delta)
 
-		anim_timer += delta * 8.0
-		anim_frame = int(anim_timer) % 4
-	else:
-		velocity = Vector3.ZERO
-		anim_frame = 0
-		anim_timer = 0.0
+		State.DRAWING:
+			velocity = Vector3.ZERO
+			is_moving = false
+			_set_dust_emitting(false)
+			state_timer += delta
+			anim_frame = 0
+			if state_timer >= DRAW_DURATION:
+				state = State.SWORD_IDLE
+				state_timer = 0.0
+				sword_idle_timer = 0.0
+				anim_frame = 1
 
-	_sync_collision_mask()
+		State.SHEATHING:
+			velocity = Vector3.ZERO
+			is_moving = false
+			_set_dust_emitting(false)
+			state_timer += delta
+			anim_frame = 0
+			if state_timer >= SHEATH_DURATION:
+				state = State.IDLE
+				state_timer = 0.0
+				_apply_sheet("walk")
+				anim_frame = 0
+
+		State.SWORD_IDLE:
+			velocity = Vector3.ZERO
+			is_moving = false
+			_set_dust_emitting(false)
+			if has_move:
+				# Smoothly transition straight into walk/run and sheath naturally
+				_apply_sheet("run" if sprint_held else "walk")
+				state = State.RUN if sprint_held else State.WALK
+				_process_locomotion(input_vec, sprint_held, delta)
+			else:
+				anim_frame = 1
+				sword_idle_timer += delta
+				if sword_idle_timer >= AUTO_SHEATH_TIME:
+					_enter_sheathing()
+
+		State.SKILL_SLASH:
+			velocity = Vector3.ZERO
+			is_moving = false
+			_set_dust_emitting(false)
+			_update_slash(delta)
+
+		State.IDLE, State.WALK, State.RUN:
+			_sync_collision_mask()
+			if has_move:
+				_process_locomotion(input_vec, sprint_held, delta)
+			else:
+				velocity = Vector3.ZERO
+				is_moving = false
+				state = State.IDLE
+				_apply_sheet("walk")
+				anim_frame = 0
+				anim_timer = 0.0
+				_set_dust_emitting(false)
+
+	if state != State.SIT:
+		_set_tea_steam_emitting(false)
+		_sync_collision_mask()
 	_apply_frame()
+	_refresh_prompt()
+
+
+func _read_move_input() -> Vector2:
+	if use_forced_input:
+		return forced_input
+	var v := Vector2.ZERO
+	if Input.is_action_pressed("move_left"):
+		v.x -= 1.0
+	if Input.is_action_pressed("move_right"):
+		v.x += 1.0
+	if Input.is_action_pressed("move_up"):
+		v.y -= 1.0
+	if Input.is_action_pressed("move_down"):
+		v.y += 1.0
+	return v
+
+
+func _is_sprint_held() -> bool:
+	if use_forced_input:
+		return forced_sprint
+	return Input.is_action_pressed("sprint") or Input.is_key_pressed(KEY_SHIFT)
+
+
+func _process_locomotion(input_vec: Vector2, sprint_held: bool, delta: float) -> void:
+	is_moving = true
+	var dir := input_vec.normalized()
+	_update_facing(dir)
+
+	var prev_pos := position
+	var prev_upper := prev_pos.x >= 1.40 and prev_pos.z <= 1.25 and prev_pos.y >= UPPER_LAYER_Y_THRESHOLD
+	var speed := run_speed if sprint_held else move_speed
+	velocity = Vector3(dir.x * speed, 0.0, dir.y * speed)
+	move_and_slide()
+
+	# Bind vertical Y smoothly to walkable geometry
+	var h := sample_walkable_height(Vector2(position.x, position.z), prev_upper)
+	if h > -900.0:
+		position.y = h
+	else:
+		var hx := sample_walkable_height(Vector2(position.x, prev_pos.z), prev_upper)
+		var hz := sample_walkable_height(Vector2(prev_pos.x, position.z), prev_upper)
+		if hx > -900.0:
+			position = Vector3(position.x, hx, prev_pos.z)
+		elif hz > -900.0:
+			position = Vector3(prev_pos.x, hz, position.z)
+		else:
+			position = prev_pos
+
+	if sprint_held:
+		state = State.RUN
+		_apply_sheet("run")
+		anim_timer += delta * RUN_FPS
+		anim_frame = int(anim_timer) % 4
+		_set_dust_emitting(true)
+	else:
+		state = State.WALK
+		_apply_sheet("walk")
+		anim_timer += delta * WALK_FPS
+		anim_frame = int(anim_timer) % 4
+		_set_dust_emitting(false)
+
+
+func _set_dust_emitting(enabled: bool) -> void:
+	if dust_particles != null and dust_particles.emitting != enabled:
+		dust_particles.emitting = enabled
+	if dust_particles != null and enabled:
+		# Aim dust slightly behind running direction
+		var back := Vector3(0.0, 0.25, 0.0)
+		match facing_row:
+			0: back.z = -0.70
+			1: back.x = 0.70
+			2: back.x = -0.70
+			3: back.z = 0.70
+		dust_particles.direction = back.normalized()
+
+
+func _set_tea_steam_emitting(enabled: bool) -> void:
+	if tea_steam_particles == null:
+		return
+	if enabled:
+		# Offset slightly outside teacup lip & drift diagonally upward so steam never crosses face/forehead
+		match facing_row:
+			0:
+				tea_steam_particles.position = Vector3(0.20, 0.72, 0.12)  # facing right
+				tea_steam_particles.direction = Vector3(0.32, 1.0, 0.0)
+				tea_steam_particles.gravity = Vector3(0.08, 0.05, 0.0)
+			1:
+				tea_steam_particles.position = Vector3(-0.20, 0.72, 0.12) # facing left
+				tea_steam_particles.direction = Vector3(-0.32, 1.0, 0.0)
+				tea_steam_particles.gravity = Vector3(-0.08, 0.05, 0.0)
+			_:
+				tea_steam_particles.position = Vector3(0.09, 0.73, 0.16)  # facing front
+				tea_steam_particles.direction = Vector3(0.22, 1.0, 0.0)
+				tea_steam_particles.gravity = Vector3(0.06, 0.05, 0.0)
+	if tea_steam_particles.emitting != enabled:
+		tea_steam_particles.emitting = enabled
+
+
+func _update_tea(delta: float) -> void:
+	tea_phase_timer += delta
+	match tea_phase:
+		TeaPhase.REST:
+			anim_frame = 0
+			_set_tea_steam_emitting(false)
+			if tea_phase_timer >= tea_rest_target:
+				tea_phase = TeaPhase.LIFT
+				tea_phase_timer = 0.0
+				anim_frame = 1
+				_set_tea_steam_emitting(true)
+		TeaPhase.LIFT:
+			anim_frame = 1
+			_set_tea_steam_emitting(true)
+			if tea_phase_timer >= TEA_LIFT_DUR:
+				tea_phase = TeaPhase.SIP
+				tea_phase_timer = 0.0
+				anim_frame = 2
+				_set_tea_steam_emitting(true)
+		TeaPhase.SIP:
+			anim_frame = 2
+			_set_tea_steam_emitting(true)
+			if tea_phase_timer >= TEA_SIP_DUR:
+				tea_phase = TeaPhase.LOWER
+				tea_phase_timer = 0.0
+				anim_frame = 3
+				_set_tea_steam_emitting(false)
+		TeaPhase.LOWER:
+			anim_frame = 3
+			_set_tea_steam_emitting(false)
+			if tea_phase_timer >= TEA_LOWER_DUR:
+				tea_phase = TeaPhase.REST
+				tea_phase_timer = 0.0
+				tea_rest_target = _tea_rng.randf_range(TEA_REST_MIN, TEA_REST_MAX)
+				anim_frame = 0
+
+
+func action_sip_tea() -> bool:
+	if state != State.SIT or tea_phase != TeaPhase.REST:
+		return false
+	tea_phase = TeaPhase.LIFT
+	tea_phase_timer = 0.0
+	anim_frame = 1
+	_set_tea_steam_emitting(true)
+	_apply_frame()
+	return true
+
+
+func action_interact() -> bool:
+	if state == State.SIT:
+		_stand_up()
+		return true
+	if state == State.SKILL_SLASH or state == State.DRAWING or state == State.SHEATHING:
+		return false
+	var seat := get_nearby_seat_info()
+	if seat.is_empty():
+		return false
+	_sit_down(seat)
+	return true
+
+
+func action_toggle_sword() -> bool:
+	if state == State.SIT or state == State.SKILL_SLASH or state == State.DRAWING or state == State.SHEATHING:
+		return false
+	if state == State.SWORD_IDLE:
+		_enter_sheathing()
+		return true
+	state = State.DRAWING
+	state_timer = 0.0
+	_apply_sheet("combat")
+	anim_frame = 0
+	_set_dust_emitting(false)
+	return true
+
+
+func action_slash() -> bool:
+	if state == State.SIT:
+		return false
+	if state == State.SKILL_SLASH:
+		# Allow silky combo chaining during burst (Col 2) or recovery (Col 3)
+		if slash_stage >= 2:
+			slash_combo_queued = true
+			return true
+		return false
+
+	var start_stage := 1 if state == State.SWORD_IDLE else 0
+	_enter_slash(start_stage)
+	return true
+
+
+func _enter_sheathing() -> void:
+	state = State.SHEATHING
+	state_timer = 0.0
+	_apply_sheet("combat")
+	anim_frame = 0
+
+
+func _enter_slash(start_stage: int = 0) -> void:
+	state = State.SKILL_SLASH
+	slash_stage = start_stage
+	state_timer = 0.0
+	slash_vfx_fired = false
+	slash_combo_queued = false
+	sword_idle_timer = 0.0
+	_apply_sheet("combat")
+	anim_frame = slash_stage
+	_set_dust_emitting(false)
+
+
+func _update_slash(delta: float) -> void:
+	state_timer += delta
+	var dur: float = SLASH_FRAME_DUR[slash_stage]
+	if slash_stage == 2 and not slash_vfx_fired:
+		slash_vfx_fired = true
+		if sword_vfx != null:
+			sword_vfx.trigger_slash(position, facing_row, combo_index)
+
+	anim_frame = slash_stage
+	if state_timer >= dur:
+		state_timer -= dur
+		if slash_stage < 3:
+			slash_stage += 1
+			anim_frame = slash_stage
+			if slash_stage == 2 and not slash_vfx_fired:
+				slash_vfx_fired = true
+				if sword_vfx != null:
+					sword_vfx.trigger_slash(position, facing_row, combo_index)
+		else:
+			combo_index += 1
+			if slash_combo_queued:
+				_enter_slash(1)
+			else:
+				state = State.SWORD_IDLE
+				state_timer = 0.0
+				sword_idle_timer = 0.0
+				anim_frame = 1
+
+
+func _sit_down(seat: Dictionary) -> void:
+	# Record safe stand-up spot (always guaranteed clear of stool/table)
+	safe_stand_pos = seat["stand_fallback"]
+	var cur_xz := Vector2(position.x, position.z)
+	var seat_xz := Vector2((seat["pos"] as Vector3).x, (seat["pos"] as Vector3).z)
+	if cur_xz.distance_to(seat_xz) >= 0.42:
+		var cand_upper: bool = bool(seat["require_upper"])
+		var h := sample_walkable_height(cur_xz, cand_upper)
+		if h > -900.0:
+			safe_stand_pos = Vector3(position.x, h, position.z)
+
+	active_seat = seat
+	state = State.SIT
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	position = seat["sit_pos"]
+	facing_row = clampi(int(seat["sit_row"]), 0, 2)
+	_apply_sheet("sit")
+	tea_phase = TeaPhase.REST
+	tea_phase_timer = 0.0
+	tea_rest_target = TEA_INITIAL_REST
+	anim_timer = 0.0
+	anim_frame = 0
+	_set_dust_emitting(false)
+	_set_tea_steam_emitting(false)
+	_refresh_prompt()
+
+
+func _stand_up() -> void:
+	_set_tea_steam_emitting(false)
+	tea_phase = TeaPhase.REST
+	tea_phase_timer = 0.0
+	if active_seat.is_empty():
+		state = State.IDLE
+		_apply_sheet("walk")
+		_sync_collision_mask()
+		return
+	var restore_facing := int(active_seat.get("facing_after", 0))
+	position = safe_stand_pos
+	active_seat = {}
+	state = State.IDLE
+	facing_row = restore_facing
+	anim_frame = 0
+	anim_timer = 0.0
+	_apply_sheet("walk")
+	_sync_collision_mask()
+	_refresh_prompt()
+
+
+func get_nearby_seat_info() -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := INTERACT_RADIUS
+	var on_upper := position.x >= 1.40 and position.z <= 1.25 and position.y >= UPPER_LAYER_Y_THRESHOLD
+	for seat: Dictionary in SEAT_SPOTS:
+		if bool(seat["require_upper"]) != on_upper:
+			continue
+		var sp: Vector3 = seat["pos"]
+		var d := Vector2(position.x - sp.x, position.z - sp.z).length()
+		if d <= best_d:
+			best_d = d
+			best = seat
+	return best
+
+
+func _refresh_prompt() -> void:
+	var vis := false
+	var txt := ""
+	if state == State.SIT:
+		vis = true
+		txt = "[Space] 品茶  ·  [E / WASD] 起身"
+	elif state == State.SKILL_SLASH or state == State.DRAWING or state == State.SHEATHING:
+		vis = false
+		txt = ""
+	else:
+		var seat := get_nearby_seat_info()
+		if not seat.is_empty():
+			vis = true
+			txt = "[E] " + str(seat["label"])
+
+	if vis != _last_prompt_visible or txt != _last_prompt_text:
+		_last_prompt_visible = vis
+		_last_prompt_text = txt
+		prompt_changed.emit(vis, txt)
 
 
 func _sync_collision_mask() -> void:
@@ -125,15 +724,104 @@ func set_pose(pos: Vector3, row: int = 0, frame_idx: int = 0) -> void:
 	var h := sample_walkable_height(Vector2(pos.x, pos.z), in_teahouse_zone)
 	position = Vector3(pos.x, h if h > -900.0 else pos.y, pos.z)
 	velocity = Vector3.ZERO
+	state = State.IDLE
+	active_seat = {}
+	_apply_sheet("walk")
 	_sync_collision_mask()
 	facing_row = clampi(row, 0, 3)
 	anim_frame = clampi(frame_idx, 0, 3)
+	_set_dust_emitting(false)
+	_set_tea_steam_emitting(false)
 	_apply_frame()
+	_refresh_prompt()
+
+
+# Direct pose helper for deterministic screenshot captures
+func set_action_pose(sheet_name: String, pos: Vector3, row: int, frame_idx: int, target_state: State = State.IDLE, snap_ground: bool = true) -> void:
+	if snap_ground:
+		var in_teahouse_zone := pos.x >= 1.40 and pos.z <= 1.25 and pos.y >= UPPER_LAYER_Y_THRESHOLD
+		var h := sample_walkable_height(Vector2(pos.x, pos.z), in_teahouse_zone)
+		position = Vector3(pos.x, h if h > -900.0 else pos.y, pos.z)
+	else:
+		position = pos
+	velocity = Vector3.ZERO
+	state = target_state
+	_apply_sheet(sheet_name)
+	facing_row = clampi(row, 0, 2 if sheet_name == "sit" else 3)
+	anim_frame = clampi(frame_idx, 0, 3)
+	_set_dust_emitting(target_state == State.RUN)
+	if target_state == State.SIT:
+		collision_mask = 0
+		match anim_frame:
+			1:
+				tea_phase = TeaPhase.LIFT
+				_set_tea_steam_emitting(true)
+			2:
+				tea_phase = TeaPhase.SIP
+				_set_tea_steam_emitting(true)
+			3:
+				tea_phase = TeaPhase.LOWER
+				_set_tea_steam_emitting(false)
+			_:
+				tea_phase = TeaPhase.REST
+				_set_tea_steam_emitting(false)
+		tea_phase_timer = 0.0
+		tea_rest_target = TEA_INITIAL_REST
+	else:
+		_set_tea_steam_emitting(false)
+		_sync_collision_mask()
+	_apply_frame()
+	_refresh_prompt()
+
+
+func _apply_sheet(sheet_name: String, force: bool = false) -> void:
+	if not force and active_sheet == sheet_name:
+		return
+	active_sheet = sheet_name
+
+	var albedo_tex: Texture2D = _tex_walk
+	var normal_tex: Texture2D = _norm_walk
+	var grid := Vector2(4.0, 4.0)
+	var cell_w := CELL_W_STD
+
+	match sheet_name:
+		"run":
+			albedo_tex = _tex_run
+			normal_tex = _norm_run
+			cell_w = float(_tex_run.get_width()) / 4.0 if _tex_run != null else CELL_W_RUN
+		"combat":
+			albedo_tex = _tex_combat
+			normal_tex = _norm_combat
+			cell_w = float(_tex_combat.get_width()) / 4.0 if _tex_combat != null else CELL_W_COMBAT
+		"sit":
+			albedo_tex = _tex_sit
+			normal_tex = _norm_sit
+			grid = Vector2(4.0, 3.0)
+			cell_w = float(_tex_sit.get_width()) / 4.0 if _tex_sit != null else CELL_W_STD
+		_:
+			albedo_tex = _tex_walk
+			normal_tex = _norm_walk
+			cell_w = float(_tex_walk.get_width()) / 4.0 if _tex_walk != null else CELL_W_STD
+
+	if sprite_mesh != null:
+		var quad := sprite_mesh.mesh as QuadMesh
+		if quad != null:
+			quad.size = Vector2(cell_w * PIXEL_SIZE, CELL_H * PIXEL_SIZE)
+		# Feet bottom y=92 stays anchored identically for BOTH 64x96 and 128x96 cells!
+		sprite_mesh.position = Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE, 0.0)
+
+	if sprite_mat != null:
+		if albedo_tex != null:
+			sprite_mat.set_shader_parameter("albedo_tex", albedo_tex)
+		if normal_tex != null:
+			sprite_mat.set_shader_parameter("normal_tex", normal_tex)
+		sprite_mat.set_shader_parameter("grid_size", grid)
 
 
 func _apply_frame() -> void:
 	if sprite_mat != null:
-		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(anim_frame), float(facing_row)))
+		var max_row := 2 if active_sheet == "sit" else 3
+		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(clampi(anim_frame, 0, 3)), float(clampi(facing_row, 0, max_row))))
 
 
 func _update_facing(v: Vector2) -> void:
@@ -143,12 +831,26 @@ func _update_facing(v: Vector2) -> void:
 		facing_row = 3 if v.y < 0.0 else 0
 
 
+func get_state_name() -> String:
+	return State.keys()[state]
+
+
+func get_tea_phase_name() -> String:
+	return TeaPhase.keys()[tea_phase]
+
+
+func get_quad_size() -> Vector2:
+	if sprite_mesh != null and sprite_mesh.mesh is QuadMesh:
+		return (sprite_mesh.mesh as QuadMesh).size
+	return Vector2.ZERO
+
+
 # Returns exact walkable Y at world (x, z), or -999.0 if outside walkable zones
 static func sample_walkable_height(p: Vector2, is_upper_layer: bool = false) -> float:
 	var x := p.x
 	var z := p.y
 
-	# 1. Left bank cobblestone path & meadow (bounded physically by fences & shore barriers)
+	# 1. Left bank cobblestone path & meadow
 	if x >= -13.0 and x <= -5.80 and z >= 0.0 and z <= 5.6:
 		return 0.67
 
@@ -184,7 +886,7 @@ static func sample_walkable_height(p: Vector2, is_upper_layer: bool = false) -> 
 			return 1.40
 		return -999.0
 
-	# 6. Lower Layer: Waterside Wooden Deck (left wing, center apron, right wing strictly Z >= 0.67)
+	# 6. Lower Layer: Waterside Wooden Deck
 	if x >= 1.32 and x <= 3.05 and z >= 0.55 and z <= 2.45:
 		return 0.75
 	if x > 3.05 and x < 5.35 and z >= 1.52 and z <= 2.45:

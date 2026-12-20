@@ -4,13 +4,20 @@ extends CanvasLayer
 signal preset_selected(index: int)
 signal lighting_toggled()
 signal dof_toggled()
+signal season_cycled()
+signal weather_cycled()
 
 var root_panel: Control
 var btn_presets: Array[Button] = []
+var btn_season: Button
+var btn_weather: Button
 var btn_light: Button
 var btn_dof: Button
 var status_label: Label
+var prompt_panel: PanelContainer
+var prompt_label: Label
 var is_hud_hidden: bool = false
+
 
 func _ready() -> void:
 	_build_ui()
@@ -26,6 +33,7 @@ func _build_ui() -> void:
 	# Top-left Title Card (semi-transparent ink-wash panel with gold border)
 	var title_box := PanelContainer.new()
 	title_box.position = Vector2(18, 16)
+	title_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	title_box.add_theme_stylebox_override("panel", _make_ink_panel(Color(0.08, 0.11, 0.11, 0.72), Color(0.76, 0.62, 0.34, 0.75)))
 	root_panel.add_child(title_box)
 
@@ -45,55 +53,120 @@ func _build_ui() -> void:
 	t_sub.add_theme_color_override("font_color", Color(0.78, 0.85, 0.82, 0.88))
 	tv.add_child(t_sub)
 
-	# Top-right Camera & Render Controls
-	var bar := HBoxContainer.new()
-	bar.anchor_left = 1.0
-	bar.anchor_right = 1.0
-	bar.offset_left = -560
-	bar.offset_right = -18
-	bar.offset_top = 16
-	bar.offset_bottom = 52
-	bar.alignment = BoxContainer.ALIGNMENT_END
-	bar.add_theme_constant_override("separation", 6)
-	root_panel.add_child(bar)
+	# Top-right Compact Two-Row Camera & Atmosphere Controls (never overlaps title card or teahouse roof)
+	var ctrl_stack := VBoxContainer.new()
+	ctrl_stack.name = "TopRightControls"
+	ctrl_stack.anchor_left = 1.0
+	ctrl_stack.anchor_right = 1.0
+	ctrl_stack.offset_left = -460
+	ctrl_stack.offset_right = -18
+	ctrl_stack.offset_top = 14
+	ctrl_stack.offset_bottom = 80
+	ctrl_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ctrl_stack.add_theme_constant_override("separation", 5)
+	root_panel.add_child(ctrl_stack)
+
+	# Row 1: Camera Presets (1-4)
+	var bar_cam := HBoxContainer.new()
+	bar_cam.alignment = BoxContainer.ALIGNMENT_END
+	bar_cam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar_cam.add_theme_constant_override("separation", 6)
+	ctrl_stack.add_child(bar_cam)
 
 	var preset_names := ["1 全景主视角", "2 侠客近景", "3 拱桥溪瀑", "4 栈桥荷塘"]
 	for i in range(preset_names.size()):
 		var b := _make_btn(preset_names[i])
 		var idx := i
 		b.pressed.connect(func(): preset_selected.emit(idx))
-		bar.add_child(b)
+		bar_cam.add_child(b)
 		btn_presets.append(b)
+
+	# Row 2: Orthogonal Season (C), Weather (T), Day/Dusk (L), DoF (F)
+	var bar_atmo := HBoxContainer.new()
+	bar_atmo.alignment = BoxContainer.ALIGNMENT_END
+	bar_atmo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar_atmo.add_theme_constant_override("separation", 6)
+	ctrl_stack.add_child(bar_atmo)
+
+	btn_season = _make_btn("C 夏·翠荷")
+	btn_season.pressed.connect(func(): season_cycled.emit())
+	bar_atmo.add_child(btn_season)
+
+	btn_weather = _make_btn("T 晴·微风")
+	btn_weather.pressed.connect(func(): weather_cycled.emit())
+	bar_atmo.add_child(btn_weather)
 
 	btn_light = _make_btn("L 昼间暖阳")
 	btn_light.pressed.connect(func(): lighting_toggled.emit())
-	bar.add_child(btn_light)
+	bar_atmo.add_child(btn_light)
 
 	btn_dof = _make_btn("F 景深:开")
 	btn_dof.pressed.connect(func(): dof_toggled.emit())
-	bar.add_child(btn_dof)
+	bar_atmo.add_child(btn_dof)
 
-	# Bottom-center Compact Controls Hint
+	# Floating Chinese-style interaction prompt above bottom hint bar
+	prompt_panel = PanelContainer.new()
+	prompt_panel.name = "InteractPrompt"
+	prompt_panel.anchor_left = 0.5
+	prompt_panel.anchor_right = 0.5
+	prompt_panel.anchor_top = 1.0
+	prompt_panel.anchor_bottom = 1.0
+	prompt_panel.offset_left = -138
+	prompt_panel.offset_right = 138
+	prompt_panel.offset_top = -90
+	prompt_panel.offset_bottom = -54
+	prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pstyle := _make_ink_panel(Color(0.08, 0.14, 0.13, 0.84), Color(0.88, 0.74, 0.42, 0.90))
+	pstyle.set_border_width_all(1)
+	pstyle.set_corner_radius_all(16)
+	pstyle.content_margin_left = 14
+	pstyle.content_margin_right = 14
+	pstyle.content_margin_top = 6
+	pstyle.content_margin_bottom = 6
+	prompt_panel.add_theme_stylebox_override("panel", pstyle)
+	prompt_panel.visible = false
+	root_panel.add_child(prompt_panel)
+
+	prompt_label = Label.new()
+	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	prompt_label.text = "[E] 落座饮茶"
+	prompt_label.add_theme_font_size_override("font_size", 13)
+	prompt_label.add_theme_color_override("font_color", Color(0.98, 0.89, 0.58))
+	prompt_panel.add_child(prompt_label)
+
+	# Bottom-center Compact Controls Hint (includes C 四季 & T 天气)
 	var hint_panel := PanelContainer.new()
 	hint_panel.anchor_left = 0.5
 	hint_panel.anchor_right = 0.5
 	hint_panel.anchor_top = 1.0
 	hint_panel.anchor_bottom = 1.0
-	hint_panel.offset_left = -335
-	hint_panel.offset_right = 335
-	hint_panel.offset_top = -44
+	hint_panel.offset_left = -540
+	hint_panel.offset_right = 540
+	hint_panel.offset_top = -42
 	hint_panel.offset_bottom = -14
-	hint_panel.add_theme_stylebox_override("panel", _make_ink_panel(Color(0.07, 0.10, 0.10, 0.68), Color(0.55, 0.52, 0.40, 0.55)))
+	hint_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	hint_panel.add_theme_stylebox_override("panel", _make_ink_panel(Color(0.07, 0.10, 0.10, 0.74), Color(0.58, 0.53, 0.39, 0.60)))
 	root_panel.add_child(hint_panel)
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.text = "WASD/方向键：侠客漫步  |  右键拖拽：视角微调  |  1-4：机位  |  L：昼昏切换  |  F：移轴景深  |  H：隐藏界面"
-	status_label.add_theme_font_size_override("font_size", 12)
-	status_label.add_theme_color_override("font_color", Color(0.88, 0.90, 0.85))
+	status_label.text = "WASD 漫步  |  Shift 疾跑  |  E 饮茶  |  Q 拔/收剑  |  J/左键 剑招  |  右键 视角  |  1-4 机位  |  C 四季  |  T 天气  |  L 昼昏  |  F 景深  |  H 界面"
+	status_label.add_theme_font_size_override("font_size", 11)
+	status_label.add_theme_color_override("font_color", Color(0.89, 0.91, 0.86))
 	hint_panel.add_child(status_label)
 
 	set_active_preset(0)
+
+
+func set_interact_prompt(show_prompt: bool, text: String = "") -> void:
+	if prompt_panel == null or prompt_label == null:
+		return
+	if show_prompt and text != "":
+		prompt_label.text = text
+		prompt_panel.visible = true
+	else:
+		prompt_panel.visible = false
 
 
 func set_active_preset(idx: int) -> void:
@@ -103,6 +176,16 @@ func set_active_preset(idx: int) -> void:
 			b.add_theme_color_override("font_color", Color(0.98, 0.86, 0.48))
 		else:
 			b.add_theme_color_override("font_color", Color(0.86, 0.90, 0.88))
+
+
+func update_season_label(label_text: String) -> void:
+	if btn_season != null:
+		btn_season.text = label_text
+
+
+func update_weather_label(label_text: String) -> void:
+	if btn_weather != null:
+		btn_weather.text = label_text
 
 
 func update_lighting_label(is_dusk: bool) -> void:
@@ -125,6 +208,7 @@ func _make_btn(label_text: String) -> Button:
 	var b := Button.new()
 	b.text = label_text
 	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
 	b.add_theme_font_size_override("font_size", 12)
 	b.add_theme_color_override("font_color", Color(0.88, 0.90, 0.88))
 	b.add_theme_stylebox_override("normal", _make_ink_panel(Color(0.08, 0.12, 0.12, 0.74), Color(0.68, 0.56, 0.34, 0.65)))
@@ -139,8 +223,8 @@ func _make_ink_panel(bg: Color, border: Color) -> StyleBoxFlat:
 	sb.border_color = border
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(5)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 5
-	sb.content_margin_bottom = 5
+	sb.content_margin_left = 9
+	sb.content_margin_right = 9
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
 	return sb

@@ -64,7 +64,8 @@ static func make_foliage_mat(
 	sway_strength: float = 0.06,
 	sway_speed: float = 1.5,
 	phase: float = 0.0,
-	tint: Color = Color.WHITE
+	tint: Color = Color.WHITE,
+	foliage_mode: int = 0
 ) -> ShaderMaterial:
 	var shader := load("res://shaders/foliage_sway.gdshader") as Shader
 	var mat := ShaderMaterial.new()
@@ -75,4 +76,5 @@ static func make_foliage_mat(
 	mat.set_shader_parameter("sway_speed", sway_speed)
 	mat.set_shader_parameter("phase_offset", phase)
 	mat.set_shader_parameter("tint_color", Vector3(tint.r, tint.g, tint.b))
+	mat.set_shader_parameter("foliage_mode", foliage_mode)
 	return mat

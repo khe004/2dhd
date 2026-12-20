@@ -7,6 +7,7 @@ extends Node3D
 @onready var hud: CuihuHUD = $HUD
 
 var boat_node: Node3D
+var lantern_pivots: Array[Node3D] = []
 var lantern_lights: Array[OmniLight3D] = []
 var interior_light: OmniLight3D
 var lattice_mats: Array[StandardMaterial3D] = []
@@ -16,6 +17,8 @@ var god_rays_node: Node3D
 var water_mat: ShaderMaterial
 var water_mist_mats: Array[ShaderMaterial] = []
 var water_system: WaterSystem
+var atmosphere_system: AtmosphereSystem
+var sword_vfx: SwordVFX
 
 var elapsed: float = 0.0
 var is_dusk: bool = false
@@ -45,12 +48,17 @@ var capture_mode: String = "" # "main" | "walk" | "dusk" | "lantern" | "water_cl
 var capture_out_path: String = ""
 var capture_frames_waited: int = 0
 var verify_collision_mode: bool = false
+var verify_actions_mode: bool = false
+var verify_atmosphere_mode: bool = false
 
 
 func _ready() -> void:
+	GlbLoader.clear_caches()
+
 	# Build modular 3D architecture & environment from Blender GLBs
 	var arch_info := ArchitectureBuilder.build(self)
 	boat_node = arch_info["boat"]
+	lantern_pivots = arch_info["lantern_pivots"]
 	lantern_lights = arch_info["lantern_lights"]
 	interior_light = arch_info["interior_light"]
 	lattice_mats = arch_info["lattice_mats"]
@@ -72,6 +80,51 @@ func _ready() -> void:
 	# Build layered 3D StaticBody3D scene collisions (Layer 1 lower, Layer 2 teahouse, Shared steps)
 	CollisionBuilder.build(self)
 
+	# Initialize "翠湖一剑" 3D sword slash VFX (strictly Layer 1 for planar reflection)
+	sword_vfx = SwordVFX.new()
+	sword_vfx.name = "SwordVFX"
+	add_child(sword_vfx)
+	player.sword_vfx = sword_vfx
+
+	# Initialize unified v6 Wind x Four Seasons x Four Weathers Atmosphere Controller
+	atmosphere_system = AtmosphereSystem.new()
+	atmosphere_system.name = "AtmosphereSystem"
+	add_child(atmosphere_system)
+	atmosphere_system.setup({
+		"world_env": world_env,
+		"sun_light": sun_light,
+		"water_system": water_system,
+		"water_mat": water_mat,
+		"mist_mats": water_mist_mats,
+		"waterfall_mat": env_info["waterfall_mat"],
+		"waterfall_mist": env_info["waterfall_mist"],
+		"waterfall_mist_mat": env_info["waterfall_mist_mat"],
+		"god_rays_node": god_rays_node,
+		"god_ray_mat": env_info["god_ray_mat"],
+		"golden_motes": env_info["golden_motes"],
+		"golden_motes_mat": env_info["golden_motes_mat"],
+		"ink_mountain_mats": env_info["ink_mountain_mats"],
+		"ink_mountain_base_colors": env_info["ink_mountain_base_colors"],
+		"boat_node": boat_node,
+		"lantern_pivots": lantern_pivots,
+		"lantern_lights": lantern_lights,
+		"interior_light": interior_light,
+		"lattice_mats": lattice_mats,
+		"lantern_mats": lantern_mats,
+		"plaque_mats": plaque_mats,
+		"sword_vfx": sword_vfx,
+		"lotus_root": env_info["lotus_root"],
+		"lotus_pads_group": env_info["lotus_pads_group"],
+		"lotus_flowers_group": env_info["lotus_flowers_group"],
+		"lotus_buds_group": env_info["lotus_buds_group"],
+		"lotus_pad_mat": env_info["lotus_pad_mat"],
+		"lotus_flower_mat": env_info["lotus_flower_mat"],
+		"lotus_bud_mat": env_info["lotus_bud_mat"],
+		"fg_bush_mat": env_info["fg_bush_mat"],
+		"veg_materials": GlbLoader.get_vegetation_materials(),
+		"world_materials": GlbLoader.get_world_materials(),
+	})
+
 	# Spawn white-robed swordsman on island cobble plaza facing west dock entry
 	player.set_pose(Vector3(0.95, 0.72, 1.25), 2, 0)
 
@@ -82,16 +135,25 @@ func _ready() -> void:
 	_apply_camera_immediate()
 	_apply_lighting_preset(false)
 	_apply_dof(true)
+	_sync_atmosphere_hud()
 
 	# Wire HUD signals
 	hud.preset_selected.connect(_on_preset_selected)
 	hud.lighting_toggled.connect(_on_lighting_toggled)
 	hud.dof_toggled.connect(_on_dof_toggled)
+	hud.season_cycled.connect(_on_season_cycled)
+	hud.weather_cycled.connect(_on_weather_cycled)
+	atmosphere_system.state_changed.connect(_on_atmosphere_state_changed)
+	player.prompt_changed.connect(hud.set_interact_prompt)
 
-	# Parse CLI arguments (--verify-collision, --capture=..., --capture-nav-main=..., etc.)
+	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --capture=..., etc.)
 	_parse_cli_capture()
 	if verify_collision_mode:
 		call_deferred("_run_verify_collision")
+	elif verify_actions_mode:
+		call_deferred("_run_verify_actions")
+	elif verify_atmosphere_mode:
+		call_deferred("_run_verify_atmosphere")
 
 
 func _parse_cli_capture() -> void:
@@ -99,6 +161,40 @@ func _parse_cli_capture() -> void:
 	for a in args:
 		if a == "--verify-collision":
 			verify_collision_mode = true
+		elif a == "--verify-actions":
+			verify_actions_mode = true
+		elif a == "--verify-atmosphere":
+			verify_atmosphere_mode = true
+		elif a.begins_with("--capture-spring-breeze="):
+			capture_mode = "spring_breeze"
+			capture_out_path = a.substr("--capture-spring-breeze=".length())
+		elif a.begins_with("--capture-summer-rain-dusk="):
+			capture_mode = "summer_rain_dusk"
+			capture_out_path = a.substr("--capture-summer-rain-dusk=".length())
+		elif a.begins_with("--capture-autumn-maple="):
+			capture_mode = "autumn_maple"
+			capture_out_path = a.substr("--capture-autumn-maple=".length())
+		elif a.begins_with("--capture-winter-snow-dusk="):
+			capture_mode = "winter_snow_dusk"
+			capture_out_path = a.substr("--capture-winter-snow-dusk=".length())
+		elif a.begins_with("--capture-storm-wind="):
+			capture_mode = "storm_wind"
+			capture_out_path = a.substr("--capture-storm-wind=".length())
+		elif a.begins_with("--capture-action-run="):
+			capture_mode = "action_run"
+			capture_out_path = a.substr("--capture-action-run=".length())
+		elif a.begins_with("--capture-action-sit-rest="):
+			capture_mode = "action_sit_rest"
+			capture_out_path = a.substr("--capture-action-sit-rest=".length())
+		elif a.begins_with("--capture-action-sit="):
+			capture_mode = "action_sit"
+			capture_out_path = a.substr("--capture-action-sit=".length())
+		elif a.begins_with("--capture-action-slash-day="):
+			capture_mode = "action_slash_day"
+			capture_out_path = a.substr("--capture-action-slash-day=".length())
+		elif a.begins_with("--capture-action-slash-dusk="):
+			capture_mode = "action_slash_dusk"
+			capture_out_path = a.substr("--capture-action-slash-dusk=".length())
 		elif a.begins_with("--capture-nav-main="):
 			capture_mode = "nav_main"
 			capture_out_path = a.substr("--capture-nav-main=".length())
@@ -179,6 +275,87 @@ func _parse_cli_capture() -> void:
 		if attrs != null:
 			attrs.dof_blur_near_distance = 1.5
 			attrs.dof_blur_far_distance = 14.0
+	elif capture_mode == "action_run":
+		# Swordsman sprinting forward-leaning across the stone arch bridge apex (shows wide stride + subtle ground dust)
+		_on_preset_selected(1)
+		_apply_lighting_preset(false)
+		player.set_action_pose("run", Vector3(-4.85, 1.34, 1.60), 2, 0, PlayerController.State.RUN, true)
+		player.use_forced_input = true
+		player.forced_input = Vector2(1.0, 0.0)
+		player.forced_sprint = true
+		cam_cur_pos = Vector3(-2.85, 4.55, 7.85)
+		cam_cur_target = Vector3(-3.15, 1.85, 1.55)
+		cam_cur_fov = 26.5
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 2.0
+			attrs.dof_blur_far_distance = 18.0
+			attrs.dof_blur_amount = 0.08
+	elif capture_mode == "action_sit_rest":
+		# Serene seated resting pose Col 0 gazing out from the teahouse (zero steam)
+		_on_preset_selected(1)
+		_apply_lighting_preset(false)
+		player.set_action_pose("sit", Vector3(3.50, 1.55, -1.26), 0, 0, PlayerController.State.SIT, false)
+		player.set_physics_process(false)
+		cam_cur_pos = Vector3(4.68, 2.38, 3.65)
+		cam_cur_target = Vector3(3.96, 1.98, -1.35)
+		cam_cur_fov = 25.0
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 1.5
+			attrs.dof_blur_far_distance = 14.0
+			attrs.dof_blur_amount = 0.07
+	elif capture_mode == "action_sit":
+		# Sipping pose Col 2 with gentle rising celadon teacup steam wisps
+		_on_preset_selected(1)
+		_apply_lighting_preset(false)
+		player.set_action_pose("sit", Vector3(3.50, 1.55, -1.26), 0, 2, PlayerController.State.SIT, false)
+		player.set_physics_process(false)
+		cam_cur_pos = Vector3(4.68, 2.38, 3.65)
+		cam_cur_target = Vector3(3.96, 1.98, -1.35)
+		cam_cur_fov = 25.0
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 1.5
+			attrs.dof_blur_far_distance = 14.0
+			attrs.dof_blur_amount = 0.07
+	elif capture_mode == "action_slash_day":
+		# Daytime wooden pier "翠湖一剑" slashed outward right over open emerald water for clear crescent + lake reflection!
+		_on_preset_selected(3)
+		_apply_lighting_preset(false)
+		var slash_pos := Vector3(5.32, 0.72, 4.62)
+		player.set_action_pose("combat", slash_pos, 2, 2, PlayerController.State.SKILL_SLASH, true)
+		player.set_physics_process(false)
+		sword_vfx.freeze_at_peak(slash_pos, 2, 0.28, 0)
+		cam_cur_pos = Vector3(4.25, 2.25, 11.45)
+		cam_cur_target = Vector3(6.25, 0.65, 4.45)
+		cam_cur_fov = 29.0
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 2.0
+			attrs.dof_blur_far_distance = 20.0
+			attrs.dof_blur_amount = 0.06
+	elif capture_mode == "action_slash_dusk":
+		# Dusk wooden pier beside warm PierLantern: connected cyan slash + normal-map rim-light + shimmering lake reflection!
+		_on_preset_selected(3)
+		_apply_lighting_preset(true)
+		var slash_pos := Vector3(5.32, 0.72, 4.62)
+		player.set_action_pose("combat", slash_pos, 2, 2, PlayerController.State.SKILL_SLASH, true)
+		player.set_physics_process(false)
+		sword_vfx.freeze_at_peak(slash_pos, 2, 0.28, 0)
+		cam_cur_pos = Vector3(4.25, 2.20, 11.10)
+		cam_cur_target = Vector3(6.25, 0.62, 4.45)
+		cam_cur_fov = 28.5
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 2.0
+			attrs.dof_blur_far_distance = 18.0
+			attrs.dof_blur_amount = 0.06
 	elif capture_mode == "nav_collision":
 		_on_preset_selected(1)
 		player.set_pose(Vector3(5.88, 0.75, 0.93), 3, 0)
@@ -190,24 +367,47 @@ func _parse_cli_capture() -> void:
 		if attrs != null:
 			attrs.dof_blur_near_distance = 1.5
 			attrs.dof_blur_far_distance = 14.0
+	elif capture_mode == "spring_breeze":
+		_on_preset_selected(0)
+		player.set_pose(Vector3(1.12, 0.72, 1.32), 2, 0)
+		atmosphere_system.set_deterministic_state(AtmosphereSystem.Season.SPRING, AtmosphereSystem.Weather.CLEAR, false, 1.65, 0.0)
+		is_dusk = false
+		_sync_atmosphere_hud()
+		_apply_camera_immediate()
+	elif capture_mode == "summer_rain_dusk":
+		_on_preset_selected(0)
+		player.set_pose(Vector3(1.12, 0.72, 1.32), 2, 0)
+		atmosphere_system.set_deterministic_state(AtmosphereSystem.Season.SUMMER, AtmosphereSystem.Weather.PRECIP, true, 1.40, 0.0)
+		is_dusk = true
+		_sync_atmosphere_hud()
+		_apply_camera_immediate()
+	elif capture_mode == "autumn_maple":
+		_on_preset_selected(0)
+		player.set_pose(Vector3(1.12, 0.72, 1.32), 2, 0)
+		atmosphere_system.set_deterministic_state(AtmosphereSystem.Season.AUTUMN, AtmosphereSystem.Weather.CLEAR, false, 1.50, 0.0)
+		is_dusk = false
+		_sync_atmosphere_hud()
+		_apply_camera_immediate()
+	elif capture_mode == "winter_snow_dusk":
+		# Swordsman standing serenely inside the warm dry teahouse doorway watching snow fall outside!
+		_on_preset_selected(0)
+		player.set_pose(Vector3(4.18, 1.40, -0.42), 0, 0)
+		hud.set_interact_prompt(false)
+		atmosphere_system.set_deterministic_state(AtmosphereSystem.Season.WINTER, AtmosphereSystem.Weather.PRECIP, true, 1.30, 0.0)
+		is_dusk = true
+		_sync_atmosphere_hud()
+		_apply_camera_immediate()
+	elif capture_mode == "storm_wind":
+		_on_preset_selected(0)
+		player.set_pose(Vector3(1.12, 0.72, 1.32), 2, 0)
+		atmosphere_system.set_deterministic_state(AtmosphereSystem.Season.SUMMER, AtmosphereSystem.Weather.STORM, false, 0.85, 0.10)
+		is_dusk = false
+		_sync_atmosphere_hud()
+		_apply_camera_immediate()
 
 
 func _process(delta: float) -> void:
 	elapsed += delta
-
-	# Gentle rocking of moored wooden boat
-	if boat_node != null:
-		boat_node.position.y = 0.05 + sin(elapsed * 1.45) * 0.018
-		boat_node.rotation_degrees.z = sin(elapsed * 1.2) * 1.6
-		boat_node.rotation_degrees.x = cos(elapsed * 0.95) * 1.1
-		if water_system != null:
-			water_system.update_boat_pose(boat_node)
-
-	# Warm subtle breathing flicker on lanterns
-	var base_e := 4.4 if is_dusk else 2.4
-	for i in range(lantern_lights.size()):
-		var l := lantern_lights[i]
-		l.light_energy = base_e + sin(elapsed * 3.8 + float(i) * 1.9) * 0.14
 
 	# Smooth camera transition
 	var p: Dictionary = presets[active_preset]
@@ -224,7 +424,12 @@ func _process(delta: float) -> void:
 	# Handle automated CLI screenshot capture after rendering settles
 	if capture_mode != "":
 		capture_frames_waited += 1
-		if capture_frames_waited == 16:
+		var target_frame := 16
+		if capture_mode == "action_sit":
+			target_frame = 52
+		elif capture_mode in ["spring_breeze", "summer_rain_dusk", "autumn_maple", "winter_snow_dusk", "storm_wind"]:
+			target_frame = 28
+		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
 			get_tree().quit(0)
 
@@ -254,6 +459,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_on_preset_selected(3)
 			KEY_L:
 				_on_lighting_toggled()
+			KEY_C:
+				_on_season_cycled()
+			KEY_T:
+				_on_weather_cycled()
 			KEY_F:
 				_on_dof_toggled()
 			KEY_H:
@@ -274,6 +483,29 @@ func _on_preset_selected(idx: int) -> void:
 
 func _on_lighting_toggled() -> void:
 	_apply_lighting_preset(not is_dusk)
+
+
+func _on_season_cycled() -> void:
+	if atmosphere_system != null:
+		atmosphere_system.cycle_season()
+
+
+func _on_weather_cycled() -> void:
+	if atmosphere_system != null:
+		atmosphere_system.cycle_weather()
+
+
+func _on_atmosphere_state_changed(_season: int, _weather: int, dusk_state: bool) -> void:
+	is_dusk = dusk_state
+	_sync_atmosphere_hud()
+
+
+func _sync_atmosphere_hud() -> void:
+	if hud == null or atmosphere_system == null:
+		return
+	hud.update_lighting_label(is_dusk)
+	hud.update_season_label(atmosphere_system.get_season_button_text())
+	hud.update_weather_label(atmosphere_system.get_weather_button_text())
 
 
 func _on_dof_toggled() -> void:
@@ -307,62 +539,9 @@ func _apply_dof(enabled: bool) -> void:
 
 func _apply_lighting_preset(dusk: bool) -> void:
 	is_dusk = dusk
-	hud.update_lighting_label(dusk)
-	var env := world_env.environment
-	var sky_mat: ProceduralSkyMaterial = null
-	if env != null and env.sky != null:
-		sky_mat = env.sky.sky_material as ProceduralSkyMaterial
-
-	if dusk:
-		sun_light.light_color = Color(0.56, 0.62, 0.88)
-		sun_light.light_energy = 0.38
-		if sky_mat != null:
-			sky_mat.sky_top_color = Color(0.08, 0.12, 0.22)
-			sky_mat.sky_horizon_color = Color(0.24, 0.26, 0.36)
-			sky_mat.ground_horizon_color = Color(0.12, 0.15, 0.22)
-		if env != null:
-			env.ambient_light_color = Color(0.16, 0.22, 0.36)
-			env.ambient_light_energy = 0.28
-			env.fog_light_color = Color(0.18, 0.22, 0.32)
-			env.fog_density = 0.014
-			env.glow_intensity = 0.92
-		if god_rays_node != null:
-			god_rays_node.visible = false
-		if water_system != null:
-			water_system.set_dusk_mode(true, sun_light)
-		if interior_light != null:
-			interior_light.light_energy = 5.2
-		for m in lattice_mats:
-			m.emission_energy_multiplier = 3.4
-		for m in lantern_mats:
-			m.emission_energy_multiplier = 4.6
-		for m in plaque_mats:
-			m.emission_energy_multiplier = 1.05
-	else:
-		sun_light.light_color = Color(1.0, 0.90, 0.72)
-		sun_light.light_energy = 1.65
-		if sky_mat != null:
-			sky_mat.sky_top_color = Color(0.42, 0.54, 0.53)
-			sky_mat.sky_horizon_color = Color(0.72, 0.80, 0.76)
-			sky_mat.ground_horizon_color = Color(0.58, 0.68, 0.64)
-		if env != null:
-			env.ambient_light_color = Color(0.42, 0.54, 0.50)
-			env.ambient_light_energy = 0.45
-			env.fog_light_color = Color(0.60, 0.70, 0.66)
-			env.fog_density = 0.010
-			env.glow_intensity = 0.52
-		if god_rays_node != null:
-			god_rays_node.visible = true
-		if water_system != null:
-			water_system.set_dusk_mode(false, sun_light)
-		if interior_light != null:
-			interior_light.light_energy = 2.2
-		for m in lattice_mats:
-			m.emission_energy_multiplier = 1.45
-		for m in lantern_mats:
-			m.emission_energy_multiplier = 2.2
-		for m in plaque_mats:
-			m.emission_energy_multiplier = 0.50
+	if atmosphere_system != null:
+		atmosphere_system.set_dusk(dusk, capture_mode != "" or verify_atmosphere_mode)
+	_sync_atmosphere_hud()
 
 
 func _walk_to_target(target_xz: Vector2, max_frames: int = 240, tol: float = 0.14) -> bool:
@@ -538,5 +717,348 @@ func _run_verify_collision() -> void:
 		for f in failures:
 			push_error("[VERIFY_FAIL] " + f)
 		print("[VERIFY_FAIL] %d failures, %d passed" % [failures.size(), checks_passed])
+		await get_tree().process_frame
+		get_tree().quit(1)
+
+
+func _run_verify_actions() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	var failures: Array[String] = []
+	var stats := {"passed": 0}
+
+	var check := func(cond: bool, label: String, detail: String = "") -> void:
+		if cond:
+			stats["passed"] = int(stats["passed"]) + 1
+			print("[ACT_OK] %s %s" % [label, detail])
+		else:
+			var msg := "%s FAILED %s" % [label, detail]
+			print("[ACT_FAIL] " + msg)
+			failures.append(msg)
+
+	# 1. Verify Sprint (Shift) speed, state, sheet, dust particles & quad size
+	player.set_pose(Vector3(1.55, 0.75, 1.25), 2, 0)
+	await get_tree().physics_frame
+	var start_x_walk := player.position.x
+	player.use_forced_input = true
+	player.forced_input = Vector2(1.0, 0.0)
+	player.forced_sprint = false
+	for _i in range(18):
+		await get_tree().physics_frame
+	var walk_dx := player.position.x - start_x_walk
+	check.call(player.get_state_name() == "WALK" and player.active_sheet == "walk", "walk_state", "state=%s sheet=%s dx=%.3f" % [player.get_state_name(), player.active_sheet, walk_dx])
+
+	player.set_pose(Vector3(1.55, 0.75, 1.25), 2, 0)
+	await get_tree().physics_frame
+	var start_x_run := player.position.x
+	player.use_forced_input = true
+	player.forced_input = Vector2(1.0, 0.0)
+	player.forced_sprint = true
+	for _i in range(18):
+		await get_tree().physics_frame
+	var run_dx := player.position.x - start_x_run
+	check.call(
+		player.get_state_name() == "RUN" and player.active_sheet == "run" and run_dx > walk_dx * 1.45,
+		"sprint_speed_and_state",
+		"state=%s sheet=%s run_dx=%.3f walk_dx=%.3f" % [player.get_state_name(), player.active_sheet, run_dx, walk_dx]
+	)
+	var base_mesh_y := player.sprite_mesh.position.y
+	check.call(player.dust_particles != null and player.dust_particles.emitting, "sprint_dust_emitting")
+	check.call(player.dust_particles != null and absf(player.dust_particles.position.y - 0.05) < 0.005, "sprint_dust_ground_low", "y=%.3f" % player.dust_particles.position.y)
+	check.call(player.get_quad_size().is_equal_approx(Vector2(1.40, 1.68)), "run_quad_80x96", str(player.get_quad_size()))
+	check.call(absf(player.sprite_mesh.position.y - base_mesh_y) < 0.0005, "run_feet_lock_zero_jump", "y=%.4f base=%.4f" % [player.sprite_mesh.position.y, base_mesh_y])
+
+	player.use_forced_input = false
+	player.forced_sprint = false
+	player.forced_input = Vector2.ZERO
+	await get_tree().physics_frame
+	check.call(player.get_state_name() == "IDLE", "idle_after_stop", player.get_state_name())
+
+	# 2. Verify Q Draw / Sheath & dynamic 128x96 QuadMesh + feet lock Y offset
+	var draw_ok := player.action_toggle_sword()
+	check.call(draw_ok and player.get_state_name() == "DRAWING", "toggle_sword_draw", player.get_state_name())
+	check.call(player.get_quad_size().is_equal_approx(Vector2(2.24, 1.68)), "combat_quad_128x96", str(player.get_quad_size()))
+	check.call(absf(player.sprite_mesh.position.y - base_mesh_y) < 0.0005, "feet_lock_zero_jump", "y=%.4f base=%.4f" % [player.sprite_mesh.position.y, base_mesh_y])
+	for _i in range(14):
+		await get_tree().physics_frame
+	check.call(player.get_state_name() == "SWORD_IDLE" and player.anim_frame == 1, "sword_idle_entered", "state=%s frame=%d" % [player.get_state_name(), player.anim_frame])
+
+	var sheath_ok := player.action_toggle_sword()
+	check.call(sheath_ok and player.get_state_name() == "SHEATHING", "toggle_sword_sheath", player.get_state_name())
+	for _i in range(14):
+		await get_tree().physics_frame
+	check.call(player.get_state_name() == "IDLE" and player.get_quad_size().is_equal_approx(Vector2(1.12, 1.68)), "back_to_idle_64x96", "state=%s quad=%s" % [player.get_state_name(), str(player.get_quad_size())])
+
+	# 3. Verify J Slash Skill, 128x96 swap, VFX burst, Layer 1 reflection compliance & combo chain
+	player.set_pose(Vector3(5.32, 0.72, 4.35), 0, 0)
+	await get_tree().physics_frame
+	var before_vfx := sword_vfx.get_total_triggered()
+	var s1 := player.action_slash()
+	check.call(s1 and player.get_state_name() == "SKILL_SLASH", "slash_started", player.get_state_name())
+	check.call(player.get_quad_size().is_equal_approx(Vector2(2.24, 1.68)), "slash_quad_128x96", str(player.get_quad_size()))
+
+	var combo_sent := false
+	for _i in range(42):
+		await get_tree().physics_frame
+		if player.slash_stage == 2 and not combo_sent:
+			combo_sent = player.action_slash()
+
+	var after_vfx := sword_vfx.get_total_triggered()
+	check.call(after_vfx >= before_vfx + 2, "slash_combo_vfx_triggered", "before=%d after=%d" % [before_vfx, after_vfx])
+	check.call(sword_vfx.get_primary_arc_layers() == WaterSystem.LAYER_ABOVE_WATER, "slash_vfx_layer1_reflection", "layers=%d" % sword_vfx.get_primary_arc_layers())
+	for _i in range(30):
+		await get_tree().physics_frame
+	check.call(player.get_state_name() == "SWORD_IDLE", "slash_ends_in_sword_idle", player.get_state_name())
+
+	# 4. Verify Tea Stool Sitting (Left, Right) & Pier Edge + safe stand-up without clipping/stuck
+	player.set_pose(Vector3(2.96, 1.40, -1.35), 2, 0)
+	await get_tree().physics_frame
+	check.call(hud.prompt_panel != null and hud.prompt_panel.visible, "prompt_shown_near_left_stool", hud.prompt_label.text)
+	check.call(player.action_interact() and player.get_state_name() == "SIT", "sit_left_stool_enter", player.get_state_name())
+	check.call(player.active_sheet == "sit" and player.facing_row == 0 and absf(player.position.y - 1.55) < 0.01, "sit_left_pose_height", "row=%d y=%.3f" % [player.facing_row, player.position.y])
+	check.call(player.get_quad_size().is_equal_approx(Vector2(1.12, 1.68)), "sit_quad_64x96", str(player.get_quad_size()))
+	check.call(player.collision_mask == 0, "sit_bypasses_stool_collision", "mask=%d" % player.collision_mask)
+
+	# 4b. Verify slow leisurely tea-drinking state machine (no rapid chugging!) & Space manual sip
+	check.call(player.anim_frame == 0 and player.get_tea_phase_name() == "REST", "tea_starts_resting_col0", "frame=%d phase=%s" % [player.anim_frame, player.get_tea_phase_name()])
+	check.call(player.tea_steam_particles != null and not player.tea_steam_particles.emitting, "tea_no_steam_while_resting")
+	check.call(player.tea_steam_particles != null and player.tea_steam_particles.layers == WaterSystem.LAYER_ABOVE_WATER, "tea_steam_layer1_reflection")
+	# Simulate 0.8s (48 physics frames at 60Hz): must STILL be resting calmly at Col 0 (old 4fps would already be on cup 1!)
+	for _i in range(48):
+		await get_tree().physics_frame
+	check.call(player.anim_frame == 0 and player.get_tea_phase_name() == "REST", "tea_holds_rest_no_chugging", "after 0.8s: frame=%d phase=%s" % [player.anim_frame, player.get_tea_phase_name()])
+	# Test Space manual early sip trigger
+	var sip_ok := player.action_sip_tea()
+	check.call(sip_ok and player.get_tea_phase_name() == "LIFT" and player.anim_frame == 1, "tea_space_triggers_lift", "phase=%s frame=%d" % [player.get_tea_phase_name(), player.anim_frame])
+	check.call(player.tea_steam_particles.emitting, "tea_steam_on_during_lift")
+	# Advance through LIFT (0.55s) into SIP (Col 2, 0.95s)
+	for _i in range(40):
+		await get_tree().physics_frame
+	check.call(player.get_tea_phase_name() == "SIP" and player.anim_frame == 2 and player.tea_steam_particles.emitting, "tea_reaches_sip_col2_with_steam", "phase=%s frame=%d steam=%s" % [player.get_tea_phase_name(), player.anim_frame, str(player.tea_steam_particles.emitting)])
+	# Advance through SIP into LOWER (Col 3, 0.60s)
+	for _i in range(56):
+		await get_tree().physics_frame
+	check.call(player.get_tea_phase_name() == "LOWER" and player.anim_frame == 3 and not player.tea_steam_particles.emitting, "tea_reaches_lower_col3_no_steam", "phase=%s frame=%d steam=%s" % [player.get_tea_phase_name(), player.anim_frame, str(player.tea_steam_particles.emitting)])
+	# Advance back to REST and verify full subsequent cycle >= 5.0s
+	for _i in range(45):
+		await get_tree().physics_frame
+	var full_cycle := player.tea_rest_target + PlayerController.TEA_LIFT_DUR + PlayerController.TEA_SIP_DUR + PlayerController.TEA_LOWER_DUR
+	check.call(player.get_tea_phase_name() == "REST" and player.anim_frame == 0 and full_cycle >= 5.0, "tea_cycle_ge_5s", "phase=%s next_rest=%.2fs full_cycle=%.2fs" % [player.get_tea_phase_name(), player.tea_rest_target, full_cycle])
+
+	check.call(player.action_interact() and player.get_state_name() == "IDLE", "stand_up_with_E", player.get_state_name())
+	check.call(not player.tea_steam_particles.emitting, "tea_steam_off_after_stand_up")
+	check.call(player.collision_mask == CollisionBuilder.LAYER_UPPER and absf(player.position.y - 1.40) < 0.01, "stand_up_restores_layer_y", "mask=%d y=%.3f" % [player.collision_mask, player.position.y])
+
+	# Verify right stool Row 1 + stand up via WASD movement without getting stuck
+	player.set_pose(Vector3(5.46, 1.40, -1.35), 1, 0)
+	await get_tree().physics_frame
+	check.call(player.action_interact() and player.facing_row == 1 and absf(player.position.y - 1.55) < 0.01, "sit_right_stool_row1", "row=%d y=%.3f" % [player.facing_row, player.position.y])
+	player.use_forced_input = true
+	player.forced_input = Vector2(1.0, 0.0)
+	for _i in range(10):
+		await get_tree().physics_frame
+	player.forced_input = Vector2.ZERO
+	player.use_forced_input = false
+	check.call(player.get_state_name() == "WALK" and player.position.x > 5.46, "stand_up_with_wasd_not_stuck", "state=%s x=%.3f" % [player.get_state_name(), player.position.x])
+
+	# Verify pier front edge Row 2
+	player.set_pose(Vector3(5.32, 0.72, 4.46), 0, 0)
+	await get_tree().physics_frame
+	check.call(player.action_interact() and player.facing_row == 2 and absf(player.position.y - 0.72) < 0.01, "sit_pier_edge_row2", "row=%d y=%.3f" % [player.facing_row, player.position.y])
+	check.call(player.action_interact() and player.get_state_name() == "IDLE" and player.collision_mask == CollisionBuilder.LAYER_LOWER, "stand_up_pier_restores_lower", "mask=%d" % player.collision_mask)
+
+	if failures.is_empty():
+		print("[ACTIONS_VERIFY_PASS] All %d action FSM checks passed!" % int(stats["passed"]))
+		await get_tree().process_frame
+		get_tree().quit(0)
+	else:
+		for f in failures:
+			push_error("[ACTIONS_VERIFY_FAIL] " + f)
+		print("[ACTIONS_VERIFY_FAIL] %d failures, %d passed" % [failures.size(), int(stats["passed"])])
+		await get_tree().process_frame
+		get_tree().quit(1)
+
+
+func _collect_meshes(node: Node, out: Array[MeshInstance3D]) -> void:
+	if node == null:
+		return
+	if node is MeshInstance3D:
+		out.append(node as MeshInstance3D)
+	for c in node.get_children():
+		_collect_meshes(c, out)
+
+
+func _run_verify_atmosphere() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	var failures: Array[String] = []
+	var stats := {"passed": 0}
+	var check := func(cond: bool, label: String, detail: String = "") -> void:
+		if cond:
+			stats["passed"] = int(stats["passed"]) + 1
+			print("[ATMO_OK] %s %s" % [label, detail])
+		else:
+			var msg := "%s FAILED %s" % [label, detail]
+			print("[ATMO_FAIL] " + msg)
+			failures.append(msg)
+
+	# 1. Default state & live wind > 0
+	check.call(atmosphere_system != null, "atmosphere_system_exists")
+	check.call(atmosphere_system.get_season_name() == "SUMMER" and atmosphere_system.get_weather_name() == "CLEAR", "default_summer_clear", "%s/%s" % [atmosphere_system.get_season_name(), atmosphere_system.get_weather_name()])
+	check.call(atmosphere_system.cur_effective_wind >= 0.70, "default_wind_active", "wind=%.3f" % atmosphere_system.cur_effective_wind)
+
+	# 2. Consecutive frames motion: wind_phase, lanterns pendulum, wooden boat rocking
+	var wp0 := atmosphere_system.wind_phase
+	var waterp0 := atmosphere_system.water_phase
+	var boat_rot0 := boat_node.rotation_degrees if boat_node != null else Vector3.ZERO
+	var lantern_rot0: Array[Vector3] = []
+	for pv in lantern_pivots:
+		lantern_rot0.append(pv.rotation_degrees)
+	check.call(lantern_pivots.size() == 4, "four_eaves_lantern_pivots", "count=%d" % lantern_pivots.size())
+
+	for _i in range(20):
+		await get_tree().process_frame
+
+	var wp1 := atmosphere_system.wind_phase
+	var waterp1 := atmosphere_system.water_phase
+	var boat_rot1 := boat_node.rotation_degrees if boat_node != null else Vector3.ZERO
+	var max_lantern_delta := 0.0
+	for i in range(lantern_pivots.size()):
+		max_lantern_delta = maxf(max_lantern_delta, lantern_pivots[i].rotation_degrees.distance_to(lantern_rot0[i]))
+
+	check.call(wp1 > wp0 + 0.05, "wind_phase_advancing", "%.3f -> %.3f" % [wp0, wp1])
+	check.call(waterp1 > waterp0 + 0.02, "water_phase_advancing", "%.3f -> %.3f" % [waterp0, waterp1])
+	check.call(max_lantern_delta > 0.05, "lanterns_pendulum_moving", "max_delta_deg=%.3f" % max_lantern_delta)
+	check.call(boat_rot1.distance_to(boat_rot0) > 0.02, "boat_rocking_dynamic", "delta_deg=%.3f" % boat_rot1.distance_to(boat_rot0))
+
+	# 3. Verify 100% of Bamboo, Willows, Shrubs upgraded to nature_wind_season.gdshader (zero static StandardMaterial3D)
+	var veg_meshes: Array[MeshInstance3D] = []
+	_collect_meshes(get_node_or_null("Environment/BambooForest"), veg_meshes)
+	_collect_meshes(get_node_or_null("Environment/WeepingWillows"), veg_meshes)
+	var banks := get_node_or_null("Environment/TerrainBanks")
+	if banks != null:
+		for c in banks.get_children():
+			if c.name.begins_with("Shrub_"):
+				_collect_meshes(c, veg_meshes)
+
+	var veg_total_surfs := 0
+	var veg_upgraded_surfs := 0
+	var veg_leaf_shadow_ok := true
+	var seen_veg_types := {}
+	for mi in veg_meshes:
+		if mi.mesh == null:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			veg_total_surfs += 1
+			var m := mi.get_active_material(s)
+			if m is ShaderMaterial and m.shader != null and m.shader.resource_path.ends_with("nature_wind_season.gdshader"):
+				veg_upgraded_surfs += 1
+				var vt := int(m.get_shader_parameter("veg_type"))
+				seen_veg_types[vt] = true
+				if vt in [1, 3, 4]:
+					var sc_thr := float(m.get_shader_parameter("alpha_scissor_threshold"))
+					if absf(sc_thr - 0.45) > 0.01 or mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED:
+						veg_leaf_shadow_ok = false
+
+	check.call(veg_total_surfs > 40 and veg_upgraded_surfs == veg_total_surfs, "all_vegetation_wind_shader", "%d/%d surfaces" % [veg_upgraded_surfs, veg_total_surfs])
+	check.call(seen_veg_types.size() == 5, "all_5_veg_types_registered", "types=%s" % str(seen_veg_types.keys()))
+	check.call(veg_leaf_shadow_ok, "leaf_alpha_scissor_and_double_sided_shadow")
+
+	# 4. World season PBR shader + emissive preservation + shelter box check
+	var world_mats := atmosphere_system.world_materials
+	check.call(world_mats.size() >= 10, "world_pbr_materials_upgraded", "count=%d" % world_mats.size())
+	var shelter_ok := world_mats.size() > 0
+	for wm in world_mats:
+		if wm.shader == null or not wm.shader.resource_path.ends_with("world_season_pbr.gdshader"):
+			shelter_ok = false
+		var smin: Vector3 = wm.get_shader_parameter("shelter_min")
+		var smax: Vector3 = wm.get_shader_parameter("shelter_max")
+		if absf(smin.x - 1.85) > 0.01 or absf(smax.x - 6.55) > 0.01 or absf(smin.z - (-3.35)) > 0.01 or absf(smax.z - 0.25) > 0.01 or absf(smax.y - 3.40) > 0.01:
+			shelter_ok = false
+	check.call(shelter_ok, "world_shader_and_teahouse_shelter_bounds")
+	check.call(lattice_mats.size() > 0 and lantern_mats.size() > 0 and plaque_mats.size() > 0, "emissive_mats_preserved", "lat=%d lan=%d plq=%d" % [lattice_mats.size(), lantern_mats.size(), plaque_mats.size()])
+
+	# 5. All seasonal & weather particles strictly Layer 2 (main camera only -> clean Layer 1 planar reflections)
+	var all_layer2 := true
+	for p in [atmosphere_system.rain_particles, atmosphere_system.snow_particles, atmosphere_system.spring_petals, atmosphere_system.spring_catkins, atmosphere_system.autumn_maple_leaves, atmosphere_system.golden_motes]:
+		if p == null or p.layers != WaterSystem.LAYER_MAIN_ONLY:
+			all_layer2 = false
+	check.call(all_layer2, "all_weather_season_particles_layer2")
+
+	# 6. Four-Season cycle: SUMMER -> AUTUMN -> WINTER -> SPRING -> SUMMER
+	check.call(atmosphere_system.lotus_root.visible and atmosphere_system.lotus_flowers_group.visible, "summer_lotus_blooming")
+	check.call(float(world_mats[0].get_shader_parameter("snow_amount")) < 0.01, "summer_no_snow")
+
+	atmosphere_system.set_season(AtmosphereSystem.Season.AUTUMN, true)
+	check.call(atmosphere_system.get_season_name() == "AUTUMN" and hud.btn_season.text == "C 秋·金枫", "autumn_state_and_hud", hud.btn_season.text)
+	check.call(atmosphere_system.lotus_root.visible and atmosphere_system.lotus_pads_group.visible and not atmosphere_system.lotus_flowers_group.visible, "autumn_remnant_lotus_only")
+	check.call(atmosphere_system.autumn_maple_leaves.emitting, "autumn_maple_particles_on")
+
+	atmosphere_system.set_season(AtmosphereSystem.Season.WINTER, true)
+	var w_snow := float(world_mats[0].get_shader_parameter("snow_amount"))
+	var v_snow := float(atmosphere_system.veg_materials[0].get_shader_parameter("snow_amount"))
+	check.call(atmosphere_system.get_season_name() == "WINTER" and hud.btn_season.text == "C 冬·踏雪", "winter_state_and_hud", hud.btn_season.text)
+	check.call(not atmosphere_system.lotus_root.visible, "winter_lotus_dormant_hidden")
+	check.call(w_snow >= 0.70 and v_snow >= 0.70, "winter_snow_uniforms_active", "world=%.2f veg=%.2f" % [w_snow, v_snow])
+	check.call(atmosphere_system.snow_particles.emitting and not atmosphere_system.rain_particles.emitting, "winter_snow_particles_on")
+
+	atmosphere_system.set_season(AtmosphereSystem.Season.SPRING, true)
+	check.call(atmosphere_system.get_season_name() == "SPRING" and hud.btn_season.text == "C 春·烟柳", "spring_state_and_hud", hud.btn_season.text)
+	check.call(atmosphere_system.lotus_root.visible and not atmosphere_system.lotus_flowers_group.visible and atmosphere_system.lotus_buds_group.visible, "spring_lotus_pads_and_buds")
+	check.call(atmosphere_system.spring_petals.emitting and atmosphere_system.spring_catkins.emitting, "spring_petals_and_catkins_on")
+
+	atmosphere_system.set_season(AtmosphereSystem.Season.SUMMER, true)
+
+	# 7. Four-Weather cycle orthogonal to seasons & dusk
+	var clear_fog := world_env.environment.fog_density
+	var clear_wind := atmosphere_system.cur_effective_wind
+
+	atmosphere_system.set_weather(AtmosphereSystem.Weather.MISTY, true)
+	var misty_fog := world_env.environment.fog_density
+	var misty_wind := atmosphere_system.cur_effective_wind
+	check.call(misty_fog > clear_fog + 0.012 and misty_wind < clear_wind, "misty_thick_fog_and_calm_wind", "fog %.4f->%.4f wind %.2f->%.2f" % [clear_fog, misty_fog, clear_wind, misty_wind])
+
+	atmosphere_system.set_weather(AtmosphereSystem.Weather.PRECIP, true)
+	var rain_u := float(water_mat.get_shader_parameter("rain_intensity"))
+	var wet_u := float(world_mats[0].get_shader_parameter("wetness"))
+	var day_rain_lantern := lantern_lights[0].light_energy if lantern_lights.size() > 0 else 0.0
+	check.call(rain_u >= 0.65 and wet_u >= 0.70, "summer_precip_rain_ripples_and_wetness", "rain=%.2f wet=%.2f" % [rain_u, wet_u])
+	check.call(atmosphere_system.rain_particles.emitting and not atmosphere_system.snow_particles.emitting, "summer_precip_rain_particles_on")
+	check.call(day_rain_lantern >= 3.2, "summer_precip_early_warm_lanterns", "energy=%.2f" % day_rain_lantern)
+
+	# Orthogonal Winter + PRECIP -> auto switches from rain to heavy snow!
+	atmosphere_system.set_season(AtmosphereSystem.Season.WINTER, true)
+	var win_precip_rain := float(water_mat.get_shader_parameter("rain_intensity"))
+	var win_precip_snow := float(world_mats[0].get_shader_parameter("snow_amount"))
+	check.call(win_precip_rain < 0.01 and win_precip_snow >= 0.88 and atmosphere_system.snow_particles.emitting and not atmosphere_system.rain_particles.emitting and hud.btn_weather.text == "T 漫天·飞雪", "winter_precip_auto_snow", "rain=%.2f snow=%.2f btn=%s" % [win_precip_rain, win_precip_snow, hud.btn_weather.text])
+
+	# Orthogonal Summer + STORM
+	atmosphere_system.set_season(AtmosphereSystem.Season.SUMMER, true)
+	atmosphere_system.set_weather(AtmosphereSystem.Weather.STORM, true)
+	var storm_wind := atmosphere_system.cur_effective_wind
+	var storm_rain := float(water_mat.get_shader_parameter("rain_intensity"))
+	var storm_wet := float(world_mats[0].get_shader_parameter("wetness"))
+	check.call(storm_wind >= 2.10 and storm_rain >= 0.95 and storm_wet >= 0.95, "summer_storm_gale_rain_wet", "wind=%.2f rain=%.2f wet=%.2f" % [storm_wind, storm_rain, storm_wet])
+
+	# Orthogonal Winter + STORM -> blizzard
+	atmosphere_system.set_season(AtmosphereSystem.Season.WINTER, true)
+	var bliz_rain := float(water_mat.get_shader_parameter("rain_intensity"))
+	var bliz_snow := float(world_mats[0].get_shader_parameter("snow_amount"))
+	check.call(bliz_rain < 0.01 and bliz_snow >= 0.98 and hud.btn_weather.text == "T 鹅毛·暴雪", "winter_storm_blizzard", "rain=%.2f snow=%.2f btn=%s" % [bliz_rain, bliz_snow, hud.btn_weather.text])
+
+	# 8. HUD C & T button MOUSE_FILTER_STOP & bottom hint text
+	check.call(hud.btn_season != null and hud.btn_season.mouse_filter == Control.MOUSE_FILTER_STOP and hud.btn_weather != null and hud.btn_weather.mouse_filter == Control.MOUSE_FILTER_STOP, "hud_ct_buttons_mouse_filter_stop")
+	check.call(hud.status_label.text.contains("C 四季") and hud.status_label.text.contains("T 天气"), "hud_bottom_hint_includes_ct")
+
+	if failures.is_empty():
+		print("[ATMO_VERIFY_PASS] All %d atmosphere checks passed!" % int(stats["passed"]))
+		await get_tree().process_frame
+		get_tree().quit(0)
+	else:
+		for f in failures:
+			push_error("[ATMO_VERIFY_FAIL] " + f)
+		print("[ATMO_VERIFY_FAIL] %d failures, %d passed" % [failures.size(), int(stats["passed"])])
 		await get_tree().process_frame
 		get_tree().quit(1)

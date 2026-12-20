@@ -7,25 +7,48 @@ static func build(parent: Node3D) -> Dictionary:
 	env_root.name = "Environment"
 	parent.add_child(env_root)
 
-	var mat_grass := TextureLoader.make_pixel_pbr("grass", true, Vector3(0.55, 0.55, 0.55))
-	var mat_cobble := TextureLoader.make_pixel_pbr("cobble", true, Vector3(0.75, 0.75, 0.75))
-	var mat_underwater_bank := TextureLoader.make_pixel_pbr("cliff", true, Vector3(0.50, 0.50, 0.50), Color(0.32, 0.42, 0.36))
-	mat_underwater_bank.roughness = 0.94
+	var std_grass := TextureLoader.make_pixel_pbr("grass", true, Vector3(0.55, 0.55, 0.55))
+	std_grass.resource_name = "mat_terrain_grass"
+	var std_cobble := TextureLoader.make_pixel_pbr("cobble", true, Vector3(0.75, 0.75, 0.75))
+	std_cobble.resource_name = "mat_terrain_cobble"
+	var std_underwater_bank := TextureLoader.make_pixel_pbr("cliff", true, Vector3(0.50, 0.50, 0.50), Color(0.32, 0.42, 0.36))
+	std_underwater_bank.roughness = 0.94
+	std_underwater_bank.resource_name = "mat_underwater_bank"
+
+	var mat_grass := GlbLoader.upgrade_standard_to_world_season(std_grass, 1)
+	var mat_cobble := GlbLoader.upgrade_standard_to_world_season(std_cobble, 3)
+	var mat_underwater_bank := GlbLoader.upgrade_standard_to_world_season(std_underwater_bank, 8)
 
 	var water_info := _build_water_and_bed(env_root)
 	_build_banks_and_paths(env_root, mat_grass, mat_cobble, mat_underwater_bank)
-	_build_cliffs_and_waterfall(env_root)
-	_build_ink_mountains(env_root)
+	var wf_info := _build_cliffs_and_waterfall(env_root)
+	var mtn_info := _build_ink_mountains(env_root)
 	_build_bamboo_forest(env_root)
 	_build_weeping_willows(env_root)
-	_build_lotus_pond(env_root)
-	_build_foreground_foliage(env_root)
-	var god_rays := _build_god_rays_and_dust(env_root)
+	var lotus_info := _build_lotus_pond(env_root)
+	var fg_bush_mat := _build_foreground_foliage(env_root)
+	var fx_info := _build_god_rays_and_dust(env_root)
 
 	return {
-		"god_rays": god_rays,
+		"god_rays": fx_info["god_rays"],
+		"god_ray_mat": fx_info["god_ray_mat"],
+		"golden_motes": fx_info["golden_motes"],
+		"golden_motes_mat": fx_info["golden_motes_mat"],
 		"water_mat": water_info["water_mat"],
 		"mist_mats": water_info["mist_mats"],
+		"waterfall_mat": wf_info["waterfall_mat"],
+		"waterfall_mist": wf_info["waterfall_mist"],
+		"waterfall_mist_mat": wf_info["waterfall_mist_mat"],
+		"ink_mountain_mats": mtn_info["mats"],
+		"ink_mountain_base_colors": mtn_info["base_colors"],
+		"lotus_root": lotus_info["root"],
+		"lotus_pads_group": lotus_info["pads_group"],
+		"lotus_flowers_group": lotus_info["flowers_group"],
+		"lotus_buds_group": lotus_info["buds_group"],
+		"lotus_pad_mat": lotus_info["pad_mat"],
+		"lotus_flower_mat": lotus_info["flower_mat"],
+		"lotus_bud_mat": lotus_info["bud_mat"],
+		"fg_bush_mat": fg_bush_mat,
 	}
 
 
@@ -413,7 +436,7 @@ static func _build_banks_and_paths(parent: Node3D, mat_grass: Material, mat_cobb
 		)
 
 
-static func _build_cliffs_and_waterfall(parent: Node3D) -> void:
+static func _build_cliffs_and_waterfall(parent: Node3D) -> Dictionary:
 	var wf := Node3D.new()
 	wf.name = "CliffsAndWaterfall"
 	parent.add_child(wf)
@@ -520,11 +543,20 @@ static func _build_cliffs_and_waterfall(parent: Node3D) -> void:
 		mist.position = Vector3(-4.8, 0.35, -5.8)
 		wf.add_child(mist)
 
+	return {
+		"waterfall_mat": wf_mat,
+		"waterfall_mist": mist,
+		"waterfall_mist_mat": mist_mat,
+	}
 
-static func _build_ink_mountains(parent: Node3D) -> void:
+
+static func _build_ink_mountains(parent: Node3D) -> Dictionary:
 	var bg := Node3D.new()
 	bg.name = "DistantInkMountains"
 	parent.add_child(bg)
+
+	var mats: Array[StandardMaterial3D] = []
+	var base_colors: Array[Color] = []
 
 	# Distant Layered Ink-Wash Mountain Silhouettes (水墨远山)
 	var ink_layers := [
@@ -540,6 +572,8 @@ static func _build_ink_mountains(parent: Node3D) -> void:
 		mat_ink.albedo_color = info[4]
 		mat_ink.roughness = 0.96
 		mat_ink.metallic = 0.0
+		mats.append(mat_ink)
+		base_colors.append(info[4])
 		var m := PrismMesh.new()
 		m.size = Vector3(info[2], info[3], 6.0)
 		m.left_to_right = 0.45 if idx % 2 == 0 else 0.58
@@ -549,6 +583,8 @@ static func _build_ink_mountains(parent: Node3D) -> void:
 		mi.material_override = mat_ink
 		mi.position = Vector3(info[0], info[3] * 0.45 - 0.5, info[1])
 		bg.add_child(mi)
+
+	return {"mats": mats, "base_colors": base_colors}
 
 
 static func _build_bamboo_forest(parent: Node3D) -> void:
@@ -617,14 +653,26 @@ static func _build_weeping_willows(parent: Node3D) -> void:
 	)
 
 
-static func _build_lotus_pond(parent: Node3D) -> void:
+static func _build_lotus_pond(parent: Node3D) -> Dictionary:
 	var lotus := Node3D.new()
 	lotus.name = "LotusPond"
 	parent.add_child(lotus)
 
-	var mat_pad := TextureLoader.make_foliage_mat("lotus_pad.png", 0.025, 1.1, 0.0, Color(0.96, 1.0, 0.90))
-	var mat_flower := TextureLoader.make_foliage_mat("lotus_flower.png", 0.03, 1.2, 0.8, Color(1.0, 0.98, 0.98))
-	var mat_bud := TextureLoader.make_foliage_mat("lotus_bud.png", 0.035, 1.3, 1.7, Color(1.0, 0.98, 0.98))
+	var pads_group := Node3D.new()
+	pads_group.name = "LotusPads"
+	lotus.add_child(pads_group)
+
+	var flowers_group := Node3D.new()
+	flowers_group.name = "LotusFlowers"
+	lotus.add_child(flowers_group)
+
+	var buds_group := Node3D.new()
+	buds_group.name = "LotusBuds"
+	lotus.add_child(buds_group)
+
+	var mat_pad := TextureLoader.make_foliage_mat("lotus_pad.png", 0.025, 1.1, 0.0, Color(0.96, 1.0, 0.90), 0)
+	var mat_flower := TextureLoader.make_foliage_mat("lotus_flower.png", 0.032, 1.2, 0.8, Color(1.0, 0.98, 0.98), 1)
+	var mat_bud := TextureLoader.make_foliage_mat("lotus_bud.png", 0.036, 1.3, 1.7, Color(1.0, 0.98, 0.98), 1)
 
 	var pad_coords := [
 		# Front-left cluster (near bank & lower-left pond)
@@ -652,7 +700,7 @@ static func _build_lotus_pond(parent: Node3D) -> void:
 		pad.material_override = mat_pad
 		pad.position = p
 		pad.rotation_degrees = Vector3(-90, rng.randf_range(0, 360), 0)
-		lotus.add_child(pad)
+		pads_group.add_child(pad)
 
 	# Blooming pink lotus flowers (crossed upright quads)
 	var flower_coords := [
@@ -670,7 +718,7 @@ static func _build_lotus_pond(parent: Node3D) -> void:
 			fl.material_override = mat_flower
 			fl.position = fp
 			fl.rotation_degrees = Vector3(0, ang, 0)
-			lotus.add_child(fl)
+			flowers_group.add_child(fl)
 
 	# Pink lotus buds (lotus_bud.png 96x128 -> 0.75 aspect)
 	var bud_coords := [
@@ -687,16 +735,26 @@ static func _build_lotus_pond(parent: Node3D) -> void:
 			bd.material_override = mat_bud
 			bd.position = bp
 			bd.rotation_degrees = Vector3(0, ang, 0)
-			lotus.add_child(bd)
+			buds_group.add_child(bd)
+
+	return {
+		"root": lotus,
+		"pads_group": pads_group,
+		"flowers_group": flowers_group,
+		"buds_group": buds_group,
+		"pad_mat": mat_pad,
+		"flower_mat": mat_flower,
+		"bud_mat": mat_bud,
+	}
 
 
-static func _build_foreground_foliage(parent: Node3D) -> void:
+static func _build_foreground_foliage(parent: Node3D) -> ShaderMaterial:
 	# Dark silhouetted bushes inside bottom-left & bottom-right camera frustum for DoF tilt-shift framing
 	var fg := Node3D.new()
 	fg.name = "ForegroundFoliage"
 	parent.add_child(fg)
 
-	var mat_fg := TextureLoader.make_foliage_mat("bush_fg.png", 0.03, 1.0, 0.0, Color(0.28, 0.36, 0.25))
+	var mat_fg := TextureLoader.make_foliage_mat("bush_fg.png", 0.04, 1.1, 0.0, Color(0.28, 0.36, 0.25), 2)
 
 	# Main camera at (-1.85, 8.35, 22.80) looking at (0.45, 2.55, -0.35):
 	# At Z=15.4, screen center is (-1.12, 6.50), bottom edge Y ~ 4.55, left edge X ~ -4.55, right edge X ~ +2.30
@@ -718,8 +776,10 @@ static func _build_foreground_foliage(parent: Node3D) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		fg.add_child(mi)
 
+	return mat_fg
 
-static func _build_god_rays_and_dust(parent: Node3D) -> Node3D:
+
+static func _build_god_rays_and_dust(parent: Node3D) -> Dictionary:
 	var fx := Node3D.new()
 	fx.name = "AtmosphereFX"
 	parent.add_child(fx)
@@ -785,4 +845,9 @@ static func _build_god_rays_and_dust(parent: Node3D) -> Node3D:
 	motes.draw_pass_1 = m_quad
 	fx.add_child(motes)
 
-	return ray_group
+	return {
+		"god_rays": ray_group,
+		"god_ray_mat": ray_mat,
+		"golden_motes": motes,
+		"golden_motes_mat": m_mat,
+	}

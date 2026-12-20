@@ -13,6 +13,7 @@ static func _merge_mats(dst: Dictionary, src: Dictionary) -> void:
 static func build(parent: Node3D) -> Dictionary:
 	var result := {
 		"boat": null,
+		"lantern_pivots": [] as Array[Node3D],
 		"lantern_lights": [] as Array[OmniLight3D],
 		"interior_light": null,
 		"lattice_mats": [] as Array[StandardMaterial3D],
@@ -83,6 +84,7 @@ static func build(parent: Node3D) -> Dictionary:
 
 static func _attach_teahouse_lights(th_node: Node3D, result: Dictionary) -> void:
 	# Hang warm OmniLight3D on each named Lantern_0..3 inside teahouse.glb
+	# and wrap each eaves lantern in a top-hook pivot for physically accurate wind pendulum sway
 	for idx in range(4):
 		var lname := "Lantern_%d" % idx
 		var lantern := th_node.find_child(lname, true, false) as Node3D
@@ -94,6 +96,24 @@ static func _attach_teahouse_lights(th_node: Node3D, result: Dictionary) -> void
 		light.omni_attenuation = 1.35
 		light.shadow_enabled = false
 		if lantern != null:
+			var top_y := 0.85
+			if lantern is MeshInstance3D and (lantern as MeshInstance3D).mesh != null:
+				var aabb := (lantern as MeshInstance3D).mesh.get_aabb()
+				top_y = maxf(0.25, aabb.position.y + aabb.size.y)
+			var l_parent := lantern.get_parent()
+			if l_parent != null:
+				var pivot := Node3D.new()
+				pivot.name = "LanternPivot_%d" % idx
+				pivot.position = lantern.position + Vector3(0.0, top_y, 0.0)
+				pivot.rotation = lantern.rotation
+				pivot.scale = lantern.scale
+				l_parent.add_child(pivot)
+				l_parent.remove_child(lantern)
+				pivot.add_child(lantern)
+				lantern.position = Vector3(0.0, -top_y, 0.0)
+				lantern.rotation = Vector3.ZERO
+				lantern.scale = Vector3.ONE
+				result["lantern_pivots"].append(pivot)
 			light.position = Vector3(0.0, -0.02, 0.0)
 			lantern.add_child(light)
 		else:

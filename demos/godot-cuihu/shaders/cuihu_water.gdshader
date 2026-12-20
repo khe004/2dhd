@@ -10,6 +10,8 @@ uniform vec3 shallow_color : source_color = vec3(0.068, 0.245, 0.208);
 uniform vec3 deep_color : source_color = vec3(0.014, 0.068, 0.074);
 uniform vec3 foam_color : source_color = vec3(0.78, 0.90, 0.87);
 uniform vec3 sky_fallback_color : source_color = vec3(0.18, 0.30, 0.29);
+uniform vec3 refl_tint_day : source_color = vec3(0.66, 0.94, 0.84);
+uniform vec3 refl_tint_dusk : source_color = vec3(0.86, 0.92, 1.00);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.94, 0.80);
 uniform vec3 sun_dir_world = vec3(-0.45, 0.71, -0.54);
 
@@ -28,6 +30,12 @@ uniform float lantern_glow_boost = 0.95;
 uniform float sun_sparkle_strength = 0.78;
 uniform float caustic_strength = 0.30;
 
+// v6 Unified Wind & Dynamic Raindrop Ripple Ring uniforms
+uniform float wind_strength = 1.0;
+uniform float water_phase = 0.0;
+uniform float rain_intensity : hint_range(0.0, 1.0) = 0.0;
+uniform float rain_time = 0.0;
+
 // Dynamic moored wooden boat pose for exact hull Contact AO & wake ripples
 uniform vec2 boat_center_xz = vec2(3.45, 4.15);
 uniform float boat_yaw = -0.41888; // -24 deg
@@ -41,6 +49,12 @@ vec2 hash22(vec2 p) {
 	vec2 h = fract((p3.xx + p3.yz) * p3.zy);
 	float ang = h.x * 6.2831853;
 	return vec2(cos(ang), sin(ang));
+}
+
+vec3 hash32(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	p3 += dot(p3, p3.yxz + 33.33);
+	return fract((p3.xxy + p3.yzz) * p3.zyx);
 }
 
 float grad_noise(vec2 p) {
@@ -67,9 +81,8 @@ float compute_stream_mask(vec2 xz) {
 	return lat * lon;
 }
 
-// Dual-layer scrolling anisotropic horizontal fine wavelets + silky close-up micro-ripples
+// Dual-layer scrolling anisotropic horizontal fine wavelets + wind-driven chop
 float wave_height(vec2 xz, float t, float stream_m) {
-	// Elongated horizontally along X, finely packed along Z for tranquil jade-lake ripples
 	vec2 p1 = xz * vec2(1.15, 3.85) + vec2(t * 0.20, -t * 0.42);
 	vec2 p2 = xz * vec2(2.05, 6.75) + vec2(-t * 0.24, -t * 0.54);
 	vec2 p3 = xz * vec2(4.20, 12.80) + vec2(t * 0.30, -t * 0.72);
@@ -78,9 +91,73 @@ float wave_height(vec2 xz, float t, float stream_m) {
 	float w2 = grad_noise(p2) * 0.31;
 	float w3 = grad_noise(p3) * 0.13;
 
-	// Lively downstream current ripples along the waterfall -> bridge stream
 	float ws = grad_noise(xz * vec2(2.4, 5.8) + vec2(0.14 * t, -t * 2.05)) * 0.40;
 	return mix(w1 + w2 + w3, w1 * 0.55 + w2 * 0.35 + ws, stream_m * 0.62);
+}
+
+// Single tiled Voronoi-cell expanding concentric raindrop ring layer (razor-fine natural raindrops)
+void rain_ripple_layer(vec2 xz, float scale, float t, float rate, float density_prob, out vec2 grad_out, out float ring_vis_out) {
+	vec2 uv = xz * scale;
+	vec2 cell = floor(uv);
+	vec2 local = fract(uv);
+
+	grad_out = vec2(0.0);
+	ring_vis_out = 0.0;
+
+	for (int dy = -1; dy <= 1; dy++) {
+		for (int dx = -1; dx <= 1; dx++) {
+			vec2 nb = cell + vec2(float(dx), float(dy));
+			vec3 rnd = hash32(nb);
+			float cycle = t * rate + rnd.z * 7.13;
+			float life = fract(cycle);
+			float epoch = floor(cycle);
+			vec3 rnd2 = hash32(nb + vec2(epoch * 13.7, epoch * 7.3));
+
+			// Probabilistic drop gate avoids uniform grid polka-dots!
+			if (rnd2.z > density_prob) {
+				continue;
+			}
+
+			vec2 center = vec2(float(dx), float(dy)) + vec2(0.16, 0.16) + rnd2.xy * 0.68;
+			vec2 diff = local - center;
+			float dist = length(diff);
+
+			float max_r = 0.38 + fract(rnd2.x * 5.7) * 0.24;
+			float cur_r = life * max_r;
+			float fade = smoothstep(0.0, 0.06, life) * pow(max(1.0 - life, 0.0), 1.80);
+
+			// Razor-fine concentric outer crest + delicate inner trailing ring
+			float d1 = dist - cur_r;
+			float d2 = dist - cur_r * 0.56;
+			float band1 = exp(-d1 * d1 * 560.0);
+			float band2 = exp(-d2 * d2 * 640.0) * 0.48 * smoothstep(0.18, 0.46, life);
+
+			float ring = (band1 + band2) * fade * smoothstep(0.018, 0.055, dist);
+			vec2 dir = diff / max(dist, 0.001);
+			float slope = (-d1 * band1 * 24.0 - d2 * band2 * 16.0) * fade;
+			grad_out += dir * slope;
+			ring_vis_out += ring;
+		}
+	}
+}
+
+// Multi-layer staggered raindrop ripples across pond surface
+void evaluate_rain_ripples(vec2 xz, float t, float intensity, out vec2 rain_grad, out float rain_ring) {
+	rain_grad = vec2(0.0);
+	rain_ring = 0.0;
+	if (intensity <= 0.01) {
+		return;
+	}
+	float p_dense = mix(0.46, 0.78, smoothstep(0.35, 1.0, intensity));
+	vec2 g1, g2, g3;
+	float r1, r2, r3;
+	rain_ripple_layer(xz, 0.92, t, 1.15, p_dense, g1, r1);
+	rain_ripple_layer(xz + vec2(17.3, -9.4), 1.55, t + 1.37, 1.48, p_dense * 0.85, g2, r2);
+	rain_ripple_layer(xz + vec2(-11.8, 23.1), 2.45, t + 2.81, 1.88, p_dense * 0.72, g3, r3);
+
+	float storm_boost = smoothstep(0.45, 1.0, intensity);
+	rain_grad = (g1 * 0.55 + g2 * 0.45 + g3 * (0.28 + 0.30 * storm_boost)) * intensity;
+	rain_ring = clamp((r1 * 0.62 + r2 * 0.48 + r3 * (0.26 + 0.28 * storm_boost)) * intensity, 0.0, 1.0);
 }
 
 // Soft shallow-water caustic interference pattern projected onto underwater bed
@@ -109,7 +186,6 @@ void evaluate_structure_contact(vec2 xz, out float out_ao, out float out_boat_ri
 	float taper = mix(1.0, 0.50, clamp(abs(bl.y) / 1.27, 0.0, 1.0));
 	vec2 ell = vec2(bl.x / (0.49 * taper), bl.y / 1.27);
 	float boat_r = length(ell);
-	// Deep rich Contact AO hugging the boat hull so the skiff sits heavily in the lake
 	float boat_ao = (1.0 - smoothstep(0.72, 1.55, boat_r)) * 0.86;
 	out_boat_ring = smoothstep(0.92, 1.08, boat_r) * (1.0 - smoothstep(1.10, 1.58, boat_r));
 
@@ -139,25 +215,44 @@ vec3 reconstruct_view_pos(vec2 uv, float raw_d, mat4 inv_proj) {
 void vertex() {
 	vec4 wp = MODEL_MATRIX * vec4(VERTEX, 1.0);
 	float sm = compute_stream_mask(wp.xz);
-	float h = wave_height(wp.xz, TIME * wave_speed, sm);
-	wp.y += h * 0.010;
+	float t_use = (water_phase > 0.0001) ? water_phase : (TIME * wave_speed);
+	float h = wave_height(wp.xz, t_use, sm);
+	float amp_scale = clamp(0.65 + 0.50 * wind_strength, 0.75, 2.6);
+	wp.y += h * 0.010 * amp_scale;
 	v_world_pos = wp.xyz;
 	VERTEX = (inverse(MODEL_MATRIX) * wp).xyz;
 }
 
 void fragment() {
-	float t = TIME * wave_speed;
+	float t = (water_phase > 0.0001) ? water_phase : (TIME * wave_speed);
+	float rt = (rain_time > 0.0001) ? rain_time : TIME;
 	vec2 xz = v_world_pos.xz;
 	float stream_m = compute_stream_mask(xz);
 
-	// 1. Fine anisotropic ripple normal (smooth C1 central difference)
+	// 1. Fine anisotropic ripple normal (smooth C1 central difference) + wind chop scaling
 	float eps = 0.048;
 	float h_c = wave_height(xz, t, stream_m);
 	float h_x = wave_height(xz + vec2(eps, 0.0), t, stream_m);
 	float h_z = wave_height(xz + vec2(0.0, eps), t, stream_m);
 	float dhdx = (h_x - h_c) / eps;
 	float dhdz = (h_z - h_c) / eps;
-	vec3 n_world = normalize(vec3(-dhdx * normal_strength, 1.0, -dhdz * normal_strength));
+	float wind_norm_scale = clamp(0.80 + 0.26 * wind_strength, 0.85, 1.85);
+
+	// 1b. Structure Contact AO (computed early so overhangs shield raindrop ripples cleanly!)
+	float struct_ao = 0.0;
+	float boat_ring_mask = 0.0;
+	evaluate_structure_contact(xz, struct_ao, boat_ring_mask);
+	float rain_cover_mask = 1.0 - smoothstep(0.32, 0.78, struct_ao);
+
+	vec2 rain_grad;
+	float rain_ring;
+	evaluate_rain_ripples(xz, rt, rain_intensity * rain_cover_mask, rain_grad, rain_ring);
+
+	vec3 n_world = normalize(vec3(
+		-dhdx * normal_strength * wind_norm_scale + rain_grad.x * 0.24,
+		1.0,
+		-dhdz * normal_strength * wind_norm_scale + rain_grad.y * 0.24
+	));
 
 	// Crisp micro-facet normal for pinpoint sunlit diamond glints
 	float mf_x = grad_noise(xz * vec2(6.8, 19.5) + vec2(t * 0.45, -t * 1.05));
@@ -189,22 +284,18 @@ void fragment() {
 	float ray_depth = clamp(VERTEX.z - final_bg_view.z, 0.0, 14.0);
 	float vert_depth = clamp(v_world_pos.y - final_bg_world.y, 0.0, 6.0);
 
-	// 4. Structure Contact AO + Wet Shoreline Crevice AO
-	float struct_ao = 0.0;
-	float boat_ring_mask = 0.0;
-	evaluate_structure_contact(xz, struct_ao, boat_ring_mask);
+	// 4. Wet Shoreline Crevice AO
 	float shore_crevice_ao = (1.0 - smoothstep(0.0, 0.22, vert_depth_0)) * 0.52;
 	float contact_ao = clamp(max(struct_ao, shore_crevice_ao), 0.0, 0.90);
 
-	// 5. Beer-Lambert Rich Emerald-Jade -> Deep Ink-Teal Absorption + Shallow Soft Caustics
+	// 5. Beer-Lambert Rich Absorption + Shallow Soft Caustics
 	vec3 underwater_raw = texture(screen_tex, final_refr_uv).rgb;
 
 	float caustic = caustic_pattern(final_bg_world.xz, t);
 	float caustic_mask = smoothstep(0.03, 0.18, vert_depth) * smoothstep(1.30, 0.24, vert_depth);
 	vec3 caustic_tint = mix(vec3(0.45, 0.88, 0.68), vec3(0.18, 0.38, 0.52), dusk_amount);
-	vec3 underwater_lit = underwater_raw + caustic_tint * caustic * caustic_mask * caustic_strength * (1.0 - contact_ao * 0.82);
+	vec3 underwater_lit = underwater_raw + caustic_tint * caustic * caustic_mask * caustic_strength * (1.0 - contact_ao * 0.82) * (1.0 - rain_intensity * 0.65);
 
-	// Rich emerald-jade Beer-Lambert absorption (red absorbs fastest, blue moderate, green clearest)
 	vec3 absorb_coeff = vec3(2.10, 0.70, 1.02) * clarity_absorption;
 	vec3 transmittance = exp(-absorb_coeff * ray_depth);
 
@@ -212,21 +303,17 @@ void fragment() {
 	vec3 stream_jade = mix(shallow_color * 1.24, shallow_color * 0.86, dusk_amount);
 	vec3 volume_col = mix(mix(shallow_color, stream_jade, stream_m * 0.50), deep_color, depth_grad);
 	vec3 refracted_col = mix(volume_col, underwater_lit, transmittance);
-
-	// Deep grounded Contact AO beneath boat, bridge, wooden deck, pier & shoreline boulders
 	refracted_col *= (1.0 - contact_ao * 0.64);
 
 	// 6. Real-Time Planar Mirror Reflection with Crisp Anisotropic Liquid-Gold Shimmer
 	vec2 base_refl_uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y);
 	float refl_edge_damp = mix(0.25, 1.0, smoothstep(0.0, 0.22, vert_depth_0));
-	// Gentle distance scaling so close-ups stay smooth and silky rather than over-distorted
 	float cam_dist = length(INV_VIEW_MATRIX[3].xyz - v_world_pos);
 	float dist_scale = clamp(cam_dist / 16.0, 0.58, 1.12);
 	vec2 r_off = vec2(n_world.x * refl_distort_x, n_world.z * refl_distort_y) * refl_edge_damp * dist_scale;
 	vec2 r_uv_raw = base_refl_uv + r_off;
 	vec2 r_uv_c = clamp(r_uv_raw, vec2(0.002), vec2(0.998));
 
-	// Micro 3-tap vertical anisotropic sample for silky reflections & unbroken lantern shimmer columns
 	float sweep_y = (0.0032 + abs(n_world.z) * 0.0072) * refl_edge_damp * dist_scale;
 	vec2 r_uv_u = clamp(r_uv_c + vec2(0.0, sweep_y), vec2(0.002), vec2(0.998));
 	vec2 r_uv_d = clamp(r_uv_c - vec2(0.0, sweep_y), vec2(0.002), vec2(0.998));
@@ -239,54 +326,56 @@ void fragment() {
 	float oob_x = max(0.0, max(-r_uv_raw.x, r_uv_raw.x - 1.0));
 	float oob_y = max(0.0, max(-r_uv_raw.y, r_uv_raw.y - 1.0));
 	float vp_valid = 1.0 - smoothstep(0.0, 0.08, max(oob_x, oob_y));
-	// Subtle emerald water tint + rich daytime contrast curve (matches deep velvety reference pond)
-	vec3 refl_graded = mix(pow(max(refl_sample, vec3(0.0)), vec3(1.22)), refl_sample, dusk_amount);
-	vec3 jade_refl_tint = mix(vec3(0.66, 0.94, 0.84), vec3(0.86, 0.92, 1.00), dusk_amount);
-	vec3 refl_col = mix(sky_fallback_color, refl_graded * jade_refl_tint * reflection_gain, vp_valid * reflection_enabled);
+	vec3 refl_graded = mix(pow(max(refl_sample, vec3(0.0)), vec3(1.18)), refl_sample, dusk_amount);
+	vec3 season_refl_tint = mix(refl_tint_day, refl_tint_dusk, dusk_amount);
+	vec3 refl_col = mix(sky_fallback_color, refl_graded * season_refl_tint * reflection_gain, vp_valid * reflection_enabled);
 
-	// Strict emissive lantern & glowing warm window detector (triggers on lanterns/warm windows, never sunlit plaster)
+	// Strict emissive lantern & glowing warm window detector
 	vec3 peak_refl = max(refl_c, max(refl_u, refl_d));
 	float warm_sat = (peak_refl.r - peak_refl.b) / max(peak_refl.r, 0.001);
 	float warm_excess = peak_refl.r - peak_refl.b * 1.56;
 	float warm_gate = smoothstep(0.56, 0.90, peak_refl.r)
 		* smoothstep(0.30, 0.65, warm_sat)
 		* smoothstep(0.12, 0.38, warm_excess);
-	// Break warm emissive reflection into tight, jewel-like horizontal golden light filaments
 	float wave_crest = smoothstep(-0.08, 0.44, n_world.z * 3.1 + h_c * 0.72);
 	float tight_bars = pow(wave_crest, 1.75);
 	vec3 gold_tone = mix(vec3(1.0, 0.60, 0.18), vec3(1.0, 0.56, 0.18), dusk_amount);
 	vec3 lantern_filaments = gold_tone * peak_refl.r * warm_gate * (0.16 + 1.08 * tight_bars) * lantern_glow_boost * vp_valid * reflection_enabled;
 
-	// Art-directed Fresnel: transparent jade in shallow shoreline, clear rich reflections across mid/deep pond
+	// Art-directed Fresnel
 	vec3 cam_world = INV_VIEW_MATRIX[3].xyz;
 	vec3 view_dir_world = normalize(cam_world - v_world_pos);
 	float ndotv = clamp(dot(n_world, view_dir_world), 0.0, 1.0);
 	float fresnel_curve = mix(0.20, 0.76, pow(1.0 - ndotv, 2.5));
 	float shallow_refl_taper = mix(0.24, 1.0, smoothstep(0.02, 0.44, vert_depth_0));
-	float refl_weight = clamp(fresnel_curve * reflection_strength * shallow_refl_taper, 0.0, 0.82);
+	float refl_weight = clamp(fresnel_curve * reflection_strength * shallow_refl_taper, 0.0, 0.84);
 	vec3 refl_grounded = refl_col * (1.0 - contact_ao * 0.44);
 
 	vec3 water_optical = mix(refracted_col, refl_grounded, refl_weight);
 	water_optical += lantern_filaments * (0.34 + 0.58 * refl_weight);
+
+	// 6b. Delicate Luminous Raindrop Ripple Rings catching sky & warm lantern reflection light!
+	if (rain_ring > 0.005) {
+		vec3 rain_ring_col = mix(vec3(0.72, 0.88, 0.90), vec3(0.54, 0.72, 0.88), dusk_amount);
+		rain_ring_col = mix(rain_ring_col, vec3(1.0, 0.82, 0.46), clamp(warm_gate * 0.92, 0.0, 0.92));
+		float ring_energy = mix(0.24, 0.30, dusk_amount);
+		water_optical += rain_ring_col * rain_ring * ring_energy * smoothstep(0.02, 0.14, vert_depth_0);
+	}
 
 	// 7. Delicate Depth-Driven Contact Ripples, Whisper Micro-Foam & Waterfall Downstream Foam
 	float foam_n1 = grad_noise(xz * vec2(3.8, 4.8) + vec2(t * 0.24, -t * 0.90)) * 0.5 + 0.5;
 	float foam_n2 = grad_noise(xz * vec2(8.2, 10.2) + vec2(-t * 0.34, -t * 1.45)) * 0.5 + 0.5;
 	float foam_tex = foam_n1 * 0.58 + foam_n2 * 0.42;
 
-	// Delicate broken concentric contact ripples around rocks, shore ledges, pilings & bridge bases
 	float contact_band = (1.0 - smoothstep(0.01, 0.20, vert_depth_0)) * smoothstep(0.0, 0.018, vert_depth_0);
 	float ripple_rings = sin(vert_depth_0 * 52.0 - t * 2.4 + foam_n1 * 4.2) * 0.5 + 0.5;
 	float contact_ripple = contact_band * smoothstep(0.64, 0.94, ripple_rings) * smoothstep(0.32, 0.74, foam_n2) * 0.20;
 
-	// Ultra-thin lacy micro-foam right at the water-solid intersection (never a thick chalky band)
 	float shore_foam = (1.0 - smoothstep(0.0, 0.052, vert_depth_0)) * smoothstep(0.42, 0.80, foam_tex) * 0.32;
 
-	// Whisper-fine concentric wake ripple around moored wooden boat hull
 	float boat_wave = sin(length(xz - boat_center_xz) * 18.0 - t * 2.6 + foam_n1 * 2.6) * 0.5 + 0.5;
-	float boat_ripple = boat_ring_mask * smoothstep(0.66, 0.95, boat_wave) * 0.22;
+	float boat_ripple = boat_ring_mask * smoothstep(0.66, 0.95, boat_wave) * (0.22 + 0.08 * clamp(wind_strength - 1.0, 0.0, 1.5));
 
-	// Waterfall plunge splash & lacy downstream foam under stone arch bridge
 	float plunge_zone = smoothstep(3.1, 0.3, length(xz - vec2(-5.1, -6.2)));
 	float stream_foam_n = grad_noise(xz * vec2(2.8, 5.6) + vec2(0.0, -t * 2.5)) * 0.5 + 0.5;
 	float stream_foam_n2 = grad_noise(xz * vec2(6.0, 11.5) + vec2(0.35 * t, -t * 3.4)) * 0.5 + 0.5;
@@ -294,10 +383,13 @@ void fragment() {
 	float waterfall_foam = plunge_zone * (0.44 + 0.38 * stream_foam_n2)
 		+ stream_m * stream_lacy * mix(0.38, 0.12, smoothstep(-5.0, 3.6, xz.y));
 
-	float total_foam = clamp(shore_foam + contact_ripple + boat_ripple + waterfall_foam, 0.0, 0.82);
+	// Subtle whitecap chop highlights during gale/storm
+	float wind_chop_foam = smoothstep(1.65, 2.55, wind_strength) * smoothstep(0.38, 0.72, h_c + 0.30) * smoothstep(0.55, 0.85, foam_n2) * 0.18;
+
+	float total_foam = clamp(shore_foam + contact_ripple + boat_ripple + waterfall_foam + wind_chop_foam, 0.0, 0.84);
 	float foam_ao = 1.0 - struct_ao * 0.42;
 
-	// 8. Restrained Daytime Pinpoint Sunlight Sparkles (aligned with upper-left Tyndall sunbeams)
+	// 8. Restrained Daytime Pinpoint Sunlight Sparkles (dimmed during overcast rain/storm)
 	vec3 half_sun = normalize(normalize(sun_dir_world) + view_dir_world);
 	vec3 beam_dir = normalize(vec3(-0.34, 0.54, -0.77));
 	vec3 half_beam = normalize(beam_dir + view_dir_world);
@@ -307,10 +399,10 @@ void fragment() {
 	float glint_cell2 = grad_noise(xz * vec2(9.2, 22.0) + vec2(-t * 0.45, -t * 1.35)) * 0.5 + 0.5;
 	float sparkle_break = smoothstep(0.58, 0.88, glint_cell) * smoothstep(0.52, 0.86, glint_cell2);
 	float sparkle_val = s1 * 0.90 + s2 * 3.8 * sparkle_break;
-	float sparkle_mask = (1.0 - dusk_amount) * (1.0 - contact_ao * 0.90) * (1.0 - total_foam * 0.85);
+	float sparkle_mask = (1.0 - dusk_amount) * (1.0 - contact_ao * 0.90) * (1.0 - total_foam * 0.85) * (1.0 - rain_intensity * 0.85);
 	vec3 sun_sparkle = sun_color * sparkle_val * sun_sparkle_strength * sparkle_mask;
 
-	// Composite: real-time PBR foam & shadow-receiving base + pre-lit refraction/reflection/sparkles
+	// Composite
 	vec3 foam_lit_albedo = foam_color * foam_ao;
 	ALBEDO = mix(volume_col * 0.14, foam_lit_albedo, total_foam);
 	EMISSION = water_optical * (1.0 - total_foam * 0.78) + sun_sparkle + foam_color * total_foam * mix(0.10, 0.05, dusk_amount) * foam_ao;
