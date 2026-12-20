@@ -7,17 +7,39 @@
 
 ## 进行中 / 待认领
 
+路线按 [`docs/SYSTEMS_PLAN.md`](SYSTEMS_PLAN.md) 第 4 节和 [`docs/WORLD_MAP.md`](WORLD_MAP.md) 第 2 节：先做完 Phase 2 垂直切片，再做 **Phase 3A（洛阳城 + 武当派一派闭环）**，
+3A 验证好玩之前不开 3B。编号 #9 留给可复用工具包（PR #6，原写 #8 与已完成的 #8 重号）。
+
+### Phase 2：通用垂直切片（当前）
+
 | # | 任务 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :--- | :--- |
 | 6 | 战斗默认机位拉近：演武坪战斗相机更近，角色占比与探索镜头（#2）一致 | P1 | - | 待认领 | - | `battle_stage.gd` 相机部分 | 从 #2 拆出：#2 只改了探索镜头 |
-| 3 | 第一个真实敌人 + 回合顺序条 + 半透明地格：带 AI 走位和独立招式的江湖敌人，顶部行动顺序条，地格改半透明 | P1 | - | 待认领 | - | `battle_*.gd`、`battle_grid.gdshader`、新增敌人资产 | 需要新增 `--verify-battle` 检查项 |
-| 4 | 音效与配乐：环境声（湖水、蝉鸣、风雨雪）、剑啸与击打音效、古筝琵琶战斗配乐 | P1 | - | 待认领 | - | 新增音频系统脚本与 `assets/audio/` | 注意音频授权来源，写进报告 |
-| 5 | 对话 / NPC / 第二张地图：茶楼 NPC 对话框、简单任务面板、可切换的第二张地图 | P2 | - | 待认领 | - | 新增对话系统与场景 | 依赖 #1 #2 的像素和镜头规范 |
+| 3 | 第一个真实敌人 + 回合顺序条 + 半透明地格：黑风寨劫匪小队（头目雷彪 + 刀客 + 枪哨），敌方 AI 走位与独立招式，顶部行动顺序条，地格改半透明 | P1 | - | 待认领 | - | `battle_*.gd`、`battle_grid.gdshader`、新增敌人资产与 `data/encounter_tables.json` | 规格见 `STORY_OUTLINE.md` 第 4 节（可先单敌雷彪再扩 3 人）；扩充 `--verify-battle`；敌人精灵走 `08_char_actions_v5` 管线 |
+| 4 | 音效与配乐：环境声（湖水、蝉鸣、风雨雪）、剑啸与击打音效、古筝琵琶战斗配乐，按地域声景分层 | P1 | - | 待认领 | - | 新增 `scripts/audio_manager.gd` 与 `assets/audio/` | 参考 `WORLD_MAP.md` 第 4 节声景卡（先做江南 + 中原两套）；新增 `--verify-audio`；音频授权来源写进报告 |
+| 5 | 对话 / 任务面板 / 第二张地图：通用对话与任务面板，`WorldRouter` 切图，新增野外官道测试图 `T02`（黑风官道）并与水乡原型 `T01` 互通 | P1 | - | 待认领 | - | 新增 `scripts/world_router.gd`、`scripts/dialogue_quest_manager.gd`、`data/world_regions.json`、`T02` 场景 | 规格见 `WORLD_MAP.md` 第 3 节、`STORY_OUTLINE.md` 第 5 节；新增 `--verify-dialogue-world`；`T02` 的遭遇战接 #3 |
+
+### Phase 3A：洛阳城 + 武当派最小闭环（等 Phase 2 主体完成再开工）
+
+| # | 任务 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
+| :- | :--- | :- | :- | :- | :- | :--- | :--- |
+| 10 | 角色成长底座：`GameState` 全局状态与存档；自由出身、四维、善恶与立场；武学点、五脉内力心法（1 主 3 副）、六脉经脉无损洗点 | P2 | - | 待认领 | - | 新增 `scripts/game_state.gd`、`scripts/martial_meridian_system.gd`、对应 `Resource` | 规格见 `WORLDVIEW.md` 第 3–4 节、`SYSTEMS_PLAN.md` 2.1/2.4；只用一套主角动作表，装备不改外观；新增 `--verify-meridian`；依赖 #3 #5 |
+| 11 | 通用门派框架：拜师双门槛、门规与受罚、日常派发、门忠与 5 档支持度、昌盛/衰落状态、合法出师与叛师 | P2 | - | 待认领 | - | 新增 `scripts/sect_manager.gd` 与 `SectData` 等 `Resource` | 规格见 `STORY_OUTLINE.md` 第 1 节、`SYSTEMS_PLAN.md` 2.2；全部数据驱动，不写死武当；新增 `--verify-sect-loop`；依赖 #5 #10 |
+| 12 | 洛阳城场景：首座枢纽城，含武馆、书院、布告栏、客栈，接入 `WorldRouter` 与黑风官道 | P2 | - | 待认领 | - | Blender 新资产 `assets_build/`、洛阳城场景 | 遵守像素规范与 `assets_build/RULES.md`；尽量复用现有 13 个 GLB；附 1280×720 截图；建模可随时开工，接入切图依赖 #5 |
+| 13 | 武当山门场景：九曲松道、太极广场、玉虚宫、丹房、悬崖静室 | P2 | - | 待认领 | - | Blender 新资产 `assets_build/`、武当场景 | 复用现有瀑布、雾气、松竹、石阶；视觉要点见 `WORLD_MAP.md` 3.3；附截图；建模可随时开工，接入切图依赖 #5 |
+| 14 | 洛阳与武当角色精灵：武馆教头、武当掌教 / 执法弟子 / 丹房道童、外门弟子等 NPC 精灵与法线 | P2 | - | 待认领 | - | `assets_build/` 角色管线产物、`demos/godot-cuihu/assets/` | 走 `08_char_actions_v5` 管线，NPC 只需待机 + 对话动作；名单见 `STORY_OUTLINE.md` 3.1 与第 5 节 |
+| 15 | 武当门派内容：入门考核、3 类师门日常、门规、《真武大典》剧情与昌盛 / 衰落双结局、出师大考 | P2 | - | 待认领 | - | `data/` 下武当门派、任务、对话数据，必要的剧情演出 | 规格见 `STORY_OUTLINE.md` 3.1 与第 2 节；按 AGENTS.md 1.1 版权红线自查；依赖 #4 #11 #12 #13 #14 |
+
+### 后续阶段（3A 验证通过后再拆编号）
+
+- **Phase 3B**：NPC 五步社交与 3 人队友战棋；精力与六大生活技能、图纸打造、丹药上限；复制门派框架到少林、华山、唐门；第二套性别动作表。
+- **Phase 4**：其余 8 派与 7 板块全图、时序提醒与传闻补救、武林大会、多周目继承、可选江湖大势主线。
 
 ## 已完成
 
 | 任务 | 负责人 | 完成日期 | PR / 备注 |
 | :--- | :- | :- | :--- |
+| 按设计文档拆分 Phase 2 / 3A 任务，更新看板 | claude | 2026-12-20 | 本 PR |
 | 世界观与系统设计（#8）：开放沙盒门派方向、IP 红线、12 派矩阵、Phase 3A/3B 路线 | gemini | 2026-12-20 | [PR #2](https://github.com/khe004/2dhd/pull/2)，报告 `files/2026-12-20-world-lore-outline.md` |
 | 同步项目目标（#7）：AGENTS.md 改为开放沙盒门派方向，加入版权红线与范围控制规则 | claude | 2026-12-20 | [PR #5](https://github.com/khe004/2dhd/pull/5) |
 | 统一像素美术（#1）：全场景统一 0.0175 m/px、国风调色、`--verify-pixel-density` 门禁 | claude-1 | 2026-12-20 | [PR #3](https://github.com/khe004/2dhd/pull/3)，报告 `files/2026-12-20-pixel-art-unify.md` |
