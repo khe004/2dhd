@@ -236,6 +236,7 @@ func _ready() -> void:
 	add_child(dialogue_quest_manager)
 	dialogue_quest_manager.setup(self, player, hud, world_router)
 	world_router.encounter_triggered.connect(_on_world_encounter_triggered)
+	world_router.region_changed.connect(_on_world_region_changed)
 
 	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --capture=..., etc.)
 	_parse_cli_capture()
@@ -1052,6 +1053,19 @@ func _set_explore_world_visible(vis: bool) -> void:
 		player.controls_locked = not vis
 	if sword_vfx != null:
 		sword_vfx.visible = vis
+
+
+func _on_world_region_changed(region_id: String, _spawn_id: String) -> void:
+	# 衔接任务 #4（音频系统）：T01↔T02 切图时按区域 audio_profile / province 自动切换江南/中原声景
+	if audio_manager == null or world_router == null:
+		return
+	var r := world_router.get_region_data(region_id)
+	if r.is_empty():
+		return
+	var ap: Dictionary = (r.get("audio_profile", {}) as Dictionary).duplicate()
+	if not ap.has("province"):
+		ap["province"] = str(r.get("province", "jiangnan"))
+	audio_manager.apply_region_audio_profile(ap, verify_dialogue_world_mode or capture_mode != "")
 
 
 func _on_world_encounter_triggered(encounter_id: String, _meta: Dictionary) -> void:

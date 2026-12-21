@@ -3,7 +3,7 @@
 - **任务编号**：`docs/PROGRESS.md` `#5`（关联 `tasks.md` 第 3 项）
 - **分支 / Worktree**：`gemini/dialogue-world-t02`（`/Users/kaihe/projects/2dhd-world-t02`，保留待评审）
 - **Pull Request**：[PR #12](https://github.com/khe004/2dhd/pull/12)（已转为 Ready for Review）
-- **自动化门禁**：**8/8 套 363/363 全绿**（既有 7 套 299/299 含 `#3` 黑风寨劫匪 94/94 零回归 + `--verify-dialogue-world` 64/64，0 报错）
+- **自动化门禁**：**9/9 套 399/399 全绿**（既有 8 套 333/333 含 `#3` 黑风寨 94/94、`#6` 战斗相机 24/24、`#4` 音频 26/26 零回归 + `--verify-dialogue-world` 66/66，0 报错）
 
 ---
 
@@ -44,9 +44,10 @@ flowchart LR
 | `--verify-qi-aura` | ✓ | 37 / 37 | 五层斗气与功法切换零回归 |
 | `--verify-battle` | ✓ | 94 / 94 | 含 `#3` 黑风寨劫匪 AI / 行动顺序条 / 半透明地格全部断言 |
 | `--verify-pixel-density` | ✓ | 43 / 43 | 0 新增违规，全场景 Nearest 采样（`SPRITE_PREFIXES` 同时保留 `enemy_` 与 `npc_`） |
-| `--verify-camera` | ✓ | 16 / 16 | 探索跟随相机与景深零回归 |
-| `--verify-dialogue-world` | ✓ | **64 / 64** | Schema/引用/≤45字、3 NPC 对话、`O` 键行卷与 `J` 键出招无冲突（`physical_keycode`）、T02 触发 `enc_bandit_heifeng_squad` 刷出雷彪 3 名劫匪、T02 像素密度（0 违规）、T02 碰撞围栏、重复往返零泄漏 |
-| **合计** | **✓** | **363 / 363** | **全部通过** |
+| `--verify-camera` | ✓ | 24 / 24 | 含 `#6` 战斗默认机位拉近与景深对齐零回归 |
+| `--verify-audio` | ✓ | 26 / 26 | 含 `#4` 音频系统分层总线与声景切换零回归 |
+| `--verify-dialogue-world` | ✓ | **66 / 66** | Schema/引用/≤45字、3 NPC 对话、`O` 键行卷与 `J` 键出招无冲突（`physical_keycode`）、T02 触发 `enc_bandit_heifeng_squad` 刷出雷彪 3 名劫匪、T01↔T02 自动切换江南/中原声景（`AudioManager`）、T02 像素密度（0 违规）、T02 碰撞围栏、重复往返零泄漏 |
+| **合计** | **✓** | **399 / 399** | **全部通过** |
 
 ---
 

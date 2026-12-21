@@ -126,7 +126,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(dq.journal_sects_box.visible and dq.journal_sects_box.get_child_count() >= 5, "journal_sects_tab_lists_wudang_luoyang", "children=%d" % dq.journal_sects_box.get_child_count())
 	dq.set_journal_tab(0)
 	check.call(dq.handle_input(ev_o) and not dq.is_journal_open and not player.controls_locked, "o_key_closes_journal_and_unlocks_player")
-	check.call(hud.status_label.text.contains("O 任务") and hud.status_label.text.contains("J/左键 剑招"), "hud_hint_shows_o_quest_and_j_slash", hud.status_label.text)
+	check.call(hud.status_label.text.contains("O 任务") and hud.status_label.text.contains("J/左键 剑招") and hud.status_label.text.contains("M 静音"), "hud_hint_shows_o_quest_j_slash_m_mute", hud.status_label.text)
 
 	# 7. T01 -> T02 WorldRouter transition via West Portal
 	var baseline_main_children := main_node.get_child_count()
@@ -143,6 +143,8 @@ static func run(main_node: Node3D) -> void:
 	check.call(router.current_region_id == "T02_heifeng_road_proto" and router.active_region_node != null, "arrived_in_t02_heifeng_road")
 	check.call(player.position.distance_to(Vector3(14.5, 0.65, 1.8)) < 0.05 and player.facing_row == 1, "t02_east_spawn_pos_and_facing", "pos=%s row=%d" % [str(player.position), player.facing_row])
 	check.call(atmo.get_season_name() == "AUTUMN" and atmo.get_weather_name() == "MISTY", "t02_atmosphere_synced_autumn_misty", "%s/%s" % [atmo.get_season_name(), atmo.get_weather_name()])
+	if main_node.audio_manager != null:
+		check.call(main_node.audio_manager.resolved_region_id == "zhongyuan", "t02_audio_region_synced_zhongyuan", main_node.audio_manager.resolved_region_id)
 	check.call(dq.get_quest_step_index("q_bounty_heifeng_road") == 1, "quest_auto_advanced_on_t02_entry", "step=%d" % dq.get_quest_step_index("q_bounty_heifeng_road"))
 	check.call(dq.active_npc_entries.size() == 1 and str(dq.active_npc_entries[0]["npc_id"]) == "npc_escort_zhao", "t02_spawns_only_zhao_biaotou")
 
@@ -265,6 +267,8 @@ static func run(main_node: Node3D) -> void:
 	var col_l1 := main_node.get_node_or_null("SceneCollisions/Layer1_Lower") as StaticBody3D
 	check.call(col_l1 != null and col_l1.collision_layer == CollisionBuilder.LAYER_LOWER, "t01_collisions_restored")
 	check.call(atmo.get_season_name() == "SUMMER" and atmo.get_weather_name() == "CLEAR", "t01_atmosphere_restored_summer_clear")
+	if main_node.audio_manager != null:
+		check.call(main_node.audio_manager.resolved_region_id == "jiangnan", "t01_audio_region_restored_jiangnan", main_node.audio_manager.resolved_region_id)
 	check.call(dq.resolve_dialogue_id_for_npc("npc_master_zhou") == "dlg_zhou_done", "zhou_dialogue_reflects_completed_bounty")
 
 	# Extra roundtrip T01 -> T02 -> T01 to prove zero child count leak across repeated switches
