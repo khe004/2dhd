@@ -22,6 +22,7 @@ signal fortune_changed(sect_id: String, fortune: String)
 signal graduated(sect_id: String)
 signal betrayed(sect_id: String, reason: String)
 signal atoned(sect_id: String, method_id: String)
+signal hunt_ended(sect_id: String, reason: String)
 
 const DATA_PATH := "res://data/sects.json"
 const SUPPORTED_SCHEMA := 1
@@ -870,6 +871,16 @@ func atone(sect_id: String, method_id: String, forfeited_art_id: String = "") ->
 		_p_set_flag("sect_%s_forfeited_art" % sect_id, forfeited_art_id)
 	atoned.emit(sect_id, method_id)
 	return {"ok": true, "reason": "ok", "method": method_id, "forfeited_art_id": forfeited_art_id}
+
+
+## 追杀解除但不算赎罪（例如执法堂屡次拿人不成，任务 #27）：仍是叛徒，只是不再被追
+func end_hunt(sect_id: String, reason: String = "gave_up") -> bool:
+	if not states.has(sect_id) or states[sect_id]["status"] != STATUS_BETRAYED or not states[sect_id]["hunted"]:
+		return false
+	states[sect_id]["hunted"] = false
+	_p_set_flag("sect_%s_hunting" % sect_id, false)
+	hunt_ended.emit(sect_id, reason)
+	return true
 
 
 # ------------------------------------------------------------------ 存档

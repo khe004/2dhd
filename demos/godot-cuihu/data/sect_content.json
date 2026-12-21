@@ -437,6 +437,18 @@
         "pay_label": "缴纳赎罪银 %d 两",
         "leave_label": "转身逃走"
       },
+      "hunt": {
+        "encounter": "wudang_hunt_squad",
+        "chance": 0.6,
+        "give_up_after": 2,
+        "lose_silver_pct": 20,
+        "speaker": "武当执法弟子",
+        "ambush_line": "叛徒，哪里走！执法堂奉命拿你回山。",
+        "fight_label": "拔剑应战",
+        "win_line": "执法弟子败退：“执法堂不会就此罢休。”",
+        "give_up_line": "执法堂传话：此后不再追你，好自为之。",
+        "lose_line": "你被打伤在地，身上银两被罚没了 %d 两。"
+      },
       "steward": {
         "privilege": "alchemy_room",
         "prosper_gift": {
