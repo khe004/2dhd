@@ -38,7 +38,7 @@ godot --path . --windowed --resolution 1280x720 -- --capture-luoyang=out.png,ove
 - Godot 里所有世界材质走 `world_season_pbr`，推成秋季权重；灯笼、格窗走发光材质，点采样、关 mipmap。
 - 复用翠湖的木桶、木箱、柳树、竹丛点缀街面。
 
-## 门禁 `--verify-luoyang`（36 项）
+## 门禁 `--verify-luoyang`（38 项）
 
 地标齐全、5 块匾额材质、像素密度（37 张贴图全在 0.7~1.45 倍）、点采样、秋季权重、5 个交互点、布告栏提示和内容、
 空地不出提示、出城锚点和信号、出生点有地面、6 处碰撞（客栈 / 书院 / 武馆 / 布告栏 / 古井 / 牌坊柱，要求先走动再被挡）、
@@ -63,6 +63,14 @@ godot --path . --windowed --resolution 1280x720 -- --capture-luoyang=out.png,ove
 - 地面扩到全城，十字主街铺到城门；9 m 网格摆约 46 座民居，朝向最近的主街；城墙一圈 + 南 / 北 / 东三座城门；行道树、城外竹柳；南大街两侧铺面和灌木。
 - 镜头所在的广场南侧不放高物体，避免挡住侠客。新门禁 `backdrop_city_dressing`（luoyang 共 36 项）。
 
+## 角色透视（Kai：主角被房子挡住看不见）
+
+- 原因是南大街第一排铺面离广场太近，侠客在广场两侧时，铺面正好挡在镜头和侠客之间。现在铺面整栋挪到相机身后（z ≥ 21.5），
+  并加了门禁 `backdrop_houses_never_block_camera`，会扫描整个可走区，检查补景不挡视线。
+- 井、牌坊柱、布告栏这类必须挡的，侠客被挡住的部分显示半透明青色剪影和亮描边，做成了通用件：
+  `scripts/occlusion_silhouette.gd` + `shaders/occlusion_silhouette.gdshader`（门禁 `hero_occlusion_silhouette`）。
+  截图见 `files/2026-12-20-luoyang-occluded.png`。
+
 ## 后续拆分（Kai：洛阳太大，这一版算第一版）
 
 全城规划和内景分批见 [`docs/LUOYANG_MAP.md`](../docs/LUOYANG_MAP.md)。
@@ -83,3 +91,4 @@ godot --path . --windowed --resolution 1280x720 -- --capture-luoyang=out.png,ove
 - `files/2026-12-20-luoyang-wuguan.png` 武馆门楼
 - `files/2026-12-20-luoyang-inn.png` 客栈
 - `files/2026-12-20-luoyang-south-gate.png` 南大街
+- `files/2026-12-20-luoyang-occluded.png` 侠客站在井后，被挡部分显示剪影

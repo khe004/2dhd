@@ -290,6 +290,7 @@ const BACKDROP_KEEP_OUT := [
 ]
 
 var backdrop_root: Node3D
+var silhouette: OcclusionSilhouette
 var backdrop_house_count: int = 0
 
 
@@ -325,9 +326,10 @@ func _build_backdrop() -> void:
 		_place_tree(Vector2(tx, -3.6), rng)
 		_place_tree(Vector2(tx + 4.0, 3.6), rng)
 
-	# 2b. 南大街两侧：临街铺面（在镜头两侧，不挡侠客）+ 路边灌木
+	# 2b. 南大街两侧：临街铺面 + 路边灌木。侠客在广场时相机最远到 z ≈ 21，铺面要整栋落在它后面（z ≥ 21.5），
+	#     否则会挡在镜头和侠客之间（Kai 试玩反馈）
 	var south_i := 0
-	for sz in [12.5, 19.5, 26.5]:
+	for sz in [24.5]:
 		for side in [-1.0, 1.0]:
 			var glb2 := "ly_house_b.glb" if (south_i % 2 == 0) else "ly_house_a.glb"
 			GlbLoader.instantiate_glb(glb2, backdrop_root, Vector3(side * 7.2, 0.0, sz), Vector3(0.0, -90.0 * side, 0.0))
@@ -467,6 +469,8 @@ func _spawn_player(spawn_id: String) -> void:
 	# （这两个钩子和任务 #5 WorldRouter 的 player_controller 改动逐行一致，两边合入不冲突）
 	player.walkable_height_provider = sample_walkable_height
 	player.t01_native_interacts_enabled = false
+	# 侠客被房子挡住时显示剪影
+	silhouette = OcclusionSilhouette.attach(player.get("sprite_mesh"), player.get("sprite_mat"))
 	place_player(SPAWN_POINTS.get(spawn_id, SPAWN_POINTS["south_gate"]))
 
 
@@ -670,6 +674,8 @@ func _setup_capture(view: String) -> void:
 			place_player(Vector3(-9.6, 0.0, -2.0))
 		"south_gate":
 			place_player(Vector3(0.0, 0.0, 12.0))
+		"occluded":
+			place_player(Vector3(0.3, 0.0, -0.5))
 		"overview":
 			place_player(Vector3(-1.6, 0.0, 3.4))
 			_overview = true
@@ -817,7 +823,28 @@ func _run_verify() -> void:
 	check.call(attrs.dof_blur_far_distance - focus >= 10.0 and focus - attrs.dof_blur_near_distance >= 6.0 and attrs.dof_blur_amount <= 0.15,
 		"dof_focus_band_wide_enough", "near=%.1f focus=%.1f far=%.1f" % [attrs.dof_blur_near_distance, focus, attrs.dof_blur_far_distance])
 
-	# 10. 镜头：跟随预设、看向侠客
+	# 10. 被遮挡时的剪影：挂在精灵材质 next_pass 上，帧号随本体同步；列出视线被挡的位置
+	var occl := scan_occluded_spots(1.0)
+	var occl_by := {}
+	for o: Array in occl:
+		occl_by[o[1]] = int(occl_by.get(o[1], 0)) + 1
+	print("[LY_INFO] occluded_spots=%d by=%s" % [occl.size(), str(occl_by)])
+	var sm := player.get("sprite_mat") as ShaderMaterial
+	player.set("anim_frame", 2)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var synced: bool = silhouette != null and sm.next_pass == silhouette.silhouette_mat \
+		and silhouette.silhouette_mat.get_shader_parameter("frame_coords") == sm.get_shader_parameter("frame_coords") \
+		and silhouette.silhouette_mat.get_shader_parameter("albedo_tex") == sm.get_shader_parameter("albedo_tex")
+	var house_block := 0
+	for o: Array in occl:
+		# 城外柳树离得远只挡一角，不算；民居 / 城墙等补景不允许挡
+		if str(o[1]).begins_with("backdrop:") and not str(o[1]).contains("willow") and not str(o[1]).contains("bamboo"):
+			house_block += 1
+	check.call(house_block == 0, "backdrop_houses_never_block_camera", "blocked=%d" % house_block)
+	check.call(synced and silhouette.silhouette_mat.shader.code.contains("depth_test_inverted"), "hero_occlusion_silhouette", "frame=%s" % str(sm.get_shader_parameter("frame_coords")))
+
+	# 11. 镜头：跟随预设、看向侠客
 	place_player(Vector3(-1.2, 0.0, 3.4))
 	_snap_camera()
 	var to_player := (player.position - camera.global_position).normalized()
@@ -841,6 +868,39 @@ func _press_e() -> void:
 	var up := ev.duplicate() as InputEventKey
 	up.pressed = false
 	get_viewport().push_input(up)
+
+
+## 找出可走区域里镜头到侠客的视线被建筑挡住的位置（按网格 AABB 粗查），返回 [位置, 挡住的节点名]
+func scan_occluded_spots(step: float = 1.0) -> Array:
+	var boxes: Array = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.is_ancestor_of(player) or player.is_ancestor_of(mi) or mi.get_parent().name == "Ground":
+			continue
+		var tag := "backdrop:" if backdrop_root != null and backdrop_root.is_ancestor_of(mi) else ""
+		boxes.append([mi.global_transform * mi.get_aabb(), "%s%s@%s" % [tag, mi.get_parent().name, str(mi.get_parent().get("position"))]])
+	var out: Array = []
+	var saved := player.position
+	var x := PLAZA_MIN.x + 0.5
+	while x <= PLAZA_MAX.x - 0.5:
+		var z := PLAZA_MIN.y + 0.5
+		while z <= ROAD_END_Z - 0.5:
+			if sample_walkable_height(Vector2(x, z)) > -900.0:
+				player.position = Vector3(x, 0.0, z)
+				var pose := get_camera_pose()
+				var from: Vector3 = pose["pos"]
+				var to := player.position + Vector3(0.0, 0.9, 0.0)
+				for b: Array in boxes:
+					var aabb: AABB = b[0]
+					if aabb.has_point(to) or aabb.has_point(player.position + Vector3(0.0, 0.2, 0.0)):
+						continue
+					if aabb.intersects_segment(from, to):
+						out.append([Vector3(x, 0.0, z), b[1]])
+						break
+			z += step
+		x += step
+	player.position = saved
+	return out
 
 
 ## 门禁用：把侠客放到起点，强制朝一个方向走 seconds 秒，返回停下的位置
