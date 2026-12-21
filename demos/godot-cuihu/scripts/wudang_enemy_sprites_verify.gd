@@ -1,0 +1,438 @@
+class_name WudangEnemySpritesVerify
+extends RefCounted
+
+## 看板 #28/#29 自动化无头门禁：--verify-wudang-enemy-sprites
+## 校验武当擂台 3 散修（铁臂散修/双刀散修/黑袍首领）+ 武当执法弟子的：
+##   1) data/wudang_enemy_sprites.json 清单完整性
+##   2) 24 张正式贴图尺寸、二值化透明、零品红残像素、foot_y=92、0 裁边、低饱和 sat<=0.62
+##   3) 8 张专属 OpenGL 切线法线（区分主角法线、背景 (128,128,255)、alpha 100% 对齐）
+##   4) 24 个 .png.import 无损 Nearest 无 mipmap（法线设 compress/normal_map=1）
+##   5) 身高层次（黑袍首领 > 双刀散修）与推荐 portrait_region 头部覆盖
+##   6) BattleUnit / BattleHUD 对 4 名新敌人 + 3 名旧版 heifeng 劫匪的向后兼容加载
+
+const MANIFEST_PATH := "res://data/wudang_enemy_sprites.json"
+const TEX_DIR := "res://assets/textures/"
+const EXPECTED_KEYS := ["wudang_ironarm", "wudang_twinblade", "wudang_blackrobe", "wudang_enforcer"]
+const LEGACY_KEYS := ["leibiao", "blade", "spear"]
+const CELL_H := 96
+const FOOT_Y := 92
+const MAX_SAT := 0.62
+
+
+static func _measure_cell_bbox(img: Image, row: int, col: int, cw: int) -> Rect2i:
+	var min_x := cw
+	var max_x := -1
+	var min_y := CELL_H
+	var max_y := -1
+	for py in range(CELL_H):
+		for px in range(cw):
+			if img.get_pixel(col * cw + px, row * CELL_H + py).a >= 0.98:
+				if px < min_x: min_x = px
+				if px > max_x: max_x = px
+				if py < min_y: min_y = py
+				if py > max_y: max_y = py
+	if max_x < min_x:
+		return Rect2i()
+	return Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
+
+
+static func _check_import(imp_name: String, expect_normal: bool) -> bool:
+	var imp_path := TEX_DIR + imp_name
+	if not FileAccess.file_exists(imp_path):
+		return false
+	var txt := FileAccess.get_file_as_string(imp_path)
+	if not txt.contains("compress/mode=0") or not txt.contains("mipmaps/generate=false"):
+		return false
+	if expect_normal and not txt.contains("compress/normal_map=1"):
+		return false
+	return true
+
+
+static func _is_bad_magenta(col: Color) -> bool:
+	if col.r > 0.82 and col.g < 0.24 and col.b > 0.82:
+		return true
+	if (0.5 * (col.r + col.b) - col.g) > 0.14 and (col.b - col.g) > 0.10:
+		return true
+	return false
+
+
+static func run(main_node: Node3D) -> void:
+	var tree := main_node.get_tree()
+	await tree.physics_frame
+	await tree.process_frame
+
+	var failures: Array[String] = []
+	var stats := {"passed": 0}
+	var check := func(cond: bool, label: String, detail: String = "") -> void:
+		if cond:
+			stats["passed"] = int(stats["passed"]) + 1
+			print("[WD_ENEMY_OK] %s %s" % [label, detail])
+		else:
+			var msg := "%s FAILED %s" % [label, detail]
+			print("[WD_ENEMY_FAIL] " + msg)
+			failures.append(msg)
+
+	# 1. Manifest JSON
+	check.call(FileAccess.file_exists(MANIFEST_PATH), "manifest_exists", MANIFEST_PATH)
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
+	var manifest_ok := parsed is Dictionary and int((parsed as Dictionary).get("schema_version", 0)) == 1
+	check.call(manifest_ok, "manifest_schema_v1")
+	if not manifest_ok:
+		_finish(tree, failures, int(stats["passed"]))
+		return
+
+	var entries: Array = (parsed as Dictionary).get("enemies", [])
+	check.call(entries.size() == EXPECTED_KEYS.size(), "manifest_has_4_enemies", "count=%d" % entries.size())
+
+	var by_key := {}
+	for ev in entries:
+		if ev is Dictionary:
+			by_key[str((ev as Dictionary).get("sprite", ""))] = ev
+
+	var hero_walk_img: Image = TextureLoader.load_tex("swordsman_sheet.png").get_image()
+	var hero_walk_nrm: Texture2D = TextureLoader.load_tex("swordsman_normal.png")
+	var hero_combat_nrm: Texture2D = TextureLoader.load_tex("swordsman_combat_normal.png")
+	var body_heights := {}
+	var all_imports_ok := true
+	var total_frames_checked := 0
+
+	for key in EXPECTED_KEYS:
+		check.call(by_key.has(key), "%s_in_manifest" % key)
+		if not by_key.has(key):
+			continue
+		var e: Dictionary = by_key[key]
+
+		var w_file := "enemy_%s_walk_sheet.png" % key
+		var wn_file := "enemy_%s_walk_normal.png" % key
+		var c_file := "enemy_%s_combat_sheet.png" % key
+		var cn_file := "enemy_%s_combat_normal.png" % key
+		var bp_file := "portrait_%s.png" % key
+		var dp_file := "portrait_dlg_%s.png" % key
+
+		# 2. Load textures
+		var w_tex := TextureLoader.load_tex(w_file)
+		var wn_tex := TextureLoader.load_tex(wn_file)
+		var c_tex := TextureLoader.load_tex(c_file)
+		var cn_tex := TextureLoader.load_tex(cn_file)
+		var bp_tex := TextureLoader.load_tex(bp_file)
+		var dp_tex := TextureLoader.load_tex(dp_file)
+
+		var dim_ok := (
+			w_tex != null and w_tex.get_size() == Vector2(256, 384)
+			and wn_tex != null and wn_tex.get_size() == Vector2(256, 384)
+			and c_tex != null and c_tex.get_size() == Vector2(512, 384)
+			and cn_tex != null and cn_tex.get_size() == Vector2(512, 384)
+			and bp_tex != null and bp_tex.get_size() == Vector2(256, 256)
+			and dp_tex != null and dp_tex.get_size() == Vector2(64, 64)
+		)
+		check.call(dim_ok, "%s_textures_and_dimensions" % key)
+
+		# 3. Imports
+		var imp_ok := (
+			_check_import(w_file + ".import", false)
+			and _check_import(wn_file + ".import", true)
+			and _check_import(c_file + ".import", false)
+			and _check_import(cn_file + ".import", true)
+			and _check_import(bp_file + ".import", false)
+			and _check_import(dp_file + ".import", false)
+		)
+		if not imp_ok:
+			all_imports_ok = false
+		check.call(imp_ok, "%s_imports_lossless_no_mipmap" % key)
+
+		if not dim_ok:
+			continue
+
+		# 4. Dedicated normals & pixel invariants across 32 frames (16 walk + 16 combat)
+		var ded_norm_ok := wn_tex != hero_walk_nrm and cn_tex != hero_combat_nrm \
+			and wn_tex.resource_path.ends_with(wn_file) and cn_tex.resource_path.ends_with(cn_file)
+		check.call(ded_norm_ok, "%s_dedicated_normals" % key)
+
+		var alpha_ok := true
+		var mag_ok := true
+		var clip_ok := true
+		var foot_ok := true
+		var sat_ok := true
+		var norm_align_ok := true
+		var max_sat := 0.0
+		var bad_detail := ""
+
+		for pair in [[w_tex, wn_tex, 64, "walk"], [c_tex, cn_tex, 128, "combat"]]:
+			var img: Image = (pair[0] as Texture2D).get_image()
+			var nimg: Image = (pair[1] as Texture2D).get_image()
+			var cw: int = int(pair[2])
+			var tag: String = str(pair[3])
+			for r in range(4):
+				for c in range(4):
+					total_frames_checked += 1
+					var max_y := -1
+					var min_y := CELL_H
+					var min_x := cw
+					var max_x := -1
+					for py in range(CELL_H):
+						for px in range(cw):
+							var gx := c * cw + px
+							var gy := r * CELL_H + py
+							var col := img.get_pixel(gx, gy)
+							var ncol := nimg.get_pixel(gx, gy)
+							if col.a > 0.02 and col.a < 0.98:
+								alpha_ok = false
+								bad_detail = "%s_r%dc%d_semi_alpha" % [tag, r, c]
+							elif col.a >= 0.98:
+								if ncol.a < 0.98 or ncol.b < 0.49:
+									norm_align_ok = false
+								if py > max_y: max_y = py
+								if py < min_y: min_y = py
+								if px < min_x: min_x = px
+								if px > max_x: max_x = px
+								if _is_bad_magenta(col):
+									mag_ok = false
+									bad_detail = "%s_r%dc%d_mag(%d,%d)" % [tag, r, c, px, py]
+								var cmax := maxf(col.r, maxf(col.g, col.b))
+								var cmin := minf(col.r, minf(col.g, col.b))
+								var s := (cmax - cmin) / cmax if cmax > 0.001 else 0.0
+								if s > max_sat: max_sat = s
+								if s > MAX_SAT + 0.005:
+									sat_ok = false
+									bad_detail = "%s_sat=%.3f" % [tag, s]
+							else:
+								if ncol.a > 0.02 or absf(ncol.r - 128.0 / 255.0) > 0.02 or absf(ncol.g - 128.0 / 255.0) > 0.02 or ncol.b < 0.98:
+									norm_align_ok = false
+					if max_y != FOOT_Y:
+						foot_ok = false
+						bad_detail = "%s_r%dc%d_foot=%d" % [tag, r, c, max_y]
+					if min_y < 1 or min_x < 0 or max_x >= cw:
+						clip_ok = false
+						bad_detail = "%s_r%dc%d_clip" % [tag, r, c]
+
+		check.call(alpha_ok and mag_ok, "%s_binary_alpha_zero_magenta" % key, bad_detail)
+		check.call(foot_ok and clip_ok, "%s_foot_y_92_and_zero_clip" % key, bad_detail)
+		check.call(sat_ok, "%s_low_sat_le_062" % key, "max_sat=%.3f" % max_sat)
+		check.call(norm_align_ok, "%s_normal_alpha_and_bg_aligned" % key)
+
+		# Portraits: 0 magenta
+		var bp_img := bp_tex.get_image()
+		var dp_img := dp_tex.get_image()
+		var p_mag_ok := true
+		for py in range(256):
+			for px in range(256):
+				var bc := bp_img.get_pixel(px, py)
+				if bc.a > 0.5 and _is_bad_magenta(bc):
+					p_mag_ok = false
+		for py in range(64):
+			for px in range(64):
+				var dc := dp_img.get_pixel(px, py)
+				if dc.a > 0.5 and _is_bad_magenta(dc):
+					p_mag_ok = false
+		check.call(p_mag_ok, "%s_portraits_zero_magenta" % key)
+
+		# Distinct silhouette vs hero walk r0c0
+		var w_img := w_tex.get_image()
+		var diff_alpha := 0
+		for py in range(CELL_H):
+			for px in range(64):
+				if (hero_walk_img.get_pixel(px, py).a > 0.5) != (w_img.get_pixel(px, py).a > 0.5):
+					diff_alpha += 1
+		check.call(diff_alpha >= 80, "%s_distinct_silhouette_from_hero" % key, "diff=%d" % diff_alpha)
+
+		# Recommended portrait_region covers head
+		var r0 := _measure_cell_bbox(w_img, 0, 0, 64)
+		body_heights[key] = r0.size.y
+		var pr: Array = e.get("portrait_region", [])
+		var pr_ok := false
+		if pr.size() == 4:
+			var rx := int(pr[0]); var ry := int(pr[1]); var rw := int(pr[2]); var rh := int(pr[3])
+			pr_ok = rx >= 0 and ry >= 0 and rx + rw <= 64 and ry + rh <= 96 and ry <= r0.position.y and ry + rh >= r0.position.y + 28
+		check.call(pr_ok, "%s_portrait_region_covers_head" % key, "top=%d h=%d pr=%s" % [r0.position.y, r0.size.y, str(pr)])
+
+	check.call(total_frames_checked == 128, "checked_all_128_frames", "frames=%d" % total_frames_checked)
+	check.call(all_imports_ok, "all_24_imports_compliant")
+
+	# 5. Height hierarchy: blackrobe > twinblade, ironarm > twinblade
+	var h_bl := int(body_heights.get("wudang_blackrobe", 0))
+	var h_tw := int(body_heights.get("wudang_twinblade", 0))
+	var h_ir := int(body_heights.get("wudang_ironarm", 0))
+	var h_en := int(body_heights.get("wudang_enforcer", 0))
+	check.call(h_bl > h_tw and h_ir > h_tw, "height_hierarchy_boss_above_twinblade", "iron=%d twin=%d black=%d enf=%d" % [h_ir, h_tw, h_bl, h_en])
+
+	# 6. BattleUnit & BattleHUD compatibility (4 new + 3 legacy heifeng + dummy fallback)
+	var bm: BattleManager = main_node.get("battle_manager") as BattleManager
+	check.call(bm != null and bm.hud != null, "battle_manager_and_hud_ready")
+	if bm != null and bm.hud != null:
+		var holder := Node3D.new()
+		main_node.add_child(holder)
+		var new_unit_ok := true
+		for key in EXPECTED_KEYS:
+			var resolved := BattleUnit.resolve_enemy_sprite_paths(key)
+			if str(resolved["walk_sheet"]) != "enemy_%s_walk_sheet.png" % key \
+				or str(resolved["walk_normal"]) != "enemy_%s_walk_normal.png" % key \
+				or str(resolved["combat_sheet"]) != "enemy_%s_combat_sheet.png" % key \
+				or str(resolved["combat_normal"]) != "enemy_%s_combat_normal.png" % key:
+				new_unit_ok = false
+			var u := BattleUnit.new()
+			holder.add_child(u)
+			u.setup_bandit({
+				"id": "test_" + key, "name": key, "sprite": key,
+				"hp": 500, "atk": 90, "def": 30, "spd": 110, "cell": [8, 3],
+			})
+			if u._tex_walk == null or u._tex_combat == null or u._norm_walk == null or u._norm_combat == null \
+				or not u._norm_walk.resource_path.ends_with("enemy_%s_walk_normal.png" % key):
+				new_unit_ok = false
+			bm.hud.update_enemy_card(u)
+			if BattleHUD.resolve_enemy_portrait_file("bandit", key) != "portrait_%s.png" % key \
+				or bm.hud.enemy_portrait.texture == null \
+				or not bm.hud.enemy_portrait.texture.resource_path.ends_with("portrait_%s.png" % key):
+				new_unit_ok = false
+		check.call(new_unit_ok, "battle_unit_and_hud_load_all_4_wudang_enemies")
+
+		var legacy_ok := true
+		for lkey in LEGACY_KEYS:
+			var lres := BattleUnit.resolve_enemy_sprite_paths(lkey)
+			if str(lres["walk_sheet"]) != "enemy_heifeng_%s_walk_sheet.png" % lkey \
+				or str(lres["walk_normal"]) != "enemy_heifeng_%s_walk_normal.png" % lkey \
+				or str(lres["combat_sheet"]) != "enemy_heifeng_%s_combat_sheet.png" % lkey \
+				or str(lres["combat_normal"]) != "enemy_heifeng_%s_combat_normal.png" % lkey:
+				legacy_ok = false
+			var lu := BattleUnit.new()
+			holder.add_child(lu)
+			lu.setup_bandit({
+				"id": "test_hf_" + lkey, "name": lkey, "sprite": lkey,
+				"hp": 500, "atk": 90, "def": 30, "spd": 110, "cell": [8, 3],
+			})
+			if lu._tex_walk == null or lu._tex_combat == null or lu._norm_walk == null or lu._norm_combat == null \
+				or not lu._norm_walk.resource_path.ends_with("enemy_heifeng_%s_walk_normal.png" % lkey):
+				legacy_ok = false
+			bm.hud.update_enemy_card(lu)
+			if BattleHUD.resolve_enemy_portrait_file("bandit", lkey) != "portrait_heifeng_%s.png" % lkey \
+				or bm.hud.enemy_portrait.texture == null \
+				or not bm.hud.enemy_portrait.texture.resource_path.ends_with("portrait_heifeng_%s.png" % lkey):
+				legacy_ok = false
+		var fallback_p := BattleHUD.resolve_enemy_portrait_file("bandit", "__nonexistent_variant__")
+		var fallback_u := BattleUnit.resolve_enemy_sprite_paths("__nonexistent_variant__")
+		legacy_ok = legacy_ok and fallback_p == "portrait_dummy.png" and str(fallback_u["walk_normal"]) == "swordsman_normal.png" and str(fallback_u["combat_normal"]) == "swordsman_combat_normal.png"
+		check.call(legacy_ok, "battle_unit_and_hud_legacy_heifeng_and_fallback_compat")
+
+		bm.hud.update_enemy_card(null)
+		holder.queue_free()
+
+	_finish(tree, failures, int(stats["passed"]))
+
+
+static func _finish(tree: SceneTree, failures: Array[String], passed: int) -> void:
+	if failures.is_empty():
+		print("[WUDANG_ENEMY_VERIFY_PASS] All %d wudang-enemy-sprites checks passed!" % passed)
+		tree.quit(0)
+	else:
+		print("[WUDANG_ENEMY_VERIFY_FAIL] %d failed, %d passed: %s" % [failures.size(), passed, "; ".join(failures)])
+		tree.quit(1)
+
+
+## 实机验收抓拍：独立捕获模式，绝不修改默认遭遇或游戏数据
+static func setup_capture(main_node: Node3D, view: String) -> void:
+	var bm: BattleManager = main_node.get("battle_manager") as BattleManager
+	bm.set_encounter(BattleManager.ENCOUNTER_BANDITS)
+	main_node.call("_enter_battle_immediate", true)
+	bm.set_simulation_frozen(true)
+
+	# 隐藏既有劫匪占位，放置 4 名新武当敌人用于同台实机审图
+	var specs := [
+		{"key": "wudang_ironarm", "name": "铁臂散修", "sub": "江湖拳师", "cell": Vector2i(7, 2), "pr": [12, 10, 40, 40], "facing": Vector2i(-1, 0), "hp": 720},
+		{"key": "wudang_twinblade", "name": "双刀散修", "sub": "短兵好手", "cell": Vector2i(8, 4), "pr": [12, 14, 40, 40], "facing": Vector2i(-1, 0), "hp": 540},
+		{"key": "wudang_blackrobe", "name": "黑袍首领", "sub": "玄阴掌魁首", "cell": Vector2i(9, 2), "pr": [12, 6, 40, 40], "facing": Vector2i(-1, 0), "hp": 960},
+		{"key": "wudang_enforcer", "name": "武当执法弟子", "sub": "戒律院", "cell": Vector2i(6, 5), "pr": [12, 12, 40, 40], "facing": Vector2i(-1, 0), "hp": 620},
+	]
+	if FileAccess.file_exists(MANIFEST_PATH):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
+		if parsed is Dictionary:
+			for ev in (parsed as Dictionary).get("enemies", []):
+				if ev is Dictionary:
+					for s in specs:
+						if str(s["key"]) == str((ev as Dictionary).get("sprite", "")):
+							s["pr"] = (ev as Dictionary).get("portrait_region", s["pr"])
+
+	for d in bm.dummies:
+		d.visible = false
+		d.is_alive = false
+
+	var units: Array[BattleUnit] = []
+	for i in range(specs.size()):
+		var s: Dictionary = specs[i]
+		var u := BattleUnit.new()
+		u.name = "Capture_" + str(s["key"])
+		bm.add_child(u)
+		u.setup_bandit({
+			"id": "cap_" + str(s["key"]),
+			"name": str(s["name"]),
+			"subtitle": str(s["sub"]),
+			"sprite": str(s["key"]),
+			"portrait_region": s["pr"],
+			"hp": int(s["hp"]),
+			"atk": 110,
+			"def": 40,
+			"spd": 120 - i * 4,
+			"cell": [int((s["cell"] as Vector2i).x), int((s["cell"] as Vector2i).y)],
+			"facing": [int((s["facing"] as Vector2i).x), int((s["facing"] as Vector2i).y)],
+		})
+		units.append(u)
+
+	bm.hero.set_grid_cell(Vector2i(3, 3), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	bm.hero.set_sheet("walk")
+	bm.hero.set_frame(0)
+	bm.grid.clear_all_tiles()
+
+	# 顶部行动条展示 4 名新敌人 + 主角
+	var order: Array[BattleUnit] = [bm.hero, units[2], units[0], units[3], units[1]]
+	bm.hud.update_turn_order(order, bm.hero)
+	bm.hud.update_unit_overlays([bm.hero, units[0], units[1], units[2], units[3]], bm.hero, main_node.get("camera") as Camera3D)
+
+	var bstage: BattleStage = bm.stage
+	var cam: Camera3D = main_node.get("camera") as Camera3D
+	var ws: WaterSystem = main_node.get("water_system") as WaterSystem
+	var dof_on: bool = bool(main_node.get("dof_enabled"))
+	if view == "combat":
+		# 出招近景：4 名新敌人同时切至 Combat 发力帧（Col 2），视角拉近审阅刀剑/重拳/玄阴掌与法线受光
+		units[0].set_grid_cell(Vector2i(6, 2), true)
+		units[1].set_grid_cell(Vector2i(7, 4), true)
+		units[2].set_grid_cell(Vector2i(8, 2), true)
+		units[3].set_grid_cell(Vector2i(5, 4), true)
+		for u in units:
+			u.set_facing_dir(Vector2i(-1, 0))
+			u.set_sheet("combat")
+			u.set_frame(2)
+		bm.hud.update_enemy_card(units[2], {"damage": 215, "relation": {"type": "FRONT"}, "guarded": false})
+		bm.hud.set_encounter_info("武当敌方实机验收 · 出招近景", "验收: 招式近景", true)
+		var focus := (units[0].position + units[1].position + units[2].position + units[3].position) * 0.25
+		bstage.enter_cinematic_camera(focus, 11.2, 8.2, 28.0, 0.1, 0.0, 1.02, 0.12, true)
+		bstage.apply_camera(cam, ws, 0.0, true, dof_on)
+	elif view == "hud":
+		# HUD 头像展示：聚焦武当执法弟子，右侧铜金菱形头像框 + 底部信息 + 四人正面同台
+		units[0].set_grid_cell(Vector2i(6, 2), true)
+		units[1].set_grid_cell(Vector2i(7, 3), true)
+		units[2].set_grid_cell(Vector2i(8, 2), true)
+		units[3].set_grid_cell(Vector2i(5, 3), true)
+		for u in units:
+			u.set_facing_dir(Vector2i(0, 1))
+			u.set_sheet("walk")
+			u.set_frame(0)
+		bm.hud.update_enemy_card(units[3], {"damage": 180, "relation": {"type": "SIDE"}, "guarded": false})
+		bm.hud.set_encounter_info("武当敌方实机验收 · 正面与头像", "验收: 执法弟子头像", true)
+		var focus_h := (units[0].position + units[1].position + units[2].position + units[3].position) * 0.25
+		bstage.enter_cinematic_camera(focus_h, 10.5, 9.2, 28.0, 0.1, 0.0, 0.98, 0.12, true)
+		bstage.apply_camera(cam, ws, 0.0, true, dof_on)
+	else:
+		# 默认 lineup：战棋俯视标准列阵，12 列战场清晰对比 4 名新敌人身高层次与配色区分
+		bm.hud.update_enemy_card(units[0], {"damage": 192, "relation": {"type": "FRONT"}, "guarded": false})
+		bm.hud.set_encounter_info("武当敌方实机验收 · 全员列阵", "验收: 散修与执法", true)
+		bstage.exit_cinematic_camera(0.1, true)
+		bstage.set_focus_closeup(false)
+		bstage.cam_zoom_t = 0.50
+		bstage.apply_camera(cam, ws, 0.0, true, dof_on)
+	bm.hud.update_battle_state(
+		bm.hero, [0, 0, 0, 0, 0, 0], 0, 1, "武当敌方精灵实机验收",
+		false, 1.0, false, "V 碧海青莲", Color(0.24, 0.86, 0.82)
+	)
+	bm.hud.update_unit_overlays([bm.hero, units[0], units[1], units[2], units[3]], bm.hero, cam)
+	# Also swap bm.dummies so BattleManager._process projects the 4 capture units instead of hidden bandits
+	bm.dummies = units
+	bm.all_units = [bm.hero, units[0], units[1], units[2], units[3]]
