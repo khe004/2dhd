@@ -227,6 +227,7 @@ static func run(main_node: Node) -> void:
 	check.call(str(router.get_nearby_region_point(Vector3(0.0, 1.25, 0.0)).get("prompt", "")).contains("擂台"), "taiji_prompt_shows_arena")
 	var bt1 := await _fight_bout_via_ui(main_node, dir, dq, true)
 	check.call(bool(bt1["entered"]) and str(bt1["encounter"]) == "wudang_arena_tiebi" and str(bt1["foes"]) == "铁臂散修" and int(bt1["hp"]) == 620, "arena_bout_enters_real_battle", str(bt1))
+	check.call(str(bt1["sprite"]) == "wudang_ironarm" and str(bt1["intro_portrait"]) == "portrait_dlg_wudang_ironarm.png", "arena_foe_uses_official_sprite_and_portrait", str(bt1))
 	check.call(int(st["arena_wins"]) == 1 and str(bt1["after"]).contains("胜了这一场"), "bout1_won_via_battle", str(bt1["after"]))
 	dir.interact_facility(REGION, "taiji_courtyard")
 	check.call(_all_pages(dq).contains("明日再来"), "one_bout_per_day")
@@ -378,6 +379,7 @@ static func run(main_node: Node) -> void:
 	check.call(not dq.is_dialogue_open, "no_hunt_ambush_in_safe_city")
 	await _travel(main_node, router, "T02_heifeng_road_proto", "from_east")
 	var amb := _all_pages(dq)
+	check.call(dq.active_portrait_file == "portrait_dlg_wudang_enforcer.png", "hunt_ambush_shows_enforcer_portrait", dq.active_portrait_file)
 	check.call(dq.is_dialogue_open and amb.contains("叛徒") and _find_choice(dq, "拔剑") >= 0 and _find_choice(dq, "赎罪银") >= 0 and _find_choice(dq, "逃走") < 0, "hunt_ambush_in_wild_region", amb)
 	_pick(dq, _find_choice(dq, "拔剑"))
 	await tree.process_frame
@@ -386,6 +388,7 @@ static func run(main_node: Node) -> void:
 	for d in bm.dummies:
 		hunt_names.append(d.unit_name)
 	check.call(main_node.in_battle_mode and bm.current_encounter == "wudang_hunt_squad" and hunt_names == ["武当执法弟子", "武当执法弟子"], "hunt_ambush_enters_battle", str(hunt_names))
+	check.call(bm.dummies.all(func(d: BattleUnit) -> bool: return d.sprite_variant == "wudang_enforcer"), "hunt_squad_uses_enforcer_sprite")
 	await _finish_battle(main_node, bm, true)
 	check.call(_all_pages(dq).contains("罢休") and int(dir.get_story(SID)["hunt_wins"]) == 1 and bool(sm.get_state(SID)["hunted"]), "hunt_first_win_repels_but_hunt_continues")
 	dq.close_dialogue()
@@ -628,9 +631,10 @@ static func _pick(dq: DialogueQuestManager, idx: int) -> void:
 static func _fight_bout_via_ui(main_node: Node, dir: SectStoryDirector, dq: DialogueQuestManager, win: bool) -> Dictionary:
 	var tree := main_node.get_tree()
 	var bm: BattleManager = main_node.get("battle_manager")
-	var out := {"entered": false, "encounter": "", "foes": "", "hp": 0, "intro": "", "after": ""}
+	var out := {"entered": false, "encounter": "", "foes": "", "hp": 0, "intro": "", "after": "", "sprite": "", "intro_portrait": ""}
 	dir.interact_facility(REGION, "taiji_courtyard")
 	out["intro"] = _all_pages(dq)
+	out["intro_portrait"] = dq.active_portrait_file
 	_pick(dq, _find_choice(dq, "登台"))
 	await tree.process_frame
 	await tree.process_frame
@@ -640,6 +644,7 @@ static func _fight_bout_via_ui(main_node: Node, dir: SectStoryDirector, dq: Dial
 	for d in bm.dummies:
 		names.append(d.unit_name)
 		out["hp"] = d.max_hp
+		out["sprite"] = d.sprite_variant
 	out["foes"] = ",".join(names)
 	if win:
 		for d in bm.dummies:

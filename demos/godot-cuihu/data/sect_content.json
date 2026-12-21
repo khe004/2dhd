@@ -323,17 +323,20 @@
             {
               "foe": "铁臂散修",
               "intro": "第一日。铁臂散修跳上擂台，抱拳冷笑。",
-              "encounter": "wudang_arena_tiebi"
+              "encounter": "wudang_arena_tiebi",
+              "portrait": "portrait_dlg_wudang_ironarm.png"
             },
             {
               "foe": "双刀散修",
               "intro": "第二日。双刀散修刀光霍霍，招招抢攻。",
-              "encounter": "wudang_arena_shuangdao"
+              "encounter": "wudang_arena_shuangdao",
+              "portrait": "portrait_dlg_wudang_twinblade.png"
             },
             {
               "foe": "黑袍首领",
               "intro": "第三日。黑袍首领缓缓登台，掌风阴冷。",
-              "encounter": "wudang_arena_heipao"
+              "encounter": "wudang_arena_heipao",
+              "portrait": "portrait_dlg_wudang_blackrobe.png"
             }
           ],
           "bout_win": "你借力打力，胜了这一场！",
@@ -443,6 +446,7 @@
         "give_up_after": 2,
         "lose_silver_pct": 20,
         "speaker": "武当执法弟子",
+        "portrait": "portrait_dlg_wudang_enforcer.png",
         "ambush_line": "叛徒，哪里走！执法堂奉命拿你回山。",
         "fight_label": "拔剑应战",
         "win_line": "执法弟子败退：“执法堂不会就此罢休。”",

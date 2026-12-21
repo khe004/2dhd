@@ -48,6 +48,7 @@ var _pending_hunt: Dictionary = {} # {"sid", "encounter"}：已经开打、等�
 var _rt_counter: int = 0
 var _rt_ids: Array[String] = []
 var _speaker_override: String = ""
+var _speaker_portraits: Dictionary = {} # 擂台对手 / 执法弟子这类内容里的说话人 → 对话头像文件
 
 
 # ------------------------------------------------------------------ 数据
@@ -65,6 +66,7 @@ func load_content(path: String = CONTENT_PATH) -> bool:
 
 func load_content_dict(root: Dictionary) -> bool:
 	content.clear()
+	_speaker_portraits.clear()
 	content_order.clear()
 	npc_roles.clear()
 	if int(root.get("schema_version", 0)) != SUPPORTED_SCHEMA:
@@ -81,6 +83,13 @@ func load_content_dict(root: Dictionary) -> bool:
 		var roles: Dictionary = (c as Dictionary).get("roles", {})
 		for role in roles.keys():
 			npc_roles[str(roles[role])] = {"sect_id": str(sid), "role": str(role)}
+		var hunt: Dictionary = (c as Dictionary).get("hunt", {})
+		if str(hunt.get("portrait", "")) != "":
+			_speaker_portraits[str(hunt.get("speaker", ""))] = str(hunt["portrait"])
+		var arc_c: Dictionary = (c as Dictionary).get("arc", {})
+		for bout in (arc_c.get("arena", {}) as Dictionary).get("bouts", []):
+			if bout is Dictionary and str(bout.get("portrait", "")) != "":
+				_speaker_portraits[str(bout.get("foe", ""))] = str(bout["portrait"])
 	reset_story()
 	return true
 
@@ -337,6 +346,8 @@ func _make_dialogue(npc_id: String, pages: Array, choices: Array = [], tail_acti
 			node["next"] = ""
 		nodes["n%d" % i] = node
 	var speaker := _speaker_override if _speaker_override != "" else npc_id
+	if dq != null and _speaker_portraits.has(speaker):
+		dq.npc_portrait_by_id[speaker] = _speaker_portraits[speaker]
 	var d := {"speaker_id": speaker, "start_node": "n0", "nodes": nodes}
 	if dq != null:
 		var errs := dq.register_runtime_dialogue(did, d)
@@ -677,7 +688,7 @@ func interact_facility(region_id: String, facility_id: String) -> bool:
 func _open_facility_dialogue(label: String, spec: Dictionary) -> bool:
 	if dq == null or spec.is_empty():
 		return false
-	_speaker_override = label
+	_speaker_override = str(spec.get("speaker", label))
 	var did := _make_dialogue("", spec.get("pages", []), spec.get("choices", []), str(spec.get("tail", "")))
 	_speaker_override = ""
 	return did != "" and dq.open_dialogue("", did)
@@ -1112,7 +1123,7 @@ func _arena_begin_pages(sid: String) -> Dictionary:
 		var intro: Array = [str(bout.get("intro", ""))]
 		if _stance_bonus(sid) == "arena" and str(arena.get("stance_hp_line", "")) != "":
 			intro.append(str(arena["stance_hp_line"]))
-		return {"pages": intro, "choices": [
+		return {"speaker": str(bout.get("foe", "")), "pages": intro, "choices": [
 			_choice(str(arena.get("battle_label", "登台比武")), "sect:arena_battle:" + sid),
 			_choice(str(arena.get("later_label", "改日再来"))),
 		]}
