@@ -75,9 +75,10 @@ const CAM_YAW := -7.0
 const CAM_LOOK_H := 1.1
 const CAM_FOV := 26.0
 const FOLLOW_LERP := 4.0
-const DOF_AMOUNT := 0.24
-const DOF_NEAR_MARGIN := 3.2
-const DOF_FAR_MARGIN := 2.6
+## 城里街景纵深大，焦点带比翠湖宽：前后各留出能看清整排店面的距离，虚化也减弱
+const DOF_AMOUNT := 0.12
+const DOF_NEAR_MARGIN := 7.0
+const DOF_FAR_MARGIN := 12.0
 
 const SEASON_AUTUMN := Vector4(0.0, 0.0, 1.0, 0.0)
 
@@ -193,8 +194,8 @@ func _build_environment() -> void:
 	attrs.dof_blur_far_enabled = true
 	attrs.dof_blur_near_enabled = true
 	attrs.dof_blur_amount = DOF_AMOUNT
-	attrs.dof_blur_far_transition = 5.5
-	attrs.dof_blur_near_transition = 2.2
+	attrs.dof_blur_far_transition = 10.0
+	attrs.dof_blur_near_transition = 4.0
 	camera.attributes = attrs
 	add_child(camera)
 	camera.make_current()
@@ -441,8 +442,12 @@ func _process(delta: float) -> void:
 			get_tree().quit()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+## 用 _input 而不是 _unhandled_input：侠客（子节点）的 _unhandled_input 会先收到 E 并吃掉它（翠湖的落座 / 木桩交互）
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var key := event as InputEventKey
+	if key.is_action("interact") or key.physical_keycode == KEY_E or key.keycode == KEY_E:
 		if dialog_panel.visible:
 			dialog_panel.visible = false
 		elif current_point != "":
@@ -472,8 +477,8 @@ func _apply_camera() -> void:
 	camera.look_at(cam_target, Vector3.UP)
 	var attrs := camera.attributes as CameraAttributesPractical
 	var focus := cam_pos.distance_to(cam_target)
-	var far_m := 9.0 if _overview else DOF_FAR_MARGIN
-	var near_m := 9.0 if _overview else DOF_NEAR_MARGIN
+	var far_m := maxf(12.0, DOF_FAR_MARGIN) if _overview else DOF_FAR_MARGIN
+	var near_m := maxf(9.0, DOF_NEAR_MARGIN) if _overview else DOF_NEAR_MARGIN
 	attrs.dof_blur_far_distance = focus + far_m
 	attrs.dof_blur_near_distance = maxf(0.5, focus - near_m)
 
@@ -620,6 +625,17 @@ func _run_verify() -> void:
 	check.call(prompt_lbl.visible and prompt_lbl.text.contains("布告"), "notice_board_prompt", prompt_lbl.text)
 	trigger_interaction("notice_board")
 	check.call(dialog_panel.visible and dialog_lbl.text.contains("黑风寨"), "notice_board_dialog_lists_bounty")
+	# 真实按键路径：模拟按 E，对白要弹出来（侠客自己的 E 处理不能把它吃掉），再按一次关闭
+	dialog_panel.visible = false
+	for pt: Array in [["inn", Vector3(-10.5, 0.0, -2.4)], ["wuguan", Vector3(11.5, 0.0, -2.2)], ["notice_board", Vector3(-6.9, 0.0, -0.2)]]:
+		place_player(pt[1])
+		_update_interaction_prompt()
+		_press_e()
+		await get_tree().process_frame
+		var opened := dialog_panel.visible and dialog_lbl.text != "" and last_triggered == str(pt[0])
+		_press_e()
+		await get_tree().process_frame
+		check.call(opened and not dialog_panel.visible, "key_e_opens_dialog_" + str(pt[0]), dialog_lbl.text.left(16))
 	place_player(Vector3(-1.2, 0.0, 3.4))
 	_update_interaction_prompt()
 	check.call(not prompt_lbl.visible and current_point == "", "no_prompt_in_open_plaza")
@@ -653,7 +669,13 @@ func _run_verify() -> void:
 	var free_walk := await _walk_probe(Vector3(-8.0, 0.0, 3.0), Vector3(1.0, 0.0, 0.0), 3.0)
 	check.call(free_walk.x > -5.5, "plaza_open_walkable", "x=%.2f" % free_walk.x)
 
-	# 9. 镜头：跟随预设、看向侠客
+	# 9. 景深：焦点带至少覆盖侠客前后各 6 m（北街店面在侠客身后约 8 m 内保持清晰）
+	var attrs := camera.attributes as CameraAttributesPractical
+	var focus := camera.global_position.distance_to(player.position + Vector3(0.0, CAM_LOOK_H, 0.0))
+	check.call(attrs.dof_blur_far_distance - focus >= 10.0 and focus - attrs.dof_blur_near_distance >= 6.0 and attrs.dof_blur_amount <= 0.15,
+		"dof_focus_band_wide_enough", "near=%.1f focus=%.1f far=%.1f" % [attrs.dof_blur_near_distance, focus, attrs.dof_blur_far_distance])
+
+	# 10. 镜头：跟随预设、看向侠客
 	place_player(Vector3(-1.2, 0.0, 3.4))
 	_snap_camera()
 	var to_player := (player.position - camera.global_position).normalized()
@@ -666,6 +688,17 @@ func _run_verify() -> void:
 	else:
 		print("[LUOYANG_VERIFY_FAIL] %d/%d passed, failed: %s" % [counts[0], counts[1], str(failed)])
 		get_tree().quit(1)
+
+
+func _press_e() -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_E
+	ev.physical_keycode = KEY_E
+	ev.pressed = true
+	get_viewport().push_input(ev)
+	var up := ev.duplicate() as InputEventKey
+	up.pressed = false
+	get_viewport().push_input(up)
 
 
 ## 门禁用：把侠客放到起点，强制朝一个方向走 seconds 秒，返回停下的位置
