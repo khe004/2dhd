@@ -2730,6 +2730,10 @@ func set_encounter(encounter_id: String) -> void:
 	if encounter_id == current_encounter and not dummies.is_empty():
 		return
 	current_encounter = encounter_id
+	# 先让进行中的敌方 / 主角动画协程作废，再释放旧单位
+	_cast_generation += 1
+	_set_hitstop_state(false)
+	active_unit = null
 	if units_root != null:
 		_build_enemy_units()
 	if is_active:
@@ -2742,6 +2746,9 @@ func set_simulation_frozen(frozen: bool) -> void:
 
 
 func cycle_encounter() -> void:
+	# 敌人出手动画中不切换，避免回合状态被打断（R 重开仍然可用）
+	if phase == Phase.ANIMATING and active_unit != null and not active_unit.is_player:
+		return
 	var idx := ENCOUNTER_ORDER.find(current_encounter)
 	set_encounter(ENCOUNTER_ORDER[(idx + 1) % ENCOUNTER_ORDER.size()])
 
@@ -2796,6 +2803,8 @@ func compute_turn_order(count: int) -> Array[BattleUnit]:
 
 ## 黑风寨劫匪的一回合：P1~P4 决策 → 走位 → 出招 / 调息。instant=true 时不播动画（门禁用）
 func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary:
+	# 和主角技能协程一样记下代数：动画途中重开（R）、切遭遇（N）、撤离都会让旧协程立刻作废
+	var gen := _cast_generation
 	active_unit = unit
 	grid.clear_all_tiles()
 	# 回合开始：冷却与架招计时
@@ -2827,8 +2836,8 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 		elif instant:
 			unit.set_grid_cell(dest, true)
 		else:
-			await _animate_unit_path(unit, path)
-			if not is_active: return result
+			await _animate_unit_path(unit, path, gen)
+			if not _bandit_turn_valid(gen, unit): return result
 	var tgt_dir: Vector2i = plan["dir"]
 	unit.set_facing_dir(tgt_dir)
 	grid.sync_unit_facing_markers(all_units)
@@ -2848,15 +2857,15 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 			_apply_guard_stance(unit, sk)
 			if not instant:
 				await get_tree().create_timer(0.55 / speed_mult).timeout
-				if not is_active: return result
+				if not _bandit_turn_valid(gen, unit): return result
 		else:
 			if shape == "LEAP_ROW_3":
 				var land: Vector2i = plan["leap_to"]
 				if instant:
 					unit.set_grid_cell(land, true)
 				else:
-					await _animate_unit_leap(unit, land)
-					if not is_active: return result
+					await _animate_unit_leap(unit, land, gen)
+					if not _bandit_turn_valid(gen, unit): return result
 				unit.set_facing_dir(tgt_dir)
 				grid.sync_unit_facing_markers(all_units)
 			if not instant:
@@ -2865,14 +2874,14 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 				var lunge := (hero.position - unit.position).normalized() * 0.26
 				unit.set_lunge_offset(lunge)
 				await get_tree().create_timer(0.12 / speed_mult).timeout
-				if not is_active: return result
+				if not _bandit_turn_valid(gen, unit): return result
 				unit.set_frame(2)
 			var aoe := EnemyAI.compute_shape_cells(shape, unit.grid_cell, tgt_dir)
 			if aoe.has(hero.grid_cell) and hero.is_alive:
 				_resolve_bandit_hit(unit, sid, sk, tgt_dir, result)
 			if not instant:
 				await get_tree().create_timer(0.26 / speed_mult).timeout
-				if not is_active: return result
+				if not _bandit_turn_valid(gen, unit): return result
 				unit.set_lunge_offset(Vector3.ZERO)
 				unit.set_sheet("walk")
 				unit.set_frame(0)
@@ -2889,6 +2898,7 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 func _resolve_bandit_hit(unit: BattleUnit, sid: String, sk: Dictionary, dir: Vector2i, result: Dictionary) -> void:
 	var est := EnemyAI.estimate_enemy_damage(unit, hero, sid, unit.grid_cell)
 	var dmg := int(est["damage"])
+	var shred_was_active := hero.armor_shred_turns > 0
 	var rel: Dictionary = est["relation"]
 	var rel_t := str(rel["type"])
 	var heavy := bool(sk.get("heavy", false)) or rel_t == "BACK"
@@ -2917,9 +2927,13 @@ func _resolve_bandit_hit(unit: BattleUnit, sid: String, sk: Dictionary, dir: Vec
 		txt = "侧击 -%d" % dmg
 	hud.spawn_floating_text(hero.get_head_world_pos(), camera, txt, col, true, false, 2 if heavy else 1)
 
-	# 黑风断浪劈：侧 / 背命中附破甲 10%（1 回合）
+	# 破甲语义：挨下一刀时生效一次就消耗；没人砍也会在主角再行动两回合后过期（不会因出手顺序空转）
+	if shred_was_active:
+		hero.armor_shred_turns = 0
+		hero.armor_shred_pct = 0.0
+	# 黑风断浪劈：侧 / 背命中附破甲 10%
 	if float(sk.get("flank_armor_shred", 0.0)) > 0.0 and rel_t != "FRONT":
-		hero.armor_shred_turns = 1
+		hero.armor_shred_turns = 2
 		hero.armor_shred_pct = float(sk["flank_armor_shred"])
 		hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "破甲", Color(0.95, 0.66, 0.40))
 	# 锁步刺：移动力 -1（1 回合）
@@ -2938,21 +2952,23 @@ func _apply_guard_stance(unit: BattleUnit, sk: Dictionary) -> void:
 	unit.guard_front_dr = float(sk.get("front_dr", 0.35))
 	unit.guard_atk_buff = float(sk.get("atk_buff", 0.15))
 	unit.apply_heal(int(sk.get("heal", 120)), 0)
-	if unit.sprite_mat != null:
-		unit.sprite_mat.set_shader_parameter("qi_glow_strength", 0.55)
-		unit.sprite_mat.set_shader_parameter("qi_glow_color", Color(0.86, 0.62, 0.30))
+	unit._restore_dummy_rim() # 架招中描边会切成金色
 	stage.trigger_camera_shake(0.05, 0.18)
 	hud.spawn_floating_text(unit.get_head_world_pos(), camera, "铁臂架招 +%d 气血" % int(sk.get("heal", 120)), Color(0.95, 0.78, 0.42))
 
 
 func _restore_unit_rim(unit: BattleUnit) -> void:
-	if unit.sprite_mat == null:
-		return
-	unit.sprite_mat.set_shader_parameter("qi_glow_strength", unit._ambient_rim_strength)
-	unit.sprite_mat.set_shader_parameter("qi_glow_color", unit._ambient_rim_color)
+	unit._restore_dummy_rim()
 
 
-func _animate_unit_path(unit: BattleUnit, path: Array[Vector2i]) -> void:
+## unit 不写类型：单位被 N 切遭遇释放后仍要能安全判断（带类型的参数会在传入已释放对象时直接报错）
+func _bandit_turn_valid(gen: int, unit: Variant) -> bool:
+	if not is_active or gen != _cast_generation:
+		return false
+	return is_instance_valid(unit) and (unit as Node).is_inside_tree()
+
+
+func _animate_unit_path(unit: BattleUnit, path: Array[Vector2i], gen: int) -> void:
 	unit.set_sheet("walk")
 	unit.set_dust_emitting(true)
 	var step_dur := 0.20 / speed_mult
@@ -2962,7 +2978,7 @@ func _animate_unit_path(unit: BattleUnit, path: Array[Vector2i]) -> void:
 		var end_w := BattleStage.grid_to_world(step_cell)
 		var t := 0.0
 		while t < step_dur:
-			if not is_active:
+			if not _bandit_turn_valid(gen, unit):
 				return
 			t += get_process_delta_time()
 			var frac := clampf(t / step_dur, 0.0, 1.0)
@@ -2975,14 +2991,14 @@ func _animate_unit_path(unit: BattleUnit, path: Array[Vector2i]) -> void:
 	unit.set_frame(0)
 
 
-func _animate_unit_leap(unit: BattleUnit, land: Vector2i) -> void:
+func _animate_unit_leap(unit: BattleUnit, land: Vector2i, gen: int) -> void:
 	var start_w := unit.position
 	var end_w := BattleStage.grid_to_world(land)
 	unit.face_toward_cell(land)
 	var dur := 0.34 / speed_mult
 	var t := 0.0
 	while t < dur:
-		if not is_active:
+		if not _bandit_turn_valid(gen, unit):
 			return
 		t += get_process_delta_time()
 		var frac := clampf(t / dur, 0.0, 1.0)

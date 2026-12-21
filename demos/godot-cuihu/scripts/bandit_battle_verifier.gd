@@ -195,6 +195,61 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	check.call(bm.phase == BattleManager.Phase.ATB_TICK and bm.active_unit == null and bl.active_sheet == "walk", "bandit_animated_turn_completes", "frames=%d" % waited)
 	bm.speed_mult = 1.0
 
+	# 雷彪黑风断浪劈：从背后命中附破甲 10%，防御实际下降；主角两次行动后过期
+	bm.restart_battle(true)
+	bm.set_simulation_frozen(true)
+	bm.hero.set_grid_cell(Vector2i(5, 3), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	lb.set_grid_cell(Vector2i(4, 3), true)
+	bl.set_grid_cell(Vector2i(11, 0), true)
+	sp.set_grid_cell(Vector2i(11, 6), true)
+	lb.qi = 0
+	var def0 := bm.hero.get_effective_def()
+	var rc: Dictionary = await bm._execute_bandit_turn(lb, true)
+	var shred_ok := str(rc["plan"]["skill_id"]) == "iron_arm_cleave" and bm.hero.armor_shred_turns == 2 and bm.hero.get_effective_def() < def0
+	bm._finish_hero_turn()
+	var still := bm.hero.armor_shred_turns > 0
+	bm.phase = BattleManager.Phase.PLAYER_TURN
+	bm._finish_hero_turn()
+	check.call(shred_ok and still and bm.hero.armor_shred_turns == 0, "leibiao_cleave_flank_armor_shred", "skill=%s def %.1f->%.1f" % [str(rc["plan"]["skill_id"]), def0, bm.hero.get_effective_def()])
+
+	# 架招中受击：闪白结束后仍保持金色描边
+	bm.restart_battle(true)
+	bm.set_simulation_frozen(true)
+	bm._apply_guard_stance(lb, EnemyAI.get_skill("iron_guard_stance"))
+	lb.apply_damage(5, false, bm.hero.position)
+	await tree.create_timer(0.35).timeout
+	var glow: Variant = lb.sprite_mat.get_shader_parameter("qi_glow_strength")
+	check.call(glow != null and absf(float(glow) - 0.55) < 0.001, "guard_rim_survives_hit_flash", "glow=%s" % str(glow))
+
+	# 敌人动画途中按 R 重开 / 按 N 切遭遇：旧协程作废，不会改写回合状态或访问已释放单位
+	bm.restart_battle(true)
+	bm.set_simulation_frozen(true)
+	bm.hero.set_grid_cell(Vector2i(2, 3), true)
+	bl.set_grid_cell(Vector2i(9, 3), true)
+	bm._execute_bandit_turn(bl, false)
+	for _i in range(6):
+		await tree.process_frame
+	bm.cycle_encounter()
+	var n_blocked := bm.current_encounter == BattleManager.ENCOUNTER_BANDITS
+	bm.restart_battle(true)
+	for _i in range(90):
+		await tree.process_frame
+	check.call(n_blocked and bm.phase == BattleManager.Phase.PLAYER_TURN and bm.active_unit == bm.hero, "bandit_turn_cancelled_by_restart", "phase=%d" % bm.phase)
+	bm._execute_bandit_turn(bm.dummies[1], false)
+	for _i in range(6):
+		await tree.process_frame
+	bm.set_encounter(BattleManager.ENCOUNTER_TRAINING)
+	for _i in range(90):
+		await tree.process_frame
+	var cancel_ok := bm.phase == BattleManager.Phase.PLAYER_TURN and bm.dummies[0].unit_kind == "dummy"
+	bm.set_encounter(BattleManager.ENCOUNTER_BANDITS)
+	bm.set_simulation_frozen(true)
+	lb = bm.dummies[0]
+	bl = bm.dummies[1]
+	sp = bm.dummies[2]
+	check.call(cancel_ok and lb.unit_kind == "bandit", "bandit_turn_cancelled_by_encounter_switch", "phase=%d" % bm.phase)
+
 	# 胜利条件与重开
 	for d in bm.dummies:
 		d.apply_damage(9999, true, bm.hero.position)

@@ -68,9 +68,8 @@ func _draw() -> void:
 			var br := Rect2(r.position.x + r.size.x - 15.0, r.position.y + 1.0, 14.0, 14.0)
 			draw_rect(br, Color(0.80, 0.56, 0.24, 0.95), true)
 			draw_string(f, Vector2(br.position.x + 1.0, br.position.y + 12.0), "架", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.10, 0.08, 0.06))
-		# 名字取最后两个字（"铁臂煞·雷彪" → "雷彪"），放在头像下方
-		var nm := str(e["name"])
-		var short := nm.substr(maxi(0, nm.length() - 2), 2)
+		# 两字短名（BattleUnit.get_short_name），放在头像下方
+		var short := str(e["name"])
 		var name_col: Color = COL_GOLD if first else Color(0.90, 0.90, 0.86)
 		draw_string(f, Vector2(r.position.x, panel.position.y + ACTIVE_H + 15.0), short, HORIZONTAL_ALIGNMENT_CENTER, w, 11, name_col)
 		x += w + GAP

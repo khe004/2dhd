@@ -48,7 +48,6 @@ void fragment() {
 	float outer_ink = smoothstep(-0.032, -0.004, sdf);
 	float center_grad = 1.0 - clamp(length(p) * 0.58, 0.0, 0.65);
 
-
 	// Palette tuned to 《逸剑风云决》 tactical slab elegance
 	vec3 fill_col = vec3(0.22, 0.50, 0.84);
 	vec3 rim_col = vec3(0.76, 0.92, 1.00);

@@ -140,10 +140,6 @@ def main() -> None:
             print("wrote", dst.relative_to(ROOT))
 
 
-if __name__ == "__main__":
-    main()
-
-
 # ---------------------------------------------------------------- 敌方信息卡头像
 def make_portrait(vid: str) -> None:
     """沿用木桩头像的菱形铜框，框内换成暗底 + 劫匪正面半身像（像素 ×3 最近邻放大）。"""
@@ -175,5 +171,6 @@ def make_portrait(vid: str) -> None:
 
 
 if __name__ == "__main__":
+    main()
     for _vid in VARIANTS:
         make_portrait(_vid)

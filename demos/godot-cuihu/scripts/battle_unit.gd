@@ -204,6 +204,8 @@ func setup_bandit(cfg: Dictionary) -> void:
 	base_move = int(cfg.get("move", 4))
 	atb = float(cfg.get("init_atb", 320.0))
 	ai_role = str(cfg.get("role", "aggressive_melee"))
+	var pr: Array = cfg.get("portrait_region", [14, 18, 36, 30])
+	portrait_region = Rect2(float(pr[0]), float(pr[1]), float(pr[2]), float(pr[3]))
 	for sid in cfg.get("skills", []):
 		enemy_skill_ids.append(str(sid))
 		enemy_cooldowns[str(sid)] = 0
@@ -264,15 +266,28 @@ func get_effective_def() -> float:
 	return float(def_stat) * (1.0 - (armor_shred_pct if armor_shred_turns > 0 else 0.0))
 
 
-## 回合顺序条用的头像：取走路表正面第 0 帧的头部
+## 回合顺序条用的头像：取走路表正面第 0 帧的头部（按贴图缓存，不每帧新建）
+## 换成体型不同的正式原稿时，在遭遇表里给 "portrait_region": [x, y, w, h] 覆盖默认裁剪框
+var portrait_region: Rect2 = Rect2(14, 18, 36, 30)
+var _portrait_cache: AtlasTexture = null
+
+
 func get_portrait_texture() -> Texture2D:
 	var src: Texture2D = _tex_dummy if unit_kind == "dummy" else _tex_walk
 	if src == null:
 		return null
-	var at := AtlasTexture.new()
-	at.atlas = src
-	at.region = Rect2(14, 18, 36, 30)
-	return at
+	if _portrait_cache == null or _portrait_cache.atlas != src or _portrait_cache.region != portrait_region:
+		_portrait_cache = AtlasTexture.new()
+		_portrait_cache.atlas = src
+		_portrait_cache.region = portrait_region
+	return _portrait_cache
+
+
+## 顺序条下方的两字短名：劫匪取名字末两字（雷彪、刀客），木桩取前两字（青木、铁箍、疾风）
+func get_short_name() -> String:
+	if unit_kind == "dummy":
+		return unit_name.substr(0, 2)
+	return unit_name.substr(maxi(0, unit_name.length() - 2), 2)
 
 
 ## 劫匪倒地：侧倒后隐去（木桩仍用第 3 列碎裂帧）
@@ -627,6 +642,10 @@ func _restore_dummy_rim() -> void:
 		return
 	if not is_alive:
 		sprite_mat.set_shader_parameter("qi_glow_strength", 0.0)
+	elif guard_turns > 0:
+		# 铁臂架招期间保持金色描边，受击闪烁结束后也不丢
+		sprite_mat.set_shader_parameter("qi_glow_strength", 0.55)
+		sprite_mat.set_shader_parameter("qi_glow_color", Color(0.86, 0.62, 0.30))
 	else:
 		sprite_mat.set_shader_parameter("qi_glow_strength", _ambient_rim_strength)
 		sprite_mat.set_shader_parameter("qi_glow_color", _ambient_rim_color)

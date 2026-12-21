@@ -1373,7 +1373,7 @@ func update_turn_order(order: Array[BattleUnit], active: BattleUnit) -> void:
 	for u in order:
 		entries.append({
 			"id": u.unit_id,
-			"name": u.unit_name,
+			"name": u.get_short_name(),
 			"tex": u.get_portrait_texture(),
 			"is_player": u.is_player,
 			"is_active": u == active,
