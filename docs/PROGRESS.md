@@ -22,7 +22,7 @@
 
 | # | 任务 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :--- | :--- |
-| 10 | 角色成长底座：`GameState` 全局状态与存档；自由出身、四维、善恶与立场；武学点、五脉内力心法（1 主 3 副）、六脉经脉无损洗点 | P2 | - | 待认领 | - | 新增 `scripts/game_state.gd`、`scripts/martial_meridian_system.gd`、对应 `Resource` | 规格见 `WORLDVIEW.md` 第 3–4 节、`SYSTEMS_PLAN.md` 2.1/2.4；只用一套主角动作表，装备不改外观；新增 `--verify-meridian`；依赖 #3 #5 |
+| 10 | 角色成长底座：`GameState` 全局状态与存档；自由出身、四维、善恶与立场；武学点、五脉内力心法（1 主 3 副）、六脉经脉无损洗点 | P2 | gemini | 进行中 | `gemini/character-growth` | 新增 `scripts/game_state.gd`、`scripts/martial_meridian_system.gd`、`scripts/growth_panel_ui.gd`、`scripts/meridian_verify.gd`、`data/martial_meridians.json`、对应 `Resource`，最小扩展 `battle_manager.gd`/`qi_aura_vfx.gd`/`main.gd` | 规格见 `WORLDVIEW.md` 第 3–4 节、`SYSTEMS_PLAN.md` 2.1/2.4；只用一套主角动作表，装备不改外观；新增 `--verify-meridian`；依赖 #3 #5 |
 | 11 | 通用门派框架：拜师双门槛、门规与受罚、日常派发、门忠与 5 档支持度、昌盛/衰落状态、合法出师与叛师 | P2 | - | 待认领 | - | 新增 `scripts/sect_manager.gd` 与 `SectData` 等 `Resource` | 规格见 `STORY_OUTLINE.md` 第 1 节、`SYSTEMS_PLAN.md` 2.2；全部数据驱动，不写死武当；新增 `--verify-sect-loop`；依赖 #5 #10 |
 | 12 | 洛阳城第一版：中央广场，客栈、书院、北街牌坊、武馆、布告栏、古井，碰撞、E 键交互占位对白、南门出城锚点 | P2 | claude-5 | 已完成 | `claude/luoyang-city` | `assets_build/12_luoyang/`、`scripts/region_luoyang_city.gd`、`scripts/luoyang_verify.gd`、`data/world_regions.json` | [PR #9](https://github.com/khe004/2dhd/pull/9)，报告 `files/2026-12-20-luoyang-city.md`；Kai 试玩后定为第一版；全城规划见 `docs/LUOYANG_MAP.md`，其余拆成 #17–#21；按审查意见改成 `WorldRouter` 区域 C01 在主场景加载，原 #22 一并做了 |
 | 17 | 洛阳远景细化：第一版已用两种民居、城墙段、城门把全城摆满，这里补更多民居和铺面样式、城楼细节、城外远山与天际线、秋日天空与雾色调校 | P2 | - | 待认领 | - | `assets_build/12_luoyang/`、`region_luoyang_city.gd` 的 `_build_backdrop` 与环境部分 | 按 `docs/LUOYANG_MAP.md`；补景只做景、不可走；北门 / 东门保持关闭 |
