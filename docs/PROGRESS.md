@@ -26,7 +26,9 @@
 | 20 | 洛阳东市与街市生活：东大街、摊贩街、茶楼门面，行人 NPC 巡游、秋叶飘落、市井环境声 | P2 | - | 待认领 | - | `region_luoyang_city.gd` 或新增 `scripts/town_ambient.gd` | 按 `docs/LUOYANG_MAP.md`；NPC 精灵依赖 #14，环境声依赖 #4，先用占位精灵跑通巡游 |
 | 21 | 洛阳西坊与夜间暗市：西大街、民居巷，接入昼夜光照（灯笼、格窗夜里点亮），夜间开放偏巷暗市入口 | P2 | - | 待认领 | - | `region_luoyang_city.gd` 光照与西坊布局、暗市入口 | 按 `docs/LUOYANG_MAP.md`；可复用翠湖 `atmosphere_system` 的昼夜做法；暗市内景放第二批 |
 | 22 | 洛阳接入 `WorldRouter`：南门出城到黑风官道 `T02`、回城出生点 | P2 | claude-5 | 已完成 | `claude/luoyang-city` | `world_router.gd`、`data/world_regions.json` | 随 [PR #9](https://github.com/khe004/2dhd/pull/9) 完成：南门 ↔ T02 西端路碑互通；进城存档点等 #10 的存档系统再接 |
-| 15 | 武当门派内容：入门考核、3 类师门日常、门规、《真武大典》剧情与昌盛 / 衰落双结局、出师大考 | P2 | - | 待认领 | - | `data/` 下武当门派、任务、对话数据，必要的剧情演出 | 规格见 `STORY_OUTLINE.md` 3.1 与第 2 节；按 AGENTS.md 1.1 版权边界自查；依赖 #4 #11 #12 #13 #14 |
+| 25 | 门派面板 UI：查看所属门派、职级、支持度档位与解锁、门忠、今日日常、门规与受罚状态、剧情进度 | P2 | - | 待认领 | - | 新增 `scripts/sect_panel_ui.gd`，或挂进 O 键江湖行卷 | #11 遗留；数据接口已在 `SectManager` 与 `SectStoryDirector` |
+| 26 | 门派擂台接战棋：武当《真武大典》三日擂台从对话抉择改为真实战棋对战，给铁臂散修、双刀散修、黑袍首领做精灵与招式，胜负回写剧情结局 | P2 | - | 待认领 | - | `sect_story_director.gd` 擂台段、`battle_manager` 遭遇接入、新增散修精灵 | #15 遗留；擂台数据在 `data/sect_content.json` 的 `arc.arena`，可保留借力打力立场加成 |
+| 27 | 叛门追杀遭遇战：叛出师门后被追杀期间，在野外随机遭遇本门执事，战败或赎罪后解除 | P2 | - | 待认领 | - | `world_router` 遭遇触发、`SectManager` 的 `hunted` 状态、执事敌人数据 | #15 遗留；目前 `hunted` 只有状态和对白，赎罪入口在执法弟子处 |
 
 ### 后续阶段（3A 验证通过后再拆编号）
 
@@ -39,6 +41,7 @@
 | :--- | :- | :- | :--- |
 | 洛阳第一批内景（#19）：武馆演武院、客栈大堂、书院讲堂 6 件 `ly_int_*.glb` 与 137 个无损导入、统一 `set_region_env_override()`、数据驱动对话与奖励及 `uses_shared_water`、书院零套利经济（代抄 12 两·每日 2 次）与逐级学识（`lv+1` 累计及满 10 级溢出 `+5` 武学点·每日 2 次）、进出门切图回门口 | gemini | 2026-12-21 | [PR #18](https://github.com/khe004/2dhd/pull/18)，报告 `files/2026-12-20-task19-luoyang-interiors.md`、R3 终稿 `files/2026-12-21-task19-luoyang-interiors-r3.md`；15 套门禁 764/764 全绿（含 `luoyang-interiors` 61/61、`battle` 102/102、`luoyang` 54/54、`sect-loop` 79/79） |
 | 放宽武功命名规则：`WORLDVIEW.md` 第 2 节与 `AGENTS.md` 1.1 统一，经典武功名可用，不出现原著人物和情节 | claude | 2026-12-21 | [PR #21](https://github.com/khe004/2dhd/pull/21) |
+| 武当门派内容（#15，含 #23 门派存档、#24 自废心法）：山门问道三问 + 太极桩拜师、执法弟子派差与设施日常小抉择、门规受罚与静室思过、《真武大典》丹泉查案 + 三日擂台的昌盛 / 衰落双结局、出师大考、叛师与自废心法赎罪；通用 `SectStoryDirector` 读 `data/sect_content.json` 驱动，门派状态与剧情进度写进存档槽 `system_states` | claude | 2026-12-21 | [PR #20](https://github.com/khe004/2dhd/pull/20)，报告 `files/2026-12-21-task15-wudang-sect-content.md`，`--verify-wudang-sect` 81/81；后续：擂台接战棋与散修精灵、执事追杀遭遇战、门派面板 #25 |
 | 洛阳远景细化（#17）：新增 11 件远景 GLB（`ly_house_c/d`、`ly_shop_a/b`、四角角楼与敌楼、`ly_city_gate_detail`、三门匾额、重构多山脊远山 `ly_hills_range_a/b` 与像素皴擦着色器 `ly_distant_hills.gdshader`），`atmosphere_system.gd` 提供统一 `set_region_env_override()` / `clear_region_env_override()` 接口（修复 `sun_light` 暖阳覆盖顺序并支持战斗自动退让与离城恢复），317 个 `ly_*.png.import` 全无损无 mipmap | gemini | 2026-12-21 | [PR #17](https://github.com/khe004/2dhd/pull/17)，报告 `files/2026-12-20-task17-luoyang-vista.md`；rebase 至含 #19 的最新 master 后 14 门禁 703/703 全绿（含 `battle` 102/102、`luoyang` 54/54、`sect-loop` 79/79），北/东门保持关闭 |
 | 黑风寨劫匪精灵重绘（#16）：替换 #3 占位为雷彪 v2 头领版（`87px` 魁梧体格、暗绛红内衫、墨黑皮甲狼毛护肩、旧铜护臂与乌黑宽背大环重铁刀）、刀客（`73px`）、枪哨（`74px`）共 96 帧正式精灵表（0 品红/0 裁边/`foot_y=92`）、6 张专属 OpenGL 法线与 3 张 `256×256` 铜金菱形像素头像，`portrait_region` 校准 `[12, 4, 40, 40]` 并新增雷彪体型断言 | gemini | 2026-12-21 | [PR #19](https://github.com/khe004/2dhd/pull/19)，报告 `files/2026-12-20-task16-heifeng-bandits.md`；14 门禁 695/695 全绿（含 `battle` 102/102、`sect-loop` 79/79），4 张 `1280×720` 实机验收图通过；刀客与枪哨配色偏近（非阻塞） |
 | 通用门派框架（#11）：`SectManager` 数据驱动门派生命周期（拜师双门槛与考核、日常派发、门忠与 5 档支持度、门规受罚与逐出、昌盛/衰落、合法出师、叛师追杀与赎罪），`data/sects.json` 配武当、唐门，绑定 `/root/GameState` 与江湖年历 | claude | 2026-12-21 | [PR #16](https://github.com/khe004/2dhd/pull/16)，报告 `files/2026-12-20-task11-sect-framework.md`，`--verify-sect-loop` 79/79；待做：门派状态接入存档、删除心法接口、门派面板 |

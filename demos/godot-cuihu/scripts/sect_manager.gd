@@ -225,6 +225,55 @@ func reset_states() -> void:
 	states.clear()
 	for sid in sect_order:
 		states[sid] = _new_state()
+	sync_day_to_calendar()
+
+
+## 门派日期以玩家的江湖年历为准（读档、重置后都要对齐，否则年历回退时门派时间会冻结）
+func sync_day_to_calendar() -> void:
+	if player_state == null:
+		return
+	var cal: Variant = player_state.get("world_calendar")
+	if typeof(cal) == TYPE_DICTIONARY:
+		current_day = calendar_to_day(cal)
+
+
+## 存档读入用的安全转型：null / 数组 / 字典等非数值一律回退默认值，不让 int() 报错
+static func to_int(v: Variant, default_val: int = 0) -> int:
+	match typeof(v):
+		TYPE_INT:
+			return v
+		TYPE_FLOAT:
+			return int(v) if is_finite(v) else default_val
+		TYPE_BOOL:
+			return 1 if v else 0
+		TYPE_STRING, TYPE_STRING_NAME:
+			var t := str(v)
+			if t.is_valid_int():
+				return t.to_int()
+			if t.is_valid_float():
+				return int(t.to_float())
+	return default_val
+
+
+static func to_float(v: Variant, default_val: float = 0.0) -> float:
+	match typeof(v):
+		TYPE_INT:
+			return float(v)
+		TYPE_FLOAT:
+			return v if is_finite(v) else default_val
+		TYPE_STRING, TYPE_STRING_NAME:
+			if str(v).is_valid_float():
+				return str(v).to_float()
+	return default_val
+
+
+static func to_bool(v: Variant, default_val: bool = false) -> bool:
+	match typeof(v):
+		TYPE_BOOL:
+			return v
+		TYPE_INT, TYPE_FLOAT:
+			return v != 0
+	return default_val
 
 
 func _new_state() -> Dictionary:
@@ -236,6 +285,7 @@ func _new_state() -> Dictionary:
 		"loyalty": 0,
 		"support": 0.0,
 		"fortune": FORTUNE_NEUTRAL,
+		"arc_started": false,
 		"arc_resolved": false,
 		"affinity": 0,
 		"hunted": false,
@@ -262,9 +312,7 @@ func bind_player(state: Object, p_martial_sink: Object = null) -> void:
 		player_state.disconnect("calendar_advanced", _on_calendar_advanced)
 	player_state = state if state != null else SectPlayerProfile.new()
 	martial_sink = p_martial_sink
-	var cal: Variant = player_state.get("world_calendar")
-	if typeof(cal) == TYPE_DICTIONARY:
-		current_day = calendar_to_day(cal)
+	sync_day_to_calendar()
 	if player_state.has_signal("calendar_advanced"):
 		player_state.connect("calendar_advanced", _on_calendar_advanced)
 
@@ -671,15 +719,31 @@ func can_trigger_arc(sect_id: String) -> Dictionary:
 	return {"ok": true, "reason": "ok", "arc_id": s.arc_id}
 
 
+## 开启门派剧情：满足 can_trigger_arc 时记下"已开启"。开启后剧情中途支持度掉档（例如剧情里犯了门规）
+## 也能正常落定结局，不会卡死在半路
+func start_arc(sect_id: String) -> bool:
+	if is_arc_started(sect_id):
+		return true
+	if not can_trigger_arc(sect_id)["ok"]:
+		return false
+	states[sect_id]["arc_started"] = true
+	return true
+
+
+func is_arc_started(sect_id: String) -> bool:
+	return is_member(sect_id) and bool(states[sect_id].get("arc_started", false)) and not bool(states[sect_id]["arc_resolved"])
+
+
 ## 门派剧情结局落定：prosper 解锁 100 档且支持度获取 +25%，decline 上限锁 60 档
 func resolve_arc(sect_id: String, outcome: String) -> bool:
 	if outcome != FORTUNE_PROSPER and outcome != FORTUNE_DECLINE:
 		return false
-	if not can_trigger_arc(sect_id)["ok"]:
+	if not is_arc_started(sect_id) and not can_trigger_arc(sect_id)["ok"]:
 		return false
 	var s := get_sect(sect_id)
 	var st: Dictionary = states[sect_id]
 	st["arc_resolved"] = true
+	st["arc_started"] = true
 	st["fortune"] = outcome
 	st["support"] = minf(float(st["support"]), float(get_support_cap(sect_id)))
 	for f in (s.arc_prosper_flags if outcome == FORTUNE_PROSPER else s.arc_decline_flags):
@@ -763,7 +827,8 @@ func defect_to(new_sect_id: String) -> Dictionary:
 
 
 ## 赎罪平息追杀：缴纳赎罪银，或自废一门心法（requires_forfeit_art 的方式必须传入要废的心法 id，
-## 且绑定的武学系统确认玩家会这门心法；废功本身由调用方在确认界面执行）。原派仍敌对，不能回归
+## 且绑定的武学系统确认玩家会这门心法、属于本门内功脉；绑定的武学系统有 forget_internal_art 时当场废掉）。
+## 原派仍敌对，不能回归
 func atone(sect_id: String, method_id: String, forfeited_art_id: String = "") -> Dictionary:
 	var s := get_sect(sect_id)
 	if s == null or states[sect_id]["status"] != STATUS_BETRAYED or not states[sect_id]["hunted"]:
@@ -784,10 +849,21 @@ func atone(sect_id: String, method_id: String, forfeited_art_id: String = "") ->
 				break
 		if not knows:
 			return {"ok": false, "reason": "art_not_learned"}
+		if s.vein != "" and martial_sink != null and martial_sink.has_method("get_internal_art_vein"):
+			if str(martial_sink.call("get_internal_art_vein", forfeited_art_id)) != s.vein:
+				return {"ok": false, "reason": "art_not_sect_vein"}
 	var cost := int(method.get("silver", 0))
 	if cost > 0:
 		if player_state == null or not player_state.has_method("spend_silver") or not bool(player_state.call("spend_silver", cost)):
 			return {"ok": false, "reason": "not_enough_silver"}
+	if not bool(method.get("requires_forfeit_art", false)):
+		forfeited_art_id = ""
+	if forfeited_art_id != "" and martial_sink != null and martial_sink.has_method("forget_internal_art"):
+		var fr: Variant = martial_sink.call("forget_internal_art", forfeited_art_id)
+		if fr is Dictionary and not bool((fr as Dictionary).get("ok", false)):
+			if cost > 0 and player_state.has_method("add_silver"):
+				player_state.call("add_silver", cost)
+			return {"ok": false, "reason": "forfeit_failed:" + str((fr as Dictionary).get("reason", ""))}
 	states[sect_id]["hunted"] = false
 	_p_set_flag("sect_%s_hunting" % sect_id, false)
 	if forfeited_art_id != "":
@@ -805,7 +881,7 @@ func export_state() -> Dictionary:
 ## 读档：先整体校验再替换，任何结构错误都返回 false 且不动当前状态；
 ## 数值统一转整型并钳制到合法范围（JSON 会把整数读成浮点），未知门派 / 日常 / 枚举值丢弃或回退默认
 func import_state(d: Dictionary) -> bool:
-	if int(d.get("schema_version", 0)) != SUPPORTED_SCHEMA:
+	if to_int(d.get("schema_version", 0)) != SUPPORTED_SCHEMA:
 		return false
 	var saved: Variant = d.get("states", null)
 	if typeof(saved) != TYPE_DICTIONARY:
@@ -820,8 +896,9 @@ func import_state(d: Dictionary) -> bool:
 		if typeof(raw) != TYPE_DICTIONARY:
 			return false
 		new_states[sid] = _sanitize_state(str(sid), raw)
-	current_day = maxi(1, int(d.get("current_day", 1)))
+	current_day = maxi(1, to_int(d.get("current_day", 1), 1))
 	states = new_states
+	sync_day_to_calendar()
 	return true
 
 
@@ -830,35 +907,36 @@ func _sanitize_state(sect_id: String, raw: Dictionary) -> Dictionary:
 	var st := _new_state()
 	var status := str(raw.get("status", STATUS_NONE))
 	st["status"] = status if VALID_STATUSES.has(status) else STATUS_NONE
-	st["trial_passed"] = bool(raw.get("trial_passed", false))
+	st["trial_passed"] = to_bool(raw.get("trial_passed", false))
 	var rank := str(raw.get("rank", ""))
 	st["rank"] = rank if s.rank_index(rank) >= 0 else (str(s.ranks[0].get("id", "")) if st["status"] == STATUS_MEMBER else "")
 	st["master_id"] = str(raw.get("master_id", ""))
-	st["loyalty"] = clampi(int(raw.get("loyalty", 0)), 0, max_loyalty)
+	st["loyalty"] = clampi(to_int(raw.get("loyalty", 0), 0), 0, max_loyalty)
 	var fortune := str(raw.get("fortune", FORTUNE_NEUTRAL))
 	st["fortune"] = fortune if VALID_FORTUNES.has(fortune) else FORTUNE_NEUTRAL
-	st["arc_resolved"] = bool(raw.get("arc_resolved", false)) and st["fortune"] != FORTUNE_NEUTRAL
+	st["arc_resolved"] = to_bool(raw.get("arc_resolved", false)) and st["fortune"] != FORTUNE_NEUTRAL
 	if not st["arc_resolved"]:
 		st["fortune"] = FORTUNE_NEUTRAL
-	st["support"] = clampf(float(raw.get("support", 0.0)), 0.0, float(support_cap_by_fortune.get(st["fortune"], 80)))
-	st["affinity"] = clampi(int(raw.get("affinity", 0)), -100, 100)
-	st["hunted"] = bool(raw.get("hunted", false)) and st["status"] == STATUS_BETRAYED
+	st["arc_started"] = (to_bool(raw.get("arc_started", false)) or st["arc_resolved"]) and st["status"] != STATUS_NONE
+	st["support"] = clampf(to_float(raw.get("support", 0.0)), 0.0, float(support_cap_by_fortune.get(st["fortune"], 80)))
+	st["affinity"] = clampi(to_int(raw.get("affinity", 0), 0), -100, 100)
+	st["hunted"] = to_bool(raw.get("hunted", false)) and st["status"] == STATUS_BETRAYED
 	var counts: Dictionary = {}
 	var raw_counts: Variant = raw.get("offense_counts", {})
 	if typeof(raw_counts) == TYPE_DICTIONARY:
 		for k in raw_counts.keys():
 			if s.get_rule(str(k)) != null:
-				counts[str(k)] = maxi(0, int(raw_counts[k]))
+				counts[str(k)] = maxi(0, to_int(raw_counts[k]))
 	st["offense_counts"] = counts
 	var sus: Dictionary = {}
 	var raw_sus: Variant = raw.get("suspensions", {})
 	if typeof(raw_sus) == TYPE_DICTIONARY:
 		for k in raw_sus.keys():
-			sus[str(k)] = int(raw_sus[k])
+			sus[str(k)] = to_int(raw_sus[k])
 	st["suspensions"] = sus
-	st["confined_until"] = int(raw.get("confined_until", 0))
-	st["dispatch_day"] = int(raw.get("dispatch_day", -1))
-	st["joined_day"] = int(raw.get("joined_day", 0))
+	st["confined_until"] = to_int(raw.get("confined_until", 0), 0)
+	st["dispatch_day"] = to_int(raw.get("dispatch_day", -1), -1)
+	st["joined_day"] = to_int(raw.get("joined_day", 0), 0)
 	for key in ["dailies_today", "dailies_done"]:
 		var ids: Array = []
 		var raw_ids: Variant = raw.get(key, [])

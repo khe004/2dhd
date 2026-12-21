@@ -192,6 +192,9 @@ var global_flags: Dictionary = {}
 var pill_eaten_counts: Dictionary = {}
 var pill_cap_bonus: int = 0 # 门派特权扩展（如药王谷 +2）
 
+# 其他系统（门派、门派剧情等）挂进存档槽的导出 / 导入回调：key -> {"export": Callable, "import": Callable}
+var _save_providers: Dictionary = {}
+
 
 func _enter_tree() -> void:
 	# 优先以注册在 /root/GameState 的真正 Autoload 作为全局权威实例
@@ -998,7 +1001,29 @@ func export_save_slot(slot_id: String = "slot_1", martial_system: Node = null) -
 	slot.equipment_slots = equipment_slots.duplicate(true)
 	if martial_system != null and martial_system.has_method("export_state"):
 		slot.martial_meridian = (martial_system.call("export_state") as Dictionary).duplicate(true)
+	for key in _save_providers.keys():
+		var exp_cb: Callable = (_save_providers[key] as Dictionary)["export"]
+		if exp_cb.is_valid():
+			var data: Variant = exp_cb.call()
+			if data is Dictionary:
+				slot.system_states[key] = (data as Dictionary).duplicate(true)
 	return slot
+
+
+## 其他系统把自己的状态挂进存档槽（任务 #23）：export 返回 Dictionary；import 收到存档里那份 Dictionary，
+## 旧存档里没有这一项时收到空字典，由系统自己决定怎么处理（一般是回到初始状态）
+func register_save_provider(key: String, exporter: Callable, importer: Callable) -> void:
+	if key == "":
+		return
+	_save_providers[key] = {"export": exporter, "import": importer}
+
+
+func unregister_save_provider(key: String) -> void:
+	_save_providers.erase(key)
+
+
+func has_save_provider(key: String) -> bool:
+	return _save_providers.has(key)
 
 
 func import_save_slot(slot: SaveSlotData, martial_system: Node = null) -> bool:
@@ -1072,6 +1097,12 @@ func import_save_slot(slot: SaveSlotData, martial_system: Node = null) -> bool:
 
 	if martial_system != null and not slot.martial_meridian.is_empty() and martial_system.has_method("import_state"):
 		martial_system.call("import_state", slot.martial_meridian)
+
+	for key in _save_providers.keys():
+		var imp_cb: Callable = (_save_providers[key] as Dictionary)["import"]
+		if imp_cb.is_valid():
+			var raw_sys: Variant = slot.system_states.get(key, {})
+			imp_cb.call((raw_sys as Dictionary).duplicate(true) if raw_sys is Dictionary else {})
 
 	state_changed.emit()
 	return true

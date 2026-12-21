@@ -1,0 +1,552 @@
+class_name WudangSectVerify
+extends RefCounted
+
+## 看板 #15（含 #23 #24）无头门禁：--verify-wudang-sect
+## 在主场景里真实走一遍武当门派内容：进山 → 山门考核（三问 + 太极桩，含失败冷却）→ 拜师 → 执法弟子派差 →
+## 设施日常小抉择 → 门规受罚与静室思过 → 晋升 → 《真武大典》查案 + 三日擂台（昌盛 / 衰落两条线）→
+## 丹方福利 → 出师大考（含失败重考）→ 叛师与自废心法赎罪 → 存档往返与脏档。
+
+const SID := "wudang"
+const REGION := "S05_wudang_mountain"
+const GATE := "npc_wudang_disciple"
+const MASTER := "npc_wudang_qingxu"
+const ENFORCER := "npc_wudang_song"
+const STEWARD := "npc_wudang_songhe"
+const FRAMEWORK_SCRIPTS := [
+	"res://scripts/sect_story_director.gd",
+	"res://scripts/sect_manager.gd",
+]
+
+
+static func run(main_node: Node) -> void:
+	var tree := main_node.get_tree()
+	await tree.process_frame
+
+	var failures: Array[String] = []
+	var stats := {"passed": 0}
+	var check := func(cond: bool, label: String, detail: String = "") -> void:
+		if cond:
+			stats["passed"] = int(stats["passed"]) + 1
+			print("[WDSECT_OK] %s %s" % [label, detail])
+		else:
+			var msg := "%s FAILED %s" % [label, detail]
+			print("[WDSECT_FAIL] " + msg)
+			failures.append(msg)
+
+	var dir: SectStoryDirector = main_node.get("sect_story_director")
+	var sm: SectManager = main_node.get("sect_manager")
+	var dq: DialogueQuestManager = main_node.get("dialogue_quest_manager")
+	var router: WorldRouter = main_node.get("world_router")
+	var gs: GameStateStore = main_node.get("game_state")
+	var ms: MartialMeridianSystem = main_node.get("martial_meridian_system")
+
+	# ---------- 1. 接入与数据
+	check.call(dir != null and dir.is_inside_tree(), "main_scene_has_story_director")
+	check.call(dir != null and dir.content.has(SID), "sect_content_loaded")
+	var derrs := dir.validate_data()
+	check.call(derrs.is_empty(), "sect_content_valid", str(derrs))
+	var qerrs := dq.validate_data()
+	check.call(qerrs.is_empty(), "dialogues_valid_with_wudang_npcs", str(qerrs))
+	check.call(gs.has_save_provider("sect") and gs.has_save_provider("sect_story"), "save_providers_registered")
+
+	var hard := []
+	for f in FRAMEWORK_SCRIPTS:
+		var src := FileAccess.get_file_as_string(f)
+		if src.contains('"%s"' % SID) or src.contains("武当") or src.is_empty():
+			hard.append(f.get_file())
+	check.call(hard.is_empty(), "no_hardcoded_sect_in_content_engine", str(hard))
+
+	var bad_errs := _bad_content_errors(dir)
+	var expect := ["answer out of range", "unreachable", "exactly 1 culprit", "exceeds 45", "not in region facility_anchors", "has no content"]
+	var miss := []
+	for k in expect:
+		var hit := false
+		for e in bad_errs:
+			hit = hit or str(e).contains(k)
+		if not hit:
+			miss.append(k)
+	check.call(miss.is_empty(), "validator_catches_bad_content", "missing=%s" % str(miss))
+
+	# ---------- 2. 进山：4 名 NPC 站在可行走面上
+	router.travel_to(REGION, "from_mountain_gate", true)
+	for _i in range(6):
+		await tree.process_frame
+	check.call(router.current_region_id == REGION, "entered_wudang")
+	var spawned := []
+	for e in dq.active_npc_entries:
+		spawned.append(str(e["npc_id"]))
+	check.call(spawned.has(GATE) and spawned.has(MASTER) and spawned.has(ENFORCER) and spawned.has(STEWARD), "four_wudang_npcs_spawned", str(spawned))
+	var off := []
+	for nid in [GATE, MASTER, ENFORCER, STEWARD]:
+		var p: Array = (dq.npcs_by_id[nid] as Dictionary)["pos"]
+		var h := RegionWudangMountain.sample_walkable_height(Vector2(float(p[0]), float(p[2])))
+		if absf(h - float(p[1])) > 0.08:
+			off.append("%s y=%.2f ground=%.2f" % [nid, float(p[1]), h])
+	check.call(off.is_empty(), "npcs_stand_on_walkable_ground", str(off))
+	var clip := _npcs_clipping_colliders(main_node, dq, [GATE, MASTER, ENFORCER, STEWARD])
+	check.call(clip.is_empty(), "npcs_clear_of_s05_colliders", str(clip))
+
+	_fresh_start(gs, sm, dir, ms)
+	check.call(dir.provide_indicator(GATE) == "！", "gatekeeper_shows_exclamation")
+	var hall := router.get_nearby_region_point(Vector3(0.0, 2.0, -7.25))
+	check.call(hall.is_empty() or str(hall.get("id", "")) != "sect_hall", "sect_hall_anchor_hidden_near_master")
+	var med := router.get_nearby_region_point(Vector3(-9.8, 1.56, 0.2))
+	check.call(str(med.get("id", "")) == "meditation_room" and str(med.get("prompt", "")).contains("静坐"), "meditation_prompt_rewritten", str(med))
+
+	# ---------- 3. 山门考核：三问失败 → 冷却 → 重考通过 → 太极桩
+	dq.open_dialogue_for_npc(GATE)
+	check.call(dq.is_dialogue_open and dq.active_dialogue_id.begins_with("rt_sect_"), "gatekeeper_runtime_dialogue", dq.active_dialogue_id)
+	_pick(dq, _find_choice(dq, "拜入"))
+	for worst in [2, 0, 0]:
+		_pick(dq, worst)
+	var fail_txt := _current_text(dq)
+	check.call(fail_txt.contains("日后再来"), "trial_fail_cooldown_line", fail_txt)
+	dq.close_dialogue()
+	dq.open_dialogue_for_npc(GATE)
+	_pick(dq, _find_choice(dq, "拜入"))
+	check.call(_current_text(dq).contains("冷却"), "trial_retry_blocked_during_cooldown", _current_text(dq))
+	dq.close_dialogue()
+	gs.advance_day(3)
+	dq.open_dialogue_for_npc(GATE)
+	_pick(dq, _find_choice(dq, "拜入"))
+	_pick(dq, 2)
+	dq.close_dialogue()
+	check.call(int(dir.get_story(SID)["trial_retry_day"]) > sm.current_day, "trial_esc_midway_counts_as_fail", "retry=%d today=%d" % [int(dir.get_story(SID)["trial_retry_day"]), sm.current_day])
+	gs.advance_day(3)
+	var mor_before := gs.morality
+	dq.open_dialogue_for_npc(GATE)
+	_pick(dq, _find_choice(dq, "拜入"))
+	for best in [0, 1, 2]:
+		_pick(dq, best)
+	check.call(gs.morality == mor_before + 3, "kind_answers_raise_morality", "%d -> %d" % [mor_before, gs.morality])
+	gs.stamina = 10
+	_pick(dq, _find_choice(dq, "站桩"))
+	check.call(not bool(sm.get_state(SID)["trial_passed"]) and _current_text(dq).contains("气力不济"), "stance_fails_without_stamina")
+	dq.close_dialogue()
+	gs.stamina = gs.max_stamina
+	var mor_after_q := gs.morality
+	dq.open_dialogue_for_npc(GATE)
+	_pick(dq, _find_choice(dq, "拜入"))
+	check.call(_find_choice(dq, "站桩") >= 0 and gs.morality == mor_after_q, "trial_questions_once_then_straight_to_stance", "morality=%d" % gs.morality)
+	_pick(dq, _find_choice(dq, "站桩"))
+	check.call(bool(sm.get_state(SID)["trial_passed"]) and gs.stamina == gs.max_stamina - 30, "stance_passes_and_costs_stamina", "stamina=%d" % gs.stamina)
+	dq.close_dialogue()
+
+	# ---------- 4. 拜师：善恶不够被拒 → 够了入门
+	gs.set_morality(4)
+	check.call(dir.provide_indicator(MASTER) == "！", "master_shows_exclamation_after_trial")
+	dq.open_dialogue_for_npc(MASTER)
+	_pick(dq, _find_choice(dq, "拜师"))
+	var refuse := _all_pages(dq)
+	check.call(not sm.is_member(SID) and refuse.contains("善恶"), "join_refused_on_morality", refuse)
+	dq.close_dialogue()
+	gs.set_morality(12)
+	dq.open_dialogue_for_npc(MASTER)
+	_pick(dq, _find_choice(dq, "拜师"))
+	dq.close_dialogue()
+	check.call(sm.is_member(SID) and sm.get_rank(SID) == "outer", "joined_as_outer_disciple")
+
+	# ---------- 5. 执法弟子派差 + 设施日常
+	dq.open_dialogue_for_npc(ENFORCER)
+	var duty := _all_pages(dq)
+	var today := sm.dispatch_dailies(SID)
+	check.call(duty.contains("今日差事") and today.size() == 2 and not today.has("wd_jingxiang_errand"), "enforcer_dispatches_outer_dailies", str(today))
+	dq.close_dialogue()
+	var alch := router.get_nearby_region_point(Vector3(10.0, 1.6, 1.02))
+	check.call(str(alch.get("prompt", "")).contains("丹房采药"), "alchemy_prompt_shows_daily", str(alch.get("prompt", "")))
+	var sup0 := sm.get_support(SID)
+	var silver0 := gs.silver
+	check.call(dir.interact_facility(REGION, "alchemy_room") and dq.is_dialogue_open, "alchemy_daily_opens_choice")
+	check.call(dq.dlg_speaker_lbl.text == "丹房炼丹炉", "facility_dialogue_speaker_label", dq.dlg_speaker_lbl.text)
+	_pick(dq, _find_choice(dq, "撤柴"))
+	dq.close_dialogue()
+	check.call(sm.get_support(SID) == sup0 + 6 and gs.silver == silver0 + 20, "best_choice_completes_with_bonus", "support %d->%d silver %d->%d" % [sup0, sm.get_support(SID), silver0, gs.silver])
+	dir.interact_facility(REGION, "taiji_courtyard")
+	_pick(dq, _find_choice(dq, "躲开"))
+	dq.close_dialogue()
+	var done: Array = sm.get_state(SID)["dailies_done"]
+	check.call(not done.has("wd_taiji_sparring") and dir.resolve_daily_choice(SID, "wd_taiji_sparring", 1).get("reason", "") == "failed_today", "failed_daily_locked_for_the_day")
+	var day0 := sm.current_day
+	dir.interact_facility(REGION, "meditation_room")
+	check.call(sm.current_day == day0 + 1 and gs.stamina == gs.max_stamina, "meditation_rest_advances_day_and_restores")
+
+	# ---------- 6. 晋升内门 + 门规：打翻村民 → 受罚、思过、停丹房
+	sm.grant_support(SID, 40 - sm.get_support(SID))
+	sm.add_loyalty(SID, 30 - sm.get_loyalty(SID))
+	dq.open_dialogue_for_npc(MASTER)
+	dq.close_dialogue()
+	check.call(sm.get_rank(SID) == "inner", "master_promotes_to_inner")
+	var found_errand := false
+	for _d in range(12):
+		if sm.dispatch_dailies(SID).has("wd_jingxiang_errand"):
+			found_errand = true
+			break
+		gs.advance_day(1)
+	check.call(found_errand, "inner_rank_unlocks_errand_daily")
+	var loy0 := sm.get_loyalty(SID)
+	dq.open_dialogue_for_npc(ENFORCER)
+	_pick(dq, _find_choice(dq, "行侠"))
+	_pick(dq, _find_choice(dq, "打翻"))
+	dq.close_dialogue()
+	check.call(sm.get_loyalty(SID) == loy0 - 15 and sm.is_confined(SID) and sm.is_suspended(SID, "alchemy_room"), "deed_choice_triggers_rule_penalty", "loyalty %d->%d" % [loy0, sm.get_loyalty(SID)])
+	dir.interact_facility(REGION, "alchemy_room")
+	check.call(dq.toast_lbl.text.contains("思过") and not dq.is_dialogue_open, "facilities_blocked_while_confined", dq.toast_lbl.text)
+	dq.open_dialogue_for_npc(STEWARD)
+	check.call(_all_pages(dq).contains("不许你进丹房"), "steward_mentions_suspension")
+	dq.close_dialogue()
+	dir.interact_facility(REGION, "meditation_room")
+	dir.interact_facility(REGION, "meditation_room")
+	check.call(not sm.is_confined(SID), "confinement_served_in_meditation_room")
+
+	# ---------- 7. 存档往返（剧情开始前快照）
+	var snap := gs.export_save_slot("verify_sect", ms).to_dict()
+	check.call((snap.get("system_states", {}) as Dictionary).has("sect") and (snap["system_states"] as Dictionary).has("sect_story"), "save_slot_contains_sect_states")
+
+	# ---------- 8. 剧情（昌盛线）：查明应战 → 两条线索 → 拒贿擒凶 → 擂台三战二胜
+	sm.grant_support(SID, 60 - sm.get_support(SID))
+	check.call(dir.provide_indicator(ENFORCER) == "！", "enforcer_flags_arc_ready")
+	dq.open_dialogue_for_npc(ENFORCER)
+	_pick(dq, _find_choice(dq, "大典"))
+	_pick(dq, _find_choice(dq, "查明"))
+	dq.close_dialogue()
+	var st := dir.get_story(SID)
+	check.call(int(st["arc_stage"]) == SectStoryDirector.ARC_INVESTIGATING and (st["clues"] as Array).has("spring"), "fight_stance_grants_first_clue")
+	check.call(dir.provide_indicator(STEWARD) == "？", "steward_flags_investigation")
+	dq.open_dialogue_for_npc(STEWARD)
+	_pick(dq, _find_choice(dq, "投毒"))
+	_pick(dq, _find_choice(dq, "心中有数"))
+	check.call(_all_pages(dq).contains("线索还不够"), "accuse_needs_min_clues")
+	_advance_to_choices(dq)
+	_pick(dq, _find_choice(dq, "药渣"))
+	_advance_to_choices(dq)
+	_pick(dq, _find_choice(dq, "心中有数"))
+	_pick(dq, _find_choice(dq, "香客"))
+	_pick(dq, _find_choice(dq, "拿下"))
+	dq.close_dialogue()
+	check.call(bool(st["poisoner_caught"]) and int(st["arc_stage"]) == SectStoryDirector.ARC_ARENA, "refusing_bribe_catches_poisoner")
+	check.call(str(router.get_nearby_region_point(Vector3(0.0, 1.25, 0.0)).get("prompt", "")).contains("擂台"), "taiji_prompt_shows_arena")
+	await _fight_bout_via_ui(dir, dq, [0, 1, 2])
+	check.call(int(st["arena_wins"]) == 1, "bout1_won_via_dialogue")
+	dir.interact_facility(REGION, "taiji_courtyard")
+	check.call(_all_pages(dq).contains("明日再来"), "one_bout_per_day")
+	dq.close_dialogue()
+	gs.advance_day(1)
+	await _fight_bout_via_ui(dir, dq, [0, 2, 1])
+	gs.advance_day(1)
+	var mp0 := gs.martial_points
+	await _fight_bout_via_ui(dir, dq, [1, 0, 0])
+	check.call(int(st["arena_wins"]) == 2 and int(st["arc_stage"]) == SectStoryDirector.ARC_DONE, "three_bouts_two_wins")
+	check.call(sm.get_fortune(SID) == SectManager.FORTUNE_PROSPER and sm.get_support_cap(SID) == 100 and bool(gs.get_flag("wudang_alchemy_recipe_free", false)), "prosper_ending_unlocks_100_cap")
+	check.call(gs.martial_points >= mp0 + 200 and gs.inventory_items.has("上品纯阳丹方"), "prosper_rewards_granted")
+
+	# ---------- 9. 昌盛福利：丹方（停丹房期间不给，期满才给）
+	dq.open_dialogue_for_npc(STEWARD)
+	check.call(sm.is_suspended(SID, "alchemy_room") and _find_choice(dq, "纯阳丹") < 0, "no_gift_while_alchemy_suspended")
+	dq.close_dialogue()
+	gs.advance_day(7)
+	dq.open_dialogue_for_npc(STEWARD)
+	var gift := _find_choice(dq, "纯阳丹")
+	check.call(gift >= 0, "steward_offers_prosper_gift")
+	_pick(dq, gift)
+	dq.close_dialogue()
+	dq.open_dialogue_for_npc(STEWARD)
+	check.call(gs.inventory_items.has("上品纯阳丹") and _find_choice(dq, "纯阳丹") < 0, "gift_once_per_day")
+	dq.close_dialogue()
+
+	# ---------- 10. 出师大考：失败冷却 → 重考通过
+	sm.add_loyalty(SID, 50 - sm.get_loyalty(SID))
+	dq.open_dialogue_for_npc(MASTER)
+	check.call(sm.get_rank(SID) == "true_disciple", "promoted_to_true_disciple")
+	_pick(dq, _find_choice(dq, "出师"))
+	for worst in [1, 0, 2]:
+		_pick(dq, worst)
+	check.call(_current_text(dq).contains("日后再来") and sm.is_member(SID), "graduation_fail_cooldown")
+	dq.close_dialogue()
+	gs.advance_day(5)
+	dq.open_dialogue_for_npc(MASTER)
+	_pick(dq, _find_choice(dq, "出师"))
+	for best in [0, 1, 0]:
+		_pick(dq, best)
+	dq.close_dialogue()
+	check.call(sm.get_state(SID)["status"] == SectManager.STATUS_GRADUATED and gs.inventory_items.has("武当出师文牒"), "graduation_exam_passed")
+	dq.open_dialogue_for_npc(STEWARD)
+	var stw_txt := _all_pages(dq)
+	dq.close_dialogue()
+	dq.open_dialogue_for_npc(ENFORCER)
+	var enf_txt := _all_pages(dq)
+	dq.close_dialogue()
+	check.call(stw_txt.contains("师兄回山") and not stw_txt.contains("施主") and enf_txt.contains("已出师"), "graduate_treated_as_alumnus_not_outsider", stw_txt + enf_txt)
+
+	# ---------- 11. 读档：回到剧情开始前（在籍内门、剧情未开）
+	var ok_load := gs.import_save_slot(SaveSlotData.from_dict(snap), ms)
+	var st2 := dir.get_story(SID)
+	check.call(ok_load and sm.is_member(SID) and sm.get_rank(SID) == "inner" and int(st2["arc_stage"]) == SectStoryDirector.ARC_NONE, "load_restores_sect_and_story")
+	var old_snap := snap.duplicate(true)
+	old_snap.erase("system_states")
+	gs.import_save_slot(SaveSlotData.from_dict(old_snap), ms)
+	check.call(not sm.is_member(SID) and int(dir.get_story(SID)["arc_stage"]) == 0, "old_save_without_sect_resets_sect")
+	var day_synced := sm.current_day == SectManager.calendar_to_day(gs.world_calendar)
+	var day_before_adv := sm.current_day
+	gs.advance_day(1)
+	check.call(day_synced and sm.current_day == day_before_adv + 1, "old_save_resyncs_sect_day_to_calendar", "sm=%d cal=%d" % [sm.current_day, SectManager.calendar_to_day(gs.world_calendar)])
+	dir.import_state({"schema_version": 1, "story": {SID: {"arc_stage": 2, "clues": ["spring"]}}})
+	var null_story := {"schema_version": 1, "story": {SID: {"arc_stage": null, "clues": {}, "arena_bout": [], "arena_wins": "x", "trial_retry_day": {}, "poisoner_caught": null, "daily_failed": {"alchemy": null}}}}
+	var null_ok := dir.import_state(null_story)
+	var ns := dir.get_story(SID)
+	var null_sm := sm.import_state({"schema_version": null, "states": {}})
+	var null_sm2 := sm.import_state({"schema_version": 1, "current_day": null, "states": {SID: {"loyalty": null, "support": [], "offense_counts": {"no_harm_villagers": {}}, "suspensions": {"alchemy_room": null}, "hunted": "yes"}}})
+	check.call(null_ok and int(ns["arc_stage"]) == 0 and (ns["clues"] as Array).is_empty() and int(ns["arena_bout"]) == 0 and not null_sm and null_sm2 and sm.get_loyalty(SID) == 0, "null_and_container_fields_sanitized_without_errors", str(ns))
+	var dirty := {"schema_version": 1, "story": {SID: {"arc_stage": 9, "clues": ["spring", "bogus", "spring"], "arena_bout": 7, "arena_wins": 9}, "nope": {}}}
+	dir.import_state(dirty)
+	var ds := dir.get_story(SID)
+	check.call(int(ds["arc_stage"]) == SectStoryDirector.ARC_DONE and (ds["clues"] as Array) == ["spring"] and int(ds["arena_bout"]) == 3 and int(ds["arena_wins"]) == 3 and not dir.story.has("nope"), "dirty_story_save_sanitized")
+
+	# ---------- 12. 剧情（衰落线）：闭观忍让 → 收下暗杀单（中途掉档也能结局）→ 擂台借力加成
+	_fresh_start(gs, sm, dir, ms)
+	_quick_join_inner(sm, gs)
+	sm.grant_support(SID, 60 - sm.get_support(SID))
+	var bad_stance := dir.start_arc(SID, "bogus")
+	check.call(not bool(bad_stance["ok"]) and not sm.is_arc_started(SID), "invalid_stance_leaves_arc_unstarted")
+	var r1 := dir.start_arc(SID, "yield")
+	check.call(bool(r1["ok"]) and (dir.get_story(SID)["clues"] as Array).is_empty(), "yield_stance_no_free_clue")
+	dir.find_clue(SID, "spring")
+	dir.find_clue(SID, "visitor")
+	dir.accuse(SID, "pilgrim")
+	var br := dir.resolve_bribe(SID, true)
+	check.call(sm.get_support(SID) < 60 and sm.get_state(SID)["offense_counts"].get("no_assassin_contract", 0) == 1, "taking_contract_breaks_rule", "support=%d" % sm.get_support(SID))
+	var b1 := dir.fight_bout(SID, [0, 0, 0])
+	check.call(bool(b1["won"]), "yield_stance_one_hit_plus_bonus_wins")
+	gs.advance_day(1)
+	dir.interact_facility(REGION, "taiji_courtyard")
+	_pick(dq, 2)
+	dq.close_dialogue()
+	check.call(int(dir.get_story(SID)["arena_bout"]) == 2 and not dir.can_fight_today(SID), "arena_esc_midway_forfeits_bout", str(dir.get_story(SID)["arena_bout"]))
+	gs.advance_day(1)
+	var b3 := dir.fight_bout(SID, [2, 2, 0])
+	var reso: Dictionary = b3.get("resolution", {})
+	check.call(bool(reso.get("ok", false)) and sm.get_fortune(SID) == SectManager.FORTUNE_DECLINE and sm.get_support_cap(SID) == 60 and bool(gs.get_flag("xiangyang_bandit_rate_up", false)), "decline_ending_even_after_midarc_support_drop", str(reso))
+
+	# ---------- 13. 叛师 → 追杀 → 自废心法赎罪（#24）
+	dq.open_dialogue_for_npc(MASTER)
+	_pick(dq, _find_choice(dq, "叛出"))
+	_pick(dq, _find_choice(dq, "心意已决"))
+	dq.close_dialogue()
+	check.call(sm.get_state(SID)["status"] == SectManager.STATUS_BETRAYED and bool(sm.get_state(SID)["hunted"]), "betrayal_via_master_dialogue")
+	dq.open_dialogue_for_npc(GATE)
+	check.call(_all_pages(dq).contains("叛门"), "gatekeeper_recognises_traitor")
+	dq.close_dialogue()
+	var wrong_vein := sm.atone(SID, "forfeit_art", "art_tuna_basic")
+	check.call(str(wrong_vein.get("reason", "")) == "art_not_sect_vein", "forfeit_must_be_sect_vein_art", str(wrong_vein))
+	var prim0 := ms.primary_internal_id
+	dq.open_dialogue_for_npc(ENFORCER)
+	var forfeit_idx := _find_choice(dq, "自废")
+	check.call(forfeit_idx >= 0 and _find_choice(dq, "赎罪银") >= 0, "enforcer_offers_atonement_choices")
+	_pick(dq, forfeit_idx)
+	dq.close_dialogue()
+	check.call(not bool(sm.get_state(SID)["hunted"]) and ms.get_internal_rank("art_wudang_chunyang") == 0, "forfeit_removes_art")
+	check.call(prim0 != "art_wudang_chunyang" or (ms.primary_internal_id != "art_wudang_chunyang" and ms.get_internal_rank(ms.primary_internal_id) > 0), "primary_reassigned_after_forfeit", ms.primary_internal_id)
+	check.call(ms.check_meridian_conservation(), "meridian_points_conserved_after_forfeit")
+	check.call(str(ms.forget_internal_art("art_not_exist").get("reason", "")) == "not_learned", "forget_unknown_art_rejected")
+	var stale := []
+	for pr in ms.presets:
+		if pr != null and (pr.primary_internal_id == "art_wudang_chunyang" or pr.sub_internal_ids.has("art_wudang_chunyang")):
+			stale.append(pr.slot_index)
+	check.call(stale.is_empty(), "forfeit_scrubs_art_from_presets", str(stale))
+
+	# 13b. 赎罪银：钱不够给中文理由；钱够时不会顺手废掉心法
+	_fresh_start(gs, sm, dir, ms)
+	_quick_join_inner(sm, gs)
+	sm.betray(SID, "renounce")
+	gs.silver = 10
+	var poor := dir.atone(SID, "pay_silver")
+	check.call(not bool(poor["ok"]) and str(poor["line"]).contains("银两不够") and not str(poor["line"]).contains("_"), "atone_fail_reason_localized", str(poor["line"]))
+	gs.silver = 5000
+	var cr0 := ms.get_internal_rank("art_wudang_chunyang")
+	var paid := sm.atone(SID, "pay_silver", "art_wudang_chunyang")
+	check.call(bool(paid.get("ok", false)) and ms.get_internal_rank("art_wudang_chunyang") == cr0 and cr0 > 0, "silver_atonement_never_forfeits_art", str(paid))
+	dq.redirect_dialogue("dlg_wudang_qingxu_fallback")
+	check.call(dq._pending_redirect_dialogue == "", "redirect_ignored_when_dialogue_closed")
+
+	# ---------- 14. 运行时对话全部过 45 字校验
+	var rt_errs: Array[String] = []
+	for did in dq.runtime_dialogue_ids.keys():
+		if dq.dialogues_by_id.has(did):
+			rt_errs.append_array(dq.validate_dialogue_dict(str(did), dq.dialogues_by_id[did]))
+	check.call(rt_errs.is_empty() and dir._rt_counter > 20, "runtime_dialogues_within_45_chars", "generated=%d errs=%s" % [dir._rt_counter, str(rt_errs)])
+
+	_fresh_start(gs, sm, dir, ms)
+	var total := int(stats["passed"]) + failures.size()
+	if failures.is_empty():
+		print("[WDSECT_VERIFY_PASS] All %d wudang sect content checks passed!" % total)
+		tree.quit(0)
+	else:
+		print("[WDSECT_VERIFY_FAIL] %d/%d failed: %s" % [failures.size(), total, str(failures)])
+		tree.quit(1)
+
+
+# ------------------------------------------------------------------ 实机截图（--capture-wudang-sect=<png>,<trial|daily|arena>）
+
+static func setup_capture(main_node: Node3D, scene: String) -> void:
+	var dir: SectStoryDirector = main_node.get("sect_story_director")
+	var sm: SectManager = main_node.get("sect_manager")
+	var dq: DialogueQuestManager = main_node.get("dialogue_quest_manager")
+	var router: WorldRouter = main_node.get("world_router")
+	var gs: GameStateStore = main_node.get("game_state")
+	var player: PlayerController = main_node.get("player")
+	router.travel_to(REGION, "from_mountain_gate", true)
+	_fresh_start(gs, sm, dir, main_node.get("martial_meridian_system"))
+	var cam_pos := Vector3.ZERO
+	var cam_tgt := Vector3.ZERO
+	match scene:
+		"daily":
+			_quick_join_inner(sm, gs)
+			player.set_pose(Vector3(8.75, 1.25, 1.9), 2, 0)
+			sm.dispatch_dailies(SID)
+			var today: Array = sm.get_state(SID)["dailies_today"]
+			if not today.has("wd_alchemy_watch"):
+				(sm.get_state(SID)["dailies_today"] as Array)[0] = "wd_alchemy_watch"
+			dir.interact_facility(REGION, "alchemy_room")
+			cam_pos = Vector3(8.4, 3.3, 8.6)
+			cam_tgt = Vector3(9.3, 1.75, 1.4)
+		"arena":
+			_quick_join_inner(sm, gs)
+			sm.grant_support(SID, 60 - sm.get_support(SID))
+			dir.start_arc(SID, "fight")
+			dir.find_clue(SID, "dregs")
+			dir.accuse(SID, "pilgrim")
+			dir.resolve_bribe(SID, false)
+			player.set_pose(Vector3(0.35, 1.25, 1.1), 3, 0)
+			dir.interact_facility(REGION, "taiji_courtyard")
+			_advance_to_choices(dq)
+			cam_pos = Vector3(0.9, 3.5, 7.4)
+			cam_tgt = Vector3(-0.6, 1.5, -1.6)
+		_:
+			player.set_pose(Vector3(-0.15, 0.65, 9.45), 2, 0)
+			dq.open_dialogue_for_npc(GATE)
+			_pick(dq, _find_choice(dq, "拜入"))
+			_advance_to_choices(dq)
+			cam_pos = Vector3(0.4, 2.35, 15.2)
+			cam_tgt = Vector3(0.4, 1.0, 8.9)
+	if dq.toast_panel != null:
+		dq.toast_panel.visible = false
+	main_node.set("cam_cur_pos", cam_pos)
+	main_node.set("cam_cur_target", cam_tgt)
+	main_node.set("cam_cur_fov", 28.0)
+	main_node.call("_apply_camera_immediate")
+	var cam: Camera3D = main_node.get("camera")
+	var attrs := cam.attributes as CameraAttributesPractical
+	if attrs != null:
+		attrs.dof_blur_near_distance = 2.5
+		attrs.dof_blur_far_distance = 24.0
+		attrs.dof_blur_amount = 0.05
+
+
+# ------------------------------------------------------------------ helpers
+
+## NPC 站位（按 0.3 米身宽）不许落进 S05 的任何盒形碰撞体里
+static func _npcs_clipping_colliders(main_node: Node, dq: DialogueQuestManager, ids: Array) -> Array:
+	var out := []
+	var col_root := main_node.find_child("RegionS05Collisions", true, false)
+	if col_root == null:
+		return ["no RegionS05Collisions"]
+	for nid in ids:
+		var p: Array = (dq.npcs_by_id[nid] as Dictionary)["pos"]
+		var wp := Vector3(float(p[0]), float(p[1]) + 0.6, float(p[2]))
+		for cs in col_root.get_children():
+			if not (cs is CollisionShape3D) or not ((cs as CollisionShape3D).shape is BoxShape3D):
+				continue
+			var half: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size * 0.5
+			var lp: Vector3 = (cs as CollisionShape3D).global_transform.affine_inverse() * wp
+			if absf(lp.x) < half.x + 0.3 and absf(lp.z) < half.z + 0.3 and absf(lp.y) < half.y + 0.6:
+				out.append("%s in %s" % [nid, cs.name])
+	return out
+
+
+static func _fresh_start(gs: GameStateStore, sm: SectManager, dir: SectStoryDirector, ms: MartialMeridianSystem) -> void:
+	sm.reset_states()
+	dir.reset_story()
+	gs.set_morality(0)
+	gs.stamina = gs.max_stamina
+	if ms != null:
+		ms.reset_to_starter_state(false)
+
+
+static func _quick_join_inner(sm: SectManager, gs: GameStateStore) -> void:
+	gs.set_morality(15)
+	sm.pass_trial(SID)
+	sm.join_sect(SID)
+	sm.grant_support(SID, 40)
+	sm.add_loyalty(SID, 40)
+	sm.try_promote(SID)
+
+
+static func _current_node(dq: DialogueQuestManager) -> Dictionary:
+	var d: Dictionary = dq.dialogues_by_id.get(dq.active_dialogue_id, {})
+	return (d.get("nodes", {}) as Dictionary).get(dq.active_dialogue_node_id, {})
+
+
+static func _current_text(dq: DialogueQuestManager) -> String:
+	return str(_current_node(dq).get("text", "")) if dq.is_dialogue_open else ""
+
+
+static func _all_pages(dq: DialogueQuestManager) -> String:
+	var d: Dictionary = dq.dialogues_by_id.get(dq.active_dialogue_id, {})
+	var out := ""
+	for nid in (d.get("nodes", {}) as Dictionary).keys():
+		out += str(d["nodes"][nid].get("text", "")) + "|"
+	return out
+
+
+## 一路按“继续”直到出现选项（最后一页没有选项也没有动作时停下，不关对话）
+static func _advance_to_choices(dq: DialogueQuestManager) -> bool:
+	for _i in range(30):
+		if not dq.is_dialogue_open:
+			return false
+		if not dq.active_dialogue_choices.is_empty():
+			return true
+		var node := _current_node(dq)
+		if str(node.get("next", "")) == "" and str(node.get("action", "")) == "":
+			return false
+		dq.advance_dialogue()
+	return false
+
+
+static func _find_choice(dq: DialogueQuestManager, sub: String) -> int:
+	_advance_to_choices(dq)
+	for i in range(dq.active_dialogue_choices.size()):
+		if str(dq.active_dialogue_choices[i].get("label", "")).contains(sub):
+			return i
+	return -1
+
+
+static func _pick(dq: DialogueQuestManager, idx: int) -> void:
+	_advance_to_choices(dq)
+	if idx >= 0:
+		dq.select_choice(idx)
+
+
+static func _fight_bout_via_ui(dir: SectStoryDirector, dq: DialogueQuestManager, picks: Array) -> void:
+	dir.interact_facility(REGION, "taiji_courtyard")
+	for p in picks:
+		_pick(dq, int(p))
+	dq.close_dialogue()
+
+
+static func _bad_content_errors(live: SectStoryDirector) -> Array[String]:
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SectStoryDirector.CONTENT_PATH))
+	var w: Dictionary = raw["sects"][SID]
+	w["arc"]["arena"]["bouts"][0]["rounds"][0]["answer"] = 9
+	w["trial"]["pass_score"] = 99
+	w["arc"]["investigation"]["suspects"][0]["culprit"] = true
+	w["lines"]["gate_greet"] = "这一句话故意写得非常非常长，长到超过对话框单页四十五个字的上限，用来验证校验器能不能抓住它。"
+	w["dailies"]["wd_alchemy_watch"]["facility"] = "no_such_room"
+	(w["dailies"] as Dictionary).erase("wd_taiji_sparring")
+	var d := SectStoryDirector.new()
+	d.sect_manager = live.sect_manager
+	d.dq = live.dq
+	d.router = live.router
+	d.martial = live.martial
+	d.load_content_dict(raw)
+	var errs := d.validate_data()
+	d.free()
+	return errs

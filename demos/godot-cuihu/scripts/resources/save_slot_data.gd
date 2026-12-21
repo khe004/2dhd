@@ -15,6 +15,8 @@ const CURRENT_SCHEMA_VERSION := 1
 @export var pill_tolerance: Dictionary = {}
 @export var equipment_slots: Dictionary = {}
 @export var martial_meridian: Dictionary = {}
+## 其他系统挂进来的状态（任务 #23）：key -> Dictionary，例如 "sect"（SectManager）、"sect_story"（门派剧情进度）
+@export var system_states: Dictionary = {}
 
 
 func to_dict() -> Dictionary:
@@ -28,6 +30,7 @@ func to_dict() -> Dictionary:
 		"pill_tolerance": pill_tolerance.duplicate(true),
 		"equipment_slots": equipment_slots.duplicate(true),
 		"martial_meridian": martial_meridian.duplicate(true),
+		"system_states": system_states.duplicate(true),
 	}
 
 
@@ -48,4 +51,6 @@ static func from_dict(raw: Dictionary) -> SaveSlotData:
 		slot.equipment_slots = (raw["equipment_slots"] as Dictionary).duplicate(true)
 	if raw.get("martial_meridian") is Dictionary:
 		slot.martial_meridian = (raw["martial_meridian"] as Dictionary).duplicate(true)
+	if raw.get("system_states") is Dictionary:
+		slot.system_states = (raw["system_states"] as Dictionary).duplicate(true)
 	return slot
