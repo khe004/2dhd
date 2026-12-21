@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "_note": "看板 #11 通用门派框架的数据。数值均为首版占位，以门禁和试玩为准。门派的具体任务、对话、剧情演出由各门派内容任务（武当 #15）补到 quests.json / dialogues.json。",
+  "config": {
+    "support_tiers": [
+      {"pct": 20, "label": "外门", "unlocks": ["arts_grade_common", "arts_grade_good", "shop_basic"]},
+      {"pct": 40, "label": "入室", "unlocks": ["arts_grade_superior", "shop_discount_10"]},
+      {"pct": 60, "label": "器重", "unlocks": ["study_bonus", "elder_spar_teach"]},
+      {"pct": 80, "label": "倚重", "unlocks": ["arts_grade_peerless", "privilege_full"]},
+      {"pct": 100, "label": "宗师真传", "unlocks": ["grandmaster_transmission", "region_favor_half_cost"]}
+    ],
+    "support_cap": {"neutral": 80, "prosper": 100, "decline": 60},
+    "prosper_gain_mult": 1.25,
+    "join_initial_support": 20,
+    "join_initial_loyalty": 10,
+    "max_loyalty": 100,
+    "betrayal_affinity": -80,
+    "expel_affinity": -40
+  },
+  "sects": [
+    {
+      "id": "wudang",
+      "name": "武当派",
+      "region_id": "jingxiang",
+      "vein": "chunyang",
+      "gates": {
+        "entry_min_morality": -20,
+        "join_min_morality": 10,
+        "forbidden_stances": ["weiwo"],
+        "allowed_genders": ["male", "female"],
+        "trial_required": true,
+        "trial_label": "九曲松道问道心性三问与太极桩功演武"
+      },
+      "ranks": [
+        {"id": "outer", "label": "外门弟子", "min_support": 0, "min_loyalty": 0},
+        {"id": "inner", "label": "内门弟子", "min_support": 40, "min_loyalty": 30},
+        {"id": "true_disciple", "label": "真传弟子", "min_support": 60, "min_loyalty": 50}
+      ],
+      "rules": [
+        {
+          "id": "no_bullying",
+          "label": "禁恃强凌弱",
+          "severity": "major",
+          "triggers": ["bully_weak", "kill_innocent"],
+          "penalty": {"loyalty": -15, "support": -5, "suspend": ["alchemy_room", "advanced_teach"], "suspend_days": 7, "confine_days": 2, "confine_place": "悬崖静室"},
+          "expel_after": 3
+        },
+        {
+          "id": "no_assassin_contract",
+          "label": "禁接玄鸦阁暗杀单",
+          "severity": "major",
+          "triggers": ["accept_assassin_contract"],
+          "penalty": {"loyalty": -20, "support": -8, "suspend": ["alchemy_room", "advanced_teach"], "suspend_days": 10},
+          "expel_after": 2
+        }
+      ],
+      "dailies": {
+        "slots_per_day": 2,
+        "pool": [
+          {"id": "wd_alchemy_watch", "label": "丹房采药与火候看护", "kind": "gather", "loyalty": 3, "support": 4, "silver": 20, "martial_points": 8},
+          {"id": "wd_taiji_sparring", "label": "玉虚宫太极演剑陪练", "kind": "spar", "loyalty": 3, "support": 5, "martial_points": 12},
+          {"id": "wd_jingxiang_errand", "label": "荆襄各地行侠除暴与调解民怨", "kind": "errand", "min_rank": "inner", "loyalty": 4, "support": 6, "silver": 40, "martial_points": 10}
+        ]
+      },
+      "arc": {
+        "id": "wudang_arc_zhenwu",
+        "label": "真武大典论道与丹泉投毒案",
+        "min_rank": "inner",
+        "min_support": 60,
+        "prosper_flags": ["wudang_alchemy_recipe_free"],
+        "decline_flags": ["xiangyang_bandit_rate_up"]
+      },
+      "graduation": {"min_rank": "true_disciple", "min_support": 60, "requires_arc_resolved": true, "exam_label": "武当出师大考"},
+      "betrayal": {
+        "atonement": [
+          {"id": "forfeit_art", "label": "自废一门本门高阶心法"},
+          {"id": "pay_silver", "label": "缴纳赎罪银", "silver": 3000}
+        ]
+      }
+    },
+    {
+      "id": "tangmen",
+      "name": "唐门",
+      "region_id": "shu",
+      "vein": "xuanyin",
+      "gates": {
+        "entry_min_morality": -60,
+        "join_min_morality": -60,
+        "forbidden_stances": [],
+        "allowed_genders": ["male", "female"],
+        "trial_required": true,
+        "trial_label": "竹林靶阵与外堡试毒"
+      },
+      "ranks": [
+        {"id": "outer", "label": "外堡客卿", "min_support": 0, "min_loyalty": 0},
+        {"id": "inner", "label": "内堡子弟", "min_support": 40, "min_loyalty": 40},
+        {"id": "true_disciple", "label": "内堡真传", "min_support": 60, "min_loyalty": 60}
+      ],
+      "rules": [
+        {
+          "id": "no_leak_secrets",
+          "label": "严禁向堡外泄露机括图纸与毒方",
+          "severity": "death",
+          "triggers": ["leak_sect_blueprint", "leak_sect_poison_recipe"]
+        }
+      ],
+      "dailies": {
+        "slots_per_day": 2,
+        "pool": [
+          {"id": "tm_range_calibration", "label": "外堡机括靶场试射校准", "kind": "spar", "loyalty": 3, "support": 4, "martial_points": 10},
+          {"id": "tm_poison_garden", "label": "毒草圃辨毒配解药", "kind": "gather", "loyalty": 3, "support": 4, "silver": 25},
+          {"id": "tm_intercept_letters", "label": "蜀中客栈截获敌对密信", "kind": "errand", "min_rank": "inner", "loyalty": 5, "support": 6, "silver": 50}
+        ]
+      },
+      "arc": {
+        "id": "tangmen_arc_blueprint",
+        "label": "唐家堡外姓革新与机括失图案",
+        "min_rank": "inner",
+        "min_support": 60,
+        "prosper_flags": ["tangmen_outsider_ban_lifted"],
+        "decline_flags": ["tangmen_inner_workshop_closed"]
+      },
+      "graduation": {"min_rank": "true_disciple", "min_support": 60, "requires_arc_resolved": true, "exam_label": "唐门内堡出师试炼"},
+      "betrayal": {
+        "atonement": [
+          {"id": "forfeit_art", "label": "自废一门本门高阶心法"},
+          {"id": "pay_silver", "label": "缴纳赎罪银", "silver": 5000}
+        ]
+      }
+    }
+  ]
+}

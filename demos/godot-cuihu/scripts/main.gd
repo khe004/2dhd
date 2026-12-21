@@ -28,6 +28,7 @@ var dialogue_quest_manager: DialogueQuestManager
 var game_state: GameStateStore
 var martial_meridian_system: MartialMeridianSystem
 var growth_panel_ui: GrowthPanelUI
+var sect_manager: SectManager
 var active_encounter_id: String = ""
 var _saved_encounter_before_world_enc: String = BattleManager.ENCOUNTER_TRAINING
 var in_battle_mode: bool = false
@@ -106,6 +107,7 @@ var luoyang_capture_view: String = ""
 var verify_wudang_mode: bool = false
 var verify_npc_sprites_mode: bool = false
 var verify_meridian_mode: bool = false
+var verify_sect_loop_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
 
@@ -268,7 +270,14 @@ func _ready() -> void:
 	add_child(growth_panel_ui)
 	growth_panel_ui.setup(game_state, martial_meridian_system, player, battle_manager, dialogue_quest_manager, func() -> bool: return in_battle_mode)
 
-	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --verify-meridian, --capture=..., etc.)
+	# Initialize #11 SectManager (data-driven sect lifecycle; binds GameState when present)
+	sect_manager = SectManager.new()
+	sect_manager.name = "SectManager"
+	add_child(sect_manager)
+	sect_manager.load_data()
+	call_deferred("_bind_sect_player_state")
+
+	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --verify-meridian, --verify-sect-loop, --capture=..., etc.)
 	_parse_cli_capture()
 	if verify_collision_mode:
 		call_deferred("_run_verify_collision")
@@ -296,6 +305,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_npc_sprites")
 	elif verify_meridian_mode:
 		call_deferred("_run_verify_meridian")
+	elif verify_sect_loop_mode:
+		call_deferred("_run_verify_sect_loop")
 	elif start_in_luoyang and capture_mode == "":
 		world_router.travel_to("C01_luoyang_city", "from_east_road", true)
 
@@ -360,6 +371,8 @@ func _parse_cli_capture() -> void:
 			capture_out_path = a.substr("--capture-npc-dialogue=".length())
 		elif a == "--verify-meridian":
 			verify_meridian_mode = true
+		elif a == "--verify-sect-loop":
+			verify_sect_loop_mode = true
 		elif a == "--verify-battle":
 			verify_battle_mode = true
 		elif a.begins_with("--capture-growth-hero="):
@@ -2682,3 +2695,22 @@ func _run_verify_npc_sprites() -> void:
 
 func _run_verify_meridian() -> void:
 	await MeridianVerify.run(self)
+func _run_verify_sect_loop() -> void:
+	await SectLoopVerify.run(self)
+
+
+## 门派框架读写玩家状态：有 #10 的 GameState 节点就绑它（武学点交给 MartialMeridianSystem），
+## 没有就用 SectPlayerProfile 兜底。按脚本的全局类名查找，GameState 合入前后这里都不用改。
+func _bind_sect_player_state() -> void:
+	var gs: Node = null
+	var martial: Node = null
+	for c in get_children():
+		var sc := c.get_script() as Script
+		if sc == null:
+			continue
+		match sc.get_global_name():
+			&"GameState":
+				gs = c
+			&"MartialMeridianSystem":
+				martial = c
+	sect_manager.bind_player(gs, martial)

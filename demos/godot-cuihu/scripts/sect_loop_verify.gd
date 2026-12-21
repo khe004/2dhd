@@ -1,0 +1,237 @@
+class_name SectLoopVerify
+extends RefCounted
+
+## 看板 #11 无头门禁：--verify-sect-loop
+## 用 data/sects.json 里的两个门派各跑一遍完整门派闭环，证明框架是数据驱动的：
+## 双门槛 → 拜师考核 → 拜师 → 日常派发与结算 → 门规受罚 / 逐出 → 晋升 → 兴衰分歧 → 出师 / 叛师 / 赎罪 → 存档往返。
+
+static func run(main_node: Node) -> void:
+	var tree := main_node.get_tree()
+	await tree.process_frame
+
+	var failures: Array[String] = []
+	var stats := {"passed": 0}
+	var check := func(cond: bool, label: String, detail: String = "") -> void:
+		if cond:
+			stats["passed"] = int(stats["passed"]) + 1
+			print("[SECT_OK] %s %s" % [label, detail])
+		else:
+			var msg := "%s FAILED %s" % [label, detail]
+			print("[SECT_FAIL] " + msg)
+			failures.append(msg)
+
+	# ---------- 1. 主场景接入与数据
+	var live: SectManager = main_node.get("sect_manager")
+	check.call(live != null and live.is_inside_tree(), "main_scene_has_sect_manager")
+	check.call(live != null and live.sect_order.size() >= 2, "main_sect_manager_loaded", str(live.sect_order if live else []))
+
+	var sm := _fresh()
+	var errs := sm.validate_data()
+	check.call(errs.is_empty(), "sects_json_valid", str(errs))
+	check.call(sm.support_tiers.size() == 5, "five_support_tiers")
+	check.call(sm.get_support_cap("wudang") == 80, "neutral_cap_80")
+
+	# 框架代码里不能出现具体门派
+	var src := FileAccess.get_file_as_string("res://scripts/sect_manager.gd")
+	var hard := []
+	for sid in sm.sect_order:
+		var s := sm.get_sect(sid)
+		if src.contains('"%s"' % sid) or src.contains(s.display_name):
+			hard.append(sid)
+	check.call(src.length() > 0 and hard.is_empty(), "no_hardcoded_sect_in_framework", str(hard))
+
+	# ---------- 2. 拜师双门槛
+	var p := SectPlayerProfile.new()
+	sm.bind_player(p)
+	p.morality = -30
+	check.call(not sm.can_enter("wudang")["ok"], "entry_gate_blocks_low_morality")
+	check.call(sm.can_enter("tangmen")["ok"], "entry_gate_differs_per_sect", "tangmen entry -60")
+	p.morality = 0
+	check.call(sm.can_enter("wudang")["ok"] and (sm.check_join("wudang")["reasons"] as Array).has("join_morality"), "join_gate_stricter_than_entry")
+	p.morality = 15
+	p.stance_id = "weiwo"
+	check.call((sm.check_join("wudang")["reasons"] as Array).has("stance_forbidden"), "stance_gate")
+	p.stance_id = "gangzheng"
+	var jr: Array = sm.check_join("wudang")["reasons"]
+	check.call(jr.size() == 1 and jr.has("trial_not_passed"), "trial_required_before_join", str(jr))
+	check.call(sm.pass_trial("wudang") and sm.join_sect("wudang")["ok"], "join_after_trial")
+	check.call(sm.get_rank("wudang") == "outer" and sm.get_support("wudang") == 20 and sm.get_loyalty("wudang") == 10, "join_starts_outer_support20")
+	check.call(bool(p.get_flag("sect_wudang_member")), "member_flag_written_to_player")
+	sm.pass_trial("tangmen")
+	check.call((sm.check_join("tangmen")["reasons"] as Array).has("member_of_other_sect"), "one_active_sect_at_a_time")
+	check.call(sm.change_master("wudang", "elder_b") and sm.is_member("wudang"), "change_master_is_not_betrayal")
+
+	# ---------- 3. 支持度档位
+	check.call(sm.is_privilege_available("wudang", "shop_basic") and not sm.is_privilege_available("wudang", "arts_grade_superior"), "tier20_unlocks_only_tier20")
+
+	# ---------- 4. 日常派发
+	var today := sm.dispatch_dailies("wudang")
+	check.call(today.size() == 2, "dispatch_two_slots", str(today))
+	check.call(sm.dispatch_dailies("wudang") == today, "dispatch_deterministic_same_day")
+	var outer_never_inner := true
+	var combos := {}
+	for day in range(1, 31):
+		sm.set_day(day)
+		var ids := sm.dispatch_dailies("wudang")
+		combos[",".join(ids)] = true
+		if ids.has("wd_jingxiang_errand"):
+			outer_never_inner = false
+	check.call(outer_never_inner, "rank_gated_daily_not_dispatched_to_outer")
+	sm.set_day(31)
+	today = sm.dispatch_dailies("wudang")
+	var r1 := sm.complete_daily("wudang", today[0])
+	check.call(r1["ok"] and sm.get_loyalty("wudang") > 10 and sm.get_support("wudang") > 20, "daily_raises_loyalty_and_support", str(r1))
+	check.call(p.silver + p.martial_points > 0, "daily_public_rewards_go_to_player_state", "silver=%d mp=%d" % [p.silver, p.martial_points])
+	check.call(not sm.complete_daily("wudang", today[0])["ok"], "daily_not_repeatable_same_day")
+	check.call(not sm.complete_daily("wudang", "wd_jingxiang_errand")["ok"], "undispatched_daily_rejected")
+
+	# ---------- 5. 门规受罚
+	var loy_before := sm.get_loyalty("wudang")
+	var pun := sm.report_deed("bully_weak")
+	check.call(pun.size() == 1 and sm.get_loyalty("wudang") == maxi(0, loy_before - 15), "rule_penalty_loyalty", str(pun))
+	check.call(sm.is_suspended("wudang", "alchemy_room") and sm.is_confined("wudang"), "rule_suspends_and_confines")
+	check.call(sm.complete_daily("wudang", today[1])["reason"] == "confined", "confined_blocks_dailies")
+	check.call(sm.is_member("wudang") and sm.report_deed("unrelated_deed").is_empty(), "unrelated_deed_no_penalty")
+	sm.advance_day(8)
+	check.call(not sm.is_suspended("wudang", "alchemy_room") and not sm.is_confined("wudang"), "suspension_expires")
+
+	# ---------- 6. 积累 → 晋升 → 中性上限
+	_grind(sm, "wudang", 40)
+	check.call(sm.get_support("wudang") <= 80, "neutral_cap_respected", str(sm.get_support("wudang")))
+	check.call(sm.try_promote("wudang") and sm.get_rank("wudang") == "inner", "promote_to_inner")
+	var saw_inner_daily := false
+	for i in 20:
+		sm.advance_day(1)
+		if sm.dispatch_dailies("wudang").has("wd_jingxiang_errand"):
+			saw_inner_daily = true
+	check.call(saw_inner_daily, "inner_rank_unlocks_inner_daily")
+	_grind(sm, "wudang", 40)
+	check.call(sm.try_promote("wudang") and sm.get_rank("wudang") == "true_disciple", "promote_to_true_disciple")
+	check.call(sm.get_support("wudang") == 80 and sm.is_privilege_available("wudang", "arts_grade_peerless") and not sm.is_privilege_available("wudang", "grandmaster_transmission"), "tier80_reached_tier100_locked_before_arc")
+	check.call(sm.can_trigger_arc("wudang")["ok"], "arc_available")
+	check.call(not sm.check_graduation("wudang")["ok"], "graduation_needs_arc")
+
+	# ---------- 7. 存档往返后分叉：衰落线 / 昌盛线
+	var snap := JSON.parse_string(JSON.stringify(sm.export_state())) as Dictionary
+	var sm_d := _fresh()
+	var p_d := SectPlayerProfile.new()
+	p_d.morality = 15
+	sm_d.bind_player(p_d)
+	check.call(sm_d.import_state(snap) and sm_d.get_support("wudang") == 80 and sm_d.get_rank("wudang") == "true_disciple", "save_load_roundtrip_json")
+
+	check.call(sm_d.resolve_arc("wudang", "decline") and sm_d.get_support("wudang") == 60 and sm_d.get_support_cap("wudang") == 60, "decline_locks_cap_60")
+	check.call(not sm_d.is_privilege_available("wudang", "arts_grade_peerless") and bool(p_d.get_flag("xiangyang_bandit_rate_up")), "decline_seals_tier80_and_sets_flags")
+	sm_d.grant_support("wudang", 30)
+	check.call(sm_d.get_support("wudang") == 60, "decline_cap_holds_after_gain")
+	check.call(not sm_d.graduate("wudang", false)["ok"], "graduation_exam_fail")
+	check.call(sm_d.graduate("wudang", true)["ok"] and sm_d.get_state("wudang")["status"] == "graduated", "decline_line_can_graduate")
+	check.call(sm_d.is_privilege_available("wudang", "shop_basic"), "graduate_keeps_privileges")
+	sm_d.pass_trial("tangmen")
+	check.call(sm_d.join_sect("tangmen")["ok"], "graduate_may_join_another_sect")
+
+	check.call(sm.resolve_arc("wudang", "prosper") and sm.get_support_cap("wudang") == 100, "prosper_unlocks_cap_100")
+	var gained := sm.grant_support("wudang", 4)
+	check.call(is_equal_approx(gained, 5.0), "prosper_gain_mult_125", str(gained))
+	_grind(sm, "wudang", 20)
+	check.call(sm.get_support("wudang") == 100 and sm.is_privilege_available("wudang", "grandmaster_transmission"), "prosper_reaches_tier100")
+	check.call(not sm.resolve_arc("wudang", "decline"), "arc_resolves_once")
+
+	# ---------- 8. 屡犯逐出
+	var sm_e := _fresh()
+	var p_e := SectPlayerProfile.new()
+	p_e.morality = 20
+	sm_e.bind_player(p_e)
+	sm_e.pass_trial("wudang")
+	sm_e.join_sect("wudang")
+	sm_e.report_deed("accept_assassin_contract")
+	check.call(sm_e.is_member("wudang"), "first_offense_not_expelled")
+	var res_e := sm_e.report_deed("accept_assassin_contract")
+	check.call(res_e.size() == 1 and res_e[0]["outcome"] == "expelled" and sm_e.get_state("wudang")["affinity"] <= -40, "repeat_offense_expels")
+	check.call((sm_e.check_join("wudang")["reasons"] as Array).has("expelled_from_this_sect"), "expelled_cannot_rejoin")
+
+	# ---------- 9. 死律叛门、追杀与赎罪（另一个门派，同一套代码）
+	var sm_b := _fresh()
+	var p_b := SectPlayerProfile.new()
+	p_b.morality = -50
+	p_b.stance_id = "weiwo"
+	sm_b.bind_player(p_b)
+	check.call(not sm_b.can_enter("wudang")["ok"] and sm_b.pass_trial("tangmen") and sm_b.join_sect("tangmen")["ok"], "evil_player_joins_tolerant_sect")
+	check.call(sm_b.get_rank("tangmen") == "outer" and sm_b.dispatch_dailies("tangmen").size() == 2, "second_sect_runs_same_loop")
+	var res_b := sm_b.report_deed("leak_sect_blueprint")
+	var st_b := sm_b.get_state("tangmen")
+	check.call(res_b.size() == 1 and res_b[0]["outcome"] == "betrayed", "death_rule_triggers_betrayal")
+	check.call(st_b["loyalty"] == 0 and st_b["affinity"] == -80 and st_b["hunted"], "betrayal_zero_loyalty_hostile_hunted")
+	check.call(not sm_b.can_enter("tangmen")["ok"] and bool(p_b.get_flag("sect_tangmen_hunting")), "hunted_blocks_entry")
+	check.call(sm_b.atone("tangmen", "pay_silver")["reason"] == "not_enough_silver", "atonement_needs_silver")
+	p_b.silver = 6000
+	check.call(sm_b.atone("tangmen", "pay_silver")["ok"] and p_b.silver == 1000 and not sm_b.get_state("tangmen")["hunted"], "atonement_stops_hunt")
+	check.call((sm_b.check_join("tangmen")["reasons"] as Array).has("betrayed_this_sect"), "betrayed_cannot_rejoin")
+
+	# ---------- 10. 私投他派 = 叛师
+	var sm_f := _fresh()
+	var p_f := SectPlayerProfile.new()
+	p_f.morality = 20
+	sm_f.bind_player(p_f)
+	sm_f.pass_trial("wudang")
+	sm_f.join_sect("wudang")
+	sm_f.pass_trial("tangmen")
+	var df := sm_f.defect_to("tangmen")
+	check.call(df["ok"] and sm_f.get_state("wudang")["status"] == "betrayed" and sm_f.is_member("tangmen"), "defect_betrays_old_sect", str(df))
+
+	# ---------- 11. 与 #10 GameState 对接（GameState 合入后自动生效）
+	var gs_path := _global_class_path("GameState")
+	if gs_path != "":
+		var gs: Node = (load(gs_path) as GDScript).new()
+		var sm_g := _fresh()
+		sm_g.bind_player(gs)
+		gs.set("morality", 15)
+		gs.set("stance_id", "gangzheng")
+		var silver0 := int(gs.get("silver"))
+		sm_g.pass_trial("wudang")
+		var ok_join: bool = sm_g.join_sect("wudang")["ok"]
+		var ids := sm_g.dispatch_dailies("wudang")
+		for id in ids:
+			sm_g.complete_daily("wudang", id)
+		check.call(ok_join and bool(gs.call("get_flag", "sect_wudang_member", false)), "gamestate_gate_and_flags")
+		check.call(int(gs.get("silver")) >= silver0, "gamestate_receives_rewards", "%d -> %d" % [silver0, int(gs.get("silver"))])
+		var bound: Object = live.player_state if live else null
+		var bound_name := ""
+		if bound != null and bound.get_script() != null:
+			bound_name = str((bound.get_script() as Script).get_global_name())
+		check.call(bound_name == "GameState" and live.martial_sink != null, "main_binds_gamestate_and_martial_system", bound_name)
+		sm_g.free()
+		gs.free()
+	else:
+		print("[SECT_INFO] GameState (#10) 尚未合入，用 SectPlayerProfile 兜底；合入后本段自动校验对接")
+
+	for m in [sm, sm_d, sm_e, sm_b, sm_f]:
+		m.free()
+
+	var total := int(stats["passed"]) + failures.size()
+	if failures.is_empty():
+		print("[SECT_VERIFY_PASS] All %d sect loop checks passed!" % total)
+		tree.quit(0)
+	else:
+		print("[SECT_VERIFY_FAIL] %d/%d failed" % [failures.size(), total])
+		tree.quit(1)
+
+
+static func _fresh() -> SectManager:
+	var m := SectManager.new()
+	m.load_data()
+	return m
+
+
+## 每天把派到的日常全部做完，连做 days 天
+static func _grind(m: SectManager, sect_id: String, days: int) -> void:
+	for i in days:
+		m.advance_day(1)
+		for id in m.dispatch_dailies(sect_id):
+			m.complete_daily(sect_id, id)
+
+
+static func _global_class_path(cls: String) -> String:
+	for c in ProjectSettings.get_global_class_list():
+		if str(c.get("class", "")) == cls:
+			return str(c.get("path", ""))
+	return ""
