@@ -12,10 +12,25 @@ signal encounter_triggered(encounter_id: String, encounter_meta: Dictionary)
 signal portal_blocked(portal_id: String, message: String)
 ## 区域里的地标交互点被触发（洛阳的武馆 / 书院 / 布告栏 / 客栈），后续拜师、悬赏等玩法接这里
 signal region_point_triggered(region_id: String, point_id: String)
+signal wuguan_spar_requested()
+signal interior_toast_requested(msg: String)
 
 const REGIONS_DATA_PATH := "res://data/world_regions.json"
 ## 已经能进的区域；其余区域（少林等）在 world_regions.json 里先占位
-const PLAYABLE_REGIONS := ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_mountain"]
+const PLAYABLE_REGIONS := [
+	"T01_watertown_proto",
+	"T02_heifeng_road_proto",
+	"C01_luoyang_city",
+	"C01_ly_wuguan_yard",
+	"C01_ly_inn_hall",
+	"C01_ly_shuyuan_hall",
+	"S05_wudang_mountain",
+]
+const LUOYANG_INTERIOR_REGIONS := [
+	"C01_ly_wuguan_yard",
+	"C01_ly_inn_hall",
+	"C01_ly_shuyuan_hall",
+]
 ## 翠湖共用的水面、池底、远山：T02 的河道要用，洛阳城地面和水面同高（y = 0），进城时要藏起来
 const SHARED_WATER_NODES := ["CuihuWater", "PondBed", "DistantInkMountains"]
 const CURTAIN_HALF_DURATION := 0.18
@@ -114,7 +129,7 @@ func validate_data() -> Array[String]:
 			errs.append("world_regions.json missing required region: " + req_id)
 	for rid in regions_by_id.keys():
 		var r: Dictionary = regions_by_id[rid]
-		for req_field in ["display_name", "province", "region_type", "default_atmosphere", "audio_profile"]:
+		for req_field in ["display_name", "province", "region_type", "default_atmosphere", "audio_profile", "uses_shared_water"]:
 			if not r.has(req_field):
 				errs.append("region %s missing field %s" % [rid, req_field])
 		var portals: Array = r.get("portals", [])
@@ -385,6 +400,20 @@ func _set_shared_water_visible(vis: bool) -> void:
 			sub.visible = vis
 
 
+func region_uses_shared_water(region_id: String) -> bool:
+	var r: Dictionary = regions_by_id.get(region_id, {})
+	return bool(r.get("uses_shared_water", false))
+
+
+func set_shared_water_visible(vis: bool) -> void:
+	_set_shared_water_visible(vis)
+
+
+## 区域级跟随镜头参数覆盖（world_regions.json 的 camera_follow，内景专用近景视角），没有就返回空
+func get_region_camera_follow() -> Dictionary:
+	return (regions_by_id.get(current_region_id, {}) as Dictionary).get("camera_follow", {})
+
+
 ## 当前区域的地标交互点（只有提供 get_nearby_point 的区域才有），给对话管理器做 [E] 仲裁
 func get_nearby_region_point(player_pos: Vector3) -> Dictionary:
 	if active_region_script_ref == null or not is_instance_valid(active_region_script_ref) or not active_region_script_ref.has_method("get_nearby_point"):
@@ -546,9 +575,11 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 	var r: Dictionary = regions_by_id[target_region_id]
 
 	# 2. Activate target region visuals, collisions & walkable height provider
-	_set_shared_water_visible(target_region_id != "C01_luoyang_city")
+	var uses_water := region_uses_shared_water(target_region_id)
+	_set_shared_water_visible(uses_water)
 	if atmosphere_system != null:
-		atmosphere_system.set_t01_lotus_suppressed(target_region_id == "C01_luoyang_city")
+		atmosphere_system.set_t01_lotus_suppressed(not uses_water)
+	var pending_region_env: Dictionary = {}
 	if target_region_id == "T01_watertown_proto":
 		_set_t01_world_active(true)
 		if player != null:
@@ -574,14 +605,34 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		main_root.add_child(c01)
 		var c01_ctx := c01.build(player)
 		c01.interaction_triggered.connect(func(pid: String) -> void: region_point_triggered.emit(target_region_id, pid))
+		c01.enter_interior_requested.connect(func(tr: String, ts: String) -> void: travel_to(tr, ts, false))
 		active_region_node = c01
 		active_region_script_ref = c01
+		pending_region_env = c01_ctx.get("env_override", {}) as Dictionary
 		if atmosphere_system != null:
 			atmosphere_system.register_region_materials(c01_ctx["world_materials"], c01_ctx["veg_materials"])
-			if c01_ctx.has("env_override"):
-				atmosphere_system.set_region_env_override(c01_ctx["env_override"])
 		if player != null:
 			player.walkable_height_provider = Callable(RegionLuoyangCity, "sample_walkable_height")
+			player.t01_native_interacts_enabled = false
+	elif target_region_id in LUOYANG_INTERIOR_REGIONS:
+		_set_t01_world_active(false)
+		var ly_int := RegionLuoyangInterior.new()
+		main_root.add_child(ly_int)
+		var ictx := ly_int.build(target_region_id, player)
+		ly_int.wuguan_spar_requested.connect(func() -> void: wuguan_spar_requested.emit())
+		ly_int.toast_requested.connect(func(msg: String) -> void: interior_toast_requested.emit(msg))
+		active_region_node = ly_int
+		active_region_script_ref = ly_int
+		pending_region_env = ictx.get("env_override", {}) as Dictionary
+		if atmosphere_system != null:
+			atmosphere_system.register_region_materials(
+				ictx["world_materials"],
+				ictx["veg_materials"],
+				ictx.get("shelter_min", Vector3(-12.0, -2.0, -12.0)),
+				ictx.get("shelter_max", Vector3(12.0, 10.0, 12.0))
+			)
+		if player != null:
+			player.walkable_height_provider = RegionLuoyangInterior.walkable_callable_for(target_region_id)
 			player.t01_native_interacts_enabled = false
 	elif target_region_id == "S05_wudang_mountain":
 		_set_t01_world_active(false)
@@ -616,7 +667,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		var facing_row := _facing_vec_to_row(Vector2(float(fac_arr[0]), float(fac_arr[1])))
 		player.set_pose(target_pos, facing_row, 0)
 
-	# 5. Apply target region's default atmosphere cleanly
+	# 5. Apply target region's default atmosphere cleanly (+ region env override if applicable)
 	var atmo: Dictionary = r.get("default_atmosphere", {})
 	if atmosphere_system != null and not atmo.is_empty():
 		atmosphere_system.set_atmosphere_from_names(
@@ -625,6 +676,11 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			bool(atmo.get("is_dusk", false)),
 			true
 		)
+	if atmosphere_system != null:
+		if not pending_region_env.is_empty():
+			atmosphere_system.set_region_env_override(pending_region_env)
+		else:
+			atmosphere_system.clear_region_env_override()
 
 	# 6. Sync HUD header & snap explore follow camera immediately
 	_sync_region_hud_header(target_region_id)

@@ -783,6 +783,77 @@ func get_calendar_text() -> String:
 	return "江湖%s · %s季第%d日 · %s" % [yr_str, SEASON_NAMES[s_idx], day, SHICHEN_NAMES[sh_idx]]
 
 
+func get_calendar_day_stamp() -> String:
+	return "%d-%d-%d" % [
+		int(world_calendar.get("year", 1)),
+		int(world_calendar.get("season_index", 1)),
+		int(world_calendar.get("day", 1)),
+	]
+
+
+func get_daily_usage_count(daily_key: String) -> int:
+	if daily_key == "":
+		return 0
+	var rec: Variant = global_flags.get("daily_" + daily_key, null)
+	if rec is Dictionary:
+		var rd: Dictionary = rec
+		if str(rd.get("day", "")) == get_calendar_day_stamp():
+			return int(rd.get("count", 0))
+	return 0
+
+
+func record_daily_usage(daily_key: String, delta: int = 1) -> int:
+	if daily_key == "" or delta <= 0:
+		return 0
+	var stamp := get_calendar_day_stamp()
+	var next_count := get_daily_usage_count(daily_key) + delta
+	set_flag("daily_" + daily_key, {"day": stamp, "count": next_count})
+	return next_count
+
+
+## 通用逐级递增修习进度（复用 global_flags 保持存档兼容）
+## 升到 lv+1 级需累计 lv+1 次（0->1 需 1 次、1->2 需 2 次……满 10 级共需 55 次）
+func get_progressive_count(progress_key: String) -> int:
+	if progress_key == "":
+		return 0
+	return maxi(0, int(global_flags.get("prog_" + progress_key, 0)))
+
+
+func advance_knowledge_progressive(progress_key: String, delta_steps: int = 1, max_level: int = 10) -> Dictionary:
+	if knowledge_level >= max_level:
+		return {
+			"leveled_up": false,
+			"at_max": true,
+			"level": knowledge_level,
+			"prev_level": knowledge_level,
+			"progress": 0,
+			"required": 0,
+		}
+	var prev_lv := knowledge_level
+	var cur_prog := get_progressive_count(progress_key) + maxi(1, delta_steps)
+	var leveled_up := false
+	while knowledge_level < max_level:
+		var req := maxi(1, knowledge_level + 1)
+		if cur_prog >= req:
+			cur_prog -= req
+			knowledge_level = clampi(knowledge_level + 1, 1, max_level)
+			leveled_up = true
+		else:
+			break
+	if knowledge_level >= max_level:
+		cur_prog = 0
+	set_flag("prog_" + progress_key, cur_prog)
+	var next_req := 0 if knowledge_level >= max_level else maxi(1, knowledge_level + 1)
+	return {
+		"leveled_up": leveled_up,
+		"at_max": false,
+		"level": knowledge_level,
+		"prev_level": prev_lv,
+		"progress": cur_prog,
+		"required": next_req,
+	}
+
+
 # ------------------------------------------------------------------ 全局 Flag
 func set_flag(key: String, value: Variant = true, emit_sig: bool = true) -> void:
 	global_flags[key] = value
