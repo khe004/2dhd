@@ -38,11 +38,17 @@ static func run(main_node: Node3D) -> void:
 			print("[WD_FAIL] missing GLB: " + gn)
 	check.call(glbs_ok, "all_5_wudang_glbs_loadable")
 
-	# 2. T01 Wudang portal exists safely clear of BankWestCap & West Heifeng portal
+	# 2. T01 Wudang portal exists safely clear of BankWestCap & West Heifeng portal, and carries debug metadata
 	var wd_area := main_node.get_node_or_null("T01WudangPortalRoot/PortalArea3D_ToWudang") as Area3D
 	var hf_area := main_node.get_node_or_null("T01WestPortalRoot/PortalArea3D_ToHeifeng") as Area3D
 	var sep_ok := wd_area != null and hf_area != null and wd_area.position.distance_to(hf_area.position) > 2.8
 	check.call(sep_ok and wd_area.collision_layer == 0, "t01_wudang_portal_safe_and_separated", str(wd_area.position if wd_area else Vector3.ZERO))
+	var t01_data := router.get_region_data("T01_watertown_proto")
+	var wd_portal_debug := false
+	for pd: Dictionary in t01_data.get("portals", []):
+		if str(pd.get("portal_id", "")) == "portal_to_wudang":
+			wd_portal_debug = bool(pd.get("debug", false)) and str(pd.get("debug_note", "")) != ""
+	check.call(wd_portal_debug, "t01_wudang_portal_marked_debug")
 
 	var baseline_children := main_node.get_child_count()
 
