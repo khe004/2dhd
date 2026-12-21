@@ -1,0 +1,21 @@
+class_name SkillData
+extends Resource
+
+## 强类型武学招式 Resource（SYSTEMS_PLAN.md 2.4 / 5.1）
+
+@export var skill_id: String = ""
+@export var display_name: String = ""
+@export var weapon_type: String = "sword"
+@export var vein_id: String = "guiyuan"
+@export var tier: String = "fan"
+@export var tier_label: String = "凡品"
+@export var meridian_pts_per_rank: int = 1
+@export var max_rank: int = 10
+@export var knowledge_req: int = 1
+@export var base_mp_cost: int = 35
+@export var battle_skill_index: int = 0
+@export var qi_cost: int = 0
+@export var mult_base: float = 1.0
+@export var rank_mult_step: float = 0.03
+@export var description: String = ""
+@export var source_note: String = ""

@@ -204,6 +204,8 @@ const DUMMY_PRESETS: Array[Dictionary] = [
 var camera: Camera3D
 var water_system: WaterSystem
 var atmosphere_system: AtmosphereSystem
+var game_state: GameState = null
+var martial_system: MartialMeridianSystem = null
 
 # Owned subsystems
 var stage: BattleStage
@@ -342,6 +344,42 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	hud.dusk_toggled.connect(func(): atmosphere_toggle_dusk_requested.emit())
 
 	_build_ink_curtain()
+
+
+## 绑定角色成长底座（看板 #10），供派生属性、五脉斗气与战斗结算挂钩
+func bind_growth_systems(p_game_state: GameState, p_martial: MartialMeridianSystem) -> void:
+	game_state = p_game_state
+	martial_system = p_martial
+
+
+## 将当前四维/心法/经脉派生属性同步至战斗主角单位（默认保留原型白值，仅玩家调整成长或显式调用时覆盖）
+func apply_hero_growth_stats() -> Dictionary:
+	if hero == null or martial_system == null:
+		return {}
+	var stats := martial_system.apply_to_battle_unit(hero, game_state)
+	if hero.qi_aura_vfx != null:
+		martial_system.sync_qi_aura_vfx(hero.qi_aura_vfx, true)
+	return stats
+
+
+## 防御保底 25% 精确公式（SYSTEMS_PLAN.md 2.3 痛点 a）：
+## effective_def = max(base_def * 0.25, base_def * (1.0 - armor_shred_pct) - flat_shred)
+static func compute_effective_def(base_def: float, armor_shred_pct: float = 0.0, flat_shred: float = 0.0) -> float:
+	return BattleUnit.compute_effective_def(base_def, armor_shred_pct, flat_shred)
+
+
+## 五脉四象环克与归元免疫系数接口（+12% 伤 / -8% 受击 / 归元 1.00×）
+static func compute_vein_matchup(attacker_vein: String, defender_vein: String) -> Dictionary:
+	return MartialMeridianSystem.get_vein_matchup(attacker_vein, defender_vein)
+
+
+func get_effective_skill_qi_cost(skill_idx: int) -> int:
+	if skill_idx < 0 or skill_idx >= SKILLS.size():
+		return 0
+	var base_cost := int(SKILLS[skill_idx]["qi_cost"])
+	if base_cost <= 0 or hero == null:
+		return base_cost
+	return maxi(1, int(round(float(base_cost) * hero.qi_cost_mult)))
 
 
 func _build_ink_curtain() -> void:
@@ -498,6 +536,8 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	_auto_think_timer = 0.0
 
 	hero.setup_hero(HERO_START_CELL, hero_qi_style)
+	if martial_system != null and martial_system.has_player_modified_growth:
+		apply_hero_growth_stats()
 	_reset_enemy_units()
 
 	grid.sync_unit_facing_markers(all_units)
@@ -585,7 +625,7 @@ func select_skill(skill_idx: int) -> bool:
 	if skill_cooldowns[skill_idx] > 0:
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "冷却中(%d)" % skill_cooldowns[skill_idx], Color(0.95, 0.72, 0.35))
 		return false
-	if hero.qi < int(sk["qi_cost"]):
+	if hero.qi < get_effective_skill_qi_cost(skill_idx):
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "真气不足", Color(0.45, 0.85, 1.0))
 		return false
 
@@ -692,13 +732,24 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 	var rel := BattleUnit.compute_attack_relation(from_cell, defender.grid_cell, defender.facing_dir)
 	if mult <= 0.0:
 		return {"damage": 0, "relation": rel}
-	# Pierce slightly ignores 25% of target defense
-	var def_eff := float(defender.def_stat) * (0.42 if str(sk["id"]) == "dragon_pierce" else 0.55)
-	var base := maxf(28.0, float(attacker.atk) * mult - def_eff)
+	# Pierce uses 0.42 defense coefficient; defender defense strictly obeys 25% floor formula
+	var def_coeff := 0.42 if str(sk["id"]) == "dragon_pierce" else 0.55
+	var eff_def := defender.get_effective_def()
+	var def_eff := eff_def * def_coeff
+	var eff_mult := mult + (attacker.skill_mult_bonus if attacker.is_player else 0.0)
+	var base := maxf(28.0, float(attacker.atk) * eff_mult - def_eff)
 	var qi_mult := attacker.get_damage_boost_mult()
+	var vein_info := compute_vein_matchup(attacker.qi_vein, defender.qi_vein)
+	var vein_mult := float(vein_info["total_mult"])
 	# 铁臂架招：正面 ×0.65，侧 / 背照常 1.15 / 1.30（不翻倍）
-	var total := EnemyAI.apply_guard_reduction(defender, str(rel["type"]), base * qi_mult, float(rel["mult"]))
-	return {"damage": total, "relation": rel, "guarded": defender.guard_turns > 0 and str(rel["type"]) == "FRONT"}
+	var total := EnemyAI.apply_guard_reduction(defender, str(rel["type"]), base * qi_mult * vein_mult, float(rel["mult"]))
+	return {
+		"damage": total,
+		"relation": rel,
+		"guarded": defender.guard_turns > 0 and str(rel["type"]) == "FRONT",
+		"effective_def": eff_def,
+		"vein": vein_info,
+	}
 
 
 func _recompute_skill_preview() -> void:
@@ -855,7 +906,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 		return summary
 
 	var sk := SKILLS[skill_idx]
-	var cost := int(sk["qi_cost"])
+	var cost := get_effective_skill_qi_cost(skill_idx)
 	if skill_cooldowns[skill_idx] > 0 or hero.qi < cost:
 		return summary
 

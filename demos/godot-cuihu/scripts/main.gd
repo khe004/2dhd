@@ -25,6 +25,9 @@ var battle_manager: BattleManager
 var audio_manager: AudioManager
 var world_router: WorldRouter
 var dialogue_quest_manager: DialogueQuestManager
+var game_state: GameState
+var martial_meridian_system: MartialMeridianSystem
+var growth_panel_ui: GrowthPanelUI
 var active_encounter_id: String = ""
 var _saved_encounter_before_world_enc: String = BattleManager.ENCOUNTER_TRAINING
 var in_battle_mode: bool = false
@@ -102,6 +105,7 @@ var start_in_luoyang: bool = false
 var luoyang_capture_view: String = ""
 var verify_wudang_mode: bool = false
 var verify_npc_sprites_mode: bool = false
+var verify_meridian_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
 
@@ -244,7 +248,25 @@ func _ready() -> void:
 	world_router.encounter_triggered.connect(_on_world_encounter_triggered)
 	world_router.region_changed.connect(_on_world_region_changed)
 
-	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --capture=..., etc.)
+	# Initialize #10 Character Growth Foundation (GameState / Five-Vein Internals / Six Meridians / P-Key Panel)
+	game_state = GameState.new()
+	game_state.name = "GameState"
+	add_child(game_state)
+
+	martial_meridian_system = MartialMeridianSystem.new()
+	martial_meridian_system.name = "MartialMeridianSystem"
+	add_child(martial_meridian_system)
+	battle_manager.bind_growth_systems(game_state, martial_meridian_system)
+	martial_meridian_system.primary_vein_changed.connect(_on_primary_vein_changed)
+
+	growth_panel_ui = GrowthPanelUI.new()
+	growth_panel_ui.name = "GrowthPanelUI"
+	add_child(growth_panel_ui)
+	growth_panel_ui.setup(game_state, martial_meridian_system, player, battle_manager, dialogue_quest_manager, func() -> bool: return in_battle_mode)
+
+	dialogue_quest_manager.quest_completed.connect(_on_quest_completed_sync_growth)
+
+	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --verify-meridian, --capture=..., etc.)
 	_parse_cli_capture()
 	if verify_collision_mode:
 		call_deferred("_run_verify_collision")
@@ -270,6 +292,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_wudang")
 	elif verify_npc_sprites_mode:
 		call_deferred("_run_verify_npc_sprites")
+	elif verify_meridian_mode:
+		call_deferred("_run_verify_meridian")
 	elif start_in_luoyang and capture_mode == "":
 		world_router.travel_to("C01_luoyang_city", "from_east_road", true)
 
@@ -332,8 +356,22 @@ func _parse_cli_capture() -> void:
 		elif a.begins_with("--capture-npc-dialogue="):
 			capture_mode = "npc_dialogue_portrait"
 			capture_out_path = a.substr("--capture-npc-dialogue=".length())
+		elif a == "--verify-meridian":
+			verify_meridian_mode = true
 		elif a == "--verify-battle":
 			verify_battle_mode = true
+		elif a.begins_with("--capture-growth-hero="):
+			capture_mode = "growth_hero"
+			capture_out_path = a.substr("--capture-growth-hero=".length())
+		elif a.begins_with("--capture-growth-meridians="):
+			capture_mode = "growth_meridians"
+			capture_out_path = a.substr("--capture-growth-meridians=".length())
+		elif a.begins_with("--capture-growth-vein-jingang="):
+			capture_mode = "growth_vein_jingang"
+			capture_out_path = a.substr("--capture-growth-vein-jingang=".length())
+		elif a.begins_with("--capture-growth-vein-guiyuan="):
+			capture_mode = "growth_vein_guiyuan"
+			capture_out_path = a.substr("--capture-growth-vein-guiyuan=".length())
 		elif a.begins_with("--capture-t01-dialogue="):
 			capture_mode = "t01_dialogue"
 			capture_out_path = a.substr("--capture-t01-dialogue=".length())
@@ -881,6 +919,69 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_amount = 0.07
 	elif capture_mode in ["npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait"]:
 		NpcSpritesVerify.setup_showcase_capture(self, capture_mode)
+	elif capture_mode == "growth_hero":
+		# P 键成长面板 Tab 0（出身四维/善恶立场/1主3副心法与归元调和）
+		_on_preset_selected(0)
+		_apply_lighting_preset(false)
+		player.set_pose(Vector3(1.12, 0.72, 1.32), 2, 0)
+		game_state.apply_origin("wulin_heir", "沈青霜", "female", {"strength": 2, "agility": 2})
+		game_state.set_morality(32)
+		game_state.set_stance("renshan")
+		martial_meridian_system.set_primary_internal("art_wudang_chunyang", false)
+		martial_meridian_system.sub_internal_ids = ["art_emei_shierzhuang", "art_tuna_basic"]
+		martial_meridian_system.sync_qi_aura_vfx(qi_aura_vfx, true)
+		_sync_qi_hud()
+		growth_panel_ui.set_panel_visible(true)
+		growth_panel_ui.set_tab(0)
+		_snap_camera_to_preset(0)
+	elif capture_mode == "growth_meridians":
+		# P 键成长面板 Tab 1（六脉经脉加点 + 一键无损洗点 + 3 槽流派预设）
+		_on_preset_selected(0)
+		_apply_lighting_preset(false)
+		player.set_pose(Vector3(1.12, 0.72, 1.32), 2, 0)
+		martial_meridian_system.add_martial_points(800)
+		martial_meridian_system.upgrade_internal_art("art_wudang_chunyang", 3)
+		martial_meridian_system.upgrade_internal_art("art_emei_shierzhuang", 3)
+		martial_meridian_system.apply_preset(0, false)
+		martial_meridian_system.allocate_meridian_node("ren", false)
+		martial_meridian_system.allocate_meridian_node("du", false)
+		martial_meridian_system.allocate_meridian_node("yin", false)
+		growth_panel_ui.set_panel_visible(true)
+		growth_panel_ui.set_tab(1)
+		_snap_camera_to_preset(0)
+	elif capture_mode == "growth_vein_jingang" or capture_mode == "growth_vein_guiyuan":
+		# 切换主修脉系触发五脉低饱和国风斗气实机截图（临湖栈桥无遮挡 + 实时倒影，金刚·暗铜金 / 归元·素白玉）
+		var is_gy := (capture_mode == "growth_vein_guiyuan")
+		_on_preset_selected(3)
+		atmosphere_system.set_deterministic_state(
+			AtmosphereSystem.Season.AUTUMN if not is_gy else AtmosphereSystem.Season.SUMMER,
+			AtmosphereSystem.Weather.CLEAR,
+			true,
+			1.55,
+			0.0
+		)
+		atmosphere_system.trigger_qi_gust(0.75)
+		is_dusk = true
+		var art_id := "art_tuna_basic" if is_gy else "art_luohan_jingang"
+		var vein_id := "guiyuan" if is_gy else "jingang"
+		martial_meridian_system.set_primary_internal(art_id, false)
+		var qpos := Vector3(5.32, 0.72, 4.42)
+		player.set_action_pose("channel", qpos, 0, 1, PlayerController.State.CHANNELING, false)
+		player.qi_aura_active = true
+		player.set_physics_process(false)
+		qi_aura_vfx.set_deterministic_vein_pose(vein_id, false, 1.55, 0.44)
+		hud.set_interact_prompt(false)
+		_sync_atmosphere_hud()
+		_sync_qi_hud()
+		cam_cur_pos = Vector3(3.95, 2.62, 11.15)
+		cam_cur_target = Vector3(5.32, 0.56, 4.18)
+		cam_cur_fov = 28.0
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 1.8
+			attrs.dof_blur_far_distance = 18.5
+			attrs.dof_blur_amount = 0.06
 
 
 func _process(delta: float) -> void:
@@ -922,7 +1023,7 @@ func _process(delta: float) -> void:
 			target_frame = 32
 		elif capture_mode == "luoyang":
 			target_frame = 40
-		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait"]:
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
@@ -980,6 +1081,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				hud.set_hud_visible(hud.is_hud_hidden)
 				if dialogue_quest_manager != null:
 					dialogue_quest_manager.set_hud_visible(not hud.is_hud_hidden)
+				if growth_panel_ui != null:
+					growth_panel_ui.set_hud_visible(not hud.is_hud_hidden)
 			KEY_M:
 				if audio_manager != null:
 					audio_manager.toggle_mute()
@@ -1217,6 +1320,8 @@ func _on_battle_exit_requested() -> void:
 func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 	if in_battle_mode or battle_manager == null:
 		return
+	if growth_panel_ui != null and growth_panel_ui.is_open:
+		growth_panel_ui.set_panel_visible(false)
 	in_battle_mode = true
 	_saved_explore_pos = player.position
 	_saved_explore_facing = player.facing_row
@@ -2548,6 +2653,31 @@ func _run_verify_audio() -> void:
 	await AudioVerify.run(audio_manager, get_tree())
 
 
+func _on_primary_vein_changed(vein_id: String, _art_id: String) -> void:
+	if qi_aura_vfx != null:
+		qi_aura_vfx.apply_vein_preset(vein_id, not player.qi_aura_active)
+		if player != null:
+			player.qi_style_index = qi_aura_vfx.style_index
+	_sync_qi_hud()
+
+
+func _on_quest_completed_sync_growth(_quest_id: String, rewards: Dictionary) -> void:
+	if game_state != null:
+		var ag := int(rewards.get("silver", 0))
+		if ag != 0:
+			game_state.add_silver(ag)
+		var md := int(rewards.get("morality_delta", 0))
+		if md != 0:
+			game_state.add_morality(md)
+		var item_n := str(rewards.get("item", ""))
+		if item_n != "":
+			game_state.add_item(item_n)
+	if martial_meridian_system != null:
+		var mp := int(rewards.get("martial_points", 0))
+		if mp > 0:
+			martial_meridian_system.add_martial_points(mp)
+
+
 func _run_verify_dialogue_world() -> void:
 	await DialogueWorldVerify.run(self)
 
@@ -2562,3 +2692,7 @@ func _run_verify_wudang() -> void:
 
 func _run_verify_npc_sprites() -> void:
 	await NpcSpritesVerify.run(self)
+
+
+func _run_verify_meridian() -> void:
+	await MeridianVerify.run(self)
