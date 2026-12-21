@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "pipeline": "16_wudang_enemies/process_wudang_enemy_sprites.py",
+  "notes": "供 #26（武当擂台散修）与 #27（武当执法追兵）的 encounter_tables.json 直接引用 sprite 与 portrait_region。",
+  "enemies": [
+    {
+      "sprite": "wudang_ironarm",
+      "name": "铁臂散修",
+      "title": "江湖散修 · 拳师",
+      "faction": "wudang_arena",
+      "usage": "武当擂台比武（#26 encounter_tables.json sprite 字段）",
+      "portrait_region": [
+        13,
+        11,
+        38,
+        38
+      ],
+      "walk_height_px": 80,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_sheet": "enemy_wudang_ironarm_walk_sheet.png",
+      "walk_normal": "enemy_wudang_ironarm_walk_normal.png",
+      "combat_sheet": "enemy_wudang_ironarm_combat_sheet.png",
+      "combat_normal": "enemy_wudang_ironarm_combat_normal.png",
+      "battle_portrait": "portrait_wudang_ironarm.png",
+      "dialogue_portrait": "portrait_dlg_wudang_ironarm.png"
+    },
+    {
+      "sprite": "wudang_twinblade",
+      "name": "双刀散修",
+      "title": "江湖散修 · 刀客",
+      "faction": "wudang_arena",
+      "usage": "武当擂台比武（#26 encounter_tables.json sprite 字段）",
+      "portrait_region": [
+        14,
+        17,
+        36,
+        36
+      ],
+      "walk_height_px": 74,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_sheet": "enemy_wudang_twinblade_walk_sheet.png",
+      "walk_normal": "enemy_wudang_twinblade_walk_normal.png",
+      "combat_sheet": "enemy_wudang_twinblade_combat_sheet.png",
+      "combat_normal": "enemy_wudang_twinblade_combat_normal.png",
+      "battle_portrait": "portrait_wudang_twinblade.png",
+      "dialogue_portrait": "portrait_dlg_wudang_twinblade.png"
+    },
+    {
+      "sprite": "wudang_blackrobe",
+      "name": "黑袍首领",
+      "title": "玄阴掌头领",
+      "faction": "wudang_arena",
+      "usage": "武当擂台压轴首领（#26 encounter_tables.json sprite 字段）",
+      "portrait_region": [
+        12,
+        6,
+        41,
+        41
+      ],
+      "walk_height_px": 85,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_sheet": "enemy_wudang_blackrobe_walk_sheet.png",
+      "walk_normal": "enemy_wudang_blackrobe_walk_normal.png",
+      "combat_sheet": "enemy_wudang_blackrobe_combat_sheet.png",
+      "combat_normal": "enemy_wudang_blackrobe_combat_normal.png",
+      "battle_portrait": "portrait_wudang_blackrobe.png",
+      "dialogue_portrait": "portrait_dlg_wudang_blackrobe.png"
+    },
+    {
+      "sprite": "wudang_enforcer",
+      "name": "武当执法弟子",
+      "title": "武当戒律院",
+      "faction": "wudang",
+      "usage": "叛师追兵 / 门规执法战（#27 encounter_tables.json sprite 字段）",
+      "portrait_region": [
+        14,
+        15,
+        36,
+        36
+      ],
+      "walk_height_px": 76,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_sheet": "enemy_wudang_enforcer_walk_sheet.png",
+      "walk_normal": "enemy_wudang_enforcer_walk_normal.png",
+      "combat_sheet": "enemy_wudang_enforcer_combat_sheet.png",
+      "combat_normal": "enemy_wudang_enforcer_combat_normal.png",
+      "battle_portrait": "portrait_wudang_enforcer.png",
+      "dialogue_portrait": "portrait_dlg_wudang_enforcer.png"
+    }
+  ]
+}

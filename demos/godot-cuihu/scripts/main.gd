@@ -113,6 +113,8 @@ var start_in_luoyang: bool = false
 var luoyang_capture_view: String = ""
 var ly_int_capture_view: String = ""
 var verify_wudang_mode: bool = false
+var verify_wudang_enemy_sprites_mode: bool = false
+var wudang_enemy_capture_view: String = "lineup"
 var verify_npc_sprites_mode: bool = false
 var verify_meridian_mode: bool = false
 var verify_sect_loop_mode: bool = false
@@ -337,6 +339,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_luoyang_interiors")
 	elif verify_wudang_mode:
 		call_deferred("_run_verify_wudang")
+	elif verify_wudang_enemy_sprites_mode:
+		call_deferred("_run_verify_wudang_enemy_sprites")
 	elif verify_npc_sprites_mode:
 		call_deferred("_run_verify_npc_sprites")
 	elif verify_meridian_mode:
@@ -392,6 +396,13 @@ func _parse_cli_capture() -> void:
 			luoyang_capture_view = lspec[1] if lspec.size() > 1 else "plaza"
 		elif a == "--verify-wudang":
 			verify_wudang_mode = true
+		elif a == "--verify-wudang-enemy-sprites":
+			verify_wudang_enemy_sprites_mode = true
+		elif a.begins_with("--capture-wudang-enemies="):
+			var wspec := a.substr("--capture-wudang-enemies=".length()).split(",")
+			capture_mode = "wudang_enemies"
+			capture_out_path = wspec[0]
+			wudang_enemy_capture_view = wspec[1] if wspec.size() > 1 else "lineup"
 		elif a.begins_with("--capture-wudang-gate="):
 			capture_mode = "wudang_gate"
 			capture_out_path = a.substr("--capture-wudang-gate=".length())
@@ -902,6 +913,8 @@ func _parse_cli_capture() -> void:
 		battle_manager.set_encounter(BattleManager.ENCOUNTER_BANDITS)
 		_enter_battle_immediate(true)
 		battle_manager.setup_bandit_capture_scene(capture_mode)
+	elif capture_mode == "wudang_enemies":
+		WudangEnemySpritesVerify.setup_capture(self, wudang_enemy_capture_view)
 	elif capture_mode == "t01_dialogue":
 		# T01 indoor conversation with Master Zhou (周铁拳) displaying xuan-paper dialogue & 3 branch choices
 		_on_preset_selected(1)
@@ -1123,7 +1136,7 @@ func _process(delta: float) -> void:
 			target_frame = 32
 		elif capture_mode == "luoyang" or capture_mode == "ly_int" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_"):
 			target_frame = 40
-		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
@@ -2879,6 +2892,10 @@ func _run_verify_sect_panel() -> void:
 
 func _run_verify_wudang_sect() -> void:
 	await WudangSectVerify.run(self)
+
+
+func _run_verify_wudang_enemy_sprites() -> void:
+	await WudangEnemySpritesVerify.run(self)
 
 
 func _run_verify_battle_stages() -> void:

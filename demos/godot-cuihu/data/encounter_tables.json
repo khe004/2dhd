@@ -102,19 +102,13 @@
       "stage": "wudang_arena",
       "victory_text": "铁臂散修认输下台",
       "repeatable": true,
-      "placeholder_art": "#28",
       "units": [
         {
           "id": "arena_tiebi",
           "name": "铁臂散修",
           "subtitle": "江湖散修",
-          "sprite": "leibiao",
-          "portrait_region": [
-            12,
-            4,
-            40,
-            40
-          ],
+          "sprite": "wudang_ironarm",
+          "portrait_region": [13, 11, 38, 38],
           "cell": [
             7,
             3
@@ -152,19 +146,13 @@
       "stage": "wudang_arena",
       "victory_text": "双刀散修收刀认输",
       "repeatable": true,
-      "placeholder_art": "#28",
       "units": [
         {
           "id": "arena_shuangdao",
           "name": "双刀散修",
           "subtitle": "江湖散修",
-          "sprite": "blade",
-          "portrait_region": [
-            14,
-            18,
-            36,
-            36
-          ],
+          "sprite": "wudang_twinblade",
+          "portrait_region": [14, 17, 36, 36],
           "cell": [
             7,
             2
@@ -201,19 +189,13 @@
       "stage": "wudang_arena",
       "victory_text": "黑袍首领败走擂台",
       "repeatable": true,
-      "placeholder_art": "#28",
       "units": [
         {
           "id": "arena_heipao",
           "name": "黑袍首领",
           "subtitle": "来历不明",
-          "sprite": "spear",
-          "portrait_region": [
-            14,
-            17,
-            36,
-            36
-          ],
+          "sprite": "wudang_blackrobe",
+          "portrait_region": [12, 6, 41, 41],
           "cell": [
             8,
             3
@@ -251,19 +233,13 @@
       "stage": "wild_road",
       "victory_text": "执法弟子败退",
       "repeatable": true,
-      "placeholder_art": "#29",
       "units": [
         {
           "id": "hunt_wudang_sword_01",
           "name": "武当执法弟子",
           "subtitle": "执法堂",
-          "sprite": "blade",
-          "portrait_region": [
-            14,
-            18,
-            36,
-            36
-          ],
+          "sprite": "wudang_enforcer",
+          "portrait_region": [14, 15, 36, 36],
           "cell": [
             7,
             2
@@ -295,13 +271,8 @@
           "id": "hunt_wudang_sword_02",
           "name": "武当执法弟子",
           "subtitle": "执法堂",
-          "sprite": "spear",
-          "portrait_region": [
-            14,
-            17,
-            36,
-            36
-          ],
+          "sprite": "wudang_enforcer",
+          "portrait_region": [14, 15, 36, 36],
           "cell": [
             8,
             4
