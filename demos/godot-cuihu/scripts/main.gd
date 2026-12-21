@@ -90,6 +90,7 @@ var verify_pixel_density_mode: bool = false
 var dump_pixel_density_path: String = ""
 var verify_camera_mode: bool = false
 var capture_preset_idx: int = 0
+var capture_battle_zoom_t: float = 0.50
 
 
 func _ready() -> void:
@@ -347,6 +348,17 @@ func _parse_cli_capture() -> void:
 		elif a.begins_with("--capture-water-close="):
 			capture_mode = "water_close"
 			capture_out_path = a.substr("--capture-water-close=".length())
+		elif a.begins_with("--capture-battle-zoom="):
+			# --capture-battle-zoom=<0.0~1.0>:<png 路径>，按战术缩放档位截取战斗视角
+			var spec := a.substr("--capture-battle-zoom=".length())
+			var colon := spec.find(":")
+			if colon <= 0:
+				push_error("--capture-battle-zoom 格式应为 <0.0~1.0>:<png 路径>，收到：" + spec)
+				get_tree().quit(2)
+				return
+			capture_mode = "battle_zoom"
+			capture_battle_zoom_t = clampf(float(spec.substr(0, colon)), 0.0, 1.0)
+			capture_out_path = spec.substr(colon + 1)
 		elif a.begins_with("--capture-preset="):
 			# --capture-preset=<0-4>:<png 路径>，按机位预设截图（侠客在出生点）
 			var spec := a.substr("--capture-preset=".length())
@@ -648,6 +660,12 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_near_distance = 2.0
 			attrs.dof_blur_far_distance = 16.5
 			attrs.dof_blur_amount = 0.07
+	elif capture_mode == "battle_zoom":
+		_enter_battle_immediate(true)
+		battle_manager.setup_capture_scene("battle_move")
+		battle_manager.stage.cam_zoom_t = capture_battle_zoom_t
+		battle_manager.stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+		battle_manager.hud.update_unit_overlays(battle_manager.all_units, battle_manager.active_unit, camera)
 	elif capture_mode in [
 		"battle_move", "battle_aim_hover", "battle_ult_cast", "battle_winter_dusk",
 		"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
@@ -697,7 +715,7 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
-		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim"]:
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "battle_zoom"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
@@ -2120,11 +2138,85 @@ func _run_verify_camera() -> void:
 	_on_dof_toggled()
 	checks.append(["F toggles DoF off and back on", off_ok and attrs.dof_blur_far_enabled and attrs.dof_blur_amount >= 0.2])
 
-	# 8. 进出战斗后回到跟随机位
+	# 8. 战斗默认机位、缩放区间、移轴景深与电影切镜落差（任务 #6）
 	_on_preset_selected(0)
 	_enter_battle_immediate(true)
 	for _i in range(4):
 		await get_tree().process_frame
+	var bstage := battle_manager.stage
+	bstage.reset_camera()
+	bstage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+	var b_pose_def := bstage.get_tactical_camera_pose_at(0.50)
+	var b_dist_def := bstage.get_camera_distance()
+	var b_pitch_def := bstage.get_current_pitch_deg()
+	var b_hero_world := BattleStage.grid_to_world(BattleManager.HERO_START_CELL)
+	var b_old_pos := Vector3(0.0, 0.72, -0.22) + Vector3(-0.35, sin(deg_to_rad(37.0)) * 17.75, cos(deg_to_rad(37.0)) * 17.75)
+	var b_old_quad_h := _screen_span_720p(b_hero_world, BattleUnit.CELL_H * BattleUnit.PIXEL_SIZE, b_old_pos, Vector3(0.0, 0.72, -0.22), 27.65)
+	var b_new_quad_h := _screen_span_720p(b_hero_world, BattleUnit.CELL_H * BattleUnit.PIXEL_SIZE, b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"]))
+	var b_zoom_ratio := b_new_quad_h / maxf(b_old_quad_h, 0.001)
+	print("[CAM_INFO] battle hero quad 720p legacy %.1fpx -> default %.1fpx (%.2fx) | dist %.2fm pitch %.1f° fov %.1f°" % [b_old_quad_h, b_new_quad_h, b_zoom_ratio, b_dist_def, b_pitch_def, float(b_pose_def["fov"])])
+	checks.append(["battle default camera closer (<=15.5m, got %.2fm) and hero quad 140-175px (%.1fpx, %.2fx)" % [b_dist_def, b_new_quad_h, b_zoom_ratio],
+		is_equal_approx(bstage.cam_zoom_t, 0.50) and b_dist_def <= 15.5 and b_new_quad_h >= 140.0 and b_new_quad_h <= 175.0 and b_zoom_ratio >= 1.20])
+	checks.append(["battle default pitch in [32°, 35.5°] (%.1f°)" % b_pitch_def, b_pitch_def >= 32.0 and b_pitch_def <= 35.5])
+
+	# 8b. 核心交锋区入镜且不撞右上角按钮 / 底部技能卡
+	var core_corners := [
+		BattleStage.grid_to_world(Vector2i(2, 1)),
+		BattleStage.grid_to_world(Vector2i(9, 1)),
+		BattleStage.grid_to_world(Vector2i(2, 5)),
+		BattleStage.grid_to_world(Vector2i(9, 5)),
+	]
+	var core_in_frame := true
+	for cp in core_corners:
+		var sp := _project_720p(cp, b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"]))
+		if sp.x < 40.0 or sp.x > 1240.0 or sp.y < 90.0 or sp.y > 580.0:
+			core_in_frame = false
+	var d1_bar_y := _project_720p(BattleStage.grid_to_world(Vector2i(9, 1)) + Vector3(0.0, 1.65, 0.0), b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"])).y
+	var d2_foot_y := _project_720p(BattleStage.grid_to_world(Vector2i(9, 5)), b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"])).y
+	checks.append(["battle core combat zone unclipped & HUD clear (d1Bar=%.0f d2Foot=%.0f)" % [d1_bar_y, d2_foot_y], core_in_frame and d1_bar_y >= 102.0 and d2_foot_y <= 565.0])
+
+	# 8c. 滚轮缩放区间：zt=0.0 特写 & zt=1.0 完整 12x7 演武坪俯瞰
+	var b_pose_close := bstage.get_tactical_camera_pose_at(0.0)
+	var b_pose_wide := bstage.get_tactical_camera_pose_at(1.0)
+	var b_close_h := _screen_span_720p(b_hero_world, BattleUnit.CELL_H * BattleUnit.PIXEL_SIZE, b_pose_close["pos"], b_pose_close["target"], float(b_pose_close["fov"]))
+	var b_wide_dist := (b_pose_wide["pos"] as Vector3).distance_to(b_pose_wide["target"])
+	var full_corners := [
+		BattleStage.grid_to_world(Vector2i(0, 0)),
+		BattleStage.grid_to_world(Vector2i(11, 0)),
+		BattleStage.grid_to_world(Vector2i(0, 6)),
+		BattleStage.grid_to_world(Vector2i(11, 6)),
+	]
+	var full_in_frame := true
+	for fc in full_corners:
+		var sp := _project_720p(fc, b_pose_wide["pos"], b_pose_wide["target"], float(b_pose_wide["fov"]))
+		if sp.x < 10.0 or sp.x > 1270.0 or sp.y < 10.0 or sp.y > 700.0:
+			full_in_frame = false
+	checks.append(["battle zoom range close-up (%.0fpx) & full 12x7 overview (dist=%.1fm)" % [b_close_h, b_wide_dist],
+		b_close_h > b_new_quad_h * 1.25 and b_wide_dist >= 20.5 and full_in_frame])
+
+	# 8d. 战术景深强度与带宽（聚焦棋盘，远景移轴虚化；全盘自动放宽）
+	var b_tac_amt := attrs.dof_blur_amount
+	var b_tac_far_gap := attrs.dof_blur_far_distance - b_dist_def
+	bstage.cam_zoom_t = 1.0
+	bstage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+	var b_wide_amt := attrs.dof_blur_amount
+	var b_wide_far_gap := attrs.dof_blur_far_distance - bstage.get_camera_distance()
+	bstage.cam_zoom_t = 0.50
+	bstage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+	checks.append(["battle tactical tilt-shift DoF (def amt=%.2f gap=%.1fm, wide amt=%.2f gap=%.1fm)" % [b_tac_amt, b_tac_far_gap, b_wide_amt, b_wide_far_gap],
+		attrs.dof_blur_far_enabled and attrs.dof_blur_near_enabled and b_tac_amt >= 0.14 and b_tac_amt < 0.20 and b_tac_far_gap <= 6.0 and b_wide_amt <= 0.10 and b_wide_far_gap >= 9.0])
+
+	# 8e. 电影平视切镜保持 >=22° 强烈俯角落差与更浅景深
+	bstage.enter_cinematic_camera(Vector3(0.5, 0.72, 0.20), 8.5, 9.7, 32.5, 0.35, -0.15, 1.08, 0.23, true)
+	bstage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+	var b_cin_pitch := bstage.get_current_pitch_deg()
+	var b_cin_amt := attrs.dof_blur_amount
+	bstage.exit_cinematic_camera(0.1, true)
+	bstage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+	checks.append(["battle cinematic cut drop >=22° (%.1f° -> %.1f°) & deeper DoF (%.2f)" % [b_pitch_def, b_cin_pitch, b_cin_amt],
+		(b_pitch_def - b_cin_pitch) >= 22.0 and b_cin_amt > b_tac_amt and b_cin_amt >= 0.21])
+
+	# 9. 进出战斗后回到跟随机位
 	_exit_battle_immediate()
 	await get_tree().create_timer(2.5).timeout
 	checks.append(["after battle exit camera returns to follow pose", cam_cur_pos.distance_to(get_preset_pose(0)["pos"]) < 0.3])
@@ -2142,3 +2234,22 @@ func _run_verify_camera() -> void:
 	else:
 		print("[CAM_VERIFY_FAIL] %d failed, %d passed" % [failed, passed])
 		get_tree().quit(1)
+
+
+func _project_720p(world_pt: Vector3, cam_pos: Vector3, cam_target: Vector3, fov_deg: float) -> Vector2:
+	var fwd := (cam_target - cam_pos).normalized()
+	var right := fwd.cross(Vector3.UP).normalized()
+	var up := right.cross(fwd)
+	var rel := world_pt - cam_pos
+	var cz := maxf(rel.dot(fwd), 0.001)
+	var cx := rel.dot(right)
+	var cy := rel.dot(up)
+	var ty := tan(deg_to_rad(fov_deg) * 0.5)
+	var tx := ty * (1280.0 / 720.0)
+	return Vector2((cx / (cz * tx) * 0.5 + 0.5) * 1280.0, (0.5 - cy / (cz * ty) * 0.5) * 720.0)
+
+
+func _screen_span_720p(foot_world: Vector3, world_height: float, cam_pos: Vector3, cam_target: Vector3, fov_deg: float) -> float:
+	var p0 := _project_720p(foot_world, cam_pos, cam_target, fov_deg)
+	var p1 := _project_720p(foot_world + Vector3(0.0, world_height, 0.0), cam_pos, cam_target, fov_deg)
+	return absf(p0.y - p1.y)
