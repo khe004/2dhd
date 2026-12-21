@@ -15,6 +15,16 @@ const NEW_GLBS := [
 const NORTH_IDS := ["cloth_shop", "escort_bureau", "liushanmen", "apothecary", "blacksmith"]
 
 
+static func _apply_follow_capture(main_node: Node3D, city: RegionLuoyangCity, hero_pos: Vector3, facing: int) -> void:
+	var player: PlayerController = main_node.player
+	player.set_pose(hero_pos, facing, 0)
+	main_node._on_preset_selected(0)
+	main_node._snap_camera_to_preset(0)
+	main_node._update_dof_focus()
+	if city != null:
+		city.sync_camera_occlusion(main_node.cam_cur_pos, player.position)
+
+
 static func setup_capture(main_node: Node3D, view: String) -> void:
 	var router: WorldRouter = main_node.world_router
 	var player: PlayerController = main_node.player
@@ -22,6 +32,14 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 	var city := router.active_region_node as RegionLuoyangCity
 	var attrs := main_node.camera.attributes as CameraAttributesPractical
 	match view:
+		"follow_cloth":
+			_apply_follow_capture(main_node, city, Vector3(-1.85, 0.0, -14.0), 2)
+		"follow_escort":
+			_apply_follow_capture(main_node, city, Vector3(-3.35, 0.0, -25.0), 2)
+		"follow_south":
+			_apply_follow_capture(main_node, city, Vector3(4.0, 0.0, -13.5), 3)
+		"follow_mid":
+			_apply_follow_capture(main_node, city, Vector3(4.0, 0.0, -25.0), 3)
 		"overview":
 			# 牌坊北望北街全景：避开牌坊屋脊遮挡，一览布庄、镖局、六扇门、药铺、铁匠铺与北邙门
 			player.set_pose(Vector3(4.0, 0.0, -9.2), 3, 0)
@@ -33,6 +51,8 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 				attrs.dof_blur_near_distance = 6.0
 				attrs.dof_blur_far_distance = 95.0
 				attrs.dof_blur_amount = 0.04
+			if city != null:
+				city.sync_camera_occlusion(main_node.cam_cur_pos, player.position)
 		"mid":
 			# 威远镖局与六扇门对峙近景 + [E] 交互对白弹窗（双侧匾额完整入框）
 			player.set_pose(Vector3(-3.35, 0.0, -25.0), 2, 0)
@@ -45,6 +65,7 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 				attrs.dof_blur_far_distance = 65.0
 				attrs.dof_blur_amount = 0.04
 			if city != null:
+				city.sync_camera_occlusion(main_node.cam_cur_pos, player.position)
 				city.trigger_interaction("escort_bureau")
 		"north", _:
 			# 北段药铺 + 铁匠铺炭炉暖光 + 北邙门远景
@@ -57,6 +78,8 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 				attrs.dof_blur_near_distance = 6.0
 				attrs.dof_blur_far_distance = 75.0
 				attrs.dof_blur_amount = 0.04
+			if city != null:
+				city.sync_camera_occlusion(main_node.cam_cur_pos, player.position)
 
 
 static func _check_imports_lossless() -> Dictionary:
@@ -174,7 +197,7 @@ static func run(main_node: Node3D) -> void:
 			dens_bad.append("%s=%.2f" % [key, ratio])
 	check.call(dens_bad.is_empty(), "north_pixel_density_in_range", "bad=%s" % str(dens_bad))
 
-	# 6. 零 backdrop 民居/树木落入北街可走区，且全城 backdrop_house_count >= 40 不回归
+	# 6. 零 backdrop 民居/树木落入北街可走区，且全城 backdrop_house_count >= 45（为 PR #25 合并预留安全垫）
 	var in_walk_bad: Array[String] = []
 	for c in city.backdrop_root.get_children():
 		var n3 := c as Node3D
@@ -182,7 +205,7 @@ static func run(main_node: Node3D) -> void:
 			continue
 		if RegionLuoyangNorth.sample_walkable_height_north(Vector2(n3.position.x, n3.position.z)) > -900.0:
 			in_walk_bad.append("%s@%s" % [n3.name, str(n3.position)])
-	check.call(in_walk_bad.is_empty() and city.backdrop_house_count >= 40, "backdrop_clear_of_north_walkable",
+	check.call(in_walk_bad.is_empty() and city.backdrop_house_count >= 45, "backdrop_clear_of_north_walkable",
 		"houses=%d bad=%s" % [city.backdrop_house_count, str(in_walk_bad)])
 
 	# 7. 物理连通：从中央广场穿过北街牌坊一路走到北邙门前，再验两侧与建筑挡停
@@ -202,7 +225,18 @@ static func run(main_node: Node3D) -> void:
 	var west_cloth: Vector3 = await main_node._push_direction(Vector3(1.0, 0.0, -14.0), Vector2(-1.0, 0.0), 220)
 	check.call(west_cloth.x > -2.95 and west_cloth.x < -1.0, "collision_blocks_cloth_shop", "stopped_x=%.2f" % west_cloth.x)
 
-	# 8. 5 处门口 [E] 交互与北邙门暂锁提示
+	# 8. 5 处门口 [E] 交互与北邙门提示（零开发用语）
+	var forbidden_jargon := ["Phase", "后续", "第二批", "第一批", "面板", "玩法", "内景", "开放", "总镖头门口", "（", "）"]
+	var jargon_bad: Array[String] = []
+	for pid: String in RegionLuoyangNorth.NORTH_INTERACT_TEXT:
+		var t := str(RegionLuoyangNorth.NORTH_INTERACT_TEXT[pid])
+		for tok: String in forbidden_jargon:
+			if t.contains(tok):
+				jargon_bad.append("%s:%s" % [pid, tok])
+		if pid == "escort_bureau" and not t.begins_with("威远镖局总镖头："):
+			jargon_bad.append("escort_bureau:speaker")
+	check.call(jargon_bad.is_empty(), "north_dialog_no_dev_jargon", "bad=%s" % str(jargon_bad))
+
 	for it: Dictionary in RegionLuoyangNorth.NORTH_INTERACTIONS:
 		var pid := str(it["id"])
 		var ip: Vector3 = it["pos"]
@@ -219,8 +253,51 @@ static func run(main_node: Node3D) -> void:
 		await tree.process_frame
 		var extra_ok := true
 		if pid == "north_gate":
-			extra_ok = txt.contains("丐帮") and txt.contains("Phase 4")
+			extra_ok = txt.contains("丐帮") and txt.contains("定鼎门")
 		check.call(prompt_ok and opened and not city.is_dialog_open() and extra_ok, "interact_" + pid, txt.left(18))
+
+	# 8b. 默认探索跟随镜头（follow_pose preset 0）0.6m×3高度(0.4/0.9/1.4m)可见三角面求交扫描整条北街：0% 全遮挡 + 回广场 100% 恢复可见性
+	var occl_scan := _scan_north_visible_triangle_occlusion(main_node, city)
+	check.call(int(occl_scan["total"]) > 0 and int(occl_scan["all3"]) == 0 and int(occl_scan["south_all3"]) == 0,
+		"north_follow_cam_zero_full_occlusion",
+		"total=%d all3=%d south=%d south_all3=%d blockers=%s" % [
+			int(occl_scan["total"]), int(occl_scan["all3"]),
+			int(occl_scan["south_total"]), int(occl_scan["south_all3"]),
+			str(occl_scan["blockers"])])
+
+	var ip_occl_bad: Array[String] = []
+	var target_hidden_bad: Array[String] = []
+	var mesh_items := _collect_city_meshes(city)
+	for it: Dictionary in RegionLuoyangNorth.NORTH_INTERACTIONS:
+		var pid := str(it["id"])
+		var ip: Vector3 = it["pos"]
+		var pose: Dictionary = LuoyangVerify.follow_pose(main_node, ip)
+		var hidden_ids := city.sync_camera_occlusion(pose["pos"] as Vector3, ip)
+		if hidden_ids.has(pid):
+			target_hidden_bad.append(pid)
+		var blocked_h := _count_blocked_heights_visible(pose["pos"] as Vector3, ip, mesh_items)
+		if blocked_h > 0:
+			ip_occl_bad.append("%s:%d/3" % [pid, blocked_h])
+	check.call(ip_occl_bad.is_empty() and target_hidden_bad.is_empty(),
+		"north_interactions_clear_and_target_visible",
+		"occl_bad=%s target_hidden=%s" % [str(ip_occl_bad), str(target_hidden_bad)])
+
+	# 确认在布庄与镖局实际触发过遮挡让位后，回广场 100% 自动恢复 visible = true
+	var cloth_pose: Dictionary = LuoyangVerify.follow_pose(main_node, Vector3(-1.85, 0.0, -14.0))
+	var cloth_hidden := city.sync_camera_occlusion(cloth_pose["pos"] as Vector3, Vector3(-1.85, 0.0, -14.0))
+	var escort_pose: Dictionary = LuoyangVerify.follow_pose(main_node, Vector3(-3.35, 0.0, -25.0))
+	var escort_hidden := city.sync_camera_occlusion(escort_pose["pos"] as Vector3, Vector3(-3.35, 0.0, -25.0))
+	var plaza_pose: Dictionary = LuoyangVerify.follow_pose(main_node, Vector3(-1.2, 0.0, 3.4))
+	city.sync_camera_occlusion(plaza_pose["pos"] as Vector3, Vector3(-1.2, 0.0, 3.4))
+	var still_hidden: Array[String] = []
+	var occ_nodes := city.get_occluder_nodes()
+	for oid: String in occ_nodes:
+		var onode := occ_nodes[oid] as Node3D
+		if onode != null and not onode.visible:
+			still_hidden.append(oid)
+	check.call(cloth_hidden.has("shuyuan") and escort_hidden.has("cloth_shop") and still_hidden.is_empty(),
+		"north_occlusion_yields_and_restores_in_plaza",
+		"cloth_hid=%s escort_hid=%s still_hidden=%s" % [str(cloth_hidden), str(escort_hidden), str(still_hidden)])
 
 	# 9. 离城零残留
 	router.travel_to("T01_watertown_proto", "default", true)
@@ -238,6 +315,111 @@ static func run(main_node: Node3D) -> void:
 		print("[LUOYANG_NORTH_VERIFY_FAIL] %d/%d passed, failed: %s" % [int(stats["passed"]), int(stats["total"]), str(failures)])
 		await tree.process_frame
 		tree.quit(1)
+
+
+static func _collect_city_meshes(city: RegionLuoyangCity) -> Array:
+	var out: Array = []
+	for n in city.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var pname := String(mi.get_parent().name) if mi.get_parent() != null else ""
+		if pname == "Ground" or pname == "NorthRoad" or pname == "DistantHillsSkyline":
+			continue
+		var faces := mi.mesh.get_faces()
+		if faces.is_empty():
+			continue
+		var xf := mi.global_transform
+		var w_aabb := xf * mi.get_aabb()
+		var w_faces := PackedVector3Array()
+		w_faces.resize(faces.size())
+		for i in range(faces.size()):
+			w_faces[i] = xf * faces[i]
+		var owner_tag := pname
+		var p: Node = mi
+		while p != null and p != city:
+			var gp := p.get_parent()
+			if gp != null and (gp.name == "Landmarks" or gp.name == "NorthStreet" or gp.name == "Props" or gp.name == "Backdrop"):
+				owner_tag = String(gp.name) + "/" + String(p.name)
+				break
+			p = gp
+		out.append({"mi": mi, "owner": owner_tag, "aabb": w_aabb, "faces": w_faces})
+	return out
+
+
+static func _ray_hits_visible_mesh(orig: Vector3, dir: Vector3, max_t: float, item: Dictionary) -> bool:
+	var mi := item["mi"] as MeshInstance3D
+	if mi == null or not mi.is_visible_in_tree():
+		return false
+	var aabb: AABB = item["aabb"]
+	if not aabb.has_point(orig) and not aabb.intersects_segment(orig, orig + dir * max_t):
+		return false
+	var faces: PackedVector3Array = item["faces"]
+	var i := 0
+	var n := faces.size()
+	while i + 2 < n:
+		var hit = Geometry3D.ray_intersects_triangle(orig, dir, faces[i], faces[i + 1], faces[i + 2])
+		if hit != null:
+			var t := (hit as Vector3).distance_to(orig)
+			if t > 0.001 and t < max_t - 0.001:
+				return true
+		i += 3
+	return false
+
+
+static func _count_blocked_heights_visible(cam_p: Vector3, hero: Vector3, items: Array, blockers: Dictionary = {}) -> int:
+	var blocked_cnt := 0
+	for h in RegionLuoyangCity.OCCLUSION_SAMPLE_HEIGHTS:
+		var tgt := hero + Vector3(0.0, float(h), 0.0)
+		var dvec := tgt - cam_p
+		var max_t := dvec.length()
+		if max_t < 0.05:
+			continue
+		var dir := dvec / max_t
+		for it: Dictionary in items:
+			if _ray_hits_visible_mesh(cam_p, dir, max_t, it):
+				blocked_cnt += 1
+				var o := str(it["owner"])
+				blockers[o] = int(blockers.get(o, 0)) + 1
+				break
+	return blocked_cnt
+
+
+static func _scan_north_visible_triangle_occlusion(main_node: Node3D, city: RegionLuoyangCity) -> Dictionary:
+	var items := _collect_city_meshes(city)
+	var total := 0
+	var all3 := 0
+	var south_total := 0
+	var south_all3 := 0
+	var blockers := {}
+	var x := -5.0
+	while x <= 11.0:
+		var z := -47.6
+		while z <= -9.0:
+			if RegionLuoyangNorth.sample_walkable_height_north(Vector2(x, z)) > -900.0:
+				total += 1
+				var is_south := z >= -20.0 and z <= -10.0
+				if is_south:
+					south_total += 1
+				var hero := Vector3(x, 0.0, z)
+				var pose: Dictionary = LuoyangVerify.follow_pose(main_node, hero)
+				var cam_p: Vector3 = pose["pos"]
+				city.sync_camera_occlusion(cam_p, hero)
+				var blocked_cnt := _count_blocked_heights_visible(cam_p, hero, items, blockers)
+				if blocked_cnt == 3:
+					all3 += 1
+					if is_south:
+						south_all3 += 1
+			z += 0.6
+		x += 0.6
+	city.restore_all_occluders()
+	return {
+		"total": total,
+		"all3": all3,
+		"south_total": south_total,
+		"south_all3": south_all3,
+		"blockers": blockers,
+	}
 
 
 static func _press_e(main_node: Node3D) -> void:
