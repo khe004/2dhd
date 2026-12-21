@@ -16,7 +16,7 @@
 | :- | :--- | :- | :- | :- | :- | :--- | :--- |
 | 6 | 战斗默认机位拉近：演武坪战斗相机更近，角色占比与探索镜头（#2）一致 | P1 | gemini | 已完成 | `gemini/battle-camera-closer` | `battle_stage.gd` 相机/景深、`main.gd` 门禁校验、`docs/hd2d-playbook/` 同步 | [PR #11](https://github.com/khe004/2dhd/pull/11)；分段缩放默认 16.6m/32.5°/FOV31.5°/z=-1.52/DoF 0.15（12 列全入镜且第 0 行血条与飘字避开行动顺序条），8 门禁 365/365 + playbook 自测全绿，报告 `files/2026-12-20-task6-battle-camera.md` |
 | 3 | 第一个真实敌人 + 回合顺序条 + 半透明地格：黑风寨劫匪小队（头目雷彪 + 刀客 + 枪哨），敌方 AI 走位与独立招式，顶部行动顺序条，地格改半透明 | P1 | claude-4 | 已完成 | `claude/bandit-enemies` | `battle_*.gd`、`battle_grid.gdshader`、新增敌人资产与 `data/encounter_tables.json` | [PR #8](https://github.com/khe004/2dhd/pull/8)，报告 `files/2026-12-20-bandit-enemies.md`；精灵为配色占位，待换正式原稿 |
-| 5 | 对话 / 任务面板 / 第二张地图：通用对话与任务面板，`WorldRouter` 切图，新增野外官道测试图 `T02`（黑风官道）并与水乡原型 `T01` 互通 | P1 | gemini | 待 review | `gemini/dialogue-world-t02` | 新增 `scripts/world_router.gd`、`scripts/dialogue_quest_manager.gd`、`scripts/region_heifeng_road.gd`、`scripts/dialogue_world_verify.gd`、`data/*.json`、NPC 精灵资产 | [PR #12](https://github.com/khe004/2dhd/pull/12)；8 套门禁 326/326 全绿（`--verify-dialogue-world` 60/60），4 张 720p 实机截图已审；`T02` 预留 `encounter_triggered` 解耦接口对接 #3 |
+| 5 | 对话 / 任务面板 / 第二张地图：通用对话与任务面板，`WorldRouter` 切图，新增野外官道测试图 `T02`（黑风官道）并与水乡原型 `T01` 互通 | P1 | gemini | 待 review | `gemini/dialogue-world-t02` | 新增 `scripts/world_router.gd`、`scripts/dialogue_quest_manager.gd`、`scripts/region_heifeng_road.gd`、`scripts/dialogue_world_verify.gd`、`data/*.json`、NPC 精灵资产 | [PR #12](https://github.com/khe004/2dhd/pull/12)；已 rebase 至最新 master（含 #3），8 套门禁 363/363 全绿（`--verify-dialogue-world` 64/64，`--verify-battle` 94/94），任务面板改绑 `O` 键（`physical_keycode` 统一，保留 `J` 出招），T02 路障已直连雷彪 3 人劫匪小队，4 张 720p 实机截图已重审 |
 | 16 | 黑风寨劫匪精灵重绘：雷彪（魁梧、旧铜护臂、黑铁厚刀）、刀客、枪哨（长枪 + 暗红枪缨）三套正式走路 / 出招动作表与头像，替换 #3 的配色占位 | P1 | - | 待认领 | - | `assets_build/11_heifeng_bandits/`、`demos/godot-cuihu/assets/textures/enemy_heifeng_*`、`portrait_heifeng_*` | Kai 在 #3 试玩后提出；走 `08_char_actions_v5` 管线（品红底原稿 → 清洗 → 法线），文件名和格子尺寸不变即可直接替换；配色见 `STORY_OUTLINE.md` 4.1 |
 
 ### Phase 3A：洛阳城 + 武当派最小闭环（等 Phase 2 主体完成再开工）
@@ -27,7 +27,7 @@
 | 11 | 通用门派框架：拜师双门槛、门规与受罚、日常派发、门忠与 5 档支持度、昌盛/衰落状态、合法出师与叛师 | P2 | - | 待认领 | - | 新增 `scripts/sect_manager.gd` 与 `SectData` 等 `Resource` | 规格见 `STORY_OUTLINE.md` 第 1 节、`SYSTEMS_PLAN.md` 2.2；全部数据驱动，不写死武当；新增 `--verify-sect-loop`；依赖 #5 #10 |
 | 12 | 洛阳城场景：首座枢纽城，含武馆、书院、布告栏、客栈，接入 `WorldRouter` 与黑风官道 | P2 | - | 待认领 | - | Blender 新资产 `assets_build/`、洛阳城场景 | 遵守像素规范与 `assets_build/RULES.md`；尽量复用现有 13 个 GLB；附 1280×720 截图；建模可随时开工，接入切图依赖 #5 |
 | 13 | 武当山门场景：九曲松道、太极广场、玉虚宫、丹房、悬崖静室 | P2 | - | 待认领 | - | Blender 新资产 `assets_build/`、武当场景 | 复用现有瀑布、雾气、松竹、石阶；视觉要点见 `WORLD_MAP.md` 3.3；附截图；建模可随时开工，接入切图依赖 #5 |
-| 14 | 洛阳与武当角色精灵：武馆教头、武当掌教 / 执法弟子 / 丹房道童、外门弟子等 NPC 精灵与法线 | P2 | - | 待认领 | - | `assets_build/` 角色管线产物、`demos/godot-cuihu/assets/` | 走 `08_char_actions_v5` 管线，NPC 只需待机 + 对话动作；名单见 `STORY_OUTLINE.md` 3.1 与第 5 节 |
+| 14 | 洛阳与武当角色精灵：武馆教头、武当掌教 / 执法弟子 / 丹房道童、外门弟子等 NPC 精灵与法线 | P2 | - | 待认领 | - | `assets_build/` 角色管线产物、`demos/godot-cuihu/assets/` | 走 `08_char_actions_v5` 管线，NPC 只需待机 + 对话动作；名单见 `STORY_OUTLINE.md` 3.1 与第 5 节；`#5` 的 3 个 NPC（周铁拳、清风使、赵镖头）为占位，要用正式管线重做 |
 | 15 | 武当门派内容：入门考核、3 类师门日常、门规、《真武大典》剧情与昌盛 / 衰落双结局、出师大考 | P2 | - | 待认领 | - | `data/` 下武当门派、任务、对话数据，必要的剧情演出 | 规格见 `STORY_OUTLINE.md` 3.1 与第 2 节；按 AGENTS.md 1.1 版权边界自查；依赖 #4 #11 #12 #13 #14 |
 
 ### 后续阶段（3A 验证通过后再拆编号）

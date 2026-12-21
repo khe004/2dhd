@@ -2059,6 +2059,7 @@ func _refresh_hud_all() -> void:
 			status_str = "胜败乃兵家常事"
 	var qi_label := hero.qi_aura_vfx.get_style_hud_label() if hero.qi_aura_vfx != null else "V 碧海青莲"
 	var qi_col := hero.qi_aura_vfx.get_style_accent_color() if hero.qi_aura_vfx != null else Color(0.28, 0.94, 1.0)
+	hud.set_encounter_info(_get_stage_title(), _get_encounter_label(), current_encounter == ENCOUNTER_BANDITS)
 	hud.update_battle_state(
 		hero,
 		skill_cooldowns,
@@ -2071,7 +2072,6 @@ func _refresh_hud_all() -> void:
 		qi_label,
 		qi_col
 	)
-	hud.set_encounter_info(_get_stage_title(), _get_encounter_label(), current_encounter == ENCOUNTER_BANDITS)
 	hud.update_turn_order(compute_turn_order(TURN_ORDER_SLOTS), active_unit)
 	hud.update_unit_overlays(all_units, active_unit, camera)
 

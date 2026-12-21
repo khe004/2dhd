@@ -26,6 +26,7 @@ var audio_manager: AudioManager
 var world_router: WorldRouter
 var dialogue_quest_manager: DialogueQuestManager
 var active_encounter_id: String = ""
+var _saved_encounter_before_world_enc: String = BattleManager.ENCOUNTER_TRAINING
 var in_battle_mode: bool = false
 var _saved_explore_pos: Vector3 = Vector3(0.95, 0.72, 1.25)
 var _saved_explore_facing: int = 2
@@ -736,7 +737,7 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_far_distance = 16.0
 			attrs.dof_blur_amount = 0.08
 	elif capture_mode == "quest_panel":
-		# T01 Quest Journal panel open (J key) after accepting bounty & marking sect waypoints
+		# T01 Quest Journal panel open (O key) after accepting bounty & marking sect waypoints
 		_on_preset_selected(0)
 		_apply_lighting_preset(false)
 		player.set_pose(Vector3(1.65, 0.75, 1.32), 2, 0)
@@ -1054,11 +1055,13 @@ func _set_explore_world_visible(vis: bool) -> void:
 
 
 func _on_world_encounter_triggered(encounter_id: String, _meta: Dictionary) -> void:
-	# Decoupled encounter hook for #3 (黑风寨劫匪): currently bridges cleanly into existing BattleManager;
-	# once #3 merges, replace _enter_battle_immediate() with battle_manager.enter_encounter(encounter_id, ...).
+	# 衔接任务 #3（黑风寨劫匪）：T02 劫镖路障切入真实雷彪 3 人劫匪小队，战后自动还原原遭遇配置
 	if in_battle_mode or battle_manager == null:
 		return
 	active_encounter_id = encounter_id
+	_saved_encounter_before_world_enc = battle_manager.current_encounter
+	var target_encounter := BattleManager.ENCOUNTER_BANDITS if encounter_id == "enc_bandit_heifeng_squad" else BattleManager.ENCOUNTER_TRAINING
+	battle_manager.set_encounter(target_encounter)
 	if verify_dialogue_world_mode:
 		_enter_battle_immediate(true)
 	else:
@@ -1111,6 +1114,8 @@ func _exit_battle_immediate() -> void:
 	var synced_qi_style := battle_manager.hero_qi_style
 	battle_manager.exit_battle_immediate()
 	in_battle_mode = false
+	if finished_enc != "":
+		battle_manager.set_encounter(_saved_encounter_before_world_enc)
 
 	_set_explore_world_visible(true)
 	player.qi_style_index = synced_qi_style

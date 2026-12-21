@@ -4,7 +4,7 @@ extends Node3D
 ## 通用 NPC 对话树、悬赏/见闻任务面板与 E 键交互仲裁器（任务 #5）：
 ## - 数据驱动加载 data/dialogues.json 与 data/quests.json，严格校验单页 <= 45 字与引用完整
 ## - 按当前区域动态生成/销毁符合 0.0175 m/px & foot_y=92 规范的古风像素法线 NPC（Layer 1）
-## - 古风宣纸墨金 UI：底部对话分支窗（1/2/3 与鼠标点击）、右上角轻量任务追踪卡、J 键江湖行卷/堪舆面板
+## - 古风宣纸墨金 UI：底部对话分支窗（1/2/3 与鼠标点击）、右上角轻量任务追踪卡、O 键江湖行卷/堪舆面板
 ## - 优雅仲裁 E 键与提示浮标（礼让既有坐茶凳/演武交互，零回归 --verify-actions）
 
 signal dialogue_opened(npc_id: String, dialogue_id: String)
@@ -541,10 +541,16 @@ func handle_input(event: InputEvent) -> bool:
 	var kev := event as InputEventKey
 	if not kev.pressed or kev.echo:
 		return false
+	# 统一使用 physical_keycode（与 player_controller.gd / project.godot 保持一致，非 QWERTY / 输入法布局行为一致）
+	var key := kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
+	var is_interact := kev.is_action("interact") or key == KEY_E
 
-	# 1. Dialogue modal consumes 1/2/3, E, Space, Esc
+	# 1. Dialogue modal consumes 1/2/3, E, Space, Enter, Esc
 	if is_dialogue_open:
-		match kev.keycode:
+		if is_interact or key == KEY_SPACE or key == KEY_ENTER or key == KEY_KP_ENTER:
+			advance_dialogue()
+			return true
+		match key:
 			KEY_1:
 				if active_dialogue_choices.size() >= 1:
 					select_choice(0)
@@ -557,28 +563,25 @@ func handle_input(event: InputEvent) -> bool:
 				if active_dialogue_choices.size() >= 3:
 					select_choice(2)
 				return true
-			KEY_E, KEY_SPACE, KEY_ENTER:
-				advance_dialogue()
-				return true
 			KEY_ESCAPE:
 				close_dialogue()
 				return true
 		return true # Block world hotkeys while conversing
 
-	# 2. J toggles Quest Journal panel cleanly
-	if kev.keycode == KEY_J:
+	# 2. O toggles Quest Journal panel cleanly (J remains reserved for attack_skill sword slash!)
+	if key == KEY_O:
 		toggle_journal()
 		return true
 
 	# 3. Esc closes Quest Journal
 	if is_journal_open:
-		if kev.keycode == KEY_ESCAPE:
+		if key == KEY_ESCAPE:
 			set_journal_visible(false)
 			return true
 		return false
 
 	# 4. E key arbitration (yields to PlayerController when sitting or near seats/dummy!)
-	if kev.keycode == KEY_E:
+	if is_interact:
 		if player != null and (player.state == PlayerController.State.SIT or player.has_native_prompt()):
 			return false
 		if try_interact_nearby(false):
@@ -974,9 +977,9 @@ func _build_ui() -> void:
 	ui_root.name = "UIRoot"
 	ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Explicit Simplified Chinese SystemFont (avoid macOS PingFang.ttc TC/HK index-0 missing simplified glyphs like '远')
+	# Explicit Simplified Chinese SystemFont (avoid macOS PingFang.ttc TC/HK index-0 missing simplified glyphs like '远'; includes Linux Noto fallback)
 	var cjk_font := SystemFont.new()
-	cjk_font.font_names = PackedStringArray(["Hiragino Sans GB", "Noto Sans CJK SC", "Heiti SC", "STHeiti", "WenQuanYi Micro Hei", "Microsoft YaHei", "Arial Unicode MS"])
+	cjk_font.font_names = PackedStringArray(CuihuHUD.CJK_FONT_NAMES)
 	var ui_theme := Theme.new()
 	ui_theme.default_font = cjk_font
 	ui_root.theme = ui_theme
@@ -1041,7 +1044,7 @@ func _build_tracker_card() -> void:
 	top_row.add_child(hdr)
 
 	var key_tag := Label.new()
-	key_tag.text = "[J 任务]"
+	key_tag.text = "[O 任务]"
 	key_tag.add_theme_font_size_override("font_size", 11)
 	key_tag.add_theme_color_override("font_color", Color(0.96, 0.84, 0.48))
 	top_row.add_child(key_tag)
@@ -1266,7 +1269,7 @@ func _build_journal_panel() -> void:
 	journal_tab_sects_btn.pressed.connect(func(): set_journal_tab(1))
 	header.add_child(journal_tab_sects_btn)
 
-	var close_btn := _make_tab_btn("关闭 [J]")
+	var close_btn := _make_tab_btn("关闭 [O]")
 	close_btn.pressed.connect(func(): set_journal_visible(false))
 	header.add_child(close_btn)
 
@@ -1372,7 +1375,12 @@ func _refresh_journal_ui() -> void:
 			QuestStatus.COMPLETED: tag = "已完成"
 		var btn := _make_choice_btn("%s\n状态：%s" % [str(qd.get("title", qid)), tag])
 		if qid == selected_quest_id:
-			btn.add_theme_stylebox_override("normal", _make_style(Color(0.20, 0.25, 0.24, 0.96), Color(0.84, 0.68, 0.34, 0.96), 2, 4))
+			var sel_st := _make_style(Color(0.20, 0.25, 0.24, 0.96), Color(0.84, 0.68, 0.34, 0.96), 2, 4)
+			sel_st.content_margin_left = 10
+			sel_st.content_margin_right = 10
+			sel_st.content_margin_top = 5
+			sel_st.content_margin_bottom = 5
+			btn.add_theme_stylebox_override("normal", sel_st)
 			btn.add_theme_color_override("font_color", Color(0.98, 0.90, 0.58))
 		var target_qid := qid
 		btn.pressed.connect(func():

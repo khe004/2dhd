@@ -10,6 +10,18 @@ signal qi_toggled()
 signal qi_style_cycled()
 signal battle_toggled()
 
+const CJK_FONT_NAMES := [
+	"Hiragino Sans GB",
+	"Noto Sans CJK SC",
+	"Noto Sans SC",
+	"Heiti SC",
+	"STHeiti",
+	"WenQuanYi Micro Hei",
+	"Droid Sans Fallback",
+	"Microsoft YaHei",
+	"Arial Unicode MS",
+]
+
 var root_panel: Control
 var btn_presets: Array[Button] = []
 var btn_qi: Button
@@ -37,7 +49,7 @@ func _build_ui() -> void:
 	root_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var cjk_font := SystemFont.new()
-	cjk_font.font_names = PackedStringArray(["Hiragino Sans GB", "Noto Sans CJK SC", "Heiti SC", "STHeiti", "WenQuanYi Micro Hei", "Microsoft YaHei", "Arial Unicode MS"])
+	cjk_font.font_names = PackedStringArray(CJK_FONT_NAMES)
 	var hud_theme := Theme.new()
 	hud_theme.default_font = cjk_font
 	root_panel.theme = hud_theme
