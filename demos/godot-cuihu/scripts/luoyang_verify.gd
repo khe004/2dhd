@@ -120,6 +120,9 @@ static func run(main_node: Node3D) -> void:
 	var dq: DialogueQuestManager = main_node.dialogue_quest_manager
 	var atmo: AtmosphereSystem = main_node.atmosphere_system
 	var baseline_children := main_node.get_child_count()
+	var baseline_sun_rot: Vector3 = atmo.sun_light.rotation_degrees if atmo.sun_light != null else Vector3.ZERO
+	var baseline_sun_e: float = atmo.sun_light.light_energy if atmo.sun_light != null else 0.0
+	var baseline_sun_col: Color = atmo.sun_light.light_color if atmo.sun_light != null else Color.WHITE
 
 	# 1. 通过 WorldRouter 进城：区域节点、高度表、翠湖场景和水面都让开
 	check.call(router.validate_data().is_empty(), "world_regions_json_valid", str(router.validate_data()))
@@ -194,6 +197,24 @@ static func run(main_node: Node3D) -> void:
 	var w_env := main_node.world_env.environment as Environment
 	check.call(w_env.fog_density < 0.008 and w_env.glow_hdr_threshold >= 1.20 and main_node.camera.far >= 160.0,
 		"vista_autumn_sky_fog_tuned", "fog=%.4f glow_thr=%.2f far=%.1f" % [w_env.fog_density, w_env.glow_hdr_threshold, main_node.camera.far])
+	var exp_sun_col: Color = RegionLuoyangCity.LUOYANG_ENV_OVERRIDE["sun_color"]
+	var exp_sun_e: float = float(RegionLuoyangCity.LUOYANG_ENV_OVERRIDE["sun_energy"])
+	var exp_sun_rot: Vector3 = RegionLuoyangCity.LUOYANG_ENV_OVERRIDE["sun_rot_deg"]
+	var sun_col_ok := atmo.sun_light != null and absf(atmo.sun_light.light_color.r - exp_sun_col.r) < 0.03 and absf(atmo.sun_light.light_color.g - exp_sun_col.g) < 0.03 and absf(atmo.sun_light.light_color.b - exp_sun_col.b) < 0.03
+	var sun_e_ok := atmo.sun_light != null and absf(atmo.sun_light.light_energy - exp_sun_e) < 0.08
+	var sun_rot_ok := atmo.sun_light != null and atmo.sun_light.rotation_degrees.distance_to(exp_sun_rot) < 0.5
+	check.call(sun_col_ok and sun_e_ok and sun_rot_ok, "vista_sun_override_applied",
+		"e=%.3f(exp %.2f) col=%s(exp %s) rot=%s" % [
+			atmo.sun_light.light_energy, exp_sun_e,
+			str(atmo.sun_light.light_color), str(exp_sun_col),
+			str(atmo.sun_light.rotation_degrees)])
+	# 验证战斗模式退让：进城后切入战斗应暂时退回默认光照，退出战斗再恢复洛阳覆盖
+	atmo.set_battle_mode(true)
+	var battle_yield_ok := absf(atmo.sun_light.light_energy - 1.65) < 0.08 and atmo.sun_light.rotation_degrees.distance_to(baseline_sun_rot) < 0.5
+	atmo.set_battle_mode(false)
+	var battle_restore_ok := absf(atmo.sun_light.light_energy - exp_sun_e) < 0.08 and atmo.sun_light.rotation_degrees.distance_to(exp_sun_rot) < 0.5
+	check.call(battle_yield_ok and battle_restore_ok, "vista_env_override_yields_in_battle",
+		"yield=%s restore=%s" % [str(battle_yield_ok), str(battle_restore_ok)])
 	var shared_willow_ok := true
 	for vm in GlbLoader.get_vegetation_materials():
 		if vm != null and vm.resource_name.to_lower().contains("willow_leaves") and not vm.resource_name.contains("_ly_dim"):
@@ -369,11 +390,19 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 	router.travel_to("T01_watertown_proto", "default", true)
 	await tree.process_frame
+	var sun_restored := atmo.sun_light != null \
+		and atmo.sun_light.rotation_degrees.distance_to(baseline_sun_rot) < 0.5 \
+		and absf(atmo.sun_light.light_energy - baseline_sun_e) < 0.08 \
+		and absf(atmo.sun_light.light_color.r - baseline_sun_col.r) < 0.03 \
+		and absf(atmo.sun_light.light_color.g - baseline_sun_col.g) < 0.03 \
+		and absf(atmo.sun_light.light_color.b - baseline_sun_col.b) < 0.03
 	check.call(router.active_region_node == null and arch.visible and water.visible and main_node.get_child_count() == baseline_children
-		and main_node.world_env.environment.glow_hdr_threshold < 1.1 and main_node.camera.far < 140.0,
-		"roundtrip_zero_node_leak", "before=%d after=%d glow_thr=%.2f far=%.1f" % [
+		and main_node.world_env.environment.glow_hdr_threshold < 1.1 and main_node.camera.far < 140.0 and sun_restored,
+		"roundtrip_zero_node_leak", "before=%d after=%d glow_thr=%.2f far=%.1f sun_e=%.2f(base %.2f) sun_rot=%s(base %s)" % [
 			baseline_children, main_node.get_child_count(),
-			main_node.world_env.environment.glow_hdr_threshold, main_node.camera.far])
+			main_node.world_env.environment.glow_hdr_threshold, main_node.camera.far,
+			atmo.sun_light.light_energy, baseline_sun_e,
+			str(atmo.sun_light.rotation_degrees), str(baseline_sun_rot)])
 
 	if failures.is_empty():
 		print("[LUOYANG_VERIFY_PASS] All %d luoyang city checks passed!" % int(stats["total"]))

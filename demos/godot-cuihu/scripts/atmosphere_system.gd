@@ -246,22 +246,27 @@ func set_region_env_override(ov: Dictionary) -> void:
 	_apply_environment_and_lighting()
 
 
+func _restore_env_baseline_props() -> void:
+	if _saved_env_baseline.is_empty():
+		return
+	if sun_light != null and _saved_env_baseline.has("sun_rot_deg"):
+		sun_light.rotation_degrees = _saved_env_baseline["sun_rot_deg"]
+	if world_env != null and world_env.environment != null:
+		if _saved_env_baseline.has("glow_hdr_threshold"):
+			world_env.environment.glow_hdr_threshold = float(_saved_env_baseline["glow_hdr_threshold"])
+		if _saved_env_baseline.has("tonemap_exposure"):
+			world_env.environment.tonemap_exposure = float(_saved_env_baseline["tonemap_exposure"])
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	if cam != null and _saved_env_baseline.has("camera_far"):
+		cam.far = float(_saved_env_baseline["camera_far"])
+
+
 func clear_region_env_override() -> void:
 	if region_env_override.is_empty() and _saved_env_baseline.is_empty():
 		return
 	region_env_override.clear()
-	if not _saved_env_baseline.is_empty():
-		if sun_light != null and _saved_env_baseline.has("sun_rot_deg"):
-			sun_light.rotation_degrees = _saved_env_baseline["sun_rot_deg"]
-		if world_env != null and world_env.environment != null:
-			if _saved_env_baseline.has("glow_hdr_threshold"):
-				world_env.environment.glow_hdr_threshold = float(_saved_env_baseline["glow_hdr_threshold"])
-			if _saved_env_baseline.has("tonemap_exposure"):
-				world_env.environment.tonemap_exposure = float(_saved_env_baseline["tonemap_exposure"])
-		var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
-		if cam != null and _saved_env_baseline.has("camera_far"):
-			cam.far = float(_saved_env_baseline["camera_far"])
-		_saved_env_baseline.clear()
+	_restore_env_baseline_props()
+	_saved_env_baseline.clear()
 	_apply_environment_and_lighting()
 
 
@@ -810,10 +815,6 @@ func _apply_environment_and_lighting() -> void:
 		sun_e *= lerpf(1.0, 0.24, cdim)
 		sun_col = sun_col.lerp(Color(0.56, 0.62, 0.84), cdim * 0.45)
 
-	if sun_light != null:
-		sun_light.light_color = sun_col
-		sun_light.light_energy = sun_e
-
 	# Sky & Ambient & Fog
 	var day_sky_top := _blend_season_color(
 		Color(0.42, 0.62, 0.68),
@@ -899,7 +900,11 @@ func _apply_environment_and_lighting() -> void:
 		glow_i += cdim * 0.26
 		glow_b = lerpf(0.18, 0.23, cdim)
 
-	if not region_env_override.is_empty():
+	# Region-level environment override (shared interface for PR #18 enclosed/hide_god_rays).
+	# Yield cleanly to battle mode so future city battles keep standard battle lighting/camera.
+	var use_region_env := not region_env_override.is_empty() and not in_battle_mode
+	var fog_ap := lerpf(0.65, 0.82, _mist_f)
+	if use_region_env:
 		if region_env_override.has("sun_color"):
 			sun_col = sun_col.lerp(region_env_override["sun_color"] as Color, 1.0 - _dusk_f)
 		if region_env_override.has("sun_energy"):
@@ -924,6 +929,13 @@ func _apply_environment_and_lighting() -> void:
 			glow_i = lerpf(float(region_env_override["glow_intensity"]), glow_i, _dusk_f)
 		if region_env_override.has("glow_bloom"):
 			glow_b = lerpf(float(region_env_override["glow_bloom"]), glow_b, _dusk_f)
+		fog_ap = float(region_env_override.get("fog_aerial_perspective", fog_ap))
+	elif not region_env_override.is_empty() and in_battle_mode:
+		_restore_env_baseline_props()
+
+	if sun_light != null:
+		sun_light.light_color = sun_col
+		sun_light.light_energy = sun_e
 
 	if world_env != null and world_env.environment != null:
 		var env := world_env.environment
@@ -931,10 +943,10 @@ func _apply_environment_and_lighting() -> void:
 		env.ambient_light_energy = amb_e
 		env.fog_light_color = fog_col
 		env.fog_density = fog_d
-		env.fog_aerial_perspective = float(region_env_override.get("fog_aerial_perspective", lerpf(0.65, 0.82, _mist_f))) if not region_env_override.is_empty() else lerpf(0.65, 0.82, _mist_f)
+		env.fog_aerial_perspective = fog_ap
 		env.glow_intensity = glow_i
 		env.glow_bloom = glow_b
-		if not region_env_override.is_empty():
+		if use_region_env:
 			if region_env_override.has("glow_hdr_threshold"):
 				env.glow_hdr_threshold = float(region_env_override["glow_hdr_threshold"])
 			if region_env_override.has("tonemap_exposure"):
@@ -944,7 +956,7 @@ func _apply_environment_and_lighting() -> void:
 			sky_mat.sky_top_color = sky_top
 			sky_mat.sky_horizon_color = sky_hor
 			sky_mat.ground_horizon_color = gnd_hor
-	if not region_env_override.is_empty() and region_env_override.has("camera_far"):
+	if use_region_env and region_env_override.has("camera_far"):
 		var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
 		if cam != null:
 			cam.far = float(region_env_override["camera_far"])

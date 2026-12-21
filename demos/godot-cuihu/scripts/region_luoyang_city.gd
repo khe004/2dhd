@@ -394,39 +394,40 @@ func _build_distant_hills() -> void:
 	var hill_shader := load("res://shaders/ly_distant_hills.gdshader") as Shader
 	var far_mat := ShaderMaterial.new()
 	far_mat.shader = hill_shader
-	far_mat.set_shader_parameter("base_color", Color(0.46, 0.50, 0.50))
-	far_mat.set_shader_parameter("ridge_color", Color(0.26, 0.36, 0.44))
+	far_mat.set_shader_parameter("base_color", Color(0.47, 0.51, 0.51))
+	far_mat.set_shader_parameter("ridge_color", Color(0.28, 0.37, 0.44))
 	far_mat.set_shader_parameter("mist_color", LUOYANG_ENV_OVERRIDE["fog_color"])
-	far_mat.set_shader_parameter("height_max", 30.0)
-	far_mat.set_shader_parameter("mist_amount", 0.52)
-	far_mat.set_shader_parameter("fog_band_height", 7.5)
+	far_mat.set_shader_parameter("height_max", 21.0)
+	far_mat.set_shader_parameter("mist_amount", 0.54)
+	far_mat.set_shader_parameter("fog_band_height", 6.2)
 
 	var mid_mat := ShaderMaterial.new()
 	mid_mat.shader = hill_shader
-	mid_mat.set_shader_parameter("base_color", Color(0.44, 0.44, 0.40))
-	mid_mat.set_shader_parameter("ridge_color", Color(0.32, 0.40, 0.42))
+	mid_mat.set_shader_parameter("base_color", Color(0.45, 0.46, 0.42))
+	mid_mat.set_shader_parameter("ridge_color", Color(0.32, 0.40, 0.43))
 	mid_mat.set_shader_parameter("mist_color", LUOYANG_ENV_OVERRIDE["fog_color"])
-	mid_mat.set_shader_parameter("height_max", 19.0)
+	mid_mat.set_shader_parameter("height_max", 12.5)
 	mid_mat.set_shader_parameter("mist_amount", 0.38)
-	mid_mat.set_shader_parameter("fog_band_height", 5.5)
+	mid_mat.set_shader_parameter("fog_band_height", 4.6)
 
-	# 环城布置远近两层山脉（全部在城墙外圈 r ≈ 66..96 m，绝不侵入可走区）
+	# 环城布置远近两层山脉（全部在城墙外圈 r ≈ 66..98 m，绝不侵入可走区）
+	# 适度压低近层山体并将主峰错开城门中轴，让北邙门/定鼎门与四角角楼稳居天际线主角
 	var placements := [
-		# 北面主景：邙山层峦（广场向北望与全景主天际线）
-		["ly_hills_range_b.glb", "Hills_North_Mid_W", Vector3(-36.0, 0.0, -70.0), 8.0, Vector3(1.15, 0.95, 1.0), false],
-		["ly_hills_range_b.glb", "Hills_North_Mid_E", Vector3(38.0, 0.0, -72.0), -10.0, Vector3(1.12, 1.05, 1.0), false],
-		["ly_hills_range_a.glb", "Hills_North_Far_C", Vector3(-2.0, 0.0, -90.0), 0.0, Vector3(1.42, 1.16, 1.0), true],
-		["ly_hills_range_a.glb", "Hills_North_Far_W", Vector3(-66.0, 0.0, -76.0), 34.0, Vector3(1.30, 1.06, 1.0), true],
-		["ly_hills_range_a.glb", "Hills_North_Far_E", Vector3(66.0, 0.0, -78.0), -34.0, Vector3(1.30, 1.08, 1.0), true],
-		# 南面：嵩山远脊（从广场朝南望定鼎门背后天际线）
-		["ly_hills_range_b.glb", "Hills_South_Mid_W", Vector3(-32.0, 0.0, 56.0), 172.0, Vector3(1.16, 0.92, 1.0), false],
-		["ly_hills_range_b.glb", "Hills_South_Mid_E", Vector3(34.0, 0.0, 58.0), -170.0, Vector3(1.16, 0.98, 1.0), false],
-		["ly_hills_range_a.glb", "Hills_South_Far_C", Vector3(0.0, 0.0, 74.0), 180.0, Vector3(1.40, 1.12, 1.0), true],
+		# 北面主景：邙山层峦（中轴留山坳衬托北邙门飞檐）
+		["ly_hills_range_b.glb", "Hills_North_Mid_W", Vector3(-38.0, 0.0, -70.0), 8.0, Vector3(1.10, 0.86, 1.0), false],
+		["ly_hills_range_b.glb", "Hills_North_Mid_E", Vector3(40.0, 0.0, -72.0), -10.0, Vector3(1.08, 0.90, 1.0), false],
+		["ly_hills_range_a.glb", "Hills_North_Far_C", Vector3(-4.0, 0.0, -92.0), 2.0, Vector3(1.26, 0.96, 1.0), true],
+		["ly_hills_range_a.glb", "Hills_North_Far_W", Vector3(-68.0, 0.0, -76.0), 34.0, Vector3(1.18, 0.98, 1.0), true],
+		["ly_hills_range_a.glb", "Hills_North_Far_E", Vector3(68.0, 0.0, -78.0), -34.0, Vector3(1.18, 1.00, 1.0), true],
+		# 南面：嵩山远脊（错开定鼎门正中，低缓起伏衬托重檐城楼）
+		["ly_hills_range_b.glb", "Hills_South_Mid_W", Vector3(-34.0, 0.0, 58.0), 172.0, Vector3(1.08, 0.84, 1.0), false],
+		["ly_hills_range_b.glb", "Hills_South_Mid_E", Vector3(36.0, 0.0, 60.0), -170.0, Vector3(1.08, 0.88, 1.0), false],
+		["ly_hills_range_a.glb", "Hills_South_Far_C", Vector3(4.0, 0.0, 76.0), 178.0, Vector3(1.24, 0.94, 1.0), true],
 		# 东西两翼：缓坡丘陵合围
-		["ly_hills_range_b.glb", "Hills_West_Mid", Vector3(-76.0, 0.0, -10.0), 90.0, Vector3(1.32, 0.98, 1.0), false],
-		["ly_hills_range_a.glb", "Hills_West_Far", Vector3(-88.0, 0.0, -24.0), 78.0, Vector3(1.35, 1.08, 1.0), true],
-		["ly_hills_range_b.glb", "Hills_East_Mid", Vector3(76.0, 0.0, -10.0), -90.0, Vector3(1.32, 1.02, 1.0), false],
-		["ly_hills_range_a.glb", "Hills_East_Far", Vector3(88.0, 0.0, -22.0), -78.0, Vector3(1.35, 1.08, 1.0), true],
+		["ly_hills_range_b.glb", "Hills_West_Mid", Vector3(-76.0, 0.0, -10.0), 90.0, Vector3(1.20, 0.88, 1.0), false],
+		["ly_hills_range_a.glb", "Hills_West_Far", Vector3(-90.0, 0.0, -24.0), 78.0, Vector3(1.22, 0.98, 1.0), true],
+		["ly_hills_range_b.glb", "Hills_East_Mid", Vector3(76.0, 0.0, -10.0), -90.0, Vector3(1.20, 0.90, 1.0), false],
+		["ly_hills_range_a.glb", "Hills_East_Far", Vector3(90.0, 0.0, -22.0), -78.0, Vector3(1.22, 0.98, 1.0), true],
 	]
 	for pl: Array in placements:
 		var res := GlbLoader.instantiate_glb(str(pl[0]), hills_root, pl[2] as Vector3, Vector3(0.0, float(pl[3]), 0.0), pl[4] as Vector3, str(pl[1]))

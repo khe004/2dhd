@@ -522,30 +522,88 @@ def build_gate_plaque(name: str, tex_prefix: str):
 
 
 # ============================================================== 8. 城外远山天际线（无贴图，交着色器驱动水墨青黛）
-def build_hills_range(name: str, width: float, depth: float, peaks: list[tuple[float, float, float]], color_rgb: tuple[float, float, float]):
-    """生成连绵层峦的低多边形山脊带（多峰叠嶂 + 折线山脊感），底面压至 Y=-2.2 防止任何视角悬空。"""
-    tag = "far" if width > 80.0 else "mid"
+def _ridged_fbm(x: float, z: float, seed: float) -> float:
+    """确定性斜向山脊分形噪声（营造真实山脊线、山坳与辐射状山麓冲沟，彻底告别光滑三角锥）。"""
+    acc = 0.0
+    amp = 0.56
+    freq = 1.0
+    for oct_i in range(4):
+        ang = 0.42 + oct_i * 0.78 + seed * 0.31
+        ca, sa = math.cos(ang), math.sin(ang)
+        rx = (x * ca - z * sa) * freq
+        rz = (x * sa + z * ca) * freq
+        w = math.sin(rx * 0.145 + seed * 1.9 + math.cos(rz * 0.21) * 1.15)
+        r = 1.0 - abs(w)
+        # 适度锐化脊线但保持国风起伏节奏
+        acc += amp * (r * r)
+        freq *= 1.88
+        amp *= 0.48
+    return acc
+
+
+def build_hills_range(
+    name: str,
+    width: float,
+    depth: float,
+    ridges: list[tuple[float, float, float, float, float]],
+    color_rgb: tuple[float, float, float],
+    seed: float = 0.0,
+    is_far: bool = True,
+):
+    """生成多山脊、山坳与层叠山麓的国风远山剪影（无贴图，交着色器驱动水墨青黛层染）。
+
+    ridges 每项: (center_x, center_z_norm[-0.35..0.35], height, half_width, skew)
+      - skew > 0 表示西陡东缓，skew < 0 表示东陡西缓，打破对称大三角锥感。
+    """
+    tag = "far" if is_far else "mid"
     k = Kit(name, [f"hill:{tag}:{color_rgb[0]:.3f}:{color_rgb[1]:.3f}:{color_rgb[2]:.3f}"])
     bm = k.bm
-    nx, nz = 32, 6
+    nx, nz = (64, 10) if is_far else (56, 9)
     grid = []
     for iz in range(nz):
         row = []
         v = iz / (nz - 1)
         z = (v - 0.5) * depth
-        env_z = math.sin(v * math.pi) ** 0.95
+        # 前坡略缓形成层次山麓，后缘自然收落
+        env_z = (math.sin(v * math.pi) ** 0.78) * (0.86 + 0.22 * math.sin(v * math.pi * 1.6))
         for ix in range(nx):
             u = ix / (nx - 1)
             x = (u - 0.5) * width
-            env_x = math.sin(u * math.pi) ** 0.52
-            h = 0.0
-            for px, ph, pw in peaks:
-                d = abs(x - px) / pw
-                # 尖缓结合的国风山水峰形（避免圆钝馒头山）
-                h = max(h, ph * math.exp(-(d ** 1.45)))
-            ridge = 1.15 * math.sin(u * 23.0 + v * 2.7) + 0.65 * math.cos(u * 39.0 - v * 3.2)
-            # 略微折棱化，增强低多边形剪影辨识度
-            y = -2.2 + max(0.0, h + ridge * 0.85) * env_z * env_x
+            env_x = math.sin(u * math.pi) ** 0.42
+            # 平滑叠加多道错落山脊与山坳（采用 log-sum-exp 软最大值，让脊与脊之间自然衔接成鞍部）
+            sum_exp = 0.0
+            max_h = 0.0
+            for px, pz_n, ph, pw, skew in ridges:
+                dx_raw = x - px
+                # 非对称坡度：迎阳/背阳两坡斜率不同
+                slope_scale = (1.0 - skew) if dx_raw < 0.0 else (1.0 + skew)
+                dx = dx_raw / max(3.0, pw * slope_scale)
+                dz = (v - (0.5 + pz_n)) / 0.36
+                # 细微山脊走向弯曲，避免笔直圆锥
+                bend = math.sin(v * 4.2 + px * 0.11 + seed) * 0.22
+                d2 = (dx + bend) ** 2 * 1.15 + dz ** 2 * 0.72
+                # 宽肩平缓山体 + 适度峰肩
+                val = ph * math.exp(-(d2 ** 0.88))
+                # 在较低山麓处形成小支脉（裙带感）
+                spur = ph * 0.28 * math.exp(-((abs(dx_raw) / max(3.0, pw * 1.65)) ** 1.3)) * (0.55 + 0.45 * math.cos(v * 5.0 + seed))
+                cand = max(val, spur)
+                max_h = max(max_h, cand)
+                sum_exp += math.exp(cand * 0.24)
+            soft_h = max(max_h, math.log(max(1.0, sum_exp)) / 0.24) * 0.86 + max_h * 0.14
+            # 叠加斜向分形山脊冲沟细节，让轮廓呈现自然高低起伏与碎石脊线
+            ridge_detail = _ridged_fbm(x, z, seed)
+            crest_wave = (
+                0.14 * math.sin(x * 0.19 + seed * 1.7 + z * 0.12)
+                + 0.08 * math.cos(x * 0.37 - seed * 2.3 + z * 0.18)
+                + 0.05 * math.sin(x * 0.63 + z * 0.35)
+            )
+            profile = soft_h * (0.76 + 0.30 * ridge_detail + crest_wave)
+            # 轻微压平极高尖顶，避免孤立锐锥抢城楼视线
+            if is_far:
+                profile = min(profile, 18.2 + 2.2 * ridge_detail)
+            else:
+                profile = min(profile, 10.6 + 1.4 * ridge_detail)
+            y = -2.2 + max(0.0, profile) * env_z * env_x
             if iz == 0 or iz == nz - 1 or ix == 0 or ix == nx - 1:
                 y = -2.2
             row.append(bm.verts.new(hb.v_eng(x, y, z)))
@@ -554,8 +612,13 @@ def build_hills_range(name: str, width: float, depth: float, peaks: list[tuple[f
         for ix in range(nx - 1):
             a, b = grid[iz][ix], grid[iz][ix + 1]
             c, d = grid[iz + 1][ix + 1], grid[iz + 1][ix]
-            f1 = bm.faces.new((a, d, c))
-            f2 = bm.faces.new((a, c, b))
+            # 交错对角线剖分，减弱规则斜向条纹
+            if (ix + iz) % 2 == 0:
+                f1 = bm.faces.new((a, d, c))
+                f2 = bm.faces.new((a, c, b))
+            else:
+                f1 = bm.faces.new((a, d, b))
+                f2 = bm.faces.new((b, d, c))
             f1.material_index = 0
             f2.material_index = 0
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -574,17 +637,34 @@ def main():
         "ly_plaque_gate_south.glb": build_gate_plaque("ly_plaque_gate_south", "ly_plaque_gate_south"),
         "ly_plaque_gate_north.glb": build_gate_plaque("ly_plaque_gate_north", "ly_plaque_gate_north"),
         "ly_plaque_gate_east.glb": build_gate_plaque("ly_plaque_gate_east", "ly_plaque_gate_east"),
-        # 远山主脉（嵩山/邙山层峦意象）：高 18~28 m，宽 96 m，淡青黛
+        # 远山主脉（嵩山/邙山多山脊层峦）：中段留宽阔山坳，主峰退至两翼，让重檐城楼稳居天际线主角
         "ly_hills_range_a.glb": build_hills_range(
-            "ly_hills_range_a", 96.0, 26.0,
-            [(-30.0, 19.0, 18.0), (-8.0, 28.0, 20.0), (14.0, 22.0, 16.0), (34.0, 25.0, 17.0)],
+            "ly_hills_range_a", 124.0, 30.0,
+            [
+                (-46.0, -0.08, 16.2, 18.0, 0.28),
+                (-28.0, 0.10, 19.6, 16.5, -0.24),
+                (-11.0, -0.14, 13.8, 15.0, 0.22),
+                (7.0, 0.08, 12.2, 17.5, -0.18),
+                (27.0, -0.10, 18.8, 17.0, 0.26),
+                (46.0, 0.12, 15.4, 18.5, -0.22),
+            ],
             (0.32, 0.40, 0.44),
+            seed=1.3,
+            is_far=True,
         ),
-        # 中远缓坡丘陵：高 10~17 m，宽 76 m，低饱和灰青
+        # 中远层缓坡山麓：适度压低（最高 ~11 m），多道平缓丘脊衬托城墙与四角角楼
         "ly_hills_range_b.glb": build_hills_range(
-            "ly_hills_range_b", 76.0, 20.0,
-            [(-22.0, 14.0, 16.0), (0.0, 17.5, 18.0), (24.0, 12.5, 15.0)],
+            "ly_hills_range_b", 96.0, 24.0,
+            [
+                (-34.0, 0.12, 9.6, 16.0, 0.24),
+                (-17.0, -0.12, 11.4, 15.0, -0.20),
+                (-1.0, 0.16, 8.2, 16.5, 0.15),
+                (17.0, -0.08, 11.0, 15.5, 0.25),
+                (35.0, 0.10, 8.8, 17.0, -0.22),
+            ],
             (0.38, 0.45, 0.46),
+            seed=4.7,
+            is_far=False,
         ),
     }
     for fname, obj in built.items():
