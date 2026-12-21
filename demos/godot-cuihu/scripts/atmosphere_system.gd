@@ -121,6 +121,8 @@ var region_world_materials: Array[ShaderMaterial] = []
 var region_veg_materials: Array[ShaderMaterial] = []
 var region_shelter_min: Vector3 = Vector3(999.0, 999.0, 999.0)
 var region_shelter_max: Vector3 = Vector3(999.0, 999.0, 999.0)
+var region_env_override: Dictionary = {}
+var _saved_env_baseline: Dictionary = {}
 
 # Layer 2 procedural pixel-art weather & seasonal particle systems
 var particle_root: Node3D
@@ -224,6 +226,43 @@ func clear_region_materials() -> void:
 	region_veg_materials.clear()
 	region_shelter_min = Vector3(999.0, 999.0, 999.0)
 	region_shelter_max = Vector3(999.0, 999.0, 999.0)
+	clear_region_env_override()
+
+
+func set_region_env_override(ov: Dictionary) -> void:
+	if ov.is_empty():
+		clear_region_env_override()
+		return
+	if _saved_env_baseline.is_empty():
+		if sun_light != null:
+			_saved_env_baseline["sun_rot_deg"] = sun_light.rotation_degrees
+		if world_env != null and world_env.environment != null:
+			_saved_env_baseline["glow_hdr_threshold"] = world_env.environment.glow_hdr_threshold
+			_saved_env_baseline["tonemap_exposure"] = world_env.environment.tonemap_exposure
+		var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+		if cam != null:
+			_saved_env_baseline["camera_far"] = cam.far
+	region_env_override = ov.duplicate()
+	_apply_environment_and_lighting()
+
+
+func clear_region_env_override() -> void:
+	if region_env_override.is_empty() and _saved_env_baseline.is_empty():
+		return
+	region_env_override.clear()
+	if not _saved_env_baseline.is_empty():
+		if sun_light != null and _saved_env_baseline.has("sun_rot_deg"):
+			sun_light.rotation_degrees = _saved_env_baseline["sun_rot_deg"]
+		if world_env != null and world_env.environment != null:
+			if _saved_env_baseline.has("glow_hdr_threshold"):
+				world_env.environment.glow_hdr_threshold = float(_saved_env_baseline["glow_hdr_threshold"])
+			if _saved_env_baseline.has("tonemap_exposure"):
+				world_env.environment.tonemap_exposure = float(_saved_env_baseline["tonemap_exposure"])
+		var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+		if cam != null and _saved_env_baseline.has("camera_far"):
+			cam.far = float(_saved_env_baseline["camera_far"])
+		_saved_env_baseline.clear()
+	_apply_environment_and_lighting()
 
 
 func set_atmosphere_from_names(season_name: String, weather_name: String, dusk: bool, immediate: bool = true) -> void:
@@ -860,20 +899,55 @@ func _apply_environment_and_lighting() -> void:
 		glow_i += cdim * 0.26
 		glow_b = lerpf(0.18, 0.23, cdim)
 
+	if not region_env_override.is_empty():
+		if region_env_override.has("sun_color"):
+			sun_col = sun_col.lerp(region_env_override["sun_color"] as Color, 1.0 - _dusk_f)
+		if region_env_override.has("sun_energy"):
+			sun_e = lerpf(float(region_env_override["sun_energy"]), sun_e, _dusk_f)
+		if region_env_override.has("sun_rot_deg") and sun_light != null:
+			sun_light.rotation_degrees = region_env_override["sun_rot_deg"] as Vector3
+		if region_env_override.has("sky_top_color"):
+			sky_top = sky_top.lerp(region_env_override["sky_top_color"] as Color, 1.0 - _dusk_f)
+		if region_env_override.has("sky_horizon_color"):
+			sky_hor = sky_hor.lerp(region_env_override["sky_horizon_color"] as Color, 1.0 - _dusk_f)
+		if region_env_override.has("ground_horizon_color"):
+			gnd_hor = gnd_hor.lerp(region_env_override["ground_horizon_color"] as Color, 1.0 - _dusk_f)
+		if region_env_override.has("ambient_color"):
+			amb_col = amb_col.lerp(region_env_override["ambient_color"] as Color, 1.0 - _dusk_f)
+		if region_env_override.has("ambient_energy"):
+			amb_e = lerpf(float(region_env_override["ambient_energy"]), amb_e, _dusk_f)
+		if region_env_override.has("fog_color"):
+			fog_col = fog_col.lerp(region_env_override["fog_color"] as Color, 1.0 - _dusk_f)
+		if region_env_override.has("fog_density"):
+			fog_d = lerpf(float(region_env_override["fog_density"]), fog_d, _dusk_f)
+		if region_env_override.has("glow_intensity"):
+			glow_i = lerpf(float(region_env_override["glow_intensity"]), glow_i, _dusk_f)
+		if region_env_override.has("glow_bloom"):
+			glow_b = lerpf(float(region_env_override["glow_bloom"]), glow_b, _dusk_f)
+
 	if world_env != null and world_env.environment != null:
 		var env := world_env.environment
 		env.ambient_light_color = amb_col
 		env.ambient_light_energy = amb_e
 		env.fog_light_color = fog_col
 		env.fog_density = fog_d
-		env.fog_aerial_perspective = lerpf(0.65, 0.82, _mist_f)
+		env.fog_aerial_perspective = float(region_env_override.get("fog_aerial_perspective", lerpf(0.65, 0.82, _mist_f))) if not region_env_override.is_empty() else lerpf(0.65, 0.82, _mist_f)
 		env.glow_intensity = glow_i
 		env.glow_bloom = glow_b
+		if not region_env_override.is_empty():
+			if region_env_override.has("glow_hdr_threshold"):
+				env.glow_hdr_threshold = float(region_env_override["glow_hdr_threshold"])
+			if region_env_override.has("tonemap_exposure"):
+				env.tonemap_exposure = float(region_env_override["tonemap_exposure"])
 		if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
 			var sky_mat := env.sky.sky_material as ProceduralSkyMaterial
 			sky_mat.sky_top_color = sky_top
 			sky_mat.sky_horizon_color = sky_hor
 			sky_mat.ground_horizon_color = gnd_hor
+	if not region_env_override.is_empty() and region_env_override.has("camera_far"):
+		var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+		if cam != null:
+			cam.far = float(region_env_override["camera_far"])
 
 	# God rays: daytime CLEAR + dreamy diffused in MISTY; faded in dusk/precip/storm
 	if god_rays_node != null and god_ray_mat != null:
