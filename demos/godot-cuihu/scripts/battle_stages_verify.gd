@@ -106,6 +106,12 @@ static func run(main_node: Node) -> void:
 	main_node.call("_enter_battle_immediate", true)
 	check.call(bm.stage == cuihu and cuihu.visible and water.visible, "free_training_uses_cuihu")
 	_check_board(check, cuihu, cam, bm)
+	atmo.set_atmosphere_from_names("winter", "clear", false, true)
+	await tree.process_frame
+	var curb_snow := float(cuihu.battle_world_mats[0].get_shader_parameter("snow_amount"))
+	check.call(curb_snow > 0.5 and cuihu.swept_mats.size() == 1 and float(cuihu.swept_mats[0].get_shader_parameter("snow_amount")) == 0.0,
+		"winter_snow_around_cuihu_floor_swept", "%.2f" % curb_snow)
+	atmo.set_atmosphere_from_names("summer", "clear", false, true)
 	bm.cycle_encounter()
 	check.call(bm.current_encounter == BattleManager.ENCOUNTER_BANDITS and bm.stage == cuihu, "free_training_can_still_cycle")
 	bm.set_encounter("wudang_arena_heipao")

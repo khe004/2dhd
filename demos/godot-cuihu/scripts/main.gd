@@ -2322,10 +2322,11 @@ func _run_verify_battle() -> void:
 	check.call(battle_manager.hud.root.visible and battle_manager.hud.skill_cards.size() == 6, "battle_hud_visible_with_6_skill_cards")
 
 	# 3. Shared AtmosphereSystem & WaterSystem synchronization on Cuīhú Battle Stage
-	var b_floor_mat: ShaderMaterial = battle_manager.stage.battle_world_mats[0]
+	var b_floor_mat: ShaderMaterial = battle_manager.stage.swept_mats[0]
+	var b_curb_mat: ShaderMaterial = battle_manager.stage.battle_world_mats[0]
 	check.call(b_floor_mat != null and b_floor_mat.shader.resource_path.ends_with("world_season_pbr.gdshader"), "battle_floor_uses_world_season_pbr")
 	atmosphere_system.set_season(AtmosphereSystem.Season.WINTER, true)
-	var b_snow := float(b_floor_mat.get_shader_parameter("snow_amount"))
+	var b_snow := float(b_curb_mat.get_shader_parameter("snow_amount"))
 	check.call(b_snow >= 0.70 and battle_manager.hud.btn_season.text == "C 冬·踏雪", "battle_shared_winter_snow_sync", "snow=%.2f btn=%s" % [b_snow, battle_manager.hud.btn_season.text])
 	atmosphere_system.set_season(AtmosphereSystem.Season.SUMMER, true)
 	atmosphere_system.set_weather(AtmosphereSystem.Weather.PRECIP, true)

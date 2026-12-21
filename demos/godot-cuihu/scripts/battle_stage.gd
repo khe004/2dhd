@@ -165,7 +165,8 @@ func _build_scenery() -> void:
 	var mat_curb_stone := _make_world_season_mat("cliff", 3, TextureLoader.pixel_uv_scale_for("cliff"), Color(0.52, 0.57, 0.58), 0.90, 0.72)
 	var mat_rear_grass := _make_world_season_mat("grass", 1, TextureLoader.pixel_uv_scale_for("grass"), Color(0.95, 0.98, 0.92), 0.92, 0.80)
 	var mat_under_stone := _make_world_season_mat("cliff", 8, TextureLoader.pixel_uv_scale_for("cliff"), Color(0.32, 0.42, 0.36), 0.94, 0.80)
-	battle_world_mats = [mat_arena_stone, mat_curb_stone, mat_rear_grass, mat_under_stone]
+	battle_world_mats = [mat_curb_stone, mat_rear_grass, mat_under_stone]
+	swept_mats = [mat_arena_stone] # 演武坪每天有人扫雪，冬天才看得清格子
 
 	_build_courtyard_terrace(mat_arena_stone, mat_curb_stone, mat_rear_grass, mat_under_stone)
 	_build_scenic_backdrop()
