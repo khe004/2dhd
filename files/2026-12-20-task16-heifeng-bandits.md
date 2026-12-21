@@ -30,7 +30,7 @@
 - **256×256 古风菱形战斗头像**（3 张 RGBA PNG，复用 `portrait_swordsman.png` 精确双层铜金菱形外框，消除原木桩框木屑漏边，从相位锁定原生 1× 正面清洗图整数倍最近邻放大）：
   - `portrait_heifeng_{leibiao,blade,spear}.png`
 - **全部 15 张贴图 `.import` 校验**：均已设置 `compress/mode=0`（无损）、`mipmaps/generate=false`（无 mipmap）、`detect_3d/compress_to=0`；6 张法线图额外开启 `compress/normal_map=1` 与 `process/fix_alpha_border=false`。
-- **质检板**：[`assets_build/previews/heifeng_bandits_qa_board.jpg`](../assets_build/previews/heifeng_bandits_qa_board.jpg)（431 KB，含 3 人 Walk+Combat Albedo/Normal、法线重打光对照、主角参考及 3 张头像）。
+- **质检板**：[`assets_build/previews/heifeng_bandits_board.jpg`](../assets_build/previews/heifeng_bandits_board.jpg)（431 KB，含 3 人 Walk+Combat Albedo/Normal、法线重打光对照、主角参考及 3 张头像）。
 
 ---
 
@@ -75,9 +75,9 @@
 ## 5. 1280×720 战棋实机验收截图（均 < 1.6 MB）
 
 1. **棋盘对峙全景**（`TurnOrderBar` 新头像 + 三人站位与头身比/像素密度融合）：  
-   [`2026-12-20-task16-bandit-overview.png`](2026-12-20-task16-bandit-overview.png)（1.5 MB）
+   [`2026-12-20-task16-bandit-move.png`](2026-12-20-task16-bandit-move.png)（1.5 MB）
 2. **雷彪架招与敌方状态栏头像**（256×256 铜金菱形头像 + 金色架招轮廓）：  
-   [`2026-12-20-task16-bandit-aim-card.png`](2026-12-20-task16-bandit-aim-card.png)（1.4 MB）
+   [`2026-12-20-task16-bandit-aim.png`](2026-12-20-task16-bandit-aim.png)（1.4 MB）
 3. **雷彪重刀 & 枪哨长枪出招电影级平视特写**（`128×96` 零裁边 + 专属 OpenGL 法线立体受光）：  
    [`2026-12-20-task16-bandit-combat-closeup.png`](2026-12-20-task16-bandit-combat-closeup.png)（835 KB）
 4. **刀客弯刀劈斩 & 状态栏头像特写**：  
