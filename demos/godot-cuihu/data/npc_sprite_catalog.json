@@ -1,0 +1,385 @@
+{
+  "schema_version": 1,
+  "pipeline": "08_char_actions_v5 / 14_npcs_luoyang_wudang",
+  "origin": "100% project-original AI-assisted hand-drawn pixel sprites (image-generator pure #FF00FF raw -> industrial Python cleanup & OpenGL normal derivation)",
+  "npcs": [
+    {
+      "id": "npc_zhou",
+      "dialogue_npc_id": "npc_master_zhou",
+      "name": "周铁拳",
+      "title": "江湖武馆教头",
+      "faction": "luoyang_wuguan",
+      "faction_label": "江湖武馆",
+      "region_hint": "T01_watertown_proto / luoyang",
+      "replaces_placeholder": true,
+      "sheet": "npc_zhou_sheet.png",
+      "normal": "npc_zhou_normal.png",
+      "portrait": "portrait_npc_zhou.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 75,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
+    },
+    {
+      "id": "npc_envoy",
+      "dialogue_npc_id": "npc_sect_envoy",
+      "name": "清风使",
+      "title": "门派接引人",
+      "faction": "jianghu_neutral",
+      "faction_label": "江湖引路",
+      "region_hint": "T01_watertown_proto",
+      "replaces_placeholder": true,
+      "sheet": "npc_envoy_sheet.png",
+      "normal": "npc_envoy_normal.png",
+      "portrait": "portrait_npc_envoy.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 74,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
+    },
+    {
+      "id": "npc_zhao",
+      "dialogue_npc_id": "npc_escort_zhao",
+      "name": "赵镖头",
+      "title": "威远镖局镖师",
+      "faction": "weiyuan_escort",
+      "faction_label": "威远镖局",
+      "region_hint": "T02_heifeng_road_proto / luoyang",
+      "replaces_placeholder": true,
+      "sheet": "npc_zhao_sheet.png",
+      "normal": "npc_zhao_normal.png",
+      "portrait": "portrait_npc_zhao.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 75,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
+    },
+    {
+      "id": "npc_wudang_qingxu",
+      "dialogue_npc_id": "npc_wudang_qingxu",
+      "name": "清虚道长",
+      "title": "武当掌教",
+      "faction": "wudang",
+      "faction_label": "武当派",
+      "region_hint": "wudang_mountain",
+      "replaces_placeholder": false,
+      "sheet": "npc_wudang_qingxu_sheet.png",
+      "normal": "npc_wudang_qingxu_normal.png",
+      "portrait": "portrait_npc_wudang_qingxu.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 75,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
+    },
+    {
+      "id": "npc_wudang_song",
+      "dialogue_npc_id": "npc_wudang_song",
+      "name": "宋明远",
+      "title": "武当执法弟子",
+      "faction": "wudang",
+      "faction_label": "武当派",
+      "region_hint": "wudang_mountain",
+      "replaces_placeholder": false,
+      "sheet": "npc_wudang_song_sheet.png",
+      "normal": "npc_wudang_song_normal.png",
+      "portrait": "portrait_npc_wudang_song.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 74,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
+    },
+    {
+      "id": "npc_wudang_songhe",
+      "dialogue_npc_id": "npc_wudang_songhe",
+      "name": "松鹤",
+      "title": "武当丹房道童",
+      "faction": "wudang",
+      "faction_label": "武当派",
+      "region_hint": "wudang_mountain",
+      "replaces_placeholder": false,
+      "sheet": "npc_wudang_songhe_sheet.png",
+      "normal": "npc_wudang_songhe_normal.png",
+      "portrait": "portrait_npc_wudang_songhe.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 67,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
+    },
+    {
+      "id": "npc_wudang_disciple",
+      "dialogue_npc_id": "npc_wudang_disciple",
+      "name": "武当外门弟子",
+      "title": "外门执役",
+      "faction": "wudang",
+      "faction_label": "武当派",
+      "region_hint": "wudang_mountain",
+      "replaces_placeholder": false,
+      "sheet": "npc_wudang_disciple_sheet.png",
+      "normal": "npc_wudang_disciple_normal.png",
+      "portrait": "portrait_npc_wudang_disciple.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 73,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
+    },
+    {
+      "id": "npc_luoyang_scholar",
+      "dialogue_npc_id": "npc_luoyang_scholar",
+      "name": "洛阳书院学正",
+      "title": "书院学正",
+      "faction": "luoyang_academy",
+      "faction_label": "洛阳书院",
+      "region_hint": "luoyang",
+      "replaces_placeholder": false,
+      "sheet": "npc_luoyang_scholar_sheet.png",
+      "normal": "npc_luoyang_scholar_normal.png",
+      "portrait": "portrait_npc_luoyang_scholar.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 75,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
+    },
+    {
+      "id": "npc_luoyang_innkeeper",
+      "dialogue_npc_id": "npc_luoyang_innkeeper",
+      "name": "洛阳客栈掌柜",
+      "title": "客栈掌柜",
+      "faction": "luoyang_inn",
+      "faction_label": "洛阳客栈",
+      "region_hint": "luoyang",
+      "replaces_placeholder": false,
+      "sheet": "npc_luoyang_innkeeper_sheet.png",
+      "normal": "npc_luoyang_innkeeper_normal.png",
+      "portrait": "portrait_npc_luoyang_innkeeper.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 72,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
+    }
+  ]
+}
