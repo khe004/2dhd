@@ -101,6 +101,7 @@ var verify_luoyang_mode: bool = false
 var start_in_luoyang: bool = false
 var luoyang_capture_view: String = ""
 var verify_wudang_mode: bool = false
+var verify_npc_sprites_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
 
@@ -267,6 +268,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_luoyang")
 	elif verify_wudang_mode:
 		call_deferred("_run_verify_wudang")
+	elif verify_npc_sprites_mode:
+		call_deferred("_run_verify_npc_sprites")
 	elif start_in_luoyang and capture_mode == "":
 		world_router.travel_to("C01_luoyang_city", "from_east_road", true)
 
@@ -315,6 +318,20 @@ func _parse_cli_capture() -> void:
 		elif a.begins_with("--capture-wudang-cliff="):
 			capture_mode = "wudang_cliff"
 			capture_out_path = a.substr("--capture-wudang-cliff=".length())
+		elif a == "--verify-npc-sprites":
+			verify_npc_sprites_mode = true
+		elif a.begins_with("--capture-npc-t01="):
+			capture_mode = "npc_showcase_t01"
+			capture_out_path = a.substr("--capture-npc-t01=".length())
+		elif a.begins_with("--capture-npc-t02="):
+			capture_mode = "npc_showcase_t02"
+			capture_out_path = a.substr("--capture-npc-t02=".length())
+		elif a.begins_with("--capture-npc-lineup="):
+			capture_mode = "npc_lineup"
+			capture_out_path = a.substr("--capture-npc-lineup=".length())
+		elif a.begins_with("--capture-npc-dialogue="):
+			capture_mode = "npc_dialogue_portrait"
+			capture_out_path = a.substr("--capture-npc-dialogue=".length())
 		elif a == "--verify-battle":
 			verify_battle_mode = true
 		elif a.begins_with("--capture-t01-dialogue="):
@@ -862,6 +879,8 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_near_distance = 3.5
 			attrs.dof_blur_far_distance = 34.0
 			attrs.dof_blur_amount = 0.07
+	elif capture_mode in ["npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait"]:
+		NpcSpritesVerify.setup_showcase_capture(self, capture_mode)
 
 
 func _process(delta: float) -> void:
@@ -903,7 +922,7 @@ func _process(delta: float) -> void:
 			target_frame = 32
 		elif capture_mode == "luoyang":
 			target_frame = 40
-		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff"]:
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
@@ -2539,3 +2558,7 @@ func _run_verify_luoyang() -> void:
 
 func _run_verify_wudang() -> void:
 	await WudangVerify.run(self)
+
+
+func _run_verify_npc_sprites() -> void:
+	await NpcSpritesVerify.run(self)

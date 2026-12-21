@@ -1,0 +1,394 @@
+{
+  "npc_zhou": {
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "used_colors": 40,
+    "palette_cap": 40,
+    "sat": {
+      "mean": 0.364,
+      "p95": 0.507,
+      "max": 0.531
+    },
+    "pure_magenta_px": 0,
+    "magenta_spill_px": 0,
+    "height_px_front_c0": 75,
+    "height_range": [
+      72,
+      75
+    ],
+    "width_range": [
+      32,
+      45
+    ],
+    "foot_y_all_92": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.988,
+      1.008
+    ],
+    "zero_clipping": true,
+    "native_step": 5.2,
+    "uniform_scale": 0.2863,
+    "target_h": 75.0,
+    "breath_fix_rows": []
+  },
+  "npc_envoy": {
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "used_colors": 40,
+    "palette_cap": 40,
+    "sat": {
+      "mean": 0.214,
+      "p95": 0.36,
+      "max": 0.424
+    },
+    "pure_magenta_px": 0,
+    "magenta_spill_px": 0,
+    "height_px_front_c0": 74,
+    "height_range": [
+      72,
+      74
+    ],
+    "width_range": [
+      30,
+      40
+    ],
+    "foot_y_all_92": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.988,
+      1.008
+    ],
+    "zero_clipping": true,
+    "native_step": 5.2,
+    "uniform_scale": 0.2824,
+    "target_h": 74.0,
+    "breath_fix_rows": []
+  },
+  "npc_zhao": {
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "used_colors": 40,
+    "palette_cap": 40,
+    "sat": {
+      "mean": 0.295,
+      "p95": 0.437,
+      "max": 0.455
+    },
+    "pure_magenta_px": 0,
+    "magenta_spill_px": 0,
+    "height_px_front_c0": 75,
+    "height_range": [
+      73,
+      75
+    ],
+    "width_range": [
+      35,
+      44
+    ],
+    "foot_y_all_92": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.987,
+      1.007
+    ],
+    "zero_clipping": true,
+    "native_step": 5.2,
+    "uniform_scale": 0.2852,
+    "target_h": 75.0,
+    "breath_fix_rows": []
+  },
+  "npc_wudang_qingxu": {
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "used_colors": 40,
+    "palette_cap": 40,
+    "sat": {
+      "mean": 0.181,
+      "p95": 0.314,
+      "max": 0.357
+    },
+    "pure_magenta_px": 0,
+    "magenta_spill_px": 0,
+    "height_px_front_c0": 75,
+    "height_range": [
+      73,
+      75
+    ],
+    "width_range": [
+      32,
+      47
+    ],
+    "foot_y_all_92": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.988,
+      1.006
+    ],
+    "zero_clipping": true,
+    "native_step": 5.2,
+    "uniform_scale": 0.2852,
+    "target_h": 75.0,
+    "breath_fix_rows": []
+  },
+  "npc_wudang_song": {
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "used_colors": 40,
+    "palette_cap": 40,
+    "sat": {
+      "mean": 0.344,
+      "p95": 0.467,
+      "max": 0.471
+    },
+    "pure_magenta_px": 0,
+    "magenta_spill_px": 0,
+    "height_px_front_c0": 74,
+    "height_range": [
+      72,
+      74
+    ],
+    "width_range": [
+      33,
+      45
+    ],
+    "foot_y_all_92": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.987,
+      1.008
+    ],
+    "zero_clipping": true,
+    "native_step": 5.2,
+    "uniform_scale": 0.2814,
+    "target_h": 74.0,
+    "breath_fix_rows": []
+  },
+  "npc_wudang_songhe": {
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "used_colors": 40,
+    "palette_cap": 40,
+    "sat": {
+      "mean": 0.191,
+      "p95": 0.366,
+      "max": 0.447
+    },
+    "pure_magenta_px": 0,
+    "magenta_spill_px": 0,
+    "height_px_front_c0": 67,
+    "height_range": [
+      65,
+      67
+    ],
+    "width_range": [
+      25,
+      36
+    ],
+    "foot_y_all_92": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.988,
+      1.008
+    ],
+    "zero_clipping": true,
+    "native_step": 5.2,
+    "uniform_scale": 0.2548,
+    "target_h": 67.0,
+    "breath_fix_rows": []
+  },
+  "npc_wudang_disciple": {
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "used_colors": 40,
+    "palette_cap": 40,
+    "sat": {
+      "mean": 0.187,
+      "p95": 0.31,
+      "max": 0.332
+    },
+    "pure_magenta_px": 0,
+    "magenta_spill_px": 0,
+    "height_px_front_c0": 73,
+    "height_range": [
+      72,
+      73
+    ],
+    "width_range": [
+      29,
+      36
+    ],
+    "foot_y_all_92": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.988,
+      1.007
+    ],
+    "zero_clipping": true,
+    "native_step": 5.2,
+    "uniform_scale": 0.284,
+    "target_h": 73.0,
+    "breath_fix_rows": [
+      0
+    ]
+  },
+  "npc_luoyang_scholar": {
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "used_colors": 40,
+    "palette_cap": 40,
+    "sat": {
+      "mean": 0.177,
+      "p95": 0.312,
+      "max": 0.406
+    },
+    "pure_magenta_px": 0,
+    "magenta_spill_px": 0,
+    "height_px_front_c0": 75,
+    "height_range": [
+      73,
+      75
+    ],
+    "width_range": [
+      33,
+      46
+    ],
+    "foot_y_all_92": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.987,
+      1.007
+    ],
+    "zero_clipping": true,
+    "native_step": 5.2,
+    "uniform_scale": 0.2907,
+    "target_h": 75.0,
+    "breath_fix_rows": [
+      0,
+      3
+    ]
+  },
+  "npc_luoyang_innkeeper": {
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "used_colors": 40,
+    "palette_cap": 40,
+    "sat": {
+      "mean": 0.372,
+      "p95": 0.493,
+      "max": 0.518
+    },
+    "pure_magenta_px": 0,
+    "magenta_spill_px": 0,
+    "height_px_front_c0": 72,
+    "height_range": [
+      70,
+      72
+    ],
+    "width_range": [
+      32,
+      42
+    ],
+    "foot_y_all_92": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.988,
+      1.007
+    ],
+    "zero_clipping": true,
+    "native_step": 5.2,
+    "uniform_scale": 0.2846,
+    "target_h": 72.0,
+    "breath_fix_rows": []
+  }
+}

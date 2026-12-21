@@ -31,7 +31,6 @@
 | 20 | 洛阳东市与街市生活：东大街、摊贩街、茶楼门面，行人 NPC 巡游、秋叶飘落、市井环境声 | P2 | - | 待认领 | - | `region_luoyang_city.gd` 或新增 `scripts/town_ambient.gd` | 按 `docs/LUOYANG_MAP.md`；NPC 精灵依赖 #14，环境声依赖 #4，先用占位精灵跑通巡游 |
 | 21 | 洛阳西坊与夜间暗市：西大街、民居巷，接入昼夜光照（灯笼、格窗夜里点亮），夜间开放偏巷暗市入口 | P2 | - | 待认领 | - | `region_luoyang_city.gd` 光照与西坊布局、暗市入口 | 按 `docs/LUOYANG_MAP.md`；可复用翠湖 `atmosphere_system` 的昼夜做法；暗市内景放第二批 |
 | 22 | 洛阳接入 `WorldRouter`：南门出城到黑风官道 `T02`、回城出生点 | P2 | claude-5 | 已完成 | `claude/luoyang-city` | `world_router.gd`、`data/world_regions.json` | 随 [PR #9](https://github.com/khe004/2dhd/pull/9) 完成：南门 ↔ T02 西端路碑互通；进城存档点等 #10 的存档系统再接 |
-| 14 | 洛阳与武当角色精灵：武馆教头、武当掌教 / 执法弟子 / 丹房道童、外门弟子等 NPC 精灵与法线 | P2 | - | 待认领 | - | `assets_build/` 角色管线产物、`demos/godot-cuihu/assets/` | 走 `08_char_actions_v5` 管线，NPC 只需待机 + 对话动作；名单见 `STORY_OUTLINE.md` 3.1 与第 5 节；`#5` 的 3 个 NPC（周铁拳、清风使、赵镖头）为占位，要用正式管线重做 |
 | 15 | 武当门派内容：入门考核、3 类师门日常、门规、《真武大典》剧情与昌盛 / 衰落双结局、出师大考 | P2 | - | 待认领 | - | `data/` 下武当门派、任务、对话数据，必要的剧情演出 | 规格见 `STORY_OUTLINE.md` 3.1 与第 2 节；按 AGENTS.md 1.1 版权边界自查；依赖 #4 #11 #12 #13 #14 |
 
 ### 后续阶段（3A 验证通过后再拆编号）
@@ -43,6 +42,7 @@
 
 | 任务 | 负责人 | 完成日期 | PR / 备注 |
 | :--- | :- | :- | :--- |
+| 洛阳与武当角色精灵（#14）：9 名正式 NPC 4x4 待机+对话精灵表、OpenGL 切线法线、64×64 古风框头像与 `npc_sprite_catalog.json`，无缝替换 `#5` 3 名占位 NPC；落实审查优化（学正暖米褐儒袍、宋明远深黛青道袍+暗金铜饰腰扣与剑格，对话框优先加载目录正式 64×64 头像并保留精灵裁切回退）、`--verify-npc-sprites`（77/77） | gemini | 2026-12-20 | [PR #15](https://github.com/khe004/2dhd/pull/15)，报告 `files/2026-12-20-task14-npc-sprites-3a.md`、`files/2026-12-20-pr15-fix-and-merge.md`；rebase `fde1cde` 后 12 套门禁 551/551 全绿（含 `luoyang` 46/46、`wudang` 28/28、`npc-sprites` 77/77） |
 | 武当山门场景（#13）：九曲松道/太极广场/玉虚宫/丹房/悬崖静室，5 套 `wd_*.glb`、统一 `WorldRouter` 区域 `S05_wudang_mountain`（与洛阳城 `C01` 并存）、防雪排斥盒、`portal_to_wudang` 标 `debug: true` 过渡入口、`--verify-wudang`（28/28） | gemini | 2026-12-20 | [PR #13](https://github.com/khe004/2dhd/pull/13)，报告 `files/2026-12-20-task13-wudang-mountain.md`、`files/2026-12-20-pr13-fix-and-merge.md`；rebase `9d79dab` 后 11 套门禁 474/474 全绿（含 `luoyang` 46/46 与 `wudang` 28/28） |
 | 对话 / 任务面板 / WorldRouter 与第二张地图 T02 黑风官道（#5）：数据驱动 `world_regions`/`dialogues`/`quests`、`WorldRouter` T01↔T02 切图与声景同步（`AudioManager` 江南/中原）、`O` 键江湖行卷（`physical_keycode` 统一释放 `J` 出招）、T02 劫镖路障直连 `#3` 雷彪 3 人小队、`--verify-dialogue-world`（66/66） | gemini | 2026-12-20 | [PR #12](https://github.com/khe004/2dhd/pull/12)，9 套门禁 399/399 全绿，报告 `files/2026-12-20-task5-dialogue-world-t02.md`、`files/2026-12-20-pr12-fix-and-merge.md`；3 名 NPC 占位待 `#14` 重做 |
 | 音效与配乐系统（#4）：原创物理建模合成 21 音频（CC0-1.0，2.24 MB，单文件 max 337.4 KB）、`AudioManager`（分层总线、江南+中原声景+预留 7 板块、信号优先 `unit_damaged` + 回退、unhover 防误触、OGG 原生 `loop=true`）与 `--verify-audio` 门禁 | gemini | 2026-12-20 | [PR #10](https://github.com/khe004/2dhd/pull/10)，报告 `files/2026-12-20-task4-audio-system.md`、`files/2026-12-20-pr10-fix-and-merge.md` |
