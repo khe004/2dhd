@@ -918,6 +918,197 @@ def downsample_area_crisp(cleaned_rgba: np.ndarray, scale: float) -> np.ndarray:
     return out_fg[oy.min():oy.max() + 1, ox.min():ox.max() + 1]
 
 
+def _rgb_to_hsv_vec(rgb_u8: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    arr = rgb_u8.astype(np.float32) / 255.0
+    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    cmax = arr.max(axis=2)
+    cmin = arr.min(axis=2)
+    delta = cmax - cmin
+    h = np.zeros_like(cmax)
+    nz = delta > 1e-5
+    rm = nz & (cmax == r)
+    gm = nz & (cmax == g)
+    bm = nz & (cmax == b)
+    h[rm] = ((g[rm] - b[rm]) / delta[rm]) % 6.0
+    h[gm] = ((b[gm] - r[gm]) / delta[gm]) + 2.0
+    h[bm] = ((r[bm] - g[bm]) / delta[bm]) + 4.0
+    h *= 60.0
+    s = np.where(cmax > 1e-5, delta / np.maximum(cmax, 1e-5), 0.0)
+    return h, s, cmax
+
+
+def _ramp_colors(t: np.ndarray, c_lo: tuple[int, int, int], c_mid: tuple[int, int, int], c_hi: tuple[int, int, int]) -> np.ndarray:
+    t = np.clip(t, 0.0, 1.0)
+    lo = np.array(c_lo, dtype=np.float32)
+    mid = np.array(c_mid, dtype=np.float32)
+    hi = np.array(c_hi, dtype=np.float32)
+    out = np.empty((*t.shape, 3), dtype=np.float32)
+    low_m = t <= 0.5
+    tl = (t * 2.0)[..., None]
+    th = ((t - 0.5) * 2.0)[..., None]
+    out[low_m] = (lo * (1.0 - tl) + mid * tl)[low_m]
+    out[~low_m] = (mid * (1.0 - th) + hi * th)[~low_m]
+    return np.clip(np.round(out), 0, 255).astype(np.uint8)
+
+
+def apply_costume_recolor_rgba(npc_id: str, cell_rgba: np.ndarray) -> np.ndarray:
+    """
+    Deterministic low-saturation costume differentiation pass (PR #15 review):
+      - npc_luoyang_scholar: cool slate-cyan robe -> warm ivory/parchment-beige scholar robe
+        (keeps black scholar cap, skin, beard, bamboo scroll, shoes & crisp dark outlines intact).
+      - npc_wudang_song: cool slate-cyan robe -> deep indigo-navy enforcer robe (one full tier
+        darker than Wudang outer disciple & envoy) with subtle muted bronze/gold guard highlight.
+    Applied on high-res cleaned cells BEFORE downsampling/quantization/portrait generation so
+    both the 4x4 sprite sheet and 64x64 portrait stay 100% color-consistent.
+    """
+    if npc_id not in ("npc_luoyang_scholar", "npc_wudang_song"):
+        return cell_rgba
+
+    out = cell_rgba.copy()
+    fg = out[:, :, 3] > 0
+    if not np.any(fg):
+        return out
+
+    gh = out.shape[0]
+    rel_y = np.arange(gh, dtype=np.float32)[:, None] / float(max(gh - 1, 1))
+    h, s, v = _rgb_to_hsv_vec(out[:, :, :3])
+
+    if npc_id == "npc_luoyang_scholar":
+        # Robe region only (rel_y >= 0.37 strictly excludes the black scholar cap above rel_y~0.30)
+        robe_main = fg & (rel_y >= 0.37) & (h >= 162.0) & (h <= 238.0) & (s >= 0.06) & (v >= 0.25)
+        if np.any(robe_main):
+            t = np.clip((v - 0.25) / 0.27, 0.0, 1.0)
+            # Warm rice-paper / light beige-taupe Confucian scholar robe (sat ~0.13-0.23)
+            recolored = _ramp_colors(t, (142, 129, 110), (196, 181, 156), (229, 219, 198))
+            out[robe_main, :3] = recolored[robe_main]
+
+        # Softly warm any cool slate hem/shadow transition pixels inside the robe (keep dark outlines untouched!)
+        robe_dk = fg & (rel_y >= 0.40) & (h >= 180.0) & (h <= 245.0) & (s >= 0.08) & (v >= 0.21) & (v < 0.25)
+        if np.any(robe_dk):
+            t = np.clip((v - 0.21) / 0.04, 0.0, 1.0)
+            recolored_dk = _ramp_colors(t, (76, 66, 56), (96, 84, 72), (118, 106, 90))
+            out[robe_dk, :3] = recolored_dk[robe_dk]
+
+    elif npc_id == "npc_wudang_song":
+        # Robe & top hair-ribbon shifted to crisp deep daqing/indigo-navy (distinctly darker than envoy/disciple)
+        robe_mask = (
+            fg
+            & ((rel_y >= 0.37) | (rel_y <= 0.14))
+            & (h >= 162.0)
+            & (h <= 232.0)
+            & (s >= 0.08)
+            & (v >= 0.24)
+        )
+        if np.any(robe_mask):
+            t = np.clip((v - 0.24) / 0.26, 0.0, 1.0)
+            # Deep indigo-navy ramp (max sat ~0.46 << 0.62)
+            recolored = _ramp_colors(t, (30, 39, 58), (48, 63, 90), (76, 97, 130))
+            out[robe_mask, :3] = recolored[robe_mask]
+
+        # Deepen cool slate mid-dark shadows so folds stay cohesive in deep navy
+        robe_dk = fg & (rel_y >= 0.40) & (h >= 185.0) & (h <= 238.0) & (s >= 0.08) & (v >= 0.19) & (v < 0.24)
+        if np.any(robe_dk):
+            t = np.clip((v - 0.19) / 0.05, 0.0, 1.0)
+            recolored_dk = _ramp_colors(t, (24, 30, 44), (30, 38, 56), (38, 48, 70))
+            out[robe_dk, :3] = recolored_dk[robe_dk]
+
+    return out
+
+
+def apply_song_bronze_belt_and_guard(cell: np.ndarray, row: int, col: int) -> np.ndarray:
+    """
+    Add a crisp low-saturation antique bronze/gold waist clasp/token and highlight the
+    sword crossguard on Song Mingyuan (npc_wudang_song) so he reads unmistakably as
+    Wudang's Law Enforcement Disciple in both close-ups and wide shots.
+    """
+    out = cell.copy()
+    gold_hi = np.array([208, 174, 102, 255], dtype=np.uint8)   # sat=0.51 <= 0.60
+    gold_mid = np.array([164, 128, 66, 255], dtype=np.uint8)   # sat=0.60 <= 0.60
+    gold_dk = np.array([112, 84, 44, 255], dtype=np.uint8)
+
+    fg = out[:, :, 3] > 0
+    if not np.any(fg):
+        return out
+
+    # Locate torso horizontal center at waist band (y=62..67)
+    belt_rows = [y for y in range(62, 68)]
+    waist_xs = []
+    for y in belt_rows:
+        rxs = np.where(fg[y])[0]
+        if len(rxs) >= 8:
+            waist_xs.append(float(np.median(rxs)))
+    cx = int(round(float(np.median(waist_xs)))) if waist_xs else (CELL_W // 2)
+
+    # Locate exact dark belt Y row by searching lowest mean luminance across torso core
+    best_y, best_lum = 64, 999.0
+    for y in range(60, 68):
+        x0, x1 = max(0, cx - 5), min(CELL_W, cx + 6)
+        m = fg[y, x0:x1]
+        if np.sum(m) >= 6:
+            px = out[y, x0:x1, :3][m].astype(np.float32)
+            lum = float(np.mean(0.2126 * px[:, 0] + 0.7152 * px[:, 1] + 0.0722 * px[:, 2]))
+            if lum < best_lum:
+                best_lum = lum
+                best_y = y
+
+    def set_if_fg(py: int, px: int, rgba: np.ndarray) -> None:
+        if 0 <= py < CELL_H and 0 <= px < CELL_W and fg[py, px]:
+            out[py, px] = rgba
+
+    # 1. Crisp antique bronze waist clasp/enforcement token on dark sash
+    if row == 0:  # Front: centered bronze belt plaque + side trim pips
+        set_if_fg(best_y, cx - 1, gold_mid)
+        set_if_fg(best_y, cx, gold_hi)
+        set_if_fg(best_y, cx + 1, gold_mid)
+        set_if_fg(best_y + 1, cx - 1, gold_dk)
+        set_if_fg(best_y + 1, cx, gold_mid)
+        set_if_fg(best_y + 1, cx + 1, gold_dk)
+        # Small enforcement waist-token highlight tucked beside sash knot (left side of viewer's belt)
+        for ox in (cx - 4, cx + 4):
+            set_if_fg(best_y, ox, gold_mid)
+    elif row == 1:  # Left-facing: clasp on forward side + side bronze stud
+        set_if_fg(best_y, cx - 2, gold_hi)
+        set_if_fg(best_y, cx - 1, gold_mid)
+        set_if_fg(best_y + 1, cx - 2, gold_mid)
+        set_if_fg(best_y, cx + 2, gold_dk)
+    elif row == 2:  # Right-facing: mirror
+        set_if_fg(best_y, cx + 2, gold_hi)
+        set_if_fg(best_y, cx + 1, gold_mid)
+        set_if_fg(best_y + 1, cx + 2, gold_mid)
+        set_if_fg(best_y, cx - 2, gold_dk)
+    else:  # Back: centered brass belt buckle
+        set_if_fg(best_y, cx - 1, gold_mid)
+        set_if_fg(best_y, cx, gold_hi)
+        set_if_fg(best_y, cx + 1, gold_mid)
+        set_if_fg(best_y + 1, cx, gold_dk)
+
+    # 2. Brighten existing warm brass/copper sword crossguard & chape (strictly avoiding face/skin hands)
+    h_arr, s_arr, v_arr = _rgb_to_hsv_vec(out[:, :, :3])
+    # Sword hilt/guard sits around y=62..74, warm wood/bronze hue, moderate value (<0.72 avoids bright skin!)
+    # Check outer diagonal scabbard zone (outside central torso or extending down-side)
+    yy, xx = np.indices((CELL_H, CELL_W))
+    if row == 0:
+        sword_zone = (yy >= 63) & (yy <= 82) & (xx >= cx + 2)
+    elif row == 1:
+        sword_zone = (yy >= 61) & (yy <= 82) & (xx >= cx - 2)
+    elif row == 2:
+        sword_zone = (yy >= 61) & (yy <= 82) & (xx <= cx + 2)
+    else:
+        sword_zone = (yy >= 68) & (yy <= 84) & (xx <= cx - 5)
+
+    # Only lift small bronze/copper fittings (moderate-warm, not dark outlines or pale flesh hands)
+    bronze_cand = fg & sword_zone & (h_arr >= 12.0) & (h_arr <= 42.0) & (s_arr >= 0.30) & (v_arr >= 0.34) & (v_arr <= 0.68)
+    if np.any(bronze_cand):
+        # Pick the brightest ~40% pixels in sword zone as guard/chape brass highlights
+        thr = float(np.percentile(v_arr[bronze_cand], 55))
+        guard_hi = bronze_cand & (v_arr >= thr)
+        out[guard_hi] = gold_hi
+        guard_mid = bronze_cand & (v_arr < thr) & (v_arr >= thr - 0.12)
+        out[guard_mid] = gold_mid
+
+    return out
+
+
 def process_one_npc(spec: dict) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray]:
     npc_id = spec["id"]
     raw_rgb = np.array(Image.open(RAW_DIR / spec["raw"]).convert("RGB"))
@@ -934,7 +1125,8 @@ def process_one_npc(spec: dict) -> tuple[dict, np.ndarray, np.ndarray, np.ndarra
             cfg = fg_full[by0:by1, bx0:bx1]
             cleaned = clean_cell_edges_and_despill(crgb, cfg)
             ys, xs = np.where(cleaned[:, :, 3] > 0)
-            cleaned_cells[(r, c)] = cleaned[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+            cropped_clean = cleaned[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+            cleaned_cells[(r, c)] = apply_costume_recolor_rgba(npc_id, cropped_clean)
 
     front_col0_raw_rgba = cleaned_cells[(0, 0)]
     # Uniform scale locked to Front Col 0 standing height (preserves natural proportions!)
@@ -968,6 +1160,8 @@ def process_one_npc(spec: dict) -> tuple[dict, np.ndarray, np.ndarray, np.ndarra
             else:
                 resamp = downsample_area_crisp(cleaned_cells[(r, c)], scale)
                 cell, meta = place_in_cell(resamp, is_side=is_side)
+            if npc_id == "npc_wudang_song":
+                cell = apply_song_bronze_belt_and_guard(cell, r, c)
             sheet[r * CELL_H:(r + 1) * CELL_H, c * CELL_W:(c + 1) * CELL_W] = cell
             meta["row"] = r
             meta["col"] = c

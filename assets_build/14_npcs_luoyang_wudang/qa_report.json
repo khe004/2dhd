@@ -187,9 +187,9 @@
     "used_colors": 40,
     "palette_cap": 40,
     "sat": {
-      "mean": 0.257,
-      "p95": 0.432,
-      "max": 0.464
+      "mean": 0.344,
+      "p95": 0.467,
+      "max": 0.471
     },
     "pure_magenta_px": 0,
     "magenta_spill_px": 0,
@@ -206,7 +206,7 @@
     "normal_aligned_and_unit": true,
     "normal_len_range": [
       0.987,
-      1.007
+      1.008
     ],
     "zero_clipping": true,
     "native_step": 5.2,
@@ -318,9 +318,9 @@
     "used_colors": 40,
     "palette_cap": 40,
     "sat": {
-      "mean": 0.181,
-      "p95": 0.316,
-      "max": 0.377
+      "mean": 0.177,
+      "p95": 0.312,
+      "max": 0.406
     },
     "pure_magenta_px": 0,
     "magenta_spill_px": 0,

@@ -196,6 +196,59 @@ static func run(main_node: Node3D) -> void:
 	var ratio := float(songhe_front_h) / maxf(float(adult_front_h), 1.0)
 	check.call(ratio >= 0.87 and ratio <= 0.93, "songhe_youthful_height_ratio", "songhe=%d adult=%d ratio=%.3f" % [songhe_front_h, adult_front_h, ratio])
 
+	# 7. Verify DialogueQuestManager reads npc_sprite_catalog.json & prefers formal 64x64 portrait_*.png
+	var dq: DialogueQuestManager = main_node.dialogue_quest_manager
+	check.call(dq != null and dq.npc_portrait_by_id.size() >= EXPECTED_NPC_COUNT, "dialogue_loaded_npc_catalog_portraits", "indexed_keys=%d" % (dq.npc_portrait_by_id.size() if dq else 0))
+	if dq != null:
+		# Check match by both dialogue_npc_id (npc_master_zhou) and catalog id (npc_zhou)
+		for pair in [
+			["npc_master_zhou", "portrait_npc_zhou.png"],
+			["npc_sect_envoy", "portrait_npc_envoy.png"],
+			["npc_escort_zhao", "portrait_npc_zhao.png"],
+			["npc_luoyang_scholar", "portrait_npc_luoyang_scholar.png"],
+			["npc_wudang_song", "portrait_npc_wudang_song.png"],
+		]:
+			var query_id: String = pair[0]
+			var expected_pf: String = pair[1]
+			var got_pf := dq.get_portrait_filename_for_npc(query_id)
+			check.call(got_pf == expected_pf, "catalog_portrait_map_%s" % query_id, "got=%s want=%s" % [got_pf, expected_pf])
+
+		# Open live dialogue with Zhou Tiequan (dialogue_npc_id -> portrait_npc_zhou.png)
+		var opened := dq.open_dialogue_for_npc("npc_master_zhou")
+		await tree.process_frame
+		var ptex: Texture2D = dq.dlg_portrait_rect.texture if dq.dlg_portrait_rect != null else null
+		var is_direct_portrait: bool = (
+			opened
+			and ptex != null
+			and not (ptex is AtlasTexture)
+			and ptex.get_width() == EXPECTED_PORTRAIT_SIZE
+			and ptex.get_height() == EXPECTED_PORTRAIT_SIZE
+			and dq.active_portrait_file == "portrait_npc_zhou.png"
+			and ptex.resource_path.ends_with("portrait_npc_zhou.png")
+		)
+		check.call(
+			is_direct_portrait,
+			"dialogue_uses_formal_64x64_portrait_zhou",
+			"file=%s res=%s size=%s atlas=%s" % [
+				dq.active_portrait_file,
+				ptex.resource_path if ptex else "null",
+				str(Vector2i(ptex.get_width(), ptex.get_height()) if ptex else Vector2i.ZERO),
+				str(ptex is AtlasTexture),
+			]
+		)
+		check.call(
+			dq.dlg_portrait_rect != null and dq.dlg_portrait_rect.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
+			"dialogue_portrait_filter_nearest"
+		)
+		dq.close_dialogue()
+
+		# Verify graceful fallback to AtlasTexture sprite crop when speaker is absent from catalog
+		var fallback_tex := dq.resolve_portrait_texture("npc_unknown_fallback", {"sprite_sheet": "npc_zhou_sheet.png"})
+		check.call(
+			fallback_tex != null and (fallback_tex is AtlasTexture) and dq.active_portrait_file == "",
+			"dialogue_portrait_graceful_fallback_atlas"
+		)
+
 	_finish(tree, failures, int(stats["passed"]))
 
 
@@ -278,14 +331,20 @@ static func setup_showcase_capture(main_node: Node3D, capture_mode: String) -> v
 		root.name = "NpcShowcaseLineup"
 		main_node.add_child(root)
 
+		var label_layer := CanvasLayer.new()
+		label_layer.name = "NpcShowcaseLabels"
+		label_layer.layer = 25
+		main_node.add_child(label_layer)
+
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CATALOG_PATH))
 		var npcs: Array = (parsed as Dictionary).get("npcs", []) if typeof(parsed) == TYPE_DICTIONARY else []
 
 		var shader := load("res://shaders/pixel_sprite_normal.gdshader") as Shader
 		var sys_font := SystemFont.new()
-		sys_font.font_names = PackedStringArray(["PingFang SC", "Hiragino Sans GB", "STHeiti", "Noto Sans CJK SC", "sans-serif"])
+		sys_font.font_names = PackedStringArray(CuihuHUD.CJK_FONT_NAMES)
+		var label_specs: Array[Dictionary] = []
 
-		# Helper to spawn a grounded 0.0175 m/px sprite with OpenGL normal map & subtle nameplate
+		# Helper to spawn a grounded 0.0175 m/px sprite with OpenGL normal map & crisp 2D projected nameplate
 		var spawn_actor := func(sheet_fn: String, norm_fn: String, pos: Vector3, frame_xy: Vector2, label_txt: String, is_back: bool) -> void:
 			var mi := MeshInstance3D.new()
 			var q := QuadMesh.new()
@@ -306,39 +365,38 @@ static func setup_showcase_capture(main_node: Node3D, capture_mode: String) -> v
 			mat.set_shader_parameter("specular_val", 0.12)
 			mi.material_override = mat
 			root.add_child(mi)
-			var lbl := Label3D.new()
-			lbl.text = label_txt
 			var ly := 1.56 if label_txt != "松鹤" else 1.44
 			if is_back:
 				ly += 0.10
-			lbl.position = pos + Vector3(0.0, ly, 0.0)
-			lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			lbl.font_size = 24
-			lbl.outline_size = 7
-			lbl.pixel_size = 0.0062
-			lbl.modulate = Color(0.96, 0.92, 0.82) if label_txt != "白衣侠客" else Color(0.68, 0.95, 1.0)
-			lbl.outline_modulate = Color(0.08, 0.07, 0.06, 0.95)
-			lbl.no_depth_test = true
-			lbl.font = sys_font
-			root.add_child(lbl)
+			label_specs.append({"text": label_txt, "world_pos": pos + Vector3(0.0, ly, 0.0)})
 
-		# Staggered checkerboard formation: ALL 10 characters 100% unobstructed, grounded at Y=0.72!
-		# Back row (5): Zhou, Envoy, Zhao, Qingxu, Song
-		# Front row (5): Hero (white-robed), Songhe (right beside hero for 90.5% height check!), Disciple, Scholar, Innkeeper
-		var slot_positions: Array[Vector3] = [
-			Vector3(-2.60, BattleStage.GRID_Y, -0.75),  # npc_zhou
-			Vector3(-1.10, BattleStage.GRID_Y, -0.75),  # npc_envoy
-			Vector3(0.40, BattleStage.GRID_Y, -0.75),   # npc_zhao
-			Vector3(1.90, BattleStage.GRID_Y, -0.75),   # npc_wudang_qingxu
-			Vector3(3.40, BattleStage.GRID_Y, -0.75),   # npc_wudang_song
-			Vector3(-1.85, BattleStage.GRID_Y, 1.35),   # npc_wudang_songhe (next to hero!)
-			Vector3(-0.35, BattleStage.GRID_Y, 1.35),   # npc_wudang_disciple
-			Vector3(1.15, BattleStage.GRID_Y, 1.35),    # npc_luoyang_scholar
-			Vector3(2.65, BattleStage.GRID_Y, 1.35),    # npc_luoyang_innkeeper
-		]
-		spawn_actor.call("swordsman_sheet.png", "swordsman_normal.png", Vector3(-3.35, BattleStage.GRID_Y, 1.35), Vector2(0.0, 0.0), "白衣侠客", false)
-		for i in range(mini(npcs.size(), slot_positions.size())):
+		# Staggered checkerboard formation centered on perspective sightlines: ALL 10 characters & nameplates 100% unobstructed!
+		# Front row (z=1.35): Hero (-3.00), Songhe (-1.50), Disciple (0.00), Scholar (+1.50), Innkeeper (+3.00)
+		# Back row (z=-0.75, projected dead-center between front gaps): Zhou (-4.42), Envoy (-2.67), Song (-0.89), Zhao (+0.89), Qingxu (+2.67)
+		var slot_by_id := {
+			"npc_zhou": Vector3(-4.42, BattleStage.GRID_Y, -0.75),
+			"npc_envoy": Vector3(-2.67, BattleStage.GRID_Y, -0.75),
+			"npc_wudang_song": Vector3(-0.89, BattleStage.GRID_Y, -0.75),
+			"npc_zhao": Vector3(0.89, BattleStage.GRID_Y, -0.75),
+			"npc_wudang_qingxu": Vector3(2.67, BattleStage.GRID_Y, -0.75),
+			"npc_wudang_songhe": Vector3(-1.50, BattleStage.GRID_Y, 1.35),
+			"npc_wudang_disciple": Vector3(0.00, BattleStage.GRID_Y, 1.35),
+			"npc_luoyang_scholar": Vector3(1.50, BattleStage.GRID_Y, 1.35),
+			"npc_luoyang_innkeeper": Vector3(3.00, BattleStage.GRID_Y, 1.35),
+		}
+		var back_ids := {
+			"npc_zhou": true,
+			"npc_envoy": true,
+			"npc_wudang_song": true,
+			"npc_zhao": true,
+			"npc_wudang_qingxu": true,
+		}
+		spawn_actor.call("swordsman_sheet.png", "swordsman_normal.png", Vector3(-3.00, BattleStage.GRID_Y, 1.35), Vector2(0.0, 0.0), "白衣侠客", false)
+		for i in range(npcs.size()):
 			var e: Dictionary = npcs[i]
+			var nid := str(e.get("id", ""))
+			if not slot_by_id.has(nid):
+				continue
 			var short_name := str(e.get("name", ""))
 			if short_name == "武当外门弟子":
 				short_name = "外门弟子"
@@ -346,14 +404,45 @@ static func setup_showcase_capture(main_node: Node3D, capture_mode: String) -> v
 				short_name = "书院学正"
 			elif short_name == "洛阳客栈掌柜":
 				short_name = "客栈掌柜"
-			var is_back := i < 5
-			spawn_actor.call(str(e["sheet"]), str(e["normal"]), slot_positions[i], Vector2(0.0 if i % 2 == 0 else 3.0, 0.0), short_name, is_back)
+			var is_back := back_ids.has(nid)
+			spawn_actor.call(str(e["sheet"]), str(e["normal"]), slot_by_id[nid], Vector2(0.0 if i % 2 == 0 else 3.0, 0.0), short_name, is_back)
 
-		main_node.cam_cur_pos = Vector3(0.05, 3.05, 11.45)
-		main_node.cam_cur_target = Vector3(0.05, 1.35, 0.30)
-		main_node.cam_cur_fov = 28.5
+		main_node.cam_cur_pos = Vector3(-0.35, 3.35, 12.60)
+		main_node.cam_cur_target = Vector3(-0.35, 1.32, 0.25)
+		main_node.cam_cur_fov = 29.0
 		main_node._apply_camera_immediate()
-		_set_soft_dof(main_node.camera, 3.0, 26.0, 0.03)
+		_set_soft_dof(main_node.camera, 3.0, 28.0, 0.03)
+
+		# Project crisp 2D screen-space nameplates (immune to DoF / sun-shafts / Label3D MSDF clipping)
+		for ls in label_specs:
+			var sp: Vector2 = main_node.camera.unproject_position(ls["world_pos"] as Vector3)
+			var lbl2d := Label.new()
+			var txt := str(ls["text"])
+			lbl2d.text = txt
+			lbl2d.add_theme_font_override("font", sys_font)
+			lbl2d.add_theme_font_size_override("font_size", 16)
+			lbl2d.add_theme_color_override("font_color", Color(0.97, 0.93, 0.82) if txt != "白衣侠客" else Color(0.70, 0.96, 1.0))
+			lbl2d.add_theme_color_override("font_outline_color", Color(0.07, 0.06, 0.05, 0.96))
+			lbl2d.add_theme_constant_override("outline_size", 5)
+			lbl2d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lbl2d.size = Vector2(104.0, 24.0)
+			lbl2d.position = Vector2(round(sp.x - 52.0), round(sp.y - 20.0))
+			label_layer.add_child(lbl2d)
+
+	elif capture_mode == "npc_dialogue_portrait":
+		# Live dialogue box showcase verifying formal 64x64 portrait_npc_zhou.png (Nearest, crisp, centered)
+		main_node._on_preset_selected(0)
+		main_node._apply_lighting_preset(false)
+		player.set_pose(Vector3(1.55, 0.75, 1.08), 0, 0)
+		if dq != null:
+			if dq.toast_panel != null:
+				dq.toast_panel.visible = false
+			dq.open_dialogue_for_npc("npc_master_zhou")
+		main_node.cam_cur_pos = Vector3(3.35, 3.45, 7.20)
+		main_node.cam_cur_target = Vector3(2.90, 1.25, -0.15)
+		main_node.cam_cur_fov = 26.0
+		main_node._apply_camera_immediate()
+		_set_soft_dof(main_node.camera, 3.0, 22.0, 0.04)
 
 
 static func _set_soft_dof(cam: Camera3D, near_d: float, far_d: float, amount: float) -> void:

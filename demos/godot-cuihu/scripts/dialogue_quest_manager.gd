@@ -23,12 +23,15 @@ enum QuestStatus {
 
 const DIALOGUES_PATH := "res://data/dialogues.json"
 const QUESTS_PATH := "res://data/quests.json"
+const NPC_CATALOG_PATH := "res://data/npc_sprite_catalog.json"
 const MAX_DIALOGUE_CHARS_PER_PAGE := 45
 
 # Loaded immutable definitions
 var dialogues_schema_version: int = 0
 var quests_schema_version: int = 0
 var npcs_by_id: Dictionary = {}
+var npc_catalog_by_id: Dictionary = {} # maps both catalog id & dialogue_npc_id -> entry dict
+var npc_portrait_by_id: Dictionary = {} # maps both catalog id & dialogue_npc_id -> portrait filename
 var dialogues_by_id: Dictionary = {}
 var quests_by_id: Dictionary = {}
 var quest_order: Array[String] = []
@@ -57,6 +60,7 @@ var active_dialogue_npc_id: String = ""
 var active_dialogue_id: String = ""
 var active_dialogue_node_id: String = ""
 var active_dialogue_choices: Array[Dictionary] = []
+var active_portrait_file: String = ""
 
 # Active journal runtime state
 var is_journal_open: bool = false
@@ -119,9 +123,29 @@ func setup(p_main: Node3D, p_player: PlayerController, p_hud: CuihuHUD, p_router
 
 func _load_json_data() -> void:
 	npcs_by_id.clear()
+	npc_catalog_by_id.clear()
+	npc_portrait_by_id.clear()
 	dialogues_by_id.clear()
 	quests_by_id.clear()
 	quest_order.clear()
+
+	if FileAccess.file_exists(NPC_CATALOG_PATH):
+		var c_raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(NPC_CATALOG_PATH))
+		if c_raw is Dictionary:
+			for entry_v in (c_raw as Dictionary).get("npcs", []):
+				if entry_v is Dictionary:
+					var ce: Dictionary = entry_v
+					var cid := str(ce.get("id", ""))
+					var did := str(ce.get("dialogue_npc_id", ""))
+					var pfile := str(ce.get("portrait", ""))
+					if cid != "":
+						npc_catalog_by_id[cid] = ce
+						if pfile != "":
+							npc_portrait_by_id[cid] = pfile
+					if did != "":
+						npc_catalog_by_id[did] = ce
+						if pfile != "":
+							npc_portrait_by_id[did] = pfile
 
 	if FileAccess.file_exists(DIALOGUES_PATH):
 		var d_raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIALOGUES_PATH))
@@ -676,13 +700,8 @@ func _render_current_dialogue_node() -> void:
 	dlg_title_lbl.text = str(spk.get("title", ""))
 	dlg_body_lbl.text = str(node.get("text", ""))
 
-	# Update crisp Nearest pixel portrait cropped from NPC's front-facing cell (upper torso + head)
-	var sheet_tex := TextureLoader.load_tex(str(spk.get("sprite_sheet", "")))
-	if sheet_tex != null:
-		var atlas := AtlasTexture.new()
-		atlas.atlas = sheet_tex
-		atlas.region = Rect2(8, 12, 48, 48)
-		dlg_portrait_rect.texture = atlas
+	# 优先加载 npc_sprite_catalog.json 登记的正式 64x64 像素头像（匹配 dialogue_npc_id 或 id），无匹配/缺失时回退原精灵裁切
+	dlg_portrait_rect.texture = resolve_portrait_texture(speaker_id, spk)
 
 	# Rebuild branch choice buttons
 	for c in dlg_choices_box.get_children():
@@ -743,6 +762,34 @@ func advance_dialogue() -> void:
 		_render_current_dialogue_node()
 
 
+func get_portrait_filename_for_npc(npc_id: String) -> String:
+	return str(npc_portrait_by_id.get(npc_id, ""))
+
+
+func resolve_portrait_texture(speaker_id: String, spk: Dictionary) -> Texture2D:
+	active_portrait_file = ""
+	var candidates: Array[String] = []
+	if speaker_id != "":
+		candidates.append(speaker_id)
+	if active_dialogue_npc_id != "" and active_dialogue_npc_id != speaker_id:
+		candidates.append(active_dialogue_npc_id)
+	for cand in candidates:
+		var port_file := get_portrait_filename_for_npc(cand)
+		if port_file != "":
+			var port_tex := TextureLoader.load_tex(port_file)
+			if port_tex != null:
+				active_portrait_file = port_file
+				return port_tex
+	# 优雅回退：目录无匹配或正式头像缺失时，裁切精灵表正面头像区
+	var sheet_tex := TextureLoader.load_tex(str(spk.get("sprite_sheet", "")))
+	if sheet_tex != null:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = sheet_tex
+		atlas.region = Rect2(8, 12, 48, 48)
+		return atlas
+	return null
+
+
 func close_dialogue() -> void:
 	if not is_dialogue_open:
 		return
@@ -752,6 +799,7 @@ func close_dialogue() -> void:
 	active_dialogue_id = ""
 	active_dialogue_node_id = ""
 	active_dialogue_choices.clear()
+	active_portrait_file = ""
 	if dialogue_panel != null:
 		dialogue_panel.visible = false
 	if player != null and not _in_battle_hidden and (world_router == null or not world_router.is_transition_busy()):
@@ -1160,19 +1208,21 @@ func _build_dialogue_panel() -> void:
 	row.add_child(left_col)
 
 	var portrait_frame := PanelContainer.new()
-	portrait_frame.custom_minimum_size = Vector2(88, 88)
+	portrait_frame.custom_minimum_size = Vector2(72, 72)
 	portrait_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var p_st := _make_style(Color(0.14, 0.18, 0.18, 0.94), Color(0.76, 0.62, 0.34, 0.90), 2, 4)
-	p_st.content_margin_left = 4
-	p_st.content_margin_right = 4
-	p_st.content_margin_top = 4
-	p_st.content_margin_bottom = 4
+	p_st.content_margin_left = 2
+	p_st.content_margin_right = 2
+	p_st.content_margin_top = 2
+	p_st.content_margin_bottom = 2
 	portrait_frame.add_theme_stylebox_override("panel", p_st)
 	left_col.add_child(portrait_frame)
 
 	dlg_portrait_rect = TextureRect.new()
-	dlg_portrait_rect.custom_minimum_size = Vector2(76, 76)
+	dlg_portrait_rect.custom_minimum_size = Vector2(64, 64)
+	dlg_portrait_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	dlg_portrait_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dlg_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dlg_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	dlg_portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
