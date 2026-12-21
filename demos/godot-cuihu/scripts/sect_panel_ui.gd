@@ -34,7 +34,7 @@ var is_in_battle_fn: Callable = Callable()
 const SECT_SIGNAL_ARGS := {
 	"sect_joined": 1, "sect_left": 2, "rank_changed": 2, "support_changed": 2, "loyalty_changed": 2,
 	"rule_violated": 3, "dailies_dispatched": 2, "daily_completed": 3, "fortune_changed": 2,
-	"graduated": 1, "betrayed": 2, "atoned": 2,
+	"graduated": 1, "betrayed": 2, "atoned": 2, "hunt_ended": 2,
 }
 
 var is_open: bool = false
@@ -241,7 +241,7 @@ func _identity_lines(sid: String, s: SectData, st: Dictionary, status: String) -
 		if bool(st.get("hunted", false)):
 			out.append("[color=%s]执法弟子正在追杀你，可找他赎罪。[/color]" % BAD_HEX)
 		else:
-			out.append("[color=%s]罪已赎清，与本门两不相欠。[/color]" % MUTED)
+			out.append("[color=%s]执法堂已不再追你。[/color]" % MUTED)
 	return out
 
 

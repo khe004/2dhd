@@ -240,6 +240,92 @@
           ]
         }
       ]
+    },
+    "wudang_hunt_squad": {
+      "name": "武当执法追兵",
+      "short_label": "执法追兵",
+      "stage_title": "荒郊野道 · 武当执法堂追兵",
+      "victory_text": "执法弟子败退",
+      "repeatable": true,
+      "placeholder_art": "#29",
+      "units": [
+        {
+          "id": "hunt_wudang_sword_01",
+          "name": "武当执法弟子",
+          "subtitle": "执法堂",
+          "sprite": "blade",
+          "portrait_region": [
+            14,
+            18,
+            36,
+            36
+          ],
+          "cell": [
+            7,
+            2
+          ],
+          "facing": [
+            -1,
+            0
+          ],
+          "hp": 460,
+          "qi": 120,
+          "atk": 98,
+          "def": 38,
+          "spd": 118,
+          "move": 4,
+          "init_atb": 460,
+          "role": "aggressive_melee",
+          "rim_strength": 0.2,
+          "rim_color": [
+            0.55,
+            0.72,
+            0.86
+          ],
+          "skills": [
+            "hunt_liangyi_array",
+            "hunt_sword_thrust"
+          ]
+        },
+        {
+          "id": "hunt_wudang_sword_02",
+          "name": "武当执法弟子",
+          "subtitle": "执法堂",
+          "sprite": "spear",
+          "portrait_region": [
+            14,
+            17,
+            36,
+            36
+          ],
+          "cell": [
+            8,
+            4
+          ],
+          "facing": [
+            -1,
+            0
+          ],
+          "hp": 420,
+          "qi": 120,
+          "atk": 100,
+          "def": 34,
+          "spd": 124,
+          "move": 3,
+          "init_atb": 520,
+          "role": "ranged_poker",
+          "rim_strength": 0.2,
+          "rim_color": [
+            0.55,
+            0.72,
+            0.86
+          ],
+          "skills": [
+            "hunt_lock_step",
+            "hunt_sword_thrust"
+          ]
+        }
+      ]
     }
   },
   "enemy_skills": {
@@ -331,6 +417,35 @@
       "cd": 3,
       "shape": "ROW_3",
       "mult": 1.3,
+      "heavy": true
+    },
+    "hunt_sword_thrust": {
+      "name": "执法剑·穿云",
+      "qi_cost": 0,
+      "qi_gain": 20,
+      "cd": 0,
+      "shape": "LINE_2",
+      "mult": 1.0,
+      "heavy": false
+    },
+    "hunt_lock_step": {
+      "name": "执法剑·锁步",
+      "qi_cost": 30,
+      "qi_gain": 0,
+      "cd": 2,
+      "shape": "REACH_2",
+      "mult": 1.1,
+      "slow_move": 1,
+      "slow_turns": 1,
+      "heavy": false
+    },
+    "hunt_liangyi_array": {
+      "name": "两仪剑阵",
+      "qi_cost": 40,
+      "qi_gain": 0,
+      "cd": 3,
+      "shape": "ROW_3",
+      "mult": 1.2,
       "heavy": true
     }
   }
