@@ -31,6 +31,9 @@ var growth_panel_ui: GrowthPanelUI
 var sect_manager: SectManager
 var sect_story_director: SectStoryDirector
 var sect_panel_ui: SectPanelUI
+
+## 一场遭遇战（世界 / 对话 / 门派内容发起的）结束：胜负都会发，撤出战斗算负
+signal encounter_finished(encounter_id: String, victory: bool)
 var active_encounter_id: String = ""
 var _saved_encounter_before_world_enc: String = BattleManager.ENCOUNTER_TRAINING
 var in_battle_mode: bool = false
@@ -297,6 +300,8 @@ func _ready() -> void:
 	add_child(sect_story_director)
 	sect_story_director.load_content()
 	sect_story_director.bind(sect_manager, dialogue_quest_manager, game_state, world_router, martial_meridian_system)
+	sect_story_director.battle_requester = request_sect_encounter
+	encounter_finished.connect(sect_story_director.on_encounter_finished)
 
 	# #25 门派面板（G 键，只读）：身份、门忠、支持度、差事、特权、门规、门派大事与出师条件
 	sect_panel_ui = SectPanelUI.new()
@@ -1390,6 +1395,8 @@ func request_encounter_battle(encounter_id: String, immediate: bool = false) -> 
 	_saved_encounter_before_world_enc = battle_manager.current_encounter
 	var enc_cfg := EnemyAI.get_encounter(encounter_id)
 	var default_preset := BattleManager.ENCOUNTER_BANDITS if encounter_id == "enc_bandit_heifeng_squad" else BattleManager.ENCOUNTER_TRAINING
+	if battle_manager.is_table_encounter(encounter_id):
+		default_preset = encounter_id
 	var target_encounter := str(enc_cfg.get("battle_preset", default_preset))
 	battle_manager.set_encounter(target_encounter)
 	if immediate:
@@ -1470,6 +1477,7 @@ func _exit_battle_immediate() -> void:
 	var synced_qi_style := battle_manager.hero_qi_style
 	battle_manager.exit_battle_immediate()
 	in_battle_mode = false
+	battle_manager.enemy_hp_scale = 1.0
 	if finished_enc != "":
 		battle_manager.set_encounter(_saved_encounter_before_world_enc)
 
@@ -1500,6 +1508,19 @@ func _exit_battle_immediate() -> void:
 			if not bool(enc_def.get("repeatable", false)):
 				dialogue_quest_manager.on_encounter_victory(finished_enc)
 	_sync_atmosphere_hud()
+	if finished_enc != "":
+		encounter_finished.emit(finished_enc, was_victory)
+
+
+## 门派内容（擂台、追杀）请求一场遭遇战；hp_scale 调整敌方气血（立场加成等）
+func request_sect_encounter(encounter_id: String, hp_scale: float = 1.0) -> bool:
+	if battle_manager == null or not battle_manager.is_table_encounter(encounter_id):
+		return false
+	battle_manager.enemy_hp_scale = hp_scale
+	var ok := request_encounter_battle(encounter_id, verify_wudang_sect_mode or verify_sect_panel_mode or capture_mode != "")
+	if not ok:
+		battle_manager.enemy_hp_scale = 1.0
+	return ok
 
 
 func _sync_atmosphere_hud() -> void:

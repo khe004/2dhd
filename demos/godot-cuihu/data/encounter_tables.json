@@ -94,6 +94,152 @@
         },
         "repeat_toast": "今日演武赏格已领，此次木桩试手仅作切磋练手。"
       }
+    },
+    "wudang_arena_tiebi": {
+      "name": "真武大典·铁臂散修",
+      "short_label": "铁臂散修",
+      "stage_title": "武当太极广场 · 真武大典擂台",
+      "victory_text": "铁臂散修认输下台",
+      "repeatable": true,
+      "placeholder_art": "#28",
+      "units": [
+        {
+          "id": "arena_tiebi",
+          "name": "铁臂散修",
+          "subtitle": "江湖散修",
+          "sprite": "leibiao",
+          "portrait_region": [
+            12,
+            4,
+            40,
+            40
+          ],
+          "cell": [
+            7,
+            3
+          ],
+          "facing": [
+            -1,
+            0
+          ],
+          "hp": 620,
+          "qi": 140,
+          "atk": 104,
+          "def": 46,
+          "spd": 108,
+          "move": 3,
+          "init_atb": 420,
+          "role": "boss_bruiser",
+          "rim_strength": 0.18,
+          "rim_color": [
+            0.78,
+            0.62,
+            0.4
+          ],
+          "skills": [
+            "arena_iron_guard",
+            "arena_iron_rush",
+            "arena_iron_fist"
+          ]
+        }
+      ]
+    },
+    "wudang_arena_shuangdao": {
+      "name": "真武大典·双刀散修",
+      "short_label": "双刀散修",
+      "stage_title": "武当太极广场 · 真武大典擂台",
+      "victory_text": "双刀散修收刀认输",
+      "repeatable": true,
+      "placeholder_art": "#28",
+      "units": [
+        {
+          "id": "arena_shuangdao",
+          "name": "双刀散修",
+          "subtitle": "江湖散修",
+          "sprite": "blade",
+          "portrait_region": [
+            14,
+            18,
+            36,
+            36
+          ],
+          "cell": [
+            7,
+            2
+          ],
+          "facing": [
+            -1,
+            0
+          ],
+          "hp": 540,
+          "qi": 120,
+          "atk": 110,
+          "def": 34,
+          "spd": 132,
+          "move": 4,
+          "init_atb": 520,
+          "role": "aggressive_melee",
+          "rim_strength": 0.16,
+          "rim_color": [
+            0.52,
+            0.7,
+            0.8
+          ],
+          "skills": [
+            "arena_twin_whirl",
+            "arena_twin_slash"
+          ]
+        }
+      ]
+    },
+    "wudang_arena_heipao": {
+      "name": "真武大典·黑袍首领",
+      "short_label": "黑袍首领",
+      "stage_title": "武当太极广场 · 真武大典擂台",
+      "victory_text": "黑袍首领败走擂台",
+      "repeatable": true,
+      "placeholder_art": "#28",
+      "units": [
+        {
+          "id": "arena_heipao",
+          "name": "黑袍首领",
+          "subtitle": "来历不明",
+          "sprite": "spear",
+          "portrait_region": [
+            14,
+            17,
+            36,
+            36
+          ],
+          "cell": [
+            8,
+            3
+          ],
+          "facing": [
+            -1,
+            0
+          ],
+          "hp": 760,
+          "qi": 160,
+          "atk": 116,
+          "def": 48,
+          "spd": 118,
+          "move": 3,
+          "init_atb": 480,
+          "role": "ranged_poker",
+          "rim_strength": 0.26,
+          "rim_color": [
+            0.42,
+            0.34,
+            0.62
+          ],
+          "skills": [
+            "arena_yin_pin",
+            "arena_yin_sweep",
+            "arena_yin_palm"
+          ]
+        }
+      ]
     }
   },
   "enemy_skills": {
@@ -103,6 +249,89 @@
     "bandit_slash": {"name": "乱刀砍", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "SINGLE", "mult": 1.00, "heavy": false},
     "bandit_sweep": {"name": "狂风扫", "qi_cost": 35, "qi_gain": 0, "cd": 2, "shape": "ROW_3", "mult": 1.20, "heavy": true},
     "spear_thrust_2": {"name": "回马点枪", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "LINE_2", "mult": 1.05, "heavy": false},
-    "spear_pin": {"name": "锁步刺", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "REACH_2", "mult": 1.15, "slow_move": 1, "slow_turns": 1, "heavy": false}
+    "spear_pin": {"name": "锁步刺", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "REACH_2", "mult": 1.15, "slow_move": 1, "slow_turns": 1, "heavy": false},
+    "arena_iron_fist": {
+      "name": "开碑拳",
+      "qi_cost": 0,
+      "qi_gain": 25,
+      "cd": 0,
+      "shape": "SINGLE",
+      "mult": 1.0,
+      "heavy": false
+    },
+    "arena_iron_rush": {
+      "name": "铁臂冲拳",
+      "qi_cost": 40,
+      "qi_gain": 0,
+      "cd": 2,
+      "shape": "LEAP_ROW_3",
+      "leap_min": 2,
+      "leap_max": 3,
+      "mult": 1.25,
+      "knockback": 1,
+      "blocked_bonus": 0.1,
+      "heavy": true
+    },
+    "arena_iron_guard": {
+      "name": "铁布衫",
+      "qi_cost": 40,
+      "qi_gain": 0,
+      "cd": 3,
+      "shape": "SELF",
+      "mult": 0.0,
+      "guard_turns": 2,
+      "heal": 80,
+      "atk_buff": 0.1,
+      "front_dr": 0.3,
+      "hp_threshold": 0.5,
+      "heavy": false
+    },
+    "arena_twin_slash": {
+      "name": "双刀连斩",
+      "qi_cost": 0,
+      "qi_gain": 20,
+      "cd": 0,
+      "shape": "SINGLE",
+      "mult": 1.05,
+      "heavy": false
+    },
+    "arena_twin_whirl": {
+      "name": "旋风双刀",
+      "qi_cost": 35,
+      "qi_gain": 0,
+      "cd": 2,
+      "shape": "ROW_3",
+      "mult": 1.15,
+      "heavy": true
+    },
+    "arena_yin_palm": {
+      "name": "阴风掌",
+      "qi_cost": 0,
+      "qi_gain": 20,
+      "cd": 0,
+      "shape": "LINE_2",
+      "mult": 1.05,
+      "heavy": false
+    },
+    "arena_yin_pin": {
+      "name": "寒煞锁步",
+      "qi_cost": 30,
+      "qi_gain": 0,
+      "cd": 2,
+      "shape": "REACH_2",
+      "mult": 1.1,
+      "slow_move": 1,
+      "slow_turns": 1,
+      "heavy": false
+    },
+    "arena_yin_sweep": {
+      "name": "黑煞横扫",
+      "qi_cost": 45,
+      "qi_gain": 0,
+      "cd": 3,
+      "shape": "ROW_3",
+      "mult": 1.3,
+      "heavy": true
+    }
   }
 }

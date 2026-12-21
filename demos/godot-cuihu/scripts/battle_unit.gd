@@ -229,11 +229,13 @@ func setup_bandit(cfg: Dictionary) -> void:
 	_ambient_rim_color = Color(float(rc[0]), float(rc[1]), float(rc[2]))
 
 	sprite_variant = str(cfg.get("sprite", "blade"))
-	_tex_walk = TextureLoader.load_tex("enemy_heifeng_%s_walk_sheet.png" % sprite_variant)
-	var walk_norm_file := "enemy_heifeng_%s_walk_normal.png" % sprite_variant
+	# sprite_prefix 让别的敌人（门派擂台散修等）用自己的精灵表；缺省沿用黑风寨劫匪的命名
+	var prefix := str(cfg.get("sprite_prefix", "enemy_heifeng_"))
+	_tex_walk = TextureLoader.load_tex("%s%s_walk_sheet.png" % [prefix, sprite_variant])
+	var walk_norm_file := "%s%s_walk_normal.png" % [prefix, sprite_variant]
 	_norm_walk = TextureLoader.load_tex(walk_norm_file) if ResourceLoader.exists("res://assets/textures/" + walk_norm_file) else TextureLoader.load_tex("swordsman_normal.png")
-	_tex_combat = TextureLoader.load_tex("enemy_heifeng_%s_combat_sheet.png" % sprite_variant)
-	var combat_norm_file := "enemy_heifeng_%s_combat_normal.png" % sprite_variant
+	_tex_combat = TextureLoader.load_tex("%s%s_combat_sheet.png" % [prefix, sprite_variant])
+	var combat_norm_file := "%s%s_combat_normal.png" % [prefix, sprite_variant]
 	_norm_combat = TextureLoader.load_tex(combat_norm_file) if ResourceLoader.exists("res://assets/textures/" + combat_norm_file) else TextureLoader.load_tex("swordsman_combat_normal.png")
 	_tex_run = _tex_walk
 	_norm_run = _norm_walk

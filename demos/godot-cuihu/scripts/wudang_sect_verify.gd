@@ -57,7 +57,7 @@ static func run(main_node: Node) -> void:
 	check.call(hard.is_empty(), "no_hardcoded_sect_in_content_engine", str(hard))
 
 	var bad_errs := _bad_content_errors(dir)
-	var expect := ["answer out of range", "unreachable", "exactly 1 culprit", "exceeds 45", "not in region facility_anchors", "has no content"]
+	var expect := ["unknown encounter", "unreachable", "exactly 1 culprit", "exceeds 45", "not in region facility_anchors", "has no content"]
 	var miss := []
 	for k in expect:
 		var hit := false
@@ -225,16 +225,19 @@ static func run(main_node: Node) -> void:
 	dq.close_dialogue()
 	check.call(bool(st["poisoner_caught"]) and int(st["arc_stage"]) == SectStoryDirector.ARC_ARENA, "refusing_bribe_catches_poisoner")
 	check.call(str(router.get_nearby_region_point(Vector3(0.0, 1.25, 0.0)).get("prompt", "")).contains("擂台"), "taiji_prompt_shows_arena")
-	await _fight_bout_via_ui(dir, dq, [0, 1, 2])
-	check.call(int(st["arena_wins"]) == 1, "bout1_won_via_dialogue")
+	var bt1 := await _fight_bout_via_ui(main_node, dir, dq, true)
+	check.call(bool(bt1["entered"]) and str(bt1["encounter"]) == "wudang_arena_tiebi" and str(bt1["foes"]) == "铁臂散修" and int(bt1["hp"]) == 620, "arena_bout_enters_real_battle", str(bt1))
+	check.call(int(st["arena_wins"]) == 1 and str(bt1["after"]).contains("胜了这一场"), "bout1_won_via_battle", str(bt1["after"]))
 	dir.interact_facility(REGION, "taiji_courtyard")
 	check.call(_all_pages(dq).contains("明日再来"), "one_bout_per_day")
 	dq.close_dialogue()
 	gs.advance_day(1)
-	await _fight_bout_via_ui(dir, dq, [0, 2, 1])
+	var bt2 := await _fight_bout_via_ui(main_node, dir, dq, true)
+	check.call(str(bt2["foes"]) == "双刀散修" and int(st["arena_wins"]) == 2, "bout2_vs_twin_blades_won", str(bt2))
 	gs.advance_day(1)
 	var mp0 := gs.martial_points
-	await _fight_bout_via_ui(dir, dq, [1, 0, 0])
+	var bt3 := await _fight_bout_via_ui(main_node, dir, dq, false)
+	check.call(str(bt3["foes"]) == "黑袍首领" and not main_node.in_battle_mode, "bout3_retreat_returns_to_world", str(bt3))
 	check.call(int(st["arena_wins"]) == 2 and int(st["arc_stage"]) == SectStoryDirector.ARC_DONE, "three_bouts_two_wins")
 	check.call(sm.get_fortune(SID) == SectManager.FORTUNE_PROSPER and sm.get_support_cap(SID) == 100 and bool(gs.get_flag("wudang_alchemy_recipe_free", false)), "prosper_ending_unlocks_100_cap")
 	check.call(gs.martial_points >= mp0 + 200 and gs.inventory_items.has("上品纯阳丹方"), "prosper_rewards_granted")
@@ -314,15 +317,13 @@ static func run(main_node: Node) -> void:
 	dir.accuse(SID, "pilgrim")
 	var br := dir.resolve_bribe(SID, true)
 	check.call(sm.get_support(SID) < 60 and sm.get_state(SID)["offense_counts"].get("no_assassin_contract", 0) == 1, "taking_contract_breaks_rule", "support=%d" % sm.get_support(SID))
-	var b1 := dir.fight_bout(SID, [0, 0, 0])
-	check.call(bool(b1["won"]), "yield_stance_one_hit_plus_bonus_wins")
+	var yb := await _fight_bout_via_ui(main_node, dir, dq, true)
+	check.call(int(yb["hp"]) == 496 and str(yb["intro"]).contains("以柔克刚"), "yield_stance_weakens_arena_foe", str(yb))
 	gs.advance_day(1)
-	dir.interact_facility(REGION, "taiji_courtyard")
-	_pick(dq, 2)
-	dq.close_dialogue()
-	check.call(int(dir.get_story(SID)["arena_bout"]) == 2 and not dir.can_fight_today(SID), "arena_esc_midway_forfeits_bout", str(dir.get_story(SID)["arena_bout"]))
+	await _fight_bout_via_ui(main_node, dir, dq, false)
+	check.call(int(dir.get_story(SID)["arena_bout"]) == 2 and int(dir.get_story(SID)["arena_wins"]) == 1 and not dir.can_fight_today(SID), "arena_retreat_counts_as_loss", str(dir.get_story(SID)))
 	gs.advance_day(1)
-	var b3 := dir.fight_bout(SID, [2, 2, 0])
+	var b3 := dir.record_bout(SID, false)
 	var reso: Dictionary = b3.get("resolution", {})
 	check.call(bool(reso.get("ok", false)) and sm.get_fortune(SID) == SectManager.FORTUNE_DECLINE and sm.get_support_cap(SID) == 60 and bool(gs.get_flag("xiangyang_bandit_rate_up", false)), "decline_ending_even_after_midarc_support_drop", str(reso))
 
@@ -408,7 +409,7 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 			dir.interact_facility(REGION, "alchemy_room")
 			cam_pos = Vector3(8.4, 3.3, 8.6)
 			cam_tgt = Vector3(9.3, 1.75, 1.4)
-		"arena":
+		"arena", "arena_battle":
 			_quick_join_inner(sm, gs)
 			sm.grant_support(SID, 60 - sm.get_support(SID))
 			dir.start_arc(SID, "fight")
@@ -418,6 +419,10 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 			player.set_pose(Vector3(0.35, 1.25, 1.1), 3, 0)
 			dir.interact_facility(REGION, "taiji_courtyard")
 			_advance_to_choices(dq)
+			if scene == "arena_battle":
+				dq.close_dialogue()
+				dir.start_arena_battle(SID)
+				return
 			cam_pos = Vector3(0.9, 3.5, 7.4)
 			cam_tgt = Vector3(-0.6, 1.5, -1.6)
 		_:
@@ -525,17 +530,39 @@ static func _pick(dq: DialogueQuestManager, idx: int) -> void:
 		dq.select_choice(idx)
 
 
-static func _fight_bout_via_ui(dir: SectStoryDirector, dq: DialogueQuestManager, picks: Array) -> void:
+## 走演武场 → 登台比武 → 真正进入战棋；win 时打倒对手，否则直接撤出战斗（算输）
+static func _fight_bout_via_ui(main_node: Node, dir: SectStoryDirector, dq: DialogueQuestManager, win: bool) -> Dictionary:
+	var tree := main_node.get_tree()
+	var bm: BattleManager = main_node.get("battle_manager")
+	var out := {"entered": false, "encounter": "", "foes": "", "hp": 0, "intro": "", "after": ""}
 	dir.interact_facility(REGION, "taiji_courtyard")
-	for p in picks:
-		_pick(dq, int(p))
+	out["intro"] = _all_pages(dq)
+	_pick(dq, _find_choice(dq, "登台"))
+	await tree.process_frame
+	await tree.process_frame
+	out["entered"] = bool(main_node.get("in_battle_mode"))
+	out["encounter"] = bm.current_encounter
+	var names: Array[String] = []
+	for d in bm.dummies:
+		names.append(d.unit_name)
+		out["hp"] = d.max_hp
+	out["foes"] = ",".join(names)
+	if win:
+		for d in bm.dummies:
+			d.apply_damage(99999, true, bm.hero.position)
+		bm._check_battle_end()
+	main_node.call("_exit_battle_immediate")
+	await tree.process_frame
+	await tree.process_frame
+	out["after"] = _all_pages(dq)
 	dq.close_dialogue()
+	return out
 
 
 static func _bad_content_errors(live: SectStoryDirector) -> Array[String]:
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SectStoryDirector.CONTENT_PATH))
 	var w: Dictionary = raw["sects"][SID]
-	w["arc"]["arena"]["bouts"][0]["rounds"][0]["answer"] = 9
+	w["arc"]["arena"]["bouts"][0]["encounter"] = "no_such_encounter"
 	w["trial"]["pass_score"] = 99
 	w["arc"]["investigation"]["suspects"][0]["culprit"] = true
 	w["lines"]["gate_greet"] = "这一句话故意写得非常非常长，长到超过对话框单页四十五个字的上限，用来验证校验器能不能抓住它。"
