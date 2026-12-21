@@ -116,6 +116,10 @@ var battle_lotus_buds_group: Node3D = null
 var battle_qi_aura_vfx: QiAuraVFX = null
 var battle_sword_vfx: SwordVFX = null
 
+# Optional dynamic region synchronized materials (kept strictly separate from T01 explore arrays!)
+var region_world_materials: Array[ShaderMaterial] = []
+var region_veg_materials: Array[ShaderMaterial] = []
+
 # Layer 2 procedural pixel-art weather & seasonal particle systems
 var particle_root: Node3D
 var rain_particles: CPUParticles3D
@@ -198,6 +202,51 @@ func register_battle_vfx(p_sword_vfx: SwordVFX, p_qi_aura_vfx: QiAuraVFX) -> voi
 	if battle_qi_aura_vfx != null:
 		battle_qi_aura_vfx.set_dusk_mode(is_dusk)
 		battle_qi_aura_vfx.set_winter_mode(current_season == Season.WINTER)
+
+
+func register_region_materials(p_world_mats: Array[ShaderMaterial], p_veg_mats: Array[ShaderMaterial]) -> void:
+	region_world_materials = p_world_mats.duplicate()
+	region_veg_materials = p_veg_mats.duplicate()
+	_apply_vegetation_and_world_shaders()
+
+
+func clear_region_materials() -> void:
+	region_world_materials.clear()
+	region_veg_materials.clear()
+
+
+func set_atmosphere_from_names(season_name: String, weather_name: String, dusk: bool, immediate: bool = true) -> void:
+	var s := Season.SUMMER
+	match season_name.to_upper():
+		"SPRING": s = Season.SPRING
+		"AUTUMN": s = Season.AUTUMN
+		"WINTER": s = Season.WINTER
+		_: s = Season.SUMMER
+	var w := Weather.CLEAR
+	match weather_name.to_upper():
+		"MISTY": w = Weather.MISTY
+		"PRECIP": w = Weather.PRECIP
+		"STORM": w = Weather.STORM
+		_: w = Weather.CLEAR
+	current_season = s
+	current_weather = w
+	is_dusk = dusk
+	if qi_aura_vfx != null:
+		qi_aura_vfx.set_winter_mode(current_season == Season.WINTER)
+		qi_aura_vfx.set_dusk_mode(dusk)
+	if sword_vfx != null:
+		sword_vfx.set_dusk_mode(dusk)
+	if battle_qi_aura_vfx != null:
+		battle_qi_aura_vfx.set_winter_mode(current_season == Season.WINTER)
+		battle_qi_aura_vfx.set_dusk_mode(dusk)
+	if battle_sword_vfx != null:
+		battle_sword_vfx.set_dusk_mode(dusk)
+	if immediate:
+		apply_immediate()
+	else:
+		_sync_discrete_visibility()
+		_sync_particle_emitters()
+	state_changed.emit(current_season, current_weather, is_dusk)
 
 
 func set_battle_mode(active: bool) -> void:
@@ -563,6 +612,26 @@ func _apply_vegetation_and_world_shaders() -> void:
 		mat.set_shader_parameter("wetness", _wetness)
 		mat.set_shader_parameter("shelter_min", battle_shelter_min)
 		mat.set_shader_parameter("shelter_max", battle_shelter_max)
+
+	for mat in region_veg_materials:
+		if mat == null:
+			continue
+		mat.set_shader_parameter("wind_dir", wind_dir)
+		mat.set_shader_parameter("wind_strength", cur_effective_wind)
+		mat.set_shader_parameter("wind_phase", wind_phase)
+		mat.set_shader_parameter("gust_amount", cur_gust)
+		mat.set_shader_parameter("season_weights", _season_weights)
+		mat.set_shader_parameter("snow_amount", _snow_amount)
+		mat.set_shader_parameter("wetness", _wetness)
+
+	for mat in region_world_materials:
+		if mat == null:
+			continue
+		mat.set_shader_parameter("season_weights", _season_weights)
+		mat.set_shader_parameter("snow_amount", _snow_amount)
+		mat.set_shader_parameter("wetness", _wetness)
+		mat.set_shader_parameter("shelter_min", Vector3(999.0, 999.0, 999.0))
+		mat.set_shader_parameter("shelter_max", Vector3(999.0, 999.0, 999.0))
 
 
 func _apply_foliage_shaders() -> void:

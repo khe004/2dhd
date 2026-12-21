@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "npcs": [
+    {
+      "npc_id": "npc_master_zhou",
+      "name": "周铁拳",
+      "title": "江湖武馆教头",
+      "region_id": "T01_watertown_proto",
+      "pos": [4.2, 1.4, -2.05],
+      "facing_row": 0,
+      "require_upper": true,
+      "interact_radius": 1.24,
+      "sprite_sheet": "npc_zhou_sheet.png",
+      "normal_sheet": "npc_zhou_normal.png",
+      "quest_indicator_quest": "q_bounty_heifeng_road",
+      "dialogue_routes": [
+        { "when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_zhou_done" },
+        { "when_quest": "q_bounty_heifeng_road", "status": "READY_TURNIN", "dialogue_id": "dlg_zhou_turnin_hint" },
+        { "when_quest": "q_bounty_heifeng_road", "status": "ACTIVE", "dialogue_id": "dlg_zhou_active" },
+        { "default": true, "dialogue_id": "dlg_zhou_intro" }
+      ]
+    },
+    {
+      "npc_id": "npc_sect_envoy",
+      "name": "清风使",
+      "title": "门派接引人",
+      "region_id": "T01_watertown_proto",
+      "pos": [2.55, 0.75, 1.06],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.18,
+      "sprite_sheet": "npc_envoy_sheet.png",
+      "normal_sheet": "npc_envoy_normal.png",
+      "quest_indicator_quest": "q_sect_waypoints",
+      "dialogue_routes": [
+        { "when_quest": "q_sect_waypoints", "status": "COMPLETED", "dialogue_id": "dlg_envoy_revisit" },
+        { "default": true, "dialogue_id": "dlg_envoy_intro" }
+      ]
+    },
+    {
+      "npc_id": "npc_escort_zhao",
+      "name": "赵镖头",
+      "title": "威远镖局遇险镖师",
+      "region_id": "T02_heifeng_road_proto",
+      "pos": [-2.8, 0.65, 0.35],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.45,
+      "sprite_sheet": "npc_zhao_sheet.png",
+      "normal_sheet": "npc_zhao_normal.png",
+      "quest_indicator_quest": "q_bounty_heifeng_road",
+      "dialogue_routes": [
+        { "when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_zhao_done" },
+        { "when_quest": "q_bounty_heifeng_road", "status": "READY_TURNIN", "dialogue_id": "dlg_zhao_victory" },
+        { "default": true, "dialogue_id": "dlg_zhao_distress" }
+      ]
+    }
+  ],
+  "dialogues": {
+    "dlg_zhou_intro": {
+      "speaker_id": "npc_master_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "少侠筋骨初成，可先在院中木桩热身，再去西面官道替威远镖局探查匪情。",
+          "choices": [
+            { "label": "先练木桩", "next": "n_dummy", "action": "guide_dummy" },
+            { "label": "承接官道悬赏", "next": "n_accept", "action": "accept_quest:q_bounty_heifeng_road" },
+            { "label": "暂且告辞", "next": "" }
+          ]
+        },
+        "n_dummy": {
+          "text": "院中木桩正可试剑，靠近按 E 或按 B 即可演武。练熟再来领悬赏。",
+          "next": ""
+        },
+        "n_accept": {
+          "text": "好胆色！过西石桥沿官道直行便达黑风官道，务必助赵镖头脱险。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_zhou_active": {
+      "speaker_id": "npc_master_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "黑风寨恶徒盘踞西面官道，过西石桥直行即可前往，切记留神侧翼。",
+          "choices": [
+            { "label": "即刻前往黑风官道", "next": "" },
+            { "label": "再听一遍实战要领", "next": "n_tip" }
+          ]
+        },
+        "n_tip": {
+          "text": "战棋侧击增伤一成五，背击增伤三成；轻功踏雪无痕可绕后不耗行动。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_zhou_turnin_hint": {
+      "speaker_id": "npc_master_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "听闻官道劫匪已退，快回黑风官道向赵镖头复命，领取酬谢吧！",
+          "next": ""
+        }
+      }
+    },
+    "dlg_zhou_done": {
+      "speaker_id": "npc_master_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "官道匪患已清，少侠身手不凡！日后西赴洛阳城或武当山大可展翅。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_envoy_intro": {
+      "speaker_id": "npc_sect_envoy",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "武当重道法、少林重戒律、华山重剑势、唐门重机括，少侠欲入何门？",
+          "choices": [
+            { "label": "查看门派入门条件", "next": "n_wudang" },
+            { "label": "改日登门拜师", "next": "n_mark", "action": "mark_world_sects" },
+            { "label": "暂且告辞", "next": "" }
+          ]
+        },
+        "n_wudang": {
+          "text": "武当派（荆襄武当山）：纯阳兼归元。入山善恶≥-20，拜师需善恶≥+10。",
+          "next": "n_luoyang"
+        },
+        "n_luoyang": {
+          "text": "洛阳城（中原枢纽）：设武馆、书院、镖局与布告栏，散人亦可立足。",
+          "next": "n_others"
+        },
+        "n_others": {
+          "text": "少林须善恶≥0，华山重剑势破招，唐门不限善恶重机括。",
+          "choices": [
+            { "label": "标记大地图门派坐标", "next": "n_mark", "action": "mark_world_sects" },
+            { "label": "多谢指点", "next": "" }
+          ]
+        },
+        "n_mark": {
+          "text": "已为少侠在行卷中标出洛阳城与武当山方位，按 J 随时可查。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_envoy_revisit": {
+      "speaker_id": "npc_sect_envoy",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "洛阳城与武当山坐标已记入行卷，少侠可先清黑风官道历练一番。",
+          "choices": [
+            { "label": "重温门派入门条件", "next": "n_wudang" },
+            { "label": "多谢", "next": "" }
+          ]
+        },
+        "n_wudang": {
+          "text": "武当派入山善恶≥-20、拜师≥+10；洛阳城百业俱全，散人亦可修行。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_zhao_distress": {
+      "speaker_id": "npc_escort_zhao",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "黑风寨劫匪拦了镖车，正守在东侧路障，请少侠相助解围！",
+          "choices": [
+            { "label": "我这就去击退劫匪", "next": "n_go", "action": "ensure_quest:q_bounty_heifeng_road" },
+            { "label": "打听劫匪底细", "next": "n_info" },
+            { "label": "稍等片刻", "next": "" }
+          ]
+        },
+        "n_go": {
+          "text": "多谢少侠！路障就在东侧官道上，靠近按 E 即可迎战恶徒。",
+          "next": ""
+        },
+        "n_info": {
+          "text": "领头的是黑风寨二当家雷彪，手下还有刀客与枪哨，专劫过往镖车。",
+          "next": "n1"
+        }
+      }
+    },
+    "dlg_zhao_victory": {
+      "speaker_id": "npc_escort_zhao",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "多谢相救！这份银两与威远镖局举荐信请少侠务必收下。",
+          "choices": [
+            { "label": "收下酬谢（交付悬赏）", "next": "n_reward", "action": "complete_quest:q_bounty_heifeng_road" },
+            { "label": "举手之劳，稍后再领", "next": "" }
+          ]
+        },
+        "n_reward": {
+          "text": "少侠义气干云！他日到了洛阳城威远镖局，凭此举荐信必获重用。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_zhao_done": {
+      "speaker_id": "npc_escort_zhao",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "官道已安，待我整好货箱便启程西赴洛阳城。少侠一路保重！",
+          "next": ""
+        }
+      }
+    }
+  }
+}

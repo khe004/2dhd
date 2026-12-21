@@ -1,0 +1,261 @@
+{
+  "schema_version": 3,
+  "regions": [
+    {
+      "region_id": "T01_watertown_proto",
+      "display_name": "翠湖驿站 · 江南水乡",
+      "subtitle": "水乡驿站原型 · 公共落脚点",
+      "province": "jiangnan",
+      "region_type": "hub_proto",
+      "sect_id": "",
+      "facilities": ["teahouse", "training_dummy", "dock_pier"],
+      "is_safe_zone": true,
+      "scene_path": "res://scenes/main.tscn",
+      "default_atmosphere": {
+        "season": "SUMMER",
+        "weather": "CLEAR",
+        "is_dusk": false
+      },
+      "audio_profile": {
+        "bgm_id": "bgm_jiangnan_silk",
+        "ambient_id": "amb_lake_cicada"
+      },
+      "world_map_pos": [0.72, 0.62],
+      "spawns": {
+        "default": {
+          "pos": [0.95, 0.72, 1.25],
+          "facing": [1, 0]
+        },
+        "from_west_road": {
+          "pos": [-10.05, 0.67, 3.35],
+          "facing": [1, 0]
+        }
+      },
+      "portals": [
+        {
+          "portal_id": "portal_to_heifeng",
+          "target_region": "T02_heifeng_road_proto",
+          "target_spawn": "from_east",
+          "trigger_pos": [-10.8, 0.67, 3.15],
+          "trigger_radius": 1.45,
+          "enabled": true,
+          "interact_prompt": "前往 黑风官道"
+        },
+        {
+          "portal_id": "portal_pier_fasttravel",
+          "target_region": "",
+          "target_spawn": "",
+          "trigger_pos": [5.42, 0.72, 4.95],
+          "trigger_radius": 0.9,
+          "enabled": false,
+          "interact_prompt": "水路渡口（后续开放）"
+        }
+      ],
+      "encounters": [],
+      "encounter_triggers": [],
+      "npcs": ["npc_master_zhou", "npc_sect_envoy"]
+    },
+    {
+      "region_id": "T02_heifeng_road_proto",
+      "display_name": "黑风官道 · 野外险道",
+      "subtitle": "中原官道 · 崖壁竹林与劫镖路障",
+      "province": "zhongyuan",
+      "region_type": "wild_road",
+      "sect_id": "",
+      "facilities": [],
+      "is_safe_zone": false,
+      "scene_path": "res://scripts/region_heifeng_road.gd",
+      "default_atmosphere": {
+        "season": "AUTUMN",
+        "weather": "MISTY",
+        "is_dusk": false
+      },
+      "audio_profile": {
+        "bgm_id": "bgm_wild_tension",
+        "ambient_id": "amb_bamboo_wind"
+      },
+      "world_map_pos": [0.48, 0.48],
+      "spawns": {
+        "from_east": {
+          "pos": [14.5, 0.65, 1.8],
+          "facing": [-1, 0]
+        },
+        "from_west": {
+          "pos": [-14.2, 0.65, 1.5],
+          "facing": [1, 0]
+        }
+      },
+      "portals": [
+        {
+          "portal_id": "portal_return_hub",
+          "target_region": "T01_watertown_proto",
+          "target_spawn": "from_west_road",
+          "trigger_pos": [16.0, 0.65, 1.8],
+          "trigger_radius": 1.45,
+          "enabled": true,
+          "interact_prompt": "返回 翠湖驿站"
+        },
+        {
+          "portal_id": "portal_west_worldmap",
+          "target_region": "C01_luoyang_city",
+          "target_spawn": "from_east_road",
+          "trigger_pos": [-16.0, 0.65, 1.5],
+          "trigger_radius": 1.45,
+          "enabled": false,
+          "interact_prompt": "查看路碑 · 西去洛阳城",
+          "blocked_message": "官道路碑：西去三十里即达中原洛阳城（Phase 3A 城门开放后通行）。"
+        }
+      ],
+      "encounters": ["enc_bandit_heifeng_squad"],
+      "encounter_triggers": [
+        {
+          "encounter_id": "enc_bandit_heifeng_squad",
+          "display_name": "黑风官道·劫镖恶徒",
+          "pos": [0.6, 0.65, 1.9],
+          "trigger_radius": 3.2,
+          "interact_prompt": "迎战 黑风寨劫匪路障"
+        }
+      ],
+      "npcs": ["npc_escort_zhao"]
+    },
+    {
+      "region_id": "C01_luoyang_city",
+      "display_name": "中原·洛阳城",
+      "subtitle": "Phase 3A 首座枢纽城 · 武馆/书院/镖局/布告栏",
+      "province": "zhongyuan",
+      "region_type": "hub_city",
+      "sect_id": "",
+      "facilities": ["martial_hall", "academy", "escort_bureau", "bounty_board", "inn"],
+      "is_safe_zone": true,
+      "scene_path": "res://scenes/cities/luoyang_city.tscn",
+      "default_atmosphere": {
+        "season": "AUTUMN",
+        "weather": "CLEAR",
+        "is_dusk": false
+      },
+      "audio_profile": {
+        "bgm_id": "bgm_zhongyuan_zen",
+        "ambient_id": "amb_city_market"
+      },
+      "world_map_pos": [0.42, 0.44],
+      "spawns": {
+        "from_east_road": {
+          "pos": [0.0, 0.65, 0.0],
+          "facing": [-1, 0]
+        }
+      },
+      "portals": [],
+      "encounters": []
+    },
+    {
+      "region_id": "S05_wudang_mountain",
+      "display_name": "武当山·武当派",
+      "subtitle": "Phase 3A 首派标杆 · 纯阳兼归元",
+      "province": "jingxiang",
+      "region_type": "sect_hq",
+      "sect_id": "wudang",
+      "facilities": ["sect_hall", "alchemy_room", "taiji_courtyard", "meditation_room"],
+      "is_safe_zone": true,
+      "scene_path": "res://scenes/sects/wudang_hq.tscn",
+      "default_atmosphere": {
+        "season": "SPRING",
+        "weather": "MISTY",
+        "is_dusk": false
+      },
+      "audio_profile": {
+        "bgm_id": "bgm_jingxiang_tao",
+        "ambient_id": "amb_waterfall_pine"
+      },
+      "world_map_pos": [0.50, 0.56],
+      "morality_policy": {
+        "entry_min_morality": -20,
+        "join_min_morality": 10,
+        "hostile_reputation_threshold": -40
+      },
+      "spawns": {},
+      "portals": [],
+      "encounters": []
+    },
+    {
+      "region_id": "S01_shaolin_mountain",
+      "display_name": "嵩山·少林派",
+      "subtitle": "Phase 3B 标杆 · 金刚禅武",
+      "province": "zhongyuan",
+      "region_type": "sect_hq",
+      "sect_id": "shaolin",
+      "facilities": ["sect_hall", "scripture_pavilion", "wooden_dummy_alley", "penance_hall"],
+      "is_safe_zone": true,
+      "scene_path": "res://scenes/sects/shaolin_hq.tscn",
+      "default_atmosphere": {
+        "season": "AUTUMN",
+        "weather": "CLEAR",
+        "is_dusk": false
+      },
+      "audio_profile": {
+        "bgm_id": "bgm_zhongyuan_zen",
+        "ambient_id": "amb_mountain_bell"
+      },
+      "world_map_pos": [0.54, 0.44],
+      "morality_policy": {
+        "entry_min_morality": -30,
+        "join_min_morality": 0,
+        "hostile_reputation_threshold": -40
+      },
+      "spawns": {},
+      "portals": [],
+      "encounters": []
+    }
+  ],
+  "sect_summaries": [
+    {
+      "sect_id": "wudang",
+      "name": "武当派",
+      "region_id": "S05_wudang_mountain",
+      "province": "荆襄·武当山",
+      "qi_vein": "纯阳 / 归元",
+      "entry_min_morality": -20,
+      "join_min_morality": 10,
+      "brief": "以柔克刚、丹剑双修，禁恃强凌弱与暗杀单。"
+    },
+    {
+      "sect_id": "luoyang_hub",
+      "name": "洛阳城（公共江湖）",
+      "region_id": "C01_luoyang_city",
+      "province": "中原·洛阳",
+      "qi_vein": "散人兼容",
+      "entry_min_morality": -100,
+      "join_min_morality": -100,
+      "brief": "设武馆、书院、威远镖局与六扇门布告栏。"
+    },
+    {
+      "sect_id": "shaolin",
+      "name": "少林派",
+      "region_id": "S01_shaolin_mountain",
+      "province": "中原·嵩山",
+      "qi_vein": "金刚",
+      "entry_min_morality": -30,
+      "join_min_morality": 0,
+      "brief": "禅武合一、重戒律，可择出家或俗家弟子。"
+    },
+    {
+      "sect_id": "huashan",
+      "name": "华山派",
+      "region_id": "",
+      "province": "关中·华山",
+      "qi_vein": "惊雷",
+      "entry_min_morality": -20,
+      "join_min_morality": 0,
+      "brief": "奇险剑势、快剑破招，守关护道。"
+    },
+    {
+      "sect_id": "tangmen",
+      "name": "唐门",
+      "region_id": "",
+      "province": "巴蜀·唐家堡",
+      "qi_vein": "玄阴",
+      "entry_min_morality": -60,
+      "join_min_morality": -60,
+      "brief": "机括暗器与奇毒独步蜀中，不限善恶重身法。"
+    }
+  ]
+}

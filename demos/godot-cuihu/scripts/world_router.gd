@@ -1,0 +1,612 @@
+class_name WorldRouter
+extends Node3D
+
+## 通用跨区路由器（对齐 docs/WORLD_MAP.md v3 Schema 与 docs/SYSTEMS_PLAN.md 第 5 节）：
+## - 负责 T01 ↔ T02 切图与 0.40s 墨幕淡入淡出转场、出生点与朝向定位
+## - 保留 T01 西端 BankWestCap 外侧碰撞体不变，在其内侧安全点挂接通用 PortalArea3D
+## - 在 T02 挂接东返回门、西洛阳路牌与解耦的 encounter_triggered(encounter_id, meta) 遭遇接口
+
+signal region_changing(from_region: String, to_region: String)
+signal region_changed(region_id: String, spawn_id: String)
+signal encounter_triggered(encounter_id: String, encounter_meta: Dictionary)
+signal portal_blocked(portal_id: String, message: String)
+
+const REGIONS_DATA_PATH := "res://data/world_regions.json"
+const CURTAIN_HALF_DURATION := 0.18
+const CURTAIN_HOLD_DURATION := 0.04
+
+var regions_by_id: Dictionary = {}
+var region_list: Array[Dictionary] = []
+var sect_summaries: Array[Dictionary] = []
+var schema_version: int = 0
+
+var current_region_id: String = "T01_watertown_proto"
+var current_spawn_id: String = "default"
+var visited_regions: Dictionary = {}
+var cleared_encounters: Dictionary = {}
+
+# External system references wired by main.gd
+var main_root: Node3D
+var player: PlayerController
+var atmosphere_system: AtmosphereSystem
+var hud: CuihuHUD
+var on_snap_camera: Callable = Callable()
+
+# Active dynamic region & portal/encounter trigger nodes
+var active_region_node: Node3D = null
+var active_region_script_ref: RegionHeifengRoad = null
+var t01_portal_root: Node3D = null
+var dynamic_trigger_root: Node3D = null
+var active_portals: Array[Dictionary] = []
+var active_encounters: Array[Dictionary] = []
+
+# Saved T01 StaticBody3D collision layers so T01 never blocks Player while exploring T02
+var _t01_saved_col_layers: Dictionary = {}
+
+# Own 0.40s ink-curtain transition layer
+var _curtain_layer: CanvasLayer
+var _curtain_top: ColorRect
+var _curtain_bottom: ColorRect
+var _curtain_vignette: ColorRect
+var _transition_busy: bool = false
+
+
+func setup(p_main: Node3D, p_player: PlayerController, p_atmo: AtmosphereSystem, p_hud: CuihuHUD, p_snap_cam: Callable) -> void:
+	main_root = p_main
+	player = p_player
+	atmosphere_system = p_atmo
+	hud = p_hud
+	on_snap_camera = p_snap_cam
+
+	_load_regions_data()
+	_build_ink_curtain()
+	_build_t01_west_portal_visual_and_area()
+
+	visited_regions[current_region_id] = true
+	_rebuild_active_region_triggers(current_region_id)
+	_sync_region_hud_header(current_region_id)
+
+
+func _load_regions_data() -> void:
+	regions_by_id.clear()
+	region_list.clear()
+	sect_summaries.clear()
+
+	if not FileAccess.file_exists(REGIONS_DATA_PATH):
+		push_error("WorldRouter: missing " + REGIONS_DATA_PATH)
+		return
+	var raw := FileAccess.get_file_as_string(REGIONS_DATA_PATH)
+	var parsed: Variant = JSON.parse_string(raw)
+	if not (parsed is Dictionary):
+		push_error("WorldRouter: failed to parse " + REGIONS_DATA_PATH)
+		return
+	var data: Dictionary = parsed
+	schema_version = int(data.get("schema_version", 0))
+	var regs: Array = data.get("regions", [])
+	for item in regs:
+		if item is Dictionary:
+			var r: Dictionary = item
+			var rid := str(r.get("region_id", ""))
+			if rid != "":
+				regions_by_id[rid] = r
+				region_list.append(r)
+	var sects: Array = data.get("sect_summaries", [])
+	for s in sects:
+		if s is Dictionary:
+			sect_summaries.append(s)
+
+
+func validate_data() -> Array[String]:
+	var errs: Array[String] = []
+	if schema_version != 3:
+		errs.append("world_regions.json schema_version expected 3, got %d" % schema_version)
+	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_mountain"]:
+		if not regions_by_id.has(req_id):
+			errs.append("world_regions.json missing required region: " + req_id)
+	for rid in regions_by_id.keys():
+		var r: Dictionary = regions_by_id[rid]
+		for req_field in ["display_name", "province", "region_type", "default_atmosphere", "audio_profile"]:
+			if not r.has(req_field):
+				errs.append("region %s missing field %s" % [rid, req_field])
+		var portals: Array = r.get("portals", [])
+		for p in portals:
+			if p is Dictionary:
+				var pd: Dictionary = p
+				var target_r := str(pd.get("target_region", ""))
+				var target_s := str(pd.get("target_spawn", ""))
+				if bool(pd.get("enabled", true)) and target_r != "":
+					if not regions_by_id.has(target_r):
+						errs.append("portal %s in %s targets unknown region %s" % [str(pd.get("portal_id", "")), rid, target_r])
+					else:
+						var tr_spawns: Dictionary = (regions_by_id[target_r] as Dictionary).get("spawns", {})
+						if target_s != "" and not tr_spawns.has(target_s):
+							errs.append("portal %s targets unknown spawn %s in %s" % [str(pd.get("portal_id", "")), target_s, target_r])
+	if sect_summaries.size() < 2:
+		errs.append("world_regions.json sect_summaries expected >=2 entries")
+	return errs
+
+
+func _build_ink_curtain() -> void:
+	_curtain_layer = CanvasLayer.new()
+	_curtain_layer.name = "WorldRouterInkCurtain"
+	_curtain_layer.layer = 95
+	add_child(_curtain_layer)
+
+	_curtain_vignette = ColorRect.new()
+	_curtain_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain_vignette.color = Color(0.03, 0.04, 0.05, 0.0)
+	_curtain_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain_vignette.visible = false
+	_curtain_layer.add_child(_curtain_vignette)
+
+	_curtain_top = ColorRect.new()
+	_curtain_top.anchor_left = 0.0
+	_curtain_top.anchor_right = 1.0
+	_curtain_top.anchor_top = 0.0
+	_curtain_top.anchor_bottom = 0.0
+	_curtain_top.offset_bottom = 0.0
+	_curtain_top.color = Color(0.04, 0.05, 0.06, 0.98)
+	_curtain_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain_top.visible = false
+	_curtain_layer.add_child(_curtain_top)
+
+	_curtain_bottom = ColorRect.new()
+	_curtain_bottom.anchor_left = 0.0
+	_curtain_bottom.anchor_right = 1.0
+	_curtain_bottom.anchor_top = 1.0
+	_curtain_bottom.anchor_bottom = 1.0
+	_curtain_bottom.offset_top = 0.0
+	_curtain_bottom.color = Color(0.04, 0.05, 0.06, 0.98)
+	_curtain_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain_bottom.visible = false
+	_curtain_layer.add_child(_curtain_bottom)
+
+
+func _build_t01_west_portal_visual_and_area() -> void:
+	# Placed safely INSIDE BankWestCap (-11.39,1.65 -> -12.16,5.19) at (-11.0, 0.67, 3.40), zero collision edits!
+	t01_portal_root = Node3D.new()
+	t01_portal_root.name = "T01WestPortalRoot"
+	main_root.add_child(t01_portal_root)
+
+	var p_pos := Vector3(-10.80, 0.67, 3.15)
+
+	# Genuine Area3D portal node (zero physics blocking, collision_layer=0, collision_mask=4 Player)
+	var area := Area3D.new()
+	area.name = "PortalArea3D_ToHeifeng"
+	area.position = p_pos
+	area.collision_layer = 0
+	area.collision_mask = 4
+	area.monitoring = true
+	area.monitorable = false
+	var cs := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 1.45
+	cs.shape = sph
+	area.add_child(cs)
+	t01_portal_root.add_child(area)
+
+	# Tasteful ancient wooden roadpost on north side of path (Z=1.95, clear of walkway & BankWestCap!)
+	# Uses triplanar pixel_uv_scale_for("wood_plank") / ("stone_block") -> 100% 0.0175 m/px compliant!
+	var post_root := Node3D.new()
+	post_root.name = "WestRoadMilepost"
+	post_root.position = Vector3(-10.85, 0.67, 2.02)
+	t01_portal_root.add_child(post_root)
+
+	var mat_stone := _make_clean_triplanar_mat("stone_block", Color(0.76, 0.78, 0.76))
+	var mat_wood := _make_clean_triplanar_mat("wood_red", Color(0.86, 0.76, 0.68))
+
+	_add_marker_box(post_root, Vector3(0.0, 0.18, 0.0), Vector3(0.38, 0.36, 0.38), mat_stone, Vector3.ZERO, "PostBase")
+	_add_marker_box(post_root, Vector3(0.0, 0.96, 0.0), Vector3(0.11, 1.38, 0.11), mat_wood, Vector3.ZERO, "PostShaft")
+	_add_marker_box(post_root, Vector3(-0.24, 1.46, 0.0), Vector3(0.68, 0.24, 0.06), mat_wood, Vector3(0, -14, 0), "PostBoard")
+	_add_marker_box(post_root, Vector3(-0.24, 1.60, 0.0), Vector3(0.74, 0.05, 0.10), mat_stone, Vector3(0, -14, 0), "PostCap")
+
+	# Crisp floating signpost title (Layer 2 main camera only -> never floats upside down in reflections)
+	var lbl := Label3D.new()
+	lbl.name = "WestPortalLabel"
+	lbl.text = "西出 · 黑风官道"
+	lbl.position = Vector3(-0.10, 1.88, 0.0)
+	lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	lbl.font_size = 20
+	lbl.pixel_size = 0.0056
+	lbl.modulate = Color(0.96, 0.89, 0.58, 0.96)
+	lbl.outline_modulate = Color(0.06, 0.10, 0.09, 0.95)
+	lbl.outline_size = 7
+	lbl.layers = WaterSystem.LAYER_MAIN_ONLY
+	post_root.add_child(lbl)
+
+	# Subtle jade-gold ground beacon ring on cobblestone path at (-11.0, 0.685, 3.40) (untextured -> 0 pixel-audit issues)
+	var ring_mi := MeshInstance3D.new()
+	ring_mi.name = "PortalGroundBeacon"
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.54
+	torus.outer_radius = 0.64
+	torus.rings = 20
+	torus.ring_segments = 8
+	ring_mi.mesh = torus
+	var ring_mat := StandardMaterial3D.new()
+	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_mat.albedo_color = Color(0.86, 0.78, 0.44, 0.55)
+	ring_mi.material_override = ring_mat
+	ring_mi.position = Vector3(p_pos.x, p_pos.y + 0.018, p_pos.z)
+	ring_mi.scale = Vector3(1.0, 0.25, 1.0)
+	ring_mi.layers = WaterSystem.LAYER_MAIN_ONLY
+	ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	t01_portal_root.add_child(ring_mi)
+
+
+func _make_clean_triplanar_mat(prefix: String, tint: Color) -> StandardMaterial3D:
+	var mat := TextureLoader.make_pixel_pbr(prefix, true, TextureLoader.pixel_uv_scale_for(prefix), tint)
+	mat.resource_name = "portal_" + prefix
+	return mat
+
+
+func _add_marker_box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, rot_deg: Vector3, node_name: String) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.layers = WaterSystem.LAYER_ABOVE_WATER
+	parent.add_child(mi)
+
+
+func _rebuild_active_region_triggers(region_id: String) -> void:
+	active_portals.clear()
+	active_encounters.clear()
+
+	if dynamic_trigger_root != null and is_instance_valid(dynamic_trigger_root):
+		dynamic_trigger_root.get_parent().remove_child(dynamic_trigger_root)
+		dynamic_trigger_root.free()
+		dynamic_trigger_root = null
+
+	if not regions_by_id.has(region_id):
+		return
+	var r: Dictionary = regions_by_id[region_id]
+
+	var portals: Array = r.get("portals", [])
+	for p in portals:
+		if p is Dictionary:
+			var pd: Dictionary = p
+			# Skip disabled waterway placeholder on pier so it never steals pier tea-drinking prompt!
+			if str(pd.get("portal_id", "")) == "portal_pier_fasttravel" and not bool(pd.get("enabled", false)):
+				continue
+			active_portals.append(pd)
+
+	var encs: Array = r.get("encounter_triggers", [])
+	for e in encs:
+		if e is Dictionary:
+			active_encounters.append(e)
+
+	if region_id != "T01_watertown_proto":
+		dynamic_trigger_root = Node3D.new()
+		dynamic_trigger_root.name = "RegionTriggers_" + region_id
+		main_root.add_child(dynamic_trigger_root)
+
+		for pd in active_portals:
+			var tp: Array = pd.get("trigger_pos", [0, 0, 0])
+			var area := Area3D.new()
+			area.name = "PortalArea3D_" + str(pd.get("portal_id", "p"))
+			area.position = Vector3(float(tp[0]), float(tp[1]), float(tp[2]))
+			area.collision_layer = 0
+			area.collision_mask = 4
+			area.monitoring = true
+			area.monitorable = false
+			var cs := CollisionShape3D.new()
+			var sph := SphereShape3D.new()
+			sph.radius = float(pd.get("trigger_radius", 1.45))
+			cs.shape = sph
+			area.add_child(cs)
+			dynamic_trigger_root.add_child(area)
+
+		for ed in active_encounters:
+			var ep: Array = ed.get("pos", [0, 0, 0])
+			var area := Area3D.new()
+			area.name = "EncounterArea3D_" + str(ed.get("encounter_id", "e"))
+			area.position = Vector3(float(ep[0]), float(ep[1]), float(ep[2]))
+			area.collision_layer = 0
+			area.collision_mask = 4
+			area.monitoring = true
+			area.monitorable = false
+			var cs := CollisionShape3D.new()
+			var sph := SphereShape3D.new()
+			sph.radius = float(ed.get("trigger_radius", 3.2))
+			cs.shape = sph
+			area.add_child(cs)
+			dynamic_trigger_root.add_child(area)
+
+
+func is_transition_busy() -> bool:
+	return _transition_busy
+
+
+func get_region_data(region_id: String) -> Dictionary:
+	return regions_by_id.get(region_id, {})
+
+
+func get_nearby_portal(player_pos: Vector3) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := 999.0
+	for pd in active_portals:
+		var tp: Array = pd.get("trigger_pos", [0, 0, 0])
+		var rad := float(pd.get("trigger_radius", 1.45))
+		var d := Vector2(player_pos.x - float(tp[0]), player_pos.z - float(tp[2])).length()
+		if d <= rad and d < best_d:
+			best_d = d
+			best = pd
+	return best
+
+
+func get_nearby_encounter(player_pos: Vector3) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := 999.0
+	for ed in active_encounters:
+		var eid := str(ed.get("encounter_id", ""))
+		if cleared_encounters.get(eid, false):
+			continue
+		var ep: Array = ed.get("pos", [0, 0, 0])
+		var rad := float(ed.get("trigger_radius", 3.2))
+		var d := Vector2(player_pos.x - float(ep[0]), player_pos.z - float(ep[2])).length()
+		if d <= rad and d < best_d:
+			best_d = d
+			best = ed
+	return best
+
+
+func interact_portal(portal: Dictionary, immediate: bool = false) -> bool:
+	if portal.is_empty():
+		return false
+	if not bool(portal.get("enabled", true)):
+		var msg := str(portal.get("blocked_message", "前方道路尚未开放。"))
+		portal_blocked.emit(str(portal.get("portal_id", "")), msg)
+		return true
+	var target_r := str(portal.get("target_region", ""))
+	var target_s := str(portal.get("target_spawn", "default"))
+	return travel_to(target_r, target_s, immediate)
+
+
+func trigger_encounter(encounter_id: String) -> bool:
+	if encounter_id == "" or cleared_encounters.get(encounter_id, false):
+		return false
+	var meta: Dictionary = {"encounter_id": encounter_id, "region_id": current_region_id}
+	for ed in active_encounters:
+		if str(ed.get("encounter_id", "")) == encounter_id:
+			meta = ed.duplicate()
+			meta["region_id"] = current_region_id
+			break
+	encounter_triggered.emit(encounter_id, meta)
+	return true
+
+
+func mark_encounter_cleared(encounter_id: String) -> void:
+	cleared_encounters[encounter_id] = true
+	if active_region_script_ref != null and is_instance_valid(active_region_script_ref):
+		active_region_script_ref.set_encounter_cleared(encounter_id, true)
+
+
+func is_encounter_cleared(encounter_id: String) -> bool:
+	return bool(cleared_encounters.get(encounter_id, false))
+
+
+func travel_to(target_region_id: String, spawn_id: String = "default", immediate: bool = false) -> bool:
+	if _transition_busy:
+		return false
+	if not regions_by_id.has(target_region_id):
+		push_error("WorldRouter: unknown region " + target_region_id)
+		return false
+	if target_region_id != "T01_watertown_proto" and target_region_id != "T02_heifeng_road_proto":
+		portal_blocked.emit(target_region_id, "该区域将于后续阶段开放。")
+		return false
+
+	var from_id := current_region_id
+	region_changing.emit(from_id, target_region_id)
+
+	var apply_switch := func() -> void:
+		_execute_region_switch(target_region_id, spawn_id)
+
+	if immediate:
+		apply_switch.call()
+		return true
+
+	_play_ink_curtain_transition(apply_switch)
+	return true
+
+
+func _play_ink_curtain_transition(on_midpoint: Callable) -> void:
+	_transition_busy = true
+	if player != null:
+		player.controls_locked = true
+
+	var vp_h := 720.0
+	if get_viewport() != null:
+		vp_h = maxf(360.0, get_viewport().get_visible_rect().size.y)
+	var half_h := vp_h * 0.54
+
+	_curtain_vignette.visible = true
+	_curtain_top.visible = true
+	_curtain_bottom.visible = true
+	_curtain_top.offset_bottom = 0.0
+	_curtain_bottom.offset_top = 0.0
+	_curtain_vignette.color = Color(0.03, 0.04, 0.05, 0.0)
+
+	var tw := create_tween()
+	tw.tween_property(_curtain_top, "offset_bottom", half_h, CURTAIN_HALF_DURATION).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_curtain_bottom, "offset_top", -half_h, CURTAIN_HALF_DURATION).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_curtain_vignette, "color:a", 0.78, CURTAIN_HALF_DURATION)
+	tw.tween_callback(on_midpoint)
+	tw.tween_interval(CURTAIN_HOLD_DURATION)
+	tw.tween_property(_curtain_top, "offset_bottom", 0.0, CURTAIN_HALF_DURATION).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_curtain_bottom, "offset_top", 0.0, CURTAIN_HALF_DURATION).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_curtain_vignette, "color:a", 0.0, CURTAIN_HALF_DURATION)
+	tw.tween_callback(func():
+		_curtain_vignette.visible = false
+		_curtain_top.visible = false
+		_curtain_bottom.visible = false
+		_transition_busy = false
+		if player != null:
+			player.controls_locked = false
+	)
+
+
+func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
+	# 1. Cleanly tear down previous dynamic region (zero leaked nodes or shader refs!)
+	_unload_active_dynamic_region()
+
+	current_region_id = target_region_id
+	current_spawn_id = spawn_id
+	visited_regions[target_region_id] = true
+
+	var r: Dictionary = regions_by_id[target_region_id]
+
+	# 2. Activate target region visuals, collisions & walkable height provider
+	if target_region_id == "T01_watertown_proto":
+		_set_t01_world_active(true)
+		if player != null:
+			player.walkable_height_provider = Callable()
+			player.t01_native_interacts_enabled = true
+	elif target_region_id == "T02_heifeng_road_proto":
+		_set_t01_world_active(false)
+		var t02 := RegionHeifengRoad.new()
+		main_root.add_child(t02)
+		var ctx := t02.build()
+		active_region_node = t02
+		active_region_script_ref = t02
+		if is_encounter_cleared("enc_bandit_heifeng_squad"):
+			t02.set_encounter_cleared("enc_bandit_heifeng_squad", true)
+		if atmosphere_system != null:
+			atmosphere_system.register_region_materials(ctx["world_materials"], ctx["veg_materials"])
+		if player != null:
+			player.walkable_height_provider = Callable(RegionHeifengRoad, "sample_walkable_height")
+			player.t01_native_interacts_enabled = false
+
+	# 3. Rebuild portals & encounter trigger areas for target region
+	_rebuild_active_region_triggers(target_region_id)
+
+	# 4. Position player at requested spawn & facing
+	var spawns: Dictionary = r.get("spawns", {})
+	var sp: Dictionary = spawns.get(spawn_id, {})
+	if sp.is_empty() and not spawns.is_empty():
+		sp = spawns[spawns.keys()[0]]
+	if player != null and not sp.is_empty():
+		var pos_arr: Array = sp.get("pos", [0.0, 0.65, 1.5])
+		var fac_arr: Array = sp.get("facing", [1, 0])
+		var target_pos := Vector3(float(pos_arr[0]), float(pos_arr[1]), float(pos_arr[2]))
+		var facing_row := _facing_vec_to_row(Vector2(float(fac_arr[0]), float(fac_arr[1])))
+		player.set_pose(target_pos, facing_row, 0)
+
+	# 5. Apply target region's default atmosphere cleanly
+	var atmo: Dictionary = r.get("default_atmosphere", {})
+	if atmosphere_system != null and not atmo.is_empty():
+		atmosphere_system.set_atmosphere_from_names(
+			str(atmo.get("season", "SUMMER")),
+			str(atmo.get("weather", "CLEAR")),
+			bool(atmo.get("is_dusk", false)),
+			true
+		)
+
+	# 6. Sync HUD header & snap explore follow camera immediately
+	_sync_region_hud_header(target_region_id)
+	if on_snap_camera.is_valid():
+		on_snap_camera.call()
+
+	region_changed.emit(target_region_id, spawn_id)
+
+
+func _unload_active_dynamic_region() -> void:
+	if atmosphere_system != null:
+		atmosphere_system.clear_region_materials()
+	if active_region_node != null and is_instance_valid(active_region_node):
+		if active_region_node.get_parent() != null:
+			active_region_node.get_parent().remove_child(active_region_node)
+		active_region_node.free()
+	active_region_node = null
+	active_region_script_ref = null
+
+
+func _set_t01_world_active(active: bool) -> void:
+	# Toggle T01 visuals (leaving shared CuihuWater, PondBed, DistantInkMountains & AtmosphereFX alive for T02 river!)
+	var arch := main_root.get_node_or_null("Architecture") as Node3D
+	if arch != null:
+		arch.visible = active
+	var env := main_root.get_node_or_null("Environment") as Node3D
+	if env != null:
+		for sub_name in ["TerrainBanks", "CliffsAndWaterfall", "BambooForest", "WeepingWillows", "LotusPond", "ForegroundFoliage", "WaterSurfaceMist"]:
+			var sub := env.get_node_or_null(sub_name) as Node3D
+			if sub != null:
+				sub.visible = active
+	var dummy := main_root.get_node_or_null("ExploreWoodDummy") as Node3D
+	if dummy != null:
+		dummy.visible = active
+	if t01_portal_root != null:
+		t01_portal_root.visible = active
+
+	# Toggle T01 lights
+	if main_root.get("lantern_lights") != null:
+		for l in main_root.get("lantern_lights"):
+			if l != null:
+				l.visible = active
+	var int_l: Variant = main_root.get("interior_light")
+	if int_l != null:
+		int_l.visible = active
+
+	# Disable/restore T01 StaticBody3D collision layers so T01 walls NEVER collide invisibly in T02!
+	var col_root := main_root.get_node_or_null("SceneCollisions") as Node3D
+	if col_root != null:
+		for c in col_root.get_children():
+			if c is StaticBody3D:
+				var sb := c as StaticBody3D
+				if not active:
+					if not _t01_saved_col_layers.has(sb.name):
+						_t01_saved_col_layers[sb.name] = sb.collision_layer
+					sb.collision_layer = 0
+				else:
+					if _t01_saved_col_layers.has(sb.name):
+						sb.collision_layer = int(_t01_saved_col_layers[sb.name])
+
+
+func set_active_explore_visible(vis: bool) -> void:
+	# Used by main.gd when entering/exiting BattleStage so EITHER T01 OR T02 hides & restores cleanly!
+	if current_region_id == "T01_watertown_proto":
+		var arch := main_root.get_node_or_null("Architecture") as Node3D
+		if arch != null:
+			arch.visible = vis
+		var env := main_root.get_node_or_null("Environment") as Node3D
+		if env != null:
+			for sub_name in ["TerrainBanks", "CliffsAndWaterfall", "BambooForest", "WeepingWillows", "LotusPond", "ForegroundFoliage", "WaterSurfaceMist"]:
+				var sub := env.get_node_or_null(sub_name) as Node3D
+				if sub != null:
+					sub.visible = vis
+		var dummy := main_root.get_node_or_null("ExploreWoodDummy") as Node3D
+		if dummy != null:
+			dummy.visible = vis
+		if t01_portal_root != null:
+			t01_portal_root.visible = vis
+		if main_root.get("lantern_lights") != null:
+			for l in main_root.get("lantern_lights"):
+				if l != null:
+					l.visible = vis
+		var int_l: Variant = main_root.get("interior_light")
+		if int_l != null:
+			int_l.visible = vis
+	else:
+		if active_region_node != null and is_instance_valid(active_region_node):
+			active_region_node.visible = vis
+
+
+func _sync_region_hud_header(region_id: String) -> void:
+	if hud == null or not regions_by_id.has(region_id):
+		return
+	var r: Dictionary = regions_by_id[region_id]
+	if region_id == "T01_watertown_proto":
+		hud.set_region_header("翠湖小筑 · HD-2D", "Godot 4.7 Forward+ · 像素体素微缩实景")
+	else:
+		hud.set_region_header(str(r.get("display_name", region_id)), str(r.get("subtitle", "")))
+
+
+static func _facing_vec_to_row(v: Vector2) -> int:
+	if absf(v.x) >= absf(v.y):
+		return 1 if v.x < 0.0 else 2
+	return 3 if v.y < 0.0 else 0
