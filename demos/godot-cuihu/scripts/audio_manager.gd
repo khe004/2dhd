@@ -46,6 +46,7 @@ const AUDIO_PATHS := {
 	"amb_snow_soft": "res://assets/audio/ambient/amb_snow_soft.ogg",
 	"amb_storm_heavy": "res://assets/audio/ambient/amb_storm_heavy.ogg",
 	"amb_zhongyuan_bell": "res://assets/audio/ambient/amb_zhongyuan_bell.ogg",
+	"amb_luoyang_market": "res://assets/audio/ambient/ambient_luoyang_market.ogg",
 	# SFX
 	"sfx_sword_slash": "res://assets/audio/sfx/sfx_sword_slash.wav",
 	"sfx_hit_light": "res://assets/audio/sfx/sfx_hit_light.wav",
@@ -74,6 +75,7 @@ const AMBIENT_IDS: Array[String] = [
 	"amb_snow_soft",
 	"amb_storm_heavy",
 	"amb_zhongyuan_bell",
+	"amb_luoyang_market",
 ]
 
 const SFX_IDS: Array[String] = [
@@ -208,6 +210,7 @@ var current_weather: int = AtmosphereSystem.Weather.CLEAR
 var current_dusk: bool = false
 var in_battle_mode: bool = false
 var is_muted_state: bool = false
+var _market_ambient_level: float = 0.0
 
 # 观测引用（避免侵入修改 player_controller.gd 与 battle_manager.gd）
 var _player_ref: PlayerController = null
@@ -446,6 +449,16 @@ func sync_atmosphere(season: int, weather: int, is_dusk: bool, immediate: bool =
 	_recompute_ambient_targets(immediate)
 
 
+func set_city_market_level(level: float, immediate: bool = false) -> void:
+	## 洛阳东市市井环境声平滑权重（进城混音、靠近东市增强，离城/进室内/战斗置 0 淡出停止）
+	initialize()
+	var clamped := clampf(level, 0.0, 1.0)
+	if absf(clamped - _market_ambient_level) < 0.005 and not immediate:
+		return
+	_market_ambient_level = clamped
+	_recompute_ambient_targets(immediate)
+
+
 func set_battle_mode(active: bool, immediate: bool = false) -> void:
 	initialize()
 	if in_battle_mode == active and not immediate:
@@ -509,10 +522,12 @@ func _recompute_ambient_targets(immediate: bool = false) -> void:
 			if targets.has(k):
 				targets[k] = float(targets[k]) * float(dusk_scales[k])
 
-	# 战斗时适度压低环境底噪，突出古筝琵琶战斗乐与剑招击打
+	# 战斗时适度压低环境底噪，突出古筝琵琶战斗乐与剑招击打；市井人声在战斗中淡出静音
 	var duck := float(prof.get("battle_ambient_duck", 0.38)) if in_battle_mode else 1.0
+	targets["amb_luoyang_market"] = 0.0 if in_battle_mode else _market_ambient_level
 	for amb_id in AMBIENT_IDS:
-		var t_val := clampf(float(targets.get(amb_id, 0.0)) * duck, 0.0, 1.0)
+		var scale_f := 1.0 if amb_id == "amb_luoyang_market" else duck
+		var t_val := clampf(float(targets.get(amb_id, 0.0)) * scale_f, 0.0, 1.0)
 		_ambient_target_gain[amb_id] = t_val
 		if immediate:
 			_ambient_cur_gain[amb_id] = t_val

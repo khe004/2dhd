@@ -4,8 +4,8 @@
   "license": "CC0-1.0 (100% original procedural synthesis; zero third-party copyrighted audio)",
   "seed": 20261220,
   "sample_rate": 44100,
-  "asset_count": 21,
-  "total_bytes": 2344564,
+  "asset_count": 22,
+  "total_bytes": 2444375,
   "assets": [
     {
       "id": "bgm_jiangnan_explore",
@@ -383,6 +383,24 @@
       "loop_edge_delta": 0.0,
       "algorithm": "古筝五声上行琶音 + 高音轻磬收束",
       "description": "演武获胜短乐句（1.15s）",
+      "license": "CC0-1.0 (Project Original Physical-Modeling Synthesis)"
+    },
+    {
+      "id": "amb_luoyang_market",
+      "category": "ambient",
+      "res_path": "res://assets/audio/ambient/ambient_luoyang_market.ogg",
+      "filename": "ambient/ambient_luoyang_market.ogg",
+      "format": "OGG",
+      "loop": true,
+      "sample_rate": 44100,
+      "channels": 2,
+      "duration_sec": 14.0,
+      "bytes": 99811,
+      "peak_dbfs": -8.19,
+      "rms_dbfs": -22.5,
+      "loop_edge_delta": 0.0,
+      "algorithm": "周期带通粉红噪声多层语流共振峰 + 柔风底衬 + 稀疏模态竹梆与茶碗轻碰",
+      "description": "洛阳东市市井环境声（14.0s）",
       "license": "CC0-1.0 (Project Original Physical-Modeling Synthesis)"
     }
   ]

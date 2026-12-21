@@ -313,7 +313,7 @@ static func run(main_node: Node3D) -> void:
 		var front_z := city._front_limit(str(probe[0]).trim_suffix("_column"))
 		var moved := (probe[1] as Vector3).z - reached.z
 		check.call(reached.z > front_z and moved > 0.3, "collision_blocks_" + str(probe[0]), "moved %.2f, stopped z=%.2f limit=%.2f" % [moved, reached.z, front_z])
-	var east: Vector3 = await main_node._push_direction(Vector3(12.0, 0.0, 3.0), Vector2(1.0, 0.0), 240)
+	var east: Vector3 = await main_node._push_direction(Vector3(12.0, 0.0, 5.0), Vector2(1.0, 0.0), 240)
 	check.call(east.x < RegionLuoyangCity.PLAZA_MAX.x + 0.1 and east.x > 14.0, "collision_plaza_east_bound", "x=%.2f" % east.x)
 	var free_walk: Vector3 = await main_node._push_direction(Vector3(-8.0, 0.0, 3.0), Vector2(1.0, 0.0), 90)
 	check.call(free_walk.x > -5.5, "plaza_open_walkable", "x=%.2f" % free_walk.x)

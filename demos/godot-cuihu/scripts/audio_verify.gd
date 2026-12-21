@@ -34,7 +34,8 @@ static func run(audio: AudioManager, tree: SceneTree) -> int:
 		var parsed = JSON.parse_string(raw)
 		if parsed is Dictionary:
 			manifest_count = int((parsed as Dictionary).get("asset_count", 0))
-	checks.append(["audio_manifest.json exists with 21 entries (%d)" % manifest_count, manifest_ok and manifest_count == 21])
+	var expected_count: int = AudioManager.AUDIO_PATHS.size()
+	checks.append(["audio_manifest.json exists with %d entries (%d)" % [expected_count, manifest_count], manifest_ok and manifest_count == expected_count])
 
 	var missing_files := 0
 	var oversize_files := 0
@@ -65,7 +66,7 @@ static func run(audio: AudioManager, tree: SceneTree) -> int:
 		if expects_loop and not (stream is AudioStreamOggVorbis and (stream as AudioStreamOggVorbis).loop):
 			bad_loop_flags += 1
 	print("[AUDIO_INFO] verified %d assets, total %.2f MB, max file %.1f KB" % [AudioManager.AUDIO_PATHS.size(), float(total_bytes) / 1048576.0, float(max_bytes) / 1024.0])
-	checks.append(["all 21 audio files exist in res://assets/audio/", missing_files == 0])
+	checks.append(["all %d audio files exist in res://assets/audio/" % expected_count, missing_files == 0])
 	checks.append(["all audio files strictly < 5MB (max %.1f KB)" % (float(max_bytes) / 1024.0), oversize_files == 0 and max_bytes > 0])
 	checks.append(["all audio streams load cleanly with duration > 0.05s", bad_streams == 0])
 	checks.append(["all BGM/ambient stems are OGG Vorbis with loop=true", bad_loop_flags == 0])

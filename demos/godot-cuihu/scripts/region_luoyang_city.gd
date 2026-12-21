@@ -81,6 +81,8 @@ var landmark_nodes: Dictionary = {}
 var lantern_lights: Array[OmniLight3D] = []
 var collision_body: StaticBody3D
 var silhouette: OcclusionSilhouette
+var east_market: RegionLuoyangEast
+var town_ambient: TownAmbient
 var region_world_mats: Array[ShaderMaterial] = []
 var region_veg_mats: Array[ShaderMaterial] = []
 
@@ -97,7 +99,9 @@ var last_triggered: String = ""
 static func sample_walkable_height(p: Vector2, _is_upper: bool = false) -> float:
 	var in_plaza := p.x >= PLAZA_MIN.x and p.x <= PLAZA_MAX.x and p.y >= PLAZA_MIN.y and p.y <= PLAZA_MAX.y
 	var on_road := absf(p.x) <= ROAD_HALF_W and p.y >= PLAZA_MAX.y and p.y <= ROAD_END_Z
-	return 0.0 if (in_plaza or on_road) else -999.0
+	if in_plaza or on_road:
+		return 0.0
+	return RegionLuoyangEast.sample_walkable_height_east(p)
 
 
 func build(p_player: PlayerController) -> Dictionary:
@@ -105,12 +109,20 @@ func build(p_player: PlayerController) -> Dictionary:
 	player = p_player
 	_build_landmarks()
 	_build_props()
+	east_market = RegionLuoyangEast.new()
+	add_child(east_market)
+	east_market.build(collision_body)
+	lantern_lights.append_array(east_market.get_all_lanterns())
+	town_ambient = TownAmbient.new()
+	add_child(town_ambient)
+	town_ambient.setup(player)
 	_build_backdrop()
 	_build_bounds()
 	_build_lanterns()
 	_build_dialog()
 	_dim_luoyang_willows()
 	_collect_materials()
+	_sync_market_audio(false)
 	# 侠客被房子挡住时显示剪影；节点挂在本区域下，离开洛阳时跟着释放并摘掉 next_pass
 	if player != null:
 		silhouette = OcclusionSilhouette.attach(player.sprite_mesh, player.sprite_mat, Color(0.52, 0.70, 0.72, 0.42), self)
@@ -194,7 +206,7 @@ func _build_props() -> void:
 		["prop_crate.glb", Vector3(-13.6, 0.0, -1.7), -8.0, 0.55],
 		["prop_barrel.glb", Vector3(7.6, 0.0, -2.6), 0.0, 0.45],
 		["willow_left.glb", Vector3(-17.5, 0.0, 1.0), 0.0, -1.0],
-		["willow_right.glb", Vector3(17.8, 0.0, -1.5), 0.0, -1.0],
+		["willow_right.glb", Vector3(17.8, 0.0, -4.8), 0.0, -1.0],
 		["bamboo_cluster.glb", Vector3(-6.9, 0.0, -9.6), 0.0, -1.0],
 		["bamboo_cluster.glb", Vector3(17.5, 0.0, -6.5), 0.0, -1.0],
 	]
@@ -220,6 +232,8 @@ const BACKDROP_KEEP_OUT := [
 	Rect2(-18.0, -13.0, 36.0, 22.0),    # 广场 + 地标
 	Rect2(-56.0, -5.0, 38.0, 10.0),     # 西大街
 	Rect2(18.0, -5.0, 38.0, 10.0),      # 东大街
+	Rect2(21.0, -15.0, 19.0, 12.0),     # 东市·清茗茶楼区（严避北街 x<=20.5）
+	Rect2(20.0, 2.5, 29.5, 13.0),       # 东市·摊贩街区
 	Rect2(-1.5, -54.0, 11.0, 41.0),     # 北街
 	Rect2(-16.5, 7.0, 33.0, 16.0),      # 广场南侧镜头视野锥（防止较宽的带檐廊/布棚铺面挡镜头）
 	Rect2(-9.0, 7.0, 18.0, 28.0),       # 南大街
@@ -326,7 +340,7 @@ func _build_backdrop() -> void:
 	for tz in [-16.0, -26.0, -36.0]:
 		_place_tree(Vector2(-0.6, tz), rng)
 		_place_tree(Vector2(8.6, tz), rng)
-	for tx in [-22.0, -34.0, -46.0, 22.0, 34.0, 46.0]:
+	for tx in [-22.0, -34.0, -46.0]:
 		_place_tree(Vector2(tx, -3.6), rng)
 		_place_tree(Vector2(tx + (0.0 if tx == -22.0 else 4.0), 3.6), rng)
 
@@ -524,7 +538,9 @@ func _place_wall_run(a: Vector2, b: Vector2, gaps: Array) -> void:
 func _build_bounds() -> void:
 	var h := 3.0
 	_add_box_shape(Vector3(PLAZA_MIN.x - 0.3, h * 0.5, -1.0), Vector3(0.6, h, 18.0), "BoundW")
-	_add_box_shape(Vector3(PLAZA_MAX.x + 0.3, h * 0.5, -1.0), Vector3(0.6, h, 18.0), "BoundE")
+	# 广场东侧留出东大街路口 z∈[-2.6, 2.6]，南北两段仍封堵
+	_add_box_shape(Vector3(PLAZA_MAX.x + 0.3, h * 0.5, -5.8), Vector3(0.6, h, 6.4), "BoundEN")
+	_add_box_shape(Vector3(PLAZA_MAX.x + 0.3, h * 0.5, 4.8), Vector3(0.6, h, 4.4), "BoundES")
 	var south_z := PLAZA_MAX.y + 0.3
 	var west_len := PLAZA_MAX.x - ROAD_HALF_W
 	_add_box_shape(Vector3(-(ROAD_HALF_W + west_len * 0.5), h * 0.5, south_z), Vector3(west_len, h, 0.6), "BoundSW")
@@ -617,9 +633,29 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 # ================================================================ 交互（由 DialogueQuestManager 经 WorldRouter 调用）
+func _exit_tree() -> void:
+	_set_market_audio_level(0.0, false)
+
+
+func _sync_market_audio(immediate: bool) -> void:
+	if player == null:
+		return
+	_set_market_audio_level(RegionLuoyangEast.compute_market_audio_level(player.position), immediate)
+
+
+func _set_market_audio_level(level: float, immediate: bool) -> void:
+	var p := get_parent()
+	if p == null:
+		return
+	var am := p.get_node_or_null("AudioManager") as AudioManager
+	if am != null:
+		am.set_city_market_level(level, immediate)
+
+
 func _process(_delta: float) -> void:
 	if player == null:
 		return
+	_sync_market_audio(false)
 	current_point = find_interaction_at(player.position)
 	# 走开（离开触发对白的那个点）就收起对白
 	if dialog_panel != null and dialog_panel.visible and current_point != last_triggered:
@@ -635,11 +671,20 @@ func find_interaction_at(p: Vector3) -> String:
 		if d <= float(it["radius"]) and d < best_d:
 			best_d = d
 			best = str(it["id"])
+	for it: Dictionary in RegionLuoyangEast.EAST_INTERACTIONS:
+		var ip: Vector3 = it["pos"]
+		var d := Vector2(p.x - ip.x, p.z - ip.z).length()
+		if d <= float(it["radius"]) and d < best_d:
+			best_d = d
+			best = str(it["id"])
 	return best
 
 
 func interaction_def(point_id: String) -> Dictionary:
 	for it: Dictionary in INTERACTIONS:
+		if str(it["id"]) == point_id:
+			return it
+	for it: Dictionary in RegionLuoyangEast.EAST_INTERACTIONS:
 		if str(it["id"]) == point_id:
 			return it
 	return {}
@@ -677,7 +722,10 @@ func trigger_interaction(point_id: String) -> void:
 				dialog_enter_btn.visible = true
 			else:
 				dialog_enter_btn.visible = false
-		_show_dialog(str(INTERACT_TEXT.get(point_id, "")))
+		var txt := str(INTERACT_TEXT.get(point_id, ""))
+		if txt == "":
+			txt = str(RegionLuoyangEast.EAST_INTERACT_TEXT.get(point_id, ""))
+		_show_dialog(txt)
 
 
 func _show_dialog(text: String) -> void:
