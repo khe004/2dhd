@@ -2,13 +2,17 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 
 // Per-instance tile encoding via MultiMesh INSTANCE_CUSTOM:
-//   r: state (0=off, 1=move_blue, 2=range_gold, 3=aoe_crimson, 4=qinggong_cyan, 5=self_jade)
+//   r: state (0=off, 1=move_blue, 2=range_gold, 3=aoe_crimson, 4=qinggong_cyan, 5=self_jade, 6=base_outline)
 //   g: hover/active focus (0..1)
 //   b: ripple wave distance seed
 //   a: master visibility alpha (0..1)
 uniform float anim_time = 0.0;
 uniform float is_dusk = 0.0;
 uniform float snow_amount = 0.0;
+// 任务 #3：地格半透明化。fill_scale 压低整块填色，让青石纹理透出来；描边保持清晰
+uniform float fill_scale = 0.72;
+uniform float base_fill_alpha = 0.035;
+uniform float base_rim_alpha = 0.24;
 
 varying vec4 v_tile_data;
 
@@ -43,6 +47,7 @@ void fragment() {
 	float border_mask = smoothstep(-0.115, -0.045, sdf);
 	float outer_ink = smoothstep(-0.032, -0.004, sdf);
 	float center_grad = 1.0 - clamp(length(p) * 0.58, 0.0, 0.65);
+
 
 	// Palette tuned to 《逸剑风云决》 tactical slab elegance
 	vec3 fill_col = vec3(0.22, 0.50, 0.84);
@@ -89,11 +94,20 @@ void fragment() {
 	col = mix(col, col * 0.35, outer_ink * (0.28 + 0.32 * snow_amount));
 
 	float dusk_lift = mix(1.0, 1.12, is_dusk);
-	float alpha = mix(fill_alpha, rim_alpha, border_mask) * vis;
+	float alpha = mix(fill_alpha * fill_scale, rim_alpha, border_mask) * vis;
 	// Subtle corner ornament sparkle on hovered / AOE tiles
 	float corner_glint = smoothstep(0.68, 0.85, max(abs(p.x), abs(p.y))) * smoothstep(0.55, 0.82, min(abs(p.x), abs(p.y)));
 	col += rim_col * corner_glint * (0.22 * hover + (state == 3 ? 0.18 : 0.0));
 
 	ALBEDO = col * dusk_lift;
 	ALPHA = clamp(alpha, 0.0, 0.96);
+
+	if (state == 6) {
+		// 全场常驻底格：极淡填色 + 一圈细描边，只用来读格子，不抢画面
+		float thin = smoothstep(-0.075, -0.035, sdf);
+		vec3 base_col = mix(vec3(0.86, 0.90, 0.86), vec3(0.62, 0.70, 0.78), snow_amount);
+		float base_a = mix(base_fill_alpha, base_rim_alpha * mix(1.0, 1.25, is_dusk), thin) * vis;
+		ALBEDO = mix(base_col * 0.9, base_col, thin);
+		ALPHA = clamp(base_a, 0.0, 0.5);
+	}
 }

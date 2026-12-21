@@ -1,0 +1,78 @@
+{
+  "_comment": "遭遇表（任务 #3）。数值是 STORY_OUTLINE.md 第 4 节的首版占位，以 --verify-battle 和实机试玩为准。shape 取值见 scripts/enemy_ai.gd。",
+  "encounters": {
+    "heifeng_bandits": {
+      "name": "黑风寨劫匪",
+      "stage_title": "翠湖演武坪 · 黑风寨来袭",
+      "victory_text": "黑风寨劫匪尽数伏诛",
+      "units": [
+        {
+          "id": "heifeng_leibiao",
+          "name": "铁臂煞·雷彪",
+          "subtitle": "黑风寨二当家",
+          "sprite": "leibiao",
+          "cell": [8, 3],
+          "facing": [-1, 0],
+          "hp": 860,
+          "qi": 180,
+          "atk": 122,
+          "def": 54,
+          "spd": 116,
+          "move": 4,
+          "init_atb": 520,
+          "role": "boss_bruiser",
+          "rim_strength": 0.20,
+          "rim_color": [0.86, 0.32, 0.26],
+          "skills": ["iron_guard_stance", "tiger_leap_slam", "iron_arm_cleave"]
+        },
+        {
+          "id": "heifeng_blade_01",
+          "name": "黑风刀客",
+          "subtitle": "绿林悍匪",
+          "sprite": "blade",
+          "cell": [7, 1],
+          "facing": [-1, 0],
+          "hp": 520,
+          "qi": 100,
+          "atk": 96,
+          "def": 34,
+          "spd": 108,
+          "move": 4,
+          "init_atb": 440,
+          "role": "aggressive_melee",
+          "rim_strength": 0.0,
+          "rim_color": [0.8, 0.8, 0.8],
+          "skills": ["bandit_sweep", "bandit_slash"]
+        },
+        {
+          "id": "heifeng_spear_01",
+          "name": "黑风长枪哨",
+          "subtitle": "绿林悍匪",
+          "sprite": "spear",
+          "cell": [9, 5],
+          "facing": [-1, 0],
+          "hp": 480,
+          "qi": 100,
+          "atk": 102,
+          "def": 30,
+          "spd": 124,
+          "move": 3,
+          "init_atb": 600,
+          "role": "ranged_poker",
+          "rim_strength": 0.0,
+          "rim_color": [0.8, 0.8, 0.8],
+          "skills": ["spear_pin", "spear_thrust_2"]
+        }
+      ]
+    }
+  },
+  "enemy_skills": {
+    "iron_arm_cleave": {"name": "黑风断浪劈", "qi_cost": 0, "qi_gain": 25, "cd": 0, "shape": "SINGLE", "mult": 1.05, "flank_armor_shred": 0.10, "heavy": false},
+    "tiger_leap_slam": {"name": "猛虎跳斩", "qi_cost": 45, "qi_gain": 0, "cd": 2, "shape": "LEAP_ROW_3", "leap_min": 2, "leap_max": 3, "mult": 1.40, "knockback": 1, "blocked_bonus": 0.15, "heavy": true},
+    "iron_guard_stance": {"name": "铁臂横江", "qi_cost": 40, "qi_gain": 0, "cd": 3, "shape": "SELF", "mult": 0.0, "guard_turns": 2, "heal": 120, "atk_buff": 0.15, "front_dr": 0.35, "hp_threshold": 0.55, "heavy": false},
+    "bandit_slash": {"name": "乱刀砍", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "SINGLE", "mult": 1.00, "heavy": false},
+    "bandit_sweep": {"name": "狂风扫", "qi_cost": 35, "qi_gain": 0, "cd": 2, "shape": "ROW_3", "mult": 1.20, "heavy": true},
+    "spear_thrust_2": {"name": "回马点枪", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "LINE_2", "mult": 1.05, "heavy": false},
+    "spear_pin": {"name": "锁步刺", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "REACH_2", "mult": 1.15, "slow_move": 1, "slow_turns": 1, "heavy": false}
+  }
+}

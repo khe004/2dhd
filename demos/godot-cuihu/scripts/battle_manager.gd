@@ -21,6 +21,12 @@ enum Phase {
 const ATB_BASE_RATE := 2.65
 const HERO_START_CELL := Vector2i(3, 3)
 
+# 遭遇（任务 #3）：默认仍是翠湖演武木桩；黑风寨劫匪数据在 data/encounter_tables.json
+const ENCOUNTER_TRAINING := "training"
+const ENCOUNTER_BANDITS := "heifeng_bandits"
+const ENCOUNTER_ORDER: Array[String] = [ENCOUNTER_TRAINING, ENCOUNTER_BANDITS]
+const TURN_ORDER_SLOTS := 8
+
 # 6 Martial Arts Skill Definitions (matches Wandering Sword 6-slot bottom bar & 5x5 AOE diagram)
 const SKILLS: Array[Dictionary] = [
 	{
@@ -220,8 +226,10 @@ var is_active: bool = false
 var phase: Phase = Phase.INACTIVE
 var round_number: int = 1
 var hero: BattleUnit
-var dummies: Array[BattleUnit] = []
+var dummies: Array[BattleUnit] = [] # 当前遭遇的全部敌方单位（木桩或劫匪）
 var all_units: Array[BattleUnit] = []
+var current_encounter: String = ENCOUNTER_TRAINING
+var last_enemy_plan: Dictionary = {} # 最近一次敌方 AI 决策，供门禁读取
 var active_unit: BattleUnit = null
 
 var has_moved_this_turn: bool = false
@@ -304,16 +312,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	units_root.add_child(hero)
 	hero.setup_hero(HERO_START_CELL, hero_qi_style)
 
-	for cfg in DUMMY_PRESETS:
-		var d := BattleUnit.new()
-		d.name = "BattleDummy_" + str(cfg["id"])
-		units_root.add_child(d)
-		d.setup_dummy(cfg)
-		dummies.append(d)
-
-	all_units = [hero]
-	for d in dummies:
-		all_units.append(d)
+	_build_enemy_units()
 
 	# Register battle stage & VFX with shared AtmosphereSystem (zero regression to explore verify suites!)
 	if atmosphere_system != null:
@@ -336,6 +335,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	hud.auto_toggled.connect(toggle_auto_mode)
 	hud.speed_toggled.connect(toggle_speed_mult)
 	hud.dummy_mode_toggled.connect(toggle_dummy_counter_mode)
+	hud.encounter_cycled.connect(cycle_encounter)
 	hud.qi_style_cycled.connect(cycle_qi_style)
 	hud.season_cycled.connect(func(): atmosphere_cycle_season_requested.emit())
 	hud.weather_cycled.connect(func(): atmosphere_cycle_weather_requested.emit())
@@ -498,8 +498,7 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	_auto_think_timer = 0.0
 
 	hero.setup_hero(HERO_START_CELL, hero_qi_style)
-	for i in range(dummies.size()):
-		dummies[i].setup_dummy(DUMMY_PRESETS[i])
+	_reset_enemy_units()
 
 	grid.sync_unit_facing_markers(all_units)
 	hud.hide_result_banner()
@@ -550,6 +549,7 @@ func _begin_hero_turn() -> void:
 	if hero.qinggong_buff_turns > 0:
 		hero.qinggong_buff_turns -= 1
 
+	# 破甲 / 锁步在主角这一回合内生效（移动力已在 get_effective_move_range 里扣），回合结束时再扣回合数
 	_enter_move_mode()
 	_auto_think_timer = 0.28
 	_refresh_hud_all()
@@ -696,8 +696,9 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 	var def_eff := float(defender.def_stat) * (0.42 if str(sk["id"]) == "dragon_pierce" else 0.55)
 	var base := maxf(28.0, float(attacker.atk) * mult - def_eff)
 	var qi_mult := attacker.get_damage_boost_mult()
-	var total := int(round(base * qi_mult * float(rel["mult"])))
-	return {"damage": total, "relation": rel}
+	# 铁臂架招：正面 ×0.65，侧 / 背照常 1.15 / 1.30（不翻倍）
+	var total := EnemyAI.apply_guard_reduction(defender, str(rel["type"]), base * qi_mult, float(rel["mult"]))
+	return {"damage": total, "relation": rel, "guarded": defender.guard_turns > 0 and str(rel["type"]) == "FRONT"}
 
 
 func _recompute_skill_preview() -> void:
@@ -1653,6 +1654,10 @@ func action_rest() -> bool:
 
 func _finish_hero_turn() -> void:
 	hero.atb = 0.0
+	if hero.slow_turns > 0:
+		hero.slow_turns -= 1
+	if hero.armor_shred_turns > 0:
+		hero.armor_shred_turns -= 1
 	selected_skill_idx = -1
 	active_unit = null
 	grid.clear_all_tiles()
@@ -1724,7 +1729,7 @@ func _check_battle_end() -> bool:
 	if not any_dummy_alive:
 		phase = Phase.VICTORY
 		grid.clear_all_tiles()
-		hud.show_result_banner(true, "三桩尽破 · 剑意通明")
+		hud.show_result_banner(true, _get_victory_text())
 		_refresh_hud_all()
 		return true
 	if not hero.is_alive:
@@ -1911,6 +1916,8 @@ func _process(delta: float) -> void:
 		if ready_unit != null:
 			if ready_unit.is_player:
 				_begin_hero_turn()
+			elif ready_unit.unit_kind == "bandit":
+				_execute_bandit_turn(ready_unit, false)
 			else:
 				_execute_dummy_turn(ready_unit, false)
 	elif phase == Phase.PLAYER_TURN and auto_mode:
@@ -1945,6 +1952,9 @@ func handle_input(event: InputEvent) -> bool:
 				return true
 			KEY_V:
 				cycle_qi_style()
+				return true
+			KEY_N:
+				cycle_encounter()
 				return true
 			KEY_F:
 				dof_enabled = not dof_enabled
@@ -2042,9 +2052,9 @@ func _refresh_hud_all() -> void:
 		Phase.PLAYER_TURN:
 			status_str = "清风剑客 行动中" + (" (已移动·请出招)" if has_moved_this_turn else " (可移步/出招)")
 		Phase.ANIMATING:
-			status_str = "招式施展中..."
+			status_str = ("%s 出手..." % active_unit.unit_name) if (active_unit != null and not active_unit.is_player) else "招式施展中..."
 		Phase.VICTORY:
-			status_str = "演武大捷 · 三桩尽破"
+			status_str = "演武大捷 · " + _get_victory_text()
 		Phase.DEFEAT:
 			status_str = "胜败乃兵家常事"
 	var qi_label := hero.qi_aura_vfx.get_style_hud_label() if hero.qi_aura_vfx != null else "V 碧海青莲"
@@ -2061,6 +2071,8 @@ func _refresh_hud_all() -> void:
 		qi_label,
 		qi_col
 	)
+	hud.set_encounter_info(_get_stage_title(), _get_encounter_label(), current_encounter == ENCOUNTER_BANDITS)
+	hud.update_turn_order(compute_turn_order(TURN_ORDER_SLOTS), active_unit)
 	hud.update_unit_overlays(all_units, active_unit, camera)
 
 
@@ -2406,6 +2418,8 @@ func _build_spirit_sword_guard_mesh() -> ArrayMesh:
 # Deterministic CLI Capture Presets for v8 Visual Verification Screenshots
 # ==============================================================================
 func setup_capture_scene(mode: String) -> void:
+	# 旧的演武截图都按三木桩摆位；黑风寨截图单独走 setup_bandit_capture_scene()
+	set_encounter(ENCOUNTER_TRAINING)
 	enter_battle(QiAuraVFX.QiStyle.CYAN_LOTUS, true)
 	_deterministic_frozen = true
 	stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
@@ -2669,3 +2683,352 @@ static func _get_skill_accent_color(skill_id: String) -> Color:
 		"snow_qinggong": return Color(0.68, 0.96, 1.00)
 		"qi_channel": return Color(1.00, 0.86, 0.42)
 	return Color(0.95, 0.92, 0.84)
+
+
+# ==============================================================================
+# 任务 #3：遭遇切换、黑风寨劫匪回合、回合顺序预测
+# ==============================================================================
+func _build_enemy_units() -> void:
+	for d in dummies:
+		if is_instance_valid(d):
+			d.queue_free()
+	dummies.clear()
+	if current_encounter == ENCOUNTER_BANDITS:
+		var enc := EnemyAI.get_encounter(ENCOUNTER_BANDITS)
+		for cfg in enc.get("units", []):
+			var b := BattleUnit.new()
+			b.name = "BattleBandit_" + str(cfg["id"])
+			units_root.add_child(b)
+			b.setup_bandit(cfg)
+			dummies.append(b)
+	else:
+		for cfg in DUMMY_PRESETS:
+			var d := BattleUnit.new()
+			d.name = "BattleDummy_" + str(cfg["id"])
+			units_root.add_child(d)
+			d.setup_dummy(cfg)
+			dummies.append(d)
+	all_units = [hero]
+	for d in dummies:
+		all_units.append(d)
+
+
+func _reset_enemy_units() -> void:
+	if current_encounter == ENCOUNTER_BANDITS:
+		var units: Array = EnemyAI.get_encounter(ENCOUNTER_BANDITS).get("units", [])
+		for i in range(mini(dummies.size(), units.size())):
+			dummies[i].setup_bandit(units[i])
+	else:
+		for i in range(dummies.size()):
+			dummies[i].setup_dummy(DUMMY_PRESETS[i])
+
+
+## 切换遭遇：重建敌方单位；战斗中切换会直接重开一局
+func set_encounter(encounter_id: String) -> void:
+	if not ENCOUNTER_ORDER.has(encounter_id):
+		return
+	if encounter_id == current_encounter and not dummies.is_empty():
+		return
+	current_encounter = encounter_id
+	if units_root != null:
+		_build_enemy_units()
+	if is_active:
+		restart_battle(true)
+
+
+## 门禁 / 截图用：冻结 ATB 推进，避免等待帧时别的单位自动出手
+func set_simulation_frozen(frozen: bool) -> void:
+	_deterministic_frozen = frozen
+
+
+func cycle_encounter() -> void:
+	var idx := ENCOUNTER_ORDER.find(current_encounter)
+	set_encounter(ENCOUNTER_ORDER[(idx + 1) % ENCOUNTER_ORDER.size()])
+
+
+func _get_stage_title() -> String:
+	if current_encounter == ENCOUNTER_BANDITS:
+		return str(EnemyAI.get_encounter(ENCOUNTER_BANDITS).get("stage_title", "翠湖演武坪 · 黑风寨来袭"))
+	return "翠湖演武坪"
+
+
+func _get_encounter_label() -> String:
+	return "N 遭遇:黑风寨" if current_encounter == ENCOUNTER_BANDITS else "N 遭遇:木桩"
+
+
+func _get_victory_text() -> String:
+	if current_encounter == ENCOUNTER_BANDITS:
+		return str(EnemyAI.get_encounter(ENCOUNTER_BANDITS).get("victory_text", "劫匪尽数伏诛"))
+	return "三桩尽破 · 剑意通明"
+
+
+## 行动顺序预测：按 (ATB_MAX - atb) / spd 推演，正在行动的单位排第一，之后每次行动 atb 归零继续推
+func compute_turn_order(count: int) -> Array[BattleUnit]:
+	var order: Array[BattleUnit] = []
+	var sim_atb := {}
+	for u in all_units:
+		if u != null and u.is_alive:
+			sim_atb[u] = 0.0 if u == active_unit else u.atb
+	if sim_atb.is_empty():
+		return order
+	if active_unit != null and active_unit.is_alive:
+		order.append(active_unit)
+	var guard := 0
+	while order.size() < count and guard < 200:
+		guard += 1
+		var best_u: BattleUnit = null
+		var best_t := INF
+		for u_v in sim_atb.keys():
+			var u: BattleUnit = u_v
+			var t := (BattleUnit.ATB_MAX - float(sim_atb[u])) / maxf(1.0, float(u.spd))
+			if t < best_t - 0.000001 or (absf(t - best_t) <= 0.000001 and best_u != null and u.spd > best_u.spd):
+				best_t = t
+				best_u = u
+		if best_u == null:
+			break
+		for u_v in sim_atb.keys():
+			var u2: BattleUnit = u_v
+			sim_atb[u2] = float(sim_atb[u2]) + float(u2.spd) * maxf(0.0, best_t)
+		sim_atb[best_u] = 0.0
+		order.append(best_u)
+	return order
+
+
+## 黑风寨劫匪的一回合：P1~P4 决策 → 走位 → 出招 / 调息。instant=true 时不播动画（门禁用）
+func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary:
+	active_unit = unit
+	grid.clear_all_tiles()
+	# 回合开始：冷却与架招计时
+	for sid in unit.enemy_cooldowns.keys():
+		if int(unit.enemy_cooldowns[sid]) > 0:
+			unit.enemy_cooldowns[sid] = int(unit.enemy_cooldowns[sid]) - 1
+	if unit.guard_turns > 0:
+		unit.guard_turns -= 1
+		if unit.guard_turns == 0:
+			_restore_unit_rim(unit)
+
+	var plan := EnemyAI.plan_turn(unit, self)
+	last_enemy_plan = plan.duplicate()
+	last_enemy_plan["unit_id"] = unit.unit_id
+	last_enemy_plan["from_cell"] = unit.grid_cell
+	var result := {"plan": plan, "damage": 0, "relation": "", "knockback": false, "blocked": false}
+
+	if not instant:
+		phase = Phase.ANIMATING
+	_refresh_hud_all()
+
+	# 1. 走位（不踏入已占格：BFS 已剔除占位格，A* 同样避让）
+	var dest: Vector2i = plan["move_to"]
+	if dest != unit.grid_cell:
+		var occ := get_occupied_cells(unit)
+		var path := grid.find_astar_path(unit.grid_cell, dest, occ, unit.get_effective_move_range())
+		if path.is_empty():
+			dest = unit.grid_cell
+		elif instant:
+			unit.set_grid_cell(dest, true)
+		else:
+			await _animate_unit_path(unit, path)
+			if not is_active: return result
+	var tgt_dir: Vector2i = plan["dir"]
+	unit.set_facing_dir(tgt_dir)
+	grid.sync_unit_facing_markers(all_units)
+
+	var sid := str(plan["skill_id"])
+	if sid == "":
+		# P4 逼近调息
+		unit.apply_heal(0, EnemyAI.REST_QI_GAIN)
+		hud.spawn_floating_text(unit.get_head_world_pos(), camera, "调息 +%d 真气" % EnemyAI.REST_QI_GAIN, Color(0.62, 0.86, 0.96))
+	else:
+		var sk := EnemyAI.get_skill(sid)
+		unit.qi = clampi(unit.qi - int(sk.get("qi_cost", 0)) + int(sk.get("qi_gain", 0)), 0, unit.max_qi)
+		unit.enemy_cooldowns[sid] = int(sk.get("cd", 0))
+		hud.show_cast_banner(str(sk.get("name", sid)), Color(0.92, 0.36, 0.26), false, 0.9 / speed_mult)
+		var shape := str(sk.get("shape", ""))
+		if shape == "SELF":
+			_apply_guard_stance(unit, sk)
+			if not instant:
+				await get_tree().create_timer(0.55 / speed_mult).timeout
+				if not is_active: return result
+		else:
+			if shape == "LEAP_ROW_3":
+				var land: Vector2i = plan["leap_to"]
+				if instant:
+					unit.set_grid_cell(land, true)
+				else:
+					await _animate_unit_leap(unit, land)
+					if not is_active: return result
+				unit.set_facing_dir(tgt_dir)
+				grid.sync_unit_facing_markers(all_units)
+			if not instant:
+				unit.set_sheet("combat")
+				unit.set_frame(1)
+				var lunge := (hero.position - unit.position).normalized() * 0.26
+				unit.set_lunge_offset(lunge)
+				await get_tree().create_timer(0.12 / speed_mult).timeout
+				if not is_active: return result
+				unit.set_frame(2)
+			var aoe := EnemyAI.compute_shape_cells(shape, unit.grid_cell, tgt_dir)
+			if aoe.has(hero.grid_cell) and hero.is_alive:
+				_resolve_bandit_hit(unit, sid, sk, tgt_dir, result)
+			if not instant:
+				await get_tree().create_timer(0.26 / speed_mult).timeout
+				if not is_active: return result
+				unit.set_lunge_offset(Vector3.ZERO)
+				unit.set_sheet("walk")
+				unit.set_frame(0)
+
+	unit.atb = 0.0
+	active_unit = null
+	grid.sync_unit_facing_markers(all_units)
+	if not _check_battle_end():
+		phase = Phase.ATB_TICK
+		_refresh_hud_all()
+	return result
+
+
+func _resolve_bandit_hit(unit: BattleUnit, sid: String, sk: Dictionary, dir: Vector2i, result: Dictionary) -> void:
+	var est := EnemyAI.estimate_enemy_damage(unit, hero, sid, unit.grid_cell)
+	var dmg := int(est["damage"])
+	var rel: Dictionary = est["relation"]
+	var rel_t := str(rel["type"])
+	var heavy := bool(sk.get("heavy", false)) or rel_t == "BACK"
+
+	# 猛虎跳斩：击退 1 格，身后受阻改为追加撞击伤
+	var kb := int(sk.get("knockback", 0))
+	if kb > 0:
+		var dest := hero.grid_cell + dir * kb
+		var occ := get_occupied_cells(hero)
+		if BattleStage.is_in_bounds(dest) and not occ.has(dest):
+			hero.set_grid_cell(dest, true)
+			result["knockback"] = true
+		else:
+			var extra := int(round(float(est.get("base", 0.0)) * float(sk.get("blocked_bonus", 0.15))))
+			dmg += extra
+			result["blocked"] = true
+			hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.36, 0.0), camera, "撞击 -%d" % extra, Color(1.0, 0.56, 0.30))
+
+	hero.apply_damage(dmg, heavy, unit.position, 0.30 if kb > 0 else -1.0)
+	stage.trigger_camera_shake(0.10 if heavy else 0.06, 0.22)
+	var txt := "-%d" % dmg
+	var col := Color(1.00, 0.40, 0.30)
+	if rel_t == "BACK":
+		txt = "背击! -%d" % dmg
+	elif rel_t == "SIDE":
+		txt = "侧击 -%d" % dmg
+	hud.spawn_floating_text(hero.get_head_world_pos(), camera, txt, col, true, false, 2 if heavy else 1)
+
+	# 黑风断浪劈：侧 / 背命中附破甲 10%（1 回合）
+	if float(sk.get("flank_armor_shred", 0.0)) > 0.0 and rel_t != "FRONT":
+		hero.armor_shred_turns = 1
+		hero.armor_shred_pct = float(sk["flank_armor_shred"])
+		hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "破甲", Color(0.95, 0.66, 0.40))
+	# 锁步刺：移动力 -1（1 回合）
+	if int(sk.get("slow_move", 0)) > 0:
+		hero.slow_turns = int(sk.get("slow_turns", 1))
+		hero.slow_amount = int(sk["slow_move"])
+		hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "锁步 移-%d" % hero.slow_amount, Color(0.66, 0.80, 0.96))
+
+	result["damage"] = dmg
+	result["relation"] = rel_t
+	grid.sync_unit_facing_markers(all_units)
+
+
+func _apply_guard_stance(unit: BattleUnit, sk: Dictionary) -> void:
+	unit.guard_turns = int(sk.get("guard_turns", 2))
+	unit.guard_front_dr = float(sk.get("front_dr", 0.35))
+	unit.guard_atk_buff = float(sk.get("atk_buff", 0.15))
+	unit.apply_heal(int(sk.get("heal", 120)), 0)
+	if unit.sprite_mat != null:
+		unit.sprite_mat.set_shader_parameter("qi_glow_strength", 0.55)
+		unit.sprite_mat.set_shader_parameter("qi_glow_color", Color(0.86, 0.62, 0.30))
+	stage.trigger_camera_shake(0.05, 0.18)
+	hud.spawn_floating_text(unit.get_head_world_pos(), camera, "铁臂架招 +%d 气血" % int(sk.get("heal", 120)), Color(0.95, 0.78, 0.42))
+
+
+func _restore_unit_rim(unit: BattleUnit) -> void:
+	if unit.sprite_mat == null:
+		return
+	unit.sprite_mat.set_shader_parameter("qi_glow_strength", unit._ambient_rim_strength)
+	unit.sprite_mat.set_shader_parameter("qi_glow_color", unit._ambient_rim_color)
+
+
+func _animate_unit_path(unit: BattleUnit, path: Array[Vector2i]) -> void:
+	unit.set_sheet("walk")
+	unit.set_dust_emitting(true)
+	var step_dur := 0.20 / speed_mult
+	for step_cell in path:
+		unit.set_facing_dir(step_cell - unit.grid_cell)
+		var start_w := unit.position
+		var end_w := BattleStage.grid_to_world(step_cell)
+		var t := 0.0
+		while t < step_dur:
+			if not is_active:
+				return
+			t += get_process_delta_time()
+			var frac := clampf(t / step_dur, 0.0, 1.0)
+			unit.position = start_w.lerp(end_w, frac)
+			unit.set_frame(int(floor(frac * 4.0)) % 4)
+			await get_tree().process_frame
+		unit.set_grid_cell(step_cell, true)
+		grid.sync_unit_facing_markers(all_units)
+	unit.set_dust_emitting(false)
+	unit.set_frame(0)
+
+
+func _animate_unit_leap(unit: BattleUnit, land: Vector2i) -> void:
+	var start_w := unit.position
+	var end_w := BattleStage.grid_to_world(land)
+	unit.face_toward_cell(land)
+	var dur := 0.34 / speed_mult
+	var t := 0.0
+	while t < dur:
+		if not is_active:
+			return
+		t += get_process_delta_time()
+		var frac := clampf(t / dur, 0.0, 1.0)
+		var p := start_w.lerp(end_w, frac)
+		p.y += sin(frac * PI) * 0.9
+		unit.position = p
+		await get_tree().process_frame
+	unit.set_grid_cell(land, true)
+	stage.trigger_camera_shake(0.09, 0.20)
+
+
+## 黑风寨实机截图：三名劫匪围住主角，雷彪架招中，顶部显示行动顺序
+func setup_bandit_capture_scene(mode: String) -> void:
+	set_encounter(ENCOUNTER_BANDITS)
+	enter_battle(QiAuraVFX.QiStyle.CYAN_LOTUS, true)
+	_deterministic_frozen = true
+	match mode:
+		"bandit_move":
+			hero.set_grid_cell(Vector2i(4, 3), true)
+			hero.set_facing_dir(Vector2i(1, 0))
+			dummies[0].set_grid_cell(Vector2i(7, 3), true)
+			dummies[1].set_grid_cell(Vector2i(6, 1), true)
+			dummies[2].set_grid_cell(Vector2i(8, 5), true)
+			for d in dummies:
+				d.face_toward_cell(hero.grid_cell)
+			hero.atb = BattleUnit.ATB_MAX
+			_begin_hero_turn()
+			hovered_cell = Vector2i(5, 4)
+			_refresh_hover_feedback()
+		"bandit_aim":
+			hero.set_grid_cell(Vector2i(5, 3), true)
+			hero.set_facing_dir(Vector2i(1, 0))
+			dummies[0].set_grid_cell(Vector2i(7, 3), true)
+			dummies[0].guard_turns = 2
+			dummies[0].hp = 430
+			_apply_guard_stance(dummies[0], EnemyAI.get_skill("iron_guard_stance"))
+			dummies[0].hp = 430
+			dummies[1].set_grid_cell(Vector2i(6, 2), true)
+			dummies[2].set_grid_cell(Vector2i(7, 5), true)
+			for d in dummies:
+				d.face_toward_cell(hero.grid_cell)
+			hero.atb = BattleUnit.ATB_MAX
+			_begin_hero_turn()
+			select_skill(1)
+			hovered_cell = Vector2i(6, 3)
+			_recompute_skill_preview()
+	grid.sync_unit_facing_markers(all_units)
+	stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
+	_refresh_hud_all()
