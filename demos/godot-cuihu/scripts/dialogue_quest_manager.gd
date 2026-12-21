@@ -1,0 +1,1542 @@
+class_name DialogueQuestManager
+extends Node3D
+
+## 通用 NPC 对话树、悬赏/见闻任务面板与 E 键交互仲裁器（任务 #5）：
+## - 数据驱动加载 data/dialogues.json 与 data/quests.json，严格校验单页 <= 45 字与引用完整
+## - 按当前区域动态生成/销毁符合 0.0175 m/px & foot_y=92 规范的古风像素法线 NPC（Layer 1）
+## - 古风宣纸墨金 UI：底部对话分支窗（1/2/3 与鼠标点击）、右上角轻量任务追踪卡、O 键江湖行卷/堪舆面板
+## - 优雅仲裁 E 键与提示浮标（礼让既有坐茶凳/演武交互，零回归 --verify-actions）
+
+signal dialogue_opened(npc_id: String, dialogue_id: String)
+signal dialogue_closed(npc_id: String)
+signal quest_accepted(quest_id: String)
+signal quest_updated(quest_id: String, step_index: int)
+signal quest_completed(quest_id: String, rewards: Dictionary)
+signal guide_dummy_requested()
+
+enum QuestStatus {
+	NOT_STARTED,
+	ACTIVE,
+	READY_TURNIN,
+	COMPLETED,
+}
+
+const DIALOGUES_PATH := "res://data/dialogues.json"
+const QUESTS_PATH := "res://data/quests.json"
+const MAX_DIALOGUE_CHARS_PER_PAGE := 45
+
+# Loaded immutable definitions
+var dialogues_schema_version: int = 0
+var quests_schema_version: int = 0
+var npcs_by_id: Dictionary = {}
+var dialogues_by_id: Dictionary = {}
+var quests_by_id: Dictionary = {}
+var quest_order: Array[String] = []
+
+# Runtime progression state
+var quest_states: Dictionary = {} # quest_id -> {status: QuestStatus, step_index: int, completed_steps: Array[String]}
+var martial_points: int = 0
+var silver: int = 0
+var morality: int = 0
+var inventory_items: Array[String] = []
+var world_sects_marked: bool = false
+
+# External references
+var main_root: Node3D
+var player: PlayerController
+var hud: CuihuHUD
+var world_router: WorldRouter
+
+# Spawned 3D NPCs for current active region
+var npcs_root: Node3D
+var active_npc_entries: Array[Dictionary] = [] # [{npc_id, data, node, mat, indicator_label, anim_t}]
+
+# Active dialogue runtime state
+var is_dialogue_open: bool = false
+var active_dialogue_npc_id: String = ""
+var active_dialogue_id: String = ""
+var active_dialogue_node_id: String = ""
+var active_dialogue_choices: Array[Dictionary] = []
+
+# Active journal runtime state
+var is_journal_open: bool = false
+var journal_tab_index: int = 0 # 0 = 江湖行卷 (Quests), 1 = 江湖堪舆 (Regions & Sects)
+var selected_quest_id: String = "q_bounty_heifeng_road"
+
+# E-key arbitration state (never clobbers PlayerController native prompts!)
+var _managing_prompt: bool = false
+var _last_prompt_text: String = ""
+var _hud_hidden_external: bool = false
+var _in_battle_hidden: bool = false
+
+# UI Nodes (CanvasLayer layer = 20)
+var ui_layer: CanvasLayer
+var ui_root: Control
+var tracker_panel: PanelContainer
+var tracker_title_lbl: Label
+var tracker_step_lbl: Label
+var dialogue_panel: PanelContainer
+var dlg_speaker_lbl: Label
+var dlg_title_lbl: Label
+var dlg_portrait_rect: TextureRect
+var dlg_body_lbl: Label
+var dlg_choices_box: VBoxContainer
+var dlg_continue_lbl: Label
+var journal_overlay: ColorRect
+var journal_panel: PanelContainer
+var journal_tab_quests_btn: Button
+var journal_tab_sects_btn: Button
+var journal_quest_list_box: VBoxContainer
+var journal_detail_box: VBoxContainer
+var journal_sects_box: VBoxContainer
+var journal_stats_lbl: Label
+var toast_panel: PanelContainer
+var toast_lbl: Label
+var _toast_timer: float = 0.0
+
+
+func setup(p_main: Node3D, p_player: PlayerController, p_hud: CuihuHUD, p_router: WorldRouter) -> void:
+	main_root = p_main
+	player = p_player
+	hud = p_hud
+	world_router = p_router
+
+	_load_json_data()
+	_init_quest_states()
+
+	npcs_root = Node3D.new()
+	npcs_root.name = "RegionNPCs"
+	main_root.add_child(npcs_root)
+
+	_build_ui()
+	_respawn_npcs_for_region(world_router.current_region_id)
+	_refresh_tracker_ui()
+	_refresh_journal_ui()
+
+	world_router.region_changed.connect(on_region_changed)
+	world_router.portal_blocked.connect(_on_portal_blocked)
+
+
+func _load_json_data() -> void:
+	npcs_by_id.clear()
+	dialogues_by_id.clear()
+	quests_by_id.clear()
+	quest_order.clear()
+
+	if FileAccess.file_exists(DIALOGUES_PATH):
+		var d_raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIALOGUES_PATH))
+		if d_raw is Dictionary:
+			var dd: Dictionary = d_raw
+			dialogues_schema_version = int(dd.get("schema_version", 0))
+			for n in dd.get("npcs", []):
+				if n is Dictionary:
+					var nd: Dictionary = n
+					npcs_by_id[str(nd.get("npc_id", ""))] = nd
+			var dlgs: Dictionary = dd.get("dialogues", {})
+			for k in dlgs.keys():
+				dialogues_by_id[str(k)] = dlgs[k]
+	else:
+		push_error("DialogueQuestManager: missing " + DIALOGUES_PATH)
+
+	if FileAccess.file_exists(QUESTS_PATH):
+		var q_raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(QUESTS_PATH))
+		if q_raw is Dictionary:
+			var qd: Dictionary = q_raw
+			quests_schema_version = int(qd.get("schema_version", 0))
+			for q in qd.get("quests", []):
+				if q is Dictionary:
+					var qitem: Dictionary = q
+					var qid := str(qitem.get("quest_id", ""))
+					if qid != "":
+						quests_by_id[qid] = qitem
+						quest_order.append(qid)
+	else:
+		push_error("DialogueQuestManager: missing " + QUESTS_PATH)
+
+
+func _init_quest_states() -> void:
+	quest_states.clear()
+	for qid in quest_order:
+		quest_states[qid] = {
+			"status": QuestStatus.NOT_STARTED,
+			"step_index": 0,
+			"completed_steps": [] as Array[String],
+		}
+
+
+func validate_data() -> Array[String]:
+	var errs: Array[String] = []
+	if dialogues_schema_version != 1:
+		errs.append("dialogues.json schema_version expected 1, got %d" % dialogues_schema_version)
+	if quests_schema_version != 1:
+		errs.append("quests.json schema_version expected 1, got %d" % quests_schema_version)
+
+	for req_npc in ["npc_master_zhou", "npc_sect_envoy", "npc_escort_zhao"]:
+		if not npcs_by_id.has(req_npc):
+			errs.append("dialogues.json missing required NPC: " + req_npc)
+
+	for npc_id in npcs_by_id.keys():
+		var nd: Dictionary = npcs_by_id[npc_id]
+		var rid := str(nd.get("region_id", ""))
+		if world_router != null and not world_router.regions_by_id.has(rid):
+			errs.append("NPC %s references unknown region %s" % [npc_id, rid])
+		for route in nd.get("dialogue_routes", []):
+			var did := str((route as Dictionary).get("dialogue_id", ""))
+			if not dialogues_by_id.has(did):
+				errs.append("NPC %s route references unknown dialogue %s" % [npc_id, did])
+		var sh_file := str(nd.get("sprite_sheet", ""))
+		var nm_file := str(nd.get("normal_sheet", ""))
+		if TextureLoader.load_tex(sh_file) == null:
+			errs.append("NPC %s sprite_sheet missing: %s" % [npc_id, sh_file])
+		if TextureLoader.load_tex(nm_file) == null:
+			errs.append("NPC %s normal_sheet missing: %s" % [npc_id, nm_file])
+
+	for did in dialogues_by_id.keys():
+		var d: Dictionary = dialogues_by_id[did]
+		var nodes: Dictionary = d.get("nodes", {})
+		var start_n := str(d.get("start_node", ""))
+		if not nodes.has(start_n):
+			errs.append("dialogue %s missing start_node %s" % [did, start_n])
+		for nid in nodes.keys():
+			var node: Dictionary = nodes[nid]
+			var txt := str(node.get("text", ""))
+			if txt.is_empty():
+				errs.append("dialogue %s.%s has empty text" % [did, nid])
+			elif txt.length() > MAX_DIALOGUE_CHARS_PER_PAGE:
+				errs.append("dialogue %s.%s exceeds %d chars (%d): %s" % [did, nid, MAX_DIALOGUE_CHARS_PER_PAGE, txt.length(), txt])
+			var nxt := str(node.get("next", ""))
+			if nxt != "" and not nodes.has(nxt):
+				errs.append("dialogue %s.%s next points to missing node %s" % [did, nid, nxt])
+			for ch in node.get("choices", []):
+				var cd: Dictionary = ch
+				var cnxt := str(cd.get("next", ""))
+				if cnxt != "" and not nodes.has(cnxt):
+					errs.append("dialogue %s.%s choice '%s' points to missing node %s" % [did, nid, str(cd.get("label", "")), cnxt])
+
+	if not quests_by_id.has("q_bounty_heifeng_road"):
+		errs.append("quests.json missing required quest q_bounty_heifeng_road")
+	for qid in quests_by_id.keys():
+		var q: Dictionary = quests_by_id[qid]
+		var giver := str(q.get("giver_npc", ""))
+		var turnin := str(q.get("turnin_npc", ""))
+		if giver != "" and not npcs_by_id.has(giver):
+			errs.append("quest %s references unknown giver_npc %s" % [qid, giver])
+		if turnin != "" and not npcs_by_id.has(turnin):
+			errs.append("quest %s references unknown turnin_npc %s" % [qid, turnin])
+		var steps: Array = q.get("steps", [])
+		if steps.is_empty():
+			errs.append("quest %s has no steps" % qid)
+
+	return errs
+
+
+# ------------------------------------------------------------------ 3D NPCs
+func _clear_active_npcs() -> void:
+	for entry in active_npc_entries:
+		var nd: Node3D = entry.get("node")
+		if nd != null and is_instance_valid(nd):
+			if nd.get_parent() != null:
+				nd.get_parent().remove_child(nd)
+			nd.free()
+	active_npc_entries.clear()
+
+
+func _respawn_npcs_for_region(region_id: String) -> void:
+	_clear_active_npcs()
+	var pixel_shader := load("res://shaders/pixel_sprite_normal.gdshader") as Shader
+
+	for npc_id in npcs_by_id.keys():
+		var nd: Dictionary = npcs_by_id[npc_id]
+		if str(nd.get("region_id", "")) != region_id:
+			continue
+		var pos_arr: Array = nd.get("pos", [0.0, 0.65, 0.0])
+		var npc_node := Node3D.new()
+		npc_node.name = "NPC_" + npc_id
+		npc_node.position = Vector3(float(pos_arr[0]), float(pos_arr[1]), float(pos_arr[2]))
+		npcs_root.add_child(npc_node)
+
+		# Sprite quad adhering strictly to PIXEL_SIZE=0.0175, 64x96, foot_y=92 (FEET_OFFSET_PX=45), Layer 1!
+		var mi := MeshInstance3D.new()
+		mi.name = "NPCSprite"
+		var quad := QuadMesh.new()
+		quad.size = Vector2(PlayerController.CELL_W_STD * PlayerController.PIXEL_SIZE, PlayerController.CELL_H * PlayerController.PIXEL_SIZE)
+		mi.mesh = quad
+		mi.position = Vector3(0.0, PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE, 0.0)
+		mi.layers = WaterSystem.LAYER_ABOVE_WATER
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+
+		var mat := ShaderMaterial.new()
+		mat.shader = pixel_shader
+		mat.set_shader_parameter("albedo_tex", TextureLoader.load_tex(str(nd.get("sprite_sheet", ""))))
+		mat.set_shader_parameter("normal_tex", TextureLoader.load_tex(str(nd.get("normal_sheet", ""))))
+		mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+		mat.set_shader_parameter("frame_coords", Vector2(0.0, float(int(nd.get("facing_row", 0)))))
+		mat.set_shader_parameter("alpha_scissor_threshold", 0.5)
+		mat.set_shader_parameter("normal_depth", 1.05)
+		mat.set_shader_parameter("roughness_val", 0.85)
+		mat.set_shader_parameter("specular_val", 0.12)
+		mi.material_override = mat
+		npc_node.add_child(mi)
+
+		# Floating overhead nameplate (Layer 2 main camera only so text stays crisp & out of lake reflection)
+		var name_lbl := Label3D.new()
+		name_lbl.name = "Nameplate"
+		name_lbl.text = str(nd.get("name", npc_id))
+		name_lbl.position = Vector3(0.0, 1.48, 0.0)
+		name_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		name_lbl.font_size = 20
+		name_lbl.pixel_size = 0.0052
+		name_lbl.modulate = Color(0.96, 0.92, 0.78, 0.96)
+		name_lbl.outline_modulate = Color(0.07, 0.09, 0.09, 0.95)
+		name_lbl.outline_size = 7
+		name_lbl.layers = WaterSystem.LAYER_MAIN_ONLY
+		npc_node.add_child(name_lbl)
+
+		# Quest beacon (! / ?) above nameplate
+		var ind_lbl := Label3D.new()
+		ind_lbl.name = "QuestIndicator"
+		ind_lbl.text = ""
+		ind_lbl.position = Vector3(0.0, 1.68, 0.0)
+		ind_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		ind_lbl.font_size = 24
+		ind_lbl.pixel_size = 0.0062
+		ind_lbl.outline_modulate = Color(0.10, 0.06, 0.04, 0.96)
+		ind_lbl.outline_size = 8
+		ind_lbl.layers = WaterSystem.LAYER_MAIN_ONLY
+		npc_node.add_child(ind_lbl)
+
+		active_npc_entries.append({
+			"npc_id": npc_id,
+			"data": nd,
+			"node": npc_node,
+			"mat": mat,
+			"name_label": name_lbl,
+			"indicator_label": ind_lbl,
+			"base_row": int(nd.get("facing_row", 0)),
+			"anim_t": float(active_npc_entries.size()) * 0.75,
+		})
+
+	_refresh_npc_indicators()
+
+
+func _refresh_npc_indicators() -> void:
+	for entry in active_npc_entries:
+		var npc_id: String = entry["npc_id"]
+		var nd: Dictionary = entry["data"]
+		var ind: Label3D = entry["indicator_label"]
+		if ind == null:
+			continue
+		var qid := str(nd.get("quest_indicator_quest", ""))
+		var txt := ""
+		var col := Color(0.98, 0.84, 0.34)
+		if qid != "" and quest_states.has(qid):
+			var st: int = int((quest_states[qid] as Dictionary)["status"])
+			var qd: Dictionary = quests_by_id.get(qid, {})
+			if npc_id == str(qd.get("giver_npc", "")) and st == QuestStatus.NOT_STARTED:
+				txt = "！"
+				col = Color(0.98, 0.82, 0.30)
+			elif npc_id == str(qd.get("turnin_npc", "")) and st == QuestStatus.READY_TURNIN:
+				txt = "？"
+				col = Color(0.98, 0.86, 0.34)
+			elif npc_id == str(qd.get("turnin_npc", "")) and st == QuestStatus.ACTIVE:
+				txt = "？"
+				col = Color(0.76, 0.80, 0.82)
+			elif npc_id == "npc_escort_zhao" and st == QuestStatus.NOT_STARTED:
+				txt = "！"
+				col = Color(0.96, 0.62, 0.34)
+		ind.text = txt
+		ind.modulate = col
+		ind.visible = txt != ""
+
+
+func set_world_visible(vis: bool) -> void:
+	_in_battle_hidden = not vis
+	if npcs_root != null:
+		npcs_root.visible = vis
+	if not vis:
+		if is_dialogue_open:
+			close_dialogue()
+		if is_journal_open:
+			set_journal_visible(false)
+		_clear_managed_prompt()
+	_sync_ui_visibility()
+
+
+func set_hud_visible(vis: bool) -> void:
+	_hud_hidden_external = not vis
+	_sync_ui_visibility()
+
+
+func _sync_ui_visibility() -> void:
+	var allow_hud := (not _in_battle_hidden) and (not _hud_hidden_external)
+	if tracker_panel != null:
+		tracker_panel.visible = allow_hud and (not is_dialogue_open) and (not is_journal_open)
+	if toast_panel != null and not allow_hud:
+		toast_panel.visible = false
+	# Hide overhead 3D nameplates while conversing so close-up dialogue shots stay crisp and unobstructed
+	for entry in active_npc_entries:
+		var nl: Label3D = entry.get("name_label")
+		if nl != null:
+			nl.visible = not is_dialogue_open
+		var ind: Label3D = entry.get("indicator_label")
+		if ind != null:
+			ind.visible = (not is_dialogue_open) and (ind.text != "")
+
+
+# ------------------------------------------------------------------ Process & Proximity Arbitration
+func _process(delta: float) -> void:
+	if _toast_timer > 0.0:
+		_toast_timer = maxf(0.0, _toast_timer - delta)
+		if _toast_timer <= 0.0 and toast_panel != null:
+			toast_panel.visible = false
+
+	# Gentle idle breathing / talking animation for spawned NPCs
+	for entry in active_npc_entries:
+		entry["anim_t"] = float(entry["anim_t"]) + delta
+		var mat: ShaderMaterial = entry["mat"]
+		if mat == null:
+			continue
+		var talking: bool = is_dialogue_open and active_dialogue_npc_id == str(entry["npc_id"])
+		var row_use: int = int(entry["base_row"])
+		var col_use: int = 0
+		if talking:
+			col_use = 2 + (int(float(entry["anim_t"]) * 3.0) % 2)
+			if player != null:
+				var npc_n: Node3D = entry["node"]
+				var diff := Vector2(player.position.x - npc_n.position.x, player.position.z - npc_n.position.z)
+				row_use = WorldRouter._facing_vec_to_row(diff)
+		else:
+			col_use = int(float(entry["anim_t"]) * 1.35) % 2
+		mat.set_shader_parameter("frame_coords", Vector2(float(col_use), float(row_use)))
+		var ind: Label3D = entry["indicator_label"]
+		if ind != null and ind.visible:
+			ind.position.y = 1.68 + sin(float(entry["anim_t"]) * 3.2) * 0.035
+
+	if _in_battle_hidden or player == null or world_router == null:
+		return
+	if is_dialogue_open or is_journal_open or world_router.is_transition_busy():
+		_clear_managed_prompt()
+		return
+	# Respect PlayerController's own sit/channel/slash/seat/dummy prompts!
+	if player.has_native_prompt():
+		_managing_prompt = false
+		_last_prompt_text = ""
+		return
+
+	var target := get_nearest_interactable()
+	if not target.is_empty():
+		var prompt_text := "[E] " + str(target["prompt"])
+		if not _managing_prompt or _last_prompt_text != prompt_text:
+			_managing_prompt = true
+			_last_prompt_text = prompt_text
+			if hud != null:
+				hud.set_interact_prompt(true, prompt_text)
+	else:
+		_clear_managed_prompt()
+
+
+func _clear_managed_prompt() -> void:
+	if _managing_prompt:
+		_managing_prompt = false
+		_last_prompt_text = ""
+		if hud != null and (player == null or not player.has_native_prompt()):
+			hud.set_interact_prompt(false)
+
+
+func get_nearest_interactable() -> Dictionary:
+	if player == null or world_router == null:
+		return {}
+	var ppos := player.position
+	var on_upper := world_router.current_region_id == "T01_watertown_proto" \
+		and ppos.x >= 1.40 and ppos.z <= 1.25 and ppos.y >= PlayerController.UPPER_LAYER_Y_THRESHOLD
+
+	var best: Dictionary = {}
+	var best_d := 999.0
+
+	# 1. Active Region NPCs
+	for entry in active_npc_entries:
+		var nd: Dictionary = entry["data"]
+		var req_upper := bool(nd.get("require_upper", false))
+		if world_router.current_region_id == "T01_watertown_proto" and req_upper != on_upper:
+			continue
+		var npc_node: Node3D = entry["node"]
+		var rad := float(nd.get("interact_radius", 1.25))
+		var d := Vector2(ppos.x - npc_node.position.x, ppos.z - npc_node.position.z).length()
+		if d <= rad and d < best_d:
+			best_d = d
+			best = {
+				"type": "npc",
+				"id": str(entry["npc_id"]),
+				"prompt": "与 %s 对话（%s）" % [str(nd.get("name", "")), str(nd.get("title", ""))],
+				"data": nd,
+			}
+
+	# 2. Active Region Portals
+	var portal := world_router.get_nearby_portal(ppos)
+	if not portal.is_empty():
+		var tp: Array = portal.get("trigger_pos", [0, 0, 0])
+		var dp := Vector2(ppos.x - float(tp[0]), ppos.z - float(tp[2])).length()
+		if dp < best_d:
+			best_d = dp
+			best = {
+				"type": "portal",
+				"id": str(portal.get("portal_id", "")),
+				"prompt": str(portal.get("interact_prompt", "前往")),
+				"data": portal,
+			}
+
+	# 3. Active Region Encounters
+	var enc := world_router.get_nearby_encounter(ppos)
+	if not enc.is_empty():
+		var ep: Array = enc.get("pos", [0, 0, 0])
+		var de := Vector2(ppos.x - float(ep[0]), ppos.z - float(ep[2])).length()
+		if de < best_d:
+			best_d = de
+			best = {
+				"type": "encounter",
+				"id": str(enc.get("encounter_id", "")),
+				"prompt": str(enc.get("interact_prompt", "迎战")),
+				"data": enc,
+			}
+
+	return best
+
+
+func try_interact_nearby(immediate_travel: bool = false) -> bool:
+	if _in_battle_hidden or world_router == null or world_router.is_transition_busy():
+		return false
+	if is_dialogue_open:
+		advance_dialogue()
+		return true
+	if is_journal_open:
+		return false
+	if player != null and player.has_native_prompt():
+		return false
+
+	var target := get_nearest_interactable()
+	if target.is_empty():
+		return false
+	match str(target["type"]):
+		"npc":
+			return open_dialogue_for_npc(str(target["id"]))
+		"portal":
+			_clear_managed_prompt()
+			return world_router.interact_portal(target["data"] as Dictionary, immediate_travel)
+		"encounter":
+			_clear_managed_prompt()
+			return world_router.trigger_encounter(str(target["id"]))
+	return false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if handle_input(event):
+		get_viewport().set_input_as_handled()
+
+
+func handle_input(event: InputEvent) -> bool:
+	if _in_battle_hidden:
+		return false
+	if not (event is InputEventKey):
+		return false
+	var kev := event as InputEventKey
+	if not kev.pressed or kev.echo:
+		return false
+	# 统一使用 physical_keycode（与 player_controller.gd / project.godot 保持一致，非 QWERTY / 输入法布局行为一致）
+	var key := kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
+	var is_interact := kev.is_action("interact") or key == KEY_E
+
+	# 1. Dialogue modal consumes 1/2/3, E, Space, Enter, Esc
+	if is_dialogue_open:
+		if is_interact or key == KEY_SPACE or key == KEY_ENTER or key == KEY_KP_ENTER:
+			advance_dialogue()
+			return true
+		match key:
+			KEY_1:
+				if active_dialogue_choices.size() >= 1:
+					select_choice(0)
+				return true
+			KEY_2:
+				if active_dialogue_choices.size() >= 2:
+					select_choice(1)
+				return true
+			KEY_3:
+				if active_dialogue_choices.size() >= 3:
+					select_choice(2)
+				return true
+			KEY_ESCAPE:
+				close_dialogue()
+				return true
+		return true # Block world hotkeys while conversing
+
+	# 2. O toggles Quest Journal panel cleanly (J remains reserved for attack_skill sword slash!)
+	if key == KEY_O:
+		toggle_journal()
+		return true
+
+	# 3. Esc closes Quest Journal
+	if is_journal_open:
+		if key == KEY_ESCAPE:
+			set_journal_visible(false)
+			return true
+		return false
+
+	# 4. E key arbitration (yields to PlayerController when sitting or near seats/dummy!)
+	if is_interact:
+		if player != null and (player.state == PlayerController.State.SIT or player.has_native_prompt()):
+			return false
+		if try_interact_nearby(false):
+			return true
+
+	return false
+
+
+# ------------------------------------------------------------------ Dialogue Engine
+func resolve_dialogue_id_for_npc(npc_id: String) -> String:
+	if not npcs_by_id.has(npc_id):
+		return ""
+	var nd: Dictionary = npcs_by_id[npc_id]
+	for route in nd.get("dialogue_routes", []):
+		var rd: Dictionary = route
+		if bool(rd.get("default", false)):
+			return str(rd.get("dialogue_id", ""))
+		var wq := str(rd.get("when_quest", ""))
+		var want_status := str(rd.get("status", ""))
+		if wq != "" and get_quest_status_name(wq) == want_status:
+			return str(rd.get("dialogue_id", ""))
+	return ""
+
+
+func open_dialogue_for_npc(npc_id: String) -> bool:
+	var did := resolve_dialogue_id_for_npc(npc_id)
+	if did == "" or not dialogues_by_id.has(did):
+		return false
+	return open_dialogue(npc_id, did)
+
+
+func open_dialogue(npc_id: String, dialogue_id: String) -> bool:
+	if not dialogues_by_id.has(dialogue_id):
+		return false
+	if is_journal_open:
+		set_journal_visible(false)
+	_clear_managed_prompt()
+
+	is_dialogue_open = true
+	active_dialogue_npc_id = npc_id
+	active_dialogue_id = dialogue_id
+	var dlg: Dictionary = dialogues_by_id[dialogue_id]
+	active_dialogue_node_id = str(dlg.get("start_node", "n1"))
+
+	if player != null:
+		player.controls_locked = true
+		# Face player toward NPC cleanly
+		for entry in active_npc_entries:
+			if str(entry["npc_id"]) == npc_id:
+				var npc_n: Node3D = entry["node"]
+				var diff := Vector2(npc_n.position.x - player.position.x, npc_n.position.z - player.position.z)
+				player.facing_row = WorldRouter._facing_vec_to_row(diff)
+				player._apply_frame()
+				break
+
+	_render_current_dialogue_node()
+	_sync_ui_visibility()
+	dialogue_opened.emit(npc_id, dialogue_id)
+	return true
+
+
+func _render_current_dialogue_node() -> void:
+	if not is_dialogue_open or not dialogues_by_id.has(active_dialogue_id):
+		return
+	var dlg: Dictionary = dialogues_by_id[active_dialogue_id]
+	var nodes: Dictionary = dlg.get("nodes", {})
+	if not nodes.has(active_dialogue_node_id):
+		close_dialogue()
+		return
+
+	var node: Dictionary = nodes[active_dialogue_node_id]
+	var speaker_id := str(dlg.get("speaker_id", active_dialogue_npc_id))
+	var spk: Dictionary = npcs_by_id.get(speaker_id, {})
+
+	dlg_speaker_lbl.text = str(spk.get("name", speaker_id))
+	dlg_title_lbl.text = str(spk.get("title", ""))
+	dlg_body_lbl.text = str(node.get("text", ""))
+
+	# Update crisp Nearest pixel portrait cropped from NPC's front-facing cell (upper torso + head)
+	var sheet_tex := TextureLoader.load_tex(str(spk.get("sprite_sheet", "")))
+	if sheet_tex != null:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = sheet_tex
+		atlas.region = Rect2(8, 12, 48, 48)
+		dlg_portrait_rect.texture = atlas
+
+	# Rebuild branch choice buttons
+	for c in dlg_choices_box.get_children():
+		c.queue_free()
+	active_dialogue_choices.clear()
+
+	var choices: Array = node.get("choices", [])
+	if choices.is_empty():
+		dlg_choices_box.visible = false
+		dlg_continue_lbl.visible = true
+	else:
+		dlg_choices_box.visible = true
+		dlg_continue_lbl.visible = false
+		for i in range(choices.size()):
+			var cd: Dictionary = choices[i]
+			active_dialogue_choices.append(cd)
+			var btn := _make_choice_btn("[%d] %s" % [i + 1, str(cd.get("label", ""))])
+			var idx := i
+			btn.pressed.connect(func(): select_choice(idx))
+			dlg_choices_box.add_child(btn)
+
+	dialogue_panel.visible = true
+
+
+func select_choice(choice_idx: int) -> bool:
+	if not is_dialogue_open or choice_idx < 0 or choice_idx >= active_dialogue_choices.size():
+		return false
+	var cd: Dictionary = active_dialogue_choices[choice_idx]
+	var act := str(cd.get("action", ""))
+	if act != "":
+		_execute_dialogue_action(act)
+	var next_id := str(cd.get("next", ""))
+	if next_id == "":
+		close_dialogue()
+	else:
+		active_dialogue_node_id = next_id
+		_render_current_dialogue_node()
+	return true
+
+
+func advance_dialogue() -> void:
+	if not is_dialogue_open:
+		return
+	if not active_dialogue_choices.is_empty():
+		select_choice(0)
+		return
+	var dlg: Dictionary = dialogues_by_id.get(active_dialogue_id, {})
+	var nodes: Dictionary = dlg.get("nodes", {})
+	var node: Dictionary = nodes.get(active_dialogue_node_id, {})
+	var act := str(node.get("action", ""))
+	if act != "":
+		_execute_dialogue_action(act)
+	var next_id := str(node.get("next", ""))
+	if next_id == "":
+		close_dialogue()
+	else:
+		active_dialogue_node_id = next_id
+		_render_current_dialogue_node()
+
+
+func close_dialogue() -> void:
+	if not is_dialogue_open:
+		return
+	var closed_npc := active_dialogue_npc_id
+	is_dialogue_open = false
+	active_dialogue_npc_id = ""
+	active_dialogue_id = ""
+	active_dialogue_node_id = ""
+	active_dialogue_choices.clear()
+	if dialogue_panel != null:
+		dialogue_panel.visible = false
+	if player != null and not _in_battle_hidden and (world_router == null or not world_router.is_transition_busy()):
+		player.controls_locked = false
+	_sync_ui_visibility()
+	dialogue_closed.emit(closed_npc)
+
+
+func _execute_dialogue_action(action_str: String) -> void:
+	if action_str.begins_with("accept_quest:"):
+		var qid := action_str.substr("accept_quest:".length())
+		accept_quest(qid)
+	elif action_str.begins_with("ensure_quest:"):
+		var qid := action_str.substr("ensure_quest:".length())
+		if get_quest_status(qid) == QuestStatus.NOT_STARTED:
+			accept_quest(qid)
+	elif action_str.begins_with("complete_quest:"):
+		var qid := action_str.substr("complete_quest:".length())
+		complete_quest(qid)
+	elif action_str == "guide_dummy":
+		show_toast("院中木桩已标明：靠近按 E 或按 B 即可演武热身。")
+		guide_dummy_requested.emit()
+	elif action_str == "mark_world_sects":
+		world_sects_marked = true
+		if quests_by_id.has("q_sect_waypoints") and get_quest_status("q_sect_waypoints") != QuestStatus.COMPLETED:
+			accept_quest("q_sect_waypoints", false)
+			complete_quest("q_sect_waypoints", false)
+		show_toast("已在江湖堪舆标出：洛阳城（中原）与 武当山（荆襄）")
+		_refresh_tracker_ui()
+		_refresh_journal_ui()
+		_refresh_npc_indicators()
+
+
+# ------------------------------------------------------------------ Quest State Machine
+func get_quest_status(quest_id: String) -> int:
+	if not quest_states.has(quest_id):
+		return QuestStatus.NOT_STARTED
+	return int((quest_states[quest_id] as Dictionary)["status"])
+
+
+func get_quest_status_name(quest_id: String) -> String:
+	return QuestStatus.keys()[get_quest_status(quest_id)]
+
+
+func get_quest_step_index(quest_id: String) -> int:
+	if not quest_states.has(quest_id):
+		return 0
+	return int((quest_states[quest_id] as Dictionary)["step_index"])
+
+
+func accept_quest(quest_id: String, announce: bool = true) -> bool:
+	if not quests_by_id.has(quest_id):
+		return false
+	var st: Dictionary = quest_states[quest_id]
+	if int(st["status"]) != QuestStatus.NOT_STARTED:
+		return false
+	st["status"] = QuestStatus.ACTIVE
+	st["step_index"] = 0
+	st["completed_steps"] = [] as Array[String]
+	selected_quest_id = quest_id
+
+	# Immediately check if player is already inside target region or already cleared the encounter!
+	var qd: Dictionary = quests_by_id[quest_id]
+	var steps: Array = qd.get("steps", [])
+	if world_router != null and steps.size() > 0:
+		var s0: Dictionary = steps[0]
+		if str(s0.get("trigger_type", "")) == "enter_region" and world_router.current_region_id == str(s0.get("trigger_target", "")):
+			_advance_quest_step(quest_id, str(s0.get("step_id", "")))
+	if world_router != null:
+		for eid in world_router.cleared_encounters.keys():
+			if bool(world_router.cleared_encounters[eid]):
+				on_encounter_victory(str(eid))
+
+	if announce:
+		show_toast("接取任务：%s" % str(qd.get("title", quest_id)))
+	_refresh_tracker_ui()
+	_refresh_journal_ui()
+	_refresh_npc_indicators()
+	quest_accepted.emit(quest_id)
+	return true
+
+
+func on_region_changed(region_id: String, _spawn_id: String) -> void:
+	if is_dialogue_open:
+		close_dialogue()
+	_clear_managed_prompt()
+	_respawn_npcs_for_region(region_id)
+
+	# Auto-advance any active quest step waiting on enter_region
+	for qid in quest_order:
+		var st: Dictionary = quest_states[qid]
+		if int(st["status"]) != QuestStatus.ACTIVE:
+			continue
+		var qd: Dictionary = quests_by_id[qid]
+		var steps: Array = qd.get("steps", [])
+		var idx := int(st["step_index"])
+		if idx < steps.size():
+			var step: Dictionary = steps[idx]
+			if str(step.get("trigger_type", "")) == "enter_region" and str(step.get("trigger_target", "")) == region_id:
+				_advance_quest_step(qid, str(step.get("step_id", "")))
+				show_toast("任务进度更新：已抵达黑风官道，清剿劫镖路障！")
+	_refresh_tracker_ui()
+	_refresh_journal_ui()
+	_refresh_npc_indicators()
+
+
+func on_encounter_victory(encounter_id: String) -> void:
+	if world_router != null:
+		world_router.mark_encounter_cleared(encounter_id)
+
+	# If player defeated bandits before talking to Zhou or Zhao, auto-accept bounty so loop never deadlocks!
+	if encounter_id == "enc_bandit_heifeng_squad" and get_quest_status("q_bounty_heifeng_road") == QuestStatus.NOT_STARTED:
+		accept_quest("q_bounty_heifeng_road", false)
+
+	for qid in quest_order:
+		var st: Dictionary = quest_states[qid]
+		if int(st["status"]) != QuestStatus.ACTIVE:
+			continue
+		var qd: Dictionary = quests_by_id[qid]
+		var steps: Array = qd.get("steps", [])
+		for i in range(steps.size()):
+			var step: Dictionary = steps[i]
+			if str(step.get("trigger_type", "")) == "encounter_victory" and str(step.get("trigger_target", "")) == encounter_id:
+				# Mark any earlier travel step done too
+				for prev_i in range(i + 1):
+					var psid := str((steps[prev_i] as Dictionary).get("step_id", ""))
+					if not (st["completed_steps"] as Array).has(psid):
+						(st["completed_steps"] as Array).append(psid)
+				st["step_index"] = mini(i + 1, steps.size() - 1)
+				if i + 1 >= steps.size() - 1:
+					st["status"] = QuestStatus.READY_TURNIN
+				show_toast("劫镖恶徒已退散！请向赵镖头复命交付悬赏。")
+				quest_updated.emit(qid, int(st["step_index"]))
+				break
+
+	_refresh_tracker_ui()
+	_refresh_journal_ui()
+	_refresh_npc_indicators()
+
+
+func _advance_quest_step(quest_id: String, step_id: String) -> void:
+	if not quest_states.has(quest_id):
+		return
+	var st: Dictionary = quest_states[quest_id]
+	var qd: Dictionary = quests_by_id[quest_id]
+	var steps: Array = qd.get("steps", [])
+	if not (st["completed_steps"] as Array).has(step_id):
+		(st["completed_steps"] as Array).append(step_id)
+	var next_idx := mini(int(st["step_index"]) + 1, max(0, steps.size() - 1))
+	st["step_index"] = next_idx
+	if next_idx == steps.size() - 1 and str((steps[next_idx] as Dictionary).get("trigger_type", "")) == "complete_action":
+		# Keep ACTIVE until encounter_victory or if previous step was encounter_victory
+		pass
+	quest_updated.emit(quest_id, next_idx)
+
+
+func complete_quest(quest_id: String, announce: bool = true) -> bool:
+	if not quests_by_id.has(quest_id) or not quest_states.has(quest_id):
+		return false
+	var st: Dictionary = quest_states[quest_id]
+	if int(st["status"]) == QuestStatus.COMPLETED:
+		return false
+	var qd: Dictionary = quests_by_id[quest_id]
+	var steps: Array = qd.get("steps", [])
+	for s in steps:
+		var sid := str((s as Dictionary).get("step_id", ""))
+		if not (st["completed_steps"] as Array).has(sid):
+			(st["completed_steps"] as Array).append(sid)
+	st["step_index"] = max(0, steps.size() - 1)
+	st["status"] = QuestStatus.COMPLETED
+
+	var rew: Dictionary = qd.get("rewards", {})
+	martial_points += int(rew.get("martial_points", 0))
+	silver += int(rew.get("silver", 0))
+	morality += int(rew.get("morality_delta", 0))
+	var item_name := str(rew.get("item", ""))
+	if item_name != "" and not inventory_items.has(item_name):
+		inventory_items.append(item_name)
+
+	if announce:
+		show_toast("完成 %s！武学点+%d · 银两+%d · 善恶+%d" % [
+			str(qd.get("title", quest_id)),
+			int(rew.get("martial_points", 0)),
+			int(rew.get("silver", 0)),
+			int(rew.get("morality_delta", 0)),
+		])
+
+	_refresh_tracker_ui()
+	_refresh_journal_ui()
+	_refresh_npc_indicators()
+	quest_completed.emit(quest_id, rew)
+	return true
+
+
+func _on_portal_blocked(_portal_id: String, msg: String) -> void:
+	show_toast(msg)
+
+
+func show_toast(msg: String, duration: float = 2.8) -> void:
+	if toast_panel == null or toast_lbl == null:
+		return
+	toast_lbl.text = msg
+	toast_panel.visible = (not _in_battle_hidden) and (not _hud_hidden_external)
+	_toast_timer = duration
+
+
+# ------------------------------------------------------------------ Journal Panel Controls
+func toggle_journal() -> void:
+	set_journal_visible(not is_journal_open)
+
+
+func set_journal_visible(vis: bool) -> void:
+	if vis and is_dialogue_open:
+		close_dialogue()
+	is_journal_open = vis
+	if journal_overlay != null:
+		journal_overlay.visible = vis
+	if player != null and not _in_battle_hidden and (world_router == null or not world_router.is_transition_busy()):
+		player.controls_locked = vis
+	if vis:
+		_clear_managed_prompt()
+		_refresh_journal_ui()
+	_sync_ui_visibility()
+
+
+func set_journal_tab(tab_idx: int) -> void:
+	journal_tab_index = clampi(tab_idx, 0, 1)
+	_refresh_journal_ui()
+
+
+# ------------------------------------------------------------------ Xuan-Paper Ink-Gold UI Construction
+func _build_ui() -> void:
+	ui_layer = CanvasLayer.new()
+	ui_layer.name = "DialogueQuestUI"
+	ui_layer.layer = 20
+	add_child(ui_layer)
+
+	ui_root = Control.new()
+	ui_root.name = "UIRoot"
+	ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Explicit Simplified Chinese SystemFont (avoid macOS PingFang.ttc TC/HK index-0 missing simplified glyphs like '远'; includes Linux Noto fallback)
+	var cjk_font := SystemFont.new()
+	cjk_font.font_names = PackedStringArray(CuihuHUD.CJK_FONT_NAMES)
+	var ui_theme := Theme.new()
+	ui_theme.default_font = cjk_font
+	ui_root.theme = ui_theme
+	ui_layer.add_child(ui_root)
+
+	_build_tracker_card()
+	_build_toast_banner()
+	_build_dialogue_panel()
+	_build_journal_panel()
+
+
+func _build_tracker_card() -> void:
+	# Positioned cleanly below HUD's 2-row top-right controls (offset_bottom=80 -> starts at 90)
+	tracker_panel = PanelContainer.new()
+	tracker_panel.name = "QuestTrackerCard"
+	tracker_panel.anchor_left = 1.0
+	tracker_panel.anchor_right = 1.0
+	tracker_panel.offset_left = -292
+	tracker_panel.offset_right = -18
+	tracker_panel.offset_top = 90
+	tracker_panel.offset_bottom = 174
+	tracker_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var st := _make_style(Color(0.07, 0.11, 0.11, 0.78), Color(0.78, 0.64, 0.36, 0.80), 1, 5)
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	tracker_panel.add_theme_stylebox_override("panel", st)
+	tracker_panel.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			toggle_journal()
+	)
+	ui_root.add_child(tracker_panel)
+
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 9)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tracker_panel.add_child(hb)
+
+	# Vermilion seal accent bar
+	var seal := ColorRect.new()
+	seal.custom_minimum_size = Vector2(3, 46)
+	seal.color = Color(0.74, 0.25, 0.20, 0.92)
+	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(seal)
+
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 3)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(vb)
+
+	var top_row := HBoxContainer.new()
+	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(top_row)
+
+	var hdr := Label.new()
+	hdr.text = "江湖行卷"
+	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_theme_font_size_override("font_size", 11)
+	hdr.add_theme_color_override("font_color", Color(0.76, 0.82, 0.78, 0.90))
+	top_row.add_child(hdr)
+
+	var key_tag := Label.new()
+	key_tag.text = "[O 任务]"
+	key_tag.add_theme_font_size_override("font_size", 11)
+	key_tag.add_theme_color_override("font_color", Color(0.96, 0.84, 0.48))
+	top_row.add_child(key_tag)
+
+	tracker_title_lbl = Label.new()
+	tracker_title_lbl.text = "寻访驿站侠客"
+	tracker_title_lbl.add_theme_font_size_override("font_size", 13)
+	tracker_title_lbl.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56))
+	vb.add_child(tracker_title_lbl)
+
+	tracker_step_lbl = Label.new()
+	tracker_step_lbl.text = "◆ 室内寻周铁拳，或阶前问清风使"
+	tracker_step_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tracker_step_lbl.add_theme_font_size_override("font_size", 11)
+	tracker_step_lbl.add_theme_color_override("font_color", Color(0.92, 0.91, 0.84))
+	vb.add_child(tracker_step_lbl)
+
+
+func _build_toast_banner() -> void:
+	toast_panel = PanelContainer.new()
+	toast_panel.name = "ToastBanner"
+	toast_panel.anchor_left = 0.5
+	toast_panel.anchor_right = 0.5
+	toast_panel.offset_left = -260
+	toast_panel.offset_right = 260
+	toast_panel.offset_top = 88
+	toast_panel.offset_bottom = 124
+	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_panel.visible = false
+	var st := _make_style(Color(0.11, 0.14, 0.14, 0.88), Color(0.86, 0.70, 0.36, 0.92), 1, 6)
+	st.content_margin_left = 16
+	st.content_margin_right = 16
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	toast_panel.add_theme_stylebox_override("panel", st)
+	ui_root.add_child(toast_panel)
+
+	toast_lbl = Label.new()
+	toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast_lbl.add_theme_font_size_override("font_size", 13)
+	toast_lbl.add_theme_color_override("font_color", Color(0.98, 0.90, 0.62))
+	toast_panel.add_child(toast_lbl)
+
+
+func _build_dialogue_panel() -> void:
+	# Xuan-paper ink-gold scroll box cleanly above bottom hint bar (offset_bottom = -52)
+	dialogue_panel = PanelContainer.new()
+	dialogue_panel.name = "DialoguePanel"
+	dialogue_panel.anchor_left = 0.5
+	dialogue_panel.anchor_right = 0.5
+	dialogue_panel.anchor_top = 1.0
+	dialogue_panel.anchor_bottom = 1.0
+	dialogue_panel.offset_left = -410
+	dialogue_panel.offset_right = 410
+	dialogue_panel.offset_top = -256
+	dialogue_panel.offset_bottom = -50
+	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	dialogue_panel.visible = false
+
+	# Outer ink-gold frame
+	var outer_st := _make_style(Color(0.11, 0.14, 0.14, 0.95), Color(0.80, 0.66, 0.36, 0.95), 2, 6)
+	outer_st.content_margin_left = 8
+	outer_st.content_margin_right = 8
+	outer_st.content_margin_top = 8
+	outer_st.content_margin_bottom = 8
+	dialogue_panel.add_theme_stylebox_override("panel", outer_st)
+	dialogue_panel.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			if active_dialogue_choices.is_empty():
+				advance_dialogue()
+	)
+	ui_root.add_child(dialogue_panel)
+
+	# Inner xuan-paper card
+	var paper := PanelContainer.new()
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var paper_st := _make_style(Color(0.94, 0.90, 0.81, 0.97), Color(0.64, 0.52, 0.30, 0.85), 1, 4)
+	paper_st.content_margin_left = 14
+	paper_st.content_margin_right = 14
+	paper_st.content_margin_top = 10
+	paper_st.content_margin_bottom = 10
+	paper.add_theme_stylebox_override("panel", paper_st)
+	dialogue_panel.add_child(paper)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paper.add_child(row)
+
+	# Left column: crisp pixel portrait + speaker seal
+	var left_col := VBoxContainer.new()
+	left_col.custom_minimum_size = Vector2(108, 0)
+	left_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	left_col.add_theme_constant_override("separation", 6)
+	left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(left_col)
+
+	var portrait_frame := PanelContainer.new()
+	portrait_frame.custom_minimum_size = Vector2(88, 88)
+	portrait_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var p_st := _make_style(Color(0.14, 0.18, 0.18, 0.94), Color(0.76, 0.62, 0.34, 0.90), 2, 4)
+	p_st.content_margin_left = 4
+	p_st.content_margin_right = 4
+	p_st.content_margin_top = 4
+	p_st.content_margin_bottom = 4
+	portrait_frame.add_theme_stylebox_override("panel", p_st)
+	left_col.add_child(portrait_frame)
+
+	dlg_portrait_rect = TextureRect.new()
+	dlg_portrait_rect.custom_minimum_size = Vector2(76, 76)
+	dlg_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dlg_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	dlg_portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	dlg_portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_frame.add_child(dlg_portrait_rect)
+
+	var name_plaque := PanelContainer.new()
+	name_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var n_st := _make_style(Color(0.14, 0.18, 0.18, 0.95), Color(0.78, 0.62, 0.32, 0.85), 1, 3)
+	n_st.content_margin_left = 6
+	n_st.content_margin_right = 6
+	n_st.content_margin_top = 3
+	n_st.content_margin_bottom = 3
+	name_plaque.add_theme_stylebox_override("panel", n_st)
+	left_col.add_child(name_plaque)
+
+	var nv := VBoxContainer.new()
+	nv.add_theme_constant_override("separation", 1)
+	nv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_plaque.add_child(nv)
+
+	dlg_speaker_lbl = Label.new()
+	dlg_speaker_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dlg_speaker_lbl.add_theme_font_size_override("font_size", 14)
+	dlg_speaker_lbl.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56))
+	nv.add_child(dlg_speaker_lbl)
+
+	dlg_title_lbl = Label.new()
+	dlg_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dlg_title_lbl.add_theme_font_size_override("font_size", 10)
+	dlg_title_lbl.add_theme_color_override("font_color", Color(0.76, 0.83, 0.80))
+	nv.add_child(dlg_title_lbl)
+
+	# Right column: body text + choices
+	var right_col := VBoxContainer.new()
+	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_col.add_theme_constant_override("separation", 8)
+	right_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(right_col)
+
+	dlg_body_lbl = Label.new()
+	dlg_body_lbl.custom_minimum_size = Vector2(0, 56)
+	dlg_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dlg_body_lbl.add_theme_font_size_override("font_size", 17)
+	dlg_body_lbl.add_theme_color_override("font_color", Color(0.14, 0.11, 0.09))
+	right_col.add_child(dlg_body_lbl)
+
+	dlg_choices_box = VBoxContainer.new()
+	dlg_choices_box.add_theme_constant_override("separation", 5)
+	right_col.add_child(dlg_choices_box)
+
+	dlg_continue_lbl = Label.new()
+	dlg_continue_lbl.text = "点击或按 [E / Space] 继续 ▸"
+	dlg_continue_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	dlg_continue_lbl.add_theme_font_size_override("font_size", 12)
+	dlg_continue_lbl.add_theme_color_override("font_color", Color(0.54, 0.34, 0.16))
+	dlg_continue_lbl.visible = false
+	right_col.add_child(dlg_continue_lbl)
+
+
+func _build_journal_panel() -> void:
+	journal_overlay = ColorRect.new()
+	journal_overlay.name = "QuestJournalOverlay"
+	journal_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	journal_overlay.color = Color(0.03, 0.05, 0.05, 0.56)
+	journal_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	journal_overlay.visible = false
+	ui_root.add_child(journal_overlay)
+
+	journal_panel = PanelContainer.new()
+	journal_panel.name = "QuestJournalPanel"
+	journal_panel.anchor_left = 0.5
+	journal_panel.anchor_right = 0.5
+	journal_panel.anchor_top = 0.5
+	journal_panel.anchor_bottom = 0.5
+	journal_panel.offset_left = -360
+	journal_panel.offset_right = 360
+	journal_panel.offset_top = -222
+	journal_panel.offset_bottom = 222
+	journal_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var frame_st := _make_style(Color(0.10, 0.14, 0.14, 0.96), Color(0.82, 0.68, 0.38, 0.95), 2, 6)
+	frame_st.content_margin_left = 10
+	frame_st.content_margin_right = 10
+	frame_st.content_margin_top = 10
+	frame_st.content_margin_bottom = 10
+	journal_panel.add_theme_stylebox_override("panel", frame_st)
+	journal_overlay.add_child(journal_panel)
+
+	var root_v := VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 8)
+	journal_panel.add_child(root_v)
+
+	# Header bar with Tabs + Close button
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	root_v.add_child(header)
+
+	var title_lbl := Label.new()
+	title_lbl.text = "江湖行卷 · 任务与堪舆"
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.add_theme_font_size_override("font_size", 17)
+	title_lbl.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56))
+	header.add_child(title_lbl)
+
+	journal_tab_quests_btn = _make_tab_btn("悬赏任务")
+	journal_tab_quests_btn.pressed.connect(func(): set_journal_tab(0))
+	header.add_child(journal_tab_quests_btn)
+
+	journal_tab_sects_btn = _make_tab_btn("门派堪舆")
+	journal_tab_sects_btn.pressed.connect(func(): set_journal_tab(1))
+	header.add_child(journal_tab_sects_btn)
+
+	var close_btn := _make_tab_btn("关闭 [O]")
+	close_btn.pressed.connect(func(): set_journal_visible(false))
+	header.add_child(close_btn)
+
+	# Inner xuan-paper body
+	var body_paper := PanelContainer.new()
+	body_paper.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var bp_st := _make_style(Color(0.94, 0.90, 0.82, 0.98), Color(0.62, 0.50, 0.30, 0.85), 1, 4)
+	bp_st.content_margin_left = 14
+	bp_st.content_margin_right = 14
+	bp_st.content_margin_top = 12
+	bp_st.content_margin_bottom = 12
+	body_paper.add_theme_stylebox_override("panel", bp_st)
+	root_v.add_child(body_paper)
+
+	# Tab 0: Split quest list & detail
+	var q_split := HBoxContainer.new()
+	q_split.name = "QuestsTabBody"
+	q_split.add_theme_constant_override("separation", 14)
+	body_paper.add_child(q_split)
+
+	journal_quest_list_box = VBoxContainer.new()
+	journal_quest_list_box.custom_minimum_size = Vector2(226, 0)
+	journal_quest_list_box.add_theme_constant_override("separation", 6)
+	q_split.add_child(journal_quest_list_box)
+
+	var vsep := ColorRect.new()
+	vsep.custom_minimum_size = Vector2(1, 0)
+	vsep.color = Color(0.68, 0.58, 0.42, 0.65)
+	q_split.add_child(vsep)
+
+	journal_detail_box = VBoxContainer.new()
+	journal_detail_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	journal_detail_box.add_theme_constant_override("separation", 7)
+	q_split.add_child(journal_detail_box)
+
+	# Tab 1: Regions & Sects overview
+	journal_sects_box = VBoxContainer.new()
+	journal_sects_box.name = "SectsTabBody"
+	journal_sects_box.add_theme_constant_override("separation", 8)
+	journal_sects_box.visible = false
+	body_paper.add_child(journal_sects_box)
+
+	# Footer player progression strip
+	journal_stats_lbl = Label.new()
+	journal_stats_lbl.add_theme_font_size_override("font_size", 12)
+	journal_stats_lbl.add_theme_color_override("font_color", Color(0.86, 0.89, 0.82))
+	root_v.add_child(journal_stats_lbl)
+
+
+func _refresh_tracker_ui() -> void:
+	if tracker_title_lbl == null or tracker_step_lbl == null:
+		return
+	var tracked_id := ""
+	# Prefer active or ready-to-turn-in bounty quest
+	for qid in quest_order:
+		var st := get_quest_status(qid)
+		if st == QuestStatus.READY_TURNIN or st == QuestStatus.ACTIVE:
+			tracked_id = qid
+			break
+
+	if tracked_id != "":
+		var qd: Dictionary = quests_by_id[tracked_id]
+		var st_dict: Dictionary = quest_states[tracked_id]
+		var steps: Array = qd.get("steps", [])
+		var sidx := clampi(int(st_dict["step_index"]), 0, max(0, steps.size() - 1))
+		tracker_title_lbl.text = str(qd.get("title", tracked_id))
+		if int(st_dict["status"]) == QuestStatus.READY_TURNIN:
+			tracker_step_lbl.text = "◆ 可交付：" + str((steps[sidx] as Dictionary).get("text", ""))
+		else:
+			tracker_step_lbl.text = "◆ " + str((steps[sidx] as Dictionary).get("text", ""))
+	elif get_quest_status("q_bounty_heifeng_road") == QuestStatus.COMPLETED:
+		tracker_title_lbl.text = "[悬赏] 黑风官道已肃清 ✓"
+		tracker_step_lbl.text = "◆ 银两 %d · 武学点 %d · 善恶 +%d" % [silver, martial_points, morality]
+	else:
+		tracker_title_lbl.text = "初入江湖 · 驿站寻访"
+		tracker_step_lbl.text = "◆ 室内寻周铁拳接悬赏，阶前问清风使"
+
+
+func _refresh_journal_ui() -> void:
+	if journal_quest_list_box == null or journal_detail_box == null or journal_sects_box == null:
+		return
+
+	var q_body := journal_quest_list_box.get_parent() as Control
+	q_body.visible = (journal_tab_index == 0)
+	journal_sects_box.visible = (journal_tab_index == 1)
+
+	journal_tab_quests_btn.add_theme_color_override("font_color", Color(0.98, 0.88, 0.50) if journal_tab_index == 0 else Color(0.80, 0.85, 0.82))
+	journal_tab_sects_btn.add_theme_color_override("font_color", Color(0.98, 0.88, 0.50) if journal_tab_index == 1 else Color(0.80, 0.85, 0.82))
+
+	# 1. Populate Quest List & Details
+	for c in journal_quest_list_box.get_children():
+		c.queue_free()
+	for c in journal_detail_box.get_children():
+		c.queue_free()
+
+	for qid in quest_order:
+		var qd: Dictionary = quests_by_id[qid]
+		var st := get_quest_status(qid)
+		var tag := "可接取"
+		match st:
+			QuestStatus.ACTIVE: tag = "进行中"
+			QuestStatus.READY_TURNIN: tag = "可交付"
+			QuestStatus.COMPLETED: tag = "已完成"
+		var btn := _make_choice_btn("%s\n状态：%s" % [str(qd.get("title", qid)), tag])
+		if qid == selected_quest_id:
+			var sel_st := _make_style(Color(0.20, 0.25, 0.24, 0.96), Color(0.84, 0.68, 0.34, 0.96), 2, 4)
+			sel_st.content_margin_left = 10
+			sel_st.content_margin_right = 10
+			sel_st.content_margin_top = 5
+			sel_st.content_margin_bottom = 5
+			btn.add_theme_stylebox_override("normal", sel_st)
+			btn.add_theme_color_override("font_color", Color(0.98, 0.90, 0.58))
+		var target_qid := qid
+		btn.pressed.connect(func():
+			selected_quest_id = target_qid
+			_refresh_journal_ui()
+		)
+		journal_quest_list_box.add_child(btn)
+
+	if quests_by_id.has(selected_quest_id):
+		var qd: Dictionary = quests_by_id[selected_quest_id]
+		var st_dict: Dictionary = quest_states[selected_quest_id]
+		var st: int = int(st_dict["status"])
+		var done_steps: Array = st_dict["completed_steps"]
+
+		var q_title := Label.new()
+		q_title.text = str(qd.get("title", selected_quest_id))
+		q_title.add_theme_font_size_override("font_size", 17)
+		q_title.add_theme_color_override("font_color", Color(0.16, 0.12, 0.09))
+		journal_detail_box.add_child(q_title)
+
+		var q_sum := Label.new()
+		q_sum.text = str(qd.get("summary", ""))
+		q_sum.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		q_sum.add_theme_font_size_override("font_size", 13)
+		q_sum.add_theme_color_override("font_color", Color(0.28, 0.23, 0.18))
+		journal_detail_box.add_child(q_sum)
+
+		var step_hdr := Label.new()
+		step_hdr.text = "任务脉络："
+		step_hdr.add_theme_font_size_override("font_size", 13)
+		step_hdr.add_theme_color_override("font_color", Color(0.48, 0.22, 0.16))
+		journal_detail_box.add_child(step_hdr)
+
+		var steps: Array = qd.get("steps", [])
+		for i in range(steps.size()):
+			var s: Dictionary = steps[i]
+			var sid := str(s.get("step_id", ""))
+			var is_done := done_steps.has(sid)
+			var is_cur := (st == QuestStatus.ACTIVE or st == QuestStatus.READY_TURNIN) and (i == int(st_dict["step_index"]))
+			var mark := "✓ " if is_done else ("◆ " if is_cur else "○ ")
+			var stext := str(s.get("done_text", s.get("text", ""))) if is_done else str(s.get("text", ""))
+			var sl := Label.new()
+			sl.text = mark + stext
+			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sl.add_theme_font_size_override("font_size", 13)
+			sl.add_theme_color_override("font_color", Color(0.22, 0.44, 0.30) if is_done else (Color(0.52, 0.24, 0.14) if is_cur else Color(0.42, 0.38, 0.34)))
+			journal_detail_box.add_child(sl)
+
+		var rew: Dictionary = qd.get("rewards", {})
+		var rew_lbl := Label.new()
+		rew_lbl.text = "悬赏酬谢：武学点 +%d ｜ 银两 +%d ｜ 善恶 +%d ｜ 信物：%s" % [
+			int(rew.get("martial_points", 0)),
+			int(rew.get("silver", 0)),
+			int(rew.get("morality_delta", 0)),
+			str(rew.get("item", "无")),
+		]
+		rew_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rew_lbl.add_theme_font_size_override("font_size", 12)
+		rew_lbl.add_theme_color_override("font_color", Color(0.45, 0.31, 0.12))
+		journal_detail_box.add_child(rew_lbl)
+
+	# 2. Populate World Regions & Sects Summary Tab
+	for c in journal_sects_box.get_children():
+		c.queue_free()
+
+	var cur_region_name := ""
+	if world_router != null:
+		var cr := world_router.get_region_data(world_router.current_region_id)
+		cur_region_name = str(cr.get("display_name", world_router.current_region_id))
+	var loc_lbl := Label.new()
+	loc_lbl.text = "当前所在：%s ｜ 门派坐标标记：%s" % [cur_region_name, "已开启（洛阳城 / 武当山）" if world_sects_marked else "未标记（可询问清风使）"]
+	loc_lbl.add_theme_font_size_override("font_size", 13)
+	loc_lbl.add_theme_color_override("font_color", Color(0.46, 0.22, 0.16))
+	journal_sects_box.add_child(loc_lbl)
+
+	if world_router != null:
+		for s in world_router.sect_summaries:
+			var card := PanelContainer.new()
+			var cst := _make_style(Color(0.89, 0.84, 0.74, 0.96), Color(0.66, 0.56, 0.38, 0.80), 1, 4)
+			cst.content_margin_left = 10
+			cst.content_margin_right = 10
+			cst.content_margin_top = 6
+			cst.content_margin_bottom = 6
+			card.add_theme_stylebox_override("panel", cst)
+			var line := Label.new()
+			var m_entry := int(s.get("entry_min_morality", -100))
+			var m_join := int(s.get("join_min_morality", -100))
+			var gate_str := "不限善恶" if m_join <= -60 else ("入山≥%d / 拜师≥%d" % [m_entry, m_join])
+			line.text = "【%s】%s · 内力：%s · 门槛：%s\n%s" % [
+				str(s.get("name", "")),
+				str(s.get("province", "")),
+				str(s.get("qi_vein", "")),
+				gate_str,
+				str(s.get("brief", "")),
+			]
+			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			line.add_theme_font_size_override("font_size", 12)
+			line.add_theme_color_override("font_color", Color(0.18, 0.15, 0.12))
+			card.add_child(line)
+			journal_sects_box.add_child(card)
+
+	var items_str := "、".join(inventory_items) if not inventory_items.is_empty() else "无"
+	journal_stats_lbl.text = "行囊名录：武学点 %d ｜ 银两 %d ｜ 善恶值 %+d ｜ 信物：%s" % [martial_points, silver, morality, items_str]
+
+
+func _make_style(bg: Color, border: Color, bw: int = 1, radius: int = 4) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(radius)
+	return sb
+
+
+func _make_choice_btn(label_text: String) -> Button:
+	var b := Button.new()
+	b.text = label_text
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_color_override("font_color", Color(0.95, 0.91, 0.80))
+	var sn := _make_style(Color(0.16, 0.20, 0.20, 0.92), Color(0.68, 0.56, 0.32, 0.80), 1, 4)
+	sn.content_margin_left = 10
+	sn.content_margin_right = 10
+	sn.content_margin_top = 5
+	sn.content_margin_bottom = 5
+	var sh := _make_style(Color(0.24, 0.30, 0.28, 0.96), Color(0.94, 0.78, 0.42, 0.96), 1, 4)
+	sh.content_margin_left = 10
+	sh.content_margin_right = 10
+	sh.content_margin_top = 5
+	sh.content_margin_bottom = 5
+	b.add_theme_stylebox_override("normal", sn)
+	b.add_theme_stylebox_override("hover", sh)
+	b.add_theme_stylebox_override("pressed", sh)
+	return b
+
+
+func _make_tab_btn(label_text: String) -> Button:
+	var b := Button.new()
+	b.text = label_text
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.add_theme_font_size_override("font_size", 12)
+	b.add_theme_color_override("font_color", Color(0.90, 0.92, 0.88))
+	var sn := _make_style(Color(0.14, 0.19, 0.19, 0.90), Color(0.68, 0.56, 0.34, 0.78), 1, 4)
+	sn.content_margin_left = 10
+	sn.content_margin_right = 10
+	sn.content_margin_top = 4
+	sn.content_margin_bottom = 4
+	var sh := _make_style(Color(0.22, 0.28, 0.26, 0.95), Color(0.94, 0.78, 0.42, 0.95), 1, 4)
+	sh.content_margin_left = 10
+	sh.content_margin_right = 10
+	sh.content_margin_top = 4
+	sh.content_margin_bottom = 4
+	b.add_theme_stylebox_override("normal", sn)
+	b.add_theme_stylebox_override("hover", sh)
+	b.add_theme_stylebox_override("pressed", sh)
+	return b

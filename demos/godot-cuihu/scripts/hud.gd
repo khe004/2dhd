@@ -10,6 +10,18 @@ signal qi_toggled()
 signal qi_style_cycled()
 signal battle_toggled()
 
+const CJK_FONT_NAMES := [
+	"Hiragino Sans GB",
+	"Noto Sans CJK SC",
+	"Noto Sans SC",
+	"Heiti SC",
+	"STHeiti",
+	"WenQuanYi Micro Hei",
+	"Droid Sans Fallback",
+	"Microsoft YaHei",
+	"Arial Unicode MS",
+]
+
 var root_panel: Control
 var btn_presets: Array[Button] = []
 var btn_qi: Button
@@ -20,6 +32,8 @@ var btn_weather: Button
 var btn_light: Button
 var btn_dof: Button
 var status_label: Label
+var title_main_label: Label
+var title_sub_label: Label
 var prompt_panel: PanelContainer
 var prompt_label: Label
 var is_hud_hidden: bool = false
@@ -34,6 +48,11 @@ func _build_ui() -> void:
 	root_panel.name = "HUDRoot"
 	root_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cjk_font := SystemFont.new()
+	cjk_font.font_names = PackedStringArray(CJK_FONT_NAMES)
+	var hud_theme := Theme.new()
+	hud_theme.default_font = cjk_font
+	root_panel.theme = hud_theme
 	add_child(root_panel)
 
 	# Top-left Title Card (semi-transparent ink-wash panel with gold border)
@@ -47,17 +66,17 @@ func _build_ui() -> void:
 	tv.add_theme_constant_override("separation", 2)
 	title_box.add_child(tv)
 
-	var t_main := Label.new()
-	t_main.text = "翠湖小筑 · HD-2D"
-	t_main.add_theme_font_size_override("font_size", 18)
-	t_main.add_theme_color_override("font_color", Color(0.95, 0.85, 0.56))
-	tv.add_child(t_main)
+	title_main_label = Label.new()
+	title_main_label.text = "翠湖小筑 · HD-2D"
+	title_main_label.add_theme_font_size_override("font_size", 18)
+	title_main_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.56))
+	tv.add_child(title_main_label)
 
-	var t_sub := Label.new()
-	t_sub.text = "Godot 4.7 Forward+ · 像素体素微缩实景"
-	t_sub.add_theme_font_size_override("font_size", 11)
-	t_sub.add_theme_color_override("font_color", Color(0.78, 0.85, 0.82, 0.88))
-	tv.add_child(t_sub)
+	title_sub_label = Label.new()
+	title_sub_label.text = "Godot 4.7 Forward+ · 像素体素微缩实景"
+	title_sub_label.add_theme_font_size_override("font_size", 11)
+	title_sub_label.add_theme_color_override("font_color", Color(0.78, 0.85, 0.82, 0.88))
+	tv.add_child(title_sub_label)
 
 	# Top-right Compact Two-Row Camera, Qi Aura & Atmosphere Controls (never overlaps title card, plaque or teahouse roof)
 	var ctrl_stack := VBoxContainer.new()
@@ -170,12 +189,19 @@ func _build_ui() -> void:
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.text = "WASD 漫步 | Shift 疾跑 | B 演武 | K 运功 | V 功法 | J/左键 剑招 | Q 拔/收剑 | E 饮茶/木桩 | 右键 视角 | 1-5 机位 | C 四季 | T 天气 | L 昼昏 | F 景深 | M 静音 | H 界面"
+	status_label.text = "WASD 漫步 | Shift 疾跑 | B 演武 | O 任务 | K 运功 | V 功法 | J/左键 剑招 | Q 拔/收剑 | E 对话/交互 | 右键 视角 | 1-5 机位 | C 四季 | T 天气 | L 昼昏 | F 景深 | M 静音 | H 界面"
 	status_label.add_theme_font_size_override("font_size", 11)
 	status_label.add_theme_color_override("font_color", Color(0.89, 0.91, 0.86))
 	hint_panel.add_child(status_label)
 
 	set_active_preset(0)
+
+
+func set_region_header(main_title: String, subtitle: String) -> void:
+	if title_main_label != null:
+		title_main_label.text = main_title
+	if title_sub_label != null:
+		title_sub_label.text = subtitle
 
 
 func set_interact_prompt(show_prompt: bool, text: String = "") -> void:

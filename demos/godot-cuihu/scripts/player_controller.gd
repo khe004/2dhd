@@ -145,8 +145,12 @@ var _last_prompt_text: String = ""
 var use_forced_input: bool = false
 var forced_input: Vector2 = Vector2.ZERO
 var forced_sprint: bool = false
-# Locked during v8 tactical battle mode so explore input & physics remain paused cleanly
+# Locked during v8 tactical battle mode or dialogue/journal modal so explore input & physics remain paused cleanly
 var controls_locked: bool = false
+# Optional cross-region walkable height callback (set by WorldRouter when leaving T01; empty = default T01)
+var walkable_height_provider: Callable = Callable()
+# Native T01 seats & wooden dummy only apply inside T01
+var t01_native_interacts_enabled: bool = true
 
 
 func _ready() -> void:
@@ -470,12 +474,12 @@ func _process_locomotion(input_vec: Vector2, sprint_held: bool, delta: float) ->
 	move_and_slide()
 
 	# Bind vertical Y smoothly to walkable geometry
-	var h := sample_walkable_height(Vector2(position.x, position.z), prev_upper)
+	var h := _sample_current_walkable_height(Vector2(position.x, position.z), prev_upper)
 	if h > -900.0:
 		position.y = h
 	else:
-		var hx := sample_walkable_height(Vector2(position.x, prev_pos.z), prev_upper)
-		var hz := sample_walkable_height(Vector2(prev_pos.x, position.z), prev_upper)
+		var hx := _sample_current_walkable_height(Vector2(position.x, prev_pos.z), prev_upper)
+		var hz := _sample_current_walkable_height(Vector2(prev_pos.x, position.z), prev_upper)
 		if hx > -900.0:
 			position = Vector3(position.x, hx, prev_pos.z)
 		elif hz > -900.0:
@@ -598,6 +602,8 @@ func action_interact() -> bool:
 
 
 func is_near_explore_dummy() -> bool:
+	if not t01_native_interacts_enabled:
+		return false
 	var on_upper := position.x >= 1.40 and position.z <= 1.25 and position.y >= UPPER_LAYER_Y_THRESHOLD
 	if on_upper:
 		return false
@@ -799,6 +805,8 @@ func _stand_up() -> void:
 
 
 func get_nearby_seat_info() -> Dictionary:
+	if not t01_native_interacts_enabled:
+		return {}
 	var best: Dictionary = {}
 	var best_d := INTERACT_RADIUS
 	var on_upper := position.x >= 1.40 and position.z <= 1.25 and position.y >= UPPER_LAYER_Y_THRESHOLD
@@ -811,6 +819,16 @@ func get_nearby_seat_info() -> Dictionary:
 			best_d = d
 			best = seat
 	return best
+
+
+func has_native_prompt() -> bool:
+	return _last_prompt_visible
+
+
+func _sample_current_walkable_height(p: Vector2, is_upper_layer: bool = false) -> float:
+	if walkable_height_provider.is_valid():
+		return float(walkable_height_provider.call(p, is_upper_layer))
+	return sample_walkable_height(p, is_upper_layer)
 
 
 func _refresh_prompt() -> void:
@@ -842,13 +860,13 @@ func _refresh_prompt() -> void:
 
 
 func _sync_collision_mask() -> void:
-	var in_teahouse_zone := position.x >= 1.40 and position.z <= 1.25 and position.y >= UPPER_LAYER_Y_THRESHOLD
+	var in_teahouse_zone := t01_native_interacts_enabled and position.x >= 1.40 and position.z <= 1.25 and position.y >= UPPER_LAYER_Y_THRESHOLD
 	collision_mask = CollisionBuilder.LAYER_UPPER if in_teahouse_zone else CollisionBuilder.LAYER_LOWER
 
 
 func set_pose(pos: Vector3, row: int = 0, frame_idx: int = 0) -> void:
-	var in_teahouse_zone := pos.x >= 1.40 and pos.z <= 1.25 and pos.y >= UPPER_LAYER_Y_THRESHOLD
-	var h := sample_walkable_height(Vector2(pos.x, pos.z), in_teahouse_zone)
+	var in_teahouse_zone := t01_native_interacts_enabled and pos.x >= 1.40 and pos.z <= 1.25 and pos.y >= UPPER_LAYER_Y_THRESHOLD
+	var h := _sample_current_walkable_height(Vector2(pos.x, pos.z), in_teahouse_zone)
 	position = Vector3(pos.x, h if h > -900.0 else pos.y, pos.z)
 	velocity = Vector3.ZERO
 	state = State.IDLE

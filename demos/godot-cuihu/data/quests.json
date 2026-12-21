@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "quests": [
+    {
+      "quest_id": "q_bounty_heifeng_road",
+      "title": "[悬赏] 肃清黑风官道",
+      "category": "悬赏",
+      "giver_npc": "npc_master_zhou",
+      "turnin_npc": "npc_escort_zhao",
+      "summary": "受周铁拳所托，沿水乡西端石桥前往黑风官道，击退劫镖恶徒并助威远镖局赵镖头脱险。",
+      "steps": [
+        {
+          "step_id": "travel_to_t02",
+          "text": "过西端石桥，前往黑风官道",
+          "trigger_type": "enter_region",
+          "trigger_target": "T02_heifeng_road_proto"
+        },
+        {
+          "step_id": "defeat_bandits",
+          "text": "击退黑风官道劫镖路障（0/1）",
+          "done_text": "击退黑风官道劫镖路障（1/1）",
+          "trigger_type": "encounter_victory",
+          "trigger_target": "enc_bandit_heifeng_squad"
+        },
+        {
+          "step_id": "report_zhao",
+          "text": "向遇险镖师赵镖头复命领赏",
+          "trigger_type": "complete_action",
+          "trigger_target": "npc_escort_zhao"
+        }
+      ],
+      "rewards": {
+        "martial_points": 160,
+        "silver": 180,
+        "morality_delta": 8,
+        "item": "威远镖局举荐信"
+      }
+    },
+    {
+      "quest_id": "q_sect_waypoints",
+      "title": "[见闻] 江湖门派指引",
+      "category": "见闻",
+      "giver_npc": "npc_sect_envoy",
+      "turnin_npc": "npc_sect_envoy",
+      "summary": "清风使已为少侠标出中原洛阳城与荆襄武当山方位，待历练齐备即可西行拜师或入城修行。",
+      "steps": [
+        {
+          "step_id": "mark_coords",
+          "text": "已标记：洛阳城（中原）与武当山（荆襄）",
+          "trigger_type": "mark_world_sects",
+          "trigger_target": "S05_wudang_mountain"
+        }
+      ],
+      "rewards": {
+        "martial_points": 20,
+        "silver": 0,
+        "morality_delta": 0,
+        "item": "江湖门派堪舆图"
+      }
+    }
+  ]
+}

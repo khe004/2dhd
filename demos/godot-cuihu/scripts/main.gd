@@ -23,6 +23,10 @@ var qi_aura_vfx: QiAuraVFX
 var explore_dummy: Node3D
 var battle_manager: BattleManager
 var audio_manager: AudioManager
+var world_router: WorldRouter
+var dialogue_quest_manager: DialogueQuestManager
+var active_encounter_id: String = ""
+var _saved_encounter_before_world_enc: String = BattleManager.ENCOUNTER_TRAINING
 var in_battle_mode: bool = false
 var _saved_explore_pos: Vector3 = Vector3(0.95, 0.72, 1.25)
 var _saved_explore_facing: int = 2
@@ -91,6 +95,7 @@ var verify_pixel_density_mode: bool = false
 var dump_pixel_density_path: String = ""
 var verify_camera_mode: bool = false
 var verify_audio_mode: bool = false
+var verify_dialogue_world_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
 
@@ -220,7 +225,20 @@ func _ready() -> void:
 	add_child(audio_manager)
 	audio_manager.attach_scene_refs(player, battle_manager, atmosphere_system, hud)
 
-	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --capture=..., etc.)
+	# Initialize #5 WorldRouter (T01 <-> T02 + decoupled encounter interface) & Dialogue/Quest Manager
+	world_router = WorldRouter.new()
+	world_router.name = "WorldRouter"
+	add_child(world_router)
+	world_router.setup(self, player, atmosphere_system, hud, func(): _snap_camera_to_preset(active_preset))
+
+	dialogue_quest_manager = DialogueQuestManager.new()
+	dialogue_quest_manager.name = "DialogueQuestManager"
+	add_child(dialogue_quest_manager)
+	dialogue_quest_manager.setup(self, player, hud, world_router)
+	world_router.encounter_triggered.connect(_on_world_encounter_triggered)
+	world_router.region_changed.connect(_on_world_region_changed)
+
+	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --capture=..., etc.)
 	_parse_cli_capture()
 	if verify_collision_mode:
 		call_deferred("_run_verify_collision")
@@ -238,6 +256,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_camera")
 	elif verify_audio_mode:
 		call_deferred("_run_verify_audio")
+	elif verify_dialogue_world_mode:
+		call_deferred("_run_verify_dialogue_world")
 
 
 func _parse_cli_capture() -> void:
@@ -259,8 +279,22 @@ func _parse_cli_capture() -> void:
 			verify_camera_mode = true
 		elif a == "--verify-audio":
 			verify_audio_mode = true
+		elif a == "--verify-dialogue-world":
+			verify_dialogue_world_mode = true
 		elif a == "--verify-battle":
 			verify_battle_mode = true
+		elif a.begins_with("--capture-t01-dialogue="):
+			capture_mode = "t01_dialogue"
+			capture_out_path = a.substr("--capture-t01-dialogue=".length())
+		elif a.begins_with("--capture-quest-panel="):
+			capture_mode = "quest_panel"
+			capture_out_path = a.substr("--capture-quest-panel=".length())
+		elif a.begins_with("--capture-t01-portal="):
+			capture_mode = "t01_portal"
+			capture_out_path = a.substr("--capture-t01-portal=".length())
+		elif a.begins_with("--capture-t02-road="):
+			capture_mode = "t02_road"
+			capture_out_path = a.substr("--capture-t02-road=".length())
 		elif a.begins_with("--capture-explore-dummy="):
 			capture_mode = "explore_dummy"
 			capture_out_path = a.substr("--capture-explore-dummy=".length())
@@ -688,6 +722,62 @@ func _parse_cli_capture() -> void:
 		battle_manager.set_encounter(BattleManager.ENCOUNTER_BANDITS)
 		_enter_battle_immediate(true)
 		battle_manager.setup_bandit_capture_scene(capture_mode)
+	elif capture_mode == "t01_dialogue":
+		# T01 indoor conversation with Master Zhou (周铁拳) displaying xuan-paper dialogue & 3 branch choices
+		_on_preset_selected(1)
+		_apply_lighting_preset(false)
+		player.set_pose(Vector3(3.45, 1.40, -2.18), 2, 0)
+		dialogue_quest_manager.open_dialogue_for_npc("npc_master_zhou")
+		cam_cur_pos = Vector3(4.32, 2.86, 3.85)
+		cam_cur_target = Vector3(3.92, 1.78, -2.00)
+		cam_cur_fov = 25.5
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 2.0
+			attrs.dof_blur_far_distance = 16.0
+			attrs.dof_blur_amount = 0.08
+	elif capture_mode == "quest_panel":
+		# T01 Quest Journal panel open (O key) after accepting bounty & marking sect waypoints
+		_on_preset_selected(0)
+		_apply_lighting_preset(false)
+		player.set_pose(Vector3(1.65, 0.75, 1.32), 2, 0)
+		dialogue_quest_manager.accept_quest("q_bounty_heifeng_road", false)
+		dialogue_quest_manager.world_sects_marked = true
+		dialogue_quest_manager.set_journal_visible(true)
+		_snap_camera_to_preset(0)
+	elif capture_mode == "t01_portal":
+		# T01 West Portal beside stone arch bridge & wooden milepost with [E] prompt & QuestTrackerCard
+		_on_preset_selected(0)
+		_apply_lighting_preset(false)
+		dialogue_quest_manager.accept_quest("q_bounty_heifeng_road", false)
+		player.set_pose(Vector3(-10.25, 0.67, 3.15), 1, 0)
+		hud.set_interact_prompt(true, "[E] 前往 黑风官道")
+		cam_cur_pos = Vector3(-9.15, 3.65, 11.45)
+		cam_cur_target = Vector3(-10.15, 1.25, 2.65)
+		cam_cur_fov = 27.5
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 2.4
+			attrs.dof_blur_far_distance = 20.0
+			attrs.dof_blur_amount = 0.09
+	elif capture_mode == "t02_road":
+		# T02 Heifeng Road panorama showing autumn misty cliff & bamboo road, overturned escort wagon, Zhao Biaotou & bandit roadblock
+		dialogue_quest_manager.accept_quest("q_bounty_heifeng_road", false)
+		world_router.travel_to("T02_heifeng_road_proto", "from_east", true)
+		if dialogue_quest_manager.toast_panel != null:
+			dialogue_quest_manager.toast_panel.visible = false
+		player.set_pose(Vector3(-2.05, 0.65, 1.05), 1, 0)
+		cam_cur_pos = Vector3(-0.95, 4.10, 14.20)
+		cam_cur_target = Vector3(-1.85, 1.20, 0.85)
+		cam_cur_fov = 28.0
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 3.0
+			attrs.dof_blur_far_distance = 24.0
+			attrs.dof_blur_amount = 0.09
 
 
 func _process(delta: float) -> void:
@@ -727,7 +817,7 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
-		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "battle_zoom"]:
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
@@ -783,6 +873,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_on_dof_toggled()
 			KEY_H:
 				hud.set_hud_visible(hud.is_hud_hidden)
+				if dialogue_quest_manager != null:
+					dialogue_quest_manager.set_hud_visible(not hud.is_hud_hidden)
 			KEY_M:
 				if audio_manager != null:
 					audio_manager.toggle_mute()
@@ -935,27 +1027,59 @@ func _build_explore_wood_dummy() -> void:
 
 
 func _set_explore_world_visible(vis: bool) -> void:
-	var arch := get_node_or_null("Architecture") as Node3D
-	if arch != null:
-		arch.visible = vis
-	var env := get_node_or_null("Environment") as Node3D
-	if env != null:
-		for sub_name in ["TerrainBanks", "CliffsAndWaterfall", "BambooForest", "WeepingWillows", "LotusPond", "ForegroundFoliage", "WaterSurfaceMist"]:
-			var sub := env.get_node_or_null(sub_name) as Node3D
-			if sub != null:
-				sub.visible = vis
-	if explore_dummy != null:
-		explore_dummy.visible = vis
+	if world_router != null:
+		world_router.set_active_explore_visible(vis)
+	else:
+		var arch := get_node_or_null("Architecture") as Node3D
+		if arch != null:
+			arch.visible = vis
+		var env := get_node_or_null("Environment") as Node3D
+		if env != null:
+			for sub_name in ["TerrainBanks", "CliffsAndWaterfall", "BambooForest", "WeepingWillows", "LotusPond", "ForegroundFoliage", "WaterSurfaceMist"]:
+				var sub := env.get_node_or_null(sub_name) as Node3D
+				if sub != null:
+					sub.visible = vis
+		if explore_dummy != null:
+			explore_dummy.visible = vis
+		for l in lantern_lights:
+			if l != null:
+				l.visible = vis
+		if interior_light != null:
+			interior_light.visible = vis
+	if dialogue_quest_manager != null:
+		dialogue_quest_manager.set_world_visible(vis)
 	if player != null:
 		player.visible = vis
 		player.controls_locked = not vis
 	if sword_vfx != null:
 		sword_vfx.visible = vis
-	for l in lantern_lights:
-		if l != null:
-			l.visible = vis
-	if interior_light != null:
-		interior_light.visible = vis
+
+
+func _on_world_region_changed(region_id: String, _spawn_id: String) -> void:
+	# 衔接任务 #4（音频系统）：T01↔T02 切图时按区域 audio_profile / province 自动切换江南/中原声景
+	if audio_manager == null or world_router == null:
+		return
+	var r := world_router.get_region_data(region_id)
+	if r.is_empty():
+		return
+	var ap: Dictionary = (r.get("audio_profile", {}) as Dictionary).duplicate()
+	if not ap.has("province"):
+		ap["province"] = str(r.get("province", "jiangnan"))
+	audio_manager.apply_region_audio_profile(ap, verify_dialogue_world_mode or capture_mode != "")
+
+
+func _on_world_encounter_triggered(encounter_id: String, _meta: Dictionary) -> void:
+	# 衔接任务 #3（黑风寨劫匪）：T02 劫镖路障切入真实雷彪 3 人劫匪小队，战后自动还原原遭遇配置
+	if in_battle_mode or battle_manager == null:
+		return
+	active_encounter_id = encounter_id
+	_saved_encounter_before_world_enc = battle_manager.current_encounter
+	var target_encounter := BattleManager.ENCOUNTER_BANDITS if encounter_id == "enc_bandit_heifeng_squad" else BattleManager.ENCOUNTER_TRAINING
+	battle_manager.set_encounter(target_encounter)
+	if verify_dialogue_world_mode:
+		_enter_battle_immediate(true)
+	else:
+		battle_manager.play_ink_curtain_transition(func(): _enter_battle_immediate(false), false)
 
 
 func _on_battle_toggled() -> void:
@@ -998,9 +1122,14 @@ func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 func _exit_battle_immediate() -> void:
 	if not in_battle_mode or battle_manager == null:
 		return
+	var was_victory := (battle_manager.phase == BattleManager.Phase.VICTORY)
+	var finished_enc := active_encounter_id
+	active_encounter_id = ""
 	var synced_qi_style := battle_manager.hero_qi_style
 	battle_manager.exit_battle_immediate()
 	in_battle_mode = false
+	if finished_enc != "":
+		battle_manager.set_encounter(_saved_encounter_before_world_enc)
 
 	_set_explore_world_visible(true)
 	player.qi_style_index = synced_qi_style
@@ -1015,6 +1144,10 @@ func _exit_battle_immediate() -> void:
 	_apply_dof(dof_enabled)
 	_apply_camera_immediate()
 	hud.set_hud_visible(not _saved_explore_hud_hidden)
+	if dialogue_quest_manager != null:
+		dialogue_quest_manager.set_hud_visible(not _saved_explore_hud_hidden)
+		if was_victory and finished_enc != "":
+			dialogue_quest_manager.on_encounter_victory(finished_enc)
 	_sync_atmosphere_hud()
 
 
@@ -2300,3 +2433,7 @@ func _screen_span_720p(foot_world: Vector3, world_height: float, cam_pos: Vector
 
 func _run_verify_audio() -> void:
 	await AudioVerify.run(audio_manager, get_tree())
+
+
+func _run_verify_dialogue_world() -> void:
+	await DialogueWorldVerify.run(self)
