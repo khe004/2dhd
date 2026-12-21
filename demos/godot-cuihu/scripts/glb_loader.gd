@@ -197,7 +197,7 @@ static func _classify_vegetation_type(mname: String) -> int:
 		return 2
 	if mname.contains("willow_leaves"):
 		return 3
-	if mname.contains("shrub_leaves"):
+	if mname.contains("shrub_leaves") or mname.contains("pine_leaves"):
 		return 4
 	return -1
 
@@ -226,7 +226,10 @@ static func _is_emissive_special(mname: String) -> bool:
 	return (
 		mname.contains("lattice_emissive")
 		or mname.contains("lantern_emissive")
+		or mname.contains("ember_emissive")
 		or mname.contains("plaque_cuihu")
+		or mname.contains("plaque_yuxu")
+		or mname.contains("plaque_gate")
 	)
 
 
@@ -245,6 +248,15 @@ static func _get_or_upgrade_mat(src: StandardMaterial3D) -> Material:
 		mat.emission_enabled = true
 		_mat_cache[key] = mat
 		return mat
+
+	# 1b. Keep double-sided hanging Taoist banners readable from both sides with Nearest filter
+	if mname.contains("wd_banner"):
+		var bmat := src.duplicate() as StandardMaterial3D
+		bmat.resource_name = src.resource_name
+		bmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mat_cache[key] = bmat
+		return bmat
 
 	# 2. Upgrade all GLB vegetation materials to nature_wind_season.gdshader (wind + 4 seasons + snow + wet)
 	var veg_type := _classify_vegetation_type(mname)
