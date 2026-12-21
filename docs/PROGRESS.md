@@ -22,7 +22,6 @@
 
 | # | 任务 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :--- | :--- |
-| 11 | 通用门派框架：拜师双门槛、门规与受罚、日常派发、门忠与 5 档支持度、昌盛/衰落状态、合法出师与叛师 | P2 | - | 待认领 | - | 新增 `scripts/sect_manager.gd` 与 `SectData` 等 `Resource` | 规格见 `STORY_OUTLINE.md` 第 1 节、`SYSTEMS_PLAN.md` 2.2；全部数据驱动，不写死武当；新增 `--verify-sect-loop`；依赖 #5 #10 |
 | 12 | 洛阳城第一版：中央广场，客栈、书院、北街牌坊、武馆、布告栏、古井，碰撞、E 键交互占位对白、南门出城锚点 | P2 | claude-5 | 已完成 | `claude/luoyang-city` | `assets_build/12_luoyang/`、`scripts/region_luoyang_city.gd`、`scripts/luoyang_verify.gd`、`data/world_regions.json` | [PR #9](https://github.com/khe004/2dhd/pull/9)，报告 `files/2026-12-20-luoyang-city.md`；Kai 试玩后定为第一版；全城规划见 `docs/LUOYANG_MAP.md`，其余拆成 #17–#21；按审查意见改成 `WorldRouter` 区域 C01 在主场景加载，原 #22 一并做了 |
 | 17 | 洛阳远景细化：第一版已用两种民居、城墙段、城门把全城摆满，这里补更多民居和铺面样式、城楼细节、城外远山与天际线、秋日天空与雾色调校 | P2 | - | 待认领 | - | `assets_build/12_luoyang/`、`region_luoyang_city.gd` 的 `_build_backdrop` 与环境部分 | 按 `docs/LUOYANG_MAP.md`；补景只做景、不可走；北门 / 东门保持关闭 |
 | 18 | 洛阳北街：牌坊以北的主街，威远镖局、六扇门衙署、布庄、药铺、铁匠铺门面，和广场连通 | P2 | - | 待认领 | - | `assets_build/12_luoyang/`、`region_luoyang_city.gd` 布局与碰撞 | 按 `docs/LUOYANG_MAP.md`；只做外立面 + 门口交互占位，镖局 / 六扇门内景放第二批 |
@@ -41,6 +40,7 @@
 
 | 任务 | 负责人 | 完成日期 | PR / 备注 |
 | :--- | :- | :- | :--- |
+| 通用门派框架（#11）：`SectManager` 数据驱动门派生命周期（拜师双门槛与考核、日常派发、门忠与 5 档支持度、门规受罚与逐出、昌盛/衰落、合法出师、叛师追杀与赎罪），`data/sects.json` 配武当、唐门，绑定 `/root/GameState` 与江湖年历 | claude | 2026-12-21 | [PR #16](https://github.com/khe004/2dhd/pull/16)，报告 `files/2026-12-20-task11-sect-framework.md`，`--verify-sect-loop` 79/79；待做：门派状态接入存档、删除心法接口、门派面板 |
 | 角色成长底座（#10）：`/root/GameState` Autoload 单例与 JSON/Resource 存档底座、权威 `grant_rewards()` 唯一真理源（消除对话管理器副本）、5 种自由出身（附开局守卫与调试开关）、四维/善恶5档双门槛/5立场/年历、五脉内力四象环克与归元调和（1 主 3 副心法）、六脉无损洗点与 3 槽预设、督/阳/带/冲四项经脉实装战斗结算、P 键宣纸墨金面板与 `--verify-meridian`（57/57） | gemini | 2026-12-20 | [PR #14](https://github.com/khe004/2dhd/pull/14)，报告 `files/2026-12-20-task10-character-growth.md`、`files/2026-12-20-pr14-fix-and-merge.md`；rebase `1376d85` 后 13 套门禁 608/608 全绿（含 `battle` 94/94、`luoyang` 46/46、`wudang` 28/28、`npc-sprites` 77/77、`meridian` 57/57）；存档入口 UI 待后续任务接入（底座 JSON/Resource API 已就绪） |
 | 洛阳与武当角色精灵（#14）：9 名正式 NPC 4x4 待机+对话精灵表、OpenGL 切线法线、64×64 古风框头像与 `npc_sprite_catalog.json`，无缝替换 `#5` 3 名占位 NPC；落实审查优化（学正暖米褐儒袍、宋明远深黛青道袍+暗金铜饰腰扣与剑格，对话框优先加载目录正式 64×64 头像并保留精灵裁切回退）、`--verify-npc-sprites`（77/77） | gemini | 2026-12-20 | [PR #15](https://github.com/khe004/2dhd/pull/15)，报告 `files/2026-12-20-task14-npc-sprites-3a.md`、`files/2026-12-20-pr15-fix-and-merge.md`；rebase `fde1cde` 后 12 套门禁 551/551 全绿（含 `luoyang` 46/46、`wudang` 28/28、`npc-sprites` 77/77） |
 | 武当山门场景（#13）：九曲松道/太极广场/玉虚宫/丹房/悬崖静室，5 套 `wd_*.glb`、统一 `WorldRouter` 区域 `S05_wudang_mountain`（与洛阳城 `C01` 并存）、防雪排斥盒、`portal_to_wudang` 标 `debug: true` 过渡入口、`--verify-wudang`（28/28） | gemini | 2026-12-20 | [PR #13](https://github.com/khe004/2dhd/pull/13)，报告 `files/2026-12-20-task13-wudang-mountain.md`、`files/2026-12-20-pr13-fix-and-merge.md`；rebase `9d79dab` 后 11 套门禁 474/474 全绿（含 `luoyang` 46/46 与 `wudang` 28/28） |
