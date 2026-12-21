@@ -1,9 +1,9 @@
 class_name TownAmbient
 extends Node3D
 ## 洛阳城街市生活氛围组件（看板 #20）：
-##   1. 7 名复用 #14 正式 NPC 精灵与专属 OpenGL 法线的行人巡游（严守 0.0175 m/px、foot_y=92、4 向行走切换）
+##   1. 7 名独立无名市井平民精灵与专属 OpenGL 法线的行人巡游（严守 0.0175 m/px、foot_y=92、4 向行走切换，不与固定具名 NPC 撞脸）
 ##   2. 遇玩家 <1.25 m 自动礼让停步并转向玩家，离开后恢复沿闭环路网巡游
-##   3. Layer 2 像素化秋日枯黄/赭红落叶随风飘旋落地粒子（覆盖广场与东市，随区域卸载自动释放零泄漏）
+##   3. Layer 2 像素化秋日枯黄/赭红落叶随风飘旋落地粒子（0.0175 m/px 基准，上限 <= 1.35x）
 
 const YIELD_DISTANCE_M := 1.25
 const RESUME_DISTANCE_M := 1.38
@@ -14,10 +14,10 @@ const WALK_BOB_PX := 1.4
 ## 闭环路网编排（均位于 y=0 可走区内，避开古井、布告栏、茶桌与摊位碰撞盒）
 const PEDESTRIAN_SPECS := [
 	{
-		"id": "ped_innkeeper_errand",
-		"label": "掌柜采买",
-		"sheet": "npc_luoyang_innkeeper_sheet.png",
-		"normal": "npc_luoyang_innkeeper_normal.png",
+		"id": "ped_civ_porter",
+		"label": "灰麻脚夫",
+		"sheet": "npc_civ_01_sheet.png",
+		"normal": "npc_civ_01_normal.png",
 		"speed": 1.35,
 		"waypoints": [
 			Vector3(-4.0, 0.0, 3.2),
@@ -29,10 +29,10 @@ const PEDESTRIAN_SPECS := [
 		],
 	},
 	{
-		"id": "ped_scholar_tea",
-		"label": "儒生赴茶",
-		"sheet": "npc_luoyang_scholar_sheet.png",
-		"normal": "npc_luoyang_scholar_normal.png",
+		"id": "ped_civ_merchant",
+		"label": "靛衣商贩",
+		"sheet": "npc_civ_02_sheet.png",
+		"normal": "npc_civ_02_normal.png",
 		"speed": 1.15,
 		"waypoints": [
 			Vector3(9.5, 0.0, 1.2),
@@ -45,11 +45,11 @@ const PEDESTRIAN_SPECS := [
 		],
 	},
 	{
-		"id": "ped_zhao_patrol",
-		"label": "镖师巡街",
-		"sheet": "npc_zhao_sheet.png",
-		"normal": "npc_zhao_normal.png",
-		"speed": 1.50,
+		"id": "ped_civ_woman",
+		"label": "赭衣妇人",
+		"sheet": "npc_civ_03_sheet.png",
+		"normal": "npc_civ_03_normal.png",
+		"speed": 1.26,
 		"waypoints": [
 			Vector3(16.5, 0.0, 0.4),
 			Vector3(38.0, 0.0, 0.4),
@@ -60,10 +60,10 @@ const PEDESTRIAN_SPECS := [
 		],
 	},
 	{
-		"id": "ped_envoy_market",
-		"label": "行商逛市",
-		"sheet": "npc_envoy_sheet.png",
-		"normal": "npc_envoy_normal.png",
+		"id": "ped_civ_guest",
+		"label": "豆青茶客",
+		"sheet": "npc_civ_04_sheet.png",
+		"normal": "npc_civ_04_normal.png",
 		"speed": 1.22,
 		"waypoints": [
 			Vector3(22.4, 0.0, 4.0),
@@ -74,10 +74,10 @@ const PEDESTRIAN_SPECS := [
 		],
 	},
 	{
-		"id": "ped_zhou_snack",
-		"label": "武师买点",
-		"sheet": "npc_zhou_sheet.png",
-		"normal": "npc_zhou_normal.png",
+		"id": "ped_civ_youth",
+		"label": "土黄少年",
+		"sheet": "npc_civ_05_sheet.png",
+		"normal": "npc_civ_05_normal.png",
 		"speed": 1.38,
 		"waypoints": [
 			Vector3(20.0, 0.0, 0.8),
@@ -87,10 +87,10 @@ const PEDESTRIAN_SPECS := [
 		],
 	},
 	{
-		"id": "ped_disciple_stroll",
-		"label": "云游道士",
-		"sheet": "npc_wudang_disciple_sheet.png",
-		"normal": "npc_wudang_disciple_normal.png",
+		"id": "ped_civ_artisan",
+		"label": "烟青工匠",
+		"sheet": "npc_civ_06_sheet.png",
+		"normal": "npc_civ_06_normal.png",
 		"speed": 1.18,
 		"waypoints": [
 			Vector3(35.8, 0.0, -1.1),
@@ -101,11 +101,11 @@ const PEDESTRIAN_SPECS := [
 		],
 	},
 	{
-		"id": "ped_song_plaza",
-		"label": "剑客赏秋",
-		"sheet": "npc_wudang_song_sheet.png",
-		"normal": "npc_wudang_song_normal.png",
-		"speed": 1.28,
+		"id": "ped_civ_elder",
+		"label": "褐衣老翁",
+		"sheet": "npc_civ_07_sheet.png",
+		"normal": "npc_civ_07_normal.png",
+		"speed": 1.08,
 		"waypoints": [
 			Vector3(-9.5, 0.0, 2.2),
 			Vector3(-4.0, 0.0, 4.6),
@@ -207,11 +207,12 @@ func _build_autumn_leaves() -> void:
 	_leaf_particles.gravity = Vector3(0.28, -0.32, 0.12)
 	_leaf_particles.angular_velocity_min = -125.0
 	_leaf_particles.angular_velocity_max = 125.0
-	_leaf_particles.scale_amount_min = 0.80
-	_leaf_particles.scale_amount_max = 1.28
+	_leaf_particles.scale_amount_min = 0.75
+	_leaf_particles.scale_amount_max = 1.35
 
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.18, 0.18)
+	# 8x8 像素贴图对应 0.14m = 0.0175 m/px (1.00x)；缩放范围 0.75x..1.35x（上限 <= 1.40x）
+	quad.size = Vector2(0.14, 0.14)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true

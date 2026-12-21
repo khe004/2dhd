@@ -234,6 +234,7 @@ const BACKDROP_KEEP_OUT := [
 	Rect2(18.0, -5.0, 38.0, 10.0),      # 东大街
 	Rect2(21.0, -15.0, 19.0, 12.0),     # 东市·清茗茶楼区（严避北街 x<=20.5）
 	Rect2(20.0, 2.5, 29.5, 13.0),       # 东市·摊贩街区
+	Rect2(17.0, 2.5, 33.5, 25.0),       # 东市南侧默认跟随镜头视野锥（清除 (26,19)/(35,19)/(44,19) 一带遮挡房屋）
 	Rect2(-1.5, -54.0, 11.0, 41.0),     # 北街
 	Rect2(-16.5, 7.0, 33.0, 16.0),      # 广场南侧镜头视野锥（防止较宽的带檐廊/布棚铺面挡镜头）
 	Rect2(-9.0, 7.0, 18.0, 28.0),       # 南大街
@@ -357,6 +358,23 @@ func _build_backdrop() -> void:
 		var sglb := str(ss[0])
 		GlbLoader.instantiate_glb(sglb, backdrop_root, Vector3(float(ss[1]), 0.0, float(ss[2])), Vector3(0.0, float(ss[3]), 0.0))
 		_count_variant(sglb)
+	# 2c. 东北城内安全远景补景（全部 x > 20.5 && z < -19.0，严避北街与全部东市镜头视野锥，确保本分支 >= 46 且合 PR #26 后仍 >= 42）
+	var ne_safe_houses := [
+		["ly_house_a.glb", 22.8, -44.2, 0.0],
+		["ly_house_c.glb", 30.8, -44.0, 0.0],
+		["ly_house_b.glb", 39.6, -44.2, 0.0],
+		["ly_house_c.glb", 22.8, -35.0, -90.0],
+		["ly_house_d.glb", 30.8, -35.0, 0.0],
+		["ly_house_a.glb", 39.6, -35.0, 0.0],
+		["ly_house_c.glb", 22.8, -26.0, -90.0],
+		["ly_house_a.glb", 30.8, -26.0, 0.0],
+		["ly_shop_a.glb", 39.6, -26.0, 0.0],
+		["ly_house_b.glb", 44.8, -20.5, 0.0],
+	]
+	for nh: Array in ne_safe_houses:
+		var nglb := str(nh[0])
+		GlbLoader.instantiate_glb(nglb, backdrop_root, Vector3(float(nh[1]), 0.0, float(nh[2])), Vector3(0.0, float(nh[3]), 0.0))
+		_count_variant(nglb)
 	# 路边生活小景（低矮灌木 + 木桶木箱，不挡南门视线）
 	for bz in [9.5, 14.5, 19.5, 24.5, 28.2]:
 		for side in [-1.0, 1.0]:

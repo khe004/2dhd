@@ -15,20 +15,21 @@ const STALLS_MAX := Vector2(47.0, 11.4)
 
 const TEAHOUSE_POS := Vector3(30.0, 0.0, -8.5)
 
-## 摊位布置（沿 x∈[22,46], z∈[5.5,11.0] 错落摆放，正面朝北面向东大街行人）
+## 摊位布置（改置东大街北侧、正面朝南面向默认跟随镜头：茶楼西侧 1 摊 + 东侧 3 摊，彻底消除南侧遮挡）
 const STALL_SPECS := [
-	{"id": "stall_fruit", "glb": "ly_stall_fruit.glb", "name": "StallFruit", "pos": Vector3(24.2, 0.0, 8.6), "yaw": 180.0},
-	{"id": "stall_snack", "glb": "ly_stall_snack.glb", "name": "StallSnack", "pos": Vector3(30.4, 0.0, 8.2), "yaw": 180.0},
-	{"id": "stall_curio", "glb": "ly_stall_curio.glb", "name": "StallCurio", "pos": Vector3(36.6, 0.0, 8.8), "yaw": 180.0},
-	{"id": "stall_silk", "glb": "ly_stall_silk.glb", "name": "StallSilk", "pos": Vector3(42.8, 0.0, 8.4), "yaw": 180.0},
+	{"id": "stall_fruit", "glb": "ly_stall_fruit.glb", "name": "StallFruit", "pos": Vector3(21.0, 0.0, -4.15), "yaw": 0.0},
+	{"id": "stall_snack", "glb": "ly_stall_snack.glb", "name": "StallSnack", "pos": Vector3(37.9, 0.0, -4.15), "yaw": 0.0},
+	{"id": "stall_curio", "glb": "ly_stall_curio.glb", "name": "StallCurio", "pos": Vector3(41.7, 0.0, -4.15), "yaw": 0.0},
+	{"id": "stall_silk", "glb": "ly_stall_silk.glb", "name": "StallSilk", "pos": Vector3(45.4, 0.0, -4.15), "yaw": 0.0},
 ]
 
 const EAST_INTERACTIONS := [
 	{"id": "teahouse", "label": "清茗茶楼", "verb": "品茗听风", "pos": Vector3(30.0, 0.0, -4.3), "radius": 1.8},
-	{"id": "stall_fruit", "label": "果蔬竹筐摊", "verb": "挑拣秋果", "pos": Vector3(24.2, 0.0, 6.4), "radius": 1.7},
-	{"id": "stall_snack", "label": "点心蒸笼摊", "verb": "买块茶点", "pos": Vector3(30.4, 0.0, 6.0), "radius": 1.7},
-	{"id": "stall_curio", "label": "字画古玩摊", "verb": "鉴赏古玩", "pos": Vector3(36.6, 0.0, 6.6), "radius": 1.7},
-	{"id": "east_gate_locked", "label": "嵩阳东门", "verb": "探看城门", "pos": Vector3(46.8, 0.0, 0.0), "radius": 1.8},
+	{"id": "stall_fruit", "label": "果蔬竹筐摊", "verb": "挑拣秋果", "pos": Vector3(21.0, 0.0, -1.85), "radius": 1.65},
+	{"id": "stall_snack", "label": "点心蒸笼摊", "verb": "买块茶点", "pos": Vector3(37.9, 0.0, -1.85), "radius": 1.65},
+	{"id": "stall_curio", "label": "字画古玩摊", "verb": "鉴赏古玩", "pos": Vector3(41.7, 0.0, -1.85), "radius": 1.65},
+	{"id": "stall_silk", "label": "绸布香囊摊", "verb": "挑选绸缎", "pos": Vector3(45.4, 0.0, -1.85), "radius": 1.65},
+	{"id": "east_gate_locked", "label": "嵩阳东门", "verb": "探看城门", "pos": Vector3(46.8, 0.0, 0.0), "radius": 1.5},
 ]
 
 const EAST_INTERACT_TEXT := {
@@ -36,6 +37,7 @@ const EAST_INTERACT_TEXT := {
 	"stall_fruit": "果蔬摊贩：「刚从嵩山脚下摘来的霜柿和秋梨，甜脆得很！」",
 	"stall_snack": "点心摊贩：「热腾腾的桂花米糕、糖蒸酥酪，刚出笼！」",
 	"stall_curio": "古玩掌柜：「古墨旧砚、山水立轴，少侠可要仔细瞧瞧？」",
+	"stall_silk": "绸布摊贩：「洛阳新织的秋色绸缎，附送桂花香囊，少侠瞧瞧？」",
 	"east_gate_locked": "守门城卒：「嵩阳门外通往嵩山少林，近来关卡盘查，暂不放行。」",
 }
 
@@ -105,17 +107,17 @@ func _build_props() -> void:
 	var props := Node3D.new()
 	props.name = "EastProps"
 	add_child(props)
-	# 东市街头巷尾低饱和点缀（木桶/货箱/秋柳/翠竹），全位于可走区外缘不挡行人
+	# 东市街头巷尾低饱和点缀（木桶/货箱/秋柳/翠竹），全位于北侧背景外缘，绝不遮挡默认镜头
 	var deco := [
-		["prop_barrel.glb", Vector3(22.2, 0.0, -3.5), 18.0, 0.45],
-		["prop_crate.glb", Vector3(38.2, 0.0, -3.6), -12.0, 0.55],
-		["prop_barrel.glb", Vector3(45.8, 0.0, 6.2), 40.0, 0.45],
-		["prop_crate.glb", Vector3(21.8, 0.0, 10.6), 10.0, 0.55],
-		["willow_right.glb", Vector3(20.6, 0.0, -5.2), 25.0, -1.0],
-		["willow_left.glb", Vector3(40.2, 0.0, -5.4), -35.0, -1.0],
+		["prop_barrel.glb", Vector3(23.5, 0.0, -4.8), 18.0, 0.45],
+		["prop_crate.glb", Vector3(35.8, 0.0, -5.0), -12.0, 0.55],
+		["prop_barrel.glb", Vector3(46.8, 0.0, -6.4), 40.0, 0.45],
+		["prop_crate.glb", Vector3(20.8, 0.0, -7.8), 10.0, 0.55],
+		["willow_right.glb", Vector3(20.2, 0.0, -9.2), 25.0, -1.0],
+		["willow_left.glb", Vector3(42.2, 0.0, -9.2), -35.0, -1.0],
 		["bamboo_cluster.glb", Vector3(38.0, 0.0, -8.5), 14.0, -1.0],
-		["shrub_kit.glb", Vector3(22.6, 0.0, -4.6), 12.0, -1.0],
-		["shrub_kit.glb", Vector3(37.4, 0.0, -4.6), 160.0, -1.0],
+		["shrub_kit.glb", Vector3(23.8, 0.0, -6.2), 12.0, -1.0],
+		["shrub_kit.glb", Vector3(36.2, 0.0, -6.2), 160.0, -1.0],
 	]
 	for d: Array in deco:
 		var scale_v := Vector3.ONE * (0.78 if str(d[0]) == "shrub_kit.glb" else 1.0)
@@ -157,10 +159,10 @@ func _build_lanterns() -> void:
 		[TEAHOUSE_POS + Vector3(1.85, 2.55, 2.88), 0.72, 4.2],
 		[TEAHOUSE_POS + Vector3(-3.65, 5.25, 2.35), 0.55, 3.6],
 		[TEAHOUSE_POS + Vector3(3.65, 5.25, 2.35), 0.55, 3.6],
-		[Vector3(23.0, 1.95, 7.55), 0.50, 3.2],
-		[Vector3(29.2, 1.95, 7.15), 0.50, 3.2],
-		[Vector3(35.4, 1.95, 7.75), 0.50, 3.2],
-		[Vector3(41.6, 1.95, 7.35), 0.50, 3.2],
+		[Vector3(22.22, 1.95, -3.08), 0.50, 3.2],
+		[Vector3(39.12, 1.95, -3.08), 0.50, 3.2],
+		[Vector3(42.92, 1.95, -3.08), 0.50, 3.2],
+		[Vector3(46.62, 1.95, -3.08), 0.50, 3.2],
 	]
 	for sp: Array in spots:
 		var l := OmniLight3D.new()
