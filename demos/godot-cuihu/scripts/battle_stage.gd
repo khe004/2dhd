@@ -11,25 +11,25 @@ const CELL_SIZE: float = 1.10
 const GRID_Y: float = 0.72
 const GRID_CENTER_Z: float = 0.20
 
-# Camera rig parameters (closer 3/4 Wandering-Sword tactical angle aligned with #2 explore framing)
-const CAM_BASE_TARGET := Vector3(0.12, 0.72, 0.14)
+# Camera rig parameters (closer 3/4 Wandering-Sword tactical angle with full 12-col framing & TurnOrderBar clearance)
+const CAM_BASE_TARGET := Vector3(0.0, 0.72, -1.52)
 const CAM_PAN_MIN := Vector2(-4.4, -2.6)
 const CAM_PAN_MAX := Vector2(4.4, 2.6)
 const CAM_PAN_SPEED := 7.2
 
 # Piecewise zoom anchors: zt=0.0 close-up, zt=0.50 default tactical framing, zt=1.0 full-arena overview
 const CAM_DIST_CLOSE := 10.6
-const CAM_DIST_DEFAULT := 14.8
+const CAM_DIST_DEFAULT := 16.6
 const CAM_DIST_WIDE := 21.8
 const CAM_PITCH_CLOSE := 29.0
-const CAM_PITCH_DEFAULT := 33.2
+const CAM_PITCH_DEFAULT := 32.5
 const CAM_PITCH_WIDE := 42.0
 const CAM_FOV_CLOSE := 25.0
-const CAM_FOV_DEFAULT := 27.8
-const CAM_FOV_WIDE := 30.2
-const CAM_TARGET_OFF_CLOSE := Vector3(0.18, 0.0, 0.36)
-const CAM_TARGET_OFF_WIDE := Vector3(-0.12, 0.0, -0.36)
-const CAM_SIDE_X_DEFAULT := -0.30
+const CAM_FOV_DEFAULT := 31.5
+const CAM_FOV_WIDE := 32.0
+const CAM_TARGET_OFF_CLOSE := Vector3(0.0, 0.0, 1.72)
+const CAM_TARGET_OFF_WIDE := Vector3(0.0, 0.0, 0.92)
+const CAM_SIDE_X_DEFAULT := 0.0
 const CAM_SIDE_X_FOCUS := -0.20
 
 # Tactical tilt-shift DoF anchors (sharp across the 12x7 combat board, soft bokeh on rear teahouse/bamboo)
@@ -61,7 +61,7 @@ var lotus_buds_group: Node3D = null
 # Dynamic tactical camera state
 var cam_pan: Vector2 = Vector2.ZERO
 var cam_zoom_t: float = 0.50 # 0.0 = tight close-up, 0.50 = default 12x7 tactical view showing teahouse eaves + Cuihu lake, 1.0 = wide overview
-var _cam_cur_pos: Vector3 = Vector3(-0.18, 8.82, 12.52)
+var _cam_cur_pos: Vector3 = Vector3(0.0, 9.64, 12.48)
 var _cam_cur_target: Vector3 = CAM_BASE_TARGET
 var _cam_cur_fov: float = CAM_FOV_DEFAULT
 var _focus_override_active: bool = false

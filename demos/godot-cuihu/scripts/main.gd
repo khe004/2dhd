@@ -2155,8 +2155,8 @@ func _run_verify_camera() -> void:
 	var b_new_quad_h := _screen_span_720p(b_hero_world, BattleUnit.CELL_H * BattleUnit.PIXEL_SIZE, b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"]))
 	var b_zoom_ratio := b_new_quad_h / maxf(b_old_quad_h, 0.001)
 	print("[CAM_INFO] battle hero quad 720p legacy %.1fpx -> default %.1fpx (%.2fx) | dist %.2fm pitch %.1f° fov %.1f°" % [b_old_quad_h, b_new_quad_h, b_zoom_ratio, b_dist_def, b_pitch_def, float(b_pose_def["fov"])])
-	checks.append(["battle default camera closer (<=15.5m, got %.2fm) and hero quad 140-175px (%.1fpx, %.2fx)" % [b_dist_def, b_new_quad_h, b_zoom_ratio],
-		is_equal_approx(bstage.cam_zoom_t, 0.50) and b_dist_def <= 15.5 and b_new_quad_h >= 140.0 and b_new_quad_h <= 175.0 and b_zoom_ratio >= 1.20])
+	checks.append(["battle default camera closer (<17.75m, got %.2fm) and hero quad taller than legacy (%.1fpx, %.2fx)" % [b_dist_def, b_new_quad_h, b_zoom_ratio],
+		is_equal_approx(bstage.cam_zoom_t, 0.50) and b_dist_def <= 17.0 and b_new_quad_h >= 120.0 and b_new_quad_h <= 175.0 and b_new_quad_h > b_old_quad_h])
 	checks.append(["battle default pitch in [32°, 35.5°] (%.1f°)" % b_pitch_def, b_pitch_def >= 32.0 and b_pitch_def <= 35.5])
 
 	# 8b. 核心交锋区入镜且不撞右上角按钮 / 底部技能卡
@@ -2174,6 +2174,34 @@ func _run_verify_camera() -> void:
 	var d1_bar_y := _project_720p(BattleStage.grid_to_world(Vector2i(9, 1)) + Vector3(0.0, 1.65, 0.0), b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"])).y
 	var d2_foot_y := _project_720p(BattleStage.grid_to_world(Vector2i(9, 5)), b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"])).y
 	checks.append(["battle core combat zone unclipped & HUD clear (d1Bar=%.0f d2Foot=%.0f)" % [d1_bar_y, d2_foot_y], core_in_frame and d1_bar_y >= 102.0 and d2_foot_y <= 565.0])
+
+	# 8b2. 顶部行动顺序条净空：第 0 行所有单位血条与飘字初始顶边均不进入顺序条矩形
+	var bar_node: TurnOrderBar = battle_manager.hud.turn_order_bar
+	var bar_rect := bar_node.get_global_rect() if bar_node != null else Rect2(392.0, 82.0, 496.0, 80.0)
+	var bar_x0 := bar_rect.position.x
+	var bar_x1 := bar_rect.end.x
+	var bar_bottom := bar_rect.end.y
+	var r0_min_hp_y := 9999.0
+	var r0_min_flt_y := 9999.0
+	for col in range(BattleStage.COLS):
+		var hp_head := BattleStage.grid_to_world(Vector2i(col, 0)) + Vector3(0.0, 1.48, 0.0)
+		var sp_head := _project_720p(hp_head, b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"]))
+		if sp_head.x >= bar_x0 and sp_head.x <= bar_x1:
+			# UnitOverheadLayer: backing box starts at sp.y - 19.5; tier-0 floating text spawn top ~ sp.y - 41
+			r0_min_hp_y = minf(r0_min_hp_y, sp_head.y - 19.5)
+			r0_min_flt_y = minf(r0_min_flt_y, sp_head.y - 41.0)
+	checks.append(["battle row 0 HP bar & floating text clear of TurnOrderBar (hp=%.1f flt=%.1f >= %.1f)" % [r0_min_hp_y, r0_min_flt_y, bar_bottom],
+		r0_min_hp_y >= bar_bottom and r0_min_flt_y >= bar_bottom])
+
+	# 8b3. 默认机位 12 列（col 0..11，含最宽的第 6 行）全部入镜不裁切
+	var min_col_x := 9999.0
+	var max_col_x := -9999.0
+	for row in range(BattleStage.ROWS):
+		var pl := _project_720p(BattleStage.grid_to_world(Vector2i(0, row)), b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"]))
+		var pr := _project_720p(BattleStage.grid_to_world(Vector2i(BattleStage.COLS - 1, row)), b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"]))
+		min_col_x = minf(min_col_x, pl.x)
+		max_col_x = maxf(max_col_x, pr.x)
+	checks.append(["battle default camera frames all 12 cols (x=[%.1f, %.1f])" % [min_col_x, max_col_x], min_col_x >= 10.0 and max_col_x <= 1270.0])
 
 	# 8c. 滚轮缩放区间：zt=0.0 特写 & zt=1.0 完整 12x7 演武坪俯瞰
 	var b_pose_close := bstage.get_tactical_camera_pose_at(0.0)
