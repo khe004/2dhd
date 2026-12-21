@@ -161,6 +161,17 @@ static func run(main_node: Node) -> void:
 	check.call(not panel.is_open, "panel_blocked_in_battle")
 	main_node.call("_exit_battle_immediate")
 	await tree.process_frame
+	# 审查 M3 残余：切图墨幕中按 G 打不开面板，墨幕散后人能动
+	router.travel_to("C01_luoyang_city", "from_east_road", false)
+	await tree.process_frame
+	_press(main_node, KEY_G)
+	await tree.process_frame
+	var opened_mid := panel.is_open
+	for _i in range(240):
+		if not router.is_transition_busy():
+			break
+		await tree.process_frame
+	check.call(not opened_mid and not panel.is_open and not player.controls_locked, "panel_blocked_during_travel_curtain", "opened_mid=%s" % opened_mid)
 
 	_fresh(gs, sm, dir, ms)
 	var total := int(stats["passed"]) + failures.size()

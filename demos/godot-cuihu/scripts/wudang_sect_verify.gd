@@ -456,6 +456,27 @@ static func run(main_node: Node) -> void:
 	await tree.process_frame
 	await tree.process_frame
 	check.call(not main_node.in_battle_mode and not bool(sm.get_state(SID)["hunted"]) and gs.silver == 2000, "ambush_atonement_avoids_battle", "silver=%d" % gs.silver)
+	# 审查 M5：真实切图（墨幕）时，等墨幕散了再弹伏击，对话开着期间人不能动
+	_fresh_start(gs, sm, dir, ms)
+	_quick_join_inner(sm, gs)
+	sm.betray(SID, "renounce")
+	gs.advance_day(1)
+	await _travel(main_node, router, "C01_luoyang_city", "from_east_road")
+	router.travel_to("T02_heifeng_road_proto", "from_east", false)
+	var mid_open := false
+	for _i in range(240):
+		await tree.process_frame
+		if router.is_transition_busy() and dq.is_dialogue_open:
+			mid_open = true
+		if not router.is_transition_busy() and dq.is_dialogue_open:
+			break
+	var player: PlayerController = main_node.get("player")
+	check.call(not mid_open and dq.is_dialogue_open and player.controls_locked and router.current_region_id == "T02_heifeng_road_proto", "curtain_travel_ambush_waits_and_stays_locked", "mid_open=%s locked=%s" % [mid_open, player.controls_locked])
+	dq.close_dialogue()
+	await tree.process_frame
+	await tree.process_frame
+	if main_node.in_battle_mode:
+		main_node.call("_exit_battle_immediate")
 	dir.hunt_roll_override = -1.0
 
 	# ---------- 14. 运行时对话全部过 45 字校验

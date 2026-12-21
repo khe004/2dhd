@@ -8,6 +8,8 @@ extends Node3D
 
 signal region_changing(from_region: String, to_region: String)
 signal region_changed(region_id: String, spawn_id: String)
+## 墨幕切图完全结束、玩家重新能动之后发出（立即切图时紧跟 region_changed 发出）
+signal transition_finished(region_id: String)
 signal encounter_triggered(encounter_id: String, encounter_meta: Dictionary)
 signal portal_blocked(portal_id: String, message: String)
 ## 区域里的地标交互点被触发（洛阳的武馆 / 书院 / 布告栏 / 客栈），后续拜师、悬赏等玩法接这里
@@ -552,6 +554,7 @@ func travel_to(target_region_id: String, spawn_id: String = "default", immediate
 
 	if immediate:
 		apply_switch.call()
+		transition_finished.emit(current_region_id)
 		return true
 
 	_play_ink_curtain_transition(apply_switch)
@@ -591,6 +594,7 @@ func _play_ink_curtain_transition(on_midpoint: Callable) -> void:
 		_transition_busy = false
 		if player != null:
 			player.controls_locked = false
+		transition_finished.emit(current_region_id)
 	)
 
 

@@ -249,7 +249,7 @@ static func to_int(v: Variant, default_val: int = 0) -> int:
 			return 1 if v else 0
 		TYPE_STRING, TYPE_STRING_NAME:
 			var t := str(v)
-			if t.is_valid_int():
+			if t.is_valid_int() and t.lstrip("+-").length() <= 18:
 				return t.to_int()
 			if t.is_valid_float():
 				return _float_to_int(t.to_float(), default_val)
