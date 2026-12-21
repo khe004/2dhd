@@ -18,6 +18,10 @@ extends Resource
 @export var trial_required: bool = true
 @export var trial_label: String = ""
 
+# 本门专属特权：privilege -> 需要的支持度档位（20/40/60/80/100），如丹房、高阶心法研习。
+# 和 config.support_tiers 的通用特权一起，都可以被门规暂停。
+@export var privileges: Dictionary = {}
+
 # 身份阶位，按顺序从低到高：[{id, label, min_support, min_loyalty}]
 @export var ranks: Array[Dictionary] = []
 
@@ -61,6 +65,9 @@ static func from_dict(d: Dictionary) -> SectData:
 	s.trial_required = bool(g.get("trial_required", true))
 	s.trial_label = str(g.get("trial_label", ""))
 
+	var pv: Dictionary = d.get("privileges", {})
+	for k in pv.keys():
+		s.privileges[str(k)] = int(pv[k])
 	for rk in d.get("ranks", []):
 		s.ranks.append((rk as Dictionary).duplicate(true))
 	for rd in d.get("rules", []):

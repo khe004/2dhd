@@ -39,6 +39,11 @@ const FORTUNE_DECLINE := "decline"
 const VALID_STANCES: Array[String] = ["gangzheng", "renshan", "zhongyong", "panni", "weiwo"]
 const VALID_GENDERS: Array[String] = ["male", "female"]
 const VALID_SEVERITIES: Array[String] = ["minor", "major", "death"]
+const VALID_FORTUNES: Array[String] = ["neutral", "prosper", "decline"]
+const VALID_STATUSES: Array[String] = ["none", "member", "graduated", "betrayed", "expelled"]
+# 与 GameState.advance_day() 的江湖年历一致：每季 30 天，一年 4 季
+const CALENDAR_DAYS_PER_SEASON := 30
+const CALENDAR_SEASONS_PER_YEAR := 4
 
 var schema_version: int = 0
 var sects_by_id: Dictionary = {} # sect_id -> SectData
@@ -55,6 +60,7 @@ var betrayal_affinity: int = -80
 var expel_affinity: int = -40
 
 var current_day: int = 1
+var _raw_duplicate_ids: Array[String] = []
 var player_state: Object = null
 var martial_sink: Object = null # 带 add_martial_points(delta) 的对象（#10 的 MartialMeridianSystem）
 
@@ -100,9 +106,11 @@ func load_from_dict(root: Dictionary) -> bool:
 	betrayal_affinity = int(cfg.get("betrayal_affinity", betrayal_affinity))
 	expel_affinity = int(cfg.get("expel_affinity", expel_affinity))
 
+	_raw_duplicate_ids.clear()
 	for sd in root.get("sects", []):
 		var s := SectData.from_dict(sd)
 		if s.sect_id == "" or sects_by_id.has(s.sect_id):
+			_raw_duplicate_ids.append(s.sect_id)
 			continue
 		sects_by_id[s.sect_id] = s
 		sect_order.append(s.sect_id)
@@ -125,13 +133,50 @@ func validate_data() -> Array[String]:
 	var cap_d := int(support_cap_by_fortune[FORTUNE_DECLINE])
 	if not (cap_d < cap_n and cap_n <= cap_p and cap_p == 100):
 		errs.append("support_cap 应满足 decline < neutral <= prosper = 100")
+	var tier_pcts: Array[int] = []
+	var tier_unlocks: Array[String] = []
+	for t in support_tiers:
+		tier_pcts.append(int(t.get("pct", 0)))
+		for u in t.get("unlocks", []):
+			if tier_unlocks.has(str(u)):
+				errs.append("support_tiers 特权 %s 重复" % u)
+			tier_unlocks.append(str(u))
+	if not _raw_duplicate_ids.is_empty():
+		errs.append("门派 id 重复或为空：%s" % str(_raw_duplicate_ids))
 	for sid in sect_order:
 		var s: SectData = sects_by_id[sid]
 		var p := "sect[%s]" % sid
 		if s.display_name == "":
 			errs.append(p + " 缺 name")
+		if s.entry_max_morality < s.entry_min_morality or s.join_max_morality < s.join_min_morality:
+			errs.append(p + " 善恶门槛上下限颠倒")
 		if s.join_min_morality < s.entry_min_morality:
 			errs.append(p + " join_min_morality 不能低于 entry_min_morality")
+		if s.join_max_morality > s.entry_max_morality:
+			errs.append(p + " join_max_morality 不能高于 entry_max_morality")
+		if s.allowed_genders.is_empty():
+			errs.append(p + " allowed_genders 为空，任何人都拜不了师")
+		if s.daily_slots_per_day <= 0:
+			errs.append(p + " daily_slots_per_day 必须大于 0")
+		if s.arc_min_support > cap_n:
+			errs.append(p + " 剧情触发支持度高于中性上限，剧情永远触发不了")
+		for pk in s.privileges.keys():
+			if tier_unlocks.has(str(pk)):
+				errs.append(p + " 专属特权 %s 与通用特权重名" % pk)
+			if not tier_pcts.has(int(s.privileges[pk])):
+				errs.append(p + " 专属特权 %s 的档位 %d 不是 20/40/60/80/100" % [pk, int(s.privileges[pk])])
+		var seen_ids: Dictionary = {}
+		for rk in s.ranks:
+			_check_dup(seen_ids, "rank:" + str(rk.get("id", "")), p, errs)
+		for r in s.rules:
+			_check_dup(seen_ids, "rule:" + r.rule_id, p, errs)
+			for sp in r.suspend_privileges:
+				if not tier_unlocks.has(sp) and not s.privileges.has(sp):
+					errs.append(p + " 门规 %s 暂停了未定义的特权 %s" % [r.rule_id, sp])
+		for dd in s.dailies:
+			_check_dup(seen_ids, "daily:" + dd.daily_id, p, errs)
+		for a in s.atonements:
+			_check_dup(seen_ids, "atone:" + str(a.get("id", "")), p, errs)
 		for st in s.forbidden_stances:
 			if not VALID_STANCES.has(st):
 				errs.append(p + " 未知立场 " + st)
@@ -164,6 +209,12 @@ func validate_data() -> Array[String]:
 		if s.atonements.is_empty():
 			errs.append(p + " 缺叛师赎罪方式")
 	return errs
+
+
+func _check_dup(seen: Dictionary, key: String, prefix: String, errs: Array[String]) -> void:
+	if key.ends_with(":") or seen.has(key):
+		errs.append(prefix + " id 重复或为空：" + key)
+	seen[key] = true
 
 
 func get_sect(sect_id: String) -> SectData:
@@ -204,9 +255,31 @@ func get_state(sect_id: String) -> Dictionary:
 
 # ------------------------------------------------------------------ 玩家与时间
 
+## 绑定玩家状态。传 null 时退回 SectPlayerProfile。玩家状态若带江湖年历（GameState.world_calendar /
+## calendar_advanced），门派的日期就跟着年历走，不再单独计日。
 func bind_player(state: Object, p_martial_sink: Object = null) -> void:
+	if player_state != null and player_state.has_signal("calendar_advanced") and player_state.is_connected("calendar_advanced", _on_calendar_advanced):
+		player_state.disconnect("calendar_advanced", _on_calendar_advanced)
 	player_state = state if state != null else SectPlayerProfile.new()
 	martial_sink = p_martial_sink
+	var cal: Variant = player_state.get("world_calendar")
+	if typeof(cal) == TYPE_DICTIONARY:
+		current_day = calendar_to_day(cal)
+	if player_state.has_signal("calendar_advanced"):
+		player_state.connect("calendar_advanced", _on_calendar_advanced)
+
+
+static func calendar_to_day(cal: Dictionary) -> int:
+	var year := maxi(1, int(cal.get("year", 1)))
+	var season := clampi(int(cal.get("season_index", 0)), 0, CALENDAR_SEASONS_PER_YEAR - 1)
+	var day := clampi(int(cal.get("day", 1)), 1, CALENDAR_DAYS_PER_SEASON)
+	return ((year - 1) * CALENDAR_SEASONS_PER_YEAR + season) * CALENDAR_DAYS_PER_SEASON + day
+
+
+func _on_calendar_advanced(cal: Dictionary) -> void:
+	var d := calendar_to_day(cal)
+	if d > current_day:
+		advance_day(d - current_day)
 
 
 func set_day(day: int) -> void:
@@ -239,16 +312,23 @@ func _p_set_flag(key: String, value: Variant) -> void:
 		player_state.call("set_flag", key, value)
 
 
-func _grant_public_rewards(rewards: Dictionary) -> void:
+## 公共奖励只写一处：GameState 有 grant_rewards() 就走它（唯一真理源），否则分别加；
+## 武学点优先写玩家状态，玩家状态没有这个接口时才交给 martial_sink，避免双写。
+func _grant_public_rewards(rewards: Dictionary, source: String) -> void:
 	var silver := int(rewards.get("silver", 0))
-	if silver != 0 and player_state != null and player_state.has_method("add_silver"):
-		player_state.call("add_silver", silver)
 	var mp := int(rewards.get("martial_points", 0))
+	if silver == 0 and mp == 0:
+		return
+	if player_state.has_method("grant_rewards"):
+		player_state.call("grant_rewards", mp, silver, 0, source)
+		return
+	if silver != 0 and player_state.has_method("add_silver"):
+		player_state.call("add_silver", silver)
 	if mp != 0:
-		if martial_sink != null and martial_sink.has_method("add_martial_points"):
-			martial_sink.call("add_martial_points", mp)
-		elif player_state != null and player_state.has_method("add_martial_points"):
+		if player_state.has_method("add_martial_points"):
 			player_state.call("add_martial_points", mp)
+		elif martial_sink != null and martial_sink.has_method("add_martial_points"):
+			martial_sink.call("add_martial_points", mp)
 
 
 # ------------------------------------------------------------------ 拜师双门槛
@@ -413,6 +493,9 @@ func is_privilege_available(sect_id: String, privilege: String) -> bool:
 		return false
 	if is_suspended(sect_id, privilege):
 		return false
+	var s := get_sect(sect_id)
+	if s.privileges.has(privilege):
+		return get_support(sect_id) >= int(s.privileges[privilege])
 	var unlocked := get_unlocked_tiers(sect_id)
 	for t in support_tiers:
 		if unlocked.has(int(t.get("pct", 0))) and (t.get("unlocks", []) as Array).has(privilege):
@@ -505,6 +588,8 @@ func complete_daily(sect_id: String, daily_id: String) -> Dictionary:
 	if (st["dailies_done"] as Array).has(daily_id):
 		return {"ok": false, "reason": "already_done"}
 	var dd := get_sect(sect_id).get_daily(daily_id)
+	if dd == null:
+		return {"ok": false, "reason": "unknown_daily"}
 	(st["dailies_done"] as Array).append(daily_id)
 	add_loyalty(sect_id, dd.loyalty_gain)
 	var gained := grant_support(sect_id, dd.support_gain, "daily:" + daily_id)
@@ -514,7 +599,7 @@ func complete_daily(sect_id: String, daily_id: String) -> Dictionary:
 		"silver": dd.silver,
 		"martial_points": dd.martial_points,
 	}
-	_grant_public_rewards(rewards)
+	_grant_public_rewards(rewards, "sect_daily:%s:%s" % [sect_id, daily_id])
 	daily_completed.emit(sect_id, daily_id, rewards)
 	return {"ok": true, "reason": "ok", "rewards": rewards}
 
@@ -611,6 +696,8 @@ func check_graduation(sect_id: String) -> Dictionary:
 	if not is_member(sect_id):
 		return {"ok": false, "reason": "not_member"}
 	var s := get_sect(sect_id)
+	if is_confined(sect_id):
+		return {"ok": false, "reason": "confined"}
 	if s.graduation_requires_arc and not states[sect_id]["arc_resolved"]:
 		return {"ok": false, "reason": "arc_unresolved"}
 	if not _rank_at_least(sect_id, s.graduation_min_rank):
@@ -656,17 +743,28 @@ func betray(sect_id: String, reason: String = "renounce") -> bool:
 	return true
 
 
-## 私投他派：先叛出当前门派，再拜入新门派（拜师门槛照常校验）
+## 私投他派：先按新门派的拜师门槛预检（忽略"已在别派"这一条），通过了才叛出原门派再拜入；
+## 预检不过时原门派不受影响
 func defect_to(new_sect_id: String) -> Dictionary:
 	var cur := active_sect_id()
 	if cur == "" or cur == new_sect_id:
 		return {"ok": false, "reasons": ["no_current_sect"]}
+	if get_sect(new_sect_id) == null:
+		return {"ok": false, "reasons": ["unknown_sect"]}
+	var pre := check_join(new_sect_id)
+	var blocking: Array[String] = []
+	for r in pre["reasons"]:
+		if r != "member_of_other_sect":
+			blocking.append(r)
+	if not blocking.is_empty():
+		return {"ok": false, "reasons": blocking}
 	betray(cur, "defect:" + new_sect_id)
 	return join_sect(new_sect_id)
 
 
-## 赎罪平息追杀：自废一门本门高阶心法（由调用方执行废功）或缴纳赎罪银。原派仍敌对，不能回归
-func atone(sect_id: String, method_id: String) -> Dictionary:
+## 赎罪平息追杀：缴纳赎罪银，或自废一门心法（requires_forfeit_art 的方式必须传入要废的心法 id，
+## 且绑定的武学系统确认玩家会这门心法；废功本身由调用方在确认界面执行）。原派仍敌对，不能回归
+func atone(sect_id: String, method_id: String, forfeited_art_id: String = "") -> Dictionary:
 	var s := get_sect(sect_id)
 	if s == null or states[sect_id]["status"] != STATUS_BETRAYED or not states[sect_id]["hunted"]:
 		return {"ok": false, "reason": "not_hunted"}
@@ -676,14 +774,26 @@ func atone(sect_id: String, method_id: String) -> Dictionary:
 			method = a
 	if method.is_empty():
 		return {"ok": false, "reason": "unknown_method"}
+	if bool(method.get("requires_forfeit_art", false)):
+		if forfeited_art_id == "":
+			return {"ok": false, "reason": "forfeit_art_required"}
+		var knows := true
+		for src in [martial_sink, player_state]:
+			if src != null and src.has_method("get_internal_rank"):
+				knows = int(src.call("get_internal_rank", forfeited_art_id)) > 0
+				break
+		if not knows:
+			return {"ok": false, "reason": "art_not_learned"}
 	var cost := int(method.get("silver", 0))
 	if cost > 0:
 		if player_state == null or not player_state.has_method("spend_silver") or not bool(player_state.call("spend_silver", cost)):
 			return {"ok": false, "reason": "not_enough_silver"}
 	states[sect_id]["hunted"] = false
 	_p_set_flag("sect_%s_hunting" % sect_id, false)
+	if forfeited_art_id != "":
+		_p_set_flag("sect_%s_forfeited_art" % sect_id, forfeited_art_id)
 	atoned.emit(sect_id, method_id)
-	return {"ok": true, "reason": "ok", "method": method_id}
+	return {"ok": true, "reason": "ok", "method": method_id, "forfeited_art_id": forfeited_art_id}
 
 
 # ------------------------------------------------------------------ 存档
@@ -692,18 +802,69 @@ func export_state() -> Dictionary:
 	return {"schema_version": SUPPORTED_SCHEMA, "current_day": current_day, "states": states.duplicate(true)}
 
 
+## 读档：先整体校验再替换，任何结构错误都返回 false 且不动当前状态；
+## 数值统一转整型并钳制到合法范围（JSON 会把整数读成浮点），未知门派 / 日常 / 枚举值丢弃或回退默认
 func import_state(d: Dictionary) -> bool:
 	if int(d.get("schema_version", 0)) != SUPPORTED_SCHEMA:
 		return false
-	current_day = int(d.get("current_day", 1))
-	reset_states()
-	var saved: Dictionary = d.get("states", {})
-	for sid in saved.keys():
-		if not states.has(sid):
+	var saved: Variant = d.get("states", null)
+	if typeof(saved) != TYPE_DICTIONARY:
+		return false
+	var new_states: Dictionary = {}
+	for sid in sect_order:
+		new_states[sid] = _new_state()
+	for sid in (saved as Dictionary).keys():
+		if not new_states.has(sid):
 			continue
-		var st: Dictionary = states[sid]
-		for k in (saved[sid] as Dictionary).keys():
-			if st.has(k):
-				st[k] = saved[sid][k]
-		st["support"] = float(st["support"])
+		var raw: Variant = saved[sid]
+		if typeof(raw) != TYPE_DICTIONARY:
+			return false
+		new_states[sid] = _sanitize_state(str(sid), raw)
+	current_day = maxi(1, int(d.get("current_day", 1)))
+	states = new_states
 	return true
+
+
+func _sanitize_state(sect_id: String, raw: Dictionary) -> Dictionary:
+	var s := get_sect(sect_id)
+	var st := _new_state()
+	var status := str(raw.get("status", STATUS_NONE))
+	st["status"] = status if VALID_STATUSES.has(status) else STATUS_NONE
+	st["trial_passed"] = bool(raw.get("trial_passed", false))
+	var rank := str(raw.get("rank", ""))
+	st["rank"] = rank if s.rank_index(rank) >= 0 else (str(s.ranks[0].get("id", "")) if st["status"] == STATUS_MEMBER else "")
+	st["master_id"] = str(raw.get("master_id", ""))
+	st["loyalty"] = clampi(int(raw.get("loyalty", 0)), 0, max_loyalty)
+	var fortune := str(raw.get("fortune", FORTUNE_NEUTRAL))
+	st["fortune"] = fortune if VALID_FORTUNES.has(fortune) else FORTUNE_NEUTRAL
+	st["arc_resolved"] = bool(raw.get("arc_resolved", false)) and st["fortune"] != FORTUNE_NEUTRAL
+	if not st["arc_resolved"]:
+		st["fortune"] = FORTUNE_NEUTRAL
+	st["support"] = clampf(float(raw.get("support", 0.0)), 0.0, float(support_cap_by_fortune.get(st["fortune"], 80)))
+	st["affinity"] = clampi(int(raw.get("affinity", 0)), -100, 100)
+	st["hunted"] = bool(raw.get("hunted", false)) and st["status"] == STATUS_BETRAYED
+	var counts: Dictionary = {}
+	var raw_counts: Variant = raw.get("offense_counts", {})
+	if typeof(raw_counts) == TYPE_DICTIONARY:
+		for k in raw_counts.keys():
+			if s.get_rule(str(k)) != null:
+				counts[str(k)] = maxi(0, int(raw_counts[k]))
+	st["offense_counts"] = counts
+	var sus: Dictionary = {}
+	var raw_sus: Variant = raw.get("suspensions", {})
+	if typeof(raw_sus) == TYPE_DICTIONARY:
+		for k in raw_sus.keys():
+			sus[str(k)] = int(raw_sus[k])
+	st["suspensions"] = sus
+	st["confined_until"] = int(raw.get("confined_until", 0))
+	st["dispatch_day"] = int(raw.get("dispatch_day", -1))
+	st["joined_day"] = int(raw.get("joined_day", 0))
+	for key in ["dailies_today", "dailies_done"]:
+		var ids: Array = []
+		var raw_ids: Variant = raw.get(key, [])
+		if typeof(raw_ids) == TYPE_ARRAY:
+			for id in raw_ids:
+				if s.get_daily(str(id)) != null:
+					ids.append(str(id))
+		st[key] = ids
+	return st

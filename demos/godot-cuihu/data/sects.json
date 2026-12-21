@@ -23,6 +23,7 @@
       "name": "武当派",
       "region_id": "jingxiang",
       "vein": "chunyang",
+      "privileges": {"alchemy_room": 20, "advanced_teach": 60},
       "gates": {
         "entry_min_morality": -20,
         "join_min_morality": 10,
@@ -73,7 +74,7 @@
       "graduation": {"min_rank": "true_disciple", "min_support": 60, "requires_arc_resolved": true, "exam_label": "武当出师大考"},
       "betrayal": {
         "atonement": [
-          {"id": "forfeit_art", "label": "自废一门本门高阶心法"},
+          {"id": "forfeit_art", "label": "自废一门本门高阶心法", "requires_forfeit_art": true},
           {"id": "pay_silver", "label": "缴纳赎罪银", "silver": 3000}
         ]
       }
@@ -83,6 +84,7 @@
       "name": "唐门",
       "region_id": "shu",
       "vein": "xuanyin",
+      "privileges": {"poison_garden": 20, "inner_workshop": 60},
       "gates": {
         "entry_min_morality": -60,
         "join_min_morality": -60,
@@ -123,7 +125,7 @@
       "graduation": {"min_rank": "true_disciple", "min_support": 60, "requires_arc_resolved": true, "exam_label": "唐门内堡出师试炼"},
       "betrayal": {
         "atonement": [
-          {"id": "forfeit_art", "label": "自废一门本门高阶心法"},
+          {"id": "forfeit_art", "label": "自废一门本门高阶心法", "requires_forfeit_art": true},
           {"id": "pay_silver", "label": "缴纳赎罪银", "silver": 5000}
         ]
       }

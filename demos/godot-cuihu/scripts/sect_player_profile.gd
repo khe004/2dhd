@@ -3,12 +3,13 @@ extends RefCounted
 
 ## SectManager 读写玩家状态用的最小接口（看板 #11）。
 ##
-## 正式游戏里 SectManager 绑定 #10 的 GameState 节点（字段和方法同名，鸭子类型对接）；
-## GameState 还没合入、或者门禁要用干净的玩家时，用这个类兜底。约定的接口：
+## 正式游戏里 SectManager 绑定 #10 的 Autoload /root/GameState（GameStateStore，字段和方法同名，鸭子类型对接）；
+## 门禁要用干净的玩家时用这个类。约定的接口：
 ##   属性：morality: int、gender: String（"male" / "female"）、stance_id: String、silver: int
 ##   方法：add_morality(delta)、add_silver(delta)、spend_silver(cost) -> bool、
 ##         set_flag(key, value)、get_flag(key, default)
-## 武学点不在 GameState 里（在 MartialMeridianSystem），SectManager 另接一个带 add_martial_points() 的对象。
+##   可选：grant_rewards(mp, silver, morality, source)（有就优先走它）、add_martial_points(delta)、
+##         world_calendar + calendar_advanced 信号（有就让门派日期跟年历走）
 
 var morality: int = 0
 var gender: String = "male"

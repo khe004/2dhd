@@ -32,13 +32,52 @@ static func run(main_node: Node) -> void:
 	check.call(sm.get_support_cap("wudang") == 80, "neutral_cap_80")
 
 	# 框架代码里不能出现具体门派
-	var src := FileAccess.get_file_as_string("res://scripts/sect_manager.gd")
 	var hard := []
-	for sid in sm.sect_order:
-		var s := sm.get_sect(sid)
-		if src.contains('"%s"' % sid) or src.contains(s.display_name):
-			hard.append(sid)
-	check.call(src.length() > 0 and hard.is_empty(), "no_hardcoded_sect_in_framework", str(hard))
+	var src_ok := true
+	for f in FRAMEWORK_SCRIPTS:
+		var src := FileAccess.get_file_as_string(f)
+		src_ok = src_ok and src.length() > 0
+		for sid in sm.sect_order:
+			var s := sm.get_sect(sid)
+			if src.contains('"%s"' % sid) or src.contains(s.display_name):
+				hard.append("%s:%s" % [f.get_file(), sid])
+	check.call(src_ok and hard.is_empty(), "no_hardcoded_sect_in_5_framework_scripts", str(hard))
+
+	# 数据校验能抓住常见配置错误
+	var bad := _raw_data()
+	var bw: Dictionary = bad["sects"][0]
+	bw["gates"]["allowed_genders"] = []
+	bw["gates"]["entry_max_morality"] = -50
+	bw["dailies"]["slots_per_day"] = 0
+	bw["arc"]["min_support"] = 95
+	bw["rules"][0]["penalty"]["suspend"] = ["no_such_privilege"]
+	bw["dailies"]["pool"][1]["id"] = bw["dailies"]["pool"][0]["id"]
+	var sm_bad := SectManager.new()
+	sm_bad.load_from_dict(bad)
+	var bad_errs := sm_bad.validate_data()
+	sm_bad.free()
+	var expect_keys := ["上下限颠倒", "allowed_genders", "daily_slots_per_day", "剧情触发", "未定义的特权", "重复"]
+	var missing := []
+	for k in expect_keys:
+		if not str(bad_errs).contains(k):
+			missing.append(k)
+	check.call(missing.is_empty(), "validate_catches_bad_config", "missing=%s" % str(missing))
+
+	# 门槛的性别与善恶上限（用改过的数据，不影响正式配置）
+	var gdata := _raw_data()
+	gdata["sects"][1]["gates"]["allowed_genders"] = ["female"]
+	gdata["sects"][1]["gates"]["entry_max_morality"] = 10
+	gdata["sects"][1]["gates"]["join_max_morality"] = -10
+	var sm_g2 := SectManager.new()
+	sm_g2.load_from_dict(gdata)
+	var pg := SectPlayerProfile.new()
+	sm_g2.bind_player(pg)
+	pg.morality = 0
+	var rg: Array = sm_g2.check_join("tangmen")["reasons"]
+	check.call(rg.has("gender_restricted") and rg.has("join_morality"), "gender_and_join_max_gate", str(rg))
+	pg.morality = 30
+	check.call(sm_g2.can_enter("tangmen")["reason"] == "entry_morality", "entry_max_gate")
+	sm_g2.free()
 
 	# ---------- 2. 拜师双门槛
 	var p := SectPlayerProfile.new()
@@ -63,6 +102,7 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 3. 支持度档位
 	check.call(sm.is_privilege_available("wudang", "shop_basic") and not sm.is_privilege_available("wudang", "arts_grade_superior"), "tier20_unlocks_only_tier20")
+	check.call(sm.is_privilege_available("wudang", "alchemy_room") and not sm.is_privilege_available("wudang", "advanced_teach"), "sect_privileges_follow_tiers")
 
 	# ---------- 4. 日常派发
 	var today := sm.dispatch_dailies("wudang")
@@ -90,10 +130,14 @@ static func run(main_node: Node) -> void:
 	var pun := sm.report_deed("bully_weak")
 	check.call(pun.size() == 1 and sm.get_loyalty("wudang") == maxi(0, loy_before - 15), "rule_penalty_loyalty", str(pun))
 	check.call(sm.is_suspended("wudang", "alchemy_room") and sm.is_confined("wudang"), "rule_suspends_and_confines")
+	check.call(not sm.is_privilege_available("wudang", "alchemy_room"), "suspended_privilege_unavailable")
 	check.call(sm.complete_daily("wudang", today[1])["reason"] == "confined", "confined_blocks_dailies")
 	check.call(sm.is_member("wudang") and sm.report_deed("unrelated_deed").is_empty(), "unrelated_deed_no_penalty")
 	sm.advance_day(8)
 	check.call(not sm.is_suspended("wudang", "alchemy_room") and not sm.is_confined("wudang"), "suspension_expires")
+	if sm.get_support("wudang") < 20:
+		sm.grant_support("wudang", 20 - sm.get_support("wudang"))
+	check.call(sm.is_privilege_available("wudang", "alchemy_room"), "privilege_restored_after_expiry", "support=%d" % sm.get_support("wudang"))
 
 	# ---------- 6. 积累 → 晋升 → 中性上限
 	_grind(sm, "wudang", 40)
@@ -135,6 +179,21 @@ static func run(main_node: Node) -> void:
 	_grind(sm, "wudang", 20)
 	check.call(sm.get_support("wudang") == 100 and sm.is_privilege_available("wudang", "grandmaster_transmission"), "prosper_reaches_tier100")
 	check.call(not sm.resolve_arc("wudang", "decline"), "arc_resolves_once")
+	sm.report_deed("bully_weak")
+	check.call(sm.check_graduation("wudang")["reason"] == "confined", "no_graduation_while_confined")
+
+	# 脏存档：类型错、越界、未知枚举都被钳制；结构错则拒绝且不动当前状态
+	var sm_s := _fresh()
+	var dirty := {"schema_version": 1, "current_day": -5, "states": {"wudang": {
+		"status": "hacked", "support": 999, "loyalty": -50.0, "fortune": "invalid", "arc_resolved": true,
+		"dailies_today": ["deleted_daily", "wd_alchemy_watch"], "dispatch_day": 3.0, "offense_counts": {"ghost_rule": 9}}}}
+	var imported := sm_s.import_state(dirty)
+	var ds := sm_s.get_state("wudang")
+	check.call(imported and ds["status"] == "none" and ds["fortune"] == "neutral" and not ds["arc_resolved"] and sm_s.get_support("wudang") == 80 and ds["loyalty"] == 0 and typeof(ds["loyalty"]) == TYPE_INT and sm_s.current_day == 1 and ds["dailies_today"] == ["wd_alchemy_watch"] and (ds["offense_counts"] as Dictionary).is_empty(), "dirty_save_sanitized", str(ds))
+	sm_s.import_state(snap)
+	var before_bad := sm_s.get_support("wudang")
+	check.call(not sm_s.import_state({"schema_version": 1, "states": {"wudang": "garbage"}}) and sm_s.get_support("wudang") == before_bad, "malformed_save_rejected_atomically")
+	sm_s.free()
 
 	# ---------- 8. 屡犯逐出
 	var sm_e := _fresh()
@@ -163,6 +222,7 @@ static func run(main_node: Node) -> void:
 	check.call(st_b["loyalty"] == 0 and st_b["affinity"] == -80 and st_b["hunted"], "betrayal_zero_loyalty_hostile_hunted")
 	check.call(not sm_b.can_enter("tangmen")["ok"] and bool(p_b.get_flag("sect_tangmen_hunting")), "hunted_blocks_entry")
 	check.call(sm_b.atone("tangmen", "pay_silver")["reason"] == "not_enough_silver", "atonement_needs_silver")
+	check.call(sm_b.atone("tangmen", "forfeit_art")["reason"] == "forfeit_art_required" and sm_b.get_state("tangmen")["hunted"], "forfeit_atonement_needs_art_id")
 	p_b.silver = 6000
 	check.call(sm_b.atone("tangmen", "pay_silver")["ok"] and p_b.silver == 1000 and not sm_b.get_state("tangmen")["hunted"], "atonement_stops_hunt")
 	check.call((sm_b.check_join("tangmen")["reasons"] as Array).has("betrayed_this_sect"), "betrayed_cannot_rejoin")
@@ -174,35 +234,44 @@ static func run(main_node: Node) -> void:
 	sm_f.bind_player(p_f)
 	sm_f.pass_trial("wudang")
 	sm_f.join_sect("wudang")
+	check.call(sm_f.defect_to("no_such_sect")["reasons"] == ["unknown_sect"] and sm_f.is_member("wudang"), "defect_to_unknown_keeps_membership")
+	var df_fail := sm_f.defect_to("tangmen")
+	check.call(not df_fail["ok"] and (df_fail["reasons"] as Array).has("trial_not_passed") and sm_f.is_member("wudang") and not sm_f.get_state("wudang")["hunted"], "defect_precheck_failure_keeps_membership", str(df_fail))
 	sm_f.pass_trial("tangmen")
 	var df := sm_f.defect_to("tangmen")
 	check.call(df["ok"] and sm_f.get_state("wudang")["status"] == "betrayed" and sm_f.is_member("tangmen"), "defect_betrays_old_sect", str(df))
 
-	# ---------- 11. 与 #10 GameState 对接（GameState 合入后自动生效）
-	var gs_path := _global_class_path("GameState")
-	if gs_path != "":
-		var gs: Node = (load(gs_path) as GDScript).new()
-		var sm_g := _fresh()
-		sm_g.bind_player(gs)
-		gs.set("morality", 15)
-		gs.set("stance_id", "gangzheng")
-		var silver0 := int(gs.get("silver"))
-		sm_g.pass_trial("wudang")
-		var ok_join: bool = sm_g.join_sect("wudang")["ok"]
-		var ids := sm_g.dispatch_dailies("wudang")
-		for id in ids:
-			sm_g.complete_daily("wudang", id)
-		check.call(ok_join and bool(gs.call("get_flag", "sect_wudang_member", false)), "gamestate_gate_and_flags")
-		check.call(int(gs.get("silver")) >= silver0, "gamestate_receives_rewards", "%d -> %d" % [silver0, int(gs.get("silver"))])
-		var bound: Object = live.player_state if live else null
-		var bound_name := ""
-		if bound != null and bound.get_script() != null:
-			bound_name = str((bound.get_script() as Script).get_global_name())
-		check.call(bound_name == "GameState" and live.martial_sink != null, "main_binds_gamestate_and_martial_system", bound_name)
-		sm_g.free()
-		gs.free()
-	else:
-		print("[SECT_INFO] GameState (#10) 尚未合入，用 SectPlayerProfile 兜底；合入后本段自动校验对接")
+	# ---------- 11. 与 #10 GameState / MartialMeridianSystem 对接
+	var root_gs := main_node.get_node_or_null("/root/GameState")
+	var live_martial: Node = main_node.get("martial_meridian_system")
+	check.call(live != null and root_gs != null and live.player_state == root_gs and live.martial_sink == live_martial, "main_binds_root_gamestate_and_martial_system")
+	var gs := GameStateStore.new()
+	var sm_g := _fresh()
+	sm_g.bind_player(gs, live_martial)
+	check.call(sm_g.current_day == SectManager.calendar_to_day(gs.world_calendar), "day_follows_gamestate_calendar", str(sm_g.current_day))
+	gs.morality = 15
+	gs.stance_id = "gangzheng"
+	var silver0 := gs.silver
+	var mp0 := gs.martial_points
+	sm_g.pass_trial("wudang")
+	var ok_join: bool = sm_g.join_sect("wudang")["ok"]
+	check.call(ok_join and bool(gs.get_flag("sect_wudang_member", false)), "gamestate_gate_and_flags")
+	var silver_due := 0
+	var mp_due := 0
+	for id in sm_g.dispatch_dailies("wudang"):
+		var rw: Dictionary = sm_g.complete_daily("wudang", id).get("rewards", {})
+		silver_due += int(rw.get("silver", 0))
+		mp_due += int(rw.get("martial_points", 0))
+	check.call(silver_due > 0 and gs.silver == silver0 + silver_due, "gamestate_receives_silver_once", "%d -> %d (+%d)" % [silver0, gs.silver, silver_due])
+	check.call(mp_due > 0 and gs.martial_points == mp0 + mp_due, "gamestate_receives_martial_points_once", "%d -> %d (+%d)" % [mp0, gs.martial_points, mp_due])
+	sm_g.report_deed("bully_weak")
+	var day0 := sm_g.current_day
+	gs.advance_day(8)
+	check.call(sm_g.current_day == day0 + 8 and not sm_g.is_suspended("wudang", "alchemy_room"), "calendar_advance_expires_suspension", "%d -> %d" % [day0, sm_g.current_day])
+	sm_g.betray("wudang", "test")
+	check.call(sm_g.atone("wudang", "forfeit_art", "no_such_art")["reason"] == "art_not_learned" and sm_g.get_state("wudang")["hunted"], "forfeit_requires_learned_art")
+	sm_g.free()
+	gs.free()
 
 	for m in [sm, sm_d, sm_e, sm_b, sm_f]:
 		m.free()
@@ -214,6 +283,19 @@ static func run(main_node: Node) -> void:
 	else:
 		print("[SECT_VERIFY_FAIL] %d/%d failed" % [failures.size(), total])
 		tree.quit(1)
+
+
+const FRAMEWORK_SCRIPTS: Array[String] = [
+	"res://scripts/sect_manager.gd",
+	"res://scripts/sect_player_profile.gd",
+	"res://scripts/resources/sect_data.gd",
+	"res://scripts/resources/sect_rule_data.gd",
+	"res://scripts/resources/sect_daily_data.gd",
+]
+
+
+static func _raw_data() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(SectManager.DATA_PATH))
 
 
 static func _fresh() -> SectManager:
@@ -228,10 +310,3 @@ static func _grind(m: SectManager, sect_id: String, days: int) -> void:
 		m.advance_day(1)
 		for id in m.dispatch_dailies(sect_id):
 			m.complete_daily(sect_id, id)
-
-
-static func _global_class_path(cls: String) -> String:
-	for c in ProjectSettings.get_global_class_list():
-		if str(c.get("class", "")) == cls:
-			return str(c.get("path", ""))
-	return ""

@@ -270,12 +270,12 @@ func _ready() -> void:
 	add_child(growth_panel_ui)
 	growth_panel_ui.setup(game_state, martial_meridian_system, player, battle_manager, dialogue_quest_manager, func() -> bool: return in_battle_mode)
 
-	# Initialize #11 SectManager (data-driven sect lifecycle; binds GameState when present)
+	# Initialize #11 SectManager (data-driven sect lifecycle; bound to /root/GameState + MartialMeridianSystem)
 	sect_manager = SectManager.new()
 	sect_manager.name = "SectManager"
 	add_child(sect_manager)
 	sect_manager.load_data()
-	call_deferred("_bind_sect_player_state")
+	sect_manager.bind_player(game_state, martial_meridian_system)
 
 	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --verify-meridian, --verify-sect-loop, --capture=..., etc.)
 	_parse_cli_capture()
@@ -2695,22 +2695,7 @@ func _run_verify_npc_sprites() -> void:
 
 func _run_verify_meridian() -> void:
 	await MeridianVerify.run(self)
+
+
 func _run_verify_sect_loop() -> void:
 	await SectLoopVerify.run(self)
-
-
-## 门派框架读写玩家状态：有 #10 的 GameState 节点就绑它（武学点交给 MartialMeridianSystem），
-## 没有就用 SectPlayerProfile 兜底。按脚本的全局类名查找，GameState 合入前后这里都不用改。
-func _bind_sect_player_state() -> void:
-	var gs: Node = null
-	var martial: Node = null
-	for c in get_children():
-		var sc := c.get_script() as Script
-		if sc == null:
-			continue
-		match sc.get_global_name():
-			&"GameState":
-				gs = c
-			&"MartialMeridianSystem":
-				martial = c
-	sect_manager.bind_player(gs, martial)
