@@ -365,44 +365,63 @@
           "text": "欢迎来到洛邑书院。武学深处皆通文理，少侠今日欲诵经还是抄书？",
           "choices": [
             {
-              "label": "诵读经史（耗15精·学识+1）",
+              "label": "诵读经史（耗15精·增学识·每日2次）",
               "next": "n_study",
               "fail_next": "n_tired",
+              "daily_limit_next": "n_study_limit",
               "action": {
+                "daily_key": "ly_shuyuan_study",
+                "daily_limit": 2,
                 "cost": { "stamina": 15 },
                 "grant": { "knowledge": 1 },
-                "overflow_grant": { "martial_points": 15 },
+                "progress_key": "ly_shuyuan_study_progress",
+                "progress_formula": "level_plus_one",
+                "overflow_grant": { "martial_points": 5 },
                 "reward_source": "ly_shuyuan_study",
                 "advance_shichen": 1,
                 "inc_flag": "ly_shuyuan_study_count",
                 "insufficient_text": "精力不足（需 15 点），可先前往洛水客栈歇息。",
-                "success_text": "诵读经史颇有所得！学识升至 Lv.{knowledge}（精力 {stamina}/{max_stamina}）",
-                "overflow_text": "温故知新！学识已臻 Lv.10，另获武学点 +15。"
+                "daily_limit_text": "今日诵读已达 2 次上限，明日再来温习吧。",
+                "progress_text": "诵读经史颇有进境！学识 Lv.{knowledge} 进度 {progress}/{progress_required}（精力 {stamina}/{max_stamina}）",
+                "success_text": "豁然贯通！学识升至 Lv.{knowledge}（精力 {stamina}/{max_stamina}）",
+                "overflow_text": "温故知新！学识已臻 Lv.10，另获武学点 +5。"
               }
             },
             {
-              "label": "代抄古籍（耗15精·获25两）",
+              "label": "代抄古籍（耗15精·获12两·每日2次）",
               "next": "n_copy",
               "fail_next": "n_tired",
+              "daily_limit_next": "n_copy_limit",
               "action": {
+                "daily_key": "ly_shuyuan_copy",
+                "daily_limit": 2,
                 "cost": { "stamina": 15 },
-                "grant": { "silver": 25 },
+                "grant": { "silver": 12 },
                 "reward_source": "ly_shuyuan_copy",
                 "advance_shichen": 1,
                 "inc_flag": "ly_shuyuan_copy_count",
                 "insufficient_text": "精力不足（需 15 点），可先前往洛水客栈歇息。",
-                "success_text": "代抄古籍毕，获润笔银 +25 两（当前 {silver} 两 · 精力 {stamina}/{max_stamina}）"
+                "daily_limit_text": "今日代抄古籍已达 2 次上限，明日再来吧。",
+                "success_text": "代抄古籍毕，获润笔银 +12 两（当前 {silver} 两 · 精力 {stamina}/{max_stamina}）"
               }
             },
             { "label": "暂且告辞", "next": "" }
           ]
         },
         "n_study": {
-          "text": "书声琅琅、豁然贯通！多读典籍可助日后参悟高阶武学秘籍。",
+          "text": "书声琅琅、温故知新！潜心研读，学识自会日渐精进。",
           "next": ""
         },
         "n_copy": {
-          "text": "字迹工整清雅，这份润笔银请收好，书院随时欢迎再来。",
+          "text": "字迹工整清雅，这十二两润笔银请收好，明日还可再来。",
+          "next": ""
+        },
+        "n_study_limit": {
+          "text": "少侠今日已诵读两回经史，过犹不及，明日再来研习吧。",
+          "next": ""
+        },
+        "n_copy_limit": {
+          "text": "今日古籍已代抄两回，墨未干透，明日再来润笔吧。",
           "next": ""
         },
         "n_tired": {

@@ -285,6 +285,9 @@ func validate_data() -> Array[String]:
 				var fnxt := str(cd.get("fail_next", ""))
 				if fnxt != "" and not nodes.has(fnxt):
 					errs.append("dialogue %s.%s choice '%s' fail_next points to missing node %s" % [did, nid, str(cd.get("label", "")), fnxt])
+				var dnxt := str(cd.get("daily_limit_next", ""))
+				if dnxt != "" and not nodes.has(dnxt):
+					errs.append("dialogue %s.%s choice '%s' daily_limit_next points to missing node %s" % [did, nid, str(cd.get("label", "")), dnxt])
 
 	if not quests_by_id.has("q_bounty_heifeng_road"):
 		errs.append("quests.json missing required quest q_bounty_heifeng_road")
@@ -775,16 +778,29 @@ func _render_current_dialogue_node() -> void:
 	dialogue_panel.visible = true
 
 
+var _last_action_fail_reason: String = ""
+var _action_text_vars: Dictionary = {}
+
+
+func _resolve_fail_next(entry: Dictionary) -> String:
+	if _last_action_fail_reason == "daily_limit" and entry.has("daily_limit_next"):
+		return str(entry.get("daily_limit_next", ""))
+	if entry.has("fail_next"):
+		return str(entry.get("fail_next", entry.get("next", "")))
+	return str(entry.get("next", ""))
+
+
 func select_choice(choice_idx: int) -> bool:
 	if not is_dialogue_open or choice_idx < 0 or choice_idx >= active_dialogue_choices.size():
 		return false
 	var cd: Dictionary = active_dialogue_choices[choice_idx]
 	var act_ok := true
+	_last_action_fail_reason = ""
 	if cd.has("action"):
 		var act_v: Variant = cd["action"]
 		if act_v is Dictionary or (act_v is String and str(act_v) != ""):
 			act_ok = _execute_dialogue_action(act_v)
-	var next_id := str(cd.get("fail_next", cd.get("next", ""))) if (not act_ok and cd.has("fail_next")) else str(cd.get("next", ""))
+	var next_id := _resolve_fail_next(cd) if not act_ok else str(cd.get("next", ""))
 	if next_id == "":
 		close_dialogue()
 	else:
@@ -803,11 +819,12 @@ func advance_dialogue() -> void:
 	var nodes: Dictionary = dlg.get("nodes", {})
 	var node: Dictionary = nodes.get(active_dialogue_node_id, {})
 	var act_ok := true
+	_last_action_fail_reason = ""
 	if node.has("action"):
 		var act_v: Variant = node["action"]
 		if act_v is Dictionary or (act_v is String and str(act_v) != ""):
 			act_ok = _execute_dialogue_action(act_v)
-	var next_id := str(node.get("fail_next", node.get("next", ""))) if (not act_ok and node.has("fail_next")) else str(node.get("next", ""))
+	var next_id := _resolve_fail_next(node) if not act_ok else str(node.get("next", ""))
 	if next_id == "":
 		close_dialogue()
 	else:
@@ -892,6 +909,8 @@ func _execute_dialogue_action(action_val: Variant) -> bool:
 
 ## 通用数据驱动对话动作处理器（消耗/奖励/回精/推时辰/首领 flag/按日限次/切入遭遇），零区域硬编码
 func _execute_data_driven_action(act: Dictionary) -> bool:
+	_last_action_fail_reason = ""
+	_action_text_vars.clear()
 	if act.has("trigger_encounter"):
 		var tmsg := str(act.get("toast", ""))
 		if tmsg != "":
@@ -901,11 +920,13 @@ func _execute_data_driven_action(act: Dictionary) -> bool:
 
 	var gs := get_game_state()
 	if gs == null:
+		_last_action_fail_reason = "no_state"
 		return false
 
 	# 1. 一次性领取守卫
 	var once_flag := str(act.get("once_flag", ""))
 	if once_flag != "" and bool(gs.get_flag(once_flag, false)):
+		_last_action_fail_reason = "already_claimed"
 		var claimed_msg := str(act.get("already_claimed_text", ""))
 		if claimed_msg != "":
 			show_toast(claimed_msg)
@@ -915,6 +936,7 @@ func _execute_data_driven_action(act: Dictionary) -> bool:
 	var daily_key := str(act.get("daily_key", ""))
 	var daily_limit := int(act.get("daily_limit", 0))
 	if daily_key != "" and daily_limit > 0 and gs.get_daily_usage_count(daily_key) >= daily_limit:
+		_last_action_fail_reason = "daily_limit"
 		show_toast(str(act.get("daily_limit_text", act.get("insufficient_text", "今日次数已达上限。"))))
 		return false
 
@@ -926,6 +948,7 @@ func _execute_data_driven_action(act: Dictionary) -> bool:
 	if (cost_silver > 0 and gs.silver < cost_silver) \
 		or (cost_stamina > 0 and gs.stamina < cost_stamina) \
 		or (cost_mp > 0 and gs.martial_points < cost_mp):
+		_last_action_fail_reason = "insufficient"
 		show_toast(str(act.get("insufficient_text", "资源不足，无法执行。")))
 		return false
 
@@ -945,13 +968,33 @@ func _execute_data_driven_action(act: Dictionary) -> bool:
 		else:
 			gs.modify_stamina(int(rs))
 
-	# 6. 发放奖励（经 /root/GameState.grant_rewards / add_knowledge_level）
+	# 6. 发放奖励（经 /root/GameState.grant_rewards / add_knowledge_level / advance_knowledge_progressive）
 	var grant: Dictionary = act.get("grant", {})
 	var source := str(act.get("reward_source", "dialogue_action"))
 	var used_overflow := false
+	var used_progress := false
 	var kn_gain := int(grant.get("knowledge", 0))
 	if kn_gain > 0:
-		if gs.knowledge_level < 10:
+		var prog_key := str(act.get("progress_key", ""))
+		var prog_formula := str(act.get("progress_formula", ""))
+		if prog_key != "" and prog_formula == "level_plus_one":
+			var pres := gs.advance_knowledge_progressive(prog_key, kn_gain, 10)
+			_action_text_vars["progress"] = str(pres.get("progress", 0))
+			_action_text_vars["progress_required"] = str(pres.get("required", 0))
+			if bool(pres.get("at_max", false)):
+				if act.has("overflow_grant"):
+					used_overflow = true
+					var ov: Dictionary = act["overflow_grant"]
+					gs.grant_rewards(
+						int(ov.get("martial_points", 0)),
+						int(ov.get("silver", 0)),
+						int(ov.get("morality", 0)),
+						source,
+						str(ov.get("item", ""))
+					)
+			elif not bool(pres.get("leveled_up", false)):
+				used_progress = true
+		elif gs.knowledge_level < 10:
 			gs.add_knowledge_level(kn_gain)
 		elif act.has("overflow_grant"):
 			used_overflow = true
@@ -985,7 +1028,13 @@ func _execute_data_driven_action(act: Dictionary) -> bool:
 		gs.advance_shichen(adv_sh)
 
 	# 9. 格式化并显示提示
-	var msg_tpl := str(act.get("overflow_text", "")) if used_overflow else str(act.get("success_text", act.get("toast", "")))
+	var msg_tpl := ""
+	if used_overflow:
+		msg_tpl = str(act.get("overflow_text", ""))
+	elif used_progress:
+		msg_tpl = str(act.get("progress_text", act.get("success_text", "")))
+	else:
+		msg_tpl = str(act.get("success_text", act.get("toast", "")))
 	if msg_tpl != "":
 		show_toast(_format_action_text(msg_tpl, gs))
 	return true
@@ -998,6 +1047,8 @@ func _format_action_text(tpl: String, gs: GameStateStore) -> String:
 		.replace("{silver}", str(gs.silver)) \
 		.replace("{martial_points}", str(gs.martial_points)) \
 		.replace("{knowledge}", str(gs.knowledge_level)) \
+		.replace("{progress}", str(_action_text_vars.get("progress", 0))) \
+		.replace("{progress_required}", str(_action_text_vars.get("progress_required", 0))) \
 		.replace("{calendar}", gs.get_calendar_text())
 
 

@@ -611,8 +611,6 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		pending_region_env = c01_ctx.get("env_override", {}) as Dictionary
 		if atmosphere_system != null:
 			atmosphere_system.register_region_materials(c01_ctx["world_materials"], c01_ctx["veg_materials"])
-			if c01_ctx.has("env_override"):
-				atmosphere_system.set_region_env_override(c01_ctx["env_override"])
 		if player != null:
 			player.walkable_height_provider = Callable(RegionLuoyangCity, "sample_walkable_height")
 			player.t01_native_interacts_enabled = false

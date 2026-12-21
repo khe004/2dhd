@@ -91,3 +91,18 @@ flowchart LR
 | 洛邑书院·讲堂（R2 重抓） | `files/2026-12-20-ly-int-shuyuan.png`（827 KB） | 「明德笃学」匾、墨竹山水屏风、古籍书架、洛邑学正 64×64 头像与诵经/抄书选项清晰 |
 | 武馆木桩试手战棋 | `files/2026-12-20-ly-int-wuguan-spar.png`（1.4 MB） | 演武院木桩切入 12×7 战棋棋盘，战后安全返回原位 |
 | 洛阳广场武馆门口进门 | `files/2026-12-20-ly-int-city-door.png`（1.1 MB） | 广场门阶进门提示与秋日街景衔接自然 |
+
+
+---
+
+## 6. R3 最终收尾补充（rebase `c506541` · 书院零套利经济 · 回城断言更新）
+
+已于 2026-12-21 完成 rebase 至含 PR #19 与 PR #17 的 `origin/master`（`c506541`），并落实 Claude R2 复审最后 2 项必改项：
+
+1. **书院零套利经济与逐级学识节奏**：
+   - 代抄古籍（`dialogues.json`）：改为耗 15 精、推 +1 时辰、获 **12 两**，`daily_key='ly_shuyuan_copy'`、`daily_limit=2`（单日上限 24 两 < 住店跨 1 天 3 次成本 30 两，零套利），选项文案 `代抄古籍（耗15精·获12两·每日2次）`。
+   - 诵读经史（`dialogues.json` + `game_state.gd` + `dialogue_quest_manager.gd`）：`daily_key='ly_shuyuan_study'`、`daily_limit=2`；通用 `progress_key` / `progress_formula='level_plus_one'` 逐级递增（`0→1` 需 1 次、`1→2` 需 2 次、`2→3` 需 3 次……满 10 级共 55 次，复用 `global_flags` `prog_` 前缀保持存档兼容）；满 10 级 `overflow_grant={'martial_points': 5}` 且受同日限 2 次约束；新增 `daily_limit_next` 分流到友好限次节点（`<=45` 字）。
+2. **回城环境断言更新 + 新经济断言**：
+   - 更新 `exit_wuguan_returns_to_door_spawn_and_restores_outdoor` 与 `exit_inn_returns_to_inn_door_spawn_and_restores_env` 为校验城区覆盖（`not enclosed`、`not hide_god_rays`、`sun_e≈1.42`、室外粒子可见），回 `T01` 校验空覆盖且恢复翠湖光照（`sun_e=1.65`）。
+   - 全量门禁 `bash scripts/run_checks.sh`：**15 / 15 全绿（764 / 764，含 `battle` 102/102、`luoyang` 54/54、`luoyang-interiors` 61/61、`sect-loop` 79/79），0 SCRIPT/Parse/SHADER ERROR**。
+   - 重拍 `files/2026-12-20-ly-int-shuyuan.png`（829 KB，`1280×720`）审图确认两项新选项文案清晰无截断。详见 `/Users/kaihe/projects/2dhd/files/2026-12-21-task19-luoyang-interiors-r3.md`。

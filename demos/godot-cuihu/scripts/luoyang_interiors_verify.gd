@@ -10,7 +10,7 @@ extends RefCounted
 ##   5. 3 名 #14 正式 NPC（周铁拳/洛水掌柜/洛邑学正）精灵、法线与 64x64 正式头像（Nearest 非 Atlas 回退）
 ##   6. 武馆木桩 & 周铁拳触发战棋木桩试手并安全返回演武院原位 + 武学点写入 /root/GameState
 ##   7. 客栈住店歇息（扣银两、回满精力、推进江湖年历时辰写入 /root/GameState）+ 二楼封梯提示
-##   8. 书院诵读经史（升学识）/ 代抄古籍（获银两）写入 /root/GameState
+##   8. 书院诵读经史（逐级递增升级·满10级溢出+5武学点·每日2次）/ 代抄古籍（获12两·每日2次）写入 /root/GameState
 ##   9. 3 座内景像素密度（0.0175 m/px）与 Nearest 过滤 0 违规 + 切图往返节点/材质零泄漏
 
 const C01 := "C01_luoyang_city"
@@ -113,12 +113,19 @@ static func run(main_node: Node3D) -> void:
 	)
 	var inn_dlg_choices: Array = ((dq.dialogues_by_id.get("dlg_ly_innkeeper_hall", {}) as Dictionary).get("nodes", {}) as Dictionary).get("n1", {}).get("choices", [])
 	var sc_dlg_choices: Array = ((dq.dialogues_by_id.get("dlg_ly_scholar_hall", {}) as Dictionary).get("nodes", {}) as Dictionary).get("n1", {}).get("choices", [])
+	var sc_study_act: Dictionary = (sc_dlg_choices[0] as Dictionary).get("action", {}) if sc_dlg_choices.size() >= 1 else {}
+	var sc_copy_act: Dictionary = (sc_dlg_choices[1] as Dictionary).get("action", {}) if sc_dlg_choices.size() >= 2 else {}
 	check.call(
 		inn_dlg_choices.size() >= 2 and (inn_dlg_choices[0] as Dictionary).get("action") is Dictionary
 		and (inn_dlg_choices[1] as Dictionary).get("action") is Dictionary
 		and int(((inn_dlg_choices[1] as Dictionary)["action"] as Dictionary).get("daily_limit", 0)) == 1
 		and sc_dlg_choices.size() >= 2 and (sc_dlg_choices[0] as Dictionary).get("action") is Dictionary
-		and (sc_dlg_choices[1] as Dictionary).get("action") is Dictionary,
+		and (sc_dlg_choices[1] as Dictionary).get("action") is Dictionary
+		and int(sc_study_act.get("daily_limit", 0)) == 2
+		and str(sc_study_act.get("progress_formula", "")) == "level_plus_one"
+		and int((sc_study_act.get("overflow_grant", {}) as Dictionary).get("martial_points", 0)) == 5
+		and int(sc_copy_act.get("daily_limit", 0)) == 2
+		and int((sc_copy_act.get("grant", {}) as Dictionary).get("silver", 0)) == 12,
 		"dialogues_use_data_driven_action_dicts"
 	)
 	var glbs_ok := true
@@ -140,6 +147,7 @@ static func run(main_node: Node3D) -> void:
 	var t01_dist := (t01_pose["pos"] as Vector3).distance_to(t01_pose["target"] as Vector3)
 	var t01_fov := float(t01_pose["fov"])
 	var t01_dof_amt := (cam.attributes as CameraAttributesPractical).dof_blur_amount
+	var t01_sun_e: float = float(main_node.sun_light.light_energy)
 	var water := main_node.get_node_or_null("Environment/CuihuWater") as Node3D
 
 	# 2. Enter C01 Luoyang City & verify 3 doorway portals + return spawns exist
@@ -313,9 +321,14 @@ static func run(main_node: Node3D) -> void:
 	var c01_after_wg_dist := (c01_after_wg_pose["pos"] as Vector3).distance_to(c01_after_wg_pose["target"] as Vector3)
 	check.call(
 		router.current_region_id == C01 and player.position.distance_to(Vector3(11.5, 0.0, -2.35)) < 0.05
-		and absf(c01_after_wg_dist - 14.0) < 0.05 and not atmo.is_region_env_override_active()
-		and atmo.region_env_override.is_empty(),
-		"exit_wuguan_returns_to_door_spawn_and_restores_outdoor", str(player.position)
+		and absf(c01_after_wg_dist - 14.0) < 0.05
+		and atmo.is_region_env_override_active()
+		and not bool(atmo.region_env_override.get("enclosed", false))
+		and not bool(atmo.region_env_override.get("hide_god_rays", false))
+		and absf(main_node.sun_light.light_energy - 1.42) < 0.08
+		and atmo.particle_root.visible,
+		"exit_wuguan_returns_to_door_spawn_and_restores_outdoor",
+		"pos=%s sun_e=%.2f" % [str(player.position), main_node.sun_light.light_energy]
 	)
 
 	# ==================================================================
@@ -448,8 +461,11 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 	check.call(
 		router.current_region_id == C01 and player.position.distance_to(Vector3(-11.2, 0.0, -2.45)) < 0.05
-		and not atmo.is_region_env_override_active() and atmo.particle_root.visible
-		and main_node.sun_light.light_energy > 1.2,
+		and atmo.is_region_env_override_active()
+		and not bool(atmo.region_env_override.get("enclosed", false))
+		and not bool(atmo.region_env_override.get("hide_god_rays", false))
+		and absf(main_node.sun_light.light_energy - 1.42) < 0.08
+		and atmo.particle_root.visible,
 		"exit_inn_returns_to_inn_door_spawn_and_restores_env",
 		"pos=%s sun_e=%.2f" % [str(player.position), main_node.sun_light.light_energy]
 	)
@@ -482,11 +498,9 @@ static func run(main_node: Node3D) -> void:
 	var sy_desk_col: Vector3 = await main_node._push_direction(Vector3(-0.95, 0.0, 0.15), Vector2(-1.0, 0.0), 45)
 	check.call(sy_desk_col.x > -1.78, "shuyuan_collision_blocks_scholar_desk", "x=%.2f" % sy_desk_col.x)
 
-	# Scholar NPC portrait + Study (knowledge +1, stamina -15) + Copy (silver +25, stamina -15)
+	# Scholar NPC portrait + Progressive Study (0->1:1, 1->2:2, daily_limit=2, max overflow +5 MP capped) + Copy (12 silver, daily_limit=2)
 	check.call(dq.active_npc_entries.size() == 1 and str(dq.active_npc_entries[0]["npc_id"]) == "npc_luoyang_scholar",
 		"shuyuan_spawns_formal_npc_scholar")
-	var kn_before := gs.knowledge_level
-	var stam_before := gs.stamina
 	player.set_pose(Vector3(1.15, 0.22, -1.65), 3, 0)
 	await tree.process_frame
 	dq.open_dialogue_for_npc("npc_luoyang_scholar")
@@ -497,20 +511,112 @@ static func run(main_node: Node3D) -> void:
 		and dq.active_portrait_file == "portrait_npc_luoyang_scholar.png",
 		"scholar_formal_64x64_portrait", dq.active_portrait_file
 	)
-	dq.select_choice(0) # 诵读经史（耗15精·学识+1）
-	check.call(gs.knowledge_level == kn_before + 1 and gs.stamina == stam_before - 15,
-		"shuyuan_study_increases_knowledge_in_gamestate",
-		"kn=%d->%d stam=%d->%d" % [kn_before, gs.knowledge_level, stam_before, gs.stamina])
 	dq.close_dialogue()
 
-	var ag_copy_before := gs.silver
+	# Progressive study test 1: 0->1 requires 1 study
+	gs.advance_day(1)
+	gs.world_calendar["shichen_index"] = 4
+	gs.stamina = gs.max_stamina
+	gs.knowledge_level = 0
+	gs.clear_flag("prog_ly_shuyuan_study_progress")
+	var stam_study0 := gs.stamina
 	dq.open_dialogue_for_npc("npc_luoyang_scholar")
-	dq.select_choice(1) # 代抄古籍（耗15精·获25两）
-	check.call(gs.silver == ag_copy_before + 25 and gs.stamina == stam_before - 30,
-		"shuyuan_copy_grants_silver_in_gamestate", "ag=%d->%d" % [ag_copy_before, gs.silver])
+	dq.select_choice(0) # 诵读经史 (0->1, 1/1)
+	check.call(
+		gs.knowledge_level == 1 and gs.get_progressive_count("ly_shuyuan_study_progress") == 0
+		and gs.stamina == stam_study0 - 15 and gs.get_daily_usage_count("ly_shuyuan_study") == 1,
+		"shuyuan_study_progressive_0_to_1_takes_1",
+		"kn=%d prog=%d stam=%d" % [gs.knowledge_level, gs.get_progressive_count("ly_shuyuan_study_progress"), gs.stamina]
+	)
 	dq.close_dialogue()
 
-	# Data-driven insufficient stamina guard
+	# Progressive study test 2: 1->2 requires 2 studies (1st keeps lv 1 at 1/2; 2nd today hits daily limit? No, 2nd today IS allowed!)
+	dq.open_dialogue_for_npc("npc_luoyang_scholar")
+	dq.select_choice(0) # 诵读经史 (1->2, 1/2) — 2nd study today
+	check.call(
+		gs.knowledge_level == 1 and gs.get_progressive_count("ly_shuyuan_study_progress") == 1
+		and gs.stamina == stam_study0 - 30 and gs.get_daily_usage_count("ly_shuyuan_study") == 2,
+		"shuyuan_study_progressive_1_to_2_first_keeps_lv1",
+		"kn=%d prog=%d daily=%d" % [gs.knowledge_level, gs.get_progressive_count("ly_shuyuan_study_progress"), gs.get_daily_usage_count("ly_shuyuan_study")]
+	)
+	dq.close_dialogue()
+
+	# Same-day 3rd study MUST be blocked by daily_limit=2!
+	dq.open_dialogue_for_npc("npc_luoyang_scholar")
+	dq.select_choice(0)
+	check.call(
+		gs.knowledge_level == 1 and gs.get_progressive_count("ly_shuyuan_study_progress") == 1
+		and gs.stamina == stam_study0 - 30 and dq.active_dialogue_node_id == "n_study_limit",
+		"shuyuan_study_daily_limit_2_blocks_third",
+		"node=%s stam=%d" % [dq.active_dialogue_node_id, gs.stamina]
+	)
+	dq.close_dialogue()
+
+	# Next calendar day: 2nd study for 1->2 completes level up (2/2 -> lv 2)!
+	gs.advance_day(1)
+	gs.world_calendar["shichen_index"] = 4
+	gs.stamina = gs.max_stamina
+	dq.open_dialogue_for_npc("npc_luoyang_scholar")
+	dq.select_choice(0) # 诵读经史 (1->2, 2/2 -> lv 2)
+	check.call(
+		gs.knowledge_level == 2 and gs.get_progressive_count("ly_shuyuan_study_progress") == 0
+		and gs.get_daily_usage_count("ly_shuyuan_study") == 1,
+		"shuyuan_study_progressive_1_to_2_takes_2_total",
+		"kn=%d prog=%d" % [gs.knowledge_level, gs.get_progressive_count("ly_shuyuan_study_progress")]
+	)
+	dq.close_dialogue()
+
+	# Copy classics: +12 silver per copy, daily_limit=2 (max 24/day < 30 rest cost for 1 day/3 rests)
+	var ag_copy_before := gs.silver
+	var stam_copy0 := gs.stamina
+	dq.open_dialogue_for_npc("npc_luoyang_scholar")
+	dq.select_choice(1) # 1st copy -> +12 silver
+	dq.close_dialogue()
+	dq.open_dialogue_for_npc("npc_luoyang_scholar")
+	dq.select_choice(1) # 2nd copy -> +12 silver
+	check.call(
+		gs.silver == ag_copy_before + 24 and gs.stamina == stam_copy0 - 30
+		and gs.get_daily_usage_count("ly_shuyuan_copy") == 2,
+		"shuyuan_copy_grants_12_silver_twice_per_day",
+		"ag=%d->%d stam=%d" % [ag_copy_before, gs.silver, gs.stamina]
+	)
+	dq.close_dialogue()
+
+	# Same-day 3rd copy MUST be blocked by daily_limit=2!
+	dq.open_dialogue_for_npc("npc_luoyang_scholar")
+	dq.select_choice(1)
+	check.call(
+		gs.silver == ag_copy_before + 24 and gs.stamina == stam_copy0 - 30
+		and dq.active_dialogue_node_id == "n_copy_limit",
+		"shuyuan_copy_daily_limit_2_blocks_third",
+		"ag=%d node=%s" % [gs.silver, dq.active_dialogue_node_id]
+	)
+	dq.close_dialogue()
+
+	# Max-level (Lv.10) overflow grant: +5 MP per study, ALSO capped by same daily_limit=2!
+	gs.advance_day(1)
+	gs.world_calendar["shichen_index"] = 4
+	gs.knowledge_level = 10
+	gs.stamina = gs.max_stamina
+	var mp_ov0 := gs.martial_points
+	dq.open_dialogue_for_npc("npc_luoyang_scholar")
+	dq.select_choice(0) # 1st overflow -> +5 MP
+	dq.close_dialogue()
+	dq.open_dialogue_for_npc("npc_luoyang_scholar")
+	dq.select_choice(0) # 2nd overflow -> +5 MP
+	dq.close_dialogue()
+	dq.open_dialogue_for_npc("npc_luoyang_scholar")
+	dq.select_choice(0) # 3rd overflow same day -> BLOCKED!
+	check.call(
+		gs.martial_points == mp_ov0 + 10 and dq.active_dialogue_node_id == "n_study_limit"
+		and gs.get_daily_usage_count("ly_shuyuan_study") == 2,
+		"shuyuan_max_lv_overflow_5mp_capped_at_daily_2",
+		"mp=%d->%d node=%s" % [mp_ov0, gs.martial_points, dq.active_dialogue_node_id]
+	)
+	dq.close_dialogue()
+
+	# Data-driven insufficient stamina guard (advance day so daily_limit doesn't mask it)
+	gs.advance_day(1)
 	var saved_stam := gs.stamina
 	gs.stamina = 5
 	var kn_low := gs.knowledge_level
@@ -552,9 +658,10 @@ static func run(main_node: Node3D) -> void:
 		and atmo._saved_env_baseline.is_empty() and atmo.region_world_materials.is_empty()
 		and water != null and water.visible
 		and absf(t01_after_dist - t01_dist) < 0.05 and absf(t01_after_fov - t01_fov) < 0.05
-		and absf(t01_after_dof - t01_dof_amt) < 0.01,
+		and absf(t01_after_dof - t01_dof_amt) < 0.01
+		and absf(main_node.sun_light.light_energy - t01_sun_e) < 0.05,
 		"return_to_t01_restores_camera_dof_env_and_water",
-		"dist=%.2f/%.2f fov=%.1f/%.1f dof=%.2f/%.2f" % [t01_after_dist, t01_dist, t01_after_fov, t01_fov, t01_after_dof, t01_dof_amt]
+		"dist=%.2f/%.2f fov=%.1f/%.1f dof=%.2f/%.2f sun_e=%.2f/%.2f" % [t01_after_dist, t01_dist, t01_after_fov, t01_fov, t01_after_dof, t01_dof_amt, main_node.sun_light.light_energy, t01_sun_e]
 	)
 	check.call(main_node.get_child_count() == baseline_children,
 		"roundtrip_zero_node_leak", "before=%d after=%d" % [baseline_children, main_node.get_child_count()])
