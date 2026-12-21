@@ -80,6 +80,7 @@ var player: PlayerController
 var landmark_nodes: Dictionary = {}
 var lantern_lights: Array[OmniLight3D] = []
 var collision_body: StaticBody3D
+var north_street: RegionLuoyangNorth
 var silhouette: OcclusionSilhouette
 var region_world_mats: Array[ShaderMaterial] = []
 var region_veg_mats: Array[ShaderMaterial] = []
@@ -93,17 +94,22 @@ var current_point: String = ""
 var last_triggered: String = ""
 
 
-## 洛阳城的可走高度：广场和官道都是 y = 0 的石板地，范围外返回 -999 让侠客停住
+## 洛阳城的可走高度：广场、南大街和北街（含牌坊通道及 5 铺门前阶坪）都是 y = 0 的石板地，范围外返回 -999 让侠客停住
 static func sample_walkable_height(p: Vector2, _is_upper: bool = false) -> float:
 	var in_plaza := p.x >= PLAZA_MIN.x and p.x <= PLAZA_MAX.x and p.y >= PLAZA_MIN.y and p.y <= PLAZA_MAX.y
 	var on_road := absf(p.x) <= ROAD_HALF_W and p.y >= PLAZA_MAX.y and p.y <= ROAD_END_Z
-	return 0.0 if (in_plaza or on_road) else -999.0
+	if in_plaza or on_road:
+		return 0.0
+	return RegionLuoyangNorth.sample_walkable_height_north(p)
 
 
 func build(p_player: PlayerController) -> Dictionary:
 	name = "Region_C01_LuoyangCity"
 	player = p_player
 	_build_landmarks()
+	north_street = RegionLuoyangNorth.new()
+	add_child(north_street)
+	north_street.build(collision_body)
 	_build_props()
 	_build_backdrop()
 	_build_bounds()
@@ -220,7 +226,8 @@ const BACKDROP_KEEP_OUT := [
 	Rect2(-18.0, -13.0, 36.0, 22.0),    # 广场 + 地标
 	Rect2(-56.0, -5.0, 38.0, 10.0),     # 西大街
 	Rect2(18.0, -5.0, 38.0, 10.0),      # 东大街
-	Rect2(-1.5, -54.0, 11.0, 41.0),     # 北街
+	Rect2(-1.5, -54.0, 11.0, 41.0),     # 北街主轴
+	Rect2(-13.5, -46.5, 34.0, 36.5),    # 任务 #18 北街专属区（清除占位民居，严禁 x > 20.5 侵入东市）
 	Rect2(-16.5, 7.0, 33.0, 16.0),      # 广场南侧镜头视野锥（防止较宽的带檐廊/布棚铺面挡镜头）
 	Rect2(-9.0, 7.0, 18.0, 28.0),       # 南大街
 	Rect2(-42.5, -32.0, 8.0, 27.0),     # 西坊偏巷
@@ -322,13 +329,23 @@ func _build_backdrop() -> void:
 			z += 9.0
 		x += 9.0
 
-	# 2. 主街两侧的行道树（不进可走区）
-	for tz in [-16.0, -26.0, -36.0]:
-		_place_tree(Vector2(-0.6, tz), rng)
-		_place_tree(Vector2(8.6, tz), rng)
+	# 2. 主街两侧的行道树（北街行道树已让位给北街 5 座正式铺面，避免落入可走区）
 	for tx in [-22.0, -34.0, -46.0, 22.0, 34.0, 46.0]:
 		_place_tree(Vector2(tx, -3.6), rng)
 		_place_tree(Vector2(tx + (0.0 if tx == -22.0 else 4.0), 3.6), rng)
+
+	# 2a. 西南城墙内沿补景民居（严格位于西侧 x < -20 空地，无重叠且绝不越界东市，保持 backdrop_house_count >= 40）
+	var west_fill := [
+		["ly_house_c.glb", -45.0, 26.4, 180.0],
+		["ly_house_a.glb", -37.0, 26.4, 180.0],
+		["ly_house_b.glb", -29.0, 26.4, 180.0],
+		["ly_shop_b.glb", -21.2, 26.2, 180.0],
+		["ly_house_d.glb", -44.2, -39.5, 90.0],
+	]
+	for wf: Array in west_fill:
+		var wglb := str(wf[0])
+		GlbLoader.instantiate_glb(wglb, backdrop_root, Vector3(float(wf[1]), 0.0, float(wf[2])), Vector3(0.0, float(wf[3]), 0.0))
+		_count_variant(wglb)
 
 	# 2b. 南大街两侧：丰富临街布棚铺面 + 路边木箱/灌木。侠客在广场时相机最远到 z ≈ 21，铺面落在 z ≥ 23.2，不挡镜头
 	var south_shops := [
@@ -532,8 +549,9 @@ func _build_bounds() -> void:
 	_add_box_shape(Vector3(-ROAD_HALF_W - 0.3, h * 0.5, (PLAZA_MAX.y + ROAD_END_Z) * 0.5), Vector3(0.6, h, ROAD_END_Z - PLAZA_MAX.y), "RoadW")
 	_add_box_shape(Vector3(ROAD_HALF_W + 0.3, h * 0.5, (PLAZA_MAX.y + ROAD_END_Z) * 0.5), Vector3(0.6, h, ROAD_END_Z - PLAZA_MAX.y), "RoadE")
 	_add_box_shape(Vector3(0.0, h * 0.5, ROAD_END_Z - 0.3), Vector3(ROAD_HALF_W * 2.0, h, 0.6), "RoadEnd")
-	# 北侧缝隙（建筑之间）也封住，北街牌坊后面暂不开放
-	_add_box_shape(Vector3(0.0, h * 0.5, PLAZA_MIN.y + 2.2), Vector3(32.0, h, 0.6), "BoundN")
+	# 北侧两侧缝隙封住，中央北街牌坊通道（x ∈ [2.6, 5.4]）开放通往北街
+	_add_box_shape(Vector3(-6.7, h * 0.5, PLAZA_MIN.y + 2.2), Vector3(18.6, h, 0.6), "BoundNW")
+	_add_box_shape(Vector3(10.7, h * 0.5, PLAZA_MIN.y + 2.2), Vector3(10.6, h, 0.6), "BoundNE")
 
 
 ## 门楼 / 客栈灯笼的暖色点光（白天弱，夜里由后续昼夜系统调亮）
@@ -635,14 +653,16 @@ func find_interaction_at(p: Vector3) -> String:
 		if d <= float(it["radius"]) and d < best_d:
 			best_d = d
 			best = str(it["id"])
-	return best
+	if best != "":
+		return best
+	return RegionLuoyangNorth.find_interaction_at(p)
 
 
 func interaction_def(point_id: String) -> Dictionary:
 	for it: Dictionary in INTERACTIONS:
 		if str(it["id"]) == point_id:
 			return it
-	return {}
+	return RegionLuoyangNorth.interaction_def(point_id)
 
 
 ## 给对话管理器的仲裁用：{id, prompt, pos}，附近没有就返回空
@@ -677,7 +697,10 @@ func trigger_interaction(point_id: String) -> void:
 				dialog_enter_btn.visible = true
 			else:
 				dialog_enter_btn.visible = false
-		_show_dialog(str(INTERACT_TEXT.get(point_id, "")))
+		if RegionLuoyangNorth.has_interaction(point_id):
+			_show_dialog(RegionLuoyangNorth.interaction_text(point_id))
+		else:
+			_show_dialog(str(INTERACT_TEXT.get(point_id, "")))
 
 
 func _show_dialog(text: String) -> void:

@@ -104,9 +104,11 @@ var verify_audio_mode: bool = false
 var verify_dialogue_world_mode: bool = false
 ## 洛阳城（任务 #12）：WorldRouter 区域 C01，--luoyang 启动后直接进城（调试捷径），--verify-luoyang 门禁，--capture-luoyang=<png>[,<视角>] 截图
 var verify_luoyang_mode: bool = false
+var verify_luoyang_north_mode: bool = false
 var verify_luoyang_interiors_mode: bool = false
 var start_in_luoyang: bool = false
 var luoyang_capture_view: String = ""
+var luoyang_north_capture_view: String = ""
 var ly_int_capture_view: String = ""
 var verify_wudang_mode: bool = false
 var verify_wudang_enemy_sprites_mode: bool = false
@@ -320,6 +322,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_dialogue_world")
 	elif verify_luoyang_mode:
 		call_deferred("_run_verify_luoyang")
+	elif verify_luoyang_north_mode:
+		call_deferred("_run_verify_luoyang_north")
 	elif verify_luoyang_interiors_mode:
 		call_deferred("_run_verify_luoyang_interiors")
 	elif verify_wudang_mode:
@@ -361,6 +365,13 @@ func _parse_cli_capture() -> void:
 			verify_dialogue_world_mode = true
 		elif a == "--verify-luoyang":
 			verify_luoyang_mode = true
+		elif a == "--verify-luoyang-north":
+			verify_luoyang_north_mode = true
+		elif a.begins_with("--capture-luoyang-north="):
+			var lnspec := a.substr("--capture-luoyang-north=".length()).split(",")
+			capture_mode = "luoyang_north"
+			capture_out_path = lnspec[0]
+			luoyang_north_capture_view = lnspec[1] if lnspec.size() > 1 else "overview"
 		elif a == "--verify-luoyang-interiors":
 			verify_luoyang_interiors_mode = true
 		elif a.begins_with("--capture-ly-int="):
@@ -924,6 +935,8 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_amount = 0.09
 	elif capture_mode == "luoyang":
 		LuoyangVerify.setup_capture(self, luoyang_capture_view)
+	elif capture_mode == "luoyang_north":
+		LuoyangNorthVerify.setup_capture(self, luoyang_north_capture_view)
 	elif capture_mode == "ly_int":
 		LuoyangInteriorsVerify.setup_capture(self, ly_int_capture_view)
 	elif capture_mode == "t02_road":
@@ -1097,7 +1110,7 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
-		elif capture_mode == "luoyang" or capture_mode == "ly_int" or capture_mode.begins_with("wudang_sect_"):
+		elif capture_mode == "luoyang" or capture_mode == "luoyang_north" or capture_mode == "ly_int" or capture_mode.begins_with("wudang_sect_"):
 			target_frame = 40
 		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
@@ -2794,6 +2807,10 @@ func _run_verify_dialogue_world() -> void:
 
 func _run_verify_luoyang() -> void:
 	await LuoyangVerify.run(self)
+
+
+func _run_verify_luoyang_north() -> void:
+	await LuoyangNorthVerify.run(self)
 
 
 func _run_verify_luoyang_interiors() -> void:

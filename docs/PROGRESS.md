@@ -22,7 +22,7 @@
 | # | 任务 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :--- | :--- |
 | 12 | 洛阳城第一版：中央广场，客栈、书院、北街牌坊、武馆、布告栏、古井，碰撞、E 键交互占位对白、南门出城锚点 | P2 | claude-5 | 已完成 | `claude/luoyang-city` | `assets_build/12_luoyang/`、`scripts/region_luoyang_city.gd`、`scripts/luoyang_verify.gd`、`data/world_regions.json` | [PR #9](https://github.com/khe004/2dhd/pull/9)，报告 `files/2026-12-20-luoyang-city.md`；Kai 试玩后定为第一版；全城规划见 `docs/LUOYANG_MAP.md`，其余拆成 #17–#21；按审查意见改成 `WorldRouter` 区域 C01 在主场景加载，原 #22 一并做了 |
-| 18 | 洛阳北街：牌坊以北的主街，威远镖局、六扇门衙署、布庄、药铺、铁匠铺门面，和广场连通 | P2 | - | 待认领 | - | `assets_build/12_luoyang/`、`region_luoyang_city.gd` 布局与碰撞 | 按 `docs/LUOYANG_MAP.md`；只做外立面 + 门口交互占位，镖局 / 六扇门内景放第二批 |
+| 18 | 洛阳北街：牌坊以北的主街，威远镖局、六扇门衙署、布庄、药铺、铁匠铺门面，和广场连通 | P2 | gemini | 待 review | `gemini/luoyang-north-street` | `assets_build/17_luoyang_north/`、`scripts/region_luoyang_north.gd`、`scripts/luoyang_north_verify.gd`、`region_luoyang_city.gd` 薄接入 | 按 `docs/LUOYANG_MAP.md`；6 件 GLB + 157 个无损无 mipmap 导入、29/29 独立门禁与全量 17/17 回归待合入，报告 `files/2026-12-21-task18-luoyang-north.md`；只做外立面 + 门口交互占位，镖局 / 六扇门内景放第二批 |
 | 20 | 洛阳东市与街市生活：东大街、摊贩街、茶楼门面，行人 NPC 巡游、秋叶飘落、市井环境声 | P2 | - | 待认领 | - | `region_luoyang_city.gd` 或新增 `scripts/town_ambient.gd` | 按 `docs/LUOYANG_MAP.md`；NPC 精灵依赖 #14，环境声依赖 #4，先用占位精灵跑通巡游 |
 | 21 | 洛阳西坊与夜间暗市：西大街、民居巷，接入昼夜光照（灯笼、格窗夜里点亮），夜间开放偏巷暗市入口 | P2 | - | 待认领 | - | `region_luoyang_city.gd` 光照与西坊布局、暗市入口 | 按 `docs/LUOYANG_MAP.md`；可复用翠湖 `atmosphere_system` 的昼夜做法；暗市内景放第二批 |
 | 22 | 洛阳接入 `WorldRouter`：南门出城到黑风官道 `T02`、回城出生点 | P2 | claude-5 | 已完成 | `claude/luoyang-city` | `world_router.gd`、`data/world_regions.json` | 随 [PR #9](https://github.com/khe004/2dhd/pull/9) 完成：南门 ↔ T02 西端路碑互通；进城存档点等 #10 的存档系统再接 |
