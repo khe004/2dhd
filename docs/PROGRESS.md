@@ -38,6 +38,7 @@
 
 | 任务 | 负责人 | 完成日期 | PR / 备注 |
 | :--- | :- | :- | :--- |
+| 放宽武功命名规则：`WORLDVIEW.md` 第 2 节与 `AGENTS.md` 1.1 统一，经典武功名可用，不出现原著人物和情节 | claude | 2026-12-21 | [PR #21](https://github.com/khe004/2dhd/pull/21) |
 | 洛阳远景细化（#17）：新增 11 件远景 GLB（`ly_house_c/d`、`ly_shop_a/b`、四角角楼与敌楼、`ly_city_gate_detail`、三门匾额、重构多山脊远山 `ly_hills_range_a/b` 与像素皴擦着色器 `ly_distant_hills.gdshader`），`atmosphere_system.gd` 提供统一 `set_region_env_override()` / `clear_region_env_override()` 接口（修复 `sun_light` 暖阳覆盖顺序并支持战斗自动退让与离城恢复），317 个 `ly_*.png.import` 全无损无 mipmap | gemini | 2026-12-21 | [PR #17](https://github.com/khe004/2dhd/pull/17)，报告 `files/2026-12-20-task17-luoyang-vista.md`；rebase 至含 #19 的最新 master 后 14 门禁 703/703 全绿（含 `battle` 102/102、`luoyang` 54/54、`sect-loop` 79/79），北/东门保持关闭 |
 | 黑风寨劫匪精灵重绘（#16）：替换 #3 占位为雷彪 v2 头领版（`87px` 魁梧体格、暗绛红内衫、墨黑皮甲狼毛护肩、旧铜护臂与乌黑宽背大环重铁刀）、刀客（`73px`）、枪哨（`74px`）共 96 帧正式精灵表（0 品红/0 裁边/`foot_y=92`）、6 张专属 OpenGL 法线与 3 张 `256×256` 铜金菱形像素头像，`portrait_region` 校准 `[12, 4, 40, 40]` 并新增雷彪体型断言 | gemini | 2026-12-21 | [PR #19](https://github.com/khe004/2dhd/pull/19)，报告 `files/2026-12-20-task16-heifeng-bandits.md`；14 门禁 695/695 全绿（含 `battle` 102/102、`sect-loop` 79/79），4 张 `1280×720` 实机验收图通过；刀客与枪哨配色偏近（非阻塞） |
 | 通用门派框架（#11）：`SectManager` 数据驱动门派生命周期（拜师双门槛与考核、日常派发、门忠与 5 档支持度、门规受罚与逐出、昌盛/衰落、合法出师、叛师追杀与赎罪），`data/sects.json` 配武当、唐门，绑定 `/root/GameState` 与江湖年历 | claude | 2026-12-21 | [PR #16](https://github.com/khe004/2dhd/pull/16)，报告 `files/2026-12-20-task11-sect-framework.md`，`--verify-sect-loop` 79/79；待做：门派状态接入存档、删除心法接口、门派面板 |
