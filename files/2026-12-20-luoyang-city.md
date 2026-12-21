@@ -38,7 +38,7 @@ godot --path . --windowed --resolution 1280x720 -- --capture-luoyang=out.png,ove
 - Godot 里所有世界材质走 `world_season_pbr`，推成秋季权重；灯笼、格窗走发光材质，点采样、关 mipmap。
 - 复用翠湖的木桶、木箱、柳树、竹丛点缀街面。
 
-## 门禁 `--verify-luoyang`（35 项）
+## 门禁 `--verify-luoyang`（36 项）
 
 地标齐全、5 块匾额材质、像素密度（37 张贴图全在 0.7~1.45 倍）、点采样、秋季权重、5 个交互点、布告栏提示和内容、
 空地不出提示、出城锚点和信号、出生点有地面、6 处碰撞（客栈 / 书院 / 武馆 / 布告栏 / 古井 / 牌坊柱，要求先走动再被挡）、
@@ -56,13 +56,20 @@ godot --path . --windowed --resolution 1280x720 -- --capture-luoyang=out.png,ove
 - 按 E 没有对白：侠客脚本的 `_unhandled_input` 先收到 E 并吃掉了它（翠湖的落座 / 木桩交互）。洛阳改用 `_input` 处理 E，门禁改成模拟真实按键（`key_e_opens_dialog_*`）。
 - 景深太浅、能看清的范围太小：城里焦点带改成侠客前 7 m 到后 12 m，虚化强度从 0.24 降到 0.12，加了门禁 `dof_focus_band_wide_enough`。
 
+## 周边补景（Kai：广场周围太荒）
+
+广场以外按 `docs/LUOYANG_MAP.md` 摆满了景，侠客仍只能在广场和南大街里走：
+- 新增 4 个 GLB：`ly_house_a`（平房民居）、`ly_house_b`（两层铺面）、`ly_wall_seg`（10 m 城墙段）、`ly_city_gate`（城门楼），全部 `[GLB_QA_PASS]`。
+- 地面扩到全城，十字主街铺到城门；9 m 网格摆约 46 座民居，朝向最近的主街；城墙一圈 + 南 / 北 / 东三座城门；行道树、城外竹柳；南大街两侧铺面和灌木。
+- 镜头所在的广场南侧不放高物体，避免挡住侠客。新门禁 `backdrop_city_dressing`（luoyang 共 36 项）。
+
 ## 后续拆分（Kai：洛阳太大，这一版算第一版）
 
 全城规划和内景分批见 [`docs/LUOYANG_MAP.md`](../docs/LUOYANG_MAP.md)。
 
 | # | 内容 |
 |---|---|
-| 17 | 城墙与远景：城墙围合、南门城楼、远山天际线、天空与雾色 |
+| 17 | 远景细化：更多民居样式、城楼细节、远山天际线、天空与雾色 |
 | 18 | 北街：威远镖局、六扇门、布庄、药铺、铁匠铺门面 |
 | 19 | 第一批内景：武馆演武院、客栈大堂、书院讲堂 |
 | 20 | 东市与街市生活：摊贩街、茶楼门面、行人、秋叶、环境声（依赖 #14、#4） |
@@ -75,3 +82,4 @@ godot --path . --windowed --resolution 1280x720 -- --capture-luoyang=out.png,ove
 - `files/2026-12-20-luoyang-board.png` 布告栏交互
 - `files/2026-12-20-luoyang-wuguan.png` 武馆门楼
 - `files/2026-12-20-luoyang-inn.png` 客栈
+- `files/2026-12-20-luoyang-south-gate.png` 南大街

@@ -309,14 +309,82 @@ def build_notice_board():
 # 场景布局（引擎坐标，和 scripts/luoyang_city.gd 的常量保持一致）：
 # 广场 x ∈ [-15, 15]、z ∈ [-9, 7]；南侧（+Z）是出城官道，北侧沿街摆建筑。
 def build_ground():
-    """青石板广场 + 外圈夯土地 + 石砌路缘。地面顶面 y = 0。"""
+    """全城地面：夯土地铺满城内外，青石板广场 + 十字主街铺到四座城门，石砌路缘。地面顶面 y = 0。
+    广场 x ∈ [-15, 15]、z ∈ [-9, 7]；城墙 x ∈ [-52, 52]、z ∈ [-50, 32]（见 docs/LUOYANG_MAP.md）。"""
     k = Kit("ly_ground", ["paving", "earth", "stone"])
-    k.box("earth", -22.0, 22.0, -0.3, -0.02, -16.0, 14.0)
+    k.box("earth", -70.0, 70.0, -0.3, -0.02, -70.0, 50.0)
     k.box("paving", -15.0, 15.0, -0.3, 0.0, -9.0, 7.0)
-    # 出城官道（南）：石板路一直延伸到画面外
-    k.box("paving", -2.2, 2.2, -0.3, 0.0, 7.0, 14.0)
-    for xa, xb, za, zb in ((-15.2, 15.2, 6.95, 7.2), (-15.2, -15.0, -9.0, 7.2), (15.0, 15.2, -9.0, 7.2)):
+    k.box("paving", -2.2, 2.2, -0.3, 0.0, 7.0, 34.0)      # 南大街 → 南门
+    k.box("paving", 2.0, 6.0, -0.3, 0.0, -52.0, -9.0)     # 北街 → 北门
+    k.box("paving", 15.0, 54.0, -0.3, 0.0, -2.0, 2.0)     # 东大街 → 东门
+    k.box("paving", -54.0, -15.0, -0.3, 0.0, -2.0, 2.0)   # 西大街
+    k.box("paving", -40.0, -37.0, -0.3, 0.0, -30.0, -2.0)  # 西坊偏巷
+    for xa, xb, za, zb in ((-15.2, -2.2, 6.95, 7.2), (2.2, 15.2, 6.95, 7.2), (-15.2, -15.0, -9.0, -2.0),
+                           (-15.2, -15.0, 2.0, 7.2), (15.0, 15.2, -9.0, -2.0), (15.0, 15.2, 2.0, 7.2)):
         k.box("stone", xa, xb, -0.05, 0.08, za, zb)
+    return k.finish()
+
+
+# ============================================================== 补景：民居、城墙、城门（不可走，只做景）
+def build_house_a():
+    """平房民居：5 x 4 m，粉墙木门格窗，硬山灰瓦。"""
+    k = Kit("ly_house_a", ["stone", "plaster", "wood", "lattice", "tile"])
+    k.box("stone", -2.6, 2.6, 0.0, 0.3, -2.1, 2.1)
+    k.box("plaster", -2.5, 2.5, 0.3, 2.7, -2.0, 2.0)
+    for x in (-2.5, 2.5):
+        for z in (-2.0, 2.0):
+            k.box("wood", x - 0.12, x + 0.12, 0.3, 2.7, z - 0.12, z + 0.12)
+    k.box("wood", -0.55, 0.55, 0.3, 2.1, 1.98, 2.06)
+    for cx in (-1.6, 1.6):
+        k.box("wood", cx - 0.55, cx + 0.55, 1.0, 2.0, 1.98, 2.04)
+        k.box("lattice", cx - 0.47, cx + 0.47, 1.08, 1.92, 2.04, 2.06)
+    k.roof(-2.5, 2.5, -2.0, 2.0, 2.85, 3.9, over=0.4, thick=0.12, flare=0.12)
+    return k.finish()
+
+
+def build_house_b():
+    """两层铺面：6 x 5 m，一层木板门面，二层夯土墙 + 格窗。"""
+    k = Kit("ly_house_b", ["stone", "earth", "wood", "lattice", "tile"])
+    k.box("stone", -3.1, 3.1, 0.0, 0.3, -2.6, 2.6)
+    k.box("wood", -3.0, 3.0, 0.3, 2.6, -2.5, 2.5)
+    for i in range(7):
+        x = -3.0 + i * 1.0
+        k.box("earth", x - 0.04, x + 0.04, 0.3, 2.6, 2.5, 2.56)
+    k.box("wood", -3.2, 3.2, 2.6, 2.8, -2.6, 2.9)
+    k.box("earth", -2.9, 2.9, 2.8, 5.0, -2.4, 2.4)
+    for cx in (-1.5, 1.5):
+        k.box("wood", cx - 0.7, cx + 0.7, 3.3, 4.5, 2.38, 2.44)
+        k.box("lattice", cx - 0.6, cx + 0.6, 3.4, 4.4, 2.44, 2.46)
+    k.roof(-2.9, 2.9, -2.4, 2.4, 5.1, 6.3, over=0.5, thick=0.14)
+    return k.finish()
+
+
+def build_wall_seg():
+    """城墙段：长 10 m（沿 X），厚 3 m，高 6 m，墙顶垛口 + 内侧瓦檐。"""
+    k = Kit("ly_wall_seg", ["earth", "stone", "tile"])
+    k.box("stone", -5.0, 5.0, 0.0, 0.8, -1.6, 1.6)
+    k.box("earth", -5.0, 5.0, 0.8, 6.0, -1.5, 1.5)
+    for i in range(5):
+        x = -4.5 + i * 2.0
+        k.box("earth", x - 0.5, x + 0.5, 6.0, 6.7, 1.1, 1.5)
+        k.box("earth", x - 0.5, x + 0.5, 6.0, 6.7, -1.5, -1.1)
+    return k.finish()
+
+
+def build_city_gate():
+    """南门城楼：两段墩台 + 城门洞（宽 4.4 m，朱门）+ 门楼重檐。原点在门洞中心，墙沿 X。"""
+    k = Kit("ly_city_gate", ["earth", "stone", "red", "door", "wood", "tile"])
+    for xa, xb in ((-8.0, -2.4), (2.4, 8.0)):
+        k.box("stone", xa, xb, 0.0, 0.8, -2.0, 2.0)
+        k.box("earth", xa, xb, 0.8, 7.0, -1.9, 1.9)
+    k.box("earth", -2.4, 2.4, 4.6, 7.0, -1.9, 1.9)
+    k.box("door", -2.2, 2.2, 0.0, 4.6, -0.2, 0.0)
+    k.box("stone", -8.2, 8.2, 7.0, 7.4, -2.1, 2.1)
+    k.box("plaster" if False else "earth", -5.0, 5.0, 7.4, 9.4, -1.4, 1.4)
+    for x in (-4.6, -1.6, 1.6, 4.6):
+        k.column("red", x, 1.6, 0.16, 7.4, 9.4)
+    k.roof(-5.0, 5.0, -1.4, 1.4, 9.5, 10.6, over=0.8)
+    k.roof(-3.6, 3.6, -0.9, 0.9, 10.9, 12.0, over=0.5)
     return k.finish()
 
 
@@ -342,6 +410,10 @@ def main():
         "ly_notice_board.glb": build_notice_board(),
         "ly_ground.glb": build_ground(),
         "ly_well.glb": build_well(),
+        "ly_house_a.glb": build_house_a(),
+        "ly_house_b.glb": build_house_b(),
+        "ly_wall_seg.glb": build_wall_seg(),
+        "ly_city_gate.glb": build_city_gate(),
     }
     # 摆开距离便于预览，导出时只导出选中物体（各自原点仍在底面中心）
     for fname, obj in built.items():

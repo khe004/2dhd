@@ -118,6 +118,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_landmarks()
 	_build_props()
+	_build_backdrop()
 	_build_bounds()
 	_build_markers()
 	_build_lanterns()
@@ -272,6 +273,129 @@ func _build_props() -> void:
 			cs.shape = shape
 			cs.position = (p[1] as Vector3) + Vector3(0.0, 0.6, 0.0)
 			collision_body.add_child(cs)
+
+
+## 补景：广场以外按 docs/LUOYANG_MAP.md 的街区摆民居、城墙、城门和树。只做景，不加碰撞（边界墙已经把侠客挡在广场内）。
+const CITY_MIN := Vector2(-52.0, -50.0)
+const CITY_MAX := Vector2(52.0, 32.0)
+const BACKDROP_SEED := 2026
+## 不放民居的区域：广场和第一版地标（留出余量）、十字主街两侧各 4 m
+const BACKDROP_KEEP_OUT := [
+	Rect2(-18.0, -13.0, 36.0, 22.0),    # 广场 + 地标
+	Rect2(-56.0, -5.0, 38.0, 10.0),     # 西大街
+	Rect2(18.0, -5.0, 38.0, 10.0),      # 东大街
+	Rect2(-1.5, -54.0, 11.0, 41.0),     # 北街
+	Rect2(-9.0, 7.0, 18.0, 28.0),       # 南大街 + 镜头所在的区域（侠客在广场时相机在这里，别挡镜头）
+	Rect2(-42.5, -32.0, 8.0, 27.0),     # 西坊偏巷
+]
+
+var backdrop_root: Node3D
+var backdrop_house_count: int = 0
+
+
+func _build_backdrop() -> void:
+	backdrop_root = Node3D.new()
+	backdrop_root.name = "Backdrop"
+	add_child(backdrop_root)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = BACKDROP_SEED
+
+	# 1. 街区民居：9 m 网格，避开广场和主街，朝向最近的主街
+	var x := CITY_MIN.x + 6.0
+	while x <= CITY_MAX.x - 6.0:
+		var z := CITY_MIN.y + 6.0
+		while z <= CITY_MAX.y - 5.0:
+			var p := Vector2(x + rng.randf_range(-0.6, 0.6), z + rng.randf_range(-0.6, 0.6))
+			var roll := rng.randf()
+			if not _in_keep_out(p, 3.4):
+				if roll < 0.18 and p.y < 8.0: # 广场以南在镜头前面，不种树挡画面
+					_place_tree(p, rng)
+				else:
+					var glb := "ly_house_b.glb" if roll > 0.62 else "ly_house_a.glb"
+					GlbLoader.instantiate_glb(glb, backdrop_root, Vector3(p.x, 0.0, p.y), Vector3(0.0, _face_street_yaw(p), 0.0))
+					backdrop_house_count += 1
+			z += 9.0
+		x += 9.0
+
+	# 2. 主街两侧的行道树（不进可走区）
+	for tz in [-16.0, -26.0, -36.0]:
+		_place_tree(Vector2(-0.6, tz), rng)
+		_place_tree(Vector2(8.6, tz), rng)
+	for tx in [-22.0, -34.0, -46.0, 22.0, 34.0, 46.0]:
+		_place_tree(Vector2(tx, -3.6), rng)
+		_place_tree(Vector2(tx + 4.0, 3.6), rng)
+
+	# 2b. 南大街两侧：临街铺面（在镜头两侧，不挡侠客）+ 路边灌木
+	var south_i := 0
+	for sz in [12.5, 19.5, 26.5]:
+		for side in [-1.0, 1.0]:
+			var glb2 := "ly_house_b.glb" if (south_i % 2 == 0) else "ly_house_a.glb"
+			GlbLoader.instantiate_glb(glb2, backdrop_root, Vector3(side * 7.2, 0.0, sz), Vector3(0.0, -90.0 * side, 0.0))
+			backdrop_house_count += 1
+			south_i += 1
+	for bz in [9.5, 16.0, 23.0, 29.5]:
+		for side in [-1.0, 1.0]:
+			GlbLoader.instantiate_glb("shrub_kit.glb", backdrop_root, Vector3(side * 3.6, 0.0, bz), Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0), Vector3.ONE * 0.8)
+	# 广场南沿外侧：矮灌木压住空地
+	for bx in [-13.0, -9.0, -5.0, 5.0, 9.0, 13.0]:
+		GlbLoader.instantiate_glb("shrub_kit.glb", backdrop_root, Vector3(bx, 0.0, 8.6), Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0), Vector3.ONE * 0.7)
+
+	# 3. 城墙一圈 + 南门城楼、北门 / 东门（关闭）
+	_place_wall_run(Vector2(CITY_MIN.x, CITY_MIN.y), Vector2(CITY_MAX.x, CITY_MIN.y), [4.0])
+	_place_wall_run(Vector2(CITY_MIN.x, CITY_MAX.y), Vector2(CITY_MAX.x, CITY_MAX.y), [0.0])
+	_place_wall_run(Vector2(CITY_MIN.x, CITY_MIN.y), Vector2(CITY_MIN.x, CITY_MAX.y), [])
+	_place_wall_run(Vector2(CITY_MAX.x, CITY_MIN.y), Vector2(CITY_MAX.x, CITY_MAX.y), [0.0])
+	GlbLoader.instantiate_glb("ly_city_gate.glb", backdrop_root, Vector3(0.0, 0.0, CITY_MAX.y), Vector3(0.0, 180.0, 0.0), Vector3.ONE, "SouthGate")
+	GlbLoader.instantiate_glb("ly_city_gate.glb", backdrop_root, Vector3(4.0, 0.0, CITY_MIN.y), Vector3.ZERO, Vector3.ONE, "NorthGate")
+	GlbLoader.instantiate_glb("ly_city_gate.glb", backdrop_root, Vector3(CITY_MAX.x, 0.0, 0.0), Vector3(0.0, -90.0, 0.0), Vector3.ONE, "EastGate")
+
+	# 4. 城外：几丛竹子和柳树，压住城墙外的空地
+	for op: Vector2 in [Vector2(-60.0, -30.0), Vector2(-62.0, 10.0), Vector2(60.0, -28.0), Vector2(61.0, 18.0), Vector2(-30.0, -58.0), Vector2(30.0, -58.0)]:
+		_place_tree(op, rng)
+
+
+func _in_keep_out(p: Vector2, margin: float) -> bool:
+	for r: Rect2 in BACKDROP_KEEP_OUT:
+		if r.grow(margin).has_point(p):
+			return true
+	return false
+
+
+## 民居正面（+Z）朝向最近的主街
+func _face_street_yaw(p: Vector2) -> float:
+	var cands := [
+		[absf(p.y), 0.0 if p.y < 0.0 else 180.0],                         # 东西大街 z = 0
+		[absf(p.x - 4.0) if p.y < -9.0 else INF, 90.0 if p.x < 4.0 else -90.0],  # 北街 x = 4
+		[absf(p.x) if p.y > 7.0 else INF, 90.0 if p.x < 0.0 else -90.0],        # 南大街 x = 0
+	]
+	var best: Array = cands[0]
+	for c: Array in cands:
+		if float(c[0]) < float(best[0]):
+			best = c
+	return float(best[1])
+
+
+func _place_tree(p: Vector2, rng: RandomNumberGenerator) -> void:
+	var pick := rng.randi_range(0, 3)
+	var glb := ["willow_left.glb", "willow_right.glb", "bamboo_cluster.glb", "bamboo_cluster.glb"][pick] as String
+	GlbLoader.instantiate_glb(glb, backdrop_root, Vector3(p.x, 0.0, p.y), Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0))
+
+
+## 沿一条边每 10 m 摆一段城墙，gaps 是城门所在的坐标（沿这条边的 x 或 z），留出 16 m
+func _place_wall_run(a: Vector2, b: Vector2, gaps: Array) -> void:
+	var along_x := absf(b.x - a.x) > absf(b.y - a.y)
+	var length := (b - a).length()
+	var t := 5.0
+	while t < length:
+		var p := a + (b - a).normalized() * t
+		var coord := p.x if along_x else p.y
+		var blocked := false
+		for g in gaps:
+			if absf(coord - float(g)) < 8.5:
+				blocked = true
+		if not blocked:
+			GlbLoader.instantiate_glb("ly_wall_seg.glb", backdrop_root, Vector3(p.x, 0.0, p.y), Vector3(0.0, 0.0 if along_x else 90.0, 0.0))
+		t += 10.0
 
 
 ## 广场四周的隐形边界：东西两侧和南侧（留出官道口），北侧由建筑 + 院墙围住
@@ -544,6 +668,8 @@ func _setup_capture(view: String) -> void:
 			place_player(Vector3(10.8, 0.0, -1.9))
 		"inn":
 			place_player(Vector3(-9.6, 0.0, -2.0))
+		"south_gate":
+			place_player(Vector3(0.0, 0.0, 12.0))
 		"overview":
 			place_player(Vector3(-1.6, 0.0, 3.4))
 			_overview = true
@@ -575,6 +701,22 @@ func _run_verify() -> void:
 		if n != null:
 			mi_count = n.find_children("*", "MeshInstance3D", true, false).size()
 		check.call(n != null and mi_count > 0, "landmark_" + id, "meshes=%d" % mi_count)
+
+	# 1b. 补景：广场外有民居、城墙和三座城门，且都在可走区外
+	var gates := 0
+	for gname in ["SouthGate", "NorthGate", "EastGate"]:
+		if backdrop_root.get_node_or_null(gname) != null:
+			gates += 1
+	var walls := 0
+	var house_in_walk := false
+	for c in backdrop_root.get_children():
+		var n3 := c as Node3D
+		if n3.name.begins_with("LyWallSeg") or str(n3.scene_file_path).contains("ly_wall_seg"):
+			walls += 1
+		if sample_walkable_height(Vector2(n3.position.x, n3.position.z)) > -900.0 and not str(n3.name).contains("Gate"):
+			house_in_walk = true
+	check.call(backdrop_house_count >= 30 and gates == 3 and walls >= 20 and not house_in_walk, "backdrop_city_dressing",
+		"houses=%d walls=%d gates=%d in_walk=%s" % [backdrop_house_count, walls, gates, str(house_in_walk)])
 
 	# 2. 匾额材质：四块匾 + 布告都换成了自己的贴图
 	var plaque_found := {}
