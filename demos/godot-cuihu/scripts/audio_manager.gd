@@ -222,6 +222,7 @@ var _footstep_cooldown: float = 0.0
 var _last_battle_phase: int = -1
 var _last_hero_hp: int = -1
 var _last_dummy_hps: Dictionary = {}
+var _uses_damage_signal: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 # 统计遥测（供 --verify-audio 使用）
@@ -347,6 +348,13 @@ func attach_scene_refs(
 			_battle_ref.battle_entered.connect(_on_battle_entered)
 		if not _battle_ref.battle_exited.is_connected(_on_battle_exited):
 			_battle_ref.battle_exited.connect(_on_battle_exited)
+		# 优先订阅精确伤害信号（避免回血/中毒/护盾误触发挨打音效）；未发射该信号时自动回退 HP 轮询
+		if _battle_ref.has_signal("unit_damaged"):
+			_uses_damage_signal = true
+			if not _battle_ref.is_connected("unit_damaged", Callable(self, "_on_battle_unit_damaged")):
+				_battle_ref.connect("unit_damaged", Callable(self, "_on_battle_unit_damaged"))
+		else:
+			_uses_damage_signal = false
 		_connect_battle_hud_signals()
 
 	if _hud_ref != null:
@@ -709,7 +717,11 @@ func _poll_battle_audio_events() -> void:
 			play_sfx("sfx_victory", -0.5, 0.0)
 		_last_battle_phase = ph
 
-	# 检测战斗单位 HP 下降触发清脆/沉重打击音效（兼容未来新增任何敌人）
+	# 若 BattleManager 已发射精确 unit_damaged 信号则跳过 HP 轮询，避免回血/持续伤害/护盾误判
+	if _uses_damage_signal:
+		return
+
+	# 回退：检测战斗单位 HP 下降触发清脆/沉重打击音效（兼容未来新增任何敌人）
 	if _battle_ref.hero != null:
 		var hhp := _battle_ref.hero.hp
 		if _last_hero_hp >= 0 and hhp < _last_hero_hp:
@@ -750,15 +762,27 @@ func _on_battle_exited() -> void:
 	set_battle_mode(false, false)
 
 
+func _on_battle_unit_damaged(unit: Variant, amount: int, is_heavy: bool) -> void:
+	if amount <= 0:
+		return
+	if _battle_ref != null and unit == _battle_ref.hero:
+		play_sfx("sfx_parry_block" if amount < 40 else "sfx_hit_light", -1.0, 0.06)
+	else:
+		play_sfx("sfx_hit_heavy" if is_heavy else "sfx_hit_light", -0.5 if is_heavy else -1.5, 0.05)
+
+
 func _on_ui_skill_clicked(idx: int) -> void:
 	play_ui("sfx_ui_confirm")
-	if idx == 3:
+	if idx == 3 or idx == 5:
 		play_sfx("sfx_qi_channel", -4.5, 0.02)
 	elif idx == 4:
 		play_sfx("sfx_sword_slash", -6.0, 0.06)
 
 
-func _on_ui_skill_hovered(_idx: int) -> void:
+func _on_ui_skill_hovered(idx: int) -> void:
+	# battle_hud.gd 在鼠标移出技能卡时会 emit skill_hovered(-1)，须过滤避免重复播放悬停音效
+	if idx < 0:
+		return
 	play_ui("sfx_ui_hover", -3.0)
 
 

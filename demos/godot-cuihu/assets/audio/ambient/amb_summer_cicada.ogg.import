@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/amb_summer_cicada.ogg-5af8145f0c13812712766c4
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

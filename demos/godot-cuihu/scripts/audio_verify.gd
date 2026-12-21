@@ -62,13 +62,13 @@ static func run(audio: AudioManager, tree: SceneTree) -> int:
 			bad_streams += 1
 			continue
 		var expects_loop: bool = (id in AudioManager.BGM_IDS) or (id in AudioManager.AMBIENT_IDS)
-		if expects_loop and not (stream is AudioStreamOggVorbis):
+		if expects_loop and not (stream is AudioStreamOggVorbis and (stream as AudioStreamOggVorbis).loop):
 			bad_loop_flags += 1
 	print("[AUDIO_INFO] verified %d assets, total %.2f MB, max file %.1f KB" % [AudioManager.AUDIO_PATHS.size(), float(total_bytes) / 1048576.0, float(max_bytes) / 1024.0])
 	checks.append(["all 21 audio files exist in res://assets/audio/", missing_files == 0])
 	checks.append(["all audio files strictly < 5MB (max %.1f KB)" % (float(max_bytes) / 1024.0), oversize_files == 0 and max_bytes > 0])
 	checks.append(["all audio streams load cleanly with duration > 0.05s", bad_streams == 0])
-	checks.append(["all BGM/ambient stems are loop-capable OGG Vorbis", bad_loop_flags == 0])
+	checks.append(["all BGM/ambient stems are OGG Vorbis with loop=true", bad_loop_flags == 0])
 
 	# 2. AudioBus 分层检查
 	var buses_ok := true
@@ -148,6 +148,24 @@ static func run(audio: AudioManager, tree: SceneTree) -> int:
 	var post_child_count := audio.get_child_count()
 	checks.append(["all 11 core SFX/UI trigger cleanly", sfx_all_ok])
 	checks.append(["bounded player pool zero leak (%d -> %d children)" % [base_child_count, post_child_count], post_child_count == base_child_count])
+
+	# 7b. UI unhover 防误触 & 精确伤害信号回调路由
+	var hover_before := int(audio.get_audio_stats()["sfx_counts"].get("sfx_ui_hover", 0))
+	audio._on_ui_skill_hovered(-1)
+	var hover_after_neg := int(audio.get_audio_stats()["sfx_counts"].get("sfx_ui_hover", 0))
+	audio._on_ui_skill_hovered(0)
+	var hover_after_pos := int(audio.get_audio_stats()["sfx_counts"].get("sfx_ui_hover", 0))
+	checks.append(["unhover (-1) does not play sfx_ui_hover", hover_after_neg == hover_before and hover_after_pos == hover_before + 1])
+
+	var heavy_before := int(audio.get_audio_stats()["sfx_counts"].get("sfx_hit_heavy", 0))
+	var light_before := int(audio.get_audio_stats()["sfx_counts"].get("sfx_hit_light", 0))
+	audio._on_battle_unit_damaged(null, 0, true)
+	var heavy_after_zero := int(audio.get_audio_stats()["sfx_counts"].get("sfx_hit_heavy", 0))
+	audio._on_battle_unit_damaged(null, 80, true)
+	audio._on_battle_unit_damaged(null, 25, false)
+	var heavy_after_sig := int(audio.get_audio_stats()["sfx_counts"].get("sfx_hit_heavy", 0))
+	var light_after_sig := int(audio.get_audio_stats()["sfx_counts"].get("sfx_hit_light", 0))
+	checks.append(["unit_damaged signal handler routes heavy/light & ignores 0", heavy_after_zero == heavy_before and heavy_after_sig == heavy_before + 1 and light_after_sig == light_before + 1])
 
 	# 8. 静音开关校验
 	var initial_mute := audio.is_muted()

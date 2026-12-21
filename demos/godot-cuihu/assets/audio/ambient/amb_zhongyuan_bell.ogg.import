@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/amb_zhongyuan_bell.ogg-1b813a1e1166679abd7c90
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

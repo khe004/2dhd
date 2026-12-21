@@ -2279,7 +2279,6 @@ func _run_verify_camera() -> void:
 		get_tree().quit(1)
 
 
-<<<<<<< HEAD
 func _project_720p(world_pt: Vector3, cam_pos: Vector3, cam_target: Vector3, fov_deg: float) -> Vector2:
 	var fwd := (cam_target - cam_pos).normalized()
 	var right := fwd.cross(Vector3.UP).normalized()
@@ -2297,7 +2296,7 @@ func _screen_span_720p(foot_world: Vector3, world_height: float, cam_pos: Vector
 	var p0 := _project_720p(foot_world, cam_pos, cam_target, fov_deg)
 	var p1 := _project_720p(foot_world + Vector3(0.0, world_height, 0.0), cam_pos, cam_target, fov_deg)
 	return absf(p0.y - p1.y)
-=======
+
+
 func _run_verify_audio() -> void:
 	await AudioVerify.run(audio_manager, get_tree())
->>>>>>> a7ad5f9 (feat(audio): add procedural guofeng audio system, soundscapes, and --verify-audio gate)

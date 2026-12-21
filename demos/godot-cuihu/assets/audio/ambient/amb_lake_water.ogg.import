@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/amb_lake_water.ogg-0361738222cdbdd8c299c61cae
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

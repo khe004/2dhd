@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/bgm_zhongyuan_explore.ogg-2a82b793854c265525f
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0
