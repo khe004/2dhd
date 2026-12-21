@@ -126,6 +126,41 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	check.call(foot_y_ok, "bandit_formal_sheets_foot_y_locked_92")
 	check.call(portraits_and_imports_ok, "bandit_portraits_256_and_lossless_no_mipmap_imports")
 	check.call(distinct_silhouette_ok, "bandit_formal_sprites_non_hero_silhouette")
+	# v2 头领体型断言：雷彪站立身高(r0c0)显著高于刀客(r0c0)与枪哨(r1c0本体，避开竖直枪尖)且肩宽更魁梧；头像框完整包住发髻
+	var _measure_cell_bbox := func(img: Image, row: int, col: int, cw: int) -> Rect2i:
+		var min_x := cw
+		var max_x := -1
+		var min_y := 96
+		var max_y := -1
+		for py in range(96):
+			for px in range(cw):
+				if img.get_pixel(col * cw + px, row * 96 + py).a >= 0.98:
+					if px < min_x: min_x = px
+					if px > max_x: max_x = px
+					if py < min_y: min_y = py
+					if py > max_y: max_y = py
+		if max_x < min_x:
+			return Rect2i()
+		return Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
+	var lb_w_img: Image = TextureLoader.load_tex("enemy_heifeng_leibiao_walk_sheet.png").get_image()
+	var bl_w_img: Image = TextureLoader.load_tex("enemy_heifeng_blade_walk_sheet.png").get_image()
+	var sp_w_img: Image = TextureLoader.load_tex("enemy_heifeng_spear_walk_sheet.png").get_image()
+	var lb_r0: Rect2i = _measure_cell_bbox.call(lb_w_img, 0, 0, 64)
+	var bl_r0: Rect2i = _measure_cell_bbox.call(bl_w_img, 0, 0, 64)
+	var sp_r1: Rect2i = _measure_cell_bbox.call(sp_w_img, 1, 0, 64)
+	var lb_boss_size_ok := lb_r0.size.y >= 85 and lb_r0.size.y >= bl_r0.size.y + 10 and lb_r0.size.y >= sp_r1.size.y + 10 and lb_r0.size.x >= bl_r0.size.x + 6
+	var enc_json_txt := FileAccess.get_file_as_string("res://data/encounter_tables.json")
+	var enc_parsed: Variant = JSON.parse_string(enc_json_txt)
+	var lb_pr_ok := false
+	if enc_parsed is Dictionary:
+		for u_raw in ((enc_parsed as Dictionary).get("encounters", {}) as Dictionary).get("heifeng_bandits", {}).get("units", []):
+			if u_raw is Dictionary and str((u_raw as Dictionary).get("id", "")) == "heifeng_leibiao":
+				var pr: Array = (u_raw as Dictionary).get("portrait_region", [])
+				if pr.size() == 4:
+					var rx := int(pr[0]); var ry := int(pr[1]); var rw := int(pr[2]); var rh := int(pr[3])
+					lb_pr_ok = rx >= 0 and ry >= 0 and rx + rw <= 64 and ry + rh <= 96 and ry <= lb_r0.position.y and ry + rh >= lb_r0.position.y + 32
+	check.call(lb_boss_size_ok, "leibiao_v2_boss_height_and_width_above_mooks", "lb=%s bl=%s sp_body=%s" % [str(lb_r0.size), str(bl_r0.size), str(sp_r1.size)])
+	check.call(lb_pr_ok, "leibiao_v2_portrait_region_covers_head", "lb_top=%d" % lb_r0.position.y)
 	check.call(bm.hud.btn_encounter.text.contains("黑风寨") and bm.hud.lbl_battle_title.text.contains("黑风寨"), "bandit_hud_encounter_label", bm.hud.lbl_battle_title.text)
 
 	# ---------------- ③ 行动顺序条

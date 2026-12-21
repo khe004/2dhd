@@ -16,10 +16,10 @@ assets_build/08_char_actions_v5/process_action_sheets.py (head-proportion-locked
 Walk/Combat scale, weapon-immune head/torso X centering).
 
 Crimson-safe despill note:
-  Leibiao's crimson headband (#7D3B38) and Spear's crimson tassel (#8E3632) have
+  Leibiao's dark crimson inner robe/headband and Spear's crimson tassel have
   R >> G >= B. True magenta bleed always has elevated B above G (and R above G).
-  All despill passes require B > G + threshold so warm crimson stays rich and intact
-  while zero pink/magenta residual pixels survive.
+  All despill passes require B > G + threshold so warm crimson and bronze bracers
+  stay rich and intact while zero pink/magenta residual pixels survive.
 """
 
 from __future__ import annotations
@@ -61,11 +61,11 @@ BANDIT_SPECS = [
         "combat_raw": "enemy_heifeng_leibiao_combat_raw.jpg",
         "walk_cell_w": 64,
         "combat_cell_w": 128,
-        "walk_target_h": 79.0,      # STORY_OUTLINE 4.1: 魁梧高约 78-80px，显眼高于主角(74px)
+        "walk_target_h": 87.0,      # v2 头领版：魁梧高 86-88px（对比刀客 73px / 枪哨 74px / 主角 74px 高约 18-19%）
         "walk_ref_rc": (0, 0),      # Front Col 0 body height
-        "combat_scale_override": 1.07,  # Matches walk head_w & burly shoulder mass (no shrinking on combat switch)
+        "combat_scale_override": 0.98,  # 匹配新 Walk 头身比例 (head_h ~33px vs 32px)，高举大刀零顶裁(top>=3)、横劈零边裁
         "default_pitch": 5.20,
-        "portrait_bust_ratio": 0.58,
+        "portrait_bust_ratio": 0.56,
     },
     {
         "id": "blade",
