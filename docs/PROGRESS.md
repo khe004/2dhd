@@ -14,7 +14,7 @@
 
 | # | 任务 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :--- | :--- |
-| 6 | 战斗默认机位拉近：演武坪战斗相机更近，角色占比与探索镜头（#2）一致 | P1 | - | 待认领 | - | `battle_stage.gd` 相机部分 | 从 #2 拆出：#2 只改了探索镜头 |
+| 6 | 战斗默认机位拉近：演武坪战斗相机更近，角色占比与探索镜头（#2）一致 | P1 | gemini | 已完成 | `gemini/battle-camera-closer` | `battle_stage.gd` 相机/景深、`main.gd` 门禁校验、`docs/hd2d-playbook/` 同步 | [PR #11](https://github.com/khe004/2dhd/pull/11)；分段缩放默认 16.6m/32.5°/FOV31.5°/z=-1.52/DoF 0.15（12 列全入镜且第 0 行血条与飘字避开行动顺序条），8 门禁 365/365 + playbook 自测全绿，报告 `files/2026-12-20-task6-battle-camera.md` |
 | 3 | 第一个真实敌人 + 回合顺序条 + 半透明地格：黑风寨劫匪小队（头目雷彪 + 刀客 + 枪哨），敌方 AI 走位与独立招式，顶部行动顺序条，地格改半透明 | P1 | claude-4 | 已完成 | `claude/bandit-enemies` | `battle_*.gd`、`battle_grid.gdshader`、新增敌人资产与 `data/encounter_tables.json` | [PR #8](https://github.com/khe004/2dhd/pull/8)，报告 `files/2026-12-20-bandit-enemies.md`；精灵为配色占位，待换正式原稿 |
 | 4 | 音效与配乐：环境声（湖水、蝉鸣、风雨雪）、剑啸与击打音效、古筝琵琶战斗配乐，按地域声景分层 | P1 | - | 待认领 | - | 新增 `scripts/audio_manager.gd` 与 `assets/audio/` | 参考 `WORLD_MAP.md` 第 4 节声景卡（先做江南 + 中原两套）；新增 `--verify-audio`；音频授权来源写进报告 |
 | 5 | 对话 / 任务面板 / 第二张地图：通用对话与任务面板，`WorldRouter` 切图，新增野外官道测试图 `T02`（黑风官道）并与水乡原型 `T01` 互通 | P1 | - | 待认领 | - | 新增 `scripts/world_router.gd`、`scripts/dialogue_quest_manager.gd`、`data/world_regions.json`、`T02` 场景 | 规格见 `WORLD_MAP.md` 第 3 节、`STORY_OUTLINE.md` 第 5 节；新增 `--verify-dialogue-world`；`T02` 的遭遇战接 #3 |

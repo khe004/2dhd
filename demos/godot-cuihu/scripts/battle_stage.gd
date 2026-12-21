@@ -11,11 +11,40 @@ const CELL_SIZE: float = 1.10
 const GRID_Y: float = 0.72
 const GRID_CENTER_Z: float = 0.20
 
-# Camera rig parameters (3/4 Wandering-Sword tactical angle)
-const CAM_BASE_TARGET := Vector3(0.0, 0.72, -0.22)
+# Camera rig parameters (closer 3/4 Wandering-Sword tactical angle with full 12-col framing & TurnOrderBar clearance)
+const CAM_BASE_TARGET := Vector3(0.0, 0.72, -1.52)
 const CAM_PAN_MIN := Vector2(-4.4, -2.6)
 const CAM_PAN_MAX := Vector2(4.4, 2.6)
 const CAM_PAN_SPEED := 7.2
+
+# Piecewise zoom anchors: zt=0.0 close-up, zt=0.50 default tactical framing, zt=1.0 full-arena overview
+const CAM_DIST_CLOSE := 10.6
+const CAM_DIST_DEFAULT := 16.6
+const CAM_DIST_WIDE := 21.8
+const CAM_PITCH_CLOSE := 29.0
+const CAM_PITCH_DEFAULT := 32.5
+const CAM_PITCH_WIDE := 42.0
+const CAM_FOV_CLOSE := 25.0
+const CAM_FOV_DEFAULT := 31.5
+const CAM_FOV_WIDE := 32.0
+const CAM_TARGET_OFF_CLOSE := Vector3(0.0, 0.0, 1.72)
+const CAM_TARGET_OFF_WIDE := Vector3(0.0, 0.0, 0.92)
+const CAM_SIDE_X_DEFAULT := 0.0
+const CAM_SIDE_X_FOCUS := -0.20
+
+# Tactical tilt-shift DoF anchors (sharp across the 12x7 combat board, soft bokeh on rear teahouse/bamboo)
+const TAC_DOF_FAR_CLOSE := 3.2
+const TAC_DOF_FAR_DEFAULT := 4.8
+const TAC_DOF_FAR_WIDE := 11.5
+const TAC_DOF_FAR_TR_CLOSE := 3.8
+const TAC_DOF_FAR_TR_DEFAULT := 5.0
+const TAC_DOF_FAR_TR_WIDE := 8.5
+const TAC_DOF_NEAR_CLOSE := 3.0
+const TAC_DOF_NEAR_DEFAULT := 4.2
+const TAC_DOF_NEAR_WIDE := 7.5
+const TAC_DOF_AMT_CLOSE := 0.18
+const TAC_DOF_AMT_DEFAULT := 0.15
+const TAC_DOF_AMT_WIDE := 0.08
 
 var stage_active: bool = false
 var battle_world_mats: Array[ShaderMaterial] = []
@@ -32,9 +61,9 @@ var lotus_buds_group: Node3D = null
 # Dynamic tactical camera state
 var cam_pan: Vector2 = Vector2.ZERO
 var cam_zoom_t: float = 0.50 # 0.0 = tight close-up, 0.50 = default 12x7 tactical view showing teahouse eaves + Cuihu lake, 1.0 = wide overview
-var _cam_cur_pos: Vector3 = Vector3(0.0, 9.6, 14.5)
+var _cam_cur_pos: Vector3 = Vector3(0.0, 9.64, 12.48)
 var _cam_cur_target: Vector3 = CAM_BASE_TARGET
-var _cam_cur_fov: float = 28.0
+var _cam_cur_fov: float = CAM_FOV_DEFAULT
 var _focus_override_active: bool = false
 var _focus_target_world: Vector3 = CAM_BASE_TARGET
 var _focus_zoom_delta: float = 0.0
@@ -55,7 +84,7 @@ var _cinematic_dist: float = 9.6
 var _cinematic_fov: float = 31.5
 var _cinematic_side_x: float = 0.0
 var _cinematic_dof_amount: float = 0.22
-var _current_pitch_deg: float = 37.0
+var _current_pitch_deg: float = CAM_PITCH_DEFAULT
 
 
 static func grid_to_world(cell: Vector2i) -> Vector3:
@@ -237,6 +266,18 @@ func get_camera_y() -> float:
 	return _cam_cur_pos.y
 
 
+func get_camera_distance() -> float:
+	return _cam_cur_pos.distance_to(_cam_cur_target)
+
+
+func get_current_fov() -> float:
+	return _cam_cur_fov
+
+
+func get_tactical_camera_pose_at(zt_override: float) -> Dictionary:
+	return _compute_tactical_camera_at(zt_override, false)
+
+
 func trigger_camera_shake(amp: float = 0.14, duration: float = 0.30, dir_hint: Vector3 = Vector3.ZERO) -> void:
 	_shake_amp = maxf(_shake_amp, amp)
 	_shake_duration = maxf(duration, 0.08)
@@ -295,11 +336,14 @@ func apply_camera(cam: Camera3D, water_system: WaterSystem, delta: float, immedi
 		var dist := _cam_cur_pos.distance_to(_cam_cur_target)
 		attrs.dof_blur_far_enabled = dof_enabled
 		attrs.dof_blur_near_enabled = dof_enabled
-		var tac_far := dist + (8.5 if _focus_override_active else 13.5)
-		var tac_far_tr := 6.5 if _focus_override_active else 9.0
-		var tac_near := maxf(3.0, dist - (5.2 if _focus_override_active else 7.2))
-		var tac_near_tr := 3.2
-		var tac_amt := 0.12 if _focus_override_active else 0.08
+		var zt := clampf(cam_zoom_t + _focus_zoom_delta, 0.0, 1.0)
+		var tac_far := dist + (_zoom_lerp(TAC_DOF_FAR_CLOSE, TAC_DOF_FAR_DEFAULT, TAC_DOF_FAR_WIDE, zt) if not _focus_override_active else 3.8)
+		var tac_far_tr := _zoom_lerp(TAC_DOF_FAR_TR_CLOSE, TAC_DOF_FAR_TR_DEFAULT, TAC_DOF_FAR_TR_WIDE, zt) if not _focus_override_active else 4.6
+		var tac_near := maxf(3.0, dist - (_zoom_lerp(TAC_DOF_NEAR_CLOSE, TAC_DOF_NEAR_DEFAULT, TAC_DOF_NEAR_WIDE, zt) if not _focus_override_active else 3.4))
+		var tac_near_tr := 2.8 if _focus_override_active else 3.0
+		var tac_amt := _zoom_lerp(TAC_DOF_AMT_CLOSE, TAC_DOF_AMT_DEFAULT, TAC_DOF_AMT_WIDE, zt)
+		if _focus_override_active:
+			tac_amt = maxf(tac_amt, 0.17)
 
 		# Strong HD-2D optical shallow DOF during eye-level skill cut-ins (foreground stone & distant teahouse softly bokeh!)
 		var cin_far := dist + 2.65
@@ -320,16 +364,34 @@ func apply_camera(cam: Camera3D, water_system: WaterSystem, delta: float, immedi
 
 func _compute_tactical_camera() -> Dictionary:
 	var zt := clampf(cam_zoom_t + _focus_zoom_delta, 0.0, 1.0)
-	var dist := lerpf(13.0, 22.5, zt)
-	var pitch_deg := lerpf(32.0, 42.0, zt) # Default zt=0.50 -> ~37° tactical top-down!
+	return _compute_tactical_camera_at(zt, _focus_override_active)
+
+
+func _compute_tactical_camera_at(zt_in: float, use_focus: bool) -> Dictionary:
+	var zt := clampf(zt_in, 0.0, 1.0)
+	var dist := _zoom_lerp(CAM_DIST_CLOSE, CAM_DIST_DEFAULT, CAM_DIST_WIDE, zt)
+	var pitch_deg := _zoom_lerp(CAM_PITCH_CLOSE, CAM_PITCH_DEFAULT, CAM_PITCH_WIDE, zt)
 	var pitch_rad := deg_to_rad(pitch_deg)
 
-	var base_t := CAM_BASE_TARGET + Vector3(cam_pan.x, 0.0, cam_pan.y)
-	var look_t := _focus_target_world if _focus_override_active else base_t
-	var side_x := -0.35 if not _focus_override_active else -0.20
+	var target_off := _zoom_lerp_vec3(CAM_TARGET_OFF_CLOSE, Vector3.ZERO, CAM_TARGET_OFF_WIDE, zt)
+	var base_t := CAM_BASE_TARGET + target_off + Vector3(cam_pan.x, 0.0, cam_pan.y)
+	var look_t := _focus_target_world if use_focus else base_t
+	var side_x := CAM_SIDE_X_FOCUS if use_focus else CAM_SIDE_X_DEFAULT
 	var pos := look_t + Vector3(side_x, sin(pitch_rad) * dist, cos(pitch_rad) * dist)
-	var fov := clampf(lerpf(25.5, 29.8, zt) + _focus_fov_delta, 20.0, 36.0)
+	var fov := clampf(_zoom_lerp(CAM_FOV_CLOSE, CAM_FOV_DEFAULT, CAM_FOV_WIDE, zt) + (_focus_fov_delta if use_focus else 0.0), 20.0, 36.0)
 	return {"pos": pos, "target": look_t, "fov": fov}
+
+
+static func _zoom_lerp(close_v: float, default_v: float, wide_v: float, zt: float) -> float:
+	if zt <= 0.5:
+		return lerpf(close_v, default_v, zt * 2.0)
+	return lerpf(default_v, wide_v, (zt - 0.5) * 2.0)
+
+
+static func _zoom_lerp_vec3(close_v: Vector3, default_v: Vector3, wide_v: Vector3, zt: float) -> Vector3:
+	if zt <= 0.5:
+		return close_v.lerp(default_v, zt * 2.0)
+	return default_v.lerp(wide_v, (zt - 0.5) * 2.0)
 
 
 func _compute_cinematic_camera() -> Dictionary:
