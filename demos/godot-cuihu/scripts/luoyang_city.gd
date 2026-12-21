@@ -1,0 +1,694 @@
+class_name LuoyangCity
+extends Node3D
+## 洛阳城（任务 #12，Phase 3A 首座枢纽城）：秋日白昼的城中广场。
+## 北侧沿街从西到东依次是 洛水客栈、洛邑书院、北街牌坊、中州武馆，广场中央古井，布告栏立在书院和牌坊之间，
+## 南面石板官道出城通往黑风官道（W01）。
+##
+## 这里只搭场景、碰撞、交互点和出城锚点，拜师 / 日常 / 悬赏等玩法由后续任务接到 interaction_triggered 上；
+## 出城由 WorldRouter（任务 #5）接 portal_requested。
+##
+## 运行：godot --path demos/godot-cuihu -- --luoyang
+## 门禁：-- --verify-luoyang；截图：--windowed --resolution 1280x720 -- --capture-luoyang=<png>[,<视角>]
+
+signal interaction_triggered(point_id: String)
+signal portal_requested(route_id: String, spawn_id: String)
+
+const PLAYER_SCENE := preload("res://scenes/player.tscn")
+
+# ---- 布局（和 assets_build/12_luoyang/build_luoyang.py 的建模尺寸一致）
+const PLAZA_MIN := Vector2(-15.0, -9.0)
+const PLAZA_MAX := Vector2(15.0, 7.0)
+const ROAD_HALF_W := 2.2
+const ROAD_END_Z := 14.0
+
+## 地标：glb、位置、绕 Y 旋转、碰撞盒（本地坐标的 [中心, 尺寸] 列表）
+const LANDMARKS := [
+	{"id": "inn", "glb": "ly_inn.glb", "name": "LuoshuiInn", "pos": Vector3(-10.5, 0.0, -6.0),
+		"boxes": [[Vector3(0.0, 1.5, -0.05), Vector3(6.4, 3.0, 4.9)], [Vector3(3.7, 1.5, 2.42), Vector3(0.3, 3.0, 0.3)]]},
+	{"id": "shuyuan", "glb": "ly_shuyuan.glb", "name": "LuoyiAcademy", "pos": Vector3(-3.0, 0.0, -6.0),
+		"boxes": [[Vector3(0.0, 1.5, 0.1), Vector3(7.6, 3.0, 5.0)], [Vector3(0.0, 0.2, 2.9), Vector3(2.6, 0.4, 0.7)]]},
+	{"id": "paifang", "glb": "ly_paifang.glb", "name": "NorthStreetPaifang", "pos": Vector3(4.0, 0.0, -5.0),
+		"boxes": [[Vector3(-3.0, 1.5, 0.0), Vector3(0.7, 3.0, 0.7)], [Vector3(-1.4, 1.5, 0.0), Vector3(0.7, 3.0, 0.7)],
+			[Vector3(1.4, 1.5, 0.0), Vector3(0.7, 3.0, 0.7)], [Vector3(3.0, 1.5, 0.0), Vector3(0.7, 3.0, 0.7)]]},
+	{"id": "wuguan", "glb": "ly_wuguan.glb", "name": "ZhongzhouWuguan", "pos": Vector3(11.5, 0.0, -4.5),
+		"boxes": [[Vector3(-3.05, 1.5, 0.0), Vector3(2.9, 3.0, 0.6)], [Vector3(3.05, 1.5, 0.0), Vector3(2.9, 3.0, 0.6)],
+			[Vector3(0.0, 1.5, -0.1), Vector3(3.8, 3.0, 1.6)], [Vector3(-4.5, 1.5, -3.0), Vector3(0.5, 3.0, 6.0)],
+			[Vector3(4.5, 1.5, -3.0), Vector3(0.5, 3.0, 6.0)]]},
+	{"id": "notice_board", "glb": "ly_notice_board.glb", "name": "NoticeBoard", "pos": Vector3(-6.9, 0.0, -1.2),
+		"boxes": [[Vector3(0.0, 1.2, 0.0), Vector3(2.2, 2.4, 0.4)]]},
+	{"id": "well", "glb": "ly_well.glb", "name": "OldWell", "pos": Vector3(-0.08, 0.0, 0.86),
+		"cylinder": [0.85, 1.4]},
+]
+
+## 交互点：玩家走进半径内出提示，按 E 触发
+const INTERACTIONS := [
+	{"id": "wuguan", "label": "中州武馆", "verb": "拜师学艺", "pos": Vector3(11.5, 0.0, -2.4), "radius": 1.6},
+	{"id": "shuyuan", "label": "洛邑书院", "verb": "读书识字", "pos": Vector3(-3.0, 0.0, -2.2), "radius": 1.6},
+	{"id": "notice_board", "label": "布告栏", "verb": "查看布告", "pos": Vector3(-6.9, 0.0, -0.3), "radius": 1.3},
+	{"id": "inn", "label": "洛水客栈", "verb": "打尖住店", "pos": Vector3(-10.5, 0.0, -2.6), "radius": 1.6},
+	{"id": "portal_heifeng", "label": "南门官道", "verb": "出城 · 黑风官道", "pos": Vector3(0.0, 0.0, 12.6), "radius": 1.8},
+]
+
+## 布告栏首版文案（占位，悬赏系统接入后由数据驱动）
+const NOTICE_LINES := [
+	"【悬赏】黑风寨匪首「铁臂煞」雷彪劫掠官道，生擒或击退者赏银五十两。",
+	"【招徒】中州武馆秋季开馆，不问出身，筋骨可教者皆收。",
+	"【镖局】威远镖局招募随行护镖，往来洛阳—长安，按趟计酬。",
+]
+
+const INTERACT_TEXT := {
+	"wuguan": "中州武馆教头：「想学功夫？先扎三个月马步再说。」（拜师玩法待接入）",
+	"shuyuan": "洛邑书院学正：「读书明理，习武方知分寸。」（书院玩法待接入）",
+	"inn": "洛水客栈掌柜：「客官里边请，上房一晚三十文。」（住店玩法待接入）",
+}
+
+const SPAWN_POINTS := {
+	"south_gate": Vector3(0.0, 0.0, 10.5),
+	"plaza": Vector3(-1.2, 0.0, 3.2),
+}
+const PORTAL_ROUTE := "heifeng_road"
+
+## 镜头：和翠湖探索默认跟随预设同一组数值（任务 #2）
+const CAM_DIST := 14.0
+const CAM_PITCH := 11.0
+const CAM_YAW := -7.0
+const CAM_LOOK_H := 1.1
+const CAM_FOV := 26.0
+const FOLLOW_LERP := 4.0
+const DOF_AMOUNT := 0.24
+const DOF_NEAR_MARGIN := 3.2
+const DOF_FAR_MARGIN := 2.6
+
+const SEASON_AUTUMN := Vector4(0.0, 0.0, 1.0, 0.0)
+
+var player: CharacterBody3D
+var camera: Camera3D
+var world_env: WorldEnvironment
+var sun: DirectionalLight3D
+var landmark_nodes: Dictionary = {}
+var portal_anchor: Marker3D
+var spawn_markers: Dictionary = {}
+var lantern_lights: Array[OmniLight3D] = []
+var collision_body: StaticBody3D
+
+var hud_layer: CanvasLayer
+var title_lbl: Label
+var prompt_lbl: Label
+var dialog_panel: PanelContainer
+var dialog_lbl: Label
+
+var current_point: String = ""
+var last_triggered: String = ""
+var cam_pos: Vector3
+var cam_target: Vector3
+
+var _capture_path: String = ""
+var _capture_view: String = ""
+var _capture_frames: int = 0
+var _verify_mode: bool = false
+## 截图用的全景机位：拉远抬高、焦点带放宽，四座地标同框
+var _overview: bool = false
+const OVERVIEW_POS := Vector3(-1.5, 9.5, 21.0)
+const OVERVIEW_TARGET := Vector3(0.5, 1.6, -3.5)
+
+
+func _ready() -> void:
+	GlbLoader.clear_caches()
+	_build_environment()
+	_build_landmarks()
+	_build_props()
+	_build_bounds()
+	_build_markers()
+	_build_lanterns()
+	_apply_autumn_materials()
+	_spawn_player("south_gate")
+	_build_hud()
+	_snap_camera()
+
+	for a in OS.get_cmdline_user_args():
+		if a == "--verify-luoyang":
+			_verify_mode = true
+		elif a.begins_with("--capture-luoyang="):
+			var spec := a.substr("--capture-luoyang=".length()).split(",")
+			_capture_path = spec[0]
+			_capture_view = spec[1] if spec.size() > 1 else "plaza"
+	if _verify_mode:
+		call_deferred("_run_verify")
+	elif _capture_path != "":
+		_setup_capture(_capture_view)
+
+
+# ================================================================ 搭建
+func _build_environment() -> void:
+	var sky_mat := ProceduralSkyMaterial.new()
+	# 秋日白昼：天顶淡青灰、地平线偏暖，配合中原腹地色板（夯土褐 / 古瓦灰 / 朱门 / 苍松）
+	sky_mat.sky_top_color = Color(0.50, 0.62, 0.70)
+	sky_mat.sky_horizon_color = Color(0.80, 0.80, 0.74)
+	sky_mat.ground_bottom_color = Color(0.22, 0.19, 0.15)
+	sky_mat.ground_horizon_color = Color(0.70, 0.64, 0.54)
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.58, 0.55, 0.48)
+	env.ambient_light_energy = 0.62
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.96
+	env.glow_enabled = true
+	env.glow_intensity = 0.45
+	env.glow_strength = 0.8
+	env.glow_bloom = 0.14
+	env.glow_hdr_threshold = 0.95
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.78, 0.72, 0.60)
+	env.fog_density = 0.010
+	env.fog_aerial_perspective = 0.7
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 0.92
+	world_env = WorldEnvironment.new()
+	world_env.name = "WorldEnvironment"
+	world_env.environment = env
+	add_child(world_env)
+
+	sun = DirectionalLight3D.new()
+	sun.name = "SunLight"
+	sun.light_color = Color(1.0, 0.86, 0.66)
+	sun.light_energy = 2.0
+	sun.shadow_enabled = true
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.2
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 50.0
+	sun.rotation_degrees = Vector3(-42.0, -38.0, 0.0)
+	add_child(sun)
+
+	camera = Camera3D.new()
+	camera.name = "Camera3D"
+	camera.fov = CAM_FOV
+	camera.near = 0.2
+	camera.far = 140.0
+	var attrs := CameraAttributesPractical.new()
+	attrs.dof_blur_far_enabled = true
+	attrs.dof_blur_near_enabled = true
+	attrs.dof_blur_amount = DOF_AMOUNT
+	attrs.dof_blur_far_transition = 5.5
+	attrs.dof_blur_near_transition = 2.2
+	camera.attributes = attrs
+	add_child(camera)
+	camera.make_current()
+
+
+func _build_landmarks() -> void:
+	var root := Node3D.new()
+	root.name = "Landmarks"
+	add_child(root)
+	GlbLoader.instantiate_glb("ly_ground.glb", root, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "Ground")
+
+	collision_body = StaticBody3D.new()
+	collision_body.name = "CityCollisions"
+	collision_body.collision_layer = 1
+	collision_body.collision_mask = 0
+	add_child(collision_body)
+	# 地面
+	_add_box_shape(Vector3(0.0, -0.15, -1.0), Vector3(44.0, 0.3, 30.0), "Ground")
+
+	for lm: Dictionary in LANDMARKS:
+		var res := GlbLoader.instantiate_glb(str(lm["glb"]), root, lm["pos"], Vector3.ZERO, Vector3.ONE, str(lm["name"]))
+		var node := res["node"] as Node3D
+		landmark_nodes[str(lm["id"])] = node
+		var base: Vector3 = lm["pos"]
+		if lm.has("boxes"):
+			for b: Array in lm["boxes"]:
+				_add_box_shape(base + (b[0] as Vector3), b[1], str(lm["id"]))
+		if lm.has("cylinder"):
+			var cyl: Array = lm["cylinder"]
+			var cs := CollisionShape3D.new()
+			cs.name = "Col_%s" % lm["id"]
+			var shape := CylinderShape3D.new()
+			shape.radius = float(cyl[0])
+			shape.height = float(cyl[1])
+			cs.shape = shape
+			cs.position = base + Vector3(0.0, float(cyl[1]) * 0.5, 0.0)
+			collision_body.add_child(cs)
+
+
+func _add_box_shape(center: Vector3, size: Vector3, tag: String) -> void:
+	var cs := CollisionShape3D.new()
+	cs.name = "Col_%s_%d" % [tag, collision_body.get_child_count()]
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	cs.position = center
+	collision_body.add_child(cs)
+
+
+## 复用翠湖的木桶 / 木箱 / 柳树 / 竹丛，让街面不空
+func _build_props() -> void:
+	var root := Node3D.new()
+	root.name = "Props"
+	add_child(root)
+	var props := [
+		["prop_barrel.glb", Vector3(-13.9, 0.0, -0.4), 0.0, 0.45],
+		["prop_barrel.glb", Vector3(-13.2, 0.0, 0.1), 30.0, 0.45],
+		["prop_crate.glb", Vector3(-14.0, 0.0, -2.8), 12.0, 0.55],
+		["prop_crate.glb", Vector3(-13.6, 0.0, -1.7), -8.0, 0.55],
+		["prop_barrel.glb", Vector3(7.6, 0.0, -2.6), 0.0, 0.45],
+		["willow_left.glb", Vector3(-17.5, 0.0, 1.0), 0.0, -1.0],
+		["willow_right.glb", Vector3(17.8, 0.0, -1.5), 0.0, -1.0],
+		["bamboo_cluster.glb", Vector3(-6.9, 0.0, -9.6), 0.0, -1.0],
+		["bamboo_cluster.glb", Vector3(17.5, 0.0, -6.5), 0.0, -1.0],
+	]
+	for p: Array in props:
+		GlbLoader.instantiate_glb(str(p[0]), root, p[1], Vector3(0.0, float(p[2]), 0.0))
+		var r := float(p[3])
+		if r > 0.0:
+			var cs := CollisionShape3D.new()
+			var shape := CylinderShape3D.new()
+			shape.radius = r
+			shape.height = 1.2
+			cs.shape = shape
+			cs.position = (p[1] as Vector3) + Vector3(0.0, 0.6, 0.0)
+			collision_body.add_child(cs)
+
+
+## 广场四周的隐形边界：东西两侧和南侧（留出官道口），北侧由建筑 + 院墙围住
+func _build_bounds() -> void:
+	var h := 3.0
+	_add_box_shape(Vector3(PLAZA_MIN.x - 0.3, h * 0.5, -1.0), Vector3(0.6, h, 18.0), "BoundW")
+	_add_box_shape(Vector3(PLAZA_MAX.x + 0.3, h * 0.5, -1.0), Vector3(0.6, h, 18.0), "BoundE")
+	var south_z := PLAZA_MAX.y + 0.3
+	var west_len := PLAZA_MAX.x - ROAD_HALF_W
+	_add_box_shape(Vector3(-(ROAD_HALF_W + west_len * 0.5), h * 0.5, south_z), Vector3(west_len, h, 0.6), "BoundSW")
+	_add_box_shape(Vector3(ROAD_HALF_W + west_len * 0.5, h * 0.5, south_z), Vector3(west_len, h, 0.6), "BoundSE")
+	_add_box_shape(Vector3(-ROAD_HALF_W - 0.3, h * 0.5, (PLAZA_MAX.y + ROAD_END_Z) * 0.5), Vector3(0.6, h, ROAD_END_Z - PLAZA_MAX.y), "RoadW")
+	_add_box_shape(Vector3(ROAD_HALF_W + 0.3, h * 0.5, (PLAZA_MAX.y + ROAD_END_Z) * 0.5), Vector3(0.6, h, ROAD_END_Z - PLAZA_MAX.y), "RoadE")
+	_add_box_shape(Vector3(0.0, h * 0.5, ROAD_END_Z - 0.3), Vector3(ROAD_HALF_W * 2.0, h, 0.6), "RoadEnd")
+	# 北侧缝隙（建筑之间）也封住，北街牌坊后面暂不开放
+	_add_box_shape(Vector3(0.0, h * 0.5, PLAZA_MIN.y + 2.2), Vector3(32.0, h, 0.6), "BoundN")
+
+
+func _build_markers() -> void:
+	var root := Node3D.new()
+	root.name = "Markers"
+	add_child(root)
+	for sid: String in SPAWN_POINTS:
+		var m := Marker3D.new()
+		m.name = "Spawn_" + sid
+		m.position = SPAWN_POINTS[sid]
+		root.add_child(m)
+		spawn_markers[sid] = m
+	portal_anchor = Marker3D.new()
+	portal_anchor.name = "Portal_" + PORTAL_ROUTE
+	portal_anchor.position = Vector3(0.0, 0.0, 12.6)
+	portal_anchor.set_meta("route_id", PORTAL_ROUTE)
+	portal_anchor.set_meta("target_spawn", "luoyang_south_gate")
+	root.add_child(portal_anchor)
+
+
+## 门楼 / 客栈灯笼的暖色点光（白天弱，夜里由后续昼夜系统调亮）
+func _build_lanterns() -> void:
+	var spots := [
+		Vector3(11.5 - 1.72, 3.1, -4.5 + 0.75), Vector3(11.5 + 1.72, 3.1, -4.5 + 0.75),
+		Vector3(-10.5 - 1.6, 2.5, -6.0 + 2.42), Vector3(-10.5 + 1.6, 2.5, -6.0 + 2.42),
+	]
+	for p: Vector3 in spots:
+		var l := OmniLight3D.new()
+		l.position = p
+		l.light_color = Color(1.0, 0.62, 0.32)
+		l.light_energy = 0.6
+		l.omni_range = 3.2
+		l.shadow_enabled = false
+		add_child(l)
+		lantern_lights.append(l)
+
+
+func _apply_autumn_materials() -> void:
+	for m in GlbLoader.get_world_materials():
+		m.set_shader_parameter("season_weights", SEASON_AUTUMN)
+		# 翠湖茶馆的避雪盒在这里没有意义，挪到场景外
+		m.set_shader_parameter("shelter_min", Vector3(1000.0, 1000.0, 1000.0))
+		m.set_shader_parameter("shelter_max", Vector3(1001.0, 1001.0, 1001.0))
+	for m in GlbLoader.get_vegetation_materials():
+		m.set_shader_parameter("season_weights", SEASON_AUTUMN)
+
+
+func _spawn_player(spawn_id: String) -> void:
+	player = PLAYER_SCENE.instantiate() as CharacterBody3D
+	player.name = "Player"
+	add_child(player)
+	# 翠湖的地形高度表和茶馆座位 / 木桩交互只属于翠湖；这里改用洛阳的平地高度
+	# （这两个钩子和任务 #5 WorldRouter 的 player_controller 改动逐行一致，两边合入不冲突）
+	player.walkable_height_provider = sample_walkable_height
+	player.t01_native_interacts_enabled = false
+	place_player(SPAWN_POINTS.get(spawn_id, SPAWN_POINTS["south_gate"]))
+
+
+## 洛阳城的可走高度：广场和官道都是 y = 0 的石板地，范围外返回 -999 让侠客停住
+func sample_walkable_height(p: Vector2, _is_upper: bool = false) -> float:
+	var in_plaza := p.x >= PLAZA_MIN.x and p.x <= PLAZA_MAX.x and p.y >= PLAZA_MIN.y and p.y <= PLAZA_MAX.y
+	var on_road := absf(p.x) <= ROAD_HALF_W and p.y >= PLAZA_MAX.y and p.y <= ROAD_END_Z
+	return 0.0 if (in_plaza or on_road) else -999.0
+
+
+func place_player(p: Vector3) -> void:
+	player.position = p
+	player.velocity = Vector3.ZERO
+
+
+func _build_hud() -> void:
+	hud_layer = CanvasLayer.new()
+	hud_layer.name = "LuoyangHUD"
+	add_child(hud_layer)
+	# 明确指定中文字体回退链，默认字体缺字（如「远」）时不出豆腐块
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Hiragino Sans GB", "PingFang SC", "STHeiti", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", "WenQuanYi Micro Hei"])
+	var theme := Theme.new()
+	theme.default_font = font
+	var ui_root := Control.new()
+	ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.theme = theme
+	hud_layer.add_child(ui_root)
+	title_lbl = Label.new()
+	title_lbl.text = "洛阳城 · 秋"
+	title_lbl.position = Vector2(28, 22)
+	title_lbl.add_theme_font_size_override("font_size", 26)
+	title_lbl.add_theme_color_override("font_color", Color(0.95, 0.90, 0.78))
+	title_lbl.add_theme_color_override("font_outline_color", Color(0.12, 0.09, 0.07))
+	title_lbl.add_theme_constant_override("outline_size", 6)
+	ui_root.add_child(title_lbl)
+	var sub := Label.new()
+	sub.text = "WASD 移动 · Shift 疾行 · E 交互"
+	sub.position = Vector2(30, 60)
+	sub.add_theme_font_size_override("font_size", 14)
+	sub.add_theme_color_override("font_color", Color(0.86, 0.84, 0.76, 0.85))
+	sub.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.06))
+	sub.add_theme_constant_override("outline_size", 4)
+	ui_root.add_child(sub)
+
+	prompt_lbl = Label.new()
+	prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt_lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	prompt_lbl.offset_left = -260
+	prompt_lbl.offset_right = 260
+	prompt_lbl.offset_top = -96
+	prompt_lbl.offset_bottom = -64
+	prompt_lbl.add_theme_font_size_override("font_size", 20)
+	prompt_lbl.add_theme_color_override("font_color", Color(0.98, 0.90, 0.66))
+	prompt_lbl.add_theme_color_override("font_outline_color", Color(0.12, 0.08, 0.05))
+	prompt_lbl.add_theme_constant_override("outline_size", 6)
+	prompt_lbl.visible = false
+	ui_root.add_child(prompt_lbl)
+
+	dialog_panel = PanelContainer.new()
+	dialog_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	dialog_panel.offset_left = -380
+	dialog_panel.offset_right = 380
+	dialog_panel.offset_top = -250
+	dialog_panel.offset_bottom = -110
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.10, 0.09, 0.08, 0.86)
+	sb.border_color = Color(0.62, 0.48, 0.28)
+	sb.set_border_width_all(2)
+	sb.set_content_margin_all(16)
+	dialog_panel.add_theme_stylebox_override("panel", sb)
+	dialog_lbl = Label.new()
+	dialog_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialog_lbl.add_theme_font_size_override("font_size", 17)
+	dialog_lbl.add_theme_color_override("font_color", Color(0.93, 0.90, 0.82))
+	dialog_panel.add_child(dialog_lbl)
+	dialog_panel.visible = false
+	ui_root.add_child(dialog_panel)
+
+
+# ================================================================ 运行
+func _process(delta: float) -> void:
+	_update_interaction_prompt()
+	var pose := get_camera_pose()
+	var k := clampf(delta * FOLLOW_LERP, 0.0, 1.0)
+	cam_pos = cam_pos.lerp(pose["pos"], k)
+	cam_target = cam_target.lerp(pose["target"], k)
+	_apply_camera()
+
+	if _capture_path != "":
+		_capture_frames += 1
+		if _capture_frames == 40:
+			var img := get_viewport().get_texture().get_image()
+			img.save_png(_capture_path)
+			print("[LUOYANG_CAPTURE] saved ", _capture_path)
+			get_tree().quit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+		if dialog_panel.visible:
+			dialog_panel.visible = false
+		elif current_point != "":
+			trigger_interaction(current_point)
+		get_viewport().set_input_as_handled()
+
+
+func get_camera_pose() -> Dictionary:
+	if _overview:
+		return {"pos": OVERVIEW_POS, "target": OVERVIEW_TARGET}
+	var look := player.position + Vector3(0.0, CAM_LOOK_H, 0.0)
+	var pitch := deg_to_rad(CAM_PITCH)
+	var yaw := deg_to_rad(CAM_YAW)
+	var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	return {"pos": look + dir * CAM_DIST, "target": look}
+
+
+func _snap_camera() -> void:
+	var pose := get_camera_pose()
+	cam_pos = pose["pos"]
+	cam_target = pose["target"]
+	_apply_camera()
+
+
+func _apply_camera() -> void:
+	camera.position = cam_pos
+	camera.look_at(cam_target, Vector3.UP)
+	var attrs := camera.attributes as CameraAttributesPractical
+	var focus := cam_pos.distance_to(cam_target)
+	var far_m := 9.0 if _overview else DOF_FAR_MARGIN
+	var near_m := 9.0 if _overview else DOF_NEAR_MARGIN
+	attrs.dof_blur_far_distance = focus + far_m
+	attrs.dof_blur_near_distance = maxf(0.5, focus - near_m)
+
+
+func find_interaction_at(p: Vector3) -> String:
+	var best := ""
+	var best_d := INF
+	for it: Dictionary in INTERACTIONS:
+		var ip: Vector3 = it["pos"]
+		var d := Vector2(p.x - ip.x, p.z - ip.z).length()
+		if d <= float(it["radius"]) and d < best_d:
+			best_d = d
+			best = str(it["id"])
+	return best
+
+
+func _interaction_def(point_id: String) -> Dictionary:
+	for it: Dictionary in INTERACTIONS:
+		if str(it["id"]) == point_id:
+			return it
+	return {}
+
+
+func _update_interaction_prompt() -> void:
+	var pid := find_interaction_at(player.position)
+	if pid != current_point:
+		current_point = pid
+		if pid == "":
+			prompt_lbl.visible = false
+			dialog_panel.visible = false
+		else:
+			var it := _interaction_def(pid)
+			prompt_lbl.text = "[E] %s · %s" % [it["label"], it["verb"]]
+			prompt_lbl.visible = true
+
+
+func trigger_interaction(point_id: String) -> void:
+	last_triggered = point_id
+	interaction_triggered.emit(point_id)
+	if point_id == "portal_heifeng":
+		portal_requested.emit(PORTAL_ROUTE, str(portal_anchor.get_meta("target_spawn")))
+		_show_dialog("出城南去便是黑风官道。（地图切换由世界路由接入）")
+	elif point_id == "notice_board":
+		_show_dialog("\n".join(NOTICE_LINES))
+	else:
+		_show_dialog(str(INTERACT_TEXT.get(point_id, "")))
+
+
+func _show_dialog(text: String) -> void:
+	dialog_lbl.text = text
+	dialog_panel.visible = true
+
+
+# ================================================================ 截图
+func _setup_capture(view: String) -> void:
+	player.set_physics_process(false)
+	match view:
+		"board":
+			place_player(Vector3(-6.4, 0.0, 0.1))
+			_update_interaction_prompt()
+			trigger_interaction("notice_board")
+		"wuguan":
+			place_player(Vector3(10.8, 0.0, -1.9))
+		"inn":
+			place_player(Vector3(-9.6, 0.0, -2.0))
+		"overview":
+			place_player(Vector3(-1.6, 0.0, 3.4))
+			_overview = true
+		_:
+			place_player(Vector3(-1.6, 0.0, 3.4))
+	_snap_camera()
+
+
+# ================================================================ 门禁
+func _run_verify() -> void:
+	var counts := [0, 0] # [passed, total]
+	var failed: Array[String] = []
+	var check := func(ok: bool, name: String, detail: String = "") -> void:
+		counts[1] += 1
+		if ok:
+			counts[0] += 1
+			print("[LY_OK] %s %s" % [name, detail])
+		else:
+			failed.append(name)
+			print("[LY_FAIL] %s %s" % [name, detail])
+
+	await get_tree().process_frame
+	await get_tree().physics_frame
+
+	# 1. 四座地标 + 布告栏 + 古井 + 地面都在
+	for id in ["inn", "shuyuan", "paifang", "wuguan", "notice_board", "well"]:
+		var n: Node3D = landmark_nodes.get(id)
+		var mi_count := 0
+		if n != null:
+			mi_count = n.find_children("*", "MeshInstance3D", true, false).size()
+		check.call(n != null and mi_count > 0, "landmark_" + id, "meshes=%d" % mi_count)
+
+	# 2. 匾额材质：四块匾 + 布告都换成了自己的贴图
+	var plaque_found := {}
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for s in range(mi.mesh.get_surface_count() if mi.mesh != null else 0):
+			var mat := mi.get_active_material(s)
+			if mat != null and mat.resource_name.begins_with("ly_plaque_"):
+				plaque_found[mat.resource_name] = true
+	check.call(plaque_found.size() >= 5, "plaque_materials_present", str(plaque_found.keys()))
+
+	# 3. 像素密度：本场景所有贴图在 0.7~1.45 倍范围内
+	var report := PixelDensityAudit.collect(self)
+	var bad: Array[String] = []
+	var ly_rows := 0
+	for key: String in report:
+		var e: Dictionary = report[key]
+		if str(e["tex"]).get_file().begins_with("ly_"):
+			ly_rows += 1
+		var ratio := float(e["m_per_px"]) / PixelDensityAudit.TARGET_M_PER_PX
+		if ratio < PixelDensityAudit.MIN_RATIO or ratio > PixelDensityAudit.MAX_RATIO:
+			bad.append("%s=%.2f" % [key, ratio])
+	check.call(ly_rows >= 8 and bad.is_empty(), "pixel_density_in_range", "ly_textures=%d bad=%s" % [ly_rows, str(bad)])
+
+	# 4. 贴图采样：点采样（world_season / 发光材质）
+	var linear_found := ""
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for s in range(mi.mesh.get_surface_count() if mi.mesh != null else 0):
+			var sm := mi.get_active_material(s) as StandardMaterial3D
+			if sm != null and sm.albedo_texture != null and sm.texture_filter != BaseMaterial3D.TEXTURE_FILTER_NEAREST:
+				linear_found = sm.resource_name
+	check.call(linear_found == "", "textures_nearest_filter", linear_found)
+
+	# 5. 秋季权重已推到全部世界材质
+	var season_ok := true
+	for m in GlbLoader.get_world_materials():
+		if m.get_shader_parameter("season_weights") != SEASON_AUTUMN:
+			season_ok = false
+	check.call(season_ok and GlbLoader.get_world_materials().size() > 0, "autumn_season_applied", "mats=%d" % GlbLoader.get_world_materials().size())
+
+	# 6. 交互点：每个点都能在原地触发，提示文字对得上
+	for it: Dictionary in INTERACTIONS:
+		var pid := find_interaction_at(it["pos"])
+		check.call(pid == str(it["id"]), "interaction_" + str(it["id"]), "got=%s" % pid)
+	place_player(Vector3(-6.9, 0.0, -0.2))
+	_update_interaction_prompt()
+	check.call(prompt_lbl.visible and prompt_lbl.text.contains("布告"), "notice_board_prompt", prompt_lbl.text)
+	trigger_interaction("notice_board")
+	check.call(dialog_panel.visible and dialog_lbl.text.contains("黑风寨"), "notice_board_dialog_lists_bounty")
+	place_player(Vector3(-1.2, 0.0, 3.4))
+	_update_interaction_prompt()
+	check.call(not prompt_lbl.visible and current_point == "", "no_prompt_in_open_plaza")
+
+	# 7. 出城锚点 + 信号
+	var got_route := [""]
+	var cb := func(route: String, _spawn: String) -> void: got_route[0] = route
+	portal_requested.connect(cb)
+	trigger_interaction("portal_heifeng")
+	portal_requested.disconnect(cb)
+	check.call(portal_anchor != null and portal_anchor.get_meta("route_id") == PORTAL_ROUTE and got_route[0] == PORTAL_ROUTE, "portal_anchor_heifeng_road", str(portal_anchor.position))
+	check.call(spawn_markers.has("south_gate") and spawn_markers.has("plaza"), "spawn_markers_present")
+
+	# 8. 碰撞：从广场朝每座建筑正面走，都会被挡在门口；出生点脚下有地面
+	var space := get_world_3d().direct_space_state
+	var down := PhysicsRayQueryParameters3D.create(Vector3(0.0, 5.0, 10.5), Vector3(0.0, -2.0, 10.5), 1)
+	var hit := space.intersect_ray(down)
+	check.call(not hit.is_empty() and absf((hit["position"] as Vector3).y) < 0.05, "spawn_has_ground", str(hit.get("position", "none")))
+	for probe: Array in [["inn", Vector3(-10.5, 0.0, -1.5)], ["shuyuan", Vector3(-3.0, 0.0, -1.0)],
+			["wuguan", Vector3(11.5, 0.0, -1.0)], ["notice_board", Vector3(-6.9, 0.0, 0.2)], ["well", Vector3(-0.08, 0.0, 3.0)],
+			["paifang_column", Vector3(5.4, 0.0, -2.0)]]:
+		var reached := await _walk_probe(probe[1], Vector3(0.0, 0.0, -1.0), 6.0)
+		var lm_id := str(probe[0]).trim_suffix("_column")
+		var front_z := _front_limit(lm_id)
+		var moved := (probe[1] as Vector3).z - reached.z
+		check.call(reached.z > front_z and moved > 0.3, "collision_blocks_" + str(probe[0]), "moved %.2f, stopped z=%.2f limit=%.2f" % [moved, reached.z, front_z])
+	var east := await _walk_probe(Vector3(12.0, 0.0, 3.0), Vector3(1.0, 0.0, 0.0), 8.0)
+	check.call(east.x < PLAZA_MAX.x + 0.1 and east.x > 14.0, "collision_plaza_east_bound", "x=%.2f" % east.x)
+	var south := await _walk_probe(Vector3(0.0, 0.0, 10.0), Vector3(0.0, 0.0, 1.0), 8.0)
+	check.call(south.z < ROAD_END_Z and south.z > 12.5, "collision_road_end_bound", "z=%.2f" % south.z)
+	var free_walk := await _walk_probe(Vector3(-8.0, 0.0, 3.0), Vector3(1.0, 0.0, 0.0), 3.0)
+	check.call(free_walk.x > -5.5, "plaza_open_walkable", "x=%.2f" % free_walk.x)
+
+	# 9. 镜头：跟随预设、看向侠客
+	place_player(Vector3(-1.2, 0.0, 3.4))
+	_snap_camera()
+	var to_player := (player.position - camera.global_position).normalized()
+	var fwd := -camera.global_transform.basis.z
+	check.call(fwd.dot(to_player) > 0.995 and absf(camera.fov - CAM_FOV) < 0.01, "camera_follows_player", "dot=%.4f" % fwd.dot(to_player))
+
+	if failed.is_empty():
+		print("[LUOYANG_VERIFY_PASS] All %d luoyang city checks passed!" % counts[1])
+		get_tree().quit(0)
+	else:
+		print("[LUOYANG_VERIFY_FAIL] %d/%d passed, failed: %s" % [counts[0], counts[1], str(failed)])
+		get_tree().quit(1)
+
+
+## 门禁用：把侠客放到起点，强制朝一个方向走 seconds 秒，返回停下的位置
+func _walk_probe(start: Vector3, dir: Vector3, seconds: float) -> Vector3:
+	place_player(start)
+	player.set("use_forced_input", true)
+	player.set("forced_input", Vector2(dir.x, dir.z))
+	player.set("forced_sprint", true)
+	var t := 0.0
+	while t < seconds:
+		await get_tree().physics_frame
+		t += 1.0 / float(Engine.physics_ticks_per_second)
+	player.set("use_forced_input", false)
+	player.set("forced_input", Vector2.ZERO)
+	return player.position
+
+
+func _front_limit(lm_id: String) -> float:
+	match lm_id:
+		"inn": return -3.6
+		"shuyuan": return -3.2
+		"wuguan": return -3.9 # 门楼台阶可以站上去，朱门门板在 z = -4.44
+		"notice_board": return -1.2
+		"well": return 0.86 + 0.6
+		"paifang": return -5.0
+	return 0.0

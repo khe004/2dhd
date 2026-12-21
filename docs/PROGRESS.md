@@ -24,7 +24,7 @@
 | :- | :--- | :- | :- | :- | :- | :--- | :--- |
 | 10 | 角色成长底座：`GameState` 全局状态与存档；自由出身、四维、善恶与立场；武学点、五脉内力心法（1 主 3 副）、六脉经脉无损洗点 | P2 | - | 待认领 | - | 新增 `scripts/game_state.gd`、`scripts/martial_meridian_system.gd`、对应 `Resource` | 规格见 `WORLDVIEW.md` 第 3–4 节、`SYSTEMS_PLAN.md` 2.1/2.4；只用一套主角动作表，装备不改外观；新增 `--verify-meridian`；依赖 #3 #5 |
 | 11 | 通用门派框架：拜师双门槛、门规与受罚、日常派发、门忠与 5 档支持度、昌盛/衰落状态、合法出师与叛师 | P2 | - | 待认领 | - | 新增 `scripts/sect_manager.gd` 与 `SectData` 等 `Resource` | 规格见 `STORY_OUTLINE.md` 第 1 节、`SYSTEMS_PLAN.md` 2.2；全部数据驱动，不写死武当；新增 `--verify-sect-loop`；依赖 #5 #10 |
-| 12 | 洛阳城场景：首座枢纽城，含武馆、书院、布告栏、客栈，接入 `WorldRouter` 与黑风官道 | P2 | claude-5 | 进行中 | `claude/luoyang-city` | Blender 新资产 `assets_build/`、洛阳城场景 | 遵守像素规范与 `assets_build/RULES.md`；尽量复用现有 13 个 GLB；附 1280×720 截图；建模可随时开工，接入切图依赖 #5 |
+| 12 | 洛阳城场景：首座枢纽城，含武馆、书院、布告栏、客栈，接入 `WorldRouter` 与黑风官道 | P2 | claude-5 | 待 review | `claude/luoyang-city` | Blender 新资产 `assets_build/`、洛阳城场景 | 遵守像素规范与 `assets_build/RULES.md`；尽量复用现有 13 个 GLB；附 1280×720 截图；建模可随时开工，接入切图依赖 #5 |
 | 13 | 武当山门场景：九曲松道、太极广场、玉虚宫、丹房、悬崖静室 | P2 | - | 待认领 | - | Blender 新资产 `assets_build/`、武当场景 | 复用现有瀑布、雾气、松竹、石阶；视觉要点见 `WORLD_MAP.md` 3.3；附截图；建模可随时开工，接入切图依赖 #5 |
 | 14 | 洛阳与武当角色精灵：武馆教头、武当掌教 / 执法弟子 / 丹房道童、外门弟子等 NPC 精灵与法线 | P2 | - | 待认领 | - | `assets_build/` 角色管线产物、`demos/godot-cuihu/assets/` | 走 `08_char_actions_v5` 管线，NPC 只需待机 + 对话动作；名单见 `STORY_OUTLINE.md` 3.1 与第 5 节；`#5` 的 3 个 NPC（周铁拳、清风使、赵镖头）为占位，要用正式管线重做 |
 | 15 | 武当门派内容：入门考核、3 类师门日常、门规、《真武大典》剧情与昌盛 / 衰落双结局、出师大考 | P2 | - | 待认领 | - | `data/` 下武当门派、任务、对话数据，必要的剧情演出 | 规格见 `STORY_OUTLINE.md` 3.1 与第 2 节；按 AGENTS.md 1.1 版权边界自查；依赖 #4 #11 #12 #13 #14 |
