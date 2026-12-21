@@ -98,7 +98,16 @@ func reset_story() -> void:
 	story.clear()
 	for sid in content_order:
 		story[sid] = _new_story()
+	_clear_runtime()
+
+
+## 不存档的运行时暂存：问答 / 擂台回合、已开打待结算的擂台与追杀、开着的伏击对话。读档或重置时一并清掉，
+## 免得旧战斗的结果写进新读入的存档
+func _clear_runtime() -> void:
 	_quiz.clear()
+	_pending_arena.clear()
+	_pending_hunt.clear()
+	_hunt_ambush_sid = ""
 
 
 func _new_story() -> Dictionary:
@@ -176,6 +185,19 @@ func validate_data() -> Array[String]:
 					errs.append("%s: daily %s deed option without deed tag" % [pre, did])
 			if not has_best:
 				errs.append("%s: daily %s has no best option" % [pre, did])
+		var hunt_c: Dictionary = c.get("hunt", {})
+		if not hunt_c.is_empty():
+			var hunt_enc := str(hunt_c.get("encounter", ""))
+			if (EnemyAI.get_encounter(hunt_enc).get("units", []) as Array).is_empty():
+				errs.append("%s: hunt unknown encounter %s" % [pre, hunt_enc])
+			var chance := float(hunt_c.get("chance", -1.0))
+			if chance <= 0.0 or chance > 1.0:
+				errs.append("%s: hunt chance must be in (0, 1]" % pre)
+			if int(hunt_c.get("give_up_after", 0)) < 1:
+				errs.append("%s: hunt give_up_after must be >= 1" % pre)
+			var pct := int(hunt_c.get("lose_silver_pct", -1))
+			if pct < 0 or pct > 100:
+				errs.append("%s: hunt lose_silver_pct must be 0-100" % pre)
 		var arena: Dictionary = (c.get("arc", {}) as Dictionary).get("arena", {})
 		used_facilities.append(str(arena.get("facility", "")))
 		if not anchors.is_empty():
@@ -1170,8 +1192,6 @@ func roll_hunt(region_id: String) -> String:
 			continue
 		var roll := hunt_roll_override if hunt_roll_override >= 0.0 else randf()
 		if roll < float(h.get("chance", 0.0)):
-			st["hunt_last_day"] = _today()
-			_emit(sid, "hunt_ambush", {"region": region_id})
 			return sid
 	return ""
 
@@ -1194,6 +1214,8 @@ func open_hunt_ambush(sid: String) -> bool:
 	var ok := _open_facility_dialogue(str(h.get("speaker", "")), {"pages": [str(h.get("ambush_line", ""))], "choices": choices})
 	if ok:
 		_hunt_ambush_sid = sid
+		get_story(sid)["hunt_last_day"] = _today() # 真拦下了才算今天这一次
+		_emit(sid, "hunt_ambush", {"region": router.current_region_id if router != null else ""})
 	return ok
 
 
@@ -1211,6 +1233,8 @@ func start_hunt_battle(sid: String) -> bool:
 
 ## 追杀战结算：打退追兵累计够数，执法堂就不追了；打输罚没一成银两（按配置的百分比）
 func record_hunt_result(sid: String, victory: bool) -> Dictionary:
+	if sect_manager == null or not bool(sect_manager.get_state(sid).get("hunted", false)):
+		return {"ok": false, "reason": "not_hunted", "line": ""}
 	var h := _hunt_cfg(sid)
 	var st := get_story(sid)
 	if victory:
@@ -1221,7 +1245,7 @@ func record_hunt_result(sid: String, victory: bool) -> Dictionary:
 			return {"ok": true, "won": true, "called_off": true, "line": str(h.get("give_up_line", ""))}
 		_emit(sid, "hunt_repelled", {"wins": int(st["hunt_wins"])})
 		return {"ok": true, "won": true, "called_off": false, "line": str(h.get("win_line", ""))}
-	var silver := int(_game_get("silver", 0))
+	var silver := maxi(0, int(_game_get("silver", 0)))
 	var lost := silver * int(h.get("lose_silver_pct", 0)) / 100
 	if lost > 0 and game_state != null and game_state.has_method("spend_silver"):
 		game_state.call("spend_silver", lost)
@@ -1524,7 +1548,9 @@ func import_state(d: Dictionary) -> bool:
 	var raw: Variant = d.get("story", null)
 	if SectManager.to_int(d.get("schema_version", 0)) != SUPPORTED_SCHEMA or not (raw is Dictionary):
 		story = fresh
-		_quiz.clear()
+		_clear_runtime()
+		if dq != null:
+			dq.refresh_npc_indicators()
 		return false
 	for sid in (raw as Dictionary).keys():
 		if not fresh.has(str(sid)) or not (raw[sid] is Dictionary):
@@ -1562,7 +1588,7 @@ func import_state(d: Dictionary) -> bool:
 				failed[str(k)] = SectManager.to_int(r["daily_failed"][k], -1)
 		st["daily_failed"] = failed
 	story = fresh
-	_quiz.clear()
+	_clear_runtime()
 	if dq != null:
 		dq.refresh_npc_indicators()
 	return true

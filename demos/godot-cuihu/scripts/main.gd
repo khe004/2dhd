@@ -1494,6 +1494,8 @@ func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 		return
 	if growth_panel_ui != null and growth_panel_ui.is_open:
 		growth_panel_ui.set_panel_visible(false)
+	if sect_panel_ui != null and sect_panel_ui.is_open:
+		sect_panel_ui.set_panel_visible(false)
 	in_battle_mode = true
 	_saved_explore_pos = player.position
 	_saved_explore_facing = player.facing_row

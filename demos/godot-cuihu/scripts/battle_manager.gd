@@ -355,7 +355,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	hud.skill_clicked.connect(_on_hud_skill_clicked)
 	hud.skill_hovered.connect(_on_hud_skill_hovered)
 	hud.rest_pressed.connect(action_rest)
-	hud.restart_pressed.connect(restart_battle)
+	hud.restart_pressed.connect(request_restart)
 	hud.retreat_pressed.connect(func(): request_exit_battle(false))
 	hud.auto_toggled.connect(toggle_auto_mode)
 	hud.speed_toggled.connect(toggle_speed_mult)
@@ -610,6 +610,8 @@ func enter_battle(initial_qi_style: int = -1, start_immediately_player_turn: boo
 		hero_qi_style = posmod(initial_qi_style, QiAuraVFX.STYLES.size())
 	is_active = true
 	_deterministic_frozen = false
+	if hud != null:
+		hud.set_story_locked(encounter_locked)
 	stage.set_stage_active(true)
 	grid.visible = true
 	units_root.visible = true
@@ -658,6 +660,13 @@ func exit_battle_immediate() -> void:
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.0, true)
 		atmosphere_system.set_battle_mode(false)
+
+
+## 玩家要求重开（R 键 / 按钮）。剧情遭遇不许重开，否则输了也能满血再来；切场过渡中也不响应
+func request_restart() -> void:
+	if encounter_locked or _transition_busy:
+		return
+	restart_battle(false)
 
 
 func restart_battle(immediate_hero_turn: bool = false) -> void:
@@ -2256,7 +2265,7 @@ func handle_input(event: InputEvent) -> bool:
 				action_rest()
 				return true
 			KEY_R:
-				restart_battle(false)
+				request_restart()
 				return true
 			KEY_X:
 				request_exit_battle(false)

@@ -7,6 +7,8 @@ signal skill_clicked(index: int)
 signal skill_hovered(index: int)
 signal rest_pressed()
 signal restart_pressed()
+
+var _restart_buttons: Array[Control] = [] # 剧情遭遇时藏起来（重开 / 再战）
 signal retreat_pressed()
 signal auto_toggled()
 signal speed_toggled()
@@ -979,6 +981,7 @@ func _build_utility_circle_buttons() -> void:
 	btn_restart.size = Vector2(44, 44)
 	btn_restart.clicked.connect(func(): restart_pressed.emit())
 	holder.add_child(btn_restart)
+	_restart_buttons.append(btn_restart)
 
 	var btn_retreat := CircleUtilBtn.new("撤离", "X", Color(0.92, 0.44, 0.36), _serif_font)
 	btn_retreat.name = "BtnRetreat"
@@ -1222,6 +1225,7 @@ func _build_cast_and_result_banners() -> void:
 	var b_again := _make_pill_btn("R 再战演武")
 	b_again.pressed.connect(func(): restart_pressed.emit())
 	btn_row.add_child(b_again)
+	_restart_buttons.append(b_again)
 
 	var b_back := _make_pill_btn("X 离开战场")
 	b_back.pressed.connect(func(): retreat_pressed.emit())
@@ -1308,6 +1312,13 @@ func set_tooltip_skill(idx: int) -> void:
 		str(sk["aoe_type"]) == "SELF"
 	)
 	tooltip_panel.visible = true
+
+
+## 剧情遭遇（门派擂台、追杀）：藏起重开按钮，只能打完或撤离
+func set_story_locked(locked: bool) -> void:
+	for b in _restart_buttons:
+		if is_instance_valid(b):
+			b.visible = not locked
 
 
 static func resolve_enemy_portrait_file(unit_kind: String, variant: String) -> String:
