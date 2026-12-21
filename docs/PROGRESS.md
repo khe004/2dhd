@@ -29,6 +29,8 @@
 | 25 | 门派面板 UI：查看所属门派、职级、支持度档位与解锁、门忠、今日日常、门规与受罚状态、剧情进度 | P2 | - | 待认领 | - | 新增 `scripts/sect_panel_ui.gd`，或挂进 O 键江湖行卷 | #11 遗留；数据接口已在 `SectManager` 与 `SectStoryDirector` |
 | 26 | 门派擂台接战棋：武当《真武大典》三日擂台从对话抉择改为真实战棋对战，给铁臂散修、双刀散修、黑袍首领做精灵与招式，胜负回写剧情结局 | P2 | - | 待认领 | - | `sect_story_director.gd` 擂台段、`battle_manager` 遭遇接入、新增散修精灵 | #15 遗留；擂台数据在 `data/sect_content.json` 的 `arc.arena`，可保留借力打力立场加成 |
 | 27 | 叛门追杀遭遇战：叛出师门后被追杀期间，在野外随机遭遇本门执事，战败或赎罪后解除 | P2 | - | 待认领 | - | `world_router` 遭遇触发、`SectManager` 的 `hunted` 状态、执事敌人数据 | #15 遗留；目前 `hunted` 只有状态和对白，赎罪入口在执法弟子处 |
+| 28 | 武当擂台散修精灵：铁臂散修（`80px`）、双刀散修（`74px`）、黑袍首领（`85px`）正式战斗精灵、专属法线与双规格头像 | P2 | gemini | 已完成 | `gemini/wudang-enemy-sprites`（[PR #23](https://github.com/khe004/2dhd/pull/23)） | `assets_build/16_wudang_enemies/`、`assets/textures/*wudang_{ironarm,twinblade,blackrobe}*`、`data/wudang_enemy_sprites.json`、`battle_unit.gd`、`battle_hud.gd`、`wudang_enemy_sprites_verify.gd` | 18 张成品 + 18 `.png.import`（`0` 品红、`0` 裁边、`foot_y=92`、`sat<=0.60`、`pal=46`）；供 #26 `encounter_tables.json` 直接引用；16 套门禁 817/817 全绿（含 `wudang-enemy-sprites` 53/53），报告 `files/2026-12-21-task28-29-wudang-enemies.md` |
+| 29 | 武当执法追兵精灵：武当执法弟子（`76px`）正式战斗精灵、专属法线与双规格头像 | P2 | gemini | 已完成 | `gemini/wudang-enemy-sprites`（[PR #23](https://github.com/khe004/2dhd/pull/23)） | `assets_build/16_wudang_enemies/`、`assets/textures/*wudang_enforcer*`、`data/wudang_enemy_sprites.json`、`battle_unit.gd`、`battle_hud.gd`、`wudang_enemy_sprites_verify.gd` | 6 张成品 + 6 `.png.import`（呼应 #14 宋明远家族但更干练朴素：`0` 品红、`0` 裁边、`foot_y=92`、`sat<=0.49`、`pal=46`）；供 #27 `encounter_tables.json` 直接引用；同 PR 与 #28 一并验收 |
 
 ### 后续阶段（3A 验证通过后再拆编号）
 

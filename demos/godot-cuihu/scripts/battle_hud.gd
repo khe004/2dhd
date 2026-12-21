@@ -1310,6 +1310,18 @@ func set_tooltip_skill(idx: int) -> void:
 	tooltip_panel.visible = true
 
 
+static func resolve_enemy_portrait_file(unit_kind: String, variant: String) -> String:
+	if unit_kind != "bandit":
+		return "portrait_dummy.png"
+	var direct := "portrait_%s.png" % variant
+	if ResourceLoader.exists("res://assets/textures/" + direct):
+		return direct
+	var legacy := "portrait_heifeng_%s.png" % variant
+	if ResourceLoader.exists("res://assets/textures/" + legacy):
+		return legacy
+	return "portrait_dummy.png"
+
+
 func update_enemy_card(unit: BattleUnit, est: Dictionary = {}) -> void:
 	if enemy_card_root == null:
 		return
@@ -1319,7 +1331,7 @@ func update_enemy_card(unit: BattleUnit, est: Dictionary = {}) -> void:
 	enemy_card_root.visible = true
 	enemy_name_lbl.text = unit.unit_name
 	if enemy_portrait != null:
-		var pfile := "portrait_heifeng_%s.png" % unit.sprite_variant if unit.unit_kind == "bandit" else "portrait_dummy.png"
+		var pfile := resolve_enemy_portrait_file(unit.unit_kind, unit.sprite_variant)
 		enemy_portrait.texture = TextureLoader.load_tex(pfile)
 	enemy_facing_lbl.text = "朝向:%s" % BattleUnit.facing_dir_to_cn(unit.facing_dir)
 	enemy_hp_bar.max_value = unit.max_hp

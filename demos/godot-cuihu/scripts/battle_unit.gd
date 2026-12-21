@@ -198,7 +198,33 @@ func setup_dummy(cfg: Dictionary) -> void:
 	_restore_dummy_rim()
 
 
-## 黑风寨劫匪：正式走路表 (256x384) + 出招表 (512x384)，优先加载专属 OpenGL 法线（缺失时回退主角法线）
+## 解析敌人精灵与法线贴图文件名（通用化扩展，100% 向后兼容旧版 heifeng 劫匪命名）
+## 优先匹配 enemy_%s_{walk,combat}_{sheet,normal}.png；缺失时回退 enemy_heifeng_%s_...（法线兜底主角法线）
+static func resolve_enemy_sprite_paths(variant: String) -> Dictionary:
+	var v := variant if variant != "" else "blade"
+	var walk_sheet := "enemy_%s_walk_sheet.png" % v
+	if not ResourceLoader.exists("res://assets/textures/" + walk_sheet):
+		walk_sheet = "enemy_heifeng_%s_walk_sheet.png" % v
+	var walk_norm := "enemy_%s_walk_normal.png" % v
+	if not ResourceLoader.exists("res://assets/textures/" + walk_norm):
+		var hf_wn := "enemy_heifeng_%s_walk_normal.png" % v
+		walk_norm = hf_wn if ResourceLoader.exists("res://assets/textures/" + hf_wn) else "swordsman_normal.png"
+	var combat_sheet := "enemy_%s_combat_sheet.png" % v
+	if not ResourceLoader.exists("res://assets/textures/" + combat_sheet):
+		combat_sheet = "enemy_heifeng_%s_combat_sheet.png" % v
+	var combat_norm := "enemy_%s_combat_normal.png" % v
+	if not ResourceLoader.exists("res://assets/textures/" + combat_norm):
+		var hf_cn := "enemy_heifeng_%s_combat_normal.png" % v
+		combat_norm = hf_cn if ResourceLoader.exists("res://assets/textures/" + hf_cn) else "swordsman_combat_normal.png"
+	return {
+		"walk_sheet": walk_sheet,
+		"walk_normal": walk_norm,
+		"combat_sheet": combat_sheet,
+		"combat_normal": combat_norm,
+	}
+
+
+## 敌人战斗单位（黑风寨劫匪 / 武当散修 / 武当执法弟子）：走路表 (256x384) + 出招表 (512x384)
 func setup_bandit(cfg: Dictionary) -> void:
 	unit_id = str(cfg["id"])
 	unit_name = str(cfg["name"])
@@ -229,12 +255,11 @@ func setup_bandit(cfg: Dictionary) -> void:
 	_ambient_rim_color = Color(float(rc[0]), float(rc[1]), float(rc[2]))
 
 	sprite_variant = str(cfg.get("sprite", "blade"))
-	_tex_walk = TextureLoader.load_tex("enemy_heifeng_%s_walk_sheet.png" % sprite_variant)
-	var walk_norm_file := "enemy_heifeng_%s_walk_normal.png" % sprite_variant
-	_norm_walk = TextureLoader.load_tex(walk_norm_file) if ResourceLoader.exists("res://assets/textures/" + walk_norm_file) else TextureLoader.load_tex("swordsman_normal.png")
-	_tex_combat = TextureLoader.load_tex("enemy_heifeng_%s_combat_sheet.png" % sprite_variant)
-	var combat_norm_file := "enemy_heifeng_%s_combat_normal.png" % sprite_variant
-	_norm_combat = TextureLoader.load_tex(combat_norm_file) if ResourceLoader.exists("res://assets/textures/" + combat_norm_file) else TextureLoader.load_tex("swordsman_combat_normal.png")
+	var spaths := resolve_enemy_sprite_paths(sprite_variant)
+	_tex_walk = TextureLoader.load_tex(str(spaths["walk_sheet"]))
+	_norm_walk = TextureLoader.load_tex(str(spaths["walk_normal"]))
+	_tex_combat = TextureLoader.load_tex(str(spaths["combat_sheet"]))
+	_norm_combat = TextureLoader.load_tex(str(spaths["combat_normal"]))
 	_tex_run = _tex_walk
 	_norm_run = _norm_walk
 
