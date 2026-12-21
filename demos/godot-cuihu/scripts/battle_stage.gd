@@ -4,6 +4,10 @@ extends Node3D
 # 同源翠湖演武坪 (Cuīhú Martial Courtyard) — 12x7 bluestone arena at Y=0.72
 # Shares the exact live WaterSystem (Y=0 planar reflection), AtmosphereSystem (4 seasons/weather/wind/dusk),
 # CuihuWater, PondBed, and DistantInkMountains with Explore mode!
+#
+# 多棋盘（任务 #30）：本类既是默认的翠湖棋盘，也是其他棋盘的基类。网格换算、镜头、景深、震屏全部共用；
+# 子类只覆盖 get_stage_id() / uses_shared_water() / get_shelter_box() / _build_scenery()。
+# 遭遇表用 `stage` 字段选棋盘，由 BattleManager 切换。
 
 const COLS: int = 12
 const ROWS: int = 7
@@ -48,6 +52,9 @@ const TAC_DOF_AMT_WIDE := 0.08
 
 var stage_active: bool = false
 var battle_world_mats: Array[ShaderMaterial] = []
+## 不积雪的台面（有人清扫 / 踩实的路面）。世界材质的雪在平地上是全有全无的，盖满后冬天看不清格子；
+## 这些材质不放进 battle_world_mats，由 _sync_swept_mats() 跟着其他石材换季、变湿，只是不落雪
+var swept_mats: Array[ShaderMaterial] = []
 var lantern_pivots: Array[Node3D] = []
 var lantern_lights: Array[OmniLight3D] = []
 var interior_light: OmniLight3D = null
@@ -103,20 +110,23 @@ static func is_in_bounds(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.x < COLS and cell.y >= 0 and cell.y < ROWS
 
 
+func get_stage_id() -> String:
+	return "cuihu"
+
+
+## 是否需要翠湖共用的水面、池底、远山（山顶棋盘不需要）
+func uses_shared_water() -> bool:
+	return true
+
+
+## 不落雪、不淋雨的屋内范围
+func get_shelter_box() -> AABB:
+	return AABB(Vector3(0.45, -10.0, -8.85), Vector3(4.70, 13.40, 3.60))
+
+
 func build() -> Dictionary:
 	visible = false
-
-	# Dedicated world_season_pbr materials for BattleStage open-air courtyard & rear grass bank
-	# Deep antique bluestone tint lets misty-blue / amber-gold / crimson tactical tiles pop cleanly!
-	var mat_arena_stone := _make_world_season_mat("cobble", 3, TextureLoader.pixel_uv_scale_for("cobble"), Color(0.58, 0.64, 0.65), 0.90, 0.52)
-	var mat_curb_stone := _make_world_season_mat("cliff", 3, TextureLoader.pixel_uv_scale_for("cliff"), Color(0.52, 0.57, 0.58), 0.90, 0.72)
-	var mat_rear_grass := _make_world_season_mat("grass", 1, TextureLoader.pixel_uv_scale_for("grass"), Color(0.95, 0.98, 0.92), 0.92, 0.80)
-	var mat_under_stone := _make_world_season_mat("cliff", 8, TextureLoader.pixel_uv_scale_for("cliff"), Color(0.32, 0.42, 0.36), 0.94, 0.80)
-	battle_world_mats = [mat_arena_stone, mat_curb_stone, mat_rear_grass, mat_under_stone]
-
-	_build_courtyard_terrace(mat_arena_stone, mat_curb_stone, mat_rear_grass, mat_under_stone)
-	_build_scenic_backdrop()
-	_build_waterfront_details()
+	_build_scenery()
 
 	# Subtle warm-moonlit front fill light active only in dusk/winter-dusk so wooden dummies show rich wood grain instead of dark silhouettes!
 	dusk_front_fill_light = OmniLight3D.new()
@@ -132,6 +142,7 @@ func build() -> Dictionary:
 	# Keep all lights muted while hidden in Explore mode
 	set_stage_active(false)
 
+	var shelter := get_shelter_box()
 	return {
 		"world_materials": battle_world_mats,
 		"lantern_pivots": lantern_pivots,
@@ -142,9 +153,23 @@ func build() -> Dictionary:
 		"lotus_pads_group": lotus_pads_group,
 		"lotus_flowers_group": lotus_flowers_group,
 		"lotus_buds_group": lotus_buds_group,
-		"shelter_min": Vector3(0.45, -10.0, -8.85),
-		"shelter_max": Vector3(5.15, 3.40, -5.25),
+		"shelter_min": shelter.position,
+		"shelter_max": shelter.end,
 	}
+
+
+func _build_scenery() -> void:
+	# Dedicated world_season_pbr materials for BattleStage open-air courtyard & rear grass bank
+	# Deep antique bluestone tint lets misty-blue / amber-gold / crimson tactical tiles pop cleanly!
+	var mat_arena_stone := _make_world_season_mat("cobble", 3, TextureLoader.pixel_uv_scale_for("cobble"), Color(0.58, 0.64, 0.65), 0.90, 0.52)
+	var mat_curb_stone := _make_world_season_mat("cliff", 3, TextureLoader.pixel_uv_scale_for("cliff"), Color(0.52, 0.57, 0.58), 0.90, 0.72)
+	var mat_rear_grass := _make_world_season_mat("grass", 1, TextureLoader.pixel_uv_scale_for("grass"), Color(0.95, 0.98, 0.92), 0.92, 0.80)
+	var mat_under_stone := _make_world_season_mat("cliff", 8, TextureLoader.pixel_uv_scale_for("cliff"), Color(0.32, 0.42, 0.36), 0.94, 0.80)
+	battle_world_mats = [mat_arena_stone, mat_curb_stone, mat_rear_grass, mat_under_stone]
+
+	_build_courtyard_terrace(mat_arena_stone, mat_curb_stone, mat_rear_grass, mat_under_stone)
+	_build_scenic_backdrop()
+	_build_waterfront_details()
 
 
 func set_stage_active(active: bool) -> void:
@@ -160,6 +185,7 @@ func set_stage_active(active: bool) -> void:
 
 
 func sync_dusk_fill(is_dusk: bool, is_winter: bool) -> void:
+	_sync_swept_mats()
 	if dusk_front_fill_light == null:
 		return
 	if is_dusk:
@@ -167,6 +193,16 @@ func sync_dusk_fill(is_dusk: bool, is_winter: bool) -> void:
 		dusk_front_fill_light.light_energy = 2.35 if is_winter else 1.85
 	else:
 		dusk_front_fill_light.light_energy = 0.0
+
+
+func _sync_swept_mats() -> void:
+	if swept_mats.is_empty() or battle_world_mats.is_empty():
+		return
+	var ref := battle_world_mats[0]
+	for m in swept_mats:
+		for key in ["season_weights", "wetness", "shelter_min", "shelter_max"]:
+			m.set_shader_parameter(key, ref.get_shader_parameter(key))
+		m.set_shader_parameter("snow_amount", 0.0)
 
 
 func reset_camera() -> void:

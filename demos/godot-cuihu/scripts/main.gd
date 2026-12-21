@@ -118,6 +118,7 @@ var verify_meridian_mode: bool = false
 var verify_sect_loop_mode: bool = false
 var verify_wudang_sect_mode: bool = false
 var verify_sect_panel_mode: bool = false
+var verify_battle_stages_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
 
@@ -236,6 +237,7 @@ func _ready() -> void:
 	player.qi_state_changed.connect(_on_qi_state_changed)
 	player.battle_interact_requested.connect(_on_battle_enter_requested)
 	battle_manager.battle_exited.connect(_on_battle_exit_requested)
+	battle_manager.stage_changed.connect(_on_battle_stage_changed)
 	battle_manager.atmosphere_cycle_season_requested.connect(_on_season_cycled)
 	battle_manager.atmosphere_cycle_weather_requested.connect(_on_weather_cycled)
 	battle_manager.atmosphere_toggle_dusk_requested.connect(_on_lighting_toggled)
@@ -345,6 +347,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_wudang_sect")
 	elif verify_sect_panel_mode:
 		call_deferred("_run_verify_sect_panel")
+	elif verify_battle_stages_mode:
+		call_deferred("_run_verify_battle_stages")
 	elif start_in_luoyang and capture_mode == "":
 		world_router.travel_to("C01_luoyang_city", "from_east_road", true)
 
@@ -422,6 +426,13 @@ func _parse_cli_capture() -> void:
 			verify_wudang_sect_mode = true
 		elif a == "--verify-sect-panel":
 			verify_sect_panel_mode = true
+		elif a == "--verify-battle-stages":
+			verify_battle_stages_mode = true
+		elif a.begins_with("--capture-battle-stage="):
+			# --capture-battle-stage=<png>,<遭遇 id>[,default|wide|close|cine|dusk|winter]
+			var sspec := a.substr("--capture-battle-stage=".length()).split(",")
+			capture_out_path = sspec[0]
+			capture_mode = "battle_stage_" + ",".join(sspec.slice(1))
 		elif a.begins_with("--capture-sect-panel="):
 			# --capture-sect-panel=<png>,<none|member|confined|graduated|hunted>
 			var pspec := a.substr("--capture-sect-panel=".length()).split(",")
@@ -1003,6 +1014,8 @@ func _parse_cli_capture() -> void:
 		NpcSpritesVerify.setup_showcase_capture(self, capture_mode)
 	elif capture_mode.begins_with("wudang_sect_"):
 		WudangSectVerify.setup_capture(self, capture_mode.substr("wudang_sect_".length()))
+	elif capture_mode.begins_with("battle_stage_"):
+		BattleStagesVerify.setup_capture(self, capture_mode.substr("battle_stage_".length()).split(","))
 	elif capture_mode.begins_with("sect_panel_"):
 		SectPanelVerify.setup_capture(self, capture_mode.substr("sect_panel_".length()))
 	elif capture_mode == "growth_hero":
@@ -1108,7 +1121,7 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
-		elif capture_mode == "luoyang" or capture_mode == "ly_int" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_"):
+		elif capture_mode == "luoyang" or capture_mode == "ly_int" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_"):
 			target_frame = 40
 		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
@@ -1399,6 +1412,7 @@ func request_encounter_battle(encounter_id: String, immediate: bool = false) -> 
 		default_preset = encounter_id
 	var target_encounter := str(enc_cfg.get("battle_preset", default_preset))
 	battle_manager.set_encounter(target_encounter)
+	battle_manager.encounter_locked = true
 	if immediate:
 		_enter_battle_immediate(true)
 	else:
@@ -1419,6 +1433,23 @@ func _on_dialogue_encounter_requested(encounter_id: String) -> void:
 
 func _on_wuguan_spar_requested() -> void:
 	request_encounter_battle("enc_wuguan_dummy_spar", verify_luoyang_interiors_mode or capture_mode != "")
+
+
+## 战斗中换棋盘（N 键切遭遇）时同步共用水面；进出战斗由 _enter / _exit_battle_immediate 处理
+func _on_battle_stage_changed(_stage_id: String) -> void:
+	if in_battle_mode:
+		_sync_shared_water()
+
+
+## 共用水面和湖里的荷叶：战斗中看棋盘要不要水，探索时看区域要不要水
+func _sync_shared_water() -> void:
+	if world_router == null:
+		return
+	var region_water := world_router.region_uses_shared_water(world_router.current_region_id)
+	var vis := battle_manager.stage.uses_shared_water() if in_battle_mode else region_water
+	world_router.set_shared_water_visible(vis)
+	if atmosphere_system != null:
+		atmosphere_system.set_t01_lotus_suppressed(not (vis and region_water))
 
 
 func _on_battle_toggled() -> void:
@@ -1460,8 +1491,7 @@ func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 
 	is_dragging_cam = false
 	_set_explore_world_visible(false)
-	if world_router != null:
-		world_router.set_shared_water_visible(true)
+	_sync_shared_water()
 	hud.set_hud_visible(false)
 	battle_manager.dof_enabled = dof_enabled
 	battle_manager.enter_battle(player.qi_style_index, start_player_turn)
@@ -1478,12 +1508,12 @@ func _exit_battle_immediate() -> void:
 	battle_manager.exit_battle_immediate()
 	in_battle_mode = false
 	battle_manager.enemy_hp_scale = 1.0
+	battle_manager.encounter_locked = false
 	if finished_enc != "":
 		battle_manager.set_encounter(_saved_encounter_before_world_enc)
 
 	_set_explore_world_visible(true)
-	if world_router != null:
-		world_router.set_shared_water_visible(world_router.region_uses_shared_water(world_router.current_region_id))
+	_sync_shared_water()
 	player.qi_style_index = synced_qi_style
 	if qi_aura_vfx != null:
 		qi_aura_vfx.set_style(synced_qi_style, true)
@@ -2849,3 +2879,7 @@ func _run_verify_sect_panel() -> void:
 
 func _run_verify_wudang_sect() -> void:
 	await WudangSectVerify.run(self)
+
+
+func _run_verify_battle_stages() -> void:
+	await BattleStagesVerify.run(self)

@@ -749,7 +749,7 @@ func _build_top_left_info() -> void:
 	vb.add_child(lbl_battle_title)
 
 	lbl_battle_sub = Label.new()
-	lbl_battle_sub.text = "WASD 移镜 · 滚轮缩放 · 左键走位/出招 · 右键取消 · 1-6 武学 · B 返回翠湖"
+	lbl_battle_sub.text = "WASD 移镜 · 滚轮缩放 · 左键走位/出招 · 右键取消 · 1-6 武学 · B 撤离"
 	lbl_battle_sub.add_theme_font_size_override("font_size", 11)
 	lbl_battle_sub.add_theme_color_override("font_color", Color(0.82, 0.88, 0.86, 0.88))
 	vb.add_child(lbl_battle_sub)
@@ -1223,7 +1223,7 @@ func _build_cast_and_result_banners() -> void:
 	b_again.pressed.connect(func(): restart_pressed.emit())
 	btn_row.add_child(b_again)
 
-	var b_back := _make_pill_btn("X 返回翠湖")
+	var b_back := _make_pill_btn("X 离开战场")
 	b_back.pressed.connect(func(): retreat_pressed.emit())
 	btn_row.add_child(b_back)
 
