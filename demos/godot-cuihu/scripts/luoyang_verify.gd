@@ -53,6 +53,50 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 		attrs.dof_blur_near_distance = focus - 9.0
 		attrs.dof_blur_far_distance = focus + 12.0
 		attrs.dof_blur_amount = 0.12
+	elif view == "north_vista":
+		# (a) 广场向北望远景、北门城楼、北墙敌楼与城外邙山天际线全景
+		player.set_pose(Vector3(-1.0, 0.0, 3.2), 3, 0)
+		main_node.cam_cur_pos = Vector3(1.5, 7.6, 17.5)
+		main_node.cam_cur_target = Vector3(2.0, 5.2, -48.0)
+		main_node.cam_cur_fov = 38.0
+		main_node._apply_camera_immediate()
+		var attrs := main_node.camera.attributes as CameraAttributesPractical
+		attrs.dof_blur_near_distance = 12.0
+		attrs.dof_blur_far_distance = 120.0
+		attrs.dof_blur_amount = 0.06
+	elif view == "south_vista":
+		# (b) 广场向南望南大街新铺面与定鼎门（南门）城楼及嵩山远景全景
+		player.set_pose(Vector3(0.0, 0.0, 4.2), 0, 0)
+		main_node.cam_cur_pos = Vector3(-0.6, 5.6, -2.5)
+		main_node.cam_cur_target = Vector3(0.0, 4.2, 34.0)
+		main_node.cam_cur_fov = 40.0
+		main_node._apply_camera_immediate()
+		var attrs := main_node.camera.attributes as CameraAttributesPractical
+		attrs.dof_blur_near_distance = 6.0
+		attrs.dof_blur_far_distance = 120.0
+		attrs.dof_blur_amount = 0.06
+	elif view == "corner_willow":
+		# (c) 城墙角楼与多样化民居/秋柳调色特写
+		player.set_pose(Vector3(-12.0, 0.0, 1.0), 1, 0)
+		main_node.cam_cur_pos = Vector3(-6.0, 13.5, 16.0)
+		main_node.cam_cur_target = Vector3(-36.0, 6.2, -32.0)
+		main_node.cam_cur_fov = 38.0
+		main_node._apply_camera_immediate()
+		var attrs := main_node.camera.attributes as CameraAttributesPractical
+		attrs.dof_blur_near_distance = 10.0
+		attrs.dof_blur_far_distance = 120.0
+		attrs.dof_blur_amount = 0.05
+	elif view == "follow_sky":
+		# (d) 主角探索跟随视角下新天空与秋雾氛围图（略降俯角抬高地平线）
+		player.set_pose(Vector3(1.5, 0.0, 2.2), 3, 0)
+		main_node.cam_cur_pos = Vector3(3.2, 3.8, 13.2)
+		main_node.cam_cur_target = Vector3(1.2, 3.4, -22.0)
+		main_node.cam_cur_fov = 36.0
+		main_node._apply_camera_immediate()
+		var attrs := main_node.camera.attributes as CameraAttributesPractical
+		attrs.dof_blur_near_distance = 8.0
+		attrs.dof_blur_far_distance = 110.0
+		attrs.dof_blur_amount = 0.08
 
 
 static func run(main_node: Node3D) -> void:
@@ -76,6 +120,9 @@ static func run(main_node: Node3D) -> void:
 	var dq: DialogueQuestManager = main_node.dialogue_quest_manager
 	var atmo: AtmosphereSystem = main_node.atmosphere_system
 	var baseline_children := main_node.get_child_count()
+	var baseline_sun_rot: Vector3 = atmo.sun_light.rotation_degrees if atmo.sun_light != null else Vector3.ZERO
+	var baseline_sun_e: float = atmo.sun_light.light_energy if atmo.sun_light != null else 0.0
+	var baseline_sun_col: Color = atmo.sun_light.light_color if atmo.sun_light != null else Color.WHITE
 
 	# 1. 通过 WorldRouter 进城：区域节点、高度表、翠湖场景和水面都让开
 	check.call(router.validate_data().is_empty(), "world_regions_json_valid", str(router.validate_data()))
@@ -108,12 +155,74 @@ static func run(main_node: Node3D) -> void:
 	var house_in_walk := false
 	for c in city.backdrop_root.get_children():
 		var n3 := c as Node3D
+		if n3 == city.hills_root:
+			continue
 		if str(n3.scene_file_path).contains("ly_wall_seg") or str(n3.name).begins_with("LyWallSeg"):
 			walls += 1
 		if RegionLuoyangCity.sample_walkable_height(Vector2(n3.position.x, n3.position.z)) > -900.0 and not str(n3.name).contains("Gate"):
 			house_in_walk = true
 	check.call(city.backdrop_house_count >= 30 and gates == 3 and walls >= 20 and not house_in_walk, "backdrop_city_dressing",
 		"houses=%d walls=%d gates=%d in_walk=%s" % [city.backdrop_house_count, walls, gates, str(house_in_walk)])
+
+	# 3b. 任务 #17 远景细化专属断言：多样式民居/铺面、角楼、强化城门、远山天际线、秋日天空/雾色/防过曝秋柳
+	var distinct_variants := city.backdrop_variant_counts.size()
+	check.call(distinct_variants >= 5 and city.backdrop_house_count >= 40, "vista_house_shop_variants",
+		"variants=%d counts=%s total=%d" % [distinct_variants, str(city.backdrop_variant_counts), city.backdrop_house_count])
+	var corner_ok := true
+	for tname in ["CornerTower_NW", "CornerTower_NE", "CornerTower_SW", "CornerTower_SE"]:
+		var tn := city.backdrop_root.get_node_or_null(tname) as Node3D
+		if tn == null or RegionLuoyangCity.sample_walkable_height(Vector2(tn.position.x, tn.position.z)) > -900.0:
+			corner_ok = false
+	check.call(corner_ok and city.backdrop_watchtower_count >= 4, "vista_watchtowers_present", "towers=%d" % city.backdrop_watchtower_count)
+	var gate_plaques := 0
+	for pair: Array in [["SouthGate", "SouthGate_Plaque"], ["NorthGate", "NorthGate_Plaque"], ["EastGate", "EastGate_Plaque"]]:
+		var gn := city.backdrop_root.get_node_or_null(str(pair[0]))
+		if gn != null and gn.get_node_or_null(str(pair[1])) != null:
+			gate_plaques += 1
+	check.call(city.backdrop_gate_detail_count == 3 and gate_plaques == 3, "vista_detailed_gates_present",
+		"detailed=%d plaques=%d" % [city.backdrop_gate_detail_count, gate_plaques])
+	var hill_quads := {"N": false, "S": false, "E": false, "W": false}
+	var hill_in_walk := false
+	if city.hills_root != null:
+		for hc in city.hills_root.get_children():
+			var hn := hc as Node3D
+			if hn.position.z < -55.0: hill_quads["N"] = true
+			if hn.position.z > 40.0: hill_quads["S"] = true
+			if hn.position.x > 60.0: hill_quads["E"] = true
+			if hn.position.x < -60.0: hill_quads["W"] = true
+			if RegionLuoyangCity.sample_walkable_height(Vector2(hn.position.x, hn.position.z)) > -900.0:
+				hill_in_walk = true
+	check.call(city.backdrop_hill_count >= 8 and hill_quads["N"] and hill_quads["S"] and hill_quads["E"] and hill_quads["W"] and not hill_in_walk,
+		"vista_distant_hills_skyline", "hills=%d quads=%s in_walk=%s" % [city.backdrop_hill_count, str(hill_quads), str(hill_in_walk)])
+	var w_env := main_node.world_env.environment as Environment
+	check.call(w_env.fog_density < 0.008 and w_env.glow_hdr_threshold >= 1.20 and main_node.camera.far >= 160.0,
+		"vista_autumn_sky_fog_tuned", "fog=%.4f glow_thr=%.2f far=%.1f" % [w_env.fog_density, w_env.glow_hdr_threshold, main_node.camera.far])
+	var exp_sun_col: Color = RegionLuoyangCity.LUOYANG_ENV_OVERRIDE["sun_color"]
+	var exp_sun_e: float = float(RegionLuoyangCity.LUOYANG_ENV_OVERRIDE["sun_energy"])
+	var exp_sun_rot: Vector3 = RegionLuoyangCity.LUOYANG_ENV_OVERRIDE["sun_rot_deg"]
+	var sun_col_ok := atmo.sun_light != null and absf(atmo.sun_light.light_color.r - exp_sun_col.r) < 0.03 and absf(atmo.sun_light.light_color.g - exp_sun_col.g) < 0.03 and absf(atmo.sun_light.light_color.b - exp_sun_col.b) < 0.03
+	var sun_e_ok := atmo.sun_light != null and absf(atmo.sun_light.light_energy - exp_sun_e) < 0.08
+	var sun_rot_ok := atmo.sun_light != null and atmo.sun_light.rotation_degrees.distance_to(exp_sun_rot) < 0.5
+	check.call(sun_col_ok and sun_e_ok and sun_rot_ok, "vista_sun_override_applied",
+		"e=%.3f(exp %.2f) col=%s(exp %s) rot=%s" % [
+			atmo.sun_light.light_energy, exp_sun_e,
+			str(atmo.sun_light.light_color), str(exp_sun_col),
+			str(atmo.sun_light.rotation_degrees)])
+	# 验证战斗模式退让：进城后切入战斗应暂时退回默认光照，退出战斗再恢复洛阳覆盖
+	atmo.set_battle_mode(true)
+	var battle_yield_ok := absf(atmo.sun_light.light_energy - 1.65) < 0.08 and atmo.sun_light.rotation_degrees.distance_to(baseline_sun_rot) < 0.5
+	atmo.set_battle_mode(false)
+	var battle_restore_ok := absf(atmo.sun_light.light_energy - exp_sun_e) < 0.08 and atmo.sun_light.rotation_degrees.distance_to(exp_sun_rot) < 0.5
+	check.call(battle_yield_ok and battle_restore_ok, "vista_env_override_yields_in_battle",
+		"yield=%s restore=%s" % [str(battle_yield_ok), str(battle_restore_ok)])
+	var shared_willow_ok := true
+	for vm in GlbLoader.get_vegetation_materials():
+		if vm != null and vm.resource_name.to_lower().contains("willow_leaves") and not vm.resource_name.contains("_ly_dim"):
+			var c: Color = vm.get_shader_parameter("albedo_color")
+			if c.r < 0.90:
+				shared_willow_ok = false
+	check.call(shared_willow_ok and city._local_willow_mat != null and city.region_veg_mats.has(city._local_willow_mat),
+		"vista_willow_deglare_isolated", "shared_ok=%s local=%s" % [str(shared_willow_ok), str(city._local_willow_mat != null)])
 
 	# 4. 匾额、像素密度、点采样、秋季权重
 	var plaque_found := {}
@@ -281,8 +390,19 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 	router.travel_to("T01_watertown_proto", "default", true)
 	await tree.process_frame
-	check.call(router.active_region_node == null and arch.visible and water.visible and main_node.get_child_count() == baseline_children,
-		"roundtrip_zero_node_leak", "before=%d after=%d" % [baseline_children, main_node.get_child_count()])
+	var sun_restored := atmo.sun_light != null \
+		and atmo.sun_light.rotation_degrees.distance_to(baseline_sun_rot) < 0.5 \
+		and absf(atmo.sun_light.light_energy - baseline_sun_e) < 0.08 \
+		and absf(atmo.sun_light.light_color.r - baseline_sun_col.r) < 0.03 \
+		and absf(atmo.sun_light.light_color.g - baseline_sun_col.g) < 0.03 \
+		and absf(atmo.sun_light.light_color.b - baseline_sun_col.b) < 0.03
+	check.call(router.active_region_node == null and arch.visible and water.visible and main_node.get_child_count() == baseline_children
+		and main_node.world_env.environment.glow_hdr_threshold < 1.1 and main_node.camera.far < 140.0 and sun_restored,
+		"roundtrip_zero_node_leak", "before=%d after=%d glow_thr=%.2f far=%.1f sun_e=%.2f(base %.2f) sun_rot=%s(base %s)" % [
+			baseline_children, main_node.get_child_count(),
+			main_node.world_env.environment.glow_hdr_threshold, main_node.camera.far,
+			atmo.sun_light.light_energy, baseline_sun_e,
+			str(atmo.sun_light.rotation_degrees), str(baseline_sun_rot)])
 
 	if failures.is_empty():
 		print("[LUOYANG_VERIFY_PASS] All %d luoyang city checks passed!" % int(stats["total"]))

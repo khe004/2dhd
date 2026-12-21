@@ -101,6 +101,7 @@ func build(p_player: PlayerController) -> Dictionary:
 	_build_bounds()
 	_build_lanterns()
 	_build_dialog()
+	_dim_luoyang_willows()
 	_collect_materials()
 	# 侠客被房子挡住时显示剪影；节点挂在本区域下，离开洛阳时跟着释放并摘掉 next_pass
 	if player != null:
@@ -109,6 +110,7 @@ func build(p_player: PlayerController) -> Dictionary:
 		"world_materials": region_world_mats,
 		"veg_materials": region_veg_mats,
 		"collision_body": collision_body,
+		"env_override": LUOYANG_ENV_OVERRIDE,
 	}
 
 
@@ -124,7 +126,7 @@ func _collect_materials() -> void:
 			seen[sm] = true
 			if sm.shader.resource_path.contains("world_season_pbr"):
 				region_world_mats.append(sm)
-			elif GlbLoader.get_vegetation_materials().has(sm):
+			elif GlbLoader.get_vegetation_materials().has(sm) or sm == _local_willow_mat:
 				region_veg_mats.append(sm)
 
 
@@ -201,7 +203,7 @@ func _build_props() -> void:
 			collision_body.add_child(cs)
 
 
-## 补景：广场以外按 docs/LUOYANG_MAP.md 的街区摆民居、城墙、城门和树。只做景，不加碰撞（边界墙已经把侠客挡在广场内）。
+## 补景：广场以外按 docs/LUOYANG_MAP.md 的街区摆多样式民居/商铺、角楼、城墙、城门与远山天际线。只做景，不加碰撞。
 const CITY_MIN := Vector2(-52.0, -50.0)
 const CITY_MAX := Vector2(52.0, 32.0)
 const BACKDROP_SEED := 2026
@@ -211,12 +213,81 @@ const BACKDROP_KEEP_OUT := [
 	Rect2(-56.0, -5.0, 38.0, 10.0),     # 西大街
 	Rect2(18.0, -5.0, 38.0, 10.0),      # 东大街
 	Rect2(-1.5, -54.0, 11.0, 41.0),     # 北街
-	Rect2(-9.0, 7.0, 18.0, 28.0),       # 南大街 + 镜头所在的区域（侠客在广场时相机在这里，别挡镜头）
+	Rect2(-16.5, 7.0, 33.0, 16.0),      # 广场南侧镜头视野锥（防止较宽的带檐廊/布棚铺面挡镜头）
+	Rect2(-9.0, 7.0, 18.0, 28.0),       # 南大街
 	Rect2(-42.5, -32.0, 8.0, 27.0),     # 西坊偏巷
 ]
 
+## 任务 #17：洛阳秋日天空、阳光角度、雾色与泛光调校（提高 glow_hdr_threshold，解决秋柳过曝偏白）
+const LUOYANG_ENV_OVERRIDE := {
+	"sky_top_color": Color(0.28, 0.42, 0.56),
+	"sky_horizon_color": Color(0.82, 0.76, 0.66),
+	"ground_horizon_color": Color(0.58, 0.55, 0.48),
+	"sun_color": Color(1.00, 0.85, 0.62),
+	"sun_energy": 1.42,
+	"sun_rot_deg": Vector3(-31.0, -70.0, 0.0),
+	"ambient_color": Color(0.46, 0.50, 0.53),
+	"ambient_energy": 0.44,
+	"fog_color": Color(0.69, 0.72, 0.73),
+	"fog_density": 0.0052,
+	"fog_aerial_perspective": 0.56,
+	"glow_intensity": 0.34,
+	"glow_bloom": 0.08,
+	"glow_hdr_threshold": 1.32,
+	"tonemap_exposure": 0.94,
+	"camera_far": 180.0,
+}
+
+const HOUSE_VARIANTS := [
+	"ly_house_a.glb",
+	"ly_house_b.glb",
+	"ly_house_c.glb",
+	"ly_house_d.glb",
+	"ly_shop_a.glb",
+	"ly_shop_b.glb",
+]
+
 var backdrop_root: Node3D
+var hills_root: Node3D
 var backdrop_house_count: int = 0
+var backdrop_variant_counts: Dictionary = {}
+var backdrop_watchtower_count: int = 0
+var backdrop_gate_detail_count: int = 0
+var backdrop_hill_count: int = 0
+var _local_willow_mat: ShaderMaterial = null
+
+
+func _count_variant(glb: String) -> void:
+	backdrop_variant_counts[glb] = int(backdrop_variant_counts.get(glb, 0)) + 1
+	backdrop_house_count += 1
+
+
+func _pick_district_building(p: Vector2, rng: RandomNumberGenerator) -> String:
+	var r := rng.randf()
+	# 近主街多放商铺与二层檐廊，深巷多放青砖硬山与平房，营造古都街坊层次
+	var near_main := absf(p.y) < 15.0 or (p.y < -10.0 and absf(p.x - 4.0) < 16.0)
+	if near_main:
+		if r < 0.22:
+			return "ly_shop_a.glb"
+		elif r < 0.42:
+			return "ly_shop_b.glb"
+		elif r < 0.66:
+			return "ly_house_d.glb"
+		elif r < 0.84:
+			return "ly_house_b.glb"
+		return "ly_house_c.glb"
+	else:
+		if r < 0.26:
+			return "ly_house_c.glb"
+		elif r < 0.48:
+			return "ly_house_a.glb"
+		elif r < 0.68:
+			return "ly_house_b.glb"
+		elif r < 0.84:
+			return "ly_house_d.glb"
+		elif r < 0.92:
+			return "ly_shop_a.glb"
+		return "ly_shop_b.glb"
 
 
 func _build_backdrop() -> void:
@@ -226,7 +297,7 @@ func _build_backdrop() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = BACKDROP_SEED
 
-	# 1. 街区民居：9 m 网格，避开广场和主街，朝向最近的主街
+	# 1. 街区民居与商铺混排：9 m 网格，避开广场和主街，朝向最近的主街
 	var x := CITY_MIN.x + 6.0
 	while x <= CITY_MAX.x - 6.0:
 		var z := CITY_MIN.y + 6.0
@@ -234,12 +305,12 @@ func _build_backdrop() -> void:
 			var p := Vector2(x + rng.randf_range(-0.6, 0.6), z + rng.randf_range(-0.6, 0.6))
 			var roll := rng.randf()
 			if not _in_keep_out(p, 3.4):
-				if roll < 0.18 and p.y < 8.0: # 广场以南在镜头前面，不种树挡画面
+				if roll < 0.16 and p.y < 8.0: # 广场以南在镜头前面，不种树挡画面
 					_place_tree(p, rng)
 				else:
-					var glb := "ly_house_b.glb" if roll > 0.62 else "ly_house_a.glb"
+					var glb := _pick_district_building(p, rng)
 					GlbLoader.instantiate_glb(glb, backdrop_root, Vector3(p.x, 0.0, p.y), Vector3(0.0, _face_street_yaw(p), 0.0))
-					backdrop_house_count += 1
+					_count_variant(glb)
 			z += 9.0
 		x += 9.0
 
@@ -249,36 +320,144 @@ func _build_backdrop() -> void:
 		_place_tree(Vector2(8.6, tz), rng)
 	for tx in [-22.0, -34.0, -46.0, 22.0, 34.0, 46.0]:
 		_place_tree(Vector2(tx, -3.6), rng)
-		_place_tree(Vector2(tx + 4.0, 3.6), rng)
+		_place_tree(Vector2(tx + (0.0 if tx == -22.0 else 4.0), 3.6), rng)
 
-	# 2b. 南大街两侧：临街铺面 + 路边灌木。侠客在广场时相机最远到 z ≈ 21，铺面要整栋落在它后面（z ≥ 21.5），
-	#     否则会挡在镜头和侠客之间（Kai 试玩反馈）
-	var south_i := 0
-	for sz in [24.5]:
+	# 2b. 南大街两侧：丰富临街布棚铺面 + 路边木箱/灌木。侠客在广场时相机最远到 z ≈ 21，铺面落在 z ≥ 23.2，不挡镜头
+	var south_shops := [
+		["ly_shop_b.glb", -8.4, 26.2, 128.0],
+		["ly_shop_a.glb", 8.4, 26.2, -128.0],
+		["ly_house_c.glb", -14.8, 25.0, 90.0],
+		["ly_house_c.glb", 14.8, 25.0, -90.0],
+		["ly_shop_a.glb", -14.4, 28.6, 180.0],
+		["ly_house_d.glb", 14.4, 28.6, 180.0],
+	]
+	for ss: Array in south_shops:
+		var sglb := str(ss[0])
+		GlbLoader.instantiate_glb(sglb, backdrop_root, Vector3(float(ss[1]), 0.0, float(ss[2])), Vector3(0.0, float(ss[3]), 0.0))
+		_count_variant(sglb)
+	# 路边生活小景（低矮灌木 + 木桶木箱，不挡南门视线）
+	for bz in [9.5, 14.5, 19.5, 24.5, 28.2]:
 		for side in [-1.0, 1.0]:
-			var glb2 := "ly_house_b.glb" if (south_i % 2 == 0) else "ly_house_a.glb"
-			GlbLoader.instantiate_glb(glb2, backdrop_root, Vector3(side * 7.2, 0.0, sz), Vector3(0.0, -90.0 * side, 0.0))
-			backdrop_house_count += 1
-			south_i += 1
-	for bz in [9.5, 16.0, 23.0, 29.5]:
-		for side in [-1.0, 1.0]:
-			GlbLoader.instantiate_glb("shrub_kit.glb", backdrop_root, Vector3(side * 3.6, 0.0, bz), Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0), Vector3.ONE * 0.8)
+			GlbLoader.instantiate_glb("shrub_kit.glb", backdrop_root, Vector3(side * 3.8, 0.0, bz), Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0), Vector3.ONE * 0.78)
+	for side_crate: Array in [[-4.8, 12.2, 18.0], [4.9, 15.8, -22.0], [-5.2, 20.8, 10.0], [5.0, 21.6, -12.0]]:
+		GlbLoader.instantiate_glb("prop_crate.glb", backdrop_root, Vector3(float(side_crate[0]), 0.0, float(side_crate[1])), Vector3(0.0, float(side_crate[2]), 0.0))
+	for side_bar: Array in [[-4.2, 12.6], [4.3, 16.4], [-4.4, 26.8], [4.4, 26.5]]:
+		GlbLoader.instantiate_glb("prop_barrel.glb", backdrop_root, Vector3(float(side_bar[0]), 0.0, float(side_bar[1])), Vector3.ZERO)
 	# 广场南沿外侧：矮灌木压住空地
-	for bx in [-13.0, -9.0, -5.0, 5.0, 9.0, 13.0]:
-		GlbLoader.instantiate_glb("shrub_kit.glb", backdrop_root, Vector3(bx, 0.0, 8.6), Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0), Vector3.ONE * 0.7)
+	for bx in [-13.2, -9.2, -5.2, 5.2, 9.2, 13.2]:
+		GlbLoader.instantiate_glb("shrub_kit.glb", backdrop_root, Vector3(bx, 0.0, 8.6), Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0), Vector3.ONE * 0.72)
 
-	# 3. 城墙一圈 + 南门城楼、北门 / 东门（关闭）
+	# 3. 城墙一圈 + 强化版三座城门楼（定鼎门/北邙门/嵩阳门，北门与东门保持关闭）+ 四角角楼 & 北墙敌楼
 	_place_wall_run(Vector2(CITY_MIN.x, CITY_MIN.y), Vector2(CITY_MAX.x, CITY_MIN.y), [4.0])
 	_place_wall_run(Vector2(CITY_MIN.x, CITY_MAX.y), Vector2(CITY_MAX.x, CITY_MAX.y), [0.0])
 	_place_wall_run(Vector2(CITY_MIN.x, CITY_MIN.y), Vector2(CITY_MIN.x, CITY_MAX.y), [])
 	_place_wall_run(Vector2(CITY_MAX.x, CITY_MIN.y), Vector2(CITY_MAX.x, CITY_MAX.y), [0.0])
-	GlbLoader.instantiate_glb("ly_city_gate.glb", backdrop_root, Vector3(0.0, 0.0, CITY_MAX.y), Vector3(0.0, 180.0, 0.0), Vector3.ONE, "SouthGate")
-	GlbLoader.instantiate_glb("ly_city_gate.glb", backdrop_root, Vector3(4.0, 0.0, CITY_MIN.y), Vector3.ZERO, Vector3.ONE, "NorthGate")
-	GlbLoader.instantiate_glb("ly_city_gate.glb", backdrop_root, Vector3(CITY_MAX.x, 0.0, 0.0), Vector3(0.0, -90.0, 0.0), Vector3.ONE, "EastGate")
+	_place_detailed_gate("SouthGate", Vector3(0.0, 0.0, CITY_MAX.y), 180.0, "ly_plaque_gate_south.glb")
+	_place_detailed_gate("NorthGate", Vector3(4.0, 0.0, CITY_MIN.y), 0.0, "ly_plaque_gate_north.glb")
+	_place_detailed_gate("EastGate", Vector3(CITY_MAX.x, 0.0, 0.0), -90.0, "ly_plaque_gate_east.glb")
 
-	# 4. 城外：几丛竹子和柳树，压住城墙外的空地
-	for op: Vector2 in [Vector2(-60.0, -30.0), Vector2(-62.0, 10.0), Vector2(60.0, -28.0), Vector2(61.0, 18.0), Vector2(-30.0, -58.0), Vector2(30.0, -58.0)]:
+	var towers := [
+		["CornerTower_NW", Vector3(CITY_MIN.x, 0.0, CITY_MIN.y), 45.0, Vector3.ONE],
+		["CornerTower_NE", Vector3(CITY_MAX.x, 0.0, CITY_MIN.y), -45.0, Vector3.ONE],
+		["CornerTower_SW", Vector3(CITY_MIN.x, 0.0, CITY_MAX.y), 135.0, Vector3.ONE],
+		["CornerTower_SE", Vector3(CITY_MAX.x, 0.0, CITY_MAX.y), -135.0, Vector3.ONE],
+		["NorthBastion_W", Vector3(-24.0, 0.0, CITY_MIN.y), 0.0, Vector3(0.82, 0.88, 0.82)],
+		["NorthBastion_E", Vector3(30.0, 0.0, CITY_MIN.y), 0.0, Vector3(0.82, 0.88, 0.82)],
+	]
+	for tw: Array in towers:
+		GlbLoader.instantiate_glb("ly_watchtower.glb", backdrop_root, tw[1] as Vector3, Vector3(0.0, float(tw[2]), 0.0), tw[3] as Vector3, str(tw[0]))
+		backdrop_watchtower_count += 1
+
+	# 4. 城外植被：竹丛与柳树过渡城墙外缘
+	for op: Vector2 in [
+		Vector2(-60.0, -30.0), Vector2(-62.0, 10.0), Vector2(60.0, -28.0), Vector2(61.0, 18.0),
+		Vector2(-30.0, -58.0), Vector2(30.0, -58.0), Vector2(-24.0, 40.0), Vector2(24.0, 40.0),
+	]:
 		_place_tree(op, rng)
+
+	# 5. 城外远山天际线（嵩山/邙山层峦剪影，环绕四周彻底消除地平线空洞感）
+	_build_distant_hills()
+
+
+func _place_detailed_gate(gate_name: String, pos: Vector3, yaw_deg: float, plaque_glb: String) -> void:
+	var res := GlbLoader.instantiate_glb("ly_city_gate_detail.glb", backdrop_root, pos, Vector3(0.0, yaw_deg, 0.0), Vector3.ONE, gate_name)
+	var gate_node := res["node"] as Node3D
+	if gate_node != null:
+		GlbLoader.instantiate_glb(plaque_glb, gate_node, Vector3(0.0, 5.72, 2.08), Vector3.ZERO, Vector3.ONE, gate_name + "_Plaque")
+	backdrop_gate_detail_count += 1
+
+
+func _build_distant_hills() -> void:
+	hills_root = Node3D.new()
+	hills_root.name = "DistantHillsSkyline"
+	backdrop_root.add_child(hills_root)
+	var hill_shader := load("res://shaders/ly_distant_hills.gdshader") as Shader
+	var far_mat := ShaderMaterial.new()
+	far_mat.shader = hill_shader
+	far_mat.set_shader_parameter("base_color", Color(0.47, 0.51, 0.51))
+	far_mat.set_shader_parameter("ridge_color", Color(0.28, 0.37, 0.44))
+	far_mat.set_shader_parameter("mist_color", LUOYANG_ENV_OVERRIDE["fog_color"])
+	far_mat.set_shader_parameter("height_max", 21.0)
+	far_mat.set_shader_parameter("mist_amount", 0.54)
+	far_mat.set_shader_parameter("fog_band_height", 6.2)
+
+	var mid_mat := ShaderMaterial.new()
+	mid_mat.shader = hill_shader
+	mid_mat.set_shader_parameter("base_color", Color(0.45, 0.46, 0.42))
+	mid_mat.set_shader_parameter("ridge_color", Color(0.32, 0.40, 0.43))
+	mid_mat.set_shader_parameter("mist_color", LUOYANG_ENV_OVERRIDE["fog_color"])
+	mid_mat.set_shader_parameter("height_max", 12.5)
+	mid_mat.set_shader_parameter("mist_amount", 0.38)
+	mid_mat.set_shader_parameter("fog_band_height", 4.6)
+
+	# 环城布置远近两层山脉（全部在城墙外圈 r ≈ 66..98 m，绝不侵入可走区）
+	# 适度压低近层山体并将主峰错开城门中轴，让北邙门/定鼎门与四角角楼稳居天际线主角
+	var placements := [
+		# 北面主景：邙山层峦（中轴留山坳衬托北邙门飞檐）
+		["ly_hills_range_b.glb", "Hills_North_Mid_W", Vector3(-38.0, 0.0, -70.0), 8.0, Vector3(1.10, 0.86, 1.0), false],
+		["ly_hills_range_b.glb", "Hills_North_Mid_E", Vector3(40.0, 0.0, -72.0), -10.0, Vector3(1.08, 0.90, 1.0), false],
+		["ly_hills_range_a.glb", "Hills_North_Far_C", Vector3(-4.0, 0.0, -92.0), 2.0, Vector3(1.26, 0.96, 1.0), true],
+		["ly_hills_range_a.glb", "Hills_North_Far_W", Vector3(-68.0, 0.0, -76.0), 34.0, Vector3(1.18, 0.98, 1.0), true],
+		["ly_hills_range_a.glb", "Hills_North_Far_E", Vector3(68.0, 0.0, -78.0), -34.0, Vector3(1.18, 1.00, 1.0), true],
+		# 南面：嵩山远脊（错开定鼎门正中，低缓起伏衬托重檐城楼）
+		["ly_hills_range_b.glb", "Hills_South_Mid_W", Vector3(-34.0, 0.0, 58.0), 172.0, Vector3(1.08, 0.84, 1.0), false],
+		["ly_hills_range_b.glb", "Hills_South_Mid_E", Vector3(36.0, 0.0, 60.0), -170.0, Vector3(1.08, 0.88, 1.0), false],
+		["ly_hills_range_a.glb", "Hills_South_Far_C", Vector3(4.0, 0.0, 76.0), 178.0, Vector3(1.24, 0.94, 1.0), true],
+		# 东西两翼：缓坡丘陵合围
+		["ly_hills_range_b.glb", "Hills_West_Mid", Vector3(-76.0, 0.0, -10.0), 90.0, Vector3(1.20, 0.88, 1.0), false],
+		["ly_hills_range_a.glb", "Hills_West_Far", Vector3(-90.0, 0.0, -24.0), 78.0, Vector3(1.22, 0.98, 1.0), true],
+		["ly_hills_range_b.glb", "Hills_East_Mid", Vector3(76.0, 0.0, -10.0), -90.0, Vector3(1.20, 0.90, 1.0), false],
+		["ly_hills_range_a.glb", "Hills_East_Far", Vector3(90.0, 0.0, -22.0), -78.0, Vector3(1.22, 0.98, 1.0), true],
+	]
+	for pl: Array in placements:
+		var res := GlbLoader.instantiate_glb(str(pl[0]), hills_root, pl[2] as Vector3, Vector3(0.0, float(pl[3]), 0.0), pl[4] as Vector3, str(pl[1]))
+		var node := res["node"] as Node3D
+		if node != null:
+			var use_far := bool(pl[5])
+			for child in node.find_children("*", "MeshInstance3D", true, false):
+				var mi := child as MeshInstance3D
+				mi.material_override = far_mat if use_far else mid_mat
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		backdrop_hill_count += 1
+
+
+## 洛阳秋柳防过曝：复制一份局部 willow_leaves 材质并压低基础亮度，使秋日暖金温润不刺白，且完全不影响翠湖共用材质
+func _dim_luoyang_willows() -> void:
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			var sm := mi.get_active_material(s) as ShaderMaterial
+			if sm == null:
+				continue
+			if sm.resource_name.to_lower().contains("willow_leaves"):
+				if _local_willow_mat == null:
+					_local_willow_mat = sm.duplicate() as ShaderMaterial
+					_local_willow_mat.resource_name = sm.resource_name + "_ly_dim"
+					var base_c: Color = sm.get_shader_parameter("albedo_color")
+					_local_willow_mat.set_shader_parameter("albedo_color", Color(base_c.r * 0.66, base_c.g * 0.60, base_c.b * 0.44, base_c.a))
+				mi.set_surface_override_material(s, _local_willow_mat)
 
 
 func _in_keep_out(p: Vector2, margin: float) -> bool:
