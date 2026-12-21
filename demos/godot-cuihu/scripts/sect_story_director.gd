@@ -45,6 +45,7 @@ var _pending_arena: Dictionary = {} # {"sid", "bout", "encounter"}：已经开�
 var hunt_roll_override: float = -1.0 # 门禁用：>=0 时代替随机数
 var _hunt_ambush_sid: String = "" # 伏击对话开着：关掉对话（除非已赎罪）就开打
 var _pending_hunt: Dictionary = {} # {"sid", "encounter"}：已经开打、等战斗结果的追杀
+var _queued_ambush_sid: String = "" # 掷中了伏击，等切图墨幕结束、玩家能动之后再拦路
 var _rt_counter: int = 0
 var _rt_ids: Array[String] = []
 var _speaker_override: String = ""
@@ -108,6 +109,7 @@ func _clear_runtime() -> void:
 	_pending_arena.clear()
 	_pending_hunt.clear()
 	_hunt_ambush_sid = ""
+	_queued_ambush_sid = ""
 
 
 func _new_story() -> Dictionary:
@@ -295,6 +297,8 @@ func bind(p_sect_manager: SectManager, p_dq: DialogueQuestManager, p_game_state:
 			router.region_point_triggered.connect(_on_region_point)
 		if not router.region_changed.is_connected(_on_region_changed):
 			router.region_changed.connect(_on_region_changed)
+		if not router.transition_finished.is_connected(_on_transition_finished):
+			router.transition_finished.connect(_on_transition_finished)
 	if sect_manager != null:
 		if not sect_manager.rule_violated.is_connected(_on_rule_violated):
 			sect_manager.rule_violated.connect(_on_rule_violated)
@@ -1049,6 +1053,8 @@ func on_encounter_finished(encounter_id: String, victory: bool) -> void:
 		var hsid := str(_pending_hunt["sid"])
 		_pending_hunt.clear()
 		var hr := record_hunt_result(hsid, victory)
+		if not bool(hr.get("ok", false)):
+			return
 		_open_facility_dialogue.call_deferred(str(_hunt_cfg(hsid).get("speaker", "")), {"pages": [str(hr.get("line", ""))]})
 		return
 	if _pending_arena.is_empty() or str(_pending_arena.get("encounter", "")) != encounter_id:
@@ -1196,10 +1202,17 @@ func roll_hunt(region_id: String) -> String:
 	return ""
 
 
+## 进区域时掷骰；墨幕还没散就先记下，等切图结束（墨幕会在结束时放开操作）再弹出，免得对话开着人还能走
 func _on_region_changed(region_id: String, _spawn_id: String) -> void:
-	var sid := roll_hunt(region_id)
-	if sid != "":
-		open_hunt_ambush.call_deferred(sid)
+	_queued_ambush_sid = roll_hunt(region_id)
+
+
+func _on_transition_finished(region_id: String) -> void:
+	var sid := _queued_ambush_sid
+	_queued_ambush_sid = ""
+	if sid == "" or not _region_is_wild(region_id) or not bool(sect_manager.get_state(sid).get("hunted", false)):
+		return
+	open_hunt_ambush.call_deferred(sid)
 
 
 ## 伏击对话：应战，或当场赎罪。不选就关掉对话也会开打（跑不掉）

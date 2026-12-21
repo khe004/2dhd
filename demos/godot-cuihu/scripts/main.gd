@@ -309,7 +309,9 @@ func _ready() -> void:
 	sect_panel_ui = SectPanelUI.new()
 	sect_panel_ui.name = "SectPanelUI"
 	add_child(sect_panel_ui)
-	sect_panel_ui.setup(sect_manager, sect_story_director, dialogue_quest_manager, player, growth_panel_ui, func() -> bool: return in_battle_mode)
+	# 战斗中、进出战斗或切图的墨幕过渡中都不许开门派面板，免得关面板时误放开操作
+	sect_panel_ui.setup(sect_manager, sect_story_director, dialogue_quest_manager, player, growth_panel_ui,
+		func() -> bool: return in_battle_mode or is_battle_transition_locked() or (world_router != null and world_router.is_transition_busy()))
 
 	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --verify-meridian, --verify-sect-loop, --verify-wudang-sect, --capture=..., etc.)
 	_parse_cli_capture()
