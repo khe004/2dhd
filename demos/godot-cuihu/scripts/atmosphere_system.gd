@@ -119,6 +119,8 @@ var battle_sword_vfx: SwordVFX = null
 # Optional dynamic region synchronized materials (kept strictly separate from T01 explore arrays!)
 var region_world_materials: Array[ShaderMaterial] = []
 var region_veg_materials: Array[ShaderMaterial] = []
+var region_shelter_min: Vector3 = Vector3(999.0, 999.0, 999.0)
+var region_shelter_max: Vector3 = Vector3(999.0, 999.0, 999.0)
 
 # Layer 2 procedural pixel-art weather & seasonal particle systems
 var particle_root: Node3D
@@ -204,15 +206,24 @@ func register_battle_vfx(p_sword_vfx: SwordVFX, p_qi_aura_vfx: QiAuraVFX) -> voi
 		battle_qi_aura_vfx.set_winter_mode(current_season == Season.WINTER)
 
 
-func register_region_materials(p_world_mats: Array[ShaderMaterial], p_veg_mats: Array[ShaderMaterial]) -> void:
+func register_region_materials(
+	p_world_mats: Array[ShaderMaterial],
+	p_veg_mats: Array[ShaderMaterial],
+	p_shelter_min: Vector3 = Vector3(999.0, 999.0, 999.0),
+	p_shelter_max: Vector3 = Vector3(999.0, 999.0, 999.0)
+) -> void:
 	region_world_materials = p_world_mats.duplicate()
 	region_veg_materials = p_veg_mats.duplicate()
+	region_shelter_min = p_shelter_min
+	region_shelter_max = p_shelter_max
 	_apply_vegetation_and_world_shaders()
 
 
 func clear_region_materials() -> void:
 	region_world_materials.clear()
 	region_veg_materials.clear()
+	region_shelter_min = Vector3(999.0, 999.0, 999.0)
+	region_shelter_max = Vector3(999.0, 999.0, 999.0)
 
 
 func set_atmosphere_from_names(season_name: String, weather_name: String, dusk: bool, immediate: bool = true) -> void:
@@ -643,8 +654,8 @@ func _apply_vegetation_and_world_shaders() -> void:
 		mat.set_shader_parameter("season_weights", _season_weights)
 		mat.set_shader_parameter("snow_amount", _snow_amount)
 		mat.set_shader_parameter("wetness", _wetness)
-		mat.set_shader_parameter("shelter_min", Vector3(999.0, 999.0, 999.0))
-		mat.set_shader_parameter("shelter_max", Vector3(999.0, 999.0, 999.0))
+		mat.set_shader_parameter("shelter_min", region_shelter_min)
+		mat.set_shader_parameter("shelter_max", region_shelter_max)
 
 
 func _apply_foliage_shaders() -> void:

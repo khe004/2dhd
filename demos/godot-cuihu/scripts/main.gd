@@ -100,6 +100,7 @@ var verify_dialogue_world_mode: bool = false
 var verify_luoyang_mode: bool = false
 var start_in_luoyang: bool = false
 var luoyang_capture_view: String = ""
+var verify_wudang_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
 
@@ -264,6 +265,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_dialogue_world")
 	elif verify_luoyang_mode:
 		call_deferred("_run_verify_luoyang")
+	elif verify_wudang_mode:
+		call_deferred("_run_verify_wudang")
 	elif start_in_luoyang and capture_mode == "":
 		world_router.travel_to("C01_luoyang_city", "from_east_road", true)
 
@@ -298,6 +301,20 @@ func _parse_cli_capture() -> void:
 			capture_mode = "luoyang"
 			capture_out_path = lspec[0]
 			luoyang_capture_view = lspec[1] if lspec.size() > 1 else "plaza"
+		elif a == "--verify-wudang":
+			verify_wudang_mode = true
+		elif a.begins_with("--capture-wudang-gate="):
+			capture_mode = "wudang_gate"
+			capture_out_path = a.substr("--capture-wudang-gate=".length())
+		elif a.begins_with("--capture-wudang-yuxu="):
+			capture_mode = "wudang_yuxu"
+			capture_out_path = a.substr("--capture-wudang-yuxu=".length())
+		elif a.begins_with("--capture-wudang-alchemy="):
+			capture_mode = "wudang_alchemy"
+			capture_out_path = a.substr("--capture-wudang-alchemy=".length())
+		elif a.begins_with("--capture-wudang-cliff="):
+			capture_mode = "wudang_cliff"
+			capture_out_path = a.substr("--capture-wudang-cliff=".length())
 		elif a == "--verify-battle":
 			verify_battle_mode = true
 		elif a.begins_with("--capture-t01-dialogue="):
@@ -797,6 +814,54 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_near_distance = 3.0
 			attrs.dof_blur_far_distance = 24.0
 			attrs.dof_blur_amount = 0.09
+	elif capture_mode == "wudang_gate":
+		world_router.travel_to("S05_wudang_mountain", "from_mountain_gate", true)
+		player.set_pose(Vector3(0.0, 0.65, 10.2), 3, 0)
+		cam_cur_pos = Vector3(1.8, 5.0, 24.8)
+		cam_cur_target = Vector3(0.0, 2.2, 1.4)
+		cam_cur_fov = 29.5
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 4.0
+			attrs.dof_blur_far_distance = 38.0
+			attrs.dof_blur_amount = 0.07
+	elif capture_mode == "wudang_yuxu":
+		world_router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
+		player.set_pose(Vector3(0.0, 2.00, -7.15), 3, 0)
+		cam_cur_pos = Vector3(2.2, 5.2, 2.4)
+		cam_cur_target = Vector3(0.0, 4.2, -11.5)
+		cam_cur_fov = 28.5
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 3.0
+			attrs.dof_blur_far_distance = 30.0
+			attrs.dof_blur_amount = 0.07
+	elif capture_mode == "wudang_alchemy":
+		world_router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
+		player.set_pose(Vector3(8.55, 1.60, 1.35), 2, 0)
+		cam_cur_pos = Vector3(8.8, 4.3, 10.2)
+		cam_cur_target = Vector3(9.9, 2.5, 0.0)
+		cam_cur_fov = 28.5
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 3.0
+			attrs.dof_blur_far_distance = 26.0
+			attrs.dof_blur_amount = 0.07
+	elif capture_mode == "wudang_cliff":
+		world_router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
+		player.set_pose(Vector3(-8.45, 1.56, 0.75), 1, 0)
+		cam_cur_pos = Vector3(-6.2, 4.4, 9.0)
+		cam_cur_target = Vector3(-11.4, 2.3, -3.4)
+		cam_cur_fov = 31.0
+		_apply_camera_immediate()
+		var attrs := camera.attributes as CameraAttributesPractical
+		if attrs != null:
+			attrs.dof_blur_near_distance = 3.5
+			attrs.dof_blur_far_distance = 34.0
+			attrs.dof_blur_amount = 0.07
 
 
 func _process(delta: float) -> void:
@@ -838,7 +903,7 @@ func _process(delta: float) -> void:
 			target_frame = 32
 		elif capture_mode == "luoyang":
 			target_frame = 40
-		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road"]:
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
@@ -2470,3 +2535,7 @@ func _run_verify_dialogue_world() -> void:
 
 func _run_verify_luoyang() -> void:
 	await LuoyangVerify.run(self)
+
+
+func _run_verify_wudang() -> void:
+	await WudangVerify.run(self)

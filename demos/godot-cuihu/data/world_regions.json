@@ -29,6 +29,10 @@
         "from_west_road": {
           "pos": [-10.05, 0.67, 3.35],
           "facing": [1, 0]
+        },
+        "from_wudang": {
+          "pos": [-7.45, 0.67, 2.35],
+          "facing": [1, 0]
         }
       },
       "portals": [
@@ -40,6 +44,17 @@
           "trigger_radius": 1.45,
           "enabled": true,
           "interact_prompt": "前往 黑风官道"
+        },
+        {
+          "portal_id": "portal_to_wudang",
+          "target_region": "S05_wudang_mountain",
+          "target_spawn": "from_mountain_gate",
+          "trigger_pos": [-7.8, 0.67, 2.38],
+          "trigger_radius": 1.15,
+          "enabled": true,
+          "debug": true,
+          "debug_note": "临时测试直达入口，待大地图/洛阳襄阳路线开放后迁移",
+          "interact_prompt": "上山 · 前往武当山门"
         },
         {
           "portal_id": "portal_pier_fasttravel",
@@ -170,14 +185,40 @@
     },
     {
       "region_id": "S05_wudang_mountain",
-      "display_name": "武当山·武当派",
-      "subtitle": "Phase 3A 首派标杆 · 纯阳兼归元",
+      "display_name": "武当山·玉虚宫",
+      "subtitle": "荆襄道宗 · 九曲松道 / 太极广场 / 玉虚宫 / 丹房 / 悬崖静室",
       "province": "jingxiang",
       "region_type": "sect_hq",
       "sect_id": "wudang",
       "facilities": ["sect_hall", "alchemy_room", "taiji_courtyard", "meditation_room"],
+      "facility_anchors": [
+        {
+          "facility_id": "sect_hall",
+          "label": "拜师问道台（玉虚宫）",
+          "pos": [0.0, 2.0, -7.25],
+          "radius": 2.2
+        },
+        {
+          "facility_id": "taiji_courtyard",
+          "label": "太极演武场",
+          "pos": [0.0, 1.25, 0.0],
+          "radius": 3.5
+        },
+        {
+          "facility_id": "alchemy_room",
+          "label": "丹房炼丹炉",
+          "pos": [10.0, 1.6, 1.02],
+          "radius": 2.0
+        },
+        {
+          "facility_id": "meditation_room",
+          "label": "悬崖静室（云崖问道）",
+          "pos": [-9.8, 1.56, 0.2],
+          "radius": 2.1
+        }
+      ],
       "is_safe_zone": true,
-      "scene_path": "res://scenes/sects/wudang_hq.tscn",
+      "scene_path": "res://scripts/region_wudang_mountain.gd",
       "default_atmosphere": {
         "season": "SPRING",
         "weather": "MISTY",
@@ -193,9 +234,29 @@
         "join_min_morality": 10,
         "hostile_reputation_threshold": -40
       },
-      "spawns": {},
-      "portals": [],
-      "encounters": []
+      "spawns": {
+        "from_mountain_gate": {
+          "pos": [0.0, 0.65, 10.1],
+          "facing": [0, -1]
+        },
+        "from_taiji_plaza": {
+          "pos": [0.0, 1.25, 2.2],
+          "facing": [0, -1]
+        }
+      },
+      "portals": [
+        {
+          "portal_id": "portal_wudang_return_hub",
+          "target_region": "T01_watertown_proto",
+          "target_spawn": "from_wudang",
+          "trigger_pos": [0.0, 0.65, 12.6],
+          "trigger_radius": 1.6,
+          "enabled": true,
+          "interact_prompt": "下山 · 返回翠湖驿站"
+        }
+      ],
+      "encounters": [],
+      "encounter_triggers": []
     },
     {
       "region_id": "S01_shaolin_mountain",

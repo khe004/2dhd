@@ -14,8 +14,8 @@ signal portal_blocked(portal_id: String, message: String)
 signal region_point_triggered(region_id: String, point_id: String)
 
 const REGIONS_DATA_PATH := "res://data/world_regions.json"
-## 已经能进的区域；其余区域（武当、少林……）在 world_regions.json 里先占位
-const PLAYABLE_REGIONS := ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city"]
+## 已经能进的区域；其余区域（少林等）在 world_regions.json 里先占位
+const PLAYABLE_REGIONS := ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_mountain"]
 ## 翠湖共用的水面、池底、远山：T02 的河道要用，洛阳城地面和水面同高（y = 0），进城时要藏起来
 const SHARED_WATER_NODES := ["CuihuWater", "PondBed", "DistantInkMountains"]
 const CURTAIN_HALF_DURATION := 0.18
@@ -40,9 +40,10 @@ var on_snap_camera: Callable = Callable()
 
 # Active dynamic region & portal/encounter trigger nodes
 var active_region_node: Node3D = null
-## 当前动态区域（RegionHeifengRoad / RegionLuoyangCity），按方法名调用，不绑死某个区域类型
+## 当前动态区域（RegionHeifengRoad / RegionLuoyangCity / RegionWudangMountain），按方法名调用，不绑死某个区域类型
 var active_region_script_ref: Variant = null
 var t01_portal_root: Node3D = null
+var t01_wudang_portal_root: Node3D = null
 var dynamic_trigger_root: Node3D = null
 var active_portals: Array[Dictionary] = []
 var active_encounters: Array[Dictionary] = []
@@ -68,6 +69,7 @@ func setup(p_main: Node3D, p_player: PlayerController, p_atmo: AtmosphereSystem,
 	_load_regions_data()
 	_build_ink_curtain()
 	_build_t01_west_portal_visual_and_area()
+	_build_t01_wudang_portal_visual_and_area()
 
 	visited_regions[current_region_id] = true
 	_rebuild_active_region_triggers(current_region_id)
@@ -240,6 +242,53 @@ func _build_t01_west_portal_visual_and_area() -> void:
 	ring_mi.layers = WaterSystem.LAYER_MAIN_ONLY
 	ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	t01_portal_root.add_child(ring_mi)
+
+
+func _build_t01_wudang_portal_visual_and_area() -> void:
+	# Placed safely along T01 left bank stone path at (-7.80, 0.67, 2.38), clear of West portal (-10.80, 3.15) & BankWestCap!
+	t01_wudang_portal_root = Node3D.new()
+	t01_wudang_portal_root.name = "T01WudangPortalRoot"
+	main_root.add_child(t01_wudang_portal_root)
+
+	var p_pos := Vector3(-7.80, 0.67, 2.38)
+	var area := Area3D.new()
+	area.name = "PortalArea3D_ToWudang"
+	area.position = p_pos
+	area.collision_layer = 0
+	area.collision_mask = 4
+	area.monitoring = true
+	area.monitorable = false
+	var cs := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 1.15
+	cs.shape = sph
+	area.add_child(cs)
+	t01_wudang_portal_root.add_child(area)
+
+	# Tasteful carved stone mountain-gate stele north of the path (zero blocking collision, 0.0175 m/px triplanar)
+	var post_root := Node3D.new()
+	post_root.name = "WudangRoadStele"
+	post_root.position = Vector3(-7.80, 0.67, 1.48)
+	t01_wudang_portal_root.add_child(post_root)
+
+	var mat_stone := _make_clean_triplanar_mat("stone_block", Color(0.74, 0.78, 0.77))
+	var mat_wood := _make_clean_triplanar_mat("wood_plank", Color(0.76, 0.66, 0.56))
+	_add_marker_box(post_root, Vector3(0.0, 0.16, 0.0), Vector3(0.42, 0.32, 0.34), mat_stone, Vector3.ZERO, "SteleBase")
+	_add_marker_box(post_root, Vector3(0.0, 0.76, 0.0), Vector3(0.28, 0.92, 0.14), mat_stone, Vector3(0, 10, 0), "SteleBody")
+	_add_marker_box(post_root, Vector3(0.0, 1.26, 0.0), Vector3(0.40, 0.08, 0.22), mat_wood, Vector3(0, 10, 0), "SteleCap")
+
+	var lbl := Label3D.new()
+	lbl.name = "WudangPortalLabel"
+	lbl.text = "上山 · 武当山门"
+	lbl.position = Vector3(0.0, 1.56, 0.0)
+	lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	lbl.font_size = 19
+	lbl.pixel_size = 0.0052
+	lbl.modulate = Color(0.88, 0.94, 0.90, 0.96)
+	lbl.outline_modulate = Color(0.06, 0.10, 0.11, 0.95)
+	lbl.outline_size = 7
+	lbl.layers = WaterSystem.LAYER_MAIN_ONLY
+	post_root.add_child(lbl)
 
 
 func _make_clean_triplanar_mat(prefix: String, tint: Color) -> StandardMaterial3D:
@@ -532,6 +581,23 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		if player != null:
 			player.walkable_height_provider = Callable(RegionLuoyangCity, "sample_walkable_height")
 			player.t01_native_interacts_enabled = false
+	elif target_region_id == "S05_wudang_mountain":
+		_set_t01_world_active(false)
+		var wd := RegionWudangMountain.new()
+		main_root.add_child(wd)
+		var wctx := wd.build()
+		active_region_node = wd
+		active_region_script_ref = wd
+		if atmosphere_system != null:
+			atmosphere_system.register_region_materials(
+				wctx["world_materials"],
+				wctx["veg_materials"],
+				wctx.get("shelter_min", Vector3(999.0, 999.0, 999.0)),
+				wctx.get("shelter_max", Vector3(999.0, 999.0, 999.0))
+			)
+		if player != null:
+			player.walkable_height_provider = Callable(RegionWudangMountain, "sample_walkable_height")
+			player.t01_native_interacts_enabled = false
 
 	# 3. Rebuild portals & encounter trigger areas for target region
 	_rebuild_active_region_triggers(target_region_id)
@@ -593,6 +659,8 @@ func _set_t01_world_active(active: bool) -> void:
 		dummy.visible = active
 	if t01_portal_root != null:
 		t01_portal_root.visible = active
+	if t01_wudang_portal_root != null:
+		t01_wudang_portal_root.visible = active
 
 	# Toggle T01 lights
 	if main_root.get("lantern_lights") != null:
@@ -635,6 +703,8 @@ func set_active_explore_visible(vis: bool) -> void:
 			dummy.visible = vis
 		if t01_portal_root != null:
 			t01_portal_root.visible = vis
+		if t01_wudang_portal_root != null:
+			t01_wudang_portal_root.visible = vis
 		if main_root.get("lantern_lights") != null:
 			for l in main_root.get("lantern_lights"):
 				if l != null:

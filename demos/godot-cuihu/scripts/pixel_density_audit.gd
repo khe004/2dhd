@@ -10,7 +10,11 @@ const TARGET_M_PER_PX := 0.0175
 const MIN_RATIO := 0.7
 const MAX_RATIO := 1.45
 ## 招牌文字按角色密度会糊成一团，单独豁免（和 assets_build/10_pixel_unify/pixel_unify.py 的 SKIP 一致）
-const EXEMPT := ["teahouse_plaque_cuihu_albedo.png"]
+const EXEMPT := [
+	"teahouse_plaque_cuihu_albedo.png",
+	"wd_yuxu_hall_wd_plaque_yuxu_albedo.png",
+	"wd_pine_steps_wd_plaque_gate_albedo.png",
+]
 ## 角色/敌人精灵与 UI 图标本身就是基准，不参与场景审计（按文件名前缀精确匹配）
 const SPRITE_PREFIXES := ["swordsman_", "wood_dummy_", "enemy_", "npc_", "icon_skill_", "portrait_"]
 
