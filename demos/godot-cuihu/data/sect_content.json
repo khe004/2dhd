@@ -1,0 +1,528 @@
+{
+  "schema_version": 1,
+  "_note": "门派内容数据（任务 #15）。SectStoryDirector 读这里驱动拜师考核、师门日常小抉择、门派剧情与出师大考；门派规则与数值在 sects.json。全部文本为本项目原创，单页不超过 45 字。",
+  "sects": {
+    "wudang": {
+      "region_id": "S05_wudang_mountain",
+      "roles": {
+        "gatekeeper": "npc_wudang_disciple",
+        "master": "npc_wudang_qingxu",
+        "enforcer": "npc_wudang_song",
+        "steward": "npc_wudang_songhe"
+      },
+      "facilities": {
+        "alchemy_room": "丹房炼丹炉",
+        "taiji_courtyard": "太极演武场",
+        "meditation_room": "悬崖静室"
+      },
+      "rest": {
+        "facility": "meditation_room",
+        "prompt": "悬崖静室 · 静坐一日",
+        "line": "你在云崖静室吐纳一日，气力尽复。",
+        "confined_line": "你面壁思过一日，心绪渐平。"
+      },
+      "lines": {
+        "gate_greet": "这位施主，是来进香还是问道？",
+        "gate_refuse_entry": "施主戾气太重，武当清修之地，恕不接待。",
+        "gate_member": "师兄回山了。掌教在玉虚宫，执法师兄在太极广场。",
+        "gate_graduated": "师兄已出师下山，得空常回山看看。",
+        "gate_betrayed": "叛门之人还敢上山？执法师兄正四处寻你！",
+        "gate_expelled": "你已被逐出山门，请回吧。",
+        "gate_other_sect": "施主已有师门，武当不收两姓弟子。",
+        "gate_trial_passed": "你已过了考核，快去玉虚宫拜见掌教。",
+        "facility_locked": "此乃武当门内重地，外人不得擅动。",
+        "facility_confined": "你正在静室思过，不得四处走动。",
+        "facility_idle": "今日这里没有派给你的差事。",
+        "facility_done": "这份差事今日已经做完了。",
+        "master_visitor": "贫道清虚。施主若有心向道，先过山门考核。",
+        "master_join_ok": "从今日起你便是武当外门弟子，望你守心持正。",
+        "master_join_fail": "你尚不合入门之选：",
+        "master_member": "修道如登山，一步一步来。有事便说。",
+        "master_graduated": "你已出师，武当永远是你的家。",
+        "master_betrayed": "你既已离去，便不必再回头了。",
+        "master_betray_confirm": "当真要叛出武当？此去门忠尽失，执法堂会追你。",
+        "master_betray_done": "罢了。宋明远，送他下山。",
+        "master_promote": "你近来勤勉，晋为%s。",
+        "enforcer_visitor": "我是执法弟子宋明远。外人请勿在广场滋事。",
+        "enforcer_graduated": "师兄已出师，执法堂的差事不必再领了。",
+        "enforcer_member": "今日的差事都在这里，做完再来回话。",
+        "enforcer_confined": "你犯了门规，先去悬崖静室思过，期满再说。",
+        "enforcer_no_dailies": "你今日的差事都做完了，去静室歇着吧。",
+        "enforcer_hunt": "叛徒！要么赎罪，要么随我回执法堂。",
+        "enforcer_atone_ok": "罪已赎清。往后武当与你两不相欠。",
+        "enforcer_atone_fail": "赎罪不成：",
+        "steward_visitor": "我叫松鹤，在丹房看炉子。施主莫碰丹炉哦。",
+        "steward_graduated": "师兄回山啦！丹炉还是老样子，您随意看。",
+        "steward_member": "师兄好！丹房的火候我盯着呢。",
+        "steward_suspended": "执法师兄吩咐了，这几日不许你进丹房研习。",
+        "steward_free_pill": "掌教吩咐，上品纯阳丹免费给有功弟子，拿着！",
+        "deed_punished": "你犯了门规「%s」，门忠与支持度下降。",
+        "deed_confined": "罚你去%s思过 %d 日。",
+        "deed_expelled": "屡犯门规，你被逐出武当！",
+        "deed_betrayed": "你触犯死律，被武当视为叛徒！"
+      },
+      "reason_lines": {
+        "not_enough_silver": "银两不够",
+        "forfeit_failed:last_art": "你只剩这一门心法，废不得",
+        "forfeit_failed": "心法废除不了",
+        "forfeit_art_required": "须自废本门心法",
+        "art_not_learned": "你并未修习本门心法",
+        "art_not_sect_vein": "这门心法不属本门一脉",
+        "not_hunted": "本门并未追究于你",
+        "unknown_method": "没有这种赎罪之法",
+        "not_member": "你已不是本门弟子",
+        "confined": "你正在思过，不得领差",
+        "not_dispatched_today": "今日没派这件差事",
+        "already_done": "这件差事已经做完了",
+        "failed_today": "今日已经办砸，明日再来",
+        "bad_option": "没有这个选项",
+        "_default": "时机未到"
+      },
+      "join_reason_lines": {
+        "entry_morality": "善恶不足以入山",
+        "join_morality": "善恶未到 +10，再多行善事",
+        "stance_forbidden": "唯我之心太重",
+        "gender_restricted": "本门不收",
+        "trial_not_passed": "尚未通过山门考核",
+        "member_of_other_sect": "已有师门",
+        "already_member": "已是本门弟子",
+        "already_graduated": "已经出师",
+        "betrayed_this_sect": "曾叛出本门",
+        "expelled_from_this_sect": "曾被逐出本门",
+        "hunted": "正被本门追杀"
+      },
+      "trial": {
+        "giver": "gatekeeper",
+        "offer_label": "我想拜入武当",
+        "intro": "入门须过问道心性三问，再立太极桩一炷香。",
+        "questions": [
+          {
+            "text": "山道上有老者跌倒，你正赶去考核，当如何？",
+            "options": [
+              {
+                "label": "扶起老者再赶路",
+                "score": 2,
+                "morality": 1
+              },
+              {
+                "label": "托路人照看，自己先走",
+                "score": 1
+              },
+              {
+                "label": "考核要紧，视而不见",
+                "score": 0
+              }
+            ]
+          },
+          {
+            "text": "比武你已稳操胜券，对方忽然认输，你当如何？",
+            "options": [
+              {
+                "label": "再补一掌，免留后患",
+                "score": 0
+              },
+              {
+                "label": "收手扶起，点到为止",
+                "score": 2,
+                "morality": 1
+              },
+              {
+                "label": "让他赔礼再走",
+                "score": 1
+              }
+            ]
+          },
+          {
+            "text": "你以为，武功练到极处是什么样子？",
+            "options": [
+              {
+                "label": "天下无敌，无人敢惹",
+                "score": 0
+              },
+              {
+                "label": "门规森严，一丝不乱",
+                "score": 1
+              },
+              {
+                "label": "顺势而为，以柔克刚",
+                "score": 2,
+                "morality": 1
+              }
+            ]
+          }
+        ],
+        "pass_score": 4,
+        "fail_line": "心性尚需磨砺，%d 日后再来问道。",
+        "retry_days": 3,
+        "retry_wait_line": "考核未满冷却之期，过几日再来吧。",
+        "stance_label": "太极桩功",
+        "stance_intro": "三问已过。现在站桩，一炷香内不许动。",
+        "stance_stamina_cost": 30,
+        "stance_fail_line": "气力不济，下盘发虚。去静室歇一日再来。",
+        "stance_pass_line": "纹丝不动，好定力！去玉虚宫拜见掌教。"
+      },
+      "dailies": {
+        "wd_alchemy_watch": {
+          "facility": "alchemy_room",
+          "prompt": "炉火忽然窜高，丹药眼看要焦，你当如何？",
+          "options": [
+            {
+              "label": "撤柴两根，扇风降温",
+              "grade": "best"
+            },
+            {
+              "label": "往炉里泼一瓢冷水",
+              "grade": "ok"
+            },
+            {
+              "label": "不管它，先去采药",
+              "grade": "fail"
+            }
+          ]
+        },
+        "wd_taiji_sparring": {
+          "facility": "taiji_courtyard",
+          "prompt": "陪练师弟一拳直捣中宫，你怎么接？",
+          "options": [
+            {
+              "label": "硬接一拳，以力破力",
+              "grade": "ok"
+            },
+            {
+              "label": "揽雀尾，顺势引开",
+              "grade": "best"
+            },
+            {
+              "label": "侧身躲开不接",
+              "grade": "fail"
+            }
+          ]
+        },
+        "wd_jingxiang_errand": {
+          "npc": "enforcer",
+          "prompt": "山下两村争水斗殴，村民围着你讨说法。",
+          "options": [
+            {
+              "label": "查清水渠，定下轮灌",
+              "grade": "best"
+            },
+            {
+              "label": "各劝几句，先散了再说",
+              "grade": "ok"
+            },
+            {
+              "label": "打翻带头闹事的几个",
+              "grade": "deed",
+              "deed": "bully_weak"
+            }
+          ]
+        }
+      },
+      "daily_grades": {
+        "best": {
+          "bonus_support": 2,
+          "line": "做得漂亮，师长都看在眼里。"
+        },
+        "ok": {
+          "bonus_support": 0,
+          "line": "差事算是办完了，下回再用心些。"
+        },
+        "fail": {
+          "line": "差事办砸了，明日再来吧。"
+        }
+      },
+      "arc": {
+        "giver": "enforcer",
+        "offer_label": "大典之事",
+        "hook": [
+          "真武大典将至，山门外来了一伙散修，要连摆三日破道擂台。",
+          "偏偏这时丹泉被人投了毒，几位师弟已经腹痛难起。"
+        ],
+        "stance_prompt": "掌教主张闭观忍让，我主张查明应战。你怎么看？",
+        "stances": [
+          {
+            "id": "yield",
+            "label": "闭观忍让，以柔克刚",
+            "bonus": "arena",
+            "line": "以柔克刚……也好，擂台上你可借力打力。"
+          },
+          {
+            "id": "fight",
+            "label": "查明暗手，登台应战",
+            "bonus": "clue",
+            "line": "好！我已查到一条线索，余下的你去丹房找松鹤。"
+          }
+        ],
+        "investigation": {
+          "npc": "steward",
+          "offer_label": "查丹泉投毒",
+          "intro": "师兄来查投毒吗？泉眼、炉底、来客，你想先看哪样？",
+          "clues": [
+            {
+              "id": "spring",
+              "label": "查看丹泉水口",
+              "text": "泉眼石缝里卡着半截香灰，不是观里的檀香。"
+            },
+            {
+              "id": "dregs",
+              "label": "翻验炉底药渣",
+              "text": "药渣发黑带腥，像是江湖上的软筋散。"
+            },
+            {
+              "id": "visitor",
+              "label": "问松鹤近日来人",
+              "text": "前日有位外地香客在泉边徘徊了好一阵。"
+            }
+          ],
+          "auto_clue": "spring",
+          "min_clues": 2,
+          "accuse_label": "我已心中有数",
+          "accuse_prompt": "投毒的是谁？",
+          "need_more_clues": "线索还不够，再查查吧。",
+          "suspects": [
+            {
+              "id": "porter",
+              "label": "挑水的杂役"
+            },
+            {
+              "id": "pilgrim",
+              "label": "进香的外地香客",
+              "culprit": true
+            },
+            {
+              "id": "acolyte",
+              "label": "看炉的小道童"
+            }
+          ],
+          "wrong_line": "抓错了人，真凶趁乱下山，毒已散进山下水渠。",
+          "bribe": {
+            "text": "香客低声道：放我走，这张暗杀单的赏银分你一半。",
+            "accept_label": "收下暗杀单，放他走",
+            "refuse_label": "拿下此人，交执法堂",
+            "deed": "accept_assassin_contract",
+            "accept_silver": 300,
+            "accept_line": "你收下了暗杀单。香客冷笑一声，消失在山道上。",
+            "refuse_line": "你扣住香客，交给执法堂。丹泉之毒总算查清。"
+          }
+        },
+        "arena": {
+          "facility": "taiji_courtyard",
+          "offer_label": "上擂台",
+          "days": 3,
+          "wins_needed": 2,
+          "round_pass": 2,
+          "wait_line": "今日的擂台已经打过了，明日再来。",
+          "bouts": [
+            {
+              "foe": "铁臂散修",
+              "intro": "第一日。铁臂散修跳上擂台，抱拳冷笑。",
+              "rounds": [
+                {
+                  "text": "他双拳齐出，直砸你面门！",
+                  "options": [
+                    "双掌上托，引他前扑",
+                    "后跃避开",
+                    "以拳对拳硬拼"
+                  ],
+                  "answer": 0
+                },
+                {
+                  "text": "他扑空后回身横扫你下盘。",
+                  "options": [
+                    "跃起踢他胸口",
+                    "沉肩坠肘，稳住下盘",
+                    "原地格挡"
+                  ],
+                  "answer": 1
+                },
+                {
+                  "text": "他喘着粗气，又是一记重拳。",
+                  "options": [
+                    "趁势退开",
+                    "接拳反锁其臂",
+                    "揽住来拳，顺势送出"
+                  ],
+                  "answer": 2
+                }
+              ]
+            },
+            {
+              "foe": "双刀散修",
+              "intro": "第二日。双刀散修刀光霍霍，招招抢攻。",
+              "rounds": [
+                {
+                  "text": "左刀劈肩，右刀削腰，同时而来。",
+                  "options": [
+                    "侧身让过，云手粘住刀背",
+                    "举剑硬架两刀",
+                    "后退三步"
+                  ],
+                  "answer": 0
+                },
+                {
+                  "text": "他抽刀再进，脚下却有些乱了。",
+                  "options": [
+                    "抢攻他持刀手",
+                    "原地不动等他",
+                    "绕步转到他身后"
+                  ],
+                  "answer": 2
+                },
+                {
+                  "text": "他急躁起来，双刀猛扑。",
+                  "options": [
+                    "以快打快",
+                    "顺他来势一带，借力摔出",
+                    "高声喝止"
+                  ],
+                  "answer": 1
+                }
+              ]
+            },
+            {
+              "foe": "黑袍首领",
+              "intro": "第三日。黑袍首领缓缓登台，掌风阴冷。",
+              "rounds": [
+                {
+                  "text": "他一掌按向你胸口，掌未到寒气先至。",
+                  "options": [
+                    "运纯阳气护住心脉，以掌迎掌",
+                    "闪身避开",
+                    "出剑刺他手腕"
+                  ],
+                  "answer": 0
+                },
+                {
+                  "text": "他掌力一收，忽然变爪扣你脉门。",
+                  "options": [
+                    "反扣他脉门",
+                    "缠丝劲一绕，卸开爪力",
+                    "抽手后撤"
+                  ],
+                  "answer": 1
+                },
+                {
+                  "text": "他孤注一掷，全身之力压来。",
+                  "options": [
+                    "硬抗这一击",
+                    "转身走避",
+                    "引进落空，四两拨千斤"
+                  ],
+                  "answer": 2
+                }
+              ]
+            }
+          ],
+          "round_hit": "这一招接得妙！",
+          "round_miss": "这一招吃了亏。",
+          "bout_win": "你借力打力，胜了这一场！",
+          "bout_lose": "你一时不察，这一场输了。"
+        },
+        "prosper_line": "丹泉案破，擂台三战二胜。真武大典如期而开，武当声望日隆！",
+        "decline_line": "大典蒙尘，武当闭观自守，山下邪匪也渐渐多了。",
+        "prosper_rewards": {
+          "martial_points": 200,
+          "silver": 300,
+          "item": "上品纯阳丹方"
+        },
+        "decline_rewards": {
+          "martial_points": 60,
+          "silver": 0,
+          "item": ""
+        },
+        "arena_hint": "散修已在太极广场摆下擂台，去演武场连战三日吧。",
+        "in_progress_line": "大典之事要紧，丹泉与擂台都等着你。",
+        "locked_line": "大典之事，等你入了内门、支持度到六成再说。"
+      },
+      "graduation": {
+        "giver": "master",
+        "offer_label": "请求出师",
+        "intro": "想下山了？先答贫道三问，再说。",
+        "questions": [
+          {
+            "text": "下山之后，遇恶人行凶，你当如何？",
+            "options": [
+              {
+                "label": "先救人，再论是非",
+                "score": 2
+              },
+              {
+                "label": "取其性命以绝后患",
+                "score": 0
+              },
+              {
+                "label": "报官了事",
+                "score": 1
+              }
+            ]
+          },
+          {
+            "text": "有人以重金求你传授武当心法，你当如何？",
+            "options": [
+              {
+                "label": "收钱教他",
+                "score": 0
+              },
+              {
+                "label": "看他品性，再禀师门",
+                "score": 2
+              },
+              {
+                "label": "一口回绝",
+                "score": 1
+              }
+            ]
+          },
+          {
+            "text": "太极之意，你如今怎么理解？",
+            "options": [
+              {
+                "label": "刚柔相济，动静相生",
+                "score": 2
+              },
+              {
+                "label": "以慢打快",
+                "score": 1
+              },
+              {
+                "label": "后发制人，一击必杀",
+                "score": 0
+              }
+            ]
+          }
+        ],
+        "pass_score": 5,
+        "pass_line": "好。今日起你可下山游历，所学武当功夫尽可带走。",
+        "fail_line": "火候未到，%d 日后再来。",
+        "retry_days": 5,
+        "retry_wait_line": "上回考校未过，过几日再来吧。",
+        "rewards": {
+          "martial_points": 150,
+          "silver": 200,
+          "item": "武当出师文牒"
+        },
+        "not_ready_line": "你还未到出师的时候：",
+        "not_ready_reasons": {
+          "arc_unresolved": "大典之事未了",
+          "rank_too_low": "还不是真传弟子",
+          "support_too_low": "门中支持度不足六成",
+          "confined": "正在思过"
+        }
+      },
+      "atonement": {
+        "giver": "enforcer",
+        "forfeit_art_id": "art_wudang_chunyang",
+        "forfeit_label": "自废武当纯阳功",
+        "pay_label": "缴纳赎罪银 %d 两",
+        "leave_label": "转身逃走"
+      },
+      "steward": {
+        "privilege": "alchemy_room",
+        "prosper_gift": {
+          "label": "领取上品纯阳丹",
+          "item": "上品纯阳丹"
+        }
+      }
+    }
+  }
+}

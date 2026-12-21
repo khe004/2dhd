@@ -398,6 +398,81 @@ func get_internal_rank(art_id: String) -> int:
 	return int(learned_internal_ranks.get(art_id, 0))
 
 
+func get_internal_art_vein(art_id: String) -> String:
+	var art := internal_arts_by_id.get(art_id) as InternalArtData
+	return art.vein_id if art != null else ""
+
+
+## 自废心法（叛师赎罪等剧情用）：删掉这门心法的修为；它若是主修，副挂第一门（没有副挂就按心法表顺序取
+## 下一门已学心法）顶上主修；废功后经脉点不够时，从末位经脉起逐个退还穴位，保证经脉点守恒。
+## 只剩最后一门心法时不允许废。
+func forget_internal_art(art_id: String, in_battle: bool = false) -> Dictionary:
+	if in_battle:
+		return {"ok": false, "reason": "in_battle_locked"}
+	if not learned_internal_ranks.has(art_id):
+		return {"ok": false, "reason": "not_learned"}
+	if learned_internal_ranks.size() <= 1:
+		return {"ok": false, "reason": "last_art"}
+	var old_rank := int(learned_internal_ranks[art_id])
+	learned_internal_ranks.erase(art_id)
+	sub_internal_ids.erase(art_id)
+	var primary_changed := false
+	if primary_internal_id == art_id:
+		var nxt := ""
+		if not sub_internal_ids.is_empty():
+			nxt = sub_internal_ids[0]
+			sub_internal_ids.remove_at(0)
+		else:
+			for aid in internal_art_order:
+				if learned_internal_ranks.has(aid):
+					nxt = aid
+					break
+		primary_internal_id = nxt
+		primary_changed = true
+	_scrub_art_from_presets(art_id)
+	var refunded_nodes := 0
+	while get_available_meridian_points() < 0:
+		var undone := false
+		for i in range(MERIDIAN_ORDER.size() - 1, -1, -1):
+			var mid: String = MERIDIAN_ORDER[i]
+			if get_meridian_unlocked_count(mid) > 0:
+				meridian_unlocked_counts[mid] = get_meridian_unlocked_count(mid) - 1
+				refunded_nodes += 1
+				undone = true
+				break
+		if not undone:
+			break
+	has_player_modified_growth = true
+	if primary_changed:
+		primary_vein_changed.emit(get_primary_vein_id(), primary_internal_id)
+	growth_changed.emit()
+	return {
+		"ok": true,
+		"art_id": art_id,
+		"old_rank": old_rank,
+		"primary_internal_id": primary_internal_id,
+		"primary_changed": primary_changed,
+		"refunded_meridian_nodes": refunded_nodes,
+	}
+
+
+## 废掉的心法从三套预设里一并清掉：主修换成当前主修，副修去掉，免得预设卡还显示已废的心法
+func _scrub_art_from_presets(art_id: String) -> void:
+	for p in presets:
+		if p == null:
+			continue
+		var subs := PackedStringArray()
+		for sid in p.sub_internal_ids:
+			if sid != art_id:
+				subs.append(sid)
+		p.sub_internal_ids = subs
+		if p.primary_internal_id == art_id:
+			p.primary_internal_id = primary_internal_id
+			var idx := p.sub_internal_ids.find(primary_internal_id)
+			if idx >= 0:
+				p.sub_internal_ids.remove_at(idx)
+
+
 func get_skill_rank(skill_id: String) -> int:
 	return int(learned_skill_ranks.get(skill_id, 0))
 

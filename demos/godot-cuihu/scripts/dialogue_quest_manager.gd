@@ -37,6 +37,13 @@ var dialogues_by_id: Dictionary = {}
 var quests_by_id: Dictionary = {}
 var quest_order: Array[String] = []
 
+# 外部内容系统扩展点（任务 #15）：NPC 对话路由提供者、对话动作前缀处理器、运行时生成的对话
+var route_providers: Dictionary = {} # provider name -> Callable(npc_id: String) -> String（返回 dialogue_id，空串表示不接管）
+var action_handlers: Dictionary = {} # action 前缀（如 "sect:"）-> Callable(action_str: String)
+var runtime_dialogue_ids: Dictionary = {} # 运行时注册的 dialogue_id -> true
+var indicator_providers: Dictionary = {} # provider name -> Callable(npc_id: String) -> String（"！" / "？" / ""）
+var _pending_redirect_dialogue: String = "" # 动作处理器要求跳转到的对话（执行完动作后切过去）
+
 # Runtime progression state（数值类奖励已完全消除双份副本，统一转发至 /root/GameState 唯一真理源）
 var quest_states: Dictionary = {} # quest_id -> {status: QuestStatus, step_index: int, completed_steps: Array[String]}
 var world_sects_marked: bool = false
@@ -252,7 +259,7 @@ func validate_data() -> Array[String]:
 			errs.append("NPC %s references unknown region %s" % [npc_id, rid])
 		for route in nd.get("dialogue_routes", []):
 			var did := str((route as Dictionary).get("dialogue_id", ""))
-			if not dialogues_by_id.has(did):
+			if not dialogues_by_id.has(did) or runtime_dialogue_ids.has(did):
 				errs.append("NPC %s route references unknown dialogue %s" % [npc_id, did])
 		var sh_file := str(nd.get("sprite_sheet", ""))
 		var nm_file := str(nd.get("normal_sheet", ""))
@@ -263,31 +270,7 @@ func validate_data() -> Array[String]:
 
 	for did in dialogues_by_id.keys():
 		var d: Dictionary = dialogues_by_id[did]
-		var nodes: Dictionary = d.get("nodes", {})
-		var start_n := str(d.get("start_node", ""))
-		if not nodes.has(start_n):
-			errs.append("dialogue %s missing start_node %s" % [did, start_n])
-		for nid in nodes.keys():
-			var node: Dictionary = nodes[nid]
-			var txt := str(node.get("text", ""))
-			if txt.is_empty():
-				errs.append("dialogue %s.%s has empty text" % [did, nid])
-			elif txt.length() > MAX_DIALOGUE_CHARS_PER_PAGE:
-				errs.append("dialogue %s.%s exceeds %d chars (%d): %s" % [did, nid, MAX_DIALOGUE_CHARS_PER_PAGE, txt.length(), txt])
-			var nxt := str(node.get("next", ""))
-			if nxt != "" and not nodes.has(nxt):
-				errs.append("dialogue %s.%s next points to missing node %s" % [did, nid, nxt])
-			for ch in node.get("choices", []):
-				var cd: Dictionary = ch
-				var cnxt := str(cd.get("next", ""))
-				if cnxt != "" and not nodes.has(cnxt):
-					errs.append("dialogue %s.%s choice '%s' points to missing node %s" % [did, nid, str(cd.get("label", "")), cnxt])
-				var fnxt := str(cd.get("fail_next", ""))
-				if fnxt != "" and not nodes.has(fnxt):
-					errs.append("dialogue %s.%s choice '%s' fail_next points to missing node %s" % [did, nid, str(cd.get("label", "")), fnxt])
-				var dnxt := str(cd.get("daily_limit_next", ""))
-				if dnxt != "" and not nodes.has(dnxt):
-					errs.append("dialogue %s.%s choice '%s' daily_limit_next points to missing node %s" % [did, nid, str(cd.get("label", "")), dnxt])
+		errs.append_array(validate_dialogue_dict(str(did), d))
 
 	if not quests_by_id.has("q_bounty_heifeng_road"):
 		errs.append("quests.json missing required quest q_bounty_heifeng_road")
@@ -304,6 +287,98 @@ func validate_data() -> Array[String]:
 			errs.append("quest %s has no steps" % qid)
 
 	return errs
+
+
+## 单个对话的结构校验：起始节点、每页 <= 45 字、next / 分支指向存在的节点
+func validate_dialogue_dict(did: String, d: Dictionary) -> Array[String]:
+	var errs: Array[String] = []
+	var nodes: Dictionary = d.get("nodes", {})
+
+	var start_n := str(d.get("start_node", ""))
+	if not nodes.has(start_n):
+		errs.append("dialogue %s missing start_node %s" % [did, start_n])
+	for nid in nodes.keys():
+		var node: Dictionary = nodes[nid]
+		var txt := str(node.get("text", ""))
+		if txt.is_empty():
+			errs.append("dialogue %s.%s has empty text" % [did, nid])
+		elif txt.length() > MAX_DIALOGUE_CHARS_PER_PAGE:
+			errs.append("dialogue %s.%s exceeds %d chars (%d): %s" % [did, nid, MAX_DIALOGUE_CHARS_PER_PAGE, txt.length(), txt])
+		var nxt := str(node.get("next", ""))
+		if nxt != "" and not nodes.has(nxt):
+			errs.append("dialogue %s.%s next points to missing node %s" % [did, nid, nxt])
+		for ch in node.get("choices", []):
+			var cd: Dictionary = ch
+			var cnxt := str(cd.get("next", ""))
+			if cnxt != "" and not nodes.has(cnxt):
+				errs.append("dialogue %s.%s choice '%s' points to missing node %s" % [did, nid, str(cd.get("label", "")), cnxt])
+			for key in ["fail_next", "daily_limit_next"]:
+				var alt := str(cd.get(key, ""))
+				if alt != "" and not nodes.has(alt):
+					errs.append("dialogue %s.%s choice '%s' %s points to missing node %s" % [did, nid, str(cd.get("label", "")), key, alt])
+
+	return errs
+
+
+# ------------------------------------------------------------------ 内容系统扩展点（任务 #15）
+
+## NPC 的 dialogue_routes 里写 {"provider": "<name>", "dialogue_id": "<静态兜底对话>"}，
+## 走到这条路由时先问 provider，返回非空且已注册的 dialogue_id 就用它，否则用兜底对话
+func register_route_provider(provider_name: String, cb: Callable) -> void:
+	route_providers[provider_name] = cb
+
+
+## NPC 头顶 ！/？ 由内容系统决定（NPC 数据写 "indicator_provider": "<name>"）
+func register_indicator_provider(provider_name: String, cb: Callable) -> void:
+	indicator_providers[provider_name] = cb
+
+
+## 对话动作以某个前缀开头时（如 "sect:join:wudang"）整串交给处理器
+func register_action_handler(prefix: String, cb: Callable) -> void:
+	action_handlers[prefix] = cb
+
+
+## 运行时生成的对话（门派日常、剧情分支等带动态文本的对话），同样做 45 字与节点引用校验，不合格拒收
+func register_runtime_dialogue(dialogue_id: String, d: Dictionary) -> Array[String]:
+	var errs := validate_dialogue_dict(dialogue_id, d)
+	if errs.is_empty():
+		dialogues_by_id[dialogue_id] = d
+		runtime_dialogue_ids[dialogue_id] = true
+	else:
+		for e in errs:
+			push_warning("DialogueQuestManager: runtime dialogue rejected: " + e)
+	return errs
+
+
+func get_npc_ids_in_region(region_id: String) -> Array[String]:
+	var out: Array[String] = []
+	for npc_id in npcs_by_id.keys():
+		if str((npcs_by_id[npc_id] as Dictionary).get("region_id", "")) == region_id:
+			out.append(str(npc_id))
+	return out
+
+
+func refresh_npc_indicators() -> void:
+	_refresh_npc_indicators()
+
+
+## 动作处理器里调用：当前选项执行完后不走 next，而是切到这段对话（同一个 NPC 继续说）
+func redirect_dialogue(dialogue_id: String) -> void:
+	# 只在对话开着时生效，免得残留到下一段无关对话里
+	_pending_redirect_dialogue = dialogue_id if is_dialogue_open else ""
+
+
+func _consume_redirect() -> bool:
+	if _pending_redirect_dialogue == "":
+		return false
+	var did := _pending_redirect_dialogue
+	_pending_redirect_dialogue = ""
+	if not is_dialogue_open or not dialogues_by_id.has(did):
+		return false
+	active_dialogue_id = did
+	active_dialogue_node_id = str((dialogues_by_id[did] as Dictionary).get("start_node", "n1"))
+	_render_current_dialogue_node()
+	return true
 
 
 # ------------------------------------------------------------------ 3D NPCs
@@ -420,6 +495,12 @@ func _refresh_npc_indicators() -> void:
 			elif npc_id == "npc_escort_zhao" and st == QuestStatus.NOT_STARTED:
 				txt = "！"
 				col = Color(0.96, 0.62, 0.34)
+		var ind_provider := str(nd.get("indicator_provider", ""))
+		if txt == "" and ind_provider != "":
+			var icb: Callable = indicator_providers.get(ind_provider, Callable())
+			if icb.is_valid():
+				txt = str(icb.call(npc_id))
+				col = Color(0.98, 0.84, 0.34) if txt == "！" else Color(0.86, 0.90, 0.92)
 		ind.text = txt
 		ind.modulate = col
 		ind.visible = txt != ""
@@ -689,6 +770,14 @@ func resolve_dialogue_id_for_npc(npc_id: String) -> String:
 	var nd: Dictionary = npcs_by_id[npc_id]
 	for route in nd.get("dialogue_routes", []):
 		var rd: Dictionary = route
+		var provider := str(rd.get("provider", ""))
+		if provider != "":
+			var cb: Callable = route_providers.get(provider, Callable())
+			if cb.is_valid():
+				var pid := str(cb.call(npc_id))
+				if pid != "" and dialogues_by_id.has(pid):
+					return pid
+			return str(rd.get("dialogue_id", ""))
 		if bool(rd.get("default", false)):
 			return str(rd.get("dialogue_id", ""))
 		var wq := str(rd.get("when_quest", ""))
@@ -712,6 +801,7 @@ func open_dialogue(npc_id: String, dialogue_id: String) -> bool:
 		set_journal_visible(false)
 	_clear_managed_prompt()
 
+	_pending_redirect_dialogue = ""
 	is_dialogue_open = true
 	active_dialogue_npc_id = npc_id
 	active_dialogue_id = dialogue_id
@@ -754,6 +844,9 @@ func _render_current_dialogue_node() -> void:
 
 	# 优先加载 npc_sprite_catalog.json 登记的正式 64x64 像素头像（匹配 dialogue_npc_id 或 id），无匹配/缺失时回退原精灵裁切
 	dlg_portrait_rect.texture = resolve_portrait_texture(speaker_id, spk)
+	var portrait_frame := dlg_portrait_rect.get_parent() as Control
+	if portrait_frame != null:
+		portrait_frame.visible = dlg_portrait_rect.texture != null # 设施 / 擂台对手没有头像时整框隐藏
 
 	# Rebuild branch choice buttons
 	for c in dlg_choices_box.get_children():
@@ -800,6 +893,8 @@ func select_choice(choice_idx: int) -> bool:
 		var act_v: Variant = cd["action"]
 		if act_v is Dictionary or (act_v is String and str(act_v) != ""):
 			act_ok = _execute_dialogue_action(act_v)
+			if _consume_redirect():
+				return true
 	var next_id := _resolve_fail_next(cd) if not act_ok else str(cd.get("next", ""))
 	if next_id == "":
 		close_dialogue()
@@ -824,6 +919,8 @@ func advance_dialogue() -> void:
 		var act_v: Variant = node["action"]
 		if act_v is Dictionary or (act_v is String and str(act_v) != ""):
 			act_ok = _execute_dialogue_action(act_v)
+			if _consume_redirect():
+				return
 	var next_id := _resolve_fail_next(node) if not act_ok else str(node.get("next", ""))
 	if next_id == "":
 		close_dialogue()
@@ -851,7 +948,10 @@ func resolve_portrait_texture(speaker_id: String, spk: Dictionary) -> Texture2D:
 				active_portrait_file = port_file
 				return port_tex
 	# 优雅回退：目录无匹配或正式头像缺失时，裁切精灵表正面头像区
-	var sheet_tex := TextureLoader.load_tex(str(spk.get("sprite_sheet", "")))
+	var sheet_file := str(spk.get("sprite_sheet", ""))
+	if sheet_file == "":
+		return null # 设施 / 擂台对手这类没有精灵的说话人：不显示头像
+	var sheet_tex := TextureLoader.load_tex(sheet_file)
 	if sheet_tex != null:
 		var atlas := AtlasTexture.new()
 		atlas.atlas = sheet_tex
@@ -861,6 +961,7 @@ func resolve_portrait_texture(speaker_id: String, spk: Dictionary) -> Texture2D:
 
 
 func close_dialogue() -> void:
+	_pending_redirect_dialogue = ""
 	if not is_dialogue_open:
 		return
 	var closed_npc := active_dialogue_npc_id
@@ -882,6 +983,12 @@ func _execute_dialogue_action(action_val: Variant) -> bool:
 	if action_val is Dictionary:
 		return _execute_data_driven_action(action_val as Dictionary)
 	var action_str := str(action_val)
+	for prefix in action_handlers.keys():
+		if action_str.begins_with(str(prefix)):
+			var cb: Callable = action_handlers[prefix]
+			if cb.is_valid():
+				cb.call(action_str)
+			return true
 	if action_str.begins_with("accept_quest:"):
 		var qid := action_str.substr("accept_quest:".length())
 		accept_quest(qid)

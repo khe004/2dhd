@@ -414,17 +414,47 @@ func get_region_camera_follow() -> Dictionary:
 	return (regions_by_id.get(current_region_id, {}) as Dictionary).get("camera_follow", {})
 
 
-## 当前区域的地标交互点（只有提供 get_nearby_point 的区域才有），给对话管理器做 [E] 仲裁
+## 当前区域的地标交互点，给对话管理器做 [E] 仲裁。区域脚本提供 get_nearby_point 时用它（洛阳）；
+## 否则用 world_regions.json 里的 facility_anchors（武当等门派驻地），提示文字可由内容系统改写或隐藏
 func get_nearby_region_point(player_pos: Vector3) -> Dictionary:
-	if active_region_script_ref == null or not is_instance_valid(active_region_script_ref) or not active_region_script_ref.has_method("get_nearby_point"):
-		return {}
-	return active_region_script_ref.call("get_nearby_point", player_pos)
+	if active_region_script_ref != null and is_instance_valid(active_region_script_ref) and active_region_script_ref.has_method("get_nearby_point"):
+		return active_region_script_ref.call("get_nearby_point", player_pos)
+	return _nearby_facility_anchor(player_pos)
 
 
 func interact_region_point(point_id: String) -> bool:
-	if active_region_script_ref == null or not is_instance_valid(active_region_script_ref) or not active_region_script_ref.has_method("interact_point"):
-		return false
-	return bool(active_region_script_ref.call("interact_point", point_id))
+	if active_region_script_ref != null and is_instance_valid(active_region_script_ref) and active_region_script_ref.has_method("interact_point"):
+		return bool(active_region_script_ref.call("interact_point", point_id))
+	for fa in (regions_by_id.get(current_region_id, {}) as Dictionary).get("facility_anchors", []):
+		if str((fa as Dictionary).get("facility_id", "")) == point_id:
+			region_point_triggered.emit(current_region_id, point_id)
+			return true
+	return false
+
+
+## 内容系统改写设施提示：Callable(region_id, facility_id, default_label) -> String，返回空串表示此处不可交互
+var facility_prompt_provider: Callable = Callable()
+
+
+func _nearby_facility_anchor(player_pos: Vector3) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := 999.0
+	for fa_v in (regions_by_id.get(current_region_id, {}) as Dictionary).get("facility_anchors", []):
+		var fa: Dictionary = fa_v
+		var pa: Array = fa.get("pos", [0, 0, 0])
+		var p := Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
+		var d := Vector2(player_pos.x - p.x, player_pos.z - p.z).length()
+		if d > float(fa.get("radius", 1.5)) or d >= best_d:
+			continue
+		var fid := str(fa.get("facility_id", ""))
+		var prompt := str(fa.get("label", fid))
+		if facility_prompt_provider.is_valid():
+			prompt = str(facility_prompt_provider.call(current_region_id, fid, prompt))
+		if prompt == "":
+			continue
+		best_d = d
+		best = {"id": fid, "pos": p, "prompt": prompt}
+	return best
 
 
 ## 区域级镜头景深覆盖（world_regions.json 的 camera_dof），没有就返回空

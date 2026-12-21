@@ -102,9 +102,101 @@
       "dialogue_routes": [
         { "default": true, "dialogue_id": "dlg_ly_scholar_hall" }
       ]
+    },
+    {
+      "npc_id": "npc_wudang_disciple",
+      "name": "武当外门弟子",
+      "title": "山门执役",
+      "region_id": "S05_wudang_mountain",
+      "pos": [0.95, 0.65, 9.0],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.25,
+      "sprite_sheet": "npc_wudang_disciple_sheet.png",
+      "normal_sheet": "npc_wudang_disciple_normal.png",
+      "indicator_provider": "sect_story",
+      "dialogue_routes": [
+        { "provider": "sect_story", "dialogue_id": "dlg_wudang_disciple_fallback" }
+      ]
+    },
+    {
+      "npc_id": "npc_wudang_qingxu",
+      "name": "清虚道长",
+      "title": "武当掌教",
+      "region_id": "S05_wudang_mountain",
+      "pos": [1.45, 2.0, -7.7],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.25,
+      "sprite_sheet": "npc_wudang_qingxu_sheet.png",
+      "normal_sheet": "npc_wudang_qingxu_normal.png",
+      "indicator_provider": "sect_story",
+      "dialogue_routes": [
+        { "provider": "sect_story", "dialogue_id": "dlg_wudang_qingxu_fallback" }
+      ]
+    },
+    {
+      "npc_id": "npc_wudang_song",
+      "name": "宋明远",
+      "title": "武当执法弟子",
+      "region_id": "S05_wudang_mountain",
+      "pos": [-2.35, 1.25, -2.35],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.25,
+      "sprite_sheet": "npc_wudang_song_sheet.png",
+      "normal_sheet": "npc_wudang_song_normal.png",
+      "indicator_provider": "sect_story",
+      "dialogue_routes": [
+        { "provider": "sect_story", "dialogue_id": "dlg_wudang_song_fallback" }
+      ]
+    },
+    {
+      "npc_id": "npc_wudang_songhe",
+      "name": "松鹤",
+      "title": "武当丹房道童",
+      "region_id": "S05_wudang_mountain",
+      "pos": [8.0, 1.25, 2.6],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.25,
+      "sprite_sheet": "npc_wudang_songhe_sheet.png",
+      "normal_sheet": "npc_wudang_songhe_normal.png",
+      "indicator_provider": "sect_story",
+      "dialogue_routes": [
+        { "provider": "sect_story", "dialogue_id": "dlg_wudang_songhe_fallback" }
+      ]
     }
   ],
   "dialogues": {
+    "dlg_wudang_disciple_fallback": {
+      "speaker_id": "npc_wudang_disciple",
+      "start_node": "n1",
+      "nodes": {
+        "n1": { "text": "施主请留步，山门重地，进香请随我来。", "next": "" }
+      }
+    },
+    "dlg_wudang_qingxu_fallback": {
+      "speaker_id": "npc_wudang_qingxu",
+      "start_node": "n1",
+      "nodes": {
+        "n1": { "text": "无量天尊。山中清静，施主随意走走。", "next": "" }
+      }
+    },
+    "dlg_wudang_song_fallback": {
+      "speaker_id": "npc_wudang_song",
+      "start_node": "n1",
+      "nodes": {
+        "n1": { "text": "广场之上不得喧哗，有事找我宋明远。", "next": "" }
+      }
+    },
+    "dlg_wudang_songhe_fallback": {
+      "speaker_id": "npc_wudang_songhe",
+      "start_node": "n1",
+      "nodes": {
+        "n1": { "text": "丹炉烫手，施主当心些。", "next": "" }
+      }
+    },
     "dlg_zhou_intro": {
       "speaker_id": "npc_master_zhou",
       "start_node": "n1",
