@@ -195,6 +195,7 @@ func register_battle_stage(bctx: Dictionary) -> void:
 		if vm != null and not veg_materials.has(vm):
 			veg_materials.append(vm)
 	_sync_discrete_visibility()
+	_sync_particle_emitters()
 	_apply_all_visuals()
 
 
@@ -243,6 +244,7 @@ func set_region_env_override(ov: Dictionary) -> void:
 		if cam != null:
 			_saved_env_baseline["camera_far"] = cam.far
 	region_env_override = ov.duplicate()
+	_sync_particle_emitters()
 	_apply_environment_and_lighting()
 
 
@@ -267,7 +269,12 @@ func clear_region_env_override() -> void:
 	region_env_override.clear()
 	_restore_env_baseline_props()
 	_saved_env_baseline.clear()
+	_sync_particle_emitters()
 	_apply_environment_and_lighting()
+
+
+func is_region_env_override_active() -> bool:
+	return not region_env_override.is_empty() and not in_battle_mode
 
 
 func set_atmosphere_from_names(season_name: String, weather_name: String, dusk: bool, immediate: bool = true) -> void:
@@ -318,6 +325,7 @@ func set_battle_mode(active: bool) -> void:
 				pm.set_shader_parameter("shelter_min", smin)
 				pm.set_shader_parameter("shelter_max", smax)
 	_sync_discrete_visibility()
+	_sync_particle_emitters()
 	_apply_all_visuals()
 
 
@@ -900,35 +908,40 @@ func _apply_environment_and_lighting() -> void:
 		glow_i += cdim * 0.26
 		glow_b = lerpf(0.18, 0.23, cdim)
 
-	# Region-level environment override (shared interface for PR #18 enclosed/hide_god_rays).
-	# Yield cleanly to battle mode so future city battles keep standard battle lighting/camera.
+	# Region-level environment override (unified interface with PR #17; also supports enclosed & hide_god_rays).
+	# Yield cleanly to battle mode so city/interior battles keep standard battle lighting/camera.
 	var use_region_env := not region_env_override.is_empty() and not in_battle_mode
 	var fog_ap := lerpf(0.65, 0.82, _mist_f)
 	if use_region_env:
+		var env_blend := 1.0 if bool(region_env_override.get("enclosed", false)) else (1.0 - _dusk_f)
 		if region_env_override.has("sun_color"):
-			sun_col = sun_col.lerp(region_env_override["sun_color"] as Color, 1.0 - _dusk_f)
+			sun_col = sun_col.lerp(region_env_override["sun_color"] as Color, env_blend)
 		if region_env_override.has("sun_energy"):
-			sun_e = lerpf(float(region_env_override["sun_energy"]), sun_e, _dusk_f)
+			sun_e = lerpf(sun_e, float(region_env_override["sun_energy"]), env_blend)
+		elif region_env_override.has("sun_energy_scale"):
+			sun_e *= float(region_env_override["sun_energy_scale"])
 		if region_env_override.has("sun_rot_deg") and sun_light != null:
 			sun_light.rotation_degrees = region_env_override["sun_rot_deg"] as Vector3
 		if region_env_override.has("sky_top_color"):
-			sky_top = sky_top.lerp(region_env_override["sky_top_color"] as Color, 1.0 - _dusk_f)
+			sky_top = sky_top.lerp(region_env_override["sky_top_color"] as Color, env_blend)
 		if region_env_override.has("sky_horizon_color"):
-			sky_hor = sky_hor.lerp(region_env_override["sky_horizon_color"] as Color, 1.0 - _dusk_f)
+			sky_hor = sky_hor.lerp(region_env_override["sky_horizon_color"] as Color, env_blend)
 		if region_env_override.has("ground_horizon_color"):
-			gnd_hor = gnd_hor.lerp(region_env_override["ground_horizon_color"] as Color, 1.0 - _dusk_f)
+			gnd_hor = gnd_hor.lerp(region_env_override["ground_horizon_color"] as Color, env_blend)
 		if region_env_override.has("ambient_color"):
-			amb_col = amb_col.lerp(region_env_override["ambient_color"] as Color, 1.0 - _dusk_f)
+			amb_col = amb_col.lerp(region_env_override["ambient_color"] as Color, env_blend)
 		if region_env_override.has("ambient_energy"):
-			amb_e = lerpf(float(region_env_override["ambient_energy"]), amb_e, _dusk_f)
+			amb_e = lerpf(amb_e, float(region_env_override["ambient_energy"]), env_blend)
+		elif region_env_override.has("ambient_energy_scale"):
+			amb_e *= float(region_env_override["ambient_energy_scale"])
 		if region_env_override.has("fog_color"):
-			fog_col = fog_col.lerp(region_env_override["fog_color"] as Color, 1.0 - _dusk_f)
+			fog_col = fog_col.lerp(region_env_override["fog_color"] as Color, env_blend)
 		if region_env_override.has("fog_density"):
-			fog_d = lerpf(float(region_env_override["fog_density"]), fog_d, _dusk_f)
+			fog_d = lerpf(fog_d, float(region_env_override["fog_density"]), env_blend)
 		if region_env_override.has("glow_intensity"):
-			glow_i = lerpf(float(region_env_override["glow_intensity"]), glow_i, _dusk_f)
+			glow_i = lerpf(glow_i, float(region_env_override["glow_intensity"]), env_blend)
 		if region_env_override.has("glow_bloom"):
-			glow_b = lerpf(float(region_env_override["glow_bloom"]), glow_b, _dusk_f)
+			glow_b = lerpf(glow_b, float(region_env_override["glow_bloom"]), env_blend)
 		fog_ap = float(region_env_override.get("fog_aerial_perspective", fog_ap))
 	elif not region_env_override.is_empty() and in_battle_mode:
 		_restore_env_baseline_props()
@@ -961,9 +974,10 @@ func _apply_environment_and_lighting() -> void:
 		if cam != null:
 			cam.far = float(region_env_override["camera_far"])
 
-	# God rays: daytime CLEAR + dreamy diffused in MISTY; faded in dusk/precip/storm
+	# God rays: daytime CLEAR + dreamy diffused in MISTY; faded in dusk/precip/storm or indoors
 	if god_rays_node != null and god_ray_mat != null:
-		var ray_vis := (1.0 - _dusk_f) * (1.0 - _precip_f) * (1.0 - _storm_f)
+		var hide_rays := use_region_env and bool(region_env_override.get("hide_god_rays", false))
+		var ray_vis := 0.0 if hide_rays else (1.0 - _dusk_f) * (1.0 - _precip_f) * (1.0 - _storm_f)
 		var ray_i := ray_vis * lerpf(0.30, 0.22, _mist_f)
 		god_rays_node.visible = ray_i > 0.01
 		var ray_col := _blend_season_color(
@@ -1356,6 +1370,14 @@ func _build_particles() -> void:
 
 
 func _sync_particle_emitters() -> void:
+	var enclosed_indoor := (not in_battle_mode) and bool(region_env_override.get("enclosed", false))
+	if particle_root != null:
+		particle_root.visible = not enclosed_indoor
+	if enclosed_indoor:
+		for p in [rain_particles, snow_particles, spring_petals, spring_catkins, autumn_maple_leaves, golden_motes]:
+			if p != null:
+				p.emitting = false
+		return
 	var is_winter := current_season == Season.WINTER
 	var is_rain := (not is_winter) and (current_weather == Weather.PRECIP or current_weather == Weather.STORM)
 

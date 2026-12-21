@@ -102,8 +102,10 @@ var verify_audio_mode: bool = false
 var verify_dialogue_world_mode: bool = false
 ## 洛阳城（任务 #12）：WorldRouter 区域 C01，--luoyang 启动后直接进城（调试捷径），--verify-luoyang 门禁，--capture-luoyang=<png>[,<视角>] 截图
 var verify_luoyang_mode: bool = false
+var verify_luoyang_interiors_mode: bool = false
 var start_in_luoyang: bool = false
 var luoyang_capture_view: String = ""
+var ly_int_capture_view: String = ""
 var verify_wudang_mode: bool = false
 var verify_npc_sprites_mode: bool = false
 var verify_meridian_mode: bool = false
@@ -248,7 +250,11 @@ func _ready() -> void:
 	world_router = WorldRouter.new()
 	world_router.name = "WorldRouter"
 	add_child(world_router)
-	world_router.setup(self, player, atmosphere_system, hud, func(): _snap_camera_to_preset(active_preset))
+	world_router.setup(self, player, atmosphere_system, hud, func():
+		_snap_camera_to_preset(active_preset)
+		if dof_enabled:
+			_update_dof_focus()
+	)
 
 	dialogue_quest_manager = DialogueQuestManager.new()
 	dialogue_quest_manager.name = "DialogueQuestManager"
@@ -256,6 +262,9 @@ func _ready() -> void:
 	dialogue_quest_manager.setup(self, player, hud, world_router, game_state)
 	world_router.encounter_triggered.connect(_on_world_encounter_triggered)
 	world_router.region_changed.connect(_on_world_region_changed)
+	world_router.wuguan_spar_requested.connect(_on_wuguan_spar_requested)
+	world_router.interior_toast_requested.connect(func(msg: String): dialogue_quest_manager.show_toast(msg))
+	dialogue_quest_manager.wuguan_spar_requested.connect(_on_wuguan_spar_requested)
 
 	# Initialize #10 Character Growth Subsystems (Five-Vein Internals / Six Meridians / P-Key Panel)
 	martial_meridian_system = MartialMeridianSystem.new()
@@ -299,6 +308,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_dialogue_world")
 	elif verify_luoyang_mode:
 		call_deferred("_run_verify_luoyang")
+	elif verify_luoyang_interiors_mode:
+		call_deferred("_run_verify_luoyang_interiors")
 	elif verify_wudang_mode:
 		call_deferred("_run_verify_wudang")
 	elif verify_npc_sprites_mode:
@@ -334,6 +345,13 @@ func _parse_cli_capture() -> void:
 			verify_dialogue_world_mode = true
 		elif a == "--verify-luoyang":
 			verify_luoyang_mode = true
+		elif a == "--verify-luoyang-interiors":
+			verify_luoyang_interiors_mode = true
+		elif a.begins_with("--capture-ly-int="):
+			var ispec := a.substr("--capture-ly-int=".length()).split(",")
+			capture_mode = "ly_int"
+			capture_out_path = ispec[0]
+			ly_int_capture_view = ispec[1] if ispec.size() > 1 else "wuguan"
 		elif a == "--luoyang":
 			start_in_luoyang = true
 		elif a.begins_with("--capture-luoyang="):
@@ -874,6 +892,8 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_amount = 0.09
 	elif capture_mode == "luoyang":
 		LuoyangVerify.setup_capture(self, luoyang_capture_view)
+	elif capture_mode == "ly_int":
+		LuoyangInteriorsVerify.setup_capture(self, ly_int_capture_view)
 	elif capture_mode == "t02_road":
 		# T02 Heifeng Road panorama showing autumn misty cliff & bamboo road, overturned escort wagon, Zhao Biaotou & bandit roadblock
 		dialogue_quest_manager.accept_quest("q_bounty_heifeng_road", false)
@@ -1043,7 +1063,7 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
-		elif capture_mode == "luoyang":
+		elif capture_mode == "luoyang" or capture_mode == "ly_int":
 			target_frame = 40
 		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
@@ -1128,16 +1148,26 @@ func _on_preset_selected(idx: int) -> void:
 	_apply_dof(dof_enabled)
 
 
-## 返回预设机位 {pos, target, fov}；跟随预设按侠客当前位置实时计算
+## 返回预设机位 {pos, target, fov}；跟随预设按侠客当前位置实时计算（若当前区域提供 camera_follow 则使用内景近景参数）
 func get_preset_pose(idx: int) -> Dictionary:
-	var p: Dictionary = presets[clampi(idx, 0, presets.size() - 1)]
+	var clamped_idx := clampi(idx, 0, presets.size() - 1)
+	var p: Dictionary = presets[clamped_idx]
 	if p.get("follow", false):
-		var look: Vector3 = player.position + Vector3(0.0, float(p["look_h"]), 0.0)
-		var pitch := deg_to_rad(float(p["pitch"]))
-		var yaw := deg_to_rad(float(p["yaw"]))
-		var dist := float(p["dist"])
+		var cf: Dictionary = world_router.get_region_camera_follow() if (clamped_idx == 0 and world_router != null) else {}
+		var look_h := float(cf.get("look_h", p["look_h"]))
+		var look: Vector3 = player.position + Vector3(0.0, look_h, 0.0)
+		if cf.has("target_clamp_x"):
+			var cx: Array = cf["target_clamp_x"]
+			look.x = clampf(look.x, float(cx[0]), float(cx[1]))
+		if cf.has("target_clamp_z"):
+			var cz: Array = cf["target_clamp_z"]
+			look.z = clampf(look.z, float(cz[0]), float(cz[1]))
+		var pitch := deg_to_rad(float(cf.get("pitch", p["pitch"])))
+		var yaw := deg_to_rad(float(cf.get("yaw", p["yaw"])))
+		var dist := float(cf.get("dist", p["dist"]))
+		var fov_v := float(cf.get("fov", p["fov"]))
 		var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
-		return {"pos": look + dir * dist, "target": look, "fov": float(p["fov"])}
+		return {"pos": look + dir * dist, "target": look, "fov": fov_v}
 	return {"pos": p["pos"], "target": p["target"], "fov": float(p["fov"])}
 
 
@@ -1153,7 +1183,9 @@ func _snap_camera_to_preset(idx: int) -> void:
 func _dof_focus_distance() -> float:
 	var p: Dictionary = presets[active_preset]
 	if p.get("follow", false):
-		return cam_cur_pos.distance_to(player.position + Vector3(0.0, float(p["look_h"]), 0.0))
+		var cf: Dictionary = world_router.get_region_camera_follow() if (active_preset == 0 and world_router != null) else {}
+		var look_h := float(cf.get("look_h", p["look_h"]))
+		return cam_cur_pos.distance_to(player.position + Vector3(0.0, look_h, 0.0))
 	return cam_cur_pos.distance_to(cam_cur_target)
 
 
@@ -1320,6 +1352,18 @@ func _on_world_encounter_triggered(encounter_id: String, _meta: Dictionary) -> v
 		battle_manager.play_ink_curtain_transition(func(): _enter_battle_immediate(false), false)
 
 
+func _on_wuguan_spar_requested() -> void:
+	if in_battle_mode or battle_manager == null:
+		return
+	active_encounter_id = "enc_wuguan_dummy_spar"
+	_saved_encounter_before_world_enc = battle_manager.current_encounter
+	battle_manager.set_encounter(BattleManager.ENCOUNTER_TRAINING)
+	if verify_luoyang_interiors_mode or capture_mode != "":
+		_enter_battle_immediate(true)
+	else:
+		battle_manager.play_ink_curtain_transition(func(): _enter_battle_immediate(false), false)
+
+
 func _on_battle_toggled() -> void:
 	if in_battle_mode:
 		_on_battle_exit_requested()
@@ -1354,6 +1398,8 @@ func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 
 	is_dragging_cam = false
 	_set_explore_world_visible(false)
+	if world_router != null:
+		world_router.set_shared_water_visible(true)
 	hud.set_hud_visible(false)
 	battle_manager.dof_enabled = dof_enabled
 	battle_manager.enter_battle(player.qi_style_index, start_player_turn)
@@ -1372,6 +1418,8 @@ func _exit_battle_immediate() -> void:
 		battle_manager.set_encounter(_saved_encounter_before_world_enc)
 
 	_set_explore_world_visible(true)
+	if world_router != null:
+		world_router.set_shared_water_visible(WorldRouter.region_uses_shared_water(world_router.current_region_id))
 	player.qi_style_index = synced_qi_style
 	if qi_aura_vfx != null:
 		qi_aura_vfx.set_style(synced_qi_style, true)
@@ -1387,7 +1435,13 @@ func _exit_battle_immediate() -> void:
 	if dialogue_quest_manager != null:
 		dialogue_quest_manager.set_hud_visible(not _saved_explore_hud_hidden)
 		if was_victory and finished_enc != "":
-			dialogue_quest_manager.on_encounter_victory(finished_enc)
+			if finished_enc == "enc_wuguan_dummy_spar":
+				if game_state != null:
+					game_state.grant_rewards(15, 0, 0, "ly_wuguan_dummy_spar")
+					game_state.set_flag("ly_wuguan_spar_wins", int(game_state.get_flag("ly_wuguan_spar_wins", 0)) + 1)
+				dialogue_quest_manager.show_toast("木桩试手演武告捷！武学点 +15，已回到中州武馆演武院。")
+			else:
+				dialogue_quest_manager.on_encounter_victory(finished_enc)
 	_sync_atmosphere_hud()
 
 
@@ -2689,6 +2743,10 @@ func _run_verify_dialogue_world() -> void:
 
 func _run_verify_luoyang() -> void:
 	await LuoyangVerify.run(self)
+
+
+func _run_verify_luoyang_interiors() -> void:
+	await LuoyangInteriorsVerify.run(self)
 
 
 func _run_verify_wudang() -> void:

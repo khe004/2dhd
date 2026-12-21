@@ -161,6 +161,18 @@
         "plaza": {
           "pos": [-1.2, 0.0, 3.2],
           "facing": [0, -1]
+        },
+        "from_wuguan": {
+          "pos": [11.5, 0.0, -2.35],
+          "facing": [0, 1]
+        },
+        "from_inn": {
+          "pos": [-11.2, 0.0, -2.45],
+          "facing": [0, 1]
+        },
+        "from_shuyuan": {
+          "pos": [-3.0, 0.0, -2.05],
+          "facing": [0, 1]
         }
       },
       "camera_dof": {
@@ -179,9 +191,207 @@
           "trigger_radius": 1.8,
           "enabled": true,
           "interact_prompt": "出城 · 黑风官道"
+        },
+        {
+          "portal_id": "portal_enter_wuguan",
+          "target_region": "C01_ly_wuguan_yard",
+          "target_spawn": "from_city",
+          "trigger_pos": [11.5, 0.0, -3.20],
+          "trigger_radius": 0.90,
+          "enabled": true,
+          "interact_prompt": "推门入内 · 中州武馆演武院"
+        },
+        {
+          "portal_id": "portal_enter_inn",
+          "target_region": "C01_ly_inn_hall",
+          "target_spawn": "from_city",
+          "trigger_pos": [-11.2, 0.0, -3.35],
+          "trigger_radius": 0.85,
+          "enabled": true,
+          "interact_prompt": "推门入内 · 洛水客栈大堂"
+        },
+        {
+          "portal_id": "portal_enter_shuyuan",
+          "target_region": "C01_ly_shuyuan_hall",
+          "target_spawn": "from_city",
+          "trigger_pos": [-3.0, 0.0, -2.65],
+          "trigger_radius": 0.80,
+          "enabled": true,
+          "interact_prompt": "推门入内 · 洛邑书院讲堂"
         }
       ],
       "encounters": []
+    },
+    {
+      "region_id": "C01_ly_wuguan_yard",
+      "display_name": "中州武馆 · 演武院",
+      "subtitle": "洛阳内景 · 青石演武院 / 兵器架 / 木桩试手",
+      "province": "zhongyuan",
+      "region_type": "interior_courtyard",
+      "sect_id": "",
+      "facilities": ["martial_hall", "training_dummy"],
+      "is_safe_zone": true,
+      "scene_path": "res://scripts/region_luoyang_interior.gd",
+      "default_atmosphere": {
+        "season": "AUTUMN",
+        "weather": "CLEAR",
+        "is_dusk": false
+      },
+      "audio_profile": {
+        "bgm_id": "bgm_zhongyuan_explore",
+        "ambient_id": "amb_breeze_pine"
+      },
+      "world_map_pos": [0.43, 0.43],
+      "camera_follow": {
+        "dist": 11.2,
+        "pitch": 17.0,
+        "yaw": -4.5,
+        "look_h": 1.05,
+        "fov": 28.5,
+        "target_clamp_x": [-2.8, 2.8],
+        "target_clamp_z": [-2.0, 2.2]
+      },
+      "camera_dof": {
+        "dof_amount": 0.14,
+        "dof_near_margin": 3.8,
+        "dof_far_margin": 6.5,
+        "dof_near_transition": 2.4,
+        "dof_far_transition": 5.0
+      },
+      "spawns": {
+        "from_city": {
+          "pos": [0.0, 0.0, 3.35],
+          "facing": [0, -1]
+        }
+      },
+      "portals": [
+        {
+          "portal_id": "portal_wuguan_exit",
+          "target_region": "C01_luoyang_city",
+          "target_spawn": "from_wuguan",
+          "trigger_pos": [0.0, 0.0, 4.15],
+          "trigger_radius": 1.15,
+          "enabled": true,
+          "interact_prompt": "出门 · 返回洛阳广场"
+        }
+      ],
+      "encounters": [],
+      "encounter_triggers": [],
+      "npcs": ["npc_zhou"]
+    },
+    {
+      "region_id": "C01_ly_inn_hall",
+      "display_name": "洛水客栈 · 大堂",
+      "subtitle": "洛阳内景 · 暖灯酒肆 / 住店歇息调息",
+      "province": "zhongyuan",
+      "region_type": "interior_room",
+      "sect_id": "",
+      "facilities": ["inn", "rest_counter"],
+      "is_safe_zone": true,
+      "scene_path": "res://scripts/region_luoyang_interior.gd",
+      "default_atmosphere": {
+        "season": "AUTUMN",
+        "weather": "CLEAR",
+        "is_dusk": false
+      },
+      "audio_profile": {
+        "bgm_id": "bgm_zhongyuan_explore",
+        "ambient_id": "amb_zhongyuan_bell"
+      },
+      "world_map_pos": [0.41, 0.43],
+      "camera_follow": {
+        "dist": 9.8,
+        "pitch": 16.5,
+        "yaw": -2.0,
+        "look_h": 1.08,
+        "fov": 29.5,
+        "target_clamp_x": [-2.2, 2.2],
+        "target_clamp_z": [-1.8, 1.8]
+      },
+      "camera_dof": {
+        "dof_amount": 0.16,
+        "dof_near_margin": 3.2,
+        "dof_far_margin": 5.6,
+        "dof_near_transition": 2.0,
+        "dof_far_transition": 4.2
+      },
+      "spawns": {
+        "from_city": {
+          "pos": [0.0, 0.0, 2.95],
+          "facing": [0, -1]
+        }
+      },
+      "portals": [
+        {
+          "portal_id": "portal_inn_exit",
+          "target_region": "C01_luoyang_city",
+          "target_spawn": "from_inn",
+          "trigger_pos": [0.0, 0.0, 3.55],
+          "trigger_radius": 1.05,
+          "enabled": true,
+          "interact_prompt": "出门 · 返回洛阳广场"
+        }
+      ],
+      "encounters": [],
+      "encounter_triggers": [],
+      "npcs": ["npc_luoyang_innkeeper"]
+    },
+    {
+      "region_id": "C01_ly_shuyuan_hall",
+      "display_name": "洛邑书院 · 讲堂",
+      "subtitle": "洛阳内景 · 书香讲席 / 诵读经史抄书",
+      "province": "zhongyuan",
+      "region_type": "interior_room",
+      "sect_id": "",
+      "facilities": ["academy", "library"],
+      "is_safe_zone": true,
+      "scene_path": "res://scripts/region_luoyang_interior.gd",
+      "default_atmosphere": {
+        "season": "AUTUMN",
+        "weather": "CLEAR",
+        "is_dusk": false
+      },
+      "audio_profile": {
+        "bgm_id": "bgm_zhongyuan_explore",
+        "ambient_id": "amb_zhongyuan_bell"
+      },
+      "world_map_pos": [0.42, 0.43],
+      "camera_follow": {
+        "dist": 9.4,
+        "pitch": 15.0,
+        "yaw": -2.5,
+        "look_h": 1.10,
+        "fov": 28.5,
+        "target_clamp_x": [-2.2, 2.2],
+        "target_clamp_z": [-1.8, 1.8]
+      },
+      "camera_dof": {
+        "dof_amount": 0.15,
+        "dof_near_margin": 3.4,
+        "dof_far_margin": 5.8,
+        "dof_near_transition": 2.2,
+        "dof_far_transition": 4.4
+      },
+      "spawns": {
+        "from_city": {
+          "pos": [0.0, 0.0, 2.95],
+          "facing": [0, -1]
+        }
+      },
+      "portals": [
+        {
+          "portal_id": "portal_shuyuan_exit",
+          "target_region": "C01_luoyang_city",
+          "target_spawn": "from_shuyuan",
+          "trigger_pos": [0.0, 0.0, 3.55],
+          "trigger_radius": 1.05,
+          "enabled": true,
+          "interact_prompt": "出门 · 返回洛阳广场"
+        }
+      ],
+      "encounters": [],
+      "encounter_triggers": [],
+      "npcs": ["npc_luoyang_scholar"]
     },
     {
       "region_id": "S05_wudang_mountain",

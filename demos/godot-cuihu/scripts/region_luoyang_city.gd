@@ -12,6 +12,7 @@ extends Node3D
 ## 门禁：-- --verify-luoyang；截图：--windowed --resolution 1280x720 -- --capture-luoyang=<png>[,<视角>]
 
 signal interaction_triggered(point_id: String)
+signal enter_interior_requested(target_region_id: String, target_spawn_id: String)
 
 const REGION_ID := "C01_luoyang_city"
 
@@ -59,9 +60,15 @@ const NOTICE_LINES := [
 ]
 
 const INTERACT_TEXT := {
-	"wuguan": "中州武馆教头：「想学功夫？先扎三个月马步再说。」（拜师玩法待接入）",
-	"shuyuan": "洛邑书院学正：「读书明理，习武方知分寸。」（书院玩法待接入）",
-	"inn": "洛水客栈掌柜：「客官里边请，上房一晚三十文。」（住店玩法待接入）",
+	"wuguan": "中州武馆门前：「院内木桩与教头正候少侠试手。」（按 [1] 推门入内，或走近门扉按 [E] 进门）",
+	"shuyuan": "洛邑书院门前：「书香满堂，学正正在讲席候教。」（按 [1] 推门入内，或走近门扉按 [E] 进门）",
+	"inn": "洛水客栈门前：「客官里边请，大堂备有热茶暖榻！」（按 [1] 推门入内，或走近门扉按 [E] 进门）",
+}
+
+const INTERIOR_TARGETS := {
+	"wuguan": {"region": "C01_ly_wuguan_yard", "spawn": "from_city", "btn": "[1] 推门入内 · 中州武馆演武院"},
+	"inn": {"region": "C01_ly_inn_hall", "spawn": "from_city", "btn": "[1] 推门入内 · 洛水客栈大堂"},
+	"shuyuan": {"region": "C01_ly_shuyuan_hall", "spawn": "from_city", "btn": "[1] 推门入内 · 洛邑书院讲堂"},
 }
 
 ## 门禁对焦点带的要求：城里街景纵深大，侠客前后都要留出能看清整排店面的距离（数值在 world_regions.json 的 camera_dof）
@@ -80,6 +87,7 @@ var region_veg_mats: Array[ShaderMaterial] = []
 var dialog_layer: CanvasLayer
 var dialog_panel: PanelContainer
 var dialog_lbl: Label
+var dialog_enter_btn: Button
 
 var current_point: String = ""
 var last_triggered: String = ""
@@ -571,13 +579,41 @@ func _build_dialog() -> void:
 	sb.set_border_width_all(2)
 	sb.set_content_margin_all(16)
 	dialog_panel.add_theme_stylebox_override("panel", sb)
+	var dlg_vb := VBoxContainer.new()
+	dlg_vb.add_theme_constant_override("separation", 10)
+	dialog_panel.add_child(dlg_vb)
 	dialog_lbl = Label.new()
 	dialog_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialog_lbl.add_theme_font_size_override("font_size", 17)
 	dialog_lbl.add_theme_color_override("font_color", Color(0.93, 0.90, 0.82))
-	dialog_panel.add_child(dialog_lbl)
+	dlg_vb.add_child(dialog_lbl)
+	dialog_enter_btn = Button.new()
+	dialog_enter_btn.text = "[1] 推门入内"
+	dialog_enter_btn.visible = false
+	dialog_enter_btn.add_theme_font_size_override("font_size", 15)
+	dialog_enter_btn.pressed.connect(_on_dialog_enter_interior_pressed)
+	dlg_vb.add_child(dialog_enter_btn)
 	dialog_panel.visible = false
 	ui_root.add_child(dialog_panel)
+
+
+func _on_dialog_enter_interior_pressed() -> void:
+	if not INTERIOR_TARGETS.has(last_triggered):
+		return
+	var spec: Dictionary = INTERIOR_TARGETS[last_triggered]
+	dialog_panel.visible = false
+	enter_interior_requested.emit(str(spec["region"]), str(spec["spawn"]))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if dialog_panel == null or not dialog_panel.visible or not INTERIOR_TARGETS.has(last_triggered):
+		return
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		var kev := event as InputEventKey
+		var key := kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
+		if key == KEY_1:
+			_on_dialog_enter_interior_pressed()
+			get_viewport().set_input_as_handled()
 
 
 # ================================================================ 交互（由 DialogueQuestManager 经 WorldRouter 调用）
@@ -631,8 +667,16 @@ func trigger_interaction(point_id: String) -> void:
 	last_triggered = point_id
 	interaction_triggered.emit(point_id)
 	if point_id == "notice_board":
+		if dialog_enter_btn != null:
+			dialog_enter_btn.visible = false
 		_show_dialog("\n".join(NOTICE_LINES))
 	else:
+		if dialog_enter_btn != null:
+			if INTERIOR_TARGETS.has(point_id):
+				dialog_enter_btn.text = str((INTERIOR_TARGETS[point_id] as Dictionary)["btn"])
+				dialog_enter_btn.visible = true
+			else:
+				dialog_enter_btn.visible = false
 		_show_dialog(str(INTERACT_TEXT.get(point_id, "")))
 
 

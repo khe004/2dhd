@@ -54,6 +54,54 @@
         { "when_quest": "q_bounty_heifeng_road", "status": "READY_TURNIN", "dialogue_id": "dlg_zhao_victory" },
         { "default": true, "dialogue_id": "dlg_zhao_distress" }
       ]
+    },
+    {
+      "npc_id": "npc_zhou",
+      "name": "周铁拳",
+      "title": "中州武馆教头",
+      "region_id": "C01_ly_wuguan_yard",
+      "pos": [-1.55, 0.24, -2.35],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.65,
+      "sprite_sheet": "npc_zhou_sheet.png",
+      "normal_sheet": "npc_zhou_normal.png",
+      "quest_indicator_quest": "",
+      "dialogue_routes": [
+        { "default": true, "dialogue_id": "dlg_ly_zhou_wuguan" }
+      ]
+    },
+    {
+      "npc_id": "npc_luoyang_innkeeper",
+      "name": "洛水掌柜",
+      "title": "洛水客栈掌柜",
+      "region_id": "C01_ly_inn_hall",
+      "pos": [-0.08, 0.0, -2.02],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.80,
+      "sprite_sheet": "npc_luoyang_innkeeper_sheet.png",
+      "normal_sheet": "npc_luoyang_innkeeper_normal.png",
+      "quest_indicator_quest": "",
+      "dialogue_routes": [
+        { "default": true, "dialogue_id": "dlg_ly_innkeeper_hall" }
+      ]
+    },
+    {
+      "npc_id": "npc_luoyang_scholar",
+      "name": "洛邑学正",
+      "title": "洛邑书院学正",
+      "region_id": "C01_ly_shuyuan_hall",
+      "pos": [1.35, 0.22, -2.05],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.65,
+      "sprite_sheet": "npc_luoyang_scholar_sheet.png",
+      "normal_sheet": "npc_luoyang_scholar_normal.png",
+      "quest_indicator_quest": "",
+      "dialogue_routes": [
+        { "default": true, "dialogue_id": "dlg_ly_scholar_hall" }
+      ]
     }
   ],
   "dialogues": {
@@ -211,6 +259,72 @@
       "nodes": {
         "n1": {
           "text": "官道已安，待我整好货箱便启程西赴洛阳城。少侠一路保重！",
+          "next": ""
+        }
+      }
+    },
+    "dlg_ly_zhou_wuguan": {
+      "speaker_id": "npc_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "来得正好！院中木桩已备妥，要试手演武还是听几句拳脚要诀？",
+          "choices": [
+            { "label": "木桩试手演武（切入战棋）", "next": "", "action": "start_wuguan_spar" },
+            { "label": "请教基础拳脚要诀", "next": "n_tip", "action": "wuguan_tip" },
+            { "label": "暂且告辞", "next": "" }
+          ]
+        },
+        "n_tip": {
+          "text": "扎稳下盘、借势抢侧背击；多对着木桩练招，筋骨自会沉实。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_ly_innkeeper_hall": {
+      "speaker_id": "npc_luoyang_innkeeper",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "客官里边请！舟车劳顿了吧，要住店歇息还是在大堂喝茶解乏？",
+          "choices": [
+            { "label": "住店歇息（10两·满精推4时辰）", "next": "n_rested", "action": "inn_rest_paid" },
+            { "label": "大堂茶水小憩（免费·满精推2时辰）", "next": "n_tea", "action": "inn_rest_free" },
+            { "label": "二楼客房可住？", "next": "n_upstairs" }
+          ]
+        },
+        "n_rested": {
+          "text": "已替客官备妥热汤暖榻，一觉醒来精力充沛，时辰也已流转。",
+          "next": ""
+        },
+        "n_tea": {
+          "text": "一壶洛水清茶奉上！歇罢片刻，精神已回满，客官请便。",
+          "next": ""
+        },
+        "n_upstairs": {
+          "text": "二楼雅间眼下正修葺梁木，暂未开放，请客官先在大堂落脚。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_ly_scholar_hall": {
+      "speaker_id": "npc_luoyang_scholar",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "欢迎来到洛邑书院。武学深处皆通文理，少侠今日欲诵经还是抄书？",
+          "choices": [
+            { "label": "诵读经史（耗15精·学识+1）", "next": "n_study", "action": "shuyuan_study" },
+            { "label": "代抄古籍（耗15精·获25两）", "next": "n_copy", "action": "shuyuan_copy" },
+            { "label": "暂且告辞", "next": "" }
+          ]
+        },
+        "n_study": {
+          "text": "书声琅琅、豁然贯通！多读典籍可助日后参悟高阶武学秘籍。",
+          "next": ""
+        },
+        "n_copy": {
+          "text": "字迹工整清雅，这份润笔银请收好，书院随时欢迎再来。",
           "next": ""
         }
       }

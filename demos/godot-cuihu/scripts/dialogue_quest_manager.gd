@@ -13,6 +13,7 @@ signal quest_accepted(quest_id: String)
 signal quest_updated(quest_id: String, step_index: int)
 signal quest_completed(quest_id: String, rewards: Dictionary)
 signal guide_dummy_requested()
+signal wuguan_spar_requested()
 
 enum QuestStatus {
 	NOT_STARTED,
@@ -876,6 +877,60 @@ func _execute_dialogue_action(action_str: String) -> void:
 		_refresh_tracker_ui()
 		_refresh_journal_ui()
 		_refresh_npc_indicators()
+	elif action_str == "start_wuguan_spar":
+		show_toast("周铁拳挥手示意：切入木桩演武试手！")
+		wuguan_spar_requested.emit()
+	elif action_str == "wuguan_tip":
+		var gs := get_game_state()
+		if gs != null and not gs.has_flag("ly_wuguan_tip_claimed"):
+			gs.set_flag("ly_wuguan_tip_claimed", true)
+			gs.grant_rewards(10, 0, 0, "ly_wuguan_tip")
+			show_toast("受周铁拳点拨拳脚要诀，武学点 +10！")
+		else:
+			show_toast("周铁拳：「拳脚要诀贵在勤练，去院中木桩多试几趟！」")
+	elif action_str == "inn_rest_paid":
+		var gs := get_game_state()
+		if gs != null:
+			if gs.spend_silver(10):
+				gs.modify_stamina(gs.max_stamina)
+				gs.advance_shichen(4)
+				gs.set_flag("ly_inn_rest_count", int(gs.get_flag("ly_inn_rest_count", 0)) + 1)
+				show_toast("住店歇息完毕！精力回满（%d/%d），银两 -10 · %s" % [gs.stamina, gs.max_stamina, gs.get_calendar_text()])
+			else:
+				show_toast("银两不足 10 两，可选择大堂免费茶水小憩。")
+	elif action_str == "inn_rest_free":
+		var gs := get_game_state()
+		if gs != null:
+			gs.modify_stamina(gs.max_stamina)
+			gs.advance_shichen(2)
+			gs.set_flag("ly_inn_rest_count", int(gs.get_flag("ly_inn_rest_count", 0)) + 1)
+			show_toast("大堂茶水小憩！精力回满（%d/%d） · %s" % [gs.stamina, gs.max_stamina, gs.get_calendar_text()])
+	elif action_str == "shuyuan_study":
+		var gs := get_game_state()
+		if gs != null:
+			if gs.stamina < 15:
+				show_toast("精力不足（需 15 点），可先前往洛水客栈歇息。")
+			else:
+				gs.modify_stamina(-15)
+				gs.advance_shichen(1)
+				gs.set_flag("ly_shuyuan_study_count", int(gs.get_flag("ly_shuyuan_study_count", 0)) + 1)
+				if gs.knowledge_level < 10:
+					gs.add_knowledge_level(1)
+					show_toast("诵读经史颇有所得！学识升至 Lv.%d（精力 %d/%d）" % [gs.knowledge_level, gs.stamina, gs.max_stamina])
+				else:
+					gs.grant_rewards(15, 0, 0, "ly_shuyuan_study")
+					show_toast("温故知新！学识已臻 Lv.10，另获武学点 +15。")
+	elif action_str == "shuyuan_copy":
+		var gs := get_game_state()
+		if gs != null:
+			if gs.stamina < 15:
+				show_toast("精力不足（需 15 点），可先前往洛水客栈歇息。")
+			else:
+				gs.modify_stamina(-15)
+				gs.grant_rewards(0, 25, 0, "ly_shuyuan_copy")
+				gs.advance_shichen(1)
+				gs.set_flag("ly_shuyuan_copy_count", int(gs.get_flag("ly_shuyuan_copy_count", 0)) + 1)
+				show_toast("代抄古籍毕，获润笔银 +25 两（当前 %d 两 · 精力 %d/%d）" % [gs.silver, gs.stamina, gs.max_stamina])
 
 
 # ------------------------------------------------------------------ Quest State Machine
