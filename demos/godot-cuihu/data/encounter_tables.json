@@ -67,6 +67,33 @@
           "skills": ["spear_pin", "spear_thrust_2"]
         }
       ]
+    },
+    "enc_wuguan_dummy_spar": {
+      "name": "中州武馆·木桩试手",
+      "battle_preset": "training",
+      "repeatable": true,
+      "stage_title": "中州武馆 · 演武木桩试手",
+      "victory_text": "演武木桩尽数击破",
+      "victory_rewards": {
+        "source": "ly_wuguan_dummy_spar",
+        "win_count_flag": "ly_wuguan_spar_wins",
+        "first_victory_flag": "ly_wuguan_spar_first_win",
+        "first_victory": {
+          "martial_points": 15,
+          "silver": 0,
+          "morality": 0,
+          "toast": "木桩试手首次告捷！武学点 +15，已回到中州武馆演武院。"
+        },
+        "daily_key": "ly_wuguan_spar_daily",
+        "daily_limit": 1,
+        "daily_victory": {
+          "martial_points": 5,
+          "silver": 0,
+          "morality": 0,
+          "toast": "今日木桩切磋有所精进！武学点 +5（每日限领 1 次）。"
+        },
+        "repeat_toast": "今日演武赏格已领，此次木桩试手仅作切磋练手。"
+      }
     }
   },
   "enemy_skills": {

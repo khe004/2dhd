@@ -129,7 +129,7 @@ func validate_data() -> Array[String]:
 			errs.append("world_regions.json missing required region: " + req_id)
 	for rid in regions_by_id.keys():
 		var r: Dictionary = regions_by_id[rid]
-		for req_field in ["display_name", "province", "region_type", "default_atmosphere", "audio_profile"]:
+		for req_field in ["display_name", "province", "region_type", "default_atmosphere", "audio_profile", "uses_shared_water"]:
 			if not r.has(req_field):
 				errs.append("region %s missing field %s" % [rid, req_field])
 		var portals: Array = r.get("portals", [])
@@ -400,8 +400,9 @@ func _set_shared_water_visible(vis: bool) -> void:
 			sub.visible = vis
 
 
-static func region_uses_shared_water(region_id: String) -> bool:
-	return region_id != "C01_luoyang_city" and not (region_id in LUOYANG_INTERIOR_REGIONS)
+func region_uses_shared_water(region_id: String) -> bool:
+	var r: Dictionary = regions_by_id.get(region_id, {})
+	return bool(r.get("uses_shared_water", false))
 
 
 func set_shared_water_visible(vis: bool) -> void:
@@ -578,7 +579,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 	_set_shared_water_visible(uses_water)
 	if atmosphere_system != null:
 		atmosphere_system.set_t01_lotus_suppressed(not uses_water)
-	var pending_interior_env: Dictionary = {}
+	var pending_region_env: Dictionary = {}
 	if target_region_id == "T01_watertown_proto":
 		_set_t01_world_active(true)
 		if player != null:
@@ -607,6 +608,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		c01.enter_interior_requested.connect(func(tr: String, ts: String) -> void: travel_to(tr, ts, false))
 		active_region_node = c01
 		active_region_script_ref = c01
+		pending_region_env = c01_ctx.get("env_override", {}) as Dictionary
 		if atmosphere_system != null:
 			atmosphere_system.register_region_materials(c01_ctx["world_materials"], c01_ctx["veg_materials"])
 			if c01_ctx.has("env_override"):
@@ -623,7 +625,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		ly_int.toast_requested.connect(func(msg: String) -> void: interior_toast_requested.emit(msg))
 		active_region_node = ly_int
 		active_region_script_ref = ly_int
-		pending_interior_env = ictx.get("interior_env_override", {}) as Dictionary
+		pending_region_env = ictx.get("env_override", {}) as Dictionary
 		if atmosphere_system != null:
 			atmosphere_system.register_region_materials(
 				ictx["world_materials"],
@@ -667,7 +669,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		var facing_row := _facing_vec_to_row(Vector2(float(fac_arr[0]), float(fac_arr[1])))
 		player.set_pose(target_pos, facing_row, 0)
 
-	# 5. Apply target region's default atmosphere cleanly (+ interior lighting override if applicable)
+	# 5. Apply target region's default atmosphere cleanly (+ region env override if applicable)
 	var atmo: Dictionary = r.get("default_atmosphere", {})
 	if atmosphere_system != null and not atmo.is_empty():
 		atmosphere_system.set_atmosphere_from_names(
@@ -677,10 +679,10 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			true
 		)
 	if atmosphere_system != null:
-		if not pending_interior_env.is_empty():
-			atmosphere_system.set_interior_override(pending_interior_env)
+		if not pending_region_env.is_empty():
+			atmosphere_system.set_region_env_override(pending_region_env)
 		else:
-			atmosphere_system.clear_interior_override()
+			atmosphere_system.clear_region_env_override()
 
 	# 6. Sync HUD header & snap explore follow camera immediately
 	_sync_region_hud_header(target_region_id)
@@ -692,7 +694,6 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 
 func _unload_active_dynamic_region() -> void:
 	if atmosphere_system != null:
-		atmosphere_system.clear_interior_override()
 		atmosphere_system.clear_region_materials()
 	if active_region_node != null and is_instance_valid(active_region_node):
 		if active_region_node.get_parent() != null:

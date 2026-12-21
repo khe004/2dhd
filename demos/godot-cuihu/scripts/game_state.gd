@@ -783,6 +783,34 @@ func get_calendar_text() -> String:
 	return "江湖%s · %s季第%d日 · %s" % [yr_str, SEASON_NAMES[s_idx], day, SHICHEN_NAMES[sh_idx]]
 
 
+func get_calendar_day_stamp() -> String:
+	return "%d-%d-%d" % [
+		int(world_calendar.get("year", 1)),
+		int(world_calendar.get("season_index", 1)),
+		int(world_calendar.get("day", 1)),
+	]
+
+
+func get_daily_usage_count(daily_key: String) -> int:
+	if daily_key == "":
+		return 0
+	var rec: Variant = global_flags.get("daily_" + daily_key, null)
+	if rec is Dictionary:
+		var rd: Dictionary = rec
+		if str(rd.get("day", "")) == get_calendar_day_stamp():
+			return int(rd.get("count", 0))
+	return 0
+
+
+func record_daily_usage(daily_key: String, delta: int = 1) -> int:
+	if daily_key == "" or delta <= 0:
+		return 0
+	var stamp := get_calendar_day_stamp()
+	var next_count := get_daily_usage_count(daily_key) + delta
+	set_flag("daily_" + daily_key, {"day": stamp, "count": next_count})
+	return next_count
+
+
 # ------------------------------------------------------------------ 全局 Flag
 func set_flag(key: String, value: Variant = true, emit_sig: bool = true) -> void:
 	global_flags[key] = value

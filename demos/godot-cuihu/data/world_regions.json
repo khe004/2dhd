@@ -10,6 +10,7 @@
       "sect_id": "",
       "facilities": ["teahouse", "training_dummy", "dock_pier"],
       "is_safe_zone": true,
+      "uses_shared_water": true,
       "scene_path": "res://scenes/main.tscn",
       "default_atmosphere": {
         "season": "SUMMER",
@@ -79,6 +80,7 @@
       "sect_id": "",
       "facilities": [],
       "is_safe_zone": false,
+      "uses_shared_water": true,
       "scene_path": "res://scripts/region_heifeng_road.gd",
       "default_atmosphere": {
         "season": "AUTUMN",
@@ -142,6 +144,7 @@
       "sect_id": "",
       "facilities": ["martial_hall", "academy", "escort_bureau", "bounty_board", "inn"],
       "is_safe_zone": true,
+      "uses_shared_water": false,
       "scene_path": "res://scripts/region_luoyang_city.gd",
       "default_atmosphere": {
         "season": "AUTUMN",
@@ -231,6 +234,7 @@
       "sect_id": "",
       "facilities": ["martial_hall", "training_dummy"],
       "is_safe_zone": true,
+      "uses_shared_water": false,
       "scene_path": "res://scripts/region_luoyang_interior.gd",
       "default_atmosphere": {
         "season": "AUTUMN",
@@ -288,6 +292,7 @@
       "sect_id": "",
       "facilities": ["inn", "rest_counter"],
       "is_safe_zone": true,
+      "uses_shared_water": false,
       "scene_path": "res://scripts/region_luoyang_interior.gd",
       "default_atmosphere": {
         "season": "AUTUMN",
@@ -345,6 +350,7 @@
       "sect_id": "",
       "facilities": ["academy", "library"],
       "is_safe_zone": true,
+      "uses_shared_water": false,
       "scene_path": "res://scripts/region_luoyang_interior.gd",
       "default_atmosphere": {
         "season": "AUTUMN",
@@ -428,6 +434,7 @@
         }
       ],
       "is_safe_zone": true,
+      "uses_shared_water": true,
       "scene_path": "res://scripts/region_wudang_mountain.gd",
       "default_atmosphere": {
         "season": "SPRING",
@@ -477,6 +484,7 @@
       "sect_id": "shaolin",
       "facilities": ["sect_hall", "scripture_pavilion", "wooden_dummy_alley", "penance_hall"],
       "is_safe_zone": true,
+      "uses_shared_water": false,
       "scene_path": "res://scenes/sects/shaolin_hq.tscn",
       "default_atmosphere": {
         "season": "AUTUMN",

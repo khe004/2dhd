@@ -109,16 +109,16 @@ func build(p_region_id: String, p_player: PlayerController) -> Dictionary:
 			env_override = {
 				"enclosed": true,
 				"hide_god_rays": true,
-				"sun_energy_scale": 0.42,
-				"sun_color": Color(1.00, 0.84, 0.62),
-				"ambient_color": Color(0.62, 0.48, 0.34),
-				"ambient_energy": 0.56,
+				"sun_energy": 0.68,
+				"sun_color": Color(0.95, 0.93, 0.88),
+				"ambient_color": Color(0.56, 0.60, 0.62),
+				"ambient_energy": 0.60,
 				"fog_density": 0.002,
-				"fog_color": Color(0.16, 0.12, 0.09),
-				"sky_top": Color(0.06, 0.05, 0.04),
-				"sky_hor": Color(0.11, 0.08, 0.06),
-				"gnd_hor": Color(0.05, 0.04, 0.03),
-				"glow_intensity": 0.62,
+				"fog_color": Color(0.14, 0.16, 0.18),
+				"sky_top_color": Color(0.05, 0.06, 0.08),
+				"sky_horizon_color": Color(0.09, 0.11, 0.13),
+				"ground_horizon_color": Color(0.05, 0.06, 0.07),
+				"glow_intensity": 0.42,
 			}
 		ID_SHUYUAN:
 			_build_shuyuan_hall()
@@ -131,9 +131,9 @@ func build(p_region_id: String, p_player: PlayerController) -> Dictionary:
 				"ambient_energy": 0.62,
 				"fog_density": 0.002,
 				"fog_color": Color(0.14, 0.16, 0.15),
-				"sky_top": Color(0.05, 0.07, 0.08),
-				"sky_hor": Color(0.10, 0.13, 0.14),
-				"gnd_hor": Color(0.05, 0.06, 0.06),
+				"sky_top_color": Color(0.05, 0.07, 0.08),
+				"sky_horizon_color": Color(0.10, 0.13, 0.14),
+				"ground_horizon_color": Color(0.05, 0.06, 0.06),
 				"glow_intensity": 0.50,
 			}
 
@@ -148,7 +148,7 @@ func build(p_region_id: String, p_player: PlayerController) -> Dictionary:
 		"collision_body": collision_body,
 		"shelter_min": shelter_min,
 		"shelter_max": shelter_max,
-		"interior_env_override": env_override,
+		"env_override": env_override,
 	}
 
 
@@ -258,6 +258,8 @@ func _build_inn_hall() -> void:
 	arch.name = "InnArchitecture"
 	add_child(arch)
 	GlbLoader.instantiate_glb("ly_int_inn_hall.glb", arch, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, "InnHallShell")
+	# 客栈大堂粉墙与木地板引入克制冷灰/中性暖木平衡，对齐 AGENTS.md 第 3 节低饱和国风色调
+	_apply_inn_cool_neutral_balance(arch)
 
 	var props := Node3D.new()
 	props.name = "InnProps"
@@ -294,12 +296,15 @@ func _build_inn_hall() -> void:
 	_add_cyl_col(Vector3(-4.65, 0.0, -0.45), 0.45, 1.2, "ColInnBarrel")
 	_add_box_col(Vector3(4.50, 0.45, 2.95), Vector3(0.95, 0.9, 0.95), "ColInnCrate")
 
-	# 客栈大堂暖红/琥珀色氛围灯（温柔通透，绝不过曝）
-	_add_warm_light(Vector3(-2.55, 2.72, -1.95), Color(1.0, 0.68, 0.36), 2.35, 7.2)
-	_add_warm_light(Vector3(0.95, 2.80, -1.50), Color(1.0, 0.72, 0.42), 2.10, 7.0)
-	_add_warm_light(Vector3(-2.45, 2.35, 1.65), Color(1.0, 0.74, 0.44), 1.85, 6.8)
-	_add_warm_light(Vector3(2.55, 2.35, 1.45), Color(1.0, 0.74, 0.44), 1.85, 6.8)
-	_add_warm_light(Vector3(3.85, 2.50, -1.40), Color(1.0, 0.66, 0.38), 1.45, 5.2)
+	# 客栈大堂低饱和暖灯 + 门窗冷灰天光平衡（克制灯笼暖意，避免整片偏橙）
+	_add_warm_light(Vector3(-2.55, 2.72, -1.95), Color(0.98, 0.84, 0.66), 1.15, 5.2)
+	_add_warm_light(Vector3(0.95, 2.80, -1.50), Color(0.96, 0.86, 0.72), 1.05, 5.0)
+	_add_warm_light(Vector3(-2.45, 2.35, 1.65), Color(0.96, 0.86, 0.74), 0.90, 4.8)
+	_add_warm_light(Vector3(2.55, 2.35, 1.45), Color(0.96, 0.86, 0.74), 0.90, 4.8)
+	_add_warm_light(Vector3(3.85, 2.50, -1.40), Color(0.96, 0.84, 0.68), 0.80, 4.2)
+	# 门窗透入克制冷灰天光，中和暖木与粉墙色温
+	_add_warm_light(Vector3(0.0, 2.65, 2.65), Color(0.76, 0.84, 0.90), 0.85, 7.2)
+	_add_warm_light(Vector3(-4.45, 2.25, 0.25), Color(0.78, 0.85, 0.90), 0.65, 5.6)
 
 	# 二楼楼梯封梯提示交互点
 	interactive_points.append({
@@ -443,6 +448,37 @@ func _add_cyl_col(base_pos: Vector3, radius: float, height: float, tag: String) 
 	cs.shape = shape
 	cs.position = base_pos + Vector3(0.0, height * 0.5, 0.0)
 	collision_body.add_child(cs)
+
+
+func _apply_inn_cool_neutral_balance(root: Node) -> void:
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for si in range(mi.mesh.get_surface_count()):
+			var mat := mi.get_active_material(si)
+			if mat == null:
+				continue
+			var rname := mat.resource_name.to_lower()
+			if mat is ShaderMaterial:
+				var src_sm := mat as ShaderMaterial
+				var role := int(src_sm.get_shader_parameter("surface_role"))
+				var alb_tex: Variant = src_sm.get_shader_parameter("albedo_tex")
+				var tpath := str(alb_tex.resource_path).to_lower() if alb_tex is Texture2D else ""
+				var tint := Color(-1.0, -1.0, -1.0, 1.0)
+				if role == 5 or tpath.contains("plaster") or rname.contains("plaster"):
+					# 粉墙引入柔和冷灰调，还原宋明客栈素雅白灰壁面
+					tint = Color(0.86, 0.90, 0.93, 1.0)
+				elif tpath.contains("inn_floor") or rname.contains("inn_floor"):
+					# 客栈木地板压低橙红彩度，转为沉稳中性灰胡桃木
+					tint = Color(0.76, 0.82, 0.88, 1.0)
+				elif role == 4 or tpath.contains("wood") or rname.contains("wood"):
+					# 梁柱与柜台木件微调中性暖木，避免叠加灯笼光偏橙
+					tint = Color(0.84, 0.87, 0.90, 1.0)
+				if tint.r >= 0.0:
+					var sm := src_sm.duplicate() as ShaderMaterial
+					sm.set_shader_parameter("albedo_color", tint)
+					mi.set_surface_override_material(si, sm)
 
 
 func _collect_materials() -> void:

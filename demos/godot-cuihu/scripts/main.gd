@@ -32,6 +32,7 @@ var sect_manager: SectManager
 var active_encounter_id: String = ""
 var _saved_encounter_before_world_enc: String = BattleManager.ENCOUNTER_TRAINING
 var in_battle_mode: bool = false
+var _battle_transition_pending: bool = false
 var _saved_explore_pos: Vector3 = Vector3(0.95, 0.72, 1.25)
 var _saved_explore_facing: int = 2
 var _saved_explore_cam_pos: Vector3 = Vector3.ZERO
@@ -264,7 +265,7 @@ func _ready() -> void:
 	world_router.region_changed.connect(_on_world_region_changed)
 	world_router.wuguan_spar_requested.connect(_on_wuguan_spar_requested)
 	world_router.interior_toast_requested.connect(func(msg: String): dialogue_quest_manager.show_toast(msg))
-	dialogue_quest_manager.wuguan_spar_requested.connect(_on_wuguan_spar_requested)
+	dialogue_quest_manager.encounter_requested.connect(_on_dialogue_encounter_requested)
 
 	# Initialize #10 Character Growth Subsystems (Five-Vein Internals / Six Meridians / P-Key Panel)
 	martial_meridian_system = MartialMeridianSystem.new()
@@ -1338,30 +1339,40 @@ func _on_world_region_changed(region_id: String, _spawn_id: String) -> void:
 	audio_manager.apply_region_audio_profile(ap, verify_dialogue_world_mode or capture_mode != "")
 
 
-func _on_world_encounter_triggered(encounter_id: String, _meta: Dictionary) -> void:
-	# 衔接任务 #3（黑风寨劫匪）：T02 劫镖路障切入真实雷彪 3 人劫匪小队，战后自动还原原遭遇配置
-	if in_battle_mode or battle_manager == null:
-		return
+func is_battle_transition_locked() -> bool:
+	return _battle_transition_pending or (battle_manager != null and battle_manager.is_transition_busy())
+
+
+func request_encounter_battle(encounter_id: String, immediate: bool = false) -> bool:
+	if in_battle_mode or is_battle_transition_locked() or battle_manager == null:
+		return false
+	_battle_transition_pending = true
 	active_encounter_id = encounter_id
 	_saved_encounter_before_world_enc = battle_manager.current_encounter
-	var target_encounter := BattleManager.ENCOUNTER_BANDITS if encounter_id == "enc_bandit_heifeng_squad" else BattleManager.ENCOUNTER_TRAINING
+	var enc_cfg := EnemyAI.get_encounter(encounter_id)
+	var default_preset := BattleManager.ENCOUNTER_BANDITS if encounter_id == "enc_bandit_heifeng_squad" else BattleManager.ENCOUNTER_TRAINING
+	var target_encounter := str(enc_cfg.get("battle_preset", default_preset))
 	battle_manager.set_encounter(target_encounter)
-	if verify_dialogue_world_mode:
+	if immediate:
 		_enter_battle_immediate(true)
 	else:
+		if player != null:
+			player.controls_locked = true
 		battle_manager.play_ink_curtain_transition(func(): _enter_battle_immediate(false), false)
+	return true
+
+
+func _on_world_encounter_triggered(encounter_id: String, _meta: Dictionary) -> void:
+	# 衔接任务 #3（黑风寨劫匪）：T02 劫镖路障切入真实雷彪 3 人劫匪小队，战后自动还原原遭遇配置
+	request_encounter_battle(encounter_id, verify_dialogue_world_mode)
+
+
+func _on_dialogue_encounter_requested(encounter_id: String) -> void:
+	request_encounter_battle(encounter_id, verify_luoyang_interiors_mode or capture_mode != "")
 
 
 func _on_wuguan_spar_requested() -> void:
-	if in_battle_mode or battle_manager == null:
-		return
-	active_encounter_id = "enc_wuguan_dummy_spar"
-	_saved_encounter_before_world_enc = battle_manager.current_encounter
-	battle_manager.set_encounter(BattleManager.ENCOUNTER_TRAINING)
-	if verify_luoyang_interiors_mode or capture_mode != "":
-		_enter_battle_immediate(true)
-	else:
-		battle_manager.play_ink_curtain_transition(func(): _enter_battle_immediate(false), false)
+	request_encounter_battle("enc_wuguan_dummy_spar", verify_luoyang_interiors_mode or capture_mode != "")
 
 
 func _on_battle_toggled() -> void:
@@ -1372,18 +1383,23 @@ func _on_battle_toggled() -> void:
 
 
 func _on_battle_enter_requested() -> void:
-	if in_battle_mode or battle_manager == null:
+	if in_battle_mode or is_battle_transition_locked() or battle_manager == null:
 		return
+	_battle_transition_pending = true
+	if player != null:
+		player.controls_locked = true
 	battle_manager.play_ink_curtain_transition(func(): _enter_battle_immediate(false), false)
 
 
 func _on_battle_exit_requested() -> void:
-	if not in_battle_mode or battle_manager == null:
+	if not in_battle_mode or is_battle_transition_locked() or battle_manager == null:
 		return
+	_battle_transition_pending = true
 	battle_manager.play_ink_curtain_transition(func(): _exit_battle_immediate(), false)
 
 
 func _enter_battle_immediate(start_player_turn: bool = false) -> void:
+	_battle_transition_pending = false
 	if in_battle_mode or battle_manager == null:
 		return
 	if growth_panel_ui != null and growth_panel_ui.is_open:
@@ -1406,6 +1422,7 @@ func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 
 
 func _exit_battle_immediate() -> void:
+	_battle_transition_pending = false
 	if not in_battle_mode or battle_manager == null:
 		return
 	var was_victory := (battle_manager.phase == BattleManager.Phase.VICTORY)
@@ -1419,7 +1436,7 @@ func _exit_battle_immediate() -> void:
 
 	_set_explore_world_visible(true)
 	if world_router != null:
-		world_router.set_shared_water_visible(WorldRouter.region_uses_shared_water(world_router.current_region_id))
+		world_router.set_shared_water_visible(world_router.region_uses_shared_water(world_router.current_region_id))
 	player.qi_style_index = synced_qi_style
 	if qi_aura_vfx != null:
 		qi_aura_vfx.set_style(synced_qi_style, true)
@@ -1435,12 +1452,13 @@ func _exit_battle_immediate() -> void:
 	if dialogue_quest_manager != null:
 		dialogue_quest_manager.set_hud_visible(not _saved_explore_hud_hidden)
 		if was_victory and finished_enc != "":
-			if finished_enc == "enc_wuguan_dummy_spar":
-				if game_state != null:
-					game_state.grant_rewards(15, 0, 0, "ly_wuguan_dummy_spar")
-					game_state.set_flag("ly_wuguan_spar_wins", int(game_state.get_flag("ly_wuguan_spar_wins", 0)) + 1)
-				dialogue_quest_manager.show_toast("木桩试手演武告捷！武学点 +15，已回到中州武馆演武院。")
-			else:
+			var enc_def := EnemyAI.get_encounter(finished_enc)
+			var reward_res := EnemyAI.grant_encounter_victory_rewards(finished_enc, game_state)
+			if bool(reward_res.get("handled", false)):
+				var toast_msg := str(reward_res.get("toast", ""))
+				if toast_msg != "":
+					dialogue_quest_manager.show_toast(toast_msg)
+			if not bool(enc_def.get("repeatable", false)):
 				dialogue_quest_manager.on_encounter_victory(finished_enc)
 	_sync_atmosphere_hud()
 

@@ -270,8 +270,25 @@
         "n1": {
           "text": "来得正好！院中木桩已备妥，要试手演武还是听几句拳脚要诀？",
           "choices": [
-            { "label": "木桩试手演武（切入战棋）", "next": "", "action": "start_wuguan_spar" },
-            { "label": "请教基础拳脚要诀", "next": "n_tip", "action": "wuguan_tip" },
+            {
+              "label": "木桩试手演武（切入战棋）",
+              "next": "",
+              "action": {
+                "trigger_encounter": "enc_wuguan_dummy_spar",
+                "toast": "周铁拳挥手示意：切入木桩演武试手！"
+              }
+            },
+            {
+              "label": "请教基础拳脚要诀",
+              "next": "n_tip",
+              "action": {
+                "once_flag": "ly_wuguan_tip_claimed",
+                "grant": { "martial_points": 10 },
+                "reward_source": "ly_wuguan_tip",
+                "success_text": "受周铁拳点拨拳脚要诀，武学点 +10！",
+                "already_claimed_text": "周铁拳：「拳脚要诀贵在勤练，去院中木桩多试几趟！」"
+              }
+            },
             { "label": "暂且告辞", "next": "" }
           ]
         },
@@ -288,8 +305,33 @@
         "n1": {
           "text": "客官里边请！舟车劳顿了吧，要住店歇息还是在大堂喝茶解乏？",
           "choices": [
-            { "label": "住店歇息（10两·满精推4时辰）", "next": "n_rested", "action": "inn_rest_paid" },
-            { "label": "大堂茶水小憩（免费·满精推2时辰）", "next": "n_tea", "action": "inn_rest_free" },
+            {
+              "label": "住店歇息（10两·满精推4时辰）",
+              "next": "n_rested",
+              "fail_next": "n_no_silver",
+              "action": {
+                "cost": { "silver": 10 },
+                "restore_stamina": "full",
+                "advance_shichen": 4,
+                "inc_flag": "ly_inn_rest_count",
+                "insufficient_text": "银两不足 10 两，可选择大堂免费茶水小憩。",
+                "success_text": "住店歇息完毕！精力回满（{stamina}/{max_stamina}），银两 -10 · {calendar}"
+              }
+            },
+            {
+              "label": "大堂茶水小憩（免费·+30精·每日1次）",
+              "next": "n_tea",
+              "fail_next": "n_tea_limit",
+              "action": {
+                "daily_key": "ly_inn_free_tea",
+                "daily_limit": 1,
+                "restore_stamina": 30,
+                "advance_shichen": 1,
+                "inc_flag": "ly_inn_rest_count",
+                "daily_limit_text": "今日免费茶水已享用过，明日再来或花 10 两住店歇息吧。",
+                "success_text": "大堂清茶小憩！精力 +30（{stamina}/{max_stamina}）· 每日限 1 次 · {calendar}"
+              }
+            },
             { "label": "二楼客房可住？", "next": "n_upstairs" }
           ]
         },
@@ -297,8 +339,16 @@
           "text": "已替客官备妥热汤暖榻，一觉醒来精力充沛，时辰也已流转。",
           "next": ""
         },
+        "n_no_silver": {
+          "text": "客官手头银两不足十两，不妨先在大堂饮杯免费清茶解解乏。",
+          "next": ""
+        },
         "n_tea": {
-          "text": "一壶洛水清茶奉上！歇罢片刻，精神已回满，客官请便。",
+          "text": "一壶洛水清茶奉上！略歇片刻精神好了些，明日还可再来品茶。",
+          "next": ""
+        },
+        "n_tea_limit": {
+          "text": "客官今日已歇过一回免费茶水啦，明日再来，或花十两住店歇息？",
           "next": ""
         },
         "n_upstairs": {
@@ -314,8 +364,36 @@
         "n1": {
           "text": "欢迎来到洛邑书院。武学深处皆通文理，少侠今日欲诵经还是抄书？",
           "choices": [
-            { "label": "诵读经史（耗15精·学识+1）", "next": "n_study", "action": "shuyuan_study" },
-            { "label": "代抄古籍（耗15精·获25两）", "next": "n_copy", "action": "shuyuan_copy" },
+            {
+              "label": "诵读经史（耗15精·学识+1）",
+              "next": "n_study",
+              "fail_next": "n_tired",
+              "action": {
+                "cost": { "stamina": 15 },
+                "grant": { "knowledge": 1 },
+                "overflow_grant": { "martial_points": 15 },
+                "reward_source": "ly_shuyuan_study",
+                "advance_shichen": 1,
+                "inc_flag": "ly_shuyuan_study_count",
+                "insufficient_text": "精力不足（需 15 点），可先前往洛水客栈歇息。",
+                "success_text": "诵读经史颇有所得！学识升至 Lv.{knowledge}（精力 {stamina}/{max_stamina}）",
+                "overflow_text": "温故知新！学识已臻 Lv.10，另获武学点 +15。"
+              }
+            },
+            {
+              "label": "代抄古籍（耗15精·获25两）",
+              "next": "n_copy",
+              "fail_next": "n_tired",
+              "action": {
+                "cost": { "stamina": 15 },
+                "grant": { "silver": 25 },
+                "reward_source": "ly_shuyuan_copy",
+                "advance_shichen": 1,
+                "inc_flag": "ly_shuyuan_copy_count",
+                "insufficient_text": "精力不足（需 15 点），可先前往洛水客栈歇息。",
+                "success_text": "代抄古籍毕，获润笔银 +25 两（当前 {silver} 两 · 精力 {stamina}/{max_stamina}）"
+              }
+            },
             { "label": "暂且告辞", "next": "" }
           ]
         },
@@ -325,6 +403,10 @@
         },
         "n_copy": {
           "text": "字迹工整清雅，这份润笔银请收好，书院随时欢迎再来。",
+          "next": ""
+        },
+        "n_tired": {
+          "text": "少侠面有倦色，精力不足十五点，先去洛水客栈歇息再来吧。",
           "next": ""
         }
       }

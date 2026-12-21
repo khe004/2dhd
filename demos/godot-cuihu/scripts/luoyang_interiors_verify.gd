@@ -90,9 +90,37 @@ static func run(main_node: Node3D) -> void:
 	var cam: Camera3D = main_node.camera
 	var baseline_children := main_node.get_child_count()
 
-	# 1. Data & GLB assets + lossless/no-mipmap imports
+	# 1. Data & GLB assets + lossless/no-mipmap imports + JSON-driven water/rewards/actions
 	check.call(router.validate_data().is_empty(), "world_regions_json_valid", str(router.validate_data()))
 	check.call(dq.validate_data().is_empty(), "dialogues_json_valid_le45", str(dq.validate_data()))
+	check.call(
+		router.region_uses_shared_water(T01)
+		and router.region_uses_shared_water("T02_heifeng_road_proto")
+		and not router.region_uses_shared_water(C01)
+		and not router.region_uses_shared_water(WUGUAN)
+		and not router.region_uses_shared_water(INN)
+		and not router.region_uses_shared_water(SHUYUAN),
+		"region_uses_shared_water_reads_from_json"
+	)
+	var spar_enc_def := EnemyAI.get_encounter("enc_wuguan_dummy_spar")
+	var spar_vr: Dictionary = spar_enc_def.get("victory_rewards", {})
+	check.call(
+		not spar_enc_def.is_empty() and bool(spar_enc_def.get("repeatable", false))
+		and int((spar_vr.get("first_victory", {}) as Dictionary).get("martial_points", 0)) == 15
+		and int((spar_vr.get("daily_victory", {}) as Dictionary).get("martial_points", 0)) == 5
+		and int(spar_vr.get("daily_limit", 0)) == 1,
+		"encounter_tables_defines_wuguan_spar_rewards"
+	)
+	var inn_dlg_choices: Array = ((dq.dialogues_by_id.get("dlg_ly_innkeeper_hall", {}) as Dictionary).get("nodes", {}) as Dictionary).get("n1", {}).get("choices", [])
+	var sc_dlg_choices: Array = ((dq.dialogues_by_id.get("dlg_ly_scholar_hall", {}) as Dictionary).get("nodes", {}) as Dictionary).get("n1", {}).get("choices", [])
+	check.call(
+		inn_dlg_choices.size() >= 2 and (inn_dlg_choices[0] as Dictionary).get("action") is Dictionary
+		and (inn_dlg_choices[1] as Dictionary).get("action") is Dictionary
+		and int(((inn_dlg_choices[1] as Dictionary)["action"] as Dictionary).get("daily_limit", 0)) == 1
+		and sc_dlg_choices.size() >= 2 and (sc_dlg_choices[0] as Dictionary).get("action") is Dictionary
+		and (sc_dlg_choices[1] as Dictionary).get("action") is Dictionary,
+		"dialogues_use_data_driven_action_dicts"
+	)
 	var glbs_ok := true
 	for gn in [
 		"ly_int_wuguan_yard.glb",
@@ -182,7 +210,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(gs.martial_points == mp0 + 10, "zhou_tip_grants_mp_to_gamestate", "mp=%d->%d" % [mp0, gs.martial_points])
 	dq.close_dialogue()
 
-	# Wooden dummy sparring -> BattleStage -> victory -> clean return to exact Wuguan yard pos!
+	# Wooden dummy sparring: re-entrancy lock during curtain transition + first win (+15) + same-day repeat blocked + next-day daily (+5)
 	var spar_pos := Vector3(0.65, 0.0, 0.35)
 	player.set_pose(spar_pos, 2, 0)
 	await tree.physics_frame
@@ -190,8 +218,22 @@ static func run(main_node: Node3D) -> void:
 	var near_dum := dq.get_nearest_interactable()
 	check.call(str(near_dum.get("type", "")) == "region_point" and str(near_dum.get("id", "")) == "wuguan_dummy",
 		"wuguan_dummy_interact_detected", str(near_dum.get("prompt", "")))
+
+	# Re-entrancy guard test: trigger non-immediate curtain transition twice in same frame -> 2nd call MUST be rejected!
 	var mp_before_spar := gs.martial_points
-	dq.try_interact_nearby(true)
+	var first_req: bool = main_node.request_encounter_battle("enc_wuguan_dummy_spar", false)
+	var locked_during_curtain: bool = main_node.is_battle_transition_locked()
+	var second_req: bool = main_node.request_encounter_battle("enc_wuguan_dummy_spar", false)
+	main_node._on_wuguan_spar_requested() # Also must be blocked while transition pending
+	check.call(
+		first_req and locked_during_curtain and not second_req and not main_node.in_battle_mode,
+		"wuguan_spar_reentrancy_lock_blocks_double_trigger",
+		"first=%s locked=%s second=%s" % [str(first_req), str(locked_during_curtain), str(second_req)]
+	)
+	var wait_f := 0
+	while (not main_node.in_battle_mode or bm.is_transition_busy()) and wait_f < 180:
+		await tree.process_frame
+		wait_f += 1
 	bm.set_simulation_frozen(true)
 	await tree.process_frame
 	check.call(
@@ -208,9 +250,49 @@ static func run(main_node: Node3D) -> void:
 	check.call(
 		not main_node.in_battle_mode and router.current_region_id == WUGUAN and wg_node.visible
 		and not water.visible and player.position.distance_to(spar_pos) < 0.05
-		and gs.martial_points == mp_before_spar + 15,
-		"wuguan_spar_returns_cleanly_to_yard_and_grants_mp",
+		and gs.martial_points == mp_before_spar + 15
+		and bool(gs.get_flag("ly_wuguan_spar_first_win", false))
+		and gs.get_daily_usage_count("ly_wuguan_spar_daily") == 1,
+		"wuguan_spar_returns_cleanly_to_yard_and_grants_first_win_mp",
 		"pos=%s mp=%d" % [str(player.position), gs.martial_points]
+	)
+
+	# Same-day 2nd win MUST NOT grant infinite martial points!
+	var mp_after_first := gs.martial_points
+	dq.try_interact_nearby(true)
+	bm.set_simulation_frozen(true)
+	for d in bm.dummies:
+		d.apply_damage(9999, true, bm.hero.position)
+	bm._check_battle_end()
+	main_node._exit_battle_immediate()
+	await tree.process_frame
+	check.call(
+		gs.martial_points == mp_after_first and dq.toast_lbl.text.contains("切磋练手"),
+		"wuguan_spar_same_day_repeat_blocked_no_infinite_mp",
+		"mp=%d toast=%s" % [gs.martial_points, dq.toast_lbl.text]
+	)
+
+	# Next calendar day: daily reward grants +5 MP once, then same-day repeat blocked again!
+	gs.advance_day(1)
+	dq.try_interact_nearby(true)
+	bm.set_simulation_frozen(true)
+	for d in bm.dummies:
+		d.apply_damage(9999, true, bm.hero.position)
+	bm._check_battle_end()
+	main_node._exit_battle_immediate()
+	await tree.process_frame
+	var mp_after_daily := gs.martial_points
+	dq.try_interact_nearby(true)
+	bm.set_simulation_frozen(true)
+	for d in bm.dummies:
+		d.apply_damage(9999, true, bm.hero.position)
+	bm._check_battle_end()
+	main_node._exit_battle_immediate()
+	await tree.process_frame
+	check.call(
+		mp_after_daily == mp_after_first + 5 and gs.martial_points == mp_after_daily,
+		"wuguan_spar_next_day_daily_grants_5mp_once",
+		"first=%d daily=%d repeat=%d" % [mp_after_first, mp_after_daily, gs.martial_points]
 	)
 
 	# Pixel density & Nearest filter on Wuguan yard
@@ -231,7 +313,8 @@ static func run(main_node: Node3D) -> void:
 	var c01_after_wg_dist := (c01_after_wg_pose["pos"] as Vector3).distance_to(c01_after_wg_pose["target"] as Vector3)
 	check.call(
 		router.current_region_id == C01 and player.position.distance_to(Vector3(11.5, 0.0, -2.35)) < 0.05
-		and absf(c01_after_wg_dist - 14.0) < 0.05 and not atmo.is_interior_override_active(),
+		and absf(c01_after_wg_dist - 14.0) < 0.05 and not atmo.is_region_env_override_active()
+		and atmo.region_env_override.is_empty(),
 		"exit_wuguan_returns_to_door_spawn_and_restores_outdoor", str(player.position)
 	)
 
@@ -247,8 +330,16 @@ static func run(main_node: Node3D) -> void:
 	await tree.physics_frame
 	await tree.process_frame
 	var inn_node := router.active_region_node as RegionLuoyangInterior
-	check.call(router.current_region_id == INN and inn_node != null and atmo.is_interior_override_active(),
-		"inn_hall_loaded_with_indoor_lighting")
+	check.call(
+		router.current_region_id == INN and inn_node != null and atmo.is_region_env_override_active()
+		and bool(atmo.region_env_override.get("enclosed", false))
+		and bool(atmo.region_env_override.get("hide_god_rays", false))
+		and atmo.region_env_override.has("sky_top_color")
+		and not atmo.particle_root.visible
+		and main_node.sun_light.light_energy < 1.0,
+		"inn_hall_loaded_with_unified_region_env_override",
+		"sun_e=%.2f" % main_node.sun_light.light_energy
+	)
 
 	# Closer camera & DoF for indoor room
 	var inn_pose: Dictionary = main_node.get_preset_pose(0)
@@ -271,13 +362,13 @@ static func run(main_node: Node3D) -> void:
 	dq.try_interact_nearby(true)
 	check.call(dq.toast_lbl.text.contains("二楼"), "inn_stairs_shows_closed_notice", dq.toast_lbl.text)
 
-	# Innkeeper NPC portrait + paid rest (deducts 10 silver, restores stamina to max, advances calendar shichen!)
+	# Innkeeper NPC portrait + free tea (+30 stamina, 1/day limit) + paid rest (10 silver, full stamina, +4 shichen)
 	check.call(dq.active_npc_entries.size() == 1 and str(dq.active_npc_entries[0]["npc_id"]) == "npc_luoyang_innkeeper",
 		"inn_spawns_formal_npc_innkeeper")
-	gs.modify_stamina(-55)
+	gs.modify_stamina(-70) # stamina -> 30
 	var ag_before := gs.silver
-	var sh_before := int(gs.world_calendar["shichen_index"])
-	var day_before := int(gs.world_calendar["day"])
+	var sh_tea0 := int(gs.world_calendar["shichen_index"])
+	var day_tea0 := int(gs.world_calendar["day"])
 	player.set_pose(Vector3(-0.08, 0.0, -1.10), 3, 0)
 	await tree.process_frame
 	var near_ik := dq.get_nearest_interactable()
@@ -291,7 +382,35 @@ static func run(main_node: Node3D) -> void:
 		and dq.active_portrait_file == "portrait_npc_luoyang_innkeeper.png",
 		"innkeeper_formal_64x64_portrait", dq.active_portrait_file
 	)
-	dq.select_choice(0) # 住店歇息（10两·满精推4时辰）
+	# Choice 1: Free tea -> +30 stamina (30 -> 60), +1 shichen, 0 silver cost, daily limit 1
+	dq.select_choice(1)
+	var sh_tea1 := int(gs.world_calendar["shichen_index"])
+	var day_tea1 := int(gs.world_calendar["day"])
+	var tea_sh_delta := (day_tea1 - day_tea0) * 12 + (sh_tea1 - sh_tea0)
+	check.call(
+		gs.silver == ag_before and gs.stamina == 60 and tea_sh_delta == 1
+		and gs.get_daily_usage_count("ly_inn_free_tea") == 1,
+		"inn_free_tea_restores_30_stamina_once_per_day",
+		"ag=%d stam=%d sh_delta=%d" % [gs.silver, gs.stamina, tea_sh_delta]
+	)
+	dq.close_dialogue()
+
+	# Same-day 2nd free tea MUST be blocked and NOT restore stamina!
+	gs.modify_stamina(-10) # stamina -> 50
+	dq.open_dialogue_for_npc("npc_luoyang_innkeeper")
+	dq.select_choice(1)
+	check.call(
+		gs.stamina == 50 and dq.active_dialogue_node_id == "n_tea_limit" and dq.toast_lbl.text.contains("今日"),
+		"inn_free_tea_same_day_second_attempt_blocked",
+		"stam=%d node=%s toast=%s" % [gs.stamina, dq.active_dialogue_node_id, dq.toast_lbl.text]
+	)
+	dq.close_dialogue()
+
+	# Choice 0: Paid rest (10 silver -> full stamina + 4 shichen)
+	var sh_before := int(gs.world_calendar["shichen_index"])
+	var day_before := int(gs.world_calendar["day"])
+	dq.open_dialogue_for_npc("npc_luoyang_innkeeper")
+	dq.select_choice(0)
 	var sh_after := int(gs.world_calendar["shichen_index"])
 	var day_after := int(gs.world_calendar["day"])
 	var total_sh_delta := (day_after - day_before) * 12 + (sh_after - sh_before)
@@ -302,20 +421,38 @@ static func run(main_node: Node3D) -> void:
 	)
 	dq.close_dialogue()
 
+	# Data-driven insufficient silver guard
+	var saved_ag := gs.silver
+	gs.silver = 5
+	dq.open_dialogue_for_npc("npc_luoyang_innkeeper")
+	dq.select_choice(0)
+	check.call(
+		gs.silver == 5 and dq.active_dialogue_node_id == "n_no_silver" and dq.toast_lbl.text.contains("银两不足"),
+		"inn_paid_rest_blocks_when_silver_insufficient",
+		"node=%s" % dq.active_dialogue_node_id
+	)
+	dq.close_dialogue()
+	gs.silver = saved_ag
+
 	# Pixel density & Nearest filter on Inn Hall
 	var inn_px := _check_pixel_density(main_node, inn_node)
 	check.call(int(inn_px["count"]) >= 10 and int(inn_px["bad_px"]) == 0 and int(inn_px["bad_lin"]) == 0,
 		"inn_pixel_density_and_nearest_zero_violations", str(inn_px))
 
-	# Exit Inn Hall -> returns to C01 from_inn
+	# Exit Inn Hall -> returns to C01 from_inn & cleanly clears region_env_override and restores particles/sun!
 	player.set_pose(Vector3(0.0, 0.0, 3.50), 0, 0)
 	await tree.physics_frame
 	await tree.process_frame
 	dq.try_interact_nearby(true)
 	await tree.physics_frame
 	await tree.process_frame
-	check.call(router.current_region_id == C01 and player.position.distance_to(Vector3(-11.2, 0.0, -2.45)) < 0.05,
-		"exit_inn_returns_to_inn_door_spawn", str(player.position))
+	check.call(
+		router.current_region_id == C01 and player.position.distance_to(Vector3(-11.2, 0.0, -2.45)) < 0.05
+		and not atmo.is_region_env_override_active() and atmo.particle_root.visible
+		and main_node.sun_light.light_energy > 1.2,
+		"exit_inn_returns_to_inn_door_spawn_and_restores_env",
+		"pos=%s sun_e=%.2f" % [str(player.position), main_node.sun_light.light_energy]
+	)
 
 	# ==================================================================
 	# PART C: 洛邑书院 · 讲堂（C01_ly_shuyuan_hall）
@@ -329,7 +466,7 @@ static func run(main_node: Node3D) -> void:
 	await tree.physics_frame
 	await tree.process_frame
 	var sy_node := router.active_region_node as RegionLuoyangInterior
-	check.call(router.current_region_id == SHUYUAN and sy_node != null and atmo.is_interior_override_active(),
+	check.call(router.current_region_id == SHUYUAN and sy_node != null and atmo.is_region_env_override_active(),
 		"shuyuan_hall_loaded_with_indoor_lighting")
 
 	# Closer camera & DoF + dais walkable height + bookshelf/desk collision
@@ -373,6 +510,20 @@ static func run(main_node: Node3D) -> void:
 		"shuyuan_copy_grants_silver_in_gamestate", "ag=%d->%d" % [ag_copy_before, gs.silver])
 	dq.close_dialogue()
 
+	# Data-driven insufficient stamina guard
+	var saved_stam := gs.stamina
+	gs.stamina = 5
+	var kn_low := gs.knowledge_level
+	dq.open_dialogue_for_npc("npc_luoyang_scholar")
+	dq.select_choice(0)
+	check.call(
+		gs.knowledge_level == kn_low and gs.stamina == 5 and dq.active_dialogue_node_id == "n_tired",
+		"shuyuan_study_blocks_when_stamina_insufficient",
+		"node=%s" % dq.active_dialogue_node_id
+	)
+	dq.close_dialogue()
+	gs.stamina = saved_stam
+
 	# Pixel density & Nearest filter on Shuyuan Hall
 	var sy_px := _check_pixel_density(main_node, sy_node)
 	check.call(int(sy_px["count"]) >= 10 and int(sy_px["bad_px"]) == 0 and int(sy_px["bad_lin"]) == 0,
@@ -397,7 +548,8 @@ static func run(main_node: Node3D) -> void:
 	var t01_after_dof := (cam.attributes as CameraAttributesPractical).dof_blur_amount
 	check.call(
 		router.current_region_id == T01 and router.active_region_node == null
-		and not atmo.is_interior_override_active() and atmo.region_world_materials.is_empty()
+		and not atmo.is_region_env_override_active() and atmo.region_env_override.is_empty()
+		and atmo._saved_env_baseline.is_empty() and atmo.region_world_materials.is_empty()
 		and water != null and water.visible
 		and absf(t01_after_dist - t01_dist) < 0.05 and absf(t01_after_fov - t01_fov) < 0.05
 		and absf(t01_after_dof - t01_dof_amt) < 0.01,

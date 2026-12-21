@@ -44,6 +44,56 @@ static func get_encounter(encounter_id: String) -> Dictionary:
 	return encs.get(encounter_id, {})
 
 
+## 通用数据驱动战斗胜利奖励发放（读取 encounter_tables.json 的 victory_rewards，支持首胜 flag 与按江湖年历每日限次）
+static func grant_encounter_victory_rewards(encounter_id: String, gs: GameStateStore) -> Dictionary:
+	var enc := get_encounter(encounter_id)
+	if enc.is_empty() or not enc.has("victory_rewards"):
+		return {"handled": false}
+	var vr: Dictionary = enc["victory_rewards"]
+	var source := str(vr.get("source", encounter_id))
+	var win_flag := str(vr.get("win_count_flag", ""))
+	if gs != null and win_flag != "":
+		gs.set_flag(win_flag, int(gs.get_flag(win_flag, 0)) + 1)
+
+	var first_flag := str(vr.get("first_victory_flag", ""))
+	var daily_key := str(vr.get("daily_key", ""))
+	var daily_limit := int(vr.get("daily_limit", 0))
+	var tier := "repeat"
+	var pack: Dictionary = {}
+
+	if gs != null and first_flag != "" and not bool(gs.get_flag(first_flag, false)) and vr.has("first_victory"):
+		tier = "first"
+		pack = vr["first_victory"] as Dictionary
+		gs.set_flag(first_flag, true)
+		if daily_key != "":
+			gs.record_daily_usage(daily_key, 1)
+	elif gs != null and daily_key != "" and daily_limit > 0 and gs.get_daily_usage_count(daily_key) < daily_limit and vr.has("daily_victory"):
+		tier = "daily"
+		pack = vr["daily_victory"] as Dictionary
+		gs.record_daily_usage(daily_key, 1)
+	elif first_flag == "" and daily_key == "" and vr.has("default_victory"):
+		tier = "default"
+		pack = vr["default_victory"] as Dictionary
+
+	var granted: Dictionary = {}
+	var toast := str(vr.get("repeat_toast", ""))
+	if not pack.is_empty():
+		var mp := int(pack.get("martial_points", 0))
+		var ag := int(pack.get("silver", 0))
+		var mor := int(pack.get("morality", 0))
+		var item_name := str(pack.get("item", ""))
+		if gs != null and (mp != 0 or ag != 0 or mor != 0 or item_name != ""):
+			granted = gs.grant_rewards(mp, ag, mor, source, item_name)
+		toast = str(pack.get("toast", toast))
+
+	return {
+		"handled": true,
+		"tier": tier,
+		"granted": granted,
+		"toast": toast,
+	}
+
+
 static func get_skill(skill_id: String) -> Dictionary:
 	var sk: Dictionary = load_data().get("enemy_skills", {})
 	return sk.get(skill_id, {})

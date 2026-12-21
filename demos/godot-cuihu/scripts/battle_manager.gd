@@ -553,6 +553,10 @@ func _build_ink_curtain() -> void:
 	_curtain_layer.add_child(_curtain_bottom)
 
 
+func is_transition_busy() -> bool:
+	return _transition_busy
+
+
 func play_ink_curtain_transition(on_midpoint: Callable, immediate: bool = false) -> void:
 	if immediate:
 		on_midpoint.call()
