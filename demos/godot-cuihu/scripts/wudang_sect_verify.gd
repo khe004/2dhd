@@ -57,7 +57,7 @@ static func run(main_node: Node) -> void:
 	check.call(hard.is_empty(), "no_hardcoded_sect_in_content_engine", str(hard))
 
 	var bad_errs := _bad_content_errors(dir)
-	var expect := ["unknown encounter", "unreachable", "exactly 1 culprit", "exceeds 45", "not in region facility_anchors", "has no content"]
+	var expect := ["unknown encounter", "hunt chance", "hunt lose_silver_pct", "unreachable", "exactly 1 culprit", "exceeds 45", "not in region facility_anchors", "has no content"]
 	var miss := []
 	for k in expect:
 		var hit := false
@@ -299,6 +299,7 @@ static func run(main_node: Node) -> void:
 	var ns := dir.get_story(SID)
 	var null_sm := sm.import_state({"schema_version": null, "states": {}})
 	var null_sm2 := sm.import_state({"schema_version": 1, "current_day": null, "states": {SID: {"loyalty": null, "support": [], "offense_counts": {"no_harm_villagers": {}}, "suspensions": {"alchemy_room": null}, "hunted": "yes"}}})
+	check.call(SectManager.to_int("1e400", 7) == 7 and SectManager.to_int(1e300, 7) == 7 and SectManager.to_bool(NAN, false) == false and SectManager.to_bool(INF, false) == false and SectManager.to_float("1e400", 2.0) == 2.0, "converters_reject_nan_inf_and_overflow")
 	check.call(null_ok and int(ns["arc_stage"]) == 0 and (ns["clues"] as Array).is_empty() and int(ns["arena_bout"]) == 0 and not null_sm and null_sm2 and sm.get_loyalty(SID) == 0, "null_and_container_fields_sanitized_without_errors", str(ns))
 	var dirty := {"schema_version": 1, "story": {SID: {"arc_stage": 9, "clues": ["spring", "bogus", "spring"], "arena_bout": 7, "arena_wins": 9}, "nope": {}}}
 	dir.import_state(dirty)
@@ -389,6 +390,13 @@ static func run(main_node: Node) -> void:
 		hunt_names.append(d.unit_name)
 	check.call(main_node.in_battle_mode and bm.current_encounter == "wudang_hunt_squad" and hunt_names == ["武当执法弟子", "武当执法弟子"], "hunt_ambush_enters_battle", str(hunt_names))
 	check.call(bm.dummies.all(func(d: BattleUnit) -> bool: return d.sprite_variant == "wudang_enforcer"), "hunt_squad_uses_enforcer_sprite")
+	# 审查 M1：剧情遭遇里 N 不能换成木桩、R / 按钮不能重开
+	bm.cycle_encounter()
+	check.call(bm.current_encounter == "wudang_hunt_squad", "story_battle_cannot_cycle_to_training", bm.current_encounter)
+	bm.hero.hp = 100
+	bm.request_restart()
+	var hidden_restart := bm.hud._restart_buttons.all(func(b: Control) -> bool: return not b.visible)
+	check.call(bm.hero.hp == 100 and bm.encounter_locked and hidden_restart and bm.hud._restart_buttons.size() == 2, "story_battle_cannot_restart", "hp=%d" % bm.hero.hp)
 	await _finish_battle(main_node, bm, true)
 	check.call(_all_pages(dq).contains("罢休") and int(dir.get_story(SID)["hunt_wins"]) == 1 and bool(sm.get_state(SID)["hunted"]), "hunt_first_win_repels_but_hunt_continues")
 	dq.close_dialogue()
@@ -425,6 +433,17 @@ static func run(main_node: Node) -> void:
 	dir.reset_story()
 	dir.import_state(hsave)
 	check.call(int(dir.get_story(SID)["hunt_wins"]) == 2 and int(dir.get_story(SID)["hunt_last_day"]) == sm.current_day, "hunt_progress_saved")
+	check.call(not bm.encounter_locked, "story_lock_released_after_battle")
+	# 审查 M4：追杀战打到一半读入别的存档，旧战果不能写进新档
+	dir._pending_hunt = {"sid": SID, "encounter": "wudang_hunt_squad"}
+	dir._hunt_ambush_sid = SID
+	dir.import_state(hsave)
+	var silver_before := gs.silver
+	dir.on_encounter_finished("wudang_hunt_squad", false)
+	await tree.process_frame
+	check.call(dir._pending_hunt.is_empty() and dir._hunt_ambush_sid == "" and gs.silver == silver_before and not dq.is_dialogue_open, "import_drops_pending_story_battles")
+	var not_hunted := dir.record_hunt_result(SID, false)
+	check.call(not bool(not_hunted["ok"]) and gs.silver == silver_before, "hunt_result_ignored_when_not_hunted")
 	_fresh_start(gs, sm, dir, ms)
 	_quick_join_inner(sm, gs)
 	sm.betray(SID, "renounce")
@@ -662,6 +681,8 @@ static func _bad_content_errors(live: SectStoryDirector) -> Array[String]:
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SectStoryDirector.CONTENT_PATH))
 	var w: Dictionary = raw["sects"][SID]
 	w["arc"]["arena"]["bouts"][0]["encounter"] = "no_such_encounter"
+	w["hunt"]["chance"] = 1.5
+	w["hunt"]["lose_silver_pct"] = 120
 	w["trial"]["pass_score"] = 99
 	w["arc"]["investigation"]["suspects"][0]["culprit"] = true
 	w["lines"]["gate_greet"] = "这一句话故意写得非常非常长，长到超过对话框单页四十五个字的上限，用来验证校验器能不能抓住它。"

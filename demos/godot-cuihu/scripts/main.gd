@@ -1412,6 +1412,7 @@ func request_encounter_battle(encounter_id: String, immediate: bool = false) -> 
 		default_preset = encounter_id
 	var target_encounter := str(enc_cfg.get("battle_preset", default_preset))
 	battle_manager.set_encounter(target_encounter)
+	battle_manager.encounter_locked = true
 	if immediate:
 		_enter_battle_immediate(true)
 	else:
@@ -1463,6 +1464,8 @@ func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 		return
 	if growth_panel_ui != null and growth_panel_ui.is_open:
 		growth_panel_ui.set_panel_visible(false)
+	if sect_panel_ui != null and sect_panel_ui.is_open:
+		sect_panel_ui.set_panel_visible(false)
 	in_battle_mode = true
 	_saved_explore_pos = player.position
 	_saved_explore_facing = player.facing_row
@@ -1491,6 +1494,7 @@ func _exit_battle_immediate() -> void:
 	battle_manager.exit_battle_immediate()
 	in_battle_mode = false
 	battle_manager.enemy_hp_scale = 1.0
+	battle_manager.encounter_locked = false
 	if finished_enc != "":
 		battle_manager.set_encounter(_saved_encounter_before_world_enc)
 

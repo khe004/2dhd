@@ -135,6 +135,7 @@ static func run(main_node: Node) -> void:
 	sm.betray(SID, "renounce")
 	panel.set_panel_visible(true)
 	check.call(panel.status_lbl.text == "叛出师门" and _t(panel.identity_text).contains("追杀"), "betrayed_hunted_view", _t(panel.identity_text))
+	check.call(_t(panel.duties_text).contains("已失资格") and not _t(panel.duties_text).contains("需支持度"), "betrayed_privileges_forfeited", _t(panel.duties_text))
 
 	# ---------- 8. 版面：不超出画面，内容不把面板撑大
 	await tree.process_frame
@@ -142,6 +143,24 @@ static func run(main_node: Node) -> void:
 	var pr := panel.main_panel.get_global_rect()
 	check.call(vp.encloses(pr) and pr.size.y <= 560.0, "panel_fits_viewport", "panel=%s vp=%s" % [str(pr), str(vp)])
 	panel.set_panel_visible(false)
+
+	# ---------- 9. 和对话 / 战斗互锁（审查 M3）
+	panel.set_panel_visible(true)
+	dq.open_dialogue_for_npc(GATE)
+	await tree.process_frame
+	check.call(dq.is_dialogue_open and not panel.is_open and player.controls_locked, "dialogue_popping_up_closes_panel_keeps_player_locked")
+	dq.close_dialogue()
+	panel.set_panel_visible(true)
+	var bm: BattleManager = main_node.get("battle_manager")
+	main_node.call("request_sect_encounter", "wudang_hunt_squad", 1.0)
+	await tree.process_frame
+	check.call(main_node.get("in_battle_mode") and not panel.is_open, "entering_battle_closes_panel")
+	_press(main_node, KEY_G)
+	await tree.process_frame
+	panel.set_panel_visible(true)
+	check.call(not panel.is_open, "panel_blocked_in_battle")
+	main_node.call("_exit_battle_immediate")
+	await tree.process_frame
 
 	_fresh(gs, sm, dir, ms)
 	var total := int(stats["passed"]) + failures.size()

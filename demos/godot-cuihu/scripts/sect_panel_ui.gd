@@ -68,6 +68,8 @@ func setup(p_sm: SectManager, p_dir: SectStoryDirector, p_dq: DialogueQuestManag
 	growth_panel = p_growth
 	is_in_battle_fn = p_in_battle_fn
 	_build_ui()
+	if dq != null and not dq.dialogue_opened.is_connected(_on_dialogue_opened):
+		dq.dialogue_opened.connect(_on_dialogue_opened)
 	if sect_manager != null and not _signals_bound:
 		_signals_bound = true
 		var refresh := Callable(self, "_on_data_changed")
@@ -87,19 +89,35 @@ func toggle_panel() -> void:
 
 func set_panel_visible(vis: bool) -> void:
 	if vis:
+		if is_in_battle():
+			return
 		if dq != null and dq.is_dialogue_open:
 			return
 		if dq != null and dq.is_journal_open:
 			dq.set_journal_visible(false)
 		if growth_panel != null and growth_panel.is_open:
 			growth_panel.set_panel_visible(false)
+	if vis == is_open:
+		return
 	is_open = vis
 	overlay_bg.visible = vis
-	if player != null and not is_in_battle():
+	# 关面板时只在没有别的界面占着操作时才放开移动（例如关面板前刚弹出伏击对话）
+	if player != null and not is_in_battle() and (vis or not _other_ui_holds_controls()):
 		player.controls_locked = vis
 	if vis:
 		refresh_ui()
 	panel_toggled.emit(is_open)
+
+
+func _other_ui_holds_controls() -> bool:
+	if dq != null and (dq.is_dialogue_open or dq.is_journal_open):
+		return true
+	return growth_panel != null and growth_panel.is_open
+
+
+func _on_dialogue_opened(_npc_id: String, _dialogue_id: String) -> void:
+	if is_open:
+		set_panel_visible(false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -115,7 +133,7 @@ func handle_input(event: InputEvent) -> bool:
 		return false
 	var key := kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
 	if key == KEY_G:
-		if not is_open and ((dq != null and dq.is_dialogue_open) or (growth_panel != null and growth_panel.is_open)):
+		if not is_open and (is_in_battle() or (dq != null and dq.is_dialogue_open) or (growth_panel != null and growth_panel.is_open)):
 			return false
 		toggle_panel()
 		return true
@@ -290,7 +308,9 @@ func _duty_lines(sid: String, s: SectData, st: Dictionary, member: bool) -> Arra
 	for priv in s.privileges.keys():
 		var label := _privilege_label(sid, str(priv))
 		var need := int(s.privileges[priv])
-		if sect_manager.is_suspended(sid, str(priv)):
+		if str(st.get("status", "")) in [SectManager.STATUS_BETRAYED, SectManager.STATUS_EXPELLED]:
+			out.append("· %s　[color=%s]已失资格[/color]" % [label, MUTED])
+		elif sect_manager.is_suspended(sid, str(priv)):
 			var until := int((st.get("suspensions", {}) as Dictionary).get(priv, 0))
 			out.append("· %s　[color=%s]停用至第 %d 日[/color]" % [label, BAD_HEX, until])
 		elif sect_manager.is_privilege_available(sid, str(priv)):

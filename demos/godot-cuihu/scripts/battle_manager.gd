@@ -232,6 +232,8 @@ var hero: BattleUnit
 var dummies: Array[BattleUnit] = [] # 当前遭遇的全部敌方单位（木桩或劫匪）
 var all_units: Array[BattleUnit] = []
 var current_encounter: String = ENCOUNTER_TRAINING
+## 剧情 / 野外遭遇进行中时锁住遭遇切换（N 键），否则能把对手换成木桩再领胜利
+var encounter_locked: bool = false
 ## 门派擂台等外部系统可临时调低（或调高）敌方气血，例如“借力打力”的立场；退出战斗时由 main 复位为 1.0
 var enemy_hp_scale: float = 1.0
 var last_enemy_plan: Dictionary = {} # 最近一次敌方 AI 决策，供门禁读取
@@ -346,7 +348,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	hud.skill_clicked.connect(_on_hud_skill_clicked)
 	hud.skill_hovered.connect(_on_hud_skill_hovered)
 	hud.rest_pressed.connect(action_rest)
-	hud.restart_pressed.connect(restart_battle)
+	hud.restart_pressed.connect(request_restart)
 	hud.retreat_pressed.connect(func(): request_exit_battle(false))
 	hud.auto_toggled.connect(toggle_auto_mode)
 	hud.speed_toggled.connect(toggle_speed_mult)
@@ -601,6 +603,8 @@ func enter_battle(initial_qi_style: int = -1, start_immediately_player_turn: boo
 		hero_qi_style = posmod(initial_qi_style, QiAuraVFX.STYLES.size())
 	is_active = true
 	_deterministic_frozen = false
+	if hud != null:
+		hud.set_story_locked(encounter_locked)
 	stage.set_stage_active(true)
 	grid.visible = true
 	units_root.visible = true
@@ -649,6 +653,13 @@ func exit_battle_immediate() -> void:
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.0, true)
 		atmosphere_system.set_battle_mode(false)
+
+
+## 玩家要求重开（R 键 / 按钮）。剧情遭遇不许重开，否则输了也能满血再来；切场过渡中也不响应
+func request_restart() -> void:
+	if encounter_locked or _transition_busy:
+		return
+	restart_battle(false)
 
 
 func restart_battle(immediate_hero_turn: bool = false) -> void:
@@ -2247,7 +2258,7 @@ func handle_input(event: InputEvent) -> bool:
 				action_rest()
 				return true
 			KEY_R:
-				restart_battle(false)
+				request_restart()
 				return true
 			KEY_X:
 				request_exit_battle(false)
@@ -3065,6 +3076,8 @@ func set_simulation_frozen(frozen: bool) -> void:
 
 
 func cycle_encounter() -> void:
+	if encounter_locked:
+		return
 	# 敌人出手动画中不切换，避免回合状态被打断（R 重开仍然可用）
 	if phase == Phase.ANIMATING and active_unit != null and not active_unit.is_player:
 		return
