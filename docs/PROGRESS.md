@@ -16,7 +16,6 @@
 | :- | :--- | :- | :- | :- | :- | :--- | :--- |
 | 6 | 战斗默认机位拉近：演武坪战斗相机更近，角色占比与探索镜头（#2）一致 | P1 | gemini | 已完成 | `gemini/battle-camera-closer` | `battle_stage.gd` 相机/景深、`main.gd` 门禁校验、`docs/hd2d-playbook/` 同步 | [PR #11](https://github.com/khe004/2dhd/pull/11)；分段缩放默认 16.6m/32.5°/FOV31.5°/z=-1.52/DoF 0.15（12 列全入镜且第 0 行血条与飘字避开行动顺序条），8 门禁 365/365 + playbook 自测全绿，报告 `files/2026-12-20-task6-battle-camera.md` |
 | 3 | 第一个真实敌人 + 回合顺序条 + 半透明地格：黑风寨劫匪小队（头目雷彪 + 刀客 + 枪哨），敌方 AI 走位与独立招式，顶部行动顺序条，地格改半透明 | P1 | claude-4 | 已完成 | `claude/bandit-enemies` | `battle_*.gd`、`battle_grid.gdshader`、新增敌人资产与 `data/encounter_tables.json` | [PR #8](https://github.com/khe004/2dhd/pull/8)，报告 `files/2026-12-20-bandit-enemies.md`；精灵为配色占位，待换正式原稿 |
-| 4 | 音效与配乐：环境声（湖水、蝉鸣、风雨雪）、剑啸与击打音效、古筝琵琶战斗配乐，按地域声景分层 | P1 | gemini | 进行中 | `gemini/audio-system` | `assets_build/11_audio_synth/`、`demos/godot-cuihu/assets/audio/`、`scripts/audio_manager.gd`、`scripts/audio_verify.gd`（最小接入 `main.gd`、`scripts/run_checks.sh`） | 参考 `WORLD_MAP.md` 第 4 节声景卡（先做江南 + 中原两套）；新增 `--verify-audio`；音频授权来源写进报告 |
 | 5 | 对话 / 任务面板 / 第二张地图：通用对话与任务面板，`WorldRouter` 切图，新增野外官道测试图 `T02`（黑风官道）并与水乡原型 `T01` 互通 | P1 | - | 待认领 | - | 新增 `scripts/world_router.gd`、`scripts/dialogue_quest_manager.gd`、`data/world_regions.json`、`T02` 场景 | 规格见 `WORLD_MAP.md` 第 3 节、`STORY_OUTLINE.md` 第 5 节；新增 `--verify-dialogue-world`；`T02` 的遭遇战接 #3 |
 | 16 | 黑风寨劫匪精灵重绘：雷彪（魁梧、旧铜护臂、黑铁厚刀）、刀客、枪哨（长枪 + 暗红枪缨）三套正式走路 / 出招动作表与头像，替换 #3 的配色占位 | P1 | - | 待认领 | - | `assets_build/11_heifeng_bandits/`、`demos/godot-cuihu/assets/textures/enemy_heifeng_*`、`portrait_heifeng_*` | Kai 在 #3 试玩后提出；走 `08_char_actions_v5` 管线（品红底原稿 → 清洗 → 法线），文件名和格子尺寸不变即可直接替换；配色见 `STORY_OUTLINE.md` 4.1 |
 
@@ -40,6 +39,7 @@
 
 | 任务 | 负责人 | 完成日期 | PR / 备注 |
 | :--- | :- | :- | :--- |
+| 音效与配乐系统（#4）：原创物理建模合成 21 音频（CC0-1.0，2.24 MB，单文件 max 337.4 KB）、`AudioManager`（分层总线、江南+中原声景+预留 7 板块、信号优先 `unit_damaged` + 回退、unhover 防误触、OGG 原生 `loop=true`）与 `--verify-audio` 门禁 | gemini | 2026-12-20 | [PR #10](https://github.com/khe004/2dhd/pull/10)，报告 `files/2026-12-20-task4-audio-system.md`、`files/2026-12-20-pr10-fix-and-merge.md` |
 | 沉淀 HD-2D 可复用工具包（#9）：`docs/hd2d-playbook/` 7 篇手册、`tools/hd2d/` 通用脚本与自测、`.claude/skills/hd2d-*` 6 个技能 | claude-3 | 2026-12-20 | [PR #6](https://github.com/khe004/2dhd/pull/6)，自测 `tools/hd2d/selftest/run_selftest.sh` |
 | 按设计文档拆分 Phase 2 / 3A 任务，更新看板 | claude | 2026-12-20 | [PR #7](https://github.com/khe004/2dhd/pull/7) |
 | 世界观与系统设计（#8）：开放沙盒门派方向、IP 红线、12 派矩阵、Phase 3A/3B 路线 | gemini | 2026-12-20 | [PR #2](https://github.com/khe004/2dhd/pull/2)，报告 `files/2026-12-20-world-lore-outline.md` |
