@@ -38,6 +38,9 @@ var router: WorldRouter = null
 var martial: Object = null
 
 var _quiz: Dictionary = {} # 正在进行的问答 / 擂台（不存档，对话关掉就作废）
+## 擂台真打（任务 #26）：main 注入的开战回调 (encounter_id, hp_scale) -> bool；没注入时擂台走对话回合
+var battle_requester: Callable = Callable()
+var _pending_arena: Dictionary = {} # {"sid", "bout", "encounter"}：已经开打、等战斗结果的擂台
 var _rt_counter: int = 0
 var _rt_ids: Array[String] = []
 var _speaker_override: String = ""
@@ -172,6 +175,12 @@ func validate_data() -> Array[String]:
 		if int(arena.get("wins_needed", 0)) > bouts.size():
 			errs.append("%s: arena wins_needed exceeds bouts" % pre)
 		for bi in range(bouts.size()):
+			var bout_enc := str((bouts[bi] as Dictionary).get("encounter", ""))
+			if bout_enc != "":
+				if (EnemyAI.get_encounter(bout_enc).get("units", []) as Array).is_empty():
+					errs.append("%s: arena bout %d unknown encounter %s" % [pre, bi, bout_enc])
+			elif ((bouts[bi] as Dictionary).get("rounds", []) as Array).is_empty():
+				errs.append("%s: arena bout %d has neither encounter nor rounds" % [pre, bi])
 			for r in (bouts[bi] as Dictionary).get("rounds", []):
 				var rd: Dictionary = r
 				var opts: Array = rd.get("options", [])
@@ -964,7 +973,71 @@ func can_fight_today(sid: String) -> bool:
 	return sect_manager.is_member(sid) and int(st.get("arc_stage", 0)) == ARC_ARENA and int(st.get("arena_last_day", -1)) != _today()
 
 
-## 一场擂台的结算（answers 为每回合选的选项序号）。闭观忍让的立场在擂台上多算一招
+func _arena_uses_battle(bout: Dictionary) -> bool:
+	return str(bout.get("encounter", "")) != "" and battle_requester.is_valid()
+
+
+## 擂台真打：开战。闭观忍让的立场让对手气血打折（stance_hp_scale）
+func start_arena_battle(sid: String) -> Dictionary:
+	if not can_fight_today(sid):
+		return {"ok": false, "reason": "cannot_fight_today"}
+	var bouts: Array = _arena_cfg(sid).get("bouts", [])
+	var bi := int(get_story(sid).get("arena_bout", 0))
+	if bi >= bouts.size():
+		return {"ok": false, "reason": "no_more_bouts"}
+	var enc := str((bouts[bi] as Dictionary).get("encounter", ""))
+	if enc == "" or not battle_requester.is_valid():
+		return {"ok": false, "reason": "no_battle"}
+	var scale := float(_arena_cfg(sid).get("stance_hp_scale", 1.0)) if _stance_bonus(sid) == "arena" else 1.0
+	_pending_arena = {"sid": sid, "bout": bi, "encounter": enc}
+	if not bool(battle_requester.call(enc, scale)):
+		_pending_arena.clear()
+		return {"ok": false, "reason": "battle_refused"}
+	_emit(sid, "arena_battle_started", {"bout": bi, "encounter": enc, "hp_scale": scale})
+	return {"ok": true, "encounter": enc, "hp_scale": scale}
+
+
+## 战斗结束回调（main.encounter_finished）：打赢算胜，打输或撤出都算这一场输了
+func on_encounter_finished(encounter_id: String, victory: bool) -> void:
+	if _pending_arena.is_empty() or str(_pending_arena.get("encounter", "")) != encounter_id:
+		return
+	var sid := str(_pending_arena["sid"])
+	var bi := int(_pending_arena["bout"])
+	_pending_arena.clear()
+	if int(get_story(sid).get("arena_bout", 0)) != bi:
+		return
+	var res := record_bout(sid, victory)
+	if not bool(res.get("ok", false)):
+		return
+	var pages: Array = [str(res.get("line", ""))]
+	if res.has("resolution"):
+		pages.append(str((res["resolution"] as Dictionary).get("line", "")))
+	var bout: Dictionary = (_arena_cfg(sid).get("bouts", []) as Array)[bi]
+	_open_facility_dialogue.call_deferred(str(bout.get("foe", "")), {"pages": pages})
+
+
+## 记一场擂台的胜负（对话回合和真打共用），三场打完落定门派气运
+func record_bout(sid: String, won: bool, hits: int = -1) -> Dictionary:
+	if not can_fight_today(sid):
+		return {"ok": false, "reason": "cannot_fight_today"}
+	var st := get_story(sid)
+	var arena := _arena_cfg(sid)
+	var bouts: Array = arena.get("bouts", [])
+	var bi := int(st.get("arena_bout", 0))
+	if bi >= bouts.size():
+		return {"ok": false, "reason": "no_more_bouts"}
+	st["arena_bout"] = bi + 1
+	st["arena_last_day"] = _today()
+	if won:
+		st["arena_wins"] = int(st.get("arena_wins", 0)) + 1
+	var res := {"ok": true, "won": won, "hits": hits, "bout": bi, "line": str(arena.get("bout_win" if won else "bout_lose", ""))}
+	_emit(sid, "bout_fought", res)
+	if int(st["arena_bout"]) >= bouts.size():
+		res["resolution"] = _resolve_arc(sid)
+	return res
+
+
+## 一场擂台的对话回合结算（answers 为每回合选的选项序号）。闭观忍让的立场在擂台上多算一招
 func fight_bout(sid: String, answers: Array) -> Dictionary:
 	if not can_fight_today(sid):
 		return {"ok": false, "reason": "cannot_fight_today"}
@@ -980,16 +1053,7 @@ func fight_bout(sid: String, answers: Array) -> Dictionary:
 		if int(answers[i]) == int((rounds[i] as Dictionary).get("answer", -1)):
 			hits += 1
 	var score := hits + (1 if _stance_bonus(sid) == "arena" else 0)
-	var won := score >= int(arena.get("round_pass", 2))
-	st["arena_bout"] = bi + 1
-	st["arena_last_day"] = _today()
-	if won:
-		st["arena_wins"] = int(st.get("arena_wins", 0)) + 1
-	var res := {"ok": true, "won": won, "hits": hits, "bout": bi, "line": str(arena.get("bout_win" if won else "bout_lose", ""))}
-	_emit(sid, "bout_fought", res)
-	if int(st["arena_bout"]) >= bouts.size():
-		res["resolution"] = _resolve_arc(sid)
-	return res
+	return record_bout(sid, score >= int(arena.get("round_pass", 2)), hits)
 
 
 func _stance_bonus(sid: String) -> String:
@@ -1023,8 +1087,17 @@ func _arena_begin_pages(sid: String) -> Dictionary:
 	var bi := int(get_story(sid).get("arena_bout", 0))
 	if bi >= bouts.size():
 		return {}
-	_quiz = {"kind": "arena", "sid": sid, "npc": "", "bout": bi, "round": 0, "answers": []}
 	var bout: Dictionary = bouts[bi]
+	if _arena_uses_battle(bout):
+		var arena := _arena_cfg(sid)
+		var intro: Array = [str(bout.get("intro", ""))]
+		if _stance_bonus(sid) == "arena" and str(arena.get("stance_hp_line", "")) != "":
+			intro.append(str(arena["stance_hp_line"]))
+		return {"pages": intro, "choices": [
+			_choice(str(arena.get("battle_label", "登台比武")), "sect:arena_battle:" + sid),
+			_choice(str(arena.get("later_label", "改日再来"))),
+		]}
+	_quiz = {"kind": "arena", "sid": sid, "npc": "", "bout": bi, "round": 0, "answers": []}
 	return {"pages": [str(bout.get("intro", ""))], "tail": "sect:arena_round:" + sid}
 
 
@@ -1215,6 +1288,12 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 			var br := resolve_bribe(sid, parts.size() > 2 and parts[2] == "1")
 			if bool(br.get("ok", false)):
 				_redirect(npc, [str(br["line"]), str((content[sid].get("arc", {}) as Dictionary).get("arena_hint", ""))])
+		"arena_battle":
+			# 等这段对话关掉再开战，免得对话框和战斗切场叠在一起
+			if can_fight_today(sid):
+				start_arena_battle.call_deferred(sid)
+			else:
+				_redirect(npc, [str(_arena_cfg(sid).get("wait_line", ""))])
 		"arena_round":
 			if not _quiz.is_empty() and str(_quiz.get("kind", "")) == "arena":
 				_redirect_arena_round(sid)

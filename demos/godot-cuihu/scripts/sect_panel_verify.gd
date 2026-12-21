@@ -114,11 +114,11 @@ static func run(main_node: Node) -> void:
 	dir.find_clue(SID, "dregs")
 	dir.accuse(SID, "pilgrim")
 	dir.resolve_bribe(SID, false)
-	dir.fight_bout(SID, [0, 1, 2])
+	dir.record_bout(SID, true)
 	check.call(_t(panel.arc_text).contains("已打 1 / 3 场，胜 1"), "arena_progress_live", _t(panel.arc_text))
 	for _d in range(2):
 		gs.advance_day(1)
-		dir.fight_bout(SID, [0, 2, 1])
+		dir.record_bout(SID, true)
 	check.call(_t(panel.arc_text).contains("已落定 · 昌盛") and _t(panel.identity_text).contains("昌盛"), "arc_resolved_prosper_shown", _t(panel.arc_text))
 
 	# ---------- 7. 出师 / 叛门
