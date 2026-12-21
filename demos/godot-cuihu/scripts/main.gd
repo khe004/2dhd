@@ -1454,7 +1454,8 @@ func _on_battle_stage_changed(_stage_id: String) -> void:
 		_sync_shared_water()
 
 
-## 共用水面和湖里的荷叶：战斗中看棋盘要不要水，探索时看区域要不要水
+## 共用水面：战斗中看棋盘要不要水，探索时看区域要不要水。
+## 探索场景的荷塘在战斗里一律藏起来（翠湖棋盘有自己的荷塘），否则会浮进官道河岸或和棋盘的荷叶叠在一起
 func _sync_shared_water() -> void:
 	if world_router == null:
 		return
@@ -1462,7 +1463,7 @@ func _sync_shared_water() -> void:
 	var vis := battle_manager.stage.uses_shared_water() if in_battle_mode else region_water
 	world_router.set_shared_water_visible(vis)
 	if atmosphere_system != null:
-		atmosphere_system.set_t01_lotus_suppressed(not (vis and region_water))
+		atmosphere_system.set_t01_lotus_suppressed(in_battle_mode or not region_water)
 
 
 func _on_battle_toggled() -> void:

@@ -78,6 +78,7 @@ static func run(main_node: Node) -> void:
 	var deck := arena.swept_mats[0]
 	check.call(snow > 0.5 and arena.swept_mats.size() == 2 and float(deck.get_shader_parameter("snow_amount")) == 0.0
 		and deck.get_shader_parameter("season_weights") == arena.battle_world_mats[0].get_shader_parameter("season_weights"), "winter_snow_around_arena_deck_swept", "%.2f" % snow)
+	check.call(_glb_shelter_is(atmo, arena.get_shelter_box().position), "arena_hall_uses_arena_shelter_box")
 	check.call(cloud.is_equal_approx(BattleStageWudang.CLOUD_DUSK) and arena.dusk_front_fill_light.light_energy > 0.5, "dusk_reaches_clouds_and_fill")
 	check.call(arena.lantern_lights.size() == 4 and arena.lantern_lights[0].light_energy > 4.0, "dusk_lanterns_brighten")
 	atmo.set_atmosphere_from_names("summer", "clear", false, true)
@@ -96,6 +97,7 @@ static func run(main_node: Node) -> void:
 	var road := bm.stage
 	check.call(road is BattleStageWildRoad and road.visible and not arena.visible and water.visible, "hunt_uses_wild_road_stage", road.name)
 	check.call(road.find_child("BattleTeahouse", true, false) == null and road.find_child("ArenaYuxuHall", true, false) == null, "wild_road_has_no_teahouse_or_hall")
+	check.call(not atmo.lotus_root.visible, "wild_road_hides_explore_lotus")
 	_check_board(check, road, cam, bm)
 	main_node.call("_exit_battle_immediate")
 	await tree.process_frame
@@ -105,6 +107,7 @@ static func run(main_node: Node) -> void:
 	await tree.process_frame
 	main_node.call("_enter_battle_immediate", true)
 	check.call(bm.stage == cuihu and cuihu.visible and water.visible, "free_training_uses_cuihu")
+	check.call(not atmo.lotus_root.visible and atmo.battle_lotus_root.visible, "cuihu_battle_shows_only_its_own_lotus")
 	_check_board(check, cuihu, cam, bm)
 	atmo.set_atmosphere_from_names("winter", "clear", false, true)
 	await tree.process_frame
@@ -114,7 +117,11 @@ static func run(main_node: Node) -> void:
 	atmo.set_atmosphere_from_names("summer", "clear", false, true)
 	bm.cycle_encounter()
 	check.call(bm.current_encounter == BattleManager.ENCOUNTER_BANDITS and bm.stage == cuihu, "free_training_can_still_cycle")
+	atmo.set_atmosphere_from_names("summer", "clear", true, true)
 	bm.set_encounter("wudang_arena_heipao")
+	var floor_now: Color = (arena as BattleStageWudang).cloud_floor_mat.albedo_color # 不等下一帧
+	check.call(floor_now.is_equal_approx(BattleStageWudang.CLOUD_FLOOR_DUSK), "live_switch_dusk_synced_same_frame", str(floor_now))
+	atmo.set_atmosphere_from_names("summer", "clear", false, true)
 	var swapped := bm.stage == arena and arena.visible and not cuihu.visible and not water.visible
 	bm.set_encounter(BattleManager.ENCOUNTER_TRAINING)
 	check.call(swapped and bm.stage == cuihu and cuihu.visible and water.visible and not arena.visible, "live_switch_syncs_stage_and_water")
@@ -126,6 +133,7 @@ static func run(main_node: Node) -> void:
 	check.call(bm.get_child_count() == n0 and bm._stages.size() == 3, "stages_reused_not_rebuilt", "children=%d" % n0)
 	main_node.call("_exit_battle_immediate")
 	await tree.process_frame
+	check.call(atmo.lotus_root.visible and _glb_shelter_is(atmo, AtmosphereSystem.SHELTER_MIN), "exit_restores_explore_lotus_and_shelter")
 
 	# ---------- 8. 三张棋盘都搭好后，用正式像素密度门禁的口径审一遍全场景（--verify-pixel-density 启动时只有翠湖）
 	var bad: Array[String] = []
@@ -188,7 +196,31 @@ static func _check_board(check: Callable, stage: BattleStage, cam: Camera3D, bm:
 							blockers["%s@%.1f" % [mi.name, zt]] = true
 	check.call(blockers.is_empty(), sid + "_camera_sees_every_cell", str(blockers.keys()))
 
+	# 出招 / 绝式的低俯角镜头（参数取自 battle_manager 的演出）：对准每一格，头脚都要看得见
+	var low_blockers := {}
+	for shot in [[10.0, 9.4, 0.0, 1.08], [8.5, 9.7, -0.15, 1.08], [8.4, 10.2, -0.10, 1.26]]:
+		for r in range(BattleStage.ROWS):
+			for c in range(BattleStage.COLS):
+				var foot := BattleStage.grid_to_world(Vector2i(c, r)) + Vector3(0.0, 0.1, 0.0)
+				for dx in [-1.5, 0.0, 1.5]:
+					stage.enter_cinematic_camera(foot + Vector3(dx, 0.0, 0.0), shot[0], shot[1], 32.0, 0.1, shot[2], shot[3])
+					var from: Vector3 = stage._compute_cinematic_camera()["pos"]
+					for h in [foot, foot + Vector3(0.0, UNIT_TOP - 0.1, 0.0)]:
+						for mi in solids:
+							if _segment_hits_mesh(mi, from, h):
+								low_blockers["%s@%.1f(%d,%d)" % [mi.name, shot[0], c, r]] = true
+	stage.exit_cinematic_camera(0.1, true)
+	check.call(low_blockers.is_empty() or not is_new, sid + "_cinematic_camera_sees_every_cell", str(low_blockers.keys()))
+
 	check.call(cam.position.distance_to(stage.get_tactical_camera_pose_at(0.5)["pos"]) < 0.5 and bm.stage == stage, sid + "_default_camera_pose")
+
+
+## GLB 材质（玉虚宫、小筑等）的防雪盒是不是指定的那个
+static func _glb_shelter_is(atmo: AtmosphereSystem, want_min: Vector3) -> bool:
+	for m in atmo.world_materials:
+		if not (m.get_shader_parameter("shelter_min") as Vector3).is_equal_approx(want_min):
+			return false
+	return not atmo.world_materials.is_empty()
 
 
 static func _collect_meshes(n: Node, out: Array[MeshInstance3D]) -> void:
@@ -231,6 +263,9 @@ static func setup_capture(main_node: Node, spec: PackedStringArray) -> void:
 		atmo.set_atmosphere_from_names("winter" if view == "winter" else "autumn", "clear", view == "dusk", true)
 	main_node.request_encounter_battle(eid, true)
 	bm.set_simulation_frozen(true)
+	# 藏起切季之前还飘着的花瓣落叶
+	for p in [atmo.spring_petals, atmo.spring_catkins, atmo.autumn_maple_leaves, atmo.snow_particles]:
+		p.visible = p.emitting
 	var st := bm.stage
 	match view:
 		"wide":
@@ -241,4 +276,5 @@ static func setup_capture(main_node: Node, spec: PackedStringArray) -> void:
 			bm.hero.set_grid_cell(Vector2i(4, 3), true)
 			bm.dummies[0].set_grid_cell(Vector2i(6, 3), true)
 			st.enter_cinematic_camera((bm.hero.position + bm.dummies[0].position) * 0.5, 8.8, 9.6, 31.5, 0.08, 0.0, 1.08, 0.22, true)
+			bm.grid.set_cinematic_hidden(true)
 	st.apply_camera(main_node.get("camera"), main_node.get("water_system"), 0.0, true, bm.dof_enabled)

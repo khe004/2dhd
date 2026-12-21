@@ -3086,7 +3086,10 @@ func set_simulation_frozen(frozen: bool) -> void:
 func get_encounter_stage_id(encounter_id: String) -> String:
 	if encounter_id == ENCOUNTER_TRAINING:
 		return DEFAULT_STAGE
-	var sid := str(EnemyAI.get_encounter(encounter_id).get("stage", DEFAULT_STAGE))
+	var raw: Variant = EnemyAI.get_encounter(encounter_id).get("stage")
+	var sid := "" if raw == null else str(raw)
+	if sid == "":
+		return DEFAULT_STAGE # 没填就是翠湖
 	if not STAGE_SCRIPTS.has(sid):
 		push_error("BattleManager: 遭遇 %s 的 stage 未知：%s" % [encounter_id, sid])
 		return DEFAULT_STAGE
@@ -3120,6 +3123,7 @@ func _switch_stage(stage_id: String) -> void:
 		stage.reset_camera()
 		if atmosphere_system != null:
 			atmosphere_system.set_battle_mode(true)
+			stage.sync_dusk_fill(atmosphere_system.is_dusk, atmosphere_system.current_season == AtmosphereSystem.Season.WINTER)
 	stage_changed.emit(stage_id)
 
 

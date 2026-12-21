@@ -464,8 +464,9 @@ func _make_world_season_mat(prefix: String, role: int, uv_scale: Vector3, tint: 
 	sm.set_shader_parameter("uv1_scale", uv_scale)
 	sm.set_shader_parameter("roughness_val", rgh)
 	sm.set_shader_parameter("metallic_val", 0.0)
-	sm.set_shader_parameter("shelter_min", Vector3(0.45, -10.0, -8.85))
-	sm.set_shader_parameter("shelter_max", Vector3(5.15, 3.40, -5.25))
+	var shelter := get_shelter_box()
+	sm.set_shader_parameter("shelter_min", shelter.position)
+	sm.set_shader_parameter("shelter_max", shelter.end)
 
 	var alb := TextureLoader.load_tex(prefix + "_albedo.png")
 	if alb != null:

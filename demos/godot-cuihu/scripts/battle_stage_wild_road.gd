@@ -67,11 +67,11 @@ func _build_roadside() -> void:
 	var root := Node3D.new()
 	root.name = "WildRoadside"
 	add_child(root)
-	# 歪倒的护栏、弃置的货箱，全部在棋盘之外（棋盘 Z 为 -3.65 ~ 4.05）
+	# 歪倒的护栏、弃置的货箱，全部在棋盘之外（棋盘 Z 为 -3.65 ~ 4.05）。
+	# 护栏只放北侧：出招时镜头压得很低，南侧立起来的东西会挡住南排的脚
 	var fences := [
 		[Vector3(-4.30, 0.72, -4.45), Vector3(0.0, 4.0, 0.0)], [Vector3(-2.70, 0.72, -4.50), Vector3(0.0, -6.0, 0.0)],
 		[Vector3(-0.70, 0.68, -4.75), Vector3(20.0, -24.0, 10.0)], [Vector3(6.30, 0.72, -4.45), Vector3(0.0, 0.0, 0.0)], [Vector3(7.85, 0.72, -4.45), Vector3(0.0, 5.0, 0.0)],
-		[Vector3(-6.20, 0.70, 4.95), Vector3(0.0, 0.0, 0.0)], [Vector3(-4.60, 0.70, 4.95), Vector3(0.0, 3.0, 0.0)], [Vector3(5.40, 0.70, 4.95), Vector3(0.0, -4.0, 0.0)],
 	]
 	for i in range(fences.size()):
 		GlbLoader.instantiate_glb("prop_fence_seg.glb", root, fences[i][0], fences[i][1], Vector3.ONE, "WildFence_%d" % i)
