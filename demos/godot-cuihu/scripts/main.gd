@@ -408,6 +408,12 @@ func _parse_cli_capture() -> void:
 		elif a.begins_with("--capture-bandit-aim="):
 			capture_mode = "bandit_aim"
 			capture_out_path = a.substr("--capture-bandit-aim=".length())
+		elif a.begins_with("--capture-bandit-attack="):
+			capture_mode = "bandit_attack"
+			capture_out_path = a.substr("--capture-bandit-attack=".length())
+		elif a.begins_with("--capture-bandit-blade="):
+			capture_mode = "bandit_blade"
+			capture_out_path = a.substr("--capture-bandit-blade=".length())
 		elif a.begins_with("--capture-battle-move="):
 			capture_mode = "battle_move"
 			capture_out_path = a.substr("--capture-battle-move=".length())
@@ -822,7 +828,7 @@ func _parse_cli_capture() -> void:
 	]:
 		_enter_battle_immediate(true)
 		battle_manager.setup_capture_scene(capture_mode)
-	elif capture_mode in ["bandit_move", "bandit_aim"]:
+	elif capture_mode in ["bandit_move", "bandit_aim", "bandit_attack", "bandit_blade"]:
 		battle_manager.set_encounter(BattleManager.ENCOUNTER_BANDITS)
 		_enter_battle_immediate(true)
 		battle_manager.setup_bandit_capture_scene(capture_mode)
@@ -1039,7 +1045,7 @@ func _process(delta: float) -> void:
 			target_frame = 32
 		elif capture_mode == "luoyang":
 			target_frame = 40
-		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)

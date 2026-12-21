@@ -33,6 +33,99 @@ static func run(bm: BattleManager, check: Callable) -> void:
 		if d.unit_kind != "bandit" or alb == null or alb.get_width() != 256 or absf(q.size.x - 64.0 * BattleUnit.PIXEL_SIZE) > 0.0001 or d.sprite_mesh.layers != WaterSystem.LAYER_ABOVE_WATER:
 			tex_ok = false
 	check.call(tex_ok, "bandit_sprites_pixel_density_and_layer1")
+
+	# ---------------- 任务 #16 正式精灵与专属 OpenGL 法线断言
+	var hero_walk_img: Image = TextureLoader.load_tex("swordsman_sheet.png").get_image()
+	var hero_walk_nrm: Texture2D = TextureLoader.load_tex("swordsman_normal.png")
+	var hero_combat_nrm: Texture2D = TextureLoader.load_tex("swordsman_combat_normal.png")
+	var sheets_dim_ok := true
+	var norms_dedicated_ok := true
+	var alpha_mag_ok := true
+	var distinct_silhouette_ok := true
+	var foot_y_ok := true
+	var portraits_and_imports_ok := true
+	for d in bm.dummies:
+		var sv := d.sprite_variant
+		var w_tex := TextureLoader.load_tex("enemy_heifeng_%s_walk_sheet.png" % sv)
+		var c_tex := TextureLoader.load_tex("enemy_heifeng_%s_combat_sheet.png" % sv)
+		var wn_tex := TextureLoader.load_tex("enemy_heifeng_%s_walk_normal.png" % sv)
+		var cn_tex := TextureLoader.load_tex("enemy_heifeng_%s_combat_normal.png" % sv)
+		var p_tex := TextureLoader.load_tex("portrait_heifeng_%s.png" % sv)
+		if w_tex == null or c_tex == null or w_tex.get_width() != 256 or w_tex.get_height() != 384 or c_tex.get_width() != 512 or c_tex.get_height() != 384:
+			sheets_dim_ok = false
+		if wn_tex == null or cn_tex == null or wn_tex == hero_walk_nrm or cn_tex == hero_combat_nrm:
+			norms_dedicated_ok = false
+		elif d._norm_walk != wn_tex or d._norm_combat != cn_tex or d.sprite_mat.get_shader_parameter("normal_tex") != wn_tex or wn_tex.get_size() != Vector2(256, 384) or cn_tex.get_size() != Vector2(512, 384):
+			norms_dedicated_ok = false
+		elif not wn_tex.resource_path.ends_with("enemy_heifeng_%s_walk_normal.png" % sv) or not cn_tex.resource_path.ends_with("enemy_heifeng_%s_combat_normal.png" % sv):
+			norms_dedicated_ok = false
+		if p_tex == null or p_tex.get_width() != 256 or p_tex.get_height() != 256:
+			portraits_and_imports_ok = false
+		for imp_raw in [
+			"enemy_heifeng_%s_walk_sheet.png.import" % sv,
+			"enemy_heifeng_%s_combat_sheet.png.import" % sv,
+			"enemy_heifeng_%s_walk_normal.png.import" % sv,
+			"enemy_heifeng_%s_combat_normal.png.import" % sv,
+			"portrait_heifeng_%s.png.import" % sv,
+		]:
+			var imp_name: String = str(imp_raw)
+			var imp_path: String = "res://assets/textures/" + imp_name
+			if not FileAccess.file_exists(imp_path):
+				portraits_and_imports_ok = false
+				continue
+			var imp_txt: String = FileAccess.get_file_as_string(imp_path)
+			if not imp_txt.contains("compress/mode=0") or not imp_txt.contains("mipmaps/generate=false"):
+				portraits_and_imports_ok = false
+			if imp_name.contains("_normal.png.import") and not imp_txt.contains("compress/normal_map=1"):
+				portraits_and_imports_ok = false
+		for tex_raw in [w_tex, c_tex]:
+			var tex: Texture2D = tex_raw as Texture2D
+			if tex == null:
+				alpha_mag_ok = false
+				foot_y_ok = false
+				continue
+			var img: Image = tex.get_image()
+			if img == null or img.is_empty():
+				alpha_mag_ok = false
+				foot_y_ok = false
+				continue
+			var tw: int = img.get_width()
+			var th: int = img.get_height()
+			var cw: int = tw / 4
+			for r in range(4):
+				for c in range(4):
+					var max_y: int = -1
+					for py in range(r * 96, (r + 1) * 96):
+						for px in range(c * cw, (c + 1) * cw):
+							var col: Color = img.get_pixel(px, py)
+							if col.a > 0.02 and col.a < 0.98:
+								alpha_mag_ok = false
+							elif col.a >= 0.98:
+								if py - r * 96 > max_y:
+									max_y = py - r * 96
+								if col.r > 0.82 and col.g < 0.24 and col.b > 0.82:
+									alpha_mag_ok = false
+								elif (0.5 * (col.r + col.b) - col.g) > 0.14 and (col.b - col.g) > 0.10:
+									alpha_mag_ok = false
+					if max_y < 91 or max_y > 93:
+						foot_y_ok = false
+		if w_tex != null and hero_walk_img != null:
+			var w_img := w_tex.get_image()
+			var diff_alpha := 0
+			for py in range(96):
+				for px in range(64):
+					var ha := hero_walk_img.get_pixel(px, py).a > 0.5
+					var ba := w_img.get_pixel(px, py).a > 0.5
+					if ha != ba:
+						diff_alpha += 1
+			if diff_alpha < 80:
+				distinct_silhouette_ok = false
+	check.call(sheets_dim_ok, "bandit_formal_sheets_dimensions_256x384_512x384")
+	check.call(norms_dedicated_ok, "bandit_dedicated_opengl_normals_loaded_and_matched")
+	check.call(alpha_mag_ok, "bandit_formal_sheets_binary_alpha_and_zero_magenta")
+	check.call(foot_y_ok, "bandit_formal_sheets_foot_y_locked_92")
+	check.call(portraits_and_imports_ok, "bandit_portraits_256_and_lossless_no_mipmap_imports")
+	check.call(distinct_silhouette_ok, "bandit_formal_sprites_non_hero_silhouette")
 	check.call(bm.hud.btn_encounter.text.contains("黑风寨") and bm.hud.lbl_battle_title.text.contains("黑风寨"), "bandit_hud_encounter_label", bm.hud.lbl_battle_title.text)
 
 	# ---------------- ③ 行动顺序条

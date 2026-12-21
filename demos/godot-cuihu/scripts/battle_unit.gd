@@ -198,7 +198,7 @@ func setup_dummy(cfg: Dictionary) -> void:
 	_restore_dummy_rim()
 
 
-## 黑风寨劫匪：用重映射配色的主角体型表（走路 64 + 出招 128），法线与主角共用（轮廓相同）
+## 黑风寨劫匪：正式走路表 (256x384) + 出招表 (512x384)，优先加载专属 OpenGL 法线（缺失时回退主角法线）
 func setup_bandit(cfg: Dictionary) -> void:
 	unit_id = str(cfg["id"])
 	unit_name = str(cfg["name"])
@@ -230,9 +230,11 @@ func setup_bandit(cfg: Dictionary) -> void:
 
 	sprite_variant = str(cfg.get("sprite", "blade"))
 	_tex_walk = TextureLoader.load_tex("enemy_heifeng_%s_walk_sheet.png" % sprite_variant)
-	_norm_walk = TextureLoader.load_tex("swordsman_normal.png")
+	var walk_norm_file := "enemy_heifeng_%s_walk_normal.png" % sprite_variant
+	_norm_walk = TextureLoader.load_tex(walk_norm_file) if ResourceLoader.exists("res://assets/textures/" + walk_norm_file) else TextureLoader.load_tex("swordsman_normal.png")
 	_tex_combat = TextureLoader.load_tex("enemy_heifeng_%s_combat_sheet.png" % sprite_variant)
-	_norm_combat = TextureLoader.load_tex("swordsman_combat_normal.png")
+	var combat_norm_file := "enemy_heifeng_%s_combat_normal.png" % sprite_variant
+	_norm_combat = TextureLoader.load_tex(combat_norm_file) if ResourceLoader.exists("res://assets/textures/" + combat_norm_file) else TextureLoader.load_tex("swordsman_combat_normal.png")
 	_tex_run = _tex_walk
 	_norm_run = _norm_walk
 
