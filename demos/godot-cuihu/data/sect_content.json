@@ -10,6 +10,10 @@
         "enforcer": "npc_wudang_song",
         "steward": "npc_wudang_songhe"
       },
+      "privilege_labels": {
+        "alchemy_room": "丹房研习",
+        "advanced_teach": "长老传功"
+      },
       "facilities": {
         "alchemy_room": "丹房炼丹炉",
         "taiji_courtyard": "太极演武场",
