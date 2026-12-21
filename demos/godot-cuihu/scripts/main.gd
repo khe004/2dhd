@@ -30,6 +30,10 @@ var martial_meridian_system: MartialMeridianSystem
 var growth_panel_ui: GrowthPanelUI
 var sect_manager: SectManager
 var sect_story_director: SectStoryDirector
+var sect_panel_ui: SectPanelUI
+
+## 一场遭遇战（世界 / 对话 / 门派内容发起的）结束：胜负都会发，撤出战斗算负
+signal encounter_finished(encounter_id: String, victory: bool)
 var active_encounter_id: String = ""
 var _saved_encounter_before_world_enc: String = BattleManager.ENCOUNTER_TRAINING
 var in_battle_mode: bool = false
@@ -115,6 +119,7 @@ var verify_npc_sprites_mode: bool = false
 var verify_meridian_mode: bool = false
 var verify_sect_loop_mode: bool = false
 var verify_wudang_sect_mode: bool = false
+var verify_sect_panel_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
 
@@ -297,6 +302,16 @@ func _ready() -> void:
 	add_child(sect_story_director)
 	sect_story_director.load_content()
 	sect_story_director.bind(sect_manager, dialogue_quest_manager, game_state, world_router, martial_meridian_system)
+	sect_story_director.battle_requester = request_sect_encounter
+	encounter_finished.connect(sect_story_director.on_encounter_finished)
+
+	# #25 门派面板（G 键，只读）：身份、门忠、支持度、差事、特权、门规、门派大事与出师条件
+	sect_panel_ui = SectPanelUI.new()
+	sect_panel_ui.name = "SectPanelUI"
+	add_child(sect_panel_ui)
+	# 战斗中、进出战斗或切图的墨幕过渡中都不许开门派面板，免得关面板时误放开操作
+	sect_panel_ui.setup(sect_manager, sect_story_director, dialogue_quest_manager, player, growth_panel_ui,
+		func() -> bool: return in_battle_mode or is_battle_transition_locked() or (world_router != null and world_router.is_transition_busy()))
 
 	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --verify-meridian, --verify-sect-loop, --verify-wudang-sect, --capture=..., etc.)
 	_parse_cli_capture()
@@ -334,6 +349,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_sect_loop")
 	elif verify_wudang_sect_mode:
 		call_deferred("_run_verify_wudang_sect")
+	elif verify_sect_panel_mode:
+		call_deferred("_run_verify_sect_panel")
 	elif start_in_luoyang and capture_mode == "":
 		world_router.travel_to("C01_luoyang_city", "from_east_road", true)
 
@@ -416,6 +433,13 @@ func _parse_cli_capture() -> void:
 			verify_sect_loop_mode = true
 		elif a == "--verify-wudang-sect":
 			verify_wudang_sect_mode = true
+		elif a == "--verify-sect-panel":
+			verify_sect_panel_mode = true
+		elif a.begins_with("--capture-sect-panel="):
+			# --capture-sect-panel=<png>,<none|member|confined|graduated|hunted>
+			var pspec := a.substr("--capture-sect-panel=".length()).split(",")
+			capture_out_path = pspec[0]
+			capture_mode = "sect_panel_" + (pspec[1] if pspec.size() > 1 else "member")
 		elif a.begins_with("--capture-wudang-sect="):
 			# --capture-wudang-sect=<png>,<trial|daily|arena>
 			var wspec := a.substr("--capture-wudang-sect=".length()).split(",")
@@ -994,6 +1018,8 @@ func _parse_cli_capture() -> void:
 		NpcSpritesVerify.setup_showcase_capture(self, capture_mode)
 	elif capture_mode.begins_with("wudang_sect_"):
 		WudangSectVerify.setup_capture(self, capture_mode.substr("wudang_sect_".length()))
+	elif capture_mode.begins_with("sect_panel_"):
+		SectPanelVerify.setup_capture(self, capture_mode.substr("sect_panel_".length()))
 	elif capture_mode == "growth_hero":
 		# P 键成长面板 Tab 0（出身四维/守卫锁定态/善恶立场/1主3副心法与归元调和）
 		_on_preset_selected(0)
@@ -1097,7 +1123,7 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
-		elif capture_mode == "luoyang" or capture_mode == "ly_int" or capture_mode.begins_with("wudang_sect_"):
+		elif capture_mode == "luoyang" or capture_mode == "ly_int" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_"):
 			target_frame = 40
 		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
@@ -1384,8 +1410,11 @@ func request_encounter_battle(encounter_id: String, immediate: bool = false) -> 
 	_saved_encounter_before_world_enc = battle_manager.current_encounter
 	var enc_cfg := EnemyAI.get_encounter(encounter_id)
 	var default_preset := BattleManager.ENCOUNTER_BANDITS if encounter_id == "enc_bandit_heifeng_squad" else BattleManager.ENCOUNTER_TRAINING
+	if battle_manager.is_table_encounter(encounter_id):
+		default_preset = encounter_id
 	var target_encounter := str(enc_cfg.get("battle_preset", default_preset))
 	battle_manager.set_encounter(target_encounter)
+	battle_manager.encounter_locked = true
 	if immediate:
 		_enter_battle_immediate(true)
 	else:
@@ -1437,6 +1466,8 @@ func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 		return
 	if growth_panel_ui != null and growth_panel_ui.is_open:
 		growth_panel_ui.set_panel_visible(false)
+	if sect_panel_ui != null and sect_panel_ui.is_open:
+		sect_panel_ui.set_panel_visible(false)
 	in_battle_mode = true
 	_saved_explore_pos = player.position
 	_saved_explore_facing = player.facing_row
@@ -1464,6 +1495,8 @@ func _exit_battle_immediate() -> void:
 	var synced_qi_style := battle_manager.hero_qi_style
 	battle_manager.exit_battle_immediate()
 	in_battle_mode = false
+	battle_manager.enemy_hp_scale = 1.0
+	battle_manager.encounter_locked = false
 	if finished_enc != "":
 		battle_manager.set_encounter(_saved_encounter_before_world_enc)
 
@@ -1494,6 +1527,19 @@ func _exit_battle_immediate() -> void:
 			if not bool(enc_def.get("repeatable", false)):
 				dialogue_quest_manager.on_encounter_victory(finished_enc)
 	_sync_atmosphere_hud()
+	if finished_enc != "":
+		encounter_finished.emit(finished_enc, was_victory)
+
+
+## 门派内容（擂台、追杀）请求一场遭遇战；hp_scale 调整敌方气血（立场加成等）
+func request_sect_encounter(encounter_id: String, hp_scale: float = 1.0) -> bool:
+	if battle_manager == null or not battle_manager.is_table_encounter(encounter_id):
+		return false
+	battle_manager.enemy_hp_scale = hp_scale
+	var ok := request_encounter_battle(encounter_id, verify_wudang_sect_mode or verify_sect_panel_mode or capture_mode != "")
+	if not ok:
+		battle_manager.enemy_hp_scale = 1.0
+	return ok
 
 
 func _sync_atmosphere_hud() -> void:
@@ -2814,6 +2860,10 @@ func _run_verify_meridian() -> void:
 
 func _run_verify_sect_loop() -> void:
 	await SectLoopVerify.run(self)
+
+
+func _run_verify_sect_panel() -> void:
+	await SectPanelVerify.run(self)
 
 
 func _run_verify_wudang_sect() -> void:
