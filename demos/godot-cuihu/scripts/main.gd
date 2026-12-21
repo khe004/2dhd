@@ -96,6 +96,10 @@ var dump_pixel_density_path: String = ""
 var verify_camera_mode: bool = false
 var verify_audio_mode: bool = false
 var verify_dialogue_world_mode: bool = false
+## 洛阳城（任务 #12）：WorldRouter 区域 C01，--luoyang 启动后直接进城（调试捷径），--verify-luoyang 门禁，--capture-luoyang=<png>[,<视角>] 截图
+var verify_luoyang_mode: bool = false
+var start_in_luoyang: bool = false
+var luoyang_capture_view: String = ""
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
 
@@ -258,6 +262,10 @@ func _ready() -> void:
 		call_deferred("_run_verify_audio")
 	elif verify_dialogue_world_mode:
 		call_deferred("_run_verify_dialogue_world")
+	elif verify_luoyang_mode:
+		call_deferred("_run_verify_luoyang")
+	elif start_in_luoyang and capture_mode == "":
+		world_router.travel_to("C01_luoyang_city", "from_east_road", true)
 
 
 func _parse_cli_capture() -> void:
@@ -281,6 +289,15 @@ func _parse_cli_capture() -> void:
 			verify_audio_mode = true
 		elif a == "--verify-dialogue-world":
 			verify_dialogue_world_mode = true
+		elif a == "--verify-luoyang":
+			verify_luoyang_mode = true
+		elif a == "--luoyang":
+			start_in_luoyang = true
+		elif a.begins_with("--capture-luoyang="):
+			var lspec := a.substr("--capture-luoyang=".length()).split(",")
+			capture_mode = "luoyang"
+			capture_out_path = lspec[0]
+			luoyang_capture_view = lspec[1] if lspec.size() > 1 else "plaza"
 		elif a == "--verify-battle":
 			verify_battle_mode = true
 		elif a.begins_with("--capture-t01-dialogue="):
@@ -762,6 +779,8 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_near_distance = 2.4
 			attrs.dof_blur_far_distance = 20.0
 			attrs.dof_blur_amount = 0.09
+	elif capture_mode == "luoyang":
+		LuoyangVerify.setup_capture(self, luoyang_capture_view)
 	elif capture_mode == "t02_road":
 		# T02 Heifeng Road panorama showing autumn misty cliff & bamboo road, overturned escort wagon, Zhao Biaotou & bandit roadblock
 		dialogue_quest_manager.accept_quest("q_bounty_heifeng_road", false)
@@ -817,6 +836,8 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
+		elif capture_mode == "luoyang":
+			target_frame = 40
 		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
@@ -927,9 +948,17 @@ func _dof_focus_distance() -> float:
 	return cam_cur_pos.distance_to(cam_cur_target)
 
 
-## 机位级景深参数：预设里写了 dof_* 就用预设的，否则用全局默认
+## 机位级景深参数：预设里写了 dof_* 就用预设的；跟随预设再看当前区域有没有覆盖（world_regions.json 的 camera_dof，
+## 洛阳城街景纵深大要更宽的焦点带）；都没有用全局默认
 func _preset_dof(key: String, fallback: float) -> float:
-	return float((presets[active_preset] as Dictionary).get(key, fallback))
+	var p: Dictionary = presets[active_preset]
+	if p.has(key):
+		return float(p[key])
+	if p.get("follow", false) and world_router != null:
+		var rd := world_router.get_region_camera_dof()
+		if rd.has(key):
+			return float(rd[key])
+	return fallback
 
 
 func _update_dof_focus() -> void:
@@ -2437,3 +2466,7 @@ func _run_verify_audio() -> void:
 
 func _run_verify_dialogue_world() -> void:
 	await DialogueWorldVerify.run(self)
+
+
+func _run_verify_luoyang() -> void:
+	await LuoyangVerify.run(self)

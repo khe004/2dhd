@@ -101,8 +101,8 @@
           "target_spawn": "from_east_road",
           "trigger_pos": [-16.0, 0.65, 1.5],
           "trigger_radius": 1.45,
-          "enabled": false,
-          "interact_prompt": "查看路碑 · 西去洛阳城",
+          "enabled": true,
+          "interact_prompt": "西去 · 洛阳城",
           "blocked_message": "官道路碑：西去三十里即达中原洛阳城（Phase 3A 城门开放后通行）。"
         }
       ],
@@ -127,7 +127,7 @@
       "sect_id": "",
       "facilities": ["martial_hall", "academy", "escort_bureau", "bounty_board", "inn"],
       "is_safe_zone": true,
-      "scene_path": "res://scenes/cities/luoyang_city.tscn",
+      "scene_path": "res://scripts/region_luoyang_city.gd",
       "default_atmosphere": {
         "season": "AUTUMN",
         "weather": "CLEAR",
@@ -140,11 +140,32 @@
       "world_map_pos": [0.42, 0.44],
       "spawns": {
         "from_east_road": {
-          "pos": [0.0, 0.65, 0.0],
-          "facing": [-1, 0]
+          "pos": [0.0, 0.0, 10.5],
+          "facing": [0, -1]
+        },
+        "plaza": {
+          "pos": [-1.2, 0.0, 3.2],
+          "facing": [0, -1]
         }
       },
-      "portals": [],
+      "camera_dof": {
+        "dof_amount": 0.12,
+        "dof_near_margin": 7.0,
+        "dof_far_margin": 12.0,
+        "dof_near_transition": 4.0,
+        "dof_far_transition": 10.0
+      },
+      "portals": [
+        {
+          "portal_id": "portal_south_gate_to_heifeng",
+          "target_region": "T02_heifeng_road_proto",
+          "target_spawn": "from_west",
+          "trigger_pos": [0.0, 0.0, 12.6],
+          "trigger_radius": 1.8,
+          "enabled": true,
+          "interact_prompt": "出城 · 黑风官道"
+        }
+      ],
       "encounters": []
     },
     {

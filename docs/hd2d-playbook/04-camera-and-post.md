@@ -85,3 +85,18 @@ HD-2D 的水面"镜子一样"倒映建筑和灯笼，是氛围最出彩的部分
 出处：任务 #2（PR 4）`main.gd` presets / `_update_dof_focus()`、`memory/hd2d-explore-follow-camera.md`、
 `battle_stage.gd`（`apply_camera`、`_compute_cinematic_camera`）、`water_system.gd`、`shaders/cuihu_water.gdshader`、`scenes/main.tscn`、
 `memory/godot-hd2d-collision-and-water.md`。
+
+## 6. 角色被建筑挡住：透视剪影（任务 #12）
+
+低俯角跟随镜头下，角色走到井、牌坊、布告栏后面会被挡住。做法分两层：
+
+1. **摆景时避开镜头线**：相机在角色身后约 14 m、略偏左。补景的民居、城墙要整栋落在相机后面，或离镜头线足够远。
+   洛阳的门禁 `backdrop_houses_never_block_camera` 会扫一遍可走区，检查镜头到角色的视线不被补景挡住。
+2. **挡不掉的用剪影**：`OcclusionSilhouette.attach(sprite_mesh, sprite_mat)` 在精灵材质的 `next_pass` 上挂
+   `shaders/occlusion_silhouette.gdshader`。它用 `depth_test_inverted`，只在被挡住的像素上画半透明青色剪影和 1px 亮描边，
+   没被挡的部分完全不画，平时看不出来。帧号和贴图每帧从本体材质同步。
+
+任何用 `pixel_sprite_normal.gdshader` 的精灵都能挂，翠湖和战斗场景需要时直接复用。
+注意：翠湖的平面倒影相机（`PlanarReflectionCamera`）会把 Layer 1 的精灵也渲染进湖面，剪影的 next_pass 会跟着进倒影；
+在翠湖复用时，要么给倒影相机单独关掉剪影（倒影渲染前把 `silhouette_mat` 的 `silhouette_color.a` 设 0），要么把角色放到倒影不渲染的层。
+节点移除时 `_exit_tree()` 会自动把 next_pass 摘掉。
