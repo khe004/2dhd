@@ -21,9 +21,12 @@ const PLAZA_MAX := Vector2(15.0, 7.0)
 const ROAD_HALF_W := 2.2
 const ROAD_END_Z := 14.0
 
+## 客栈中心 x：酒旗杆在客栈东侧 3.7 m，要和书院西檐（x ≈ -7.05）留出空隙
+const INN_X := -11.2
+
 ## 地标：glb、位置、绕 Y 旋转、碰撞盒（本地坐标的 [中心, 尺寸] 列表）
 const LANDMARKS := [
-	{"id": "inn", "glb": "ly_inn.glb", "name": "LuoshuiInn", "pos": Vector3(-10.5, 0.0, -6.0),
+	{"id": "inn", "glb": "ly_inn.glb", "name": "LuoshuiInn", "pos": Vector3(INN_X, 0.0, -6.0),
 		"boxes": [[Vector3(0.0, 1.5, -0.05), Vector3(6.4, 3.0, 4.9)], [Vector3(3.7, 1.5, 2.42), Vector3(0.3, 3.0, 0.3)]]},
 	{"id": "shuyuan", "glb": "ly_shuyuan.glb", "name": "LuoyiAcademy", "pos": Vector3(-3.0, 0.0, -6.0),
 		"boxes": [[Vector3(0.0, 1.5, 0.1), Vector3(7.6, 3.0, 5.0)], [Vector3(0.0, 0.2, 2.9), Vector3(2.6, 0.4, 0.7)]]},
@@ -45,7 +48,7 @@ const INTERACTIONS := [
 	{"id": "wuguan", "label": "中州武馆", "verb": "拜师学艺", "pos": Vector3(11.5, 0.0, -2.4), "radius": 1.6},
 	{"id": "shuyuan", "label": "洛邑书院", "verb": "读书识字", "pos": Vector3(-3.0, 0.0, -2.2), "radius": 1.6},
 	{"id": "notice_board", "label": "布告栏", "verb": "查看布告", "pos": Vector3(-6.9, 0.0, -0.3), "radius": 1.3},
-	{"id": "inn", "label": "洛水客栈", "verb": "打尖住店", "pos": Vector3(-10.5, 0.0, -2.6), "radius": 1.6},
+	{"id": "inn", "label": "洛水客栈", "verb": "打尖住店", "pos": Vector3(INN_X, 0.0, -2.6), "radius": 1.6},
 	{"id": "portal_heifeng", "label": "南门官道", "verb": "出城 · 黑风官道", "pos": Vector3(0.0, 0.0, 12.6), "radius": 1.8},
 ]
 
@@ -62,11 +65,20 @@ const INTERACT_TEXT := {
 	"inn": "洛水客栈掌柜：「客官里边请，上房一晚三十文。」（住店玩法待接入）",
 }
 
-const SPAWN_POINTS := {
-	"south_gate": Vector3(0.0, 0.0, 10.5),
+## WorldRouter 契约（data/world_regions.json 的 C01_luoyang_city 段）：出生点和出城口从那里读，这里只是读不到时的兜底。
+## 南门官道就是 T02 黑风官道的西端（T02 里写作「西去洛阳城」），所以出城落到 T02 的 from_west，
+## 从 T02 回城落到本城的 from_east_road（南门内）。正式切图在 #22 接。
+const REGION_ID := "C01_luoyang_city"
+const REGIONS_JSON := "res://data/world_regions.json"
+const DEFAULT_SPAWN := "from_east_road"
+var SPAWN_POINTS := {
+	"from_east_road": Vector3(0.0, 0.0, 10.5),
 	"plaza": Vector3(-1.2, 0.0, 3.2),
 }
-const PORTAL_ROUTE := "heifeng_road"
+var portal_def := {
+	"portal_id": "portal_south_gate_to_heifeng", "target_region": "T02_heifeng_road_proto",
+	"target_spawn": "from_west", "trigger_pos": [0.0, 0.0, 12.6], "trigger_radius": 1.8, "enabled": false,
+}
 
 ## 镜头：和翠湖探索默认跟随预设同一组数值（任务 #2）
 const CAM_DIST := 14.0
@@ -123,7 +135,8 @@ func _ready() -> void:
 	_build_markers()
 	_build_lanterns()
 	_apply_autumn_materials()
-	_spawn_player("south_gate")
+	_load_region_contract()
+	_spawn_player(DEFAULT_SPAWN)
 	_build_hud()
 	_snap_camera()
 
@@ -383,21 +396,29 @@ func _place_tree(p: Vector2, rng: RandomNumberGenerator) -> void:
 	GlbLoader.instantiate_glb(glb, backdrop_root, Vector3(p.x, 0.0, p.y), Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0))
 
 
-## 沿一条边每 10 m 摆一段城墙，gaps 是城门所在的坐标（沿这条边的 x 或 z），留出 16 m
+## 沿一条边摆城墙段：两端各伸出半个墙厚把转角包住，段数取整后按实际长度微缩放（≤ 5%），不留缝；
+## gaps 是城门所在的坐标（沿这条边的 x 或 z），留出 16 m
+const WALL_HALF_THICK := 1.5
+
+
 func _place_wall_run(a: Vector2, b: Vector2, gaps: Array) -> void:
 	var along_x := absf(b.x - a.x) > absf(b.y - a.y)
+	var dir := (b - a).normalized()
+	a -= dir * WALL_HALF_THICK
+	b += dir * WALL_HALF_THICK
 	var length := (b - a).length()
-	var t := 5.0
-	while t < length:
-		var p := a + (b - a).normalized() * t
+	var n := int(ceil(length / 10.0))
+	var seg := length / float(n)
+	for i in range(n):
+		var t := seg * (float(i) + 0.5)
+		var p := a + dir * t
 		var coord := p.x if along_x else p.y
 		var blocked := false
 		for g in gaps:
 			if absf(coord - float(g)) < 8.5:
 				blocked = true
 		if not blocked:
-			GlbLoader.instantiate_glb("ly_wall_seg.glb", backdrop_root, Vector3(p.x, 0.0, p.y), Vector3(0.0, 0.0 if along_x else 90.0, 0.0))
-		t += 10.0
+			GlbLoader.instantiate_glb("ly_wall_seg.glb", backdrop_root, Vector3(p.x, 0.0, p.y), Vector3(0.0, 0.0 if along_x else 90.0, 0.0), Vector3(seg / 10.0, 1.0, 1.0))
 
 
 ## 广场四周的隐形边界：东西两侧和南侧（留出官道口），北侧由建筑 + 院墙围住
@@ -427,18 +448,41 @@ func _build_markers() -> void:
 		root.add_child(m)
 		spawn_markers[sid] = m
 	portal_anchor = Marker3D.new()
-	portal_anchor.name = "Portal_" + PORTAL_ROUTE
-	portal_anchor.position = Vector3(0.0, 0.0, 12.6)
-	portal_anchor.set_meta("route_id", PORTAL_ROUTE)
-	portal_anchor.set_meta("target_spawn", "luoyang_south_gate")
+	portal_anchor.name = "Portal_" + str(portal_def["portal_id"])
+	var tp: Array = portal_def["trigger_pos"]
+	portal_anchor.position = Vector3(float(tp[0]), float(tp[1]), float(tp[2]))
+	portal_anchor.set_meta("portal_id", str(portal_def["portal_id"]))
+	portal_anchor.set_meta("target_region", str(portal_def["target_region"]))
+	portal_anchor.set_meta("target_spawn", str(portal_def["target_spawn"]))
 	root.add_child(portal_anchor)
+
+
+func _load_region_contract() -> void:
+	var f := FileAccess.open(REGIONS_JSON, FileAccess.READ)
+	if f == null:
+		return
+	var data: Variant = JSON.parse_string(f.get_as_text())
+	if not (data is Dictionary):
+		return
+	for r: Dictionary in (data as Dictionary).get("regions", []):
+		if str(r.get("region_id", "")) != REGION_ID:
+			continue
+		var spawns: Dictionary = r.get("spawns", {})
+		if not spawns.is_empty():
+			SPAWN_POINTS.clear()
+			for sid: String in spawns:
+				var pa: Array = (spawns[sid] as Dictionary).get("pos", [0.0, 0.0, 0.0])
+				SPAWN_POINTS[sid] = Vector3(float(pa[0]), 0.0, float(pa[2]))
+		var portals: Array = r.get("portals", [])
+		if not portals.is_empty():
+			portal_def = portals[0]
 
 
 ## 门楼 / 客栈灯笼的暖色点光（白天弱，夜里由后续昼夜系统调亮）
 func _build_lanterns() -> void:
 	var spots := [
 		Vector3(11.5 - 1.72, 3.1, -4.5 + 0.75), Vector3(11.5 + 1.72, 3.1, -4.5 + 0.75),
-		Vector3(-10.5 - 1.6, 2.5, -6.0 + 2.42), Vector3(-10.5 + 1.6, 2.5, -6.0 + 2.42),
+		Vector3(INN_X - 1.6, 2.5, -6.0 + 2.42), Vector3(INN_X + 1.6, 2.5, -6.0 + 2.42),
 	]
 	for p: Vector3 in spots:
 		var l := OmniLight3D.new()
@@ -471,7 +515,7 @@ func _spawn_player(spawn_id: String) -> void:
 	player.t01_native_interacts_enabled = false
 	# 侠客被房子挡住时显示剪影
 	silhouette = OcclusionSilhouette.attach(player.get("sprite_mesh"), player.get("sprite_mat"))
-	place_player(SPAWN_POINTS.get(spawn_id, SPAWN_POINTS["south_gate"]))
+	place_player(SPAWN_POINTS.get(spawn_id, SPAWN_POINTS.values()[0]))
 
 
 ## 洛阳城的可走高度：广场和官道都是 y = 0 的石板地，范围外返回 -999 让侠客停住
@@ -492,7 +536,7 @@ func _build_hud() -> void:
 	add_child(hud_layer)
 	# 明确指定中文字体回退链，默认字体缺字（如「远」）时不出豆腐块
 	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Hiragino Sans GB", "PingFang SC", "STHeiti", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", "WenQuanYi Micro Hei"])
+	font.font_names = PackedStringArray(CuihuHUD.CJK_FONT_NAMES)
 	var theme := Theme.new()
 	theme.default_font = font
 	var ui_root := Control.new()
@@ -500,6 +544,15 @@ func _build_hud() -> void:
 	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.theme = theme
 	hud_layer.add_child(ui_root)
+	var title_card := Panel.new()
+	title_card.position = Vector2(16, 14)
+	title_card.size = Vector2(300, 72)
+	title_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tsb := StyleBoxFlat.new()
+	tsb.bg_color = Color(0.08, 0.07, 0.06, 0.45)
+	tsb.set_corner_radius_all(4)
+	title_card.add_theme_stylebox_override("panel", tsb)
+	ui_root.add_child(title_card)
 	title_lbl = Label.new()
 	title_lbl.text = "洛阳城 · 秋"
 	title_lbl.position = Vector2(28, 22)
@@ -575,11 +628,16 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var key := event as InputEventKey
-	if key.is_action("interact") or key.physical_keycode == KEY_E or key.keycode == KEY_E:
-		if dialog_panel.visible:
-			dialog_panel.visible = false
-		elif current_point != "":
-			trigger_interaction(current_point)
+	if not (key.is_action("interact") or key.physical_keycode == KEY_E or key.keycode == KEY_E):
+		return
+	if player != null and bool(player.get("controls_locked")):
+		return
+	# 只在真的有东西可交互时吃掉 E，别的时候留给侠客自己的按键逻辑
+	if dialog_panel.visible:
+		dialog_panel.visible = false
+		get_viewport().set_input_as_handled()
+	elif current_point != "":
+		trigger_interaction(current_point)
 		get_viewport().set_input_as_handled()
 
 
@@ -647,7 +705,7 @@ func trigger_interaction(point_id: String) -> void:
 	last_triggered = point_id
 	interaction_triggered.emit(point_id)
 	if point_id == "portal_heifeng":
-		portal_requested.emit(PORTAL_ROUTE, str(portal_anchor.get_meta("target_spawn")))
+		portal_requested.emit(str(portal_anchor.get_meta("target_region")), str(portal_anchor.get_meta("target_spawn")))
 		_show_dialog("出城南去便是黑风官道。（地图切换由世界路由接入）")
 	elif point_id == "notice_board":
 		_show_dialog("\n".join(NOTICE_LINES))
@@ -671,7 +729,7 @@ func _setup_capture(view: String) -> void:
 		"wuguan":
 			place_player(Vector3(10.8, 0.0, -1.9))
 		"inn":
-			place_player(Vector3(-9.6, 0.0, -2.0))
+			place_player(Vector3(INN_X + 0.9, 0.0, -2.0))
 		"south_gate":
 			place_player(Vector3(0.0, 0.0, 12.0))
 		"occluded":
@@ -775,7 +833,7 @@ func _run_verify() -> void:
 	check.call(dialog_panel.visible and dialog_lbl.text.contains("黑风寨"), "notice_board_dialog_lists_bounty")
 	# 真实按键路径：模拟按 E，对白要弹出来（侠客自己的 E 处理不能把它吃掉），再按一次关闭
 	dialog_panel.visible = false
-	for pt: Array in [["inn", Vector3(-10.5, 0.0, -2.4)], ["wuguan", Vector3(11.5, 0.0, -2.2)], ["notice_board", Vector3(-6.9, 0.0, -0.2)]]:
+	for pt: Array in [["inn", Vector3(INN_X, 0.0, -2.4)], ["wuguan", Vector3(11.5, 0.0, -2.2)], ["notice_board", Vector3(-6.9, 0.0, -0.2)]]:
 		place_player(pt[1])
 		_update_interaction_prompt()
 		_press_e()
@@ -794,15 +852,32 @@ func _run_verify() -> void:
 	portal_requested.connect(cb)
 	trigger_interaction("portal_heifeng")
 	portal_requested.disconnect(cb)
-	check.call(portal_anchor != null and portal_anchor.get_meta("route_id") == PORTAL_ROUTE and got_route[0] == PORTAL_ROUTE, "portal_anchor_heifeng_road", str(portal_anchor.position))
-	check.call(spawn_markers.has("south_gate") and spawn_markers.has("plaza"), "spawn_markers_present")
+	check.call(portal_anchor != null and got_route[0] == "T02_heifeng_road_proto" and str(portal_anchor.get_meta("target_spawn")) == "from_west", "portal_anchor_heifeng_road", str(portal_anchor.position))
+	check.call(spawn_markers.has("from_east_road") and spawn_markers.has("plaza"), "spawn_markers_present")
+	# 和 world_regions.json 对齐：场景路径、出生点在可走区、出城口目标存在
+	var regions: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(REGIONS_JSON))
+	var c01: Dictionary = {}
+	var t02_spawns: Dictionary = {}
+	for r: Dictionary in regions.get("regions", []):
+		if str(r["region_id"]) == REGION_ID:
+			c01 = r
+		elif str(r["region_id"]) == "T02_heifeng_road_proto":
+			t02_spawns = r.get("spawns", {})
+	var spawns_walkable := true
+	for sid: String in SPAWN_POINTS:
+		var sp3: Vector3 = SPAWN_POINTS[sid]
+		if sample_walkable_height(Vector2(sp3.x, sp3.z)) < -900.0:
+			spawns_walkable = false
+	check.call(str(c01.get("scene_path", "")) == scene_file_path and ResourceLoader.exists(scene_file_path) and spawns_walkable \
+		and t02_spawns.has(str(portal_def["target_spawn"])) and absf(float((portal_def["trigger_pos"] as Array)[2]) - _interaction_def("portal_heifeng")["pos"].z) < 0.01,
+		"world_regions_contract", "scene=%s spawns=%s" % [str(c01.get("scene_path", "")), str(SPAWN_POINTS.keys())])
 
 	# 8. 碰撞：从广场朝每座建筑正面走，都会被挡在门口；出生点脚下有地面
 	var space := get_world_3d().direct_space_state
 	var down := PhysicsRayQueryParameters3D.create(Vector3(0.0, 5.0, 10.5), Vector3(0.0, -2.0, 10.5), 1)
 	var hit := space.intersect_ray(down)
 	check.call(not hit.is_empty() and absf((hit["position"] as Vector3).y) < 0.05, "spawn_has_ground", str(hit.get("position", "none")))
-	for probe: Array in [["inn", Vector3(-10.5, 0.0, -1.5)], ["shuyuan", Vector3(-3.0, 0.0, -1.0)],
+	for probe: Array in [["inn", Vector3(INN_X, 0.0, -1.5)], ["shuyuan", Vector3(-3.0, 0.0, -1.0)],
 			["wuguan", Vector3(11.5, 0.0, -1.0)], ["notice_board", Vector3(-6.9, 0.0, 0.2)], ["well", Vector3(-0.08, 0.0, 3.0)],
 			["paifang_column", Vector3(5.4, 0.0, -2.0)]]:
 		var reached := await _walk_probe(probe[1], Vector3(0.0, 0.0, -1.0), 6.0)

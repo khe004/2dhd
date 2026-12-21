@@ -140,11 +140,25 @@
       "world_map_pos": [0.42, 0.44],
       "spawns": {
         "from_east_road": {
-          "pos": [0.0, 0.65, 0.0],
-          "facing": [-1, 0]
+          "pos": [0.0, 0.0, 10.5],
+          "facing": [0, -1]
+        },
+        "plaza": {
+          "pos": [-1.2, 0.0, 3.2],
+          "facing": [0, -1]
         }
       },
-      "portals": [],
+      "portals": [
+        {
+          "portal_id": "portal_south_gate_to_heifeng",
+          "target_region": "T02_heifeng_road_proto",
+          "target_spawn": "from_west",
+          "trigger_pos": [0.0, 0.0, 12.6],
+          "trigger_radius": 1.8,
+          "enabled": false,
+          "interact_prompt": "出城 · 黑风官道"
+        }
+      ],
       "encounters": []
     },
     {

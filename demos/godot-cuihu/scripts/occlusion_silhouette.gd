@@ -13,7 +13,7 @@ var source_mat: ShaderMaterial
 var silhouette_mat: ShaderMaterial
 
 
-static func attach(sprite: MeshInstance3D, mat: ShaderMaterial, color: Color = Color(0.55, 0.85, 0.95, 0.55)) -> OcclusionSilhouette:
+static func attach(sprite: MeshInstance3D, mat: ShaderMaterial, color: Color = Color(0.52, 0.70, 0.72, 0.42)) -> OcclusionSilhouette:
 	if sprite == null or mat == null:
 		return null
 	var node := OcclusionSilhouette.new()
@@ -30,6 +30,12 @@ static func attach(sprite: MeshInstance3D, mat: ShaderMaterial, color: Color = C
 	return node
 
 
+## 节点被移除（换场景、角色销毁）时把挂上的 next_pass 摘掉，不留引用
+func _exit_tree() -> void:
+	if source_mat != null and source_mat.next_pass == silhouette_mat:
+		source_mat.next_pass = null
+
+
 func _process(_delta: float) -> void:
 	sync_now()
 
@@ -37,7 +43,7 @@ func _process(_delta: float) -> void:
 func sync_now() -> void:
 	if source_mat == null or silhouette_mat == null:
 		return
-	if source_mat.next_pass != silhouette_mat:
+	if source_mat.next_pass == null:
 		source_mat.next_pass = silhouette_mat
 	for p: String in SYNC_PARAMS:
 		silhouette_mat.set_shader_parameter(p, source_mat.get_shader_parameter(p))

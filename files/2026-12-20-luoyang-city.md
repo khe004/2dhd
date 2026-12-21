@@ -38,9 +38,9 @@ godot --path . --windowed --resolution 1280x720 -- --capture-luoyang=out.png,ove
 - Godot 里所有世界材质走 `world_season_pbr`，推成秋季权重；灯笼、格窗走发光材质，点采样、关 mipmap。
 - 复用翠湖的木桶、木箱、柳树、竹丛点缀街面。
 
-## 门禁 `--verify-luoyang`（38 项）
+## 门禁 `--verify-luoyang`（39 项）
 
-地标齐全、5 块匾额材质、像素密度（37 张贴图全在 0.7~1.45 倍）、点采样、秋季权重、5 个交互点、布告栏提示和内容、
+地标齐全、5 块匾额材质、像素密度（54 张贴图全在 0.7~1.45 倍）、点采样、秋季权重、5 个交互点、布告栏提示和内容、
 空地不出提示、出城锚点和信号、出生点有地面、6 处碰撞（客栈 / 书院 / 武馆 / 布告栏 / 古井 / 牌坊柱，要求先走动再被挡）、
 广场东界、官道尽头、空地可走、镜头跟随。全套 `scripts/run_checks.sh` 9 项全部通过。
 
@@ -60,7 +60,7 @@ godot --path . --windowed --resolution 1280x720 -- --capture-luoyang=out.png,ove
 
 广场以外按 `docs/LUOYANG_MAP.md` 摆满了景，侠客仍只能在广场和南大街里走：
 - 新增 4 个 GLB：`ly_house_a`（平房民居）、`ly_house_b`（两层铺面）、`ly_wall_seg`（10 m 城墙段）、`ly_city_gate`（城门楼），全部 `[GLB_QA_PASS]`。
-- 地面扩到全城，十字主街铺到城门；9 m 网格摆约 46 座民居，朝向最近的主街；城墙一圈 + 南 / 北 / 东三座城门；行道树、城外竹柳；南大街两侧铺面和灌木。
+- 地面扩到全城，十字主街铺到城门；9 m 网格摆约 42 座民居，朝向最近的主街；城墙一圈 + 南 / 北 / 东三座城门；行道树、城外竹柳；南大街两侧铺面和灌木。
 - 镜头所在的广场南侧不放高物体，避免挡住侠客。新门禁 `backdrop_city_dressing`（luoyang 共 36 项）。
 
 ## 角色透视（Kai：主角被房子挡住看不见）
@@ -70,6 +70,17 @@ godot --path . --windowed --resolution 1280x720 -- --capture-luoyang=out.png,ove
 - 井、牌坊柱、布告栏这类必须挡的，侠客被挡住的部分显示半透明青色剪影和亮描边，做成了通用件：
   `scripts/occlusion_silhouette.gd` + `shaders/occlusion_silhouette.gdshader`（门禁 `hero_occlusion_silhouette`）。
   截图见 `files/2026-12-20-luoyang-occluded.png`。
+
+## 交叉审查修正（PR #9 评论）
+
+- 变基到最新 master（含 #4 音频、#5 对话与 WorldRouter、#6 战斗机位），`ALL_CHECKS` 合并为 10 套。
+- WorldRouter 契约：场景移到 `res://scenes/cities/luoyang_city.tscn`（和 `world_regions.json` 一致）；`C01_luoyang_city` 段补了
+  出生点 `from_east_road`（南门内）/ `plaza` 和出城口 `portal_south_gate_to_heifeng` → `T02_heifeng_road_proto` 的 `from_west`
+  （先 `enabled: false`，#22 再开）。场景从 json 读出生点和出城口，门禁 `world_regions_contract` 校验两边一致。
+- E 键只在有交互点或对白时才吃掉，侠客 `controls_locked` 时不响应；字体回退链改用主干 `CuihuHUD.CJK_FONT_NAMES`。
+- 剪影：描边只在当前帧格采样、颜色降饱和、节点移除时摘掉 next_pass；手册注明翠湖倒影相机的注意事项。
+- 模型：客栈西移让出酒旗和书院檐口的空隙；书院匾挂到前檐外侧，正常视角不被挡；武馆匾挂在朱柱前面，后厅柱顶压到瓦下；
+  客栈门洞补深色板壁；城墙按实际长度铺满并包住转角；标题加半透明底卡。
 
 ## 后续拆分（Kai：洛阳太大，这一版算第一版）
 

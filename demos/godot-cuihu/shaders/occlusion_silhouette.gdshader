@@ -7,8 +7,8 @@ uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_disable;
 uniform vec2 grid_size = vec2(4.0, 4.0);
 uniform vec2 frame_coords = vec2(0.0, 0.0);
 uniform float alpha_scissor_threshold = 0.5;
-uniform vec4 silhouette_color : source_color = vec4(0.55, 0.85, 0.95, 0.55);
-uniform float outline_boost = 0.35;
+uniform vec4 silhouette_color : source_color = vec4(0.52, 0.70, 0.72, 0.42);
+uniform float outline_boost = 0.22;
 
 void vertex() {
 	// 和 pixel_sprite_normal 一样的 Y 轴锁定 billboard
@@ -23,6 +23,14 @@ void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * billboard_model;
 }
 
+// 只在当前帧格子里采样，描边不会读到图集里相邻帧的像素
+float cell_alpha(vec2 uv, vec2 cell_min, vec2 cell_max) {
+	if (uv.x < cell_min.x || uv.x > cell_max.x || uv.y < cell_min.y || uv.y > cell_max.y) {
+		return 0.0;
+	}
+	return texture(albedo_tex, uv).a;
+}
+
 void fragment() {
 	vec2 cell_uv = clamp(UV, vec2(0.0005), vec2(0.9995));
 	vec2 sheet_uv = (frame_coords + cell_uv) / grid_size;
@@ -33,10 +41,12 @@ void fragment() {
 	// 1px 描边加亮：四邻有透明像素的算轮廓
 	vec2 texel = 1.0 / vec2(textureSize(albedo_tex, 0));
 	float edge = 0.0;
-	edge += step(texture(albedo_tex, sheet_uv + vec2(texel.x, 0.0)).a, alpha_scissor_threshold);
-	edge += step(texture(albedo_tex, sheet_uv - vec2(texel.x, 0.0)).a, alpha_scissor_threshold);
-	edge += step(texture(albedo_tex, sheet_uv + vec2(0.0, texel.y)).a, alpha_scissor_threshold);
-	edge += step(texture(albedo_tex, sheet_uv - vec2(0.0, texel.y)).a, alpha_scissor_threshold);
+	vec2 cmin = frame_coords / grid_size;
+	vec2 cmax = (frame_coords + vec2(1.0)) / grid_size;
+	edge += step(cell_alpha(sheet_uv + vec2(texel.x, 0.0), cmin, cmax), alpha_scissor_threshold);
+	edge += step(cell_alpha(sheet_uv - vec2(texel.x, 0.0), cmin, cmax), alpha_scissor_threshold);
+	edge += step(cell_alpha(sheet_uv + vec2(0.0, texel.y), cmin, cmax), alpha_scissor_threshold);
+	edge += step(cell_alpha(sheet_uv - vec2(0.0, texel.y), cmin, cmax), alpha_scissor_threshold);
 	float is_edge = clamp(edge, 0.0, 1.0);
 	ALBEDO = silhouette_color.rgb + vec3(outline_boost) * is_edge;
 	ALPHA = clamp(silhouette_color.a + 0.3 * is_edge, 0.0, 1.0);

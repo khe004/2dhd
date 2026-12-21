@@ -97,3 +97,6 @@ HD-2D 的水面"镜子一样"倒映建筑和灯笼，是氛围最出彩的部分
    没被挡的部分完全不画，平时看不出来。帧号和贴图每帧从本体材质同步。
 
 任何用 `pixel_sprite_normal.gdshader` 的精灵都能挂，翠湖和战斗场景需要时直接复用。
+注意：翠湖的平面倒影相机（`PlanarReflectionCamera`）会把 Layer 1 的精灵也渲染进湖面，剪影的 next_pass 会跟着进倒影；
+在翠湖复用时，要么给倒影相机单独关掉剪影（倒影渲染前把 `silhouette_mat` 的 `silhouette_color.a` 设 0），要么把角色放到倒影不渲染的层。
+节点移除时 `_exit_tree()` 会自动把 next_pass 摘掉。

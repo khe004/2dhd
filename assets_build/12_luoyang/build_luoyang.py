@@ -204,7 +204,7 @@ def build_wuguan():
     k.box("earth", 1.0, 1.6, 0.3, 3.55, -0.2, 0.2)
     k.box("door", -0.95, 0.95, 0.3, 2.55, -0.1, 0.06)
     k.box("red", -1.0, 1.0, 2.55, 3.55, -0.14, 0.1)
-    k.plaque("plaque:ly_plaque_wuguan", 0.0, 2.92, 0.62, 2.10, 0.42)
+    k.plaque("plaque:ly_plaque_wuguan", 0.0, 2.86, 0.76, 2.10, 0.42)   # 挂在朱柱前面，不和柱子穿插
     k.box("wood", -1.8, 1.8, 3.55, 3.75, -0.95, 0.95)
     k.roof(-1.75, 1.75, -0.9, 0.9, 4.0, 4.9, over=0.42)
     k.lantern(-1.72, 3.5, 0.75, 1.0)
@@ -213,7 +213,7 @@ def build_wuguan():
     k.box("stone", -3.4, 3.4, 0.0, 0.4, -6.0, -3.2)
     k.box("earth", -3.2, 3.2, 0.4, 3.2, -5.8, -3.6)
     for x in (-2.6, -1.2, 1.2, 2.6):
-        k.column("red", x, -3.4, 0.14, 0.4, 3.2)
+        k.column("red", x, -3.4, 0.14, 0.4, 2.95)   # 柱顶压在前坡瓦下面，不穿出屋面
     k.box("door", -0.9, 0.9, 0.4, 2.6, -3.62, -3.55)
     k.roof(-3.2, 3.2, -5.8, -3.4, 3.4, 4.7, over=0.5)
     return k.finish()
@@ -240,7 +240,7 @@ def build_shuyuan():
     for cx in (-2.3, 2.3):
         k.box("wood", cx - 0.95, cx + 0.95, 1.05, 2.45, zf - 0.02, zf + 0.06)
         k.box("lattice", cx - 0.85, cx + 0.85, 1.15, 2.35, zf + 0.06, zf + 0.08)
-    k.plaque("plaque:ly_plaque_shuyuan", 0.0, 2.9, zf + 0.12, 2.10, 0.42)
+    k.plaque("plaque:ly_plaque_shuyuan", 0.0, 2.95, D / 2 + 0.1, 2.10, 0.42)   # 挂在前檐廊柱外侧，低于檐口，正面视角不被挡
     k.roof(-W / 2, W / 2, -D / 2, D / 2, 3.6, 5.0, over=0.55)
     return k.finish()
 
@@ -259,6 +259,7 @@ def build_inn():
     k.box("wood", 1.3, W / 2, 0.25, 2.9, zf - 0.6, zf)
     k.box("wood", -1.3, 1.3, 2.3, 2.9, zf - 0.6, zf)
     k.box("wood", -1.0, 1.0, 0.25, 1.15, zf - 0.55, zf - 0.25)   # 柜台
+    k.box("wood", -1.3, 1.3, 0.25, 2.3, zf - 0.62, zf - 0.58)    # 门洞里的深色板壁，不再露出空白
     for cx in (-2.15, 2.15):
         k.box("lattice", cx - 0.6, cx + 0.6, 1.0, 2.2, zf, zf + 0.02)
     for x in (-2.95, -1.3, 1.3, 2.95):
@@ -380,7 +381,7 @@ def build_city_gate():
     k.box("earth", -2.4, 2.4, 4.6, 7.0, -1.9, 1.9)
     k.box("door", -2.2, 2.2, 0.0, 4.6, -0.2, 0.0)
     k.box("stone", -8.2, 8.2, 7.0, 7.4, -2.1, 2.1)
-    k.box("plaster" if False else "earth", -5.0, 5.0, 7.4, 9.4, -1.4, 1.4)
+    k.box("earth", -5.0, 5.0, 7.4, 9.4, -1.4, 1.4)
     for x in (-4.6, -1.6, 1.6, 4.6):
         k.column("red", x, 1.6, 0.16, 7.4, 9.4)
     k.roof(-5.0, 5.0, -1.4, 1.4, 9.5, 10.6, over=0.8)

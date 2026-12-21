@@ -104,7 +104,7 @@ func _ready() -> void:
 	# 洛阳城（任务 #12）是独立场景：带 --luoyang / --verify-luoyang / --capture-luoyang= 启动时直接切过去
 	for a in OS.get_cmdline_user_args():
 		if a == "--luoyang" or a == "--verify-luoyang" or a.begins_with("--capture-luoyang="):
-			get_tree().call_deferred("change_scene_to_file", "res://scenes/luoyang_city.tscn")
+			get_tree().call_deferred("change_scene_to_file", "res://scenes/cities/luoyang_city.tscn")
 			return
 	GlbLoader.clear_caches()
 
