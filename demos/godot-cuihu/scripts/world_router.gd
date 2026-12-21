@@ -10,8 +10,14 @@ signal region_changing(from_region: String, to_region: String)
 signal region_changed(region_id: String, spawn_id: String)
 signal encounter_triggered(encounter_id: String, encounter_meta: Dictionary)
 signal portal_blocked(portal_id: String, message: String)
+## 区域里的地标交互点被触发（洛阳的武馆 / 书院 / 布告栏 / 客栈），后续拜师、悬赏等玩法接这里
+signal region_point_triggered(region_id: String, point_id: String)
 
 const REGIONS_DATA_PATH := "res://data/world_regions.json"
+## 已经能进的区域；其余区域（武当、少林……）在 world_regions.json 里先占位
+const PLAYABLE_REGIONS := ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city"]
+## 翠湖共用的水面、池底、远山：T02 的河道要用，洛阳城地面和水面同高（y = 0），进城时要藏起来
+const SHARED_WATER_NODES := ["CuihuWater", "PondBed", "DistantInkMountains"]
 const CURTAIN_HALF_DURATION := 0.18
 const CURTAIN_HOLD_DURATION := 0.04
 
@@ -34,7 +40,8 @@ var on_snap_camera: Callable = Callable()
 
 # Active dynamic region & portal/encounter trigger nodes
 var active_region_node: Node3D = null
-var active_region_script_ref: RegionHeifengRoad = null
+## 当前动态区域（RegionHeifengRoad / RegionLuoyangCity），按方法名调用，不绑死某个区域类型
+var active_region_script_ref: Variant = null
 var t01_portal_root: Node3D = null
 var dynamic_trigger_root: Node3D = null
 var active_portals: Array[Dictionary] = []
@@ -319,6 +326,34 @@ func _rebuild_active_region_triggers(region_id: String) -> void:
 			dynamic_trigger_root.add_child(area)
 
 
+func _set_shared_water_visible(vis: bool) -> void:
+	var env := main_root.get_node_or_null("Environment") as Node3D
+	if env == null:
+		return
+	for n in SHARED_WATER_NODES:
+		var sub := env.get_node_or_null(n) as Node3D
+		if sub != null:
+			sub.visible = vis
+
+
+## 当前区域的地标交互点（只有提供 get_nearby_point 的区域才有），给对话管理器做 [E] 仲裁
+func get_nearby_region_point(player_pos: Vector3) -> Dictionary:
+	if active_region_script_ref == null or not is_instance_valid(active_region_script_ref) or not active_region_script_ref.has_method("get_nearby_point"):
+		return {}
+	return active_region_script_ref.call("get_nearby_point", player_pos)
+
+
+func interact_region_point(point_id: String) -> bool:
+	if active_region_script_ref == null or not is_instance_valid(active_region_script_ref) or not active_region_script_ref.has_method("interact_point"):
+		return false
+	return bool(active_region_script_ref.call("interact_point", point_id))
+
+
+## 区域级镜头景深覆盖（world_regions.json 的 camera_dof），没有就返回空
+func get_region_camera_dof() -> Dictionary:
+	return (regions_by_id.get(current_region_id, {}) as Dictionary).get("camera_dof", {})
+
+
 func is_transition_busy() -> bool:
 	return _transition_busy
 
@@ -383,8 +418,8 @@ func trigger_encounter(encounter_id: String) -> bool:
 
 func mark_encounter_cleared(encounter_id: String) -> void:
 	cleared_encounters[encounter_id] = true
-	if active_region_script_ref != null and is_instance_valid(active_region_script_ref):
-		active_region_script_ref.set_encounter_cleared(encounter_id, true)
+	if active_region_script_ref != null and is_instance_valid(active_region_script_ref) and active_region_script_ref.has_method("set_encounter_cleared"):
+		active_region_script_ref.call("set_encounter_cleared", encounter_id, true)
 
 
 func is_encounter_cleared(encounter_id: String) -> bool:
@@ -397,7 +432,7 @@ func travel_to(target_region_id: String, spawn_id: String = "default", immediate
 	if not regions_by_id.has(target_region_id):
 		push_error("WorldRouter: unknown region " + target_region_id)
 		return false
-	if target_region_id != "T01_watertown_proto" and target_region_id != "T02_heifeng_road_proto":
+	if not (target_region_id in PLAYABLE_REGIONS):
 		portal_blocked.emit(target_region_id, "该区域将于后续阶段开放。")
 		return false
 
@@ -462,6 +497,9 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 	var r: Dictionary = regions_by_id[target_region_id]
 
 	# 2. Activate target region visuals, collisions & walkable height provider
+	_set_shared_water_visible(target_region_id != "C01_luoyang_city")
+	if atmosphere_system != null:
+		atmosphere_system.set_t01_lotus_suppressed(target_region_id == "C01_luoyang_city")
 	if target_region_id == "T01_watertown_proto":
 		_set_t01_world_active(true)
 		if player != null:
@@ -480,6 +518,19 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			atmosphere_system.register_region_materials(ctx["world_materials"], ctx["veg_materials"])
 		if player != null:
 			player.walkable_height_provider = Callable(RegionHeifengRoad, "sample_walkable_height")
+			player.t01_native_interacts_enabled = false
+	elif target_region_id == "C01_luoyang_city":
+		_set_t01_world_active(false)
+		var c01 := RegionLuoyangCity.new()
+		main_root.add_child(c01)
+		var c01_ctx := c01.build(player)
+		c01.interaction_triggered.connect(func(pid: String) -> void: region_point_triggered.emit(target_region_id, pid))
+		active_region_node = c01
+		active_region_script_ref = c01
+		if atmosphere_system != null:
+			atmosphere_system.register_region_materials(c01_ctx["world_materials"], c01_ctx["veg_materials"])
+		if player != null:
+			player.walkable_height_provider = Callable(RegionLuoyangCity, "sample_walkable_height")
 			player.t01_native_interacts_enabled = false
 
 	# 3. Rebuild portals & encounter trigger areas for target region

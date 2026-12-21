@@ -485,6 +485,20 @@ func get_nearest_interactable() -> Dictionary:
 				"data": portal,
 			}
 
+	# 2b. 区域地标交互点（洛阳的武馆 / 书院 / 布告栏 / 客栈）
+	var rpt := world_router.get_nearby_region_point(ppos)
+	if not rpt.is_empty():
+		var rp: Vector3 = rpt["pos"]
+		var dr := Vector2(ppos.x - rp.x, ppos.z - rp.z).length()
+		if dr < best_d:
+			best_d = dr
+			best = {
+				"type": "region_point",
+				"id": str(rpt["id"]),
+				"prompt": str(rpt["prompt"]),
+				"data": rpt,
+			}
+
 	# 3. Active Region Encounters
 	var enc := world_router.get_nearby_encounter(ppos)
 	if not enc.is_empty():
@@ -525,6 +539,8 @@ func try_interact_nearby(immediate_travel: bool = false) -> bool:
 		"encounter":
 			_clear_managed_prompt()
 			return world_router.trigger_encounter(str(target["id"]))
+		"region_point":
+			return world_router.interact_region_point(str(target["id"]))
 	return false
 
 

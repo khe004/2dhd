@@ -12,7 +12,7 @@ godot --headless --path . -- --verify-luoyang     # 门禁
 godot --path . --windowed --resolution 1280x720 -- --capture-luoyang=out.png,overview   # 视角：overview / board / wuguan / inn / plaza
 ```
 
-`main.gd` 只加了 5 行：带上面任一参数启动时切到 `scenes/luoyang_city.tscn`，翠湖原流程不变。
+（第一版最初是独立场景，按审查意见已改成主场景里的 WorldRouter 区域，见下文「接入 WorldRouter」。）
 
 ## 布局
 
@@ -48,7 +48,7 @@ godot --path . --windowed --resolution 1280x720 -- --capture-luoyang=out.png,ove
 
 - **#22 接入 WorldRouter（依赖 #5 / PR #12）**：侠客在洛阳需要换一张可走高度表、关掉翠湖的座位和木桩交互。PR #12 给 `player_controller.gd`
   加了 `walkable_height_provider` 和 `t01_native_interacts_enabled` 两个钩子，本分支逐行照搬了它对这个文件的改动，
-  两个 PR 谁先合都不会冲突。接入路由时连 `LuoyangCity.portal_requested(route_id, spawn_id)`，出生点用 `Spawn_south_gate` / `Spawn_plaza`。
+  两个 PR 谁先合都不会冲突。
 - **拜师、书院、客栈、悬赏玩法**：交互点现在只弹占位对白，后续任务接 `interaction_triggered(point_id)`。
 
 ## 试玩反馈与修正
@@ -74,9 +74,7 @@ godot --path . --windowed --resolution 1280x720 -- --capture-luoyang=out.png,ove
 ## 交叉审查修正（PR #9 评论）
 
 - 变基到最新 master（含 #4 音频、#5 对话与 WorldRouter、#6 战斗机位），`ALL_CHECKS` 合并为 10 套。
-- WorldRouter 契约：场景移到 `res://scenes/cities/luoyang_city.tscn`（和 `world_regions.json` 一致）；`C01_luoyang_city` 段补了
-  出生点 `from_east_road`（南门内）/ `plaza` 和出城口 `portal_south_gate_to_heifeng` → `T02_heifeng_road_proto` 的 `from_west`
-  （先 `enabled: false`，#22 再开）。场景从 json 读出生点和出城口，门禁 `world_regions_contract` 校验两边一致。
+- WorldRouter 契约：`C01_luoyang_city` 段补了出生点 `from_east_road`（南门内）/ `plaza` 和出城口 `portal_south_gate_to_heifeng` → `T02_heifeng_road_proto` 的 `from_west`，门禁 `world_regions_contract` 校验两边一致。
 - E 键只在有交互点或对白时才吃掉，侠客 `controls_locked` 时不响应；字体回退链改用主干 `CuihuHUD.CJK_FONT_NAMES`。
 - 剪影：描边只在当前帧格采样、颜色降饱和、节点移除时摘掉 next_pass；手册注明翠湖倒影相机的注意事项。
 - 模型：客栈西移让出酒旗和书院檐口的空隙；书院匾挂到前檐外侧，正常视角不被挡；武馆匾挂在朱柱前面，后厅柱顶压到瓦下；
@@ -103,3 +101,18 @@ godot --path . --windowed --resolution 1280x720 -- --capture-luoyang=out.png,ove
 - `files/2026-12-20-luoyang-inn.png` 客栈
 - `files/2026-12-20-luoyang-south-gate.png` 南大街
 - `files/2026-12-20-luoyang-occluded.png` 侠客站在井后，被挡部分显示剪影
+
+## 接入 WorldRouter（协调决定：统一走主场景区域切换）
+
+武当（PR #13）和 GameState（PR #14）都挂在主场景里，`change_scene_to_file` 会把它们丢掉，所以洛阳改成和黑风官道一样的动态区域：
+
+- `scripts/region_luoyang_city.gd`（`RegionLuoyangCity`）：`build(player)` 搭地标、补景、碰撞、灯笼和对白框，返回世界 / 植被材质交给 `AtmosphereSystem`；
+  离开时整棵释放，剪影节点挂在区域下，跟着释放并摘掉 `next_pass`。
+- `world_router.gd`：`C01_luoyang_city` 可进入；进城时藏起翠湖水面、池底、远山和荷塘（洛阳地面和水面同在 y = 0）；
+  新增 `get_nearby_region_point` / `interact_region_point` / `region_point_triggered`，`active_region_script_ref` 不再绑死 T02 类型。
+- `dialogue_quest_manager.gd`：[E] 仲裁多一类 `region_point`，武馆 / 书院 / 布告栏 / 客栈的提示和按键都走对话管理器，`luoyang_city` 不再自己拦 E。
+- `world_regions.json`：C01 的 `scene_path` 指向区域脚本；南门出城口和 T02 西端路碑都打开，两边互通；新增区域级 `camera_dof`，
+  `main.gd` 的跟随机位读它（洛阳焦点带更宽）。
+- `main.gd`：去掉换场景；`--luoyang` 启动后直接进城（调试捷径），`--verify-luoyang` / `--capture-luoyang=` 由 `scripts/luoyang_verify.gd` 实现。
+- `dialogue_world_verify.gd`：西端路碑从“提示未开放”改成“进城再回来”。
+- 门禁 46 项：新增进城 / 出城 / 回城、离城释放剪影、战斗藏城、来回切零节点泄漏。截图里的 HUD 现在是主场景的正式 HUD。

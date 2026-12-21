@@ -543,12 +543,25 @@ func _update_lightning(delta: float) -> void:
 			_lightning_cooldown = _rng.randf_range(7.0, 13.5)
 
 
+## 洛阳城这类没有水面的区域：翠湖荷塘不能再被季节逻辑显示出来（否则荷叶会浮在城里的石板地上）
+var t01_lotus_suppressed: bool = false
+
+
+func set_t01_lotus_suppressed(v: bool) -> void:
+	t01_lotus_suppressed = v
+	_sync_discrete_visibility()
+
+
 func _sync_discrete_visibility() -> void:
+	if lotus_root != null and t01_lotus_suppressed:
+		lotus_root.visible = false
 	for group in [
 		[lotus_root, lotus_pads_group, lotus_flowers_group, lotus_buds_group],
 		[battle_lotus_root, battle_lotus_pads_group, battle_lotus_flowers_group, battle_lotus_buds_group],
 	]:
 		var lr := group[0] as Node3D
+		if lr == lotus_root and t01_lotus_suppressed:
+			continue
 		if lr == null:
 			continue
 		var lp := group[1] as Node3D
