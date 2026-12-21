@@ -33,19 +33,119 @@ static func run(main_node: Node3D) -> void:
 			print("[MRD_FAIL] " + msg)
 			failures.append(msg)
 
-	var gs: GameState = main_node.game_state
+	var gs: GameStateStore = main_node.game_state
+	var root_gs: GameStateStore = main_node.get_node_or_null("/root/GameState") as GameStateStore
 	var ms: MartialMeridianSystem = main_node.martial_meridian_system
 	var gp: GrowthPanelUI = main_node.growth_panel_ui
+	var dq: DialogueQuestManager = main_node.dialogue_quest_manager
 	var bm: BattleManager = main_node.battle_manager
 	var player: PlayerController = main_node.player
 	var qi_vfx: QiAuraVFX = main_node.qi_aura_vfx
 	var hud: CuihuHUD = main_node.hud
 
-	# ------------------------------------------------------------------ 1. Core Init & JSON Schema
-	check.call(gs != null and ms != null and gp != null and GameState.instance == gs, "growth_subsystems_and_singleton_ready")
+	# ------------------------------------------------------------------ 1. Core Init, /root/GameState Autoload & JSON Schema
+	check.call(
+		gs != null and root_gs != null and gs == root_gs
+		and gs.get_parent() == tree.root
+		and GameStateStore.instance == gs
+		and ms != null and ms.get_game_state() == gs
+		and dq != null and dq.get_game_state() == gs
+		and gp != null and gp.game_state == gs
+		and bm != null and bm.game_state == gs,
+		"gamestate_autoload_root_and_all_systems_unified",
+		"parent=%s" % (gs.get_parent().name if gs != null and gs.get_parent() != null else "null")
+	)
 	var data_errs := ms.validate_data()
 	check.call(data_errs.is_empty(), "martial_meridians_json_schema_and_copyright_notes_valid", str(data_errs))
-	check.call(GameState.SINGLE_SPRITE_BASELINE and not GameState.EQUIPMENT_CHANGES_SPRITE_APPEARANCE, "phase3a_single_sprite_and_equip_no_paperdoll_contract")
+	check.call(GameStateStore.SINGLE_SPRITE_BASELINE and not GameStateStore.EQUIPMENT_CHANGES_SPRITE_APPEARANCE, "phase3a_single_sprite_and_equip_no_paperdoll_contract")
+
+	# ------------------------------------------------------------------ 1b. Origin Switch Debug Guard (Fresh Save vs Progressed vs Debug Flag)
+	gs.reset_to_new_game(false)
+	ms.reset_to_starter_state(false)
+	dq._init_quest_states()
+	gp.debug_allow_origin_switch = false
+	gp.set_panel_visible(true)
+	gp.set_tab(0)
+	await tree.process_frame
+	var origin_fresh_before := gs.origin_id
+	var fresh_can_switch := gp.can_switch_origin() and gp.cycle_origin_btn != null and not gp.cycle_origin_btn.disabled
+	gp._on_cycle_origin_pressed()
+	var fresh_switched_ok := fresh_can_switch and gs.origin_id != origin_fresh_before
+	check.call(fresh_switched_ok, "origin_switch_allowed_on_fresh_new_game", "%s->%s" % [origin_fresh_before, gs.origin_id])
+
+	# Spending martial points MUST lock origin switch button with hint "出身仅限开局选定"
+	var origin_locked_snap := gs.origin_id
+	var spend_up := ms.upgrade_internal_art("art_tuna_basic", gs.knowledge_level)
+	gp.refresh_ui()
+	await tree.process_frame
+	var locked_after_spend := (
+		bool(spend_up.get("ok", false))
+		and not gp.can_switch_origin()
+		and gp.cycle_origin_btn.disabled
+		and gp.cycle_origin_btn.tooltip_text.contains("出身仅限开局选定")
+		and gp.hero_origin_sub_lbl.text.contains("出身仅限开局选定")
+	)
+	gp._on_cycle_origin_pressed()
+	check.call(locked_after_spend and gs.origin_id == origin_locked_snap and gp._status_msg == "出身仅限开局选定", "origin_switch_locked_after_spending_mp_with_hint", gp._status_msg)
+
+	# Debug flag debug_allow_origin_switch=true unlocks switch cleanly
+	gp.debug_allow_origin_switch = true
+	gp.refresh_ui()
+	var debug_can_switch := gp.can_switch_origin() and not gp.cycle_origin_btn.disabled
+	gp._on_cycle_origin_pressed()
+	check.call(debug_can_switch and gs.origin_id != origin_locked_snap, "origin_switch_unlocked_by_debug_flag", "%s->%s" % [origin_locked_snap, gs.origin_id])
+	gp.debug_allow_origin_switch = false
+	gp.set_panel_visible(false)
+
+	# ------------------------------------------------------------------ 1c. End-to-End Single Source of Truth: Bounty Quest -> GameState.grant_rewards -> P-Key Spend
+	gs.reset_to_new_game(false)
+	ms.reset_to_starter_state(false)
+	dq._init_quest_states()
+	var e2e_mp0 := gs.martial_points
+	var e2e_ag0 := gs.silver
+	var e2e_mor0 := gs.morality
+	var q_acc := dq.accept_quest("q_bounty_heifeng_road", false)
+	# Accepting a quest also locks origin switching
+	gp.refresh_ui()
+	var locked_after_quest := not gp.can_switch_origin() and gp.cycle_origin_btn.disabled
+	var q_done := dq.complete_quest("q_bounty_heifeng_road", false)
+	check.call(
+		q_acc and q_done and locked_after_quest
+		and gs.martial_points == e2e_mp0 + 160
+		and gs.silver == e2e_ag0 + 180
+		and gs.morality == e2e_mor0 + 8
+		and gs.inventory_items.has("威远镖局举荐信")
+		and ms.martial_points == gs.martial_points
+		and dq.martial_points == gs.martial_points
+		and dq.silver == gs.silver
+		and dq.morality == gs.morality,
+		"bounty_quest_rewards_single_source_of_truth_in_gamestate",
+		"mp=%d(+%d) ag=%d(+%d) mor=%d(+%d)" % [gs.martial_points, gs.martial_points - e2e_mp0, gs.silver, gs.silver - e2e_ag0, gs.morality, gs.morality - e2e_mor0]
+	)
+
+	# Immediately spend bounty-earned martial points inside P-key GrowthPanelUI to upgrade internal art!
+	gp.set_panel_visible(true)
+	gp.set_tab(0)
+	await tree.process_frame
+	var mp_before_p_spend := gs.martial_points
+	var rank_before_p_spend := ms.get_internal_rank("art_wudang_chunyang")
+	var upgrade_cost_p := ms.get_upgrade_cost_internal("art_wudang_chunyang")
+	var footer_shows_bounty := gp.footer_lbl.text.contains("武学点 %d" % mp_before_p_spend) and gp.footer_lbl.text.contains("银两 %d" % gs.silver)
+	gp._on_upgrade_internal("art_wudang_chunyang")
+	await tree.process_frame
+	check.call(
+		footer_shows_bounty
+		and ms.get_internal_rank("art_wudang_chunyang") == rank_before_p_spend + 1
+		and gs.martial_points == mp_before_p_spend - upgrade_cost_p
+		and ms.martial_points == gs.martial_points
+		and dq.martial_points == gs.martial_points,
+		"bounty_mp_immediately_spendable_in_growth_panel",
+		"rank %d->%d mp %d->%d" % [rank_before_p_spend, ms.get_internal_rank("art_wudang_chunyang"), mp_before_p_spend, gs.martial_points]
+	)
+	gp.set_panel_visible(false)
+	gs.reset_to_new_game(false)
+	ms.reset_to_starter_state(false)
+	dq._init_quest_states()
 
 	# ------------------------------------------------------------------ 2. All 5 Free Origins
 	var expected_origins := {
@@ -79,7 +179,7 @@ static func run(main_node: Node3D) -> void:
 	# Verify gender identity & 5-slot equipment NEVER swap 2D sprite texture
 	var sprite_tex_before: Variant = player.sprite_mat.get_shader_parameter("albedo_tex")
 	gs.set_character_identity("沈青霜", "female")
-	for sk in GameState.EQUIPMENT_SLOT_KEYS:
+	for sk in GameStateStore.EQUIPMENT_SLOT_KEYS:
 		gs.equip_item(sk, "玄铁测试装_" + sk)
 	var sprite_tex_after: Variant = player.sprite_mat.get_shader_parameter("albedo_tex")
 	check.call(gs.character_name == "沈青霜" and gs.gender == "female" and gs.get_honorific() == "女侠" and sprite_tex_before == sprite_tex_after, "custom_name_gender_and_5slot_equip_keep_single_sprite")
@@ -125,10 +225,10 @@ static func run(main_node: Node3D) -> void:
 
 	# All 5 stances + WorldCalendar + Global Flags
 	var stances_ok := true
-	for sid in GameState.STANCE_ORDER:
+	for sid in GameStateStore.STANCE_ORDER:
 		if not gs.set_stance(sid) or gs.stance_id != sid or gs.get_stance_label() == "":
 			stances_ok = false
-	check.call(stances_ok and GameState.STANCE_ORDER.size() == 5, "all_5_stances_supported")
+	check.call(stances_ok and GameStateStore.STANCE_ORDER.size() == 5, "all_5_stances_supported")
 	gs.set_stance("renshan")
 	gs.advance_shichen(14) # +1 day +2 shichen
 	gs.advance_day(30)     # +1 season
@@ -414,8 +514,8 @@ static func run(main_node: Node3D) -> void:
 		and ms.check_meridian_conservation()
 	)
 	check.call(res_rt_ok, "resource_save_load_roundtrip_exact")
-	GameState.delete_save_file(tmp_json)
-	GameState.delete_save_file(tmp_res)
+	GameStateStore.delete_save_file(tmp_json)
+	GameStateStore.delete_save_file(tmp_res)
 
 	# ------------------------------------------------------------------ 11. BattleManager 25% Defense Floor & Five-Vein Combat Hooks
 	var d_norm := BattleManager.compute_effective_def(100.0, 0.10, 0.0)
@@ -464,6 +564,238 @@ static func run(main_node: Node3D) -> void:
 		"battle_estimate_damage_applies_five_vein_matchup",
 		"adv=%d gy=%d dis=%d" % [int(est_adv["damage"]), int(est_gy["damage"]), int(est_dis["damage"])]
 	)
+
+	# ------------------------------------------------------------------ 11b. All 4 Meridian Combat Fields Live Settlement (Before vs After Investing)
+	# Ensure plenty of meridian points for testing each meridian cleanly
+	gs.knowledge_level = 3
+	ms.reset_all_meridians(false)
+	ms.set_primary_internal("art_wudang_chunyang", false)
+	ms.sub_internal_ids = ["art_tuna_basic"]
+	ms.bonus_meridian_points = 40
+
+	# (1) 督脉 front_dr_bonus: reduces FRONT damage, leaves SIDE/BACK intact, coordinates with guard_turns capped <= 0.70
+	bm.set_encounter(BattleManager.ENCOUNTER_BANDITS)
+	bm.restart_battle(true)
+	bm.set_simulation_frozen(true)
+	bm.set_combat_rng_override(0.99)
+	bm.apply_hero_growth_stats()
+	var lb: BattleUnit = bm.dummies[0]
+	bm.hero.set_grid_cell(Vector2i(5, 3), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	lb.set_grid_cell(Vector2i(6, 3), true)
+	lb.set_facing_dir(Vector2i(-1, 0))
+	var du_before_dr := bm.hero.front_dr_bonus
+	var front_est_no_du := EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", lb.grid_cell)
+	# Unlock 督脉 4 nodes (百会 -> front_dr_bonus = +0.10)
+	for _du_i in range(4):
+		ms.allocate_meridian_node("du", false)
+	bm.apply_hero_growth_stats()
+	bm.hero.set_grid_cell(Vector2i(5, 3), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	var du_after_dr := bm.hero.front_dr_bonus
+	var front_est_with_du := EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", lb.grid_cell)
+	# Isolate exact front_dr multiplier at same def_stat & check SIDE/BACK unaffected
+	var saved_def := bm.hero.def_stat
+	bm.hero.def_stat = 58
+	bm.hero.front_dr_bonus = 0.0
+	var iso_front_est0 := EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(6, 3))
+	var iso_front_0 := int(iso_front_est0["damage"])
+	var iso_front_base := float(iso_front_est0["base"])
+	var iso_side_0 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(5, 2))["damage"])
+	bm.hero.front_dr_bonus = du_after_dr
+	var iso_front_1 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(6, 3))["damage"])
+	var iso_side_1 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(5, 2))["damage"])
+	# Real hit check through _resolve_bandit_hit
+	var hp_pre_du_hit := bm.hero.hp
+	var du_hit_res := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
+	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), du_hit_res)
+	# Guard + front_dr coordination & <= 0.70 cap check
+	bm.hero.guard_turns = 2
+	bm.hero.guard_front_dr = 0.35
+	bm.hero.front_dr_bonus = 0.10
+	var stacked_dr_45 := bm.hero.get_effective_front_dr()
+	bm.hero.front_dr_bonus = 0.50
+	var stacked_dr_cap := bm.hero.get_effective_front_dr()
+	bm.hero.guard_turns = 0
+	bm.hero.def_stat = saved_def
+	check.call(
+		absf(du_before_dr) < 0.0001
+		and absf(du_after_dr - 0.10) < 0.001
+		and int(front_est_with_du["damage"]) < int(front_est_no_du["damage"])
+		and iso_front_1 == int(round(iso_front_base * (1.0 - du_after_dr)))
+		and iso_front_1 < iso_front_0
+		and iso_side_1 == iso_side_0
+		and hp_pre_du_hit - bm.hero.hp == iso_front_1
+		and absf(stacked_dr_45 - 0.45) < 0.001
+		and absf(stacked_dr_cap - BattleUnit.MAX_FRONT_DR) < 0.001,
+		"meridian_du_front_dr_and_guard_cap70_settled",
+		"dr=%.2f base=%.2f front %d->%d side=%d/%d stack=%.2f cap=%.2f" % [du_after_dr, iso_front_base, iso_front_0, iso_front_1, iso_side_0, iso_side_1, stacked_dr_45, stacked_dr_cap]
+	)
+
+	# (2) 带脉 dodge_rate: strictly 0 when uninvested (never dodges even at rng=0.0), dodges + "闪避!" popup after investing
+	ms.reset_all_meridians(false)
+	bm.restart_battle(true)
+	bm.set_simulation_frozen(true)
+	bm.apply_hero_growth_stats()
+	lb = bm.dummies[0]
+	bm.hero.set_grid_cell(Vector2i(5, 3), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	lb.set_grid_cell(Vector2i(6, 3), true)
+	lb.set_facing_dir(Vector2i(-1, 0))
+	var dodge_rate_uninvested := bm.hero.dodge_rate
+	bm.set_combat_rng_override(0.0) # Most favorable roll possible
+	var hp_no_dai := bm.hero.hp
+	var hit_no_dai := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
+	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_no_dai)
+	var uninvested_never_dodged := (absf(dodge_rate_uninvested) < 0.0001 and not bool(hit_no_dai.get("dodged", false)) and bm.hero.hp < hp_no_dai)
+
+	# Invest 4 nodes in 带脉 (dai_1..dai_4 -> dodge_rate >= 0.16)
+	for _dai_i in range(4):
+		ms.allocate_meridian_node("dai", false)
+	bm.apply_hero_growth_stats()
+	bm.hero.set_grid_cell(Vector2i(5, 3), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	var dodge_rate_invested := bm.hero.dodge_rate
+	bm.hud.clear_floating_texts()
+	bm.set_combat_rng_override(0.01)
+	var hp_pre_dodge := bm.hero.hp
+	var hit_dodged := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
+	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_dodged)
+	var dodge_popup_found := false
+	for pop in bm.hud.float_text_layer.get_children():
+		if pop.get("text_str") != null and str(pop.get("text_str")).contains("闪避"):
+			dodge_popup_found = true
+			break
+	# Also verify high roll (0.99) still hits normally
+	bm.set_combat_rng_override(0.99)
+	var hit_high_roll := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
+	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_high_roll)
+	check.call(
+		uninvested_never_dodged
+		and dodge_rate_invested >= 0.16
+		and bool(hit_dodged.get("dodged", false))
+		and int(hit_dodged["damage"]) == 0
+		and bm.hero.hp < hp_pre_dodge # high-roll hit landed
+		and not bool(hit_high_roll.get("dodged", false))
+		and dodge_popup_found,
+		"meridian_dai_dodge_zero_before_and_dodges_with_popup_after",
+		"dr0=%.2f dr1=%.2f dodged=%s popup=%s" % [dodge_rate_uninvested, dodge_rate_invested, str(hit_dodged.get("dodged", false)), str(dodge_popup_found)]
+	)
+
+	# (3) 阳脉 crit_rate & crit_damage_mult & 大穴 +120 ATB on crit
+	bm.set_encounter(BattleManager.ENCOUNTER_TRAINING)
+	ms.reset_all_meridians(false)
+	bm.restart_battle(true)
+	bm.set_simulation_frozen(true)
+	bm.apply_hero_growth_stats()
+	var d_crit: BattleUnit = bm.dummies[0]
+	bm.hero.set_grid_cell(Vector2i(6, 3), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	bm.set_combat_rng_override(0.0) # Should NOT crit when yang=0 (crit_rate==0)
+	bm._begin_hero_turn()
+	var s_no_yang := bm.execute_hero_skill(0, Vector2i(7, 3), Vector2i(1, 0), true)
+	var hit_no_yang: Dictionary = (s_no_yang["hits"] as Array)[0]
+	var no_yang_ok := (
+		absf(bm.hero.crit_rate) < 0.0001
+		and absf(bm.hero.crit_atb_bonus) < 0.0001
+		and not bool(hit_no_yang["crit"])
+		and absf(bm.hero.atb) < 0.01
+	)
+
+	# Invest all 5 nodes in 阳脉 (crit_rate=0.17, crit_damage_mult=1.70, crit_atb_bonus=120)
+	for _yang_i in range(5):
+		ms.allocate_meridian_node("yang", false)
+	bm.restart_battle(true)
+	bm.set_simulation_frozen(true)
+	bm.apply_hero_growth_stats()
+	d_crit = bm.dummies[0]
+	d_crit.hp = 600
+	bm.hero.set_grid_cell(Vector2i(6, 3), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	bm.combat_rng_override = -1.0
+	bm.combat_rng_hook = func(kind: String, _a: BattleUnit, _d: BattleUnit) -> float:
+		return 0.01 if kind == "crit" else 0.99
+	bm._begin_hero_turn()
+	var s_with_yang := bm.execute_hero_skill(0, Vector2i(7, 3), Vector2i(1, 0), true)
+	var hit_with_yang: Dictionary = (s_with_yang["hits"] as Array)[0]
+	var expected_crit_dmg := int(round(float(hit_with_yang["base_damage"]) * bm.hero.crit_damage_mult))
+	check.call(
+		no_yang_ok
+		and bm.hero.crit_rate >= 0.169
+		and bm.hero.crit_damage_mult >= 1.699
+		and absf(bm.hero.crit_atb_bonus - 120.0) < 0.01
+		and bool(hit_with_yang["crit"])
+		and int(hit_with_yang["damage"]) == expected_crit_dmg
+		and int(hit_with_yang["damage"]) > int(hit_with_yang["base_damage"])
+		and absf(bm.hero.atb - 120.0) < 0.01,
+		"meridian_yang_crit_mult_and_major_plus120_atb_settled",
+		"base=%d crit=%d mult=%.2f atb=%.1f" % [int(hit_with_yang["base_damage"]), int(hit_with_yang["damage"]), bm.hero.crit_damage_mult, bm.hero.atb]
+	)
+
+	# (4) 冲脉 combo_rate (single-target 45% follow-up) & 大穴 kill_atb_refund (350 ATB once per turn!)
+	ms.reset_all_meridians(false)
+	bm.restart_battle(true)
+	bm.set_simulation_frozen(true)
+	bm.apply_hero_growth_stats()
+	bm.hero.set_grid_cell(Vector2i(6, 3), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	bm.clear_combat_rng_hooks()
+	bm.set_combat_rng_override(0.0)
+	bm._begin_hero_turn()
+	var s_no_chong := bm.execute_hero_skill(0, Vector2i(7, 3), Vector2i(1, 0), true)
+	var hit_no_chong: Dictionary = (s_no_chong["hits"] as Array)[0]
+	var no_chong_ok := (absf(bm.hero.combo_rate) < 0.0001 and not bool(hit_no_chong["combo_triggered"]) and int(hit_no_chong["combo_damage"]) == 0)
+
+	# Invest 4 nodes in 冲脉 (chong_1..chong_4 幽门 -> combo_rate=0.23, kill_atb_refund=350)
+	for _chong_i in range(4):
+		ms.allocate_meridian_node("chong", false)
+	bm.restart_battle(true)
+	bm.set_simulation_frozen(true)
+	bm.apply_hero_growth_stats()
+	var d_combo: BattleUnit = bm.dummies[0]
+	d_combo.hp = 600
+	bm.hero.set_grid_cell(Vector2i(6, 3), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	bm.combat_rng_override = -1.0
+	bm.combat_rng_hook = func(kind: String, _a: BattleUnit, _d: BattleUnit) -> float:
+		return 0.01 if kind == "combo" else 0.99
+	bm._begin_hero_turn()
+	var s_combo := bm.execute_hero_skill(0, Vector2i(7, 3), Vector2i(1, 0), true)
+	var hit_combo: Dictionary = (s_combo["hits"] as Array)[0]
+	var exp_combo_dmg := int(round(float(hit_combo["base_damage"]) * BattleManager.COMBO_FOLLOWUP_MULT))
+	var combo_ok := (
+		no_chong_ok
+		and bm.hero.combo_rate >= 0.229
+		and absf(bm.hero.kill_atb_refund - 350.0) < 0.01
+		and bool(hit_combo["combo_triggered"])
+		and int(hit_combo["combo_damage"]) == exp_combo_dmg
+		and int(s_combo["total_damage"]) == int(hit_combo["base_damage"]) + exp_combo_dmg
+		and d_combo.hp == 600 - int(s_combo["total_damage"])
+	)
+	check.call(combo_ok, "meridian_chong_single_combo_45pct_followup_settled", "base=%d combo=%d total=%d" % [int(hit_combo["base_damage"]), int(hit_combo["combo_damage"]), int(s_combo["total_damage"])])
+
+	# Kill ATB refund: killing TWO enemies in ONE AOE turn must refund strictly 350 ATB (once per turn, not 700!)
+	bm.clear_combat_rng_hooks()
+	bm.set_combat_rng_override(0.99) # No crit
+	bm.hero.set_grid_cell(Vector2i(6, 2), true)
+	bm.hero.qi = bm.hero.max_qi
+	bm.dummies[0].hp = 10
+	bm.dummies[1].hp = 10
+	bm.dummies[2].hp = 520 # Remains alive so battle continues and _finish_hero_turn applies refund!
+	bm._begin_hero_turn()
+	var s_double_kill := bm.execute_hero_skill(3, Vector2i(8, 2), Vector2i(1, 0), true)
+	check.call(
+		bool(s_double_kill["executed"])
+		and not bm.dummies[0].is_alive and not bm.dummies[1].is_alive and bm.dummies[2].is_alive
+		and absf(float(s_double_kill.get("kill_atb_refund", 0.0)) - 350.0) < 0.01
+		and absf(bm.hero.atb - 350.0) < 0.01,
+		"meridian_chong_kill_atb_350_once_per_turn_enforced",
+		"refund=%.1f hero_atb=%.1f" % [float(s_double_kill.get("kill_atb_refund", 0.0)), bm.hero.atb]
+	)
+	bm.clear_combat_rng_hooks()
+	bm.set_simulation_frozen(false)
+	# Restore a Du allocation for Section 12 lock check
+	ms.allocate_meridian_node("du", false)
 
 	# ------------------------------------------------------------------ 12. In-Battle Meridian Reset & Preset Lock Protection
 	var du_before_lock := ms.get_meridian_unlocked_count("du")

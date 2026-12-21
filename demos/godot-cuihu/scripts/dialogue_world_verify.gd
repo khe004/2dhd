@@ -244,13 +244,29 @@ static func run(main_node: Node3D) -> void:
 	check.call(router.is_encounter_cleared("enc_bandit_heifeng_squad") and not router.active_region_script_ref.roadblock_visual_root.visible, "encounter_victory_clears_t02_roadblock")
 	check.call(dq.get_quest_status("q_bounty_heifeng_road") == DialogueQuestManager.QuestStatus.READY_TURNIN, "encounter_victory_advances_quest_ready_turnin")
 
-	# Turn in quest to Zhao Biaotou -> verify COMPLETED & rewards granted!
+	# Turn in quest to Zhao Biaotou -> verify COMPLETED & rewards granted directly to /root/GameState (single source of truth)!
+	var gs: GameStateStore = main_node.get_node_or_null("/root/GameState") as GameStateStore
+	var mp_before_turnin := gs.martial_points if gs != null else dq.martial_points
+	var ag_before_turnin := gs.silver if gs != null else dq.silver
+	var mor_before_turnin := gs.morality if gs != null else dq.morality
 	player.set_pose(Vector3(-2.20, 0.65, 0.70), 1, 0)
 	await tree.physics_frame
 	await tree.process_frame
 	check.call(dq.try_interact_nearby(true) and dq.active_dialogue_id == "dlg_zhao_victory", "zhao_post_battle_victory_dialogue")
 	check.call(dq.select_choice(0) and dq.get_quest_status("q_bounty_heifeng_road") == DialogueQuestManager.QuestStatus.COMPLETED, "bounty_quest_completed_on_turnin")
-	check.call(dq.martial_points >= 160 and dq.silver == 180 and dq.morality == 8 and dq.inventory_items.has("威远镖局举荐信"), "bounty_rewards_granted", "mp=%d ag=%d mor=%d" % [dq.martial_points, dq.silver, dq.morality])
+	check.call(
+		gs != null
+		and dq.martial_points == gs.martial_points and gs.martial_points - mp_before_turnin == 160
+		and dq.silver == gs.silver and gs.silver - ag_before_turnin == 180
+		and dq.morality == gs.morality and gs.morality - mor_before_turnin == 8
+		and gs.inventory_items.has("威远镖局举荐信") and dq.inventory_items.has("威远镖局举荐信"),
+		"bounty_rewards_granted",
+		"mp=%d(+%d) ag=%d(+%d) mor=%d(+%d)" % [
+			dq.martial_points, (gs.martial_points - mp_before_turnin) if gs != null else 0,
+			dq.silver, (gs.silver - ag_before_turnin) if gs != null else 0,
+			dq.morality, (gs.morality - mor_before_turnin) if gs != null else 0,
+		]
+	)
 	dq.advance_dialogue() # close
 
 	# 12. T02 -> T01 return portal + zero leaked nodes & full restoration

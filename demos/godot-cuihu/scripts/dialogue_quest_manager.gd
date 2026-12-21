@@ -36,19 +36,37 @@ var dialogues_by_id: Dictionary = {}
 var quests_by_id: Dictionary = {}
 var quest_order: Array[String] = []
 
-# Runtime progression state
+# Runtime progression state（数值类奖励已完全消除双份副本，统一转发至 /root/GameState 唯一真理源）
 var quest_states: Dictionary = {} # quest_id -> {status: QuestStatus, step_index: int, completed_steps: Array[String]}
-var martial_points: int = 0
-var silver: int = 0
-var morality: int = 0
-var inventory_items: Array[String] = []
 var world_sects_marked: bool = false
+
+# 外部只读兼容属性：统一转发至 /root/GameState，严禁在此维护本地数值副本
+var martial_points: int:
+	get:
+		var gs := get_game_state()
+		return gs.martial_points if gs != null else 0
+
+var silver: int:
+	get:
+		var gs := get_game_state()
+		return gs.silver if gs != null else 0
+
+var morality: int:
+	get:
+		var gs := get_game_state()
+		return gs.morality if gs != null else 0
+
+var inventory_items: Array[String]:
+	get:
+		var gs := get_game_state()
+		return gs.inventory_items if gs != null else ([] as Array[String])
 
 # External references
 var main_root: Node3D
 var player: PlayerController
 var hud: CuihuHUD
 var world_router: WorldRouter
+var game_state: GameStateStore = null
 
 # Spawned 3D NPCs for current active region
 var npcs_root: Node3D
@@ -99,11 +117,12 @@ var toast_lbl: Label
 var _toast_timer: float = 0.0
 
 
-func setup(p_main: Node3D, p_player: PlayerController, p_hud: CuihuHUD, p_router: WorldRouter) -> void:
+func setup(p_main: Node3D, p_player: PlayerController, p_hud: CuihuHUD, p_router: WorldRouter, p_game_state: GameStateStore = null) -> void:
 	main_root = p_main
 	player = p_player
 	hud = p_hud
 	world_router = p_router
+	game_state = p_game_state if p_game_state != null else GameStateStore.get_singleton(self)
 
 	_load_json_data()
 	_init_quest_states()
@@ -119,6 +138,32 @@ func setup(p_main: Node3D, p_player: PlayerController, p_hud: CuihuHUD, p_router
 
 	world_router.region_changed.connect(on_region_changed)
 	world_router.portal_blocked.connect(_on_portal_blocked)
+	var gs := get_game_state()
+	if gs != null and not gs.state_changed.is_connected(_on_game_state_changed):
+		gs.state_changed.connect(_on_game_state_changed)
+
+
+func get_game_state() -> GameStateStore:
+	if game_state != null and is_instance_valid(game_state):
+		return game_state
+	var resolved := GameStateStore.get_singleton(self)
+	if resolved != null:
+		game_state = resolved
+	return game_state
+
+
+func _on_game_state_changed() -> void:
+	_refresh_tracker_ui()
+	if is_journal_open:
+		_refresh_journal_ui()
+
+
+func has_any_quest_progressed() -> bool:
+	for qid in quest_states.keys():
+		var st := int((quest_states[qid] as Dictionary).get("status", QuestStatus.NOT_STARTED))
+		if st != QuestStatus.NOT_STARTED:
+			return true
+	return false
 
 
 func _load_json_data() -> void:
@@ -860,6 +905,9 @@ func accept_quest(quest_id: String, announce: bool = true) -> bool:
 	st["step_index"] = 0
 	st["completed_steps"] = [] as Array[String]
 	selected_quest_id = quest_id
+	var gs := get_game_state()
+	if gs != null:
+		gs.mark_quest_progressed(quest_id)
 
 	# Immediately check if player is already inside target region or already cleared the encounter!
 	var qd: Dictionary = quests_by_id[quest_id]
@@ -972,19 +1020,21 @@ func complete_quest(quest_id: String, announce: bool = true) -> bool:
 	st["status"] = QuestStatus.COMPLETED
 
 	var rew: Dictionary = qd.get("rewards", {})
-	martial_points += int(rew.get("martial_points", 0))
-	silver += int(rew.get("silver", 0))
-	morality += int(rew.get("morality_delta", 0))
+	var mp_gain := int(rew.get("martial_points", 0))
+	var ag_gain := int(rew.get("silver", 0))
+	var mor_gain := int(rew.get("morality_delta", 0))
 	var item_name := str(rew.get("item", ""))
-	if item_name != "" and not inventory_items.has(item_name):
-		inventory_items.append(item_name)
+	var gs := get_game_state()
+	if gs != null:
+		gs.grant_rewards(mp_gain, ag_gain, mor_gain, "quest:" + quest_id, item_name)
+		gs.mark_quest_progressed(quest_id)
 
 	if announce:
-		show_toast("完成 %s！武学点+%d · 银两+%d · 善恶+%d" % [
+		show_toast("完成 %s！武学点+%d · 银两+%d · 善恶%+d" % [
 			str(qd.get("title", quest_id)),
-			int(rew.get("martial_points", 0)),
-			int(rew.get("silver", 0)),
-			int(rew.get("morality_delta", 0)),
+			mp_gain,
+			ag_gain,
+			mor_gain,
 		])
 
 	_refresh_tracker_ui()
@@ -1408,7 +1458,7 @@ func _refresh_tracker_ui() -> void:
 			tracker_step_lbl.text = "◆ " + str((steps[sidx] as Dictionary).get("text", ""))
 	elif get_quest_status("q_bounty_heifeng_road") == QuestStatus.COMPLETED:
 		tracker_title_lbl.text = "[悬赏] 黑风官道已肃清 ✓"
-		tracker_step_lbl.text = "◆ 银两 %d · 武学点 %d · 善恶 +%d" % [silver, martial_points, morality]
+		tracker_step_lbl.text = "◆ 银两 %d · 武学点 %d · 善恶 %+d" % [silver, martial_points, morality]
 	else:
 		tracker_title_lbl.text = "初入江湖 · 驿站寻访"
 		tracker_step_lbl.text = "◆ 室内寻周铁拳接悬赏，阶前问清风使"

@@ -51,8 +51,22 @@ var skills_by_id: Dictionary = {}         # skill_id -> SkillData
 var skill_order: Array[String] = []
 var meridians_by_id: Dictionary = {}      # meridian_id -> Dictionary
 
-# 运行时养成状态
-var martial_points: int = 240
+# 外部全局状态引用（统一指向 /root/GameState Autoload，杜绝武学点多份副本）
+var game_state: GameStateStore = null
+var _fallback_martial_points: int = 80
+
+# 运行时养成状态（martial_points 唯一真理源为 /root/GameState）
+var martial_points: int:
+	get:
+		var gs := get_game_state()
+		return gs.martial_points if gs != null else _fallback_martial_points
+	set(v):
+		var clamped := maxi(0, v)
+		var gs := get_game_state()
+		if gs != null:
+			gs.set_martial_points(clamped)
+		else:
+			_fallback_martial_points = clamped
 var bonus_meridian_points: int = 0 # 未来多周目或奇遇直接赠予的经脉点
 var learned_internal_ranks: Dictionary = {} # art_id -> int (1..10)
 var learned_skill_ranks: Dictionary = {}    # skill_id -> int (1..10)
@@ -87,7 +101,20 @@ var has_player_modified_growth: bool = false
 
 func _init() -> void:
 	load_data()
-	reset_to_starter_state(false)
+	reset_to_starter_state(false, false)
+
+
+func bind_game_state(p_game_state: GameStateStore) -> void:
+	game_state = p_game_state
+
+
+func get_game_state() -> GameStateStore:
+	if game_state != null and is_instance_valid(game_state):
+		return game_state
+	var resolved := GameStateStore.get_singleton(self)
+	if resolved != null:
+		game_state = resolved
+	return game_state
 
 
 func load_data() -> bool:
@@ -233,8 +260,9 @@ func validate_data() -> Array[String]:
 	return errs
 
 
-func reset_to_starter_state(emit_sig: bool = true) -> void:
-	martial_points = 260
+func reset_to_starter_state(emit_sig: bool = true, reset_mp: bool = false) -> void:
+	if reset_mp:
+		martial_points = 260
 	bonus_meridian_points = 0
 	learned_internal_ranks.clear()
 	learned_skill_ranks.clear()
@@ -345,7 +373,11 @@ func get_primary_vein_id() -> String:
 
 # ------------------------------------------------------------------ 武学点与升重 → 经脉点转化守恒
 func add_martial_points(delta: int) -> int:
-	martial_points = maxi(0, martial_points + delta)
+	var gs := get_game_state()
+	if gs != null:
+		gs.add_martial_points(delta)
+	else:
+		_fallback_martial_points = maxi(0, _fallback_martial_points + delta)
 	growth_changed.emit()
 	return martial_points
 
@@ -402,10 +434,16 @@ func upgrade_internal_art(art_id: String, knowledge_level: int = 10) -> Dictiona
 	if knowledge_level < art.knowledge_req:
 		return {"ok": false, "reason": "knowledge_too_low", "required": art.knowledge_req}
 	var cost := get_upgrade_cost_internal(art_id)
-	if martial_points < cost:
-		return {"ok": false, "reason": "insufficient_martial_points", "cost": cost, "have": martial_points}
+	var cur_mp := martial_points
+	if cur_mp < cost:
+		return {"ok": false, "reason": "insufficient_martial_points", "cost": cost, "have": cur_mp}
 
-	martial_points -= cost
+	var gs := get_game_state()
+	if gs != null:
+		if not gs.spend_martial_points(cost):
+			return {"ok": false, "reason": "insufficient_martial_points", "cost": cost, "have": gs.martial_points}
+	else:
+		_fallback_martial_points -= cost
 	learned_internal_ranks[art_id] = cur + 1
 	has_player_modified_growth = true
 	growth_changed.emit()
@@ -430,10 +468,16 @@ func upgrade_skill(skill_id: String, knowledge_level: int = 10) -> Dictionary:
 	if knowledge_level < sk.knowledge_req:
 		return {"ok": false, "reason": "knowledge_too_low", "required": sk.knowledge_req}
 	var cost := get_upgrade_cost_skill(skill_id)
-	if martial_points < cost:
-		return {"ok": false, "reason": "insufficient_martial_points", "cost": cost, "have": martial_points}
+	var cur_mp := martial_points
+	if cur_mp < cost:
+		return {"ok": false, "reason": "insufficient_martial_points", "cost": cost, "have": cur_mp}
 
-	martial_points -= cost
+	var gs := get_game_state()
+	if gs != null:
+		if not gs.spend_martial_points(cost):
+			return {"ok": false, "reason": "insufficient_martial_points", "cost": cost, "have": gs.martial_points}
+	else:
+		_fallback_martial_points -= cost
 	learned_skill_ranks[skill_id] = cur + 1
 	has_player_modified_growth = true
 	growth_changed.emit()
@@ -789,7 +833,8 @@ func apply_preset(slot_index: int, in_battle: bool = false) -> Dictionary:
 
 
 # ------------------------------------------------------------------ 派生战斗属性汇总与 BattleUnit 挂钩
-func compute_derived_stats(game_state: GameState = null) -> Dictionary:
+func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
+	var gs := p_game_state if p_game_state != null else get_game_state()
 	var max_hp := BASE_HERO_HP
 	var max_qi := BASE_HERO_QI
 	var atk := BASE_HERO_ATK
@@ -797,28 +842,30 @@ func compute_derived_stats(game_state: GameState = null) -> Dictionary:
 	var spd := BASE_HERO_SPD
 	var base_move := BASE_HERO_MOVE
 	var init_atb := 920.0
-	var crit_rate := 0.05
+	var crit_rate := 0.0
 	var crit_damage_mult := 1.50
-	var dodge_rate := 0.04
+	var dodge_rate := 0.0
 	var combo_rate := 0.0
 	var skill_mult_bonus := 0.0
 	var front_dr_bonus := 0.0
 	var qi_cost_reduction := 0.0
+	var crit_atb_bonus := 0
 	var kill_atb_refund := 0
 
-	# 1. 先天四维成长增量（超出基础 10 点的每点增益）
+	# 1. 先天四维成长增量（超出基础 10 点的每点增益；带脉未点前闪避恒为 0 保底零回归）
 	var mp_efficiency_mult := 1.0
-	if game_state != null:
-		var d_str := game_state.get_attr_growth_above_base("strength")
-		var d_cmp := game_state.get_attr_growth_above_base("comprehension")
-		var d_con := game_state.get_attr_growth_above_base("constitution")
-		var d_agi := game_state.get_attr_growth_above_base("agility")
+	if gs != null:
+		var d_str := gs.get_attr_growth_above_base("strength")
+		var d_cmp := gs.get_attr_growth_above_base("comprehension")
+		var d_con := gs.get_attr_growth_above_base("constitution")
+		var d_agi := gs.get_attr_growth_above_base("agility")
 		atk += d_str * 4
 		max_hp += d_con * 28
 		max_qi += d_con * 8
 		def_stat += d_con * 2
 		spd += d_agi * 3
-		dodge_rate += float(d_agi) * 0.008
+		if get_meridian_unlocked_count("dai") > 0:
+			dodge_rate += float(d_agi) * 0.008
 		mp_efficiency_mult = 1.0 + float(d_cmp) * 0.03
 
 	# 2. 1 主修（100% 权重）+ 3 副挂心法（60% 权重），按重数线性成长
@@ -867,6 +914,7 @@ func compute_derived_stats(game_state: GameState = null) -> Dictionary:
 			skill_mult_bonus += float(b.get("skill_mult_bonus", 0.0))
 			front_dr_bonus += float(b.get("front_dr_bonus", 0.0))
 			qi_cost_reduction += float(b.get("qi_cost_reduction", 0.0))
+			crit_atb_bonus = maxi(crit_atb_bonus, int(b.get("crit_atb_bonus", 0)))
 			kill_atb_refund = maxi(kill_atb_refund, int(b.get("kill_atb_refund", 0)))
 
 	# 4. 跨脉冲突耗气惩罚 vs 归元调和与阴脉减耗
@@ -888,6 +936,7 @@ func compute_derived_stats(game_state: GameState = null) -> Dictionary:
 		"skill_mult_bonus": skill_mult_bonus,
 		"front_dr_bonus": clampf(front_dr_bonus, 0.0, 0.40),
 		"qi_cost_mult": qi_cost_mult,
+		"crit_atb_bonus": crit_atb_bonus,
 		"kill_atb_refund": kill_atb_refund,
 		"mp_efficiency_mult": mp_efficiency_mult,
 		"qi_vein": get_primary_vein_id(),
@@ -895,12 +944,13 @@ func compute_derived_stats(game_state: GameState = null) -> Dictionary:
 	}
 
 
-func apply_to_battle_unit(unit: BattleUnit, game_state: GameState = null) -> Dictionary:
-	var stats := compute_derived_stats(game_state)
+func apply_to_battle_unit(unit: BattleUnit, p_game_state: GameStateStore = null) -> Dictionary:
+	var gs := p_game_state if p_game_state != null else get_game_state()
+	var stats := compute_derived_stats(gs)
 	if unit == null:
 		return stats
-	if game_state != null and game_state.character_name != "":
-		unit.unit_name = game_state.character_name
+	if gs != null and gs.character_name != "":
+		unit.unit_name = gs.character_name
 	unit.max_hp = int(stats["max_hp"])
 	unit.hp = unit.max_hp
 	unit.max_qi = int(stats["max_qi"])
@@ -909,6 +959,7 @@ func apply_to_battle_unit(unit: BattleUnit, game_state: GameState = null) -> Dic
 	unit.def_stat = int(stats["def_stat"])
 	unit.spd = int(stats["spd"])
 	unit.base_move = int(stats["base_move"])
+	unit.atb = minf(BattleUnit.ATB_MAX, float(stats["init_atb"]))
 	unit.qi_vein = str(stats["qi_vein"])
 	unit.crit_rate = float(stats["crit_rate"])
 	unit.crit_damage_mult = float(stats["crit_damage_mult"])
@@ -917,6 +968,8 @@ func apply_to_battle_unit(unit: BattleUnit, game_state: GameState = null) -> Dic
 	unit.qi_cost_mult = float(stats["qi_cost_mult"])
 	unit.skill_mult_bonus = float(stats["skill_mult_bonus"])
 	unit.front_dr_bonus = float(stats["front_dr_bonus"])
+	unit.crit_atb_bonus = float(stats["crit_atb_bonus"])
+	unit.kill_atb_refund = float(stats["kill_atb_refund"])
 	return stats
 
 
@@ -951,7 +1004,8 @@ func export_state() -> Dictionary:
 func import_state(raw: Dictionary) -> bool:
 	if raw.is_empty():
 		return false
-	martial_points = maxi(0, int(raw.get("martial_points", 0)))
+	if raw.has("martial_points"):
+		martial_points = maxi(0, int(raw.get("martial_points", 0)))
 	bonus_meridian_points = maxi(0, int(raw.get("bonus_meridian_points", 0)))
 
 	learned_internal_ranks.clear()

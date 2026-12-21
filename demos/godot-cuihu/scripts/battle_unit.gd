@@ -9,6 +9,7 @@ const PIXEL_SIZE := 0.0175
 const FEET_OFFSET_PX := 45.0
 const CELL_H := 96.0
 const ATB_MAX := 1000.0
+const MAX_FRONT_DR := 0.70
 
 var unit_id: String = ""
 var unit_name: String = ""
@@ -55,6 +56,8 @@ var combo_rate: float = 0.0
 var qi_cost_mult: float = 1.0
 var skill_mult_bonus: float = 0.0
 var front_dr_bonus: float = 0.0
+var crit_atb_bonus: float = 0.0    # 阳脉大穴：暴击额外 +120 ATB
+var kill_atb_refund: float = 0.0   # 冲脉大穴：击杀返 350 ATB（每回合限 1 次）
 var sprite_variant: String = ""
 var _fall_tween: Tween = null
 
@@ -265,6 +268,8 @@ func _clear_enemy_state() -> void:
 	qi_cost_mult = 1.0
 	skill_mult_bonus = 0.0
 	front_dr_bonus = 0.0
+	crit_atb_bonus = 0.0
+	kill_atb_refund = 0.0
 	if _fall_tween != null and _fall_tween.is_valid():
 		_fall_tween.kill()
 	_fall_tween = null
@@ -280,6 +285,14 @@ func has_enemy_skill(skill_id: String) -> bool:
 
 func get_atk_buff_mult() -> float:
 	return 1.0 + (guard_atk_buff if guard_turns > 0 else 0.0)
+
+
+## 督脉正面减伤与铁臂架招正面减伤协调叠加（总上限 <= 70%），仅对正面受击生效
+func get_effective_front_dr() -> float:
+	var dr := clampf(front_dr_bonus, 0.0, MAX_FRONT_DR)
+	if guard_turns > 0:
+		dr += maxf(0.0, guard_front_dr)
+	return clampf(dr, 0.0, MAX_FRONT_DR)
 
 
 ## 防御保底 25% 精确公式（SYSTEMS_PLAN.md 2.3 痛点 a）：

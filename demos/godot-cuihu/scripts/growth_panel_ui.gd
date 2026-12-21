@@ -12,7 +12,7 @@ signal primary_vein_switched(vein_id: String, art_id: String)
 
 const MAX_KEY_METRICS_PER_SCREEN := 8
 
-var game_state: GameState = null
+var game_state: GameStateStore = null
 var martial_system: MartialMeridianSystem = null
 var player: PlayerController = null
 var battle_manager: BattleManager = null
@@ -22,6 +22,8 @@ var is_in_battle_fn: Callable = Callable()
 var is_open: bool = false
 var active_tab: int = 0 # 0 = 侠客·心法, 1 = 六脉·流派
 var _hud_hidden_external: bool = false
+## 调试开关：默认关闭，仅在新档初始态允许切换出身；显式置 true 时调试期间可随时切换
+var debug_allow_origin_switch: bool = false
 
 # UI Nodes
 var ui_layer: CanvasLayer
@@ -39,6 +41,7 @@ var toast_lbl: Label
 
 # Tab 0 dynamic containers & metric counters
 var hero_identity_lbl: Label
+var cycle_origin_btn: Button
 var hero_origin_sub_lbl: Label
 var hero_calendar_lbl: Label
 var hero_metrics_grid: GridContainer
@@ -63,14 +66,14 @@ var _status_msg: String = ""
 
 
 func setup(
-	p_game_state: GameState,
+	p_game_state: GameStateStore,
 	p_martial: MartialMeridianSystem,
 	p_player: PlayerController,
 	p_battle_manager: BattleManager,
 	p_dq: DialogueQuestManager,
 	p_in_battle_fn: Callable
 ) -> void:
-	game_state = p_game_state
+	game_state = p_game_state if p_game_state != null else GameStateStore.get_singleton(self)
 	martial_system = p_martial
 	player = p_player
 	battle_manager = p_battle_manager
@@ -78,11 +81,26 @@ func setup(
 	is_in_battle_fn = p_in_battle_fn
 
 	_build_ui()
-	if game_state != null:
+	if game_state != null and not game_state.state_changed.is_connected(_on_data_changed):
 		game_state.state_changed.connect(_on_data_changed)
-	if martial_system != null:
+	if martial_system != null and not martial_system.growth_changed.is_connected(_on_data_changed):
 		martial_system.growth_changed.connect(_on_data_changed)
 	refresh_ui()
+
+
+## 出身切换守卫：仅在新档初始态（未花费武学点、未推进悬赏任务、未获得奖励前）或显式开启 debug_allow_origin_switch 时允许切换
+func can_switch_origin() -> bool:
+	if is_in_battle():
+		return false
+	if debug_allow_origin_switch:
+		return true
+	if game_state == null:
+		return false
+	if not game_state.is_fresh_origin_state():
+		return false
+	if dialogue_quest_manager != null and dialogue_quest_manager.has_any_quest_progressed():
+		return false
+	return true
 
 
 func is_in_battle() -> bool:
@@ -337,7 +355,8 @@ func _build_tab0_hero_internals(paper: PanelContainer) -> void:
 	hero_identity_lbl.add_theme_color_override("font_color", Color(0.16, 0.11, 0.08))
 	id_top.add_child(hero_identity_lbl)
 
-	var cycle_origin_btn := _make_small_btn("切换出身")
+	cycle_origin_btn = _make_small_btn("切换出身")
+	cycle_origin_btn.name = "CycleOriginBtn"
 	cycle_origin_btn.pressed.connect(_on_cycle_origin_pressed)
 	id_top.add_child(cycle_origin_btn)
 
@@ -568,15 +587,29 @@ func refresh_ui() -> void:
 
 func _refresh_tab0(locked: bool) -> void:
 	var od := game_state.get_origin_data()
+	var allow_origin := can_switch_origin()
+	if cycle_origin_btn != null:
+		cycle_origin_btn.disabled = not allow_origin
+		if allow_origin:
+			cycle_origin_btn.text = "切换出身[调试]" if debug_allow_origin_switch else "切换出身"
+			cycle_origin_btn.tooltip_text = "新档初始态可切换自由出身模板"
+		else:
+			cycle_origin_btn.text = "出身已定"
+			cycle_origin_btn.tooltip_text = "出身仅限开局选定"
 	hero_identity_lbl.text = "%s（%s） · %s" % [
 		game_state.character_name,
 		game_state.get_gender_label(),
 		od.display_name if od != null else game_state.origin_id,
 	]
-	hero_origin_sub_lbl.text = "起行：%s ｜ %s（不限后续入派 · 装备不改外观）" % [
-		od.start_town_label if od != null else "",
-		od.perk_tag if od != null else "",
-	]
+	if allow_origin:
+		hero_origin_sub_lbl.text = "起行：%s ｜ %s（不限后续入派 · 装备不改外观）" % [
+			od.start_town_label if od != null else "",
+			od.perk_tag if od != null else "",
+		]
+	else:
+		hero_origin_sub_lbl.text = "起行：%s ｜ 出身仅限开局选定（不限后续入派 · 装备不改外观）" % [
+			od.start_town_label if od != null else "",
+		]
 	hero_calendar_lbl.text = game_state.get_calendar_text()
 
 	# 刷新核心 6 项数值（膂力/悟性/根骨/身法/善恶/学识）
@@ -596,7 +629,7 @@ func _refresh_tab0(locked: bool) -> void:
 
 	# 五大处世立场按钮
 	_clear_children(hero_stance_row)
-	for sid in GameState.STANCE_ORDER:
+	for sid in GameStateStore.STANCE_ORDER:
 		var lbl := game_state.get_stance_label(sid)
 		var is_sel := (game_state.stance_id == sid)
 		var btn := _make_small_btn(lbl)
@@ -991,6 +1024,10 @@ func _on_cycle_origin_pressed() -> void:
 		_status_msg = "战斗中不可切换出身模板"
 		refresh_ui()
 		return
+	if not can_switch_origin():
+		_status_msg = "出身仅限开局选定"
+		refresh_ui()
+		return
 	var idx := game_state.origin_order.find(game_state.origin_id)
 	var next_id: String = game_state.origin_order[(idx + 1) % game_state.origin_order.size()]
 	game_state.apply_origin(next_id, game_state.character_name, game_state.gender)
@@ -1074,6 +1111,10 @@ func _format_meridian_preview(md: Dictionary, nxt: Dictionary) -> String:
 		tags.append("正免+%d%%" % int(round(float(b["front_dr_bonus"]) * 100.0)))
 	if float(b.get("qi_cost_reduction", 0.0)) > 0.0:
 		tags.append("耗气-%d%%" % int(round(float(b["qi_cost_reduction"]) * 100.0)))
+	if int(b.get("crit_atb_bonus", 0)) > 0:
+		tags.append("暴击+%d集气" % int(b["crit_atb_bonus"]))
+	if int(b.get("kill_atb_refund", 0)) > 0:
+		tags.append("击杀返%d集气" % int(b["kill_atb_refund"]))
 	var major_tag := "【大穴】" if bool(nxt.get("is_major", false)) else ""
 	return "%s\n下穴%s「%s」：%s" % [summary, major_tag, str(nxt.get("name", "")), " · ".join(tags)]
 

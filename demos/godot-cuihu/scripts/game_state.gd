@@ -1,8 +1,9 @@
-class_name GameState
+class_name GameStateStore
 extends Node
 
 ## 全局角色成长状态与存档底座（看板 #10，规格见 WORLDVIEW.md 3-4 节 & SYSTEMS_PLAN.md 2.1/2.7/3/5.1）
-## 可作为 Autoload 单例注册或由主场景挂载；暴露 GameState.instance 供 #11 门派框架与后续系统安全访问。
+## 已在 project.godot [autoload] 注册为全局单例 GameState（节点路径 /root/GameState），跨场景切换持久保留；
+## 同时保留 GameStateStore.instance / GameState.instance 供 #11 门派框架与后续系统安全访问。
 ##
 ## 工程外观边界（Phase 3A 严格遵守）：
 ## - 复用单一 60 帧主角像素精灵基线（性别仅作用于称谓、对话文本与门派分流，不切换精灵表）
@@ -15,8 +16,10 @@ signal stance_changed(new_stance_id: String, stance_label: String)
 signal calendar_advanced(calendar: Dictionary)
 signal flag_changed(flag_key: String, value: Variant)
 signal pill_consumed(pill_id: String, result: Dictionary)
+signal martial_points_changed(new_value: int, delta: int)
+signal rewards_granted(result: Dictionary)
 
-static var instance: GameState = null
+static var instance: GameStateStore = null
 
 const SAVE_DIR_DEFAULT := "user://saves"
 const SINGLE_SPRITE_BASELINE := true
@@ -141,12 +144,18 @@ var free_attr_points_unspent: int = 0
 var free_attr_alloc: Dictionary = {"strength": 0, "comprehension": 0, "constitution": 0, "agility": 0}
 var pill_attr_bonuses: Dictionary = {"strength": 0, "comprehension": 0, "constitution": 0, "agility": 0}
 
-# 经济、精力与学识
+# 经济、武学点、精力与学识（全项目唯一真理源）
+var martial_points: int = 80
 var silver: int = 120
 var max_stamina: int = 100
 var stamina: int = 100
 var knowledge_level: int = 1
 var inventory_items: Array[String] = []
+
+# 新档初始态追踪（供「切换出身」调试守卫校验）
+var total_martial_points_spent: int = 0
+var total_rewards_granted_count: int = 0
+var has_progressed_quest: bool = false
 
 # 5 槽装备（仅数值/词条占位，严格不改 2D 纸娃娃外观）
 var equipment_slots: Dictionary = {
@@ -185,7 +194,8 @@ var pill_cap_bonus: int = 0 # 门派特权扩展（如药王谷 +2）
 
 
 func _enter_tree() -> void:
-	if instance == null:
+	# 优先以注册在 /root/GameState 的真正 Autoload 作为全局权威实例
+	if instance == null or get_parent() == get_tree().root:
 		instance = self
 
 
@@ -194,9 +204,53 @@ func _exit_tree() -> void:
 		instance = null
 
 
+static func get_singleton(node_in_tree: Node = null) -> GameStateStore:
+	if node_in_tree != null and node_in_tree.is_inside_tree():
+		var root_gs := node_in_tree.get_tree().root.get_node_or_null("GameState")
+		if root_gs is GameStateStore:
+			return root_gs as GameStateStore
+	return instance
+
+
 func _init() -> void:
 	_build_origin_catalog()
-	apply_origin("wulin_heir", "清风侠客", "male", {}, false)
+	reset_to_new_game(false)
+
+
+## 重置为洁净新档初始态（供新开存档与无头门禁隔离测试调用，普通场景切换不会调用）
+func reset_to_new_game(emit_signals: bool = true) -> void:
+	character_name = "清风侠客"
+	gender = "male"
+	pill_attr_bonuses = {"strength": 0, "comprehension": 0, "constitution": 0, "agility": 0}
+	pill_eaten_counts.clear()
+	pill_cap_bonus = 0
+	morality = 0
+	stance_id = "zhongyong"
+	stance_scores = {
+		"gangzheng": 0,
+		"renshan": 0,
+		"zhongyong": 10,
+		"panni": 0,
+		"weiwo": 0,
+	}
+	world_calendar = {
+		"year": 1,
+		"season_index": 1,
+		"day": 1,
+		"shichen_index": 4,
+	}
+	global_flags.clear()
+	equipment_slots = {
+		"weapon": "良品长剑",
+		"robe": "青衫布袍",
+		"bracer": "",
+		"boots": "粗布快靴",
+		"jade_pendant": "",
+	}
+	total_martial_points_spent = 0
+	total_rewards_granted_count = 0
+	has_progressed_quest = false
+	apply_origin("wulin_heir", "清风侠客", "male", {}, emit_signals)
 
 
 func _build_origin_catalog() -> void:
@@ -359,6 +413,7 @@ func apply_origin(
 	free_attr_alloc = alloc
 	free_attr_points_unspent = maxi(0, DEFAULT_FREE_ATTR_POINTS - used_free)
 
+	martial_points = od.starting_martial_points
 	silver = od.starting_silver
 	knowledge_level = od.starting_knowledge
 	max_stamina = 100
@@ -446,7 +501,96 @@ func equip_item(slot_key: String, item_name: String) -> bool:
 	return true
 
 
-# ------------------------------------------------------------------ 银两 / 精力 / 学识
+# ------------------------------------------------------------------ 权威奖励分发 / 武学点 / 银两 / 精力 / 学识
+func set_martial_points(value: int) -> int:
+	var old_val := martial_points
+	martial_points = maxi(0, value)
+	if martial_points != old_val:
+		martial_points_changed.emit(martial_points, martial_points - old_val)
+		state_changed.emit()
+	return martial_points
+
+
+func add_martial_points(delta: int) -> int:
+	var old_val := martial_points
+	martial_points = maxi(0, martial_points + delta)
+	var actual := martial_points - old_val
+	if actual != 0:
+		martial_points_changed.emit(martial_points, actual)
+		state_changed.emit()
+	return martial_points
+
+
+func spend_martial_points(cost: int) -> bool:
+	if cost < 0 or martial_points < cost:
+		return false
+	if cost == 0:
+		return true
+	martial_points -= cost
+	total_martial_points_spent += cost
+	martial_points_changed.emit(martial_points, -cost)
+	state_changed.emit()
+	return true
+
+
+## 权威奖励发放唯一入口：悬赏/任务/奇遇/切磋统一写入 GameState，杜绝多处副本不同步
+func grant_rewards(
+	martial_pts: int,
+	silver_delta: int,
+	morality_delta: int,
+	source: String = "",
+	item_name: String = ""
+) -> Dictionary:
+	var mp_before := martial_points
+	var ag_before := silver
+	var mor_before := morality
+	var item_added := ""
+
+	if martial_pts != 0:
+		martial_points = maxi(0, martial_points + martial_pts)
+	if silver_delta != 0:
+		silver = maxi(0, silver + silver_delta)
+	if morality_delta != 0:
+		morality = clampi(morality + morality_delta, MORALITY_MIN, MORALITY_MAX)
+	if item_name != "" and not inventory_items.has(item_name):
+		inventory_items.append(item_name)
+		item_added = item_name
+
+	if martial_pts != 0 or silver_delta != 0 or morality_delta != 0 or item_added != "":
+		total_rewards_granted_count += 1
+
+	var res := {
+		"source": source,
+		"martial_points_delta": martial_points - mp_before,
+		"silver_delta": silver - ag_before,
+		"morality_delta": morality - mor_before,
+		"item": item_added,
+		"martial_points": martial_points,
+		"silver": silver,
+		"morality": morality,
+	}
+	if martial_points != mp_before:
+		martial_points_changed.emit(martial_points, martial_points - mp_before)
+	if morality != mor_before:
+		var tier := get_morality_tier(morality)
+		morality_changed.emit(morality, str(tier["title"]))
+	rewards_granted.emit(res)
+	state_changed.emit()
+	return res
+
+
+func mark_quest_progressed(quest_id: String = "") -> void:
+	has_progressed_quest = true
+	if quest_id != "":
+		global_flags["quest_progressed_" + quest_id] = true
+	state_changed.emit()
+
+
+## 是否仍处于允许自由切换出身的新档初始态（未花费武学点、未推进悬赏任务、未获得奖励）
+func is_fresh_origin_state() -> bool:
+	return total_martial_points_spent <= 0 and total_rewards_granted_count <= 0 and not has_progressed_quest
+
+
 func add_silver(delta: int) -> int:
 	silver = maxi(0, silver + delta)
 	state_changed.emit()
@@ -761,6 +905,7 @@ func export_save_slot(slot_id: String = "slot_1", martial_system: Node = null) -
 		"free_attr_points_unspent": free_attr_points_unspent,
 		"free_attr_alloc": free_attr_alloc.duplicate(true),
 		"pill_attr_bonuses": pill_attr_bonuses.duplicate(true),
+		"martial_points": martial_points,
 		"silver": silver,
 		"max_stamina": max_stamina,
 		"stamina": stamina,
@@ -769,6 +914,9 @@ func export_save_slot(slot_id: String = "slot_1", martial_system: Node = null) -
 		"morality": morality,
 		"stance_id": stance_id,
 		"stance_scores": stance_scores.duplicate(true),
+		"total_martial_points_spent": total_martial_points_spent,
+		"total_rewards_granted_count": total_rewards_granted_count,
+		"has_progressed_quest": has_progressed_quest,
 	}
 	slot.world_calendar = world_calendar.duplicate(true)
 	slot.global_flags = global_flags.duplicate(true)
@@ -807,7 +955,14 @@ func import_save_slot(slot: SaveSlotData, martial_system: Node = null) -> bool:
 		for k in ATTR_KEYS:
 			pill_attr_bonuses[k] = int((cd["pill_attr_bonuses"] as Dictionary).get(k, 0))
 
+	if cd.has("martial_points"):
+		martial_points = maxi(0, int(cd.get("martial_points", 0)))
+	elif slot.martial_meridian.has("martial_points"):
+		martial_points = maxi(0, int(slot.martial_meridian.get("martial_points", 0)))
 	silver = maxi(0, int(cd.get("silver", 0)))
+	total_martial_points_spent = maxi(0, int(cd.get("total_martial_points_spent", 0)))
+	total_rewards_granted_count = maxi(0, int(cd.get("total_rewards_granted_count", 0)))
+	has_progressed_quest = bool(cd.get("has_progressed_quest", false))
 	max_stamina = maxi(1, int(cd.get("max_stamina", 100)))
 	stamina = clampi(int(cd.get("stamina", max_stamina)), 0, max_stamina)
 	knowledge_level = clampi(int(cd.get("knowledge_level", 1)), 1, 10)

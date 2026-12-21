@@ -25,7 +25,7 @@ var battle_manager: BattleManager
 var audio_manager: AudioManager
 var world_router: WorldRouter
 var dialogue_quest_manager: DialogueQuestManager
-var game_state: GameState
+var game_state: GameStateStore
 var martial_meridian_system: MartialMeridianSystem
 var growth_panel_ui: GrowthPanelUI
 var active_encounter_id: String = ""
@@ -235,6 +235,13 @@ func _ready() -> void:
 	add_child(audio_manager)
 	audio_manager.attach_scene_refs(player, battle_manager, atmosphere_system, hud)
 
+	# Retrieve #10 Character Growth Autoload (/root/GameState) before wiring dependent managers
+	game_state = get_node_or_null("/root/GameState") as GameStateStore
+	if game_state == null:
+		game_state = GameStateStore.new()
+		game_state.name = "GameState"
+		add_child(game_state)
+
 	# Initialize #5 WorldRouter (T01 <-> T02 + decoupled encounter interface) & Dialogue/Quest Manager
 	world_router = WorldRouter.new()
 	world_router.name = "WorldRouter"
@@ -244,18 +251,15 @@ func _ready() -> void:
 	dialogue_quest_manager = DialogueQuestManager.new()
 	dialogue_quest_manager.name = "DialogueQuestManager"
 	add_child(dialogue_quest_manager)
-	dialogue_quest_manager.setup(self, player, hud, world_router)
+	dialogue_quest_manager.setup(self, player, hud, world_router, game_state)
 	world_router.encounter_triggered.connect(_on_world_encounter_triggered)
 	world_router.region_changed.connect(_on_world_region_changed)
 
-	# Initialize #10 Character Growth Foundation (GameState / Five-Vein Internals / Six Meridians / P-Key Panel)
-	game_state = GameState.new()
-	game_state.name = "GameState"
-	add_child(game_state)
-
+	# Initialize #10 Character Growth Subsystems (Five-Vein Internals / Six Meridians / P-Key Panel)
 	martial_meridian_system = MartialMeridianSystem.new()
 	martial_meridian_system.name = "MartialMeridianSystem"
 	add_child(martial_meridian_system)
+	martial_meridian_system.bind_game_state(game_state)
 	battle_manager.bind_growth_systems(game_state, martial_meridian_system)
 	martial_meridian_system.primary_vein_changed.connect(_on_primary_vein_changed)
 
@@ -263,8 +267,6 @@ func _ready() -> void:
 	growth_panel_ui.name = "GrowthPanelUI"
 	add_child(growth_panel_ui)
 	growth_panel_ui.setup(game_state, martial_meridian_system, player, battle_manager, dialogue_quest_manager, func() -> bool: return in_battle_mode)
-
-	dialogue_quest_manager.quest_completed.connect(_on_quest_completed_sync_growth)
 
 	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --verify-meridian, --capture=..., etc.)
 	_parse_cli_capture()
@@ -920,15 +922,16 @@ func _parse_cli_capture() -> void:
 	elif capture_mode in ["npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait"]:
 		NpcSpritesVerify.setup_showcase_capture(self, capture_mode)
 	elif capture_mode == "growth_hero":
-		# P 键成长面板 Tab 0（出身四维/善恶立场/1主3副心法与归元调和）
+		# P 键成长面板 Tab 0（出身四维/守卫锁定态/善恶立场/1主3副心法与归元调和）
 		_on_preset_selected(0)
 		_apply_lighting_preset(false)
 		player.set_pose(Vector3(1.12, 0.72, 1.32), 2, 0)
 		game_state.apply_origin("wulin_heir", "沈青霜", "female", {"strength": 2, "agility": 2})
-		game_state.set_morality(32)
+		game_state.grant_rewards(160, 180, 32, "demo_bounty")
 		game_state.set_stance("renshan")
 		martial_meridian_system.set_primary_internal("art_wudang_chunyang", false)
 		martial_meridian_system.sub_internal_ids = ["art_emei_shierzhuang", "art_tuna_basic"]
+		martial_meridian_system.upgrade_internal_art("art_wudang_chunyang", game_state.knowledge_level)
 		martial_meridian_system.sync_qi_aura_vfx(qi_aura_vfx, true)
 		_sync_qi_hud()
 		growth_panel_ui.set_panel_visible(true)
@@ -2659,23 +2662,6 @@ func _on_primary_vein_changed(vein_id: String, _art_id: String) -> void:
 		if player != null:
 			player.qi_style_index = qi_aura_vfx.style_index
 	_sync_qi_hud()
-
-
-func _on_quest_completed_sync_growth(_quest_id: String, rewards: Dictionary) -> void:
-	if game_state != null:
-		var ag := int(rewards.get("silver", 0))
-		if ag != 0:
-			game_state.add_silver(ag)
-		var md := int(rewards.get("morality_delta", 0))
-		if md != 0:
-			game_state.add_morality(md)
-		var item_n := str(rewards.get("item", ""))
-		if item_n != "":
-			game_state.add_item(item_n)
-	if martial_meridian_system != null:
-		var mp := int(rewards.get("martial_points", 0))
-		if mp > 0:
-			martial_meridian_system.add_martial_points(mp)
 
 
 func _run_verify_dialogue_world() -> void:

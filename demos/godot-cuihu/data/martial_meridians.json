@@ -296,7 +296,7 @@
         { "node_id": "yang_1", "name": "曲池", "cost": 1, "is_major": false, "bonuses": { "crit_rate": 0.03, "init_atb": 25 } },
         { "node_id": "yang_2", "name": "合谷", "cost": 2, "is_major": false, "bonuses": { "crit_rate": 0.04, "atk": 6 } },
         { "node_id": "yang_3", "name": "外关", "cost": 2, "is_major": false, "bonuses": { "crit_rate": 0.04, "crit_damage_mult": 0.08 } },
-        { "node_id": "yang_4", "name": "肩井", "cost": 3, "is_major": true, "bonuses": { "crit_rate": 0.06, "init_atb": 45, "atk": 10 } },
+        { "node_id": "yang_4", "name": "肩井", "cost": 3, "is_major": true, "bonuses": { "crit_rate": 0.06, "init_atb": 45, "atk": 10, "crit_atb_bonus": 120 } },
         { "node_id": "yang_5", "name": "足三里", "cost": 4, "is_major": true, "bonuses": { "crit_damage_mult": 0.12, "atk": 12 } }
       ]
     },
