@@ -15,6 +15,8 @@ var unit_name: String = ""
 var subtitle: String = ""
 var is_player: bool = false
 var is_alive: bool = true
+## "hero" | "dummy" | "bandit"：决定受击帧和倒地表现
+var unit_kind: String = "dummy"
 
 # Core combat stats
 var max_hp: int = 600
@@ -30,6 +32,20 @@ var atb: float = 0.0
 # Buff durations (remaining turns)
 var qi_buff_turns: int = 0       # +25% damage + 3-color Qi aura inheritance
 var qinggong_buff_turns: int = 0 # +2 movement range
+
+# 敌方（任务 #3）：招式、冷却、AI 职业与架招 / 减益
+var enemy_skill_ids: Array[String] = []
+var enemy_cooldowns: Dictionary = {} # skill_id -> remaining turns
+var ai_role: String = ""
+var guard_turns: int = 0          # 铁臂架招剩余回合
+var guard_front_dr: float = 0.35  # 架招正面减伤
+var guard_atk_buff: float = 0.15  # 架招增攻
+var armor_shred_turns: int = 0    # 被破甲剩余回合（主角）
+var armor_shred_pct: float = 0.0
+var slow_turns: int = 0           # 被锁步剩余回合（主角）
+var slow_amount: int = 0
+var sprite_variant: String = ""
+var _fall_tween: Tween = null
 
 # Grid placement & orientation
 var grid_cell: Vector2i = Vector2i(3, 3)
@@ -84,6 +100,8 @@ func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
 	subtitle = "青衫侠士"
 	is_player = true
 	is_alive = true
+	unit_kind = "hero"
+	_clear_enemy_state()
 
 	max_hp = 1200
 	hp = 1200
@@ -132,6 +150,8 @@ func setup_dummy(cfg: Dictionary) -> void:
 	subtitle = str(cfg.get("subtitle", "演武木桩"))
 	is_player = false
 	is_alive = true
+	unit_kind = "dummy"
+	_clear_enemy_state()
 
 	max_hp = int(cfg["hp"])
 	hp = max_hp
@@ -164,8 +184,130 @@ func setup_dummy(cfg: Dictionary) -> void:
 	_restore_dummy_rim()
 
 
+## 黑风寨劫匪：用重映射配色的主角体型表（走路 64 + 出招 128），法线与主角共用（轮廓相同）
+func setup_bandit(cfg: Dictionary) -> void:
+	unit_id = str(cfg["id"])
+	unit_name = str(cfg["name"])
+	subtitle = str(cfg.get("subtitle", "绿林悍匪"))
+	is_player = false
+	is_alive = true
+	unit_kind = "bandit"
+	_clear_enemy_state()
+
+	max_hp = int(cfg["hp"])
+	hp = max_hp
+	max_qi = int(cfg.get("qi", 100))
+	qi = max_qi
+	atk = int(cfg["atk"])
+	def_stat = int(cfg["def"])
+	spd = int(cfg["spd"])
+	base_move = int(cfg.get("move", 4))
+	atb = float(cfg.get("init_atb", 320.0))
+	ai_role = str(cfg.get("role", "aggressive_melee"))
+	var pr: Array = cfg.get("portrait_region", [14, 18, 36, 30])
+	portrait_region = Rect2(float(pr[0]), float(pr[1]), float(pr[2]), float(pr[3]))
+	for sid in cfg.get("skills", []):
+		enemy_skill_ids.append(str(sid))
+		enemy_cooldowns[str(sid)] = 0
+	_base_scale = Vector3.ONE
+	_ambient_rim_strength = float(cfg.get("rim_strength", 0.0))
+	var rc: Array = cfg.get("rim_color", [0.8, 0.8, 0.8])
+	_ambient_rim_color = Color(float(rc[0]), float(rc[1]), float(rc[2]))
+
+	sprite_variant = str(cfg.get("sprite", "blade"))
+	_tex_walk = TextureLoader.load_tex("enemy_heifeng_%s_walk_sheet.png" % sprite_variant)
+	_norm_walk = TextureLoader.load_tex("swordsman_normal.png")
+	_tex_combat = TextureLoader.load_tex("enemy_heifeng_%s_combat_sheet.png" % sprite_variant)
+	_norm_combat = TextureLoader.load_tex("swordsman_combat_normal.png")
+	_tex_run = _tex_walk
+	_norm_run = _norm_walk
+
+	_ensure_sprite_nodes()
+	_apply_sheet("walk", true)
+	_ensure_impact_spark_particles()
+	_ensure_dust_particles()
+	reset_impact_state()
+
+	var cell_arr: Array = cfg["cell"]
+	var face_arr: Array = cfg.get("facing", [-1, 0])
+	set_grid_cell(Vector2i(int(cell_arr[0]), int(cell_arr[1])), true)
+	set_facing_dir(Vector2i(int(face_arr[0]), int(face_arr[1])))
+	set_frame(0)
+	_restore_dummy_rim()
+
+
+func _clear_enemy_state() -> void:
+	enemy_skill_ids.clear()
+	enemy_cooldowns.clear()
+	ai_role = ""
+	guard_turns = 0
+	armor_shred_turns = 0
+	armor_shred_pct = 0.0
+	slow_turns = 0
+	slow_amount = 0
+	if _fall_tween != null and _fall_tween.is_valid():
+		_fall_tween.kill()
+	_fall_tween = null
+	visible = true
+	if sprite_mesh != null:
+		sprite_mesh.rotation = Vector3.ZERO
+		sprite_mesh.visible = true
+
+
+func has_enemy_skill(skill_id: String) -> bool:
+	return enemy_skill_ids.has(skill_id)
+
+
+func get_atk_buff_mult() -> float:
+	return 1.0 + (guard_atk_buff if guard_turns > 0 else 0.0)
+
+
+func get_effective_def() -> float:
+	return float(def_stat) * (1.0 - (armor_shred_pct if armor_shred_turns > 0 else 0.0))
+
+
+## 回合顺序条用的头像：取走路表正面第 0 帧的头部（按贴图缓存，不每帧新建）
+## 换成体型不同的正式原稿时，在遭遇表里给 "portrait_region": [x, y, w, h] 覆盖默认裁剪框
+var portrait_region: Rect2 = Rect2(14, 18, 36, 30)
+var _portrait_cache: AtlasTexture = null
+
+
+func get_portrait_texture() -> Texture2D:
+	var src: Texture2D = _tex_dummy if unit_kind == "dummy" else _tex_walk
+	if src == null:
+		return null
+	if _portrait_cache == null or _portrait_cache.atlas != src or _portrait_cache.region != portrait_region:
+		_portrait_cache = AtlasTexture.new()
+		_portrait_cache.atlas = src
+		_portrait_cache.region = portrait_region
+	return _portrait_cache
+
+
+## 顺序条下方的两字短名：劫匪取名字末两字（雷彪、刀客），木桩取前两字（青木、铁箍、疾风）
+func get_short_name() -> String:
+	if unit_kind == "dummy":
+		return unit_name.substr(0, 2)
+	return unit_name.substr(maxi(0, unit_name.length() - 2), 2)
+
+
+## 劫匪倒地：侧倒后隐去（木桩仍用第 3 列碎裂帧）
+func play_defeat_fall(instant: bool = false) -> void:
+	if unit_kind != "bandit" or sprite_mesh == null:
+		return
+	if instant:
+		visible = false
+		return
+	var tw := create_tween()
+	_fall_tween = tw
+	var side := -1.0 if facing_dir.x >= 0 else 1.0
+	tw.tween_property(sprite_mesh, "rotation:z", side * deg_to_rad(78.0), 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_interval(0.45)
+	tw.tween_callback(func(): visible = false)
+
+
 func get_effective_move_range() -> int:
-	return base_move + (2 if qinggong_buff_turns > 0 else 0)
+	var slow := slow_amount if slow_turns > 0 else 0
+	return maxi(1, base_move + (2 if qinggong_buff_turns > 0 else 0) - slow)
 
 
 func get_damage_boost_mult() -> float:
@@ -286,7 +428,7 @@ func set_deterministic_hit_state(flash_amt: float, knock_offset: Vector3, frame_
 	_deterministic_hit_frozen = true
 	_hit_flash_value = clampf(flash_amt, 0.0, 1.0)
 	_hit_current_offset = knock_offset
-	if not is_player:
+	if unit_kind == "dummy":
 		set_frame(frame_idx)
 	if sprite_mat != null:
 		sprite_mat.set_shader_parameter("hit_flash", _hit_flash_value)
@@ -331,7 +473,15 @@ func play_hit_reaction(heavy: bool, from_world: Vector3, freeze_broken: bool = f
 			_lunge_offset.z + _hit_current_offset.z
 		)
 
-	if not is_player:
+	if unit_kind == "bandit":
+		if impact_spark_particles != null:
+			impact_spark_particles.direction = (_hit_knock_dir * 0.88 + Vector3(0.0, 0.48, 0.0)).normalized()
+			impact_spark_particles.amount = 40 if (freeze_broken or heavy) else 22
+			impact_spark_particles.restart()
+			impact_spark_particles.emitting = true
+		if not is_alive:
+			play_defeat_fall(false)
+	elif not is_player:
 		if freeze_broken or not is_alive:
 			set_frame(3) # Col 3 = broken wooden dummy!
 		else:
@@ -472,10 +622,14 @@ func _process(delta: float) -> void:
 			_hit_current_offset = Vector3.ZERO
 			if sprite_mesh != null:
 				sprite_mesh.position = Vector3(_lunge_offset.x, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y, _lunge_offset.z)
-			if not is_player:
+			if unit_kind == "dummy":
 				if not is_alive:
 					set_frame(3)
 				else:
+					set_frame(0)
+				_restore_dummy_rim()
+			elif unit_kind == "bandit":
+				if active_sheet == "walk":
 					set_frame(0)
 				_restore_dummy_rim()
 			elif qi_aura_vfx == null or not qi_aura_vfx.is_active:
@@ -488,6 +642,10 @@ func _restore_dummy_rim() -> void:
 		return
 	if not is_alive:
 		sprite_mat.set_shader_parameter("qi_glow_strength", 0.0)
+	elif guard_turns > 0:
+		# 铁臂架招期间保持金色描边，受击闪烁结束后也不丢
+		sprite_mat.set_shader_parameter("qi_glow_strength", 0.55)
+		sprite_mat.set_shader_parameter("qi_glow_color", Color(0.86, 0.62, 0.30))
 	else:
 		sprite_mat.set_shader_parameter("qi_glow_strength", _ambient_rim_strength)
 		sprite_mat.set_shader_parameter("qi_glow_color", _ambient_rim_color)

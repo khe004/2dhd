@@ -15,6 +15,7 @@ signal qi_style_cycled()
 signal season_cycled()
 signal weather_cycled()
 signal dusk_toggled()
+signal encounter_cycled()
 
 
 # ------------------------------------------------------------------------------
@@ -623,6 +624,9 @@ var lbl_battle_sub: Label
 
 # Top-right buttons + signature bronze-gold diamonds
 var btn_dummy_mode: Button
+var btn_encounter: Button
+var turn_order_bar: TurnOrderBar
+var _stage_title: String = "翠湖演武坪"
 var btn_qi_style: Button
 var btn_season: Button
 var btn_weather: Button
@@ -660,6 +664,7 @@ var enemy_atb_lbl: Label
 var enemy_preview_box: HBoxContainer
 var enemy_dmg_lbl: Label
 var enemy_flank_badge: Label
+var enemy_portrait: TextureRect
 
 # Right-side Vertical Calligraphy Cast Banner & Result Banner
 var cast_banner: VerticalCalligraphyBanner
@@ -715,6 +720,7 @@ func _build_ui() -> void:
 
 	_build_top_left_info()
 	_build_top_right_controls()
+	_build_turn_order_bar()
 	_build_bottom_left_hero_card()
 	_build_bottom_center_skill_bar()
 	_build_utility_circle_buttons()
@@ -775,6 +781,11 @@ func _build_top_right_controls() -> void:
 	row1.add_theme_constant_override("separation", 6)
 	row1.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill_stack.add_child(row1)
+
+	btn_encounter = _make_pill_btn("N 遭遇:木桩")
+	btn_encounter.name = "EncounterPill"
+	btn_encounter.pressed.connect(func(): encounter_cycled.emit())
+	row1.add_child(btn_encounter)
 
 	btn_dummy_mode = _make_pill_btn("演武:站桩")
 	btn_dummy_mode.pressed.connect(func(): dummy_mode_toggled.emit())
@@ -1085,6 +1096,7 @@ func _build_bottom_right_enemy_card() -> void:
 	port.size = Vector2(124, 124)
 	port.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	enemy_card_root.add_child(port)
+	enemy_portrait = port
 
 
 func _build_skill_tooltip() -> void:
@@ -1232,7 +1244,7 @@ func update_battle_state(
 	qi_accent: Color
 ) -> void:
 	if lbl_battle_title != null:
-		lbl_battle_title.text = "翠湖演武坪 · 回合 %d · %s" % [round_num, status_text]
+		lbl_battle_title.text = "%s · 回合 %d · %s" % [_stage_title, round_num, status_text]
 
 	if dia_auto != null:
 		dia_auto.set_state("自动" if auto_on else "手动", auto_on)
@@ -1306,6 +1318,9 @@ func update_enemy_card(unit: BattleUnit, est: Dictionary = {}) -> void:
 		return
 	enemy_card_root.visible = true
 	enemy_name_lbl.text = unit.unit_name
+	if enemy_portrait != null:
+		var pfile := "portrait_heifeng_%s.png" % unit.sprite_variant if unit.unit_kind == "bandit" else "portrait_dummy.png"
+		enemy_portrait.texture = TextureLoader.load_tex(pfile)
 	enemy_facing_lbl.text = "朝向:%s" % BattleUnit.facing_dir_to_cn(unit.facing_dir)
 	enemy_hp_bar.max_value = unit.max_hp
 	enemy_hp_bar.value = unit.hp
@@ -1324,13 +1339,57 @@ func update_enemy_card(unit: BattleUnit, est: Dictionary = {}) -> void:
 		elif rtype == "SIDE":
 			enemy_flank_badge.text = "【侧击 +15%】"
 			enemy_flank_badge.add_theme_color_override("font_color", Color(1.0, 0.78, 0.24))
+		elif bool(est.get("guarded", false)):
+			enemy_flank_badge.text = "正面 · 架招减伤 35%"
+			enemy_flank_badge.add_theme_color_override("font_color", Color(0.62, 0.78, 0.96))
 		else:
 			enemy_flank_badge.text = "正面 100%"
 			enemy_flank_badge.add_theme_color_override("font_color", Color(0.78, 0.84, 0.86))
 	else:
 		enemy_dmg_lbl.text = "防 %d  ·  速 %d" % [unit.def_stat, unit.spd]
-		enemy_flank_badge.text = unit.subtitle
+		enemy_flank_badge.text = ("铁臂架招(%d)" % unit.guard_turns) if unit.guard_turns > 0 else unit.subtitle
 		enemy_flank_badge.add_theme_color_override("font_color", Color(0.84, 0.78, 0.62))
+
+
+func _build_turn_order_bar() -> void:
+	turn_order_bar = TurnOrderBar.new()
+	turn_order_bar.name = "TurnOrderBar"
+	turn_order_bar.font = _serif_font
+	turn_order_bar.anchor_left = 0.5
+	turn_order_bar.anchor_right = 0.5
+	turn_order_bar.offset_left = -TurnOrderBar.BAR_W * 0.5
+	turn_order_bar.offset_right = TurnOrderBar.BAR_W * 0.5
+	turn_order_bar.offset_top = 82
+	turn_order_bar.offset_bottom = 82 + TurnOrderBar.BAR_H
+	turn_order_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(turn_order_bar)
+
+
+## 顶部行动顺序条：按 BattleManager.compute_turn_order() 的预测顺序画头像
+func update_turn_order(order: Array[BattleUnit], active: BattleUnit) -> void:
+	if turn_order_bar == null:
+		return
+	var entries: Array[Dictionary] = []
+	for u in order:
+		entries.append({
+			"id": u.unit_id,
+			"name": u.get_short_name(),
+			"tex": u.get_portrait_texture(),
+			"is_player": u.is_player,
+			"is_active": u == active,
+			"guard": u.guard_turns > 0,
+		})
+	turn_order_bar.entries = entries
+	turn_order_bar.queue_redraw()
+
+
+func set_encounter_info(stage_title: String, encounter_label: String, is_bandits: bool) -> void:
+	_stage_title = stage_title
+	if btn_encounter != null:
+		btn_encounter.text = encounter_label
+		btn_encounter.add_theme_color_override("font_color", Color(1.0, 0.58, 0.42) if is_bandits else Color(0.95, 0.86, 0.56))
+	if btn_dummy_mode != null:
+		btn_dummy_mode.visible = not is_bandits
 
 
 func sync_atmosphere_labels(season_txt: String, weather_txt: String, is_dusk: bool) -> void:

@@ -251,6 +251,12 @@ func _parse_cli_capture() -> void:
 		elif a.begins_with("--capture-explore-dummy="):
 			capture_mode = "explore_dummy"
 			capture_out_path = a.substr("--capture-explore-dummy=".length())
+		elif a.begins_with("--capture-bandit-move="):
+			capture_mode = "bandit_move"
+			capture_out_path = a.substr("--capture-bandit-move=".length())
+		elif a.begins_with("--capture-bandit-aim="):
+			capture_mode = "bandit_aim"
+			capture_out_path = a.substr("--capture-bandit-aim=".length())
 		elif a.begins_with("--capture-battle-move="):
 			capture_mode = "battle_move"
 			capture_out_path = a.substr("--capture-battle-move=".length())
@@ -648,6 +654,10 @@ func _parse_cli_capture() -> void:
 	]:
 		_enter_battle_immediate(true)
 		battle_manager.setup_capture_scene(capture_mode)
+	elif capture_mode in ["bandit_move", "bandit_aim"]:
+		battle_manager.set_encounter(BattleManager.ENCOUNTER_BANDITS)
+		_enter_battle_immediate(true)
+		battle_manager.setup_bandit_capture_scene(capture_mode)
 
 
 func _process(delta: float) -> void:
@@ -687,7 +697,7 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
-		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover"]:
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
@@ -1929,6 +1939,9 @@ func _run_verify_battle() -> void:
 	check.call(battle_manager.last_skill_hitstop_count >= 3 and battle_manager.last_skill_peak_hit_flash >= 0.95 and battle_manager.last_skill_peak_knockback_dist >= 0.24, "v81_ult_3x_hitstop_flash_and_heavy_knockback", "hs=%d flash=%.2f kb=%.3f" % [battle_manager.last_skill_hitstop_count, battle_manager.last_skill_peak_hit_flash, battle_manager.last_skill_peak_knockback_dist])
 	check.call(expected_ult_sum > 0 and battle_manager.last_skill_wave_damage_sum == expected_ult_sum and actual_hp_lost == expected_ult_sum, "v81_ult_3wave_damage_strictly_conserved", "expected=%d waves=%d hp_lost=%d" % [expected_ult_sum, battle_manager.last_skill_wave_damage_sum, actual_hp_lost])
 	check.call(ult_layer1_ok and battle_manager.hud.cast_banner.skill_name == "翠湖剑阵", "v81_ult_layer1_vfx_and_ink_banner", "layer1=%s banner=%s" % [str(ult_layer1_ok), battle_manager.hud.cast_banner.skill_name])
+
+	# 10b. 任务 #3：黑风寨劫匪小队、敌方 AI、行动顺序条、半透明描边底格（见 bandit_battle_verifier.gd）
+	await BanditBattleVerifier.run(battle_manager, check)
 
 	# 11. Exit battle -> 100% restore explore visibility, player pose, camera & HUD
 	_exit_battle_immediate()

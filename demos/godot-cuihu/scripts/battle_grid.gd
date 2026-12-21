@@ -2,7 +2,8 @@ class_name BattleGrid
 extends Node3D
 
 # 12x7 Tactical Grid Controller & Renderer (《逸剑风云决》 style):
-# - Never draws full-screen noisy wireframe grid lines
+# - Never draws full-screen noisy wireframe grid lines; instead every cell shows a faint translucent
+#   outlined base slab (state 6, task #3) so the board stays readable without clutter
 # - Renders ONLY inset rounded translucent tile slabs at Y=0.735 (MultiMeshInstance3D, zero Z-fighting)
 # - Automatic BFS Manhattan diamond with occupation cutout (occupied ally/enemy/obstacle cells carved out!)
 # - Shortest A* path calculation + glowing path stepping dots & destination reticle on blue-tile hover
@@ -16,6 +17,7 @@ enum TileState {
 	AOE_CRIMSON = 3,
 	QINGGONG_CYAN = 4,
 	SELF_JADE = 5,
+	BASE_OUTLINE = 6, # 全场常驻的半透明描边底格（只在着色器里画，不写进 _tile_states）
 }
 
 const TILE_Y: float = BattleStage.GRID_Y + 0.015       # 0.735m -> crisp above 0.72 bluestone, zero Z-fighting
@@ -48,6 +50,8 @@ var _facing_chevron_mesh: ArrayMesh
 var _facing_mat_enemy: StandardMaterial3D
 var _facing_mat_hero: StandardMaterial3D
 var _cinematic_hidden: bool = false
+var show_base_grid: bool = true
+var _rendered_states: PackedInt32Array = PackedInt32Array() # 实际送进着色器的状态（无头模式读不回 MultiMesh 自定义数据）
 
 var _elapsed: float = 0.0
 
@@ -246,6 +250,23 @@ func get_tile_state(cell: Vector2i) -> int:
 	return _tile_states[idx]
 
 
+func set_base_grid_visible(enabled: bool) -> void:
+	show_base_grid = enabled
+	_flush_tiles()
+
+
+## 门禁用：读回某格实际送进着色器的状态（底格是 6）
+func get_rendered_tile_state(cell: Vector2i) -> int:
+	var idx := cell_index(cell)
+	if not BattleStage.is_in_bounds(cell) or idx >= _rendered_states.size():
+		return 0
+	return _rendered_states[idx]
+
+
+func get_tiles_material() -> ShaderMaterial:
+	return _tiles_mat
+
+
 func set_cinematic_hidden(hidden: bool) -> void:
 	_cinematic_hidden = hidden
 	if _tiles_mm != null:
@@ -391,6 +412,10 @@ func _build_tile_multimesh() -> void:
 	_tiles_mat = ShaderMaterial.new()
 	_tiles_mat.shader = load("res://shaders/battle_grid.gdshader") as Shader
 	_tiles_mat.render_priority = 0
+	# 显式写入半透明参数，门禁和运行时都能读到
+	_tiles_mat.set_shader_parameter("fill_scale", 0.72)
+	_tiles_mat.set_shader_parameter("base_fill_alpha", 0.035)
+	_tiles_mat.set_shader_parameter("base_rim_alpha", 0.24)
 
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -421,16 +446,23 @@ func _flush_tiles() -> void:
 	if _tiles_mm == null or _tiles_mm.multimesh == null:
 		return
 	var mm := _tiles_mm.multimesh
+	_rendered_states.resize(BattleStage.COLS * BattleStage.ROWS)
 	for r in range(BattleStage.ROWS):
 		for c in range(BattleStage.COLS):
 			var cell := Vector2i(c, r)
 			var idx := cell_index(cell)
 			var st := _tile_states[idx]
 			if st == TileState.HIDDEN:
-				mm.set_instance_custom_data(idx, Color(0.0, 0.0, 0.0, 0.0))
+				if show_base_grid:
+					mm.set_instance_custom_data(idx, Color(float(TileState.BASE_OUTLINE), 0.0, 0.0, 1.0))
+					_rendered_states[idx] = TileState.BASE_OUTLINE
+				else:
+					mm.set_instance_custom_data(idx, Color(0.0, 0.0, 0.0, 0.0))
+					_rendered_states[idx] = TileState.HIDDEN
 			else:
 				var hov := 1.0 if cell == _hovered_cell else 0.0
 				mm.set_instance_custom_data(idx, Color(float(st), hov, _tile_seeds[idx], 1.0))
+				_rendered_states[idx] = st
 
 
 func _build_path_visuals() -> void:
