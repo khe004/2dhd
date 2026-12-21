@@ -9,6 +9,7 @@ const PIXEL_SIZE := 0.0175
 const FEET_OFFSET_PX := 45.0
 const CELL_H := 96.0
 const ATB_MAX := 1000.0
+const MAX_FRONT_DR := 0.70
 
 var unit_id: String = ""
 var unit_name: String = ""
@@ -42,8 +43,21 @@ var guard_front_dr: float = 0.35  # 架招正面减伤
 var guard_atk_buff: float = 0.15  # 架招增攻
 var armor_shred_turns: int = 0    # 被破甲剩余回合（主角）
 var armor_shred_pct: float = 0.0
+var flat_armor_shred: float = 0.0 # 固定减防（配合 25% 防御保底公式）
 var slow_turns: int = 0           # 被锁步剩余回合（主角）
 var slow_amount: int = 0
+
+# 五脉内力与成长派生字段（看板 #10；默认空脉/零加成，保证既有演武与劫匪门禁零回归）
+var qi_vein: String = ""
+var crit_rate: float = 0.0
+var crit_damage_mult: float = 1.50
+var dodge_rate: float = 0.0
+var combo_rate: float = 0.0
+var qi_cost_mult: float = 1.0
+var skill_mult_bonus: float = 0.0
+var front_dr_bonus: float = 0.0
+var crit_atb_bonus: float = 0.0    # 阳脉大穴：暴击额外 +120 ATB
+var kill_atb_refund: float = 0.0   # 冲脉大穴：击杀返 350 ATB（每回合限 1 次）
 var sprite_variant: String = ""
 var _fall_tween: Tween = null
 
@@ -243,8 +257,19 @@ func _clear_enemy_state() -> void:
 	guard_turns = 0
 	armor_shred_turns = 0
 	armor_shred_pct = 0.0
+	flat_armor_shred = 0.0
 	slow_turns = 0
 	slow_amount = 0
+	qi_vein = ""
+	crit_rate = 0.0
+	crit_damage_mult = 1.50
+	dodge_rate = 0.0
+	combo_rate = 0.0
+	qi_cost_mult = 1.0
+	skill_mult_bonus = 0.0
+	front_dr_bonus = 0.0
+	crit_atb_bonus = 0.0
+	kill_atb_refund = 0.0
 	if _fall_tween != null and _fall_tween.is_valid():
 		_fall_tween.kill()
 	_fall_tween = null
@@ -262,8 +287,25 @@ func get_atk_buff_mult() -> float:
 	return 1.0 + (guard_atk_buff if guard_turns > 0 else 0.0)
 
 
-func get_effective_def() -> float:
-	return float(def_stat) * (1.0 - (armor_shred_pct if armor_shred_turns > 0 else 0.0))
+## 督脉正面减伤与铁臂架招正面减伤协调叠加（总上限 <= 70%），仅对正面受击生效
+func get_effective_front_dr() -> float:
+	var dr := clampf(front_dr_bonus, 0.0, MAX_FRONT_DR)
+	if guard_turns > 0:
+		dr += maxf(0.0, guard_front_dr)
+	return clampf(dr, 0.0, MAX_FRONT_DR)
+
+
+## 防御保底 25% 精确公式（SYSTEMS_PLAN.md 2.3 痛点 a）：
+## effective_def = max(base_def * 0.25, base_def * (1.0 - armor_shred_pct) - flat_shred)
+static func compute_effective_def(base_def: float, shred_pct: float = 0.0, flat_shred: float = 0.0) -> float:
+	var safe_base := maxf(0.0, base_def)
+	return maxf(safe_base * 0.25, safe_base * (1.0 - maxf(0.0, shred_pct)) - maxf(0.0, flat_shred))
+
+
+func get_effective_def(extra_shred_pct: float = 0.0, extra_flat_shred: float = 0.0) -> float:
+	var pct := (armor_shred_pct if armor_shred_turns > 0 else 0.0) + maxf(0.0, extra_shred_pct)
+	var flat := (flat_armor_shred if armor_shred_turns > 0 else 0.0) + maxf(0.0, extra_flat_shred)
+	return compute_effective_def(float(def_stat), pct, flat)
 
 
 ## 回合顺序条用的头像：取走路表正面第 0 帧的头部（按贴图缓存，不每帧新建）

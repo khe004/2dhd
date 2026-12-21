@@ -63,6 +63,85 @@ const STYLES: Array[Dictionary] = [
 	},
 ]
 
+# 五脉低饱和国风斗气预设（WORLDVIEW.md 4.1：主修心法脉系映射，保持 STYLES 3 经典循环零回归）
+const VEIN_PRESETS: Dictionary = {
+	"jingang": {
+		"id": "vein_jingang",
+		"vein_id": "jingang",
+		"name": "金刚 · 暗铜金",
+		"hud_label": "V 金刚暗铜",
+		"fallback_style": QiStyle.SOLAR_YANG,
+		"core": Color(0.95, 0.88, 0.70),
+		"mid": Color(0.78, 0.56, 0.24),
+		"outer": Color(0.46, 0.29, 0.10),
+		"rim": Color(0.86, 0.64, 0.30),
+		"light": Color(0.82, 0.58, 0.26),
+		"sword_core": Color(0.96, 0.90, 0.74),
+		"sword_mid": Color(0.80, 0.58, 0.26),
+		"sword_edge": Color(0.50, 0.30, 0.11),
+	},
+	"jinglei": {
+		"id": "vein_jinglei",
+		"vein_id": "jinglei",
+		"name": "惊雷 · 黛青紫",
+		"hud_label": "V 惊雷黛紫",
+		"fallback_style": QiStyle.VIOLET_THUNDER,
+		"core": Color(0.88, 0.86, 0.96),
+		"mid": Color(0.48, 0.40, 0.76),
+		"outer": Color(0.22, 0.22, 0.50),
+		"rim": Color(0.60, 0.50, 0.86),
+		"light": Color(0.52, 0.44, 0.80),
+		"sword_core": Color(0.92, 0.90, 0.98),
+		"sword_mid": Color(0.52, 0.44, 0.80),
+		"sword_edge": Color(0.26, 0.24, 0.54),
+	},
+	"xuanyin": {
+		"id": "vein_xuanyin",
+		"vein_id": "xuanyin",
+		"name": "玄阴 · 冰青靛",
+		"hud_label": "V 玄阴冰青",
+		"fallback_style": QiStyle.CYAN_LOTUS,
+		"core": Color(0.84, 0.94, 0.96),
+		"mid": Color(0.26, 0.64, 0.76),
+		"outer": Color(0.11, 0.32, 0.48),
+		"rim": Color(0.36, 0.74, 0.84),
+		"light": Color(0.28, 0.66, 0.78),
+		"sword_core": Color(0.88, 0.96, 0.98),
+		"sword_mid": Color(0.30, 0.68, 0.80),
+		"sword_edge": Color(0.14, 0.36, 0.52),
+	},
+	"chunyang": {
+		"id": "vein_chunyang",
+		"vein_id": "chunyang",
+		"name": "纯阳 · 暖赭金",
+		"hud_label": "V 纯阳赭金",
+		"fallback_style": QiStyle.SOLAR_YANG,
+		"core": Color(0.98, 0.91, 0.74),
+		"mid": Color(0.88, 0.54, 0.20),
+		"outer": Color(0.62, 0.25, 0.08),
+		"rim": Color(0.94, 0.64, 0.26),
+		"light": Color(0.90, 0.56, 0.22),
+		"sword_core": Color(0.99, 0.93, 0.78),
+		"sword_mid": Color(0.90, 0.58, 0.22),
+		"sword_edge": Color(0.66, 0.28, 0.10),
+	},
+	"guiyuan": {
+		"id": "vein_guiyuan",
+		"vein_id": "guiyuan",
+		"name": "归元 · 素白玉",
+		"hud_label": "V 归元玉气",
+		"fallback_style": QiStyle.CYAN_LOTUS,
+		"core": Color(0.96, 0.97, 0.93),
+		"mid": Color(0.70, 0.80, 0.74),
+		"outer": Color(0.42, 0.54, 0.50),
+		"rim": Color(0.82, 0.89, 0.84),
+		"light": Color(0.76, 0.84, 0.79),
+		"sword_core": Color(0.97, 0.98, 0.95),
+		"sword_mid": Color(0.74, 0.83, 0.77),
+		"sword_edge": Color(0.46, 0.58, 0.54),
+	},
+}
+
 const SHADER_VORTEX_PATH := "res://shaders/qi_ground_vortex.gdshader"
 const SHADER_PLUME_PATH := "res://shaders/qi_aura_plume.gdshader"
 const SHADER_HELIX_PATH := "res://shaders/qi_helix_ribbon.gdshader"
@@ -94,6 +173,7 @@ var burst_motes_mat: StandardMaterial3D
 
 # Runtime state
 var style_index: int = QiStyle.CYAN_LOTUS
+var active_vein_id: String = "" # 非空时采用五脉低饱和国风预设（VEIN_PRESETS），V 键手动切换时清空回经典 3 样式
 var is_active: bool = false
 var is_guard_mode: bool = false
 var is_dusk: bool = false
@@ -486,8 +566,16 @@ func _refresh_particle_ramps() -> void:
 
 func activate(p_style: int = -1, trigger_burst: bool = true) -> void:
 	deterministic_frozen = false
-	if p_style >= 0:
+	if p_style >= 0 and active_vein_id == "":
 		set_style(p_style, not is_active)
+	elif active_vein_id != "" and not is_active:
+		var st := _get_active_palette()
+		_cur_core = st["core"]
+		_cur_mid = st["mid"]
+		_cur_outer = st["outer"]
+		_cur_rim = st["rim"]
+		_cur_light = st["light"]
+		_refresh_particle_ramps()
 	is_active = true
 	is_guard_mode = false
 	_target_strength = CHANNEL_STRENGTH
@@ -529,9 +617,37 @@ func deactivate(fade_duration: float = DEFAULT_FADE_OUT_SEC, immediate: bool = f
 			rising_sparks.emitting = false
 
 
+func _get_active_palette() -> Dictionary:
+	if active_vein_id != "" and VEIN_PRESETS.has(active_vein_id):
+		return VEIN_PRESETS[active_vein_id] as Dictionary
+	return STYLES[posmod(style_index, STYLES.size())]
+
+
+func apply_vein_preset(vein_id: String, immediate: bool = false) -> bool:
+	if not VEIN_PRESETS.has(vein_id):
+		return false
+	active_vein_id = vein_id
+	var st := _get_active_palette()
+	style_index = int(st.get("fallback_style", QiStyle.CYAN_LOTUS))
+	if immediate:
+		_cur_core = st["core"]
+		_cur_mid = st["mid"]
+		_cur_outer = st["outer"]
+		_cur_rim = st["rim"]
+		_cur_light = st["light"]
+		_refresh_particle_ramps()
+		_apply_visuals()
+	return true
+
+
+func clear_vein_preset() -> void:
+	active_vein_id = ""
+
+
 func set_style(idx: int, immediate: bool = false) -> void:
+	active_vein_id = ""
 	style_index = posmod(idx, STYLES.size())
-	var st := STYLES[style_index]
+	var st := _get_active_palette()
 	if immediate:
 		_cur_core = st["core"]
 		_cur_mid = st["mid"]
@@ -564,8 +680,9 @@ func set_deterministic_pose(
 	deterministic_frozen = true
 	is_active = true
 	is_guard_mode = p_guard_mode
+	active_vein_id = ""
 	style_index = posmod(p_style, STYLES.size())
-	var st := STYLES[style_index]
+	var st := _get_active_palette()
 	_cur_core = st["core"]
 	_cur_mid = st["mid"]
 	_cur_outer = st["outer"]
@@ -587,22 +704,58 @@ func set_deterministic_pose(
 	_apply_visuals()
 
 
+func set_deterministic_vein_pose(
+	vein_id: String,
+	p_guard_mode: bool,
+	p_phase: float = 1.45,
+	p_burst_prog: float = 0.36
+) -> bool:
+	if not VEIN_PRESETS.has(vein_id):
+		return false
+	deterministic_frozen = true
+	is_active = true
+	is_guard_mode = p_guard_mode
+	active_vein_id = vein_id
+	var st := _get_active_palette()
+	style_index = int(st.get("fallback_style", QiStyle.CYAN_LOTUS))
+	_cur_core = st["core"]
+	_cur_mid = st["mid"]
+	_cur_outer = st["outer"]
+	_cur_rim = st["rim"]
+	_cur_light = st["light"]
+	aura_strength = GUARD_STRENGTH if p_guard_mode else CHANNEL_STRENGTH
+	_target_strength = aura_strength
+	qi_phase = p_phase
+	burst_progress = clampf(p_burst_prog, 0.0, 1.0)
+	if helix_root != null:
+		helix_root.rotation.y = p_phase * 2.15
+	_refresh_particle_ramps()
+	if rising_sparks != null:
+		rising_sparks.restart()
+		rising_sparks.emitting = true
+	if burst_motes != null and burst_progress < 0.85:
+		burst_motes.restart()
+		burst_motes.emitting = true
+	_apply_visuals()
+	return true
+
+
 func get_style_name() -> String:
-	return str(STYLES[style_index]["name"])
+	return str(_get_active_palette()["name"])
 
 
 func get_style_hud_label() -> String:
-	return str(STYLES[style_index]["hud_label"])
+	return str(_get_active_palette()["hud_label"])
 
 
 func get_style_accent_color() -> Color:
-	return STYLES[style_index]["rim"]
+	return _get_active_palette()["rim"]
 
 
 func get_sword_qi_override() -> Dictionary:
 	if not is_active and aura_strength < 0.15:
 		return {}
-	var st := STYLES[style_index]
+	var st := _get_active_palette()
 	return {
 		"style_id": st["id"],
 		"style_name": st["name"],
@@ -640,8 +793,8 @@ func _process(delta: float) -> void:
 		if burst_progress < 1.0:
 			burst_progress = minf(1.0, burst_progress + delta / BURST_DURATION)
 
-		# Smooth real-time style color interpolation on V switch
-		var st := STYLES[style_index]
+		# Smooth real-time style color interpolation on V switch or primary vein switch
+		var st := _get_active_palette()
 		var ct := clampf(delta * 7.5, 0.0, 1.0)
 		var prev_mid := _cur_mid
 		_cur_core = _cur_core.lerp(st["core"], ct)
@@ -658,7 +811,7 @@ func _process(delta: float) -> void:
 		_apply_visuals()
 	else:
 		# Keep color synced when inactive so next activation starts with selected style immediately
-		var st := STYLES[style_index]
+		var st := _get_active_palette()
 		_cur_core = st["core"]
 		_cur_mid = st["mid"]
 		_cur_outer = st["outer"]

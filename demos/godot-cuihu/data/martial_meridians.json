@@ -1,0 +1,343 @@
+{
+  "schema_version": 1,
+  "_comment": "看板 #10 五脉内力、心法、招式与六大经脉配置（规格见 WORLDVIEW.md 4.1 与 SYSTEMS_PLAN.md 2.4）。所有名称均取自公版古籍、传统武术或本项目原创，零版权风险。",
+  "tier_meridian_points": {
+    "fan": { "label": "凡品", "points_per_rank": 1, "color_hex": "#A8A496" },
+    "liang": { "label": "良品", "points_per_rank": 2, "color_hex": "#5E8B6A" },
+    "shang": { "label": "上品", "points_per_rank": 3, "color_hex": "#4B7596" },
+    "jue": { "label": "绝品", "points_per_rank": 5, "color_hex": "#8B5A8E" },
+    "zongshi": { "label": "宗师", "points_per_rank": 8, "color_hex": "#B47A32" }
+  },
+  "vein_counter_config": {
+    "counter_damage_mult": 1.12,
+    "countered_taken_mult": 0.92,
+    "conflict_qi_cost_step": 0.08,
+    "harmonizer_vein": "guiyuan"
+  },
+  "veins": [
+    {
+      "vein_id": "jingang",
+      "name": "金刚脉",
+      "short_name": "金刚",
+      "trait": "沉厚破甲 · 暗铜金",
+      "counters": "jinglei",
+      "countered_by": "chunyang",
+      "immune_to_counter": false,
+      "color_hex": "#A87E3E",
+      "vfx_preset_id": "jingang",
+      "fallback_qi_style": 2
+    },
+    {
+      "vein_id": "jinglei",
+      "name": "惊雷脉",
+      "short_name": "惊雷",
+      "trait": "灵动迅疾 · 黛青紫",
+      "counters": "xuanyin",
+      "countered_by": "jingang",
+      "immune_to_counter": false,
+      "color_hex": "#665A99",
+      "vfx_preset_id": "jinglei",
+      "fallback_qi_style": 1
+    },
+    {
+      "vein_id": "xuanyin",
+      "name": "玄阴脉",
+      "short_name": "玄阴",
+      "trait": "寒柔医毒 · 冰青靛",
+      "counters": "chunyang",
+      "countered_by": "jinglei",
+      "immune_to_counter": false,
+      "color_hex": "#448A9A",
+      "vfx_preset_id": "xuanyin",
+      "fallback_qi_style": 0
+    },
+    {
+      "vein_id": "chunyang",
+      "name": "纯阳脉",
+      "short_name": "纯阳",
+      "trait": "刚烈炽盛 · 暖赭金",
+      "counters": "jingang",
+      "countered_by": "xuanyin",
+      "immune_to_counter": false,
+      "color_hex": "#C47A38",
+      "vfx_preset_id": "chunyang",
+      "fallback_qi_style": 2
+    },
+    {
+      "vein_id": "guiyuan",
+      "name": "归元脉",
+      "short_name": "归元",
+      "trait": "中正无相 · 素白玉",
+      "counters": "",
+      "countered_by": "",
+      "immune_to_counter": true,
+      "color_hex": "#9DB2A6",
+      "vfx_preset_id": "guiyuan",
+      "fallback_qi_style": 0
+    }
+  ],
+  "internal_arts": [
+    {
+      "art_id": "art_tuna_basic",
+      "display_name": "基础吐纳诀",
+      "vein_id": "guiyuan",
+      "tier": "fan",
+      "max_rank": 10,
+      "knowledge_req": 1,
+      "base_mp_cost": 30,
+      "passive_summary": "调和跨脉内息，微增气血与真气上限",
+      "passive_bonuses": { "max_hp": 40, "max_qi": 20, "def": 3 },
+      "source_note": "公版道家养生吐纳通用名"
+    },
+    {
+      "art_id": "art_luohan_jingang",
+      "display_name": "罗汉金刚诀",
+      "vein_id": "jingang",
+      "tier": "liang",
+      "max_rank": 10,
+      "knowledge_req": 1,
+      "base_mp_cost": 45,
+      "passive_summary": "筋骨如铜，增厚防御与外功劲道",
+      "passive_bonuses": { "max_hp": 80, "def": 10, "atk": 6 },
+      "source_note": "公版传统少林罗汉/金刚拳经语汇（WORLDVIEW.md 5.2）"
+    },
+    {
+      "art_id": "art_taihua_yangqi",
+      "display_name": "太华养气诀",
+      "vein_id": "jinglei",
+      "tier": "liang",
+      "max_rank": 10,
+      "knowledge_req": 1,
+      "base_mp_cost": 45,
+      "passive_summary": "剑意迅疾如雷，提升身法集气与暴击",
+      "passive_bonuses": { "spd": 8, "atk": 8, "crit_rate": 0.04 },
+      "source_note": "本项目原创，取材唐诗咏西岳华山意象（WORLDVIEW.md 5.2）"
+    },
+    {
+      "art_id": "art_emei_shierzhuang",
+      "display_name": "峨眉十二庄",
+      "vein_id": "xuanyin",
+      "tier": "shang",
+      "max_rank": 10,
+      "knowledge_req": 1,
+      "base_mp_cost": 60,
+      "passive_summary": "动静相济，丰沛真气上限与续航减耗",
+      "passive_bonuses": { "max_qi": 55, "spd": 6, "qi_cost_reduction": 0.06 },
+      "source_note": "真实传统峨眉气功公版套路名（WORLDVIEW.md 5.2）"
+    },
+    {
+      "art_id": "art_wudang_chunyang",
+      "display_name": "武当纯阳功",
+      "vein_id": "chunyang",
+      "tier": "shang",
+      "max_rank": 10,
+      "knowledge_req": 1,
+      "base_mp_cost": 60,
+      "passive_summary": "阳和炽盛，强化外功破防与气血续航",
+      "passive_bonuses": { "atk": 14, "max_hp": 70, "max_qi": 30 },
+      "source_note": "公版《道藏》纯阳内丹意象（WORLDVIEW.md 5.2）"
+    },
+    {
+      "art_id": "art_quanzhen_danding",
+      "display_name": "全真丹鼎功",
+      "vein_id": "guiyuan",
+      "tier": "jue",
+      "max_rank": 10,
+      "knowledge_req": 2,
+      "base_mp_cost": 85,
+      "passive_summary": "中正归元免疫克制，全面增幅攻防气血并调和杂脉",
+      "passive_bonuses": { "max_hp": 110, "max_qi": 60, "atk": 12, "def": 10 },
+      "source_note": "公版全真道藏内丹丹鼎语汇（WORLDVIEW.md 5.2）"
+    },
+    {
+      "art_id": "art_yijin_xisuijing",
+      "display_name": "易筋洗髓经",
+      "vein_id": "jingang",
+      "tier": "zongshi",
+      "max_rank": 10,
+      "knowledge_req": 2,
+      "base_mp_cost": 110,
+      "passive_summary": "宗师伐毛洗髓，大增气血防御与正面免伤",
+      "passive_bonuses": { "max_hp": 180, "def": 18, "atk": 16, "front_dr_bonus": 0.06 },
+      "source_note": "公版传统健身导引古籍《易筋经》《洗髓经》（WORLDVIEW.md 5.2）"
+    }
+  ],
+  "skills": [
+    {
+      "skill_id": "basic_thrust",
+      "display_name": "青锋直刺",
+      "weapon_type": "sword",
+      "vein_id": "guiyuan",
+      "tier": "fan",
+      "max_rank": 10,
+      "knowledge_req": 1,
+      "base_mp_cost": 25,
+      "battle_skill_index": 0,
+      "qi_cost": 0,
+      "mult_base": 1.00,
+      "rank_mult_step": 0.02,
+      "description": "基础剑招，疾刺前方 1 格并回气 25 点。",
+      "source_note": "本项目原创基础剑招"
+    },
+    {
+      "skill_id": "dragon_pierce",
+      "display_name": "游龙穿云",
+      "weapon_type": "sword",
+      "vein_id": "jinglei",
+      "tier": "liang",
+      "max_rank": 10,
+      "knowledge_req": 1,
+      "base_mp_cost": 40,
+      "battle_skill_index": 1,
+      "qi_cost": 35,
+      "mult_base": 1.32,
+      "rank_mult_step": 0.03,
+      "description": "直线 3 格穿透剑气，按 0.42 护甲系数结算并遵守 25% 防御保底。",
+      "source_note": "本项目原创剑招"
+    },
+    {
+      "skill_id": "cuihu_sweep",
+      "display_name": "翠湖横扫",
+      "weapon_type": "sword",
+      "vein_id": "xuanyin",
+      "tier": "liang",
+      "max_rank": 10,
+      "knowledge_req": 1,
+      "base_mp_cost": 40,
+      "battle_skill_index": 2,
+      "qi_cost": 50,
+      "mult_base": 1.45,
+      "rank_mult_step": 0.03,
+      "description": "前方 3×2 扇面剑气横扫。",
+      "source_note": "本项目原型原创招式"
+    },
+    {
+      "skill_id": "sword_array_ult",
+      "display_name": "翠湖剑阵",
+      "weapon_type": "sword",
+      "vein_id": "chunyang",
+      "tier": "shang",
+      "max_rank": 10,
+      "knowledge_req": 1,
+      "base_mp_cost": 65,
+      "battle_skill_index": 3,
+      "qi_cost": 90,
+      "mult_base": 1.95,
+      "rank_mult_step": 0.04,
+      "description": "3×3 九宫绝式，五剑齐落造成三段守恒重击。",
+      "source_note": "本项目原型原创绝式"
+    },
+    {
+      "skill_id": "snow_qinggong",
+      "display_name": "踏雪无痕",
+      "weapon_type": "qinggong",
+      "vein_id": "jinglei",
+      "tier": "liang",
+      "max_rank": 10,
+      "knowledge_req": 1,
+      "base_mp_cost": 35,
+      "battle_skill_index": 4,
+      "qi_cost": 30,
+      "mult_base": 0.0,
+      "rank_mult_step": 0.0,
+      "description": "4 格轻功瞬跃绕背且不结束行动。",
+      "source_note": "公版古诗词踏雪意象轻功名"
+    },
+    {
+      "skill_id": "qi_channel",
+      "display_name": "运功聚气",
+      "weapon_type": "internal",
+      "vein_id": "guiyuan",
+      "tier": "fan",
+      "max_rank": 10,
+      "knowledge_req": 1,
+      "base_mp_cost": 25,
+      "battle_skill_index": 5,
+      "qi_cost": 0,
+      "mult_base": 0.0,
+      "rank_mult_step": 0.0,
+      "description": "催动主修五脉护体斗气，回血回气并获 25% 增伤。",
+      "source_note": "公版武侠运功通用词"
+    }
+  ],
+  "meridians": [
+    {
+      "meridian_id": "ren",
+      "name": "任脉",
+      "focus": "力道 · 根骨",
+      "summary": "增幅外功攻击与气血，大穴强化外功招式倍率",
+      "nodes": [
+        { "node_id": "ren_1", "name": "气海", "cost": 1, "is_major": false, "bonuses": { "atk": 6, "max_hp": 35 } },
+        { "node_id": "ren_2", "name": "关元", "cost": 2, "is_major": false, "bonuses": { "atk": 8, "max_hp": 50 } },
+        { "node_id": "ren_3", "name": "中脘", "cost": 2, "is_major": false, "bonuses": { "atk": 10, "max_hp": 60 } },
+        { "node_id": "ren_4", "name": "膻中", "cost": 3, "is_major": true, "bonuses": { "atk": 14, "max_hp": 80, "skill_mult_bonus": 0.06 } },
+        { "node_id": "ren_5", "name": "承浆", "cost": 4, "is_major": true, "bonuses": { "atk": 18, "max_hp": 110, "skill_mult_bonus": 0.04 } }
+      ]
+    },
+    {
+      "meridian_id": "du",
+      "name": "督脉",
+      "focus": "气血 · 防御",
+      "summary": "厚植护甲与气血，大穴提升正面受击减伤",
+      "nodes": [
+        { "node_id": "du_1", "name": "命门", "cost": 1, "is_major": false, "bonuses": { "def": 5, "max_hp": 45 } },
+        { "node_id": "du_2", "name": "阳关", "cost": 2, "is_major": false, "bonuses": { "def": 7, "max_hp": 60 } },
+        { "node_id": "du_3", "name": "大椎", "cost": 2, "is_major": false, "bonuses": { "def": 9, "max_hp": 75 } },
+        { "node_id": "du_4", "name": "百会", "cost": 3, "is_major": true, "bonuses": { "def": 12, "max_hp": 100, "front_dr_bonus": 0.10 } },
+        { "node_id": "du_5", "name": "风府", "cost": 4, "is_major": true, "bonuses": { "def": 15, "max_hp": 130 } }
+      ]
+    },
+    {
+      "meridian_id": "yang",
+      "name": "阳脉",
+      "focus": "暴击 · 爆发",
+      "summary": "提升暴击、初始 ATB 与破防增效",
+      "nodes": [
+        { "node_id": "yang_1", "name": "曲池", "cost": 1, "is_major": false, "bonuses": { "crit_rate": 0.03, "init_atb": 25 } },
+        { "node_id": "yang_2", "name": "合谷", "cost": 2, "is_major": false, "bonuses": { "crit_rate": 0.04, "atk": 6 } },
+        { "node_id": "yang_3", "name": "外关", "cost": 2, "is_major": false, "bonuses": { "crit_rate": 0.04, "crit_damage_mult": 0.08 } },
+        { "node_id": "yang_4", "name": "肩井", "cost": 3, "is_major": true, "bonuses": { "crit_rate": 0.06, "init_atb": 45, "atk": 10, "crit_atb_bonus": 120 } },
+        { "node_id": "yang_5", "name": "足三里", "cost": 4, "is_major": true, "bonuses": { "crit_damage_mult": 0.12, "atk": 12 } }
+      ]
+    },
+    {
+      "meridian_id": "yin",
+      "name": "阴脉",
+      "focus": "真气 · 续航",
+      "summary": "提升真气上限、集气速度与招式减耗",
+      "nodes": [
+        { "node_id": "yin_1", "name": "太渊", "cost": 1, "is_major": false, "bonuses": { "max_qi": 25, "spd": 3 } },
+        { "node_id": "yin_2", "name": "内关", "cost": 2, "is_major": false, "bonuses": { "max_qi": 35, "spd": 4 } },
+        { "node_id": "yin_3", "name": "神门", "cost": 2, "is_major": false, "bonuses": { "max_qi": 40, "qi_cost_reduction": 0.05 } },
+        { "node_id": "yin_4", "name": "太溪", "cost": 3, "is_major": true, "bonuses": { "max_qi": 55, "spd": 6, "qi_cost_reduction": 0.10 } },
+        { "node_id": "yin_5", "name": "三阴交", "cost": 4, "is_major": true, "bonuses": { "max_qi": 70, "spd": 8 } }
+      ]
+    },
+    {
+      "meridian_id": "dai",
+      "name": "带脉",
+      "focus": "闪避 · 轻功",
+      "summary": "增强身法闪避，贯通大穴可获移速 +1",
+      "nodes": [
+        { "node_id": "dai_1", "name": "五枢", "cost": 1, "is_major": false, "bonuses": { "dodge_rate": 0.03, "spd": 4 } },
+        { "node_id": "dai_2", "name": "维道", "cost": 2, "is_major": false, "bonuses": { "dodge_rate": 0.04, "spd": 5 } },
+        { "node_id": "dai_3", "name": "带脉", "cost": 2, "is_major": false, "bonuses": { "dodge_rate": 0.05, "spd": 6 } },
+        { "node_id": "dai_4", "name": "居髎", "cost": 3, "is_major": true, "bonuses": { "base_move": 1, "dodge_rate": 0.04 } },
+        { "node_id": "dai_5", "name": "环跳", "cost": 4, "is_major": true, "bonuses": { "spd": 9, "dodge_rate": 0.06 } }
+      ]
+    },
+    {
+      "meridian_id": "chong",
+      "name": "冲脉",
+      "focus": "连击 · 追击",
+      "summary": "提升连击率、身速与击杀返 ATB 势能",
+      "nodes": [
+        { "node_id": "chong_1", "name": "公孙", "cost": 1, "is_major": false, "bonuses": { "combo_rate": 0.04, "spd": 3 } },
+        { "node_id": "chong_2", "name": "气冲", "cost": 2, "is_major": false, "bonuses": { "combo_rate": 0.05, "atk": 5 } },
+        { "node_id": "chong_3", "name": "横骨", "cost": 2, "is_major": false, "bonuses": { "combo_rate": 0.06, "spd": 5 } },
+        { "node_id": "chong_4", "name": "幽门", "cost": 3, "is_major": true, "bonuses": { "combo_rate": 0.08, "atk": 9, "kill_atb_refund": 350 } },
+        { "node_id": "chong_5", "name": "四满", "cost": 4, "is_major": true, "bonuses": { "combo_rate": 0.10, "spd": 7, "atk": 10 } }
+      ]
+    }
+  ]
+}

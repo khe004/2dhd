@@ -81,23 +81,27 @@ static func compute_shape_cells(shape: String, caster_cell: Vector2i, dir: Vecto
 
 
 # ------------------------------------------------------------------ 伤害
-## 敌方出招打主角：base = max(28, atk × 倍率 × (1+架招增攻) - 有效防御 × 0.55)，再乘朝向倍率
+## 敌方出招打主角：base = max(28, atk × 倍率 × (1+架招增攻) - 有效防御 × 0.55)，再按朝向与正面减伤（督脉+架招上限70%）结算
 static func estimate_enemy_damage(attacker: BattleUnit, defender: BattleUnit, skill_id: String, from_cell: Vector2i) -> Dictionary:
 	var sk := get_skill(skill_id)
 	var mult := float(sk.get("mult", 0.0))
 	var rel := BattleUnit.compute_attack_relation(from_cell, defender.grid_cell, defender.facing_dir)
 	if mult <= 0.0:
-		return {"damage": 0, "relation": rel}
+		return {"damage": 0, "relation": rel, "front_dr": 0.0}
 	var def_eff := float(defender.get_effective_def()) * DEF_COEFF
 	var base := maxf(MIN_DAMAGE, float(attacker.atk) * mult * attacker.get_atk_buff_mult() - def_eff)
-	var total := int(round(base * float(rel["mult"])))
-	return {"damage": total, "relation": rel, "base": base}
+	var rel_type := str(rel["type"])
+	var total := apply_guard_reduction(defender, rel_type, base, float(rel["mult"]))
+	var front_dr := defender.get_effective_front_dr() if rel_type == "FRONT" else 0.0
+	return {"damage": total, "relation": rel, "base": base, "front_dr": front_dr}
 
 
-## 铁臂架招正面减伤：正面 ×(1-0.35)，侧/背照常按 1.15 / 1.30 结算，不叠第二次倍率
+## 铁臂架招与督脉正面减伤协调叠加（上限 <= 0.70）：正面 ×(1 - front_dr)，侧/背照常按 1.15 / 1.30 结算，不叠第二次倍率
 static func apply_guard_reduction(defender: BattleUnit, rel_type: String, base_with_qi: float, dir_mult: float) -> int:
-	if defender.guard_turns > 0 and rel_type == "FRONT":
-		return int(round(base_with_qi * 1.00 * (1.0 - defender.guard_front_dr)))
+	if rel_type == "FRONT":
+		var front_dr := defender.get_effective_front_dr()
+		if front_dr > 0.0:
+			return maxi(1, int(round(base_with_qi * 1.00 * (1.0 - front_dr))))
 	return int(round(base_with_qi * dir_mult))
 
 

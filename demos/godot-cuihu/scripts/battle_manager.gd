@@ -20,6 +20,7 @@ enum Phase {
 
 const ATB_BASE_RATE := 2.65
 const HERO_START_CELL := Vector2i(3, 3)
+const COMBO_FOLLOWUP_MULT := 0.45
 
 # 遭遇（任务 #3）：默认仍是翠湖演武木桩；黑风寨劫匪数据在 data/encounter_tables.json
 const ENCOUNTER_TRAINING := "training"
@@ -204,6 +205,8 @@ const DUMMY_PRESETS: Array[Dictionary] = [
 var camera: Camera3D
 var water_system: WaterSystem
 var atmosphere_system: AtmosphereSystem
+var game_state: GameStateStore = null
+var martial_system: MartialMeridianSystem = null
 
 # Owned subsystems
 var stage: BattleStage
@@ -271,6 +274,17 @@ var last_skill_wave_damage_sum: int = 0
 var last_skill_expected_damage_sum: int = 0
 var last_skill_peak_hit_flash: float = 0.0
 var last_skill_peak_knockback_dist: float = 0.0
+
+# 经脉战斗判定确定性测试钩子（-1.0 走正常随机 randf()；[0,1] 或 Callable 用于无头门禁 100% 确定复现）
+var combat_rng_override: float = -1.0
+var combat_rng_hook: Callable = Callable()
+var _hero_pending_atb_refund: float = 0.0
+var _kill_atb_refund_used_this_turn: bool = false
+var _crit_atb_awarded_this_cast: bool = false
+var last_skill_crit_atb_gain: float = 0.0
+var last_skill_kill_atb_refund: float = 0.0
+var last_skill_combo_damage: int = 0
+var last_enemy_hit_dodged: bool = false
 
 
 func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -> void:
@@ -342,6 +356,165 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	hud.dusk_toggled.connect(func(): atmosphere_toggle_dusk_requested.emit())
 
 	_build_ink_curtain()
+
+
+## 绑定角色成长底座（看板 #10），供派生属性、五脉斗气与战斗结算挂钩
+func bind_growth_systems(p_game_state: GameStateStore, p_martial: MartialMeridianSystem) -> void:
+	game_state = p_game_state
+	martial_system = p_martial
+
+
+## 将当前四维/心法/经脉派生属性同步至战斗主角单位（默认保留原型白值，仅玩家调整成长或显式调用时覆盖）
+func apply_hero_growth_stats() -> Dictionary:
+	if hero == null or martial_system == null:
+		return {}
+	var gs := game_state if game_state != null else GameStateStore.get_singleton(self)
+	var stats := martial_system.apply_to_battle_unit(hero, gs)
+	if hero.qi_aura_vfx != null:
+		martial_system.sync_qi_aura_vfx(hero.qi_aura_vfx, true)
+	return stats
+
+
+## 确定性战斗判定注入（供无头门禁精确复现暴击 / 闪避 / 冲脉追击）
+func set_combat_rng_override(val: float = -1.0) -> void:
+	combat_rng_override = val
+
+
+func clear_combat_rng_hooks() -> void:
+	combat_rng_override = -1.0
+	combat_rng_hook = Callable()
+
+
+func _roll_combat_chance(kind: String, chance: float, attacker: BattleUnit, defender: BattleUnit) -> bool:
+	if chance <= 0.0:
+		return false
+	var r := randf()
+	if combat_rng_hook.is_valid():
+		r = float(combat_rng_hook.call(kind, attacker, defender))
+	elif combat_rng_override >= 0.0:
+		r = combat_rng_override
+	return r < chance
+
+
+func _resolve_hero_hit_damage(skill_idx: int, target_u: BattleUnit) -> Dictionary:
+	var est := estimate_damage(hero, target_u, skill_idx, hero.grid_cell)
+	var base_dmg := int(est["damage"])
+	if _roll_combat_chance("dodge", target_u.dodge_rate, hero, target_u):
+		return {
+			"damage": 0,
+			"base_damage": base_dmg,
+			"dodged": true,
+			"crit": false,
+			"crit_mult": 1.0,
+			"relation": est["relation"],
+			"vein": est.get("vein", {}),
+		}
+	var is_crit := _roll_combat_chance("crit", hero.crit_rate, hero, target_u)
+	var final_dmg := base_dmg
+	var crit_mult := 1.0
+	if is_crit:
+		crit_mult = maxf(1.0, hero.crit_damage_mult)
+		final_dmg = maxi(1, int(round(float(base_dmg) * crit_mult)))
+	return {
+		"damage": final_dmg,
+		"base_damage": base_dmg,
+		"dodged": false,
+		"crit": is_crit,
+		"crit_mult": crit_mult,
+		"relation": est["relation"],
+		"vein": est.get("vein", {}),
+	}
+
+
+func _try_award_crit_atb_bonus(summary: Dictionary) -> void:
+	if hero == null or hero.crit_atb_bonus <= 0.0 or _crit_atb_awarded_this_cast:
+		return
+	_crit_atb_awarded_this_cast = true
+	_hero_pending_atb_refund = minf(BattleUnit.ATB_MAX - 1.0, _hero_pending_atb_refund + hero.crit_atb_bonus)
+	summary["crit_atb_gain"] = float(summary.get("crit_atb_gain", 0.0)) + hero.crit_atb_bonus
+	last_skill_crit_atb_gain += hero.crit_atb_bonus
+	hud.spawn_floating_text(
+		hero.get_head_world_pos() + Vector3(0.0, 0.30, 0.0),
+		camera,
+		"阳脉暴击 +%d ATB" % int(round(hero.crit_atb_bonus)),
+		Color(1.00, 0.76, 0.28),
+		true,
+		false,
+		1
+	)
+
+
+func _try_award_kill_atb_refund(summary: Dictionary) -> void:
+	if hero == null or hero.kill_atb_refund <= 0.0 or _kill_atb_refund_used_this_turn:
+		return
+	_kill_atb_refund_used_this_turn = true
+	_hero_pending_atb_refund = minf(BattleUnit.ATB_MAX - 1.0, _hero_pending_atb_refund + hero.kill_atb_refund)
+	summary["kill_atb_refund"] = float(summary.get("kill_atb_refund", 0.0)) + hero.kill_atb_refund
+	last_skill_kill_atb_refund += hero.kill_atb_refund
+	hud.spawn_floating_text(
+		hero.get_head_world_pos() + Vector3(0.0, 0.54, 0.0),
+		camera,
+		"冲脉击杀 +%d ATB" % int(round(hero.kill_atb_refund)),
+		Color(0.98, 0.88, 0.36),
+		true,
+		false,
+		1
+	)
+
+
+func _try_resolve_single_combo_followup(skill_idx: int, target_u: BattleUnit, base_dmg: int, hit_entry: Dictionary, summary: Dictionary) -> void:
+	if hero == null or target_u == null or not target_u.is_alive:
+		return
+	var sk := SKILLS[skill_idx]
+	if str(sk.get("aoe_type", "")) != "SINGLE":
+		return
+	if not _roll_combat_chance("combo", hero.combo_rate, hero, target_u):
+		return
+	var combo_dmg := maxi(1, int(round(float(base_dmg) * COMBO_FOLLOWUP_MULT)))
+	var combo_defeated := target_u.apply_damage(combo_dmg, false, hero.position, 0.16)
+	hit_entry["combo_triggered"] = true
+	hit_entry["combo_damage"] = combo_dmg
+	hit_entry["damage"] = int(hit_entry["damage"]) + combo_dmg
+	if combo_defeated:
+		hit_entry["defeated"] = true
+	summary["total_damage"] = int(summary["total_damage"]) + combo_dmg
+	summary["combo_damage"] = int(summary.get("combo_damage", 0)) + combo_dmg
+	last_skill_combo_damage += combo_dmg
+	last_skill_wave_damage_sum += combo_dmg
+	hud.spawn_floating_text(
+		target_u.get_head_world_pos(),
+		camera,
+		"追击 -%d" % combo_dmg,
+		Color(1.00, 0.80, 0.28),
+		true,
+		false,
+		2,
+		Vector2(24.0, -28.0),
+		3.0
+	)
+	if combo_defeated:
+		hud.spawn_floating_text(target_u.get_head_world_pos() + Vector3(0.0, 0.42, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
+		_try_award_kill_atb_refund(summary)
+
+
+## 防御保底 25% 精确公式（SYSTEMS_PLAN.md 2.3 痛点 a）：
+## effective_def = max(base_def * 0.25, base_def * (1.0 - armor_shred_pct) - flat_shred)
+static func compute_effective_def(base_def: float, armor_shred_pct: float = 0.0, flat_shred: float = 0.0) -> float:
+	return BattleUnit.compute_effective_def(base_def, armor_shred_pct, flat_shred)
+
+
+## 五脉四象环克与归元免疫系数接口（+12% 伤 / -8% 受击 / 归元 1.00×）
+static func compute_vein_matchup(attacker_vein: String, defender_vein: String) -> Dictionary:
+	return MartialMeridianSystem.get_vein_matchup(attacker_vein, defender_vein)
+
+
+func get_effective_skill_qi_cost(skill_idx: int) -> int:
+	if skill_idx < 0 or skill_idx >= SKILLS.size():
+		return 0
+	var base_cost := int(SKILLS[skill_idx]["qi_cost"])
+	if base_cost <= 0 or hero == null:
+		return base_cost
+	return maxi(1, int(round(float(base_cost) * hero.qi_cost_mult)))
 
 
 func _build_ink_curtain() -> void:
@@ -496,8 +669,17 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	aim_center_cell = Vector2i(7, 3)
 	active_unit = null
 	_auto_think_timer = 0.0
+	_hero_pending_atb_refund = 0.0
+	_kill_atb_refund_used_this_turn = false
+	_crit_atb_awarded_this_cast = false
+	last_skill_crit_atb_gain = 0.0
+	last_skill_kill_atb_refund = 0.0
+	last_skill_combo_damage = 0
+	last_enemy_hit_dodged = false
 
 	hero.setup_hero(HERO_START_CELL, hero_qi_style)
+	if martial_system != null and martial_system.has_player_modified_growth:
+		apply_hero_growth_stats()
 	_reset_enemy_units()
 
 	grid.sync_unit_facing_markers(all_units)
@@ -537,6 +719,9 @@ func _begin_hero_turn() -> void:
 	phase = Phase.PLAYER_TURN
 	has_moved_this_turn = false
 	selected_skill_idx = -1
+	_hero_pending_atb_refund = 0.0
+	_kill_atb_refund_used_this_turn = false
+	_crit_atb_awarded_this_cast = false
 
 	# Tick down skill cooldowns and buff durations at start of hero turn
 	for i in range(skill_cooldowns.size()):
@@ -585,7 +770,7 @@ func select_skill(skill_idx: int) -> bool:
 	if skill_cooldowns[skill_idx] > 0:
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "冷却中(%d)" % skill_cooldowns[skill_idx], Color(0.95, 0.72, 0.35))
 		return false
-	if hero.qi < int(sk["qi_cost"]):
+	if hero.qi < get_effective_skill_qi_cost(skill_idx):
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "真气不足", Color(0.45, 0.85, 1.0))
 		return false
 
@@ -692,13 +877,31 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 	var rel := BattleUnit.compute_attack_relation(from_cell, defender.grid_cell, defender.facing_dir)
 	if mult <= 0.0:
 		return {"damage": 0, "relation": rel}
-	# Pierce slightly ignores 25% of target defense
-	var def_eff := float(defender.def_stat) * (0.42 if str(sk["id"]) == "dragon_pierce" else 0.55)
-	var base := maxf(28.0, float(attacker.atk) * mult - def_eff)
+	# Pierce uses 0.42 defense coefficient; defender defense strictly obeys 25% floor formula
+	var def_coeff := 0.42 if str(sk["id"]) == "dragon_pierce" else 0.55
+	var eff_def := defender.get_effective_def()
+	var def_eff := eff_def * def_coeff
+	var eff_mult := mult + (attacker.skill_mult_bonus if attacker.is_player else 0.0)
+	var base := maxf(28.0, float(attacker.atk) * eff_mult - def_eff)
 	var qi_mult := attacker.get_damage_boost_mult()
-	# 铁臂架招：正面 ×0.65，侧 / 背照常 1.15 / 1.30（不翻倍）
-	var total := EnemyAI.apply_guard_reduction(defender, str(rel["type"]), base * qi_mult, float(rel["mult"]))
-	return {"damage": total, "relation": rel, "guarded": defender.guard_turns > 0 and str(rel["type"]) == "FRONT"}
+	var vein_info := compute_vein_matchup(attacker.qi_vein, defender.qi_vein)
+	var vein_mult := float(vein_info["total_mult"])
+	# 铁臂架招与督脉正面减伤协调叠加（上限 <= 0.70）：正面 ×(1 - front_dr)，侧/背照常 1.15 / 1.30
+	var rel_type := str(rel["type"])
+	var total := EnemyAI.apply_guard_reduction(defender, rel_type, base * qi_mult * vein_mult, float(rel["mult"]))
+	var front_dr := defender.get_effective_front_dr() if rel_type == "FRONT" else 0.0
+	return {
+		"damage": total,
+		"relation": rel,
+		"guarded": defender.guard_turns > 0 and rel_type == "FRONT",
+		"front_dr": front_dr,
+		"effective_def": eff_def,
+		"vein": vein_info,
+		"crit_rate": attacker.crit_rate,
+		"crit_damage_mult": attacker.crit_damage_mult,
+		"dodge_rate": defender.dodge_rate,
+		"combo_rate": attacker.combo_rate,
+	}
 
 
 func _recompute_skill_preview() -> void:
@@ -855,7 +1058,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 		return summary
 
 	var sk := SKILLS[skill_idx]
-	var cost := int(sk["qi_cost"])
+	var cost := get_effective_skill_qi_cost(skill_idx)
 	if skill_cooldowns[skill_idx] > 0 or hero.qi < cost:
 		return summary
 
@@ -907,6 +1110,10 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	last_skill_expected_damage_sum = 0
 	last_skill_peak_hit_flash = 0.0
 	last_skill_peak_knockback_dist = 0.0
+	_crit_atb_awarded_this_cast = false
+	last_skill_crit_atb_gain = 0.0
+	last_skill_kill_atb_refund = 0.0
+	last_skill_combo_damage = 0
 
 	# v8.1 Cinematic rules:
 	# - Skill 1 (basic_thrust): STRICTLY stays top-down, NO right ink banner, NO dimming!
@@ -1010,39 +1217,72 @@ func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 		if atmosphere_system != null:
 			atmosphere_system.trigger_qi_gust(1.50)
 
-	# Compute & apply directional damage to every alive dummy inside AOE
+	# Compute & apply directional + meridian damage (crit / dodge / combo / kill ATB) to every alive enemy inside AOE
 	var is_heavy := skill_id in ["cuihu_sweep", "sword_array_ult", "dragon_pierce"]
 	for cell in aoe_cells:
 		var target_u := get_unit_at_cell(cell)
 		if target_u == null or target_u.is_player:
 			continue
-		var est := estimate_damage(hero, target_u, skill_idx, hero.grid_cell)
-		var dmg: int = int(est["damage"])
-		var rel: Dictionary = est["relation"]
-		var defeated := target_u.apply_damage(dmg, is_heavy or str(rel["type"]) == "BACK", hero.position)
+		var res := _resolve_hero_hit_damage(skill_idx, target_u)
+		var rel: Dictionary = res["relation"]
+		if bool(res["dodged"]):
+			(summary["hits"] as Array).append({
+				"unit_id": target_u.unit_id,
+				"damage": 0,
+				"base_damage": int(res["base_damage"]),
+				"relation": str(rel["type"]),
+				"mult": float(rel["mult"]),
+				"crit": false,
+				"dodged": true,
+				"combo_triggered": false,
+				"combo_damage": 0,
+				"defeated": false,
+			})
+			hud.spawn_floating_text(target_u.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
+			continue
+
+		var dmg: int = int(res["damage"])
+		var base_dmg: int = int(res["base_damage"])
+		var is_crit: bool = bool(res["crit"])
+		var defeated := target_u.apply_damage(dmg, is_heavy or is_crit or str(rel["type"]) == "BACK", hero.position)
+		if is_crit:
+			_try_award_crit_atb_bonus(summary)
 
 		summary["total_damage"] = int(summary["total_damage"]) + dmg
-		(summary["hits"] as Array).append({
+		var hit_entry := {
 			"unit_id": target_u.unit_id,
 			"damage": dmg,
+			"base_damage": base_dmg,
 			"relation": str(rel["type"]),
 			"mult": float(rel["mult"]),
+			"crit": is_crit,
+			"dodged": false,
+			"combo_triggered": false,
+			"combo_damage": 0,
 			"defeated": defeated,
-		})
+		}
+		(summary["hits"] as Array).append(hit_entry)
 
-		# Bold outlined floating combat text scaled by skill tier
+		# Bold outlined floating combat text scaled by skill tier & crit
 		var ftxt := "-%d" % dmg
 		var fcol := Color(1.00, 0.94, 0.72)
 		var f_tier := 1 if skill_id == "basic_thrust" else (3 if skill_id == "sword_array_ult" else 2)
 		if str(rel["type"]) == "BACK":
-			ftxt = "背击! -%d" % dmg
-			fcol = Color(1.00, 0.36, 0.22)
+			ftxt = ("背击暴击! -%d" % dmg) if is_crit else ("背击! -%d" % dmg)
+			fcol = Color(1.00, 0.30, 0.18)
 		elif str(rel["type"]) == "SIDE":
-			ftxt = "侧击 -%d" % dmg
-			fcol = Color(1.00, 0.78, 0.24)
-		hud.spawn_floating_text(target_u.get_head_world_pos(), camera, ftxt, fcol, f_tier >= 2, false, f_tier)
+			ftxt = ("侧击暴击! -%d" % dmg) if is_crit else ("侧击 -%d" % dmg)
+			fcol = Color(1.00, 0.62, 0.16) if is_crit else Color(1.00, 0.78, 0.24)
+		elif is_crit:
+			ftxt = "暴击! -%d" % dmg
+			fcol = Color(1.00, 0.56, 0.18)
+			f_tier = maxi(f_tier, 2)
+		hud.spawn_floating_text(target_u.get_head_world_pos(), camera, ftxt, fcol, f_tier >= 2 or is_crit, false, f_tier)
 		if defeated:
 			hud.spawn_floating_text(target_u.get_head_world_pos() + Vector3(0.0, 0.42, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
+			_try_award_kill_atb_refund(summary)
+		else:
+			_try_resolve_single_combo_followup(skill_idx, target_u, base_dmg, hit_entry, summary)
 
 	if skill_id == "basic_thrust":
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+25 真气", Color(0.40, 0.90, 1.00), false, false, 0)
@@ -1242,24 +1482,41 @@ func _animate_basic_thrust(skill_idx: int, use_dir: Vector2i, _use_target: Vecto
 	var targets := _collect_aoe_targets(aoe_cells, hero.grid_cell)
 	var hit_any := false
 	for u in targets:
+		var res := _resolve_hero_hit_damage(skill_idx, u)
+		var rel: Dictionary = res["relation"]
+		if bool(res["dodged"]):
+			(summary["hits"] as Array).append({
+				"unit_id": u.unit_id, "damage": 0, "base_damage": int(res["base_damage"]),
+				"relation": str(rel["type"]), "mult": float(rel["mult"]),
+				"crit": false, "dodged": true, "combo_triggered": false, "combo_damage": 0, "defeated": false,
+			})
+			hud.spawn_floating_text(u.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
+			continue
 		hit_any = true
-		var est := estimate_damage(hero, u, skill_idx, hero.grid_cell)
-		var dmg: int = int(est["damage"])
-		var rel: Dictionary = est["relation"]
+		var dmg: int = int(res["damage"])
+		var base_dmg: int = int(res["base_damage"])
+		var is_crit: bool = bool(res["crit"])
 		var is_back := str(rel["type"]) == "BACK"
-		var defeated := u.apply_damage(dmg, is_back, hero.position, 0.22 if is_back else 0.19)
+		var defeated := u.apply_damage(dmg, is_back or is_crit, hero.position, 0.22 if (is_back or is_crit) else 0.19)
+		if is_crit:
+			_try_award_crit_atb_bonus(summary)
 		last_skill_expected_damage_sum += dmg
 		last_skill_wave_damage_sum += dmg
 		summary["total_damage"] = int(summary["total_damage"]) + dmg
-		(summary["hits"] as Array).append({
-			"unit_id": u.unit_id, "damage": dmg, "relation": str(rel["type"]),
-			"mult": float(rel["mult"]), "defeated": defeated,
-		})
-		var ftxt := ("背击! -%d" % dmg) if is_back else (("侧击 -%d" % dmg) if str(rel["type"]) == "SIDE" else "-%d" % dmg)
-		var fcol := Color(1.00, 0.36, 0.22) if is_back else (Color(1.00, 0.78, 0.26) if str(rel["type"]) == "SIDE" else Color(1.00, 0.94, 0.72))
-		hud.spawn_floating_text(u.get_head_world_pos(), camera, ftxt, fcol, false, false, 1)
+		var hit_entry := {
+			"unit_id": u.unit_id, "damage": dmg, "base_damage": base_dmg,
+			"relation": str(rel["type"]), "mult": float(rel["mult"]),
+			"crit": is_crit, "dodged": false, "combo_triggered": false, "combo_damage": 0, "defeated": defeated,
+		}
+		(summary["hits"] as Array).append(hit_entry)
+		var ftxt := ("背击暴击! -%d" % dmg) if (is_back and is_crit) else (("背击! -%d" % dmg) if is_back else (("侧击暴击! -%d" % dmg) if (str(rel["type"]) == "SIDE" and is_crit) else (("侧击 -%d" % dmg) if str(rel["type"]) == "SIDE" else (("暴击! -%d" % dmg) if is_crit else "-%d" % dmg))))
+		var fcol := Color(1.00, 0.30, 0.18) if is_back else (Color(1.00, 0.58, 0.18) if is_crit else (Color(1.00, 0.78, 0.26) if str(rel["type"]) == "SIDE" else Color(1.00, 0.94, 0.72)))
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, ftxt, fcol, is_crit, false, 2 if is_crit else 1)
 		if defeated:
 			hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.38, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
+			_try_award_kill_atb_refund(summary)
+		else:
+			_try_resolve_single_combo_followup(skill_idx, u, base_dmg, hit_entry, summary)
 
 	hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+25 真气", Color(0.40, 0.90, 1.00), false, false, 0)
 	grid.sync_unit_facing_markers(all_units)
@@ -1312,22 +1569,33 @@ func _animate_dragon_pierce(skill_idx: int, use_dir: Vector2i, _use_target: Vect
 	var targets := _collect_aoe_targets(aoe_cells, hero.grid_cell)
 	for ti in range(targets.size()):
 		var u := targets[ti]
-		var est := estimate_damage(hero, u, skill_idx, hero.grid_cell)
-		var dmg: int = int(est["damage"])
-		var rel: Dictionary = est["relation"]
+		var res := _resolve_hero_hit_damage(skill_idx, u)
+		var rel: Dictionary = res["relation"]
+		if bool(res["dodged"]):
+			(summary["hits"] as Array).append({
+				"unit_id": u.unit_id, "damage": 0, "relation": str(rel["type"]),
+				"mult": float(rel["mult"]), "crit": false, "dodged": true, "defeated": false,
+			})
+			hud.spawn_floating_text(u.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
+			continue
+		var dmg: int = int(res["damage"])
+		var is_crit: bool = bool(res["crit"])
 		var defeated := u.apply_damage(dmg, true, hero.position, 0.25)
+		if is_crit:
+			_try_award_crit_atb_bonus(summary)
 		last_skill_expected_damage_sum += dmg
 		last_skill_wave_damage_sum += dmg
 		summary["total_damage"] = int(summary["total_damage"]) + dmg
 		(summary["hits"] as Array).append({
 			"unit_id": u.unit_id, "damage": dmg, "relation": str(rel["type"]),
-			"mult": float(rel["mult"]), "defeated": defeated,
+			"mult": float(rel["mult"]), "crit": is_crit, "dodged": false, "defeated": defeated,
 		})
-		var ftxt := ("背击! -%d" % dmg) if str(rel["type"]) == "BACK" else (("侧击 -%d" % dmg) if str(rel["type"]) == "SIDE" else "-%d" % dmg)
-		var fcol := Color(1.00, 0.36, 0.20) if str(rel["type"]) == "BACK" else Color(1.00, 0.84, 0.28)
+		var ftxt := ("背击暴击! -%d" % dmg) if (str(rel["type"]) == "BACK" and is_crit) else (("背击! -%d" % dmg) if str(rel["type"]) == "BACK" else (("侧击 -%d" % dmg) if str(rel["type"]) == "SIDE" else (("暴击! -%d" % dmg) if is_crit else "-%d" % dmg)))
+		var fcol := Color(1.00, 0.36, 0.20) if (str(rel["type"]) == "BACK" or is_crit) else Color(1.00, 0.84, 0.28)
 		hud.spawn_floating_text(u.get_head_world_pos(), camera, ftxt, fcol, true, false, 2)
 		if defeated:
 			hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.44, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
+			_try_award_kill_atb_refund(summary)
 		if ti == 0:
 			if not await _do_hitstop(0.07, gen): return
 		else:
@@ -1376,12 +1644,19 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 	var targets := _collect_aoe_targets(aoe_cells, hero.grid_cell)
 	var plan: Array[Dictionary] = []
 	for u in targets:
-		var est := estimate_damage(hero, u, skill_idx, hero.grid_cell)
-		var total_d: int = int(est["damage"])
+		var res := _resolve_hero_hit_damage(skill_idx, u)
+		if bool(res["dodged"]):
+			(summary["hits"] as Array).append({
+				"unit_id": u.unit_id, "damage": 0, "relation": str((res["relation"] as Dictionary)["type"]),
+				"mult": float((res["relation"] as Dictionary)["mult"]), "crit": false, "dodged": true, "defeated": false,
+			})
+			hud.spawn_floating_text(u.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
+			continue
+		var total_d: int = int(res["damage"])
 		var d1 := int(round(float(total_d) * 0.55))
 		var d2 := total_d - d1
 		last_skill_expected_damage_sum += total_d
-		plan.append({"unit": u, "total": total_d, "d1": d1, "d2": d2, "rel": est["relation"], "defeated": false})
+		plan.append({"unit": u, "total": total_d, "d1": d1, "d2": d2, "rel": res["relation"], "crit": bool(res["crit"]), "defeated": false})
 
 	# Hit 1: Massive 4.8m dual-layered crescent tidal sword wave!
 	hero.set_frame(2)
@@ -1397,8 +1672,11 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 		var def1 := u.apply_damage(d1, true, hero.position, 0.25)
 		if def1:
 			entry["defeated"] = true
+		if bool(entry.get("crit", false)):
+			_try_award_crit_atb_bonus(summary)
 		last_skill_wave_damage_sum += d1
-		var ftxt := ("背击! -%d" % d1) if str(rel["type"]) == "BACK" else (("侧击 -%d" % d1) if str(rel["type"]) == "SIDE" else "-%d" % d1)
+		var crit_tag := "暴击! " if bool(entry.get("crit", false)) else ""
+		var ftxt := ("%s背击! -%d" % [crit_tag, d1]) if str(rel["type"]) == "BACK" else (("%s侧击 -%d" % [crit_tag, d1]) if str(rel["type"]) == "SIDE" else "%s-%d" % [crit_tag, d1])
 		var fcol := Color(1.00, 0.38, 0.20) if str(rel["type"]) == "BACK" else Color(1.00, 0.84, 0.26)
 		hud.spawn_floating_text(u.get_head_world_pos(), camera, ftxt, fcol, true, false, 2, Vector2(-18.0, 0.0), -3.0)
 
@@ -1427,6 +1705,7 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 		hud.spawn_floating_text(u.get_head_world_pos(), camera, "-%d" % d2, Color(1.00, 0.62, 0.16), true, false, 2, Vector2(24.0, -24.0), 4.0)
 		if bool(entry["defeated"]):
 			hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.44, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
+			_try_award_kill_atb_refund(summary)
 
 	if not plan.is_empty():
 		if not await _do_hitstop(0.07, gen): return
@@ -1508,12 +1787,19 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 	strike_dir.y = 0.0
 	strike_dir = strike_dir.normalized() if strike_dir.length_squared() > 0.001 else Vector3(1, 0, 0)
 
-	# Precompute exact 3-wave conserved damage split per target (w1 + w2 + w3 == est_dmg!)
+	# Precompute exact 3-wave conserved damage split per target (w1 + w2 + w3 == resolved dmg!)
 	var targets := _collect_aoe_targets(aoe_cells, hero.grid_cell)
 	var plan: Array[Dictionary] = []
 	for u in targets:
-		var est := estimate_damage(hero, u, skill_idx, hero.grid_cell)
-		var total_d: int = int(est["damage"])
+		var res := _resolve_hero_hit_damage(skill_idx, u)
+		if bool(res["dodged"]):
+			(summary["hits"] as Array).append({
+				"unit_id": u.unit_id, "damage": 0, "relation": str((res["relation"] as Dictionary)["type"]),
+				"mult": float((res["relation"] as Dictionary)["mult"]), "crit": false, "dodged": true, "defeated": false,
+			})
+			hud.spawn_floating_text(u.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
+			continue
+		var total_d: int = int(res["damage"])
 		var w1 := int(round(float(total_d) * 0.46))
 		var w2 := int(round(float(total_d) * 0.30))
 		var w3 := total_d - w1 - w2
@@ -1521,7 +1807,7 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 		plan.append({
 			"unit": u, "total": total_d,
 			"w1": w1, "w2": w2, "w3": w3,
-			"rel": est["relation"], "defeated": false,
+			"rel": res["relation"], "crit": bool(res["crit"]), "defeated": false,
 		})
 
 	# === ACT 1 (0.00 - 1.05s): Low eye-level drop + slow-mo raised sword white-gold pillar & dome ===
@@ -1559,10 +1845,13 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 		var def1 := u.apply_damage(d1, true, hero.position, 0.30)
 		if def1:
 			entry["defeated"] = true
+		if bool(entry.get("crit", false)):
+			_try_award_crit_atb_bonus(summary)
 		last_skill_wave_damage_sum += d1
+		var crit_pfx := "暴击 " if bool(entry.get("crit", false)) else ""
 		var prefix := "背击 " if str(rel["type"]) == "BACK" else ("侧击 " if str(rel["type"]) == "SIDE" else "")
 		var off := Vector2(-24.0 + float(idx) * 20.0, -12.0 - float(idx % 2) * 18.0)
-		hud.spawn_floating_text(u.get_head_world_pos(), camera, "%s%d" % [prefix, d1], Color(1.00, 0.84, 0.24), true, false, 3, off, -3.5 + float(idx) * 2.5)
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, "%s%s%d" % [crit_pfx, prefix, d1], Color(1.00, 0.84, 0.24), true, false, 3, off, -3.5 + float(idx) * 2.5)
 
 	if not plan.is_empty():
 		if not await _do_hitstop(0.08, gen): return
@@ -1610,6 +1899,7 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 		hud.spawn_floating_text(u.get_head_world_pos(), camera, "%d" % d3, Color(1.00, 0.44, 0.14), true, false, 4, off, -2.5)
 		if bool(entry["defeated"]):
 			hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.50, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
+			_try_award_kill_atb_refund(summary)
 
 	if not plan.is_empty():
 		if not await _do_hitstop(0.07, gen): return
@@ -1653,7 +1943,8 @@ func action_rest() -> bool:
 
 
 func _finish_hero_turn() -> void:
-	hero.atb = 0.0
+	hero.atb = clampf(_hero_pending_atb_refund, 0.0, BattleUnit.ATB_MAX - 1.0)
+	_hero_pending_atb_refund = 0.0
 	if hero.slow_turns > 0:
 		hero.slow_turns -= 1
 	if hero.armor_shred_turns > 0:
@@ -1690,8 +1981,8 @@ func _execute_dummy_turn(dummy: BattleUnit, instant: bool = false) -> void:
 	var reach := 3 if dummy.unit_id == "dummy_wind" else 2
 	if dist <= reach:
 		var rel := BattleUnit.compute_attack_relation(dummy.grid_cell, hero.grid_cell, hero.facing_dir)
-		var raw := maxf(24.0, float(dummy.atk) * 0.92 - float(hero.def_stat) * 0.45)
-		var dmg := int(round(raw * float(rel["mult"])))
+		var raw := maxf(24.0, float(dummy.atk) * 0.92 - float(hero.get_effective_def()) * 0.45)
+		var dmg := EnemyAI.apply_guard_reduction(hero, str(rel["type"]), raw, float(rel["mult"]))
 		var move_name := "疾风旋击" if dummy.unit_id == "dummy_wind" else ("铁箍重撞" if dummy.unit_id == "dummy_iron" else "木臂横扫")
 		hud.show_cast_banner(move_name, Color(0.95, 0.45, 0.28))
 
@@ -1703,9 +1994,14 @@ func _execute_dummy_turn(dummy: BattleUnit, instant: bool = false) -> void:
 			if not is_active: return
 			dummy.set_lunge_offset(Vector3.ZERO)
 
-		hero.apply_damage(dmg, dist <= 1, dummy.position)
-		stage.trigger_camera_shake(0.08, 0.20)
-		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "-%d" % dmg, Color(1.00, 0.36, 0.28), true)
+		if _roll_combat_chance("dodge", hero.dodge_rate, dummy, hero):
+			last_enemy_hit_dodged = true
+			hud.spawn_floating_text(hero.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
+		else:
+			last_enemy_hit_dodged = false
+			hero.apply_damage(dmg, dist <= 1, dummy.position)
+			stage.trigger_camera_shake(0.08, 0.20)
+			hud.spawn_floating_text(hero.get_head_world_pos(), camera, "-%d" % dmg, Color(1.00, 0.36, 0.28), true)
 
 		if not instant:
 			await get_tree().create_timer(0.24 / speed_mult).timeout
@@ -2902,6 +3198,20 @@ func _resolve_bandit_hit(unit: BattleUnit, sid: String, sk: Dictionary, dir: Vec
 	var rel: Dictionary = est["relation"]
 	var rel_t := str(rel["type"])
 	var heavy := bool(sk.get("heavy", false)) or rel_t == "BACK"
+
+	# 带脉身法闪避判定（未点带脉时 hero.dodge_rate == 0.0，100% 零回归）
+	if _roll_combat_chance("dodge", hero.dodge_rate, unit, hero):
+		last_enemy_hit_dodged = true
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
+		result["damage"] = 0
+		result["dodged"] = true
+		result["relation"] = rel_t
+		result["front_dr"] = float(est.get("front_dr", 0.0))
+		grid.sync_unit_facing_markers(all_units)
+		return
+	last_enemy_hit_dodged = false
+	result["dodged"] = false
+	result["front_dr"] = float(est.get("front_dr", 0.0))
 
 	# 猛虎跳斩：击退 1 格，身后受阻改为追加撞击伤
 	var kb := int(sk.get("knockback", 0))
