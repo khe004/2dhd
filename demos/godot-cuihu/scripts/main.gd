@@ -22,6 +22,7 @@ var sword_vfx: SwordVFX
 var qi_aura_vfx: QiAuraVFX
 var explore_dummy: Node3D
 var battle_manager: BattleManager
+var audio_manager: AudioManager
 var in_battle_mode: bool = false
 var _saved_explore_pos: Vector3 = Vector3(0.95, 0.72, 1.25)
 var _saved_explore_facing: int = 2
@@ -89,6 +90,7 @@ var verify_battle_mode: bool = false
 var verify_pixel_density_mode: bool = false
 var dump_pixel_density_path: String = ""
 var verify_camera_mode: bool = false
+var verify_audio_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
 
@@ -212,7 +214,13 @@ func _ready() -> void:
 	battle_manager.atmosphere_toggle_dusk_requested.connect(_on_lighting_toggled)
 	_sync_qi_hud()
 
-	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --capture=..., etc.)
+	# Initialize AudioManager (BGM crossfade, regional & seasonal ambient layers, SFX/UI pools)
+	audio_manager = AudioManager.new()
+	audio_manager.name = "AudioManager"
+	add_child(audio_manager)
+	audio_manager.attach_scene_refs(player, battle_manager, atmosphere_system, hud)
+
+	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --capture=..., etc.)
 	_parse_cli_capture()
 	if verify_collision_mode:
 		call_deferred("_run_verify_collision")
@@ -228,6 +236,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_pixel_density")
 	elif verify_camera_mode:
 		call_deferred("_run_verify_camera")
+	elif verify_audio_mode:
+		call_deferred("_run_verify_audio")
 
 
 func _parse_cli_capture() -> void:
@@ -247,6 +257,8 @@ func _parse_cli_capture() -> void:
 			dump_pixel_density_path = a.substr("--dump-pixel-density=".length())
 		elif a == "--verify-camera":
 			verify_camera_mode = true
+		elif a == "--verify-audio":
+			verify_audio_mode = true
 		elif a == "--verify-battle":
 			verify_battle_mode = true
 		elif a.begins_with("--capture-explore-dummy="):
@@ -771,6 +783,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_on_dof_toggled()
 			KEY_H:
 				hud.set_hud_visible(hud.is_hud_hidden)
+			KEY_M:
+				if audio_manager != null:
+					audio_manager.toggle_mute()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		is_dragging_cam = event.pressed
 	elif event is InputEventMouseMotion and is_dragging_cam:
@@ -2281,3 +2296,7 @@ func _screen_span_720p(foot_world: Vector3, world_height: float, cam_pos: Vector
 	var p0 := _project_720p(foot_world, cam_pos, cam_target, fov_deg)
 	var p1 := _project_720p(foot_world + Vector3(0.0, world_height, 0.0), cam_pos, cam_target, fov_deg)
 	return absf(p0.y - p1.y)
+
+
+func _run_verify_audio() -> void:
+	await AudioVerify.run(audio_manager, get_tree())
