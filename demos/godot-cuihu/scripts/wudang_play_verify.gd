@@ -24,6 +24,7 @@ const SIMS := {
 	"wudang_spar_array": ["outer", 16, 80],
 	"wudang_ferry_thugs": ["inner", 16, 80],
 	"wudang_spar_song": ["inner", 14, 75],
+	"wudang_arena_tiebi": ["inner", 14, 90], # 铁布衫现在真会用，守住不能打不过
 	"wudang_grad_qingxu": ["graduate", 12, 65],
 }
 
