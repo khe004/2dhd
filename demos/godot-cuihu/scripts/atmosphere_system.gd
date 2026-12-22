@@ -945,6 +945,31 @@ func _apply_environment_and_lighting() -> void:
 			glow_i = lerpf(glow_i, float(region_env_override["glow_intensity"]), env_blend)
 		if region_env_override.has("glow_bloom"):
 			glow_b = lerpf(glow_b, float(region_env_override["glow_bloom"]), env_blend)
+		# Optional region-specific night palette (only applied when _dusk_f > 0 and not enclosed!)
+		if not bool(region_env_override.get("enclosed", false)) and _dusk_f > 0.001:
+			var nb := _dusk_f
+			if region_env_override.has("night_sun_color"):
+				sun_col = sun_col.lerp(region_env_override["night_sun_color"] as Color, nb)
+			if region_env_override.has("night_sun_energy"):
+				sun_e = lerpf(sun_e, float(region_env_override["night_sun_energy"]), nb)
+			if region_env_override.has("night_sky_top_color"):
+				sky_top = sky_top.lerp(region_env_override["night_sky_top_color"] as Color, nb)
+			if region_env_override.has("night_sky_horizon_color"):
+				sky_hor = sky_hor.lerp(region_env_override["night_sky_horizon_color"] as Color, nb)
+			if region_env_override.has("night_ground_horizon_color"):
+				gnd_hor = gnd_hor.lerp(region_env_override["night_ground_horizon_color"] as Color, nb)
+			if region_env_override.has("night_ambient_color"):
+				amb_col = amb_col.lerp(region_env_override["night_ambient_color"] as Color, nb)
+			if region_env_override.has("night_ambient_energy"):
+				amb_e = lerpf(amb_e, float(region_env_override["night_ambient_energy"]), nb)
+			if region_env_override.has("night_fog_color"):
+				fog_col = fog_col.lerp(region_env_override["night_fog_color"] as Color, nb)
+			if region_env_override.has("night_fog_density"):
+				fog_d = lerpf(fog_d, float(region_env_override["night_fog_density"]), nb)
+			if region_env_override.has("night_glow_intensity"):
+				glow_i = lerpf(glow_i, float(region_env_override["night_glow_intensity"]), nb)
+			if region_env_override.has("night_glow_bloom"):
+				glow_b = lerpf(glow_b, float(region_env_override["night_glow_bloom"]), nb)
 		fog_ap = float(region_env_override.get("fog_aerial_perspective", fog_ap))
 	elif not region_env_override.is_empty() and in_battle_mode:
 		_restore_env_baseline_props()
