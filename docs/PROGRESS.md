@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 25 套门禁（见 `scripts/run_checks.sh`）。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 27 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -64,7 +64,7 @@
 | 43 | 战斗棋盘和开打地点对不上：武馆要有自己的棋盘，并查其他战斗 | 19 | P2 | claude | 待认领 | - | `data/encounter_tables.json` 的 `stage`、新增武馆棋盘、`battle_stage.gd` | 黑风官道劫镖已接到野外棋盘，随 #36 的棋盘 PR 走；还没做：武馆自己的棋盘，再查一遍其他战斗 |
 | 44 | 让学识有用：按武功品阶设学识门槛，面板写明还差几级 | 21 | P2 | claude | 待认领 | - | 武功数据、`martial_meridian_system.gd`、`growth_panel_ui.gd` | 现在多数武功只要求 1 级。建议：基础 1 级，进阶 3 到 5 级，顶级 8 级以上 |
 | 45 | 洛阳路人和摊主精灵：大爷大妈、商人小贩、读书人、武者，每种都有正经的走路动画 | 18、20 | P2 | gemini | 待 review | `gemini/luoyang-citizen-sprites` | `assets_build/45_luoyang_citizens/`、精灵表/法线/头像、`npc_sprite_catalog.json`、`scripts/citizen_sprites_verify.gd`、`main.gd`、`scripts/run_checks.sh` | [PR #36](https://github.com/khe004/2dhd/pull/36)；10 套独立 4向4帧真实迈步精灵（6 路人 + 4 东市摊主，30 贴图 + 30 无损 `.import` + 160 帧 0 品红/0 裁边/`foot_y=92`/`sat<=0.604`/`pal<=46` + 位移不变迈步 + Col0 双脚着地 + Col1/3 交替迈不同脚校验全过；已按审查意见修复武者正/背面与大妈背面立正、6 角色正面交替与武者侧面直边），`--verify-citizen-sprites` 118/118、`--verify-npc-sprites` 77/77，报告 `files/2026-12-21-task45-luoyang-citizens.md`、`files/2026-12-21-fix-pr36-frames.md`；接入场景和闲话在第三批做 |
-| 46 | 人物立绘：先做主角和武当主要人物 | 11 | P3 | gemini | 待认领 | - | 立绘成品和统一规格 | 不急，可以提前画；尺寸和构图等 #37 定稿后确认；对话框在第四批改 |
+| 46 | 人物立绘：先做主角和武当主要人物 | 11 | P3 | gemini | 已完成 | `gemini/character-portraits` | `assets_build/46_character_portraits/`、`demos/godot-cuihu/assets/textures/portraits/`、`demos/godot-cuihu/data/character_portraits_catalog.json`、`demos/godot-cuihu/scripts/portraits_verify.gd`、`scripts/run_checks.sh` | [PR #35](https://github.com/khe004/2dhd/pull/35)（已转 Ready，尺寸与构图已与合入的 #37 对齐，`bust_hero_swordsman.png` 与 `.import` 与 master 一致）；5 套 768×1024 国风工笔水墨透明底母版（0.65–0.81 MB、0 品红、eye_y=0.280 跨人偏差 0.0000、底部柔和渐隐），`--verify-portraits` 60/60，不改现行对话框/HUD 代码，报告 `files/2026-12-21-task46-character-portraits.md`。第四批约束：正式对话框禁用 `flip_h`（避免右衽变左衽及背剑换肩），主角放右侧需另出朝左原稿 |
 
 **第三批：重做场景**（等 #36 镜头定了再开工，免得做两遍；开工时再编号）
 
