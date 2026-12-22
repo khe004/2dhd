@@ -197,7 +197,19 @@ static func _classify_vegetation_type(mname: String) -> int:
 		return 2
 	if mname.contains("willow_leaves"):
 		return 3
-	if mname.contains("shrub_leaves") or mname.contains("pine_leaves"):
+	if mname.contains("fol_pine_needles") or mname.contains("fol_fir_needles"):
+		return 5
+	if mname.contains("fol_maple_leaves"):
+		return 6
+	if (
+		mname.contains("fol_wildflower_")
+		or mname.contains("fol_tallgrass_")
+		or mname.contains("fol_fern_")
+	):
+		return 7
+	if mname.contains("fol_pine_bark") or mname.contains("fol_fir_bark") or mname.contains("fol_maple_bark") or mname.contains("fol_shrub_bark"):
+		return 8
+	if mname.contains("shrub_leaves") or mname.contains("shrub_berry_leaves") or mname.contains("pine_leaves"):
 		return 4
 	return -1
 
@@ -304,7 +316,7 @@ static func _build_nature_material(src: StandardMaterial3D, veg_type: int) -> Sh
 	sm.set_shader_parameter("roughness_val", src.roughness)
 	sm.set_shader_parameter("metallic_val", src.metallic)
 
-	var is_leaf := (veg_type == 1 or veg_type == 3 or veg_type == 4)
+	var is_leaf := (veg_type == 1 or veg_type == 3 or veg_type == 4 or veg_type == 5 or veg_type == 6 or veg_type == 7)
 	sm.set_shader_parameter("use_alpha_scissor", 1.0 if is_leaf else 0.0)
 	sm.set_shader_parameter("alpha_scissor_threshold", 0.45)
 	return sm
@@ -355,7 +367,14 @@ static func upgrade_standard_to_world_season(src: StandardMaterial3D, role: int)
 
 
 static func _is_foliage_material(mname: String, mat: StandardMaterial3D) -> bool:
-	if mname.contains("leaves") or mname.contains("foliage"):
+	if (
+		mname.contains("leaves")
+		or mname.contains("foliage")
+		or mname.contains("needles")
+		or mname.contains("wildflower")
+		or mname.contains("tallgrass")
+		or mname.contains("fern")
+	):
 		return true
 	return (
 		mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
