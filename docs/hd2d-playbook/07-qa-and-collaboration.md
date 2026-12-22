@@ -11,8 +11,8 @@ HD-2D 项目改一处画面常常牵动另一处（改相机影响倒影，改�
 func _run_verify_camera() -> void:
 	var g := VerifyGate.new("CAMERA", "camera checks")   # tools/hd2d/godot/verify_gate.gd
 	await get_tree().process_frame
-	g.check(rig.follow_pitch_deg < 13.0, "low_pitch", "%.1f" % rig.follow_pitch_deg)
-	g.check_near(player_screen_height_ratio(), 1.7, 0.15, "player_scale_vs_legacy")
+	g.check(rig.follow_pitch_deg < 21.0, "low_pitch", "%.1f" % rig.follow_pitch_deg)
+	g.check_near(player_screen_height_share(), 0.115, 0.008, "player_share_of_screen")
 	g.finish(get_tree())   # 全过打印 [CAMERA_VERIFY_PASS] All N camera checks passed!，否则退出码 1
 ```
 
@@ -20,7 +20,7 @@ func _run_verify_camera() -> void:
 
 - 每项打印 `[XXX_OK] label detail` 或 `[XXX_FAIL] ...`；
 - 最后一行 `[XXX_VERIFY_PASS] All N ... passed!`，失败 `get_tree().quit(1)`；
-- 检查要测"效果"，不是测"代码跑了"：例如相机测角色屏幕高度倍数，倒影测镜像相机 y 和行列式，碰撞测路线能走通，
+- 检查要测"效果"，不是测"代码跑了"：例如相机测角色占画面高的比例，倒影测镜像相机 y 和行列式，碰撞测路线能走通，
   战斗测伤害守恒和切镜俯角，像素测每个材质的 m/px。
 
 2dhd 现有门禁：collision 34、actions 39、atmosphere 36、qi-aura 37、battle 61、pixel-density 41、camera 16。

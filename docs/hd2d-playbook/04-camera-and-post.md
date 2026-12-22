@@ -3,18 +3,22 @@
 HD-2D 的"微缩模型感"来自三件事：**长焦小 FOV + 低俯角**压缩透视，**浅景深**把焦点外的东西虚掉，
 **体积雾 + 泛光 + 倒影**把层次拉开。数值都是在 1280×720 实机截图里一轮轮调出来的。
 
-## 1. 探索机位：跟随角色（任务 #2）
+## 1. 探索机位：跟随角色
 
-原来的全景机位离注视点 23 m，角色在画面里只有约 50 px，看不清动作。改成跟随后：
+任务 #2 先从固定全景改成 14 m / 11° / 偏左 7° 的跟随镜头，侠客占画面高 19%。3A 试玩后觉得太近：场地显得小，
+高大建筑一挡就是整屏。对照同类 HD-2D 游戏（侠客约占 11%）拍了四档，选定 C 档：
 
 | 预设 | 距离 | 俯角 | 偏转 | 注视点 | FOV | 用途 |
 | :- | :- | :- | :- | :- | :- | :- |
-| 跟随（默认） | 14 m | 11° | -7°（偏左） | 脚底上 1.1 m | 26° | 日常探索，角色约 1.7 倍大 |
+| 跟随（默认，室外） | 22.8 m | 19° | 0°（正对） | 脚底上 1.1 m | 26° | 日常探索，侠客约占画面高 11.5% |
+| 跟随（小室内） | 13.2 m | 16.5° | 0° | 脚底上 1.4 m | 28.5° | 客栈、书院、武馆内院，写在 `world_regions.json` 的 `camera_follow` |
 | 近景跟随 | 8.6 m | 9.5° | -4° | 脚底上 1.5 m | 27° | 对话、交互，约 2.7 倍 |
 | 固定风景机位 | — | — | — | 固定点 | 27.5° | 拱桥、栈桥等构图镜头 |
 | 全景 | 原主视角 | — | — | — | 26.8° | 看全貌、README 截图 |
 
 - 跟随位置：`look = 角色 + (0, look_h, 0)`；`pos = look + (sin(yaw)cos(pitch), sin(pitch), cos(yaw)cos(pitch)) × dist`。
+- 区域可以用 `camera_follow` 覆盖距离、俯角，并用 `target_clamp_x/y/z` 夹住注视点，防止相机退到城墙、院墙外面。
+- 扫遮挡的门禁一律用 `main.gd` 的 `follow_pose_at(preset, hero_pos)`，它带区域覆盖和夹取，不要自己另算机位。
 - 平滑：`lerp(k = delta × 4)`，FOV 同步插值。
 - 机位做成数据表（字典数组），每个预设可以单独覆盖景深参数（`dof_amount`、`dof_near_margin`…），没写的用全局默认。
 - 通用实现：`tools/hd2d/godot/hd2d_camera_rig.gd`（`follow_pose()`、`update()`）。
@@ -25,10 +29,15 @@ Godot `CameraAttributesPractical`，每帧更新：
 
 ```
 focus = 相机到注视点的距离
-far_distance  = focus + 2.6   far_transition  = 5.5
-near_distance = max(0.5, focus − 3.2)   near_transition = 2.2
-amount = 0.24
+              默认跟随        近景跟随
+far_distance   = focus + 11     focus + 2.6     far_transition  = 16 / 5.5
+near_distance  = focus − 9      focus − 3.2     near_transition = 6 / 2.2   （不小于 0.5）
+amount         = 0.09           0.24
 ```
+
+- 镜头拉远后景深要变轻：可玩的街道、院落都要清楚，只虚掉远山和贴近镜头的前景。
+- **雾要跟着距离减薄**：指数雾按距离累积，镜头拉远整屏会发灰。雾的浓度是在 14 m 下调的，
+  跟随镜头更远时乘 `14 / 距离`（`main.gd` 的 `_follow_fog_scale()` → `AtmosphereSystem.fog_distance_scale`）。
 
 - 默认开（F 键可关）。全景这类远机位焦点带要宽（near 9 m / far 2.5 m / 强度 0.14），否则前景小舟全糊。
 - **倒影相机必须关景深**，否则水面糊成一片。
@@ -88,13 +97,17 @@ HD-2D 的水面"镜子一样"倒映建筑和灯笼，是氛围最出彩的部分
 
 ## 6. 角色被建筑挡住：透视剪影（任务 #12）
 
-低俯角跟随镜头下，角色走到井、牌坊、布告栏后面会被挡住。做法分两层：
+低俯角跟随镜头下，角色走到井、牌坊、布告栏后面会被挡住。做法分三层：
 
-1. **摆景时避开镜头线**：相机在角色身后约 14 m、略偏左。补景的民居、城墙要整栋落在相机后面，或离镜头线足够远。
+1. **摆景时避开镜头线**：相机在角色正后方约 23 m。补景的民居、城墙要整栋落在相机后面，或离镜头线足够远。
    洛阳的门禁 `backdrop_houses_never_block_camera` 会扫一遍可走区，检查镜头到角色的视线不被补景挡住。
 2. **挡不掉的用剪影**：`OcclusionSilhouette.attach(sprite_mesh, sprite_mat)` 在精灵材质的 `next_pass` 上挂
    `shaders/occlusion_silhouette.gdshader`。它用 `depth_test_inverted`，只在被挡住的像素上画半透明青色剪影和 1px 亮描边，
    没被挡的部分完全不画，平时看不出来。帧号和贴图每帧从本体材质同步。
+
+3. **高大建筑淡出**：`OccluderFader` 让挡住镜头线的建筑整栋让位，影子用替身保留，走开后恢复。遮挡判断用
+   `OccluderFader.build_entry()` 和 `ray_hits_entry()`。采样点分两种：山门这类空心的大门连脚边地面一起采样，太极图不会被柱子切碎；
+   亭子、丹房这类人能走进去的只采样上半身，否则栏杆挡到脚，整间房就没了。武当门禁 `follow_cam_hero_visible_everywhere` 会扫全山。
 
 任何用 `pixel_sprite_normal.gdshader` 的精灵都能挂，翠湖和战斗场景需要时直接复用。
 注意：翠湖的平面倒影相机（`PlanarReflectionCamera`）会把 Layer 1 的精灵也渲染进湖面，剪影的 next_pass 会跟着进倒影；

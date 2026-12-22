@@ -146,6 +146,41 @@ static func run(main_node: Node3D) -> void:
 	var cliff_south_end: Vector3 = await main_node._push_direction(Vector3(-9.8, 1.56, 1.8), Vector2(0.0, 1.0), 28)
 	check.call(cliff_south_end.z <= 2.46, "collision_cliff_pavilion_south_guard", "z=%.3f" % cliff_south_end.z)
 
+	# 9b. 默认跟随镜头：山门挡住侠客时淡出（影子保留），走到门前恢复；全山能走的地方上半身都看得见
+	var wd_region := router.active_region_node as RegionWudangMountain
+	wd_region.set_process(false)
+	var wd_gate := wd_region.find_child("WD_GatePaifang", true, false) as Node3D
+	var taiji := Vector3(0.0, 1.25, 0.6)
+	wd_region.sync_camera_occlusion(main_node.follow_pose_at(0, taiji)["pos"], taiji)
+	check.call(not wd_gate.visible and wd_region.get_occluder_fader().has_shadow_stand_in("WD_GatePaifang"), "gate_yields_at_taiji_and_keeps_shadow")
+	var front := Vector3(0.0, 0.65, 12.8)
+	wd_region.sync_camera_occlusion(main_node.follow_pose_at(0, front)["pos"], front)
+	check.call(wd_gate.visible, "gate_returns_when_hero_in_front")
+	var solid: Array[Dictionary] = []
+	for mi in wd_region.find_children("*", "MeshInstance3D", true, false):
+		var se := OccluderFader.build_entry(mi.name, mi as Node3D)
+		if not se.is_empty():
+			solid.append(se)
+	var spots := 0
+	var hidden_spots: Array[String] = []
+	for gx in range(-12, 14):
+		for gz in range(-11, 14):
+			var gy := RegionWudangMountain.sample_walkable_height(Vector2(gx, gz))
+			if gy < -900.0:
+				continue
+			spots += 1
+			var hero := Vector3(gx, gy, gz)
+			var cam_p: Vector3 = main_node.follow_pose_at(0, hero)["pos"]
+			wd_region.sync_camera_occlusion(cam_p, hero)
+			var d := hero + Vector3(0.0, 1.0, 0.0) - cam_p
+			for se: Dictionary in solid:
+				if (se["node"] as Node3D).is_visible_in_tree() and OccluderFader.ray_hits_entry(cam_p, d.normalized(), d.length(), se):
+					hidden_spots.append("%d,%d:%s" % [gx, gz, se["id"]])
+					break
+	check.call(spots > 100 and hidden_spots.size() <= spots / 50, "follow_cam_hero_visible_everywhere", "spots=%d hidden=%s" % [spots, str(hidden_spots)])
+	wd_region.get_occluder_fader().restore_all()
+	wd_region.set_process(true)
+
 	# 10. Return portal S05_wudang_mountain -> T01_watertown_proto & zero leak verification
 	player.set_pose(RegionWudangMountain.RETURN_PORTAL_POS, 0, 0)
 	await tree.physics_frame
