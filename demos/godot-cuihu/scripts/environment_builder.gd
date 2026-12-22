@@ -365,6 +365,9 @@ static func _build_banks_and_paths(parent: Node3D, mat_grass: Material, mat_cobb
 	# 2. Central Island: X in [-0.95, 8.8], Z in [-4.5, 2.28] (recessed behind front deck rim), top Y = 0.71 (split at Y = 0.02)
 	_add_split_bank(terrain, Vector2(3.92, -1.11), Vector2(9.75, 6.78), 0.71, 0.0, mat_grass, mat_underwater_bank, "CentralIsland")
 	_add_split_bank(terrain, Vector2(9.6, -0.8), Vector2(4.2, 5.6), 0.60, 12.0, mat_grass, mat_underwater_bank, "RightBankExtension")
+	# 屋后竹林和左边柳树脚下的地（原来直接悬在水面上，任务 #40）；主岛 0.71、竹林 0.69、柳树 0.68，三块顶面互相错开，重叠处不闪
+	_add_split_bank(terrain, Vector2(4.7, -5.35), Vector2(15.0, 4.1), 0.69, 0.0, mat_grass, mat_underwater_bank, "RearBambooBank")
+	_add_split_bank(terrain, Vector2(-1.55, -1.75), Vector2(2.1, 3.5), 0.68, 0.0, mat_grass, mat_underwater_bank, "WillowBank")
 
 	# Cobblestone plaza on island connecting bridge east landing (-0.62, 1.60) smoothly to west dock entry (X=1.15)
 	_add_box(terrain, Vector3(0.265, 0.68, 1.46), Vector3(1.77, 0.08, 1.54), mat_cobble, Vector3.ZERO, "IslandCobblePlaza")
@@ -416,11 +419,11 @@ static func _build_banks_and_paths(parent: Node3D, mat_grass: Material, mat_cobb
 		[Vector3(-10.10, 0.64, 5.20), Vector3(0, 75, 0), Vector3(1.10, 1.00, 1.10)],
 		[Vector3(-7.20, 0.64, -1.80), Vector3(0, 130, 0), Vector3(1.20, 1.15, 1.20)],
 		# Central island shrubs (near bridge landing, beside left willow, near right willow)
-		[Vector3(-0.98, 0.70, -0.35), Vector3(0, 25, 0), Vector3(1.05, 1.05, 1.05)],
-		[Vector3(-0.35, 0.70, 2.38), Vector3(0, -55, 0), Vector3(0.95, 0.95, 0.95)],
+		[Vector3(-0.98, 0.68, -0.55), Vector3(0, 25, 0), Vector3(1.05, 1.05, 1.05)],
+		[Vector3(-0.05, 0.70, -1.15), Vector3(0, -55, 0), Vector3(0.95, 0.95, 0.95)],
 		[Vector3(1.05, 0.70, -2.50), Vector3(0, 95, 0), Vector3(1.12, 1.08, 1.12)],
-		[Vector3(8.45, 0.70, 0.85), Vector3(0, -20, 0), Vector3(1.15, 1.12, 1.15)],
-		[Vector3(9.65, 0.70, -0.30), Vector3(0, 145, 0), Vector3(1.20, 1.15, 1.20)],
+		[Vector3(8.45, 0.60, 0.85), Vector3(0, -20, 0), Vector3(1.15, 1.12, 1.15)],
+		[Vector3(9.65, 0.60, -0.30), Vector3(0, 145, 0), Vector3(1.20, 1.15, 1.20)],
 	]
 	for idx in range(shrubs.size()):
 		var cfg: Array = shrubs[idx]
@@ -614,7 +617,7 @@ static func _build_bamboo_forest(parent: Node3D) -> void:
 		[Vector3(6.2, 0.68, -5.4), Vector3(0, 165, 0), Vector3(1.04, 1.06, 1.04)],
 		[Vector3(7.9, 0.68, -4.8), Vector3(0, -25, 0), Vector3(0.98, 1.00, 0.98)],
 		[Vector3(9.4, 0.68, -4.1), Vector3(0, 48, 0), Vector3(0.96, 0.98, 0.96)],
-		[Vector3(10.6, 0.68, -2.6), Vector3(0, -90, 0), Vector3(1.02, 1.04, 1.02)],
+		[Vector3(10.6, 0.60, -2.6), Vector3(0, -90, 0), Vector3(1.02, 1.04, 1.02)],
 		[Vector3(10.8, 0.68, -4.8), Vector3(0, 132, 0), Vector3(1.06, 1.10, 1.06)],
 	]
 	for idx in range(clusters.size()):

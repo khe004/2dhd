@@ -14,7 +14,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROJ="$ROOT/demos/godot-cuihu"
 GODOT="${GODOT:-$(command -v godot || echo /opt/homebrew/bin/godot)}"
 CHECK_TIMEOUT="${CHECK_TIMEOUT:-600}"
-ALL_CHECKS=(collision actions atmosphere qi-aura battle pixel-density camera audio dialogue-world luoyang luoyang-north luoyang-west luoyang-interiors luoyang-east wudang npc-sprites meridian sect-loop wudang-sect wudang-enemy-sprites sect-panel battle-stages save scene-signs ink-ui foliage-lib portraits newbie)
+ALL_CHECKS=(collision actions atmosphere qi-aura battle pixel-density camera audio dialogue-world luoyang luoyang-north luoyang-west luoyang-interiors luoyang-east wudang npc-sprites meridian sect-loop wudang-sect wudang-enemy-sprites sect-panel battle-stages save scene-signs ink-ui cutscene foliage-lib portraits plants newbie)
 CHECKS=("${@:-${ALL_CHECKS[@]}}")
 LOG_DIR="${LOG_DIR:-$ROOT/.check-logs}"
 mkdir -p "$LOG_DIR"
