@@ -3,7 +3,8 @@
   "encounters": {
     "heifeng_bandits": {
       "name": "黑风寨劫匪",
-      "stage_title": "翠湖演武坪 · 黑风寨来袭",
+      "stage_title": "黑风官道 · 黑风寨劫镖",
+      "stage": "wild_road",
       "victory_text": "黑风寨劫匪尽数伏诛",
       "units": [
         {
@@ -12,7 +13,7 @@
           "subtitle": "黑风寨二当家",
           "sprite": "leibiao",
           "portrait_region": [12, 4, 40, 40],
-          "cell": [8, 3],
+          "cell": [9, 5],
           "facing": [-1, 0],
           "hp": 860,
           "qi": 180,
@@ -32,7 +33,7 @@
           "subtitle": "绿林悍匪",
           "sprite": "blade",
           "portrait_region": [14, 18, 36, 36],
-          "cell": [7, 1],
+          "cell": [8, 3],
           "facing": [-1, 0],
           "hp": 520,
           "qi": 100,
@@ -52,7 +53,7 @@
           "subtitle": "绿林悍匪",
           "sprite": "spear",
           "portrait_region": [14, 17, 36, 36],
-          "cell": [9, 5],
+          "cell": [10, 7],
           "facing": [-1, 0],
           "hp": 480,
           "qi": 100,
@@ -110,8 +111,8 @@
           "sprite": "wudang_ironarm",
           "portrait_region": [13, 11, 38, 38],
           "cell": [
-            7,
-            3
+            8,
+            5
           ],
           "facing": [
             -1,
@@ -154,8 +155,8 @@
           "sprite": "wudang_twinblade",
           "portrait_region": [14, 17, 36, 36],
           "cell": [
-            7,
-            2
+            8,
+            4
           ],
           "facing": [
             -1,
@@ -197,8 +198,8 @@
           "sprite": "wudang_blackrobe",
           "portrait_region": [12, 6, 41, 41],
           "cell": [
-            8,
-            3
+            9,
+            5
           ],
           "facing": [
             -1,
@@ -241,8 +242,8 @@
           "sprite": "wudang_enforcer",
           "portrait_region": [14, 15, 36, 36],
           "cell": [
-            7,
-            2
+            8,
+            4
           ],
           "facing": [
             -1,
@@ -274,8 +275,8 @@
           "sprite": "wudang_enforcer",
           "portrait_region": [14, 15, 36, 36],
           "cell": [
-            8,
-            4
+            9,
+            6
           ],
           "facing": [
             -1,

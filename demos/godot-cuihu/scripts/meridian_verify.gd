@@ -550,11 +550,11 @@ static func run(main_node: Node3D) -> void:
 	bm.hero.qi_buff_turns = 0
 	bm.hero.qi_vein = "jingang"
 	tgt.qi_vein = "jinglei"
-	var est_adv := bm.estimate_damage(bm.hero, tgt, 0, Vector2i(6, 3))
+	var est_adv := bm.estimate_damage(bm.hero, tgt, 0, Vector2i(7, 5))
 	tgt.qi_vein = "chunyang"
-	var est_dis := bm.estimate_damage(bm.hero, tgt, 0, Vector2i(6, 3))
+	var est_dis := bm.estimate_damage(bm.hero, tgt, 0, Vector2i(7, 5))
 	tgt.qi_vein = "guiyuan"
-	var est_gy := bm.estimate_damage(bm.hero, tgt, 0, Vector2i(6, 3))
+	var est_gy := bm.estimate_damage(bm.hero, tgt, 0, Vector2i(7, 5))
 	check.call(
 		int(est_adv["damage"]) > int(est_gy["damage"])
 		and int(est_gy["damage"]) > int(est_dis["damage"])
@@ -580,9 +580,9 @@ static func run(main_node: Node3D) -> void:
 	bm.set_combat_rng_override(0.99)
 	bm.apply_hero_growth_stats()
 	var lb: BattleUnit = bm.dummies[0]
-	bm.hero.set_grid_cell(Vector2i(5, 3), true)
+	bm.hero.set_grid_cell(Vector2i(6, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
-	lb.set_grid_cell(Vector2i(6, 3), true)
+	lb.set_grid_cell(Vector2i(7, 5), true)
 	lb.set_facing_dir(Vector2i(-1, 0))
 	var du_before_dr := bm.hero.front_dr_bonus
 	var front_est_no_du := EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", lb.grid_cell)
@@ -590,7 +590,7 @@ static func run(main_node: Node3D) -> void:
 	for _du_i in range(4):
 		ms.allocate_meridian_node("du", false)
 	bm.apply_hero_growth_stats()
-	bm.hero.set_grid_cell(Vector2i(5, 3), true)
+	bm.hero.set_grid_cell(Vector2i(6, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
 	var du_after_dr := bm.hero.front_dr_bonus
 	var front_est_with_du := EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", lb.grid_cell)
@@ -598,13 +598,13 @@ static func run(main_node: Node3D) -> void:
 	var saved_def := bm.hero.def_stat
 	bm.hero.def_stat = 58
 	bm.hero.front_dr_bonus = 0.0
-	var iso_front_est0 := EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(6, 3))
+	var iso_front_est0 := EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(7, 5))
 	var iso_front_0 := int(iso_front_est0["damage"])
 	var iso_front_base := float(iso_front_est0["base"])
-	var iso_side_0 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(5, 2))["damage"])
+	var iso_side_0 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(6, 4))["damage"])
 	bm.hero.front_dr_bonus = du_after_dr
-	var iso_front_1 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(6, 3))["damage"])
-	var iso_side_1 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(5, 2))["damage"])
+	var iso_front_1 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(7, 5))["damage"])
+	var iso_side_1 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(6, 4))["damage"])
 	# Real hit check through _resolve_bandit_hit
 	var hp_pre_du_hit := bm.hero.hp
 	var du_hit_res := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
@@ -638,9 +638,9 @@ static func run(main_node: Node3D) -> void:
 	bm.set_simulation_frozen(true)
 	bm.apply_hero_growth_stats()
 	lb = bm.dummies[0]
-	bm.hero.set_grid_cell(Vector2i(5, 3), true)
+	bm.hero.set_grid_cell(Vector2i(6, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
-	lb.set_grid_cell(Vector2i(6, 3), true)
+	lb.set_grid_cell(Vector2i(7, 5), true)
 	lb.set_facing_dir(Vector2i(-1, 0))
 	var dodge_rate_uninvested := bm.hero.dodge_rate
 	bm.set_combat_rng_override(0.0) # Most favorable roll possible
@@ -653,7 +653,7 @@ static func run(main_node: Node3D) -> void:
 	for _dai_i in range(4):
 		ms.allocate_meridian_node("dai", false)
 	bm.apply_hero_growth_stats()
-	bm.hero.set_grid_cell(Vector2i(5, 3), true)
+	bm.hero.set_grid_cell(Vector2i(6, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
 	var dodge_rate_invested := bm.hero.dodge_rate
 	bm.hud.clear_floating_texts()
@@ -689,11 +689,11 @@ static func run(main_node: Node3D) -> void:
 	bm.set_simulation_frozen(true)
 	bm.apply_hero_growth_stats()
 	var d_crit: BattleUnit = bm.dummies[0]
-	bm.hero.set_grid_cell(Vector2i(6, 3), true)
+	bm.hero.set_grid_cell(Vector2i(7, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
 	bm.set_combat_rng_override(0.0) # Should NOT crit when yang=0 (crit_rate==0)
 	bm._begin_hero_turn()
-	var s_no_yang := bm.execute_hero_skill(0, Vector2i(7, 3), Vector2i(1, 0), true)
+	var s_no_yang := bm.execute_hero_skill(0, Vector2i(8, 5), Vector2i(1, 0), true)
 	var hit_no_yang: Dictionary = (s_no_yang["hits"] as Array)[0]
 	var no_yang_ok := (
 		absf(bm.hero.crit_rate) < 0.0001
@@ -710,13 +710,13 @@ static func run(main_node: Node3D) -> void:
 	bm.apply_hero_growth_stats()
 	d_crit = bm.dummies[0]
 	d_crit.hp = 600
-	bm.hero.set_grid_cell(Vector2i(6, 3), true)
+	bm.hero.set_grid_cell(Vector2i(7, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
 	bm.combat_rng_override = -1.0
 	bm.combat_rng_hook = func(kind: String, _a: BattleUnit, _d: BattleUnit) -> float:
 		return 0.01 if kind == "crit" else 0.99
 	bm._begin_hero_turn()
-	var s_with_yang := bm.execute_hero_skill(0, Vector2i(7, 3), Vector2i(1, 0), true)
+	var s_with_yang := bm.execute_hero_skill(0, Vector2i(8, 5), Vector2i(1, 0), true)
 	var hit_with_yang: Dictionary = (s_with_yang["hits"] as Array)[0]
 	var expected_crit_dmg := int(round(float(hit_with_yang["base_damage"]) * bm.hero.crit_damage_mult))
 	check.call(
@@ -737,12 +737,12 @@ static func run(main_node: Node3D) -> void:
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
 	bm.apply_hero_growth_stats()
-	bm.hero.set_grid_cell(Vector2i(6, 3), true)
+	bm.hero.set_grid_cell(Vector2i(7, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
 	bm.clear_combat_rng_hooks()
 	bm.set_combat_rng_override(0.0)
 	bm._begin_hero_turn()
-	var s_no_chong := bm.execute_hero_skill(0, Vector2i(7, 3), Vector2i(1, 0), true)
+	var s_no_chong := bm.execute_hero_skill(0, Vector2i(8, 5), Vector2i(1, 0), true)
 	var hit_no_chong: Dictionary = (s_no_chong["hits"] as Array)[0]
 	var no_chong_ok := (absf(bm.hero.combo_rate) < 0.0001 and not bool(hit_no_chong["combo_triggered"]) and int(hit_no_chong["combo_damage"]) == 0)
 
@@ -754,13 +754,13 @@ static func run(main_node: Node3D) -> void:
 	bm.apply_hero_growth_stats()
 	var d_combo: BattleUnit = bm.dummies[0]
 	d_combo.hp = 600
-	bm.hero.set_grid_cell(Vector2i(6, 3), true)
+	bm.hero.set_grid_cell(Vector2i(7, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
 	bm.combat_rng_override = -1.0
 	bm.combat_rng_hook = func(kind: String, _a: BattleUnit, _d: BattleUnit) -> float:
 		return 0.01 if kind == "combo" else 0.99
 	bm._begin_hero_turn()
-	var s_combo := bm.execute_hero_skill(0, Vector2i(7, 3), Vector2i(1, 0), true)
+	var s_combo := bm.execute_hero_skill(0, Vector2i(8, 5), Vector2i(1, 0), true)
 	var hit_combo: Dictionary = (s_combo["hits"] as Array)[0]
 	var exp_combo_dmg := int(round(float(hit_combo["base_damage"]) * BattleManager.COMBO_FOLLOWUP_MULT))
 	var combo_ok := (
@@ -777,13 +777,13 @@ static func run(main_node: Node3D) -> void:
 	# Kill ATB refund: killing TWO enemies in ONE AOE turn must refund strictly 350 ATB (once per turn, not 700!)
 	bm.clear_combat_rng_hooks()
 	bm.set_combat_rng_override(0.99) # No crit
-	bm.hero.set_grid_cell(Vector2i(6, 2), true)
+	bm.hero.set_grid_cell(Vector2i(7, 4), true)
 	bm.hero.qi = bm.hero.max_qi
 	bm.dummies[0].hp = 10
 	bm.dummies[1].hp = 10
 	bm.dummies[2].hp = 520 # Remains alive so battle continues and _finish_hero_turn applies refund!
 	bm._begin_hero_turn()
-	var s_double_kill := bm.execute_hero_skill(3, Vector2i(8, 2), Vector2i(1, 0), true)
+	var s_double_kill := bm.execute_hero_skill(3, Vector2i(9, 4), Vector2i(1, 0), true)
 	check.call(
 		bool(s_double_kill["executed"])
 		and not bm.dummies[0].is_alive and not bm.dummies[1].is_alive and bm.dummies[2].is_alive
