@@ -12,6 +12,7 @@ const BAR_H := 62.0
 const CHARS_PER_SEC := 30.0
 const PORTRAIT := 128.0
 const CHOICE_ROW := 40.0
+const TEXT_ROW := 33.0
 
 var root: Control
 var bar_top: ColorRect
@@ -230,10 +231,12 @@ func complete_text() -> void:
 func show_choices(options: Array) -> void:
 	hide_choices()
 	choice_box.visible = true
-	_lift_box(CHOICE_ROW * options.size() - 22.0)
+	var extra := TEXT_ROW * (text_lbl.get_line_count() - 1) # 对白不止一行时选项跟着往下让
+	_lift_box(CHOICE_ROW * options.size() - 22.0 + extra)
+	skip_btn.visible = false # 选项跳不过去
 	for i in range(options.size()):
 		var o: Dictionary = options[i]
-		var r := Rect2(-280, -112.0 + CHOICE_ROW * i, 660, CHOICE_ROW - 4.0)
+		var r := Rect2(-280, -112.0 + extra + CHOICE_ROW * i, 660, CHOICE_ROW - 4.0)
 		var b := InkUI.text_button(choice_box, "", r, 30, InkUI.PAPER, func() -> void: choice_clicked.emit(i))
 		b.mouse_entered.connect(select_choice.bind(i))
 		var h := r.size.y
@@ -256,6 +259,7 @@ func hide_choices() -> void:
 	InkUI.clear(choice_box)
 	_lift_box(0.0)
 	choice_box.visible = false
+	skip_btn.visible = true
 
 
 func _lift_box(h: float) -> void:

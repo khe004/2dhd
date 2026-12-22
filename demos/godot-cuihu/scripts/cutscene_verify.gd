@@ -48,6 +48,7 @@ static func run(main_node: Node) -> void:
 		cs.scenes[sid]["steps"].pop_back()
 		check.call(bad.size() == 2, "validator_catches_bad_step_" + sid, str(bad))
 	check.call(not cs.auto_trigger, "auto_trigger_off_in_tool_runs")
+	check.call(FileAccess.get_file_as_string("res://assets/textures/emote_bubbles.png.import").contains("detect_3d/compress_to=0"), "emote_texture_stays_lossless")
 
 	# ---------- 2. 站台演员
 	check.call(cs.actors.is_empty(), "no_cast_in_cuihu")
@@ -109,11 +110,14 @@ static func run(main_node: Node) -> void:
 	for i in range(30):
 		_press(main_node, KEY_E)
 		cs.tick(DT)
+	_press(main_node, KEY_1)
 	cs.ui.choice_clicked.emit(0)
 	check.call(cs._waiting == "choice", "mashing_e_does_not_pick")
 	for i in range(13):
 		cs.tick(DT)
 	check.call(cs._confirm_ready(), "confirm_works_after_pause")
+	cs.ui.advance_clicked.emit()
+	check.call(cs._waiting == "choice" and not cs.ui.skip_btn.visible, "clicking_empty_space_does_not_pick")
 
 	# ---------- 5. 退开：不打、站回原位、能再来
 	_press(main_node, KEY_3)
@@ -245,12 +249,54 @@ static func run(main_node: Node) -> void:
 	first["action"] = "cutscene:two"
 	dq.open_dialogue("npc_sect_envoy", "dlg_envoy_intro")
 	check.call(not cs.is_playing, "scene_waits_for_dialogue")
+	dq.toggle_journal()
+	check.call(not dq.is_dialogue_open and dq.is_journal_open and not cs.start_queued(), "scene_waits_for_open_panel")
+	dq.set_journal_visible(false)
+	dq.open_dialogue("npc_sect_envoy", "dlg_envoy_intro")
 	dq.advance_dialogue()
+	cs.start_queued()
 	check.call(cs.is_playing and cs.scene_id == "two" and player.controls_locked and not dq.is_dialogue_open, "dialogue_starts_scene")
 	_play_through(cs)
 	check.call(not cs.is_playing and not player.controls_locked, "dialogue_scene_gives_control_back")
 	first.clear()
 	first.merge(kept)
+
+	# 读档后站场的人跟着旗标走：演前的档人回来，演后的档人撤掉
+	cs.casts["one"]["unless_flag"] = "cs_seen_one"
+	cs.sync_cast()
+	check.call(not cs.groups.has("one"), "seen_cast_leaves")
+	var after: String = SaveManager.MANUAL_SLOTS[1]
+	var before: String = SaveManager.MANUAL_SLOTS[0]
+	save.save_slot(after)
+	gs.set_flag("cs_seen_one", false)
+	save.save_slot(before)
+	gs.set_flag("cs_seen_one", true)
+	save.load_slot(before, true)
+	await tree.process_frame
+	check.call(cs.groups.has("one") and not bool(gs.get_flag("cs_seen_one", false)), "loading_earlier_save_brings_cast_back")
+	save.load_slot(after, true)
+	await tree.process_frame
+	check.call(not cs.groups.has("one") and bool(gs.get_flag("cs_seen_one", false)), "loading_later_save_removes_cast")
+	for slot: String in [before, after]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save.slot_path(slot)))
+
+	# 两行对白带选项不叠字；跳过时劈刀的收势不丢；选项全藏起来也不卡死
+	cs.scenes["two"]["steps"] = [
+		{"do": "swing", "who": "a"},
+		{"do": "say", "who": "a", "text": "字".repeat(45)},
+		{"do": "choice", "options": [{"label": "好", "goto": "x"}]},
+		{"do": "label", "id": "x"},
+	]
+	cs.play("two", "east")
+	cs.skip()
+	check.call((cs.actors["a"] as CutsceneActor).pose == "guard", "skipped_swing_keeps_final_pose")
+	await tree.process_frame
+	var text_end := cs.ui.text_lbl.position.y + cs.ui.text_lbl.get_line_count() * CutsceneUI.TEXT_ROW
+	check.call(cs.ui.text_lbl.get_line_count() >= 2 and cs.ui.choice_rows[0].position.y >= text_end - 2.0, "long_line_does_not_overlap_choices", "%d 行 %.0f / %.0f" % [cs.ui.text_lbl.get_line_count(), text_end, cs.ui.choice_rows[0].position.y])
+	cs.choose(0)
+	_play_through(cs)
+	cs.scenes["two"]["steps"] = [{"do": "choice", "options": [{"label": "好", "goto": "x", "unless_flag": "cs_seen_one"}]}, {"do": "label", "id": "x"}]
+	check.call(cs.validate_data().size() == 1, "validator_wants_one_permanent_choice", str(cs.validate_data()))
 	for g: String in ["one", "two"]:
 		cs.casts.erase(g)
 		cs.scenes.erase(g)

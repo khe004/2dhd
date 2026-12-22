@@ -24,7 +24,7 @@
 - `unless_flag`：有了这个旗标就关。`if_flag`：有了这个旗标才开。
 - `once`（只有触发器能写）：演完一次就关。每段演出演完都会记 `cs_seen_<演出 id>`，也能拿来当上面两个旗标用。
 
-从对话里开演：在 `dialogues.json` 的选项或节点上写 `"action": "cutscene:<演出 id>"`，对话关掉后就开始。
+从对话里开演：在 `dialogues.json` 的选项或节点上写 `"action": "cutscene:<演出 id>"`，对话关掉后就开始；这时要是开着行卷之类的面板，就等面板关掉。
 
 演员有三种写法：`"player": true` 是主角，`"npc": "<npc_id>"` 顶替地图上的 NPC，`"enemy": "<精灵名>"` 是敌人。
 
@@ -36,12 +36,12 @@
 | `do` | 字段 | 说明 |
 | :- | :- | :- |
 | `say` | `who` `text` | 对白，一句最多 45 字，等玩家按 `E` |
-| `choice` | `options` | 每项写 `label`、`hint`、`goto`，可加 `unless_flag` 隐藏。连按 `E` 不会误选，停手 0.4 秒后才收确认键 |
-| `camera` | `target` `dist` `pitch` `yaw` `look_h` `time` | 写法同默认镜头；`track` 跟着目标走；`time` 为 0 是硬切 |
+| `choice` | `options` | 每项写 `label`、`hint`、`goto`，可加 `unless_flag` 隐藏，但至少留一项不带的。连按 `E` 不会误选，停手 0.4 秒后才收确认键 |
+| `camera` | `target` `dist` `pitch` `yaw` `look_h` `time` | 写法同默认镜头；`track` 跟着目标走；`time` 为 0 是硬切；`dof` 可以改景深参数 |
 | `move` | `who` `to` `run` `speed` `face` | `to` 可以是一串路点 |
 | `face` `place` `show` `hide` | `who` `at` | 转身、直接摆过去、显示、隐藏 |
 | `pose` | `who` `pose` | `idle` `guard` `windup` `slash` `recover` |
-| `swing` `hit` | `who` | 比划一刀；挨打闪白 |
+| `swing` `hit` | `who` | 比划一刀（`then` 是收势，默认 `guard`；`sfx` 换音效）；挨打闪白 |
 | `emote` | `who` `kind` | `alert` `ask` `dots` `anger` `sweat` `laugh` |
 | `title` | `text` `sub` | 人物登场的毛笔题名 |
 | `shake` `flash` `fade` `sfx` `wait` | | 震屏、闪白、黑幕、音效、停顿 |

@@ -62,7 +62,8 @@ var _instant: bool = false
 var _last_say: Dictionary = {}
 var _options: Array = []
 var _confirm_wait: float = 0.0
-var _queued_scene: String = "" # 对话里点的演出，等对话关了再开
+var _queued_scene: String = "" # 对话里点的演出，等对话和别的面板都关了再开
+var _queued_side: String = ""
 var _hidden_npcs: Array[Node3D] = []
 var _cam_pos: Vector3
 var _cam_target: Vector3
@@ -89,7 +90,10 @@ func setup(p_main: Node3D, p_player: PlayerController, p_router: WorldRouter, p_
 	ui = CutsceneUI.new()
 	ui.name = "CutsceneUI"
 	add_child(ui)
-	ui.advance_clicked.connect(advance)
+	ui.advance_clicked.connect(func() -> void:
+		if _waiting == "say": # 选选项要点在选项上，点空白处不算
+			advance()
+	)
 	ui.skip_clicked.connect(skip)
 	ui.choice_clicked.connect(func(idx: int) -> void:
 		if _confirm_ready():
@@ -109,6 +113,7 @@ func setup(p_main: Node3D, p_player: PlayerController, p_router: WorldRouter, p_
 	)
 	_dq.register_action_handler("cutscene:", _on_dialogue_action)
 	_dq.dialogue_closed.connect(_on_dialogue_closed)
+	(_main.get("save_manager") as SaveManager).slot_loaded.connect(func(_slot: String) -> void: sync_cast()) # 旗标是切图之后才读进来的
 	sync_cast()
 
 
@@ -131,6 +136,8 @@ func _process(delta: float) -> void:
 		tick(delta)
 		return
 	_advance_actors(delta)
+	if start_queued():
+		return
 	if auto_trigger:
 		check_triggers()
 
@@ -168,19 +175,23 @@ func _on_dialogue_action(action: String) -> void:
 
 
 func _on_dialogue_closed(npc_id: String) -> void:
-	var id := _queued_scene
-	_queued_scene = ""
-	if id == "":
-		return
-	var from := "east"
+	_queued_side = "east"
 	for e in _dq.active_npc_entries:
 		if str(e["npc_id"]) == npc_id and _player.position.x < (e["node"] as Node3D).position.x:
-			from = "west"
-	play(id, from)
+			_queued_side = "west"
+
+
+func start_queued() -> bool:
+	if _queued_scene == "" or not can_start():
+		return false
+	var id := _queued_scene
+	_queued_scene = ""
+	return play(id, _queued_side)
 
 
 func can_start() -> bool:
 	return not is_playing and not _player.controls_locked and not _dq.is_dialogue_open and not _router.is_transition_busy() \
+		and not (_main.get("save_menu_ui") as SaveMenuUI)._other_ui_open() \
 		and not bool(_main.get("in_battle_mode")) and not bool(_main.call("is_battle_transition_locked"))
 
 
@@ -189,7 +200,7 @@ func play_for_encounter(encounter_id: String) -> bool:
 	if not auto_trigger:
 		return false
 	for t: Dictionary in triggers:
-		if str(t.get("encounter", "")) == encounter_id and str(t.get("region", "")) == _router.current_region_id:
+		if str(t.get("encounter", "")) == encounter_id and str(t.get("region", "")) == _router.current_region_id and _is_open(t):
 			return play(str(t["scene"]), _side_of(t))
 	return false
 
@@ -371,9 +382,9 @@ func _finish(toast: String = "") -> void:
 	_teardown()
 	if not to_battle:
 		_player.controls_locked = false
-		sync_cast()
 		for act: Variant in (scenes[id] as Dictionary).get("on_finish", []):
 			_dq.run_action(act)
+		sync_cast() # 放在 on_finish 后面：它可能改了演员组的开关
 		if toast != "":
 			_dq.show_toast(toast)
 	finished.emit(id)
@@ -386,6 +397,7 @@ func abort() -> void:
 	var id := scene_id
 	_teardown()
 	_player.controls_locked = false
+	sync_cast()
 	finished.emit(id)
 
 
@@ -506,7 +518,8 @@ func handle_input(event: InputEvent) -> bool:
 		advance()
 	elif _waiting == "choice":
 		if key >= KEY_1 and key <= KEY_9:
-			choose(key - KEY_1)
+			if _confirm_ready():
+				choose(key - KEY_1)
 		elif event.is_action("move_up"):
 			ui.select_choice(ui.choice_index - 1)
 		elif event.is_action("move_down"):
@@ -537,8 +550,10 @@ func _run_step(s: Dictionary) -> void:
 			for a in _who(s):
 				a.set_pose(str(s["pose"]))
 		"swing":
-			if not _instant:
-				for a in _who(s):
+			for a in _who(s):
+				if _instant:
+					a.set_pose(str(s.get("then", "guard")))
+				else:
 					_swing(a, s)
 		"hit":
 			if not _instant:
@@ -634,6 +649,8 @@ func _say(s: Dictionary) -> void:
 func _show_say(s: Dictionary) -> void:
 	var d: Dictionary = (actors[str(s["who"])] as CutsceneActor).def
 	var npc: Dictionary = _dq.npcs_by_id.get(str(d.get("npc", "")), {})
+	if bool(d.get("player", false)):
+		npc = {"name": _gs.character_name}
 	ui.show_speech(str(d.get("name", npc.get("name", ""))), str(d.get("title", npc.get("title", ""))),
 		_portrait(d), str(_sided(s["text"])))
 
@@ -642,12 +659,17 @@ func _portrait(d: Dictionary) -> Texture2D:
 	var file := str(d.get("portrait", ""))
 	if file == "" and d.has("npc"):
 		file = _dq.get_portrait_filename_for_npc(str(d["npc"]))
+	if file == "" and bool(d.get("player", false)):
+		return InkUI.tex("portraits/hero_face")
 	return TextureLoader.load_tex(file) if file != "" else null
 
 
 func _choice(s: Dictionary) -> void:
 	_options = (s["options"] as Array).filter(func(o: Dictionary) -> bool:
 		return not o.has("unless_flag") or not bool(_gs.get_flag(str(o["unless_flag"]), false)))
+	if _options.is_empty():
+		push_error("CutscenePlayer: %s 的选项全被藏起来了，当作没有这一步" % scene_id)
+		return
 	if _instant and not _last_say.is_empty():
 		_show_say(_last_say) # 跳过来的：把选项前最后一句摆出来，不然不知道在选什么
 		ui.complete_text()
@@ -863,6 +885,15 @@ func validate_data() -> Array[String]:
 		for k: String in ["victory", "defeat"]:
 			if not scenes.has(str(after_battle[enc].get(k, ""))):
 				errs.append("after_battle %s.%s 指向不存在的演出" % [enc, k])
+	for cid: String in casts:
+		if not _router.regions_by_id.has(str(casts[cid].get("region", ""))):
+			errs.append("演员组 %s：区域不存在" % cid)
+		if casts[cid].has("once"):
+			errs.append("演员组 %s：once 只有触发器能写，用 unless_flag" % cid)
+		for aid: String in casts[cid]["actors"]:
+			var npc := str(casts[cid]["actors"][aid].get("npc", ""))
+			if npc != "" and not _dq.npcs_by_id.has(npc):
+				errs.append("演员组 %s：没有 NPC %s" % [cid, npc])
 	for id: String in scenes:
 		_validate_scene(id, errs)
 	return errs
@@ -912,7 +943,11 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 			errs.append("%s：没有表情 %s" % [at, st["kind"]])
 		if kind == "goto" and not labels.has(str(st["id"])) or kind == "if" and not labels.has(str(st["goto"])):
 			errs.append(at + "：跳转标签不存在")
+		if kind == "if" and not st.has("flag") and not st.has("side"):
+			errs.append(at + "：要写 flag 或 side")
 		if kind == "choice":
+			if (st["options"] as Array).all(func(o: Dictionary) -> bool: return o.has("unless_flag")):
+				errs.append(at + "：至少留一个不带 unless_flag 的选项，不然可能一个都不剩")
 			for o: Dictionary in st["options"]:
 				if not labels.has(str(o.get("goto", ""))):
 					errs.append("%s：选项「%s」的标签不存在" % [at, o.get("label", "")])
