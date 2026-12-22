@@ -289,10 +289,10 @@ func _item(o: Dictionary) -> void:
 			s.position = Vector3(o.x, o.y0 + 0.79, o.z)
 			root3.add_child(s)
 		"stairs":
-			var n := int(round((o.yt - o.yb) / 0.15))
+			var n := maxi(1, int(round((o.yt - o.yb) / 0.15)))
 			for i in n:
 				var z1: float = lerpf(o.zb, o.zt, float(i) / n)
-				_box(o.x0, o.x1, o.yb - 0.4, lerpf(o.yb, o.yt, float(i + 1) / n), o.zt, z1, "b4b6ac" if i % 2 == 0 else "9fa299")
+				_box(o.x0, o.x1, o.yb - 0.4, lerpf(o.yb, o.yt, float(i + 1) / n), minf(o.zt, z1), maxf(o.zt, z1), "b4b6ac" if i % 2 == 0 else "9fa299")
 		"rail":
 			var l := Vector2(o.x1 - o.x0, o.z1 - o.z0).length()
 			_box(minf(o.x0, o.x1) - 0.08, maxf(o.x0, o.x1) + 0.08, o.y0, o.y0 + 0.62, minf(o.z0, o.z1) - 0.08, maxf(o.z0, o.z1) + 0.08, "d0d1c6")

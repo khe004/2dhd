@@ -1,7 +1,9 @@
 """检查布局：默认跟随镜头下侠客会不会被挡、交互点和出入口走不走得到。python3 check_layout.py"""
-import collections, math, sys
+import collections, json, math, os, sys
 from layout_data import MAPS
-DIST, PITCH, LOOK, STEP = 22.8, math.radians(19), 1.1, .4
+DIST, PITCH, LOOK, STEP = 22.8, math.radians(19), 1.1, .2
+HEAD, RADIUS, CLIMB = 1.25, .24, .2  # 看得见脸的高度、角色碰撞半径、相邻两格最多差多高
+CAT = {a["id"]: a for a in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../demos/godot-cuihu/data/foliage_catalog.json")))["assets"]}
 
 
 def solids(m):
@@ -10,27 +12,37 @@ def solids(m):
     def add(x0, x1, y0, y1, z0, z1, n, block=True): s.append((x0, x1, y0, y1, z0, z1, n, block))
     for o in m["items"]:
         k = o["k"]
-        if k == "box" and o["y1"] - o["y0"] > .5: add(o["x0"], o["x1"], o["y0"], o["y1"], o["z0"], o["z1"], o["label"] or "墙台", False)
+        if k == "box" and o["y1"] - o["y0"] > .05: add(o["x0"], o["x1"], o["y0"], o["y1"], o["z0"], o["z1"], o["label"] or "墙台")
         if k == "house":
             v, h, y = o["over"], o["y0"] + o["h"], o["y0"]
             add(o["x0"], o["x1"], y, h, o["z0"], o["z1"], o["label"])
-            zc = (o["z0"] + o["z1"]) / 2; top = 2.4 if not o["two"] else 5.2
+            zc = (o["z0"] + o["z1"]) / 2; top = 2.4
+            if o["two"]: add(o["x0"] + .7, o["x1"] - .7, h, h + 2.8, o["z0"] + .6, o["z1"] - .5, o["label"], False); add(o["x0"] - .1, o["x1"] + .1, h + 2.8, h + 3.2, o["z0"] - .2, o["z1"] + .3, o["label"], False); add(o["x0"] + 1.5, o["x1"] - 1.5, h + 3.2, h + 5.2, zc - 1, zc + 1, o["label"], False); top = 1.4
+            if o.get("awn"):
+                w = (o["x1"] - o["x0"])
+                for sx in (-1, 1): c = o["x0"] + w * (.5 + sx * .33); add(c - w * .135, c + w * .135, y + 2.2, y + 2.7, o["z1"], o["z1"] + 1.25, o["label"] + "雨棚", False)
             for i in range(6): f = i / 6; add(o["x0"] - v, o["x1"] + v, h + top * f, h + top * (i + 1) / 6, (o["z0"] - v) * (1 - f) + zc * f, (o["z1"] + v) * (1 - f) + zc * f, o["label"], False)
         if k == "prop": add(o["x"] - o["w"] / 2, o["x"] + o["w"] / 2, o["y0"], o["y0"] + o["h"], o["z"] - o["d"] / 2, o["z"] + o["d"] / 2, o["label"] or "小物", o["solid"])
         if k == "lamp": add(o["x"] - .27, o["x"] + .27, o["y0"], o["y0"] + 1.05, o["z"] - .27, o["z"] + .27, "石灯")
         if k == "banner": add(o["x"] - .1, o["x"] + .8, o["y0"] + 1.6, o["y0"] + 3, o["z"] - .1, o["z"] + .1, "布幌", False)
-        if k == "rail": add(min(o["x0"], o["x1"]) - .1, max(o["x0"], o["x1"]) + .1, o["y0"], o["y0"] + .8, min(o["z0"], o["z1"]) - .1, max(o["z0"], o["z1"]) + .1, "石栏")
+        if k == "rail": add(min(o["x0"], o["x1"]) - .1, max(o["x0"], o["x1"]) + .1, o["y0"], o["y0"] + .95, min(o["z0"], o["z1"]) - .1, max(o["z0"], o["z1"]) + .1, "石栏")
         if k == "tree":
-            q = o["r"] * .7; add(o["x"] - .3, o["x"] + .3, o["y0"], o["y0"] + 2, o["z"] - .3, o["z"] + .3, "树"); add(o["x"] - q, o["x"] + q, o["y0"] + o["h"] * .32, o["y0"] + o["h"], o["z"] - q, o["z"] + q, "树冠", False)
+            a = CAT.get(o["t"]); q, h = (a["canopy_radius_m"], a["height_m"]) if a else (o["r"], o["h"])
+            add(o["x"] - .3, o["x"] + .3, o["y0"], o["y0"] + 2, o["z"] - .3, o["z"] + .3, "树")
+            for lo, hi, f in ((.32, .5, .75), (.5, .75, .9), (.75, 1, .5)): add(o["x"] - q * f, o["x"] + q * f, o["y0"] + h * lo, o["y0"] + h * hi, o["z"] - q * f, o["z"] + q * f, "树冠", False)
         if k == "citygate":
             for sx in (-1, 1): a, b = sorted((o["x"] + sx * o["open"] / 2, o["x"] + sx * o["w"] / 2)); add(a, b, -1, o["h"], o["z"] - o["d"] / 2, o["z"] + o["d"] / 2, o["label"])
-            add(o["x"] - o["w"] / 2, o["x"] + o["w"] / 2, o["h"] * .75, o["h"] + (5 if o["tower"] else 0), o["z"] - o["d"] / 2, o["z"] + o["d"] / 2, o["label"], False)
+            add(o["x"] - o["w"] / 2, o["x"] + o["w"] / 2, o["h"] * .72, o["h"] + (5 if o["tower"] else 0), o["z"] - o["d"] / 2, o["z"] + o["d"] / 2, o["label"], False)
         if k == "paifang":
             for q in (-.5, -.29, .29, .5): add(o["x"] + o["w"] * q - .25, o["x"] + o["w"] * q + .25, 0, o["clear"], o["z"] - .25, o["z"] + .25, o["label"])
             add(o["x"] - o["w"] / 2, o["x"] + o["w"] / 2, o["clear"], o["h"], o["z"] - .5, o["z"] + .5, o["label"], False)
-        if k == "stall": add(o["x"] - 1.6, o["x"] + 1.6, 0, .65, o["z"] - .1, o["z"] + .8, o["label"]); add(o["x"] - 1.7, o["x"] + 1.7, 2.1, 2.6, o["z"] - 1.2, o["z"] + 1, o["label"], False)
-        if k == "awning": add(o["x0"], o["x1"], o["h"] - .2, o["h"] + .3, o["z0"], o["z1"], o["label"], False)
-        if k == "laundry": add(o["x0"], o["x1"], .7, 1.9, o["z"] - .1, o["z"] + .1, "晾衣竿")
+        if k == "stall": add(o["x"] - 1.6, o["x"] + 1.6, o["y0"], o["y0"] + .65, o["z"] - .1, o["z"] + .8, o["label"]); add(o["x"] - 1.7, o["x"] + 1.7, o["y0"] + 2.1, o["y0"] + 2.75, o["z"] - 1.2, o["z"] + 1, o["label"], False)
+        if k == "awning":
+            add(o["x0"], o["x1"], o["y0"] + o["h"] - .3, o["y0"] + o["h"] + .3, o["z0"], o["z1"], o["label"], False)
+            for x in (o["x0"] + .2, o["x1"] - .2):
+                for z in (o["z0"] + .2, o["z1"] - .2): add(x - .07, x + .07, o["y0"], o["y0"] + o["h"], z - .07, z + .07, o["label"])
+        if k == "laundry": add(o["x0"], o["x1"], o["y0"], o["y0"] + 1.95, o["z"] - .1, o["z"] + .1, "晾衣竿")
+        if k == "plaque": add(o["x"] - .9, o["x"] + .9, o["y"] - .35, o["y"] + .35, o["z"] - .1, o["z"] + .1, "巷名匾", False)
     return s
 
 
@@ -58,33 +70,46 @@ def hit(p, q, b):
 
 bad = 0
 for m in MAPS:
-    x0, x1, z0, z1 = m["bounds"]; S = solids(m); cells = {}
-    block = [b for b in S if b[7]]
-    n = lambda a, b: int(round((b - a) / STEP))
+    x0, x1, z0, z1 = m["bounds"]; S = solids(m); cells = {}; block = [b for b in S if b[7]]
+    n = lambda a, b: int(round((b - a) / STEP)); at = lambda c: (x0 + c[0] * STEP, z0 + c[1] * STEP)
     for i in range(n(x0, x1) + 1):
         for j in range(n(z0, z1) + 1):
-            x, z = x0 + i * STEP, z0 + j * STEP; y = height(m, x, z)
-            if y is None: continue
-            if any(b[0] - .22 < x < b[1] + .22 and b[4] - .18 < z < b[5] + .18 and b[2] < y + 1 and b[3] > y + .25 for b in block): continue
+            x, z = at((i, j)); y = height(m, x, z)
+            if y is None or any(b[0] - RADIUS < x < b[1] + RADIUS and b[4] - RADIUS < z < b[5] + RADIUS and b[2] < y + 1 and b[3] > y + .25 for b in block): continue
             cells[i, j] = y
-    ends = [(o["name"], o["x"], o["z"]) for o in m["items"] if o["k"] == "point"] + [(o["label"], o["x"], o["z"]) for o in m["items"] if o["k"] == "portal"]
-    near = lambda x, z: min(cells, key=lambda c: (x0 + c[0] * STEP - x) ** 2 + (z0 + c[1] * STEP - z) ** 2)
-    start = near(ends[-1][1], ends[-1][2]); seen = {start}; dq = collections.deque([start])
-    while dq:
-        c = dq.popleft()
-        for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            e = (c[0] + d[0], c[1] + d[1])
-            if e in cells and e not in seen and abs(cells[e] - cells[c]) < .32: seen.add(e); dq.append(e)
-    for nme, x, z in ends:
-        c = near(x, z); far = math.hypot(x0 + c[0] * STEP - x, z0 + c[1] * STEP - z)
-        if c not in seen or far > .8: print("  走不到:", m["id"], nme, "最近可走点差 %.1f 米" % far); bad += 1
-    by = collections.Counter()
+
+    def joined(a, b):
+        """两格之间走得过去：高差不大，中间也不断。断缝比一格窄也能查出来。"""
+        if abs(cells[a] - cells[b]) > CLIMB: return False
+        (ax, az), (bx, bz) = at(a), at(b)
+        return all(height(m, ax + (bx - ax) * f, az + (bz - az) * f) is not None for f in (.2, .4, .6, .8))
+
+    ends = [(o["name"], o["x"], o["z"], o["y"]) for o in m["items"] if o["k"] == "point"] + [(o["label"], o["x"], o["z"], o["y0"]) for o in m["items"] if o["k"] == "portal"]
+    # 先按连通分块，再从最后一个出入口所在的块开始认
+    comp, parts = {}, []
+    for s0 in cells:
+        if s0 in comp: continue
+        comp[s0] = len(parts); dq, part = collections.deque([s0]), [s0]
+        while dq:
+            c = dq.popleft()
+            for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                e = (c[0] + d[0], c[1] + d[1])
+                if e in cells and e not in comp and joined(c, e): comp[e] = comp[s0]; dq.append(e); part.append(e)
+        parts.append(part)
+    seen = set(max(parts, key=len))
+    for nme, x, z, y in ends:
+        ok = any(math.hypot(at(c)[0] - x, at(c)[1] - z) < .8 and abs(cells[c] - y) < .25 for c in seen)
+        if not ok: print("  走不到:", m["id"], nme); bad += 1
+    lost = [p for p in parts if p[0] not in seen and len(p) * STEP ** 2 > .5]
+    for p in lost: print("  孤岛:", m["id"], "%.1f 平方米，在 (%.1f, %.1f) 附近" % (len(p) * STEP ** 2, *at(p[len(p) // 2]))); bad += 1
+    by, where = collections.Counter(), {}
     for c in seen:
-        x, z, y = x0 + c[0] * STEP, z0 + c[1] * STEP, cells[c]
+        (x, z), y = at(c), cells[c]
         cam = (x, y + LOOK + math.sin(PITCH) * DIST, z + math.cos(PITCH) * DIST)
-        for b in S:
-            if b[5] < z: continue  # 在身后（北边）的挡不住
-            if all(hit((x + dx, y + hy, z), cam, b) for dx, hy in ((0, .75), (0, 1.25))): by[b[6]] += 1
+        # 脸的左右两侧都被挡才算（不管是不是同一样东西挡的）；一根细柱子遮不住人
+        front = [b for b in S if b[5] >= z and b[0] <= x + .12 and b[1] >= x - .12]
+        both = [next((b for b in front if hit((x + dx, y + HEAD, z), cam, b)), None) for dx in (-.12, .12)]
+        if all(both): by[both[0][6]] += 1; where.setdefault(both[0][6], []).append((round(x, 1), round(z, 1)))
     hid = sum(by.values()); bad += hid
-    print("%-6s 能走 %4d 平方米，走不到的角落 %d 格，被挡 %d 格 %s" % (m["id"], len(seen) * STEP ** 2, len(cells) - len(seen), hid, dict(by)))
+    print("%-6s 能走 %4d 平方米，被挡 %d 格 %s" % (m["id"], len(seen) * STEP ** 2, hid, {k: (v, where[k][0], where[k][-1]) for k, v in by.items()}))
 print("通过" if not bad else "有问题 %d 处" % bad); sys.exit(bool(bad))

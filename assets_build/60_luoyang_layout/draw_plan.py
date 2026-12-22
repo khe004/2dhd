@@ -2,7 +2,10 @@
 import json, math, os, sys
 from PIL import Image, ImageDraw, ImageFont
 H = os.path.dirname(os.path.abspath(__file__))
-F = lambda n, w="Medium": ImageFont.truetype(os.path.expanduser("~/Library/Fonts/NotoSansCJKsc-%s.otf") % w, n)
+def F(n, w="Medium"):
+    for p in ("~/Library/Fonts/NotoSansCJKsc-%s.otf" % w, "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/STHeiti Medium.ttc"):
+        if os.path.exists(os.path.expanduser(p)): return ImageFont.truetype(os.path.expanduser(p), n)
+    sys.exit("找不到中文字体，装 Noto Sans CJK SC 再跑")
 INK, RED, BLUE, GOLD, BG, PAPER = "#23292b", "#c0392b", "#2f5d8a", "#e8b84a", "#f3efe4", "#fffdf5"
 GREEN = "#2e7d4f"
 W = 2400
