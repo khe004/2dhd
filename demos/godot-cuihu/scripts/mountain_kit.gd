@@ -1,0 +1,234 @@
+class_name MountainKit
+extends RefCounted
+
+## 山地通用件（看板 #51）：石阶、石栏、挡土墙、崖壁，按坐标拼接，任意宽度和高度都能用。
+## 用法：
+##   var kit := MountainKit.new(parent, static_body)      # static_body 可为 null（只要画面不要碰撞）
+##   kit.stairs(-2.6, 2.6, -1.2, 0.0, -6.5, 1.8, true)    # 左右 x、下端 z 和 y、上端 z 和 y、两侧要不要石栏
+##   kit.rail(Vector3(3, 1.8, -6.7), Vector3(8, 1.8, -6.7))
+##   kit.wall(-13, 13, -6.5, 0.0, 1.8)                    # 朝南的挡土墙，带压顶石
+##   kit.cliff("WK_Cliff_A", Vector3(-9, 0, -12), 30.0)
+##   kit.commit()                                         # 最后调用一次，合批生成
+## 走路高度用 stairs_height()，和画面同一套数，脚不会悬空或陷进去。
+
+const GLB := "wd_kit.glb"
+const RISE := 0.15 # 每级高度的目标值，实际按总高取整
+const STEP_LEN := 1.2
+const COPE_LEN := 0.8
+const RAIL_PITCH := 1.74
+const CHEEK_W := 0.46
+const RAIL_H := 1.0
+
+var parent: Node3D
+var body: StaticBody3D
+var wall_mat: ShaderMaterial
+var batches: Dictionary = {}
+var _rng := RandomNumberGenerator.new()
+
+static var _meshes: Dictionary = {}
+
+
+func _init(p_parent: Node3D, p_body: StaticBody3D = null, rng_seed: int = 7) -> void:
+	parent = p_parent
+	body = p_body
+	_rng.seed = rng_seed
+	wall_mat = world_material("stone_block", 3, Color(0.86, 0.87, 0.78))
+
+
+## 合批用的网格：从 GLB 取出，材质换成会换季的场景材质
+static func part_mesh(part: String) -> ArrayMesh:
+	if _meshes.has(part):
+		return _meshes[part]
+	var holder := Node3D.new()
+	var node := GlbLoader.instantiate_kit_part(GLB, part, holder, Vector3.ZERO)
+	var mi := node as MeshInstance3D
+	var out: ArrayMesh = null
+	if mi != null and mi.mesh is ArrayMesh:
+		out = mi.mesh.duplicate() as ArrayMesh
+		for s in range(out.get_surface_count()):
+			out.surface_set_material(s, mi.get_active_material(s))
+	holder.free()
+	if out == null:
+		push_error("MountainKit: 取不到 " + part)
+		return null
+	_meshes[part] = out
+	return out
+
+
+static func world_material(prefix: String, role: int, tint: Color) -> ShaderMaterial:
+	var std := StandardMaterial3D.new()
+	std.resource_name = "wk_tri_" + prefix
+	std.albedo_color = tint
+	std.albedo_texture = TextureLoader.load_tex(prefix + "_albedo.png")
+	std.normal_enabled = true
+	std.normal_texture = TextureLoader.load_tex(prefix + "_normal.png")
+	std.normal_scale = 0.85
+	std.roughness = 0.9
+	std.uv1_triplanar = true
+	std.uv1_scale = TextureLoader.pixel_uv_scale_for(prefix)
+	return GlbLoader.upgrade_standard_to_world_season(std, role)
+
+
+static func step_count(y_bottom: float, y_top: float) -> int:
+	return maxi(1, int(round((y_top - y_bottom) / RISE)))
+
+
+## 石阶上某个 z 的走路高度（连续斜坡，压在踏面上）
+static func stairs_height(z: float, z_bottom: float, y_bottom: float, z_top: float, y_top: float) -> float:
+	var n := step_count(y_bottom, y_top)
+	var tread := (z_bottom - z_top) / float(n)
+	# 第一级踏面中点对应第一级高度，最后一级踏面就是台面
+	return clampf(y_bottom + ((z_bottom - z) / tread + 0.5) * (y_top - y_bottom) / float(n), y_bottom, y_top)
+
+
+func _put(part: String, xf: Transform3D) -> void:
+	if not batches.has(part):
+		batches[part] = [] as Array[Transform3D]
+	(batches[part] as Array).append(xf)
+
+
+## 向北上升的石阶。返回级数
+func stairs(x0: float, x1: float, z_bottom: float, y_bottom: float, z_top: float, y_top: float, with_rail: bool = false, cheeks: bool = true) -> int:
+	var n := step_count(y_bottom, y_top)
+	var rise := (y_top - y_bottom) / float(n)
+	var tread := (z_bottom - z_top) / float(n)
+	if tread > 0.49:
+		push_error("MountainKit: 踏面 %.2f m 太深，石块会露缝；把石阶缩短或加高" % tread)
+	var count := maxi(1, int(round((x1 - x0) / STEP_LEN)))
+	var last := ""
+	for i in range(n):
+		# 每行石块宽窄错开，竖缝不会对成一条线
+		var widths: Array[float] = []
+		var sum := 0.0
+		for k in range(count):
+			widths.append(_rng.randf_range(0.86, 1.14))
+			sum += widths[k]
+		var x := x0
+		for k in range(count):
+			var w := widths[k] / sum * (x1 - x0)
+			var pick: String = "WK_Step_" + "ABCD"[_rng.randi_range(0, 3)]
+			if pick == last:
+				pick = "WK_Step_B" if last != "WK_Step_B" else "WK_Step_C"
+			last = pick
+			var xf := Transform3D(Basis.from_scale(Vector3(w / STEP_LEN, rise / 0.15, 1.0)), Vector3(x + w * 0.5, y_bottom + float(i) * rise, z_bottom - float(i) * tread))
+			if _rng.randf() < 0.5: # 转 180° 换个样子，保持面朝外
+				xf = xf * Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, -0.5))
+			_put(pick, xf)
+			x += w
+	_wedge(x0, x1, z_bottom - tread, y_bottom, z_top, y_top - rise, -0.02)
+	if cheeks:
+		for side: float in [-1.0, 1.0]:
+			var xi := x0 if side < 0.0 else x1
+			var xo := xi + side * CHEEK_W
+			_wedge(minf(xi, xo), maxf(xi, xo), z_bottom + 0.25, y_bottom, z_top, y_top, 0.0)
+			var a := Vector3((xi + xo) * 0.5, y_bottom + 0.02, z_bottom + 0.25)
+			var b := Vector3((xi + xo) * 0.5, y_top + 0.02, z_top)
+			_copes(a, b)
+			if with_rail:
+				rail(a + Vector3(0.0, 0.14, -0.15), b + Vector3(0.0, 0.14, 0.0))
+			elif body != null:
+				_box_col(Vector3(a.x, (a.y + b.y) * 0.5 + 0.6, (a.z + b.z) * 0.5), Vector3(CHEEK_W, absf(b.y - a.y) + 1.2, absf(a.z - b.z)), 0.0)
+	return n
+
+
+## 沿 a 到 b 铺压顶石，可以带坡
+func _copes(a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var n := maxi(1, int(round(d.length() / COPE_LEN)))
+	var x_axis := d.normalized()
+	var z_axis := x_axis.cross(Vector3.UP).normalized()
+	var y_axis := z_axis.cross(x_axis)
+	var basis := Basis(x_axis * (d.length() / (float(n) * COPE_LEN)), y_axis, z_axis)
+	for i in range(n):
+		_put("WK_Cope_A" if i % 2 == 0 else "WK_Cope_B", Transform3D(basis, a + d * ((float(i) + 0.5) / float(n))))
+
+
+## 石栏：a 到 b，两端都有望柱；a、b 高度不同时栏板跟着斜
+func rail(a: Vector3, b: Vector3) -> void:
+	var flat := Vector2(b.x - a.x, b.z - a.z).length()
+	var n := maxi(1, int(round(flat / RAIL_PITCH)))
+	var d := (b - a) / float(n)
+	var side := Vector3(d.x, 0.0, d.z).normalized().cross(Vector3.UP)
+	for i in range(n + 1):
+		_put("WK_Post", Transform3D(Basis.IDENTITY, a + d * float(i)))
+	# 栏板长 1.51，柱宽 0.23：按柱距缩放，斜坡上只切变、不旋转，柱子和撑子保持竖直
+	for i in range(n):
+		_put("WK_Panel", Transform3D(Basis(d / RAIL_PITCH, Vector3.UP, side), a + d * (float(i) + 0.5)))
+	if body != null:
+		var mid := (a + b) * 0.5
+		_box_col(mid + Vector3(0.0, 0.6, 0.0), Vector3(flat + 0.24, absf(b.y - a.y) + 1.2, 0.26), rad_to_deg(atan2(-(b.z - a.z), b.x - a.x)))
+
+
+## 朝南的挡土墙：x0 到 x1，墙面在 z，从 y0 到 y1，顶上一排压顶石
+func wall(x0: float, x1: float, z: float, y0: float, y1: float, depth: float = 0.6) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = "KitWall"
+	var bm := BoxMesh.new()
+	bm.size = Vector3(x1 - x0, y1 - y0 - 0.02, depth)
+	mi.mesh = bm
+	mi.material_override = wall_mat
+	mi.position = Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5 - 0.01, z - depth * 0.5)
+	parent.add_child(mi)
+	_copes(Vector3(x0, y1 - 0.12, z - 0.17), Vector3(x1, y1 - 0.12, z - 0.17))
+	if body != null:
+		_box_col(mi.position, Vector3(x1 - x0, y1 - y0, depth), 0.0)
+
+
+## 崖壁和大石头是单个节点，方便登记遮挡淡出
+func cliff(part: String, pos: Vector3, yaw_deg: float = 0.0, scl: Vector3 = Vector3.ONE) -> Node3D:
+	return GlbLoader.instantiate_kit_part(GLB, part, parent, pos, Vector3(0.0, yaw_deg, 0.0), scl, "Kit_" + part)
+
+
+## 楔形实体：石阶和垂带下面的填充
+func _wedge(x0: float, x1: float, z_bottom: float, y_bottom: float, z_top: float, y_top: float, drop: float) -> void:
+	var y_low := y_bottom - 0.3
+	var a := Vector3(x0, y_low, z_bottom)
+	var b := Vector3(x1, y_low, z_bottom)
+	var a2 := Vector3(x0, y_bottom + drop, z_bottom)
+	var b2 := Vector3(x1, y_bottom + drop, z_bottom)
+	var c := Vector3(x0, y_top + drop, z_top)
+	var e := Vector3(x1, y_top + drop, z_top)
+	var c0 := Vector3(x0, y_low, z_top)
+	var e0 := Vector3(x1, y_low, z_top)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for quad: Array in [[a2, c, e, b2], [a, a2, b2, b], [c0, c, a2, a], [b, b2, e, e0], [e0, e, c, c0]]:
+		var nrm: Vector3 = ((quad[1] as Vector3) - (quad[0] as Vector3)).cross((quad[2] as Vector3) - (quad[0] as Vector3)).normalized()
+		for idx: int in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(-nrm)
+			st.set_tangent(Plane(1.0, 0.0, 0.0, 1.0))
+			st.add_vertex(quad[idx])
+	var mi := MeshInstance3D.new()
+	mi.name = "KitWedge"
+	mi.mesh = st.commit()
+	mi.material_override = wall_mat
+	parent.add_child(mi)
+
+
+func _box_col(center: Vector3, size: Vector3, yaw_deg: float) -> void:
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	cs.position = center
+	cs.rotation_degrees.y = yaw_deg
+	body.add_child(cs)
+
+
+func commit() -> void:
+	for part: String in batches:
+		var mesh := part_mesh(part)
+		if mesh == null:
+			continue
+		var xfs: Array = batches[part]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = xfs.size()
+		for i in range(xfs.size()):
+			mm.set_instance_transform(i, xfs[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Kit_" + part
+		mmi.multimesh = mm
+		parent.add_child(mmi)
+	batches.clear()
