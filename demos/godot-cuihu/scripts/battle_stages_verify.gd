@@ -16,6 +16,14 @@ const EXPECT := {
 	"wudang_arena_shuangdao": "wudang_arena",
 	"wudang_arena_heipao": "wudang_arena",
 	"wudang_hunt_squad": "wild_road",
+	"wudang_trial_gate": "wudang_arena",
+	"wudang_spar_disciple": "wudang_arena",
+	"wudang_spar_array": "wudang_arena",
+	"wudang_spar_song": "wudang_arena",
+	"wudang_grad_qingxu": "wudang_arena",
+	"wudang_gate_brawler": "wild_road",
+	"wudang_night_thief": "wild_road",
+	"wudang_ferry_thugs": "wild_road",
 }
 const UNIT_TOP := 1.65 # 角色头顶离地高度，算遮挡用
 
