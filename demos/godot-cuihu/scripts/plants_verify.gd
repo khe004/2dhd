@@ -16,7 +16,7 @@ const PLANTS := {
 }
 const REGIONS := [
 	"T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_wuguan_yard",
-	"C01_ly_inn_hall", "C01_ly_shuyuan_hall", "S05_wudang_mountain",
+	"C01_ly_inn_hall", "C01_ly_shuyuan_hall", "S05_wudang_gate", "S05_wudang_mountain",
 ]
 const CATALOG := "res://data/foliage_catalog.json"
 const MAX_GAP := 0.05
@@ -191,7 +191,13 @@ static func _collect_solids(n: Node, out: Array) -> void:
 
 ## 根部离正下方地面多远：正数悬空，负数埋在里面；下方 6 米内没有地面算 6
 static func _gap(solids: Array, p: Vector3) -> float:
-	var from := p + Vector3(0.0, 0.4, 0.0)
+	var g := _gap_from(solids, p, 0.4)
+	# 山坡上靠上坡一侧的根可能埋得比 0.4 米深：下面找不到地面时，再从高一点的地方往下找
+	return g if g < 6.0 else _gap_from(solids, p, 2.0)
+
+
+static func _gap_from(solids: Array, p: Vector3, above: float) -> float:
+	var from := p + Vector3(0.0, above, 0.0)
 	var to := p - Vector3(0.0, 6.0, 0.0)
 	var best := -INF
 	for s: Array in solids:

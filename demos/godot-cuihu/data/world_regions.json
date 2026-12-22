@@ -48,8 +48,8 @@
         },
         {
           "portal_id": "portal_to_wudang",
-          "target_region": "S05_wudang_mountain",
-          "target_spawn": "from_mountain_gate",
+          "target_region": "S05_wudang_gate",
+          "target_spawn": "from_road",
           "trigger_pos": [-7.8, 0.67, 2.38],
           "trigger_radius": 1.15,
           "enabled": true,
@@ -403,6 +403,65 @@
       "npcs": ["npc_luoyang_scholar"]
     },
     {
+      "region_id": "S05_wudang_gate",
+      "display_name": "武当山·山门",
+      "subtitle": "荆襄道宗 · 林间山路 / 石牌坊 / 上山石阶",
+      "province": "jingxiang",
+      "region_type": "sect_outskirts",
+      "sect_id": "wudang",
+      "facilities": [],
+      "npcs": [],
+      "facility_anchors": [],
+      "is_safe_zone": true,
+      "uses_shared_water": false,
+      "scene_path": "res://scripts/region_wudang_gate.gd",
+      "default_atmosphere": {
+        "season": "SPRING",
+        "weather": "MISTY",
+        "is_dusk": false
+      },
+      "audio_profile": {
+        "bgm_id": "bgm_jingxiang_tao",
+        "ambient_id": "amb_waterfall_pine"
+      },
+      "camera_follow": {
+        "pitch": 17.0,
+        "target_clamp_x": [-9.0, 9.0],
+        "target_clamp_z": [-100.0, 14.5]
+      },
+      "world_map_pos": [0.5, 0.58],
+      "spawns": {
+        "from_road": { "pos": [3.3, 0.0, 15.2], "facing": [0, -1] },
+        "from_mountain": { "pos": [0.0, 0.09, 1.4], "facing": [0, 1] }
+      },
+      "portals": [
+        {
+          "portal_id": "portal_wudang_gate_up",
+          "target_region": "S05_wudang_mountain",
+          "target_spawn": "from_mountain_gate",
+          "trigger_pos": [0.0, 1.21, -5.4],
+          "trigger_radius": 0.9,
+          "trigger_half_x": 2.6,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "上山 · 玉虚宫"
+        },
+        {
+          "portal_id": "portal_wudang_gate_exit",
+          "target_region": "T01_watertown_proto",
+          "target_spawn": "from_wudang",
+          "trigger_pos": [4.4, 0.0, 18.4],
+          "trigger_radius": 0.9,
+          "trigger_half_x": 1.9,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "下山 · 返回翠湖驿站"
+        }
+      ],
+      "encounters": [],
+      "encounter_triggers": []
+    },
+    {
       "region_id": "S05_wudang_mountain",
       "display_name": "武当山·玉虚宫",
       "subtitle": "荆襄道宗 · 九曲松道 / 太极广场 / 玉虚宫 / 丹房 / 悬崖静室",
@@ -468,12 +527,12 @@
       "portals": [
         {
           "portal_id": "portal_wudang_return_hub",
-          "target_region": "T01_watertown_proto",
-          "target_spawn": "from_wudang",
+          "target_region": "S05_wudang_gate",
+          "target_spawn": "from_mountain",
           "trigger_pos": [0.0, 0.65, 12.6],
           "trigger_radius": 1.6,
           "enabled": true,
-          "interact_prompt": "下山 · 返回翠湖驿站"
+          "interact_prompt": "下山 · 往山门"
         }
       ],
       "encounters": [],

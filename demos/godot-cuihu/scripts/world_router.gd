@@ -26,6 +26,7 @@ const PLAYABLE_REGIONS := [
 	"C01_ly_wuguan_yard",
 	"C01_ly_inn_hall",
 	"C01_ly_shuyuan_hall",
+	"S05_wudang_gate",
 	"S05_wudang_mountain",
 ]
 const LUOYANG_INTERIOR_REGIONS := [
@@ -128,7 +129,7 @@ func validate_data() -> Array[String]:
 	var errs: Array[String] = []
 	if schema_version != 3:
 		errs.append("world_regions.json schema_version expected 3, got %d" % schema_version)
-	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_mountain"]:
+	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_gate", "S05_wudang_mountain"]:
 		if not regions_by_id.has(req_id):
 			errs.append("world_regions.json missing required region: " + req_id)
 	for rid in regions_by_id.keys():
@@ -413,11 +414,30 @@ func get_nearby_portal(player_pos: Vector3) -> Dictionary:
 	for pd in active_portals:
 		var tp: Array = pd.get("trigger_pos", [0, 0, 0])
 		var rad := float(pd.get("trigger_radius", 1.45))
-		var d := Vector2(player_pos.x - float(tp[0]), player_pos.z - float(tp[2])).length()
+		# trigger_half_x：横着一条的触发带（路口、石阶），整条路宽都算
+		var dx := maxf(0.0, absf(player_pos.x - float(tp[0])) - float(pd.get("trigger_half_x", 0.0)))
+		var d := Vector2(dx, player_pos.z - float(tp[2])).length()
 		if d <= rad and d < best_d:
 			best_d = d
 			best = pd
 	return best
+
+
+## 走进去就切图的出入口（world_regions.json 里 "auto": true）。刚到这张图时先不生效，离开触发范围后才算，免得来回弹
+var _auto_portal_armed: bool = false
+
+
+func _physics_process(_delta: float) -> void:
+	if player == null or _transition_busy:
+		return
+	var pd := get_nearby_portal(player.position)
+	if pd.is_empty() or not bool(pd.get("auto", false)):
+		_auto_portal_armed = true
+		return
+	if not _auto_portal_armed or player.controls_locked or bool(main_root.get("in_battle_mode")):
+		return
+	_auto_portal_armed = false
+	interact_portal(pd)
 
 
 func get_nearby_encounter(player_pos: Vector3) -> Dictionary:
@@ -648,6 +668,19 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		if player != null:
 			player.walkable_height_provider = RegionLuoyangInterior.walkable_callable_for(target_region_id)
 			player.t01_native_interacts_enabled = false
+	elif target_region_id == "S05_wudang_gate":
+		_set_t01_world_active(false)
+		var wg := RegionWudangGate.new()
+		wg.player = player
+		main_root.add_child(wg)
+		var gctx := wg.build()
+		active_region_node = wg
+		active_region_script_ref = wg
+		if atmosphere_system != null:
+			atmosphere_system.register_region_materials(gctx["world_materials"], gctx["veg_materials"])
+		if player != null:
+			player.walkable_height_provider = Callable(RegionWudangGate, "sample_walkable_height")
+			player.t01_native_interacts_enabled = false
 	elif target_region_id == "S05_wudang_mountain":
 		_set_t01_world_active(false)
 		var wd := RegionWudangMountain.new()
@@ -668,6 +701,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			player.t01_native_interacts_enabled = false
 
 	# 3. Rebuild portals & encounter trigger areas for target region
+	_auto_portal_armed = false
 	_rebuild_active_region_triggers(target_region_id)
 
 	# 4. Position player at requested spawn & facing
