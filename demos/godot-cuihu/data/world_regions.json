@@ -538,21 +538,52 @@
       "encounter_triggers": []
     },
     {
+      "region_id": "S05_wudang_alchemy",
+      "display_name": "武当山·丹房",
+      "subtitle": "荆襄道宗 · 丹炉 / 药柜 / 药架",
+      "province": "jingxiang",
+      "region_type": "interior_room",
+      "sect_id": "wudang",
+      "facilities": ["alchemy_room"],
+      "npcs": ["npc_wudang_songhe"],
+      "facility_anchors": [
+        { "facility_id": "alchemy_room", "label": "丹房炼丹炉", "pos": [0.0, 0.4, 0.35], "radius": 1.9 }
+      ],
+      "is_safe_zone": true,
+      "uses_shared_water": false,
+      "scene_path": "res://scripts/region_wudang_alchemy.gd",
+      "default_atmosphere": { "season": "SPRING", "weather": "MISTY", "is_dusk": false },
+      "audio_profile": { "bgm_id": "bgm_jingxiang_tao", "ambient_id": "amb_waterfall_pine" },
+      "world_map_pos": [0.51, 0.55],
+      "camera_follow": { "dist": 17.5, "pitch": 16.0, "yaw": 0.0, "look_h": 2.0, "fov": 27.0, "target_clamp_x": [-1.6, 1.6], "target_clamp_z": [-1.4, 1.6] },
+      "camera_dof": { "dof_amount": 0.08, "dof_near_margin": 10.0, "dof_far_margin": 12.0, "dof_near_transition": 6.0, "dof_far_transition": 16.0 },
+      "spawns": { "from_yard": { "pos": [0.0, 0.0, 3.5], "facing": [0, -1] } },
+      "portals": [
+        {
+          "portal_id": "portal_wudang_alchemy_exit",
+          "target_region": "S05_wudang_back",
+          "target_spawn": "from_alchemy",
+          "trigger_pos": [0.0, 0.0, 5.4],
+          "trigger_radius": 0.9,
+          "trigger_half_x": 0.9,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "出门 · 回后院"
+        }
+      ],
+      "encounters": [],
+      "encounter_triggers": []
+    },
+    {
       "region_id": "S05_wudang_back",
       "display_name": "武当山·后院",
       "subtitle": "荆襄道宗 · 丹房 / 厢房 / 悬崖静室",
       "province": "jingxiang",
       "region_type": "sect_hq",
       "sect_id": "wudang",
-      "facilities": ["alchemy_room", "meditation_room"],
-      "npcs": ["npc_wudang_songhe"],
+      "facilities": ["meditation_room"],
+      "npcs": [],
       "facility_anchors": [
-        {
-          "facility_id": "alchemy_room",
-          "label": "丹房炼丹炉",
-          "pos": [8.0, 2.2, -9.6],
-          "radius": 2.0
-        },
         {
           "facility_id": "meditation_room",
           "label": "悬崖静室（云崖问道）",
@@ -575,12 +606,25 @@
       "world_map_pos": [0.51, 0.55],
       "camera_follow": {
         "target_clamp_x": [-9.5, 22.0],
-        "target_clamp_z": [-100.0, 7.0]
+        "target_clamp_z": [-100.0, 7.0],
+        "tall_zones": [{ "rect": [4.0, -16.0, 12.0, -8.6], "ease": 5.0, "rise": 2.5, "back": 4.0 }]
       },
       "spawns": {
-        "from_moon_gate": { "pos": [-14.3, 0.04, 3.4], "facing": [1, 0] }
+        "from_moon_gate": { "pos": [-14.3, 0.04, 3.4], "facing": [1, 0] },
+        "from_alchemy": { "pos": [8.0, 2.6, -13.1], "facing": [0, 1] }
       },
       "portals": [
+        {
+          "portal_id": "portal_wudang_alchemy_door",
+          "target_region": "S05_wudang_alchemy",
+          "target_spawn": "from_yard",
+          "trigger_pos": [8.0, 2.6, -15.0],
+          "trigger_radius": 0.75,
+          "trigger_half_x": 0.7,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "进丹房"
+        },
         {
           "portal_id": "portal_wudang_back_exit",
           "target_region": "S05_wudang_mountain",

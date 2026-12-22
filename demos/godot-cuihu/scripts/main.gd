@@ -149,6 +149,7 @@ var verify_foliage_lib_mode: bool = false
 var verify_mountain_kit_mode: bool = false
 var verify_wudang_gate_mode: bool = false
 var verify_wudang_back_mode: bool = false
+var verify_wudang_alchemy_mode: bool = false
 var mountain_kit_view: String = "stairs"
 var dump_foliage_density_path: String = ""
 var foliage_capture_view: String = "overview"
@@ -473,6 +474,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_wudang_gate")
 	elif verify_wudang_back_mode:
 		call_deferred("_run_verify_wudang_back")
+	elif verify_wudang_alchemy_mode:
+		call_deferred("_run_verify_wudang_alchemy")
 	elif verify_mountain_kit_mode:
 		call_deferred("_run_verify_mountain_kit")
 	elif capture_mode == "mountain_kit":
@@ -652,6 +655,8 @@ func _parse_cli_capture() -> void:
 			verify_wudang_gate_mode = true
 		elif a == "--verify-wudang-back":
 			verify_wudang_back_mode = true
+		elif a == "--verify-wudang-alchemy":
+			verify_wudang_alchemy_mode = true
 		elif a == "--verify-mountain-kit":
 			verify_mountain_kit_mode = true
 		elif a.begins_with("--capture-mountain-kit="):
@@ -1501,6 +1506,13 @@ func follow_pose_at(idx: int, hero_pos: Vector3) -> Dictionary:
 		var yaw := deg_to_rad(float(cf.get("yaw", p["yaw"])))
 		var dist := float(cf.get("dist", p["dist"]))
 		var fov_v := float(cf.get("fov", p["fov"]))
+		# 高楼前面镜头抬一点、退一点，看得到上层屋顶；rect 外 ease 米内渐变，走动时不会跳
+		for z: Dictionary in cf.get("tall_zones", []):
+			var rc: Array = z["rect"]
+			var off := Vector2(maxf(maxf(float(rc[0]) - hero_pos.x, hero_pos.x - float(rc[2])), 0.0), maxf(maxf(float(rc[1]) - hero_pos.z, hero_pos.z - float(rc[3])), 0.0))
+			var w := 1.0 - smoothstep(0.0, maxf(float(z["ease"]), 0.01), off.length())
+			look.y += float(z["rise"]) * w
+			dist += float(z["back"]) * w
 		var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 		return {"pos": look + dir * dist, "target": look, "fov": fov_v}
 	return {"pos": p["pos"], "target": p["target"], "fov": float(p["fov"])}
@@ -3248,6 +3260,10 @@ func _run_verify_wudang_gate() -> void:
 
 func _run_verify_wudang_back() -> void:
 	await WudangBackVerify.run(self)
+
+
+func _run_verify_wudang_alchemy() -> void:
+	await WudangAlchemyVerify.run(self)
 
 
 func _run_verify_mountain_kit() -> void:

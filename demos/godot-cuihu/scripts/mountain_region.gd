@@ -201,6 +201,39 @@ func add_mist(root: Node3D, pos: Vector3, size: Vector2, density: float, phase: 
 	root.add_child(mi)
 
 
+## 一缕往上飘的烟或火星
+func puff(node_name: String, pos: Vector3, count: int, life: float, size: float, color: Color, rise: float, area: Vector3) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = node_name
+	p.position = pos
+	p.amount = count
+	p.lifetime = life
+	p.preprocess = life
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = area
+	p.direction = Vector3.UP
+	p.spread = 14.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = rise * 0.7
+	p.initial_velocity_max = rise * 1.3
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.5
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	q.material = m
+	p.mesh = q
+	var g := Gradient.new()
+	g.set_color(0, color)
+	g.set_color(1, Color(color.r, color.g, color.b, 0.0))
+	p.color_ramp = g
+	return p
+
+
 ## 压顶石比墙面探出一截，垂草照着探出后的边沿长，不然全藏在压顶石下面
 func hang_vines(root: Node3D, w: Array, rng_seed: int) -> void:
 	var guide := MeshInstance3D.new()
