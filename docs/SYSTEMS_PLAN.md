@@ -37,7 +37,7 @@ flowchart TB
     end
 
     subgraph COMBAT["六、双模式棋盘战棋（复用 v8.1 框架）"]
-        BATTLE["战术回合制 <-> 半即时自动\n1000 ATB / 12x7 棋盘 / 侧背击 / 多段ICD"]
+        BATTLE["战术回合制 <-> 半即时自动\n1000 ATB / 15x11 棋盘 / 侧背击 / 多段ICD"]
     end
 
     subgraph META["七、防漏机制与多周目"]
@@ -94,7 +94,7 @@ flowchart TB
 ### 2.3 子系统 3：双模式棋盘战棋与 1000 ATB 战斗系统
 
 - **双模式切换**：扩展现行 `BattleManager.auto_mode` 与 `speed_mult`（1×/2×），支持在「战术回合制（手动精确走位与 Boss 战）」与「半即时/自动推演（清杂刷武学点）」间随时切换，自动模式支持勾选「精简演出」跳过绝式全镜头。
-- **1000 ATB 与朝向结算**：沿用 `BattleUnit.ATB_MAX = 1000.0`、12×7 棋盘与 `compute_attack_relation()`（正面 `1.00×` / 侧击 `1.15×` / 背击 `1.30×`），配合 `#3` 顶部行动顺序条预判先后手；四象内力克制按首版占位 `+12%` 伤 / `-8%` 受击结算。
+- **1000 ATB 与朝向结算**：沿用 `BattleUnit.ATB_MAX = 1000.0`、15×11 棋盘与 `compute_attack_relation()`（正面 `1.00×` / 侧击 `1.15×` / 背击 `1.30×`），配合 `#3` 顶部行动顺序条预判先后手；四象内力克制按首版占位 `+12%` 伤 / `-8%` 受击结算。
 - **数值防崩坏公式（痛点 a 防线）**：
   - **防御保底 25% 精确定义**：对照现行 `battle_manager.gd` 减法公式 `base = max(28.0, atk * mult - effective_def * def_coeff)`（常规 `def_coeff = 0.55`，穿透 `0.42`），各类百分比破甲（`armor_shred_pct`）与固定减防（`flat_shred`）叠加后，代入减法公式的有效防御按如下公式钳制：
     `effective_def = max(base_def * 0.25, base_def * (1.0 - armor_shred_pct) - flat_shred)`

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>人物与经脉界面效果图</title>
+<meta name="claude:search" content="武侠游戏的全屏界面效果图，可以点击。包含主界面图标栏、人物页、经脉总览和六条经脉的穴位页。水墨底色，毛笔标题，菱形图标。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*FONTS*/
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#121415;overflow:hidden}
+#st{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;color:#ece6d6;font:26px/1.5 WK,"LXGW WenKai","Kaiti SC",serif;user-select:none;background:#6d6c65}
+.v{position:absolute;inset:0;display:none}.on{display:block}
+.a{position:absolute}img{display:block}
+h1,h2,.br{font-family:MSZ,"Ma Shan Zheng",WK,serif;font-weight:400}
+h1{position:absolute;left:96px;top:28px;font-size:76px;line-height:1;letter-spacing:6px;text-shadow:0 3px 8px #000a;z-index:2}
+h2{font-size:44px;line-height:1;letter-spacing:6px;color:#f0e4c0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid #e7cf8a;outline-offset:4px}
+/* icon bar */
+#bar{position:absolute;right:26px;top:14px;display:flex;z-index:9}
+#bar:before{content:"";position:absolute;left:-30px;right:-30px;top:57px;height:5px;background:linear-gradient(90deg,#1510,#15181a 12%)}
+#bar button{position:relative;width:114px;height:150px}
+#bar .d{position:absolute;left:0;top:0;width:114px;height:114px}
+#bar svg.i,#bar img.i{position:absolute;left:29px;top:25px;width:56px;height:56px}
+#bar b{position:absolute;left:0;right:0;top:85px;text-align:center;font:400 22px/1 WK;color:#fff;text-shadow:0 0 5px #000,0 0 5px #000,0 0 3px #000}
+#bar em{position:absolute;left:0;right:0;top:114px;text-align:center;font:400 24px/1 MSZ,WK;color:#f7efd9;text-shadow:0 0 6px #000,0 0 6px #000,0 0 3px #000}
+#bar .cur .fr{stroke:#e9cd7f;stroke-width:3.4}#bar .cur em{color:#ffe08a}
+#bar button:hover .d{filter:brightness(1.35)}
+.dot{position:absolute;right:20px;top:14px;width:17px;height:17px;border-radius:50%;background:#c8372a;box-shadow:0 0 0 2px #1a1a1a}
+/* bars */
+.bar{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:14px;height:44px}
+.bar i{display:block;height:17px;background:#0c0e0e;position:relative;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.bar i u{position:absolute;inset:3px;right:auto;clip-path:polygon(0 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.bar em{position:relative;font-style:normal;padding-top:14px}.bar s{position:absolute;right:16px;top:-9px;text-shadow:0 0 4px #000;text-decoration:none;font-style:normal;font-size:21px;line-height:1;color:#f1ead9}
+.hp{background:linear-gradient(#df6a4c,#a93424)}.qi{background:linear-gradient(#6fb3c4,#2f7489)}.st{background:linear-gradient(#93b678,#547c42)}
+.attr{display:flex;justify-content:space-between}
+.attr div{width:112px;text-align:center;position:relative;height:166px}
+.attr .t{position:absolute;left:0;top:0;width:112px}.attr .p{position:absolute;left:14px;top:4px;width:86px}
+.attr b{position:absolute;left:0;right:0;top:80px;font:400 30px/1 MSZ,WK;color:#f1dca0;text-shadow:0 0 6px #000,0 0 4px #000}
+.attr span{position:absolute;left:0;right:0;top:114px;font-size:38px;line-height:1.1}
+.stat{display:grid;grid-template-columns:1fr 1fr;row-gap:12px}
+.stat div{display:flex;align-items:center;gap:12px;font-size:25px}.stat svg{width:32px;height:32px}.stat b{font-weight:400;font-size:30px;margin-left:4px}
+.rule{height:2px;background:linear-gradient(90deg,#c9ad6a00,#c9ad6a99,#c9ad6a00)}
+.slot{position:relative;width:88px;height:88px;background:radial-gradient(#3a403f,#171a1b);box-shadow:inset 0 0 0 2px #5a5b52,inset 0 0 14px #000}
+.slot svg{position:absolute;inset:8px;width:72px;height:72px}
+.slot.sel{box-shadow:inset 0 0 0 3px #ecd083,0 0 16px #ecd08377}
+.slot.q1{background:radial-gradient(#4c6b52,#17231b)}.slot.q2{background:radial-gradient(#3f667f,#13202a)}
+.eq{display:flex;justify-content:space-between}.eq div{text-align:center;font-size:21px;color:#c9c3b2}
+.eq .none svg{opacity:.22}
+.grid{display:grid;grid-template-columns:repeat(5,88px);gap:9px;justify-content:space-between}
+.ink{position:absolute;color:#1c1f20}
+.seal{font-family:MSZ,WK;background:#a5301f;color:#f7ead5;padding:10px 7px 8px;line-height:1.02;font-size:29px;writing-mode:vertical-rl;letter-spacing:3px;border-radius:5px;box-shadow:inset 0 0 0 2px #f7ead555}
+.btn{position:relative;width:310px;height:80px;font:400 40px/80px MSZ,WK;letter-spacing:10px;text-indent:10px;color:#fff3dc;background:url(btn.webp) center/100% 100% no-repeat}
+.btn:hover{filter:brightness(1.2)}.btn:disabled{background-image:url(btn2.webp);color:#a9a99f;cursor:default;filter:none}
+.lnk{font-size:24px;color:#cfc6ae;text-decoration:underline;text-underline-offset:7px;text-decoration-color:#cfc6ae66}
+.eff{display:flex;align-items:center;gap:18px;font-size:30px;height:62px}.eff svg{width:40px;height:40px}.eff b{font-weight:400;font-size:38px;margin-left:auto;color:#f3d98f}
+.mer{position:absolute;width:190px;height:230px;margin:-86px 0 0 -95px;text-align:center}
+.mer .t{position:absolute;left:10px;top:0;width:170px}.mer .p{position:absolute;left:27px;top:4px;width:136px;transition:.2s}
+.mer .k{position:absolute;left:0;right:0;top:132px;font:400 44px/1 MSZ,WK;color:#f6ecd0;text-shadow:0 0 8px #000,0 0 8px #000,0 0 4px #000}
+.mer .pip{position:absolute;left:0;right:0;top:182px;display:flex;justify-content:center;gap:7px}
+.pip i{width:15px;height:15px;transform:rotate(45deg);background:#0009;box-shadow:inset 0 0 0 2px #1b1e1f,0 0 0 1px #d8d2bf66}.pip i.y{background:#f2cd6a;box-shadow:0 0 8px #f2cd6a,inset 0 0 0 1px #6b4d14}
+.mer.cur .fr,.mer:hover .fr{stroke:#f0d080;stroke-width:4}.mer:hover .p{transform:scale(1.06)}
+.mer.cur .t{filter:drop-shadow(0 0 14px #f0d080)}
+.pt{cursor:pointer}.pt text{font-family:WK;font-size:29px;paint-order:stroke;stroke-linejoin:round}
+@media(prefers-reduced-motion:no-preference){.nx{animation:p 1.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes p{50%{transform:scale(1.22);opacity:.45}}}
+.arw{position:absolute;width:70px;height:110px}.arw svg{width:100%;height:100%}.arw:hover{filter:drop-shadow(0 0 6px #a5301f)}
+.fr{fill:none;stroke:#b9a672;stroke-width:2}
+</style></head><body><div id="st">
+<div class="v" id="hud"></div><div class="v" id="hero"></div><div class="v" id="veins"></div><div class="v" id="vein"></div>
+<div id="bar"></div></div>
+<script>{
+const $=s=>document.querySelector(s),DATA=/*DATA*/,PTS=/*PTS*/;
+const M=DATA.meridians,ORDER=['ren','du','yang','yin','dai','chong'];
+const open={ren:3,du:1,yang:1,yin:2,dai:1,chong:0};let pts=6,cur='ren',node=3,item=0;
+const LAB={atk:['攻击','sword'],max_hp:['气血','drop'],def:['防御','shield'],max_qi:['真气','swirl'],spd:['身速','wing'],crit_rate:['暴击','burst'],crit_damage_mult:['暴击伤害','burst'],dodge_rate:['闪避','wing'],combo_rate:['连击','twin'],base_move:['移动','boot'],skill_mult_bonus:['招式威力','burst'],front_dr_bonus:['正面减伤','shield'],qi_cost_reduction:['真气消耗','swirl'],init_atb:['开战集气','swirl'],crit_atb_bonus:['暴击回集气','swirl'],kill_atb_refund:['击杀回集气','swirl']};
+const pc=k=>/rate|mult|bonus|reduction/.test(k)&&k!='crit_atb_bonus';
+const val=(k,v)=>k=='qi_cost_reduction'?'-'+Math.round(v*100)+'%':'+'+(pc(k)?Math.round(v*100)+'%':v+(k=='base_move'?' 格':''));
+/* small glyphs, 40 box */
+const G={sword:'M31 4l5 0 0 5-17 18-6-6zM10 20l10 10-3 3-3-3-6 6-4-4 6-6-3-3z',drop:'M20 3c7 10 12 16 12 22a12 12 0 0 1-24 0c0-6 5-12 12-22z',shield:'M20 3l14 5v11c0 9-6 15-14 18-8-3-14-9-14-18V8z',swirl:'M20 4a16 16 0 1 1-15 21c5 6 14 7 19 2 5-5 2-12-4-12-4 0-6 4-4 7-6-1-8-8-4-13 2-3 5-5 8-5z',wing:'M4 30c10 0 14-5 18-13 3-6 8-11 15-12-1 6-3 9-7 11 3 0 4 0 6-1-2 5-5 8-10 9h5c-4 5-9 7-14 7-5 1-9 1-13-1z',burst:'M20 2l4 11 11-5-6 11 9 6-12 1 1 12-7-9-8 8 2-12-12-3 11-5-5-10 9 5z',twin:'M5 4l18 18-3 3L4 9zM35 4L17 22l3 3L36 9zM10 24l7 7-7 6-5-5zM30 24l-7 7 7 6 5-5z',boot:'M13 4h12v17l11 7c2 2 1 7-1 7H12z'};
+const g=(n,c='#e9dcb6')=>`<svg viewBox="0 0 40 40"><path d="${G[n]}" fill="${c}"/></svg>`;
+/* menu glyphs, 64 box, white ink */
+const W='fill="#f4f1e8"',K='stroke="#1b1f20" fill="none" stroke-linecap="round"';
+const MI={
+map:`<path ${W} d="M6 14l16-6 20 6 16-6v42l-16 6-20-6-16 6z"/><path ${K} stroke-width="2.6" d="M22 9v41M42 15v40"/><path ${K} stroke-width="3" stroke-dasharray="5 5" d="M12 42c8-14 18 2 26-12 3-6 8-6 12-10"/><path ${K} stroke-width="3.4" d="M47 14l7 7m0-7l-7 7"/>`,
+gate:`<path ${W} d="M3 20c10 0 20-4 29-14 9 10 19 14 29 14l-4 7H7zM11 29h42v6H11zM13 37h8v22h-8zM43 37h8v22h-8zM27 37h10v5c4 3 4 17 4 17H23s0-14 4-17z"/>`,
+book:`<path ${W} d="M12 6h36c3 0 5 2 5 5v46H17c-4 0-7-3-7-7V9z"/><path ${K} stroke-width="2.6" d="M19 6v43M12 51c1-2 3-2 5-2h36"/><path ${K} stroke-width="2.4" d="M27 13h14v26H27z"/><path fill="#1b1f20" d="M32 17h4v5h-4zM31 25h6v3h-6zM32 31h4v5h-4z"/>`,
+quest:`<path ${W} d="M14 8h34c5 0 8 3 8 7s-3 5-6 5h-2v30c0 5-3 8-8 8H10c-4 0-7-3-7-7 0-3 3-5 6-5h2V15c0-4 1-7 3-7z"/><path ${K} stroke-width="3" d="M20 20h19M20 29h19M20 38h12"/>`,
+esc:`<path ${W} d="M24 6h16c4 0 6 3 6 7 0 5-6 8-6 14h-16c0-6-6-9-6-14 0-4 2-7 6-7zM10 29h44v19H10z"/><path fill="#a5301f" stroke="#f4f1e8" stroke-width="2.5" d="M10 51h44v7H10z"/><path ${K} stroke-width="2.6" d="M17 35h9v7h-9zM32 35h6v7M44 35v7h4v-7"/>`};
+const IC=[['M','地图',MI.map],['P','人物','ps_chong'],['N','经脉','ps_sit'],['K','武学',MI.book],['G','门派',MI.gate,1],['O','任务',MI.quest],['Esc','系统',MI.esc]];
+const FR='<svg class="d" viewBox="0 0 220 220"><path class="fr" d="M110 24L196 110L110 196L24 110Z"/><path class="fr" d="M110 37l12-12m-12 12l-12-12M183 110l12 12m-12-12l12-12M110 183l12 12m-12-12l-12 12M37 110l-12 12m12-12l-12-12"/></svg>';
+const tile=(cls='t')=>`<span class="${cls}" style="aspect-ratio:1;display:block"><img src="dia.webp" style="width:100%;height:100%" alt="">${FR.replace('class="d"','style="position:absolute;inset:0"')}</span>`;
+$('#bar').innerHTML=IC.map(([k,n,s,d])=>`<button data-k="${k}" aria-label="${n}">${tile('d')}${s.startsWith('ps_')?`<img class="i" src="s_${s.slice(3)}.webp" alt="">`:`<svg class="i" viewBox="0 0 64 64">${s}</svg>`}<b>${k}</b><em>${n}</em>${d?'<i class="dot"></i>':''}</button>`).join('');
+const bar=(n,c,a,b,w)=>`<div class="bar"><span>${n}</span><em><s>${a} / ${b}</s><i><u class="${c}" style="width:calc(${a/b*100}% - 6px)"></u></i></em></div>`;
+/* ---- HUD */
+$('#hud').innerHTML=`<img class="a" src="world.webp" style="inset:0;width:1920px;height:1080px" alt=""><div class="a" style="inset:0;background:radial-gradient(ellipse at center,#0000 55%,#0008)"></div>
+<img class="a" src="hud.webp" style="left:120px;top:6px;width:540px;height:208px" alt="">
+<button class="a" id="face" style="left:18px;top:12px;width:210px;height:210px" aria-label="人物"><img src="dia.webp" class="a" style="inset:0;width:210px;height:210px" alt=""><img src="hero.webp" class="a" style="left:-33px;top:4px;width:300px;clip-path:polygon(46% 5%,75% 34%,46% 63%,17% 34%)" alt="">${FR.replace('class="d"','class="a" style="inset:0"')}</button>
+<div class="a" style="left:222px;top:42px;width:372px;font-size:24px">${bar('气血','hp',1469,1469)}${bar('真气','qi',394,394)}${bar('精力','st',86,100)}</div>
+<div class="a seal" style="left:36px;top:206px;writing-mode:horizontal-tb;font-size:26px;padding:6px 10px">巳时</div><div class="a br" style="left:112px;top:206px;font-size:34px;color:#fff8e4;text-shadow:0 0 6px #000,0 0 6px #000,0 0 3px #000">夏季第一日</div>
+<div class="a" style="right:44px;top:206px;text-align:right;text-shadow:0 0 6px #000,0 0 6px #000,0 0 3px #000"><div class="br" style="font-size:36px;color:#ffe6a3">初入江湖 · 驿站寻访</div><div style="font-size:25px">室内寻周铁拳接悬赏</div></div>`;
+$('#face').onclick=()=>go('hero');
+/* ---- items, 72 box */
+const I={
+sword:'<g transform="rotate(45 36 36)"><path d="M33 0h6l2 5v42h-10V5z" fill="#dfe7e6"/><path d="M36 0v47" stroke="#8ea09f" stroke-width="2"/><path d="M25 47h22l-3 6H28z" fill="#c59b4c"/><path d="M33 53h6v15h-6z" fill="#6b3d28"/><circle cx="36" cy="70" r="4" fill="#c59b4c"/></g>',
+robe:'<path d="M24 8l12 8 12-8 18 12-7 15-7-3v32H20V32l-7 3L6 20z" fill="#6f93a0"/><path d="M24 8l20 26v30M48 8L36 24" stroke="#e8e2d0" stroke-width="5" fill="none"/><path d="M20 40h32v7H20z" fill="#7c4a2c"/>',
+boots:'<path d="M12 8h18v30l12 12v10H12zM36 14h16v24l12 11v10H46V48L36 38z" fill="#6d4a35"/><path d="M12 8h18v8H12zM36 14h16v7H36z" fill="#b99b6c"/><path d="M12 56h30v5H12z" fill="#2b1f19"/>',
+bracer:'<path d="M18 10h36l-6 52H24z" fill="#7a5a3c"/><path d="M19 18h34M21 36h30M23 54h26" stroke="#d7b56a" stroke-width="5"/>',
+jade:'<circle cx="36" cy="40" r="19" fill="#8fc0a4"/><circle cx="36" cy="40" r="7" fill="#1c2322"/><path d="M36 4v18M36 58v12" stroke="#b5402e" stroke-width="5"/>',
+book:'<path d="M14 8h40l6 6v50H20l-6-6z" fill="#3f6076"/><path d="M20 58h40v6H20z" fill="#e9dfc4"/><path d="M36 14h16v30H36z" fill="#eee4c8"/><path d="M42 19h4v5h-4zM41 28h6v3h-6zM42 35h4v5h-4z" fill="#2b2b2b"/><path d="M22 8v50" stroke="#e9dfc4" stroke-width="2" stroke-dasharray="5 4"/>',
+letter:'<path d="M12 12h48v48H12z" fill="#e6d8b4"/><path d="M28 12h16v48H28z" fill="#b6402f"/><path d="M33 20h6v6h-6zM32 31h8v4h-8zM33 41h6v7h-6z" fill="#f4e6c4"/>',
+map:'<path d="M10 18h52v36H10z" fill="#e3d0a0"/><path d="M6 13h8v46H6zM58 13h8v46h-8z" fill="#7a4b2c"/><path d="M18 46l9-14 7 9 7-15 13 20z" fill="#6c8273"/><circle cx="46" cy="25" r="3.5" fill="#b5402e"/>',
+pill:'<path d="M28 6h16v10c14 5 18 14 18 24 0 16-10 25-26 25S10 56 10 40c0-10 4-19 18-24z" fill="#a5522f"/><path d="M28 6h16v9H28z" fill="#e4cf9a"/><path d="M36 27l13 13-13 13-13-13z" fill="#ecdcae"/><circle cx="36" cy="40" r="5" fill="#a5302a"/>',
+pill2:'<path d="M28 6h16v10c14 5 18 14 18 24 0 16-10 25-26 25S10 56 10 40c0-10 4-19 18-24z" fill="#4f7f82"/><path d="M28 6h16v9H28z" fill="#e4cf9a"/><path d="M36 27l13 13-13 13-13-13z" fill="#ecdcae"/><circle cx="36" cy="40" r="5" fill="#2f6d74"/>',
+food:'<path d="M8 40c0-16 12-26 28-26s28 10 28 26z" fill="#d9b477"/><path d="M6 40h60c0 12-10 20-30 20S6 52 6 40z" fill="#8d5f38"/><path d="M24 24l6 6M36 20v8M48 24l-6 6" stroke="#8d5f38" stroke-width="3"/>'};
+const isv=k=>`<svg viewBox="0 0 72 72">${I[k]}</svg>`;
+const BAG=[['虎骨壮力丸','pill','服下后膂力 +2',2],['固本培元丹','pill2','服下后根骨 +2',2],['基础吐纳心法','book','已研习，可在武学页升重',1],['威远镖局举荐信','letter','带去洛阳威远镖局',1],['江湖门派堪舆图','map','记着各派山门所在',1],['行军干粮','food','路上充饥',0]];
+const EQ=[['兵器','sword',1],['衣袍','robe',0],['护腕','bracer',-1],['鞋履','boots',0],['玉佩','jade',-1]];
+const ATT=[['膂力',12,'ren'],['悟性',12,'sit'],['根骨',11,'chong'],['身法',12,'dai']];
+const ST=[['攻击',180,'sword'],['防御',69,'shield'],['身速',154,'wing'],['移动','4 格','boot'],['暴击','3%','burst'],['闪避','4.6%','swirl']];
+const pageHead=t=>`<img class="a" src="bg.webp" style="inset:0;width:1920px;height:1080px" alt=""><img class="a" src="title.webp" style="left:-46px;top:-8px;width:500px" alt=""><h1>${t}</h1>`;
+function hero(){$('#hero').innerHTML=pageHead('人物')+`
+<img class="a" src="enso.webp" style="left:545px;top:160px;width:860px;opacity:.9" alt=""><img class="a" src="wash.webp" style="left:545px;top:160px;width:860px" alt="">
+<img class="a" src="hero.webp" style="left:478px;top:108px;width:960px" alt="">
+<div class="ink br" style="left:536px;top:226px;font-size:66px;writing-mode:vertical-rl;letter-spacing:6px;color:#f3ead2;text-shadow:0 0 10px #000,0 0 14px #000,0 0 4px #000">清风侠客</div>
+<div class="a seal" style="left:616px;top:236px">武当外门</div>
+<img class="a" src="pL.webp" style="left:16px;top:146px;width:520px;height:896px" alt="">
+<div class="a" style="left:66px;top:200px;width:420px">
+<h2>属性</h2><div style="height:26px"></div>${bar('气血','hp',1469,1469)}<div style="height:8px"></div>${bar('真气','qi',394,394)}<div style="height:8px"></div>${bar('精力','st',86,100)}
+<div style="height:26px"></div><div class="attr" style="margin:0 -10px">${ATT.map(a=>`<div>${tile()}<img class="p" src="s_${a[2]}.webp" alt=""><b>${a[0]}</b><span>${a[1]}</span></div>`).join('')}</div>
+<div class="rule" style="margin:14px 0 22px"></div><div class="stat">${ST.map(s=>`<div>${g(s[2])}${s[0]}<b>${s[1]}</b></div>`).join('')}</div>
+<div class="rule" style="margin:24px 0 18px"></div>
+<div style="font-size:26px;line-height:1.62"><span style="color:#d9c48c">出身</span>　武林世家遗子<br><span style="color:#d9c48c">处世</span>　仁善　<span style="color:#d9c48c">善恶</span>　正气 32</div></div>
+<img class="a" src="pR.webp" style="left:1364px;top:146px;width:560px;height:896px" alt="">
+<div class="a" style="left:1408px;top:200px;width:476px"><h2>装备</h2><div style="height:22px"></div>
+<div class="eq">${EQ.map(e=>`<div class="${e[2]<0?'none':''}"><div class="slot ${e[2]>0?'q1':''}">${isv(e[1])}</div>${e[0]}</div>`).join('')}</div>
+<div style="display:flex;align-items:end;justify-content:space-between;margin:30px 0 20px"><h2>背包</h2><span style="font-size:28px;line-height:1"><span style="color:#d9c48c">银两</span> 120</span></div>
+<div class="grid">${Array.from({length:15},(_,i)=>BAG[i]?`<button class="slot ${['','q1','q2'][BAG[i][3]]} ${i==item?'sel':''}" data-i="${i}" aria-label="${BAG[i][0]}">${isv(BAG[i][1])}</button>`:'<div class="slot"></div>').join('')}</div>
+<div class="rule" style="margin:24px 0 16px"></div>
+<div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:32px;line-height:1.35;color:#f3dfa6">${BAG[item][0]}</div><div style="font-size:24px;color:#d5cfbf">${BAG[item][2]}</div></div>${BAG[item][3]==2?'<button class="btn" style="width:170px;height:66px;line-height:66px;font-size:36px">服用</button>':''}</div></div>`;
+$('#hero').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{item=+b.dataset.i;hero()})}
+/* ---- meridian overview */
+const CX=690,CY=585,RAD=405;
+const pos=i=>{const a=(-120+i*60)*Math.PI/180;return[CX+Math.cos(a)*RAD*1.28,CY+Math.sin(a)*RAD*.93]};
+const pts3=n=>`<span style="color:#f3d98f;font-size:44px;vertical-align:-3px">${n}</span>`;
+const side=h=>`<img class="a" src="pR.webp" style="left:1376px;top:146px;width:540px;height:896px" alt=""><div class="a" style="left:1428px;top:206px;width:440px;height:770px">${h}</div>`;
+/* seated body points, 900 box: per meridian in unlock order */
+const SB={ren:[[450,500],[450,545],[450,430],[450,345],[450,205]],du:[[450,470],[450,590],[450,255],[450,95],[450,232]],yang:[[600,440],[668,585],[640,510],[552,285],[690,650]],yin:[[232,585],[260,510],[250,560],[560,665],[610,640]],dai:[[385,510],[400,545],[515,510],[505,555],[330,600]],chong:[[350,668],[480,585],[425,585],[425,400],[475,470]]};
+function veins(){const m=M[cur],n=open[cur],nx=m.nodes[n];
+$('#veins').innerHTML=pageHead('经脉')+`
+<img class="a" src="enso.webp" style="left:${CX-390}px;top:${CY-390}px;width:780px" alt=""><img class="a" src="wash.webp" style="left:${CX-390}px;top:${CY-390}px;width:780px" alt="">
+<img class="a" src="s_sit.webp" style="left:${CX-340}px;top:${CY-352}px;width:680px;filter:brightness(.07) drop-shadow(0 0 3px #d9c48c) drop-shadow(0 0 16px #8fc7c9)" alt="">
+<svg class="a" viewBox="0 0 900 900" style="left:${CX-340}px;top:${CY-352}px;width:680px">${ORDER.map(k=>{const s=SB[k],o=open[k],c=k==cur;return`<polyline points="${s.slice(0,Math.max(o,0)).join(' ')}" fill="none" stroke="#f2cd6a" stroke-opacity="${c?.9:.35}" stroke-width="${c?4:2}"/>`+s.map((p,i)=>i<o?`<circle cx="${p[0]}" cy="${p[1]}" r="${c?20:12}" fill="#f2cd6a" opacity=".25"/><circle cx="${p[0]}" cy="${p[1]}" r="${c?9:6}" fill="#ffe7a6"/>`:`<circle cx="${p[0]}" cy="${p[1]}" r="${c?7:4}" fill="none" stroke="#cfd8d3" stroke-opacity="${c?.9:.35}" stroke-width="2"/>`).join('')}).join('')}</svg>
+${ORDER.map((k,i)=>{const[x,y]=pos(i);return`<button class="mer ${k==cur?'cur':''}" data-m="${k}" style="left:${x}px;top:${y}px" aria-label="${M[k].name}">${tile()}<img class="p" src="s_${k}.webp" alt=""><span class="k">${M[k].name}</span><span class="pip">${M[k].nodes.map((_,j)=>`<i class="${j<open[k]?'y':''}"></i>`).join('')}</span></button>`}).join('')}`
++side(`<h2 style="font-size:64px">${m.name}</h2><div style="font-size:30px;color:#d9c48c;margin-top:14px">${m.focus}</div>
+<div class="rule" style="margin:26px 0"></div>
+<div style="font-size:27px;color:#cfc8b6">已通 ${n} / 5 穴</div><div style="margin-top:14px">${sum(m,n)||'<div style="font-size:30px;margin-top:10px">还没有打通穴位</div>'}</div>
+${nx?`<div class="rule" style="margin:26px 0"></div><div style="font-size:27px;color:#cfc8b6">下一穴</div><div style="display:flex;align-items:center;gap:18px;margin-top:12px"><h2>${nx.name}</h2>${nx.is_major?'<span class="seal" style="writing-mode:horizontal-tb;font-size:22px;padding:5px 8px">大穴</span>':''}</div>`:''}
+<div class="a" style="bottom:0;left:0;right:0;text-align:center"><div style="font-size:28px;margin-bottom:18px">经脉点 ${pts3(pts)}</div><button class="btn" id="enter">行功</button></div>`);
+$('#veins').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{if(b.dataset.m==cur)return enter();cur=b.dataset.m;veins()});$('#enter').onclick=enter}
+function sum(m,n){const t={};m.nodes.slice(0,n).forEach(x=>{for(const k in x.bonuses)t[k]=(t[k]||0)+x.bonuses[k]});return Object.keys(t).map(k=>`<div class="eff">${g(LAB[k][1])}${LAB[k][0]}<b>${val(k,t[k])}</b></div>`).join('')}
+const enter=()=>{node=Math.min(open[cur],4);go('vein')};
+/* ---- single meridian */
+/* label side per node: l or r */
+const LS={ren:'lrlrr',du:'lrlrl',yang:'lrrlr',yin:'lrrlr',dai:'rrlll',chong:'rrlrl'};
+function vein(){const m=M[cur],o=open[cur],nd=m.nodes[node],P=PTS[cur],S=.8,done=node<o,next=node==o;
+const X=CX-480,Y=140,ord=[0,1,2,3,4].sort((a,b)=>0);
+const orb=(p,i)=>{const big=m.nodes[i].is_major,r=big?31:23,on=i<o,nx=i==o,sel=i==node,L=LS[cur][i]=='l';
+return`<g class="pt" data-n="${i}">${nx?`<circle class="nx" cx="${p[0]}" cy="${p[1]}" r="${r+15}" fill="none" stroke="#ef8a55" stroke-width="5"/>`:''}
+${on?`<circle cx="${p[0]}" cy="${p[1]}" r="${r+22}" fill="url(#gl)"/>`:''}
+<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${on?'url(#go)':nx?'url(#gn)':'url(#gx)'}" stroke="${on?'#fff1c2':nx?'#ffd9b8':'#a9aaa2'}" stroke-width="3"/>
+${big?`<circle cx="${p[0]}" cy="${p[1]}" r="${r-8}" fill="none" stroke="${on?'#8a5d14':'#e9e2cf'}" stroke-opacity=".75" stroke-width="2.5"/>`:''}
+${sel?`<path d="M${p[0]} ${p[1]-r-20}l${r+20} ${r+20}l${-r-20} ${r+20}l${-r-20} ${-r-20}z" fill="none" stroke="#fff" stroke-width="3"/>`:''}
+<text x="${p[0]+(L?-1:1)*(r+(sel?28:14))}" y="${p[1]+12}" text-anchor="${L?'end':'start'}" style="font-size:${sel?44:36}px" stroke="#101314" stroke-width="9" fill="${on?'#ffe39a':nx?'#ffd0ac':'#d3d3ca'}">${m.nodes[i].name}</text></g>`};
+$('#vein').innerHTML=pageHead('经脉')+`
+<img class="a" src="enso.webp" style="left:${CX-430}px;top:165px;width:860px" alt=""><img class="a" src="wash.webp" style="left:${CX-430}px;top:165px;width:860px" alt="">
+<img class="a" src="s_${cur}.webp" style="left:${X}px;top:${Y-14}px;width:960px;filter:brightness(.07) drop-shadow(0 0 2px #d9c48c) drop-shadow(0 0 14px #8fc7c9aa)" alt="">
+<svg class="a" viewBox="0 0 1200 1200" style="left:${X}px;top:${Y-14}px;width:960px;overflow:visible"><defs>
+<radialGradient id="gl"><stop offset=".3" stop-color="#ffd876" stop-opacity=".75"/><stop offset="1" stop-color="#ffd876" stop-opacity="0"/></radialGradient>
+<radialGradient id="go" cx=".38" cy=".32"><stop stop-color="#fffbe4"/><stop offset=".5" stop-color="#f4cc62"/><stop offset="1" stop-color="#a86f1c"/></radialGradient>
+<radialGradient id="gn" cx=".38" cy=".32"><stop stop-color="#ffd7b2"/><stop offset=".5" stop-color="#d3592f"/><stop offset="1" stop-color="#74200f"/></radialGradient>
+<radialGradient id="gx" cx=".38" cy=".32"><stop stop-color="#8b9390"/><stop offset="1" stop-color="#33393a"/></radialGradient></defs>
+${P.slice(1).map((p,i)=>`<line x1="${P[i][0]}" y1="${P[i][1]}" x2="${p[0]}" y2="${p[1]}" stroke="${i+1<o?'#ffdc82':'#aab0aa'}" stroke-width="${i+1<o?7:4}" ${i+1<o?'':'stroke-dasharray="4 11" stroke-linecap="round"'}/>`).join('')}
+${P.map((p,i)=>i==node?'':orb(p,i)).join('')}${orb(P[node],node)}</svg>
+<div class="ink br" style="left:96px;top:190px;font-size:104px;writing-mode:vertical-rl;letter-spacing:8px;line-height:1">${m.name}</div><div class="ink" style="left:206px;top:200px;font-size:32px;writing-mode:vertical-rl;letter-spacing:5px">${m.focus}</div>
+<button class="arw" id="pv" style="left:44px;top:545px" aria-label="上一条经脉"><svg viewBox="0 0 70 110"><path d="M58 4C40 26 22 42 8 55c16 12 32 28 48 51-10-22-20-38-32-51C36 42 48 24 58 4z" fill="#15181a"/></svg></button>
+<button class="arw" id="nt" style="left:1270px;top:545px" aria-label="下一条经脉"><svg viewBox="0 0 70 110"><path d="M12 4c18 22 36 38 50 51-16 12-32 28-48 51 10-22 20-38 32-51C34 42 22 24 12 4z" fill="#15181a"/></svg></button>
+<button class="a br" id="bk" style="left:96px;top:940px;font-size:46px;color:#f3ead2;text-shadow:0 0 8px #000,0 0 8px #000">返回六脉</button>`
++side(`<div style="display:flex;align-items:end;gap:22px"><h2 style="font-size:72px">${nd.name}</h2>${nd.is_major?'<span class="seal" style="writing-mode:horizontal-tb;font-size:26px;padding:6px 10px">大穴</span>':''}</div>
+<div style="font-size:28px;color:#d9c48c;margin-top:16px">${m.name}第${'一二三四五'[node]}穴</div><div class="rule" style="margin:26px 0 18px"></div>
+${Object.keys(nd.bonuses).map(k=>`<div class="eff">${g(LAB[k][1])}${LAB[k][0]}<b>${val(k,nd.bonuses[k])}</b></div>`).join('')}
+<div class="a" style="bottom:0;left:0;right:0;text-align:center"><div style="font-size:28px;margin-bottom:18px">${done?'此穴已通':next?`消耗经脉点 ${pts3(nd.cost)}　现有 ${pts3(pts)}`:`先打通「${m.nodes[node-1].name}」`}</div><button class="btn" id="hit" ${done||!next||pts<nd.cost?'disabled':''}>${done?'已通':'冲穴'}</button><div style="margin-top:22px"><button class="lnk" id="wash">洗穴重来</button></div></div>`);
+$('#vein').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{node=+b.dataset.n;vein()});
+const sw=d=>{cur=ORDER[(ORDER.indexOf(cur)+d+6)%6];node=Math.min(open[cur],4);vein()};
+$('#pv').onclick=()=>sw(-1);$('#nt').onclick=()=>sw(1);$('#bk').onclick=()=>go('veins');
+$('#hit').onclick=()=>{pts-=nd.cost;open[cur]++;node=Math.min(open[cur],4);vein()};
+$('#wash').onclick=()=>{m.nodes.slice(0,open[cur]).forEach(x=>pts+=x.cost);open[cur]=0;node=0;vein()}}
+const R={hud(){},hero,veins,vein};let V;
+function go(v){V=v;R[v]();document.querySelectorAll('.v').forEach(e=>e.classList.toggle('on',e.id==v));const c={hero:'P',veins:'N',vein:'N'}[v];document.querySelectorAll('#bar button').forEach(b=>b.classList.toggle('cur',b.dataset.k==c))}
+const key=k=>{if(k=='P')go(V=='hero'?'hud':'hero');else if(k=='N')go(V=='veins'||V=='vein'?'hud':'veins');else if(k=='Esc')go(V=='vein'?'veins':'hud')};
+document.querySelectorAll('#bar button').forEach(b=>b.onclick=()=>key(b.dataset.k));
+addEventListener('keydown',e=>{const k=e.key=='Escape'?'Esc':e.key.toUpperCase();if(!e.ctrlKey&&!e.metaKey)key(k);if(V=='vein'&&/^ARROW(LEFT|RIGHT)$/.test(k))$(k=='ARROWLEFT'?'#pv':'#nt').click()});
+const fit=()=>{const s=Math.min(innerWidth/1920,innerHeight/1080);$('#st').style.transform=`translate(${(innerWidth-1920*s)/2}px,${(innerHeight-1080*s)/2}px) scale(${s})`};addEventListener('resize',fit);fit();
+const route=()=>{const[h,k]=location.hash.slice(1).split('-');if(k&&M[k]){cur=k;node=Math.min(open[k],4)}go(R[h]?h:'hud')};addEventListener('hashchange',route);route();
+}</script></body></html>

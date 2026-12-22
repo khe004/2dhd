@@ -10,11 +10,15 @@
 """
 from __future__ import annotations
 
+import sys
 import os
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "22_scene_signs"))
+from build_signs import write_sources  # noqa: E402  匾额 / 招牌统一在 22_scene_signs/signs.json 里定义
 
 OUT = Path(__file__).resolve().parent / "textures"
 PX_PER_M = 1.0 / 0.0175
@@ -192,61 +196,6 @@ def dark_stone_lion() -> None:
     save_set("ly_carved_stone", col, hgt, rough=0.82, colors=8)
 
 
-# ---------------------------------------------------------------- 文字 / 匾额 / 旗帜
-def _font(size: int) -> ImageFont.FreeTypeFont:
-    for path, idx in [
-        ("/System/Library/Fonts/STHeiti Medium.ttc", 0),
-        ("/System/Library/Fonts/Hiragino Sans GB.ttc", 0),
-        ("/System/Library/Fonts/Supplemental/Songti.ttc", 6),
-        ("/System/Library/Fonts/Supplemental/Songti.ttc", 2),
-    ]:
-        if os.path.exists(path):
-            try:
-                return ImageFont.truetype(path, size=size, index=idx)
-            except Exception:
-                continue
-    return ImageFont.load_default()
-
-
-def plaque(
-    prefix: str,
-    text: str,
-    w_m: float,
-    h_m: float,
-    vertical: bool = False,
-    bg: str = "#1C1A19",
-    fg: str = "#DFB85A",
-    border: str = "#A07F3E",
-    emission_mul: float = 0.0,
-) -> None:
-    w, h = max(8, round(w_m * PX_PER_M)), max(8, round(h_m * PX_PER_M))
-    img = Image.new("RGB", (w, h), tuple(int(c * 255) for c in hx(bg)))
-    d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, w - 1, h - 1], outline=tuple(int(c * 255) for c in hx(border)), width=2)
-    n = len(text)
-    if vertical:
-        size = int(min(w * 0.76, (h - 8) / n * 0.88))
-    else:
-        size = int(min(h * 0.74, (w - 10) / n * 0.90))
-    f = _font(size)
-    mask = Image.new("L", (w, h), 0)
-    md = ImageDraw.Draw(mask)
-    for i, ch in enumerate(text):
-        if vertical:
-            cx, cy = w / 2, 4 + (h - 8) * (i + 0.5) / n
-        else:
-            cx, cy = 5 + (w - 10) * (i + 0.5) / n, h / 2
-        md.text((cx, cy), ch, font=f, fill=255, anchor="mm")
-    m = np.array(mask) > 100
-    a = np.array(img).astype(np.float32) / 255.0
-    a[m] = hx(fg)
-    emis = None
-    if emission_mul > 0.0:
-        emis = np.zeros_like(a)
-        emis[m] = hx(fg) * emission_mul
-    save_set(prefix, a, None, colors=8, emission=emis)
-
-
 def main() -> None:
     north_bluestone()
     escort_door_black()
@@ -260,20 +209,11 @@ def main() -> None:
     dark_stone_lion()
 
     # 匾额与竖挂旗幌（严格按实物尺寸 × 57.14 px/m 出图，UV 1:1 映射）
-    plaque("ly_plaque_cloth", "织锦布庄", 2.10, 0.56, bg="#253442", fg="#E6CC80", border="#9B7E42")
-    plaque("ly_sign_cloth", "布", 0.56, 1.05, vertical=True, bg="#7E3B32", fg="#E8DEC2", border="#C9B278")
+    write_sources("17_luoyang_north", OUT)
 
-    plaque("ly_plaque_escort", "威远镖局", 2.50, 0.62, bg="#191716", fg="#E4BD5A", border="#A8823A")
-    plaque("ly_flag_escort", "威远", 0.72, 1.48, vertical=True, bg="#7E2B26", fg="#E3BD5E", border="#B08A3C")
 
-    plaque("ly_plaque_liushanmen", "六扇门", 2.40, 0.62, bg="#1C232C", fg="#E4C05C", border="#A6823C")
-    plaque("ly_flag_yamen", "捕", 0.60, 1.15, vertical=True, bg="#20252C", fg="#DFB354", border="#8C3A32")
 
-    plaque("ly_plaque_apothecary", "回春药铺", 2.10, 0.56, bg="#21352A", fg="#E4C874", border="#9A8142")
-    plaque("ly_sign_gourd", "药", 0.56, 1.02, vertical=True, bg="#CFC3A2", fg="#294832", border="#635238")
 
-    plaque("ly_plaque_blacksmith", "百炼铁匠", 2.10, 0.56, bg="#2B211C", fg="#E8B866", border="#8F5E34")
-    plaque("ly_sign_smith", "铁", 0.56, 1.02, vertical=True, bg="#2D3035", fg="#E5A252", border="#7C5634")
 
 
 if __name__ == "__main__":

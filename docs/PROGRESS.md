@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 23 套门禁（见 `scripts/run_checks.sh`）。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 25 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -47,21 +47,23 @@
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :--- | :--- |
-| 36 | 新的默认镜头：拉远、俯一点，室内外各一档 | 8、10 | P1 | claude | 进行中 | - | 先出不同远近的对比图。粗量现在侠客约占画面高 19%，参考作室外约 11%、室内约 13% | Kai 挑定后再改默认镜头，并复查各地图的遮挡和景深、同步 `docs/hd2d-playbook/` |
-| 37 | 界面效果图：全屏水墨风的人物页、经脉页，左右上角的图标入口 | 22、23 | P1 | claude | 进行中 | - | 只出效果图，不写游戏代码 | Kai 点头后再另立实装任务 |
+| 36 | 新的默认镜头：拉远、俯一点，室内外各一档 | 8、10 | P1 | claude | 已完成 | `claude/project-thread-kpr2xy` | `main.gd` 镜头和景深、`occluder_fader.gd`、`region_wudang_mountain.gd`、`world_regions.json`、`docs/hd2d-playbook/` | Kai 选了 C 档：室外侠客约占画面高 11.5%，小室内先用 B 档，客栈改两层后再换 C 档；武当山门等挡住侠客时淡出。镜头已合并（[PR #38](https://github.com/khe004/2dhd/pull/38)），棋盘放大到 15×11 也已合并（[PR #39](https://github.com/khe004/2dhd/pull/39)），野外棋盘的水泥地同时换成草地和土路。报告 `files/2026-12-21-task36-follow-camera.md`、`files/2026-12-21-task36-battle-board.md` |
+| 37 | 界面效果图：全屏水墨风的人物页、经脉页，左右上角的图标入口 | 22、23 | P1 | claude | 已完成 | - | 只出效果图，不写游戏代码 | Kai 2026-12-22 点头：方向和布局可以，图的细节另外生成。实装见 #47，出图规格见 `docs/UI_ART_SPEC.md` |
+| 47 | 水墨风界面实装：主界面（左上头像和三条、右上图标栏）、人物页、经脉页；顺带收起右上角 demo 按钮和底部按键提示 | 1、22、23 | P1 | claude | 已完成 | `claude/ink-ui` | 新增 `ink_*.gd`、`menu_*.gd`、`character_page.gd`、`meridian_page.gd`、`assets/ui/`；改 `hud.gd`、`growth_panel_ui.gd`，`main.gd` 只加接线 | [PR #37](https://github.com/khe004/2dhd/pull/37)，报告 `files/2026-12-22-task47-ink-ui.md`。图是占位，换同名文件即可；心法和流派预设暂留旧面板，按 `K` 打开；`M` 留给大地图；演示按键加 `--demo-controls` 才有 |
+| 48 | 界面正式图：7 张人形剪影、图标、物品、水墨底图，替换 #47 的占位 | 22、23 | P1 | gemini | 待认领 | - | 只覆盖 `demos/godot-cuihu/assets/ui/` 下的同名文件；剪影换姿势时同步 `data/ui_meridian_layout.json` | 清单、尺寸、风格、透明底要求见 `docs/UI_ART_SPEC.md`。先画剪影和 `page_bg`、`enso`。立绘不在这里，归 #46，规格在同一份文档第一节，PR #35 的尺寸和构图已对得上 |
 
 **第二批：打基础**
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :--- | :--- |
-| 38 | 清掉 demo 内容，翠湖改成新手村：拿掉右上角的天气、运功等按钮（最多留攻击）；开局不带 demo 招式和五本心法，在新手村学基础心法和基础剑法 | 1、16、24 | P1 | claude | 待认领 | - | `hud.gd`、`martial_meridian_system.gd` 的 `reset_to_starter_state()`、翠湖的对话和任务数据 | 建议：学艺后打木桩和一场简单切磋再出村，雷彪一战按新手水平重调；翠湖剑阵等留作以后的高阶武学 |
+| 38 | 清掉 demo 内容，翠湖改成新手村：右上角的天气、运功等按钮由 #47 收起；开局不带 demo 招式和五本心法，在新手村学基础心法和基础剑法 | 1、16、24 | P1 | claude | 待认领 | - | `hud.gd`、`martial_meridian_system.gd` 的 `reset_to_starter_state()`、翠湖的对话和任务数据 | 建议：学艺后打木桩和一场简单切磋再出村，雷彪一战按新手水平重调；翠湖剑阵等留作以后的高阶武学；开局数值要统一：没加过点时 `battle_manager.gd` 的 `restart_battle()` 用固定数值（气血 1200），主界面按成长公式显示（1322），重做开局时一律套用成长数值，并同步战斗门禁 |
 | 39 | 通用演出系统，以黑风官道劫镖为样板：现在按 `E` 直接开战，没有过渡 | 15 | P1 | claude | 待认领 | - | 新增演出脚本与数据，接 `world_router.gd`、`dialogue_quest_manager.gd` | 建议：镜头、走位、表情气泡、对话都写进数据，战前战后都有演出；以后拜师、大典、追杀共用 |
-| 40 | 草、土、石混合地面材质，加植物贴地检查：路和平台现在像方正的水泥块，竹子浮空 | 13、14 | P1 | claude | 待认领 | - | 新增地面着色器、`region_heifeng_road.gd` 先用，新增贴地门禁 | 建议：先用在官道，第三批的武当、洛阳直接用；查出来的浮空竹子一起落地 |
+| 40 | 草、土、石混合地面材质，加植物贴地检查：路和平台现在像方正的水泥块，竹子浮空 | 13、14 | P1 | claude | 进行中 | `claude/project-thread-kpr2xy` | `ground_blend.gd`、`ground_blend.gdshader`、`ground_tuft.gdshader`；之后 `region_heifeng_road.gd`，新增贴地门禁 | 第一版（草和土）先用在野外棋盘，随 #36 的棋盘 PR 走。还没做：石头层、黑风官道换地面、植物贴地门禁和浮空竹子落地；第三批的武当、洛阳直接用 |
 | 41 | 共用植物库：树、灌木、花草各做几种 | 12、13 | P1 | gemini | 待认领 | - | `assets_build/` 新目录和成品资产，按 AGENTS.md 第 3 节像素规范 | 建议：松、杉、枫、柳各几个形态，灌木、野花、高草、蕨类；摆放由 #40 和场景任务做 |
-| 42 | 出口牌子字糊：翠湖、武当等全部出口一起查 | 2、5 | P2 | claude | 待认领 | - | `world_router.gd` 的出口标牌 | 武当出口只有半截柱子的问题随武当重做处理 |
-| 43 | 战斗棋盘和开打地点对不上：武馆要有自己的棋盘，并查其他战斗 | 19 | P2 | claude | 待认领 | - | `data/encounter_tables.json` 的 `stage`、新增武馆棋盘、`battle_stage.gd` | 已查到黑风官道劫镖也没写 `stage`，同样落在翠湖棋盘；官道棋盘等 #40 的地面材质 |
+| 42 | 场景里的字统一换书法字体，并修出口牌子字糊：全部地图的匾额、招牌、出口牌子 | 2、5、6 | P2 | claude | 已完成 | `claude/project-thread-26jpqv` | 新增 `tools/hd2d/pixel/plaque_tool.py` 与字体目录、各地图匾额贴图与 `gen_*textures.py` 的匾额部分、`world_router.gd` / `region_heifeng_road.gd` / `region_wudang_mountain.gd` / `region_luoyang_interior.gd` 的标牌 | [PR #33](https://github.com/khe004/2dhd/pull/33)，报告 `files/2026-12-21-task42-scene-signs.md`，新增 `--verify-scene-signs`。Kai 补充：书院和洛阳也不要打印字体。对话框和面板字体不在范围内；武当出口只有半截柱子的造型随武当重做处理 |
+| 43 | 战斗棋盘和开打地点对不上：武馆要有自己的棋盘，并查其他战斗 | 19 | P2 | claude | 待认领 | - | `data/encounter_tables.json` 的 `stage`、新增武馆棋盘、`battle_stage.gd` | 黑风官道劫镖已接到野外棋盘，随 #36 的棋盘 PR 走；还没做：武馆自己的棋盘，再查一遍其他战斗 |
 | 44 | 让学识有用：按武功品阶设学识门槛，面板写明还差几级 | 21 | P2 | claude | 待认领 | - | 武功数据、`martial_meridian_system.gd`、`growth_panel_ui.gd` | 现在多数武功只要求 1 级。建议：基础 1 级，进阶 3 到 5 级，顶级 8 级以上 |
-| 45 | 洛阳路人和摊主精灵：大爷大妈、商人小贩、读书人、武者，每种都有正经的走路动画 | 18、20 | P2 | gemini | 待 review | `gemini/luoyang-citizen-sprites` | `assets_build/45_luoyang_citizens/`、精灵表/法线/头像、`npc_sprite_catalog.json`、`scripts/citizen_sprites_verify.gd`、`main.gd`、`scripts/run_checks.sh` | [PR #36](https://github.com/khe004/2dhd/pull/36)；10 套独立 4向4帧真实迈步精灵（6 路人 + 4 东市摊主，30 贴图 + 30 无损 `.import` + 160 帧 0 品红/0 裁边/`foot_y=92`/`sat<=0.604`/`pal<=46` + 位移不变迈步校验全过），`--verify-citizen-sprites` 98/98、`--verify-npc-sprites` 77/77，报告 `files/2026-12-21-task45-luoyang-citizens.md`；接入场景和闲话在第三批做 |
+| 45 | 洛阳路人和摊主精灵：大爷大妈、商人小贩、读书人、武者，每种都有正经的走路动画 | 18、20 | P2 | gemini | 待 review | `gemini/luoyang-citizen-sprites` | `assets_build/45_luoyang_citizens/`、精灵表/法线/头像、`npc_sprite_catalog.json`、`scripts/citizen_sprites_verify.gd`、`main.gd`、`scripts/run_checks.sh` | [PR #36](https://github.com/khe004/2dhd/pull/36)；10 套独立 4向4帧真实迈步精灵（6 路人 + 4 东市摊主，30 贴图 + 30 无损 `.import` + 160 帧 0 品红/0 裁边/`foot_y=92`/`sat<=0.604`/`pal<=46` + 位移不变迈步 + Col0 双脚着地 + Col1/3 交替迈不同脚校验全过；已按审查意见修复武者正/背面与大妈背面立正、6 角色正面交替与武者侧面直边），`--verify-citizen-sprites` 118/118、`--verify-npc-sprites` 77/77，报告 `files/2026-12-21-task45-luoyang-citizens.md`、`files/2026-12-21-fix-pr36-frames.md`；接入场景和闲话在第三批做 |
 | 46 | 人物立绘：先做主角和武当主要人物 | 11 | P3 | gemini | 待认领 | - | 立绘成品和统一规格 | 不急，可以提前画；尺寸和构图等 #37 定稿后确认；对话框在第四批改 |
 
 **第三批：重做场景**（等 #36 镜头定了再开工，免得做两遍；开工时再编号）

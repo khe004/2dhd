@@ -13,9 +13,9 @@ func _run() -> void:
 	rig.camera = cam; rig.follow_target = player
 	rig.update(0.016)
 	var look := player.position + Vector3(0, 1.1, 0)
-	g.check_near(cam.position.distance_to(look), 14.0, 0.01, "follow_distance")
+	g.check_near(cam.position.distance_to(look), 22.8, 0.01, "follow_distance")
 	var d := cam.position - look
-	g.check_near(rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length())), 11.0, 0.05, "follow_pitch")
+	g.check_near(rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length())), 19.0, 0.05, "follow_pitch")
 	rig.enter_cinematic(Vector3(0, 0, 0), 0.0, true)
 	for i in 120: rig.update(0.016)
 	g.check(cam.position.y >= 2.24 and cam.position.y <= 2.66, "cine_cam_height", "%.2f" % cam.position.y)

@@ -48,8 +48,8 @@ func build() -> Dictionary:
 	_build_cliffs_and_vegetation()
 	_build_roadside_fences_and_rocks()
 	_build_overturned_escort_wagon(mat_wood, mat_wood_red, mat_cloth)
-	_build_bandit_roadblock(mat_wood, mat_cloth)
-	_build_portals_and_signposts(mat_wood, mat_stone, mat_wood_red)
+	_build_bandit_roadblock(mat_wood)
+	_build_portals_and_signposts()
 	_build_collisions()
 
 	# Gather vegetation materials from GlbLoader so AtmosphereSystem drives all wind/season uniforms
@@ -312,7 +312,7 @@ func _build_overturned_escort_wagon(mat_wood: Material, mat_wood_red: Material, 
 	GlbLoader.instantiate_glb("prop_barrel.glb", wreck, Vector3(-1.12, 0.0, -0.68), Vector3(0, 15, 0), Vector3(0.95, 0.95, 0.95), "SpilledBarrel_1")
 
 
-func _build_bandit_roadblock(mat_wood: Material, mat_cloth: Material) -> void:
+func _build_bandit_roadblock(mat_wood: Material) -> void:
 	# Bandit ambush roadblock at (0.60, 0.65, 1.90) — leaves northern flanking strip Z in [-0.6, 0.8] passable!
 	roadblock_visual_root = Node3D.new()
 	roadblock_visual_root.name = "BanditRoadblock"
@@ -328,69 +328,17 @@ func _build_bandit_roadblock(mat_wood: Material, mat_cloth: Material) -> void:
 
 	# Heifeng Bandit crimson flag pole marking the encounter choke point
 	_add_cyl(roadblock_visual_root, Vector3(0.28, 1.15, 0.25), 0.035, 2.30, mat_wood, Vector3(4, 0, -6), "BanditFlagPole")
-	_add_box(roadblock_visual_root, Vector3(0.64, 1.92, 0.25), Vector3(0.72, 0.46, 0.04), mat_cloth, Vector3(4, 8, -6), "BanditFlagCloth")
-
-	# World-space warning label (Layer 2 main camera only, clear of flagpole and well below HUD tracker card)
-	var lbl := Label3D.new()
-	lbl.name = "RoadblockLabel"
-	lbl.text = "黑风寨劫镖路障"
-	lbl.position = Vector3(-0.18, 1.54, 0.55)
-	lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	lbl.font_size = 20
-	lbl.pixel_size = 0.0052
-	lbl.modulate = Color(0.98, 0.76, 0.44, 0.96)
-	lbl.outline_modulate = Color(0.10, 0.06, 0.05, 0.96)
-	lbl.outline_size = 7
-	lbl.layers = WaterSystem.LAYER_MAIN_ONLY
-	roadblock_visual_root.add_child(lbl)
+	# 旗面就是牌子：写明是谁的路障，跟着路障一起消失
+	SceneSign.board(roadblock_visual_root, "sign_heifeng_flag", Vector3(0.86, 1.94, 0.28), Vector3(4, 8, -6))
 
 
-func _build_portals_and_signposts(mat_wood: Material, mat_stone: Material, mat_wood_red: Material) -> void:
+func _build_portals_and_signposts() -> void:
 	var markers := Node3D.new()
 	markers.name = "RoadMarkers"
 	add_child(markers)
 
-	# 1. East return portal wooden milepost (toward T01 水乡驿站)
-	var east_post := Node3D.new()
-	east_post.name = "EastReturnMilepost"
-	east_post.position = PORTAL_EAST_POS + Vector3(0.25, 0.0, -1.10)
-	markers.add_child(east_post)
-	_add_box(east_post, Vector3(0.0, 0.22, 0.0), Vector3(0.46, 0.44, 0.46), mat_stone, Vector3.ZERO, "EastBase")
-	_add_cyl(east_post, Vector3(0.0, 1.05, 0.0), 0.06, 1.65, mat_wood_red, Vector3.ZERO, "EastPost")
-	_add_box(east_post, Vector3(-0.22, 1.56, 0.0), Vector3(0.72, 0.26, 0.07), mat_wood, Vector3(0, 8, 0), "EastSignBoard")
-
-	var east_lbl := Label3D.new()
-	east_lbl.text = "东返 · 翠湖驿站"
-	east_lbl.position = Vector3(0.0, 1.98, 0.0)
-	east_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	east_lbl.font_size = 20
-	east_lbl.pixel_size = 0.0055
-	east_lbl.modulate = Color(0.95, 0.89, 0.62, 0.95)
-	east_lbl.outline_modulate = Color(0.06, 0.10, 0.09, 0.95)
-	east_lbl.outline_size = 7
-	east_lbl.layers = WaterSystem.LAYER_MAIN_ONLY
-	east_post.add_child(east_lbl)
-
-	# 2. West Luoyang City stone stele & signpost (Phase 3A 洛阳城预留)
-	var west_post := Node3D.new()
-	west_post.name = "WestLuoyangSignpost"
-	west_post.position = SIGNPOST_WEST_POS + Vector3(-0.25, 0.0, -0.95)
-	markers.add_child(west_post)
-	_add_box(west_post, Vector3(0.0, 0.24, 0.0), Vector3(0.62, 0.48, 0.48), mat_stone, Vector3.ZERO, "SteleBase")
-	_add_box(west_post, Vector3(0.0, 1.08, 0.0), Vector3(0.42, 1.24, 0.18), mat_stone, Vector3(0, 10, 0), "SteleBody")
-	_add_box(west_post, Vector3(0.0, 1.74, 0.0), Vector3(0.56, 0.14, 0.30), mat_wood_red, Vector3(0, 10, 0), "SteleCap")
-
-	var west_lbl := Label3D.new()
-	west_lbl.text = "西去 · 洛阳城"
-	west_lbl.position = Vector3(0.0, 2.02, 0.0)
-	west_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	west_lbl.font_size = 20
-	west_lbl.pixel_size = 0.0055
-	west_lbl.modulate = Color(0.92, 0.86, 0.64, 0.95)
-	west_lbl.outline_modulate = Color(0.08, 0.09, 0.09, 0.95)
-	west_lbl.outline_size = 7
-	west_lbl.layers = WaterSystem.LAYER_MAIN_ONLY
-	west_post.add_child(west_lbl)
+	SceneSign.post(markers, "sign_cuihu_station", PORTAL_EAST_POS + Vector3(-0.10, 0.0, -1.10))
+	SceneSign.stele(markers, "sign_luoyang", SIGNPOST_WEST_POS + Vector3(-0.25, 0.0, -0.95))
 
 
 func _build_collisions() -> void:

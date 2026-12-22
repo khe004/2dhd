@@ -157,7 +157,7 @@ static func run(main_node: Node3D) -> void:
 	var c01_pose: Dictionary = main_node.get_preset_pose(0)
 	var c01_dist := (c01_pose["pos"] as Vector3).distance_to(c01_pose["target"] as Vector3)
 	var c01_dof_amt := (cam.attributes as CameraAttributesPractical).dof_blur_amount
-	check.call(router.current_region_id == C01 and absf(c01_dist - 14.0) < 0.05 and absf(c01_dof_amt - 0.12) < 0.01,
+	check.call(router.current_region_id == C01 and absf(c01_dist - 22.8) < 0.05 and absf(c01_dof_amt - 0.09) < 0.01,
 		"c01_outdoor_camera_and_dof_baseline", "dist=%.2f dof=%.2f" % [c01_dist, c01_dof_amt])
 
 	# ==================================================================
@@ -182,7 +182,7 @@ static func run(main_node: Node3D) -> void:
 	var wg_dist := (wg_pose["pos"] as Vector3).distance_to(wg_pose["target"] as Vector3)
 	var wg_pitch := rad_to_deg(asin(((wg_pose["pos"] as Vector3) - (wg_pose["target"] as Vector3)).normalized().y))
 	var wg_attrs := cam.attributes as CameraAttributesPractical
-	check.call(wg_dist < c01_dist - 2.0 and wg_pitch > 14.0 and absf(wg_attrs.dof_blur_amount - 0.14) < 0.01,
+	check.call(wg_dist < c01_dist - 2.0 and wg_pitch > 14.0 and absf(wg_attrs.dof_blur_amount - 0.09) < 0.01,
 		"wuguan_closer_camera_and_interior_dof", "dist=%.2f pitch=%.1f dof=%.2f" % [wg_dist, wg_pitch, wg_attrs.dof_blur_amount])
 
 	# Walkable heights (courtyard 0.0, dais ramp, dais 0.24, out of bounds -999)
@@ -321,7 +321,7 @@ static func run(main_node: Node3D) -> void:
 	var c01_after_wg_dist := (c01_after_wg_pose["pos"] as Vector3).distance_to(c01_after_wg_pose["target"] as Vector3)
 	check.call(
 		router.current_region_id == C01 and player.position.distance_to(Vector3(11.5, 0.0, -2.35)) < 0.05
-		and absf(c01_after_wg_dist - 14.0) < 0.05
+		and absf(c01_after_wg_dist - 22.8) < 0.05
 		and atmo.is_region_env_override_active()
 		and not bool(atmo.region_env_override.get("enclosed", false))
 		and not bool(atmo.region_env_override.get("hide_god_rays", false))
@@ -358,7 +358,7 @@ static func run(main_node: Node3D) -> void:
 	var inn_pose: Dictionary = main_node.get_preset_pose(0)
 	var inn_dist := (inn_pose["pos"] as Vector3).distance_to(inn_pose["target"] as Vector3)
 	var inn_attrs := cam.attributes as CameraAttributesPractical
-	check.call(inn_dist < 10.0 and absf(inn_attrs.dof_blur_amount - 0.16) < 0.01,
+	check.call(absf(inn_dist - 13.2) < 0.05 and absf(inn_attrs.dof_blur_amount - 0.09) < 0.01,
 		"inn_closer_indoor_camera_and_dof", "dist=%.2f dof=%.2f" % [inn_dist, inn_attrs.dof_blur_amount])
 
 	# Collisions: counter blocks walking north + west wall blocks walking west
@@ -489,7 +489,7 @@ static func run(main_node: Node3D) -> void:
 	var sy_pose: Dictionary = main_node.get_preset_pose(0)
 	var sy_dist := (sy_pose["pos"] as Vector3).distance_to(sy_pose["target"] as Vector3)
 	var sy_attrs := cam.attributes as CameraAttributesPractical
-	check.call(sy_dist < 10.0 and absf(sy_attrs.dof_blur_amount - 0.15) < 0.01,
+	check.call(absf(sy_dist - 13.2) < 0.05 and absf(sy_attrs.dof_blur_amount - 0.09) < 0.01,
 		"shuyuan_closer_indoor_camera_and_dof", "dist=%.2f dof=%.2f" % [sy_dist, sy_attrs.dof_blur_amount])
 	var h_sy_floor := RegionLuoyangInterior.sample_walkable_height_shuyuan(Vector2(0.0, 1.0))
 	var h_sy_dais := RegionLuoyangInterior.sample_walkable_height_shuyuan(Vector2(1.2, -2.0))

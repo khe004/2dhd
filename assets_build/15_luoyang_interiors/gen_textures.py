@@ -10,11 +10,15 @@
 """
 from __future__ import annotations
 
+import sys
 import os
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "22_scene_signs"))
+from build_signs import write_sources  # noqa: E402  匾额 / 招牌统一在 22_scene_signs/signs.json 里定义
 
 OUT = Path(__file__).resolve().parent / "textures"
 PX_PER_M = 1.0 / 0.0175
@@ -62,20 +66,6 @@ def save_set(
     if emission is not None:
         Image.fromarray((np.clip(emission, 0, 1) * 255).astype(np.uint8), "RGB").save(OUT / f"{prefix}_emission.png")
     print("wrote", prefix)
-
-
-def _font(size: int) -> ImageFont.FreeTypeFont:
-    for path, idx in [
-        ("/System/Library/Fonts/Supplemental/Songti.ttc", 6),
-        ("/System/Library/Fonts/Supplemental/Songti.ttc", 2),
-        ("/System/Library/Fonts/STHeiti Medium.ttc", 0),
-    ]:
-        if os.path.exists(path):
-            try:
-                return ImageFont.truetype(path, size=size, index=idx)
-            except Exception:
-                continue
-    return ImageFont.load_default()
 
 
 # ---------------------------------------------------------------- 1. 复用与内景平铺材质
@@ -267,36 +257,6 @@ def warm_window_lattice() -> None:
 
 
 # ---------------------------------------------------------------- 2. 匾额与墨竹山水屏风（实物尺寸 × 57.14 px/m）
-def plaque(
-    prefix: str,
-    text: str,
-    w_m: float,
-    h_m: float,
-    bg: str = "#222E36",
-    fg: str = "#D4B05E",
-    border: str = "#9E7C40",
-) -> None:
-    w, h = max(16, round(w_m * PX_PER_M)), max(12, round(h_m * PX_PER_M))
-    img = Image.new("RGB", (w, h), tuple(int(c * 255) for c in hx(bg)))
-    d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, w - 1, h - 1], outline=tuple(int(c * 255) for c in hx(border)), width=2)
-    n = len(text)
-    size = int(min(h * 0.72, (w - 8) / max(1, n) * 0.90))
-    f = _font(size)
-    mask = Image.new("L", (w, h), 0)
-    md = ImageDraw.Draw(mask)
-    for i, ch in enumerate(text):
-        cx = 4 + (w - 8) * (i + 0.5) / n
-        cy = h / 2
-        md.text((cx, cy), ch, font=f, fill=255, anchor="mm")
-    m = np.array(mask) > 105
-    a = np.array(img).astype(np.float32) / 255.0
-    a[m] = hx(fg)
-    emis = np.zeros_like(a)
-    emis[m] = hx(fg) * 0.28
-    save_set(prefix, a, None, colors=8, emission=emis)
-
-
 def ink_bamboo_screen() -> None:
     """书院高台墨竹山水屏风画心：3.4m x 1.7m -> 194 x 97 px，完全满足 0.0175 m/px！"""
     w_m, h_m = 3.4, 1.7
@@ -357,10 +317,7 @@ def main() -> None:
     crimson_runner()
     warm_lamp_paper()
     warm_window_lattice()
-    plaque("ly_int_plaque_yanwu", "演武堂", 1.80, 0.50)
-    plaque("ly_int_plaque_inn", "洛水佳酿", 1.80, 0.48, bg="#38251C", fg="#D9B462", border="#A47D40")
-    plaque("ly_int_plaque_shuyuan", "明德笃学", 1.90, 0.50, bg="#253034", fg="#D8BA6A", border="#9B8147")
-    plaque("ly_int_sign_upstairs", "二楼修葺", 0.90, 0.34, bg="#4A3526", fg="#DFC58C", border="#8C683E")
+    write_sources("15_luoyang_interiors", OUT)
     ink_bamboo_screen()
 
 

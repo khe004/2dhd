@@ -9,9 +9,15 @@ normal & roughness maps stored in assets_build/01_teahouse/textures/.
 import math
 import os
 import random
-from PIL import Image, ImageDraw, ImageFont
+import sys
+from pathlib import Path
+
+from PIL import Image
 
 from config import TEX_DIR
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "22_scene_signs"))
+from build_signs import write_sources  # noqa: E402  匾额统一在 22_scene_signs/signs.json 里定义
 
 
 def clamp(v, lo=0.0, hi=1.0):
@@ -372,120 +378,6 @@ def gen_lantern_silk():
     emiss.save(os.path.join(TEX_DIR, "lantern_emission.png"))
 
 
-def _find_chinese_font(size):
-    candidates = [
-        ("/System/Library/Fonts/Supplemental/Songti.ttc", 6),  # STSong Bold / Black
-        ("/System/Library/Fonts/Supplemental/Songti.ttc", 2),  # Songti SC Bold
-        ("/System/Library/Fonts/Supplemental/Songti.ttc", 0),
-        ("/System/Library/Fonts/STHeiti Medium.ttc", 0),
-    ]
-    for path, idx in candidates:
-        if os.path.exists(path):
-            try:
-                return ImageFont.truetype(path, size=size, index=idx)
-            except Exception:
-                continue
-    return ImageFont.load_default()
-
-
-def gen_plaque_cuihu():
-    """256x80 ultra-crisp dark-lacquer signboard with gilded inner border and gold calligraphy '翠湖小筑'."""
-    w, h = 256, 80
-    albedo = Image.new("RGB", (w, h))
-    emiss = Image.new("RGB", (w, h))
-    apx = albedo.load()
-    epx = emiss.load()
-
-    # 1. Deep ebony-mahogany lacquer grain background
-    for y in range(h):
-        for x in range(w):
-            grain = (hash2(x // 3, y, 211) - 0.5) * 0.025 + (hash2(x, y, 223) - 0.5) * 0.015
-            # Subtle inner dark vignette
-            dx = abs((x / (w - 1)) * 2.0 - 1.0)
-            dy = abs((y / (h - 1)) * 2.0 - 1.0)
-            vig = 1.0 - 0.22 * max(dx * dx, dy * dy)
-            r = clamp((0.105 + grain) * vig)
-            g = clamp((0.072 + grain * 0.8) * vig)
-            b = clamp((0.048 + grain * 0.6) * vig)
-            apx[x, y] = (int(r * 255), int(g * 255), int(b * 255))
-            epx[x, y] = (0, 0, 0)
-
-    # 2. Ornate double gilded frame & Chinese corner fretwork (回纹)
-    adraw = ImageDraw.Draw(albedo)
-    edraw = ImageDraw.Draw(emiss)
-    gold_bright = (232, 188, 92)
-    gold_mid = (182, 138, 56)
-    gold_dark = (118, 84, 34)
-    gold_emit = (165, 126, 48)
-
-    # Outer dark wood margin -> beveled gold inner trim
-    adraw.rectangle([3, 3, w - 4, h - 4], outline=gold_dark, width=2)
-    adraw.rectangle([5, 5, w - 6, h - 6], outline=gold_bright, width=2)
-    adraw.rectangle([9, 9, w - 10, h - 10], outline=gold_mid, width=1)
-    edraw.rectangle([5, 5, w - 6, h - 6], outline=(90, 68, 26), width=1)
-
-    # Corner square fret accents (回纹角饰)
-    for cx, cy in [(12, 12), (w - 20, 12), (12, h - 20), (w - 20, h - 20)]:
-        adraw.rectangle([cx, cy, cx + 7, cy + 7], outline=gold_bright, width=1)
-        adraw.rectangle([cx + 2, cy + 2, cx + 5, cy + 5], outline=gold_mid, width=1)
-        edraw.rectangle([cx, cy, cx + 7, cy + 7], outline=(95, 72, 28), width=1)
-
-    # 3. Crisp pixel-art bold Song calligraphy '翠湖小筑'
-    # Render crisp character mask at 1x resolution then threshold/anti-alias gently for HD-2D crispness
-    font = _find_chinese_font(44)
-    chars = list("翠湖小筑")
-    mask = Image.new("L", (w, h), 0)
-    mdraw = ImageDraw.Draw(mask)
-
-    # Evenly space 4 characters across interior width [26 .. w-26]
-    xs = [52, 102, 154, 204]
-    cy_center = h // 2 - 1
-    for ch, cx in zip(chars, xs):
-        bbox = mdraw.textbbox((0, 0), ch, font=font)
-        cw = bbox[2] - bbox[0]
-        ch_h = bbox[3] - bbox[1]
-        tx = int(cx - cw / 2 - bbox[0])
-        ty = int(cy_center - ch_h / 2 - bbox[1])
-        # Bold double-stamp (+1px horizontal) so strokes stay super legible at distance
-        mdraw.text((tx, ty), ch, fill=255, font=font)
-        mdraw.text((tx + 1, ty), ch, fill=255, font=font)
-
-    mpx = mask.load()
-    # Apply carved drop shadow + metallic gold gradient + subtle highlight along upper stroke edge
-    for y in range(2, h - 2):
-        for x in range(2, w - 2):
-            v = mpx[x, y]
-            # Drop shadow 1-2px below/right
-            if v < 110 and mpx[x - 1, y - 1] >= 120:
-                apx[x, y] = (14, 9, 5)
-                continue
-            if v >= 105:
-                # Quantize slightly for crisp HD-2D pixel feel while preserving stroke curves
-                top_edge = (mpx[x, y - 1] < 105)
-                bot_edge = (mpx[x, y + 1] < 105)
-                # Warm vertical metallic gold gradient
-                gy = clamp((y - 16) / 48.0)
-                shimmer = (hash2(x, y, 257) - 0.5) * 0.08
-                if top_edge:
-                    r, g, b = 252, 224, 134
-                elif bot_edge:
-                    r, g, b = 186, 136, 46
-                else:
-                    r = int(clamp((0.97 - gy * 0.11 + shimmer)) * 255)
-                    g = int(clamp((0.82 - gy * 0.16 + shimmer)) * 255)
-                    b = int(clamp((0.39 - gy * 0.14 + shimmer * 0.6)) * 255)
-                apx[x, y] = (r, g, b)
-                # Warm golden emission so calligraphy stays crisp & readable even in eave shadow
-                epx[x, y] = (
-                    int(clamp(r / 255.0 * 0.92) * 255),
-                    int(clamp(g / 255.0 * 0.86) * 255),
-                    int(clamp(b / 255.0 * 0.72) * 255),
-                )
-
-    albedo.save(os.path.join(TEX_DIR, "plaque_cuihu_albedo.png"))
-    emiss.save(os.path.join(TEX_DIR, "plaque_cuihu_emission.png"))
-
-
 def main():
     os.makedirs(TEX_DIR, exist_ok=True)
     gen_stone("stone_block", (0.56, 0.57, 0.54), dark=False)
@@ -496,7 +388,7 @@ def main():
     gen_roof_tile()
     gen_lattice_paper()
     gen_lantern_silk()
-    gen_plaque_cuihu()
+    write_sources("01_teahouse", Path(TEX_DIR))
     print(f"[gen_textures] Generated all pixel PBR textures into {TEX_DIR}")
 
 

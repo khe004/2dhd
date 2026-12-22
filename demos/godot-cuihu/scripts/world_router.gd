@@ -211,34 +211,8 @@ func _build_t01_west_portal_visual_and_area() -> void:
 	area.add_child(cs)
 	t01_portal_root.add_child(area)
 
-	# Tasteful ancient wooden roadpost on north side of path (Z=1.95, clear of walkway & BankWestCap!)
-	# Uses triplanar pixel_uv_scale_for("wood_plank") / ("stone_block") -> 100% 0.0175 m/px compliant!
-	var post_root := Node3D.new()
-	post_root.name = "WestRoadMilepost"
-	post_root.position = Vector3(-10.85, 0.67, 2.02)
-	t01_portal_root.add_child(post_root)
-
-	var mat_stone := _make_clean_triplanar_mat("stone_block", Color(0.76, 0.78, 0.76))
-	var mat_wood := _make_clean_triplanar_mat("wood_red", Color(0.86, 0.76, 0.68))
-
-	_add_marker_box(post_root, Vector3(0.0, 0.18, 0.0), Vector3(0.38, 0.36, 0.38), mat_stone, Vector3.ZERO, "PostBase")
-	_add_marker_box(post_root, Vector3(0.0, 0.96, 0.0), Vector3(0.11, 1.38, 0.11), mat_wood, Vector3.ZERO, "PostShaft")
-	_add_marker_box(post_root, Vector3(-0.24, 1.46, 0.0), Vector3(0.68, 0.24, 0.06), mat_wood, Vector3(0, -14, 0), "PostBoard")
-	_add_marker_box(post_root, Vector3(-0.24, 1.60, 0.0), Vector3(0.74, 0.05, 0.10), mat_stone, Vector3(0, -14, 0), "PostCap")
-
-	# Crisp floating signpost title (Layer 2 main camera only -> never floats upside down in reflections)
-	var lbl := Label3D.new()
-	lbl.name = "WestPortalLabel"
-	lbl.text = "西出 · 黑风官道"
-	lbl.position = Vector3(-0.10, 1.88, 0.0)
-	lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	lbl.font_size = 20
-	lbl.pixel_size = 0.0056
-	lbl.modulate = Color(0.96, 0.89, 0.58, 0.96)
-	lbl.outline_modulate = Color(0.06, 0.10, 0.09, 0.95)
-	lbl.outline_size = 7
-	lbl.layers = WaterSystem.LAYER_MAIN_ONLY
-	post_root.add_child(lbl)
+	# 官道北侧的木柱路牌，让开走道和 BankWestCap
+	SceneSign.post(t01_portal_root, "sign_heifeng_road", Vector3(-10.85, 0.67, 2.02))
 
 	# Subtle jade-gold ground beacon ring on cobblestone path at (-11.0, 0.685, 3.40) (untextured -> 0 pixel-audit issues)
 	var ring_mi := MeshInstance3D.new()
@@ -282,49 +256,8 @@ func _build_t01_wudang_portal_visual_and_area() -> void:
 	area.add_child(cs)
 	t01_wudang_portal_root.add_child(area)
 
-	# Tasteful carved stone mountain-gate stele north of the path (zero blocking collision, 0.0175 m/px triplanar)
-	var post_root := Node3D.new()
-	post_root.name = "WudangRoadStele"
-	post_root.position = Vector3(-7.80, 0.67, 1.48)
-	t01_wudang_portal_root.add_child(post_root)
-
-	var mat_stone := _make_clean_triplanar_mat("stone_block", Color(0.74, 0.78, 0.77))
-	var mat_wood := _make_clean_triplanar_mat("wood_plank", Color(0.76, 0.66, 0.56))
-	_add_marker_box(post_root, Vector3(0.0, 0.16, 0.0), Vector3(0.42, 0.32, 0.34), mat_stone, Vector3.ZERO, "SteleBase")
-	_add_marker_box(post_root, Vector3(0.0, 0.76, 0.0), Vector3(0.28, 0.92, 0.14), mat_stone, Vector3(0, 10, 0), "SteleBody")
-	_add_marker_box(post_root, Vector3(0.0, 1.26, 0.0), Vector3(0.40, 0.08, 0.22), mat_wood, Vector3(0, 10, 0), "SteleCap")
-
-	var lbl := Label3D.new()
-	lbl.name = "WudangPortalLabel"
-	lbl.text = "上山 · 武当山门"
-	lbl.position = Vector3(0.0, 1.56, 0.0)
-	lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	lbl.font_size = 19
-	lbl.pixel_size = 0.0052
-	lbl.modulate = Color(0.88, 0.94, 0.90, 0.96)
-	lbl.outline_modulate = Color(0.06, 0.10, 0.11, 0.95)
-	lbl.outline_size = 7
-	lbl.layers = WaterSystem.LAYER_MAIN_ONLY
-	post_root.add_child(lbl)
-
-
-func _make_clean_triplanar_mat(prefix: String, tint: Color) -> StandardMaterial3D:
-	var mat := TextureLoader.make_pixel_pbr(prefix, true, TextureLoader.pixel_uv_scale_for(prefix), tint)
-	mat.resource_name = "portal_" + prefix
-	return mat
-
-
-func _add_marker_box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, rot_deg: Vector3, node_name: String) -> void:
-	var mi := MeshInstance3D.new()
-	mi.name = node_name
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	mi.rotation_degrees = rot_deg
-	mi.layers = WaterSystem.LAYER_ABOVE_WATER
-	parent.add_child(mi)
+	# 石板路北侧的竖石碑
+	SceneSign.stele(t01_wudang_portal_root, "sign_wudang", Vector3(-7.80, 0.67, 1.48))
 
 
 func _rebuild_active_region_triggers(region_id: String) -> void:
@@ -712,6 +645,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 	elif target_region_id == "S05_wudang_mountain":
 		_set_t01_world_active(false)
 		var wd := RegionWudangMountain.new()
+		wd.player = player
 		main_root.add_child(wd)
 		var wctx := wd.build()
 		active_region_node = wd
@@ -792,8 +726,10 @@ func _set_t01_world_active(active: bool) -> void:
 		dummy.visible = active
 	if t01_portal_root != null:
 		t01_portal_root.visible = active
+		SceneSign.set_solid(t01_portal_root, active)
 	if t01_wudang_portal_root != null:
 		t01_wudang_portal_root.visible = active
+		SceneSign.set_solid(t01_wudang_portal_root, active)
 
 	# Toggle T01 lights
 	if main_root.get("lantern_lights") != null:

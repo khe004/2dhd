@@ -10,12 +10,7 @@ const MIN_BACKDROP_HOUSES := 48
 
 
 static func follow_pose(main_node: Node3D, hero: Vector3) -> Dictionary:
-	var p: Dictionary = main_node.presets[0]
-	var look := hero + Vector3(0.0, float(p["look_h"]), 0.0)
-	var pitch := deg_to_rad(float(p["pitch"]))
-	var yaw := deg_to_rad(float(p["yaw"]))
-	var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
-	return {"pos": look + dir * float(p["dist"]), "target": look}
+	return main_node.follow_pose_at(0, hero)
 
 
 static func _snap_follow(main_node: Node3D, city: RegionLuoyangCity) -> void:
@@ -262,7 +257,6 @@ static func run(main_node: Node3D) -> void:
 		"arch_hid=%s still_hid=%s" % [str(arch_hid), str(still_hid)])
 
 	# 7b. 壁灯挂在院墙上，院墙让位时灯体一起消失、点光源还在（PR #29 复审 S5）
-	var lamp_pos := Vector3(-38.2, 0.0, -17.5)
 	city.restore_all_occluders()
 	var lamps_mounted := west.lane_sconce_nodes.size() == 2
 	for lamp: Node3D in west.lane_sconce_nodes:
@@ -271,7 +265,8 @@ static func run(main_node: Node3D) -> void:
 		lamps_mounted = lamps_mounted and west.lane_wall_nodes.has(wall) and lamp.is_visible_in_tree() \
 			and absf(off.x) < 0.3 and absf(off.z) < 3.0 and absf(absf(lamp.global_position.x - RegionLuoyangWest.LANE_CENTER_X) - 2.03) < 0.01 \
 			and lamp.global_basis.is_equal_approx(Basis.IDENTITY)
-	city.sync_camera_occlusion(follow_pose(main_node, lamp_pos)["pos"], lamp_pos)
+	# 默认镜头正对北，巷里未必会挡到这面墙，直接让它让位
+	city._occluder_fader.set_blocked({"west_lane_wall_0": true}, true)
 	var lamp_w := west.lane_sconce_nodes[0]
 	var lamp_hid := not west.lane_wall_nodes[0].visible and not lamp_w.is_visible_in_tree() and west.mid_lane_lights[0].is_visible_in_tree()
 	city.restore_all_occluders()

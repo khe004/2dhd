@@ -110,7 +110,7 @@ flowchart TB
 - **关键参考点位**：
   - 东端出生点 `spawn_east`：`(14.50, 0.65, 1.80)`，朝西 `(-1, 0)`；返回门 `portal_east`：`(16.20, 0.65, 1.80)`；
   - 遇险镖师 NPC `npc_escort_victim`：`(-2.80, 0.65, 0.35)`；
-  - 敌方小队触发点 `encounter_bandit_squad`：`(0.60, 0.65, 1.90)`（触发半径约 `3.6m`，切入 12×7 棋盘迎战 `#3` 黑风寨劫匪小队）；
+  - 敌方小队触发点 `encounter_bandit_squad`：`(0.60, 0.65, 1.90)`（触发半径约 `3.6m`，切入 15×11 棋盘迎战 `#3` 黑风寨劫匪小队）；
   - 西端大地图出入口预留 `portal_west_worldmap`：`(-16.20, 0.65, 1.50)`。
 
 ### 3.3 Phase 3A / 3B 标杆门派场景视觉要点
@@ -228,7 +228,7 @@ flowchart TB
       "encounter_id": "enc_bandit_heifeng_squad",
       "display_name": "黑风官道·劫镖恶徒",
       "encounter_tags": ["escort_ambush", "bounty_target", "phase2_vertical_slice"],
-      "battle_stage_preset": "standard_12x7",
+      "battle_stage_preset": "standard_15x11",
       "bgm_battle_id": "bgm_battle_jianghu_pipa",
       "can_retreat": true,
       "hero_start_cell": [2, 3],

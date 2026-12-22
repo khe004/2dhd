@@ -169,7 +169,10 @@ def build_paifang():
     # 中间开间：上下两道额枋 + 匾 + 屋顶
     k.box("wood", -1.6, 1.6, 3.05, 3.3, -0.16, 0.16)
     k.box("red", -1.6, 1.6, 3.75, 3.95, -0.14, 0.14)
-    k.plaque("plaque:ly_plaque_luoyang", 0.0, 3.52, 0.17, 1.40, 0.42)
+    # 匾挑出额枋、低于檐口：镜头俯看时屋檐会挡住紧贴额枋的匾
+    for x in (-0.5, 0.5):
+        k.box("wood", x - 0.05, x + 0.05, 3.10, 3.20, 0.16, 0.66)
+    k.plaque("plaque:ly_plaque_luoyang", 0.0, 3.22, 0.72, 1.40, 0.56)
     k.box("wood", -1.6, 1.6, 3.95, 4.15, -0.32, 0.32)
     k.roof(-1.55, 1.55, -0.45, 0.45, 4.35, 5.05, over=0.38, thick=0.14)
     # 两侧次间
@@ -204,7 +207,7 @@ def build_wuguan():
     k.box("earth", 1.0, 1.6, 0.3, 3.55, -0.2, 0.2)
     k.box("door", -0.95, 0.95, 0.3, 2.55, -0.1, 0.06)
     k.box("red", -1.0, 1.0, 2.55, 3.55, -0.14, 0.1)
-    k.plaque("plaque:ly_plaque_wuguan", 0.0, 2.86, 0.76, 2.10, 0.42)   # 挂在朱柱前面，不和柱子穿插
+    k.plaque("plaque:ly_plaque_wuguan", 0.0, 2.82, 0.76, 2.10, 0.56)   # 挂在朱柱前面，不和柱子穿插
     k.box("wood", -1.8, 1.8, 3.55, 3.75, -0.95, 0.95)
     k.roof(-1.75, 1.75, -0.9, 0.9, 4.0, 4.9, over=0.42)
     k.lantern(-1.72, 3.5, 0.75, 1.0)
@@ -240,7 +243,11 @@ def build_shuyuan():
     for cx in (-2.3, 2.3):
         k.box("wood", cx - 0.95, cx + 0.95, 1.05, 2.45, zf - 0.02, zf + 0.06)
         k.box("lattice", cx - 0.85, cx + 0.85, 1.15, 2.35, zf + 0.06, zf + 0.08)
-    k.plaque("plaque:ly_plaque_shuyuan", 0.0, 2.95, D / 2 + 0.1, 2.10, 0.42)   # 挂在前檐廊柱外侧，低于檐口，正面视角不被挡
+    # 匾挂到檐口正下方：再往里收，镜头俯看时会被屋檐挡住
+    for x in (-0.7, 0.7):
+        k.box("wood", x - 0.04, x + 0.04, 2.96, 3.30, D / 2 + 0.44, D / 2 + 0.50)
+        k.box("wood", x - 0.04, x + 0.04, 3.24, 3.30, D / 2 + 0.05, D / 2 + 0.50)
+    k.plaque("plaque:ly_plaque_shuyuan", 0.0, 2.68, D / 2 + 0.50, 2.10, 0.56)
     k.roof(-W / 2, W / 2, -D / 2, D / 2, 3.6, 5.0, over=0.55)
     return k.finish()
 
@@ -276,7 +283,7 @@ def build_inn():
     for cx in (-1.9, 0.0, 1.9):
         k.box("wood", cx - 0.72, cx + 0.72, 3.5, 4.9, zf - 0.12, zf - 0.06)
         k.box("lattice", cx - 0.62, cx + 0.62, 3.6, 4.8, zf - 0.06, zf - 0.04)
-    k.plaque("plaque:ly_plaque_inn", 0.0, 2.08, zf + 0.62, 2.10, 0.42)
+    k.plaque("plaque:ly_plaque_inn", 0.0, 2.02, zf + 0.62, 2.10, 0.56)
     k.roof(-W / 2 + 0.1, W / 2 - 0.1, -D / 2 + 0.1, zf - 0.1, 5.4, 6.5, over=0.6)
     # 腰檐（一二层之间的小披檐）
     k.hexa("tile", [
@@ -402,6 +409,8 @@ def build_well():
 
 
 def main():
+    """`-- ly_inn ly_shuyuan` 只重导列出的几件（不存 .blend），不带参数则全部重建。"""
+    only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     hb.reset_scene()
     built = {
         "ly_paifang.glb": build_paifang(),
@@ -418,10 +427,13 @@ def main():
     }
     # 摆开距离便于预览，导出时只导出选中物体（各自原点仍在底面中心）
     for fname, obj in built.items():
+        if only and fname.removesuffix(".glb") not in only:
+            continue
         export_one(obj, fname)
         tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
         print(f"[ly] {fname}: tris={tris} zmin={hb.ground_z_min([obj]):.3f}")
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(REPO, "assets_build", "12_luoyang", "luoyang.blend"))
+    if not only:
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(REPO, "assets_build", "12_luoyang", "luoyang.blend"))
 
 
 if __name__ == "__main__":

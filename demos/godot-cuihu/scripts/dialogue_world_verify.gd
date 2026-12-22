@@ -126,7 +126,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(dq.journal_sects_box.visible and dq.journal_sects_box.get_child_count() >= 5, "journal_sects_tab_lists_wudang_luoyang", "children=%d" % dq.journal_sects_box.get_child_count())
 	dq.set_journal_tab(0)
 	check.call(dq.handle_input(ev_o) and not dq.is_journal_open and not player.controls_locked, "o_key_closes_journal_and_unlocks_player")
-	check.call(hud.status_label.text.contains("O 任务") and hud.status_label.text.contains("J/左键 剑招") and hud.status_label.text.contains("M 静音"), "hud_hint_shows_o_quest_j_slash_m_mute", hud.status_label.text)
+	check.call(hud.icon_bar.buttons.has("quest"), "hud_icon_bar_lists_quest")
 
 	# 7. T01 -> T02 WorldRouter transition via West Portal
 	var baseline_main_children := main_node.get_child_count()

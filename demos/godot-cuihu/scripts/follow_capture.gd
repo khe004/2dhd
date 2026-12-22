@@ -1,0 +1,43 @@
+class_name FollowCapture
+extends RefCounted
+
+## 默认跟随镜头的实机截图站位：--capture-follow=<png>,<站位>。改镜头、景深、雾或遮挡后用它看效果。
+
+## 区域、出生点、侠客位置、朝向
+const SPOTS := {
+	"wudang_taiji": ["S05_wudang_mountain", "from_taiji_plaza", Vector3(0.0, 1.25, 0.6), 3],
+	"wudang_gate": ["S05_wudang_mountain", "from_mountain_gate", Vector3(0.0, 0.65, 12.6), 3],
+	"wudang_stairs": ["S05_wudang_mountain", "from_taiji_plaza", Vector3(0.0, 0.95, 6.8), 3],
+	"wudang_alchemy": ["S05_wudang_mountain", "from_taiji_plaza", Vector3(8.55, 1.24, 1.6), 3],
+	"wudang_pavilion": ["S05_wudang_mountain", "from_taiji_plaza", Vector3(-8.45, 1.56, 0.75), 1],
+	"luoyang_street": ["C01_luoyang_city", "plaza", Vector3(-1.2, 0.0, 3.2), 3],
+	"luoyang_wuguan": ["C01_luoyang_city", "from_wuguan", Vector3(11.0, 0.0, 0.4), 3],
+	"luoyang_north": ["C01_luoyang_city", "plaza", Vector3(4.0, 0.0, -18.0), 3],
+	"heifeng_road": ["T02_heifeng_road_proto", "from_east", Vector3(3.0, 0.65, 1.6), 1],
+	"cuihu": ["T01_watertown_proto", "default", Vector3(0.95, 0.72, 1.25), 2],
+	"cuihu_house": ["T01_watertown_proto", "default", Vector3(4.18, 1.40, -0.42), 0],
+	"luoyang_south": ["C01_luoyang_city", "plaza", Vector3(0.0, 0.0, 13.0), 3],
+	"inn": ["C01_ly_inn_hall", "from_city", Vector3(-0.3, 0.0, 0.9), 3],
+	"wuguan_yard": ["C01_ly_wuguan_yard", "from_city", Vector3(0.0, 0.0, 1.2), 3],
+	"shuyuan": ["C01_ly_shuyuan_hall", "from_city", Vector3(0.0, 0.0, 0.9), 3],
+	"inn_corner": ["C01_ly_inn_hall", "from_city", Vector3(-4.5, 0.0, 3.0), 3],
+	"wuguan_corner": ["C01_ly_wuguan_yard", "from_city", Vector3(-4.0, 0.0, 4.0), 3],
+	"shuyuan_corner": ["C01_ly_shuyuan_hall", "from_city", Vector3(4.0, 0.0, 3.0), 3],
+}
+
+
+static func setup_capture(main_node: Node3D, spot_id: String) -> void:
+	if not SPOTS.has(spot_id):
+		push_error("--capture-follow 没有这个站位：" + spot_id)
+		return
+	var spot: Array = SPOTS[spot_id]
+	if spot[0] != main_node.world_router.current_region_id:
+		main_node.world_router.travel_to(spot[0], spot[1], true)
+	main_node.player.set_pose(spot[2], spot[3], 0)
+	main_node.hud.set_interact_prompt(false)
+	main_node._on_preset_selected(0)
+	main_node._snap_camera_to_preset(0)
+	main_node._update_dof_focus()
+	var region: Node = main_node.world_router.active_region_node
+	if region != null and region.has_method("sync_camera_occlusion"):
+		region.call("sync_camera_occlusion", main_node.cam_cur_pos, main_node.player.position, true)
