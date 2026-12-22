@@ -47,7 +47,7 @@
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :--- | :--- |
-| 36 | 新的默认镜头：拉远、俯一点，室内外各一档 | 8、10 | P1 | claude | 待 review | `claude/project-thread-kpr2xy` | `main.gd` 镜头和景深、`occluder_fader.gd`、`region_wudang_mountain.gd`、`world_regions.json`、`docs/hd2d-playbook/` | Kai 选了 C 档：室外侠客约占画面高 11.5%，小室内先用 B 档，客栈改两层后再换 C 档；武当山门等挡住侠客时淡出。棋盘放大到 15×11 另开 PR。报告 `files/2026-12-21-task36-follow-camera.md` |
+| 36 | 新的默认镜头：拉远、俯一点，室内外各一档 | 8、10 | P1 | claude | 待 review | `claude/project-thread-kpr2xy` | `main.gd` 镜头和景深、`occluder_fader.gd`、`region_wudang_mountain.gd`、`world_regions.json`、`docs/hd2d-playbook/` | Kai 选了 C 档：室外侠客约占画面高 11.5%，小室内先用 B 档，客栈改两层后再换 C 档；武当山门等挡住侠客时淡出。镜头已合并（[PR #38](https://github.com/khe004/2dhd/pull/38)），棋盘放大到 15×11 在第二个 PR。报告 `files/2026-12-21-task36-follow-camera.md`、`files/2026-12-21-task36-battle-board.md` |
 | 37 | 界面效果图：全屏水墨风的人物页、经脉页，左右上角的图标入口 | 22、23 | P1 | claude | 进行中 | - | 只出效果图，不写游戏代码 | Kai 点头后再另立实装任务 |
 
 **第二批：打基础**
