@@ -42,6 +42,8 @@ var quest_order: Array[String] = []
 var route_providers: Dictionary = {} # provider name -> Callable(npc_id: String) -> String（返回 dialogue_id，空串表示不接管）
 var action_handlers: Dictionary = {} # action 前缀（如 "sect:"）-> Callable(action_str: String)
 var runtime_dialogue_ids: Dictionary = {} # 运行时注册的 dialogue_id -> true
+const INDICATOR_HIDDEN := "-" # indicator_provider 返回它表示这个人头上什么都不显示
+var presence_providers: Dictionary = {} # provider name -> Callable(npc_id: String) -> bool（这个 NPC 现在在不在场）
 var indicator_providers: Dictionary = {} # provider name -> Callable(npc_id: String) -> String（"！" / "？" / ""）
 var _pending_redirect_dialogue: String = "" # 动作处理器要求跳转到的对话（执行完动作后切过去）
 
@@ -76,6 +78,7 @@ var player: PlayerController
 var hud: CuihuHUD
 var world_router: WorldRouter
 var game_state: GameStateStore = null
+var martial_system: MartialMeridianSystem = null # 对话里传功授招用，main 接上
 
 # Spawned 3D NPCs for current active region
 var npcs_root: Node3D
@@ -218,9 +221,16 @@ func _on_game_state_changed() -> void:
 func has_any_quest_progressed() -> bool:
 	for qid in quest_states.keys():
 		var st := int((quest_states[qid] as Dictionary).get("status", QuestStatus.NOT_STARTED))
+		if st == QuestStatus.ACTIVE and not _quest_locks_origin(qid):
+			continue
 		if st != QuestStatus.NOT_STARTED:
 			return true
 	return false
+
+
+## 新手引导进行中还能改出身，做完才锁（quests.json 的 locks_origin: false）
+func _quest_locks_origin(quest_id: String) -> bool:
+	return bool((quests_by_id[quest_id] as Dictionary).get("locks_origin", true))
 
 
 func _load_json_data() -> void:
@@ -308,6 +318,8 @@ func validate_data() -> Array[String]:
 			errs.append("NPC %s references unknown region %s" % [npc_id, rid])
 		for route in nd.get("dialogue_routes", []):
 			var did := str((route as Dictionary).get("dialogue_id", ""))
+			if did == "" and (route as Dictionary).has("provider"):
+				continue # 没有兜底对话：provider 不接管时往下走
 			if not dialogues_by_id.has(did) or runtime_dialogue_ids.has(did):
 				errs.append("NPC %s route references unknown dialogue %s" % [npc_id, did])
 		var sh_file := str(nd.get("sprite_sheet", ""))
@@ -372,7 +384,7 @@ func validate_dialogue_dict(did: String, d: Dictionary) -> Array[String]:
 # ------------------------------------------------------------------ 内容系统扩展点（任务 #15）
 
 ## NPC 的 dialogue_routes 里写 {"provider": "<name>", "dialogue_id": "<静态兜底对话>"}，
-## 走到这条路由时先问 provider，返回非空且已注册的 dialogue_id 就用它，否则用兜底对话
+## 走到这条路由时先问 provider，返回非空且已注册的 dialogue_id 就用它，否则用兜底对话；没写兜底对话就看下一条路由
 func register_route_provider(provider_name: String, cb: Callable) -> void:
 	route_providers[provider_name] = cb
 
@@ -380,6 +392,38 @@ func register_route_provider(provider_name: String, cb: Callable) -> void:
 ## NPC 头顶 ！/？ 由内容系统决定（NPC 数据写 "indicator_provider": "<name>"）
 func register_indicator_provider(provider_name: String, cb: Callable) -> void:
 	indicator_providers[provider_name] = cb
+
+
+## NPC 数据写 "presence_provider": "<name>"：只有返回 true 时才出现在场景里
+func register_presence_provider(provider_name: String, cb: Callable) -> void:
+	presence_providers[provider_name] = cb
+
+
+func _is_npc_present(nd: Dictionary) -> bool:
+	var provider := str(nd.get("presence_provider", ""))
+	if provider == "":
+		return true
+	var cb: Callable = presence_providers.get(provider, Callable())
+	return cb.is_valid() and bool(cb.call(str(nd.get("npc_id", ""))))
+
+
+func respawn_npcs() -> void:
+	_respawn_npcs_for_region(world_router.current_region_id)
+
+
+func is_npc_spawned(npc_id: String) -> bool:
+	return active_npc_entries.any(func(e: Dictionary) -> bool: return str(e["npc_id"]) == npc_id)
+
+
+## 把 NPC 交给剧情脚本去演退场：不再能对话，节点由接手的一方释放
+func release_npc_node(npc_id: String) -> Node3D:
+	for i in range(active_npc_entries.size()):
+		if str(active_npc_entries[i]["npc_id"]) == npc_id:
+			var node: Node3D = active_npc_entries[i]["node"]
+			(active_npc_entries[i]["indicator_label"] as Label3D).visible = false
+			active_npc_entries.remove_at(i)
+			return node
+	return null
 
 
 ## 对话动作以某个前缀开头时（如 "sect:join:wudang"）整串交给处理器
@@ -447,7 +491,7 @@ func _respawn_npcs_for_region(region_id: String) -> void:
 
 	for npc_id in npcs_by_id.keys():
 		var nd: Dictionary = npcs_by_id[npc_id]
-		if str(nd.get("region_id", "")) != region_id:
+		if str(nd.get("region_id", "")) != region_id or not _is_npc_present(nd):
 			continue
 		var pos_arr: Array = nd.get("pos", [0.0, 0.65, 0.0])
 		var npc_node := Node3D.new()
@@ -545,10 +589,11 @@ func _refresh_npc_indicators() -> void:
 				txt = "！"
 				col = Color(0.96, 0.62, 0.34)
 		var ind_provider := str(nd.get("indicator_provider", ""))
-		if txt == "" and ind_provider != "":
+		if ind_provider != "":
 			var icb: Callable = indicator_providers.get(ind_provider, Callable())
-			if icb.is_valid():
-				txt = str(icb.call(npc_id))
+			var from_provider := str(icb.call(npc_id)) if icb.is_valid() else ""
+			if from_provider != "":
+				txt = "" if from_provider == INDICATOR_HIDDEN else from_provider
 				col = Color(0.98, 0.84, 0.34) if txt == "！" else Color(0.86, 0.90, 0.92)
 		ind.text = txt
 		ind.modulate = col
@@ -613,6 +658,8 @@ func _process(delta: float) -> void:
 				row_use = WorldRouter._facing_vec_to_row(diff)
 		else:
 			col_use = int(float(entry["anim_t"]) * 1.35) % 2
+		if bool((entry["data"] as Dictionary).get("static_frame", false)):
+			col_use = 0 # 用走路表的 NPC（黑风寨探子）没有站立动画，停在第一帧
 		mat.set_shader_parameter("frame_coords", Vector2(float(col_use), float(row_use)))
 		var ind: Label3D = entry["indicator_label"]
 		if ind != null and ind.visible:
@@ -826,6 +873,8 @@ func resolve_dialogue_id_for_npc(npc_id: String) -> String:
 				var pid := str(cb.call(npc_id))
 				if pid != "" and dialogues_by_id.has(pid):
 					return pid
+			if str(rd.get("dialogue_id", "")) == "":
+				continue
 			return str(rd.get("dialogue_id", ""))
 		if bool(rd.get("default", false)):
 			return str(rd.get("dialogue_id", ""))
@@ -1049,7 +1098,7 @@ func _execute_dialogue_action(action_val: Variant) -> bool:
 		var qid := action_str.substr("complete_quest:".length())
 		complete_quest(qid)
 	elif action_str == "guide_dummy":
-		show_toast("院中木桩已标明：靠近按 E 或按 B 即可演武热身。")
+		show_toast("院中木桩已标明：靠近按 E 即可演武热身。")
 		guide_dummy_requested.emit()
 	elif action_str == "mark_world_sects":
 		world_sects_marked = true
@@ -1096,6 +1145,21 @@ func _execute_data_driven_action(act: Dictionary) -> bool:
 		show_toast(str(act.get("daily_limit_text", act.get("insufficient_text", "今日次数已达上限。"))))
 		return false
 
+	# 2b. 传功授招：已会的不再收费，学识不够不教
+	var learn_id := str(act.get("learn", ""))
+	if learn_id != "":
+		if martial_system == null:
+			_last_action_fail_reason = "no_state"
+			return false
+		if martial_system.is_learned(learn_id):
+			_last_action_fail_reason = "already_claimed"
+			show_toast("「%s」你已经会了。" % martial_system.display_name_of(learn_id))
+			return false
+		if gs.knowledge_level < int(act.get("require_knowledge", 0)):
+			_last_action_fail_reason = "insufficient"
+			show_toast("学识不够，要到 Lv.%d 才听得懂。" % int(act["require_knowledge"]))
+			return false
+
 	# 3. 原子化校验全部消耗（银两 / 精力 / 武学点）
 	var cost: Dictionary = act.get("cost", {})
 	var cost_silver := int(cost.get("silver", 0))
@@ -1115,6 +1179,9 @@ func _execute_data_driven_action(act: Dictionary) -> bool:
 		gs.modify_stamina(-cost_stamina)
 	if cost_mp > 0:
 		gs.spend_martial_points(cost_mp)
+
+	if learn_id != "":
+		martial_system.learn(learn_id)
 
 	# 5. 回复精力（"full" 回满或整数增量）
 	if act.has("restore_stamina"):
@@ -1225,6 +1292,24 @@ func get_quest_step_index(quest_id: String) -> int:
 	return int((quest_states[quest_id] as Dictionary)["step_index"])
 
 
+## 进行中的任务现在停在哪一步；没在进行返回空串
+func get_active_step_id(quest_id: String) -> String:
+	if get_quest_status(quest_id) != QuestStatus.ACTIVE:
+		return ""
+	return str((quests_by_id[quest_id]["steps"][get_quest_step_index(quest_id)] as Dictionary).get("step_id", ""))
+
+
+## 剧情脚本推进任务：只有正好停在 step_id 这一步才往下走
+func advance_quest(quest_id: String, step_id: String) -> bool:
+	if step_id == "" or get_active_step_id(quest_id) != step_id:
+		return false
+	_advance_quest_step(quest_id, step_id)
+	_refresh_tracker_ui()
+	_refresh_journal_ui()
+	_refresh_npc_indicators()
+	return true
+
+
 func accept_quest(quest_id: String, announce: bool = true) -> bool:
 	if not quests_by_id.has(quest_id):
 		return false
@@ -1236,7 +1321,7 @@ func accept_quest(quest_id: String, announce: bool = true) -> bool:
 	st["completed_steps"] = [] as Array[String]
 	selected_quest_id = quest_id
 	var gs := get_game_state()
-	if gs != null:
+	if gs != null and _quest_locks_origin(quest_id):
 		gs.mark_quest_progressed(quest_id)
 
 	# Immediately check if player is already inside target region or already cleared the encounter!
@@ -1781,6 +1866,8 @@ func _refresh_journal_ui() -> void:
 	for qid in quest_order:
 		var qd: Dictionary = quests_by_id[qid]
 		var st := get_quest_status(qid)
+		if st == QuestStatus.NOT_STARTED and bool(qd.get("hidden_until_started", false)):
+			continue
 		var tag := "可接取"
 		match st:
 			QuestStatus.ACTIVE: tag = "进行中"

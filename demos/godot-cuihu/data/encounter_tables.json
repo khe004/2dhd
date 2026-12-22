@@ -1,6 +1,63 @@
 {
   "_comment": "遭遇表（任务 #3）。数值是 STORY_OUTLINE.md 第 4 节的首版占位，以 --verify-battle 和实机试玩为准。shape 取值见 scripts/enemy_ai.gd。",
   "encounters": {
+    "cuihu_lesson_dummy": {
+      "name": "翠湖木桩",
+      "short_label": "木桩",
+      "battle_preset": "cuihu_lesson_dummy",
+      "repeatable": true,
+      "dummies": [
+        "dummy_green"
+      ],
+      "victory_text": "木桩应声而裂 · 剑路已稳"
+    },
+    "cuihu_scout": {
+      "name": "黑衣探子",
+      "short_label": "黑衣探子",
+      "stage_title": "翠湖 · 西石桥头",
+      "stage": "cuihu",
+      "victory_text": "黑衣探子弃刀求饶",
+      "repeatable": true,
+      "units": [
+        {
+          "id": "cuihu_scout_01",
+          "name": "黑衣探子",
+          "subtitle": "黑风寨探子",
+          "sprite": "blade",
+          "portrait_region": [
+            14,
+            18,
+            36,
+            36
+          ],
+          "cell": [
+            9,
+            5
+          ],
+          "facing": [
+            -1,
+            0
+          ],
+          "hp": 420,
+          "qi": 100,
+          "atk": 110,
+          "def": 28,
+          "spd": 100,
+          "move": 3,
+          "init_atb": 300,
+          "role": "aggressive_melee",
+          "rim_strength": 0.0,
+          "rim_color": [
+            0.8,
+            0.8,
+            0.8
+          ],
+          "skills": [
+            "bandit_slash"
+          ]
+        }
+      ]
+    },
     "heifeng_bandits": {
       "name": "黑风寨劫匪",
       "stage_title": "黑风官道 · 黑风寨劫镖",
@@ -15,10 +72,10 @@
           "portrait_region": [12, 4, 40, 40],
           "cell": [9, 5],
           "facing": [-1, 0],
-          "hp": 860,
+          "hp": 540,
           "qi": 180,
-          "atk": 122,
-          "def": 54,
+          "atk": 98,
+          "def": 42,
           "spd": 116,
           "move": 4,
           "init_atb": 520,
@@ -35,10 +92,10 @@
           "portrait_region": [14, 18, 36, 36],
           "cell": [8, 3],
           "facing": [-1, 0],
-          "hp": 520,
+          "hp": 300,
           "qi": 100,
-          "atk": 96,
-          "def": 34,
+          "atk": 78,
+          "def": 28,
           "spd": 108,
           "move": 4,
           "init_atb": 440,
@@ -55,10 +112,10 @@
           "portrait_region": [14, 17, 36, 36],
           "cell": [10, 7],
           "facing": [-1, 0],
-          "hp": 480,
+          "hp": 280,
           "qi": 100,
-          "atk": 102,
-          "def": 30,
+          "atk": 80,
+          "def": 24,
           "spd": 124,
           "move": 3,
           "init_atb": 600,

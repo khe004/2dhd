@@ -102,6 +102,7 @@ class SkewedSkillCard extends Control:
 	var cooldown: int = 0
 	var can_afford: bool = true
 	var is_selected: bool = false
+	var learned: bool = true # false = 空招式格，只留淡淡的墨框
 	var _hovered: bool = false
 	var _font: Font = null
 
@@ -155,6 +156,11 @@ class SkewedSkillCard extends Control:
 			poly[2] + Vector2(-3.0, -3.0),
 			poly[3] + Vector2(3.0, -3.0),
 		])
+
+		if not learned:
+			draw_colored_polygon(poly, Color(0.07, 0.09, 0.10, 0.34))
+			draw_polyline(PackedVector2Array([poly[0], poly[1], poly[2], poly[3], poly[0]]), Color(0.72, 0.68, 0.58, 0.30), 1.2, true)
+			return
 
 		# Drop shadow
 		var shad := PackedVector2Array([poly[0] + Vector2(2, 4), poly[1] + Vector2(2, 4), poly[2] + Vector2(2, 4), poly[3] + Vector2(2, 4)])
@@ -1288,6 +1294,12 @@ func update_battle_state(
 			var cost: int = int(_skills_ref[i]["qi_cost"])
 			var cd: int = cooldowns[i] if i < cooldowns.size() else 0
 			skill_cards[i].update_card(cd, hero.qi >= cost, i == selected_skill)
+
+
+func set_skill_learned(idx: int, learned: bool) -> void:
+	if idx < skill_cards.size() and skill_cards[idx].learned != learned:
+		skill_cards[idx].learned = learned
+		skill_cards[idx].queue_redraw()
 
 
 func set_selected_skill(idx: int) -> void:

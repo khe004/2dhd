@@ -25,7 +25,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	var bl := bm.dummies[1]
 	var sp := bm.dummies[2]
 	check.call(lb.grid_cell == Vector2i(9, 5) and bl.grid_cell == Vector2i(8, 3) and sp.grid_cell == Vector2i(10, 7), "bandit_squad_start_cells")
-	check.call(lb.max_hp == 860 and bl.max_hp == 520 and sp.max_hp == 480 and lb.spd == 116 and sp.spd == 124 and sp.base_move == 3, "bandit_squad_stats_from_json")
+	check.call(lb.max_hp == 540 and bl.max_hp == 300 and sp.max_hp == 280 and lb.spd == 116 and sp.spd == 124 and sp.base_move == 3, "bandit_squad_stats_from_json")
 	var tex_ok := true
 	for d in bm.dummies:
 		var alb: Texture2D = d.sprite_mat.get_shader_parameter("albedo_tex")
@@ -291,12 +291,12 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
 	bm.hero.set_grid_cell(Vector2i(5, 5), true)
-	lb.hp = 400
+	lb.hp = 250
 	lb.qi = 180
 	var gp := EnemyAI.plan_turn(lb, bm)
 	await bm._execute_bandit_turn(lb, true)
 	var gdist := BattleGrid.manhattan(lb.grid_cell, bm.hero.grid_cell)
-	check.call(str(gp["tier"]) == "P1" and str(gp["skill_id"]) == "iron_guard_stance" and lb.guard_turns == 2 and lb.hp == 520 and gdist >= 1 and gdist <= 2, "leibiao_p1_guard_stance_at_low_hp", "hp=%d dist=%d" % [lb.hp, gdist])
+	check.call(str(gp["tier"]) == "P1" and str(gp["skill_id"]) == "iron_guard_stance" and lb.guard_turns == 2 and lb.hp == 370 and gdist >= 1 and gdist <= 2, "leibiao_p1_guard_stance_at_low_hp", "hp=%d dist=%d" % [lb.hp, gdist])
 	check.call(lb.facing_dir == BattleManager._dominant_cardinal(bm.hero.grid_cell - lb.grid_cell) and absf(lb.get_atk_buff_mult() - 1.15) < 0.001, "leibiao_guard_faces_target_and_atk_buff")
 
 	# P4 逼近调息
@@ -386,7 +386,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	await tree.create_timer(0.9).timeout
 	check.call(not bm.dummies[0].visible, "bandit_defeat_fall_hides_unit")
 	bm.restart_battle(true)
-	check.call(bm.dummies[0].is_alive and bm.dummies[0].visible and bm.dummies[0].hp == 860 and bm.dummies[0].sprite_mesh.rotation.z == 0.0, "bandit_restart_restores_squad")
+	check.call(bm.dummies[0].is_alive and bm.dummies[0].visible and bm.dummies[0].hp == 540 and bm.dummies[0].sprite_mesh.rotation.z == 0.0, "bandit_restart_restores_squad")
 
 	# 切回演武木桩，后续检查和退出流程不受影响
 	bm.set_simulation_frozen(false)

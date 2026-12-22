@@ -2,6 +2,60 @@
   "schema_version": 1,
   "quests": [
     {
+      "quest_id": "q_newbie_village",
+      "title": "[入门] 翠湖学艺",
+      "category": "入门",
+      "giver_npc": "npc_sect_envoy",
+      "turnin_npc": "npc_heifeng_scout",
+      "hidden_until_started": true,
+      "locks_origin": false,
+      "summary": "初到翠湖，跟清风使学吐纳，跟周铁拳学剑法，练扎实了再出村。",
+      "steps": [
+        {
+          "step_id": "learn_breath",
+          "text": "向清风使学基础吐纳诀",
+          "trigger_type": "newbie_village",
+          "trigger_target": "npc_sect_envoy"
+        },
+        {
+          "step_id": "learn_sword",
+          "text": "上茶楼，找周铁拳学基础剑法",
+          "trigger_type": "newbie_village",
+          "trigger_target": "npc_master_zhou"
+        },
+        {
+          "step_id": "hit_dummy",
+          "text": "用基础剑法打倒院中木桩",
+          "trigger_type": "newbie_village",
+          "trigger_target": "cuihu_lesson_dummy"
+        },
+        {
+          "step_id": "report_zhou",
+          "text": "回茶楼找周铁拳",
+          "trigger_type": "newbie_village",
+          "trigger_target": "npc_master_zhou"
+        },
+        {
+          "step_id": "stop_scout",
+          "text": "去西石桥，拦下黑衣人",
+          "trigger_type": "newbie_village",
+          "trigger_target": "cuihu_scout"
+        },
+        {
+          "step_id": "question_scout",
+          "text": "问清黑衣探子的来意",
+          "trigger_type": "newbie_village",
+          "trigger_target": "npc_heifeng_scout"
+        }
+      ],
+      "rewards": {
+        "martial_points": 60,
+        "silver": 40,
+        "morality_delta": 3,
+        "item": ""
+      }
+    },
+    {
       "quest_id": "q_bounty_heifeng_road",
       "title": "[悬赏] 肃清黑风官道",
       "category": "悬赏",
