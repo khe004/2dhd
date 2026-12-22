@@ -3,6 +3,7 @@ extends Node3D
 
 # v8 《逸剑风云决》级棋盘回合制演武战斗总控 (ATB + 15x11 Grid + 6 Skills + Directional Flanking + VFX)
 
+signal curtain_finished # 进出战斗的墨幕拉完
 signal battle_entered()
 signal stage_changed(stage_id: String)
 signal battle_exited()
@@ -604,6 +605,7 @@ func play_ink_curtain_transition(on_midpoint: Callable, immediate: bool = false)
 		_curtain_top.visible = false
 		_curtain_bottom.visible = false
 		_transition_busy = false
+		curtain_finished.emit()
 	)
 
 
@@ -747,6 +749,13 @@ func get_unit_at_cell(cell: Vector2i) -> BattleUnit:
 
 
 func _begin_hero_turn() -> void:
+	# 「撑过几回合」的遭遇（拜师试剑）：打满回合数、又轮到主角时算过关
+	var survive := int(_encounter_rule("survive_rounds"))
+	if survive > 0 and round_number > survive:
+		_declare_victory(str(EnemyAI.get_encounter(current_encounter).get("survive_text", _get_victory_text())))
+		return
+	if survive > 0:
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "第 %d 回合 / 撑过 %d 回合" % [round_number, survive], Color(0.92, 0.84, 0.58))
 	active_unit = hero
 	phase = Phase.PLAYER_TURN
 	has_moved_this_turn = false
@@ -2067,22 +2076,43 @@ func _execute_dummy_turn(dummy: BattleUnit, instant: bool = false) -> void:
 		_refresh_hud_all()
 
 
+func _declare_victory(text: String) -> void:
+	phase = Phase.VICTORY
+	active_unit = null
+	grid.clear_all_tiles()
+	hud.show_result_banner(true, text)
+	_refresh_hud_all()
+
+
+## 遭遇表里的特殊胜负条件：survive_rounds（撑过几回合算过）、yield_hp_pct（对手气血打到这个百分比就认输）
+func _encounter_rule(key: String) -> float:
+	return float(EnemyAI.get_encounter(current_encounter).get(key, 0.0)) if is_table_encounter() else 0.0
+
+
 func _check_battle_end() -> bool:
 	var any_dummy_alive := false
+	var yielded: Array[BattleUnit] = []
+	var yield_pct := _encounter_rule("yield_hp_pct")
 	for d in dummies:
-		if d.is_alive:
+		if not d.is_alive:
+			continue
+		if yield_pct > 0.0 and float(d.hp) <= float(d.max_hp) * yield_pct / 100.0:
+			d.is_alive = false
+			yielded.append(d)
+		else:
 			any_dummy_alive = true
-			break
 	if not any_dummy_alive:
-		phase = Phase.VICTORY
-		grid.clear_all_tiles()
-		hud.show_result_banner(true, _get_victory_text())
-		_refresh_hud_all()
+		_declare_victory(_get_victory_text())
 		return true
+	for d in yielded: # 还有别人在打：认输的先退到场外
+		hud.spawn_floating_text(d.get_head_world_pos(), camera, "收剑认输", Color(0.92, 0.84, 0.58))
+		d.visible = false
+	if not yielded.is_empty():
+		grid.sync_unit_facing_markers(all_units)
 	if not hero.is_alive:
 		phase = Phase.DEFEAT
 		grid.clear_all_tiles()
-		hud.show_result_banner(false, "气血耗尽 · 暂且调息")
+		hud.show_result_banner(false, str(EnemyAI.get_encounter(current_encounter).get("defeat_text", "气血耗尽 · 暂且调息")))
 		_refresh_hud_all()
 		return true
 	return false
@@ -2399,6 +2429,7 @@ func _refresh_hud_all() -> void:
 		return
 	var qi_label := hero.qi_aura_vfx.get_style_hud_label() if hero.qi_aura_vfx != null else "V 碧海青莲"
 	hud.set_encounter_info(_get_stage_title(), _get_encounter_label(), is_table_encounter())
+	hud.set_objective(str(EnemyAI.get_encounter(current_encounter).get("objective", "")) if is_table_encounter() else "")
 	for i in range(SKILLS.size()):
 		hud.set_skill_learned(i, is_skill_learned(i))
 	hud.update_battle_state(hero, skill_cooldowns, selected_skill_idx, round_number, auto_mode, speed_mult, dummy_counter_mode, qi_label)
@@ -3029,7 +3060,7 @@ func _build_enemy_units() -> void:
 			b.name = "BattleBandit_" + str(cfg["id"])
 			units_root.add_child(b)
 			b.setup_bandit(cfg)
-			_apply_enemy_hp_scale(b)
+			_apply_enemy_rules(b)
 			dummies.append(b)
 	else:
 		for cfg in _get_dummy_configs():
@@ -3048,7 +3079,7 @@ func _reset_enemy_units() -> void:
 		var units: Array = EnemyAI.get_encounter(current_encounter).get("units", [])
 		for i in range(mini(dummies.size(), units.size())):
 			dummies[i].setup_bandit(units[i])
-			_apply_enemy_hp_scale(dummies[i])
+			_apply_enemy_rules(dummies[i])
 	else:
 		var cfgs := _get_dummy_configs()
 		for i in range(mini(dummies.size(), cfgs.size())):
@@ -3073,6 +3104,11 @@ func is_table_encounter(encounter_id: String = "") -> bool:
 	if eid == ENCOUNTER_TRAINING:
 		return false
 	return not (EnemyAI.get_encounter(eid).get("units", []) as Array).is_empty()
+
+
+func _apply_enemy_rules(u: BattleUnit) -> void:
+	u.min_hp = 1 if _encounter_rule("yield_hp_pct") > 0.0 else 0
+	_apply_enemy_hp_scale(u)
 
 
 func _apply_enemy_hp_scale(u: BattleUnit) -> void:
@@ -3162,7 +3198,8 @@ func cycle_encounter() -> void:
 
 func _get_stage_title() -> String:
 	if is_table_encounter():
-		return str(EnemyAI.get_encounter(current_encounter).get("stage_title", "翠湖演武坪"))
+		var enc := EnemyAI.get_encounter(current_encounter)
+		return str(enc.get("stage_title", "翠湖演武坪"))
 	return "翠湖演武坪"
 
 
@@ -3379,7 +3416,7 @@ func _apply_guard_stance(unit: BattleUnit, sk: Dictionary) -> void:
 	unit.apply_heal(int(sk.get("heal", 120)), 0)
 	unit._restore_dummy_rim() # 架招中描边会切成金色
 	stage.trigger_camera_shake(0.05, 0.18)
-	hud.spawn_floating_text(unit.get_head_world_pos(), camera, "铁臂架招 +%d 气血" % int(sk.get("heal", 120)), Color(0.95, 0.78, 0.42))
+	hud.spawn_floating_text(unit.get_head_world_pos(), camera, "%s +%d 气血" % [str(sk.get("name", "架招")), int(sk.get("heal", 120))], Color(0.95, 0.78, 0.42))
 
 
 func _restore_unit_rim(unit: BattleUnit) -> void:

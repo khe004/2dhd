@@ -22,6 +22,7 @@ var unit_kind: String = "dummy"
 # Core combat stats
 var max_hp: int = 600
 var hp: int = 600
+var min_hp: int = 0 # 同门切磋点到为止：气血打不到这个数以下（遭遇表 yield_hp_pct）
 var max_qi: int = 0
 var qi: int = 0
 var atk: int = 100
@@ -59,6 +60,7 @@ var front_dr_bonus: float = 0.0
 var crit_atb_bonus: float = 0.0    # 阳脉大穴：暴击额外 +120 ATB
 var kill_atb_refund: float = 0.0   # 冲脉大穴：击杀返 350 ATB（每回合限 1 次）
 var sprite_variant: String = ""
+var _npc_sheet: bool = false # 对手直接用场景 NPC 的精灵表：前两列待机、后两列抬手
 var _fall_tween: Tween = null
 
 # Grid placement & orientation
@@ -200,8 +202,14 @@ func setup_dummy(cfg: Dictionary) -> void:
 
 ## 解析敌人精灵与法线贴图文件名（通用化扩展，100% 向后兼容旧版 heifeng 劫匪命名）
 ## 优先匹配 enemy_%s_{walk,combat}_{sheet,normal}.png；缺失时回退 enemy_heifeng_%s_...（法线兜底主角法线）
+## "npc_" 开头的是场景里的 NPC（同门切磋用），走路和出招共用那一张 64×96 的四向表，等正式战斗精灵到位再换
 static func resolve_enemy_sprite_paths(variant: String) -> Dictionary:
 	var v := variant if variant != "" else "blade"
+	if v.begins_with("npc_"):
+		return {
+			"walk_sheet": v + "_sheet.png", "walk_normal": v + "_normal.png",
+			"combat_sheet": v + "_sheet.png", "combat_normal": v + "_normal.png",
+		}
 	var walk_sheet := "enemy_%s_walk_sheet.png" % v
 	if not ResourceLoader.exists("res://assets/textures/" + walk_sheet):
 		walk_sheet = "enemy_heifeng_%s_walk_sheet.png" % v
@@ -255,6 +263,7 @@ func setup_bandit(cfg: Dictionary) -> void:
 	_ambient_rim_color = Color(float(rc[0]), float(rc[1]), float(rc[2]))
 
 	sprite_variant = str(cfg.get("sprite", "blade"))
+	_npc_sheet = sprite_variant.begins_with("npc_")
 	var spaths := resolve_enemy_sprite_paths(sprite_variant)
 	_tex_walk = TextureLoader.load_tex(str(spaths["walk_sheet"]))
 	_norm_walk = TextureLoader.load_tex(str(spaths["walk_normal"]))
@@ -280,6 +289,8 @@ func setup_bandit(cfg: Dictionary) -> void:
 func _clear_enemy_state() -> void:
 	enemy_skill_ids.clear()
 	enemy_cooldowns.clear()
+	min_hp = 0
+	_npc_sheet = false
 	ai_role = ""
 	guard_turns = 0
 	armor_shred_turns = 0
@@ -568,7 +579,7 @@ func play_hit_reaction(heavy: bool, from_world: Vector3, freeze_broken: bool = f
 
 
 func apply_damage(amount: int, heavy: bool, from_world: Vector3, knock_dist_override: float = -1.0) -> bool:
-	hp = maxi(0, hp - maxi(1, amount))
+	hp = maxi(min_hp, hp - maxi(1, amount))
 	var just_defeated := false
 	if hp <= 0 and is_alive:
 		is_alive = false
@@ -773,7 +784,7 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 		"combat":
 			alb = _tex_combat
 			nrm = _norm_combat
-			cell_w = 128.0
+			cell_w = 64.0 if _npc_sheet else 128.0
 		_:
 			alb = _tex_walk
 			nrm = _norm_walk
@@ -794,8 +805,11 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 
 
 func _apply_frame() -> void:
+	var col := clampi(anim_frame, 0, 3)
+	if _npc_sheet:
+		col = [0, 2, 3, 3][col] if active_sheet == "combat" else col % 2
 	if sprite_mat != null:
-		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(clampi(anim_frame, 0, 3)), float(clampi(facing_row, 0, 3))))
+		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(clampi(facing_row, 0, 3))))
 
 
 func _ensure_splinter_particles() -> void:
