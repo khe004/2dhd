@@ -72,16 +72,9 @@ var learned_internal_ranks: Dictionary = {} # art_id -> int (1..10)
 var learned_skill_ranks: Dictionary = {}    # skill_id -> int (1..10)
 
 # 心法 1 主修 + 3 副挂槽 & 6 招装备技能
-var primary_internal_id: String = "art_wudang_chunyang"
-var sub_internal_ids: Array[String] = ["art_tuna_basic"]
-var equipped_skill_ids: Array[String] = [
-	"basic_thrust",
-	"dragon_pierce",
-	"cuihu_sweep",
-	"sword_array_ult",
-	"snow_qinggong",
-	"qi_channel",
-]
+var primary_internal_id: String = "" # 空串 = 还没学过任何心法
+var sub_internal_ids: Array[String] = []
+var equipped_skill_ids: Array[String] = []
 
 # 六大经脉已打通穴位数（meridian_id -> unlocked node count 0..5）
 var meridian_unlocked_counts: Dictionary = {
@@ -101,7 +94,7 @@ var has_player_modified_growth: bool = false
 
 func _init() -> void:
 	load_data()
-	reset_to_starter_state(false, false)
+	reset_to_starter_state(false)
 
 
 func bind_game_state(p_game_state: GameStateStore) -> void:
@@ -260,37 +253,47 @@ func validate_data() -> Array[String]:
 	return errs
 
 
-func reset_to_starter_state(emit_sig: bool = true, reset_mp: bool = false) -> void:
-	if reset_mp:
-		martial_points = 260
+## 新的一局：什么都不会。心法和招式都在江湖里学，第一课在翠湖新手村（任务 #38，见 newbie_village.gd）
+func reset_to_starter_state(emit_sig: bool = true) -> void:
 	bonus_meridian_points = 0
 	learned_internal_ranks.clear()
 	learned_skill_ranks.clear()
-
-	# 初始掌握五脉入门/代表心法（便于开局体验五脉斗气、跨脉混挂与归元调和）
-	for aid in ["art_tuna_basic", "art_luohan_jingang", "art_taihua_yangqi", "art_emei_shierzhuang", "art_wudang_chunyang"]:
-		if internal_arts_by_id.has(aid):
-			learned_internal_ranks[aid] = 1
-
-	for sid in skill_order:
-		learned_skill_ranks[sid] = 1
-
-	primary_internal_id = "art_wudang_chunyang"
-	sub_internal_ids = ["art_tuna_basic"]
-	equipped_skill_ids = skill_order.slice(0, mini(6, skill_order.size()))
-
+	primary_internal_id = ""
+	sub_internal_ids.clear()
+	equipped_skill_ids.clear()
 	for mid in MERIDIAN_ORDER:
 		meridian_unlocked_counts[mid] = 0
-
 	has_player_modified_growth = false
-	_init_default_presets()
-
+	_init_blank_presets()
 	if emit_sig:
 		primary_vein_changed.emit(get_primary_vein_id(), primary_internal_id)
 		growth_changed.emit()
 
 
-func _init_default_presets() -> void:
+## 演示用的全套武学：五门心法、全部招式各 1 重。只给门禁、截图和 --demo-controls 用，玩家开局不会走到这里
+func reset_to_showcase_state(emit_sig: bool = true) -> void:
+	reset_to_starter_state(false)
+	for aid in ["art_tuna_basic", "art_luohan_jingang", "art_taihua_yangqi", "art_emei_shierzhuang", "art_wudang_chunyang"]:
+		learned_internal_ranks[aid] = 1
+	for sid in skill_order:
+		learned_skill_ranks[sid] = 1
+	primary_internal_id = "art_wudang_chunyang"
+	sub_internal_ids = ["art_tuna_basic"]
+	equipped_skill_ids = skill_order.slice(0, mini(6, skill_order.size()))
+	_init_showcase_presets()
+	if emit_sig:
+		primary_vein_changed.emit(get_primary_vein_id(), primary_internal_id)
+		growth_changed.emit()
+
+
+func _init_blank_presets() -> void:
+	presets.clear()
+	for i in range(PRESET_SLOT_COUNT):
+		presets.append(MeridianProfile.from_dict({"slot_index": i, "preset_name": "流派%s" % ["一", "二", "三"][i]}))
+	active_preset_index = 0
+
+
+func _init_showcase_presets() -> void:
 	presets.clear()
 	var defs: Array[Dictionary] = [
 		{
@@ -390,8 +393,39 @@ func learn_internal_art(art_id: String, initial_rank: int = 1) -> bool:
 	var art: InternalArtData = internal_arts_by_id[art_id]
 	learned_internal_ranks[art_id] = clampi(initial_rank, 1, art.max_rank)
 	has_player_modified_growth = true
+	if primary_internal_id == "": # 学会的第一门心法直接作主修
+		primary_internal_id = art_id
+		primary_vein_changed.emit(get_primary_vein_id(), primary_internal_id)
 	growth_changed.emit()
 	return true
+
+
+func learn_skill(skill_id: String) -> bool:
+	if not skills_by_id.has(skill_id) or learned_skill_ranks.has(skill_id):
+		return false
+	learned_skill_ranks[skill_id] = 1
+	if equipped_skill_ids.size() < 6:
+		equipped_skill_ids.append(skill_id)
+	has_player_modified_growth = true
+	growth_changed.emit()
+	return true
+
+
+## 心法或招式，按 id 自动分流
+func learn(art_or_skill_id: String) -> bool:
+	return learn_internal_art(art_or_skill_id) or learn_skill(art_or_skill_id)
+
+
+func is_learned(art_or_skill_id: String) -> bool:
+	return learned_internal_ranks.has(art_or_skill_id) or learned_skill_ranks.has(art_or_skill_id)
+
+
+func display_name_of(art_or_skill_id: String) -> String:
+	if internal_arts_by_id.has(art_or_skill_id):
+		return (internal_arts_by_id[art_or_skill_id] as InternalArtData).display_name
+	if skills_by_id.has(art_or_skill_id):
+		return (skills_by_id[art_or_skill_id] as SkillData).display_name
+	return art_or_skill_id
 
 
 func get_internal_rank(art_id: String) -> int:
@@ -854,6 +888,8 @@ func apply_preset(slot_index: int, in_battle: bool = false) -> Dictionary:
 		return {"ok": false, "reason": "invalid_slot"}
 
 	var prof: MeridianProfile = presets[slot_index]
+	if prof.primary_internal_id == "": # 还没存过的空槽：不动现在的搭配
+		return {"ok": false, "reason": "empty_preset"}
 	# 1. 恢复主修与副挂心法（仅应用已掌握心法）
 	if prof.primary_internal_id != "" and get_internal_rank(prof.primary_internal_id) > 0:
 		primary_internal_id = prof.primary_internal_id
@@ -870,7 +906,7 @@ func apply_preset(slot_index: int, in_battle: bool = false) -> Dictionary:
 		var next_sks: Array[String] = []
 		for k in prof.equipped_skill_ids:
 			var kid := str(k)
-			if skills_by_id.has(kid):
+			if learned_skill_ranks.has(kid):
 				next_sks.append(kid)
 		if next_sks.size() > 0:
 			equipped_skill_ids = next_sks
@@ -1097,9 +1133,14 @@ func import_state(raw: Dictionary) -> bool:
 			if skills_by_id.has(str(k)):
 				learned_skill_ranks[str(k)] = clampi(int(sr[k]), 1, MAX_RANK)
 
-	var pid := str(raw.get("primary_internal_id", primary_internal_id))
-	if internal_arts_by_id.has(pid) and learned_internal_ranks.has(pid):
-		primary_internal_id = pid
+	# 空串是正常值：还没学心法就存的档。记录的主修对不上时，退回已学的第一门
+	primary_internal_id = str(raw.get("primary_internal_id", ""))
+	if not learned_internal_ranks.has(primary_internal_id):
+		primary_internal_id = ""
+		for aid in internal_art_order:
+			if learned_internal_ranks.has(aid):
+				primary_internal_id = aid
+				break
 
 	sub_internal_ids.clear()
 	for s in raw.get("sub_internal_ids", []):
@@ -1110,10 +1151,12 @@ func import_state(raw: Dictionary) -> bool:
 
 	equipped_skill_ids.clear()
 	for k in raw.get("equipped_skill_ids", []):
-		if skills_by_id.has(str(k)):
+		if learned_skill_ranks.has(str(k)):
 			equipped_skill_ids.append(str(k))
 	if equipped_skill_ids.is_empty():
-		equipped_skill_ids = skill_order.slice(0, mini(6, skill_order.size()))
+		for sid in skill_order:
+			if learned_skill_ranks.has(sid) and equipped_skill_ids.size() < 6:
+				equipped_skill_ids.append(sid)
 
 	for mid in MERIDIAN_ORDER:
 		meridian_unlocked_counts[mid] = 0
@@ -1134,7 +1177,7 @@ func import_state(raw: Dictionary) -> bool:
 		if pd is Dictionary:
 			presets.append(MeridianProfile.from_dict(pd as Dictionary))
 	if presets.size() < PRESET_SLOT_COUNT:
-		_init_default_presets()
+		_init_blank_presets()
 
 	active_preset_index = clampi(int(raw.get("active_preset_index", 0)), 0, presets.size() - 1)
 	has_player_modified_growth = bool(raw.get("has_player_modified_growth", false))

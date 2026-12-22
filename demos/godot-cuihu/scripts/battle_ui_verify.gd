@@ -250,6 +250,7 @@ static func _check_text_fits(panel: BattleScrollPanel, label: String, bad: Array
 ## 和 2026-12-22 效果图同一局面：侠客贴着架招的雷彪，刀客和枪哨在后
 static func _setup_scene(main_node: Node) -> void:
 	var bm: BattleManager = main_node.get("battle_manager")
+	bm.use_prototype_hero_stats = true # 断言按原型数值写，不受心法减耗影响
 	bm.set_encounter(BattleManager.ENCOUNTER_BANDITS)
 	main_node.call("_enter_battle_immediate", true)
 	bm.set_simulation_frozen(true)

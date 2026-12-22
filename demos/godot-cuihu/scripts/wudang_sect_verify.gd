@@ -637,7 +637,7 @@ static func _fresh_start(gs: GameStateStore, sm: SectManager, dir: SectStoryDire
 	gs.set_morality(0)
 	gs.stamina = gs.max_stamina
 	if ms != null:
-		ms.reset_to_starter_state(false)
+		ms.reset_to_showcase_state(false)
 
 
 static func _quick_join_inner(sm: SectManager, gs: GameStateStore) -> void:

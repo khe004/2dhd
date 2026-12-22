@@ -233,7 +233,7 @@ static func _fresh(gs: GameStateStore, sm: SectManager, dir: SectStoryDirector, 
 	gs.set_morality(0)
 	gs.stamina = gs.max_stamina
 	if ms != null:
-		ms.reset_to_starter_state(false)
+		ms.reset_to_showcase_state(false)
 
 
 static func _t(r: RichTextLabel) -> String:

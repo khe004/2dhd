@@ -33,6 +33,7 @@ var sect_story_director: SectStoryDirector
 var sect_panel_ui: SectPanelUI
 var save_manager: SaveManager
 var save_menu_ui: SaveMenuUI
+var newbie_village: NewbieVillage
 var menu_pages: MenuPages
 var cutscene_player: CutscenePlayer
 
@@ -146,6 +147,7 @@ var verify_save_mode: bool = false
 var verify_foliage_lib_mode: bool = false
 var dump_foliage_density_path: String = ""
 var foliage_capture_view: String = "overview"
+var verify_newbie_mode: bool = false
 var verify_ink_ui_mode: bool = false
 var verify_battle_ui_mode: bool = false
 var verify_cutscene_mode: bool = false
@@ -362,6 +364,16 @@ func _ready() -> void:
 	menu_pages.name = "MenuPages"
 	add_child(menu_pages)
 	menu_pages.setup(save_menu_ui, game_state, martial_meridian_system, sect_manager, audio_manager)
+	dialogue_quest_manager.martial_system = martial_meridian_system
+
+	# #38 翠湖新手村：从零学心法、剑法，打过木桩和探子才出村
+	newbie_village = NewbieVillage.new()
+	newbie_village.name = "NewbieVillage"
+	add_child(newbie_village)
+	newbie_village.setup(dialogue_quest_manager, player, world_router, martial_meridian_system, game_state, request_encounter_battle,
+		func() -> bool: return in_battle_mode or is_battle_transition_locked() or world_router.is_transition_busy())
+	encounter_finished.connect(newbie_village.on_encounter_finished)
+
 	if OS.get_cmdline_user_args().has("--demo-controls"):
 		hud.set_demo_controls(true)
 		player.demo_controls = true
@@ -382,6 +394,9 @@ func _ready() -> void:
 		save_manager.autosave_enabled = false
 		cutscene_player.auto_trigger = false
 		save_manager.save_dir = SaveVerify.SAVE_DIR
+	if tool_run or hud.demo_controls:
+		martial_meridian_system.reset_to_showcase_state(false) # 不发主修变更信号，斗气外观仍从碧海青莲起；演示和门禁要用全套武学，玩家开局什么都不会
+		martial_meridian_system.growth_changed.emit()
 	_parse_cli_capture()
 	if verify_collision_mode:
 		call_deferred("_run_verify_collision")
@@ -439,6 +454,8 @@ func _ready() -> void:
 		call_deferred("_run_dump_foliage_density")
 	elif capture_mode == "foliage_lib":
 		call_deferred("_run_capture_foliage_lib")
+	elif verify_newbie_mode:
+		NewbieVerify.run.call_deferred(self)
 	elif verify_battle_ui_mode:
 		BattleUIVerify.run(self)
 	elif verify_ink_ui_mode:
@@ -457,12 +474,19 @@ func _ready() -> void:
 
 ## 有存档先问要不要接着玩；--luoyang 只决定新的一局从哪里开始
 func _launch_game() -> void:
-	var enter_luoyang := func() -> void: world_router.travel_to("C01_luoyang_city", "from_east_road", true)
 	if save_menu_ui.open_on_launch():
-		if start_in_luoyang:
-			save_menu_ui.new_game_chosen.connect(enter_luoyang, CONNECT_ONE_SHOT)
-	elif start_in_luoyang:
-		enter_luoyang.call()
+		save_menu_ui.new_game_chosen.connect(_begin_new_game, CONNECT_ONE_SHOT)
+	else:
+		_begin_new_game()
+
+
+func _begin_new_game() -> void:
+	if start_in_luoyang:
+		newbie_village.grant_basics()
+		world_router.travel_to("C01_luoyang_city", "from_east_road", true)
+	elif not hud.demo_controls:
+		newbie_village.start_new_game()
+	save_manager.begin_new_run() # 接引导任务、送基本功不算进度，别拿空档顶掉已有的自动存档
 
 
 ## 门禁、截图、导出数据这类跑完就退出的命令行模式
@@ -611,6 +635,12 @@ func _parse_cli_capture() -> void:
 			capture_mode = "foliage_lib"
 			capture_out_path = flspec[0]
 			foliage_capture_view = flspec[1] if flspec.size() > 1 else "overview"
+		elif a == "--verify-newbie":
+			verify_newbie_mode = true
+		elif a.begins_with("--capture-newbie="):
+			# --capture-newbie=<png>,<opening|sword|dummy|scout|battle|beaten>
+			var nvspec := a.substr("--capture-newbie=".length()).split(",")
+			NewbieVerify.capture.call_deferred(self, nvspec[0], nvspec[1])
 		elif a == "--verify-battle-ui":
 			verify_battle_ui_mode = true
 		elif a.begins_with("--capture-battle-ui="):
@@ -1735,6 +1765,8 @@ func _on_battle_toggled() -> void:
 func _on_battle_enter_requested() -> void:
 	if in_battle_mode or is_battle_transition_locked() or battle_manager == null:
 		return
+	if newbie_village.intercept_dummy():
+		return
 	_battle_transition_pending = true
 	if player != null:
 		player.controls_locked = true
@@ -2543,6 +2575,7 @@ func _run_verify_qi_aura() -> void:
 
 
 func _run_verify_battle() -> void:
+	battle_manager.use_prototype_hero_stats = true
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 
