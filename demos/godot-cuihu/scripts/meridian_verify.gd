@@ -61,7 +61,7 @@ static func run(main_node: Node3D) -> void:
 
 	# ------------------------------------------------------------------ 1b. Origin Switch Debug Guard (Fresh Save vs Progressed vs Debug Flag)
 	gs.reset_to_new_game(false)
-	ms.reset_to_starter_state(false)
+	ms.reset_to_showcase_state(false)
 	dq._init_quest_states()
 	gp.debug_allow_origin_switch = false
 	gp.set_panel_visible(true)
@@ -99,7 +99,7 @@ static func run(main_node: Node3D) -> void:
 
 	# ------------------------------------------------------------------ 1c. End-to-End Single Source of Truth: Bounty Quest -> GameState.grant_rewards -> P-Key Spend
 	gs.reset_to_new_game(false)
-	ms.reset_to_starter_state(false)
+	ms.reset_to_showcase_state(false)
 	dq._init_quest_states()
 	var e2e_mp0 := gs.martial_points
 	var e2e_ag0 := gs.silver
@@ -144,7 +144,7 @@ static func run(main_node: Node3D) -> void:
 	)
 	gp.set_panel_visible(false)
 	gs.reset_to_new_game(false)
-	ms.reset_to_starter_state(false)
+	ms.reset_to_showcase_state(false)
 	dq._init_quest_states()
 
 	# ------------------------------------------------------------------ 2. All 5 Free Origins
@@ -238,7 +238,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(gs.has_flag("wudang_trial_passed") and int(gs.get_flag("luoyang_reputation", 0)) == 42, "global_flags_read_write")
 
 	# ------------------------------------------------------------------ 4. Martial Points -> Rank -> Meridian Points (1/2/3/5/8) Conservation
-	ms.reset_to_starter_state(false)
+	ms.reset_to_showcase_state(false)
 	gs.knowledge_level = 3
 	ms.learn_internal_art("art_quanzhen_danding", 1) # jue (5)
 	ms.learn_internal_art("art_yijin_xisuijing", 1)  # zongshi (8)
@@ -480,7 +480,7 @@ static func run(main_node: Node3D) -> void:
 	gs.set_pill_cap_bonus(0)
 	gs.pill_eaten_counts.clear()
 	gs.pill_attr_bonuses = {"strength": 0, "comprehension": 0, "constitution": 0, "agility": 0}
-	ms.reset_to_starter_state(false)
+	ms.reset_to_showcase_state(false)
 
 	var ld_j := gs.load_from_json(tmp_json, ms)
 	var json_rt_ok := (
@@ -501,7 +501,7 @@ static func run(main_node: Node3D) -> void:
 
 	# Mutate again and verify Resource (.tres) SaveSlotData roundtrip
 	gs.apply_origin("border_orphan", "改名二", "male")
-	ms.reset_to_starter_state(false)
+	ms.reset_to_showcase_state(false)
 	var ld_r := gs.load_from_resource(tmp_res, ms)
 	var res_rt_ok := (
 		bool(ld_r["ok"])

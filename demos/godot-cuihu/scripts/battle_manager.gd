@@ -42,8 +42,8 @@ const SKILLS: Array[Dictionary] = [
 		"index": 0,
 		"key": "1",
 		"id": "basic_thrust",
-		"name": "青锋直刺",
-		"short_name": "青锋刺",
+		"name": "基础剑法",
+		"short_name": "基础剑",
 		"tag": "单体 · 回气",
 		"icon": "icon_skill_1_basic.png",
 		"qi_cost": 0,
@@ -54,7 +54,7 @@ const SKILLS: Array[Dictionary] = [
 		"aoe_type": "SINGLE",
 		"mult": 1.00,
 		"ends_turn": true,
-		"desc": "疾刺前方 1 格目标造成 100% 剑伤，并回复 25 点真气；护体状态下继承三色剑气。",
+		"desc": "基础剑法第一式「青锋直刺」：疾刺前方 1 格目标，造成 100% 剑伤，并回复 25 点真气；护体状态下继承三色剑气。",
 		"mini_aoe": [[2, 1]],
 		"mini_origin": [2, 2],
 	},
@@ -215,6 +215,8 @@ var water_system: WaterSystem
 var atmosphere_system: AtmosphereSystem
 var game_state: GameStateStore = null
 var martial_system: MartialMeridianSystem = null
+## 只给战斗规则门禁用：主角按原型白值（气血 1200 等）开打，不套四维、心法和经脉
+var use_prototype_hero_stats: bool = false
 
 # Owned subsystems
 var stage: BattleStage
@@ -348,7 +350,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	hud.name = "BattleHUD"
 	hud.layer = 10
 	add_child(hud)
-	hud.setup(SKILLS)
+	hud.setup(SKILLS, get_effective_skill_qi_cost)
 	hud.set_battle_visible(false)
 
 	# Wire HUD interactive callbacks
@@ -375,7 +377,7 @@ func bind_growth_systems(p_game_state: GameStateStore, p_martial: MartialMeridia
 	martial_system = p_martial
 
 
-## 将当前四维/心法/经脉派生属性同步至战斗主角单位（默认保留原型白值，仅玩家调整成长或显式调用时覆盖）
+## 将当前四维/心法/经脉派生属性同步至战斗主角单位（每次开战都套用，保证和人物面板上的数一致）
 func apply_hero_growth_stats() -> Dictionary:
 	if hero == null or martial_system == null:
 		return {}
@@ -623,6 +625,8 @@ func enter_battle(initial_qi_style: int = -1, start_immediately_player_turn: boo
 	restart_battle(start_immediately_player_turn)
 	stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
 	sync_atmosphere_hud()
+	if not start_immediately_player_turn: # 门禁和截图直接进玩家回合，不放片头
+		hud.play_intro()
 	battle_entered.emit()
 
 
@@ -656,6 +660,8 @@ func exit_battle_immediate() -> void:
 	units_root.visible = false
 	fx_root.visible = false
 	hud.set_battle_visible(false)
+	hud.stop_intro()
+	hud.set_selected_skill(-1)
 	hud.clear_floating_texts()
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.0, true)
@@ -702,7 +708,7 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	last_enemy_hit_dodged = false
 
 	hero.setup_hero(HERO_START_CELL, hero_qi_style)
-	if martial_system != null and martial_system.has_player_modified_growth:
+	if martial_system != null and not use_prototype_hero_stats:
 		apply_hero_growth_stats()
 	_reset_enemy_units()
 
@@ -710,6 +716,8 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	hud.hide_result_banner()
 	hud.hide_cast_banner()
 	hud.clear_floating_texts()
+	hud.stop_intro()
+	hud.set_selected_skill(-1)
 	hud.set_tooltip_skill(-1)
 	hud.update_enemy_card(null)
 
@@ -770,6 +778,7 @@ func _enter_move_mode() -> void:
 	current_aoe_cells.clear()
 	grid.clear_path_preview()
 	hud.set_selected_skill(-1)
+	hud.set_hit_preview({})
 
 	if has_moved_this_turn:
 		reachable_cells.clear()
@@ -785,10 +794,20 @@ func _enter_move_mode() -> void:
 	_refresh_hover_feedback()
 
 
+## 武学面板里学过才能在战斗里用；没接成长系统时（孤立测试）视为全会
+func is_skill_learned(skill_idx: int) -> bool:
+	if skill_idx < 0 or skill_idx >= SKILLS.size():
+		return false
+	return martial_system == null or martial_system.learned_skill_ranks.has(str(SKILLS[skill_idx]["id"]))
+
+
 func select_skill(skill_idx: int) -> bool:
 	if phase != Phase.PLAYER_TURN:
 		return false
 	if skill_idx < 0 or skill_idx >= SKILLS.size():
+		return false
+	if not is_skill_learned(skill_idx):
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "尚未学会", Color(0.82, 0.80, 0.74))
 		return false
 	var sk := SKILLS[skill_idx]
 	if skill_cooldowns[skill_idx] > 0:
@@ -970,7 +989,14 @@ func _recompute_skill_preview() -> void:
 	else:
 		grid.clear_path_preview()
 
-	# Update bottom-right enemy target preview card with live damage + flanking tag!
+	# 会被打到的敌人头顶写预计伤害和方位；右侧竖幅写其中一个（鼠标指着谁就写谁）
+	var hits := {}
+	if float(sk["mult"]) > 0.0:
+		for ac in current_aoe_cells:
+			var tu := get_unit_at_cell(ac)
+			if tu != null and not tu.is_player:
+				hits[tu.unit_id] = estimate_damage(hero, tu, selected_skill_idx, hero.grid_cell)
+	hud.set_hit_preview(hits)
 	var preview_target: BattleUnit = null
 	if hovered_cell != BattleGrid.INVALID_CELL:
 		var hu := get_unit_at_cell(hovered_cell)
@@ -982,11 +1008,7 @@ func _recompute_skill_preview() -> void:
 			if au != null and not au.is_player:
 				preview_target = au
 				break
-	if preview_target != null:
-		var est := estimate_damage(hero, preview_target, selected_skill_idx, hero.grid_cell)
-		hud.update_enemy_card(preview_target, est)
-	else:
-		hud.update_enemy_card(null)
+	hud.update_enemy_card(preview_target)
 
 
 func _refresh_hover_feedback() -> void:
@@ -1004,10 +1026,10 @@ func _refresh_hover_feedback() -> void:
 	else:
 		grid.clear_path_preview()
 
-	# Dynamically show bottom-right mirrored card whenever hovering any wooden dummy!
+	# 鼠标指着敌人时，右侧竖幅写他的气血和状态
 	var hu := get_unit_at_cell(hovered_cell) if hovered_cell != BattleGrid.INVALID_CELL else null
 	if hu != null and not hu.is_player:
-		hud.update_enemy_card(hu, {})
+		hud.update_enemy_card(hu)
 	else:
 		hud.update_enemy_card(null)
 
@@ -1023,6 +1045,8 @@ func execute_hero_move(dest_cell: Vector2i, instant: bool = false) -> bool:
 		return false
 
 	has_moved_this_turn = true
+	selected_skill_idx = -1
+	hud.set_selected_skill(-1)
 	grid.clear_path_preview()
 	grid.clear_all_tiles()
 
@@ -1078,7 +1102,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	var summary := {"executed": false, "hits": [], "total_damage": 0}
 	if phase != Phase.PLAYER_TURN:
 		return summary
-	if skill_idx < 0 or skill_idx >= SKILLS.size():
+	if not is_skill_learned(skill_idx):
 		return summary
 
 	var sk := SKILLS[skill_idx]
@@ -1118,6 +1142,9 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	summary["executed"] = true
 
 	hud.set_tooltip_skill(-1)
+	hud.set_selected_skill(-1)
+	hud.set_hit_preview({})
+	hud.update_enemy_card(null)
 	grid.clear_path_preview()
 
 	# Reset per-skill telemetry before execution
@@ -2098,12 +2125,13 @@ func sync_atmosphere_hud() -> void:
 	stage.sync_dusk_fill(atmosphere_system.is_dusk, atmosphere_system.current_season == AtmosphereSystem.Season.WINTER)
 
 
-func _run_auto_ai_step() -> void:
+## instant 给门禁跑模拟战用：不播动画，当场结算
+func _run_auto_ai_step(instant: bool = false) -> void:
 	if phase != Phase.PLAYER_TURN:
 		return
 	# 1. If unbuffed & Qi Channel off cooldown, awaken 5-layer Qi aura!
-	if hero.qi_buff_turns == 0 and skill_cooldowns[5] == 0:
-		execute_hero_skill(5, hero.grid_cell)
+	if is_skill_learned(5) and hero.qi_buff_turns == 0 and skill_cooldowns[5] == 0:
+		execute_hero_skill(5, hero.grid_cell, Vector2i.ZERO, instant)
 		return
 	# 2. Evaluate best move + skill combo prioritizing Backstab/Side & multi-target hits
 	var best_score := -1.0
@@ -2120,7 +2148,7 @@ func _run_auto_ai_step() -> void:
 	for cand_pos in candidate_cells:
 		for s_idx in [3, 2, 1, 0]:
 			var sk := SKILLS[s_idx]
-			if skill_cooldowns[s_idx] > 0 or hero.qi < int(sk["qi_cost"]):
+			if not is_skill_learned(s_idx) or skill_cooldowns[s_idx] > 0 or hero.qi < get_effective_skill_qi_cost(s_idx):
 				continue
 			var mode := str(sk["target_mode"])
 			if mode == "CARDINAL_DIR":
@@ -2146,9 +2174,9 @@ func _run_auto_ai_step() -> void:
 
 	if best_score > 0.0:
 		if best_move_cell != hero.grid_cell and not has_moved_this_turn:
-			execute_hero_move(best_move_cell)
+			execute_hero_move(best_move_cell, instant)
 			return
-		execute_hero_skill(best_skill, best_target, best_dir)
+		execute_hero_skill(best_skill, best_target, best_dir, instant)
 		return
 
 	# Otherwise move closer to nearest dummy
@@ -2161,7 +2189,7 @@ func _run_auto_ai_step() -> void:
 			if d < closest_d:
 				closest_d = d
 				closest_c = c
-		execute_hero_move(closest_c)
+		execute_hero_move(closest_c, instant)
 		return
 
 	action_rest()
@@ -2270,14 +2298,16 @@ func handle_input(event: InputEvent) -> bool:
 			KEY_X:
 				request_exit_battle(false)
 				return true
-			KEY_V:
-				cycle_qi_style()
-				return true
-			KEY_N:
-				cycle_encounter()
-				return true
-			KEY_F:
-				dof_enabled = not dof_enabled
+			KEY_V, KEY_N, KEY_F: # 换功法、换遭遇、景深开关只在演示模式响应（#50）
+				if not hud.demo_controls:
+					return false
+				match event.keycode:
+					KEY_V:
+						cycle_qi_style()
+					KEY_N:
+						cycle_encounter()
+					KEY_F:
+						dof_enabled = not dof_enabled
 				return true
 
 	elif event is InputEventMouseButton:
@@ -2361,37 +2391,17 @@ func _on_hud_skill_clicked(idx: int) -> void:
 
 
 func _on_hud_skill_hovered(idx: int) -> void:
-	hud.set_tooltip_skill(idx)
+	hud.set_tooltip_skill(idx if is_skill_learned(idx) else -1)
 
 
 func _refresh_hud_all() -> void:
 	if hud == null:
 		return
-	var status_str := "集气蓄势中..."
-	match phase:
-		Phase.PLAYER_TURN:
-			status_str = "清风剑客 行动中" + (" (已移动·请出招)" if has_moved_this_turn else " (可移步/出招)")
-		Phase.ANIMATING:
-			status_str = ("%s 出手..." % active_unit.unit_name) if (active_unit != null and not active_unit.is_player) else "招式施展中..."
-		Phase.VICTORY:
-			status_str = "演武大捷 · " + _get_victory_text()
-		Phase.DEFEAT:
-			status_str = "胜败乃兵家常事"
 	var qi_label := hero.qi_aura_vfx.get_style_hud_label() if hero.qi_aura_vfx != null else "V 碧海青莲"
-	var qi_col := hero.qi_aura_vfx.get_style_accent_color() if hero.qi_aura_vfx != null else Color(0.28, 0.94, 1.0)
 	hud.set_encounter_info(_get_stage_title(), _get_encounter_label(), is_table_encounter())
-	hud.update_battle_state(
-		hero,
-		skill_cooldowns,
-		selected_skill_idx,
-		round_number,
-		status_str,
-		auto_mode,
-		speed_mult,
-		dummy_counter_mode,
-		qi_label,
-		qi_col
-	)
+	for i in range(SKILLS.size()):
+		hud.set_skill_learned(i, is_skill_learned(i))
+	hud.update_battle_state(hero, skill_cooldowns, selected_skill_idx, round_number, auto_mode, speed_mult, dummy_counter_mode, qi_label)
 	hud.update_turn_order(compute_turn_order(TURN_ORDER_SLOTS), active_unit)
 	hud.update_unit_overlays(all_units, active_unit, camera)
 
@@ -2878,14 +2888,14 @@ func setup_capture_scene(mode: String) -> void:
 			hud.hide_cast_banner()
 			hud.spawn_floating_text(dummies[0].get_head_world_pos(), camera, "-130", Color(1.00, 0.94, 0.72), false, true, 1)
 			hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+25 真气", Color(0.40, 0.90, 1.00), false, true, 0)
-			hud.update_enemy_card(dummies[0], {"damage": 130, "relation": {"type": "FRONT", "label": "正面", "bonus_pct": 0}})
+			hud.update_enemy_card(dummies[0])
 			_refresh_hud_all()
 
 		"battle_move":
 			# Clean move phase: misty-blue BFS diamond with enemy/hero occupation cutout + A* glowing path dots + facing triangles!
 			hovered_cell = Vector2i(7, 4)
 			_refresh_hover_feedback()
-			hud.update_enemy_card(dummies[0], {})
+			hud.update_enemy_card(dummies[0])
 			hud.update_unit_overlays(all_units, active_unit, camera)
 
 		"battle_aim_hover":
@@ -2901,8 +2911,7 @@ func setup_capture_scene(mode: String) -> void:
 			aim_dir = Vector2i(-1, 0)
 			_recompute_skill_preview()
 			hud.set_tooltip_skill(2)
-			var est := estimate_damage(hero, dummies[0], 2, hero.grid_cell)
-			hud.update_enemy_card(dummies[0], est)
+			hud.update_enemy_card(dummies[0])
 			_refresh_hud_all()
 
 		"battle_ult_cast":
@@ -2936,7 +2945,7 @@ func setup_capture_scene(mode: String) -> void:
 			hud.show_cast_banner("翠湖剑阵", Color(1.00, 0.84, 0.34), true)
 			hud.spawn_floating_text(dummies[0].get_head_world_pos(), camera, "重击 -312", Color(1.00, 0.36, 0.24), true, true)
 			hud.spawn_floating_text(dummies[1].get_head_world_pos(), camera, "侧击 -246", Color(1.00, 0.76, 0.24), true, true)
-			hud.update_enemy_card(dummies[0], {"damage": 312, "relation": {"type": "FRONT", "label": "正面", "bonus_pct": 0}})
+			hud.update_enemy_card(dummies[0])
 			_refresh_hud_all()
 
 		"battle_winter_dusk":
@@ -2955,7 +2964,7 @@ func setup_capture_scene(mode: String) -> void:
 			_enter_move_mode()
 			hovered_cell = Vector2i(7, 6)
 			_refresh_hover_feedback()
-			hud.update_enemy_card(dummies[2], {})
+			hud.update_enemy_card(dummies[2])
 			sync_atmosphere_hud()
 			_refresh_hud_all()
 
@@ -3023,7 +3032,7 @@ func _build_enemy_units() -> void:
 			_apply_enemy_hp_scale(b)
 			dummies.append(b)
 	else:
-		for cfg in DUMMY_PRESETS:
+		for cfg in _get_dummy_configs():
 			var d := BattleUnit.new()
 			d.name = "BattleDummy_" + str(cfg["id"])
 			units_root.add_child(d)
@@ -3041,8 +3050,21 @@ func _reset_enemy_units() -> void:
 			dummies[i].setup_bandit(units[i])
 			_apply_enemy_hp_scale(dummies[i])
 	else:
-		for i in range(dummies.size()):
-			dummies[i].setup_dummy(DUMMY_PRESETS[i])
+		var cfgs := _get_dummy_configs()
+		for i in range(mini(dummies.size(), cfgs.size())):
+			dummies[i].setup_dummy(cfgs[i])
+
+
+## 遭遇表里写了 `dummies`（木桩 id 列表）的教学遭遇只摆这几根，其余木桩遭遇是三桩齐上
+func _get_dummy_configs() -> Array[Dictionary]:
+	var ids: Array = EnemyAI.get_encounter(current_encounter).get("dummies", [])
+	if ids.is_empty():
+		return DUMMY_PRESETS
+	return DUMMY_PRESETS.filter(func(cfg: Dictionary) -> bool: return ids.has(cfg["id"]))
+
+
+func _is_dummy_encounter(encounter_id: String) -> bool:
+	return encounter_id == ENCOUNTER_TRAINING or not (EnemyAI.get_encounter(encounter_id).get("dummies", []) as Array).is_empty()
 
 
 ## 遭遇表（encounter_tables.json）里带 units 的遭遇：黑风寨劫匪、门派擂台对手等
@@ -3062,7 +3084,7 @@ func _apply_enemy_hp_scale(u: BattleUnit) -> void:
 
 ## 切换遭遇：重建敌方单位；战斗中切换会直接重开一局
 func set_encounter(encounter_id: String) -> void:
-	if not ENCOUNTER_ORDER.has(encounter_id) and not is_table_encounter(encounter_id):
+	if not ENCOUNTER_ORDER.has(encounter_id) and not is_table_encounter(encounter_id) and not _is_dummy_encounter(encounter_id):
 		return
 	if encounter_id == current_encounter and not dummies.is_empty():
 		return
@@ -3149,13 +3171,13 @@ func _get_encounter_label() -> String:
 		return "N 遭遇:黑风寨"
 	if is_table_encounter():
 		return "遭遇:" + str(EnemyAI.get_encounter(current_encounter).get("short_label", EnemyAI.get_encounter(current_encounter).get("name", "")))
-	return "N 遭遇:木桩"
+	return "遭遇:木桩" if encounter_locked else "N 遭遇:木桩"
 
 
 func _get_victory_text() -> String:
 	if is_table_encounter():
 		return str(EnemyAI.get_encounter(current_encounter).get("victory_text", "劫匪尽数伏诛"))
-	return "三桩尽破 · 剑意通明"
+	return str(EnemyAI.get_encounter(current_encounter).get("victory_text", "三桩尽破 · 剑意通明"))
 
 
 ## 行动顺序预测：按 (ATB_MAX - atb) / spd 推演，正在行动的单位排第一，之后每次行动 atb 归零继续推

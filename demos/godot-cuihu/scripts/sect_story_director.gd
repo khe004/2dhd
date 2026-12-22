@@ -926,7 +926,11 @@ func try_join(sid: String) -> Dictionary:
 	var res := sect_manager.join_sect(sid)
 	if bool(res.get("ok", false)):
 		_emit(sid, "joined", {})
-		return {"ok": true, "pages": [_line(sid, "master_join_ok")]}
+		var pages: Array[String] = [_line(sid, "master_join_ok")]
+		var art_id := str(content[sid].get("join_art_id", ""))
+		if art_id != "" and martial != null and martial.learn_internal_art(art_id):
+			pages.append(_line(sid, "master_teach_art"))
+		return {"ok": true, "pages": pages}
 	return {"ok": false, "pages": [_line(sid, "master_join_fail"), _join_reason_text(sid, res.get("reasons", []))]}
 
 

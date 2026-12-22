@@ -33,6 +33,7 @@ var sect_story_director: SectStoryDirector
 var sect_panel_ui: SectPanelUI
 var save_manager: SaveManager
 var save_menu_ui: SaveMenuUI
+var newbie_village: NewbieVillage
 var menu_pages: MenuPages
 var cutscene_player: CutscenePlayer
 
@@ -133,6 +134,8 @@ var verify_wudang_mode: bool = false
 var verify_wudang_enemy_sprites_mode: bool = false
 var wudang_enemy_capture_view: String = "lineup"
 var verify_npc_sprites_mode: bool = false
+var verify_citizen_sprites_mode: bool = false
+var citizen_capture_view: String = "lineup"
 var verify_portraits_mode: bool = false
 var portraits_capture_view: String = "dark_ink"
 var verify_meridian_mode: bool = false
@@ -144,7 +147,9 @@ var verify_save_mode: bool = false
 var verify_foliage_lib_mode: bool = false
 var dump_foliage_density_path: String = ""
 var foliage_capture_view: String = "overview"
+var verify_newbie_mode: bool = false
 var verify_ink_ui_mode: bool = false
+var verify_battle_ui_mode: bool = false
 var verify_cutscene_mode: bool = false
 var demo_cutscene_spec: String = ""
 var verify_scene_signs_mode: bool = false
@@ -359,9 +364,20 @@ func _ready() -> void:
 	menu_pages.name = "MenuPages"
 	add_child(menu_pages)
 	menu_pages.setup(save_menu_ui, game_state, martial_meridian_system, sect_manager, audio_manager)
+	dialogue_quest_manager.martial_system = martial_meridian_system
+
+	# #38 翠湖新手村：从零学心法、剑法，打过木桩和探子才出村
+	newbie_village = NewbieVillage.new()
+	newbie_village.name = "NewbieVillage"
+	add_child(newbie_village)
+	newbie_village.setup(dialogue_quest_manager, player, world_router, martial_meridian_system, game_state, request_encounter_battle,
+		func() -> bool: return in_battle_mode or is_battle_transition_locked() or world_router.is_transition_busy())
+	encounter_finished.connect(newbie_village.on_encounter_finished)
+
 	if OS.get_cmdline_user_args().has("--demo-controls"):
 		hud.set_demo_controls(true)
 		player.demo_controls = true
+		battle_manager.hud.set_demo_controls(true)
 
 	# #39 演出：走近劫镖现场自动开演，战前战后都由 data/cutscenes.json 编排
 	cutscene_player = CutscenePlayer.new()
@@ -378,6 +394,9 @@ func _ready() -> void:
 		save_manager.autosave_enabled = false
 		cutscene_player.auto_trigger = false
 		save_manager.save_dir = SaveVerify.SAVE_DIR
+	if tool_run or hud.demo_controls:
+		martial_meridian_system.reset_to_showcase_state(false) # 不发主修变更信号，斗气外观仍从碧海青莲起；演示和门禁要用全套武学，玩家开局什么都不会
+		martial_meridian_system.growth_changed.emit()
 	_parse_cli_capture()
 	if verify_collision_mode:
 		call_deferred("_run_verify_collision")
@@ -413,6 +432,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_wudang_enemy_sprites")
 	elif verify_npc_sprites_mode:
 		call_deferred("_run_verify_npc_sprites")
+	elif verify_citizen_sprites_mode:
+		call_deferred("_run_verify_citizen_sprites")
 	elif verify_portraits_mode:
 		call_deferred("_run_verify_portraits")
 	elif verify_meridian_mode:
@@ -433,6 +454,10 @@ func _ready() -> void:
 		call_deferred("_run_dump_foliage_density")
 	elif capture_mode == "foliage_lib":
 		call_deferred("_run_capture_foliage_lib")
+	elif verify_newbie_mode:
+		NewbieVerify.run.call_deferred(self)
+	elif verify_battle_ui_mode:
+		BattleUIVerify.run(self)
 	elif verify_ink_ui_mode:
 		InkUIVerify.run.call_deferred(self)
 	elif verify_cutscene_mode:
@@ -449,12 +474,19 @@ func _ready() -> void:
 
 ## 有存档先问要不要接着玩；--luoyang 只决定新的一局从哪里开始
 func _launch_game() -> void:
-	var enter_luoyang := func() -> void: world_router.travel_to("C01_luoyang_city", "from_east_road", true)
 	if save_menu_ui.open_on_launch():
-		if start_in_luoyang:
-			save_menu_ui.new_game_chosen.connect(enter_luoyang, CONNECT_ONE_SHOT)
-	elif start_in_luoyang:
-		enter_luoyang.call()
+		save_menu_ui.new_game_chosen.connect(_begin_new_game, CONNECT_ONE_SHOT)
+	else:
+		_begin_new_game()
+
+
+func _begin_new_game() -> void:
+	if start_in_luoyang:
+		newbie_village.grant_basics()
+		world_router.travel_to("C01_luoyang_city", "from_east_road", true)
+	elif not hud.demo_controls:
+		newbie_village.start_new_game()
+	save_manager.begin_new_run() # 接引导任务、送基本功不算进度，别拿空档顶掉已有的自动存档
 
 
 ## 门禁、截图、导出数据这类跑完就退出的命令行模式
@@ -551,6 +583,13 @@ func _parse_cli_capture() -> void:
 			capture_out_path = a.substr("--capture-wudang-cliff=".length())
 		elif a == "--verify-npc-sprites":
 			verify_npc_sprites_mode = true
+		elif a == "--verify-citizen-sprites":
+			verify_citizen_sprites_mode = true
+		elif a.begins_with("--capture-citizens="):
+			var cspec := a.substr("--capture-citizens=".length()).split(",")
+			capture_mode = "citizen_showcase"
+			capture_out_path = cspec[0]
+			citizen_capture_view = cspec[1] if cspec.size() > 1 else "lineup"
 		elif a == "--verify-portraits":
 			verify_portraits_mode = true
 		elif a.begins_with("--capture-portraits="):
@@ -596,6 +635,19 @@ func _parse_cli_capture() -> void:
 			capture_mode = "foliage_lib"
 			capture_out_path = flspec[0]
 			foliage_capture_view = flspec[1] if flspec.size() > 1 else "overview"
+		elif a == "--verify-newbie":
+			verify_newbie_mode = true
+		elif a.begins_with("--capture-newbie="):
+			# --capture-newbie=<png>,<opening|sword|dummy|scout|battle|beaten>
+			var nvspec := a.substr("--capture-newbie=".length()).split(",")
+			NewbieVerify.capture.call_deferred(self, nvspec[0], nvspec[1])
+		elif a == "--verify-battle-ui":
+			verify_battle_ui_mode = true
+		elif a.begins_with("--capture-battle-ui="):
+			# --capture-battle-ui=<png>,<turn|ready|s1..s6|enemy|intro|result>
+			var bkspec := a.substr("--capture-battle-ui=".length()).split(",")
+			capture_out_path = bkspec[0]
+			capture_mode = "battle_ui_" + (bkspec[1] if bkspec.size() > 1 else "turn")
 		elif a == "--verify-ink-ui":
 			verify_ink_ui_mode = true
 		elif a.begins_with("--capture-ink-ui="):
@@ -1207,6 +1259,8 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_amount = 0.07
 	elif capture_mode in ["npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait"]:
 		NpcSpritesVerify.setup_showcase_capture(self, capture_mode)
+	elif capture_mode == "citizen_showcase":
+		CitizenSpritesVerify.setup_capture(self, citizen_capture_view)
 	elif capture_mode == "portraits":
 		PortraitsVerify.setup_capture(self, portraits_capture_view)
 	elif capture_mode.begins_with("wudang_sect_"):
@@ -1217,6 +1271,8 @@ func _parse_cli_capture() -> void:
 		FollowCapture.setup_capture(self, capture_mode.substr("follow_".length()))
 	elif capture_mode.begins_with("save_menu_"):
 		SaveVerify.setup_capture(self, capture_mode.substr("save_menu_".length()))
+	elif capture_mode.begins_with("battle_ui_"):
+		BattleUIVerify.setup_capture(self, capture_mode.substr("battle_ui_".length()))
 	elif capture_mode.begins_with("ink_ui_"):
 		InkUIVerify.setup_capture(self, capture_mode.substr("ink_ui_".length()))
 	elif capture_mode.begins_with("sect_panel_"):
@@ -1338,9 +1394,9 @@ func _process(delta: float) -> void:
 			target_frame = 32
 		elif capture_mode == "luoyang" or capture_mode == "luoyang_north" or capture_mode == "ly_west" or capture_mode == "ly_int" or capture_mode == "luoyang_east" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_") or capture_mode.begins_with("save_menu_") or capture_mode.begins_with("follow_"):
 			target_frame = 40
-		elif capture_mode.begins_with("ink_ui_"):
+		elif capture_mode.begins_with("ink_ui_") or capture_mode.begins_with("battle_ui_"):
 			target_frame = 40
-		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "portraits", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "citizen_showcase", "portraits", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
@@ -1360,8 +1416,8 @@ func _save_screenshot(out_path: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# 演武、昼夜、四季、天气、机位、景深都是演示用的键，探索时只有 --demo-controls 才响应（#47）
-	if (in_battle_mode or hud.demo_controls) and event is InputEventKey and event.pressed and not event.echo:
+	# 演武、昼夜、四季、天气、机位、景深都是演示用的键，只有 --demo-controls 才响应（#47、#50）；战斗中 B 仍可撤离
+	if (hud.demo_controls or (in_battle_mode and event is InputEventKey and event.keycode == KEY_B)) and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_B:
 			_on_battle_toggled()
 			get_viewport().set_input_as_handled()
@@ -1708,6 +1764,8 @@ func _on_battle_toggled() -> void:
 
 func _on_battle_enter_requested() -> void:
 	if in_battle_mode or is_battle_transition_locked() or battle_manager == null:
+		return
+	if newbie_village.intercept_dummy():
 		return
 	_battle_transition_pending = true
 	if player != null:
@@ -2517,6 +2575,7 @@ func _run_verify_qi_aura() -> void:
 
 
 func _run_verify_battle() -> void:
+	battle_manager.use_prototype_hero_stats = true
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 
@@ -2557,7 +2616,7 @@ func _run_verify_battle() -> void:
 	var arch_node := get_node_or_null("Architecture") as Node3D
 	check.call(in_battle_mode and battle_manager.is_active and battle_manager.stage.visible, "battle_entered_stage_visible")
 	check.call(arch_node != null and not arch_node.visible and not player.visible and player.controls_locked, "explore_cleanly_hidden_and_locked")
-	check.call(battle_manager.hud.root.visible and battle_manager.hud.skill_cards.size() == 6, "battle_hud_visible_with_6_skill_cards")
+	check.call(battle_manager.hud.root.visible and battle_manager.hud.skill_slots.size() == 6, "battle_hud_visible_with_6_skill_cards")
 
 	# 3. Shared AtmosphereSystem & WaterSystem synchronization on Cuīhú Battle Stage
 	var b_floor_mat: ShaderMaterial = battle_manager.stage.swept_mats[0]
@@ -2655,10 +2714,10 @@ func _run_verify_battle() -> void:
 
 	# 9. HUD Hover Tooltip 5x5 Mini AOE, Auto/x2 Diamonds, Rest (Z), Dummy Counter Mode
 	battle_manager.hud.set_tooltip_skill(3)
-	check.call(battle_manager.hud.tooltip_panel.visible and battle_manager.hud.tip_mini_aoe.aoe_cells.size() == 9, "hud_tooltip_and_5x5_mini_aoe_diagram")
+	check.call(battle_manager.hud.skill_panel.visible and battle_manager.hud.skill_panel.aoe_cells.size() == 9, "hud_tooltip_and_5x5_mini_aoe_diagram")
 	battle_manager.toggle_auto_mode()
 	battle_manager.toggle_speed_mult()
-	check.call(battle_manager.auto_mode and battle_manager.speed_mult >= 1.9 and battle_manager.hud.dia_auto.label_text == "自动" and battle_manager.hud.dia_speed.label_text == "x2", "hud_diamond_auto_and_x2_toggles")
+	check.call(battle_manager.auto_mode and battle_manager.speed_mult >= 1.9 and battle_manager.hud.auto_label.text == "自动" and battle_manager.hud.speed_label.text == "二倍", "hud_diamond_auto_and_x2_toggles")
 	battle_manager.toggle_auto_mode()
 	battle_manager.toggle_speed_mult()
 
@@ -2994,7 +3053,7 @@ func _run_verify_camera() -> void:
 		var hp_head := BattleStage.grid_to_world(Vector2i(col, 0)) + Vector3(0.0, 1.48, 0.0)
 		var sp_head := _project_720p(hp_head, b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"]))
 		if sp_head.x >= bar_x0 and sp_head.x <= bar_x1:
-			# UnitOverheadLayer: backing box starts at sp.y - 19.5; tier-0 floating text spawn top ~ sp.y - 41
+			# BattleOverheadLayer: backing box starts at sp.y - 19.5; tier-0 floating text spawn top ~ sp.y - 41
 			r0_min_hp_y = minf(r0_min_hp_y, sp_head.y - 19.5)
 			r0_min_flt_y = minf(r0_min_flt_y, sp_head.y - 41.0)
 	checks.append(["battle row 0 HP bar & floating text clear of TurnOrderBar (hp=%.1f flt=%.1f >= %.1f)" % [r0_min_hp_y, r0_min_flt_y, bar_bottom],
@@ -3164,6 +3223,10 @@ func _run_verify_wudang_sect() -> void:
 
 func _run_verify_wudang_enemy_sprites() -> void:
 	await WudangEnemySpritesVerify.run(self)
+
+
+func _run_verify_citizen_sprites() -> void:
+	await CitizenSpritesVerify.run(self)
 
 
 func _run_verify_battle_stages() -> void:

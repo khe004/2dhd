@@ -4,6 +4,7 @@
   "sects": {
     "wudang": {
       "region_id": "S05_wudang_mountain",
+      "join_art_id": "art_wudang_chunyang",
       "roles": {
         "gatekeeper": "npc_wudang_disciple",
         "master": "npc_wudang_qingxu",
@@ -40,6 +41,7 @@
         "facility_done": "这份差事今日已经做完了。",
         "master_visitor": "贫道清虚。施主若有心向道，先过山门考核。",
         "master_join_ok": "从今日起你便是武当外门弟子，望你守心持正。",
+        "master_teach_art": "入门先练武当纯阳功。心法已传你，早晚各行一遍，不可懈怠。",
         "master_join_fail": "你尚不合入门之选：",
         "master_member": "修道如登山，一步一步来。有事便说。",
         "master_graduated": "你已出师，武当永远是你的家。",

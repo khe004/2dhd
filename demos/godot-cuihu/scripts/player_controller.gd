@@ -139,6 +139,7 @@ var tea_phase_timer: float = 0.0
 var tea_rest_target: float = TEA_INITIAL_REST
 var _tea_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _last_prompt_visible: bool = false
+var npc_in_talk_range: Callable # () -> bool，对话系统接上
 var _last_prompt_text: String = ""
 
 # Automated verification input hooks (execute inside real _physics_process)
@@ -592,7 +593,7 @@ func action_interact() -> bool:
 		return true
 	if state == State.SKILL_SLASH or state == State.DRAWING or state == State.SHEATHING:
 		return false
-	var seat := get_nearby_seat_info()
+	var seat := _get_offered_seat()
 	if not seat.is_empty():
 		_sit_down(seat)
 		return true
@@ -822,6 +823,13 @@ func get_nearby_seat_info() -> Dictionary:
 	return best
 
 
+## 旁边有人能说话时先让人说话，从他身前按 E 才不会坐到凳子上；绕到凳子外侧照样能坐
+func _get_offered_seat() -> Dictionary:
+	if npc_in_talk_range.is_valid() and bool(npc_in_talk_range.call()):
+		return {}
+	return get_nearby_seat_info()
+
+
 func has_native_prompt() -> bool:
 	return _last_prompt_visible
 
@@ -852,7 +860,7 @@ func _refresh_prompt() -> void:
 		vis = true
 		txt = "运功聚气 · %s  |  [V] 换功  ·  [U] 收功" % sname
 	else:
-		var seat := get_nearby_seat_info()
+		var seat := _get_offered_seat()
 		if not seat.is_empty():
 			vis = true
 			txt = "[E] " + str(seat["label"])

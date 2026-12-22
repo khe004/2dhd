@@ -165,7 +165,7 @@
   "skills": [
     {
       "skill_id": "basic_thrust",
-      "display_name": "青锋直刺",
+      "display_name": "基础剑法",
       "weapon_type": "sword",
       "vein_id": "guiyuan",
       "tier": "fan",
@@ -176,7 +176,7 @@
       "qi_cost": 0,
       "mult_base": 1.00,
       "rank_mult_step": 0.02,
-      "description": "基础剑招，疾刺前方 1 格并回气 25 点。",
+      "description": "头一式「青锋直刺」：疾刺前方 1 格并回气 25 点。",
       "source_note": "本项目原创基础剑招"
     },
     {
