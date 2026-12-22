@@ -16,7 +16,7 @@ const PLANTS := {
 }
 const REGIONS := [
 	"T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_wuguan_yard",
-	"C01_ly_inn_hall", "C01_ly_shuyuan_hall", "S05_wudang_gate", "S05_wudang_mountain",
+	"C01_ly_inn_hall", "C01_ly_shuyuan_hall", "S05_wudang_gate", "S05_wudang_mountain", "S05_wudang_back",
 ]
 const CATALOG := "res://data/foliage_catalog.json"
 const MAX_GAP := 0.05

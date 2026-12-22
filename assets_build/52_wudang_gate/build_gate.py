@@ -7,9 +7,10 @@ import bmesh, bpy
 import hd2d_blender as hb
 from mathutils import Vector
 KT, WT, TP = H + "/../51_wudang_mountain/textures", H + "/../13_wudang/textures", 128
+AT, SIZE = R + "/demos/godot-cuihu/assets/textures", {"wall": 256}  # AT：#72 的正式贴图
 hb.reset_scene()
 M = {n: hb.pixel_pbr_material(m, d, p, roughness=.88) for n, m, d, p in (
-    ("stone", "wk_stone", KT, "wk_stone"), ("tile", "wd_roof_tile", WT, "wd_roof_tile"), ("wall", "wd_plaster", WT, "wd_plaster"),
+    ("stone", "wk_stone", KT, "wk_stone"), ("tile", "wt_roof_tile", AT, "wd2_roof_tile"), ("wall", "wt_plaster", AT, "wd2_plaster"),
     ("wood", "wd_timber_wood", WT, "wd_timber"), ("brick", "wd_bluestone", WT, "wd_bluestone"), ("thatch", "wg_thatch", H + "/textures", "wg_thatch"))}
 
 
@@ -27,7 +28,8 @@ def poly(bm, pts, z0, z1, mi=0):
 
 
 def finish(bm, name, mats):
-    bm.normal_update(); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); hb.box_uv(bm.faces, hb.ensure_uv(bm), TP)
+    bm.normal_update(); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); uv = hb.ensure_uv(bm)
+    for i, n in enumerate(mats): hb.box_uv([f for f in bm.faces if f.material_index == i], uv, SIZE.get(n, TP))
     return hb.bmesh_to_object(bm, name, [M[m] for m in mats])
 
 

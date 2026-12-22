@@ -12,7 +12,8 @@ const EXPECTED := {
 	"C01_ly_inn_hall": [],
 	"C01_ly_shuyuan_hall": [],
 	"S05_wudang_gate": ["sign_wudang_gate", "sign_wudang", "sign_cuihu_station"],
-	"S05_wudang_mountain": ["sign_yuxu", "sign_taiji", "sign_wendao", "sign_danfang", "sign_jingshi"],
+	"S05_wudang_mountain": ["sign_yuxu", "sign_taiji", "sign_wendao", "sign_houyuan"],
+	"S05_wudang_back": ["sign_danfang", "sign_jingshi"],
 }
 ## 人物头顶的名字和任务标记属于界面，不归这里管
 const UI_LABELS := ["Nameplate", "QuestIndicator"]
