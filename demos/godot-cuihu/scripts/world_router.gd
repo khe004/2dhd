@@ -29,8 +29,16 @@ const PLAYABLE_REGIONS := [
 	"S05_wudang_gate",
 	"S05_wudang_back",
 	"S05_wudang_alchemy",
+	"S05_wudang_hall",
+	"S05_wudang_dorm",
 	"S05_wudang_mountain",
 ]
+## 武当室内：都继承 InteriorRoom，搭法相同
+const WUDANG_ROOMS := {
+	"S05_wudang_alchemy": "res://scripts/region_wudang_alchemy.gd",
+	"S05_wudang_hall": "res://scripts/region_wudang_hall.gd",
+	"S05_wudang_dorm": "res://scripts/region_wudang_dorm.gd",
+}
 const LUOYANG_INTERIOR_REGIONS := [
 	"C01_ly_wuguan_yard",
 	"C01_ly_inn_hall",
@@ -131,7 +139,7 @@ func validate_data() -> Array[String]:
 	var errs: Array[String] = []
 	if schema_version != 3:
 		errs.append("world_regions.json schema_version expected 3, got %d" % schema_version)
-	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_gate", "S05_wudang_mountain", "S05_wudang_back", "S05_wudang_alchemy"]:
+	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_gate", "S05_wudang_mountain", "S05_wudang_back", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"]:
 		if not regions_by_id.has(req_id):
 			errs.append("world_regions.json missing required region: " + req_id)
 	for rid in regions_by_id.keys():
@@ -719,12 +727,13 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		if player != null:
 			player.walkable_height_provider = Callable(RegionWudangBack, "sample_walkable_height")
 			player.t01_native_interacts_enabled = false
-	elif target_region_id == "S05_wudang_alchemy":
+	elif WUDANG_ROOMS.has(target_region_id):
 		_set_t01_world_active(false)
-		var wa := RegionWudangAlchemy.new()
+		var room_script := load(str(WUDANG_ROOMS[target_region_id])) as GDScript
+		var wa := room_script.new() as InteriorRoom
 		wa.player = player
 		main_root.add_child(wa)
-		var actx := wa.build()
+		var actx: Dictionary = wa.call("build")
 		pending_region_env = actx.get("env_override", {}) as Dictionary
 		active_region_node = wa
 		active_region_script_ref = wa
@@ -736,7 +745,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 				actx.get("shelter_max", Vector3(999.0, 999.0, 999.0))
 			)
 		if player != null:
-			player.walkable_height_provider = Callable(RegionWudangAlchemy, "sample_walkable_height")
+			player.walkable_height_provider = Callable(room_script, "sample_walkable_height")
 			player.t01_native_interacts_enabled = false
 
 	# 3. Rebuild portals & encounter trigger areas for target region
