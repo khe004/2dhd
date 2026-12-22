@@ -86,6 +86,15 @@ MIN_CYCLE_SHIFT_INV_DIFF_PX = 36     # max shift-invariant diff across any two f
 MIN_ROW_MEAN_SHIFT_INV_DIFF_PX = 20.0
 MIN_SIDE_CYCLE_SHIFT_INV_DIFF_PX = 42  # left/right side views must show clear stride alternation
 
+# Stance & alternation gait QA thresholds (PR #36 review gates)
+COL0_GROUND_MIN_Y = FOOT_Y           # both feet on front/back Col 0 must reach foot_y == 92
+COL0_GROUND_BAND_Y = FOOT_Y - 1      # grounded sole contact band y in [91, 92]
+COL0_MIN_FOOT_GROUND_COLS = 3        # each foot must have >= 3 columns grounded at y >= 91
+COL2_MAX_FOOT_DIFF_PX = 1            # Col 2 (passing/stand) must not lift one foot >= 2px (anti-limp)
+COL13_MIN_ASYM_SCORE = 3.0           # combined |d_y|*2 + |g_diff| lift asymmetry floor on Col 1 & 3
+SIDE_COL0_MAX_STANCE_W = 25          # side-view Col 0 feet stance (cane excluded)
+SIDE_COL0_STRIDE_MARGIN_PX = 5       # side Col 0 must be >=5px narrower than stride Col 1 & 3
+
 ROW_LABELS = ["front", "left", "right", "back"]
 
 # Sync imported module globals so shared helpers enforce identical caps
@@ -122,8 +131,10 @@ CITIZEN_SPECS: list[dict] = [
         "raw_stem": "npc_ly_elder_woman_raw",
         "target_h": 68.0,
         "default_pitch": 5.15,
-        # Align side rows so Col 0 = standing/passing frame matching the other characters
-        "row_col_order": {1: [2, 3, 0, 1], 2: [2, 3, 0, 1]},
+        # Align side rows so Col 0 = standing/passing frame matching the other characters;
+        # Front Col 2 = copy of Col 0 (clean stand->L->stand->R);
+        # Back raw Col 1 is both-feet grounded standing, Col 3=L-up, Col 2=R-up -> [1, 3, 1, 2].
+        "row_col_order": {0: [0, 1, 0, 3], 1: [2, 3, 0, 1], 2: [2, 3, 0, 1], 3: [1, 3, 1, 2]},
     },
     {
         "id": "npc_ly_scholar_walker",
@@ -148,8 +159,9 @@ CITIZEN_SPECS: list[dict] = [
         "raw_stem": "npc_ly_martial_wanderer_raw",
         "target_h": 75.0,
         "default_pitch": 5.15,
-        # Raw side rows are [step, stand, step, stand] -> rotate so Col 0 = standing
-        "row_col_order": {1: [1, 2, 3, 0], 2: [1, 2, 3, 0]},
+        # Raw side rows are [step, stand, step, stand] -> rotate so Col 0 = standing;
+        # Front [0,1,0,2] & Back [0,1,0,3] pair with synthesized double-foot stand in Col 0/2.
+        "row_col_order": {0: [0, 1, 0, 2], 1: [1, 2, 3, 0], 2: [1, 2, 3, 0], 3: [0, 1, 0, 3]},
     },
     {
         "id": "npc_ly_townswoman",
@@ -162,6 +174,8 @@ CITIZEN_SPECS: list[dict] = [
         "raw_stem": "npc_ly_townswoman_raw",
         "target_h": 70.0,
         "default_pitch": 5.15,
+        # Front raw c2 & c3 both lifted right foot -> copy c0 stand into c2 for even L/R cycle
+        "row_col_order": {0: [0, 1, 0, 3]},
     },
     {
         "id": "npc_ly_traveling_merchant",
@@ -174,6 +188,8 @@ CITIZEN_SPECS: list[dict] = [
         "raw_stem": "npc_ly_traveling_merchant_raw",
         "target_h": 73.0,
         "default_pitch": 5.15,
+        # Front raw c2 & c3 both lifted right foot -> copy c0 stand into c2 for even L/R cycle
+        "row_col_order": {0: [0, 1, 0, 3]},
     },
     # --- 4 East Market Vendors ---
     {
@@ -187,6 +203,8 @@ CITIZEN_SPECS: list[dict] = [
         "raw_stem": "npc_ly_vendor_fruit_raw",
         "target_h": 72.0,
         "default_pitch": 5.15,
+        # Front raw c2 & c3 both lifted right foot -> copy c0 stand into c2 for even L/R cycle
+        "row_col_order": {0: [0, 1, 0, 3]},
     },
     {
         "id": "npc_ly_vendor_snack",
@@ -199,6 +217,8 @@ CITIZEN_SPECS: list[dict] = [
         "raw_stem": "npc_ly_vendor_snack_raw",
         "target_h": 72.0,
         "default_pitch": 5.15,
+        # Front raw c2 & c3 both lifted right foot -> copy c0 stand into c2 for even L/R cycle
+        "row_col_order": {0: [0, 1, 0, 3]},
     },
     {
         "id": "npc_ly_vendor_curio",
@@ -211,6 +231,8 @@ CITIZEN_SPECS: list[dict] = [
         "raw_stem": "npc_ly_vendor_curio_raw",
         "target_h": 71.0,
         "default_pitch": 5.15,
+        # Front raw c2 & c3 both lifted right foot -> copy c0 stand into c2 for even L/R cycle
+        "row_col_order": {0: [0, 1, 0, 3]},
     },
     {
         "id": "npc_ly_vendor_silk",
@@ -223,6 +245,8 @@ CITIZEN_SPECS: list[dict] = [
         "raw_stem": "npc_ly_vendor_silk_raw",
         "target_h": 70.0,
         "default_pitch": 5.15,
+        # Copy flat double-foot stand c0 into c2 for crisp even stand->L->stand->R front cycle
+        "row_col_order": {0: [0, 1, 0, 3]},
     },
 ]
 
@@ -494,15 +518,396 @@ def analyze_walk_cycle_row(sheet_rgba: np.ndarray, row: int) -> dict:
     }
 
 
+def _detect_torso_center_x(cell: np.ndarray) -> float:
+    """Estimate torso horizontal center ignoring side-held canes/baskets."""
+    a = cell[:, :, 3] > 127
+    ys, xs = np.where(a[45:72, :])
+    if len(xs) == 0:
+        return 31.5
+    med = float(np.median(xs))
+    core_xs = xs[np.abs(xs - med) <= 10]
+    return float(np.median(core_xs)) if len(core_xs) > 0 else med
+
+
+def _extract_foot_columns(cell: np.ndarray, cx: float) -> tuple[dict[int, int], dict[int, int]]:
+    """
+    Extract lowest opaque y per column for left & right feet in y=[76..95],
+    filtering out thin isolated props (e.g. elder_man's cane separated by >= 2px gap).
+    """
+    a = cell[:, :, 3] > 127
+    cand_xs: list[int] = []
+    low_y_map: dict[int, int] = {}
+    for x in range(max(0, int(cx - 13)), min(CELL_W, int(cx + 14))):
+        col = np.where(a[76:CELL_H, x])[0]
+        if len(col) > 0:
+            low_y_map[x] = int(76 + col.max())
+            cand_xs.append(x)
+
+    if not cand_xs:
+        return {}, {}
+
+    # Split into contiguous horizontal runs; reject thin (<=4px) detached sticks extending far up
+    runs: list[list[int]] = []
+    cur = [cand_xs[0]]
+    for x in cand_xs[1:]:
+        if x == cur[-1] + 1:
+            cur.append(x)
+        else:
+            runs.append(cur)
+            cur = [x]
+    runs.append(cur)
+
+    kept_xs: set[int] = set()
+    for run in runs:
+        is_thin_stick = (
+            len(run) <= 4
+            and abs(float(np.mean(run)) - cx) >= 6.0
+            and any(int(np.sum(a[58:78, x])) >= 6 for x in run)
+        )
+        if not is_thin_stick:
+            kept_xs.update(run)
+
+    # Split strictly around body center cx (integer boundary)
+    split_x = int(round(cx))
+    left_map = {x: low_y_map[x] for x in sorted(kept_xs) if x < split_x}
+    right_map = {x: low_y_map[x] for x in sorted(kept_xs) if x >= split_x}
+    return left_map, right_map
+
+
+def measure_cell_feet(cell: np.ndarray) -> dict:
+    """Measure left/right foot lowest Y, grounded contact width, and lift asymmetry."""
+    cx = _detect_torso_center_x(cell)
+    left_map, right_map = _extract_foot_columns(cell, cx)
+    a = cell[:, :, 3] > 127
+
+    def summarize(col_map: dict[int, int]) -> tuple[int, int, int, int]:
+        if not col_map:
+            return -1, 0, 0, 0
+        max_y = max(col_map.values())
+        g_cols = sum(1 for y in col_map.values() if y >= COL0_GROUND_BAND_Y)
+        y92_cols = sum(1 for y in col_map.values() if y >= FOOT_Y)
+        g_px = sum(int(np.sum(a[COL0_GROUND_BAND_Y:FOOT_Y + 1, x])) for x in col_map)
+        return max_y, g_cols, y92_cols, g_px
+
+    ly_max, l_gcols, l_y92, l_gpx = summarize(left_map)
+    ry_max, r_gcols, r_y92, r_gpx = summarize(right_map)
+    d_y = ly_max - ry_max        # >0: left lower / right lifted; <0: right lower / left lifted
+    g_diff = l_gpx - r_gpx       # >0: left more grounded / right lifted; <0: right more grounded / left lifted
+    # Combined lift asymmetry sign/score (positive => RIGHT foot lifted; negative => LEFT foot lifted)
+    asym_score = float(d_y * 2 + g_diff)
+
+    # Side-view bottom stance width (y in [88..92]), excluding detached thin canes (<=2px wide)
+    a_foot = a[88:FOOT_Y + 1, :]
+    col_any = np.any(a_foot, axis=0)
+    f_xs = np.where(col_any)[0]
+    runs_s: list[list[int]] = []
+    for x in f_xs.tolist():
+        if not runs_s or x != runs_s[-1][-1] + 1:
+            runs_s.append([x])
+        else:
+            runs_s[-1].append(x)
+    foot_xs: list[int] = []
+    for run in runs_s:
+        is_cane = (
+            len(run) <= 4
+            and abs(float(np.mean(run)) - cx) >= 6.0
+            and any(int(np.sum(a[58:78, x])) >= 6 for x in run)
+        )
+        if not is_cane:
+            foot_xs.extend(run)
+    stance_w = int(max(foot_xs) - min(foot_xs) + 1) if foot_xs else 0
+
+    return {
+        "cx": round(cx, 1),
+        "ly_max": ly_max,
+        "ry_max": ry_max,
+        "l_gcols": l_gcols,
+        "r_gcols": r_gcols,
+        "l_y92": l_y92,
+        "r_y92": r_y92,
+        "l_gpx": l_gpx,
+        "r_gpx": r_gpx,
+        "d_y": d_y,
+        "g_diff": g_diff,
+        "asym_score": round(asym_score, 1),
+        "stance_w": stance_w,
+    }
+
+
+def analyze_gait_stance_and_alternation(sheet_rgba: np.ndarray) -> dict:
+    """
+    PR #36 review gates:
+      (a) Col 0 double-foot grounding: Front & Back Col 0 must have both feet planted at foot_y=92
+          with >= COL0_MIN_FOOT_GROUND_COLS grounded columns each; Side Col 0 stance must be compact.
+      (b) Alternating walk stride: Front & Back Col 1 and Col 3 must lift OPPOSITE feet (opposite
+          asymmetry sign & strong lift magnitude), and Col 2 must NOT repeat a lifted foot from 1/3.
+    """
+    col0_issues: list[str] = []
+    alt_issues: list[str] = []
+    per_row: list[dict] = []
+
+    for r in range(ROWS):
+        y0, y1 = r * CELL_H, (r + 1) * CELL_H
+        metrics = [measure_cell_feet(sheet_rgba[y0:y1, c * CELL_W:(c + 1) * CELL_W]) for c in range(COLS)]
+        m0, m1, m2, m3 = metrics
+        rname = ROW_LABELS[r]
+
+        if r in (0, 3):
+            # (a) Col 0 both feet grounded
+            if not (
+                m0["ly_max"] == COL0_GROUND_MIN_Y
+                and m0["ry_max"] == COL0_GROUND_MIN_Y
+                and m0["l_gcols"] >= COL0_MIN_FOOT_GROUND_COLS
+                and m0["r_gcols"] >= COL0_MIN_FOOT_GROUND_COLS
+            ):
+                col0_issues.append(
+                    f"{rname}_c0(L={m0['ly_max']}/{m0['l_gcols']}c,R={m0['ry_max']}/{m0['r_gcols']}c)"
+                )
+
+            # (b1) Col 1 and Col 3 lift opposite feet
+            a1, a3 = m1["asym_score"], m3["asym_score"]
+            if abs(a1) < COL13_MIN_ASYM_SCORE or abs(a3) < COL13_MIN_ASYM_SCORE or (a1 * a3) >= 0:
+                alt_issues.append(
+                    f"{rname}_c1c3_not_opposite(c1={a1:+.1f}[dy={m1['d_y']:+d},gd={m1['g_diff']:+d}],"
+                    f"c3={a3:+.1f}[dy={m3['d_y']:+d},gd={m3['g_diff']:+d}])"
+                )
+
+            # (b2) Col 2 must stay grounded/passing (no duplicate same-foot limp like stand-L-R-R)
+            if (
+                m2["ly_max"] < COL0_GROUND_BAND_Y
+                or m2["ry_max"] < COL0_GROUND_BAND_Y
+                or abs(m2["d_y"]) > COL2_MAX_FOOT_DIFF_PX
+                or m2["l_gcols"] < COL0_MIN_FOOT_GROUND_COLS
+                or m2["r_gcols"] < COL0_MIN_FOOT_GROUND_COLS
+            ):
+                alt_issues.append(
+                    f"{rname}_c2_not_grounded(L={m2['ly_max']}/{m2['l_gcols']}c,R={m2['ry_max']}/{m2['r_gcols']}c)"
+                )
+        else:
+            # Side Col 0 must be grounded at FOOT_Y and clearly narrower than stride Col 1 & 3
+            stride_min = min(m1["stance_w"], m3["stance_w"])
+            if (
+                max(m0["ly_max"], m0["ry_max"]) != FOOT_Y
+                or m0["stance_w"] > SIDE_COL0_MAX_STANCE_W
+                or m0["stance_w"] > stride_min - SIDE_COL0_STRIDE_MARGIN_PX
+            ):
+                col0_issues.append(
+                    f"{rname}_c0_side_stance(w={m0['stance_w']},stride_min={stride_min},y={max(m0['ly_max'], m0['ry_max'])})"
+                )
+
+        per_row.append({
+            "row": r,
+            "dir": rname,
+            "cols": metrics,
+        })
+
+    return {
+        "col0_grounded_ok": len(col0_issues) == 0,
+        "alternating_feet_ok": len(alt_issues) == 0,
+        "col0_issues": col0_issues,
+        "alt_issues": alt_issues,
+        "rows": per_row,
+    }
+
+
 def analyze_walk_cycle_sheet(sheet_rgba: np.ndarray) -> dict:
     rows = [analyze_walk_cycle_row(sheet_rgba, r) for r in range(ROWS)]
-    all_ok = all(r["passed"] for r in rows)
+    gait = analyze_gait_stance_and_alternation(sheet_rgba)
+    all_ok = all(r["passed"] for r in rows) and gait["col0_grounded_ok"] and gait["alternating_feet_ok"]
     return {
         "all_rows_passed": all_ok,
+        "col0_grounded_ok": gait["col0_grounded_ok"],
+        "alternating_feet_ok": gait["alternating_feet_ok"],
+        "col0_issues": gait["col0_issues"],
+        "alt_issues": gait["alt_issues"],
         "min_consec_shift_inv_px": min(min(r["consec_shift_inv_diff_px"]) for r in rows),
         "min_cycle_max_shift_inv_px": min(r["all_pair_shift_inv_max"] for r in rows),
         "rows": rows,
+        "gait": gait,
     }
+
+
+# ---------------------------------------------------------------------------
+# 3b. Deterministic pixel-level fixes for #45 PR #36 review findings
+# ---------------------------------------------------------------------------
+def _shift_front_edge_row(cell: np.ndarray, y: int, shift_out: int, facing_left: bool) -> None:
+    """
+    Smoothly move the front edge of row y outward (shift_out > 0) or inward (shift_out < 0)
+    by 1..2 px using the cell's own outline & adjacent interior garment pixels.
+    """
+    if shift_out == 0:
+        return
+    xs = np.where(cell[y, :, 3] > 127)[0]
+    if len(xs) < 4:
+        return
+    if facing_left:
+        fx = int(xs.min())
+        outline_px = cell[y, fx].copy()
+        interior_px = cell[y, fx + 1].copy()
+        inner2_px = cell[y, min(fx + 2, CELL_W - 1)].copy()
+        if shift_out > 0:
+            for k in range(1, shift_out + 1):
+                cell[y, fx - k] = outline_px if k == shift_out else (interior_px if k == 1 else inner2_px)
+            # Fill former outline column with adjacent garment color
+            cell[y, fx] = interior_px
+            if shift_out >= 2:
+                cell[y, fx - 1] = interior_px
+        else:
+            steps = -shift_out
+            for k in range(steps):
+                cell[y, fx + k] = np.array([0, 0, 0, 0], dtype=np.uint8)
+            cell[y, fx + steps] = outline_px
+    else:
+        fx = int(xs.max())
+        outline_px = cell[y, fx].copy()
+        interior_px = cell[y, fx - 1].copy()
+        inner2_px = cell[y, max(fx - 2, 0)].copy()
+        if shift_out > 0:
+            for k in range(1, shift_out + 1):
+                cell[y, fx + k] = outline_px if k == shift_out else (interior_px if k == 1 else inner2_px)
+            cell[y, fx] = interior_px
+            if shift_out >= 2:
+                cell[y, fx + 1] = interior_px
+        else:
+            steps = -shift_out
+            for k in range(steps):
+                cell[y, fx - k] = np.array([0, 0, 0, 0], dtype=np.uint8)
+            cell[y, fx - steps] = outline_px
+
+
+def _sculpt_mw_side_front(cell: np.ndarray, facing_left: bool) -> np.ndarray:
+    """
+    Remove the dead-vertical 22..23px ruler-cut front edge on martial_wanderer side standing
+    frames (Col 0 & Col 2) by sculpting natural chest, cinched belt, flared tunic hem, and
+    tapered thigh curves using only the sprite's own palette pixels.
+    """
+    out = cell.copy()
+    # Profile shift_out (+ = forward, - = inward) indexed by cell y coordinate (chest -> thigh)
+    profile = {
+        56: -1,  # smooth diagonal drop from collar into chest
+        59: 1,   # gentle ribcage/chest curve forward
+        60: 1,
+        61: 1,
+        62: 1,
+        63: 1,
+        # 64..68: clean cinched leather belt waist (0)
+        69: 1,   # tunic front flap flares smoothly outward
+        70: 1,
+        71: 1,
+        72: 2,
+        73: 2,
+        74: 1,   # hem corner tapers back
+        # 75..77: hem-to-trouser shadow tuck (0)
+        78: 1,   # subtle curved front thigh trouser
+        79: 1,
+    }
+    for y, dx in profile.items():
+        _shift_front_edge_row(out, y, dx, facing_left=facing_left)
+
+    # Place clean crisp 1px dark outline along diagonal transitions where adjacent shifted rows meet
+    if facing_left:
+        # Tuck corner outline pixel at y=56..57, y=68..69, y=75..76 so silhouette reads crisp
+        pass
+    # Anti-stray cleanup: ensure transparent pixels carry RGB=0
+    out[out[:, :, 3] == 0, :3] = 0
+    return out
+
+
+def _replace_foot_half(
+    dst_cell: np.ndarray,
+    src_cell: np.ndarray,
+    side: str,
+    y_start: int = 81,
+    dx_offset: int = 0,
+) -> None:
+    """Copy a cleanly planted lower leg/boot half (left or right) from src_cell into dst_cell."""
+    dst_cx = int(round(_detect_torso_center_x(dst_cell)))
+    src_cx = int(round(_detect_torso_center_x(src_cell)))
+    shift_x = (dst_cx - src_cx) + dx_offset
+    if side == "left":
+        dst_x0, dst_x1 = 0, dst_cx
+    else:
+        dst_x0, dst_x1 = dst_cx, CELL_W
+
+    # Clear target region and copy shifted source pixels within half
+    for y in range(y_start, FOOT_Y + 1):
+        for x in range(dst_x0, dst_x1):
+            sx = x - shift_x
+            if 0 <= sx < CELL_W:
+                dst_cell[y, x] = src_cell[y, sx]
+            else:
+                dst_cell[y, x] = 0
+
+
+def apply_pixel_fixes(cid: str, sheet_q: np.ndarray) -> np.ndarray:
+    """Apply deterministic, reproducible pixel-level fixes required by PR #36 review."""
+    out = sheet_q.copy()
+
+    def get_cell(r: int, c: int) -> np.ndarray:
+        return out[r * CELL_H:(r + 1) * CELL_H, c * CELL_W:(c + 1) * CELL_W]
+
+    def set_cell(r: int, c: int, arr: np.ndarray) -> None:
+        out[r * CELL_H:(r + 1) * CELL_H, c * CELL_W:(c + 1) * CELL_W] = arr
+
+    if cid == "npc_ly_martial_wanderer":
+        # 1) FRONT row (0): row_col_order=[0, 1, 0, 2]
+        #    dst c0 (from raw c0) has clean torso & planted RIGHT boot (y=92), slightly raised LEFT.
+        #    dst c3 (from raw c2) has crisp planted LEFT boot (y=92).
+        f0 = get_cell(0, 0).copy()
+        f3 = get_cell(0, 3)
+        _replace_foot_half(f0, f3, side="left", y_start=81, dx_offset=0)
+        f0[f0[:, :, 3] == 0, :3] = 0
+        set_cell(0, 0, f0)
+        set_cell(0, 2, f0.copy())
+
+        # 2) BACK row (3): row_col_order=[0, 1, 0, 3]
+        #    dst c0 (from raw c0) has clean torso & planted LEFT boot (y=92), raised RIGHT (y=90).
+        #    dst c1 (from raw c1) has crisp planted RIGHT boot (y=92).
+        b0 = get_cell(3, 0).copy()
+        b1 = get_cell(3, 1)
+        _replace_foot_half(b0, b1, side="right", y_start=80, dx_offset=0)
+        b0[b0[:, :, 3] == 0, :3] = 0
+        set_cell(3, 0, b0)
+        set_cell(3, 2, b0.copy())
+
+        # 3) SIDE rows (1=left, 2=right): sculpt organic front edge on Col 0 & Col 2
+        for c in (0, 2):
+            set_cell(1, c, _sculpt_mw_side_front(get_cell(1, c), facing_left=True))
+            set_cell(2, c, _sculpt_mw_side_front(get_cell(2, c), facing_left=False))
+
+    elif cid == "npc_ly_elder_woman":
+        # 1) FRONT row (0): row_col_order=[0, 1, 0, 3]
+        #    Fix c0 (and c2 copy) so RIGHT foot sits flat on y=92 (raw c0 right foot stops at y=91).
+        #    Fix c3 so it lifts RIGHT foot (mirror lower shoes y>=87 of c1) instead of duplicating left lift!
+        f0 = get_cell(0, 0).copy()
+        f1 = get_cell(0, 1).copy()
+        f3 = get_cell(0, 3).copy()
+        # Use f3's crisp flat right shoe (y=88..92) onto f0's right leg so both soles sit solidly at y=92
+        _replace_foot_half(f0, f3, side="right", y_start=88, dx_offset=-1)
+        # Swap f3 lower legs/shoes (y>=87) with horizontally flipped f1 shoes centered on skirt hem
+        f1_flip = f1[:, ::-1, :].copy()
+        cx1 = int(round(_detect_torso_center_x(f1)))
+        cx3 = int(round(_detect_torso_center_x(f3)))
+        # Compute center of f1's flipped shoes around (CELL_W - 1 - cx1)
+        src_shoe_cx = (CELL_W - 1) - cx1
+        shift_x = cx3 - src_shoe_cx
+        for y in range(88, FOOT_Y + 1):
+            for x in range(18, 46):
+                sx = x - shift_x
+                if 0 <= sx < CELL_W:
+                    f3[y, x] = f1_flip[y, sx]
+                else:
+                    f3[y, x] = 0
+        f0[f0[:, :, 3] == 0, :3] = 0
+        f3[f3[:, :, 3] == 0, :3] = 0
+        set_cell(0, 0, f0)
+        set_cell(0, 2, f0.copy())
+        set_cell(0, 3, f3)
+
+    # Guarantee clean binary alpha & zero RGB on transparent pixels
+    out[:, :, 3] = np.where(out[:, :, 3] > 127, 255, 0).astype(np.uint8)
+    out[out[:, :, 3] == 0, :3] = 0
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -573,6 +978,7 @@ def process_one_citizen(spec: dict, raw_dir: Path, strict_walk: bool = True) -> 
     # Step 2: Unified low-saturation guofeng quantization (<= 46 colors, hard <= 48, sat <= 0.60)
     pal = build_single_sheet_palette(sheet, PALETTE_SIZE)
     sheet_q = scrub_residual_magenta_gentle(pns.quantize_sheet(sheet, pal))
+    sheet_q = apply_pixel_fixes(cid, sheet_q)
     pal = build_single_sheet_palette(sheet_q, PALETTE_SIZE)
     sheet_q = pns.quantize_sheet(sheet_q, pal)
     sheet_q[sheet_q[:, :, 3] == 0, :3] = 0
@@ -621,10 +1027,14 @@ def process_one_citizen(spec: dict, raw_dir: Path, strict_walk: bool = True) -> 
     uniq_cols = int(len(np.unique(sheet_q[alpha == 255, :3], axis=0)))
     assert uniq_cols <= MAX_COLORS_HARD, f"{cid}: used_colors={uniq_cols} > {MAX_COLORS_HARD}"
 
-    # Step 6: Walk-cycle leg-region pixel change QA (anti-static / anti-zombie-hop)
+    # Step 6: Walk-cycle leg-region pixel change QA + PR #36 Col 0 grounding & L/R alternation gates
     walk_qa = analyze_walk_cycle_sheet(sheet_q)
     if strict_walk and not walk_qa["all_rows_passed"]:
         bad_rows = [f"{r['dir']}:{r['reasons']}" for r in walk_qa["rows"] if not r["passed"]]
+        if walk_qa.get("col0_issues"):
+            bad_rows.append(f"col0_grounded:{walk_qa['col0_issues']}")
+        if walk_qa.get("alt_issues"):
+            bad_rows.append(f"alt_feet:{walk_qa['alt_issues']}")
         raise AssertionError(f"{cid}: walk-cycle QA FAILED -> {bad_rows}")
 
     # Step 7: Save archive + Godot textures + .png.import
@@ -672,10 +1082,10 @@ def process_one_citizen(spec: dict, raw_dir: Path, strict_walk: bool = True) -> 
         "normal_len_range": [round(float(n_lens.min()), 3), round(float(n_lens.max()), 3)],
         "walk_qa": walk_qa,
     }
-    print(
-        f"  [OK] h={qa['height_px_front_c0']}px ({min(hs)}..{max(hs)}) cols={uniq_cols} "
+    print(f"  [OK] h={qa['height_px_front_c0']}px ({min(hs)}..{max(hs)}) cols={uniq_cols} "
         f"sat={sat['mean']:.3f}/{sat['max']:.3f} mag=0 clip=0 foot=92 "
-        f"walk_ok={walk_qa['all_rows_passed']} minShiftInv={walk_qa['min_consec_shift_inv_px']}px "
+        f"walk_ok={walk_qa['all_rows_passed']} c0_ok={walk_qa['col0_grounded_ok']} alt_ok={walk_qa['alternating_feet_ok']} "
+        f"minShiftInv={walk_qa['min_consec_shift_inv_px']}px "
         f"maxCycleInv={walk_qa['min_cycle_max_shift_inv_px']}px"
     )
     return {
@@ -846,33 +1256,50 @@ def update_catalog(results: list[dict]) -> None:
 # ---------------------------------------------------------------------------
 def run_selftest() -> None:
     print("Running process_citizen_sprites.py selftest...")
-    # A) Synthetic real stride: legs swing cleanly left/right across cols 0..3
-    walk_sheet = np.zeros((SHEET_H, SHEET_W, 4), dtype=np.uint8)
-    for r in range(ROWS):
-        y0 = r * CELL_H
-        for c in range(COLS):
-            x0 = c * CELL_W
-            # Head + torso
-            walk_sheet[y0 + 22:y0 + 36, x0 + 26:x0 + 38] = [212, 178, 148, 255]
-            walk_sheet[y0 + 36:y0 + 68, x0 + 22:x0 + 42] = [88, 108, 128, 255]
-            # Alternating leg stride offsets
-            strides = [(-6, 6), (0, 0), (6, -6), (0, 0)]
-            l_off, r_off = strides[c]
-            # Left leg (grounded or mid-pass)
-            lx = 27 + l_off
-            walk_sheet[y0 + 68:y0 + FOOT_Y + 1, x0 + lx:x0 + lx + 5] = [56, 52, 48, 255]
-            # Right leg
-            rx = 33 + r_off
-            walk_sheet[y0 + 68:y0 + FOOT_Y + 1, x0 + rx:x0 + rx + 5] = [72, 66, 60, 255]
-            # Extra foot lift cue on passing frames so 0->1 != 2->3
-            if c == 1:
-                walk_sheet[y0 + 68:y0 + 82, x0 + 36:x0 + 41] = [132, 92, 62, 255]
-            elif c == 3:
-                walk_sheet[y0 + 68:y0 + 82, x0 + 23:x0 + 28] = [132, 92, 62, 255]
+    def make_base_sheet() -> np.ndarray:
+        sh = np.zeros((SHEET_H, SHEET_W, 4), dtype=np.uint8)
+        for r in range(ROWS):
+            y0 = r * CELL_H
+            for c in range(COLS):
+                x0 = c * CELL_W
+                # Head + torso
+                sh[y0 + 22:y0 + 36, x0 + 26:x0 + 38] = [212, 178, 148, 255]
+                sh[y0 + 36:y0 + 68, x0 + 22:x0 + 42] = [88, 108, 128, 255]
+        return sh
+
+    def draw_feet_front_back(sh: np.ndarray, r: int, c: int, l_bot: int, r_bot: int) -> None:
+        y0, x0 = r * CELL_H, c * CELL_W
+        sh[y0 + 68:y0 + l_bot + 1, x0 + 25:x0 + 30] = [56, 52, 48, 255]
+        sh[y0 + 68:y0 + r_bot + 1, x0 + 34:x0 + 39] = [72, 66, 60, 255]
+
+    def draw_feet_side(sh: np.ndarray, r: int, c: int, spread: int) -> None:
+        y0, x0 = r * CELL_H, c * CELL_W
+        if spread == 0:
+            sh[y0 + 68:y0 + FOOT_Y + 1, x0 + 28:x0 + 35] = [56, 52, 48, 255]
+        else:
+            sh[y0 + 68:y0 + FOOT_Y + 1, x0 + 28 - spread:x0 + 33 - spread] = [56, 52, 48, 255]
+            sh[y0 + 68:y0 + FOOT_Y + 1, x0 + 31 + spread:x0 + 36 + spread] = [72, 66, 60, 255]
+
+    # A) Synthetic real alternating walk: Col0=stand, Col1=L-up, Col2=stand, Col3=R-up
+    walk_sheet = make_base_sheet()
+    for r in (0, 3):
+        draw_feet_front_back(walk_sheet, r, 0, FOOT_Y, FOOT_Y)
+        draw_feet_front_back(walk_sheet, r, 1, FOOT_Y - 4, FOOT_Y)
+        draw_feet_front_back(walk_sheet, r, 2, FOOT_Y, FOOT_Y)
+        draw_feet_front_back(walk_sheet, r, 3, FOOT_Y, FOOT_Y - 4)
+        # Arm/hem swing cues so consec leg diffs remain clear
+        walk_sheet[r * CELL_H + 68:r * CELL_H + 78, 1 * CELL_W + 38:1 * CELL_W + 42] = [132, 92, 62, 255]
+        walk_sheet[r * CELL_H + 68:r * CELL_H + 78, 3 * CELL_W + 22:3 * CELL_W + 26] = [132, 92, 62, 255]
+    for r in (1, 2):
+        draw_feet_side(walk_sheet, r, 0, 0)
+        draw_feet_side(walk_sheet, r, 1, 7)
+        draw_feet_side(walk_sheet, r, 2, 0)
+        draw_feet_side(walk_sheet, r, 3, 9)
 
     walk_res = analyze_walk_cycle_sheet(walk_sheet)
     assert walk_res["all_rows_passed"], f"Expected synthetic real walk to PASS, got: {walk_res}"
-    print(f"  [PASS] real walk detected: min_consec_inv={walk_res['min_consec_shift_inv_px']}px, min_cycle_max={walk_res['min_cycle_max_shift_inv_px']}px")
+    print(f"  [PASS] real walk detected: c0={walk_res['col0_grounded_ok']} alt={walk_res['alternating_feet_ok']} "
+          f"min_consec_inv={walk_res['min_consec_shift_inv_px']}px, min_cycle_max={walk_res['min_cycle_max_shift_inv_px']}px")
 
     # B) Synthetic zombie hop: identical legs, whole sprite merely bobs vertically
     hop_sheet = np.zeros((SHEET_H, SHEET_W, 4), dtype=np.uint8)
@@ -891,7 +1318,28 @@ def run_selftest() -> None:
     assert not hop_res["all_rows_passed"], f"Expected zombie hop to FAIL, got: {hop_res}"
     print(f"  [PASS] zombie hop REJECTED: min_consec_inv={hop_res['min_consec_shift_inv_px']}px")
 
-    # C) Verify normal map generation invariants on synthetic walk
+    # C) Negative gate test: Col 0 one foot lifted (must FAIL col0_grounded_ok)
+    c0_lift = walk_sheet.copy()
+    c0_lift[FOOT_Y - 2:FOOT_Y + 1, 25:30] = 0
+    c0_res = analyze_gait_stance_and_alternation(c0_lift)
+    assert not c0_res["col0_grounded_ok"], f"Expected lifted Col 0 to FAIL, got: {c0_res}"
+    print(f"  [PASS] lifted Col 0 REJECTED: {c0_res['col0_issues']}")
+
+    # D) Negative gate test: Limp cycle stand-L-R-R (must FAIL alternating_feet_ok via Col 2)
+    limp = walk_sheet.copy()
+    limp[0:CELL_H, 2 * CELL_W:3 * CELL_W] = limp[0:CELL_H, 3 * CELL_W:4 * CELL_W]
+    limp_res = analyze_gait_stance_and_alternation(limp)
+    assert not limp_res["alternating_feet_ok"], f"Expected stand-L-R-R limp to FAIL, got: {limp_res}"
+    print(f"  [PASS] stand-L-R-R limp REJECTED: {limp_res['alt_issues']}")
+
+    # E) Negative gate test: Same-foot Col 1 & Col 3 stand-L-stand-L (must FAIL alternating_feet_ok)
+    same_foot = walk_sheet.copy()
+    same_foot[0:CELL_H, 3 * CELL_W:4 * CELL_W] = same_foot[0:CELL_H, 1 * CELL_W:2 * CELL_W]
+    sf_res = analyze_gait_stance_and_alternation(same_foot)
+    assert not sf_res["alternating_feet_ok"], f"Expected same-foot Col 1/3 to FAIL, got: {sf_res}"
+    print(f"  [PASS] same-foot Col 1/3 REJECTED: {sf_res['alt_issues']}")
+
+    # F) Verify normal map generation invariants on synthetic walk
     norm = pbs.generate_tangent_normal_sheet_rgba(walk_sheet, cell_w=CELL_W)
     a = walk_sheet[:, :, 3]
     assert np.all(norm[a == 0] == np.array([128, 128, 255, 0], dtype=np.uint8))

@@ -466,8 +466,8 @@
       "height_px": 68,
       "foot_y": 92,
       "pixel_size_m": 0.0175,
-      "walk_qa_min_shift_inv_px": 196,
-      "walk_qa_max_cycle_shift_inv_px": 302
+      "walk_qa_min_shift_inv_px": 233,
+      "walk_qa_max_cycle_shift_inv_px": 303
     },
     {
       "id": "npc_ly_scholar_walker",
@@ -552,8 +552,8 @@
       "height_px": 75,
       "foot_y": 92,
       "pixel_size_m": 0.0175,
-      "walk_qa_min_shift_inv_px": 290,
-      "walk_qa_max_cycle_shift_inv_px": 386
+      "walk_qa_min_shift_inv_px": 292,
+      "walk_qa_max_cycle_shift_inv_px": 357
     },
     {
       "id": "npc_ly_townswoman",
@@ -595,8 +595,8 @@
       "height_px": 70,
       "foot_y": 92,
       "pixel_size_m": 0.0175,
-      "walk_qa_min_shift_inv_px": 340,
-      "walk_qa_max_cycle_shift_inv_px": 435
+      "walk_qa_min_shift_inv_px": 334,
+      "walk_qa_max_cycle_shift_inv_px": 428
     },
     {
       "id": "npc_ly_traveling_merchant",
@@ -638,8 +638,8 @@
       "height_px": 73,
       "foot_y": 92,
       "pixel_size_m": 0.0175,
-      "walk_qa_min_shift_inv_px": 307,
-      "walk_qa_max_cycle_shift_inv_px": 420
+      "walk_qa_min_shift_inv_px": 378,
+      "walk_qa_max_cycle_shift_inv_px": 424
     },
     {
       "id": "npc_ly_vendor_fruit",
@@ -681,8 +681,8 @@
       "height_px": 72,
       "foot_y": 92,
       "pixel_size_m": 0.0175,
-      "walk_qa_min_shift_inv_px": 281,
-      "walk_qa_max_cycle_shift_inv_px": 423
+      "walk_qa_min_shift_inv_px": 391,
+      "walk_qa_max_cycle_shift_inv_px": 417
     },
     {
       "id": "npc_ly_vendor_snack",
@@ -724,8 +724,8 @@
       "height_px": 72,
       "foot_y": 92,
       "pixel_size_m": 0.0175,
-      "walk_qa_min_shift_inv_px": 293,
-      "walk_qa_max_cycle_shift_inv_px": 424
+      "walk_qa_min_shift_inv_px": 420,
+      "walk_qa_max_cycle_shift_inv_px": 430
     },
     {
       "id": "npc_ly_vendor_curio",
@@ -767,8 +767,8 @@
       "height_px": 71,
       "foot_y": 92,
       "pixel_size_m": 0.0175,
-      "walk_qa_min_shift_inv_px": 310,
-      "walk_qa_max_cycle_shift_inv_px": 383
+      "walk_qa_min_shift_inv_px": 348,
+      "walk_qa_max_cycle_shift_inv_px": 378
     },
     {
       "id": "npc_ly_vendor_silk",
@@ -810,8 +810,8 @@
       "height_px": 70,
       "foot_y": 92,
       "pixel_size_m": 0.0175,
-      "walk_qa_min_shift_inv_px": 375,
-      "walk_qa_max_cycle_shift_inv_px": 467
+      "walk_qa_min_shift_inv_px": 376,
+      "walk_qa_max_cycle_shift_inv_px": 466
     }
   ]
 }

@@ -10,6 +10,8 @@ extends RefCounted
 ##   5) 专属 OpenGL 切线法线背景 (128,128,255,0)、alpha 对齐、Z>=0、单位长度 0.88..1.14
 ##   6) 10 套角色两两外形差异（杜绝复制人）
 ##   7) 真实迈步帧间腿部像素变化检测（带垂直/水平位移对齐，防静止帧与僵尸跳）
+##   8) 第 0 列双脚着地检测（正/背面双脚稳踩 foot_y=92，侧面非劈叉站姿）
+##   9) 第 1、3 列交替迈不同脚且第 2 列不重复抬脚（拦截“立正-左-右-右”瘸腿循环）
 ##
 ## 同时提供 1280x720 实机抓拍模式（--capture-citizens=<out.png>,<view>）：
 ##   - lineup: 10 名路人/摊主 + 白衣侠客错落列队全景
@@ -49,6 +51,14 @@ const MIN_CYCLE_SHIFT_INV_DIFF_PX := 36
 const MIN_SIDE_CYCLE_SHIFT_INV_DIFF_PX := 42
 const MIN_ROW_MEAN_SHIFT_INV_DIFF_PX := 20.0
 const MIN_DISTINCT_CITIZEN_DIFF_PX := 120
+
+# PR #36 新增步态门禁阈值（与 process_citizen_sprites.py 完全一致）
+const COL0_GROUND_BAND_Y := 91
+const COL0_MIN_FOOT_GROUND_COLS := 3
+const COL2_MAX_FOOT_DIFF_PX := 1
+const COL13_MIN_ASYM_SCORE := 3.0
+const SIDE_COL0_MAX_STANCE_W := 25
+const SIDE_COL0_STRIDE_MARGIN_PX := 5
 
 
 static func run(main_node: Node3D) -> void:
@@ -250,6 +260,19 @@ static func run(main_node: Node3D) -> void:
 			str(walk_info["detail"])
 		)
 
+		# 7. PR #36 gait gates: Col 0 double-foot grounded + Col 1/3 opposite feet + Col 2 not duplicate lift
+		var gait_info := _check_gait_stance_and_alternation(s_img)
+		check.call(
+			bool(gait_info["col0_ok"]),
+			"%s_col0_both_feet_grounded" % cid,
+			str(gait_info["col0_detail"])
+		)
+		check.call(
+			bool(gait_info["alt_ok"]),
+			"%s_walk_alternating_feet" % cid,
+			str(gait_info["alt_detail"])
+		)
+
 	check.call(total_frames == 160, "checked_all_160_frames", "frames=%d" % total_frames)
 	check.call(all_imports_ok, "all_30_imports_compliant")
 
@@ -384,6 +407,192 @@ static func _check_walk_cycle(sheet_img: Image) -> Dictionary:
 	return {
 		"ok": bad_rows.is_empty(),
 		"detail": "min_inv=%d min_max=%d bad=%s" % [min_consec_inv, min_cycle_max, str(bad_rows)],
+	}
+
+
+static func _detect_torso_cx(cell: Image) -> float:
+	var xs: Array[int] = []
+	for y in range(45, 72):
+		for x in range(EXPECTED_CELL_W):
+			if cell.get_pixel(x, y).a > 0.5:
+				xs.append(x)
+	if xs.is_empty():
+		return 31.5
+	xs.sort()
+	var med := float(xs[xs.size() / 2])
+	var core: Array[int] = []
+	for x in xs:
+		if absf(float(x) - med) <= 10.0:
+			core.append(x)
+	if core.is_empty():
+		return med
+	return float(core[core.size() / 2])
+
+
+static func _is_detached_cane_run(cell: Image, run: Array[int], cx: float) -> bool:
+	if run.size() > 4:
+		return false
+	var sum_x := 0.0
+	for x in run:
+		sum_x += float(x)
+	var mean_x := sum_x / float(run.size())
+	if absf(mean_x - cx) < 6.0:
+		return false
+	for x in run:
+		var upper_cnt := 0
+		for y in range(58, 78):
+			if cell.get_pixel(x, y).a > 0.5:
+				upper_cnt += 1
+		if upper_cnt >= 6:
+			return true
+	return false
+
+
+static func _measure_cell_feet(cell: Image) -> Dictionary:
+	var cx := _detect_torso_cx(cell)
+	var x_lo := maxi(0, int(cx - 13.0))
+	var x_hi := mini(EXPECTED_CELL_W, int(cx + 14.0))
+	var low_y_map := {}
+	var cand_xs: Array[int] = []
+	for x in range(x_lo, x_hi):
+		var ly := -1
+		for y in range(76, EXPECTED_CELL_H):
+			if cell.get_pixel(x, y).a > 0.5:
+				ly = y
+		if ly >= 0:
+			low_y_map[x] = ly
+			cand_xs.append(x)
+
+	var kept := {}
+	var runs: Array = []
+	for x in cand_xs:
+		if runs.is_empty() or x != int((runs[-1] as Array)[-1]) + 1:
+			runs.append([x])
+		else:
+			(runs[-1] as Array).append(x)
+	for rv in runs:
+		var r_arr: Array[int] = []
+		for item in (rv as Array):
+			r_arr.append(int(item))
+		if not _is_detached_cane_run(cell, r_arr, cx):
+			for x in r_arr:
+				kept[x] = true
+
+	var split_x := roundi(cx)
+	var ly_max := -1
+	var ry_max := -1
+	var l_gcols := 0
+	var r_gcols := 0
+	var l_gpx := 0
+	var r_gpx := 0
+	for xv in kept.keys():
+		var x := int(xv)
+		var ymax := int(low_y_map[x])
+		var gpx := 0
+		for gy in range(COL0_GROUND_BAND_Y, EXPECTED_FOOT_Y + 1):
+			if cell.get_pixel(x, gy).a > 0.5:
+				gpx += 1
+		if x < split_x:
+			if ymax > ly_max: ly_max = ymax
+			if ymax >= COL0_GROUND_BAND_Y: l_gcols += 1
+			l_gpx += gpx
+		else:
+			if ymax > ry_max: ry_max = ymax
+			if ymax >= COL0_GROUND_BAND_Y: r_gcols += 1
+			r_gpx += gpx
+
+	# Side-view bottom stance width (y in [88..92]), excluding detached cane runs
+	var foot_xs: Array[int] = []
+	for x in range(EXPECTED_CELL_W):
+		for gy in range(88, EXPECTED_FOOT_Y + 1):
+			if cell.get_pixel(x, gy).a > 0.5:
+				foot_xs.append(x)
+				break
+	var s_runs: Array = []
+	for x in foot_xs:
+		if s_runs.is_empty() or x != int((s_runs[-1] as Array)[-1]) + 1:
+			s_runs.append([x])
+		else:
+			(s_runs[-1] as Array).append(x)
+	var f_min := 999
+	var f_max := -1
+	for rv in s_runs:
+		var r_arr: Array[int] = []
+		for item in (rv as Array):
+			r_arr.append(int(item))
+		if not _is_detached_cane_run(cell, r_arr, cx):
+			for x in r_arr:
+				if x < f_min: f_min = x
+				if x > f_max: f_max = x
+	var stance_w := (f_max - f_min + 1) if f_max >= f_min else 0
+	var d_y := ly_max - ry_max
+	var g_diff := l_gpx - r_gpx
+	var asym := float(d_y * 2 + g_diff)
+	return {
+		"ly_max": ly_max,
+		"ry_max": ry_max,
+		"l_gcols": l_gcols,
+		"r_gcols": r_gcols,
+		"d_y": d_y,
+		"g_diff": g_diff,
+		"asym": asym,
+		"stance_w": stance_w,
+	}
+
+
+static func _check_gait_stance_and_alternation(sheet_img: Image) -> Dictionary:
+	var row_names := ["front", "left", "right", "back"]
+	var col0_bad: Array[String] = []
+	var alt_bad: Array[String] = []
+
+	for r in range(4):
+		var y0 := r * EXPECTED_CELL_H
+		var ms: Array[Dictionary] = []
+		for c in range(4):
+			var cell := sheet_img.get_region(Rect2i(c * EXPECTED_CELL_W, y0, EXPECTED_CELL_W, EXPECTED_CELL_H))
+			ms.append(_measure_cell_feet(cell))
+		var m0 := ms[0]
+		var m1 := ms[1]
+		var m2 := ms[2]
+		var m3 := ms[3]
+		var rn: String = row_names[r]
+
+		if r == 0 or r == 3:
+			if not (
+				int(m0["ly_max"]) == EXPECTED_FOOT_Y
+				and int(m0["ry_max"]) == EXPECTED_FOOT_Y
+				and int(m0["l_gcols"]) >= COL0_MIN_FOOT_GROUND_COLS
+				and int(m0["r_gcols"]) >= COL0_MIN_FOOT_GROUND_COLS
+			):
+				col0_bad.append("%s_c0(L=%d/%dc,R=%d/%dc)" % [rn, int(m0["ly_max"]), int(m0["l_gcols"]), int(m0["ry_max"]), int(m0["r_gcols"])])
+
+			var a1 := float(m1["asym"])
+			var a3 := float(m3["asym"])
+			if absf(a1) < COL13_MIN_ASYM_SCORE or absf(a3) < COL13_MIN_ASYM_SCORE or (a1 * a3) >= 0.0:
+				alt_bad.append("%s_c1c3(c1=%.1f,c3=%.1f)" % [rn, a1, a3])
+
+			if (
+				int(m2["ly_max"]) < COL0_GROUND_BAND_Y
+				or int(m2["ry_max"]) < COL0_GROUND_BAND_Y
+				or absi(int(m2["d_y"])) > COL2_MAX_FOOT_DIFF_PX
+				or int(m2["l_gcols"]) < COL0_MIN_FOOT_GROUND_COLS
+				or int(m2["r_gcols"]) < COL0_MIN_FOOT_GROUND_COLS
+			):
+				alt_bad.append("%s_c2(L=%d/%dc,R=%d/%dc)" % [rn, int(m2["ly_max"]), int(m2["l_gcols"]), int(m2["ry_max"]), int(m2["r_gcols"])])
+		else:
+			var stride_min := mini(int(m1["stance_w"]), int(m3["stance_w"]))
+			if (
+				maxi(int(m0["ly_max"]), int(m0["ry_max"])) != EXPECTED_FOOT_Y
+				or int(m0["stance_w"]) > SIDE_COL0_MAX_STANCE_W
+				or int(m0["stance_w"]) > stride_min - SIDE_COL0_STRIDE_MARGIN_PX
+			):
+				col0_bad.append("%s_c0_side(w=%d,stride=%d)" % [rn, int(m0["stance_w"]), stride_min])
+
+	return {
+		"col0_ok": col0_bad.is_empty(),
+		"alt_ok": alt_bad.is_empty(),
+		"col0_detail": str(col0_bad),
+		"alt_detail": str(alt_bad),
 	}
 
 
