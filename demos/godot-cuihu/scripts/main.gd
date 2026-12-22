@@ -134,6 +134,8 @@ var verify_wudang_mode: bool = false
 var verify_wudang_enemy_sprites_mode: bool = false
 var wudang_enemy_capture_view: String = "lineup"
 var verify_npc_sprites_mode: bool = false
+var verify_citizen_sprites_mode: bool = false
+var citizen_capture_view: String = "lineup"
 var verify_portraits_mode: bool = false
 var portraits_capture_view: String = "dark_ink"
 var verify_meridian_mode: bool = false
@@ -428,6 +430,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_wudang_enemy_sprites")
 	elif verify_npc_sprites_mode:
 		call_deferred("_run_verify_npc_sprites")
+	elif verify_citizen_sprites_mode:
+		call_deferred("_run_verify_citizen_sprites")
 	elif verify_portraits_mode:
 		call_deferred("_run_verify_portraits")
 	elif verify_meridian_mode:
@@ -575,6 +579,13 @@ func _parse_cli_capture() -> void:
 			capture_out_path = a.substr("--capture-wudang-cliff=".length())
 		elif a == "--verify-npc-sprites":
 			verify_npc_sprites_mode = true
+		elif a == "--verify-citizen-sprites":
+			verify_citizen_sprites_mode = true
+		elif a.begins_with("--capture-citizens="):
+			var cspec := a.substr("--capture-citizens=".length()).split(",")
+			capture_mode = "citizen_showcase"
+			capture_out_path = cspec[0]
+			citizen_capture_view = cspec[1] if cspec.size() > 1 else "lineup"
 		elif a == "--verify-portraits":
 			verify_portraits_mode = true
 		elif a.begins_with("--capture-portraits="):
@@ -1237,6 +1248,8 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_amount = 0.07
 	elif capture_mode in ["npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait"]:
 		NpcSpritesVerify.setup_showcase_capture(self, capture_mode)
+	elif capture_mode == "citizen_showcase":
+		CitizenSpritesVerify.setup_capture(self, citizen_capture_view)
 	elif capture_mode == "portraits":
 		PortraitsVerify.setup_capture(self, portraits_capture_view)
 	elif capture_mode.begins_with("wudang_sect_"):
@@ -1370,7 +1383,7 @@ func _process(delta: float) -> void:
 			target_frame = 40
 		elif capture_mode.begins_with("ink_ui_"):
 			target_frame = 40
-		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "portraits", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "citizen_showcase", "portraits", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
@@ -3197,6 +3210,10 @@ func _run_verify_wudang_sect() -> void:
 
 func _run_verify_wudang_enemy_sprites() -> void:
 	await WudangEnemySpritesVerify.run(self)
+
+
+func _run_verify_citizen_sprites() -> void:
+	await CitizenSpritesVerify.run(self)
 
 
 func _run_verify_battle_stages() -> void:
