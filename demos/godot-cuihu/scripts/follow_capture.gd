@@ -5,6 +5,12 @@ extends RefCounted
 
 ## 区域、出生点、侠客位置、朝向
 const SPOTS := {
+	"wdgate_road": ["S05_wudang_gate", "from_road", Vector3(3.3, 0.0, 15.2), 3],
+	"wdgate_court": ["S05_wudang_gate", "from_road", Vector3(0.4, 0.09, 7.2), 3],
+	"wdgate_front": ["S05_wudang_gate", "from_road", Vector3(-0.6, 0.09, 2.2), 3],
+	"wdgate_stairs": ["S05_wudang_gate", "from_road", Vector3(0.0, 0.95, -4.2), 3],
+	"wdgate_shelter": ["S05_wudang_gate", "from_road", Vector3(8.6, 0.0, 14.8), 1],
+	"wdgate_west": ["S05_wudang_gate", "from_road", Vector3(-10.0, 0.0, 7.5), 1],
 	"wudang_taiji": ["S05_wudang_mountain", "from_taiji_plaza", Vector3(0.0, 1.25, 0.6), 3],
 	"wudang_gate": ["S05_wudang_mountain", "from_mountain_gate", Vector3(0.0, 0.65, 12.6), 3],
 	"wudang_stairs": ["S05_wudang_mountain", "from_taiji_plaza", Vector3(0.0, 0.95, 6.8), 3],

@@ -67,22 +67,39 @@ static func _own(src: Material) -> Material:
 		m.set_shader_parameter("shelter_min", Vector3(999.0, 999.0, 999.0))
 		m.set_shader_parameter("shelter_max", Vector3(999.0, 999.0, 999.0))
 		_mats[key] = m
+	GlbLoader.get_world_materials().erase(src) # 原件没人用了，别留在全局表里每帧更新
 	return _mats[key]
 
 
-## 通用件用到的全部材质，交给 AtmosphereSystem.register_region_materials
+## 别的 GLB 部件（牌坊、大殿、石灯）也换成自己的材质，之后随 world_materials() 一起登记
+static func own_part(node: Node) -> void:
+	var list := node.find_children("*", "MeshInstance3D", true, false)
+	if node is MeshInstance3D:
+		list.append(node)
+	for mi: MeshInstance3D in list:
+		if mi.mesh == null:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			mi.set_surface_override_material(s, _own(mi.get_active_material(s)))
+
+
+## 用到的全部材质。要等石阶、崖壁、own_part 都摆完再取，漏掉的不会换季积雪；交给 AtmosphereSystem.register_region_materials
 func world_materials() -> Array[ShaderMaterial]:
+	return all_materials()
+
+
+static func all_materials() -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = []
 	out.assign(_mats.values())
 	return out
 
 
 static func world_material(prefix: String, role: int, tint: Color) -> ShaderMaterial:
-	var key := "wk_tri_" + prefix
+	var key := "wk_tri_%s_%d_%s" % [prefix, role, tint.to_html()]
 	if _mats.has(key):
 		return _mats[key]
 	var std := StandardMaterial3D.new()
-	std.resource_name = "wk_tri_" + prefix
+	std.resource_name = key
 	std.albedo_color = tint
 	std.albedo_texture = TextureLoader.load_tex(prefix + "_albedo.png")
 	std.normal_enabled = true
@@ -156,6 +173,27 @@ func stairs(x0: float, x1: float, z_bottom: float, y_bottom: float, z_top: float
 			if body != null:
 				_box_col(Vector3(a.x, (a.y + b.y) * 0.5 + 0.6, (a.z + b.z) * 0.5), Vector3(CHEEK_W, absf(b.y - a.y) + 1.2, absf(a.z - b.z)), 0.0)
 	return n
+
+
+## 铺地：顶面在 y。parts 是同一尺寸 cell 的几种石板；skip(中心点) 返回 true 的格子不铺，露出草土
+func pave(x0: float, x1: float, z0: float, z1: float, y: float, parts: Array, cell: Vector2, skip: Callable = Callable()) -> int:
+	var nz := maxi(1, int(round((z1 - z0) / cell.y)))
+	var nx := maxi(1, int(round((x1 - x0) / cell.x)))
+	var step := Vector2((x1 - x0) / float(nx), (z1 - z0) / float(nz))
+	var laid := 0
+	for iz in range(nz):
+		var shift := 0.5 if iz % 2 == 1 else 0.0 # 隔行错缝
+		for ix in range(nx + (1 if shift > 0.0 else 0)):
+			var a := maxf(x0, x0 + (float(ix) - shift) * step.x)
+			var b := minf(x1, x0 + (float(ix) + 1.0 - shift) * step.x)
+			var c := Vector2((a + b) * 0.5, z0 + (float(iz) + 0.5) * step.y)
+			if skip.is_valid() and skip.call(c):
+				continue
+			var flip := PI if _rng.randf() < 0.5 else 0.0
+			var basis := Basis(Vector3.UP, flip) * Basis.from_scale(Vector3((b - a) / cell.x, 1.0, step.y / cell.y))
+			_put(parts[_rng.randi_range(0, parts.size() - 1)], Transform3D(basis, Vector3(c.x, y + _rng.randf_range(-0.012, 0.0), c.y)))
+			laid += 1
+	return laid
 
 
 ## 沿 a 到 b 铺压顶石，可以带坡

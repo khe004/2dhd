@@ -78,7 +78,7 @@
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :- | :--- | :--- |
 | 51 | 武当布局图和通用件：每张图的布局（带人物比例、行走路线、出入口），通用的石阶、石栏、崖壁 | 4、7、8、9 | P1 | claude | 进行中 | 无 | `claude/project-thread-mh4skf` | 布局图、`assets_build/` 新目录 | 三张布局图 Kai 2026-12-22 已同意，#52 到 #54 可以开工；通用件在 [PR #47](https://github.com/khe004/2dhd/pull/47) |
-| 52 | 武当山门：依山而建的石阶和山门，一段向上的台阶走到头切下一张图，出口像个路口 | 4、5、7、8、12 | P1 | claude | 待认领 | 布局已定；通用件 #51；贴图 #69、#72，先用占位 | - | `region_wudang_mountain.gd` 拆出山门一张、`world_regions.json` | 四周换成山体、崖壁、云海；人物附近要一直清楚，远处才虚。字体已由 #42 换好，景深已由 #36 调过，别改回去 |
+| 52 | 武当山门：依山而建的石阶和山门，一段向上的台阶走到头切下一张图，出口像个路口 | 4、5、7、8、12 | P1 | claude | 待审 | 布局已定；通用件 #51；贴图 #69、#72，先用占位 | `claude/project-thread-mh4skf`（#51 合并后从同名分支另开 PR） | `region_wudang_gate.gd`、`plant_beds.gd`、`wudang_gate_verify.gd`、`assets_build/52_wudang_gate/`、`world_router.gd`、`world_regions.json` | 四周换成山体、崖壁、云海；人物附近要一直清楚，远处才虚。字体已由 #42 换好，景深已由 #36 调过，别改回去 |
 | 53 | 太极广场和玉虚宫：大广场、长台阶、高台上的大殿 | 4、8、9、12 | P1 | claude | 待认领 | 布局已定；通用件 #51；贴图 #69、#72，先用占位 | - | 太极广场和玉虚宫场景、`world_regions.json` | 玉虚宫不能穿模；太极图附近不能有东西挡满屏幕。真武大典也在这里办，要给观礼的人留位置 |
 | 54 | 武当后院：侧院、丹房、悬崖静室 | 7、9、12 | P1 | claude | 待认领 | 布局已定；通用件 #51；贴图 #69、#72，先用占位 | - | 后院各场景、`world_regions.json` | 采药、炼丹、静坐的交互点都在这里，交互点 id 尽量不改，要改先和 #55、#56 说一声 |
 | 69 | 武当通用件贴图：石阶石栏的石料、崖壁、岩顶苔草，三张地图共用 | 7、12 | P1 | gemini | 待认领 | #51（PR #47 先合，占位图在里面） | - | `assets_build/51_wudang_mountain/textures/`、`wd_kit_wk_*.png` | 规格第 2 节，**最先要**。同名替换占位图 |
@@ -89,10 +89,10 @@
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :- | :--- | :--- |
-| 55 | 武当接真打：拜师考验、日常切磋、出师大考进棋盘战斗 | 29 | P1 | claude | 待审 | 无（#38 已合并） | `claude/wudang-battles-dailies` | `encounter_tables.json`、`sect_content.json`、`sect_story_director.gd` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。建议：拜师撑过几回合就算过，出师和清虚道长打一场。用武当棋盘；同门先用现成的执法弟子精灵，清虚道长等 #59，之前先占位 |
-| 56 | 日常扩充：扩到 8 到 10 种，情景多样，穿插小事件，三四天能到大典 | 32 | P1 | claude | 待审 | 无 | `claude/wudang-battles-dailies` | `sect_content.json`、`sect_story_director.gd`、日常门禁 | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。不能天天一样；有切磋的日常接 #55 |
-| 57 | 支持度和门忠合成「声望」：面板写明再攒多少能升、能得到什么 | 31 | P1 | claude | 待审 | 无 | `claude/wudang-battles-dailies` | `sect_manager.gd`、`sect_panel_ui.gd`、存档换算、`docs/SYSTEMS_PLAN.md` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。**Kai 已定**：改名并合成一个数。旧存档要能读 |
-| 58 | 过日子的指引：日常做完提示去静室，静坐加天黑到天亮的过场 | 30 | P1 | claude | 待审 | 无 | `claude/wudang-battles-dailies` | `sect_story_director.gd`、`hud.gd` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。日期和时辰已随 #47 上了主界面，这里只补提示和过场 |
+| 55 | 武当接真打：拜师考验、日常切磋、出师大考进棋盘战斗 | 29 | P1 | claude | 已完成 | 无（#38 已合并） | `claude/wudang-battles-dailies` | `encounter_tables.json`、`sect_content.json`、`sect_story_director.gd` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。建议：拜师撑过几回合就算过，出师和清虚道长打一场。用武当棋盘；同门先用现成的执法弟子精灵，清虚道长等 #59，之前先占位 |
+| 56 | 日常扩充：扩到 8 到 10 种，情景多样，穿插小事件，三四天能到大典 | 32 | P1 | claude | 已完成 | 无 | `claude/wudang-battles-dailies` | `sect_content.json`、`sect_story_director.gd`、日常门禁 | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。不能天天一样；有切磋的日常接 #55 |
+| 57 | 支持度和门忠合成「声望」：面板写明再攒多少能升、能得到什么 | 31 | P1 | claude | 已完成 | 无 | `claude/wudang-battles-dailies` | `sect_manager.gd`、`sect_panel_ui.gd`、存档换算、`docs/SYSTEMS_PLAN.md` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。**Kai 已定**：改名并合成一个数。旧存档要能读 |
+| 58 | 过日子的指引：日常做完提示去静室，静坐加天黑到天亮的过场 | 30 | P1 | claude | 已完成 | 无 | `claude/wudang-battles-dailies` | `sect_story_director.gd`、`hud.gd` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。日期和时辰已随 #47 上了主界面，这里只补提示和过场 |
 | 59 | 清虚道长战斗精灵：走路、出招，加法线和战斗头像 | 29 | P1 | gemini | 待认领 | 无 | - | `assets_build/59_qingxu_combat/`、`assets/textures/` 新文件 | 规格第 3 节。供 #55 出师大考用，现在只有待机和对话两种动作 |
 
 **C. 洛阳**（武当场景做完后开工，沿用同样的做法）

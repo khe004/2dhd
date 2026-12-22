@@ -4,7 +4,7 @@ extends RefCounted
 ## 山地通用件（看板 #51）门禁和实拍：--verify-mountain-kit、--capture-mountain-kit=<png>,{stairs,cliff}
 ## 只在离地图很远的临时台子上搭，不动现有地图。
 
-const PARTS := ["WK_Step_A", "WK_Step_B", "WK_Step_C", "WK_Step_D", "WK_Cope_A", "WK_Cope_B", "WK_Post", "WK_Panel", "WK_Cliff_A", "WK_Cliff_B", "WK_Cliff_C", "WK_Boulder_A", "WK_Boulder_B"]
+const PARTS := ["WK_Step_A", "WK_Step_B", "WK_Step_C", "WK_Step_D", "WK_Cope_A", "WK_Cope_B", "WK_Post", "WK_Panel", "WK_Slab_A", "WK_Slab_B", "WK_Slab_C", "WK_Bar_A", "WK_Bar_B", "WK_Cliff_A", "WK_Cliff_B", "WK_Cliff_C", "WK_Boulder_A", "WK_Boulder_B"]
 const STAGE_Y := 220.0
 
 
@@ -21,15 +21,22 @@ static func build_stage(main_node: Node3D) -> Dictionary:
 	kit.wall(3.06, 14.0, -5.3, 0.0, 1.8)
 	kit.rail(Vector3(-13.4, 1.8, -5.65), Vector3(-3.1, 1.8, -5.65))
 	kit.rail(Vector3(3.1, 1.8, -5.65), Vector3(13.4, 1.8, -5.65))
-	kit.cliff("WK_Cliff_B", Vector3(-9.5, 1.8, -13.5), 10.0)
-	kit.cliff("WK_Cliff_A", Vector3(-3.0, 1.8, -15.5), 140.0)
-	kit.cliff("WK_Cliff_A", Vector3(9.5, 1.8, -13.0), -30.0)
-	kit.cliff("WK_Cliff_C", Vector3(5.0, 1.8, -12.0), 60.0)
-	kit.cliff("WK_Boulder_A", Vector3(-7.5, 0.0, 1.6), 20.0)
-	kit.cliff("WK_Boulder_B", Vector3(-5.8, 0.0, 2.4), 80.0)
+	var rocks: Array[Node3D] = [
+		kit.cliff("WK_Cliff_B", Vector3(-9.5, 1.8, -13.5), 10.0), kit.cliff("WK_Cliff_A", Vector3(-3.0, 1.8, -15.5), 140.0),
+		kit.cliff("WK_Cliff_A", Vector3(9.5, 1.8, -13.0), -30.0), kit.cliff("WK_Cliff_C", Vector3(5.0, 1.8, -12.0), 60.0),
+		kit.cliff("WK_Boulder_A", Vector3(-7.5, 0.0, 1.6), 20.0), kit.cliff("WK_Boulder_B", Vector3(-5.8, 0.0, 2.4), 80.0),
+	]
+	for i in range(rocks.size()):
+		CragFlora.grow(rocks[i], 11 + i)
 	kit.commit()
 	(main_node.get("atmosphere_system") as AtmosphereSystem).register_region_materials(kit.world_materials(), [] as Array[ShaderMaterial])
-	var ground := GroundBlend.make_material([[Vector3(0.0, 9.0, 1.6), Vector3(0.0, 0.0, 2.6)]], 3.0, 0.3)
+	var paths := [[Vector3(0.6, 11.0, 1.2), Vector3(-0.4, 4.0, 1.5), Vector3(0.0, 0.0, 2.4)], [Vector3(0.0, -5.3, 2.4), Vector3(0.6, -9.5, 1.3), Vector3(2.0, -20.0, 0.9)]]
+	var ground := CragFlora.mountain_ground(GroundBlend.make_material(paths, 3.0, 0.75, 1.3))
+	var off_path := func(p: Vector2) -> bool: return GroundBlend.path_distance(p, paths) < 0.5
+	CragFlora.meadow(stage, Rect2(-15.0, 0.3, 30.0, 11.0), 0.0, 3.2, 21, off_path)
+	CragFlora.meadow(stage, Rect2(-15.0, -20.5, 30.0, 14.4), 1.8, 4.0, 22, off_path)
+	CragFlora.meadow(stage, Rect2(-14.0, -5.0, 10.6, 0.9), 0.0, 9.0, 23, Callable(), 0.45) # 墙脚
+	CragFlora.meadow(stage, Rect2(3.4, -5.0, 10.6, 0.9), 0.0, 9.0, 24, Callable(), 0.45)
 	for g: Array in [[Vector3(0.0, -0.25, 3.5), Vector3(36.0, 0.5, 19.0)], [Vector3(0.0, 1.54, -13.45), Vector3(36.0, 0.5, 15.8)]]:
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
@@ -59,7 +66,7 @@ static func run(main_node: Node3D) -> void:
 		var m := MountainKit.part_mesh(p)
 		var bottom := m.get_aabb().position.y if m != null else 99.0
 		var ok := m != null and m.surface_get_material(0) is ShaderMaterial
-		check.call(ok and (bottom < -0.4 if p.contains("Cliff") or p.contains("Boulder") else absf(bottom) < 0.04), "part_" + p, "bottom=%.3f" % bottom)
+		check.call(ok and (bottom < -0.4 if p.contains("Cliff") or p.contains("Boulder") else absf(bottom + (0.12 if p.contains("Slab") or p.contains("Bar") else 0.0)) < 0.04), "part_" + p, "bottom=%.3f" % bottom)
 	var ctx := build_stage(main_node)
 	var stage: Node3D = ctx["stage"]
 	await tree.physics_frame
@@ -98,6 +105,29 @@ static func run(main_node: Node3D) -> void:
 	for m in kit.world_materials():
 		own = own and not GlbLoader.get_world_materials().has(m) and (m.get_shader_parameter("shelter_min") as Vector3).x > 900.0
 	check.call(own and again.wall_mat == kit.wall_mat and kit.world_materials().size() == 4, "materials_shared_and_region_owned", "%d materials" % kit.world_materials().size())
+	# 山地草木：每块石头都长了草，根都在石头上，路上不长草
+	var bare: Array[String] = []
+	var stray := 0
+	var total := 0
+	for n in stage.find_children("CragFlora*", "MultiMeshInstance3D", true, false):
+		var pts: PackedVector3Array = n.get_meta(CragFlora.ROOTS_META)
+		var box := (n.get_parent() as MeshInstance3D).get_aabb().grow(0.12)
+		total += pts.size()
+		if pts.size() < (5 if String(n.get_parent().name).contains("Boulder") else 40):
+			bare.append("%s %d" % [n.get_parent().name, pts.size()])
+		for p in pts:
+			# 垂草的原点在格底，往上一格才是挂点
+			if not box.has_point(p) and not box.has_point(p + Vector3(0.0, CragFlora.CELL_M, 0.0)):
+				stray += 1
+	check.call(total > 0 and bare.is_empty() and stray == 0, "crag_flora_on_rocks", "%d tufts, bare=%s stray=%d" % [total, bare, stray])
+	var on_path := func(p: Vector2) -> bool: return absf(p.x) < 1.0
+	var field := CragFlora.meadow(stage, Rect2(-4.0, -4.0, 8.0, 8.0), 0.0, 4.0, 5, on_path)
+	var roots: PackedVector3Array = field.get_meta(CragFlora.ROOTS_META)
+	var trespass := 0
+	for p in roots:
+		trespass += 1 if absf(p.x) < 1.0 else 0
+	check.call(roots.size() > 150 and trespass == 0, "meadow_keeps_path_clear", "%d tufts" % roots.size())
+	check.call(kit.wall_mat.get_shader_parameter("albedo_tex") is Texture2D and kit.wall_mat.get_shader_parameter("normal_tex") is Texture2D, "wall_brick_texture_present", "")
 	# 像素密度
 	var density := PixelDensityAudit.collect(stage)
 	var bad: Array[String] = []

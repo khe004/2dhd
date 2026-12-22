@@ -63,6 +63,11 @@ static func run(main_node: Node3D) -> void:
 	await tree.physics_frame
 	await tree.process_frame
 
+	# 石碑先到山门（看板 #52，走上石阶切图由 --verify-wudang-gate 管），再上到这张图
+	check.call(router.current_region_id == "S05_wudang_gate", "cuihu_leads_to_gate_map", router.current_region_id)
+	router.travel_to("S05_wudang_mountain", "from_mountain_gate", true)
+	await tree.physics_frame
+	await tree.process_frame
 	check.call(router.current_region_id == "S05_wudang_mountain" and router.active_region_node != null, "arrived_in_s05_wudang_mountain")
 	check.call(player.position.distance_to(RegionWudangMountain.SPAWN_GATE_POS) < 0.08, "wudang_gate_spawn_pos", str(player.position))
 	check.call(atmo.get_season_name() == "SPRING" and atmo.get_weather_name() == "MISTY", "wudang_default_spring_misty", "%s/%s" % [atmo.get_season_name(), atmo.get_weather_name()])
@@ -187,7 +192,8 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 	var near_ret := dq.get_nearest_interactable()
 	check.call(str(near_ret.get("id", "")) == "portal_wudang_return_hub", "wudang_return_portal_detected", str(near_ret.get("prompt", "")))
-	check.call(dq.try_interact_nearby(true), "return_to_t01_triggered")
+	check.call(dq.try_interact_nearby(true) and router.current_region_id == "S05_wudang_gate", "return_leads_to_gate_map", router.current_region_id)
+	router.travel_to("T01_watertown_proto", "from_wudang", true)
 	await tree.physics_frame
 	await tree.process_frame
 

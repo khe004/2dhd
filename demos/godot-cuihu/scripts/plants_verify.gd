@@ -16,10 +16,12 @@ const PLANTS := {
 }
 const REGIONS := [
 	"T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_wuguan_yard",
-	"C01_ly_inn_hall", "C01_ly_shuyuan_hall", "S05_wudang_mountain",
+	"C01_ly_inn_hall", "C01_ly_shuyuan_hall", "S05_wudang_gate", "S05_wudang_mountain",
 ]
 const CATALOG := "res://data/foliage_catalog.json"
 const MAX_GAP := 0.05
+## 埋得最浅的一段根也比这深，说明整株陷进地里了
+const MAX_BURY := 0.5
 ## 离模型最低点这么高以内的分离部件算作根部，再高的是枝杈和叶片
 const ROOT_BAND := 0.06
 
@@ -53,6 +55,9 @@ static func run(main_node: Node) -> void:
 	bamboo.position.y = 500.1
 	var ok_up: bool = (survey(probe)["floating"] as Array).size() == 1
 	check.call(ok_down and ok_up, "detects_a_lifted_bamboo")
+	bamboo.position.y = 499.2
+	var sunk: bool = (survey(probe)["floating"] as Array).size() == 1
+	check.call(sunk, "detects_a_buried_bamboo")
 	bamboo.queue_free()
 
 	# 植物库每一件都要认得出来：平地通过，抬高 15 cm 报浮空；模型目录里的 fol_* 不许漏登记
@@ -162,6 +167,8 @@ static func survey(root: Node) -> Dictionary:
 		plants += 1
 		if worst > MAX_GAP:
 			floating.append("%s 离地 %.2f m @%s" % [n.name, worst, at.snapped(Vector3.ONE * 0.01)])
+		elif worst < -MAX_BURY:
+			floating.append("%s 埋深 %.2f m @%s" % [n.name, -worst, at.snapped(Vector3.ONE * 0.01)])
 	return {"plants": plants, "floating": floating}
 
 
@@ -191,7 +198,13 @@ static func _collect_solids(n: Node, out: Array) -> void:
 
 ## 根部离正下方地面多远：正数悬空，负数埋在里面；下方 6 米内没有地面算 6
 static func _gap(solids: Array, p: Vector3) -> float:
-	var from := p + Vector3(0.0, 0.4, 0.0)
+	var g := _gap_from(solids, p, 0.4)
+	# 山坡上靠上坡一侧的根可能埋得比 0.4 米深：下面找不到地面时，再从高一点的地方往下找
+	return g if g < 6.0 else _gap_from(solids, p, 1.6)
+
+
+static func _gap_from(solids: Array, p: Vector3, above: float) -> float:
+	var from := p + Vector3(0.0, above, 0.0)
 	var to := p - Vector3(0.0, 6.0, 0.0)
 	var best := -INF
 	for s: Array in solids:

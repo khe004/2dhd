@@ -6,7 +6,7 @@ sys.path.insert(0, R + "/tools/hd2d/blender")
 import bmesh, bpy
 import hd2d_blender as hb
 from mathutils import Vector
-T = H + "/textures"; TP = 128
+T = H + "/textures"; TP = 128; ROCK_PX = 256  # 崖壁贴图 256 px，平铺周期 4.48 m，重复少一半
 hb.reset_scene()
 STONE = hb.pixel_pbr_material("wk_stone", T, "wk_stone", roughness=.88)
 ROCK = hb.pixel_pbr_material("wk_rock", T, "wk_rock", roughness=.94)
@@ -67,6 +67,15 @@ stone(bm, -L, L, .555, .68, -.075, .075, rng, .03, .004)
 finish(bm, "WK_Panel", [STONE], (.1, .6))
 
 
+# 铺地石板：1.0 见方、厚 0.12，顶面在 y=0；甬道条石：1.2 × 0.42
+for k in range(3):
+    bm = bmesh.new(); stone(bm, -.488, .488, -.12, 0, -.488, .488, random.Random(80 + k), .022, .010); finish(bm, f"WK_Slab_{'ABC'[k]}", [STONE], (k * .31, k * .17))
+for k in range(2):
+    bm = bmesh.new(); rng = random.Random(90 + k); c = (-.13, .17)[k]
+    for a, b in ((-.6, c), (c, .6)): stone(bm, a + .008, b - .008, -.12, 0, -.203, .203, rng, .022, .010)
+    finish(bm, f"WK_Bar_{'AB'[k]}", [STONE], (k * .41, k * .29))
+
+
 def cliff(name, w, d, h, seed, count):
     """参差的岩体：一堆削过角、微微倾斜的多边形岩柱，中后部高、边缘低；顶上平缓处长草。往下埋 0.6 m。"""
     rng = random.Random(seed); bm = bmesh.new()
@@ -95,7 +104,7 @@ def cliff(name, w, d, h, seed, count):
         for f in fs + list(r["faces"]) + [top]:
             f.normal_update(); o = f.calc_center_median() - c
             if f.normal.dot(o) < 0: f.normal_flip()
-    reuv(bm, hb.ensure_uv(bm)); me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    uv = hb.ensure_uv(bm); reuv(bm, uv); hb.box_uv([f for f in bm.faces if f.material_index == 0], uv, ROCK_PX); me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     for m in (ROCK, GRASS): me.materials.append(m)
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
 
