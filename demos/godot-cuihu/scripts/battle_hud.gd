@@ -257,6 +257,7 @@ var _calligraphy_font: Font
 # 左上角回合数、开战时闪一下的战斗名
 var round_label: Label
 var lbl_battle_title: Label
+var objective_label: Label # 这一场怎么算赢，挨着回合数一直挂着
 var _intro: Control
 var _intro_tween: Tween = null
 
@@ -391,6 +392,10 @@ func _build_top() -> void:
 	var tl := _corner("BattleTopLeftInfo", Vector2(0, 0), 0, 10, 320, 84)
 	InkUI.image(tl, "ink/title_stroke", InkUI.rect(-40, -6, 340, 96))
 	round_label = InkUI.label(tl, "", InkUI.rect(34, 6, 280, 70), 44, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 6)
+
+	objective_label = InkUI.label(tl, "", InkUI.rect(306, 8, 226, 66), 23, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_LEFT, 7)
+	objective_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	objective_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
 	turn_order_bar = TurnOrderBar.new()
 	turn_order_bar.name = "TurnOrderBar"
@@ -656,6 +661,11 @@ func set_encounter_info(stage_title: String, encounter_label: String, is_bandits
 	lbl_battle_title.text = stage_title
 	btn_encounter.text = encounter_label
 	btn_dummy_mode.visible = not is_bandits
+
+
+## 特殊胜负条件（撑几回合、点到为止），没有就空着
+func set_objective(text: String) -> void:
+	objective_label.text = "" if text == "" else "目标：" + text
 
 
 ## 开战时战斗名闪一下再退掉

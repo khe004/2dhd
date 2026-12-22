@@ -593,7 +593,7 @@ func _rank_at_least(sect_id: String, rank_id: String) -> bool:
 # ------------------------------------------------------------------ 师门日常派发
 
 ## 按天确定性派发今日日常：同一门派同一天结果固定；只从当前阶位能领的日常里抽，
-## 并先避开最近派过的（至少留出两天的量可抽），所以接连几天不会撞同一件
+## 并先避开前三天派过的（池子小就少避几天，至少留够一天的量），所以同一件最短隔四天
 func dispatch_dailies(sect_id: String) -> Array[String]:
 	var out: Array[String] = []
 	if not is_member(sect_id):
@@ -609,7 +609,7 @@ func dispatch_dailies(sect_id: String) -> Array[String]:
 		if _rank_at_least(sect_id, dd.min_rank):
 			eligible.append(dd.daily_id)
 	var recent: Array = st["dailies_recent"]
-	var avoid := maxi(0, eligible.size() - s.daily_slots_per_day * 2)
+	var avoid := clampi(eligible.size() - s.daily_slots_per_day, 0, s.daily_slots_per_day * 3)
 	for i in range(maxi(0, recent.size() - avoid), recent.size()):
 		eligible.erase(str(recent[i]))
 	var rng := RandomNumberGenerator.new()
@@ -922,6 +922,8 @@ func import_state(d: Dictionary) -> bool:
 func _upgrade_legacy_state(raw: Dictionary) -> Dictionary:
 	var out := raw.duplicate(true)
 	out["renown"] = 0.0 if str(raw.get("status", "")) == STATUS_BETRAYED else to_float(raw.get("support", 0.0))
+	if raw.get("dailies_today") is Array:
+		out["dailies_recent"] = (raw["dailies_today"] as Array).duplicate() # 旧档没记派过什么，至少明天别撞今天的
 	return out
 
 

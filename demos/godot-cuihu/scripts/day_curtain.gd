@@ -41,6 +41,21 @@ func setup(p_player: PlayerController, p_gs: GameStateStore, p_busy_fn: Callable
 	add_child(_text)
 
 
+## 过场里按键全收走（面板都在 _input 或 _unhandled_input 里等键，本节点挂在它们之后，会先收到）
+func _input(event: InputEvent) -> void:
+	if is_playing() and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton):
+		get_viewport().set_input_as_handled()
+
+
+## 读档时中止：还没换的那一天就不换了
+func abort() -> void:
+	if not is_playing():
+		return
+	_tween.kill()
+	_tween = null
+	_done()
+
+
 func is_playing() -> bool:
 	return _tween != null and _tween.is_running()
 
@@ -73,6 +88,7 @@ func date_text() -> String:
 
 
 func _done() -> void:
+	_tween = null
 	visible = false
 	if player != null and not (busy_fn.is_valid() and bool(busy_fn.call())):
 		player.controls_locked = false

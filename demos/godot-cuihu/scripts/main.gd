@@ -342,12 +342,7 @@ func _ready() -> void:
 	sect_story_director.battle_requester = request_sect_encounter
 	encounter_finished.connect(sect_story_director.on_encounter_finished)
 	sect_story_director.day_guide_changed.connect(hud.set_day_guide)
-	if not _is_tool_run():
-		day_curtain = DayCurtain.new()
-		day_curtain.name = "DayCurtain"
-		add_child(day_curtain)
-		day_curtain.setup(player, game_state, func() -> bool: return in_battle_mode or dialogue_quest_manager.is_dialogue_open)
-		sect_story_director.day_curtain = day_curtain.play
+	sect_story_director.transition_busy = is_battle_transition_locked
 
 	# #25 门派面板（G 键，只读）：身份、声望、差事、特权、门规、门派大事与出师条件
 	sect_panel_ui = SectPanelUI.new()
@@ -395,6 +390,16 @@ func _ready() -> void:
 	cutscene_player.setup(self, player, world_router, dialogue_quest_manager, game_state, audio_manager, battle_manager)
 	cutscene_player.battle_requester = _on_cutscene_battle_requested
 	encounter_finished.connect(cutscene_player.on_encounter_finished)
+
+	# #58 过夜过场：排在各面板后面加，过场里的按键由它先收走。门禁里节点照建，默认不接，免得每次过夜都等四秒
+	day_curtain = DayCurtain.new()
+	day_curtain.name = "DayCurtain"
+	add_child(day_curtain)
+	day_curtain.setup(player, game_state, func() -> bool: return in_battle_mode or dialogue_quest_manager.is_dialogue_open \
+		or is_battle_transition_locked() or world_router.is_transition_busy() or cutscene_player.is_playing \
+		or save_menu_ui.is_open or save_menu_ui._other_ui_open())
+	if not _is_tool_run():
+		sect_story_director.day_curtain = day_curtain.play
 
 	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --verify-meridian, --verify-sect-loop, --verify-wudang-sect, --capture=..., etc.)
 	var tool_run := _is_tool_run()

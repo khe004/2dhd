@@ -2105,6 +2105,8 @@ func _check_battle_end() -> bool:
 	for d in yielded: # 还有别人在打：认输的先退到场外
 		hud.spawn_floating_text(d.get_head_world_pos(), camera, "收剑认输", Color(0.92, 0.84, 0.58))
 		d.visible = false
+	if not yielded.is_empty():
+		grid.sync_unit_facing_markers(all_units)
 	if not hero.is_alive:
 		phase = Phase.DEFEAT
 		grid.clear_all_tiles()
@@ -2425,6 +2427,7 @@ func _refresh_hud_all() -> void:
 		return
 	var qi_label := hero.qi_aura_vfx.get_style_hud_label() if hero.qi_aura_vfx != null else "V 碧海青莲"
 	hud.set_encounter_info(_get_stage_title(), _get_encounter_label(), is_table_encounter())
+	hud.set_objective(str(EnemyAI.get_encounter(current_encounter).get("objective", "")) if is_table_encounter() else "")
 	for i in range(SKILLS.size()):
 		hud.set_skill_learned(i, is_skill_learned(i))
 	hud.update_battle_state(hero, skill_cooldowns, selected_skill_idx, round_number, auto_mode, speed_mult, dummy_counter_mode, qi_label)
@@ -3194,8 +3197,7 @@ func cycle_encounter() -> void:
 func _get_stage_title() -> String:
 	if is_table_encounter():
 		var enc := EnemyAI.get_encounter(current_encounter)
-		var goal := str(enc.get("objective", ""))
-		return str(enc.get("stage_title", "翠湖演武坪")) + ("" if goal == "" else "（%s）" % goal)
+		return str(enc.get("stage_title", "翠湖演武坪"))
 	return "翠湖演武坪"
 
 
@@ -3412,7 +3414,7 @@ func _apply_guard_stance(unit: BattleUnit, sk: Dictionary) -> void:
 	unit.apply_heal(int(sk.get("heal", 120)), 0)
 	unit._restore_dummy_rim() # 架招中描边会切成金色
 	stage.trigger_camera_shake(0.05, 0.18)
-	hud.spawn_floating_text(unit.get_head_world_pos(), camera, "铁臂架招 +%d 气血" % int(sk.get("heal", 120)), Color(0.95, 0.78, 0.42))
+	hud.spawn_floating_text(unit.get_head_world_pos(), camera, "%s +%d 气血" % [str(sk.get("name", "架招")), int(sk.get("heal", 120))], Color(0.95, 0.78, 0.42))
 
 
 func _restore_unit_rim(unit: BattleUnit) -> void:

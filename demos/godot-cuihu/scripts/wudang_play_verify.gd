@@ -89,7 +89,7 @@ static func run(main_node: Node) -> void:
 	check.call(WudangSectVerify._find_choice(_dq, "试招") >= 0, "leaving_before_fight_keeps_progress_through_save")
 	_choose("试招")
 	await _frames(2)
-	check.call(_in_battle(TRIAL) and _bm.dummies[0].sprite_variant == GATE and _bm._get_stage_title().contains("三回合"), "trial_fight_starts", _bm._get_stage_title())
+	check.call(_in_battle(TRIAL) and _bm.dummies[0].sprite_variant == GATE and _bm.hud.objective_label.text.contains("三回合"), "trial_fight_starts", _bm.hud.objective_label.text)
 	await _leave_battle(false)
 	check.call(not _passed() and _dq.is_dialogue_open and WudangSectVerify._find_choice(_dq, "再来") >= 0, "losing_trial_offers_retry_at_once")
 	_choose("再来")
@@ -100,7 +100,7 @@ static func run(main_node: Node) -> void:
 		_bm.action_rest()
 		if i < 2:
 			_bm._begin_hero_turn()
-	var not_yet := _bm.phase != BattleManager.Phase.VICTORY
+	var not_yet := _bm.phase != BattleManager.Phase.VICTORY and _bm.round_number > 3
 	_bm._begin_hero_turn()
 	check.call(not_yet and _bm.phase == BattleManager.Phase.VICTORY and _bm.dummies[0].is_alive, "surviving_three_rounds_passes", "round=%d" % _bm.round_number)
 	_main.call("_exit_battle_immediate")
@@ -161,23 +161,43 @@ static func run(main_node: Node) -> void:
 	check.call(hud.day_guide_label.text == "", "guide_silent_off_the_mountain")
 	router.travel_to(REGION, "from_mountain_gate", true)
 
-	# ---------- 5. 过场：全黑时才换日，期间锁住操作
-	var curtain := DayCurtain.new()
-	main_node.add_child(curtain)
-	curtain.setup(main_node.get("player"), _gs, func() -> bool: return _dq.is_dialogue_open)
+	# ---------- 5. 过场（用主场景里接好的那一份）：全黑时才换日，期间按键和存读档都不通
+	var curtain: DayCurtain = main_node.get("day_curtain")
+	var saves: SaveManager = main_node.get("save_manager")
+	var menu: SaveMenuUI = main_node.get("save_menu_ui")
+	var pages: MenuPages = main_node.get("menu_pages")
+	var panel: SectPanelUI = main_node.get("sect_panel_ui")
+	var growth: GrowthPanelUI = main_node.get("growth_panel_ui")
 	_dir.day_curtain = curtain.play
 	var d1 := _sm.current_day
 	_dir.rest_one_day(SID, true)
 	var player: PlayerController = main_node.get("player")
 	var held := _sm.current_day == d1 and player.controls_locked and curtain.is_playing()
 	_dir.rest_one_day(SID, true) # 过场里再按一次不会多过一天
+	var leaks := []
+	var keys: Array[Key] = [KEY_ESCAPE, KEY_O, KEY_O, KEY_G, KEY_K, KEY_P, KEY_N, KEY_E]
+	var pressed := 0
 	for i in range(3000):
 		if not curtain.is_playing():
 			break
+		if pressed < keys.size() * 3:
+			_press(keys[pressed % keys.size()])
+			pressed += 1
+		if not player.controls_locked or saves.can_save() or menu.is_open or _dq.is_journal_open or pages.is_open or panel.is_open or growth.is_open or _dq.is_dialogue_open:
+			leaks.append(pressed)
 		await tree.process_frame
+	check.call(pressed == keys.size() * 3 and leaks.is_empty(), "night_swallows_keys_and_blocks_saving", str(leaks))
+	check.call(saves.can_save(), "saves_open_again_after_night")
 	check.call(held and _sm.current_day == d1 + 1 and not player.controls_locked and not curtain.visible, "night_curtain_changes_day_once", curtain.date_text())
+	# 换日之前读了档：过场中止，读出来的那一天不会被推走
+	var d2 := _sm.current_day
+	_dir.rest_one_day(SID, true)
+	await tree.process_frame
+	curtain.abort()
+	for i in range(120):
+		await tree.process_frame
+	check.call(_sm.current_day == d2 and not player.controls_locked and not curtain.visible, "aborted_night_never_changes_day")
 	_dir.day_curtain = Callable()
-	curtain.queue_free()
 
 	# ---------- 6. 十天不重样：同一件隔两天以上才再来，每次换情景，三四天到得了大典
 	_fresh()
@@ -202,9 +222,30 @@ static func run(main_node: Node) -> void:
 		if arc_day == 0 and _sm.can_trigger_arc(SID)["ok"]:
 			arc_day = day
 		_dir.rest_one_day(SID)
-	check.call(min_gap >= 2 and kinds.size() == 10, "duties_do_not_repeat_day_after_day", "最短隔 %d 天，见到 %d 种" % [min_gap, kinds.size()])
+	check.call(min_gap >= 4 and kinds.size() == 10, "duties_do_not_repeat_day_after_day", "最短隔 %d 天，见到 %d 种" % [min_gap, kinds.size()])
 	check.call(repeat_scene.is_empty() and seen_scene.size() == 24, "every_scene_is_new_for_twelve_days", str(repeat_scene))
 	check.call(arc_day >= 3 and arc_day <= 4, "arc_opens_in_three_or_four_days", "第 %d 天" % arc_day)
+
+	# 一直留在外门（只有八种可派）也一样
+	_fresh()
+	_join()
+	last_day.clear()
+	min_gap = 99
+	seen_scene.clear()
+	repeat_scene.clear()
+	for day in range(1, 13):
+		for id in _sm.dispatch_dailies(SID):
+			if last_day.has(id):
+				min_gap = mini(min_gap, day - int(last_day[id]))
+			last_day[id] = day
+			var prompt := str(_dir.daily_scene(SID, id)["prompt"])
+			if seen_scene.has(prompt):
+				repeat_scene.append(prompt)
+			seen_scene[prompt] = true
+			_dir._finish_daily(SID, id, "ok")
+			_sm.get_state(SID)["renown"] = 20.0
+		_dir.rest_one_day(SID, true)
+	check.call(_sm.get_rank(SID) == "outer" and min_gap >= 4 and repeat_scene.is_empty(), "outer_disciple_duties_vary_too", "最短隔 %d 天，重复情景 %d 个" % [min_gap, repeat_scene.size()])
 
 	# ---------- 7. 每件差事在它该在的地方办得成（四位 NPC、两处设施）
 	var stuck := []
@@ -270,6 +311,21 @@ static func run(main_node: Node) -> void:
 	check.call(_dir._claimable_gifts(SID, "master").is_empty() and _sm.get_renown(SID) == 70, "rule_break_costs_renown_and_teaching", "声望 %d" % _sm.get_renown(SID))
 	check.call(hud.day_guide_label.text.contains("思过还剩 2 日"), "guide_counts_confinement", hud.day_guide_label.text)
 
+	# 出师以后也能回来领，头上的叹号领完就没
+	_dir.reset_story()
+	_dir.import_state(JSON.parse_string(JSON.stringify(gsave)))
+	_sm.get_state(SID)["renown"] = 80.0
+	_sm.get_state(SID)["suspensions"] = {}
+	_sm.get_state(SID)["confined_until"] = 0
+	_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
+	var marked := _dir.provide_indicator(MASTER) == "！"
+	var mp1 := _gs.martial_points
+	for label in ["请掌教传功", "请掌教再传功"]:
+		_dq.open_dialogue_for_npc(MASTER)
+		_choose(label)
+		_dq.close_dialogue()
+	check.call(marked and _gs.martial_points == mp1 + 300 and _dir.provide_indicator(MASTER) != "！", "graduate_can_claim_from_master", "武学点 +%d" % (_gs.martial_points - mp1))
+
 	# ---------- 9. 旧存档（门忠、支持度分开记）换算成声望
 	var old := {"schema_version": 1, "current_day": 9, "states": {SID: {"status": "member", "rank": "inner", "trial_passed": true,
 		"loyalty": 34, "support": 66.5, "fortune": "neutral", "dispatch_day": 9, "dailies_today": ["wd_alchemy_watch", "wd_taiji_sparring"], "dailies_done": ["wd_alchemy_watch"]},
@@ -279,6 +335,7 @@ static func run(main_node: Node) -> void:
 	check.call(_sm.get_renown("tangmen") == 0 and bool(_sm.get_state("tangmen")["hunted"]) and not _sm.get_state(SID).has("loyalty"), "old_traitor_has_no_renown")
 	_dir.import_state({"schema_version": 1, "story": {SID: {"trial_questions_passed": true, "arc_stage": 0, "daily_failed": {}}}})
 	check.call(int(_sm.export_state()["schema_version"]) == 2 and _sm.try_promote(SID) and _sm.get_rank(SID) == "true_disciple", "old_save_moves_on_with_renown_alone")
+	check.call((_sm.get_state(SID)["dailies_recent"] as Array) == ["wd_alchemy_watch", "wd_taiji_sparring"], "old_save_remembers_todays_duties")
 	check.call(_dir._claimable_gifts(SID, "steward").size() == 1, "old_save_can_collect_past_gifts")
 	var junk := _dir.import_state({"schema_version": 1, "story": {SID: {"gifts_claimed": [40, 40, "x", null, -5], "daily_seen": {"wd_gate_duty": -3, "wd_spring_water": "2"}, "trial_stance_passed": []}}})
 	var js := _dir.get_story(SID)
@@ -311,6 +368,30 @@ static func run(main_node: Node) -> void:
 	await _leave_battle(true)
 	_dq.close_dialogue()
 	check.call(_sm.get_state(SID)["status"] == SectManager.STATUS_GRADUATED, "beating_master_graduates")
+	# 真实的退场墨幕：战后的话等墨幕拉完才说，马上点「再来」一定能开打
+	_fresh()
+	_dir.get_story(SID)["trial_questions_passed"] = true
+	_dir.get_story(SID)["trial_stance_passed"] = true
+	_dir.start_duel("trial", SID, TRIAL, GATE)
+	await _frames(2)
+	_main.call("_on_battle_exit_requested")
+	var early := false
+	for i in range(600):
+		await tree.process_frame
+		early = early or (_dq.is_dialogue_open and bool(_main.call("is_battle_transition_locked")))
+		if _dq.is_dialogue_open:
+			break
+	_choose("再来")
+	await _frames(2)
+	check.call(not early and _in_battle(TRIAL), "retry_right_after_curtain_works")
+	# 第三回合被打倒算输，不算撑过
+	_bm.set_simulation_frozen(true)
+	_bm.round_number = 3
+	_bm.hero.apply_damage(99999, true, _bm.dummies[0].position)
+	_bm._check_battle_end()
+	check.call(_bm.phase == BattleManager.Phase.DEFEAT, "falling_in_round_three_is_a_loss")
+	await _leave_battle(false)
+	_dq.close_dialogue()
 	# 打到一半读别的档，旧战果不能写进新档
 	_dir._pending_duel = {"kind": "trial", "sid": SID, "encounter": TRIAL, "npc": GATE}
 	_dir.import_state(gsave)
@@ -382,6 +463,14 @@ static func _join() -> void:
 	_gs.set_morality(15)
 	_sm.pass_trial(SID)
 	_sm.join_sect(SID)
+
+
+static func _press(key: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = key
+	ev.keycode = key
+	ev.pressed = true
+	_main.get_viewport().push_input(ev)
 
 
 static func _passed() -> bool:

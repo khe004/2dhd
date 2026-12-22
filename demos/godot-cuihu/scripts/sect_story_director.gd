@@ -46,6 +46,8 @@ var _quiz: Dictionary = {} # 正在进行的问答 / 擂台（不存档，对话
 var battle_requester: Callable = Callable()
 var _pending_arena: Dictionary = {} # {"sid", "bout", "encounter"}：已经开打、等战斗结果的擂台
 ## 门派里的切磋（任务 #55）：拜师试剑、日常切磋、出师大考，已经开打、等结果的那一场
+var transition_busy: Callable = Callable() # 进出战斗的墨幕还没拉完
+var _guide_bound := false
 var _pending_duel: Dictionary = {} # {"kind": trial / daily / grad, "sid", "encounter", "npc", ...}
 ## 静坐过日的过场（任务 #58）：main 注入 (标题 Callable, 天黑时执行的 Callable)；没注入就直接过日
 var day_curtain: Callable = Callable()
@@ -360,10 +362,12 @@ func bind(p_sect_manager: SectManager, p_dq: DialogueQuestManager, p_game_state:
 			sect_manager.rule_violated.connect(_on_rule_violated)
 		if not sect_manager.rank_changed.is_connected(_on_rank_changed):
 			sect_manager.rank_changed.connect(_on_rank_changed)
+	if not _guide_bound and sect_manager != null and game_state != null:
+		_guide_bound = true
 		for sig in SectPanelUI.SECT_SIGNAL_ARGS.keys():
 			sect_manager.connect(str(sig), refresh_day_guide.unbind(int(SectPanelUI.SECT_SIGNAL_ARGS[sig])))
-	if game_state != null and game_state.has_signal("calendar_advanced"):
-		game_state.connect("calendar_advanced", refresh_day_guide.unbind(1))
+		if game_state.has_signal("calendar_advanced"):
+			game_state.connect("calendar_advanced", refresh_day_guide.unbind(1))
 	if game_state != null and game_state.has_method("register_save_provider"):
 		game_state.call("register_save_provider", SAVE_KEY_SECT, _export_sect_manager, _import_sect_manager)
 		game_state.call("register_save_provider", SAVE_KEY_STORY, export_state, import_state)
@@ -608,7 +612,7 @@ func _gatekeeper_dialogue(sid: String, npc: String) -> String:
 	if status == SectManager.STATUS_MEMBER:
 		return _member_dialogue(sid, npc, "gatekeeper", [_line(sid, "gate_member")])
 	if status == SectManager.STATUS_GRADUATED:
-		return _make_dialogue(npc, [_line(sid, "gate_graduated")])
+		return _member_dialogue(sid, npc, "gatekeeper", [_line(sid, "gate_graduated")])
 	if status == SectManager.STATUS_BETRAYED:
 		return _make_dialogue(npc, [_line(sid, "gate_betrayed")])
 	if status == SectManager.STATUS_EXPELLED:
@@ -630,7 +634,7 @@ func _gatekeeper_dialogue(sid: String, npc: String) -> String:
 func _master_dialogue(sid: String, npc: String) -> String:
 	var status := _status(sid)
 	if status == SectManager.STATUS_GRADUATED:
-		return _make_dialogue(npc, [_line(sid, "master_graduated")])
+		return _member_dialogue(sid, npc, "master", [_line(sid, "master_graduated")])
 	if status == SectManager.STATUS_BETRAYED or status == SectManager.STATUS_EXPELLED:
 		return _make_dialogue(npc, [_line(sid, "master_betrayed")])
 	if status == SectManager.STATUS_MEMBER:
@@ -654,7 +658,7 @@ func _enforcer_dialogue(sid: String, npc: String) -> String:
 	if status == SectManager.STATUS_BETRAYED and bool(sst.get("hunted", false)):
 		return _make_dialogue(npc, [_line(sid, "enforcer_hunt")], _atonement_choices(sid))
 	if status == SectManager.STATUS_GRADUATED:
-		return _make_dialogue(npc, [_line(sid, "enforcer_graduated")])
+		return _member_dialogue(sid, npc, "enforcer", [_line(sid, "enforcer_graduated")])
 	if not sect_manager.is_member(sid):
 		return _make_dialogue(npc, [_line(sid, "enforcer_visitor")])
 	if sect_manager.is_confined(sid):
@@ -1108,8 +1112,17 @@ func _finish_duel(won: bool) -> void:
 			_open_after_battle(sid, npc, pages, [], str(d.get("speaker", "")))
 
 
-## 打完回到场景里接着说话
-func _open_after_battle(_sid: String, npc: String, pages: Array, choices: Array = [], speaker: String = "") -> void:
+## 打完回到场景里接着说话。等退场的墨幕拉完再开口，不然马上点「再来一回」会撞上还没结束的转场
+func _open_after_battle(sid: String, npc: String, pages: Array, choices: Array = [], speaker: String = "") -> void:
+	if transition_busy.is_valid() and bool(transition_busy.call()):
+		if dq != null and dq.player != null:
+			dq.player.controls_locked = true
+		while bool(transition_busy.call()):
+			await get_tree().process_frame
+		if dq != null and dq.player != null:
+			dq.player.controls_locked = false
+		_open_after_battle(sid, npc, pages, choices, speaker)
+		return
 	if npc == "":
 		_open_facility_dialogue.call_deferred(speaker, {"pages": pages, "choices": choices})
 		return
@@ -1974,6 +1987,7 @@ func import_state(d: Dictionary) -> bool:
 		_clear_runtime()
 		if dq != null:
 			dq.refresh_npc_indicators()
+		refresh_day_guide()
 		return false
 	for sid in (raw as Dictionary).keys():
 		if not fresh.has(str(sid)) or not (raw[sid] is Dictionary):
