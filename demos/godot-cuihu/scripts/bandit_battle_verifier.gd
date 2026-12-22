@@ -24,7 +24,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	var lb := bm.dummies[0]
 	var bl := bm.dummies[1]
 	var sp := bm.dummies[2]
-	check.call(lb.grid_cell == Vector2i(8, 3) and bl.grid_cell == Vector2i(7, 1) and sp.grid_cell == Vector2i(9, 5), "bandit_squad_start_cells")
+	check.call(lb.grid_cell == Vector2i(9, 5) and bl.grid_cell == Vector2i(8, 3) and sp.grid_cell == Vector2i(10, 7), "bandit_squad_start_cells")
 	check.call(lb.max_hp == 860 and bl.max_hp == 520 and sp.max_hp == 480 and lb.spd == 116 and sp.spd == 124 and sp.base_move == 3, "bandit_squad_stats_from_json")
 	var tex_ok := true
 	for d in bm.dummies:
@@ -207,11 +207,11 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	bm.hero.qi_buff_turns = 0
 	lb.set_facing_dir(Vector2i(-1, 0))
 	var base := maxf(28.0, float(bm.hero.atk) * 1.0 - float(lb.def_stat) * 0.55)
-	var e_front0 := int(bm.estimate_damage(bm.hero, lb, 0, Vector2i(7, 3))["damage"])
+	var e_front0 := int(bm.estimate_damage(bm.hero, lb, 0, Vector2i(8, 5))["damage"])
 	lb.guard_turns = 2
-	var e_front := int(bm.estimate_damage(bm.hero, lb, 0, Vector2i(7, 3))["damage"])
-	var e_side := int(bm.estimate_damage(bm.hero, lb, 0, Vector2i(8, 2))["damage"])
-	var e_back := int(bm.estimate_damage(bm.hero, lb, 0, Vector2i(9, 3))["damage"])
+	var e_front := int(bm.estimate_damage(bm.hero, lb, 0, Vector2i(8, 5))["damage"])
+	var e_side := int(bm.estimate_damage(bm.hero, lb, 0, Vector2i(9, 4))["damage"])
+	var e_back := int(bm.estimate_damage(bm.hero, lb, 0, Vector2i(10, 5))["damage"])
 	check.call(e_front0 == int(round(base)) and e_front == int(round(base * 0.65)), "guard_front_reduction_0_65", "base=%.1f front=%d" % [base, e_front])
 	check.call(e_side == int(round(base * 1.15)) and e_back == int(round(base * 1.30)), "guard_side_back_not_double_multiplied", "side=%d back=%d" % [e_side, e_back])
 	lb.guard_turns = 0
@@ -219,7 +219,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	# ---------------- ① AI：P2 出招，不踏占位格，攻毕朝向目标
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
-	bm.hero.set_grid_cell(Vector2i(4, 3), true)
+	bm.hero.set_grid_cell(Vector2i(5, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
 	var no_overlap := true
 	var facing_ok := true
@@ -245,11 +245,11 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	# 刀客：从侧 / 背贴身时破甲（断浪劈属于雷彪），这里验证锁步刺减移动
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
-	bm.hero.set_grid_cell(Vector2i(4, 3), true)
+	bm.hero.set_grid_cell(Vector2i(5, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
-	lb.set_grid_cell(Vector2i(10, 0), true)
-	bl.set_grid_cell(Vector2i(11, 6), true)
-	sp.set_grid_cell(Vector2i(7, 3), true)
+	lb.set_grid_cell(Vector2i(11, 2), true)
+	bl.set_grid_cell(Vector2i(12, 8), true)
+	sp.set_grid_cell(Vector2i(8, 5), true)
 	var sp_plan := EnemyAI.plan_turn(sp, bm)
 	check.call(str(sp_plan["skill_id"]) in ["spear_pin", "spear_thrust_2"] and BattleGrid.manhattan(sp_plan["move_to"], bm.hero.grid_cell) == 2, "spear_keeps_two_cell_line", "plan=%s to=%s" % [str(sp_plan["skill_id"]), str(sp_plan["move_to"])])
 	await bm._execute_bandit_turn(sp, true)
@@ -258,15 +258,15 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	# 雷彪猛虎跳斩：跃至邻格 + 击退 1 格
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
-	bm.hero.set_grid_cell(Vector2i(5, 3), true)
+	bm.hero.set_grid_cell(Vector2i(6, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
-	lb.set_grid_cell(Vector2i(8, 3), true)
-	bl.set_grid_cell(Vector2i(11, 0), true)
-	sp.set_grid_cell(Vector2i(11, 6), true)
+	lb.set_grid_cell(Vector2i(9, 5), true)
+	bl.set_grid_cell(Vector2i(12, 2), true)
+	sp.set_grid_cell(Vector2i(12, 8), true)
 	lb.qi = 180
 	var lp := EnemyAI.plan_turn(lb, bm)
 	var leap_to: Vector2i = lp["leap_to"]
-	check.call(str(lp["skill_id"]) == "tiger_leap_slam" and BattleGrid.manhattan(leap_to, bm.hero.grid_cell) == 1 and BattleGrid.manhattan(leap_to, Vector2i(8, 3)) in [2, 3], "leibiao_tiger_leap_plan", "to=%s" % str(leap_to))
+	check.call(str(lp["skill_id"]) == "tiger_leap_slam" and BattleGrid.manhattan(leap_to, bm.hero.grid_cell) == 1 and BattleGrid.manhattan(leap_to, Vector2i(9, 5)) in [2, 3], "leibiao_tiger_leap_plan", "to=%s" % str(leap_to))
 	var hero_cell0 := bm.hero.grid_cell
 	var hp1 := bm.hero.hp
 	var lr: Dictionary = await bm._execute_bandit_turn(lb, true)
@@ -276,21 +276,21 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	# 身后受阻：追加 15% 撞击伤
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
-	bm.hero.set_grid_cell(Vector2i(0, 3), true)
+	bm.hero.set_grid_cell(Vector2i(0, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
-	lb.set_grid_cell(Vector2i(3, 3), true)
-	bl.set_grid_cell(Vector2i(11, 0), true)
-	sp.set_grid_cell(Vector2i(11, 6), true)
+	lb.set_grid_cell(Vector2i(4, 5), true)
+	bl.set_grid_cell(Vector2i(12, 2), true)
+	sp.set_grid_cell(Vector2i(12, 8), true)
 	lb.qi = 180
 	var bp := EnemyAI.plan_turn(lb, bm)
 	var br: Dictionary = await bm._execute_bandit_turn(lb, true)
 	var est_b := EnemyAI.estimate_enemy_damage(lb, bm.hero, "tiger_leap_slam", lb.grid_cell)
-	check.call(str(bp["skill_id"]) == "tiger_leap_slam" and bool(br["blocked"]) and bm.hero.grid_cell == Vector2i(0, 3) and int(br["damage"]) == int(est_b["damage"]) + int(round(float(est_b["base"]) * 0.15)), "leibiao_blocked_knockback_bonus_15pct", "dmg=%d" % int(br["damage"]))
+	check.call(str(bp["skill_id"]) == "tiger_leap_slam" and bool(br["blocked"]) and bm.hero.grid_cell == Vector2i(0, 5) and int(br["damage"]) == int(est_b["damage"]) + int(round(float(est_b["base"]) * 0.15)), "leibiao_blocked_knockback_bonus_15pct", "dmg=%d" % int(br["damage"]))
 
 	# P1 保命架招
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
-	bm.hero.set_grid_cell(Vector2i(4, 3), true)
+	bm.hero.set_grid_cell(Vector2i(5, 5), true)
 	lb.hp = 400
 	lb.qi = 180
 	var gp := EnemyAI.plan_turn(lb, bm)
@@ -303,7 +303,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
 	bm.hero.set_grid_cell(Vector2i(0, 0), true)
-	bl.set_grid_cell(Vector2i(11, 6), true)
+	bl.set_grid_cell(Vector2i(12, 8), true)
 	bl.qi = 30
 	var p4 := EnemyAI.plan_turn(bl, bm)
 	var d_before := BattleGrid.manhattan(bl.grid_cell, bm.hero.grid_cell)
@@ -313,7 +313,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	# 动画回合能完整播完并回到 ATB
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
-	bm.hero.set_grid_cell(Vector2i(4, 3), true)
+	bm.hero.set_grid_cell(Vector2i(5, 5), true)
 	bm.speed_mult = 2.0
 	bm._execute_bandit_turn(bl, false)
 	var waited := 0
@@ -326,11 +326,11 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	# 雷彪黑风断浪劈：从背后命中附破甲 10%，防御实际下降；主角两次行动后过期
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
-	bm.hero.set_grid_cell(Vector2i(5, 3), true)
+	bm.hero.set_grid_cell(Vector2i(6, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
-	lb.set_grid_cell(Vector2i(4, 3), true)
-	bl.set_grid_cell(Vector2i(11, 0), true)
-	sp.set_grid_cell(Vector2i(11, 6), true)
+	lb.set_grid_cell(Vector2i(5, 5), true)
+	bl.set_grid_cell(Vector2i(12, 2), true)
+	sp.set_grid_cell(Vector2i(12, 8), true)
 	lb.qi = 0
 	var def0 := bm.hero.get_effective_def()
 	var rc: Dictionary = await bm._execute_bandit_turn(lb, true)
@@ -353,8 +353,8 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	# 敌人动画途中按 R 重开 / 按 N 切遭遇：旧协程作废，不会改写回合状态或访问已释放单位
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
-	bm.hero.set_grid_cell(Vector2i(2, 3), true)
-	bl.set_grid_cell(Vector2i(9, 3), true)
+	bm.hero.set_grid_cell(Vector2i(3, 5), true)
+	bl.set_grid_cell(Vector2i(10, 5), true)
 	bm._execute_bandit_turn(bl, false)
 	for _i in range(6):
 		await tree.process_frame
@@ -391,4 +391,4 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	# 切回演武木桩，后续检查和退出流程不受影响
 	bm.set_simulation_frozen(false)
 	bm.set_encounter(BattleManager.ENCOUNTER_TRAINING)
-	check.call(bm.dummies.size() == 3 and bm.dummies[0].unit_kind == "dummy" and bm.dummies[0].grid_cell == Vector2i(7, 3), "encounter_switch_back_to_training")
+	check.call(bm.dummies.size() == 3 and bm.dummies[0].unit_kind == "dummy" and bm.dummies[0].grid_cell == Vector2i(8, 5), "encounter_switch_back_to_training")

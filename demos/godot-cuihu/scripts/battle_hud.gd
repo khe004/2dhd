@@ -736,6 +736,7 @@ func _build_top_left_info() -> void:
 	var panel := PanelContainer.new()
 	panel.name = "BattleTopLeftInfo"
 	panel.position = Vector2(16, 14)
+	panel.custom_minimum_size.x = 356.0 # 定宽：各系统字体宽窄不同，两行字都只截断、不撑宽，和行动顺序条留 18 像素
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel", _make_ink_box(Color(0.06, 0.08, 0.09, 0.66), Color(0.74, 0.60, 0.34, 0.62), 6, 12, 6))
 	root.add_child(panel)
@@ -745,16 +746,18 @@ func _build_top_left_info() -> void:
 	panel.add_child(vb)
 
 	lbl_battle_title = Label.new()
-	lbl_battle_title.text = "翠湖演武坪 · 回合 1 · 清风剑客 行动中"
+	lbl_battle_title.text = "翠湖演武坪\n回合 1 · 清风剑客 行动中"
 	lbl_battle_title.add_theme_font_override("font", _serif_font)
 	lbl_battle_title.add_theme_font_size_override("font_size", 15)
 	lbl_battle_title.add_theme_color_override("font_color", Color(0.97, 0.87, 0.56))
+	lbl_battle_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vb.add_child(lbl_battle_title)
 
 	lbl_battle_sub = Label.new()
-	lbl_battle_sub.text = "WASD 移镜 · 滚轮缩放 · 左键走位/出招 · 右键取消 · 1-6 武学 · B 撤离"
+	lbl_battle_sub.text = "WASD 移镜 · 滚轮缩放 · 左键走位/出招 · 右键取消 · B 撤离"
 	lbl_battle_sub.add_theme_font_size_override("font_size", 11)
 	lbl_battle_sub.add_theme_color_override("font_color", Color(0.82, 0.88, 0.86, 0.88))
+	lbl_battle_sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vb.add_child(lbl_battle_sub)
 
 
@@ -1250,7 +1253,7 @@ func update_battle_state(
 	qi_accent: Color
 ) -> void:
 	if lbl_battle_title != null:
-		lbl_battle_title.text = "%s · 回合 %d · %s" % [_stage_title, round_num, status_text]
+		lbl_battle_title.text = "%s\n回合 %d · %s" % [_stage_title, round_num, status_text]
 
 	if dia_auto != null:
 		dia_auto.set_state("自动" if auto_on else "手动", auto_on)
@@ -1388,8 +1391,8 @@ func _build_turn_order_bar() -> void:
 	turn_order_bar.anchor_right = 0.5
 	turn_order_bar.offset_left = -TurnOrderBar.BAR_W * 0.5
 	turn_order_bar.offset_right = TurnOrderBar.BAR_W * 0.5
-	turn_order_bar.offset_top = 82
-	turn_order_bar.offset_bottom = 82 + TurnOrderBar.BAR_H
+	turn_order_bar.offset_top = 10 # 贴着顶边，把下面让给棋盘北边几行
+	turn_order_bar.offset_bottom = 10 + TurnOrderBar.BAR_H
 	turn_order_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(turn_order_bar)
 

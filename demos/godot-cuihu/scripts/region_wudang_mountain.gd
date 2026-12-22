@@ -19,6 +19,7 @@ const SPAWN_GATE_POS := Vector3(0.0, 0.65, 10.10)
 const TAIJI_CENTER := Vector3(0.0, 1.00, 0.0) # top walkable Y = 1.25
 const TAIJI_TOP_Y := 1.25
 
+const TAIJI_SIGN_POS := Vector3(2.35, 1.25, -2.75) # 太极广场东北角栏杆内侧，不挡太极图和上山石阶
 const YUXU_POS := Vector3(0.0, 2.00, -12.00) # plinth top Y = 2.72
 const YUXU_FORECOURT_Y := 2.00
 const YUXU_FLOOR_Y := 2.72
@@ -38,6 +39,16 @@ const YUXU_SHELTER_MAX := Vector3(3.90, 6.20, -9.20)
 
 var region_world_mats: Array[ShaderMaterial] = []
 var region_veg_mats: Array[ShaderMaterial] = []
+## 会挡住侠客的东西：走到后面时淡出。山门又宽又高，脚边一圈地面也要露出来；松竹和能走进去的屋子只看上半身，
+## 免得站在屋里被栏杆挡住脚就整栋消失
+const OCCLUDERS_WIDE := ["WD_GatePaifang", "WD_BannerGateL", "WD_BannerGateR"]
+const OCCLUDERS_BODY := ["WD_AlchemyRoom", "WD_CliffPavilion", "WD_YuxuHall", "WDPine_*", "WDBamboo_*", "SceneSign_*"]
+const SAMPLES_BODY := [Vector3(0.0, 0.8, 0.0), Vector3(0.0, 1.3, 0.0)]
+const SAMPLES_WIDE := [Vector3(0.0, 0.2, 0.0), Vector3(0.0, 0.8, 0.0), Vector3(0.0, 1.3, 0.0), Vector3(-1.2, 0.1, 0.0), Vector3(1.2, 0.1, 0.0), Vector3(0.0, 0.1, 1.6)]
+
+var player: PlayerController = null
+var _occluder_fader: OccluderFader = null
+var _occlusion_entries: Array[Dictionary] = []
 var collision_root: StaticBody3D
 var waterfall_mat: ShaderMaterial
 var mist_mats: Array[ShaderMaterial] = []
@@ -117,7 +128,7 @@ func build() -> Dictionary:
 	_build_hero_landmarks()
 	_build_cliffs_waterfall_and_cloud_sea()
 	_build_nature_pines_and_bamboo()
-	_build_warm_lights_and_markers(mat_stone)
+	_build_warm_lights_and_markers()
 	_build_collisions()
 
 	region_veg_mats = GlbLoader.get_vegetation_materials().duplicate()
@@ -434,7 +445,7 @@ func _build_nature_pines_and_bamboo() -> void:
 		GlbLoader.instantiate_kit_part("shore_rock_kit.glb", rock_names[i % rock_names.size()], nature, r[0], r[1], r[2], "WDRock_%02d" % i)
 
 
-func _build_warm_lights_and_markers(mat_stone: Material) -> void:
+func _build_warm_lights_and_markers() -> void:
 	var fx_root := Node3D.new()
 	fx_root.name = "WudangLightsAndMarkers"
 	add_child(fx_root)
@@ -456,29 +467,12 @@ func _build_warm_lights_and_markers(mat_stone: Material) -> void:
 		fx_root.add_child(ol)
 		wudang_lights.append(ol)
 
-	# Crisp Layer-2 world-space landmark & return portal labels (never duplicated in water reflection!)
-	var labels := [
-		[RETURN_PORTAL_POS + Vector3(-1.45, 1.55, -0.35), "下山 · 返回翠湖驿站", Color(0.96, 0.90, 0.60)],
-		[Vector3(0.0, 1.65, -0.6), "太极演武广场", Color(0.90, 0.94, 0.92)],
-		[YUXU_INTERACT_POS + Vector3(2.25, 1.75, -0.6), "拜师问道台 · 玉虚宫", Color(0.98, 0.88, 0.56)],
-		[CAULDRON_WORLD_POS + Vector3(0.0, 2.35, 0.0), "丹房 · 八卦炼丹炉", Color(0.98, 0.78, 0.46)],
-		[PAVILION_POS + Vector3(0.0, 2.18, 0.0), "悬崖静室 · 云崖问道", Color(0.88, 0.96, 0.94)],
-	]
-	for lb in labels:
-		var l3 := Label3D.new()
-		l3.text = lb[1]
-		l3.position = lb[0]
-		l3.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		l3.font_size = 19
-		l3.pixel_size = 0.0052
-		l3.modulate = lb[2]
-		l3.outline_modulate = Color(0.05, 0.08, 0.09, 1.0)
-		l3.outline_size = 9
-		l3.layers = WaterSystem.LAYER_MAIN_ONLY
-		fx_root.add_child(l3)
-
-	# Subtle carved stone milepost beside mountain gate return portal
-	_add_box(fx_root, RETURN_PORTAL_POS + Vector3(-1.45, 0.55, -0.35), Vector3(0.36, 1.10, 0.22), mat_stone, Vector3(0, 12, 0), "ReturnGateStele")
+	# 出口路牌和各处立牌：牌面朝镜头
+	SceneSign.post(fx_root, "sign_cuihu_station", RETURN_PORTAL_POS + Vector3(-2.45, 0.0, -0.35))
+	SceneSign.post(fx_root, "sign_taiji", TAIJI_SIGN_POS)
+	SceneSign.post(fx_root, "sign_wendao", YUXU_INTERACT_POS + Vector3(2.60, 0.0, -0.6))
+	SceneSign.post(fx_root, "sign_danfang", CAULDRON_WORLD_POS + Vector3(-1.75, 0.0, 0.1))
+	SceneSign.post(fx_root, "sign_jingshi", PAVILION_POS + Vector3(2.90, 0.0, -0.95))
 
 
 func _build_collisions() -> void:
@@ -567,3 +561,49 @@ func _add_cyl_col(center: Vector3, radius: float, height: float, col_name: Strin
 	cs.position = center
 	collision_root.add_child(cs)
 	return cs
+
+
+# ================================================================ 镜头遮挡让位（走 OccluderFader 淡出 / 淡入，影子保留）
+func _ready() -> void:
+	_occluder_fader = OccluderFader.new()
+	_occluder_fader.name = "OccluderFader"
+	add_child(_occluder_fader)
+	visibility_changed.connect(_occluder_fader.sync_shadow_visibility)
+
+
+func _process(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	# 进战斗时本区域隐藏，当前是战斗镜头，不能拿来判定遮挡；状态原样留到回来
+	if cam == null or player == null or not is_visible_in_tree():
+		return
+	sync_camera_occlusion(cam.global_position, player.position, false)
+	_occluder_fader.advance(delta)
+
+
+## 挡在镜头和侠客之间的建筑让位，返回正在让位的 id
+func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool = true) -> Array[String]:
+	if _occlusion_entries.is_empty():
+		for pattern: String in OCCLUDERS_WIDE + OCCLUDERS_BODY:
+			for n in find_children(pattern, "Node3D", true, false):
+				var entry := OccluderFader.build_entry(n.name, n as Node3D)
+				if entry.is_empty():
+					continue
+				entry["samples"] = SAMPLES_WIDE if pattern in OCCLUDERS_WIDE else SAMPLES_BODY
+				_occluder_fader.register(n.name, n as Node3D)
+				_occlusion_entries.append(entry)
+	var blocked: Dictionary = {}
+	for entry: Dictionary in _occlusion_entries:
+		for off: Vector3 in entry["samples"]:
+			var dvec := hero_pos + off - cam_pos
+			var dist := dvec.length()
+			if dist > 0.05 and OccluderFader.ray_hits_entry(cam_pos, dvec / dist, dist, entry):
+				blocked[entry["id"]] = true
+				break
+	_occluder_fader.set_blocked(blocked, immediate)
+	var out: Array[String] = []
+	out.assign(blocked.keys())
+	return out
+
+
+func get_occluder_fader() -> OccluderFader:
+	return _occluder_fader

@@ -1435,22 +1435,29 @@ func _build_ui() -> void:
 	_build_journal_panel()
 
 
+## 右上角图标栏下面的当前任务：没有底框，字右对齐，点一下打开任务（#47）
 func _build_tracker_card() -> void:
-	# Positioned cleanly below HUD's 2-row top-right controls (offset_bottom=80 -> starts at 90)
 	tracker_panel = PanelContainer.new()
 	tracker_panel.name = "QuestTrackerCard"
 	tracker_panel.anchor_left = 1.0
 	tracker_panel.anchor_right = 1.0
-	tracker_panel.offset_left = -292
-	tracker_panel.offset_right = -18
-	tracker_panel.offset_top = 90
-	tracker_panel.offset_bottom = 174
+	tracker_panel.offset_left = -330
+	tracker_panel.offset_right = -28
+	tracker_panel.offset_top = 134
+	tracker_panel.offset_bottom = 204
 	tracker_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var st := _make_style(Color(0.07, 0.11, 0.11, 0.78), Color(0.78, 0.64, 0.36, 0.80), 1, 5)
-	st.content_margin_left = 12
-	st.content_margin_right = 12
-	st.content_margin_top = 8
-	st.content_margin_bottom = 8
+	# 字后面垫一层从右往左淡出的墨影，压在亮背景上也看得清
+	var shade := Gradient.new()
+	shade.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	shade.colors = PackedColorArray([Color(0.05, 0.06, 0.06, 0.0), Color(0.05, 0.06, 0.06, 0.5), Color(0.05, 0.06, 0.06, 0.6)])
+	var shade_tex := GradientTexture2D.new()
+	shade_tex.gradient = shade
+	var st := StyleBoxTexture.new()
+	st.texture = shade_tex
+	st.expand_margin_left = 50
+	st.expand_margin_right = 28
+	st.expand_margin_top = 3
+	st.expand_margin_bottom = 5
 	tracker_panel.add_theme_stylebox_override("panel", st)
 	tracker_panel.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -1458,53 +1465,13 @@ func _build_tracker_card() -> void:
 	)
 	ui_root.add_child(tracker_panel)
 
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 9)
-	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tracker_panel.add_child(hb)
-
-	# Vermilion seal accent bar
-	var seal := ColorRect.new()
-	seal.custom_minimum_size = Vector2(3, 46)
-	seal.color = Color(0.74, 0.25, 0.20, 0.92)
-	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(seal)
-
 	var vb := VBoxContainer.new()
-	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 3)
+	vb.add_theme_constant_override("separation", 2)
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(vb)
-
-	var top_row := HBoxContainer.new()
-	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_child(top_row)
-
-	var hdr := Label.new()
-	hdr.text = "江湖行卷"
-	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr.add_theme_font_size_override("font_size", 11)
-	hdr.add_theme_color_override("font_color", Color(0.76, 0.82, 0.78, 0.90))
-	top_row.add_child(hdr)
-
-	var key_tag := Label.new()
-	key_tag.text = "[O 任务]"
-	key_tag.add_theme_font_size_override("font_size", 11)
-	key_tag.add_theme_color_override("font_color", Color(0.96, 0.84, 0.48))
-	top_row.add_child(key_tag)
-
-	tracker_title_lbl = Label.new()
-	tracker_title_lbl.text = "寻访驿站侠客"
-	tracker_title_lbl.add_theme_font_size_override("font_size", 13)
-	tracker_title_lbl.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56))
-	vb.add_child(tracker_title_lbl)
-
-	tracker_step_lbl = Label.new()
-	tracker_step_lbl.text = "◆ 室内寻周铁拳，或阶前问清风使"
-	tracker_step_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tracker_step_lbl.add_theme_font_size_override("font_size", 11)
-	tracker_step_lbl.add_theme_color_override("font_color", Color(0.92, 0.91, 0.84))
-	vb.add_child(tracker_step_lbl)
+	tracker_panel.add_child(vb)
+	tracker_title_lbl = InkUI.label(vb, "", Rect2(), 36, InkUI.BRIGHT_GOLD, true, HORIZONTAL_ALIGNMENT_RIGHT, 9)
+	tracker_step_lbl = InkUI.label(vb, "", Rect2(), 25, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_RIGHT, 8)
+	tracker_step_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 
 
 func _build_toast_banner() -> void:
@@ -1514,8 +1481,8 @@ func _build_toast_banner() -> void:
 	toast_panel.anchor_right = 0.5
 	toast_panel.offset_left = -260
 	toast_panel.offset_right = 260
-	toast_panel.offset_top = 88
-	toast_panel.offset_bottom = 124
+	toast_panel.offset_top = 150
+	toast_panel.offset_bottom = 186
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_panel.visible = false
 	var st := _make_style(Color(0.11, 0.14, 0.14, 0.88), Color(0.86, 0.70, 0.36, 0.92), 1, 6)
@@ -1783,15 +1750,15 @@ func _refresh_tracker_ui() -> void:
 		var sidx := clampi(int(st_dict["step_index"]), 0, max(0, steps.size() - 1))
 		tracker_title_lbl.text = str(qd.get("title", tracked_id))
 		if int(st_dict["status"]) == QuestStatus.READY_TURNIN:
-			tracker_step_lbl.text = "◆ 可交付：" + str((steps[sidx] as Dictionary).get("text", ""))
+			tracker_step_lbl.text = "可交付：" + str((steps[sidx] as Dictionary).get("text", ""))
 		else:
-			tracker_step_lbl.text = "◆ " + str((steps[sidx] as Dictionary).get("text", ""))
+			tracker_step_lbl.text = str((steps[sidx] as Dictionary).get("text", ""))
 	elif get_quest_status("q_bounty_heifeng_road") == QuestStatus.COMPLETED:
 		tracker_title_lbl.text = "[悬赏] 黑风官道已肃清 ✓"
-		tracker_step_lbl.text = "◆ 银两 %d · 武学点 %d · 善恶 %+d" % [silver, martial_points, morality]
+		tracker_step_lbl.text = "银两 %d · 武学点 %d · 善恶 %+d" % [silver, martial_points, morality]
 	else:
 		tracker_title_lbl.text = "初入江湖 · 驿站寻访"
-		tracker_step_lbl.text = "◆ 室内寻周铁拳接悬赏，阶前问清风使"
+		tracker_step_lbl.text = "室内寻周铁拳接悬赏，阶前问清风使"
 
 
 func _refresh_journal_ui() -> void:

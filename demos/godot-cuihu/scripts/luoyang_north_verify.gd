@@ -404,7 +404,7 @@ static func _check_occluder_battle_round_trip(check: Callable, main_node: Node3D
 	var tree := main_node.get_tree()
 	var fader := city._occluder_fader
 	var shop := city.get_occluder_nodes()["cloth_shop"] as Node3D
-	var spot := Vector3(-1.85, 0.0, -22.0)
+	var spot := Vector3(-3.35, 0.0, -25.0) # 默认镜头下布庄会挡住的位置
 	for half: bool in [false, true]:
 		city.set_process(false)
 		_apply_follow_capture(main_node, city, spot, 2)

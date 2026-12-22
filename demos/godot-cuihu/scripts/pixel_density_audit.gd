@@ -9,12 +9,6 @@ const TARGET_M_PER_PX := 0.0175
 ## 所以 0.7x ~ 1.45x 视为同一像素档位（最多差半档，屏幕上颗粒基本一致）
 const MIN_RATIO := 0.7
 const MAX_RATIO := 1.45
-## 招牌文字按角色密度会糊成一团，单独豁免（和 assets_build/10_pixel_unify/pixel_unify.py 的 SKIP 一致）
-const EXEMPT := [
-	"teahouse_plaque_cuihu_albedo.png",
-	"wd_yuxu_hall_wd_plaque_yuxu_albedo.png",
-	"wd_pine_steps_wd_plaque_gate_albedo.png",
-]
 ## 角色/敌人精灵与 UI 图标本身就是基准，不参与场景审计（按文件名前缀精确匹配）
 const SPRITE_PREFIXES := ["swordsman_", "wood_dummy_", "enemy_", "npc_", "icon_skill_", "portrait_"]
 
@@ -89,8 +83,6 @@ static func _accumulate(mesh: Mesh, s: int, mat: Material, xf: Transform3D, acc:
 		if file.begins_with(prefix):
 			return
 	var key := path.get_file()
-	if EXEMPT.has(key):
-		return
 	if info["triplanar"]:
 		# 同一张贴图可能被多个三平面材质用不同 uv1_scale 平铺，分开统计
 		key += "@tri%.3f" % (info["uv_scale"] as Vector3).x

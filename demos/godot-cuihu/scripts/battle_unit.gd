@@ -62,7 +62,7 @@ var sprite_variant: String = ""
 var _fall_tween: Tween = null
 
 # Grid placement & orientation
-var grid_cell: Vector2i = Vector2i(3, 3)
+var grid_cell: Vector2i = Vector2i(4, 5)
 var facing_dir: Vector2i = Vector2i(1, 0) # (0,1)=front/S, (-1,0)=left/W, (1,0)=right/E, (0,-1)=back/N
 var facing_row: int = 2
 

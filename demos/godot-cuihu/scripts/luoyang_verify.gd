@@ -13,12 +13,7 @@ const OVERVIEW_TARGET := Vector3(0.5, 1.6, -3.5)
 
 ## 跟随预设（主场景 presets[0]）下侠客站在 hero 时的机位
 static func follow_pose(main_node: Node3D, hero: Vector3) -> Dictionary:
-	var p: Dictionary = main_node.presets[0]
-	var look := hero + Vector3(0.0, float(p["look_h"]), 0.0)
-	var pitch := deg_to_rad(float(p["pitch"]))
-	var yaw := deg_to_rad(float(p["yaw"]))
-	var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
-	return {"pos": look + dir * float(p["dist"]), "target": look}
+	return main_node.follow_pose_at(0, hero)
 
 
 static func _snap_follow(main_node: Node3D) -> void:

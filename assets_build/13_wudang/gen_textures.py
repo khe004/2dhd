@@ -4,14 +4,18 @@
 Palette grounded in docs/WORLD_MAP.md section 4 (荆襄江汉低饱和色板):
   黛青 #4D656C  云白 #D6DCD8  青石 #626A6C  丹木 #7D5840
 All textures authored cleanly near 0.0175 m/px for HD-2D consistency.
-Uses Pillow (+ macOS system Chinese font for crisp gold-on-black plaques).
+Uses Pillow (plaques come from 22_scene_signs/signs.json).
 """
+import sys
 import math
 import os
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "22_scene_signs"))
+from build_signs import write_sources  # noqa: E402  匾额 / 招牌统一在 22_scene_signs/signs.json 里定义
 
 OUT_DIR = Path(__file__).resolve().parent / "textures"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -307,46 +311,6 @@ def gen_ember_emission() -> None:
     Image.fromarray(np.clip(col, 0, 255).astype(np.uint8), "RGB").save(OUT_DIR / "wd_ember_emission.png")
 
 
-def _load_cjk_font(size: int) -> ImageFont.FreeTypeFont:
-    candidates = [
-        "/System/Library/Fonts/STHeiti Medium.ttc",
-        "/System/Library/Fonts/PingFang.ttc",
-        "/System/Library/Fonts/Hiragino Sans GB.ttc",
-        "/Library/Fonts/Songti.ttc",
-        "/System/Library/Fonts/Supplemental/Songti.ttc",
-    ]
-    for path in candidates:
-        if os.path.exists(path):
-            try:
-                return ImageFont.truetype(path, size)
-            except Exception:
-                pass
-    return ImageFont.load_default()
-
-
-def gen_plaque(filename: str, text: str, bg_hex: str = "#161B1F") -> None:
-    w, h = 256, 96
-    im = Image.new("RGB", (w, h), hex_rgb(bg_hex))
-    dr = ImageDraw.Draw(im)
-    # Ornate antique brass double border
-    dr.rectangle([3, 3, w - 4, h - 4], outline=BRONZE, width=4)
-    dr.rectangle([10, 10, w - 11, h - 11], outline=GOLD, width=2)
-    # Corner fret squares
-    for cx, cy in [(14, 14), (w - 22, 14), (14, h - 22), (w - 22, h - 22)]:
-        dr.rectangle([cx, cy, cx + 8, cy + 8], outline=GOLD, width=2)
-    font = _load_cjk_font(56)
-    bbox = dr.textbbox((0, 0), text, font=font)
-    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    tx = (w - tw) // 2 - bbox[0]
-    ty = (h - th) // 2 - bbox[1] - 2
-    # Subtle carved shadow behind gold lettering
-    dr.text((tx + 2, ty + 2), text, fill=(10, 10, 10), font=font)
-    dr.text((tx, ty), text, fill=GOLD, font=font)
-    # Slight pixel quantization so it looks authentically HD-2D
-    small = im.resize((128, 48), Image.NEAREST).resize((w, h), Image.NEAREST)
-    small.save(OUT_DIR / filename)
-
-
 def gen_pine_bark() -> None:
     w = h = 64
     yy, xx = np.mgrid[0:h, 0:w]
@@ -462,8 +426,7 @@ def main() -> None:
     gen_lattice_emissive()
     gen_lantern_emissive()
     gen_ember_emission()
-    gen_plaque("wd_plaque_yuxu_albedo.png", "玉虚宫")
-    gen_plaque("wd_plaque_gate_albedo.png", "武当山")
+    write_sources("13_wudang", OUT_DIR)
     gen_pine_bark()
     gen_pine_leaves()
     gen_banner()

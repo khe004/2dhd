@@ -905,7 +905,8 @@ func _apply_city_dusk(dusk_f: float, is_night: bool) -> void:
 	for lm in _local_lantern_mats:
 		if lm != null:
 			lm.emission_energy_multiplier = lan_e
-	var plq_e := lerpf(0.0, 0.92, _current_dusk_f)
+	# 白天匾额都在檐下阴影里，留一点字面微亮才看得清
+	var plq_e := lerpf(0.35, 0.92, _current_dusk_f)
 	for pm in _local_plaque_mats:
 		if pm != null:
 			pm.emission_energy_multiplier = plq_e
@@ -986,50 +987,11 @@ func _ensure_occlusion_cache() -> void:
 		var oid := str(triple[0])
 		var root_node := triple[1] as Node3D
 		var is_west := bool(triple[2])
-		var meshes: Array = []
-		var merged := AABB()
-		var has_aabb := false
-		for n in root_node.find_children("*", "MeshInstance3D", true, false):
-			var mi := n as MeshInstance3D
-			if mi.mesh == null:
-				continue
-			var faces := mi.mesh.get_faces()
-			if faces.is_empty():
-				continue
-			var xf := mi.global_transform
-			var w_aabb := xf * mi.get_aabb()
-			var w_faces := PackedVector3Array()
-			w_faces.resize(faces.size())
-			for i in range(faces.size()):
-				w_faces[i] = xf * faces[i]
-			meshes.append({"aabb": w_aabb, "faces": w_faces})
-			merged = w_aabb if not has_aabb else merged.merge(w_aabb)
-			has_aabb = true
-		if has_aabb:
+		var entry := OccluderFader.build_entry(oid, root_node)
+		if not entry.is_empty():
+			entry["is_west"] = is_west
 			_occluder_fader.register(oid, root_node)
-			_occlusion_cache.append({"id": oid, "node": root_node, "aabb": merged, "meshes": meshes, "is_west": is_west})
-
-
-static func _ray_hits_entry(orig: Vector3, dir: Vector3, max_t: float, entry: Dictionary) -> bool:
-	var seg_end := orig + dir * max_t
-	var e_aabb: AABB = entry["aabb"]
-	if not e_aabb.has_point(orig) and not e_aabb.intersects_segment(orig, seg_end):
-		return false
-	for m: Dictionary in entry["meshes"]:
-		var m_aabb: AABB = m["aabb"]
-		if not m_aabb.has_point(orig) and not m_aabb.intersects_segment(orig, seg_end):
-			continue
-		var faces: PackedVector3Array = m["faces"]
-		var i := 0
-		var n := faces.size()
-		while i + 2 < n:
-			var hit = Geometry3D.ray_intersects_triangle(orig, dir, faces[i], faces[i + 1], faces[i + 2])
-			if hit != null:
-				var t := (hit as Vector3).distance_to(orig)
-				if t > 0.001 and t < max_t - 0.001:
-					return true
-			i += 3
-	return false
+			_occlusion_cache.append(entry)
 
 
 ## 立刻恢复所有被让位隐藏的建筑（离城、门禁用；统一走 OccluderFader）
@@ -1070,7 +1032,7 @@ func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool 
 			var max_t := dvec.length()
 			if max_t < 0.05:
 				continue
-			if _ray_hits_entry(cam_pos, dvec / max_t, max_t, entry):
+			if OccluderFader.ray_hits_entry(cam_pos, dvec / max_t, max_t, entry):
 				blocks = true
 				break
 		if not blocks and oid == "paifang":

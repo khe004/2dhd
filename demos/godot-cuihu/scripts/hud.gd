@@ -9,6 +9,7 @@ signal weather_cycled()
 signal qi_toggled()
 signal qi_style_cycled()
 signal battle_toggled()
+signal menu_requested(entry_id: String) # 右上角图标栏（#47），由 MenuPages 处理
 
 const CJK_FONT_NAMES := [
 	"Hiragino Sans GB",
@@ -32,8 +33,15 @@ var btn_weather: Button
 var btn_light: Button
 var btn_dof: Button
 var status_label: Label
-var title_main_label: Label
-var title_sub_label: Label
+var demo_root: Control # 只在 --demo-controls 时显示：机位、天气、运功等演示按钮和底部提示条
+var demo_controls: bool = false
+var region_label: Label
+var date_label: Label
+var shichen_label: Label
+var icon_bar: MenuIconBar
+var bars: Dictionary = {} # hp / qi / stamina -> InkStatBar
+var _game_state: GameStateStore
+var _martial: MartialMeridianSystem
 var prompt_panel: PanelContainer
 var prompt_label: Label
 var is_hud_hidden: bool = false
@@ -55,41 +63,32 @@ func _build_ui() -> void:
 	root_panel.theme = hud_theme
 	add_child(root_panel)
 
-	# Top-left Title Card (semi-transparent ink-wash panel with gold border)
-	var title_box := PanelContainer.new()
-	title_box.position = Vector2(18, 16)
-	title_box.mouse_filter = Control.MOUSE_FILTER_STOP
-	title_box.add_theme_stylebox_override("panel", _make_ink_panel(Color(0.08, 0.11, 0.11, 0.72), Color(0.76, 0.62, 0.34, 0.75)))
-	root_panel.add_child(title_box)
+	_build_status_card()
+	icon_bar = MenuIconBar.new()
+	icon_bar.requested.connect(func(id: String) -> void: menu_requested.emit(id))
+	root_panel.add_child(icon_bar)
 
-	var tv := VBoxContainer.new()
-	tv.add_theme_constant_override("separation", 2)
-	title_box.add_child(tv)
+	demo_root = Control.new()
+	demo_root.name = "DemoControls"
+	demo_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	demo_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	demo_root.visible = false
+	root_panel.add_child(demo_root)
 
-	title_main_label = Label.new()
-	title_main_label.text = "翠湖小筑 · HD-2D"
-	title_main_label.add_theme_font_size_override("font_size", 18)
-	title_main_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.56))
-	tv.add_child(title_main_label)
-
-	title_sub_label = Label.new()
-	title_sub_label.text = "Godot 4.7 Forward+ · 像素体素微缩实景"
-	title_sub_label.add_theme_font_size_override("font_size", 11)
-	title_sub_label.add_theme_color_override("font_color", Color(0.78, 0.85, 0.82, 0.88))
-	tv.add_child(title_sub_label)
-
-	# Top-right Compact Two-Row Camera, Qi Aura & Atmosphere Controls (never overlaps title card, plaque or teahouse roof)
+	# 演示用的机位、斗气、天气按钮，放在底部提示条上方
 	var ctrl_stack := VBoxContainer.new()
 	ctrl_stack.name = "TopRightControls"
 	ctrl_stack.anchor_left = 1.0
 	ctrl_stack.anchor_right = 1.0
 	ctrl_stack.offset_left = -690
 	ctrl_stack.offset_right = -18
-	ctrl_stack.offset_top = 14
-	ctrl_stack.offset_bottom = 80
+	ctrl_stack.anchor_top = 1.0
+	ctrl_stack.anchor_bottom = 1.0
+	ctrl_stack.offset_top = -116
+	ctrl_stack.offset_bottom = -50
 	ctrl_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ctrl_stack.add_theme_constant_override("separation", 5)
-	root_panel.add_child(ctrl_stack)
+	demo_root.add_child(ctrl_stack)
 
 	# Row 1: Camera Presets (1-5)
 	var bar_cam := HBoxContainer.new()
@@ -106,14 +105,14 @@ func _build_ui() -> void:
 		bar_cam.add_child(b)
 		btn_presets.append(b)
 
-	# Row 2: Qi Aura (K/V) + Orthogonal Season (C), Weather (T), Day/Dusk (L), DoF (F)
+	# Row 2: Qi Aura (U/V) + Orthogonal Season (C), Weather (T), Day/Dusk (L), DoF (F)
 	var bar_atmo := HBoxContainer.new()
 	bar_atmo.alignment = BoxContainer.ALIGNMENT_END
 	bar_atmo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_atmo.add_theme_constant_override("separation", 6)
 	ctrl_stack.add_child(bar_atmo)
 
-	btn_qi = _make_btn("K 运功")
+	btn_qi = _make_btn("U 运功")
 	btn_qi.pressed.connect(func(): qi_toggled.emit())
 	bar_atmo.add_child(btn_qi)
 
@@ -154,13 +153,12 @@ func _build_ui() -> void:
 	prompt_panel.offset_top = -90
 	prompt_panel.offset_bottom = -54
 	prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var pstyle := _make_ink_panel(Color(0.08, 0.14, 0.13, 0.84), Color(0.88, 0.74, 0.42, 0.90))
-	pstyle.set_border_width_all(1)
-	pstyle.set_corner_radius_all(16)
-	pstyle.content_margin_left = 14
-	pstyle.content_margin_right = 14
-	pstyle.content_margin_top = 6
-	pstyle.content_margin_bottom = 6
+	var pstyle := StyleBoxTexture.new()
+	pstyle.texture = InkUI.tex("ink/title_stroke")
+	pstyle.expand_margin_left = 24
+	pstyle.expand_margin_right = 24
+	pstyle.expand_margin_top = 8
+	pstyle.expand_margin_bottom = 8
 	prompt_panel.add_theme_stylebox_override("panel", pstyle)
 	prompt_panel.visible = false
 	root_panel.add_child(prompt_panel)
@@ -169,11 +167,12 @@ func _build_ui() -> void:
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prompt_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	prompt_label.text = "[E] 落座饮茶"
-	prompt_label.add_theme_font_size_override("font_size", 13)
-	prompt_label.add_theme_color_override("font_color", Color(0.98, 0.89, 0.58))
+	prompt_label.add_theme_font_override("font", InkUI.body_font())
+	prompt_label.add_theme_font_size_override("font_size", 18)
+	prompt_label.add_theme_color_override("font_color", InkUI.CREAM)
 	prompt_panel.add_child(prompt_label)
 
-	# Bottom-center Compact Controls Hint (includes K 运功, V 功法, C 四季 & T 天气)
+	# Bottom-center Compact Controls Hint （只在演示模式显示）
 	var hint_panel := PanelContainer.new()
 	hint_panel.anchor_left = 0.5
 	hint_panel.anchor_right = 0.5
@@ -185,11 +184,11 @@ func _build_ui() -> void:
 	hint_panel.offset_bottom = -14
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	hint_panel.add_theme_stylebox_override("panel", _make_ink_panel(Color(0.07, 0.10, 0.10, 0.74), Color(0.58, 0.53, 0.39, 0.60)))
-	root_panel.add_child(hint_panel)
+	demo_root.add_child(hint_panel)
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.text = "WASD 走 | Shift 跑 | B 演武 | P 经脉 | G 门派 | O 任务 | Esc 存档 | K 运功 | V 功法 | J/左键 剑招 | Q 拔剑 | E 交互 | 右键 视角 | 1-5 机位 | C 四季 | T 天气 | L 昼昏 | F 景深 | M 静音 | H 界面"
+	status_label.text = "【演示】B 演武 | U 运功 | V 功法 | 1-5 机位 | C 四季 | T 天气 | L 昼昏 | F 景深 | J/左键 剑招 | Q 拔剑 | Shift 跑 | 右键 视角 | H 界面"
 	status_label.add_theme_font_size_override("font_size", 11)
 	status_label.add_theme_color_override("font_color", Color(0.89, 0.91, 0.86))
 	hint_panel.add_child(status_label)
@@ -197,11 +196,75 @@ func _build_ui() -> void:
 	set_active_preset(0)
 
 
-func set_region_header(main_title: String, subtitle: String) -> void:
-	if title_main_label != null:
-		title_main_label.text = main_title
-	if title_sub_label != null:
-		title_sub_label.text = subtitle
+## 左上角：头像、三条数值、时辰和地名
+func _build_status_card() -> void:
+	var card := Control.new()
+	card.name = "StatusCard"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.theme = InkUI.theme()
+	root_panel.add_child(card)
+	InkUI.image(card, "ink/hud_stroke", InkUI.rect(110, 24, 560, 190))
+	var face := Control.new()
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	card.add_child(face)
+	InkUI.place(face, InkUI.rect(44, 41, 156, 156))
+	var face_tex := InkUI.tex("portraits/hero_face")
+	face.draw.connect(func() -> void:
+		var uv := PackedVector2Array([Vector2(0.5, 0), Vector2(1, 0.5), Vector2(0.5, 1), Vector2(0, 0.5)])
+		var pts := PackedVector2Array()
+		for p in uv:
+			pts.append(p * face.size)
+		face.draw_polygon(pts, PackedColorArray([Color.WHITE]), uv, face_tex))
+	InkUI.image(card, "ink/diamond_frame", InkUI.rect(36, 33, 172, 172), InkUI.GOLD)
+	var rows := [["气血", "hp"], ["真气", "qi"], ["精力", "stamina"]]
+	for i in range(rows.size()):
+		bars[rows[i][1]] = InkStatBar.create(card, str(rows[i][0]), str(rows[i][1]), InkUI.rect(222, 58 + i * 43, 370, 44))
+	var seal := InkUI.seal(card, "辰时", 37, 208, 27)
+	shichen_label = seal.get_child(0) as Label
+	date_label = InkUI.label(card, "", InkUI.rect(122, 204, 400, 50), 34, InkUI.PAPER, true, HORIZONTAL_ALIGNMENT_LEFT, 9)
+	region_label = InkUI.label(card, "翠湖小筑", InkUI.rect(38, 254, 500, 50), 34, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 9)
+	InkUI.hit_area(card, InkUI.rect(36, 33, 172, 172), func() -> void: menu_requested.emit("character"), "人物（P）")
+
+
+func bind_status(gs: GameStateStore, ms: MartialMeridianSystem) -> void:
+	_game_state = gs
+	_martial = ms
+	gs.state_changed.connect(refresh_status)
+	gs.calendar_advanced.connect(func(_c: Dictionary) -> void: refresh_status())
+	ms.growth_changed.connect(refresh_status)
+	refresh_status()
+
+
+func refresh_status() -> void:
+	if _game_state == null or _martial == null:
+		return
+	# 探索时气血、真气总是满的，战斗里另有自己的血条
+	var d := _martial.compute_derived_stats(_game_state)
+	(bars["hp"] as InkStatBar).set_values(int(d["max_hp"]), int(d["max_hp"]))
+	(bars["qi"] as InkStatBar).set_values(int(d["max_qi"]), int(d["max_qi"]))
+	(bars["stamina"] as InkStatBar).set_values(_game_state.stamina, _game_state.max_stamina)
+	var cal := _game_state.world_calendar
+	shichen_label.text = GameStateStore.SHICHEN_NAMES[clampi(int(cal["shichen_index"]), 0, 11)]
+	date_label.text = "%s季第%s日" % [GameStateStore.SEASON_NAMES[clampi(int(cal["season_index"]), 0, 3)], _cn_day(int(cal["day"]))]
+	icon_bar.set_dot("meridian", MeridianPage.any_affordable(_martial))
+
+
+static func _cn_day(n: int) -> String:
+	const D := ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"]
+	var tens := floori(n / 10.0)
+	return ("" if tens == 0 else ("十" if tens == 1 else str(D[tens]) + "十")) + str(D[n % 10])
+
+
+## 演示按钮和对应按键（机位、天气、运功、演武），正式版默认收起，启动时加 --demo-controls 才有
+func set_demo_controls(on: bool) -> void:
+	demo_controls = on
+	demo_root.visible = on
+
+
+## 只显示地名；副标题是开发说明，不给玩家看
+func set_region_header(main_title: String, _subtitle: String) -> void:
+	region_label.text = main_title.get_slice(" · ", 0)
 
 
 func set_interact_prompt(show_prompt: bool, text: String = "") -> void:
@@ -246,13 +309,13 @@ func update_dof_label(enabled: bool) -> void:
 func update_qi_state(active: bool, channeling: bool, style_label: String, accent_col: Color) -> void:
 	if btn_qi != null:
 		if channeling:
-			btn_qi.text = "K 运功中"
+			btn_qi.text = "U 运功中"
 			btn_qi.add_theme_color_override("font_color", accent_col.lerp(Color.WHITE, 0.25))
 		elif active:
-			btn_qi.text = "K 护体中"
+			btn_qi.text = "U 护体中"
 			btn_qi.add_theme_color_override("font_color", accent_col.lerp(Color.WHITE, 0.30))
 		else:
-			btn_qi.text = "K 运功"
+			btn_qi.text = "U 运功"
 			btn_qi.add_theme_color_override("font_color", Color(0.88, 0.90, 0.88))
 	if btn_qi_style != null:
 		btn_qi_style.text = style_label

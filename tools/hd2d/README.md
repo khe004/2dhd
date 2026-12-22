@@ -5,6 +5,7 @@
 | 路径 | 是什么 | 在哪跑 |
 | :- | :- | :- |
 | `pixel/pixel_unify.py` | 场景贴图统一到 0.0175 m/px（2 的幂缩放）+ 国风调色 + 无抖动量化，幂等 | Python 3（numpy、Pillow） |
+| `pixel/plaque_tool.py` | 毛笔字匾额 / 招牌 / 路牌贴图，按实物尺寸出图，字体（SIL OFL）在 `pixel/fonts/` | Python 3（numpy、Pillow） |
 | `sprite/sprite_tool.py` | 角色精灵：品红抠图、切帧、统一缩放与脚底锁线、锁调色板、OpenGL 法线、Scale2x | Python 3（numpy、Pillow、scipy） |
 | `blender/hd2d_blender.py` | Blender 建模辅助：引擎坐标转换、按像素密度出 UV、像素 PBR 材质、贴图写入顺序、GLB 导出参数 | Blender 5.3 里 `import` |
 | `blender/glb_qa.py` | GLB 数值质检：面数、材质数、非流形、接地、Closest 采样、色彩空间、**像素密度** | `blender --background --python` |

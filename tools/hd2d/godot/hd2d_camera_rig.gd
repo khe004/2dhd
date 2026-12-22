@@ -1,7 +1,7 @@
 class_name HD2DCameraRig
 extends Node
 ## HD-2D 相机控制（通用版）：探索跟随 + 景深跟焦 + 技能"骤降平视"切镜 + 方向震屏。
-## 数值来自 2dhd：任务 #2 探索相机（main.gd presets）和 v8.1 战斗相机（battle_stage.gd）。
+## 数值来自 2dhd：探索相机（main.gd presets）和 v8.1 战斗相机（battle_stage.gd）。
 ## 说明见 docs/hd2d-playbook/04-camera-and-post.md。
 ##
 ## 用法：
@@ -15,12 +15,12 @@ extends Node
 @export var follow_target: Node3D
 
 @export_group("Explore follow")
-## 相机到注视点距离（米）。2dhd 探索默认 14，近景 8.6
-@export var follow_dist: float = 14.0
-## 俯角（度）。HD-2D 探索 9~12°，低俯角才有"微缩模型 + 景深"的味道
-@export var follow_pitch_deg: float = 11.0
-## 水平偏转（度），负值 = 相机偏左，让建筑侧立面入镜
-@export var follow_yaw_deg: float = -7.0
+## 相机到注视点距离（米）。2dhd 室外默认 22.8（角色约占画面高 11.5%），小室内 13.2，近景 8.6
+@export var follow_dist: float = 22.8
+## 俯角（度）。近镜头 9~12°，拉远后 16~20°，地面才铺得开
+@export var follow_pitch_deg: float = 19.0
+## 水平偏转（度），0 = 正对，负值 = 相机偏左
+@export var follow_yaw_deg: float = 0.0
 ## 注视点在角色脚底之上的高度（米）
 @export var look_height: float = 1.1
 ## 长焦小 FOV 压缩透视，让场景像微缩模型
@@ -29,11 +29,11 @@ extends Node
 
 @export_group("Depth of field")
 @export var dof_enabled: bool = true
-@export var dof_amount: float = 0.24
-@export var dof_near_margin: float = 3.2
-@export var dof_near_transition: float = 2.2
-@export var dof_far_margin: float = 2.6
-@export var dof_far_transition: float = 5.5
+@export var dof_amount: float = 0.09
+@export var dof_near_margin: float = 9.0
+@export var dof_near_transition: float = 6.0
+@export var dof_far_margin: float = 11.0
+@export var dof_far_transition: float = 16.0
 
 @export_group("Cinematic skill cut")
 ## 技能切镜：俯角压到 8.4~10°、相机高度锁在 2.25~2.65 m、景深更浅

@@ -20,6 +20,8 @@ var player: PlayerController
 var growth_panel: GrowthPanelUI
 var sect_panel: SectPanelUI
 var hud: CuihuHUD
+var pages: MenuPages # 全屏页面开着时不弹菜单（#47），由 MenuPages 填
+var audio: AudioManager
 
 var is_open: bool = false
 var is_start_mode: bool = false
@@ -34,6 +36,7 @@ var continue_btn: Button
 var rows_box: VBoxContainer
 var msg_lbl: Label
 var close_btn: Button
+var sound_btn: Button
 var auto_lbl: Label
 var save_btns: Dictionary = {} # slot_id -> Button
 var load_btns: Dictionary = {}
@@ -62,7 +65,8 @@ func can_open() -> bool:
 
 
 func _other_ui_open() -> bool:
-	return dq.is_dialogue_open or dq.is_journal_open or growth_panel.is_open or sect_panel.is_open
+	return dq.is_dialogue_open or dq.is_journal_open or growth_panel.is_open or sect_panel.is_open \
+		or (pages != null and pages.is_open)
 
 
 func open_menu(start_mode: bool = false) -> bool:
@@ -201,8 +205,11 @@ func _flash_auto(text: String) -> void:
 # ------------------------------------------------------------------ 刷新
 
 func refresh_ui() -> void:
-	title_lbl.text = "江湖再会 · 接着上次玩" if is_start_mode else "存档 / 读档"
+	title_lbl.text = "江湖再会 · 接着上次玩" if is_start_mode else "系统 · 存档与读档"
 	close_btn.text = "开始新的一局" if is_start_mode else "关闭 [Esc]"
+	sound_btn.visible = audio != null
+	if audio != null:
+		sound_btn.text = "声音：关" if audio.is_muted() else "声音：开"
 	continue_btn.visible = is_start_mode
 	if is_start_mode:
 		continue_btn.text = "继续上次 [Enter]　%s" % str(save_manager.describe_slot(save_manager.latest_slot()).get("region_name", ""))
@@ -285,6 +292,10 @@ func _build_ui() -> void:
 	root_v.add_child(footer)
 	msg_lbl = _label(footer, 12, Color(0.94, 0.80, 0.58))
 	msg_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sound_btn = _button(footer, "声音：开", 13)
+	sound_btn.pressed.connect(func() -> void:
+		audio.toggle_mute()
+		refresh_ui())
 	close_btn = _button(footer, "关闭 [Esc]", 13)
 	close_btn.pressed.connect(close_menu)
 
