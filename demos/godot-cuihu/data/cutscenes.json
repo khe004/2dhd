@@ -33,8 +33,7 @@
         "blade_front": { "east": [2.0, 0.0], "west": [-6.4, 1.2] },
         "spear_front": { "east": [1.75, 2.95], "west": [-6.1, 3.0] },
         "standoff": { "east": [3.7, 1.5], "west": [-8.3, 2.2] },
-        "hero_by_zhao": [-1.75, 0.85],
-        "flee": { "east": [-15.2, 1.6], "west": [14.8, 1.8] }
+        "hero_by_zhao": [-1.75, 0.85]
       }
     }
   },
@@ -168,11 +167,12 @@
         { "do": "hit", "who": "leibiao" },
         { "do": "emote", "who": "leibiao", "kind": "sweat" },
         { "do": "say", "who": "leibiao", "text": "好快的剑……撤，都撤！" },
-        { "do": "move", "who": "spear", "to": "flee", "run": true, "speed": 5.6, "async": true },
+        { "do": "move", "who": "spear", "to": { "east": [[-5.0, 3.1], [-15.2, 3.0]], "west": [[1.9, 3.1], [14.8, 3.0]] }, "run": true, "speed": 5.6, "async": true },
         { "do": "say", "who": "blade", "text": "二当家，那这车药……" },
         { "do": "emote", "who": "leibiao", "kind": "anger" },
         { "do": "say", "who": "leibiao", "text": "药什么药，命要紧！小子，黑风寨记下你了！" },
-        { "do": "move", "who": ["leibiao", "blade"], "to": "flee", "run": true, "speed": 5.2, "async": true },
+        { "do": "move", "who": "leibiao", "to": { "east": [[0.5, 2.5], [-6.5, 2.5], [-15.2, 2.2]], "west": [[-5.5, 2.5], [1.0, 2.5], [14.8, 2.3]] }, "run": true, "speed": 4.7, "async": true },
+        { "do": "move", "who": "blade", "to": { "east": [[0.6, 1.95], [-6.5, 1.95], [-15.2, 1.4]], "west": [[-5.4, 1.95], [0.5, 1.95], [14.8, 1.5]] }, "run": true, "speed": 6.2, "async": true },
         { "do": "camera", "target": "wagon", "dist": 12.5, "pitch": 14, "look_h": 0.85, "time": 1.8 },
         { "do": "pose", "who": "hero", "pose": "idle" },
         { "do": "camera", "target": "zhao", "dist": 7.6, "pitch": 10, "look_h": 0.62, "time": 1.4, "async": true },

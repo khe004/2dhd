@@ -9,6 +9,10 @@ const T02 := "T02_heifeng_road_proto"
 const ENC := "enc_bandit_heifeng_squad"
 const QUEST := "q_bounty_heifeng_road"
 const DT := 1.0 / 30.0
+const BODY_R := 0.2 # 脚下占地半径
+
+static var _props: Dictionary = {} # 物件名 -> 世界包围盒
+static var _clips: Dictionary = {}
 
 
 static func run(main_node: Node) -> void:
@@ -193,6 +197,29 @@ static func run(main_node: Node) -> void:
 	check.call(not cs.is_playing and not player.controls_locked and hud.visible and cs.actors.is_empty() and not cs.ui.visible, "travel_aborts_scene_cleanly")
 	check.call(cs._actor_root.get_child_count() == 0 and cs._hidden_npcs.is_empty() and cs._tasks.is_empty(), "nothing_left_behind")
 
+	# ---------- 9b. 每段演出东西两头各走一遍，谁都不能穿过东西
+	for from: String in ["east", "west"]:
+		for id: String in ["heifeng_robbery", "heifeng_robbery", "heifeng_beaten", "heifeng_rescue"]: # 第二遍劫镖走短版
+			router.cleared_encounters.erase(ENC)
+			router.travel_to(T01, "default", true)
+			router.travel_to(T02, "from_" + from, true)
+			if id == "heifeng_rescue": # 打赢后路障已经撤了
+				router.active_region_script_ref.call("set_encounter_cleared", ENC, true)
+			elif cs.scene_id != id:
+				gs.set_flag("cs_heifeng_met", false)
+				gs.set_flag("cs_heifeng_beaten", false)
+			player.set_pose(Vector3(5.5 if from == "east" else -10.3, 0.65, 1.7), 0, 0)
+			_collect_props(router.active_region_node)
+			cs.play(id, from)
+			_run_to(cs, "choice")
+			if cs.is_playing:
+				cs.choose(cs._options.size() - 1) # 先退开
+				_play_through(cs)
+	router.travel_to(T01, "default", true)
+	for c: String in _clips:
+		print("[CS_CLIP] %s @ %s" % [c, _clips[c]])
+	check.call(_clips.is_empty() and _props.size() > 10, "nobody_walks_through_things", "%d 处，物件 %d 个" % [_clips.size(), _props.size()])
+
 	# ---------- 10. 不带遭遇的演出：只播一次、两组人同台、从对话里开演（临时数据）
 	var steps := [{"do": "say", "who": "a", "text": "来了？"}]
 	for g: String in ["one", "two"]:
@@ -260,6 +287,7 @@ static func _run_to(cs: CutscenePlayer, waiting: String) -> void:
 		if not cs.is_playing or cs._waiting == waiting:
 			return
 		cs.tick(DT)
+		_note_clips(cs)
 		if cs._waiting == "say" and waiting != "say":
 			cs.advance()
 
@@ -269,8 +297,37 @@ static func _play_through(cs: CutscenePlayer) -> void:
 		if not cs.is_playing:
 			return
 		cs.tick(DT)
+		_note_clips(cs)
 		if cs._waiting == "say":
 			cs.advance()
+
+
+## 走动的人有没有穿过东西：地图里露出路面、半人高以上的物件，和站着不动的人
+static func _note_clips(cs: CutscenePlayer) -> void:
+	for id: String in cs.actors:
+		var a := cs.actors[id] as CutsceneActor
+		if not a.moving or not a.visible and a.player == null:
+			continue
+		var p := a.get_pos()
+		for name: String in _props:
+			var box: AABB = _props[name]
+			if p.x > box.position.x - BODY_R and p.x < box.end.x + BODY_R and p.z > box.position.z - BODY_R and p.z < box.end.z + BODY_R:
+				_clips["%s/%s/%s 穿过 %s" % [cs.scene_id, cs.side, id, name]] = Vector2(snappedf(p.x, 0.1), snappedf(p.z, 0.1))
+		for other: String in cs.actors:
+			var o := cs.actors[other] as CutsceneActor
+			if other != id and not o.moving and (o.visible or o.player != null) and Vector2(p.x - o.get_pos().x, p.z - o.get_pos().z).length() < BODY_R * 2.0:
+				_clips["%s/%s/%s 撞上 %s" % [cs.scene_id, cs.side, id, other]] = Vector2(snappedf(p.x, 0.1), snappedf(p.z, 0.1))
+
+
+static func _collect_props(region: Node3D) -> void:
+	_props.clear()
+	for n in region.find_children("*", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		if not m.is_visible_in_tree() or m.mesh == null:
+			continue
+		var box := m.global_transform * m.get_aabb()
+		if box.size.x < 4.0 and box.size.z < 4.0 and box.position.y < 1.4 and box.end.y > 1.0:
+			_props[str(region.get_path_to(m))] = box
 
 
 static func _marks_walkable(cs: CutscenePlayer) -> bool:
