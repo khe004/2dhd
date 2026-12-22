@@ -1,0 +1,206 @@
+{
+  "eye_spread": 0.0,
+  "all_pass": true,
+  "records": [
+    {
+      "id": "hero_swordsman",
+      "raw_file": "hero_swordsman_raw.jpg",
+      "placement": {
+        "scale": 0.855,
+        "head_top_px": 69,
+        "head_top_y": 0.0674,
+        "eye_px": [
+          384,
+          287
+        ],
+        "eye_y": 0.2803,
+        "bottom_visible_px": 949,
+        "fade_start_y": 0.8,
+        "fade_end_y": 0.992
+      },
+      "qa": {
+        "pass": true,
+        "checks": {
+          "size_exact_768x1024": true,
+          "file_under_2mb": true,
+          "zero_magenta_fringe": true,
+          "transparent_rgb_clean": true,
+          "smooth_aa_edges": true,
+          "bottom_fade_clean": true,
+          "corners_transparent": true,
+          "head_top_margin_ok": true,
+          "eye_line_aligned_ok": true,
+          "opaque_coverage_ok": true
+        },
+        "file_bytes": 775792,
+        "file_kb": 757.6,
+        "magenta_fringe_px": 0,
+        "transparent_nonzero_rgb_px": 0,
+        "semi_transparent_aa_px": 106816,
+        "opaque_ratio": 0.3981,
+        "bottom_2rows_max_alpha": 0,
+        "top_corners_max_alpha": 0
+      }
+    },
+    {
+      "id": "npc_wudang_qingxu",
+      "raw_file": "npc_wudang_qingxu_raw.jpg",
+      "placement": {
+        "scale": 0.865,
+        "head_top_px": 84,
+        "head_top_y": 0.082,
+        "eye_px": [
+          384,
+          287
+        ],
+        "eye_y": 0.2803,
+        "bottom_visible_px": 949,
+        "fade_start_y": 0.8,
+        "fade_end_y": 0.992
+      },
+      "qa": {
+        "pass": true,
+        "checks": {
+          "size_exact_768x1024": true,
+          "file_under_2mb": true,
+          "zero_magenta_fringe": true,
+          "transparent_rgb_clean": true,
+          "smooth_aa_edges": true,
+          "bottom_fade_clean": true,
+          "corners_transparent": true,
+          "head_top_margin_ok": true,
+          "eye_line_aligned_ok": true,
+          "opaque_coverage_ok": true
+        },
+        "file_bytes": 850106,
+        "file_kb": 830.2,
+        "magenta_fringe_px": 0,
+        "transparent_nonzero_rgb_px": 0,
+        "semi_transparent_aa_px": 113066,
+        "opaque_ratio": 0.4148,
+        "bottom_2rows_max_alpha": 0,
+        "top_corners_max_alpha": 0
+      }
+    },
+    {
+      "id": "npc_wudang_song",
+      "raw_file": "npc_wudang_song_raw.jpg",
+      "placement": {
+        "scale": 0.889,
+        "head_top_px": 98,
+        "head_top_y": 0.0957,
+        "eye_px": [
+          384,
+          287
+        ],
+        "eye_y": 0.2803,
+        "bottom_visible_px": 949,
+        "fade_start_y": 0.8,
+        "fade_end_y": 0.992
+      },
+      "qa": {
+        "pass": true,
+        "checks": {
+          "size_exact_768x1024": true,
+          "file_under_2mb": true,
+          "zero_magenta_fringe": true,
+          "transparent_rgb_clean": true,
+          "smooth_aa_edges": true,
+          "bottom_fade_clean": true,
+          "corners_transparent": true,
+          "head_top_margin_ok": true,
+          "eye_line_aligned_ok": true,
+          "opaque_coverage_ok": true
+        },
+        "file_bytes": 727884,
+        "file_kb": 710.8,
+        "magenta_fringe_px": 0,
+        "transparent_nonzero_rgb_px": 0,
+        "semi_transparent_aa_px": 100451,
+        "opaque_ratio": 0.3775,
+        "bottom_2rows_max_alpha": 0,
+        "top_corners_max_alpha": 0
+      }
+    },
+    {
+      "id": "npc_wudang_songhe",
+      "raw_file": "npc_wudang_songhe_raw.jpg",
+      "placement": {
+        "scale": 0.88,
+        "head_top_px": 90,
+        "head_top_y": 0.0879,
+        "eye_px": [
+          384,
+          287
+        ],
+        "eye_y": 0.2803,
+        "bottom_visible_px": 956,
+        "fade_start_y": 0.82,
+        "fade_end_y": 0.992
+      },
+      "qa": {
+        "pass": true,
+        "checks": {
+          "size_exact_768x1024": true,
+          "file_under_2mb": true,
+          "zero_magenta_fringe": true,
+          "transparent_rgb_clean": true,
+          "smooth_aa_edges": true,
+          "bottom_fade_clean": true,
+          "corners_transparent": true,
+          "head_top_margin_ok": true,
+          "eye_line_aligned_ok": true,
+          "opaque_coverage_ok": true
+        },
+        "file_bytes": 672308,
+        "file_kb": 656.6,
+        "magenta_fringe_px": 0,
+        "transparent_nonzero_rgb_px": 0,
+        "semi_transparent_aa_px": 65386,
+        "opaque_ratio": 0.3347,
+        "bottom_2rows_max_alpha": 0,
+        "top_corners_max_alpha": 0
+      }
+    },
+    {
+      "id": "npc_wudang_disciple",
+      "raw_file": "npc_wudang_disciple_raw.jpg",
+      "placement": {
+        "scale": 0.88,
+        "head_top_px": 98,
+        "head_top_y": 0.0957,
+        "eye_px": [
+          384,
+          287
+        ],
+        "eye_y": 0.2803,
+        "bottom_visible_px": 949,
+        "fade_start_y": 0.8,
+        "fade_end_y": 0.992
+      },
+      "qa": {
+        "pass": true,
+        "checks": {
+          "size_exact_768x1024": true,
+          "file_under_2mb": true,
+          "zero_magenta_fringe": true,
+          "transparent_rgb_clean": true,
+          "smooth_aa_edges": true,
+          "bottom_fade_clean": true,
+          "corners_transparent": true,
+          "head_top_margin_ok": true,
+          "eye_line_aligned_ok": true,
+          "opaque_coverage_ok": true
+        },
+        "file_bytes": 742097,
+        "file_kb": 724.7,
+        "magenta_fringe_px": 0,
+        "transparent_nonzero_rgb_px": 0,
+        "semi_transparent_aa_px": 79924,
+        "opaque_ratio": 0.3957,
+        "bottom_2rows_max_alpha": 0,
+        "top_corners_max_alpha": 0
+      }
+    }
+  ]
+}
