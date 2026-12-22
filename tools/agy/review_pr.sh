@@ -51,13 +51,15 @@ run_agy() { # $1 提示词，其余参数原样传给 agy
   (cd "$WT" && agy -p "$prompt" "$@" --model "$MODEL" --mode plan --sandbox \
     --settings "$HERE/settings.json" --print-timeout "${AGY_TIMEOUT:-40m}" \
     --output-format json </dev/null >"$OUT.json" 2>"$OUT.err") || { cat "$OUT.err" "$OUT.json" >&2; exit 1; }
+  # 磁盘满的时候 agy 写不出结果，退出码却是 0
+  [ -s "$OUT.json" ] || { echo "agy 没有任何输出，先用 df -h 看磁盘是不是满了" >&2; exit 1; }
 }
 # 命令没放行时整轮会中止，正文为空或只有半截，状态却仍是 SUCCESS。这时输出对话编号，好接着审
 denied_conversation() {
   python3 -c 'import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
 if d.get("denied_actions"):
-    print(d.get("conversation_id", ""))' "$OUT.json"
+    print(d.get("conversation_id") or "")' "$OUT.json"
 }
 
 rm -f "$OUT.md"
@@ -66,7 +68,7 @@ for try in 1 2 3; do
   CONV="$(denied_conversation)"
   [ -n "$CONV" ] || break
   echo "有命令没放行，接着审（第 $try 次）"
-  run_agy "你刚才用了没放行的命令，被拒绝了。只用允许的命令，每次一条，不要用管道、cd、python、sed、find；读文件用自带工具。接着刚才的进度审完，最后输出完整报告。" --conversation "$CONV"
+  run_agy "你刚才用了没放行的命令，被拒绝了。只用允许的命令，每次一条，不要用管道、&&、重定向、cd、python、sed、find，也不要给 git 加 --output；读文件用自带工具。不要写计划文档，接着刚才的进度审完，直接输出完整报告。" --conversation "$CONV"
 done
 
 if [ -n "$(git -C "$WT" status --porcelain --ignored)" ]; then
@@ -86,8 +88,8 @@ if data.get("status") != "SUCCESS" or not body or data.get("denied_actions"):
 for root in (wt, wt.replace("/private/", "/", 1)):
     body = re.sub(r"\[[^\]]*\]\((?:file://)?" + re.escape(root) + r"/([^)#]*)(?:#(L[^)]*))?\)",
                   lambda m: "`" + m[1] + (":" + m[2] if m[2] else "") + "`", body)
-    body = body.replace("file://" + root + "/", "").replace(root + "/", "")
-if "file://" in body or "/Users/" in body:
+    body = body.replace("file://" + root + "/", "").replace(root + "/", "").replace(root, ".")
+if re.search(r"/Users/|/var/folders/", body):
     print("注意：报告里还有本机路径，发评论前先删掉", file=sys.stderr)
 with open(dst, "w", encoding="utf-8") as f:
     f.write("**agy 审查**（模型 `%s`，提交 `%s`）\n\n%s\n" % (model, sha[:7], body))
