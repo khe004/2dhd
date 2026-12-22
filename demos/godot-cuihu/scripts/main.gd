@@ -111,9 +111,11 @@ var verify_luoyang_mode: bool = false
 var verify_luoyang_north_mode: bool = false
 var verify_luoyang_interiors_mode: bool = false
 var verify_luoyang_east_mode: bool = false
+var verify_luoyang_west_mode: bool = false
 var start_in_luoyang: bool = false
 var luoyang_capture_view: String = ""
 var luoyang_north_capture_view: String = ""
+var ly_west_capture_view: String = ""
 var ly_int_capture_view: String = ""
 var ly_east_capture_view: String = ""
 var verify_wudang_mode: bool = false
@@ -343,6 +345,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_luoyang")
 	elif verify_luoyang_north_mode:
 		call_deferred("_run_verify_luoyang_north")
+	elif verify_luoyang_west_mode:
+		call_deferred("_run_verify_luoyang_west")
 	elif verify_luoyang_interiors_mode:
 		call_deferred("_run_verify_luoyang_interiors")
 	elif verify_luoyang_east_mode:
@@ -397,6 +401,8 @@ func _parse_cli_capture() -> void:
 			capture_mode = "luoyang_north"
 			capture_out_path = lnspec[0]
 			luoyang_north_capture_view = lnspec[1] if lnspec.size() > 1 else "overview"
+		elif a == "--verify-luoyang-west":
+			verify_luoyang_west_mode = true
 		elif a == "--verify-luoyang-interiors":
 			verify_luoyang_interiors_mode = true
 		elif a == "--verify-luoyang-east":
@@ -406,6 +412,11 @@ func _parse_cli_capture() -> void:
 			capture_mode = "luoyang_east"
 			capture_out_path = espec[0]
 			ly_east_capture_view = espec[1] if espec.size() > 1 else "overview"
+		elif a.begins_with("--capture-ly-west="):
+			var wspec := a.substr("--capture-ly-west=".length()).split(",")
+			capture_mode = "ly_west"
+			capture_out_path = wspec[0]
+			ly_west_capture_view = wspec[1] if wspec.size() > 1 else "west_day"
 		elif a.begins_with("--capture-ly-int="):
 			var ispec := a.substr("--capture-ly-int=".length()).split(",")
 			capture_mode = "ly_int"
@@ -983,6 +994,8 @@ func _parse_cli_capture() -> void:
 		LuoyangVerify.setup_capture(self, luoyang_capture_view)
 	elif capture_mode == "luoyang_north":
 		LuoyangNorthVerify.setup_capture(self, luoyang_north_capture_view)
+	elif capture_mode == "ly_west":
+		LuoyangWestVerify.setup_capture(self, ly_west_capture_view)
 	elif capture_mode == "ly_int":
 		LuoyangInteriorsVerify.setup_capture(self, ly_int_capture_view)
 	elif capture_mode == "luoyang_east":
@@ -1162,7 +1175,7 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
-		elif capture_mode == "luoyang" or capture_mode == "luoyang_north" or capture_mode == "ly_int" or capture_mode == "luoyang_east" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_"):
+		elif capture_mode == "luoyang" or capture_mode == "luoyang_north" or capture_mode == "ly_west" or capture_mode == "ly_int" or capture_mode == "luoyang_east" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_"):
 			target_frame = 40
 		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
@@ -2900,6 +2913,10 @@ func _run_verify_luoyang() -> void:
 
 func _run_verify_luoyang_north() -> void:
 	await LuoyangNorthVerify.run(self)
+
+
+func _run_verify_luoyang_west() -> void:
+	await LuoyangWestVerify.run(self)
 
 
 func _run_verify_luoyang_interiors() -> void:

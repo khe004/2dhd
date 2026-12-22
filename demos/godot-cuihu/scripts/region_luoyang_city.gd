@@ -78,6 +78,7 @@ const DOF_MAX_AMOUNT := 0.15
 
 var player: PlayerController
 var landmark_nodes: Dictionary = {}
+var west_district: RegionLuoyangWest
 var lantern_lights: Array[OmniLight3D] = []
 var collision_body: StaticBody3D
 var north_street: RegionLuoyangNorth
@@ -86,6 +87,16 @@ var east_market: RegionLuoyangEast
 var town_ambient: TownAmbient
 var region_world_mats: Array[ShaderMaterial] = []
 var region_veg_mats: Array[ShaderMaterial] = []
+var _local_lattice_mats: Array[StandardMaterial3D] = []
+var _local_lantern_mats: Array[StandardMaterial3D] = []
+var _local_plaque_mats: Array[StandardMaterial3D] = []
+var _far_hill_mat: ShaderMaterial = null
+var _mid_hill_mat: ShaderMaterial = null
+var _city_elapsed: float = 0.0
+var _forced_dusk_override: int = -1 # -1 = 跟随 AtmosphereSystem, 0 = 昼, 1 = 夜
+var _current_dusk_f: float = 0.0
+var _current_is_night: bool = false
+var _bound_atmo: AtmosphereSystem = null
 
 var dialog_layer: CanvasLayer
 var dialog_panel: PanelContainer
@@ -104,12 +115,14 @@ var _occluded_ids: Dictionary = {}
 var _occluder_fader: OccluderFader
 
 
-## 洛阳城的可走高度：广场、南大街和北街（含牌坊通道及 5 铺门前阶坪）都是 y = 0 的石板地，范围外返回 -999 让侠客停住
+## 洛阳城的可走高度：广场、南大街、北街、东市与西坊（西大街/偏巷）都是 y = 0 的石板地，范围外返回 -999 让侠客停住
 static func sample_walkable_height(p: Vector2, _is_upper: bool = false) -> float:
 	var in_plaza := p.x >= PLAZA_MIN.x and p.x <= PLAZA_MAX.x and p.y >= PLAZA_MIN.y and p.y <= PLAZA_MAX.y
 	var on_road := absf(p.x) <= ROAD_HALF_W and p.y >= PLAZA_MAX.y and p.y <= ROAD_END_Z
 	if in_plaza or on_road:
 		return 0.0
+	if p.x < PLAZA_MIN.x:
+		return RegionLuoyangWest.sample_walkable_height(p)
 	var east_h := RegionLuoyangEast.sample_walkable_height_east(p)
 	if east_h > -900.0:
 		return east_h
@@ -134,10 +147,13 @@ func build(p_player: PlayerController) -> Dictionary:
 	_build_backdrop()
 	_build_bounds()
 	_build_lanterns()
+	_build_west_district()
 	_build_dialog()
 	_dim_luoyang_willows()
+	_collect_city_emissive_mats()
 	_collect_materials()
 	_sync_market_audio(false)
+	_sync_dusk_from_atmosphere(true)
 	# 侠客被房子挡住时显示剪影；节点挂在本区域下，离开洛阳时跟着释放并摘掉 next_pass
 	if player != null:
 		silhouette = OcclusionSilhouette.attach(player.sprite_mesh, player.sprite_mat, Color(0.52, 0.70, 0.72, 0.42), self)
@@ -147,6 +163,21 @@ func build(p_player: PlayerController) -> Dictionary:
 		"collision_body": collision_body,
 		"env_override": LUOYANG_ENV_OVERRIDE,
 	}
+
+
+func _build_west_district() -> void:
+	west_district = RegionLuoyangWest.new()
+	add_child(west_district)
+	west_district.build(collision_body)
+
+
+func _exit_tree() -> void:
+	_set_market_audio_level(0.0, false)
+	restore_all_occluders()
+	if _bound_atmo != null and is_instance_valid(_bound_atmo):
+		if _bound_atmo.state_changed.is_connected(_on_atmo_state_changed):
+			_bound_atmo.state_changed.disconnect(_on_atmo_state_changed)
+	_bound_atmo = null
 
 
 ## 本区域用到的 world_season_pbr / 植被材质，交给 AtmosphereSystem 统一驱动季节、天气（和 T02 一样）
@@ -220,7 +251,7 @@ func _build_props() -> void:
 		["prop_crate.glb", Vector3(-14.0, 0.0, -2.8), 12.0, 0.55],
 		["prop_crate.glb", Vector3(-13.6, 0.0, -1.7), -8.0, 0.55],
 		["prop_barrel.glb", Vector3(7.6, 0.0, -2.6), 0.0, 0.45],
-		["willow_left.glb", Vector3(-17.5, 0.0, 1.0), 0.0, -1.0],
+		["willow_left.glb", Vector3(-17.2, 0.0, -5.6), 0.0, -1.0],
 		["willow_right.glb", Vector3(17.8, 0.0, -4.8), 0.0, -1.0],
 		["bamboo_cluster.glb", Vector3(-6.9, 0.0, -9.6), 0.0, -1.0],
 		["bamboo_cluster.glb", Vector3(17.5, 0.0, -6.5), 0.0, -1.0],
@@ -253,8 +284,10 @@ const BACKDROP_KEEP_OUT := [
 	Rect2(-1.5, -54.0, 11.0, 41.0),     # 北街主轴
 	Rect2(-13.5, -46.5, 34.0, 36.5),    # 任务 #18 北街专属区（清除占位民居，严禁 x > 20.5 侵入东市）
 	Rect2(-16.5, 7.0, 33.0, 16.0),      # 广场南侧镜头视野锥（防止较宽的带檐廊/布棚铺面挡镜头）
+	Rect2(-51.0, 2.5, 36.0, 20.0),      # 西大街南侧默认跟随镜头视野锥（#21 零遮挡前置铁律）
 	Rect2(-9.0, 7.0, 18.0, 28.0),       # 南大街
 	Rect2(-42.5, -32.0, 8.0, 27.0),     # 西坊偏巷
+	Rect2(-47.5, -10.0, 30.0, 13.0),    # 西大街北侧建筑群（由正式西坊建筑接管，禁止补景重叠）
 ]
 
 ## 任务 #17：洛阳秋日天空、阳光角度、雾色与泛光调校（提高 glow_hdr_threshold，解决秋柳过曝偏白）
@@ -275,6 +308,18 @@ const LUOYANG_ENV_OVERRIDE := {
 	"glow_hdr_threshold": 1.32,
 	"tonemap_exposure": 0.94,
 	"camera_far": 180.0,
+	# 任务 #21：秋夜深蓝天穹 + 清冷月光 + 暖暗夜雾（仅 is_dusk=true 时由 AtmosphereSystem 混入，白昼零变化）
+	"night_sky_top_color": Color(0.06, 0.09, 0.21),
+	"night_sky_horizon_color": Color(0.16, 0.16, 0.28),
+	"night_ground_horizon_color": Color(0.09, 0.10, 0.16),
+	"night_sun_color": Color(0.62, 0.74, 0.96),
+	"night_sun_energy": 0.44,
+	"night_ambient_color": Color(0.18, 0.24, 0.40),
+	"night_ambient_energy": 0.36,
+	"night_fog_color": Color(0.16, 0.16, 0.26),
+	"night_fog_density": 0.0085,
+	"night_glow_intensity": 0.56,
+	"night_glow_bloom": 0.10,
 }
 
 const HOUSE_VARIANTS := [
@@ -286,6 +331,15 @@ const HOUSE_VARIANTS := [
 	"ly_shop_b.glb",
 ]
 
+const HOUSE_FOOTPRINTS := {
+	"ly_house_a.glb": Vector2(6.16, 5.16),
+	"ly_house_b.glb": Vector2(7.16, 6.16),
+	"ly_house_c.glb": Vector2(6.10, 5.20),
+	"ly_house_d.glb": Vector2(7.80, 6.25),
+	"ly_shop_a.glb": Vector2(6.34, 5.61),
+	"ly_shop_b.glb": Vector2(7.18, 5.86),
+}
+
 var backdrop_root: Node3D
 var hills_root: Node3D
 var backdrop_house_count: int = 0
@@ -294,6 +348,24 @@ var backdrop_watchtower_count: int = 0
 var backdrop_gate_detail_count: int = 0
 var backdrop_hill_count: int = 0
 var _local_willow_mat: ShaderMaterial = null
+
+
+static func _house_rect(glb: String, pos: Vector2, yaw_deg: float) -> Rect2:
+	var sz: Vector2 = HOUSE_FOOTPRINTS.get(glb, Vector2(7.2, 6.0))
+	var rad := deg_to_rad(yaw_deg)
+	var c := absf(cos(rad))
+	var s := absf(sin(rad))
+	var w := sz.x * c + sz.y * s
+	var d := sz.x * s + sz.y * c
+	return Rect2(pos.x - w * 0.5, pos.y - d * 0.5, w, d)
+
+
+static func _rect_overlaps_any(cand: Rect2, placed: Array[Rect2], min_gap: float = 0.0) -> bool:
+	var grown := cand.grow(min_gap * 0.5)
+	for r: Rect2 in placed:
+		if grown.intersects(r):
+			return true
+	return false
 
 
 func _count_variant(glb: String) -> void:
@@ -336,49 +408,66 @@ func _build_backdrop() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = BACKDROP_SEED
 
-	# 1. 街区民居与商铺混排：9 m 网格，避开广场和主街，朝向最近的主街
-	var x := CITY_MIN.x + 6.0
-	while x <= CITY_MAX.x - 6.0:
-		var z := CITY_MIN.y + 6.0
-		while z <= CITY_MAX.y - 5.0:
-			var p := Vector2(x + rng.randf_range(-0.6, 0.6), z + rng.randf_range(-0.6, 0.6))
-			var roll := rng.randf()
-			if not _in_keep_out(p, 3.4):
-				if roll < 0.16 and p.y < 8.0: # 广场以南在镜头前面，不种树挡画面
-					_place_tree(p, rng)
-				else:
-					var glb := _pick_district_building(p, rng)
-					GlbLoader.instantiate_glb(glb, backdrop_root, Vector3(p.x, 0.0, p.y), Vector3(0.0, _face_street_yaw(p), 0.0))
-					_count_variant(glb)
-			z += 9.0
-		x += 9.0
+	var placed_house_rects: Array[Rect2] = []
 
-	# 2. 西大街行道树（北街与东大街的行道树已让位给正式铺面和摊位）
-	for tx in [-22.0, -34.0, -46.0]:
-		_place_tree(Vector2(tx, -3.6), rng)
-		_place_tree(Vector2(tx + (0.0 if tx == -22.0 else 4.0), 3.6), rng)
-
-	# 2a. 西南/西北城墙内沿与西坊偏巷远景补景民居（严格位于西侧 x <= -19.0，无重叠、不挡镜头、绝不越界东市 x > 20.5，预留与 PR #25 合并后的房屋安全垫）
-	var west_fill := [
-		["ly_house_c.glb", -45.0, 26.4, 180.0],
-		["ly_house_a.glb", -37.0, 26.4, 180.0],
-		["ly_house_b.glb", -29.0, 26.4, 180.0],
-		["ly_shop_b.glb", -21.2, 26.2, 180.0],
-		["ly_house_d.glb", -44.2, -39.5, 90.0],
-		["ly_house_a.glb", -37.2, -37.0, 90.0],
-		["ly_house_b.glb", -37.2, -29.0, 90.0],
-		["ly_house_c.glb", -37.2, -21.0, 90.0],
-		["ly_shop_a.glb", -37.2, -13.0, 90.0],
-		["ly_house_a.glb", -45.5, -9.8, 0.0],
-		["ly_shop_b.glb", -28.2, -9.8, 0.0],
-		["ly_house_a.glb", -19.0, -9.8, 0.0],
+	# 1. 城北东西两坊（西北 / 东北）与西南城墙内沿：按含屋檐实际包围盒（留 >= 0.35m 巷距）规整排布，
+	#    混排全部 6 种民居/商铺（ly_house_a/b/c/d, ly_shop_a/b），确保零新增叠屋且总补景屋 >= 50
+	var city_inner_rect := Rect2(-49.6, -48.6, 99.2, 78.8)
+	var extra_keep_clear := [
+		Rect2(-18.2, -13.2, 36.4, 22.4), # 中央广场 + 地标
+		Rect2(-48.2, -3.6, 33.4, 7.6),   # 西大街
+		Rect2(-39.8, -29.0, 6.0, 27.2),  # 偏巷与暗市
+		Rect2(-13.8, -46.8, 34.4, 37.2), # 北街
+		Rect2(20.0, -14.2, 27.8, 12.0),  # 东市茶楼
+		Rect2(15.0, -3.0, 33.2, 15.2),   # 东大街与摊贩街
+		Rect2(-51.0, 2.5, 36.0, 20.0),   # 西大街南侧镜头视野锥
+		Rect2(17.0, 2.5, 33.5, 25.0),    # 东市南侧镜头视野锥
 	]
-	for wf: Array in west_fill:
-		var wglb := str(wf[0])
-		GlbLoader.instantiate_glb(wglb, backdrop_root, Vector3(float(wf[1]), 0.0, float(wf[2])), Vector3(0.0, float(wf[3]), 0.0))
-		_count_variant(wglb)
+	var _try_place_ward := func(eglb: String, epos: Vector2, eyaw: float) -> bool:
+		if _in_keep_out(epos, 0.8):
+			return false
+		var erect := _house_rect(eglb, epos, eyaw)
+		if not city_inner_rect.encloses(erect):
+			return false
+		for kr: Rect2 in extra_keep_clear:
+			if erect.intersects(kr):
+				return false
+		if _rect_overlaps_any(erect, placed_house_rects, 0.35):
+			return false
+		GlbLoader.instantiate_glb(eglb, backdrop_root, Vector3(epos.x, 0.0, epos.y), Vector3(0.0, eyaw, 0.0))
+		placed_house_rects.append(erect)
+		_count_variant(eglb)
+		return true
 
-	# 2b. 南大街两侧：丰富临街布棚铺面 + 路边木箱/灌木。侠客在广场时相机最远到 z ≈ 21，铺面落在 z ≥ 23.2，不挡镜头
+	# 先放少量高耸/带棚商铺（b/d/shop），再以紧凑民居（a/c）补满整坊，兼顾天际线层次与 6 种全覆盖
+	var ward_slots: Array = []
+	for wz in [-45.5, -39.2, -32.8, -26.4, -20.0, -15.6]:
+		for wx in [-46.0, -39.0, -32.0, -25.0, -18.0]:
+			ward_slots.append([Vector2(wx, wz), 0.0])
+	for wz in [-45.5, -39.2, -32.8, -26.4, -20.0, -16.2]:
+		for wx in [24.2, 31.2, 38.2, 45.2]:
+			ward_slots.append([Vector2(wx, wz), 0.0])
+	for wx in [-45.5, -38.5, -31.5, -24.5]:
+		ward_slots.append([Vector2(wx, 26.4), 180.0])
+	# 坊角点缀柳树/竹丛（避免和房屋抢占地）
+	var ward_idx := 0
+	for slot: Array in ward_slots:
+		var spos: Vector2 = slot[0]
+		var syaw := float(slot[1])
+		var pref_order: Array[String]
+		match ward_idx % 6:
+			0: pref_order = ["ly_house_a.glb", "ly_house_c.glb"]
+			1: pref_order = ["ly_house_c.glb", "ly_house_a.glb"]
+			2: pref_order = ["ly_shop_a.glb", "ly_house_a.glb", "ly_house_c.glb"]
+			3: pref_order = ["ly_house_b.glb", "ly_house_c.glb", "ly_house_a.glb"]
+			4: pref_order = ["ly_shop_b.glb", "ly_house_a.glb", "ly_house_c.glb"]
+			_: pref_order = ["ly_house_d.glb", "ly_house_c.glb", "ly_house_a.glb"]
+		for cand_glb: String in pref_order:
+			if _try_place_ward.call(cand_glb, spos, syaw):
+				break
+		ward_idx += 1
+
+	# 2. 南大街两侧：丰富临街布棚铺面（侠客在广场时相机最远到 z ≈ 21，铺面落在 z ≥ 23.2，不挡镜头）
 	var south_shops := [
 		["ly_shop_b.glb", -8.4, 26.2, 128.0],
 		["ly_shop_a.glb", 8.4, 26.2, -128.0],
@@ -391,23 +480,6 @@ func _build_backdrop() -> void:
 		var sglb := str(ss[0])
 		GlbLoader.instantiate_glb(sglb, backdrop_root, Vector3(float(ss[1]), 0.0, float(ss[2])), Vector3(0.0, float(ss[3]), 0.0))
 		_count_variant(sglb)
-	# 2c. 东北城内安全远景补景（全部 x > 20.5 && z < -19.0，严避北街与全部东市镜头视野锥，确保本分支 >= 46 且合 PR #26 后仍 >= 42）
-	var ne_safe_houses := [
-		["ly_house_a.glb", 22.8, -44.2, 0.0],
-		["ly_house_c.glb", 30.8, -44.0, 0.0],
-		["ly_house_b.glb", 39.6, -44.2, 0.0],
-		["ly_house_c.glb", 22.8, -35.0, -90.0],
-		["ly_house_d.glb", 30.8, -35.0, 0.0],
-		["ly_house_a.glb", 39.6, -35.0, 0.0],
-		["ly_house_c.glb", 22.8, -26.0, -90.0],
-		["ly_house_a.glb", 30.8, -26.0, 0.0],
-		["ly_shop_a.glb", 39.6, -26.0, 0.0],
-		["ly_house_b.glb", 44.8, -20.5, 0.0],
-	]
-	for nh: Array in ne_safe_houses:
-		var nglb := str(nh[0])
-		GlbLoader.instantiate_glb(nglb, backdrop_root, Vector3(float(nh[1]), 0.0, float(nh[2])), Vector3(0.0, float(nh[3]), 0.0))
-		_count_variant(nglb)
 	# 路边生活小景（低矮灌木 + 木桶木箱，不挡南门视线）
 	for bz in [9.5, 14.5, 19.5, 24.5, 28.2]:
 		for side in [-1.0, 1.0]:
@@ -473,6 +545,7 @@ func _build_distant_hills() -> void:
 	far_mat.set_shader_parameter("height_max", 21.0)
 	far_mat.set_shader_parameter("mist_amount", 0.54)
 	far_mat.set_shader_parameter("fog_band_height", 6.2)
+	_far_hill_mat = far_mat
 
 	var mid_mat := ShaderMaterial.new()
 	mid_mat.shader = hill_shader
@@ -482,6 +555,7 @@ func _build_distant_hills() -> void:
 	mid_mat.set_shader_parameter("height_max", 12.5)
 	mid_mat.set_shader_parameter("mist_amount", 0.38)
 	mid_mat.set_shader_parameter("fog_band_height", 4.6)
+	_mid_hill_mat = mid_mat
 
 	# 环城布置远近两层山脉（全部在城墙外圈 r ≈ 66..98 m，绝不侵入可走区）
 	# 适度压低近层山体并将主峰错开城门中轴，让北邙门/定鼎门与四角角楼稳居天际线主角
@@ -585,10 +659,12 @@ func _place_wall_run(a: Vector2, b: Vector2, gaps: Array) -> void:
 			GlbLoader.instantiate_glb("ly_wall_seg.glb", backdrop_root, Vector3(p.x, 0.0, p.y), Vector3(0.0, 0.0 if along_x else 90.0, 0.0), Vector3(seg / 10.0, 1.0, 1.0))
 
 
-## 广场四周的隐形边界：东西两侧和南侧（留出官道口），北侧由建筑 + 院墙围住
+## 广场四周的隐形边界：东侧、南侧（留出官道口）、西侧（留出西大街口 z∈[-2.0, 3.0]），北侧由建筑 + 院墙围住
 func _build_bounds() -> void:
 	var h := 3.0
-	_add_box_shape(Vector3(PLAZA_MIN.x - 0.3, h * 0.5, -1.0), Vector3(0.6, h, 18.0), "BoundW")
+	# 西侧拆两段，留出西大街通道 z ∈ [-2.0, 3.0]
+	_add_box_shape(Vector3(PLAZA_MIN.x - 0.3, h * 0.5, -5.8), Vector3(0.6, h, 7.6), "BoundWN")
+	_add_box_shape(Vector3(PLAZA_MIN.x - 0.3, h * 0.5, 5.5), Vector3(0.6, h, 5.0), "BoundWS")
 	# 广场东侧留出东大街路口 z∈[-2.6, 2.6]，南北两段仍封堵
 	_add_box_shape(Vector3(PLAZA_MAX.x + 0.3, h * 0.5, -5.8), Vector3(0.6, h, 6.4), "BoundEN")
 	_add_box_shape(Vector3(PLAZA_MAX.x + 0.3, h * 0.5, 4.8), Vector3(0.6, h, 4.4), "BoundES")
@@ -684,12 +760,170 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+## 独立复制全城（广场 + 补景 + 西坊）所有非幽青的 lattice_emissive / lantern_emissive / plaque_* 材质，
+## 统一使用 EMISSION_OP_MULTIPLY + 像素遮罩贴图：
+## - 格窗保留清晰深木格栅（参照清茗茶楼效果，绝不糊成整块橙黄）
+## - 红橘灯笼保留清晰竹骨纹理
+## - 「恒通当」「洛水客栈」「洛邑书院」等匾额夜里仅字面微亮可读，底板保持深暗
+func _collect_city_emissive_mats() -> void:
+	var dup_map := {}
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			var raw_mat := mi.get_active_material(s)
+			if raw_mat == null:
+				continue
+			var mn := raw_mat.resource_name.to_lower()
+			if mn.contains("ghost_lantern") or mn.contains("plaque_dark"):
+				continue
+			if raw_mat is StandardMaterial3D:
+				var sm := raw_mat as StandardMaterial3D
+				if mn.contains("lattice_emissive"):
+					if not dup_map.has(sm):
+						var d := sm.duplicate() as StandardMaterial3D
+						d.resource_name = sm.resource_name + "_ly_local"
+						d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+						d.emission_enabled = true
+						d.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+						var lmask := RegionLuoyangWest.build_masked_emission_tex(d.albedo_texture, 0.50, Color(0.95, 0.56, 0.22))
+						if lmask != null:
+							d.emission_texture = lmask
+						d.emission = Color.WHITE
+						d.emission_energy_multiplier = 0.0
+						dup_map[sm] = d
+						_local_lattice_mats.append(d)
+					mi.set_surface_override_material(s, dup_map[sm])
+				elif mn.contains("lantern_emissive"):
+					if not dup_map.has(sm):
+						var d := sm.duplicate() as StandardMaterial3D
+						d.resource_name = sm.resource_name + "_ly_local"
+						d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+						d.emission_enabled = true
+						d.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+						var lnmask := RegionLuoyangWest.build_masked_emission_tex(d.albedo_texture, 0.36, Color(1.0, 0.38, 0.14))
+						if lnmask != null:
+							d.emission_texture = lnmask
+						d.emission = Color.WHITE
+						d.emission_energy_multiplier = 0.10
+						dup_map[sm] = d
+						_local_lantern_mats.append(d)
+					mi.set_surface_override_material(s, dup_map[sm])
+				elif mn.contains("plaque_") and sm.albedo_texture != null:
+					if not dup_map.has(sm):
+						var d := sm.duplicate() as StandardMaterial3D
+						d.resource_name = sm.resource_name + "_ly_local"
+						d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+						d.emission_enabled = true
+						d.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+						var pmask := RegionLuoyangWest.build_plaque_text_emission_tex(sm.albedo_texture)
+						if pmask != null:
+							d.emission_texture = pmask
+						d.emission = Color.WHITE
+						d.emission_energy_multiplier = 0.0
+						dup_map[sm] = d
+						_local_plaque_mats.append(d)
+					mi.set_surface_override_material(s, dup_map[sm])
+			elif raw_mat is ShaderMaterial and mn.contains("plaque_") and not mn.contains("plaque_banner"):
+				if not dup_map.has(raw_mat):
+					var ptex_v: Variant = (raw_mat as ShaderMaterial).get_shader_parameter("albedo_tex")
+					if ptex_v is Texture2D:
+						var ptex := ptex_v as Texture2D
+						var pm := StandardMaterial3D.new()
+						pm.resource_name = raw_mat.resource_name + "_ly_local"
+						pm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+						pm.albedo_texture = ptex
+						pm.roughness = 0.72
+						pm.emission_enabled = true
+						pm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+						pm.emission_texture = RegionLuoyangWest.build_plaque_text_emission_tex(ptex)
+						pm.emission = Color.WHITE
+						pm.emission_energy_multiplier = 0.0
+						dup_map[raw_mat] = pm
+						_local_plaque_mats.append(pm)
+				if dup_map.has(raw_mat):
+					mi.set_surface_override_material(s, dup_map[raw_mat])
+
+
+func _get_atmosphere() -> AtmosphereSystem:
+	if _bound_atmo != null and is_instance_valid(_bound_atmo):
+		return _bound_atmo
+	var p := get_parent()
+	if p != null and "atmosphere_system" in p:
+		var a = p.get("atmosphere_system")
+		if a is AtmosphereSystem:
+			_bound_atmo = a
+			if not _bound_atmo.state_changed.is_connected(_on_atmo_state_changed):
+				_bound_atmo.state_changed.connect(_on_atmo_state_changed)
+	return _bound_atmo
+
+
+func _on_atmo_state_changed(_season: int, _weather: int, _dusk: bool) -> void:
+	_forced_dusk_override = -1
+
+
+func set_dusk_visuals(dusk: bool, immediate: bool = true) -> void:
+	_forced_dusk_override = 1 if dusk else 0
+	var atmo := _get_atmosphere()
+	if atmo != null and immediate:
+		atmo.set_dusk(dusk, true)
+	_apply_city_dusk(1.0 if dusk else 0.0, dusk)
+
+
+func _sync_dusk_from_atmosphere(immediate: bool = false) -> void:
+	var dusk_f := 0.0
+	var is_night := false
+	if _forced_dusk_override >= 0:
+		is_night = _forced_dusk_override == 1
+		dusk_f = 1.0 if is_night else 0.0
+	else:
+		var atmo := _get_atmosphere()
+		if atmo != null:
+			is_night = atmo.is_dusk
+			dusk_f = 1.0 if (immediate and is_night) else atmo._dusk_f
+	_apply_city_dusk(dusk_f, is_night)
+
+
+func _apply_city_dusk(dusk_f: float, is_night: bool) -> void:
+	_current_dusk_f = clampf(dusk_f, 0.0, 1.0)
+	_current_is_night = is_night
+	# 1. 广场灯笼点光（白昼维持 0.6，夜间升至 4.6 + 微摇曳）
+	var plaza_base := lerpf(0.6, 4.4, _current_dusk_f)
+	for i in range(lantern_lights.size()):
+		var l := lantern_lights[i]
+		if l != null:
+			var flick := (sin(_city_elapsed * 3.8 + float(i) * 1.9) * 0.24 + cos(_city_elapsed * 6.1 + float(i) * 1.1) * 0.10) * _current_dusk_f
+			l.light_energy = maxf(0.0, plaza_base + flick)
+			l.omni_range = lerpf(3.2, 7.6, _current_dusk_f)
+	# 2. 全城格栅窗暖黄自发光 & 红橘灯笼自发光 & 匾额字面微亮（均走 EMISSION_OP_MULTIPLY 保留清晰木格栅/竹骨/深暗匾底！）
+	var lat_e := lerpf(0.0, 0.82, _current_dusk_f)
+	for lm in _local_lattice_mats:
+		if lm != null:
+			lm.emission_energy_multiplier = lat_e
+	var lan_e := lerpf(0.10, 0.85, _current_dusk_f)
+	for lm in _local_lantern_mats:
+		if lm != null:
+			lm.emission_energy_multiplier = lan_e
+	var plq_e := lerpf(0.0, 0.92, _current_dusk_f)
+	for pm in _local_plaque_mats:
+		if pm != null:
+			pm.emission_energy_multiplier = plq_e
+	# 2b. 远山天际线随昼夜切入墨蓝夜山剪影，消除夜景山体发白
+	if _far_hill_mat != null:
+		_far_hill_mat.set_shader_parameter("base_color", Color(0.47, 0.51, 0.51).lerp(Color(0.09, 0.12, 0.22), _current_dusk_f))
+		_far_hill_mat.set_shader_parameter("ridge_color", Color(0.28, 0.37, 0.44).lerp(Color(0.06, 0.09, 0.19), _current_dusk_f))
+		_far_hill_mat.set_shader_parameter("mist_color", (LUOYANG_ENV_OVERRIDE["fog_color"] as Color).lerp(LUOYANG_ENV_OVERRIDE["night_fog_color"] as Color, _current_dusk_f))
+	if _mid_hill_mat != null:
+		_mid_hill_mat.set_shader_parameter("base_color", Color(0.45, 0.46, 0.42).lerp(Color(0.08, 0.10, 0.18), _current_dusk_f))
+		_mid_hill_mat.set_shader_parameter("ridge_color", Color(0.32, 0.40, 0.43).lerp(Color(0.05, 0.08, 0.16), _current_dusk_f))
+		_mid_hill_mat.set_shader_parameter("mist_color", (LUOYANG_ENV_OVERRIDE["fog_color"] as Color).lerp(LUOYANG_ENV_OVERRIDE["night_fog_color"] as Color, _current_dusk_f))
+	# 3. 西坊灯火、暗市门扉双态与接引人
+	if west_district != null:
+		west_district.apply_dusk_state(_current_dusk_f, is_night, _city_elapsed)
+
+
 # ================================================================ 交互（由 DialogueQuestManager 经 WorldRouter 调用）
-func _exit_tree() -> void:
-	restore_all_occluders()
-	_set_market_audio_level(0.0, false)
-
-
 func _sync_market_audio(immediate: bool) -> void:
 	if player == null:
 		return
@@ -706,6 +940,8 @@ func _set_market_audio_level(level: float, immediate: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	_city_elapsed += delta
+	_sync_dusk_from_atmosphere(false)
 	if player == null:
 		return
 	_sync_market_audio(false)
@@ -722,7 +958,7 @@ func _process(delta: float) -> void:
 		dialog_panel.visible = false
 
 
-# ================================================================ 北街镜头视线遮挡让位
+# ================================================================ 北街 + 西坊统一镜头视线遮挡让位（OccluderFader）
 func _ensure_occlusion_cache() -> void:
 	if not _occlusion_cache.is_empty():
 		return
@@ -734,15 +970,22 @@ func _ensure_occlusion_cache() -> void:
 	for pid: String in OCCLUDER_PLAZA_IDS:
 		var pn := landmark_nodes.get(pid) as Node3D
 		if pn != null:
-			targets.append([pid, pn])
+			targets.append([pid, pn, false])
 	if north_street != null:
 		for nid: String in OCCLUDER_NORTH_IDS:
 			var nn := north_street.landmark_nodes.get(nid) as Node3D
 			if nn != null:
-				targets.append([nid, nn])
-	for pair: Array in targets:
-		var oid := str(pair[0])
-		var root_node := pair[1] as Node3D
+				targets.append([nid, nn, false])
+	if west_district != null:
+		var wnodes := west_district.get_occluder_nodes()
+		for wk in wnodes.keys():
+			var wn := wnodes[wk] as Node3D
+			if wn != null:
+				targets.append([str(wk), wn, true])
+	for triple: Array in targets:
+		var oid := str(triple[0])
+		var root_node := triple[1] as Node3D
+		var is_west := bool(triple[2])
 		var meshes: Array = []
 		var merged := AABB()
 		var has_aabb := false
@@ -764,7 +1007,7 @@ func _ensure_occlusion_cache() -> void:
 			has_aabb = true
 		if has_aabb:
 			_occluder_fader.register(oid, root_node)
-			_occlusion_cache.append({"id": oid, "node": root_node, "aabb": merged, "meshes": meshes})
+			_occlusion_cache.append({"id": oid, "node": root_node, "aabb": merged, "meshes": meshes, "is_west": is_west})
 
 
 static func _ray_hits_entry(orig: Vector3, dir: Vector3, max_t: float, entry: Dictionary) -> bool:
@@ -789,19 +1032,22 @@ static func _ray_hits_entry(orig: Vector3, dir: Vector3, max_t: float, entry: Di
 	return false
 
 
-## 立刻恢复所有被让位隐藏的建筑（离城、门禁用）
+## 立刻恢复所有被让位隐藏的建筑（离城、门禁用；统一走 OccluderFader）
 func restore_all_occluders() -> void:
 	_occluded_ids.clear()
 	if _occluder_fader != null:
 		_occluder_fader.restore_all()
 
 
-## 北街镜头遮挡自动让位：侠客位于北街（z < -8.0）时，检查镜头到侠客 0.4/0.9/1.4m 视线，
-## 对挡住视线的广场北排地标或北街铺面自动隐藏；回广场后 100% 自动恢复 visible = true。
-## 返回此刻挡住视线的建筑。immediate = false 时由 OccluderFader 逐帧淡出 / 淡入（游戏内 _process 用）；默认直接到位。
+## 北街 + 西坊统一镜头遮挡自动让位（全部走 OccluderFader 淡出/淡入与影子替身，绝不直接改 visible）：
+## - 侠客在西坊（x < -14.8）时筛选西坊条目（拱门、院墙、铺面、古树）；
+## - 侠客在北街（x >= -14.8 且 z < -8.0）时筛选广场北排地标与北街铺面；
+## - 回广场后自动恢复全部建筑。
 func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool = true) -> Array[String]:
 	var hidden: Array[String] = []
-	if hero_pos.z >= OCCLUSION_NORTH_Z:
+	var in_west := hero_pos.x < -14.8
+	var in_north := (not in_west) and hero_pos.z < OCCLUSION_NORTH_Z
+	if not in_west and not in_north:
 		_occluded_ids.clear()
 		if _occluder_fader != null:
 			_occluder_fader.set_blocked({}, immediate)
@@ -811,6 +1057,8 @@ func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool 
 	_ensure_occlusion_cache()
 	var next_occluded := {}
 	for entry: Dictionary in _occlusion_cache:
+		if bool(entry["is_west"]) != in_west:
+			continue
 		var oid := str(entry["id"])
 		var node := entry["node"] as Node3D
 		if not is_instance_valid(node):
@@ -825,8 +1073,6 @@ func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool 
 			if _ray_hits_entry(cam_pos, dvec / max_t, max_t, entry):
 				blocks = true
 				break
-		# 北街牌坊为中空门楼，中心射线可能从门洞穿过但前景模糊横梁/檐角仍遮挡半幅画面；
-		# 侠客在牌坊北侧且镜头仍在牌坊南侧、视线穿过牌坊横向范围时主动让位。
 		if not blocks and oid == "paifang":
 			var p_aabb: AABB = entry["aabb"]
 			var p_z := (p_aabb.position.z + p_aabb.end.z) * 0.5
@@ -847,7 +1093,7 @@ func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool 
 	return hidden
 
 
-## 返回当前可参与遮挡让位的地标节点字典 {id: Node3D}，供门禁验证可见性恢复
+## 返回当前可参与遮挡让位的地标节点字典 {id: Node3D}（北街 + 西坊并集），供门禁验证可见性恢复
 func get_occluder_nodes() -> Dictionary:
 	_ensure_occlusion_cache()
 	var out := {}
@@ -873,7 +1119,12 @@ func find_interaction_at(p: Vector3) -> String:
 			best = str(it["id"])
 	if best != "":
 		return best
-	return RegionLuoyangNorth.find_interaction_at(p)
+	var n_id := RegionLuoyangNorth.find_interaction_at(p)
+	if n_id != "":
+		return n_id
+	if west_district != null:
+		return west_district.find_interaction_at(p)
+	return ""
 
 
 func interaction_def(point_id: String) -> Dictionary:
@@ -883,7 +1134,12 @@ func interaction_def(point_id: String) -> Dictionary:
 	for it: Dictionary in RegionLuoyangEast.EAST_INTERACTIONS:
 		if str(it["id"]) == point_id:
 			return it
-	return RegionLuoyangNorth.interaction_def(point_id)
+	var n_def := RegionLuoyangNorth.interaction_def(point_id)
+	if not n_def.is_empty():
+		return n_def
+	if west_district != null:
+		return west_district.interaction_def(point_id)
+	return {}
 
 
 ## 给对话管理器的仲裁用：{id, prompt, pos}，附近没有就返回空
@@ -911,6 +1167,10 @@ func trigger_interaction(point_id: String) -> void:
 		if dialog_enter_btn != null:
 			dialog_enter_btn.visible = false
 		_show_dialog("\n".join(NOTICE_LINES))
+	elif west_district != null and not west_district.interaction_def(point_id).is_empty():
+		if dialog_enter_btn != null:
+			dialog_enter_btn.visible = false
+		_show_dialog(west_district.get_interaction_text(point_id))
 	else:
 		if dialog_enter_btn != null:
 			if INTERIOR_TARGETS.has(point_id):
