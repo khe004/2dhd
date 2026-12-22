@@ -111,6 +111,40 @@ static func build_masked_emission_tex(albedo_tex: Texture2D, lum_threshold: floa
 	return ImageTexture.create_from_image(out)
 
 
+## 为深底金字匾额生成字面专属自发光遮罩（忽略四周 2px 边框，仅保留明显亮于匾底的字迹像素）
+static func build_plaque_text_emission_tex(albedo_tex: Texture2D, tint: Color = Color(1.0, 0.84, 0.48)) -> Texture2D:
+	if albedo_tex == null:
+		return null
+	var src := albedo_tex.get_image()
+	if src == null:
+		return null
+	var w := src.get_width()
+	var h := src.get_height()
+	# 采样匾额内侧背景基准色（角落 4px 均值）
+	var bg := Color(0, 0, 0)
+	var samples := [Vector2i(3, 3), Vector2i(w - 4, 3), Vector2i(3, h - 4), Vector2i(w - 4, h - 4)]
+	for sp: Vector2i in samples:
+		var sc := src.get_pixel(clampi(sp.x, 0, w - 1), clampi(sp.y, 0, h - 1))
+		bg.r += sc.r * 0.25
+		bg.g += sc.g * 0.25
+		bg.b += sc.b * 0.25
+	var bg_lum := bg.r * 0.299 + bg.g * 0.587 + bg.b * 0.114
+	var out := Image.create(w, h, false, Image.FORMAT_RGB8)
+	for y in range(h):
+		for x in range(w):
+			if x < 3 or x >= w - 3 or y < 3 or y >= h - 3:
+				out.set_pixel(x, y, Color.BLACK)
+				continue
+			var c := src.get_pixel(x, y)
+			var lum := c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+			var diff := absf(c.r - bg.r) + absf(c.g - bg.g) + absf(c.b - bg.b)
+			if lum > bg_lum + 0.14 and diff > 0.28:
+				out.set_pixel(x, y, Color(tint.r, tint.g, tint.b))
+			else:
+				out.set_pixel(x, y, Color.BLACK)
+	return ImageTexture.create_from_image(out)
+
+
 static func sample_walkable_height(p: Vector2) -> float:
 	var on_street := p.x >= STREET_MIN_X and p.x <= STREET_MAX_X and p.y >= STREET_MIN_Z and p.y <= STREET_MAX_Z
 	var in_lane := p.x >= LANE_MIN_X and p.x <= LANE_MAX_X and p.y >= LANE_MIN_Z and p.y <= LANE_MAX_Z
@@ -347,10 +381,10 @@ func _build_lanterns() -> void:
 		add_child(l)
 		warm_lantern_lights.append(l)
 
-	# 偏巷中段两盏柔和壁灯/石灯（消除偏巷中段死黑盲区，让 (-36.8,0,-9/-14/-20) 全程清晰可读）
+	# 偏巷中段两盏贴墙古巷壁灯/石灯（墙内表面位于 ±2.03m，完全贴合不悬空）
 	var sconce_specs := [
-		{"wall_pos": Vector3(LANE_MIN_X - 0.14, 2.08, -10.5), "side": 1.0, "light_pos": Vector3(LANE_CENTER_X - 0.55, 2.02, -10.5), "range": 8.0, "color": Color(1.0, 0.68, 0.36)},
-		{"wall_pos": Vector3(LANE_MAX_X + 0.14, 2.08, -16.8), "side": -1.0, "light_pos": Vector3(LANE_CENTER_X + 0.55, 2.02, -16.8), "range": 8.4, "color": Color(0.92, 0.72, 0.44)},
+		{"wall_pos": Vector3(LANE_CENTER_X - 2.03, 2.08, -10.5), "side": 1.0, "light_pos": Vector3(LANE_CENTER_X - 0.55, 2.02, -10.5), "range": 8.0, "color": Color(1.0, 0.66, 0.34)},
+		{"wall_pos": Vector3(LANE_CENTER_X + 2.03, 2.08, -16.8), "side": -1.0, "light_pos": Vector3(LANE_CENTER_X + 0.55, 2.02, -16.8), "range": 8.4, "color": Color(0.92, 0.70, 0.42)},
 	]
 	for idx in range(sconce_specs.size()):
 		var sp: Dictionary = sconce_specs[idx]
@@ -359,31 +393,48 @@ func _build_lanterns() -> void:
 		snode.position = sp["wall_pos"] as Vector3
 		add_child(snode)
 		var side := float(sp["side"])
-		# 极简木托臂 + 纸灯芯（低存在感古巷壁灯）
+		var arm_mat := StandardMaterial3D.new()
+		arm_mat.albedo_color = Color(0.18, 0.15, 0.12)
+		arm_mat.roughness = 0.90
+		# 木托臂（略微嵌入墙体确保零缝隙）
 		var arm := MeshInstance3D.new()
 		var arm_m := BoxMesh.new()
-		arm_m.size = Vector3(0.28, 0.07, 0.07)
+		arm_m.size = Vector3(0.42, 0.06, 0.06)
 		arm.mesh = arm_m
 		arm.position = Vector3(side * 0.14, 0.16, 0.0)
-		var arm_mat := StandardMaterial3D.new()
-		arm_mat.albedo_color = Color(0.20, 0.16, 0.13)
-		arm_mat.roughness = 0.88
 		arm.material_override = arm_mat
 		snode.add_child(arm)
+		# 小檐顶盖
+		var cap := MeshInstance3D.new()
+		var cap_m := BoxMesh.new()
+		cap_m.size = Vector3(0.26, 0.04, 0.26)
+		cap.mesh = cap_m
+		cap.position = Vector3(side * 0.28, 0.13, 0.0)
+		cap.material_override = arm_mat
+		snode.add_child(cap)
+		# 纸灯芯
 		var lamp := MeshInstance3D.new()
 		var lamp_m := BoxMesh.new()
-		lamp_m.size = Vector3(0.18, 0.26, 0.18)
+		lamp_m.size = Vector3(0.16, 0.22, 0.16)
 		lamp.mesh = lamp_m
-		lamp.position = Vector3(side * 0.24, 0.0, 0.0)
+		lamp.position = Vector3(side * 0.28, 0.0, 0.0)
 		var lmat := StandardMaterial3D.new()
-		lmat.albedo_color = Color(0.84, 0.68, 0.42)
+		lmat.albedo_color = Color(0.68, 0.50, 0.28)
 		lmat.emission_enabled = true
 		lmat.emission = sp["color"] as Color
 		lmat.emission_energy_multiplier = 0.0
-		lmat.roughness = 0.76
+		lmat.roughness = 0.80
 		lamp.material_override = lmat
 		snode.add_child(lamp)
 		mid_lane_lamp_mats.append(lmat)
+		# 底座
+		var base := MeshInstance3D.new()
+		var base_m := BoxMesh.new()
+		base_m.size = Vector3(0.20, 0.03, 0.20)
+		base.mesh = base_m
+		base.position = Vector3(side * 0.28, -0.125, 0.0)
+		base.material_override = arm_mat
+		snode.add_child(base)
 		var ml := OmniLight3D.new()
 		ml.name = "LaneMidLight_%d" % idx
 		ml.position = sp["light_pos"] as Vector3
@@ -496,7 +547,7 @@ func apply_dusk_state(dusk_f: float, is_night: bool, elapsed: float) -> void:
 			ml.light_energy = maxf(0.0, mid_e + mflick)
 	for lm in mid_lane_lamp_mats:
 		if lm != null:
-			lm.emission_energy_multiplier = lerpf(0.0, 0.95, night_t)
+			lm.emission_energy_multiplier = lerpf(0.0, 0.52, night_t)
 	if front_fill_light != null:
 		front_fill_light.light_energy = lerpf(0.0, 2.25, clampf((night_t - 0.05) / 0.95, 0.0, 1.0))
 

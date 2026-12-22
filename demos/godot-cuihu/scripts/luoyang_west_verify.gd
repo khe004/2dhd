@@ -299,7 +299,7 @@ static func run(main_node: Node3D) -> void:
 	var night_ok := (
 		night_sky.b > night_sky.r * 1.4 and night_sky.r < day_sky.r * 0.6
 		and night_sun_e < 0.65
-		and night_lat_e >= 0.85 and night_lat_e <= 1.35
+		and night_lat_e >= 0.65 and night_lat_e <= 1.15
 		and night_plaza_l >= 3.5
 		and night_west_l >= 3.5
 		and night_ghost_l >= 1.8
@@ -365,7 +365,7 @@ static func run(main_node: Node3D) -> void:
 	for pm in west.dark_plaque_mats:
 		if pm.emission_operator != BaseMaterial3D.EMISSION_OP_MULTIPLY or pm.emission_texture == null:
 			mul_bad.append("dark_plaque:" + pm.resource_name)
-	check.call(mul_bad.is_empty() and not city._local_plaque_mats.is_empty(),
+	check.call(mul_bad.is_empty() and city._local_plaque_mats.size() >= 6,
 		"emissive_mats_use_multiply_masks", "plaques=%d bad=%s" % [city._local_plaque_mats.size(), str(mul_bad)])
 
 	# 8d. 切回白天过渡期间（dusk_f=0.5, is_night=false）暗市门扉与接引人平滑过渡，不瞬间合拢或消失

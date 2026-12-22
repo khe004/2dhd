@@ -410,26 +410,64 @@ func _build_backdrop() -> void:
 
 	var placed_house_rects: Array[Rect2] = []
 
-	# 1. 街区民居与商铺混排：9 m 网格，避开广场和主街，朝向最近的主街
-	var x := CITY_MIN.x + 6.0
-	while x <= CITY_MAX.x - 6.0:
-		var z := CITY_MIN.y + 6.0
-		while z <= CITY_MAX.y - 5.0:
-			var p := Vector2(x + rng.randf_range(-0.6, 0.6), z + rng.randf_range(-0.6, 0.6))
-			var roll := rng.randf()
-			if not _in_keep_out(p, 3.4):
-				if roll < 0.16 and p.y < 8.0: # 广场以南在镜头前面，不种树挡画面
-					_place_tree(p, rng)
-				else:
-					var glb := _pick_district_building(p, rng)
-					var yaw := _face_street_yaw(p)
-					GlbLoader.instantiate_glb(glb, backdrop_root, Vector3(p.x, 0.0, p.y), Vector3(0.0, yaw, 0.0))
-					placed_house_rects.append(_house_rect(glb, p, yaw))
-					_count_variant(glb)
-			z += 9.0
-		x += 9.0
+	# 1. 城北东西两坊（西北 / 东北）与西南城墙内沿：按含屋檐实际包围盒（留 >= 0.35m 巷距）规整排布，
+	#    混排全部 6 种民居/商铺（ly_house_a/b/c/d, ly_shop_a/b），确保零新增叠屋且总补景屋 >= 50
+	var city_inner_rect := Rect2(-49.6, -48.6, 99.2, 78.8)
+	var extra_keep_clear := [
+		Rect2(-18.2, -13.2, 36.4, 22.4), # 中央广场 + 地标
+		Rect2(-48.2, -3.6, 33.4, 7.6),   # 西大街
+		Rect2(-39.8, -29.0, 6.0, 27.2),  # 偏巷与暗市
+		Rect2(-13.8, -46.8, 34.4, 37.2), # 北街
+		Rect2(20.0, -14.2, 27.8, 12.0),  # 东市茶楼
+		Rect2(15.0, -3.0, 33.2, 15.2),   # 东大街与摊贩街
+		Rect2(-51.0, 2.5, 36.0, 20.0),   # 西大街南侧镜头视野锥
+		Rect2(17.0, 2.5, 33.5, 25.0),    # 东市南侧镜头视野锥
+	]
+	var _try_place_ward := func(eglb: String, epos: Vector2, eyaw: float) -> bool:
+		if _in_keep_out(epos, 0.8):
+			return false
+		var erect := _house_rect(eglb, epos, eyaw)
+		if not city_inner_rect.encloses(erect):
+			return false
+		for kr: Rect2 in extra_keep_clear:
+			if erect.intersects(kr):
+				return false
+		if _rect_overlaps_any(erect, placed_house_rects, 0.35):
+			return false
+		GlbLoader.instantiate_glb(eglb, backdrop_root, Vector3(epos.x, 0.0, epos.y), Vector3(0.0, eyaw, 0.0))
+		placed_house_rects.append(erect)
+		_count_variant(eglb)
+		return true
 
-	# 2b. 南大街两侧：先放置正式南门两侧临街布棚铺面并计入占地矩形
+	# 先放少量高耸/带棚商铺（b/d/shop），再以紧凑民居（a/c）补满整坊，兼顾天际线层次与 6 种全覆盖
+	var ward_slots: Array = []
+	for wz in [-45.5, -39.2, -32.8, -26.4, -20.0, -15.6]:
+		for wx in [-46.0, -39.0, -32.0, -25.0, -18.0]:
+			ward_slots.append([Vector2(wx, wz), 0.0])
+	for wz in [-45.5, -39.2, -32.8, -26.4, -20.0, -16.2]:
+		for wx in [24.2, 31.2, 38.2, 45.2]:
+			ward_slots.append([Vector2(wx, wz), 0.0])
+	for wx in [-45.5, -38.5, -31.5, -24.5]:
+		ward_slots.append([Vector2(wx, 26.4), 180.0])
+	# 坊角点缀柳树/竹丛（避免和房屋抢占地）
+	var ward_idx := 0
+	for slot: Array in ward_slots:
+		var spos: Vector2 = slot[0]
+		var syaw := float(slot[1])
+		var pref_order: Array[String]
+		match ward_idx % 6:
+			0: pref_order = ["ly_house_a.glb", "ly_house_c.glb"]
+			1: pref_order = ["ly_house_c.glb", "ly_house_a.glb"]
+			2: pref_order = ["ly_shop_a.glb", "ly_house_a.glb", "ly_house_c.glb"]
+			3: pref_order = ["ly_house_b.glb", "ly_house_c.glb", "ly_house_a.glb"]
+			4: pref_order = ["ly_shop_b.glb", "ly_house_a.glb", "ly_house_c.glb"]
+			_: pref_order = ["ly_house_d.glb", "ly_house_c.glb", "ly_house_a.glb"]
+		for cand_glb: String in pref_order:
+			if _try_place_ward.call(cand_glb, spos, syaw):
+				break
+		ward_idx += 1
+
+	# 2. 南大街两侧：丰富临街布棚铺面（侠客在广场时相机最远到 z ≈ 21，铺面落在 z ≥ 23.2，不挡镜头）
 	var south_shops := [
 		["ly_shop_b.glb", -8.4, 26.2, 128.0],
 		["ly_shop_a.glb", 8.4, 26.2, -128.0],
@@ -440,62 +478,8 @@ func _build_backdrop() -> void:
 	]
 	for ss: Array in south_shops:
 		var sglb := str(ss[0])
-		var spos := Vector2(float(ss[1]), float(ss[2]))
-		var syaw := float(ss[3])
-		GlbLoader.instantiate_glb(sglb, backdrop_root, Vector3(spos.x, 0.0, spos.y), Vector3(0.0, syaw, 0.0))
-		placed_house_rects.append(_house_rect(sglb, spos, syaw))
+		GlbLoader.instantiate_glb(sglb, backdrop_root, Vector3(float(ss[1]), 0.0, float(ss[2])), Vector3(0.0, float(ss[3]), 0.0))
 		_count_variant(sglb)
-
-	# 2. 北街/东街/西街已分别由正式铺面、摊位与西坊古树接管，仅在西北/东北/西南安全空区按含屋檐实际包围盒补景（零新增叠屋！）
-	var safe_extra_houses := [
-		["ly_house_a.glb", -41.5, -39.5, 0.0],
-		["ly_house_c.glb", -32.5, -39.5, 0.0],
-		["ly_house_b.glb", -23.5, -39.5, 90.0],
-		["ly_house_d.glb", -41.5, -30.5, 90.0],
-		["ly_house_a.glb", -32.5, -30.5, 0.0],
-		["ly_shop_a.glb", -23.5, -30.5, 90.0],
-		["ly_house_c.glb", -23.5, -21.5, 90.0],
-		["ly_house_b.glb", 21.5, -39.5, 0.0],
-		["ly_house_c.glb", 30.5, -39.5, 0.0],
-		["ly_house_a.glb", 39.5, -39.5, -90.0],
-		["ly_house_d.glb", 21.5, -30.5, -90.0],
-		["ly_house_b.glb", 30.5, -30.5, 0.0],
-		["ly_shop_b.glb", 39.5, -30.5, -90.0],
-		["ly_house_a.glb", 21.5, -21.5, -90.0],
-		["ly_house_c.glb", 30.5, -21.5, 0.0],
-		["ly_house_d.glb", 39.5, -21.5, -90.0],
-		# 西南/西北城墙内沿补景
-		["ly_house_c.glb", -45.0, 26.4, 180.0],
-		["ly_house_a.glb", -37.0, 26.4, 180.0],
-		["ly_house_b.glb", -29.0, 26.4, 180.0],
-		["ly_shop_b.glb", -21.2, 26.2, 180.0],
-		["ly_house_a.glb", -45.5, -9.8, 0.0],
-		["ly_shop_b.glb", -28.2, -9.8, 0.0],
-		["ly_house_a.glb", -19.0, -9.8, 0.0],
-		# 东北远景错开候选点（按真实屋檐 AABB 自动过滤，杜绝硬塞叠屋）
-		["ly_house_a.glb", 24.5, -45.0, 0.0],
-		["ly_house_c.glb", 33.0, -45.0, 0.0],
-		["ly_house_b.glb", 42.0, -45.0, 0.0],
-		["ly_house_c.glb", 24.5, -36.5, -90.0],
-		["ly_house_d.glb", 33.0, -36.5, 0.0],
-		["ly_house_a.glb", 42.0, -36.5, 0.0],
-		["ly_house_c.glb", 24.5, -27.5, -90.0],
-		["ly_house_a.glb", 33.0, -27.5, 0.0],
-		["ly_shop_a.glb", 42.0, -27.5, 0.0],
-		["ly_house_b.glb", 45.2, -19.5, 0.0],
-	]
-	for eh: Array in safe_extra_houses:
-		var eglb := str(eh[0])
-		var epos := Vector2(float(eh[1]), float(eh[2]))
-		var eyaw := float(eh[3])
-		if _in_keep_out(epos, 1.5):
-			continue
-		var erect := _house_rect(eglb, epos, eyaw)
-		if _rect_overlaps_any(erect, placed_house_rects, 0.2):
-			continue
-		GlbLoader.instantiate_glb(eglb, backdrop_root, Vector3(epos.x, 0.0, epos.y), Vector3(0.0, eyaw, 0.0))
-		placed_house_rects.append(erect)
-		_count_variant(eglb)
 	# 路边生活小景（低矮灌木 + 木桶木箱，不挡南门视线）
 	for bz in [9.5, 14.5, 19.5, 24.5, 28.2]:
 		for side in [-1.0, 1.0]:
@@ -788,56 +772,78 @@ func _collect_city_emissive_mats() -> void:
 		if mi.mesh == null:
 			continue
 		for s in range(mi.mesh.get_surface_count()):
-			var sm := mi.get_active_material(s) as StandardMaterial3D
-			if sm == null:
+			var raw_mat := mi.get_active_material(s)
+			if raw_mat == null:
 				continue
-			var mn := sm.resource_name.to_lower()
+			var mn := raw_mat.resource_name.to_lower()
 			if mn.contains("ghost_lantern") or mn.contains("plaque_dark"):
 				continue
-			if mn.contains("lattice_emissive"):
-				if not dup_map.has(sm):
-					var d := sm.duplicate() as StandardMaterial3D
-					d.resource_name = sm.resource_name + "_ly_local"
-					d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-					d.emission_enabled = true
-					d.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-					if d.emission_texture == null:
-						var lmask := RegionLuoyangWest.build_masked_emission_tex(d.albedo_texture, 0.50, Color(0.95, 0.68, 0.34))
+			if raw_mat is StandardMaterial3D:
+				var sm := raw_mat as StandardMaterial3D
+				if mn.contains("lattice_emissive"):
+					if not dup_map.has(sm):
+						var d := sm.duplicate() as StandardMaterial3D
+						d.resource_name = sm.resource_name + "_ly_local"
+						d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+						d.emission_enabled = true
+						d.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+						var lmask := RegionLuoyangWest.build_masked_emission_tex(d.albedo_texture, 0.50, Color(0.95, 0.56, 0.22))
 						if lmask != null:
 							d.emission_texture = lmask
-					d.emission = Color.WHITE
-					d.emission_energy_multiplier = 0.0
-					dup_map[sm] = d
-					_local_lattice_mats.append(d)
-				mi.set_surface_override_material(s, dup_map[sm])
-			elif mn.contains("lantern_emissive"):
-				if not dup_map.has(sm):
-					var d := sm.duplicate() as StandardMaterial3D
-					d.resource_name = sm.resource_name + "_ly_local"
-					d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-					d.emission_enabled = true
-					d.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-					if d.emission_texture == null:
-						var lnmask := RegionLuoyangWest.build_masked_emission_tex(d.albedo_texture, 0.38, Color(1.0, 0.54, 0.24))
+						d.emission = Color.WHITE
+						d.emission_energy_multiplier = 0.0
+						dup_map[sm] = d
+						_local_lattice_mats.append(d)
+					mi.set_surface_override_material(s, dup_map[sm])
+				elif mn.contains("lantern_emissive"):
+					if not dup_map.has(sm):
+						var d := sm.duplicate() as StandardMaterial3D
+						d.resource_name = sm.resource_name + "_ly_local"
+						d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+						d.emission_enabled = true
+						d.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+						var lnmask := RegionLuoyangWest.build_masked_emission_tex(d.albedo_texture, 0.36, Color(1.0, 0.38, 0.14))
 						if lnmask != null:
 							d.emission_texture = lnmask
-					d.emission = Color.WHITE
-					d.emission_energy_multiplier = 0.15
-					dup_map[sm] = d
-					_local_lantern_mats.append(d)
-				mi.set_surface_override_material(s, dup_map[sm])
-			elif mn.contains("plaque_") and sm.emission_texture != null:
-				if not dup_map.has(sm):
-					var d := sm.duplicate() as StandardMaterial3D
-					d.resource_name = sm.resource_name + "_ly_local"
-					d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-					d.emission_enabled = true
-					d.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-					d.emission = Color.WHITE
-					d.emission_energy_multiplier = 0.25
-					dup_map[sm] = d
-					_local_plaque_mats.append(d)
-				mi.set_surface_override_material(s, dup_map[sm])
+						d.emission = Color.WHITE
+						d.emission_energy_multiplier = 0.10
+						dup_map[sm] = d
+						_local_lantern_mats.append(d)
+					mi.set_surface_override_material(s, dup_map[sm])
+				elif mn.contains("plaque_") and sm.albedo_texture != null:
+					if not dup_map.has(sm):
+						var d := sm.duplicate() as StandardMaterial3D
+						d.resource_name = sm.resource_name + "_ly_local"
+						d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+						d.emission_enabled = true
+						d.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+						var pmask := RegionLuoyangWest.build_plaque_text_emission_tex(sm.albedo_texture)
+						if pmask != null:
+							d.emission_texture = pmask
+						d.emission = Color.WHITE
+						d.emission_energy_multiplier = 0.0
+						dup_map[sm] = d
+						_local_plaque_mats.append(d)
+					mi.set_surface_override_material(s, dup_map[sm])
+			elif raw_mat is ShaderMaterial and mn.contains("plaque_") and not mn.contains("plaque_banner"):
+				if not dup_map.has(raw_mat):
+					var ptex_v: Variant = (raw_mat as ShaderMaterial).get_shader_parameter("albedo_tex")
+					if ptex_v is Texture2D:
+						var ptex := ptex_v as Texture2D
+						var pm := StandardMaterial3D.new()
+						pm.resource_name = raw_mat.resource_name + "_ly_local"
+						pm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+						pm.albedo_texture = ptex
+						pm.roughness = 0.72
+						pm.emission_enabled = true
+						pm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+						pm.emission_texture = RegionLuoyangWest.build_plaque_text_emission_tex(ptex)
+						pm.emission = Color.WHITE
+						pm.emission_energy_multiplier = 0.0
+						dup_map[raw_mat] = pm
+						_local_plaque_mats.append(pm)
+				if dup_map.has(raw_mat):
+					mi.set_surface_override_material(s, dup_map[raw_mat])
 
 
 func _get_atmosphere() -> AtmosphereSystem:
@@ -891,15 +897,15 @@ func _apply_city_dusk(dusk_f: float, is_night: bool) -> void:
 			l.light_energy = maxf(0.0, plaza_base + flick)
 			l.omni_range = lerpf(3.2, 7.6, _current_dusk_f)
 	# 2. 全城格栅窗暖黄自发光 & 红橘灯笼自发光 & 匾额字面微亮（均走 EMISSION_OP_MULTIPLY 保留清晰木格栅/竹骨/深暗匾底！）
-	var lat_e := lerpf(0.0, 1.05, _current_dusk_f)
+	var lat_e := lerpf(0.0, 0.82, _current_dusk_f)
 	for lm in _local_lattice_mats:
 		if lm != null:
 			lm.emission_energy_multiplier = lat_e
-	var lan_e := lerpf(0.15, 1.35, _current_dusk_f)
+	var lan_e := lerpf(0.10, 0.85, _current_dusk_f)
 	for lm in _local_lantern_mats:
 		if lm != null:
 			lm.emission_energy_multiplier = lan_e
-	var plq_e := lerpf(0.25, 2.35, _current_dusk_f)
+	var plq_e := lerpf(0.0, 0.92, _current_dusk_f)
 	for pm in _local_plaque_mats:
 		if pm != null:
 			pm.emission_energy_multiplier = plq_e
