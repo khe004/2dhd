@@ -671,14 +671,17 @@ func _apply_vegetation_and_world_shaders() -> void:
 		mat.set_shader_parameter("snow_amount", _snow_amount)
 		mat.set_shader_parameter("wetness", _wetness)
 
+	# GLB 材质是探索场景和棋盘共用的，战斗中防雪盒要跟着当前棋盘走
+	var glb_shelter_min := battle_shelter_min if in_battle_mode else SHELTER_MIN
+	var glb_shelter_max := battle_shelter_max if in_battle_mode else SHELTER_MAX
 	for mat in world_materials:
 		if mat == null:
 			continue
 		mat.set_shader_parameter("season_weights", _season_weights)
 		mat.set_shader_parameter("snow_amount", _snow_amount)
 		mat.set_shader_parameter("wetness", _wetness)
-		mat.set_shader_parameter("shelter_min", SHELTER_MIN)
-		mat.set_shader_parameter("shelter_max", SHELTER_MAX)
+		mat.set_shader_parameter("shelter_min", glb_shelter_min)
+		mat.set_shader_parameter("shelter_max", glb_shelter_max)
 
 	for mat in battle_world_materials:
 		if mat == null:

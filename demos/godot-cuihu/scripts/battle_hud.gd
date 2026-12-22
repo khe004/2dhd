@@ -9,6 +9,7 @@ signal rest_pressed()
 signal restart_pressed()
 
 var _restart_buttons: Array[Control] = [] # 剧情遭遇时藏起来（重开 / 再战）
+var _btn_retreat: Control = null
 signal retreat_pressed()
 signal auto_toggled()
 signal speed_toggled()
@@ -986,6 +987,7 @@ func _build_utility_circle_buttons() -> void:
 	var btn_retreat := CircleUtilBtn.new("撤离", "X", Color(0.92, 0.44, 0.36), _serif_font)
 	btn_retreat.name = "BtnRetreat"
 	btn_retreat.position = Vector2(50, 48)
+	_btn_retreat = btn_retreat
 	btn_retreat.size = Vector2(44, 44)
 	btn_retreat.clicked.connect(func(): retreat_pressed.emit())
 	holder.add_child(btn_retreat)
@@ -1314,11 +1316,15 @@ func set_tooltip_skill(idx: int) -> void:
 	tooltip_panel.visible = true
 
 
-## 剧情遭遇（门派擂台、追杀）：藏起重开按钮，只能打完或撤离
+## 剧情遭遇（门派擂台、追杀）：藏起重开按钮、停用遭遇切换，只能打完或撤离
 func set_story_locked(locked: bool) -> void:
 	for b in _restart_buttons:
 		if is_instance_valid(b):
 			b.visible = not locked
+	if btn_encounter != null:
+		btn_encounter.mouse_filter = Control.MOUSE_FILTER_IGNORE if locked else Control.MOUSE_FILTER_STOP # 不用 disabled，标签会淡得看不清
+	if _btn_retreat != null:
+		_btn_retreat.position.x = 26.0 if locked else 50.0 # 重开藏起后，撤离挪到调息正下方
 
 
 static func resolve_enemy_portrait_file(unit_kind: String, variant: String) -> String:
