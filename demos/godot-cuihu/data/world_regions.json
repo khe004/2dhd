@@ -178,12 +178,15 @@
           "facing": [0, 1]
         }
       },
+      "camera_follow": {
+        "target_clamp_z": [-100.0, 7.0]
+      },
       "camera_dof": {
-        "dof_amount": 0.12,
-        "dof_near_margin": 7.0,
-        "dof_far_margin": 12.0,
-        "dof_near_transition": 4.0,
-        "dof_far_transition": 10.0
+        "dof_amount": 0.09,
+        "dof_near_margin": 9.0,
+        "dof_far_margin": 11.0,
+        "dof_near_transition": 6.0,
+        "dof_far_transition": 16.0
       },
       "portals": [
         {
@@ -247,20 +250,20 @@
       },
       "world_map_pos": [0.43, 0.43],
       "camera_follow": {
-        "dist": 11.2,
-        "pitch": 17.0,
-        "yaw": -4.5,
-        "look_h": 1.05,
+        "dist": 13.2,
+        "pitch": 16.5,
+        "yaw": 0.0,
+        "look_h": 1.4,
         "fov": 28.5,
-        "target_clamp_x": [-2.8, 2.8],
+        "target_clamp_x": [-0.6, 0.6],
         "target_clamp_z": [-2.0, 2.2]
       },
       "camera_dof": {
-        "dof_amount": 0.14,
-        "dof_near_margin": 3.8,
-        "dof_far_margin": 6.5,
-        "dof_near_transition": 2.4,
-        "dof_far_transition": 5.0
+        "dof_amount": 0.09,
+        "dof_near_margin": 9.0,
+        "dof_far_margin": 11.0,
+        "dof_near_transition": 6.0,
+        "dof_far_transition": 16.0
       },
       "spawns": {
         "from_city": {
@@ -305,20 +308,20 @@
       },
       "world_map_pos": [0.41, 0.43],
       "camera_follow": {
-        "dist": 9.8,
+        "dist": 13.2,
         "pitch": 16.5,
-        "yaw": -2.0,
-        "look_h": 1.08,
-        "fov": 29.5,
-        "target_clamp_x": [-2.2, 2.2],
+        "yaw": 0.0,
+        "look_h": 1.4,
+        "fov": 28.5,
+        "target_clamp_x": [-0.6, 0.6],
         "target_clamp_z": [-1.8, 1.8]
       },
       "camera_dof": {
-        "dof_amount": 0.16,
-        "dof_near_margin": 3.2,
-        "dof_far_margin": 5.6,
-        "dof_near_transition": 2.0,
-        "dof_far_transition": 4.2
+        "dof_amount": 0.09,
+        "dof_near_margin": 9.0,
+        "dof_far_margin": 11.0,
+        "dof_near_transition": 6.0,
+        "dof_far_transition": 16.0
       },
       "spawns": {
         "from_city": {
@@ -363,20 +366,20 @@
       },
       "world_map_pos": [0.42, 0.43],
       "camera_follow": {
-        "dist": 9.4,
-        "pitch": 15.0,
-        "yaw": -2.5,
-        "look_h": 1.10,
+        "dist": 13.2,
+        "pitch": 16.5,
+        "yaw": 0.0,
+        "look_h": 1.4,
         "fov": 28.5,
-        "target_clamp_x": [-2.2, 2.2],
+        "target_clamp_x": [-0.6, 0.6],
         "target_clamp_z": [-1.8, 1.8]
       },
       "camera_dof": {
-        "dof_amount": 0.15,
-        "dof_near_margin": 3.4,
-        "dof_far_margin": 5.8,
-        "dof_near_transition": 2.2,
-        "dof_far_transition": 4.4
+        "dof_amount": 0.09,
+        "dof_near_margin": 9.0,
+        "dof_far_margin": 11.0,
+        "dof_near_transition": 6.0,
+        "dof_far_transition": 16.0
       },
       "spawns": {
         "from_city": {

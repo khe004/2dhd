@@ -39,6 +39,16 @@ const YUXU_SHELTER_MAX := Vector3(3.90, 6.20, -9.20)
 
 var region_world_mats: Array[ShaderMaterial] = []
 var region_veg_mats: Array[ShaderMaterial] = []
+## 会挡住侠客的东西：走到后面时淡出。山门又宽又高，脚边一圈地面也要露出来；松竹和能走进去的屋子只看上半身，
+## 免得站在屋里被栏杆挡住脚就整栋消失
+const OCCLUDERS_WIDE := ["WD_GatePaifang", "WD_BannerGateL", "WD_BannerGateR"]
+const OCCLUDERS_BODY := ["WD_AlchemyRoom", "WD_CliffPavilion", "WD_YuxuHall", "WDPine_*", "WDBamboo_*"]
+const SAMPLES_BODY := [Vector3(0.0, 0.8, 0.0), Vector3(0.0, 1.3, 0.0)]
+const SAMPLES_WIDE := [Vector3(0.0, 0.2, 0.0), Vector3(0.0, 0.8, 0.0), Vector3(0.0, 1.3, 0.0), Vector3(-1.2, 0.1, 0.0), Vector3(1.2, 0.1, 0.0), Vector3(0.0, 0.1, 1.6)]
+
+var player: PlayerController = null
+var _occluder_fader: OccluderFader = null
+var _occlusion_entries: Array[Dictionary] = []
 var collision_root: StaticBody3D
 var waterfall_mat: ShaderMaterial
 var mist_mats: Array[ShaderMaterial] = []
@@ -551,3 +561,49 @@ func _add_cyl_col(center: Vector3, radius: float, height: float, col_name: Strin
 	cs.position = center
 	collision_root.add_child(cs)
 	return cs
+
+
+# ================================================================ 镜头遮挡让位（走 OccluderFader 淡出 / 淡入，影子保留）
+func _ready() -> void:
+	_occluder_fader = OccluderFader.new()
+	_occluder_fader.name = "OccluderFader"
+	add_child(_occluder_fader)
+	visibility_changed.connect(_occluder_fader.sync_shadow_visibility)
+
+
+func _process(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	# 进战斗时本区域隐藏，当前是战斗镜头，不能拿来判定遮挡；状态原样留到回来
+	if cam == null or player == null or not is_visible_in_tree():
+		return
+	sync_camera_occlusion(cam.global_position, player.position, false)
+	_occluder_fader.advance(delta)
+
+
+## 挡在镜头和侠客之间的建筑让位，返回正在让位的 id
+func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool = true) -> Array[String]:
+	if _occlusion_entries.is_empty():
+		for pattern: String in OCCLUDERS_WIDE + OCCLUDERS_BODY:
+			for n in find_children(pattern, "Node3D", true, false):
+				var entry := OccluderFader.build_entry(n.name, n as Node3D)
+				if entry.is_empty():
+					continue
+				entry["samples"] = SAMPLES_WIDE if pattern in OCCLUDERS_WIDE else SAMPLES_BODY
+				_occluder_fader.register(n.name, n as Node3D)
+				_occlusion_entries.append(entry)
+	var blocked: Dictionary = {}
+	for entry: Dictionary in _occlusion_entries:
+		for off: Vector3 in entry["samples"]:
+			var dvec := hero_pos + off - cam_pos
+			var dist := dvec.length()
+			if dist > 0.05 and OccluderFader.ray_hits_entry(cam_pos, dvec / dist, dist, entry):
+				blocked[entry["id"]] = true
+				break
+	_occluder_fader.set_blocked(blocked, immediate)
+	var out: Array[String] = []
+	out.assign(blocked.keys())
+	return out
+
+
+func get_occluder_fader() -> OccluderFader:
+	return _occluder_fader
