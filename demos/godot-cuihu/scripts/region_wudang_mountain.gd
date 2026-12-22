@@ -19,6 +19,7 @@ const SPAWN_GATE_POS := Vector3(0.0, 0.65, 10.10)
 const TAIJI_CENTER := Vector3(0.0, 1.00, 0.0) # top walkable Y = 1.25
 const TAIJI_TOP_Y := 1.25
 
+const TAIJI_SIGN_POS := Vector3(2.35, 1.25, -2.75) # 太极广场东北角栏杆内侧，不挡太极图和上山石阶
 const YUXU_POS := Vector3(0.0, 2.00, -12.00) # plinth top Y = 2.72
 const YUXU_FORECOURT_Y := 2.00
 const YUXU_FLOOR_Y := 2.72
@@ -117,7 +118,7 @@ func build() -> Dictionary:
 	_build_hero_landmarks()
 	_build_cliffs_waterfall_and_cloud_sea()
 	_build_nature_pines_and_bamboo()
-	_build_warm_lights_and_markers(mat_stone)
+	_build_warm_lights_and_markers()
 	_build_collisions()
 
 	region_veg_mats = GlbLoader.get_vegetation_materials().duplicate()
@@ -434,7 +435,7 @@ func _build_nature_pines_and_bamboo() -> void:
 		GlbLoader.instantiate_kit_part("shore_rock_kit.glb", rock_names[i % rock_names.size()], nature, r[0], r[1], r[2], "WDRock_%02d" % i)
 
 
-func _build_warm_lights_and_markers(mat_stone: Material) -> void:
+func _build_warm_lights_and_markers() -> void:
 	var fx_root := Node3D.new()
 	fx_root.name = "WudangLightsAndMarkers"
 	add_child(fx_root)
@@ -456,29 +457,12 @@ func _build_warm_lights_and_markers(mat_stone: Material) -> void:
 		fx_root.add_child(ol)
 		wudang_lights.append(ol)
 
-	# Crisp Layer-2 world-space landmark & return portal labels (never duplicated in water reflection!)
-	var labels := [
-		[RETURN_PORTAL_POS + Vector3(-1.45, 1.55, -0.35), "下山 · 返回翠湖驿站", Color(0.96, 0.90, 0.60)],
-		[Vector3(0.0, 1.65, -0.6), "太极演武广场", Color(0.90, 0.94, 0.92)],
-		[YUXU_INTERACT_POS + Vector3(2.25, 1.75, -0.6), "拜师问道台 · 玉虚宫", Color(0.98, 0.88, 0.56)],
-		[CAULDRON_WORLD_POS + Vector3(0.0, 2.35, 0.0), "丹房 · 八卦炼丹炉", Color(0.98, 0.78, 0.46)],
-		[PAVILION_POS + Vector3(0.0, 2.18, 0.0), "悬崖静室 · 云崖问道", Color(0.88, 0.96, 0.94)],
-	]
-	for lb in labels:
-		var l3 := Label3D.new()
-		l3.text = lb[1]
-		l3.position = lb[0]
-		l3.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		l3.font_size = 19
-		l3.pixel_size = 0.0052
-		l3.modulate = lb[2]
-		l3.outline_modulate = Color(0.05, 0.08, 0.09, 1.0)
-		l3.outline_size = 9
-		l3.layers = WaterSystem.LAYER_MAIN_ONLY
-		fx_root.add_child(l3)
-
-	# Subtle carved stone milepost beside mountain gate return portal
-	_add_box(fx_root, RETURN_PORTAL_POS + Vector3(-1.45, 0.55, -0.35), Vector3(0.36, 1.10, 0.22), mat_stone, Vector3(0, 12, 0), "ReturnGateStele")
+	# 出口路牌和各处立牌：牌面朝镜头，都不带碰撞
+	SceneSign.post(fx_root, "sign_cuihu_station", RETURN_PORTAL_POS + Vector3(-2.45, 0.0, -0.35))
+	SceneSign.post(fx_root, "sign_taiji", TAIJI_SIGN_POS)
+	SceneSign.post(fx_root, "sign_wendao", YUXU_INTERACT_POS + Vector3(2.60, 0.0, -0.6))
+	SceneSign.post(fx_root, "sign_danfang", CAULDRON_WORLD_POS + Vector3(-1.75, 0.0, 0.1))
+	SceneSign.post(fx_root, "sign_jingshi", PAVILION_POS + Vector3(2.90, 0.0, -0.95))
 
 
 func _build_collisions() -> void:

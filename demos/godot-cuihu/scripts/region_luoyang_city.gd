@@ -905,7 +905,8 @@ func _apply_city_dusk(dusk_f: float, is_night: bool) -> void:
 	for lm in _local_lantern_mats:
 		if lm != null:
 			lm.emission_energy_multiplier = lan_e
-	var plq_e := lerpf(0.0, 0.92, _current_dusk_f)
+	# 白天匾额都在檐下阴影里，留一点字面微亮才看得清
+	var plq_e := lerpf(0.35, 0.92, _current_dusk_f)
 	for pm in _local_plaque_mats:
 		if pm != null:
 			pm.emission_energy_multiplier = plq_e

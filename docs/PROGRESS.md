@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 23 套门禁（见 `scripts/run_checks.sh`）。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 24 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -58,7 +58,7 @@
 | 39 | 通用演出系统，以黑风官道劫镖为样板：现在按 `E` 直接开战，没有过渡 | 15 | P1 | claude | 待认领 | - | 新增演出脚本与数据，接 `world_router.gd`、`dialogue_quest_manager.gd` | 建议：镜头、走位、表情气泡、对话都写进数据，战前战后都有演出；以后拜师、大典、追杀共用 |
 | 40 | 草、土、石混合地面材质，加植物贴地检查：路和平台现在像方正的水泥块，竹子浮空 | 13、14 | P1 | claude | 待认领 | - | 新增地面着色器、`region_heifeng_road.gd` 先用，新增贴地门禁 | 建议：先用在官道，第三批的武当、洛阳直接用；查出来的浮空竹子一起落地 |
 | 41 | 共用植物库：树、灌木、花草各做几种 | 12、13 | P1 | gemini | 待认领 | - | `assets_build/` 新目录和成品资产，按 AGENTS.md 第 3 节像素规范 | 建议：松、杉、枫、柳各几个形态，灌木、野花、高草、蕨类；摆放由 #40 和场景任务做 |
-| 42 | 场景里的字统一换书法字体，并修出口牌子字糊：全部地图的匾额、招牌、出口牌子 | 2、5、6 | P2 | claude | 进行中 | `claude/project-thread-26jpqv` | 新增 `tools/hd2d/pixel/plaque_tool.py` 与字体目录、各地图匾额贴图与 `gen_*textures.py` 的匾额部分、`world_router.gd` / `region_heifeng_road.gd` / `region_wudang_mountain.gd` / `region_luoyang_interior.gd` 的标牌 | 2026-12-22 Kai 补充：书院和洛阳也不要打印字体。对话框和面板字体不在范围内；武当出口只有半截柱子的造型随武当重做处理 |
+| 42 | 场景里的字统一换书法字体，并修出口牌子字糊：全部地图的匾额、招牌、出口牌子 | 2、5、6 | P2 | claude | 待 review | `claude/project-thread-26jpqv` | 新增 `tools/hd2d/pixel/plaque_tool.py` 与字体目录、各地图匾额贴图与 `gen_*textures.py` 的匾额部分、`world_router.gd` / `region_heifeng_road.gd` / `region_wudang_mountain.gd` / `region_luoyang_interior.gd` 的标牌 | [PR #33](https://github.com/khe004/2dhd/pull/33)，报告 `files/2026-12-21-task42-scene-signs.md`，新增 `--verify-scene-signs`。Kai 补充：书院和洛阳也不要打印字体。对话框和面板字体不在范围内；武当出口只有半截柱子的造型随武当重做处理 |
 | 43 | 战斗棋盘和开打地点对不上：武馆要有自己的棋盘，并查其他战斗 | 19 | P2 | claude | 待认领 | - | `data/encounter_tables.json` 的 `stage`、新增武馆棋盘、`battle_stage.gd` | 已查到黑风官道劫镖也没写 `stage`，同样落在翠湖棋盘；官道棋盘等 #40 的地面材质 |
 | 44 | 让学识有用：按武功品阶设学识门槛，面板写明还差几级 | 21 | P2 | claude | 待认领 | - | 武功数据、`martial_meridian_system.gd`、`growth_panel_ui.gd` | 现在多数武功只要求 1 级。建议：基础 1 级，进阶 3 到 5 级，顶级 8 级以上 |
 | 45 | 洛阳路人和摊主精灵：大爷大妈、商人小贩、读书人、武者，每种都有正经的走路动画 | 18、20 | P2 | gemini | 待认领 | - | `assets_build/` 新目录、精灵表与法线、`npc_sprite_catalog.json` | 现在的路人是复制的，走路像僵尸跳；接入场景和闲话在第三批做 |
