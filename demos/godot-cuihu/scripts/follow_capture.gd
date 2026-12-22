@@ -19,6 +19,7 @@ const SPOTS := {
 	"wudang_pine": ["S05_wudang_mountain", "from_taiji_plaza", Vector3(-11.8, 1.8, -8.9), 1],
 	"wudang_yard": ["S05_wudang_mountain", "from_taiji_plaza", Vector3(-14.5, 0.0, 3.2), 1],
 	"wdhall_door": ["S05_wudang_hall", "from_yard", Vector3(0.0, 0.0, 4.0), 3],
+	"wdhall_master": ["S05_wudang_hall", "from_yard", Vector3(0.9, 0.0, 0.4), 3],
 	"wdhall_altar": ["S05_wudang_hall", "from_yard", Vector3(1.7, 0.0, -0.6), 3],
 	"wddorm_door": ["S05_wudang_dorm", "from_yard", Vector3(0.0, 0.0, 2.6), 3],
 	"wdalch_door": ["S05_wudang_alchemy", "from_yard", Vector3(0.0, 0.0, 3.3), 3],

@@ -89,11 +89,11 @@ static func run(main_node: Node3D) -> void:
 	check.call(atmo.region_veg_materials.has(CragFlora.material()), "grass_gets_wind")
 	atmo.set_atmosphere_from_names("SPRING", "MISTY", false, true)
 
-	# 5. 这张图的两个交互点：拜师问道台、演武场（丹房和静室在后院）
+	# 5. 这张图的交互点：演武场（拜师在大殿里，丹房和静室在后院）
 	var wd_data := router.get_region_data("S05_wudang_mountain")
 	var fac_list: Array = wd_data.get("facilities", [])
 	var fac_anchors: Array = wd_data.get("facility_anchors", [])
-	check.call(fac_list.has("sect_hall") and fac_list.has("taiji_courtyard") and fac_anchors.size() == 2, "wudang_facility_anchors_present", "anchors=%d" % fac_anchors.size())
+	check.call(fac_list.has("taiji_courtyard") and fac_anchors.size() == 1, "wudang_facility_anchors_present", "anchors=%d" % fac_anchors.size())
 
 	# 6. 脚下高度：从南石阶一路走到殿门口，每 0.1 米的高差不超过 0.2
 	var worst := 0.0
