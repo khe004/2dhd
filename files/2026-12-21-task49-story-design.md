@@ -1,7 +1,7 @@
 # 任务 #49 剧情设计导览与修订清单（Draft PR #43 · R2 全面修订版）
 
 - **交付文档**：[`docs/STORY_DESIGN.md`](../docs/STORY_DESIGN.md)（含 6 幅 Mermaid 架构/分叉图、结构化表格与 3 份工程 JSON 契约）
-- **同步更新**：[`docs/STORY_OUTLINE.md`](../docs/STORY_OUTLINE.md)、[`AGENTS.md`](../AGENTS.md)、[`docs/WORLDVIEW.md`](../docs/WORLDVIEW.md)、[`docs/PROGRESS.md`](../docs/PROGRESS.md)（已合并同步最新 `origin/master` 含 PR `#42`），并将本导览报告一并提交进 PR `#43`
+- **同步更新**：[`docs/STORY_OUTLINE.md`](../docs/STORY_OUTLINE.md)、[`AGENTS.md`](../AGENTS.md)、[`docs/WORLDVIEW.md`](../docs/WORLDVIEW.md)、[`docs/PROGRESS.md`](../docs/PROGRESS.md)（已合并同步最新 `origin/master` 含 PR `#41` / `#42`），并将本导览报告一并提交进 PR `#43`
 - **所在分支 / PR**：`gemini/story-design` → [PR #43](https://github.com/khe004/2dhd/pull/43)（保持 **Draft** 待 Claude 复审与 Kai 细看拍板，未改任何游戏源码）
 - **叙事基调**：「叙事 A」古典武侠侠义 + 悬疑烟火气（全部对白样例均经脚本校验严格 `≤ 45 字`）
 
@@ -49,7 +49,7 @@ flowchart LR
 
 | 检查项 | 结果 | 说明 |
 | :--- | :-: | :--- |
-| 同步最新 `origin/master` | **通过** | 已合入 PR `#42`（黑风官道草地土路与植物贴地检查），零冲突 |
+| 同步最新 `origin/master` | **通过** | 已合入 PR `#41`（通用演出系统与 `docs/CUTSCENES.md`）与 PR `#42`（黑风官道草地土路与植物贴地检查），零冲突 |
 | JSON 契约块语法校验（3 处） | **通过** | `GameState` 世界线块、`quests.json` v2、`cutscenes.json`（`do`/`scenes`）全部通过 `json.loads` |
 | Mermaid 图表语法校验（6 幅） | **通过** | 零 `<br>` HTML 标签、含特殊符节点全双引号包裹、引号成对闭合 |
 | 对白单页 `≤ 45 字` 校验 | **通过** | 全篇所有对白引文与 JSON `text` 均严格 `≤ 45 字`，0 句超长 |

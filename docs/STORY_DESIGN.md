@@ -4,7 +4,7 @@
 >
 > **叙事基调锁定「叙事 A」**：**古典武侠侠义 + 悬疑烟火气**——对白克制凝练（严格遵循引擎单页 `≤ 45 字` 规范）、市井街巷有血有肉、门派大案具反转与灰度权谋，不写脸谱化反派，也不写空泛口号。
 >
-> **上下游衔接**：全面承接 [`WORLDVIEW.md`](WORLDVIEW.md)（五脉内力、善恶五档、12 门派、IP 红线）、[`WORLD_MAP.md`](WORLD_MAP.md)（7 板块拓扑）、[`LUOYANG_MAP.md`](LUOYANG_MAP.md)（洛阳四街区与内景）、[`STORY_OUTLINE.md`](STORY_OUTLINE.md)（4 标杆门派独立篇章）与 `docs/CUTSCENES.md`（通用演出系统 `do` / `scenes` 契约），并将原「门派支持度 + 门忠」按 Kai 拍板（`#31` 意见 31）统一按「**门派声望**」单刻度口径规划。
+> **上下游衔接**：全面承接 [`WORLDVIEW.md`](WORLDVIEW.md)（五脉内力、善恶五档、12 门派、IP 红线）、[`WORLD_MAP.md`](WORLD_MAP.md)（7 板块拓扑）、[`LUOYANG_MAP.md`](LUOYANG_MAP.md)（洛阳四街区与内景）、[`STORY_OUTLINE.md`](STORY_OUTLINE.md)（4 标杆门派独立篇章）与 [`CUTSCENES.md`](CUTSCENES.md)（通用演出系统 `do` / `scenes` 契约），并将原「门派支持度 + 门忠」按 Kai 拍板（`#31` 意见 31）统一按「**门派声望**」单刻度口径规划。
 
 ---
 
@@ -723,7 +723,7 @@ flowchart LR
 
 - 世界观、IP 红线、五脉内力、善恶五档与 12 门派矩阵：[`docs/WORLDVIEW.md`](WORLDVIEW.md)
 - 沙盒门派周期、12 派差异日常与 4 标杆门派大纲：[`docs/STORY_OUTLINE.md`](STORY_OUTLINE.md)
-- 通用演出系统 Schema 与使用说明（PR `#41`）：`docs/CUTSCENES.md`（随 PR `#41` 合入主干）
+- 通用演出系统 Schema 与使用说明（PR `#41` 已合入）：[`docs/CUTSCENES.md`](CUTSCENES.md)
 - 7 板块大地图、分阶段路线与区域/遭遇 Schema：[`docs/WORLD_MAP.md`](WORLD_MAP.md)
 - 洛阳城四街区与内景空间规划：[`docs/LUOYANG_MAP.md`](LUOYANG_MAP.md)
 - 11 大全游戏系统、8 条痛点防线与自动化门禁契约：[`docs/SYSTEMS_PLAN.md`](SYSTEMS_PLAN.md)
