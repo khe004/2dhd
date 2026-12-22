@@ -35,7 +35,7 @@
 | 31 | 3A 从头到尾试玩：出身 → 洛阳 → 上武当拜师 → 日常与门规 → 真武大典 → 出师 / 叛师追杀，记录节奏、数值和卡点，据此决定武当先加厚哪里 | P1 | Kai | 待认领 | - | 试玩记录写到 `files/`，不改代码 | PR #22 和 PR #27 都已合入 master，可以开始试玩；结论决定要不要开 Phase 3B |
 | 32 | 武当遗留小问题一轮修：两名追兵分开命名、伏击时路上能看到拦路的人、门派面板气运上限提示、行动顺序条不压清虚道长头顶、冬季擂台两侧崖壁提亮 | P2 | claude | 已完成 | `claude/project-thread-lwlqg8` | `data/encounter_tables.json`、`sect_story_director.gd`、新增 `hunt_ambush_actors.gd`、`sect_panel_ui.gd`、`battle_stage_wudang.gd` 及对应门禁 | [PR #28](https://github.com/khe004/2dhd/pull/28)，报告 `files/2026-12-21-task32-wudang-polish.md`；19 套门禁 1009/1009 |
 | 33 | 洛阳北街挡镜头的建筑改成淡入淡出：现在瞬间隐藏和出现，沿西侧店铺走时布庄会闪 | P2 | claude | 已完成 | `claude/project-thread-lwlqg8` | `region_luoyang_city.gd` 的镜头遮挡让位、新增 `occluder_fader.gd` | 和 #32 同在 [PR #28](https://github.com/khe004/2dhd/pull/28)，报告 `files/2026-12-21-task33-occluder-fade.md`；21 套门禁 1083/1083 |
-| 34 | 偏巷壁灯悬空：院墙给镜头让位淡出时，墙上的壁灯留在半空 | P3 | claude | 待 review | `claude/project-thread-ma2uuk` | `region_luoyang_west.gd` 壁灯挂点、`luoyang_west_verify.gd` | PR #29 复审遗留（S5）；灯体改挂到院墙节点下，点光源不动 |
+| 34 | 偏巷壁灯悬空：院墙给镜头让位淡出时，墙上的壁灯留在半空 | P3 | claude | 待 review | `claude/project-thread-ma2uuk` | `region_luoyang_west.gd` 壁灯挂点、`luoyang_west_verify.gd` | [PR #30](https://github.com/khe004/2dhd/pull/30)；PR #29 复审遗留（S5）；灯体改挂到院墙节点下，点光源不动 |
 
 ### 后续阶段（3A 验证通过后再拆编号）
 
