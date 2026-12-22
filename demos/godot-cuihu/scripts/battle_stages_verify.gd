@@ -171,7 +171,7 @@ static func run(main_node: Node) -> void:
 static func _check_spectators_clear_of_turn_bar(check: Callable, main_node: Node, stage: BattleStage, bm: BattleManager) -> void:
 	var pose := stage.get_tactical_camera_pose_at(0.5)
 	var bar := bm.hud.turn_order_bar.get_global_rect()
-	var bar_bottom := bar.position.y + 4.0 + TurnOrderBar.ACTIVE_H + 18.0 # 底板实际画到这里
+	var bar_bottom := bar.end.y
 	var hits: Array[String] = []
 	var min_top := 9999.0
 	var root := stage.find_child("WudangSpectators", true, false)

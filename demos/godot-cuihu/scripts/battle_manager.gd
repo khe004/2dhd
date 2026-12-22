@@ -348,7 +348,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	hud.name = "BattleHUD"
 	hud.layer = 10
 	add_child(hud)
-	hud.setup(SKILLS)
+	hud.setup(SKILLS, get_effective_skill_qi_cost)
 	hud.set_battle_visible(false)
 
 	# Wire HUD interactive callbacks
@@ -623,6 +623,8 @@ func enter_battle(initial_qi_style: int = -1, start_immediately_player_turn: boo
 	restart_battle(start_immediately_player_turn)
 	stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
 	sync_atmosphere_hud()
+	if not start_immediately_player_turn: # 门禁和截图直接进玩家回合，不放片头
+		hud.play_intro()
 	battle_entered.emit()
 
 
@@ -656,6 +658,8 @@ func exit_battle_immediate() -> void:
 	units_root.visible = false
 	fx_root.visible = false
 	hud.set_battle_visible(false)
+	hud.stop_intro()
+	hud.set_selected_skill(-1)
 	hud.clear_floating_texts()
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.0, true)
@@ -710,6 +714,8 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	hud.hide_result_banner()
 	hud.hide_cast_banner()
 	hud.clear_floating_texts()
+	hud.stop_intro()
+	hud.set_selected_skill(-1)
 	hud.set_tooltip_skill(-1)
 	hud.update_enemy_card(null)
 
@@ -770,6 +776,7 @@ func _enter_move_mode() -> void:
 	current_aoe_cells.clear()
 	grid.clear_path_preview()
 	hud.set_selected_skill(-1)
+	hud.set_hit_preview({})
 
 	if has_moved_this_turn:
 		reachable_cells.clear()
@@ -970,7 +977,14 @@ func _recompute_skill_preview() -> void:
 	else:
 		grid.clear_path_preview()
 
-	# Update bottom-right enemy target preview card with live damage + flanking tag!
+	# 会被打到的敌人头顶写预计伤害和方位；右侧竖幅写其中一个（鼠标指着谁就写谁）
+	var hits := {}
+	if float(sk["mult"]) > 0.0:
+		for ac in current_aoe_cells:
+			var tu := get_unit_at_cell(ac)
+			if tu != null and not tu.is_player:
+				hits[tu.unit_id] = estimate_damage(hero, tu, selected_skill_idx, hero.grid_cell)
+	hud.set_hit_preview(hits)
 	var preview_target: BattleUnit = null
 	if hovered_cell != BattleGrid.INVALID_CELL:
 		var hu := get_unit_at_cell(hovered_cell)
@@ -982,11 +996,7 @@ func _recompute_skill_preview() -> void:
 			if au != null and not au.is_player:
 				preview_target = au
 				break
-	if preview_target != null:
-		var est := estimate_damage(hero, preview_target, selected_skill_idx, hero.grid_cell)
-		hud.update_enemy_card(preview_target, est)
-	else:
-		hud.update_enemy_card(null)
+	hud.update_enemy_card(preview_target)
 
 
 func _refresh_hover_feedback() -> void:
@@ -1004,10 +1014,10 @@ func _refresh_hover_feedback() -> void:
 	else:
 		grid.clear_path_preview()
 
-	# Dynamically show bottom-right mirrored card whenever hovering any wooden dummy!
+	# 鼠标指着敌人时，右侧竖幅写他的气血和状态
 	var hu := get_unit_at_cell(hovered_cell) if hovered_cell != BattleGrid.INVALID_CELL else null
 	if hu != null and not hu.is_player:
-		hud.update_enemy_card(hu, {})
+		hud.update_enemy_card(hu)
 	else:
 		hud.update_enemy_card(null)
 
@@ -1023,6 +1033,8 @@ func execute_hero_move(dest_cell: Vector2i, instant: bool = false) -> bool:
 		return false
 
 	has_moved_this_turn = true
+	selected_skill_idx = -1
+	hud.set_selected_skill(-1)
 	grid.clear_path_preview()
 	grid.clear_all_tiles()
 
@@ -1118,6 +1130,9 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	summary["executed"] = true
 
 	hud.set_tooltip_skill(-1)
+	hud.set_selected_skill(-1)
+	hud.set_hit_preview({})
+	hud.update_enemy_card(null)
 	grid.clear_path_preview()
 
 	# Reset per-skill telemetry before execution
@@ -2120,7 +2135,7 @@ func _run_auto_ai_step() -> void:
 	for cand_pos in candidate_cells:
 		for s_idx in [3, 2, 1, 0]:
 			var sk := SKILLS[s_idx]
-			if skill_cooldowns[s_idx] > 0 or hero.qi < int(sk["qi_cost"]):
+			if skill_cooldowns[s_idx] > 0 or hero.qi < get_effective_skill_qi_cost(s_idx):
 				continue
 			var mode := str(sk["target_mode"])
 			if mode == "CARDINAL_DIR":
@@ -2270,14 +2285,16 @@ func handle_input(event: InputEvent) -> bool:
 			KEY_X:
 				request_exit_battle(false)
 				return true
-			KEY_V:
-				cycle_qi_style()
-				return true
-			KEY_N:
-				cycle_encounter()
-				return true
-			KEY_F:
-				dof_enabled = not dof_enabled
+			KEY_V, KEY_N, KEY_F: # 换功法、换遭遇、景深开关只在演示模式响应（#50）
+				if not hud.demo_controls:
+					return false
+				match event.keycode:
+					KEY_V:
+						cycle_qi_style()
+					KEY_N:
+						cycle_encounter()
+					KEY_F:
+						dof_enabled = not dof_enabled
 				return true
 
 	elif event is InputEventMouseButton:
@@ -2367,31 +2384,9 @@ func _on_hud_skill_hovered(idx: int) -> void:
 func _refresh_hud_all() -> void:
 	if hud == null:
 		return
-	var status_str := "集气蓄势中..."
-	match phase:
-		Phase.PLAYER_TURN:
-			status_str = "清风剑客 行动中" + (" (已移动·请出招)" if has_moved_this_turn else " (可移步/出招)")
-		Phase.ANIMATING:
-			status_str = ("%s 出手..." % active_unit.unit_name) if (active_unit != null and not active_unit.is_player) else "招式施展中..."
-		Phase.VICTORY:
-			status_str = "演武大捷 · " + _get_victory_text()
-		Phase.DEFEAT:
-			status_str = "胜败乃兵家常事"
 	var qi_label := hero.qi_aura_vfx.get_style_hud_label() if hero.qi_aura_vfx != null else "V 碧海青莲"
-	var qi_col := hero.qi_aura_vfx.get_style_accent_color() if hero.qi_aura_vfx != null else Color(0.28, 0.94, 1.0)
 	hud.set_encounter_info(_get_stage_title(), _get_encounter_label(), is_table_encounter())
-	hud.update_battle_state(
-		hero,
-		skill_cooldowns,
-		selected_skill_idx,
-		round_number,
-		status_str,
-		auto_mode,
-		speed_mult,
-		dummy_counter_mode,
-		qi_label,
-		qi_col
-	)
+	hud.update_battle_state(hero, skill_cooldowns, selected_skill_idx, round_number, auto_mode, speed_mult, dummy_counter_mode, qi_label)
 	hud.update_turn_order(compute_turn_order(TURN_ORDER_SLOTS), active_unit)
 	hud.update_unit_overlays(all_units, active_unit, camera)
 
@@ -2878,14 +2873,14 @@ func setup_capture_scene(mode: String) -> void:
 			hud.hide_cast_banner()
 			hud.spawn_floating_text(dummies[0].get_head_world_pos(), camera, "-130", Color(1.00, 0.94, 0.72), false, true, 1)
 			hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+25 真气", Color(0.40, 0.90, 1.00), false, true, 0)
-			hud.update_enemy_card(dummies[0], {"damage": 130, "relation": {"type": "FRONT", "label": "正面", "bonus_pct": 0}})
+			hud.update_enemy_card(dummies[0])
 			_refresh_hud_all()
 
 		"battle_move":
 			# Clean move phase: misty-blue BFS diamond with enemy/hero occupation cutout + A* glowing path dots + facing triangles!
 			hovered_cell = Vector2i(7, 4)
 			_refresh_hover_feedback()
-			hud.update_enemy_card(dummies[0], {})
+			hud.update_enemy_card(dummies[0])
 			hud.update_unit_overlays(all_units, active_unit, camera)
 
 		"battle_aim_hover":
@@ -2901,8 +2896,7 @@ func setup_capture_scene(mode: String) -> void:
 			aim_dir = Vector2i(-1, 0)
 			_recompute_skill_preview()
 			hud.set_tooltip_skill(2)
-			var est := estimate_damage(hero, dummies[0], 2, hero.grid_cell)
-			hud.update_enemy_card(dummies[0], est)
+			hud.update_enemy_card(dummies[0])
 			_refresh_hud_all()
 
 		"battle_ult_cast":
@@ -2936,7 +2930,7 @@ func setup_capture_scene(mode: String) -> void:
 			hud.show_cast_banner("翠湖剑阵", Color(1.00, 0.84, 0.34), true)
 			hud.spawn_floating_text(dummies[0].get_head_world_pos(), camera, "重击 -312", Color(1.00, 0.36, 0.24), true, true)
 			hud.spawn_floating_text(dummies[1].get_head_world_pos(), camera, "侧击 -246", Color(1.00, 0.76, 0.24), true, true)
-			hud.update_enemy_card(dummies[0], {"damage": 312, "relation": {"type": "FRONT", "label": "正面", "bonus_pct": 0}})
+			hud.update_enemy_card(dummies[0])
 			_refresh_hud_all()
 
 		"battle_winter_dusk":
@@ -2955,7 +2949,7 @@ func setup_capture_scene(mode: String) -> void:
 			_enter_move_mode()
 			hovered_cell = Vector2i(7, 6)
 			_refresh_hover_feedback()
-			hud.update_enemy_card(dummies[2], {})
+			hud.update_enemy_card(dummies[2])
 			sync_atmosphere_hud()
 			_refresh_hud_all()
 
