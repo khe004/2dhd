@@ -10,29 +10,31 @@
 路线按 [`docs/SYSTEMS_PLAN.md`](SYSTEMS_PLAN.md) 第 4 节和 [`docs/WORLD_MAP.md`](WORLD_MAP.md) 第 2 节：先做完 Phase 2 垂直切片，再做 **Phase 3A（洛阳城 + 武当派一派闭环）**，
 3A 验证好玩之前不开 3B。#9（可复用 HD-2D 工具包）已完成，见下方「已完成」。
 
-### Phase 2：通用垂直切片（当前）
+### Phase 2：通用垂直切片（已完成）
 
 | # | 任务 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :--- | :--- |
 | 6 | 战斗默认机位拉近：演武坪战斗相机更近，角色占比与探索镜头（#2）一致 | P1 | gemini | 已完成 | `gemini/battle-camera-closer` | `battle_stage.gd` 相机/景深、`main.gd` 门禁校验、`docs/hd2d-playbook/` 同步 | [PR #11](https://github.com/khe004/2dhd/pull/11)；分段缩放默认 16.6m/32.5°/FOV31.5°/z=-1.52/DoF 0.15（12 列全入镜且第 0 行血条与飘字避开行动顺序条），8 门禁 365/365 + playbook 自测全绿，报告 `files/2026-12-20-task6-battle-camera.md` |
 | 3 | 第一个真实敌人 + 回合顺序条 + 半透明地格：黑风寨劫匪小队（头目雷彪 + 刀客 + 枪哨），敌方 AI 走位与独立招式，顶部行动顺序条，地格改半透明 | P1 | claude-4 | 已完成 | `claude/bandit-enemies` | `battle_*.gd`、`battle_grid.gdshader`、新增敌人资产与 `data/encounter_tables.json` | [PR #8](https://github.com/khe004/2dhd/pull/8)，报告 `files/2026-12-20-bandit-enemies.md`；精灵为配色占位，待换正式原稿 |
 
-### Phase 3A：洛阳城 + 武当派最小闭环（等 Phase 2 主体完成再开工）
+### Phase 3A：洛阳城 + 武当派最小闭环（当前）
 
 | # | 任务 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :--- | :--- |
 | 12 | 洛阳城第一版：中央广场，客栈、书院、北街牌坊、武馆、布告栏、古井，碰撞、E 键交互占位对白、南门出城锚点 | P2 | claude-5 | 已完成 | `claude/luoyang-city` | `assets_build/12_luoyang/`、`scripts/region_luoyang_city.gd`、`scripts/luoyang_verify.gd`、`data/world_regions.json` | [PR #9](https://github.com/khe004/2dhd/pull/9)，报告 `files/2026-12-20-luoyang-city.md`；Kai 试玩后定为第一版；全城规划见 `docs/LUOYANG_MAP.md`，其余拆成 #17–#21；按审查意见改成 `WorldRouter` 区域 C01 在主场景加载，原 #22 一并做了 |
 | 18 | 洛阳北街：牌坊以北的主街，威远镖局、六扇门衙署、布庄、药铺、铁匠铺门面，和广场连通 | P2 | - | 待认领 | - | `assets_build/12_luoyang/`、`region_luoyang_city.gd` 布局与碰撞 | 按 `docs/LUOYANG_MAP.md`；只做外立面 + 门口交互占位，镖局 / 六扇门内景放第二批 |
 | 20 | 洛阳东市与街市生活：东大街、摊贩街、茶楼门面，行人 NPC 巡游、秋叶飘落、市井环境声 | P2 | - | 待认领 | - | `region_luoyang_city.gd` 或新增 `scripts/town_ambient.gd` | 按 `docs/LUOYANG_MAP.md`；NPC 精灵依赖 #14，环境声依赖 #4，先用占位精灵跑通巡游 |
-| 21 | 洛阳西坊与夜间暗市：西大街、民居巷，接入昼夜光照（灯笼、格窗夜里点亮），夜间开放偏巷暗市入口 | P2 | - | 待认领 | - | `region_luoyang_city.gd` 光照与西坊布局、暗市入口 | 按 `docs/LUOYANG_MAP.md`；可复用翠湖 `atmosphere_system` 的昼夜做法；暗市内景放第二批 |
+| 21 | 洛阳西坊与夜间暗市：西大街、民居巷，接入昼夜光照（灯笼、格窗夜里点亮），夜间开放偏巷暗市入口 | P2 | gemini | 进行中 | `gemini/luoyang-west-quarter` | `region_luoyang_city.gd` 光照与西坊布局、暗市入口 | 按 `docs/LUOYANG_MAP.md`；可复用翠湖 `atmosphere_system` 的昼夜做法；暗市内景放第二批 |
 | 22 | 洛阳接入 `WorldRouter`：南门出城到黑风官道 `T02`、回城出生点 | P2 | claude-5 | 已完成 | `claude/luoyang-city` | `world_router.gd`、`data/world_regions.json` | 随 [PR #9](https://github.com/khe004/2dhd/pull/9) 完成：南门 ↔ T02 西端路碑互通；进城存档点等 #10 的存档系统再接 |
-| 25 | 门派面板 UI：查看所属门派、职级、支持度档位与解锁、门忠、今日日常、门规与受罚状态、剧情进度 | P2 | claude | 待 review | `claude/sect-arena-panel-hunt`（[PR #22](https://github.com/khe004/2dhd/pull/22)） | 新增 `scripts/sect_panel_ui.gd`，或挂进 O 键江湖行卷 | #11 遗留；数据接口已在 `SectManager` 与 `SectStoryDirector` |
-| 26 | 门派擂台接战棋：武当《真武大典》三日擂台从对话抉择改为真实战棋对战，三名散修的招式与 AI 数据，精灵先用占位（正式精灵见 #28），胜负回写剧情结局 | P2 | claude | 待 review | `claude/sect-arena-panel-hunt`（[PR #22](https://github.com/khe004/2dhd/pull/22)） | `sect_story_director.gd` 擂台段、`battle_manager` 遭遇接入、新增散修精灵 | #15 遗留；擂台数据在 `data/sect_content.json` 的 `arc.arena`，可保留借力打力立场加成 |
-| 27 | 叛门追杀遭遇战：叛出师门后被追杀期间，在野外随机遭遇本门执事，战败或赎罪后解除 | P2 | claude | 待 review | `claude/sect-arena-panel-hunt`（[PR #22](https://github.com/khe004/2dhd/pull/22)） | `world_router` 遭遇触发、`SectManager` 的 `hunted` 状态、执事敌人数据 | #15 遗留；执事战斗精灵先用占位（正式精灵见 #29）；目前 `hunted` 只有状态和对白，赎罪入口在执法弟子处 |
+| 25 | 门派面板 UI：查看所属门派、职级、支持度档位与解锁、门忠、今日日常、门规与受罚状态、剧情进度 | P2 | claude | 已完成 | `claude/sect-arena-panel-hunt`（[PR #22](https://github.com/khe004/2dhd/pull/22)） | 新增 `scripts/sect_panel_ui.gd`，或挂进 O 键江湖行卷 | #11 遗留；气运上限提示见 #32；数据接口已在 `SectManager` 与 `SectStoryDirector` |
+| 26 | 门派擂台接战棋：武当《真武大典》三日擂台从对话抉择改为真实战棋对战，三名散修的招式与 AI 数据，精灵先用占位（正式精灵见 #28），胜负回写剧情结局 | P2 | claude | 已完成 | `claude/sect-arena-panel-hunt`（[PR #22](https://github.com/khe004/2dhd/pull/22)） | `sect_story_director.gd` 擂台段、`battle_manager` 遭遇接入、新增散修精灵 | #15 遗留；已换上 #28 正式精灵；擂台数据在 `data/sect_content.json` 的 `arc.arena`，可保留借力打力立场加成 |
+| 27 | 叛门追杀遭遇战：叛出师门后被追杀期间，在野外随机遭遇本门执事，战败或赎罪后解除 | P2 | claude | 已完成 | `claude/sect-arena-panel-hunt`（[PR #22](https://github.com/khe004/2dhd/pull/22)） | `world_router` 遭遇触发、`SectManager` 的 `hunted` 状态、执事敌人数据 | #15 遗留；已换上 #29 正式精灵；遗留小问题见 #32 |
 | 28 | 武当擂台散修精灵：铁臂散修（`80px`）、双刀散修（`74px`）、黑袍首领（`85px`）正式战斗精灵、专属法线与双规格头像 | P2 | gemini | 已完成 | `gemini/wudang-enemy-sprites`（[PR #23](https://github.com/khe004/2dhd/pull/23)） | `assets_build/16_wudang_enemies/`、`assets/textures/*wudang_{ironarm,twinblade,blackrobe}*`、`data/wudang_enemy_sprites.json`、`battle_unit.gd`、`battle_hud.gd`、`wudang_enemy_sprites_verify.gd` | 18 张成品 + 18 `.png.import`（`0` 品红、`0` 裁边、`foot_y=92`、`sat<=0.60`、`pal=46`）；供 #26 `encounter_tables.json` 直接引用；16 套门禁 817/817 全绿（含 `wudang-enemy-sprites` 53/53），报告 `files/2026-12-21-task28-29-wudang-enemies.md` |
 | 29 | 武当执法追兵精灵：武当执法弟子（`76px`）正式战斗精灵、专属法线与双规格头像 | P2 | gemini | 已完成 | `gemini/wudang-enemy-sprites`（[PR #23](https://github.com/khe004/2dhd/pull/23)） | `assets_build/16_wudang_enemies/`、`assets/textures/*wudang_enforcer*`、`data/wudang_enemy_sprites.json`、`battle_unit.gd`、`battle_hud.gd`、`wudang_enemy_sprites_verify.gd` | 6 张成品 + 6 `.png.import`（呼应 #14 宋明远家族但更干练朴素：`0` 品红、`0` 裁边、`foot_y=92`、`sat<=0.49`、`pal=46`）；供 #27 `encounter_tables.json` 直接引用；同 PR 与 #28 一并验收 |
-| 30 | 武当专属战斗棋盘：真武大典擂台改在武当山上开打（玉虚宫前白石擂台、道旗、古松、云海远景），战斗棋盘改成按遭遇表的 `stage` 字段选场景；叛门追杀用新拼的荒郊野道棋盘 | P2 | claude | 已完成 | `claude/project-thread-1thmy1`（[PR #24](https://github.com/khe004/2dhd/pull/24)） | 新增 `scripts/battle_stage_wudang.gd`、`scripts/battle_stage_wild_road.gd`、`battle_stage.gd` / `battle_manager.gd` 场景切换、`data/encounter_tables.json` 的 `stage` 字段、新增 `--verify-battle-stages` | 报告 `files/2026-12-21-task30-battle-stages.md`，`--verify-battle-stages` 45/45；顺带修翠湖棋盘冬季看不清格子；建在 #26 #27（[PR #22](https://github.com/khe004/2dhd/pull/22)）之上，等它合并后再 rebase 到 master；已接上 [PR #23](https://github.com/khe004/2dhd/pull/23) 的正式精灵 |
-| 31 | 3A 从头到尾试玩：出身 → 洛阳 → 上武当拜师 → 日常与门规 → 真武大典 → 出师 / 叛师追杀，记录节奏、数值和卡点，据此决定武当先加厚哪里 | P1 | Kai | 待认领 | - | 试玩记录写到 `files/`，不改代码 | 等 PR #22 合并后由 Kai 试玩；结论决定要不要开 Phase 3B |
+| 30 | 武当专属战斗棋盘：真武大典擂台改在武当山上开打（玉虚宫前白石擂台、道旗、古松、云海远景），战斗棋盘改成按遭遇表的 `stage` 字段选场景；叛门追杀用新拼的荒郊野道棋盘 | P2 | claude | 已完成 | `claude/project-thread-1thmy1`（[PR #27](https://github.com/khe004/2dhd/pull/27)，接替已关闭的 PR #24） | 新增 `scripts/battle_stage_wudang.gd`、`scripts/battle_stage_wild_road.gd`、`battle_stage.gd` / `battle_manager.gd` 场景切换、`data/encounter_tables.json` 的 `stage` 字段、新增 `--verify-battle-stages` | 报告 `files/2026-12-21-task30-battle-stages.md`，`--verify-battle-stages` 45/45；顺带修翠湖棋盘冬季看不清格子；已接上 [PR #23](https://github.com/khe004/2dhd/pull/23) 的正式精灵 |
+| 31 | 3A 从头到尾试玩：出身 → 洛阳 → 上武当拜师 → 日常与门规 → 真武大典 → 出师 / 叛师追杀，记录节奏、数值和卡点，据此决定武当先加厚哪里 | P1 | Kai | 待认领 | - | 试玩记录写到 `files/`，不改代码 | PR #22 和 PR #27 都已合入 master，可以开始试玩；结论决定要不要开 Phase 3B |
+| 32 | 武当遗留小问题一轮修：两名追兵分开命名、伏击时路上能看到拦路的人、门派面板气运上限提示、行动顺序条不压清虚道长头顶、冬季擂台两侧崖壁提亮 | P2 | claude | 进行中 | `claude/project-thread-lwlqg8` | `data/encounter_tables.json`、`sect_story_director.gd`、`sect_panel_ui.gd`、`battle_stage_wudang.gd` 及对应门禁 | 来自 PR #22 与 PR #24 的审查遗留 |
+| 33 | 洛阳北街挡镜头的建筑改成淡入淡出：现在瞬间隐藏和出现，沿西侧店铺走时布庄会闪 | P2 | claude | 待认领 | - | 北街遮挡处理（`region_luoyang_north.gd` 等） | 等 #18 的 [PR #26](https://github.com/khe004/2dhd/pull/26) 合入后开工 |
 
 ### 后续阶段（3A 验证通过后再拆编号）
 
