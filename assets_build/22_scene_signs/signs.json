@@ -15,7 +15,7 @@
     "ly_plaque_gate_east": {"text": "嵩阳门", "size": [2.00, 0.62], "bg": "#1F2830", "fg": "#D0AE5E", "border": "#9A7B3E"}
   },
   "15_luoyang_interiors": {
-    "ly_int_plaque_yanwu": {"text": "演武堂", "size": [1.80, 0.50], "bg": "#222E36", "fg": "#D4B05E", "border": "#9E7C40"},
+    "ly_int_plaque_yanwu": {"text": "演武堂", "size": [1.80, 0.50], "bg": "#222E36", "fg": "#E8C672", "border": "#9E7C40", "emission": 0.6},
     "ly_int_plaque_inn": {"text": "洛水佳酿", "size": [1.80, 0.48], "bg": "#38251C", "fg": "#D9B462", "border": "#A47D40"},
     "ly_int_plaque_shuyuan": {"text": "明德笃学", "size": [1.90, 0.50], "bg": "#253034", "fg": "#D8BA6A", "border": "#9B8147"},
     "ly_int_sign_upstairs": {"text": "修葺", "size": [0.90, 0.34], "bg": "#4A3526", "fg": "#DFC58C", "border": "#8C683E"}

@@ -457,7 +457,7 @@ func _build_warm_lights_and_markers() -> void:
 		fx_root.add_child(ol)
 		wudang_lights.append(ol)
 
-	# 出口路牌和各处立牌：牌面朝镜头，都不带碰撞
+	# 出口路牌和各处立牌：牌面朝镜头
 	SceneSign.post(fx_root, "sign_cuihu_station", RETURN_PORTAL_POS + Vector3(-2.45, 0.0, -0.35))
 	SceneSign.post(fx_root, "sign_taiji", TAIJI_SIGN_POS)
 	SceneSign.post(fx_root, "sign_wendao", YUXU_INTERACT_POS + Vector3(2.60, 0.0, -0.6))

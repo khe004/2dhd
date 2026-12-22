@@ -58,12 +58,33 @@ static func run(main_node: Node) -> void:
 		check.call(missing.is_empty(), region + "_signs_present", "found=%s missing=%s" % [found, missing])
 		check.call(bad.is_empty(), region + "_faces_opaque_and_on_density", str(bad))
 
+		# 当前地图的落地牌子挡得住人；别的地图的（隐藏的翠湖）不能留下看不见的墙
+		var wrong_solid: Array[String] = []
+		for n in tree.root.find_children("SignCollision", "StaticBody3D", true, false):
+			var body := n as StaticBody3D
+			if body.is_queued_for_deletion():
+				continue
+			var want := CollisionBuilder.LAYER_LOWER if (body.get_parent() as Node3D).is_visible_in_tree() else 0
+			if body.collision_layer != want:
+				wrong_solid.append(String(body.get_parent().name))
+		check.call(wrong_solid.is_empty(), region + "_sign_collision_follows_region", str(wrong_solid))
+
 		var printed: Array[String] = []
 		for n in main_node.find_children("*", "Label3D", true, false):
 			var lbl := n as Label3D
 			if lbl.is_visible_in_tree() and not UI_LABELS.has(String(lbl.name)) and lbl.text != "":
 				printed.append(lbl.text)
 		check.call(printed.is_empty(), region + "_no_printed_labels_in_scene", str(printed))
+
+	# 回到翠湖，碰撞要恢复；真的走过去应该被柱子挡住
+	router.travel_to("T01_watertown_proto", "", true)
+	await tree.physics_frame
+	await tree.physics_frame
+	for id: String in EXPECTED["T01_watertown_proto"]:
+		var root := main_node.find_child("SceneSign_" + id, true, false) as Node3D
+		var at := root.global_position + Vector3(0.0, 0.8, 0.0)
+		var q := PhysicsRayQueryParameters3D.create(at + Vector3(0.0, 0.0, 1.2), at, CollisionBuilder.LAYER_LOWER)
+		check.call(not root.get_world_3d().direct_space_state.intersect_ray(q).is_empty(), id + "_blocks_player_after_return")
 
 	if failures.is_empty():
 		print("[SCENE_SIGNS_VERIFY_PASS] All %d scene sign checks passed!" % int(stats["passed"]))

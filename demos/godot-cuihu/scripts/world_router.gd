@@ -256,7 +256,7 @@ func _build_t01_wudang_portal_visual_and_area() -> void:
 	area.add_child(cs)
 	t01_wudang_portal_root.add_child(area)
 
-	# 石板路北侧的竖石碑，不带碰撞
+	# 石板路北侧的竖石碑
 	SceneSign.stele(t01_wudang_portal_root, "sign_wudang", Vector3(-7.80, 0.67, 1.48))
 
 
@@ -725,8 +725,10 @@ func _set_t01_world_active(active: bool) -> void:
 		dummy.visible = active
 	if t01_portal_root != null:
 		t01_portal_root.visible = active
+		SceneSign.set_solid(t01_portal_root, active)
 	if t01_wudang_portal_root != null:
 		t01_wudang_portal_root.visible = active
+		SceneSign.set_solid(t01_wudang_portal_root, active)
 
 	# Toggle T01 lights
 	if main_root.get("lantern_lights") != null:

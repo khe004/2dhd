@@ -24,6 +24,7 @@ static func post(parent: Node3D, tex_name: String, pos: Vector3, bottom: float =
 	_box(root, Vector3(0.0, top * 0.5, -0.07), Vector3(0.12, top, 0.12), wood, "Shaft")
 	_plank_and_face(root, tex_name, size, Vector3(0.0, bottom + size.y * 0.5, 0.03), 0.07, wood)
 	_box(root, Vector3(0.0, top + 0.02, 0.0), Vector3(size.x + 0.22, 0.05, 0.24), wood, "Cap")
+	_solid(root, Vector3(0.36, 1.6, 0.36))
 	return root
 
 
@@ -35,6 +36,7 @@ static func stele(parent: Node3D, tex_name: String, pos: Vector3, yaw_deg: float
 	_box(root, Vector3(0.0, 0.14, 0.0), Vector3(size.x + 0.34, 0.28, 0.46), stone, "Base")
 	_plank_and_face(root, tex_name, size, Vector3(0.0, 0.28 + FRAME + size.y * 0.5, 0.0), 0.20, stone)
 	_box(root, Vector3(0.0, 0.28 + FRAME * 2.0 + size.y + 0.05, 0.0), Vector3(size.x + 0.26, 0.10, 0.32), stone, "Cap")
+	_solid(root, Vector3(size.x + 0.34, 1.6, 0.46))
 	return root
 
 
@@ -44,6 +46,12 @@ static func board(parent: Node3D, tex_name: String, pos: Vector3, rot_deg: Vecto
 	root.rotation_degrees = rot_deg
 	_plank_and_face(root, tex_name, face_size(tex_name), Vector3.ZERO, 0.04, _mat("wood_red", Color(0.86, 0.76, 0.68)))
 	return root
+
+
+## 翠湖不随切图释放，只是隐藏：离开时要把它的牌子碰撞一起关掉，否则会在别的地图里留下看不见的墙
+static func set_solid(parent: Node3D, solid: bool) -> void:
+	for n in parent.find_children("SignCollision", "StaticBody3D", true, false):
+		(n as StaticBody3D).collision_layer = CollisionBuilder.LAYER_LOWER if solid else 0
 
 
 static func face_size(tex_name: String) -> Vector2:
@@ -62,6 +70,20 @@ static func _root(parent: Node3D, tex_name: String, pos: Vector3, yaw_deg: float
 	root.add_to_group(GROUP)
 	parent.add_child(root)
 	return root
+
+
+static func _solid(root: Node3D, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.name = "SignCollision"
+	body.collision_layer = CollisionBuilder.LAYER_LOWER
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	cs.position.y = size.y * 0.5
+	body.add_child(cs)
+	root.add_child(body)
 
 
 static func _plank_and_face(root: Node3D, tex_name: String, size: Vector2, center: Vector3, depth: float, mat: Material) -> void:
