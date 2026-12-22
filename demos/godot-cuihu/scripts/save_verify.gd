@@ -68,7 +68,7 @@ static func run(main_node: Node) -> void:
 	sm.dispatch_dailies(SID)
 	dir.start_arc(SID, "fight")
 	dir.find_clue(SID, "dregs")
-	player.set_pose(Vector3(1.4, 1.25, 3.1), 1, 0)
+	player.set_pose(Vector3(1.4, 0.04, 8.0), 1, 0)
 	atmo.set_season(AtmosphereSystem.Season.WINTER, true)
 	atmo.set_dusk(true, true)
 	var before := _snapshot(sv)

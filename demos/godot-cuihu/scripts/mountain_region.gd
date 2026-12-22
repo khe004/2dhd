@@ -1,0 +1,268 @@
+class_name MountainRegion
+extends Node3D
+
+## 山地地图的公用底子（看板 #53）：地面网格、碰撞、石灯、站岗弟子、种树、山雾、遮挡淡出。
+## 地图脚本继承它，在 build() 里先调 begin()，再摆自己的东西。
+
+const X_HALF := 40.0
+
+var player: PlayerController = null
+var region_world_mats: Array[ShaderMaterial] = []
+## 会随风动的草木材质，风的参数只写给这张表
+var region_veg_mats: Array[ShaderMaterial] = []
+var collision_root: StaticBody3D
+var lamp_lights: Array[OmniLight3D] = []
+var idle_mats: Array[ShaderMaterial] = []
+var _idle_rows: Array[int] = []
+var _lamp_mat: StandardMaterial3D
+var _fader: OccluderFader = null
+var _entries: Array[Dictionary] = []
+var _occluder_patterns: Array = []
+var _time := 0.0
+
+
+func begin(node_name: String, col_name: String, occluders: Array) -> void:
+	name = node_name
+	_occluder_patterns = occluders
+	collision_root = StaticBody3D.new()
+	collision_root.name = col_name
+	collision_root.collision_layer = CollisionBuilder.LAYER_LOWER
+	collision_root.collision_mask = 0
+	add_child(collision_root)
+
+
+## 全部摆完之后再调用：石头、建筑、草木的材质在这里一次登记齐
+func result() -> Dictionary:
+	region_world_mats.append_array(MountainKit.all_materials())
+	region_veg_mats.append_array(CragFlora.world_materials())
+	region_veg_mats.append_array(GlbLoader.get_vegetation_materials())
+	return {"world_materials": region_world_mats, "veg_materials": region_veg_mats, "collision_body": collision_root}
+
+
+func group(node_name: String) -> Node3D:
+	var n := Node3D.new()
+	n.name = node_name
+	add_child(n)
+	return n
+
+
+# ---------------------------------------------------------------- 地面
+
+## z0 到 z1 之间的网格线：两端加中间的整数
+static func grid_lines(z0: float, z1: float) -> Array[float]:
+	var out: Array[float] = [z0]
+	var z := floorf(z0) + 1.0
+	while z < z1 - 0.01:
+		out.append(z)
+		z += 1.0
+	out.append(z1)
+	return out
+
+
+## 一片地：x 一米一格，height(Vector2) 给格点高度
+func ground_patch(node_name: String, mat: Material, z0: float, z1: float, height: Callable) -> void:
+	var zs := grid_lines(z0, z1)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows: Array[PackedVector3Array] = []
+	for z in zs:
+		var row := PackedVector3Array()
+		for i in range(int(X_HALF) * 2 + 1):
+			var x := float(i) - X_HALF
+			row.append(Vector3(x, float(height.call(Vector2(x, z))), z))
+		rows.append(row)
+	for k in range(zs.size() - 1):
+		for i in range(int(X_HALF) * 2):
+			var a := rows[k][i]
+			var b := rows[k][i + 1]
+			var c := rows[k + 1][i + 1]
+			var d := rows[k + 1][i]
+			GroundBlend.add_face(st, a, b, c, a.y, Vector3.UP)
+			GroundBlend.add_face(st, a, c, d, a.y, Vector3.UP)
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.layers = WaterSystem.LAYER_ABOVE_WATER
+	add_child(mi)
+
+
+## 上面那片网格在 p 处三角面上的真实高度，种植物用
+static func patch_height(p: Vector2, z0: float, z1: float, height: Callable) -> float:
+	var x0 := floorf(p.x)
+	var za := maxf(z0, floorf(p.y))
+	var zb := minf(z1, floorf(p.y) + 1.0)
+	var fx := p.x - x0
+	var fz := (p.y - za) / maxf(zb - za, 0.001)
+	var a := float(height.call(Vector2(x0, za)))
+	var b := float(height.call(Vector2(x0 + 1.0, za)))
+	var c := float(height.call(Vector2(x0 + 1.0, zb)))
+	var d := float(height.call(Vector2(x0, zb)))
+	return a + (b - a) * fx + (c - b) * fz if fx >= fz else a + (c - d) * fx + (d - a) * fz
+
+
+# ---------------------------------------------------------------- 摆设
+
+func add_lamps(root: Node3D, spots: Array, tag: String) -> void:
+	_lamp_mat = StandardMaterial3D.new()
+	_lamp_mat.albedo_color = Color(0.86, 0.80, 0.66)
+	_lamp_mat.emission_enabled = true
+	_lamp_mat.emission = Color(1.0, 0.66, 0.30)
+	for i in range(spots.size()):
+		var lamp := GlbLoader.instantiate_kit_part("wd_gate.glb", "WG_Lamp", root, spots[i], Vector3.ZERO, Vector3.ONE, "%s_%d" % [tag, i])
+		MountainKit.own_part(lamp)
+		var core := MeshInstance3D.new()
+		core.name = "Core"
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.24, 0.29, 0.24)
+		core.mesh = bm
+		core.material_override = _lamp_mat
+		core.position.y = 1.13
+		lamp.add_child(core)
+		add_light(root, spots[i] + Vector3(0.0, 1.45, 0.55), 7.5)
+		cyl_col(spots[i], 0.32, 1.7)
+
+
+## 只在入夜后亮的暖光
+func add_light(root: Node3D, pos: Vector3, reach: float) -> void:
+	var light := OmniLight3D.new()
+	light.position = pos
+	light.light_color = Color(1.0, 0.74, 0.44)
+	light.omni_range = reach
+	light.light_energy = 0.0
+	root.add_child(light)
+	lamp_lights.append(light)
+
+
+func set_dusk(dusk: bool) -> void:
+	if _lamp_mat != null:
+		_lamp_mat.emission_energy_multiplier = 2.6 if dusk else 0.0
+	for l in lamp_lights:
+		l.light_energy = 2.8 if dusk else 0.0
+
+
+## 只当布景的弟子：两帧待机，row 0 朝镜头 1 朝左 2 朝右 3 背面
+func add_idle_figure(node_name: String, sheet: String, pos: Vector3, row: int) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
+	mat.set_shader_parameter("albedo_tex", TextureLoader.load_tex(sheet + "_sheet.png"))
+	mat.set_shader_parameter("normal_tex", TextureLoader.load_tex(sheet + "_normal.png"))
+	mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+	mat.set_shader_parameter("frame_coords", Vector2(0.0, float(row)))
+	mat.set_shader_parameter("alpha_scissor_threshold", 0.5)
+	mat.set_shader_parameter("normal_depth", 1.05)
+	mat.set_shader_parameter("roughness_val", 0.85)
+	mat.set_shader_parameter("specular_val", 0.12)
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	var q := QuadMesh.new()
+	q.size = Vector2(64.0, 96.0) * PlayerController.PIXEL_SIZE
+	mi.mesh = q
+	mi.material_override = mat
+	mi.position = pos + Vector3(0.0, PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE, 0.0)
+	mi.layers = WaterSystem.LAYER_ABOVE_WATER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	add_child(mi)
+	idle_mats.append(mat)
+	_idle_rows.append(row)
+	cyl_col(pos, 0.28, 1.6)
+
+
+## 种一棵树；height 是地面高度，坡上取树根四周最低的一点
+func plant_tree(root: Node3D, id: String, p: Vector2, yaw: float, scl: float, node_name: String, height: Callable) -> void:
+	var y := float(height.call(p))
+	for o: Vector2 in [Vector2(0.95, 0.0), Vector2(-0.95, 0.0), Vector2(0.0, 0.95), Vector2(0.67, 0.67), Vector2(-0.67, 0.67)]:
+		y = minf(y, float(height.call(p + o)))
+	GlbLoader.instantiate_glb(id + ".glb", root, Vector3(p.x, y - 0.02, p.y), Vector3(0.0, yaw, 0.0), Vector3(scl, scl, scl), node_name)
+
+
+func add_mist(root: Node3D, pos: Vector3, size: Vector2, density: float, phase: float, opacity: float = 0.42) -> void:
+	var mm := ShaderMaterial.new()
+	mm.shader = load("res://shaders/water_mist.gdshader") as Shader
+	mm.render_priority = 1
+	mm.set_shader_parameter("mist_color", Color(0.84, 0.87, 0.85))
+	mm.set_shader_parameter("mist_opacity", opacity)
+	mm.set_shader_parameter("density_scale", density)
+	mm.set_shader_parameter("flow_dir", Vector2(0.14, 0.04))
+	mm.set_shader_parameter("phase_seed", phase)
+	var mi := MeshInstance3D.new()
+	mi.name = "Mist"
+	var q := QuadMesh.new()
+	q.size = size
+	mi.mesh = q
+	mi.material_override = mm
+	mi.position = pos
+	mi.rotation_degrees.x = -52.0
+	mi.layers = WaterSystem.LAYER_MAIN_ONLY
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
+
+func box_col(center: Vector3, size: Vector3, yaw: float = 0.0) -> void:
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = size
+	cs.shape = b
+	cs.position = center
+	cs.rotation_degrees.y = yaw
+	collision_root.add_child(cs)
+
+
+func cyl_col(foot: Vector3, radius: float, height: float) -> void:
+	var cs := CollisionShape3D.new()
+	var c := CylinderShape3D.new()
+	c.radius = radius
+	c.height = height
+	cs.shape = c
+	cs.position = foot + Vector3(0.0, height * 0.5, 0.0)
+	collision_root.add_child(cs)
+
+
+# ---------------------------------------------------------------- 每帧：昼夜、待机、遮挡淡出
+
+func _ready() -> void:
+	_fader = OccluderFader.new()
+	_fader.name = "OccluderFader"
+	add_child(_fader)
+	visibility_changed.connect(_fader.sync_shadow_visibility)
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	_time += delta
+	var atmo: Variant = get_parent().get("atmosphere_system")
+	if atmo is AtmosphereSystem:
+		set_dusk((atmo as AtmosphereSystem).is_dusk)
+	for i in range(idle_mats.size()):
+		idle_mats[i].set_shader_parameter("frame_coords", Vector2(float(int(_time / 0.55 + 0.37 * float(i)) % 2), float(_idle_rows[i])))
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or player == null:
+		return
+	sync_camera_occlusion(cam.global_position, player.position, false)
+	_fader.advance(delta)
+
+
+func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool = true) -> Array[String]:
+	if _entries.is_empty():
+		for pattern: String in _occluder_patterns:
+			for n in find_children(pattern, "Node3D", true, false):
+				var e := OccluderFader.build_entry(n.name, n as Node3D)
+				if not e.is_empty():
+					_fader.register(n.name, n as Node3D)
+					_entries.append(e)
+	var blocked: Dictionary = {}
+	for e: Dictionary in _entries:
+		for h: float in [0.5, 0.85, 1.2]:
+			var v := hero_pos + Vector3(0.0, h, 0.0) - cam_pos
+			if OccluderFader.ray_hits_entry(cam_pos, v.normalized(), v.length(), e):
+				blocked[e["id"]] = true
+				break
+	_fader.set_blocked(blocked, immediate)
+	var out: Array[String] = []
+	out.assign(blocked.keys())
+	return out
+
+
+func get_occluder_fader() -> OccluderFader:
+	return _fader

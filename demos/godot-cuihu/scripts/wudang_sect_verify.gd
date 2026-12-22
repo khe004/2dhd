@@ -67,7 +67,16 @@ static func run(main_node: Node) -> void:
 			miss.append(k)
 	check.call(miss.is_empty(), "validator_catches_bad_content", "missing=%s" % str(miss))
 
-	# ---------- 2. 进山：4 名 NPC 站在可行走面上
+	# ---------- 2. 进山：守山弟子在山门，另外 3 名 NPC 在广场和高台，都站在可行走面上
+	router.travel_to("S05_wudang_gate", "from_taiji_plaza", true)
+	for _i in range(6):
+		await tree.process_frame
+	var at_gate := false
+	for e in dq.active_npc_entries:
+		at_gate = at_gate or str(e["npc_id"]) == GATE
+	var gp: Array = (dq.npcs_by_id[GATE] as Dictionary)["pos"]
+	var gy := RegionWudangGate.sample_walkable_height(Vector2(float(gp[0]), float(gp[2])))
+	check.call(at_gate and absf(gy - float(gp[1])) < 0.08, "gatekeeper_stands_at_the_gate", "y=%.2f ground=%.2f" % [float(gp[1]), gy])
 	router.travel_to(REGION, "from_mountain_gate", true)
 	for _i in range(6):
 		await tree.process_frame
@@ -75,22 +84,22 @@ static func run(main_node: Node) -> void:
 	var spawned := []
 	for e in dq.active_npc_entries:
 		spawned.append(str(e["npc_id"]))
-	check.call(spawned.has(GATE) and spawned.has(MASTER) and spawned.has(ENFORCER) and spawned.has(STEWARD), "four_wudang_npcs_spawned", str(spawned))
+	check.call(not spawned.has(GATE) and spawned.has(MASTER) and spawned.has(ENFORCER) and spawned.has(STEWARD), "wudang_npcs_spawned", str(spawned))
 	var off := []
-	for nid in [GATE, MASTER, ENFORCER, STEWARD]:
+	for nid in [MASTER, ENFORCER, STEWARD]:
 		var p: Array = (dq.npcs_by_id[nid] as Dictionary)["pos"]
 		var h := RegionWudangMountain.sample_walkable_height(Vector2(float(p[0]), float(p[2])))
 		if absf(h - float(p[1])) > 0.08:
 			off.append("%s y=%.2f ground=%.2f" % [nid, float(p[1]), h])
 	check.call(off.is_empty(), "npcs_stand_on_walkable_ground", str(off))
-	var clip := _npcs_clipping_colliders(main_node, dq, [GATE, MASTER, ENFORCER, STEWARD])
+	var clip := _npcs_clipping_colliders(main_node, dq, [MASTER, ENFORCER, STEWARD])
 	check.call(clip.is_empty(), "npcs_clear_of_s05_colliders", str(clip))
 
 	_fresh_start(gs, sm, dir, ms)
 	check.call(dir.provide_indicator(GATE) == "！", "gatekeeper_shows_exclamation")
-	var hall := router.get_nearby_region_point(Vector3(0.0, 2.0, -7.25))
+	var hall := router.get_nearby_region_point(Vector3(0.0, 1.8, -9.2))
 	check.call(hall.is_empty() or str(hall.get("id", "")) != "sect_hall", "sect_hall_anchor_hidden_near_master")
-	var med := router.get_nearby_region_point(Vector3(-9.8, 1.56, 0.2))
+	var med := router.get_nearby_region_point(Vector3(-12.6, 1.8, -9.4))
 	check.call(str(med.get("id", "")) == "meditation_room" and str(med.get("prompt", "")).contains("静坐"), "meditation_prompt_rewritten", str(med))
 
 	# ---------- 3. 山门考核：三问失败 → 冷却 → 重考通过 → 太极桩
@@ -160,7 +169,7 @@ static func run(main_node: Node) -> void:
 	check.call(duty.contains("今日差事") and today.size() == 2 and not today.has("wd_jingxiang_errand"), "enforcer_dispatches_outer_dailies", str(today))
 	dq.close_dialogue()
 	sm.get_state(SID)["dailies_today"] = ["wd_alchemy_watch", "wd_taiji_sparring"] # 固定两件，下面好核对（派差轮换由 --verify-wudang-play 管）
-	var alch := router.get_nearby_region_point(Vector3(10.0, 1.6, 1.02))
+	var alch := router.get_nearby_region_point(Vector3(12.8, 1.8, -8.0))
 	check.call(str(alch.get("prompt", "")).contains("丹房看火"), "alchemy_prompt_shows_daily", str(alch.get("prompt", "")))
 	var sup0 := sm.get_renown(SID)
 	var silver0 := gs.silver
@@ -231,7 +240,7 @@ static func run(main_node: Node) -> void:
 	_pick(dq, _find_choice(dq, "拿下"))
 	dq.close_dialogue()
 	check.call(bool(st["poisoner_caught"]) and int(st["arc_stage"]) == SectStoryDirector.ARC_ARENA, "refusing_bribe_catches_poisoner")
-	check.call(str(router.get_nearby_region_point(Vector3(0.0, 1.25, 0.0)).get("prompt", "")).contains("擂台"), "taiji_prompt_shows_arena")
+	check.call(str(router.get_nearby_region_point(Vector3(0.0, 0.05, 3.0)).get("prompt", "")).contains("擂台"), "taiji_prompt_shows_arena")
 	var bt1 := await _fight_bout_via_ui(main_node, dir, dq, true)
 	check.call(bool(bt1["entered"]) and str(bt1["encounter"]) == "wudang_arena_tiebi" and str(bt1["foes"]) == "铁臂散修" and int(bt1["hp"]) == 620, "arena_bout_enters_real_battle", str(bt1))
 	check.call(str(bt1["sprite"]) == "wudang_ironarm" and str(bt1["intro_portrait"]) == "portrait_dlg_wudang_ironarm.png", "arena_foe_uses_official_sprite_and_portrait", str(bt1))
@@ -549,14 +558,14 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 	match scene:
 		"daily":
 			_quick_join_inner(sm, gs)
-			player.set_pose(Vector3(8.75, 1.25, 1.9), 2, 0)
+			player.set_pose(Vector3(12.4, 1.8, -7.6), 3, 0)
 			sm.dispatch_dailies(SID)
 			var today: Array = sm.get_state(SID)["dailies_today"]
 			if not today.has("wd_alchemy_watch"):
 				(sm.get_state(SID)["dailies_today"] as Array)[0] = "wd_alchemy_watch"
 			dir.interact_facility(REGION, "alchemy_room")
-			cam_pos = Vector3(8.4, 3.3, 8.6)
-			cam_tgt = Vector3(9.3, 1.75, 1.4)
+			cam_pos = Vector3(12.0, 4.4, 0.4)
+			cam_tgt = Vector3(12.2, 2.4, -8.0)
 		"hunt", "hunt_battle":
 			_quick_join_inner(sm, gs)
 			sm.betray(SID, "renounce")
@@ -574,22 +583,23 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 			dir.find_clue(SID, "dregs")
 			dir.accuse(SID, "pilgrim")
 			dir.resolve_bribe(SID, false)
-			player.set_pose(Vector3(0.35, 1.25, 1.1), 3, 0)
+			player.set_pose(Vector3(0.35, 0.05, 4.1), 3, 0)
 			dir.interact_facility(REGION, "taiji_courtyard")
 			_advance_to_choices(dq)
 			if scene == "arena_battle":
 				dq.close_dialogue()
 				dir.start_arena_battle(SID)
 				return
-			cam_pos = Vector3(0.9, 3.5, 7.4)
-			cam_tgt = Vector3(-0.6, 1.5, -1.6)
+			cam_pos = Vector3(0.9, 2.6, 10.6)
+			cam_tgt = Vector3(-0.6, 0.6, 1.6)
 		_:
-			player.set_pose(Vector3(-0.15, 0.65, 9.45), 2, 0)
+			await _travel(main_node, router, "S05_wudang_gate", "from_taiji_plaza")
+			player.set_pose(Vector3(2.2, 0.06, 1.4), 2, 0)
 			dq.open_dialogue_for_npc(GATE)
 			_pick(dq, _find_choice(dq, "拜入"))
 			_advance_to_choices(dq)
-			cam_pos = Vector3(0.4, 2.35, 15.2)
-			cam_tgt = Vector3(0.4, 1.0, 8.9)
+			cam_pos = Vector3(2.7, 1.8, 7.4)
+			cam_tgt = Vector3(2.7, 0.4, 1.0)
 	if dq.toast_panel != null:
 		dq.toast_panel.visible = false
 	main_node.set("cam_cur_pos", cam_pos)
