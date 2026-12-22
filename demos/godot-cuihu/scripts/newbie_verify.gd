@@ -62,7 +62,7 @@ static func run(main_node: Node) -> void:
 		check.call(_bm.hero.max_hp == int(d["max_hp"]) and _bm.hero.hp == _bm.hero.max_hp and _bm.hero.atk == int(d["atk"]) and _bm.hero.max_qi == int(d["max_qi"]), "battle_stats_match_panel_" + kit, "hp=%d" % _bm.hero.max_hp)
 		if kit == "blank":
 			check.call(not _bm.select_skill(0) and not bool(_bm.execute_hero_skill(3, Vector2i(8, 5))["executed"]), "unlearned_moves_locked")
-			check.call(_bm.hud.skill_cards.all(func(c: BattleHUD.SkewedSkillCard) -> bool: return not c.learned), "unlearned_slots_empty")
+			check.call(_bm.hud.skill_slots.all(func(s: BattleSkillSlot) -> bool: return not s.is_learned), "unlearned_slots_empty")
 		_leave()
 	await tree.process_frame
 

@@ -278,10 +278,8 @@ static func run(main_node: Node3D) -> void:
 			if u._tex_walk == null or u._tex_combat == null or u._norm_walk == null or u._norm_combat == null \
 				or not u._norm_walk.resource_path.ends_with("enemy_%s_walk_normal.png" % key):
 				new_unit_ok = false
-			bm.hud.update_enemy_card(u)
 			if BattleHUD.resolve_enemy_portrait_file("bandit", key) != "portrait_%s.png" % key \
-				or bm.hud.enemy_portrait.texture == null \
-				or not bm.hud.enemy_portrait.texture.resource_path.ends_with("portrait_%s.png" % key):
+				or not (BattleHUD.get_order_portrait(u)["tex"] as Texture2D).resource_path.ends_with("portrait_%s.png" % key):
 				new_unit_ok = false
 		check.call(new_unit_ok, "battle_unit_and_hud_load_all_4_wudang_enemies")
 
@@ -302,10 +300,8 @@ static func run(main_node: Node3D) -> void:
 			if lu._tex_walk == null or lu._tex_combat == null or lu._norm_walk == null or lu._norm_combat == null \
 				or not lu._norm_walk.resource_path.ends_with("enemy_heifeng_%s_walk_normal.png" % lkey):
 				legacy_ok = false
-			bm.hud.update_enemy_card(lu)
 			if BattleHUD.resolve_enemy_portrait_file("bandit", lkey) != "portrait_heifeng_%s.png" % lkey \
-				or bm.hud.enemy_portrait.texture == null \
-				or not bm.hud.enemy_portrait.texture.resource_path.ends_with("portrait_heifeng_%s.png" % lkey):
+				or not (BattleHUD.get_order_portrait(lu)["tex"] as Texture2D).resource_path.ends_with("portrait_heifeng_%s.png" % lkey):
 				legacy_ok = false
 		var fallback_p := BattleHUD.resolve_enemy_portrait_file("bandit", "__nonexistent_variant__")
 		var fallback_u := BattleUnit.resolve_enemy_sprite_paths("__nonexistent_variant__")
@@ -400,7 +396,7 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 			u.set_facing_dir(Vector2i(-1, 0))
 			u.set_sheet("combat")
 			u.set_frame(2)
-		bm.hud.update_enemy_card(units[2], {"damage": 215, "relation": {"type": "FRONT"}, "guarded": false})
+		bm.hud.update_enemy_card(units[2])
 		bm.hud.set_encounter_info("武当敌方实机验收 · 出招近景", "验收: 招式近景", true)
 		var focus := (units[0].position + units[1].position + units[2].position + units[3].position) * 0.25
 		bstage.enter_cinematic_camera(focus, 11.2, 8.2, 28.0, 0.1, 0.0, 1.02, 0.12, true)
@@ -415,22 +411,21 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 			u.set_facing_dir(Vector2i(0, 1))
 			u.set_sheet("walk")
 			u.set_frame(0)
-		bm.hud.update_enemy_card(units[3], {"damage": 180, "relation": {"type": "SIDE"}, "guarded": false})
+		bm.hud.update_enemy_card(units[3])
 		bm.hud.set_encounter_info("武当敌方实机验收 · 正面与头像", "验收: 执法弟子头像", true)
 		var focus_h := (units[0].position + units[1].position + units[2].position + units[3].position) * 0.25
 		bstage.enter_cinematic_camera(focus_h, 10.5, 9.2, 28.0, 0.1, 0.0, 0.98, 0.12, true)
 		bstage.apply_camera(cam, ws, 0.0, true, dof_on)
 	else:
 		# 默认 lineup：战棋俯视标准列阵，整个战场清晰对比 4 名新敌人身高层次与配色区分
-		bm.hud.update_enemy_card(units[0], {"damage": 192, "relation": {"type": "FRONT"}, "guarded": false})
+		bm.hud.update_enemy_card(units[0])
 		bm.hud.set_encounter_info("武当敌方实机验收 · 全员列阵", "验收: 散修与执法", true)
 		bstage.exit_cinematic_camera(0.1, true)
 		bstage.set_focus_closeup(false)
 		bstage.cam_zoom_t = 0.50
 		bstage.apply_camera(cam, ws, 0.0, true, dof_on)
 	bm.hud.update_battle_state(
-		bm.hero, [0, 0, 0, 0, 0, 0], 0, 1, "武当敌方精灵实机验收",
-		false, 1.0, false, "V 碧海青莲", Color(0.24, 0.86, 0.82)
+		bm.hero, [0, 0, 0, 0, 0, 0], 0, 1, false, 1.0, false, "V 碧海青莲"
 	)
 	bm.hud.update_unit_overlays([bm.hero, units[0], units[1], units[2], units[3]], bm.hero, cam)
 	# Also swap bm.dummies so BattleManager._process projects the 4 capture units instead of hidden bandits
