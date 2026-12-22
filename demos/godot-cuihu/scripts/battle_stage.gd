@@ -646,10 +646,10 @@ func _build_scenic_backdrop() -> void:
 			lantern_lights.append(lgt)
 
 	# 3. Wind-swaying Weeping Willows framing west and east courtyard flanks (Layer 1!)
-	var w_left := GlbLoader.instantiate_glb("willow_left.glb", backdrop, Vector3(-8.20, 0.68, -4.35), Vector3(0, 12, 0), Vector3.ONE, "BattleWillowL")["node"] as Node3D
+	var w_left := GlbLoader.instantiate_glb("willow_left.glb", backdrop, Vector3(-8.20, 0.68, -5.35), Vector3(0, 12, 0), Vector3.ONE, "BattleWillowL")["node"] as Node3D
 	if w_left != null:
 		WaterSystem.set_subtree_visual_layer(w_left, WaterSystem.LAYER_ABOVE_WATER)
-	var w_right := GlbLoader.instantiate_glb("willow_right.glb", backdrop, Vector3(8.55, 0.68, -3.75), Vector3(0, -14, 0), Vector3.ONE, "BattleWillowR")["node"] as Node3D
+	var w_right := GlbLoader.instantiate_glb("willow_right.glb", backdrop, Vector3(8.55, 0.68, -5.30), Vector3(0, -14, 0), Vector3.ONE, "BattleWillowR")["node"] as Node3D
 	if w_right != null:
 		WaterSystem.set_subtree_visual_layer(w_right, WaterSystem.LAYER_ABOVE_WATER)
 
@@ -703,7 +703,7 @@ func _build_scenic_backdrop() -> void:
 		[Vector3(-7.6, 0.70, -4.8), Vector3(0, 20, 0), Vector3(1.15, 1.10, 1.15)],
 		[Vector3(-3.2, 0.70, -4.9), Vector3(0, -35, 0), Vector3(1.05, 1.00, 1.05)],
 		[Vector3(7.5, 0.70, -4.6), Vector3(0, 85, 0), Vector3(1.18, 1.12, 1.18)],
-		[Vector3(9.4, 0.70, -4.2), Vector3(0, 140, 0), Vector3(1.22, 1.15, 1.22)],
+		[Vector3(9.4, 0.70, -4.75), Vector3(0, 140, 0), Vector3(1.22, 1.15, 1.22)],
 	]
 	for idx in range(shrub_cfgs.size()):
 		var sc: Array = shrub_cfgs[idx]

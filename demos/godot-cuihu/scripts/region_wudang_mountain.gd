@@ -400,18 +400,42 @@ func _build_nature_pines_and_bamboo() -> void:
 		[Vector3(-11.8, 1.24, -1.9), Vector3(0, 68, 0), Vector3(1.12, 1.16, 1.12)],
 		[Vector3(12.8, 1.24, -2.5), Vector3(0, -28, 0), Vector3(1.06, 1.10, 1.06)],
 		[Vector3(-6.0, 2.00, -11.4), Vector3(0, 14, 0), Vector3(1.18, 1.22, 1.18)],
-		[Vector3(6.2, 2.00, -11.0), Vector3(0, -162, 0), Vector3(1.14, 1.18, 1.14)],
+		[Vector3(5.7, 2.00, -11.0), Vector3(0, -162, 0), Vector3(1.14, 1.18, 1.14)],
 	]
 	for i in range(pine_specs.size()):
 		var p: Array = pine_specs[i]
 		GlbLoader.instantiate_kit_part("wd_pine_steps.glb", "WD_AncientPine", nature, p[0], p[1], p[2], "WDPine_%02d" % i)
+
+	# 平台外的松竹脚下垫石台（原来悬在水面上，任务 #40）：俯视轮廓、顶面高度
+	var mat_crag := GroundBlend.make_material([], 9.0, 0.0)
+	GroundBlend.add_rock(mat_crag, [], 0.25)
+	region_world_mats.append(mat_crag)
+	var crags := [
+		[[-6.5, -6.3, -6.7, -4.2, -5.4, -3.5, -4.2, -3.9, -4.1, -6.0], 1.23],
+		[[6.8, -6.2, 6.7, -4.0, 5.5, -3.3, 4.3, -3.7, 4.2, -5.9], 1.23],
+		[[-9.2, -15.0, -9.0, -12.4, -7.6, -12.0, -6.2, -12.3, -6.2, -15.1], 1.97],
+		[[9.2, -14.8, 9.3, -12.2, 7.8, -11.7, 6.2, -12.0, 6.2, -14.8], 1.97],
+		[[-9.0, 11.6, -9.1, 9.3, -8.0, 8.8, -6.6, 9.0, -6.6, 11.6], 0.60],
+		[[13.7, 11.0, 13.8, 8.7, 12.4, 8.1, 10.9, 8.5, 10.7, 10.4, 11.8, 11.2], 0.60],
+	]
+	for i in range(crags.size()):
+		var flat: Array = crags[i][0]
+		var outline := PackedVector2Array()
+		for k in range(0, flat.size(), 2):
+			outline.append(Vector2(flat[k], flat[k + 1]))
+		var crag := MeshInstance3D.new()
+		crag.name = "PlantCrag_%d" % i
+		crag.mesh = GroundBlend.make_ledge(outline, -0.10, float(crags[i][1]), 80 + i)
+		crag.material_override = mat_crag
+		crag.layers = WaterSystem.LAYER_ABOVE_WATER
+		nature.add_child(crag)
 
 	# 2. Reused mountain bamboo groves tucked behind Yuxu Hall & East Alchemy courtyard
 	var bamboo_specs := [
 		[Vector3(-7.4, 1.98, -13.6), Vector3(0, 18, 0), Vector3(0.96, 1.02, 0.96)],
 		[Vector3(7.6, 1.98, -13.2), Vector3(0, -34, 0), Vector3(1.00, 1.05, 1.00)],
 		[Vector3(13.2, 1.22, -1.2), Vector3(0, 86, 0), Vector3(0.95, 1.00, 0.95)],
-		[Vector3(13.4, 1.22, 2.1), Vector3(0, -112, 0), Vector3(0.92, 0.96, 0.92)],
+		[Vector3(12.9, 1.22, 2.1), Vector3(0, -112, 0), Vector3(0.92, 0.96, 0.92)],
 		[Vector3(-7.4, 0.62, 10.2), Vector3(0, 44, 0), Vector3(0.94, 0.98, 0.94)],
 		[Vector3(12.2, 0.62, 9.6), Vector3(0, -64, 0), Vector3(0.96, 1.00, 0.96)],
 	]

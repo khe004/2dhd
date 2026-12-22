@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 27 套门禁（见 `scripts/run_checks.sh`）。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 28 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -58,7 +58,7 @@
 | :- | :--- | :- | :- | :- | :- | :- | :--- | :--- |
 | 38 | 清掉 demo 内容，翠湖改成新手村：右上角的天气、运功等按钮由 #47 收起；开局不带 demo 招式和五本心法，在新手村学基础心法和基础剑法 | 1、16、24 | P1 | claude | 待认领 | - | `hud.gd`、`martial_meridian_system.gd` 的 `reset_to_starter_state()`、翠湖的对话和任务数据 | 建议：学艺后打木桩和一场简单切磋再出村，雷彪一战按新手水平重调；翠湖剑阵等留作以后的高阶武学；开局数值要统一：没加过点时 `battle_manager.gd` 的 `restart_battle()` 用固定数值（气血 1200），主界面按成长公式显示（1322），重做开局时一律套用成长数值，并同步战斗门禁 |
 | 39 | 通用演出系统，以黑风官道劫镖为样板：现在按 `E` 直接开战，没有过渡 | 15 | P1 | claude | 待认领 | - | 新增演出脚本与数据，接 `world_router.gd`、`dialogue_quest_manager.gd` | 建议：镜头、走位、表情气泡、对话都写进数据，战前战后都有演出；以后拜师、大典、追杀共用 |
-| 40 | 草、土、石混合地面材质，加植物贴地检查：路和平台现在像方正的水泥块，竹子浮空 | 13、14 | P1 | claude | 进行中 | `claude/project-thread-kpr2xy` | `ground_blend.gd`、`ground_blend.gdshader`、`ground_tuft.gdshader`；之后 `region_heifeng_road.gd`，新增贴地门禁 | 第一版（草和土）先用在野外棋盘，随 #36 的棋盘 PR 走。还没做：石头层、黑风官道换地面、植物贴地门禁和浮空竹子落地；第三批的武当、洛阳直接用 |
+| 40 | 草、土、石混合地面材质，加植物贴地检查：路和平台现在像方正的水泥块，竹子浮空 | 13、14 | P1 | claude | 待 review | `claude/project-thread-kpr2xy` | `ground_blend.gd` 和两个着色器、`region_heifeng_road.gd`、`plants_verify.gd`；翠湖、武当、翠湖棋盘只补植物脚下的地 | 第一版（草和土）随 [PR #39](https://github.com/khe004/2dhd/pull/39) 合并，野外棋盘在用。第二版加石头层，黑风官道换成草地土路和岩台，新增 `--verify-plants`。没动劫匪触发和对话。[PR #42](https://github.com/khe004/2dhd/pull/42)，报告 `files/2026-12-21-task40-heifeng-ground.md` |
 | 41 | 共用植物库：树、灌木、花草各做几种 | 12、13 | P1 | gemini | 已完成 | `gemini/foliage-library` | `assets_build/41_foliage_library/`、`demos/godot-cuihu/assets/models/fol_*.glb`、`data/foliage_catalog.json`、`scripts/foliage_lib_verify.gd`、`glb_loader.gd`、`nature_wind_season.gdshader`、`main.gd`、`scripts/run_checks.sh` | [PR #34](https://github.com/khe004/2dhd/pull/34)；19 件精细 HD-2D 植物（古松 3/杉树 2/红枫 3/垂柳 2/灌木 3/野花 2/高草 2/蕨类 2）、61 张无损无 mipmap 导入、0.0175 m/px 像素密度（原生 0.83x–1.08x）、贴地契约（乔木 min_y∈[-0.072,-0.059]，灌木花草 min_y=-0.028）、扩展 `veg_type 5..8` 兼容风动与四季；已同步 master 并通过全量门禁（含 `foliage-lib` 69/69）。审查建议（枫树背光偏黑、`fol_bush_berry` 秋季整株变红）留第三批摆放观察 |
 | 42 | 场景里的字统一换书法字体，并修出口牌子字糊：全部地图的匾额、招牌、出口牌子 | 2、5、6 | P2 | claude | 已完成 | `claude/project-thread-26jpqv` | 新增 `tools/hd2d/pixel/plaque_tool.py` 与字体目录、各地图匾额贴图与 `gen_*textures.py` 的匾额部分、`world_router.gd` / `region_heifeng_road.gd` / `region_wudang_mountain.gd` / `region_luoyang_interior.gd` 的标牌 | [PR #33](https://github.com/khe004/2dhd/pull/33)，报告 `files/2026-12-21-task42-scene-signs.md`，新增 `--verify-scene-signs`。Kai 补充：书院和洛阳也不要打印字体。对话框和面板字体不在范围内；武当出口只有半截柱子的造型随武当重做处理 |
 | 43 | 战斗棋盘和开打地点对不上：武馆要有自己的棋盘，并查其他战斗 | 19 | P2 | claude | 待认领 | - | `data/encounter_tables.json` 的 `stage`、新增武馆棋盘、`battle_stage.gd` | 黑风官道劫镖已接到野外棋盘，随 #36 的棋盘 PR 走；还没做：武馆自己的棋盘，再查一遍其他战斗 |
