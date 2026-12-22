@@ -9,6 +9,7 @@ extends RefCounted
 const SID := "wudang"
 const REGION := "S05_wudang_mountain"
 const BACK := "S05_wudang_back"
+const ALCHEMY := "S05_wudang_alchemy"
 const GATE := "npc_wudang_disciple"
 const MASTER := "npc_wudang_qingxu"
 const ENFORCER := "npc_wudang_song"
@@ -68,7 +69,7 @@ static func run(main_node: Node) -> void:
 			miss.append(k)
 	check.call(miss.is_empty(), "validator_catches_bad_content", "missing=%s" % str(miss))
 
-	# ---------- 2. 进山：守山弟子在山门，掌教和执法弟子在玉虚宫（松鹤在后院，由 --verify-wudang-back 管），都站在可行走面上
+	# ---------- 2. 进山：守山弟子在山门，掌教和执法弟子在玉虚宫（松鹤在丹房，由 --verify-wudang-alchemy 管），都站在可行走面上
 	router.travel_to("S05_wudang_gate", "from_mountain", true)
 	for _i in range(6):
 		await tree.process_frame
@@ -177,13 +178,13 @@ static func run(main_node: Node) -> void:
 	check.call(duty.contains("今日差事") and today.size() == 2 and not today.has("wd_jingxiang_errand"), "enforcer_dispatches_outer_dailies", str(today))
 	dq.close_dialogue()
 	sm.get_state(SID)["dailies_today"] = ["wd_alchemy_watch", "wd_taiji_sparring"] # 固定两件，下面好核对（派差轮换由 --verify-wudang-play 管）
-	await _travel(main_node, router, BACK, "from_moon_gate")
-	var alch := router.get_nearby_region_point(Vector3(8.0, 2.2, -9.6))
+	await _travel(main_node, router, ALCHEMY, "from_yard")
+	var alch := router.get_nearby_region_point(Vector3(0.0, 0.4, 0.35))
 	check.call(str(alch.get("prompt", "")).contains("丹房看火"), "alchemy_prompt_shows_daily", str(alch.get("prompt", "")))
 	await _travel(main_node, router, REGION, "from_mountain_gate")
 	var sup0 := sm.get_renown(SID)
 	var silver0 := gs.silver
-	check.call(dir.interact_facility(BACK, "alchemy_room") and dq.is_dialogue_open, "alchemy_daily_opens_choice")
+	check.call(dir.interact_facility(ALCHEMY, "alchemy_room") and dq.is_dialogue_open, "alchemy_daily_opens_choice")
 	check.call(dq.dlg_speaker_lbl.text == "丹房炼丹炉", "facility_dialogue_speaker_label", dq.dlg_speaker_lbl.text)
 	_pick(dq, _find_choice(dq, "撤柴"))
 	dq.close_dialogue()
@@ -215,7 +216,7 @@ static func run(main_node: Node) -> void:
 	_pick(dq, _find_choice(dq, "打翻"))
 	dq.close_dialogue()
 	check.call(sm.get_renown(SID) == ren0 - 10 and sm.is_confined(SID) and sm.is_suspended(SID, "alchemy_room"), "deed_choice_triggers_rule_penalty", "renown %d->%d" % [ren0, sm.get_renown(SID)])
-	dir.interact_facility(BACK, "alchemy_room")
+	dir.interact_facility(ALCHEMY, "alchemy_room")
 	check.call(dq.toast_lbl.text.contains("思过") and not dq.is_dialogue_open, "facilities_blocked_while_confined", dq.toast_lbl.text)
 	dq.open_dialogue_for_npc(STEWARD)
 	check.call(_all_pages(dq).contains("不许你进丹房"), "steward_mentions_suspension")
@@ -568,15 +569,15 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 	match scene:
 		"daily":
 			_quick_join_inner(sm, gs)
-			await _travel(main_node, router, BACK, "from_moon_gate")
-			player.set_pose(Vector3(7.0, 2.2, -9.7), 3, 0)
+			await _travel(main_node, router, ALCHEMY, "from_yard")
+			player.set_pose(Vector3(-0.6, 0.4, 0.4), 3, 0)
 			sm.dispatch_dailies(SID)
 			var today: Array = sm.get_state(SID)["dailies_today"]
 			if not today.has("wd_alchemy_watch"):
 				(sm.get_state(SID)["dailies_today"] as Array)[0] = "wd_alchemy_watch"
-			dir.interact_facility(BACK, "alchemy_room")
-			cam_pos = Vector3(7.6, 4.8, -2.0)
-			cam_tgt = Vector3(7.6, 2.8, -10.4)
+			dir.interact_facility(ALCHEMY, "alchemy_room")
+			cam_pos = Vector3(0.4, 4.6, 12.0)
+			cam_tgt = Vector3(0.4, 2.0, -1.0)
 		"hunt", "hunt_battle":
 			_quick_join_inner(sm, gs)
 			sm.betray(SID, "renounce")

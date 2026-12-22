@@ -22,7 +22,7 @@ const MOON_POS := Vector3(-16.1, 0.0, 3.4)
 const PATH_RECT := Rect2(13.2, -0.6, 5.4, 2.6)
 const CRAG := Rect2(18.6, -4.4, 7.4, 8.8)
 const PAVILION_POS := Vector3(22.4, CRAG_Y, -0.8)
-const FURNACE_POS := Vector3(8.0, TERRACE_Y, -10.6)
+const DINGS := [Vector3(5.6, TERRACE_Y, -11.3), Vector3(10.4, TERRACE_Y, -11.3)]
 const CUSHION_POS := Vector3(22.4, PAVILION_Y, -1.2)
 const WELL_POS := Vector3(-9.5, YARD_Y, 5.6)
 const JARS := [Vector3(-14.0, YARD_Y, -2.2), Vector3(-13.0, YARD_Y, -2.0), Vector3(12.4, TERRACE_Y, -11.6)]
@@ -30,7 +30,7 @@ const FIREWOOD := [Vector3(-3.0, YARD_Y, -4.6), Vector3(4.2, TERRACE_Y, -11.6)]
 const FRAMES := [Vector3(7.0, 0.0, 4.1), Vector3(10.4, 0.0, 4.1), Vector3(7.0, 0.0, 5.7), Vector3(10.4, 0.0, 5.7), Vector3(7.0, 0.0, 7.3), Vector3(10.4, 0.0, 7.3)]
 const RACKS := [Vector3(-3.6, YARD_Y, 6.8), Vector3(11.6, YARD_Y, -6.6)]
 const WALLS := [[-23.0, -1.46, WALL_Z, -0.1, TERRACE_Y], [3.46, 14.2, WALL_Z, -0.1, TERRACE_Y]]
-const LAMPS := [Vector3(-13.4, YARD_Y, 1.6), Vector3(-2.1, YARD_Y, -1.6), Vector3(4.1, YARD_Y, -1.6), Vector3(5.4, TERRACE_Y, -11.2), Vector3(10.6, TERRACE_Y, -11.2), Vector3(12.4, YARD_Y, 2.8), Vector3(19.5, CRAG_Y, -3.5)]
+const LAMPS := [Vector3(-13.4, YARD_Y, 1.6), Vector3(-2.1, YARD_Y, -1.6), Vector3(4.1, YARD_Y, -1.6), Vector3(2.6, TERRACE_Y, -11.7), Vector3(12.6, TERRACE_Y, -9.3), Vector3(12.4, YARD_Y, 2.8), Vector3(19.5, CRAG_Y, -3.5)]
 const SHELTER_MIN := Vector3(3.6, 2.5, -15.0)
 const SHELTER_MAX := Vector3(12.4, 5.8, -13.5)
 
@@ -58,7 +58,7 @@ const TREES := [
 	["fol_maple_full", -12.8, 7.4], ["fol_fir_slender", -18.4, 9.8], ["fol_pine_tall", -20.4, -1.0], ["fol_fir_spire", -21.4, 6.4],
 	["fol_maple_sapling", 1.2, 8.0], ["fol_maple_sapling", 4.6, -5.6],
 ]
-const OCCLUDERS := ["WB_Pavilion", "WB_Well", "WB_DryRack_*", "WB_Furnace", "WB_Lamp_*", "WBTree_*", "SceneSign_*"]
+const OCCLUDERS := ["WB_Pavilion", "WB_Well", "WB_DryRack_*", "WB_Ding_*", "WB_Lamp_*", "WBTree_*", "SceneSign_*"]
 
 
 static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) -> float:
@@ -224,7 +224,9 @@ func _build_landmarks() -> void:
 		_part(root, "wd_back.glb", "WB_HerbFrame", FRAMES[i], 0.0, "WB_HerbFrame_%d" % i)
 	for i in range(RACKS.size()):
 		_part(root, "wd_back.glb", "WB_DryRack", RACKS[i], 0.0, "WB_DryRack_%d" % i)
-	_part(root, "wd_taiji.glb", "WT_Furnace", FURNACE_POS, 0.0, "WB_Furnace")
+	for i in range(DINGS.size()):
+		_part(root, "wd_back.glb", "WB_Ding", DINGS[i], 0.0, "WB_Ding_%d" % i)
+	root.add_child(puff("AlchemySmoke", ALCHEMY_POS + Vector3(0.0, 9.5, 0.7), 30, 6.0, 0.30, Color(0.80, 0.82, 0.82, 0.34), 0.55, Vector3(0.7, 0.1, 0.1)))
 	_part(root, "wd_taiji.glb", "WT_Cushion", CUSHION_POS, 0.0, "WB_Cushion")
 	_part(root, "wd_taiji.glb", "WT_MoonGate", MOON_POS, 90.0, "WB_MoonGate")
 	for z: float in [6.15, 8.25, 10.35, 0.65, -1.45, -3.55, -5.65, -7.75]:
@@ -390,7 +392,8 @@ func _build_collisions() -> void:
 	box_col(PAVILION_POS + Vector3(0.0, 0.8, -2.15), Vector3(4.3, 1.4, 0.5))
 	box_col(PAVILION_POS + Vector3(2.15, 0.8, 0.0), Vector3(0.5, 1.4, 4.3))
 	# 摆设
-	cyl_col(FURNACE_POS, 0.66, 1.6)
+	for d: Vector3 in DINGS:
+		cyl_col(d, 0.62, 1.6)
 	cyl_col(WELL_POS, 1.0, 2.0)
 	for j: Vector3 in JARS:
 		cyl_col(j, 0.5, 1.2)

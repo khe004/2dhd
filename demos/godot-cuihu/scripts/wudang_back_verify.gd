@@ -2,7 +2,7 @@ class_name WudangBackVerify
 extends RefCounted
 
 ## 看板 #54 无头门禁：--verify-wudang-back
-## 后院：交互点和松鹤站位、脚下高度、碰撞（崖边掉不下去）、走路到得了丹房和静室、跟随镜头、换季积雪、月洞门切图、不漏节点。
+## 后院：交互点、脚下高度、碰撞（崖边掉不下去）、走路到得了丹房和静室、跟随镜头、换季积雪、月洞门切图、不漏节点。
 
 const REGION := "S05_wudang_back"
 
@@ -32,7 +32,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(router.current_region_id == REGION and not router.is_transition_busy(), "arrival_does_not_bounce_back", router.current_region_id)
 	var region := router.active_region_node as RegionWudangBack
 	var missing: Array[String] = []
-	for ln in ["WB_Alchemy", "WB_Wing", "WB_Pavilion", "WB_Well", "WB_Furnace", "WB_Cushion", "WB_MoonGate", "WB_HerbFrame_5", "WB_Waterfall"]:
+	for ln in ["WB_Alchemy", "WB_Wing", "WB_Pavilion", "WB_Well", "WB_Ding_1", "WB_Cushion", "WB_MoonGate", "WB_HerbFrame_5", "WB_Waterfall"]:
 		if region == null or region.find_child(ln, true, false) == null:
 			missing.append(ln)
 	check.call(missing.is_empty(), "landmarks_built", str(missing))
@@ -52,12 +52,12 @@ static func run(main_node: Node3D) -> void:
 	atmo.set_atmosphere_from_names("WINTER", "PRECIP", false, true)
 	await tree.process_frame
 	await tree.process_frame
-	var au := WudangGateVerify.season_audit(region, atmo, ["WB_Alchemy", "WB_Wing", "WB_Pavilion", "WB_Well", "WB_Jar", "WB_Firewood", "WB_HerbFrame", "WB_DryRack", "WB_Furnace", "WB_Cushion", "WB_MoonGate", "WB_Wall", "WB_Lamp", "WB_Rock", "Kit_"], RegionWudangBack.SHELTER_MIN.x)
+	var au := WudangGateVerify.season_audit(region, atmo, ["WB_Alchemy", "WB_Wing", "WB_Pavilion", "WB_Well", "WB_Jar", "WB_Firewood", "WB_HerbFrame", "WB_DryRack", "WB_Ding", "WB_Cushion", "WB_MoonGate", "WB_Wall", "WB_Lamp", "WB_Rock", "Kit_"], RegionWudangBack.SHELTER_MIN.x)
 	check.call(int(au["checked"]) > 60 and (au["stale"] as Array).is_empty(), "all_stone_follows_season_on_first_visit", "%d surfaces, stale=%s" % [au["checked"], (au["stale"] as Array).slice(0, 8)])
 	check.call(atmo.region_veg_materials.has(CragFlora.material()), "grass_gets_wind")
 	atmo.set_atmosphere_from_names("SPRING", "MISTY", false, true)
 
-	# 交互点、松鹤都站在地上；走近有提示
+	# 交互点落在地上；走近有提示
 	var data := router.get_region_data(REGION)
 	for fa: Dictionary in data["facility_anchors"]:
 		var ap: Array = fa["pos"]
@@ -65,11 +65,6 @@ static func run(main_node: Node3D) -> void:
 		check.call(absf(ah - float(ap[1])) < 0.1, "anchor_on_ground_" + str(fa["facility_id"]), "%.2f / %.2f" % [ah, float(ap[1])])
 		var near := router.get_nearby_region_point(Vector3(ap[0], ap[1], ap[2]))
 		check.call(str(near.get("id", "")) == str(fa["facility_id"]), "anchor_prompts_" + str(fa["facility_id"]), str(near.get("prompt", "")))
-	var np: Array = (main_node.dialogue_quest_manager.npcs_by_id["npc_wudang_songhe"] as Dictionary)["pos"]
-	var nh := RegionWudangBack.sample_walkable_height(Vector2(np[0], np[2]))
-	check.call(absf(nh - float(np[1])) < 0.08 and main_node.dialogue_quest_manager.get_npc_ids_in_region(REGION).has("npc_wudang_songhe"), "songhe_by_the_furnace", "%.2f / %.2f" % [nh, float(np[1])])
-	var clip := WudangSectVerify._npcs_clipping_colliders(main_node, main_node.dialogue_quest_manager, ["npc_wudang_songhe"], String(region.collision_root.name))
-	check.call(clip.is_empty(), "songhe_clear_of_colliders", str(clip))
 
 	# 脚下高度：院子 → 石阶 → 丹房廊下；院子 → 崖路 → 静室
 	for route: Array in [["alchemy", [Vector2(1.0, 0.0), Vector2(1.0, -9.6), Vector2(8.0, -9.4), Vector2(9.2, -9.4), Vector2(9.2, -13.0)], RegionWudangBack.FLOOR_Y], ["pavilion", [Vector2(1.0, 0.7), Vector2(22.4, 0.7)], RegionWudangBack.PAVILION_Y]]:
@@ -96,8 +91,8 @@ static func run(main_node: Node3D) -> void:
 		["terrace_rail", Vector3(6.0, 2.2, -9.4), Vector2(0.0, 1.0), "-z", -9.05],
 		["terrace_east", Vector3(13.0, 2.2, -10.4), Vector2(1.0, 0.0), "-x", 13.7],
 		["wing", Vector3(-9.0, 0.04, -1.6), Vector2(0.0, -1.0), "z", -2.8],
-		["alchemy_wall", Vector3(8.0, 2.6, -13.2), Vector2(0.0, -1.0), "z", -14.86],
-		["furnace", Vector3(8.0, 2.2, -9.4), Vector2(0.0, -1.0), "z", -9.85],
+		["alchemy_wall", Vector3(5.5, 2.6, -13.2), Vector2(0.0, -1.0), "z", -14.86],
+		["ding", Vector3(5.6, 2.2, -9.6), Vector2(0.0, -1.0), "z", -10.6],
 		["boulder_west", Vector3(-14.4, 0.04, 6.2), Vector2(0.0, 1.0), "-z", 7.1],
 		["boulder_south", Vector3(3.6, 0.04, 6.8), Vector2(0.0, 1.0), "-z", 7.75],
 		["sapling_south", Vector3(1.2, 0.04, 6.4), Vector2(0.0, 1.0), "-z", 7.65],
@@ -114,7 +109,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(router.current_region_id == REGION, "still_in_back_after_pushes")
 	var up: Vector3 = await main_node._push_direction(Vector3(1.0, 0.04, -1.8), Vector2(0.0, -1.0), 200)
 	check.call(up.z < -8.8 and up.y > 2.1, "climb_to_alchemy", str(up))
-	var porch: Vector3 = await main_node._push_direction(Vector3(9.2, 2.2, -11.4), Vector2(0.0, -1.0), 60)
+	var porch: Vector3 = await main_node._push_direction(Vector3(9.2, 2.2, -11.4), Vector2(0.0, -1.0), 40)
 	check.call(porch.z < -12.7 and absf(porch.y - 2.6) < 0.05, "climb_porch_steps", str(porch))
 	var crag: Vector3 = await main_node._push_direction(Vector3(12.0, 0.04, 0.8), Vector2(1.0, 0.0), 260)
 	check.call(crag.x > 21.0 and absf(crag.y - RegionWudangBack.PAVILION_Y) < 0.05, "walk_to_pavilion", str(crag))
