@@ -80,6 +80,7 @@ var guide_sprite_mesh: MeshInstance3D
 
 var warm_lantern_lights: Array[OmniLight3D] = []
 var mid_lane_lights: Array[OmniLight3D] = []
+var lane_sconce_nodes: Array[Node3D] = []
 var mid_lane_lamp_mats: Array[StandardMaterial3D] = []
 var front_fill_light: OmniLight3D
 var ghost_lantern_lights: Array[OmniLight3D] = []
@@ -381,17 +382,20 @@ func _build_lanterns() -> void:
 		add_child(l)
 		warm_lantern_lights.append(l)
 
-	# 偏巷中段两盏贴墙古巷壁灯/石灯（墙内表面位于 ±2.03m，完全贴合不悬空）
+	# 偏巷中段两盏贴墙古巷壁灯/石灯（墙内表面位于 ±2.03m，完全贴合不悬空）。
+	# 灯体挂在所在院墙（wall = lane_wall_nodes 下标）下面，院墙让位淡出时一起淡出；点光源留在本节点，巷子不会变暗
 	var sconce_specs := [
-		{"wall_pos": Vector3(LANE_CENTER_X - 2.03, 2.08, -10.5), "side": 1.0, "light_pos": Vector3(LANE_CENTER_X - 0.55, 2.02, -10.5), "range": 8.0, "color": Color(1.0, 0.66, 0.34)},
-		{"wall_pos": Vector3(LANE_CENTER_X + 2.03, 2.08, -16.8), "side": -1.0, "light_pos": Vector3(LANE_CENTER_X + 0.55, 2.02, -16.8), "range": 8.4, "color": Color(0.92, 0.70, 0.42)},
+		{"wall": 0, "wall_pos": Vector3(LANE_CENTER_X - 2.03, 2.08, -10.5), "side": 1.0, "light_pos": Vector3(LANE_CENTER_X - 0.55, 2.02, -10.5), "range": 8.0, "color": Color(1.0, 0.66, 0.34)},
+		{"wall": 3, "wall_pos": Vector3(LANE_CENTER_X + 2.03, 2.08, -16.8), "side": -1.0, "light_pos": Vector3(LANE_CENTER_X + 0.55, 2.02, -16.8), "range": 8.4, "color": Color(0.92, 0.70, 0.42)},
 	]
 	for idx in range(sconce_specs.size()):
 		var sp: Dictionary = sconce_specs[idx]
 		var snode := Node3D.new()
 		snode.name = "LaneWallSconce_%d" % idx
-		snode.position = sp["wall_pos"] as Vector3
-		add_child(snode)
+		var wall := lane_wall_nodes[int(sp["wall"])]
+		snode.transform = wall.transform.affine_inverse() * Transform3D(Basis.IDENTITY, sp["wall_pos"] as Vector3)
+		wall.add_child(snode)
+		lane_sconce_nodes.append(snode)
 		var side := float(sp["side"])
 		var arm_mat := StandardMaterial3D.new()
 		arm_mat.albedo_color = Color(0.18, 0.15, 0.12)
