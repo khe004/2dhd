@@ -1028,6 +1028,11 @@ func close_dialogue() -> void:
 	dialogue_closed.emit(closed_npc)
 
 
+## 给演出等外部系统用：执行一条对话动作（写法同 dialogues.json 的 action）
+func run_action(action_val: Variant) -> bool:
+	return _execute_dialogue_action(action_val)
+
+
 func _execute_dialogue_action(action_val: Variant) -> bool:
 	if action_val is Dictionary:
 		return _execute_data_driven_action(action_val as Dictionary)
