@@ -381,5 +381,437 @@
       "foot_y": 92,
       "pixel_size_m": 0.0175
     }
+  ],
+  "citizens": [
+    {
+      "id": "npc_ly_elder_man",
+      "name": "洛阳大爷",
+      "title": "市井老翁",
+      "category": "walker",
+      "faction": "luoyang_citizen",
+      "faction_label": "洛阳百姓",
+      "region_hint": "luoyang",
+      "sheet": "npc_ly_elder_man_sheet.png",
+      "normal": "npc_ly_elder_man_normal.png",
+      "portrait": "portrait_npc_ly_elder_man.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "anim_type": "walk",
+      "walk_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle_col": 0,
+      "height_px": 71,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_qa_min_shift_inv_px": 413,
+      "walk_qa_max_cycle_shift_inv_px": 537
+    },
+    {
+      "id": "npc_ly_elder_woman",
+      "name": "洛阳大妈",
+      "title": "市井老妇",
+      "category": "walker",
+      "faction": "luoyang_citizen",
+      "faction_label": "洛阳百姓",
+      "region_hint": "luoyang",
+      "sheet": "npc_ly_elder_woman_sheet.png",
+      "normal": "npc_ly_elder_woman_normal.png",
+      "portrait": "portrait_npc_ly_elder_woman.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "anim_type": "walk",
+      "walk_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle_col": 0,
+      "height_px": 68,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_qa_min_shift_inv_px": 196,
+      "walk_qa_max_cycle_shift_inv_px": 302
+    },
+    {
+      "id": "npc_ly_scholar_walker",
+      "name": "游学书生",
+      "title": "读书学子",
+      "category": "walker",
+      "faction": "luoyang_citizen",
+      "faction_label": "洛阳百姓",
+      "region_hint": "luoyang",
+      "sheet": "npc_ly_scholar_walker_sheet.png",
+      "normal": "npc_ly_scholar_walker_normal.png",
+      "portrait": "portrait_npc_ly_scholar_walker.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "anim_type": "walk",
+      "walk_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle_col": 0,
+      "height_px": 74,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_qa_min_shift_inv_px": 414,
+      "walk_qa_max_cycle_shift_inv_px": 543
+    },
+    {
+      "id": "npc_ly_martial_wanderer",
+      "name": "行脚武者",
+      "title": "江湖散客",
+      "category": "walker",
+      "faction": "luoyang_citizen",
+      "faction_label": "江湖行客",
+      "region_hint": "luoyang",
+      "sheet": "npc_ly_martial_wanderer_sheet.png",
+      "normal": "npc_ly_martial_wanderer_normal.png",
+      "portrait": "portrait_npc_ly_martial_wanderer.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "anim_type": "walk",
+      "walk_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle_col": 0,
+      "height_px": 75,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_qa_min_shift_inv_px": 290,
+      "walk_qa_max_cycle_shift_inv_px": 386
+    },
+    {
+      "id": "npc_ly_townswoman",
+      "name": "洛阳商妇",
+      "title": "城中妇人",
+      "category": "walker",
+      "faction": "luoyang_citizen",
+      "faction_label": "洛阳百姓",
+      "region_hint": "luoyang",
+      "sheet": "npc_ly_townswoman_sheet.png",
+      "normal": "npc_ly_townswoman_normal.png",
+      "portrait": "portrait_npc_ly_townswoman.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "anim_type": "walk",
+      "walk_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle_col": 0,
+      "height_px": 70,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_qa_min_shift_inv_px": 340,
+      "walk_qa_max_cycle_shift_inv_px": 435
+    },
+    {
+      "id": "npc_ly_traveling_merchant",
+      "name": "行脚商",
+      "title": "过往商旅",
+      "category": "walker",
+      "faction": "luoyang_citizen",
+      "faction_label": "四方商旅",
+      "region_hint": "luoyang",
+      "sheet": "npc_ly_traveling_merchant_sheet.png",
+      "normal": "npc_ly_traveling_merchant_normal.png",
+      "portrait": "portrait_npc_ly_traveling_merchant.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "anim_type": "walk",
+      "walk_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle_col": 0,
+      "height_px": 73,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_qa_min_shift_inv_px": 307,
+      "walk_qa_max_cycle_shift_inv_px": 420
+    },
+    {
+      "id": "npc_ly_vendor_fruit",
+      "name": "果蔬摊主",
+      "title": "东市果蔬商",
+      "category": "vendor",
+      "faction": "luoyang_market",
+      "faction_label": "东市摊贩",
+      "region_hint": "luoyang_east",
+      "sheet": "npc_ly_vendor_fruit_sheet.png",
+      "normal": "npc_ly_vendor_fruit_normal.png",
+      "portrait": "portrait_npc_ly_vendor_fruit.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "anim_type": "walk",
+      "walk_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle_col": 0,
+      "height_px": 72,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_qa_min_shift_inv_px": 281,
+      "walk_qa_max_cycle_shift_inv_px": 423
+    },
+    {
+      "id": "npc_ly_vendor_snack",
+      "name": "点心摊主",
+      "title": "东市糕点商",
+      "category": "vendor",
+      "faction": "luoyang_market",
+      "faction_label": "东市摊贩",
+      "region_hint": "luoyang_east",
+      "sheet": "npc_ly_vendor_snack_sheet.png",
+      "normal": "npc_ly_vendor_snack_normal.png",
+      "portrait": "portrait_npc_ly_vendor_snack.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "anim_type": "walk",
+      "walk_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle_col": 0,
+      "height_px": 72,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_qa_min_shift_inv_px": 293,
+      "walk_qa_max_cycle_shift_inv_px": 424
+    },
+    {
+      "id": "npc_ly_vendor_curio",
+      "name": "古玩摊主",
+      "title": "东市古玩商",
+      "category": "vendor",
+      "faction": "luoyang_market",
+      "faction_label": "东市摊贩",
+      "region_hint": "luoyang_east",
+      "sheet": "npc_ly_vendor_curio_sheet.png",
+      "normal": "npc_ly_vendor_curio_normal.png",
+      "portrait": "portrait_npc_ly_vendor_curio.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "anim_type": "walk",
+      "walk_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle_col": 0,
+      "height_px": 71,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_qa_min_shift_inv_px": 310,
+      "walk_qa_max_cycle_shift_inv_px": 383
+    },
+    {
+      "id": "npc_ly_vendor_silk",
+      "name": "绸布摊主",
+      "title": "东市布庄摊主",
+      "category": "vendor",
+      "faction": "luoyang_market",
+      "faction_label": "东市摊贩",
+      "region_hint": "luoyang_east",
+      "sheet": "npc_ly_vendor_silk_sheet.png",
+      "normal": "npc_ly_vendor_silk_normal.png",
+      "portrait": "portrait_npc_ly_vendor_silk.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "anim_type": "walk",
+      "walk_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle_col": 0,
+      "height_px": 70,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_qa_min_shift_inv_px": 375,
+      "walk_qa_max_cycle_shift_inv_px": 467
+    }
   ]
 }

@@ -1,0 +1,2132 @@
+{
+  "npc_ly_elder_man": {
+    "id": "npc_ly_elder_man",
+    "name": "洛阳大爷",
+    "category": "walker",
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "native_step": 5.2,
+    "uniform_scale": 0.2829,
+    "target_h": 71.0,
+    "height_px_front_c0": 71,
+    "height_range": [
+      70,
+      72
+    ],
+    "width_range": [
+      25,
+      38
+    ],
+    "min_margins_lrt": [
+      11,
+      11,
+      21
+    ],
+    "used_colors": 45,
+    "palette_cap": 48,
+    "sat": {
+      "mean": 0.29,
+      "p95": 0.56,
+      "max": 0.604
+    },
+    "strict_magenta_sheet": 0,
+    "strict_magenta_portrait": 0,
+    "foot_y_all_92": true,
+    "zero_clipping": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.987,
+      1.007
+    ],
+    "walk_qa": {
+      "all_rows_passed": true,
+      "min_consec_shift_inv_px": 413,
+      "min_cycle_max_shift_inv_px": 537,
+      "rows": [
+        {
+          "row": 0,
+          "dir": "front",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            37,
+            38,
+            37,
+            37
+          ],
+          "leg_width_spread": 1,
+          "consec_raw_diff_px": [
+            647,
+            641,
+            604,
+            608
+          ],
+          "consec_shift_inv_diff_px": [
+            566,
+            535,
+            482,
+            463
+          ],
+          "all_pair_raw_max": 647,
+          "all_pair_shift_inv_min": 208,
+          "all_pair_shift_inv_max": 566,
+          "all_pair_shift_inv_mean": 469.7,
+          "full_consec_diff_px": [
+            1308,
+            1259,
+            1251,
+            1235
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 1,
+          "dir": "left",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            36,
+            38,
+            30,
+            38
+          ],
+          "leg_width_spread": 8,
+          "consec_raw_diff_px": [
+            687,
+            729,
+            783,
+            716
+          ],
+          "consec_shift_inv_diff_px": [
+            663,
+            699,
+            754,
+            683
+          ],
+          "all_pair_raw_max": 783,
+          "all_pair_shift_inv_min": 312,
+          "all_pair_shift_inv_max": 754,
+          "all_pair_shift_inv_mean": 619.3,
+          "full_consec_diff_px": [
+            1416,
+            1202,
+            1327,
+            1428
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 2,
+          "dir": "right",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            28,
+            38,
+            25,
+            38
+          ],
+          "leg_width_spread": 13,
+          "consec_raw_diff_px": [
+            764,
+            730,
+            747,
+            779
+          ],
+          "consec_shift_inv_diff_px": [
+            734,
+            678,
+            673,
+            718
+          ],
+          "all_pair_raw_max": 779,
+          "all_pair_shift_inv_min": 290,
+          "all_pair_shift_inv_max": 751,
+          "all_pair_shift_inv_mean": 610.8,
+          "full_consec_diff_px": [
+            1484,
+            1454,
+            1477,
+            1479
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 3,
+          "dir": "back",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            37,
+            37,
+            37,
+            37
+          ],
+          "leg_width_spread": 0,
+          "consec_raw_diff_px": [
+            594,
+            585,
+            566,
+            576
+          ],
+          "consec_shift_inv_diff_px": [
+            514,
+            413,
+            531,
+            471
+          ],
+          "all_pair_raw_max": 594,
+          "all_pair_shift_inv_min": 183,
+          "all_pair_shift_inv_max": 537,
+          "all_pair_shift_inv_mean": 432.3,
+          "full_consec_diff_px": [
+            1326,
+            1319,
+            1242,
+            1247
+          ],
+          "passed": true,
+          "reasons": []
+        }
+      ]
+    }
+  },
+  "npc_ly_elder_woman": {
+    "id": "npc_ly_elder_woman",
+    "name": "洛阳大妈",
+    "category": "walker",
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "native_step": 5.2,
+    "uniform_scale": 0.2709,
+    "target_h": 68.0,
+    "height_px_front_c0": 68,
+    "height_range": [
+      65,
+      68
+    ],
+    "width_range": [
+      28,
+      37
+    ],
+    "min_margins_lrt": [
+      12,
+      12,
+      25
+    ],
+    "used_colors": 45,
+    "palette_cap": 48,
+    "sat": {
+      "mean": 0.295,
+      "p95": 0.505,
+      "max": 0.593
+    },
+    "strict_magenta_sheet": 0,
+    "strict_magenta_portrait": 0,
+    "foot_y_all_92": true,
+    "zero_clipping": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.987,
+      1.006
+    ],
+    "walk_qa": {
+      "all_rows_passed": true,
+      "min_consec_shift_inv_px": 196,
+      "min_cycle_max_shift_inv_px": 302,
+      "rows": [
+        {
+          "row": 0,
+          "dir": "front",
+          "leg_band_y": [
+            68,
+            92
+          ],
+          "leg_widths": [
+            37,
+            36,
+            37,
+            37
+          ],
+          "leg_width_spread": 1,
+          "consec_raw_diff_px": [
+            348,
+            339,
+            242,
+            251
+          ],
+          "consec_shift_inv_diff_px": [
+            348,
+            339,
+            242,
+            251
+          ],
+          "all_pair_raw_max": 348,
+          "all_pair_shift_inv_min": 241,
+          "all_pair_shift_inv_max": 348,
+          "all_pair_shift_inv_mean": 288.7,
+          "full_consec_diff_px": [
+            892,
+            892,
+            576,
+            541
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 1,
+          "dir": "left",
+          "leg_band_y": [
+            68,
+            92
+          ],
+          "leg_widths": [
+            28,
+            32,
+            33,
+            33
+          ],
+          "leg_width_spread": 5,
+          "consec_raw_diff_px": [
+            535,
+            501,
+            478,
+            572
+          ],
+          "consec_shift_inv_diff_px": [
+            469,
+            430,
+            309,
+            537
+          ],
+          "all_pair_raw_max": 572,
+          "all_pair_shift_inv_min": 309,
+          "all_pair_shift_inv_max": 529,
+          "all_pair_shift_inv_mean": 429.0,
+          "full_consec_diff_px": [
+            1096,
+            1280,
+            1230,
+            1188
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 2,
+          "dir": "right",
+          "leg_band_y": [
+            68,
+            92
+          ],
+          "leg_widths": [
+            27,
+            32,
+            33,
+            33
+          ],
+          "leg_width_spread": 6,
+          "consec_raw_diff_px": [
+            504,
+            520,
+            518,
+            482
+          ],
+          "consec_shift_inv_diff_px": [
+            439,
+            467,
+            412,
+            423
+          ],
+          "all_pair_raw_max": 553,
+          "all_pair_shift_inv_min": 280,
+          "all_pair_shift_inv_max": 539,
+          "all_pair_shift_inv_mean": 426.7,
+          "full_consec_diff_px": [
+            895,
+            1272,
+            1268,
+            911
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 3,
+          "dir": "back",
+          "leg_band_y": [
+            68,
+            92
+          ],
+          "leg_widths": [
+            36,
+            36,
+            36,
+            36
+          ],
+          "leg_width_spread": 0,
+          "consec_raw_diff_px": [
+            309,
+            302,
+            338,
+            203
+          ],
+          "consec_shift_inv_diff_px": [
+            196,
+            302,
+            258,
+            203
+          ],
+          "all_pair_raw_max": 338,
+          "all_pair_shift_inv_min": 196,
+          "all_pair_shift_inv_max": 302,
+          "all_pair_shift_inv_mean": 240.2,
+          "full_consec_diff_px": [
+            788,
+            494,
+            830,
+            400
+          ],
+          "passed": true,
+          "reasons": []
+        }
+      ]
+    }
+  },
+  "npc_ly_scholar_walker": {
+    "id": "npc_ly_scholar_walker",
+    "name": "游学书生",
+    "category": "walker",
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "native_step": 5.2,
+    "uniform_scale": 0.2913,
+    "target_h": 74.0,
+    "height_px_front_c0": 74,
+    "height_range": [
+      73,
+      75
+    ],
+    "width_range": [
+      28,
+      39
+    ],
+    "min_margins_lrt": [
+      11,
+      10,
+      18
+    ],
+    "used_colors": 45,
+    "palette_cap": 48,
+    "sat": {
+      "mean": 0.186,
+      "p95": 0.414,
+      "max": 0.578
+    },
+    "strict_magenta_sheet": 0,
+    "strict_magenta_portrait": 0,
+    "foot_y_all_92": true,
+    "zero_clipping": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.987,
+      1.006
+    ],
+    "walk_qa": {
+      "all_rows_passed": true,
+      "min_consec_shift_inv_px": 414,
+      "min_cycle_max_shift_inv_px": 543,
+      "rows": [
+        {
+          "row": 0,
+          "dir": "front",
+          "leg_band_y": [
+            65,
+            92
+          ],
+          "leg_widths": [
+            35,
+            39,
+            35,
+            39
+          ],
+          "leg_width_spread": 4,
+          "consec_raw_diff_px": [
+            591,
+            568,
+            597,
+            598
+          ],
+          "consec_shift_inv_diff_px": [
+            591,
+            568,
+            597,
+            582
+          ],
+          "all_pair_raw_max": 598,
+          "all_pair_shift_inv_min": 164,
+          "all_pair_shift_inv_max": 598,
+          "all_pair_shift_inv_mean": 510.0,
+          "full_consec_diff_px": [
+            1051,
+            1020,
+            995,
+            982
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 1,
+          "dir": "left",
+          "leg_band_y": [
+            65,
+            92
+          ],
+          "leg_widths": [
+            34,
+            39,
+            24,
+            35
+          ],
+          "leg_width_spread": 15,
+          "consec_raw_diff_px": [
+            767,
+            813,
+            713,
+            758
+          ],
+          "consec_shift_inv_diff_px": [
+            739,
+            752,
+            659,
+            688
+          ],
+          "all_pair_raw_max": 813,
+          "all_pair_shift_inv_min": 582,
+          "all_pair_shift_inv_max": 752,
+          "all_pair_shift_inv_mean": 684.5,
+          "full_consec_diff_px": [
+            1507,
+            1457,
+            1220,
+            1513
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 2,
+          "dir": "right",
+          "leg_band_y": [
+            65,
+            92
+          ],
+          "leg_widths": [
+            34,
+            39,
+            23,
+            35
+          ],
+          "leg_width_spread": 16,
+          "consec_raw_diff_px": [
+            736,
+            790,
+            702,
+            757
+          ],
+          "consec_shift_inv_diff_px": [
+            720,
+            734,
+            670,
+            695
+          ],
+          "all_pair_raw_max": 790,
+          "all_pair_shift_inv_min": 577,
+          "all_pair_shift_inv_max": 751,
+          "all_pair_shift_inv_mean": 680.0,
+          "full_consec_diff_px": [
+            1477,
+            1349,
+            999,
+            1493
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 3,
+          "dir": "back",
+          "leg_band_y": [
+            65,
+            92
+          ],
+          "leg_widths": [
+            35,
+            38,
+            35,
+            38
+          ],
+          "leg_width_spread": 3,
+          "consec_raw_diff_px": [
+            580,
+            551,
+            578,
+            600
+          ],
+          "consec_shift_inv_diff_px": [
+            520,
+            414,
+            508,
+            455
+          ],
+          "all_pair_raw_max": 600,
+          "all_pair_shift_inv_min": 240,
+          "all_pair_shift_inv_max": 543,
+          "all_pair_shift_inv_mean": 433.3,
+          "full_consec_diff_px": [
+            1435,
+            1396,
+            1423,
+            1446
+          ],
+          "passed": true,
+          "reasons": []
+        }
+      ]
+    }
+  },
+  "npc_ly_martial_wanderer": {
+    "id": "npc_ly_martial_wanderer",
+    "name": "行脚武者",
+    "category": "walker",
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "native_step": 5.2,
+    "uniform_scale": 0.2799,
+    "target_h": 75.0,
+    "height_px_front_c0": 75,
+    "height_range": [
+      72,
+      75
+    ],
+    "width_range": [
+      35,
+      41
+    ],
+    "min_margins_lrt": [
+      7,
+      6,
+      18
+    ],
+    "used_colors": 46,
+    "palette_cap": 48,
+    "sat": {
+      "mean": 0.324,
+      "p95": 0.516,
+      "max": 0.604
+    },
+    "strict_magenta_sheet": 0,
+    "strict_magenta_portrait": 0,
+    "foot_y_all_92": true,
+    "zero_clipping": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.988,
+      1.007
+    ],
+    "walk_qa": {
+      "all_rows_passed": true,
+      "min_consec_shift_inv_px": 290,
+      "min_cycle_max_shift_inv_px": 386,
+      "rows": [
+        {
+          "row": 0,
+          "dir": "front",
+          "leg_band_y": [
+            65,
+            92
+          ],
+          "leg_widths": [
+            37,
+            37,
+            37,
+            38
+          ],
+          "leg_width_spread": 1,
+          "consec_raw_diff_px": [
+            290,
+            470,
+            373,
+            441
+          ],
+          "consec_shift_inv_diff_px": [
+            290,
+            346,
+            373,
+            415
+          ],
+          "all_pair_raw_max": 500,
+          "all_pair_shift_inv_min": 284,
+          "all_pair_shift_inv_max": 416,
+          "all_pair_shift_inv_mean": 354.0,
+          "full_consec_diff_px": [
+            625,
+            1140,
+            919,
+            914
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 1,
+          "dir": "left",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            31,
+            41,
+            32,
+            41
+          ],
+          "leg_width_spread": 10,
+          "consec_raw_diff_px": [
+            698,
+            669,
+            607,
+            625
+          ],
+          "consec_shift_inv_diff_px": [
+            647,
+            643,
+            596,
+            611
+          ],
+          "all_pair_raw_max": 698,
+          "all_pair_shift_inv_min": 176,
+          "all_pair_shift_inv_max": 647,
+          "all_pair_shift_inv_mean": 480.8,
+          "full_consec_diff_px": [
+            1362,
+            1215,
+            1199,
+            1185
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 2,
+          "dir": "right",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            33,
+            41,
+            33,
+            41
+          ],
+          "leg_width_spread": 8,
+          "consec_raw_diff_px": [
+            653,
+            657,
+            635,
+            634
+          ],
+          "consec_shift_inv_diff_px": [
+            653,
+            657,
+            617,
+            612
+          ],
+          "all_pair_raw_max": 657,
+          "all_pair_shift_inv_min": 68,
+          "all_pair_shift_inv_max": 657,
+          "all_pair_shift_inv_mean": 499.3,
+          "full_consec_diff_px": [
+            1183,
+            1189,
+            1253,
+            1270
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 3,
+          "dir": "back",
+          "leg_band_y": [
+            65,
+            92
+          ],
+          "leg_widths": [
+            39,
+            40,
+            38,
+            40
+          ],
+          "leg_width_spread": 2,
+          "consec_raw_diff_px": [
+            320,
+            353,
+            391,
+            426
+          ],
+          "consec_shift_inv_diff_px": [
+            320,
+            353,
+            304,
+            416
+          ],
+          "all_pair_raw_max": 426,
+          "all_pair_shift_inv_min": 304,
+          "all_pair_shift_inv_max": 386,
+          "all_pair_shift_inv_mean": 342.3,
+          "full_consec_diff_px": [
+            722,
+            629,
+            877,
+            941
+          ],
+          "passed": true,
+          "reasons": []
+        }
+      ]
+    }
+  },
+  "npc_ly_townswoman": {
+    "id": "npc_ly_townswoman",
+    "name": "洛阳商妇",
+    "category": "walker",
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "native_step": 5.2,
+    "uniform_scale": 0.2662,
+    "target_h": 70.0,
+    "height_px_front_c0": 70,
+    "height_range": [
+      67,
+      70
+    ],
+    "width_range": [
+      28,
+      35
+    ],
+    "min_margins_lrt": [
+      13,
+      12,
+      23
+    ],
+    "used_colors": 46,
+    "palette_cap": 48,
+    "sat": {
+      "mean": 0.484,
+      "p95": 0.602,
+      "max": 0.604
+    },
+    "strict_magenta_sheet": 0,
+    "strict_magenta_portrait": 0,
+    "foot_y_all_92": true,
+    "zero_clipping": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.988,
+      1.007
+    ],
+    "walk_qa": {
+      "all_rows_passed": true,
+      "min_consec_shift_inv_px": 340,
+      "min_cycle_max_shift_inv_px": 435,
+      "rows": [
+        {
+          "row": 0,
+          "dir": "front",
+          "leg_band_y": [
+            67,
+            92
+          ],
+          "leg_widths": [
+            32,
+            35,
+            32,
+            35
+          ],
+          "leg_width_spread": 3,
+          "consec_raw_diff_px": [
+            431,
+            431,
+            363,
+            435
+          ],
+          "consec_shift_inv_diff_px": [
+            431,
+            431,
+            363,
+            435
+          ],
+          "all_pair_raw_max": 435,
+          "all_pair_shift_inv_min": 199,
+          "all_pair_shift_inv_max": 435,
+          "all_pair_shift_inv_mean": 375.3,
+          "full_consec_diff_px": [
+            822,
+            825,
+            764,
+            823
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 1,
+          "dir": "left",
+          "leg_band_y": [
+            67,
+            92
+          ],
+          "leg_widths": [
+            30,
+            34,
+            23,
+            32
+          ],
+          "leg_width_spread": 11,
+          "consec_raw_diff_px": [
+            589,
+            585,
+            519,
+            565
+          ],
+          "consec_shift_inv_diff_px": [
+            509,
+            546,
+            498,
+            493
+          ],
+          "all_pair_raw_max": 589,
+          "all_pair_shift_inv_min": 364,
+          "all_pair_shift_inv_max": 546,
+          "all_pair_shift_inv_mean": 481.3,
+          "full_consec_diff_px": [
+            1329,
+            989,
+            858,
+            1318
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 2,
+          "dir": "right",
+          "leg_band_y": [
+            67,
+            92
+          ],
+          "leg_widths": [
+            30,
+            34,
+            22,
+            32
+          ],
+          "leg_width_spread": 12,
+          "consec_raw_diff_px": [
+            584,
+            604,
+            519,
+            536
+          ],
+          "consec_shift_inv_diff_px": [
+            487,
+            564,
+            502,
+            501
+          ],
+          "all_pair_raw_max": 604,
+          "all_pair_shift_inv_min": 397,
+          "all_pair_shift_inv_max": 564,
+          "all_pair_shift_inv_mean": 484.2,
+          "full_consec_diff_px": [
+            1338,
+            1104,
+            880,
+            1311
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 3,
+          "dir": "back",
+          "leg_band_y": [
+            67,
+            92
+          ],
+          "leg_widths": [
+            32,
+            35,
+            32,
+            35
+          ],
+          "leg_width_spread": 3,
+          "consec_raw_diff_px": [
+            487,
+            442,
+            465,
+            524
+          ],
+          "consec_shift_inv_diff_px": [
+            444,
+            340,
+            434,
+            377
+          ],
+          "all_pair_raw_max": 524,
+          "all_pair_shift_inv_min": 213,
+          "all_pair_shift_inv_max": 473,
+          "all_pair_shift_inv_mean": 368.5,
+          "full_consec_diff_px": [
+            1159,
+            1026,
+            1122,
+            1253
+          ],
+          "passed": true,
+          "reasons": []
+        }
+      ]
+    }
+  },
+  "npc_ly_traveling_merchant": {
+    "id": "npc_ly_traveling_merchant",
+    "name": "行脚商",
+    "category": "walker",
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "native_step": 5.2,
+    "uniform_scale": 0.284,
+    "target_h": 73.0,
+    "height_px_front_c0": 73,
+    "height_range": [
+      72,
+      73
+    ],
+    "width_range": [
+      29,
+      37
+    ],
+    "min_margins_lrt": [
+      13,
+      12,
+      20
+    ],
+    "used_colors": 45,
+    "palette_cap": 48,
+    "sat": {
+      "mean": 0.416,
+      "p95": 0.521,
+      "max": 0.598
+    },
+    "strict_magenta_sheet": 0,
+    "strict_magenta_portrait": 0,
+    "foot_y_all_92": true,
+    "zero_clipping": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.988,
+      1.008
+    ],
+    "walk_qa": {
+      "all_rows_passed": true,
+      "min_consec_shift_inv_px": 307,
+      "min_cycle_max_shift_inv_px": 420,
+      "rows": [
+        {
+          "row": 0,
+          "dir": "front",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            35,
+            36,
+            35,
+            36
+          ],
+          "leg_width_spread": 1,
+          "consec_raw_diff_px": [
+            374,
+            353,
+            326,
+            429
+          ],
+          "consec_shift_inv_diff_px": [
+            374,
+            353,
+            307,
+            420
+          ],
+          "all_pair_raw_max": 429,
+          "all_pair_shift_inv_min": 265,
+          "all_pair_shift_inv_max": 420,
+          "all_pair_shift_inv_mean": 346.0,
+          "full_consec_diff_px": [
+            777,
+            714,
+            767,
+            874
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 1,
+          "dir": "left",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            32,
+            36,
+            26,
+            35
+          ],
+          "leg_width_spread": 10,
+          "consec_raw_diff_px": [
+            626,
+            663,
+            582,
+            585
+          ],
+          "consec_shift_inv_diff_px": [
+            543,
+            640,
+            582,
+            543
+          ],
+          "all_pair_raw_max": 663,
+          "all_pair_shift_inv_min": 432,
+          "all_pair_shift_inv_max": 640,
+          "all_pair_shift_inv_mean": 545.3,
+          "full_consec_diff_px": [
+            1364,
+            1446,
+            958,
+            1456
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 2,
+          "dir": "right",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            32,
+            36,
+            26,
+            35
+          ],
+          "leg_width_spread": 10,
+          "consec_raw_diff_px": [
+            649,
+            677,
+            585,
+            606
+          ],
+          "consec_shift_inv_diff_px": [
+            581,
+            641,
+            581,
+            553
+          ],
+          "all_pair_raw_max": 677,
+          "all_pair_shift_inv_min": 488,
+          "all_pair_shift_inv_max": 641,
+          "all_pair_shift_inv_mean": 565.7,
+          "full_consec_diff_px": [
+            1366,
+            1374,
+            904,
+            1458
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 3,
+          "dir": "back",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            35,
+            37,
+            35,
+            37
+          ],
+          "leg_width_spread": 2,
+          "consec_raw_diff_px": [
+            541,
+            479,
+            478,
+            551
+          ],
+          "consec_shift_inv_diff_px": [
+            488,
+            394,
+            428,
+            471
+          ],
+          "all_pair_raw_max": 551,
+          "all_pair_shift_inv_min": 326,
+          "all_pair_shift_inv_max": 504,
+          "all_pair_shift_inv_mean": 417.8,
+          "full_consec_diff_px": [
+            1205,
+            1133,
+            1140,
+            1205
+          ],
+          "passed": true,
+          "reasons": []
+        }
+      ]
+    }
+  },
+  "npc_ly_vendor_fruit": {
+    "id": "npc_ly_vendor_fruit",
+    "name": "果蔬摊主",
+    "category": "vendor",
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "native_step": 5.2,
+    "uniform_scale": 0.2857,
+    "target_h": 72.0,
+    "height_px_front_c0": 72,
+    "height_range": [
+      71,
+      75
+    ],
+    "width_range": [
+      38,
+      39
+    ],
+    "min_margins_lrt": [
+      12,
+      11,
+      18
+    ],
+    "used_colors": 45,
+    "palette_cap": 48,
+    "sat": {
+      "mean": 0.455,
+      "p95": 0.596,
+      "max": 0.604
+    },
+    "strict_magenta_sheet": 0,
+    "strict_magenta_portrait": 0,
+    "foot_y_all_92": true,
+    "zero_clipping": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.988,
+      1.008
+    ],
+    "walk_qa": {
+      "all_rows_passed": true,
+      "min_consec_shift_inv_px": 281,
+      "min_cycle_max_shift_inv_px": 423,
+      "rows": [
+        {
+          "row": 0,
+          "dir": "front",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            35,
+            37,
+            35,
+            36
+          ],
+          "leg_width_spread": 2,
+          "consec_raw_diff_px": [
+            423,
+            471,
+            281,
+            460
+          ],
+          "consec_shift_inv_diff_px": [
+            423,
+            388,
+            281,
+            377
+          ],
+          "all_pair_raw_max": 471,
+          "all_pair_shift_inv_min": 281,
+          "all_pair_shift_inv_max": 423,
+          "all_pair_shift_inv_mean": 366.8,
+          "full_consec_diff_px": [
+            866,
+            1327,
+            734,
+            1334
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 1,
+          "dir": "left",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            30,
+            37,
+            23,
+            34
+          ],
+          "leg_width_spread": 14,
+          "consec_raw_diff_px": [
+            626,
+            644,
+            613,
+            597
+          ],
+          "consec_shift_inv_diff_px": [
+            576,
+            634,
+            581,
+            573
+          ],
+          "all_pair_raw_max": 644,
+          "all_pair_shift_inv_min": 472,
+          "all_pair_shift_inv_max": 634,
+          "all_pair_shift_inv_mean": 557.0,
+          "full_consec_diff_px": [
+            1514,
+            1248,
+            1017,
+            1541
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 2,
+          "dir": "right",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            30,
+            37,
+            24,
+            34
+          ],
+          "leg_width_spread": 13,
+          "consec_raw_diff_px": [
+            617,
+            639,
+            607,
+            584
+          ],
+          "consec_shift_inv_diff_px": [
+            588,
+            635,
+            593,
+            578
+          ],
+          "all_pair_raw_max": 639,
+          "all_pair_shift_inv_min": 513,
+          "all_pair_shift_inv_max": 635,
+          "all_pair_shift_inv_mean": 572.5,
+          "full_consec_diff_px": [
+            1487,
+            1241,
+            1101,
+            1496
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 3,
+          "dir": "back",
+          "leg_band_y": [
+            65,
+            92
+          ],
+          "leg_widths": [
+            35,
+            38,
+            35,
+            38
+          ],
+          "leg_width_spread": 3,
+          "consec_raw_diff_px": [
+            630,
+            581,
+            576,
+            630
+          ],
+          "consec_shift_inv_diff_px": [
+            543,
+            419,
+            489,
+            524
+          ],
+          "all_pair_raw_max": 630,
+          "all_pair_shift_inv_min": 419,
+          "all_pair_shift_inv_max": 582,
+          "all_pair_shift_inv_mean": 490.3,
+          "full_consec_diff_px": [
+            1689,
+            1609,
+            1611,
+            1706
+          ],
+          "passed": true,
+          "reasons": []
+        }
+      ]
+    }
+  },
+  "npc_ly_vendor_snack": {
+    "id": "npc_ly_vendor_snack",
+    "name": "点心摊主",
+    "category": "vendor",
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "native_step": 5.2,
+    "uniform_scale": 0.2915,
+    "target_h": 72.0,
+    "height_px_front_c0": 72,
+    "height_range": [
+      71,
+      73
+    ],
+    "width_range": [
+      30,
+      38
+    ],
+    "min_margins_lrt": [
+      13,
+      12,
+      20
+    ],
+    "used_colors": 45,
+    "palette_cap": 48,
+    "sat": {
+      "mean": 0.264,
+      "p95": 0.478,
+      "max": 0.6
+    },
+    "strict_magenta_sheet": 0,
+    "strict_magenta_portrait": 0,
+    "foot_y_all_92": true,
+    "zero_clipping": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.987,
+      1.008
+    ],
+    "walk_qa": {
+      "all_rows_passed": true,
+      "min_consec_shift_inv_px": 293,
+      "min_cycle_max_shift_inv_px": 424,
+      "rows": [
+        {
+          "row": 0,
+          "dir": "front",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            36,
+            37,
+            36,
+            37
+          ],
+          "leg_width_spread": 1,
+          "consec_raw_diff_px": [
+            416,
+            424,
+            299,
+            408
+          ],
+          "consec_shift_inv_diff_px": [
+            416,
+            424,
+            293,
+            408
+          ],
+          "all_pair_raw_max": 424,
+          "all_pair_shift_inv_min": 293,
+          "all_pair_shift_inv_max": 424,
+          "all_pair_shift_inv_mean": 379.7,
+          "full_consec_diff_px": [
+            981,
+            978,
+            847,
+            947
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 1,
+          "dir": "left",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            31,
+            37,
+            26,
+            35
+          ],
+          "leg_width_spread": 11,
+          "consec_raw_diff_px": [
+            597,
+            644,
+            649,
+            594
+          ],
+          "consec_shift_inv_diff_px": [
+            572,
+            643,
+            601,
+            581
+          ],
+          "all_pair_raw_max": 649,
+          "all_pair_shift_inv_min": 500,
+          "all_pair_shift_inv_max": 643,
+          "all_pair_shift_inv_mean": 571.8,
+          "full_consec_diff_px": [
+            1377,
+            1320,
+            1103,
+            1393
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 2,
+          "dir": "right",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            31,
+            37,
+            26,
+            36
+          ],
+          "leg_width_spread": 11,
+          "consec_raw_diff_px": [
+            592,
+            636,
+            655,
+            597
+          ],
+          "consec_shift_inv_diff_px": [
+            577,
+            633,
+            614,
+            584
+          ],
+          "all_pair_raw_max": 655,
+          "all_pair_shift_inv_min": 501,
+          "all_pair_shift_inv_max": 633,
+          "all_pair_shift_inv_mean": 573.8,
+          "full_consec_diff_px": [
+            1270,
+            1152,
+            1021,
+            1365
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 3,
+          "dir": "back",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            36,
+            38,
+            36,
+            38
+          ],
+          "leg_width_spread": 2,
+          "consec_raw_diff_px": [
+            543,
+            506,
+            491,
+            545
+          ],
+          "consec_shift_inv_diff_px": [
+            469,
+            426,
+            433,
+            465
+          ],
+          "all_pair_raw_max": 545,
+          "all_pair_shift_inv_min": 345,
+          "all_pair_shift_inv_max": 495,
+          "all_pair_shift_inv_mean": 419.3,
+          "full_consec_diff_px": [
+            1307,
+            1280,
+            1265,
+            1312
+          ],
+          "passed": true,
+          "reasons": []
+        }
+      ]
+    }
+  },
+  "npc_ly_vendor_curio": {
+    "id": "npc_ly_vendor_curio",
+    "name": "古玩摊主",
+    "category": "vendor",
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "native_step": 5.2,
+    "uniform_scale": 0.2763,
+    "target_h": 71.0,
+    "height_px_front_c0": 71,
+    "height_range": [
+      70,
+      73
+    ],
+    "width_range": [
+      24,
+      37
+    ],
+    "min_margins_lrt": [
+      14,
+      12,
+      20
+    ],
+    "used_colors": 45,
+    "palette_cap": 48,
+    "sat": {
+      "mean": 0.293,
+      "p95": 0.505,
+      "max": 0.573
+    },
+    "strict_magenta_sheet": 0,
+    "strict_magenta_portrait": 0,
+    "foot_y_all_92": true,
+    "zero_clipping": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.988,
+      1.008
+    ],
+    "walk_qa": {
+      "all_rows_passed": true,
+      "min_consec_shift_inv_px": 310,
+      "min_cycle_max_shift_inv_px": 383,
+      "rows": [
+        {
+          "row": 0,
+          "dir": "front",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            34,
+            37,
+            34,
+            36
+          ],
+          "leg_width_spread": 3,
+          "consec_raw_diff_px": [
+            460,
+            505,
+            435,
+            472
+          ],
+          "consec_shift_inv_diff_px": [
+            376,
+            379,
+            310,
+            383
+          ],
+          "all_pair_raw_max": 505,
+          "all_pair_shift_inv_min": 286,
+          "all_pair_shift_inv_max": 383,
+          "all_pair_shift_inv_mean": 343.2,
+          "full_consec_diff_px": [
+            1157,
+            1205,
+            1109,
+            1139
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 1,
+          "dir": "left",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            31,
+            35,
+            24,
+            34
+          ],
+          "leg_width_spread": 11,
+          "consec_raw_diff_px": [
+            638,
+            642,
+            616,
+            582
+          ],
+          "consec_shift_inv_diff_px": [
+            600,
+            601,
+            568,
+            572
+          ],
+          "all_pair_raw_max": 642,
+          "all_pair_shift_inv_min": 447,
+          "all_pair_shift_inv_max": 601,
+          "all_pair_shift_inv_mean": 553.3,
+          "full_consec_diff_px": [
+            1245,
+            1235,
+            944,
+            1268
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 2,
+          "dir": "right",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            31,
+            35,
+            24,
+            34
+          ],
+          "leg_width_spread": 11,
+          "consec_raw_diff_px": [
+            622,
+            634,
+            620,
+            623
+          ],
+          "consec_shift_inv_diff_px": [
+            574,
+            620,
+            578,
+            584
+          ],
+          "all_pair_raw_max": 634,
+          "all_pair_shift_inv_min": 479,
+          "all_pair_shift_inv_max": 620,
+          "all_pair_shift_inv_mean": 565.2,
+          "full_consec_diff_px": [
+            1224,
+            1061,
+            933,
+            1302
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 3,
+          "dir": "back",
+          "leg_band_y": [
+            66,
+            92
+          ],
+          "leg_widths": [
+            34,
+            36,
+            34,
+            36
+          ],
+          "leg_width_spread": 2,
+          "consec_raw_diff_px": [
+            499,
+            489,
+            458,
+            482
+          ],
+          "consec_shift_inv_diff_px": [
+            430,
+            345,
+            422,
+            360
+          ],
+          "all_pair_raw_max": 499,
+          "all_pair_shift_inv_min": 271,
+          "all_pair_shift_inv_max": 436,
+          "all_pair_shift_inv_mean": 367.3,
+          "full_consec_diff_px": [
+            1234,
+            1223,
+            1191,
+            1220
+          ],
+          "passed": true,
+          "reasons": []
+        }
+      ]
+    }
+  },
+  "npc_ly_vendor_silk": {
+    "id": "npc_ly_vendor_silk",
+    "name": "绸布摊主",
+    "category": "vendor",
+    "size": [
+      256,
+      384
+    ],
+    "cell_size": [
+      64,
+      96
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "native_step": 5.2,
+    "uniform_scale": 0.2662,
+    "target_h": 70.0,
+    "height_px_front_c0": 70,
+    "height_range": [
+      68,
+      70
+    ],
+    "width_range": [
+      28,
+      35
+    ],
+    "min_margins_lrt": [
+      12,
+      11,
+      23
+    ],
+    "used_colors": 46,
+    "palette_cap": 48,
+    "sat": {
+      "mean": 0.432,
+      "p95": 0.526,
+      "max": 0.565
+    },
+    "strict_magenta_sheet": 0,
+    "strict_magenta_portrait": 0,
+    "foot_y_all_92": true,
+    "zero_clipping": true,
+    "normal_aligned_and_unit": true,
+    "normal_len_range": [
+      0.987,
+      1.007
+    ],
+    "walk_qa": {
+      "all_rows_passed": true,
+      "min_consec_shift_inv_px": 375,
+      "min_cycle_max_shift_inv_px": 467,
+      "rows": [
+        {
+          "row": 0,
+          "dir": "front",
+          "leg_band_y": [
+            67,
+            92
+          ],
+          "leg_widths": [
+            32,
+            35,
+            32,
+            35
+          ],
+          "leg_width_spread": 3,
+          "consec_raw_diff_px": [
+            487,
+            473,
+            452,
+            478
+          ],
+          "consec_shift_inv_diff_px": [
+            487,
+            458,
+            452,
+            454
+          ],
+          "all_pair_raw_max": 487,
+          "all_pair_shift_inv_min": 161,
+          "all_pair_shift_inv_max": 487,
+          "all_pair_shift_inv_mean": 414.7,
+          "full_consec_diff_px": [
+            855,
+            853,
+            826,
+            846
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 1,
+          "dir": "left",
+          "leg_band_y": [
+            67,
+            92
+          ],
+          "leg_widths": [
+            31,
+            35,
+            24,
+            32
+          ],
+          "leg_width_spread": 11,
+          "consec_raw_diff_px": [
+            612,
+            595,
+            528,
+            564
+          ],
+          "consec_shift_inv_diff_px": [
+            537,
+            563,
+            521,
+            556
+          ],
+          "all_pair_raw_max": 612,
+          "all_pair_shift_inv_min": 492,
+          "all_pair_shift_inv_max": 563,
+          "all_pair_shift_inv_mean": 526.3,
+          "full_consec_diff_px": [
+            1345,
+            956,
+            868,
+            1332
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 2,
+          "dir": "right",
+          "leg_band_y": [
+            67,
+            92
+          ],
+          "leg_widths": [
+            31,
+            35,
+            25,
+            32
+          ],
+          "leg_width_spread": 10,
+          "consec_raw_diff_px": [
+            603,
+            615,
+            553,
+            556
+          ],
+          "consec_shift_inv_diff_px": [
+            542,
+            585,
+            535,
+            539
+          ],
+          "all_pair_raw_max": 615,
+          "all_pair_shift_inv_min": 461,
+          "all_pair_shift_inv_max": 585,
+          "all_pair_shift_inv_mean": 531.0,
+          "full_consec_diff_px": [
+            1228,
+            1071,
+            837,
+            1216
+          ],
+          "passed": true,
+          "reasons": []
+        },
+        {
+          "row": 3,
+          "dir": "back",
+          "leg_band_y": [
+            67,
+            92
+          ],
+          "leg_widths": [
+            32,
+            35,
+            32,
+            35
+          ],
+          "leg_width_spread": 3,
+          "consec_raw_diff_px": [
+            491,
+            447,
+            480,
+            520
+          ],
+          "consec_shift_inv_diff_px": [
+            461,
+            378,
+            445,
+            375
+          ],
+          "all_pair_raw_max": 520,
+          "all_pair_shift_inv_min": 198,
+          "all_pair_shift_inv_max": 467,
+          "all_pair_shift_inv_mean": 387.5,
+          "full_consec_diff_px": [
+            1153,
+            998,
+            1063,
+            1225
+          ],
+          "passed": true,
+          "reasons": []
+        }
+      ]
+    }
+  }
+}

@@ -122,6 +122,8 @@ CITIZEN_SPECS: list[dict] = [
         "raw_stem": "npc_ly_elder_woman_raw",
         "target_h": 68.0,
         "default_pitch": 5.15,
+        # Align side rows so Col 0 = standing/passing frame matching the other characters
+        "row_col_order": {1: [2, 3, 0, 1], 2: [2, 3, 0, 1]},
     },
     {
         "id": "npc_ly_scholar_walker",
@@ -146,6 +148,8 @@ CITIZEN_SPECS: list[dict] = [
         "raw_stem": "npc_ly_martial_wanderer_raw",
         "target_h": 75.0,
         "default_pitch": 5.15,
+        # Raw side rows are [step, stand, step, stand] -> rotate so Col 0 = standing
+        "row_col_order": {1: [1, 2, 3, 0], 2: [1, 2, 3, 0]},
     },
     {
         "id": "npc_ly_townswoman",
@@ -539,14 +543,17 @@ def process_one_citizen(spec: dict, raw_dir: Path, strict_walk: bool = True) -> 
     def assemble_at_scale(sc: float) -> tuple[np.ndarray, list[dict]]:
         sh = np.zeros((SHEET_H, SHEET_W, 4), dtype=np.uint8)
         ms = []
+        col_orders = spec.get("row_col_order", {})
         for r in range(ROWS):
             is_side = r in (1, 2)
-            for c in range(COLS):
-                resamp = pns.downsample_area_crisp(cleaned_cells[(r, c)], sc)
+            order = col_orders.get(r, [0, 1, 2, 3])
+            for dst_c, src_c in enumerate(order):
+                resamp = pns.downsample_area_crisp(cleaned_cells[(r, src_c)], sc)
                 cell, meta = pbs.place_in_cell_bandit(resamp, CELL_W, is_side=is_side)
-                sh[r * CELL_H:(r + 1) * CELL_H, c * CELL_W:(c + 1) * CELL_W] = cell
+                sh[r * CELL_H:(r + 1) * CELL_H, dst_c * CELL_W:(dst_c + 1) * CELL_W] = cell
                 meta["row"] = r
-                meta["col"] = c
+                meta["col"] = dst_c
+                meta["src_col"] = src_c
                 meta["dir"] = ROW_LABELS[r]
                 ms.append(meta)
         return sh, ms
@@ -766,20 +773,21 @@ def build_roster_board(results: list[dict]) -> None:
         board.paste(bg_rl.convert("RGB"), (tx + 402, ty + 206))
         dr.text((tx + 402, ty + 324), "Relit Front c0 | Left c2", fill=(218, 200, 162), font=f_sm)
 
-        # Bottom middle: per-row shift-inv leg diff metrics
+        # Bottom middle: compact per-row shift-inv leg diff metrics (strictly inside middle column)
         y_m = ty + 292
         for rq in qa["walk_qa"]["rows"]:
             col_txt = (162, 224, 178) if rq["passed"] else (248, 148, 122)
+            c_min = min(rq["consec_shift_inv_diff_px"])
             dr.text(
                 (tx + 244, y_m),
-                f"{rq['dir']:5s}: c={rq['consec_shift_inv_diff_px']} max={rq['all_pair_shift_inv_max']}",
+                f"{rq['dir']:5s}: min={c_min:3d} max={rq['all_pair_shift_inv_max']:3d}",
                 fill=col_txt,
                 font=f_sm,
             )
             y_m += 16
         lrt = qa["min_margins_lrt"]
-        dr.text((tx + 244, ty + 368), f"L/R/T min={lrt}  step={qa['native_step']}", fill=(166, 176, 188), font=f_sm)
-        dr.text((tx + 402, ty + 368), f"scale={qa['uniform_scale']}  w={qa['width_range']}", fill=(166, 176, 188), font=f_sm)
+        dr.text((tx + 244, ty + 368), f"L/R/T={lrt} step={qa['native_step']}", fill=(166, 176, 188), font=f_sm)
+        dr.text((tx + 402, ty + 368), f"sc={qa['uniform_scale']:.3f} w={qa['width_range']}", fill=(166, 176, 188), font=f_sm)
 
     for q in (84, 78, 72, 66, 60):
         board.save(PREVIEW_JPG, "JPEG", quality=q, optimize=True)

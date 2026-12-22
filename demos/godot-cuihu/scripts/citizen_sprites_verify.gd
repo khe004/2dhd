@@ -499,7 +499,7 @@ static func setup_capture(main_node: Node3D, capture_view: String = "lineup") ->
 		_set_soft_dof(main_node.camera, 3.0, 30.0, 0.03)
 
 	elif capture_view == "walk_strip_walkers" or capture_view == "walk_strip_vendors":
-		# 4-frame side-view walk breakdown: 2 groups x 4 stride frames, or 4 rows x 4 frames
+		# Clean unobstructed 4-frame side-view walk breakdown with elevated camera & generous Z spacing
 		var want_cat := "vendor" if capture_view == "walk_strip_vendors" else "walker"
 		var group: Array[Dictionary] = []
 		for ev in citizens:
@@ -507,40 +507,41 @@ static func setup_capture(main_node: Node3D, capture_view: String = "lineup") ->
 				group.append(ev as Dictionary)
 		var count := mini(group.size(), 6)
 		var cols_per_row := 4
-		var spacing_x := 1.08
-		var spacing_z := 1.85
 		if count <= 4:
-			# 4 vendors: 2x2 blocks of 4 frames (left row 1)
+			# 4 vendors: 2x2 blocks, generous Z gap (-1.85 / +1.65) so every boot & stride gap is 100% visible
 			for i in range(count):
 				var block_r := i / 2
 				var block_c := i % 2
-				var bx := -2.35 + float(block_c) * 4.70
-				var bz := -0.90 + float(block_r) * spacing_z
+				var bx := -2.55 + float(block_c) * 5.10
+				var bz := -1.85 + float(block_r) * 3.50
 				var d := group[i]
 				var row_idx := 2.0 if block_c == 0 else 1.0
 				for fc in range(cols_per_row):
-					var pos := Vector3(bx + (float(fc) - 1.5) * spacing_x, BattleStage.GRID_Y, bz)
-					var lbl := "%s·步%d" % [str(d["name"]), fc + 1] if fc == 0 else "步%d" % (fc + 1)
-					spawn_actor.call(str(d["sheet"]), str(d["normal"]), pos, Vector2(float(fc), row_idx), lbl, Color(0.98, 0.90, 0.68), 1.58)
+					var pos := Vector3(bx + (float(fc) - 1.5) * 1.12, BattleStage.GRID_Y, bz)
+					var lbl := "%s" % str(d["name"]) if fc == 0 else "步%d" % (fc + 1)
+					spawn_actor.call(str(d["sheet"]), str(d["normal"]), pos, Vector2(float(fc), row_idx), lbl, Color(0.98, 0.90, 0.68), 1.62)
+			main_node.cam_cur_pos = Vector3(0.0, 5.45, 13.40)
+			main_node.cam_cur_target = Vector3(0.0, 1.00, -0.05)
+			main_node.cam_cur_fov = 29.0
 		else:
-			# 6 walkers: 3x2 blocks of 4 frames (row 2 right-facing stride)
+			# 6 walkers: 3x2 blocks, steep elevated view & wide X/Z separation so ALL 24 stride frames & legs read cleanly
 			for i in range(count):
 				var block_r := i / 2
 				var block_c := i % 2
-				var bx := -2.45 + float(block_c) * 4.90
-				var bz := -1.80 + float(block_r) * 1.75
+				var bx := -2.80 + float(block_c) * 5.60
+				var bz := -2.45 + float(block_r) * 2.45
 				var d := group[i]
 				var row_idx := 2.0 if block_c == 0 else 1.0
 				for fc in range(cols_per_row):
-					var pos := Vector3(bx + (float(fc) - 1.5) * 1.02, BattleStage.GRID_Y, bz)
-					var lbl := "%s" % str(d["name"]) if fc == 1 else ""
-					spawn_actor.call(str(d["sheet"]), str(d["normal"]), pos, Vector2(float(fc), row_idx), lbl, Color(0.96, 0.93, 0.82), 1.56)
+					var pos := Vector3(bx + (float(fc) - 1.5) * 1.15, BattleStage.GRID_Y, bz)
+					var lbl := "%s" % str(d["name"]) if fc == 0 else ("步%d" % (fc + 1) if block_r == 0 else "")
+					spawn_actor.call(str(d["sheet"]), str(d["normal"]), pos, Vector2(float(fc), row_idx), lbl, Color(0.96, 0.93, 0.82), 1.60)
+			main_node.cam_cur_pos = Vector3(0.0, 7.60, 14.20)
+			main_node.cam_cur_target = Vector3(0.0, 0.95, 0.15)
+			main_node.cam_cur_fov = 31.0
 
-		main_node.cam_cur_pos = Vector3(0.0, 4.10, 13.80)
-		main_node.cam_cur_target = Vector3(0.0, 1.15, 0.0)
-		main_node.cam_cur_fov = 30.0
 		main_node._apply_camera_immediate()
-		_set_soft_dof(main_node.camera, 3.0, 32.0, 0.02)
+		_set_soft_dof(main_node.camera, 3.0, 34.0, 0.015)
 
 	for ls in label_specs:
 		var sp: Vector2 = main_node.camera.unproject_position(ls["world_pos"] as Vector3)
