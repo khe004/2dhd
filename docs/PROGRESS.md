@@ -84,7 +84,7 @@
 | 69 | 武当通用件贴图：石阶石栏的石料、崖壁、岩顶苔草，三张地图共用 | 7、12 | P1 | gemini | 待认领 | #51（PR #47 先合，占位图在里面） | - | `assets_build/51_wudang_mountain/textures/`、`wd_kit_wk_*.png` | 规格第 2 节，**最先要**。同名替换占位图 |
 | 72 | 武当地面、建筑和远景贴图：方砖、甬道、挡墙、灰墙、太极图、瓦、木、门窗、旧铜、远山、云海、草药 | 4、7、9 | P1 | gemini | 待认领 | 无 | - | `assets_build/72_wudang_scene_art/`、`assets/textures/` 新文件 | 规格第 2 节。布局已定，可以直接画；门窗尺寸要改会先改规格。只出图，不建模 |
 | 70 | 武当弟子练剑精灵，顺手补 #45 里两个路人背面踮脚 | 9、18 | P1 | gemini | 待认领 | 无 | - | `assets_build/70_wudang_drill/`、`assets/textures/` 新文件 | 规格第 4 节。#53 广场两侧列队练剑用 |
-| 73 | 重画主角：走路、跑、出招、运功、坐姿精灵，立绘和界面头像一起换 | - | P1 | claude（agy 生图） | 进行中 | Kai 选定造型 | `claude/project-thread-a1y7ey` | `assets_build/73_hero_redesign/`、`swordsman_*` 贴图、`bust_hero_swordsman.png`、`portraits/hero_face`、`portrait_swordsman.png` | Kai 2026-12-22：demo 时期的主角太路人脸。先出 3 版造型给 Kai 选，选定后再画全套动作 |
+| 73 | 重画主角：走路、跑、出招、运功、坐姿精灵，立绘和界面头像一起换 | - | P1 | claude（agy 生图） | 暂缓 | Kai 补充造型描述 | `claude/project-thread-a1y7ey` | `assets_build/73_hero_redesign/`、`swordsman_*` 贴图、`bust_hero_swordsman.png`、`portraits/hero_face`、`portrait_swordsman.png` | Kai 2026-12-22：demo 时期的主角太路人脸。已出 3 版造型，Kai 都不太满意，暂缓，等 Kai 补充描述后再出新稿 |
 
 **B. 武当玩法**（「补上武当的真打和日常」线程负责；四件都改门派数据，在同一条线里依次做）
 
