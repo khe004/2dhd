@@ -140,6 +140,7 @@ var verify_battle_stages_mode: bool = false
 var verify_save_mode: bool = false
 var verify_ink_ui_mode: bool = false
 var verify_scene_signs_mode: bool = false
+var verify_plants_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
 
@@ -409,6 +410,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_save")
 	elif verify_ink_ui_mode:
 		InkUIVerify.run.call_deferred(self)
+	elif verify_plants_mode:
+		PlantsVerify.run.call_deferred(self)
 	elif verify_scene_signs_mode:
 		call_deferred("_run_verify_scene_signs")
 	elif not tool_run:
@@ -485,7 +488,7 @@ func _parse_cli_capture() -> void:
 			capture_out_path = ispec[0]
 			ly_int_capture_view = ispec[1] if ispec.size() > 1 else "wuguan"
 		elif a.begins_with("--capture-follow="):
-			# --capture-follow=<png>,<站位>，站位见 follow_capture.gd
+			# --capture-follow=<png>,<站位>[@季节或 dusk]，站位见 follow_capture.gd
 			var fspec := a.substr("--capture-follow=".length()).split(",")
 			capture_mode = "follow_" + (fspec[1] if fspec.size() > 1 else "luoyang_street")
 			capture_out_path = fspec[0]
@@ -550,6 +553,8 @@ func _parse_cli_capture() -> void:
 			var ikspec := a.substr("--capture-ink-ui=".length()).split(",")
 			capture_out_path = ikspec[0]
 			capture_mode = "ink_ui_" + (ikspec[1] if ikspec.size() > 1 else "hud")
+		elif a == "--verify-plants":
+			verify_plants_mode = true
 		elif a == "--verify-scene-signs":
 			verify_scene_signs_mode = true
 		elif a.begins_with("--save-dir="):

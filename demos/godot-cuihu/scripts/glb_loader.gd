@@ -1,6 +1,9 @@
 class_name GlbLoader
 extends RefCounted
 
+## 实例上记着来自哪个 GLB，植物贴地检查按它认植物
+const SOURCE_META := "glb"
+
 static var _scene_cache: Dictionary = {}
 static var _mat_cache: Dictionary = {}
 static var _veg_mats: Array[ShaderMaterial] = []
@@ -72,6 +75,7 @@ static func instantiate_glb(
 	if node_name != "":
 		inst.name = node_name
 	inst.position = pos
+	inst.set_meta(SOURCE_META, glb_name)
 	inst.rotation_degrees = rot_deg
 	inst.scale = scl
 	parent.add_child(inst)
@@ -115,6 +119,7 @@ static func instantiate_kit_part(
 	else:
 		part.name = part_name
 	part.position = pos
+	part.set_meta(SOURCE_META, glb_name)
 	part.rotation_degrees = rot_deg
 	part.scale = scl
 	parent.add_child(part)
