@@ -553,11 +553,12 @@ func _wait_task(s: Dictionary, sec: float) -> void:
 
 
 func _say(s: Dictionary) -> void:
-	_last_say = s
+	_last_say = s.duplicate()
+	_last_say["who"] = _sided(s["who"])
 	if _instant:
 		return
-	_show_say(s)
-	(actors[str(s["who"])] as CutsceneActor).talking = true
+	_show_say(_last_say)
+	(actors[str(_last_say["who"])] as CutsceneActor).talking = true
 	_waiting = "say"
 
 
@@ -697,7 +698,8 @@ static func _is_num(v: Variant) -> bool:
 
 func _who(s: Dictionary) -> Array[CutsceneActor]:
 	var out: Array[CutsceneActor] = []
-	for id: Variant in (s["who"] as Array if s["who"] is Array else [s["who"]]):
+	var who: Variant = _sided(s["who"])
+	for id: Variant in (who as Array if who is Array else [who]):
 		out.append(actors[str(id)])
 	return out
 
@@ -815,7 +817,8 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 			if not st.has(f):
 				errs.append("%s：缺 %s" % [at, f])
 		if st.has("who"):
-			for w: Variant in (st["who"] as Array if st["who"] is Array else [st["who"]]):
+			var who: Variant = (st["who"] as Dictionary).values() if st["who"] is Dictionary else st["who"]
+			for w: Variant in (who as Array if who is Array else [who]):
 				if not cast_defs.has(str(w)):
 					errs.append("%s：没有演员 %s" % [at, w])
 		for f: String in ["target", "at", "face"] + (["to"] if kind == "move" else []):

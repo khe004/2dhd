@@ -25,6 +25,7 @@ static func run(main_node: Node, spec: String) -> void:
 	router.travel_to(REGION, "from_east" if side == "east" else "from_west", true)
 	player.set_pose(Vector3(9.6 if side == "east" else -13.0, 0.65, 1.7), 1 if side == "east" else 2, 0)
 	main_node.call("_snap_camera_to_preset", 0)
+	RenderingServer.render_loop_enabled = OS.has_feature("movie") # 不录像时只在截图那几帧渲染，没有显卡的机器也能很快跑完
 	for i in range(20):
 		await tree.process_frame
 	await _shot(main_node, dir, "00_before")
@@ -37,6 +38,7 @@ static func run(main_node: Node, spec: String) -> void:
 	var seen := ""
 	var cards := 0
 	var battles := 0
+	var emotes := 0
 	while true:
 		await tree.process_frame
 		var dt := main_node.get_process_delta_time()
@@ -46,6 +48,10 @@ static func run(main_node: Node, spec: String) -> void:
 			if cs.ui.card.visible and cards == 0 and cs.ui.card.modulate.a >= 0.99:
 				cards = 1
 				await _shot(main_node, dir, "%02d_title" % idx)
+				idx += 1
+			if emotes < 3 and cs.actors.values().any(func(a: CutsceneActor) -> bool: return a.is_emoting() and a._emote_t < 0.5):
+				emotes += 1
+				await _shot(main_node, dir, "%02d_emote" % idx)
 				idx += 1
 			if (cs._waiting == "say" and cs.ui.is_text_complete()) or cs._waiting == "choice":
 				held += dt
@@ -85,5 +91,8 @@ static func run(main_node: Node, spec: String) -> void:
 static func _shot(main_node: Node, dir: String, shot: String) -> void:
 	if dir == "" or dir == "-":
 		return
-	await RenderingServer.frame_post_draw
+	RenderingServer.render_loop_enabled = true
+	for i in range(3):
+		await RenderingServer.frame_post_draw
 	main_node.call("_save_screenshot", dir.path_join(shot + ".png"))
+	RenderingServer.render_loop_enabled = OS.has_feature("movie")

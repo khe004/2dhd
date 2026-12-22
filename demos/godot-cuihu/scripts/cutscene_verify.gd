@@ -77,7 +77,7 @@ static func run(main_node: Node) -> void:
 	check.call(absf((pose["pos"] as Vector3).distance_to(pose["target"]) - 11.0) < 0.05, "camera_reaches_shot", str(pose))
 	await tree.process_frame
 	check.call((main_node.get("cam_cur_pos") as Vector3).is_equal_approx(cs.camera_pose()["pos"]), "main_camera_follows_scene")
-	check.call(player.position.distance_to(Vector3(4.9, 0.65, 1.6)) < 0.05 and not (cs.actors["hero"] as CutsceneActor).moving, "hero_reaches_mark", str(player.position))
+	check.call(player.position.distance_to(Vector3(5.2, 0.65, 1.6)) < 0.05 and not (cs.actors["hero"] as CutsceneActor).moving, "hero_reaches_mark", str(player.position))
 	check.call(not cs.ui.is_text_complete(), "text_types_out")
 	_press(main_node, KEY_E)
 	check.call(cs.ui.is_text_complete() and cs._waiting == "say", "first_press_completes_line")
@@ -173,7 +173,7 @@ static func run(main_node: Node) -> void:
 		gs.set_flag(f, false)
 	router.travel_to(T01, "default", true)
 	router.travel_to(T02, "from_west", true)
-	player.set_pose(Vector3(-9.0, 0.65, 1.8), 2, 0)
+	player.set_pose(Vector3(-10.3, 0.65, 1.8), 2, 0)
 	check.call(cs.check_triggers() and cs.side == "west", "west_side_triggers")
 	_run_to(cs, "choice")
 	var boss := cs.actors["leibiao"] as CutsceneActor

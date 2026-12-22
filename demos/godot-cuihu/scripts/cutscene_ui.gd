@@ -11,6 +11,7 @@ signal skip_clicked()
 const BAR_H := 62.0
 const CHARS_PER_SEC := 30.0
 const PORTRAIT := 128.0
+const CHOICE_ROW := 40.0
 
 var root: Control
 var bar_top: ColorRect
@@ -61,9 +62,8 @@ func _ready() -> void:
 	_build_box()
 	_build_card()
 	choice_box = Control.new()
-	choice_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	choice_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(choice_box)
+	box.add_child(choice_box) # 选项接在对白下面，整块往上抬，不盖人
 	flash_rect = _full_rect(Color(1.0, 1.0, 1.0, 0.0))
 
 	skip_btn = InkUI.text_button(root, "跳过  Esc", Rect2(), 24, InkUI.DIM, func() -> void: skip_clicked.emit())
@@ -97,7 +97,7 @@ func _full_rect(c: Color) -> ColorRect:
 ## 横向两头淡出的墨底
 func _ink_band(parent: Control, r: Rect2, alpha: float, solid_left: bool = false) -> void:
 	var g := Gradient.new()
-	var ink := Color(0.055, 0.065, 0.068)
+	var ink := Color(0.03, 0.035, 0.04) # 和黑边同色，接缝看不出来
 	g.offsets = PackedFloat32Array([0.0, 0.14, 0.80, 1.0])
 	g.colors = PackedColorArray([Color(ink, alpha if solid_left else 0.0), Color(ink, alpha), Color(ink, alpha), Color(ink, 0.0)])
 	var gt := GradientTexture2D.new()
@@ -119,9 +119,8 @@ func _build_box() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(box)
 	# 以画面底边中点为原点
-	_ink_band(box, Rect2(-560, -196, 1120, 150), 0.90)
+	_ink_band(box, Rect2(-560, -196, 1120, 330), 0.90)
 	InkUI.rule(box, -560 / InkUI.U, -197 / InkUI.U, 1120 / InkUI.U)
-	InkUI.rule(box, -560 / InkUI.U, -47 / InkUI.U, 1120 / InkUI.U)
 
 	portrait_frame = Panel.new()
 	var sb := StyleBoxFlat.new()
@@ -147,14 +146,14 @@ func _build_box() -> void:
 	text_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	text_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	text_lbl.add_theme_constant_override("line_spacing", 6)
-	more_lbl = InkUI.label(box, "继续  E", Rect2(300, -82, 110, 28), 21, InkUI.GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	more_lbl = InkUI.label(box, "继续  E", Rect2(290, -92, 110, 28), 23, InkUI.GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT)
 	box.visible = false
 
 
 func _build_card() -> void:
 	card = Control.new()
 	card.name = "TitleCard"
-	card.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.visible = false
 	root.add_child(card)
@@ -231,18 +230,23 @@ func complete_text() -> void:
 func show_choices(options: Array) -> void:
 	hide_choices()
 	choice_box.visible = true
-	var y := -216.0 - 50.0 * options.size()
+	_lift_box(CHOICE_ROW * options.size() - 22.0)
 	for i in range(options.size()):
 		var o: Dictionary = options[i]
-		var r := Rect2(-20, y + 50.0 * i, 520, 44)
-		_ink_band(choice_box, r, 0.92, true)
+		var r := Rect2(-280, -112.0 + CHOICE_ROW * i, 660, CHOICE_ROW - 4.0)
 		var b := InkUI.text_button(choice_box, "", r, 30, InkUI.PAPER, func() -> void: choice_clicked.emit(i))
 		b.mouse_entered.connect(select_choice.bind(i))
-		var mark := InkUI.label(b, str(i + 1), Rect2(12, 0, 26, 44), 30, InkUI.GOLD, true, HORIZONTAL_ALIGNMENT_CENTER)
-		mark.name = "Mark"
-		var lb := InkUI.label(b, str(o.get("label", "")), Rect2(48, 0, 300, 44), 30)
+		var h := r.size.y
+		var bg := Panel.new()
+		bg.name = "Back"
+		bg.show_behind_parent = true
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(bg)
+		InkUI.place(bg, Rect2(Vector2.ZERO, r.size))
+		InkUI.label(b, str(i + 1), Rect2(10, 0, 26, h), 30, InkUI.GOLD, true, HORIZONTAL_ALIGNMENT_CENTER)
+		var lb := InkUI.label(b, str(o.get("label", "")), Rect2(48, 0, 340, h), 30)
 		lb.name = "Text"
-		InkUI.label(b, str(o.get("hint", "")), Rect2(300, 0, 170, 44), 21, InkUI.DIM, false, HORIZONTAL_ALIGNMENT_RIGHT)
+		InkUI.label(b, str(o.get("hint", "")), Rect2(388, 0, 256, h), 23, InkUI.DIM, false, HORIZONTAL_ALIGNMENT_RIGHT)
 		choice_rows.append(b)
 	select_choice(0)
 
@@ -250,7 +254,13 @@ func show_choices(options: Array) -> void:
 func hide_choices() -> void:
 	choice_rows.clear()
 	InkUI.clear(choice_box)
+	_lift_box(0.0)
 	choice_box.visible = false
+
+
+func _lift_box(h: float) -> void:
+	box.offset_top = -h
+	box.offset_bottom = -h
 
 
 func select_choice(idx: int) -> void:
@@ -260,17 +270,21 @@ func select_choice(idx: int) -> void:
 	for i in range(choice_rows.size()):
 		var on := i == choice_index
 		(choice_rows[i].get_node("Text") as Label).add_theme_color_override("font_color", InkUI.FRAME_ON if on else InkUI.PAPER)
-		choice_rows[i].position.x = -8.0 if on else -20.0
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(InkUI.FRAME, 0.20 if on else 0.07)
+		sb.border_color = Color(InkUI.FRAME_ON if on else InkUI.FRAME, 0.9 if on else 0.25)
+		sb.border_width_left = 3
+		(choice_rows[i].get_node("Back") as Panel).add_theme_stylebox_override("panel", sb)
 
 
 # ------------------------------------------------------------------ 题名、闪白、黑幕
 
 func show_card(text: String, sub: String, sec: float) -> void:
 	InkUI.clear(card)
-	InkUI.image(card, "ink/title_stroke", Rect2(60, -150, 470, 128), Color(1, 1, 1, 0.94))
-	InkUI.label(card, text, Rect2(96, -136, 400, 96), 84, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 6.0)
+	InkUI.image(card, "ink/title_stroke", Rect2(60, -222, 470, 128), Color(1, 1, 1, 0.94))
+	InkUI.label(card, text, Rect2(96, -208, 400, 96), 84, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 6.0)
 	if sub != "":
-		InkUI.seal(card, sub, 104 / InkUI.U, -30 / InkUI.U, 30)
+		InkUI.seal(card, sub, 104 / InkUI.U, -104 / InkUI.U, 30)
 	_card_t = 0.0
 	_card_sec = sec
 	card.modulate.a = 0.0
