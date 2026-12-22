@@ -255,7 +255,7 @@
         "yaw": 0.0,
         "look_h": 1.4,
         "fov": 28.5,
-        "target_clamp_x": [-2.8, 2.8],
+        "target_clamp_x": [-0.6, 0.6],
         "target_clamp_z": [-2.0, 2.2]
       },
       "camera_dof": {
@@ -313,7 +313,7 @@
         "yaw": 0.0,
         "look_h": 1.4,
         "fov": 28.5,
-        "target_clamp_x": [-2.2, 2.2],
+        "target_clamp_x": [-0.6, 0.6],
         "target_clamp_z": [-1.8, 1.8]
       },
       "camera_dof": {
@@ -371,7 +371,7 @@
         "yaw": 0.0,
         "look_h": 1.4,
         "fov": 28.5,
-        "target_clamp_x": [-2.2, 2.2],
+        "target_clamp_x": [-0.6, 0.6],
         "target_clamp_z": [-1.8, 1.8]
       },
       "camera_dof": {

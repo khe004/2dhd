@@ -20,6 +20,9 @@ const SPOTS := {
 	"inn": ["C01_ly_inn_hall", "from_city", Vector3(-0.3, 0.0, 0.9), 3],
 	"wuguan_yard": ["C01_ly_wuguan_yard", "from_city", Vector3(0.0, 0.0, 1.2), 3],
 	"shuyuan": ["C01_ly_shuyuan_hall", "from_city", Vector3(0.0, 0.0, 0.9), 3],
+	"inn_corner": ["C01_ly_inn_hall", "from_city", Vector3(-4.5, 0.0, 3.0), 3],
+	"wuguan_corner": ["C01_ly_wuguan_yard", "from_city", Vector3(-4.0, 0.0, 4.0), 3],
+	"shuyuan_corner": ["C01_ly_shuyuan_hall", "from_city", Vector3(4.0, 0.0, 3.0), 3],
 }
 
 

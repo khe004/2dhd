@@ -177,7 +177,7 @@ static func run(main_node: Node3D) -> void:
 				if (se["node"] as Node3D).is_visible_in_tree() and OccluderFader.ray_hits_entry(cam_p, d.normalized(), d.length(), se):
 					hidden_spots.append("%d,%d:%s" % [gx, gz, se["id"]])
 					break
-	check.call(spots > 100 and hidden_spots.size() <= spots / 50, "follow_cam_hero_visible_everywhere", "spots=%d hidden=%s" % [spots, str(hidden_spots)])
+	check.call(spots > 100 and hidden_spots.size() <= 3, "follow_cam_hero_visible_everywhere", "spots=%d hidden=%s" % [spots, str(hidden_spots)])
 	wd_region.get_occluder_fader().restore_all()
 	wd_region.set_process(true)
 
