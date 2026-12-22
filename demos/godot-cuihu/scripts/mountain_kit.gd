@@ -67,12 +67,28 @@ static func _own(src: Material) -> Material:
 		m.set_shader_parameter("shelter_min", Vector3(999.0, 999.0, 999.0))
 		m.set_shader_parameter("shelter_max", Vector3(999.0, 999.0, 999.0))
 		_mats[key] = m
-		GlbLoader.get_world_materials().erase(src) # 原件没人用了，别留在全局表里每帧更新
+	GlbLoader.get_world_materials().erase(src) # 原件没人用了，别留在全局表里每帧更新
 	return _mats[key]
 
 
-## 通用件用到的全部材质，交给 AtmosphereSystem.register_region_materials
+## 别的 GLB 部件（牌坊、大殿、石灯）也换成自己的材质，之后随 world_materials() 一起登记
+static func own_part(node: Node) -> void:
+	var list := node.find_children("*", "MeshInstance3D", true, false)
+	if node is MeshInstance3D:
+		list.append(node)
+	for mi: MeshInstance3D in list:
+		if mi.mesh == null:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			mi.set_surface_override_material(s, _own(mi.get_active_material(s)))
+
+
+## 用到的全部材质。要等石阶、崖壁、own_part 都摆完再取，漏掉的不会换季积雪；交给 AtmosphereSystem.register_region_materials
 func world_materials() -> Array[ShaderMaterial]:
+	return all_materials()
+
+
+static func all_materials() -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = []
 	out.assign(_mats.values())
 	return out

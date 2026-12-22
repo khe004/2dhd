@@ -110,9 +110,12 @@ func build() -> Dictionary:
 	_build_nature(tuft)
 	_build_guards()
 	_build_collisions()
-	region_world_mats.append_array([ground, tuft])
-	region_world_mats.append_array(CragFlora.world_materials())
-	return {"world_materials": region_world_mats, "veg_materials": GlbLoader.get_vegetation_materials().duplicate(), "collision_body": collision_root}
+	region_world_mats.append(ground)
+	region_world_mats.append_array(MountainKit.all_materials()) # 石头、牌坊都摆完了才取得全
+	var veg: Array[ShaderMaterial] = GlbLoader.get_vegetation_materials().duplicate()
+	veg.append(tuft)
+	veg.append_array(CragFlora.world_materials()) # 草要随风动，风的参数只写给植被表
+	return {"world_materials": region_world_mats, "veg_materials": veg, "collision_body": collision_root}
 
 
 func _build_ground(mat: Material) -> void:
@@ -172,7 +175,6 @@ func _build_stonework() -> void:
 	for s: float in [-1.0, 1.0]:
 		kit.rail(Vector3(s * 2.86, COURT_Y, GATE_Z), Vector3(s * 4.22, COURT_Y, GATE_Z))
 	kit.commit()
-	region_world_mats.append_array(kit.world_materials())
 	for r: Array in ROCKS:
 		var k := float(r[4])
 		var rock := kit.cliff(r[0], Vector3(r[1], ground_height(Vector2(r[1], r[2])) - float(r[5]), r[2]), r[3], Vector3(k, k, k))
@@ -211,6 +213,9 @@ func _build_landmarks() -> void:
 		light.omni_range = 7.5
 		root.add_child(light)
 		lamp_lights.append(light)
+	for n in root.get_children():
+		if String(n.name).begins_with("WG_"):
+			MountainKit.own_part(n)
 	set_dusk(false)
 	SceneSign.stele(root, "sign_wudang", STELE_POS)
 	SceneSign.post(root, "sign_cuihu_station", EXIT_SIGN_POS)
