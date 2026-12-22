@@ -80,7 +80,10 @@ var player: PlayerController
 var landmark_nodes: Dictionary = {}
 var lantern_lights: Array[OmniLight3D] = []
 var collision_body: StaticBody3D
+var north_street: RegionLuoyangNorth
 var silhouette: OcclusionSilhouette
+var east_market: RegionLuoyangEast
+var town_ambient: TownAmbient
 var region_world_mats: Array[ShaderMaterial] = []
 var region_veg_mats: Array[ShaderMaterial] = []
 
@@ -89,28 +92,51 @@ var dialog_panel: PanelContainer
 var dialog_lbl: Label
 var dialog_enter_btn: Button
 
+const OCCLUSION_NORTH_Z := -8.0
+const OCCLUSION_SAMPLE_HEIGHTS := [0.4, 0.9, 1.4]
+const OCCLUDER_PLAZA_IDS := ["inn", "shuyuan", "paifang", "wuguan"]
+const OCCLUDER_NORTH_IDS := ["cloth_shop", "escort_bureau", "liushanmen", "apothecary", "blacksmith"]
+
 var current_point: String = ""
 var last_triggered: String = ""
+var _occlusion_cache: Array = []
+var _occluded_ids: Dictionary = {}
 
 
-## 洛阳城的可走高度：广场和官道都是 y = 0 的石板地，范围外返回 -999 让侠客停住
+## 洛阳城的可走高度：广场、南大街和北街（含牌坊通道及 5 铺门前阶坪）都是 y = 0 的石板地，范围外返回 -999 让侠客停住
 static func sample_walkable_height(p: Vector2, _is_upper: bool = false) -> float:
 	var in_plaza := p.x >= PLAZA_MIN.x and p.x <= PLAZA_MAX.x and p.y >= PLAZA_MIN.y and p.y <= PLAZA_MAX.y
 	var on_road := absf(p.x) <= ROAD_HALF_W and p.y >= PLAZA_MAX.y and p.y <= ROAD_END_Z
-	return 0.0 if (in_plaza or on_road) else -999.0
+	if in_plaza or on_road:
+		return 0.0
+	var east_h := RegionLuoyangEast.sample_walkable_height_east(p)
+	if east_h > -900.0:
+		return east_h
+	return RegionLuoyangNorth.sample_walkable_height_north(p)
 
 
 func build(p_player: PlayerController) -> Dictionary:
 	name = "Region_C01_LuoyangCity"
 	player = p_player
 	_build_landmarks()
+	north_street = RegionLuoyangNorth.new()
+	add_child(north_street)
+	north_street.build(collision_body)
 	_build_props()
+	east_market = RegionLuoyangEast.new()
+	add_child(east_market)
+	east_market.build(collision_body)
+	lantern_lights.append_array(east_market.get_all_lanterns())
+	town_ambient = TownAmbient.new()
+	add_child(town_ambient)
+	town_ambient.setup(player)
 	_build_backdrop()
 	_build_bounds()
 	_build_lanterns()
 	_build_dialog()
 	_dim_luoyang_willows()
 	_collect_materials()
+	_sync_market_audio(false)
 	# 侠客被房子挡住时显示剪影；节点挂在本区域下，离开洛阳时跟着释放并摘掉 next_pass
 	if player != null:
 		silhouette = OcclusionSilhouette.attach(player.sprite_mesh, player.sprite_mat, Color(0.52, 0.70, 0.72, 0.42), self)
@@ -194,7 +220,7 @@ func _build_props() -> void:
 		["prop_crate.glb", Vector3(-13.6, 0.0, -1.7), -8.0, 0.55],
 		["prop_barrel.glb", Vector3(7.6, 0.0, -2.6), 0.0, 0.45],
 		["willow_left.glb", Vector3(-17.5, 0.0, 1.0), 0.0, -1.0],
-		["willow_right.glb", Vector3(17.8, 0.0, -1.5), 0.0, -1.0],
+		["willow_right.glb", Vector3(17.8, 0.0, -4.8), 0.0, -1.0],
 		["bamboo_cluster.glb", Vector3(-6.9, 0.0, -9.6), 0.0, -1.0],
 		["bamboo_cluster.glb", Vector3(17.5, 0.0, -6.5), 0.0, -1.0],
 	]
@@ -220,7 +246,11 @@ const BACKDROP_KEEP_OUT := [
 	Rect2(-18.0, -13.0, 36.0, 22.0),    # 广场 + 地标
 	Rect2(-56.0, -5.0, 38.0, 10.0),     # 西大街
 	Rect2(18.0, -5.0, 38.0, 10.0),      # 东大街
-	Rect2(-1.5, -54.0, 11.0, 41.0),     # 北街
+	Rect2(21.0, -15.0, 19.0, 12.0),     # 东市·清茗茶楼区（严避北街 x<=20.5）
+	Rect2(20.0, 2.5, 29.5, 13.0),       # 东市·摊贩街区
+	Rect2(17.0, 2.5, 33.5, 25.0),       # 东市南侧默认跟随镜头视野锥（清除 (26,19)/(35,19)/(44,19) 一带遮挡房屋）
+	Rect2(-1.5, -54.0, 11.0, 41.0),     # 北街主轴
+	Rect2(-13.5, -46.5, 34.0, 36.5),    # 任务 #18 北街专属区（清除占位民居，严禁 x > 20.5 侵入东市）
 	Rect2(-16.5, 7.0, 33.0, 16.0),      # 广场南侧镜头视野锥（防止较宽的带檐廊/布棚铺面挡镜头）
 	Rect2(-9.0, 7.0, 18.0, 28.0),       # 南大街
 	Rect2(-42.5, -32.0, 8.0, 27.0),     # 西坊偏巷
@@ -322,13 +352,30 @@ func _build_backdrop() -> void:
 			z += 9.0
 		x += 9.0
 
-	# 2. 主街两侧的行道树（不进可走区）
-	for tz in [-16.0, -26.0, -36.0]:
-		_place_tree(Vector2(-0.6, tz), rng)
-		_place_tree(Vector2(8.6, tz), rng)
-	for tx in [-22.0, -34.0, -46.0, 22.0, 34.0, 46.0]:
+	# 2. 西大街行道树（北街与东大街的行道树已让位给正式铺面和摊位）
+	for tx in [-22.0, -34.0, -46.0]:
 		_place_tree(Vector2(tx, -3.6), rng)
 		_place_tree(Vector2(tx + (0.0 if tx == -22.0 else 4.0), 3.6), rng)
+
+	# 2a. 西南/西北城墙内沿与西坊偏巷远景补景民居（严格位于西侧 x <= -19.0，无重叠、不挡镜头、绝不越界东市 x > 20.5，预留与 PR #25 合并后的房屋安全垫）
+	var west_fill := [
+		["ly_house_c.glb", -45.0, 26.4, 180.0],
+		["ly_house_a.glb", -37.0, 26.4, 180.0],
+		["ly_house_b.glb", -29.0, 26.4, 180.0],
+		["ly_shop_b.glb", -21.2, 26.2, 180.0],
+		["ly_house_d.glb", -44.2, -39.5, 90.0],
+		["ly_house_a.glb", -37.2, -37.0, 90.0],
+		["ly_house_b.glb", -37.2, -29.0, 90.0],
+		["ly_house_c.glb", -37.2, -21.0, 90.0],
+		["ly_shop_a.glb", -37.2, -13.0, 90.0],
+		["ly_house_a.glb", -45.5, -9.8, 0.0],
+		["ly_shop_b.glb", -28.2, -9.8, 0.0],
+		["ly_house_a.glb", -19.0, -9.8, 0.0],
+	]
+	for wf: Array in west_fill:
+		var wglb := str(wf[0])
+		GlbLoader.instantiate_glb(wglb, backdrop_root, Vector3(float(wf[1]), 0.0, float(wf[2])), Vector3(0.0, float(wf[3]), 0.0))
+		_count_variant(wglb)
 
 	# 2b. 南大街两侧：丰富临街布棚铺面 + 路边木箱/灌木。侠客在广场时相机最远到 z ≈ 21，铺面落在 z ≥ 23.2，不挡镜头
 	var south_shops := [
@@ -343,6 +390,23 @@ func _build_backdrop() -> void:
 		var sglb := str(ss[0])
 		GlbLoader.instantiate_glb(sglb, backdrop_root, Vector3(float(ss[1]), 0.0, float(ss[2])), Vector3(0.0, float(ss[3]), 0.0))
 		_count_variant(sglb)
+	# 2c. 东北城内安全远景补景（全部 x > 20.5 && z < -19.0，严避北街与全部东市镜头视野锥，确保本分支 >= 46 且合 PR #26 后仍 >= 42）
+	var ne_safe_houses := [
+		["ly_house_a.glb", 22.8, -44.2, 0.0],
+		["ly_house_c.glb", 30.8, -44.0, 0.0],
+		["ly_house_b.glb", 39.6, -44.2, 0.0],
+		["ly_house_c.glb", 22.8, -35.0, -90.0],
+		["ly_house_d.glb", 30.8, -35.0, 0.0],
+		["ly_house_a.glb", 39.6, -35.0, 0.0],
+		["ly_house_c.glb", 22.8, -26.0, -90.0],
+		["ly_house_a.glb", 30.8, -26.0, 0.0],
+		["ly_shop_a.glb", 39.6, -26.0, 0.0],
+		["ly_house_b.glb", 44.8, -20.5, 0.0],
+	]
+	for nh: Array in ne_safe_houses:
+		var nglb := str(nh[0])
+		GlbLoader.instantiate_glb(nglb, backdrop_root, Vector3(float(nh[1]), 0.0, float(nh[2])), Vector3(0.0, float(nh[3]), 0.0))
+		_count_variant(nglb)
 	# 路边生活小景（低矮灌木 + 木桶木箱，不挡南门视线）
 	for bz in [9.5, 14.5, 19.5, 24.5, 28.2]:
 		for side in [-1.0, 1.0]:
@@ -524,7 +588,9 @@ func _place_wall_run(a: Vector2, b: Vector2, gaps: Array) -> void:
 func _build_bounds() -> void:
 	var h := 3.0
 	_add_box_shape(Vector3(PLAZA_MIN.x - 0.3, h * 0.5, -1.0), Vector3(0.6, h, 18.0), "BoundW")
-	_add_box_shape(Vector3(PLAZA_MAX.x + 0.3, h * 0.5, -1.0), Vector3(0.6, h, 18.0), "BoundE")
+	# 广场东侧留出东大街路口 z∈[-2.6, 2.6]，南北两段仍封堵
+	_add_box_shape(Vector3(PLAZA_MAX.x + 0.3, h * 0.5, -5.8), Vector3(0.6, h, 6.4), "BoundEN")
+	_add_box_shape(Vector3(PLAZA_MAX.x + 0.3, h * 0.5, 4.8), Vector3(0.6, h, 4.4), "BoundES")
 	var south_z := PLAZA_MAX.y + 0.3
 	var west_len := PLAZA_MAX.x - ROAD_HALF_W
 	_add_box_shape(Vector3(-(ROAD_HALF_W + west_len * 0.5), h * 0.5, south_z), Vector3(west_len, h, 0.6), "BoundSW")
@@ -532,8 +598,9 @@ func _build_bounds() -> void:
 	_add_box_shape(Vector3(-ROAD_HALF_W - 0.3, h * 0.5, (PLAZA_MAX.y + ROAD_END_Z) * 0.5), Vector3(0.6, h, ROAD_END_Z - PLAZA_MAX.y), "RoadW")
 	_add_box_shape(Vector3(ROAD_HALF_W + 0.3, h * 0.5, (PLAZA_MAX.y + ROAD_END_Z) * 0.5), Vector3(0.6, h, ROAD_END_Z - PLAZA_MAX.y), "RoadE")
 	_add_box_shape(Vector3(0.0, h * 0.5, ROAD_END_Z - 0.3), Vector3(ROAD_HALF_W * 2.0, h, 0.6), "RoadEnd")
-	# 北侧缝隙（建筑之间）也封住，北街牌坊后面暂不开放
-	_add_box_shape(Vector3(0.0, h * 0.5, PLAZA_MIN.y + 2.2), Vector3(32.0, h, 0.6), "BoundN")
+	# 北侧两侧缝隙封住，中央北街牌坊通道（x ∈ [2.6, 5.4]）开放通往北街
+	_add_box_shape(Vector3(-6.7, h * 0.5, PLAZA_MIN.y + 2.2), Vector3(18.6, h, 0.6), "BoundNW")
+	_add_box_shape(Vector3(10.7, h * 0.5, PLAZA_MIN.y + 2.2), Vector3(10.6, h, 0.6), "BoundNE")
 
 
 ## 门楼 / 客栈灯笼的暖色点光（白天弱，夜里由后续昼夜系统调亮）
@@ -617,13 +684,169 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 # ================================================================ 交互（由 DialogueQuestManager 经 WorldRouter 调用）
+func _exit_tree() -> void:
+	restore_all_occluders()
+	_set_market_audio_level(0.0, false)
+
+
+func _sync_market_audio(immediate: bool) -> void:
+	if player == null:
+		return
+	_set_market_audio_level(RegionLuoyangEast.compute_market_audio_level(player.position), immediate)
+
+
+func _set_market_audio_level(level: float, immediate: bool) -> void:
+	var p := get_parent()
+	if p == null:
+		return
+	var am := p.get_node_or_null("AudioManager") as AudioManager
+	if am != null:
+		am.set_city_market_level(level, immediate)
+
+
 func _process(_delta: float) -> void:
 	if player == null:
 		return
+	_sync_market_audio(false)
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	if cam != null:
+		sync_camera_occlusion(cam.global_position, player.position)
 	current_point = find_interaction_at(player.position)
 	# 走开（离开触发对白的那个点）就收起对白
 	if dialog_panel != null and dialog_panel.visible and current_point != last_triggered:
 		dialog_panel.visible = false
+
+
+# ================================================================ 北街镜头视线遮挡让位
+func _ensure_occlusion_cache() -> void:
+	if not _occlusion_cache.is_empty():
+		return
+	var targets: Array = []
+	for pid: String in OCCLUDER_PLAZA_IDS:
+		var pn := landmark_nodes.get(pid) as Node3D
+		if pn != null:
+			targets.append([pid, pn])
+	if north_street != null:
+		for nid: String in OCCLUDER_NORTH_IDS:
+			var nn := north_street.landmark_nodes.get(nid) as Node3D
+			if nn != null:
+				targets.append([nid, nn])
+	for pair: Array in targets:
+		var oid := str(pair[0])
+		var root_node := pair[1] as Node3D
+		var meshes: Array = []
+		var merged := AABB()
+		var has_aabb := false
+		for n in root_node.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			var faces := mi.mesh.get_faces()
+			if faces.is_empty():
+				continue
+			var xf := mi.global_transform
+			var w_aabb := xf * mi.get_aabb()
+			var w_faces := PackedVector3Array()
+			w_faces.resize(faces.size())
+			for i in range(faces.size()):
+				w_faces[i] = xf * faces[i]
+			meshes.append({"aabb": w_aabb, "faces": w_faces})
+			merged = w_aabb if not has_aabb else merged.merge(w_aabb)
+			has_aabb = true
+		if has_aabb:
+			_occlusion_cache.append({"id": oid, "node": root_node, "aabb": merged, "meshes": meshes})
+
+
+static func _ray_hits_entry(orig: Vector3, dir: Vector3, max_t: float, entry: Dictionary) -> bool:
+	var seg_end := orig + dir * max_t
+	var e_aabb: AABB = entry["aabb"]
+	if not e_aabb.has_point(orig) and not e_aabb.intersects_segment(orig, seg_end):
+		return false
+	for m: Dictionary in entry["meshes"]:
+		var m_aabb: AABB = m["aabb"]
+		if not m_aabb.has_point(orig) and not m_aabb.intersects_segment(orig, seg_end):
+			continue
+		var faces: PackedVector3Array = m["faces"]
+		var i := 0
+		var n := faces.size()
+		while i + 2 < n:
+			var hit = Geometry3D.ray_intersects_triangle(orig, dir, faces[i], faces[i + 1], faces[i + 2])
+			if hit != null:
+				var t := (hit as Vector3).distance_to(orig)
+				if t > 0.001 and t < max_t - 0.001:
+					return true
+			i += 3
+	return false
+
+
+## 恢复所有被让位隐藏的建筑可见性（回广场 / 离城时调用）
+func restore_all_occluders() -> void:
+	for oid: String in _occluded_ids:
+		var node := _occluded_ids[oid] as Node3D
+		if is_instance_valid(node):
+			node.visible = true
+	_occluded_ids.clear()
+	for entry: Dictionary in _occlusion_cache:
+		var node := entry["node"] as Node3D
+		if is_instance_valid(node):
+			node.visible = true
+
+
+## 北街镜头遮挡自动让位：侠客位于北街（z < -8.0）时，检查镜头到侠客 0.4/0.9/1.4m 视线，
+## 对挡住视线的广场北排地标或北街铺面自动隐藏；回广场后 100% 自动恢复 visible = true。
+func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3) -> Array[String]:
+	var hidden: Array[String] = []
+	if hero_pos.z >= OCCLUSION_NORTH_Z:
+		if not _occluded_ids.is_empty():
+			restore_all_occluders()
+		return hidden
+	if not is_inside_tree():
+		return hidden
+	_ensure_occlusion_cache()
+	var next_occluded := {}
+	for entry: Dictionary in _occlusion_cache:
+		var oid := str(entry["id"])
+		var node := entry["node"] as Node3D
+		if not is_instance_valid(node):
+			continue
+		var blocks := false
+		for h in OCCLUSION_SAMPLE_HEIGHTS:
+			var tgt := hero_pos + Vector3(0.0, float(h), 0.0)
+			var dvec := tgt - cam_pos
+			var max_t := dvec.length()
+			if max_t < 0.05:
+				continue
+			if _ray_hits_entry(cam_pos, dvec / max_t, max_t, entry):
+				blocks = true
+				break
+		# 北街牌坊为中空门楼，中心射线可能从门洞穿过但前景模糊横梁/檐角仍遮挡半幅画面；
+		# 侠客在牌坊北侧且镜头仍在牌坊南侧、视线穿过牌坊横向范围时主动让位。
+		if not blocks and oid == "paifang":
+			var p_aabb: AABB = entry["aabb"]
+			var p_z := (p_aabb.position.z + p_aabb.end.z) * 0.5
+			if cam_pos.z > p_z - 0.5 and hero_pos.z < p_z:
+				var tz := (p_z - cam_pos.z) / (hero_pos.z - cam_pos.z)
+				var cross_x := lerpf(cam_pos.x, hero_pos.x, tz)
+				if cross_x >= p_aabb.position.x - 1.2 and cross_x <= p_aabb.end.x + 1.2:
+					blocks = true
+		if blocks:
+			node.visible = false
+			next_occluded[oid] = node
+			hidden.append(oid)
+		else:
+			node.visible = true
+	_occluded_ids = next_occluded
+	return hidden
+
+
+## 返回当前可参与遮挡让位的地标节点字典 {id: Node3D}，供门禁验证可见性恢复
+func get_occluder_nodes() -> Dictionary:
+	_ensure_occlusion_cache()
+	var out := {}
+	for entry: Dictionary in _occlusion_cache:
+		out[str(entry["id"])] = entry["node"]
+	return out
 
 
 func find_interaction_at(p: Vector3) -> String:
@@ -635,14 +858,25 @@ func find_interaction_at(p: Vector3) -> String:
 		if d <= float(it["radius"]) and d < best_d:
 			best_d = d
 			best = str(it["id"])
-	return best
+	for it: Dictionary in RegionLuoyangEast.EAST_INTERACTIONS:
+		var ip: Vector3 = it["pos"]
+		var d := Vector2(p.x - ip.x, p.z - ip.z).length()
+		if d <= float(it["radius"]) and d < best_d:
+			best_d = d
+			best = str(it["id"])
+	if best != "":
+		return best
+	return RegionLuoyangNorth.find_interaction_at(p)
 
 
 func interaction_def(point_id: String) -> Dictionary:
 	for it: Dictionary in INTERACTIONS:
 		if str(it["id"]) == point_id:
 			return it
-	return {}
+	for it: Dictionary in RegionLuoyangEast.EAST_INTERACTIONS:
+		if str(it["id"]) == point_id:
+			return it
+	return RegionLuoyangNorth.interaction_def(point_id)
 
 
 ## 给对话管理器的仲裁用：{id, prompt, pos}，附近没有就返回空
@@ -677,7 +911,12 @@ func trigger_interaction(point_id: String) -> void:
 				dialog_enter_btn.visible = true
 			else:
 				dialog_enter_btn.visible = false
-		_show_dialog(str(INTERACT_TEXT.get(point_id, "")))
+		var txt := str(INTERACT_TEXT.get(point_id, ""))
+		if txt == "":
+			txt = str(RegionLuoyangEast.EAST_INTERACT_TEXT.get(point_id, ""))
+		if txt == "":
+			txt = RegionLuoyangNorth.interaction_text(point_id)
+		_show_dialog(txt)
 
 
 func _show_dialog(text: String) -> void:
