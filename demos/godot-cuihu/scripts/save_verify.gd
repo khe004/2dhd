@@ -1,0 +1,401 @@
+class_name SaveVerify
+extends RefCounted
+
+## 看板 #35 无头门禁：--verify-save
+## 存档要能把整局带回来（角色、武学、门派、任务、所在地、已清遭遇），坏档不能伤到当前进度，
+## 自动存档不能在战斗 / 对话里写，也不能把上一局的自动存档冲掉；菜单和其他面板互不打架。
+
+const SAVE_DIR := "user://saves_verify"
+const SID := "wudang"
+const WD := "S05_wudang_mountain"
+const T02 := "T02_heifeng_road_proto"
+const BANDITS := "enc_bandit_heifeng_squad"
+const QUEST := "q_bounty_heifeng_road"
+
+
+static func run(main_node: Node) -> void:
+	var tree := main_node.get_tree()
+	await tree.process_frame
+
+	var failures: Array[String] = []
+	var stats := {"passed": 0}
+	var check := func(cond: bool, label: String, detail: String = "") -> void:
+		if cond:
+			stats["passed"] = int(stats["passed"]) + 1
+			print("[SAVE_OK] %s %s" % [label, detail])
+		else:
+			var msg := "%s FAILED %s" % [label, detail]
+			print("[SAVE_FAIL] " + msg)
+			failures.append(msg)
+
+	var sv: SaveManager = main_node.get("save_manager")
+	var menu: SaveMenuUI = main_node.get("save_menu_ui")
+	var gs: GameStateStore = main_node.get("game_state")
+	var ms: MartialMeridianSystem = main_node.get("martial_meridian_system")
+	var sm: SectManager = main_node.get("sect_manager")
+	var dir: SectStoryDirector = main_node.get("sect_story_director")
+	var dq: DialogueQuestManager = main_node.get("dialogue_quest_manager")
+	var router: WorldRouter = main_node.get("world_router")
+	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
+	var player: PlayerController = main_node.get("player")
+	var hud: CuihuHUD = main_node.get("hud")
+	var growth: GrowthPanelUI = main_node.get("growth_panel_ui")
+
+	# ---------- 1. 接入；门禁不碰玩家存档
+	check.call(sv != null and menu != null and not menu.is_open, "save_system_in_main_scene")
+	check.call(sv.save_dir == SAVE_DIR and not sv.autosave_enabled, "gate_never_touches_player_saves", sv.save_dir)
+	check.call(hud.status_label.text.contains("Esc 存档"), "hud_hint_lists_esc")
+	_wipe()
+	check.call(sv.latest_slot() == "" and not menu.open_on_launch(), "no_start_menu_without_saves")
+
+	# ---------- 2. 造一局有进度的：清了劫匪、接了悬赏、拜入武当、剧情查案中、改了武学和昼夜
+	gs.apply_origin("poor_scholar", "测试书生", "female", {"comprehension": 4})
+	dq.accept_quest(QUEST, false)
+	router.travel_to(T02, "from_east", true)
+	dq.on_encounter_victory(BANDITS)
+	gs.set_morality(35)
+	gs.add_silver(77)
+	gs.consume_attribute_pill("pill_agility")
+	gs.record_daily_usage("verify_daily")
+	gs.advance_day(3)
+	gs.add_martial_points(500)
+	ms.upgrade_internal_art("art_wudang_chunyang")
+	router.travel_to(WD, "from_mountain_gate", true)
+	sm.pass_trial(SID)
+	sm.join_sect(SID)
+	sm.add_loyalty(SID, 40)
+	sm.grant_support(SID, 60)
+	sm.try_promote(SID)
+	sm.dispatch_dailies(SID)
+	dir.start_arc(SID, "fight")
+	dir.find_clue(SID, "dregs")
+	player.set_pose(Vector3(1.4, 1.25, 3.1), 1, 0)
+	atmo.set_season(AtmosphereSystem.Season.WINTER, true)
+	atmo.set_dusk(true, true)
+	var before := _snapshot(sv)
+	var pos_before := player.position
+	check.call(sv.save_slot("slot_1") and FileAccess.file_exists(sv.slot_path("slot_1")), "manual_save_writes_file")
+	check.call(not FileAccess.file_exists(sv.slot_path("slot_1") + ".tmp"), "no_temp_file_left")
+	var d := sv.describe_slot("slot_1")
+	check.call(d["character_name"] == "测试书生" and str(d["region_name"]).contains("武当") and str(d["sect"]).contains("在籍弟子") and str(d["saved_text"]) != "", "slot_summary", str(d))
+
+	# ---------- 3. 当作关掉重开：全部回到新档，再读回来，整份存档逐字段一致
+	_new_game(gs, ms, sm, dir, dq, router)
+	check.call(dq.get_quest_status(QUEST) == DialogueQuestManager.QuestStatus.NOT_STARTED and not sm.is_member(SID), "new_game_is_clean")
+	check.call(sv.load_slot("slot_1", true) == "ok", "load_ok")
+	var after := _snapshot(sv)
+	check.call(after == before, "full_roundtrip_identical", "" if after == before else _diff(before, after))
+	check.call(router.current_region_id == WD and player.position.distance_to(pos_before) < 0.01 and player.facing_row == 1, "back_at_same_spot", str(player.position))
+	check.call(atmo.is_dusk and atmo.current_season == AtmosphereSystem.Season.WINTER and bool(main_node.get("is_dusk")), "season_and_dusk_restored")
+	check.call(dq.get_quest_status(QUEST) == DialogueQuestManager.QuestStatus.READY_TURNIN, "quest_ready_to_turn_in", dq.get_quest_status_name(QUEST))
+	check.call(sm.is_member(SID) and int(dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_INVESTIGATING and (dir.get_story(SID)["clues"] as Array).has("dregs"), "sect_and_story_restored")
+	check.call(int(ms.learned_internal_ranks["art_wudang_chunyang"]) == 2, "martial_rank_restored")
+	check.call(not player.controls_locked, "player_can_move_after_load")
+
+	# ---------- 4. 清过的劫匪不会复活，读档后仍能交任务
+	router.travel_to(T02, "from_east", true)
+	check.call(router.is_encounter_cleared(BANDITS) and bool(router.active_region_script_ref.get("roadblock_cleared")), "cleared_roadblock_stays_cleared")
+	sv.save_slot("slot_2")
+	_new_game(gs, ms, sm, dir, dq, router)
+	sv.load_slot("slot_2", true)
+	check.call(bool(router.active_region_script_ref.get("roadblock_cleared")) and router.get_nearby_encounter(_encounter_pos(router)).is_empty(), "load_into_road_keeps_roadblock_open")
+	check.call(dq.complete_quest(QUEST, false) and not dq.complete_quest(QUEST, false), "quest_can_be_turned_in_once")
+
+	# ---------- 5. 每个能进的区域都能原地存读
+	for rid in WorldRouter.PLAYABLE_REGIONS:
+		router.travel_to(str(rid), "", true)
+		var p0 := player.position
+		sv.save_slot("slot_3")
+		router.travel_to("T01_watertown_proto" if rid != "T01_watertown_proto" else WD, "", true)
+		sv.load_slot("slot_3", true)
+		check.call(router.current_region_id == str(rid) and player.position.distance_to(p0) < 0.01, "region_roundtrip_" + str(rid))
+	# 坐着喝茶时存：读回来站在凳子旁边
+	router.travel_to("T01_watertown_proto", "default", true)
+	player._sit_down(PlayerController.SEAT_SPOTS[0])
+	var stand := player.safe_stand_pos
+	sv.save_slot("slot_3")
+	sv.load_slot("slot_3", true)
+	check.call(player.state == PlayerController.State.IDLE and Vector2(player.position.x - stand.x, player.position.z - stand.z).length() < 0.01, "seated_save_loads_standing")
+
+	# ---------- 6. 被追杀时读档不会凭空招来伏击
+	router.travel_to(T02, "from_east", true)
+	sv.load_slot("slot_1", true)
+	sm.betray(SID, "renounce")
+	dir.hunt_roll_override = 1.0
+	router.travel_to(T02, "from_east", true)
+	sv.save_slot("slot_3")
+	dir.hunt_roll_override = 0.0
+	sv.load_slot("slot_3")
+	await _wait_curtain(tree, router)
+	for _i in range(5):
+		await tree.process_frame
+	check.call(router.current_region_id == T02 and bool(sm.get_state(SID)["hunted"]) and not dq.is_dialogue_open and not player.controls_locked, "load_never_triggers_ambush")
+	dir.hunt_roll_override = 1.0
+
+	# ---------- 7. 坏档、新版本档、空档：拒读，当前进度一点不动
+	var cur := _snapshot(sv)
+	_write(sv.slot_path("slot_3"), "{ 写到一半")
+	check.call(sv.load_slot("slot_3", true) == "corrupt", "truncated_file_rejected")
+	_write(sv.slot_path("slot_3"), '{"schema_version": 1, "character_data": 5}')
+	check.call(sv.load_slot("slot_3", true) == "corrupt", "wrong_shape_rejected")
+	_write(sv.slot_path("slot_3"), '{"schema_version": 99, "character_data": {"character_name": "x"}}')
+	check.call(sv.load_slot("slot_3", true) == "newer_version", "newer_version_rejected")
+	# 字段类型不对也整份拒读（审查 S3）
+	for bad in [["character_data", "silver", null], ["character_data", "silver", []], ["character_data", "free_attr_alloc", {"strength": null}],
+			["world_calendar", "day", "五"], ["pill_tolerance", "counts", {"pill_agility": null}], ["martial_meridian", "presets", [{"slot_index": []}]],
+			["martial_meridian", "learned_skill_ranks", {"x": {}}], ["martial_meridian", "sub_internal_ids", null]]:
+		var bd := sv.build_slot("slot_3").to_dict()
+		bd[bad[0]][bad[1]] = bad[2]
+		_write(sv.slot_path("slot_3"), JSON.stringify(bd))
+		check.call(sv.load_slot("slot_3", true) == "corrupt", "wrong_type_rejected_%s_%s" % [bad[1], str(bad[2])])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(sv.slot_path("slot_3")))
+	check.call(sv.load_slot("slot_3", true) == "empty", "empty_slot_rejected")
+	check.call(_snapshot(sv) == cur, "failed_loads_change_nothing")
+	# 地图改过：区域没了退回起点，位置站不了人就用出生点
+	var odd := sv.build_slot("slot_3").to_dict()
+	odd["system_states"]["world"]["region_id"] = "R99_gone"
+	_write(sv.slot_path("slot_3"), JSON.stringify(odd))
+	check.call(sv.load_slot("slot_3", true) == "ok" and router.current_region_id == "T01_watertown_proto" and player.is_walkable_at(player.position), "unknown_region_falls_back")
+	odd["system_states"]["world"]["region_id"] = T02
+	odd["system_states"]["world"]["pos"] = [900.0, 0.0, 900.0]
+	_write(sv.slot_path("slot_3"), JSON.stringify(odd))
+	check.call(sv.load_slot("slot_3", true) == "ok" and router.current_region_id == T02 and absf(player.position.x) < 50.0, "bad_position_uses_spawn", str(player.position))
+	# 没有任务和所在地的旧存档
+	odd["system_states"] = {}
+	_write(sv.slot_path("slot_3"), JSON.stringify(odd))
+	check.call(sv.load_slot("slot_3", true) == "ok" and dq.get_quest_status(QUEST) == DialogueQuestManager.QuestStatus.NOT_STARTED, "old_save_without_new_fields_loads")
+
+	# ---------- 8. 自动存档
+	_wipe()
+	sv.begin_new_run()
+	sv.autosave_settle_sec = 0.05
+	sv.autosave_enabled = true
+	gs.add_silver(1)
+	await tree.create_timer(0.3).timeout
+	check.call(FileAccess.file_exists(sv.slot_path("auto")), "progress_triggers_autosave")
+	var silver_a := gs.silver
+	dq.open_dialogue_for_npc(dq.get_npc_ids_in_region(T02)[0] if not dq.get_npc_ids_in_region(T02).is_empty() else "")
+	if not dq.is_dialogue_open:
+		router.travel_to(WD, "from_mountain_gate", true)
+		await tree.create_timer(0.3).timeout
+		dq.open_dialogue_for_npc("npc_wudang_disciple")
+	gs.add_silver(10)
+	await tree.create_timer(0.3).timeout
+	check.call(dq.is_dialogue_open and _file_silver(sv, "auto") == silver_a and not sv.save_slot("slot_1"), "no_save_during_dialogue")
+	dq.close_dialogue()
+	await tree.create_timer(0.3).timeout
+	check.call(_file_silver(sv, "auto") == silver_a + 10, "autosave_catches_up_after_dialogue")
+	main_node.call("request_sect_encounter", "wudang_hunt_squad", 1.0)
+	for _i in range(240):
+		if bool(main_node.get("in_battle_mode")) and not bool(main_node.call("is_battle_transition_locked")):
+			break
+		await tree.process_frame
+	gs.add_silver(5)
+	await tree.create_timer(0.3).timeout
+	check.call(bool(main_node.get("in_battle_mode")) and _file_silver(sv, "auto") == silver_a + 10 and sv.load_slot("auto", true) == "busy", "no_save_or_load_in_battle")
+	_press(main_node, KEY_ESCAPE)
+	await tree.process_frame
+	check.call(not menu.is_open, "menu_blocked_in_battle")
+	# 战斗中关窗口：记的是进战斗前站的地方
+	var explore_pos: Vector3 = main_node.get("_saved_explore_pos")
+	sv.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	var wpos: Array = sv.read_slot("auto")["slot"].system_states["world"]["pos"]
+	check.call(_file_silver(sv, "auto") == silver_a + 15 and absf(float(wpos[0]) - explore_pos.x) < 0.01, "quit_in_battle_keeps_progress")
+	main_node.call("_exit_battle_immediate")
+	await tree.create_timer(0.3).timeout
+	# 新开一局：第一次自动存档前把上一局挪走
+	var old_silver := _file_silver(sv, "auto")
+	# 连开两次新局、只进了趟城就关掉：旧进度原样还在（审查 M1）
+	for _n in range(2):
+		_new_game(gs, ms, sm, dir, dq, router)
+		sv.begin_new_run()
+		router.travel_to("C01_luoyang_city", "from_east_road", true)
+		await tree.create_timer(0.3).timeout
+		sv.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	check.call(_file_silver(sv, "auto") == old_silver and _file_silver(sv, "auto_prev") == -1, "idle_new_games_never_replace_autosave")
+	_new_game(gs, ms, sm, dir, dq, router)
+	sv.begin_new_run()
+	gs.add_silver(3)
+	await tree.create_timer(0.3).timeout
+	gs.add_silver(3)
+	await tree.create_timer(0.3).timeout
+	check.call(_file_silver(sv, "auto_prev") == old_silver and _file_silver(sv, "auto") == gs.silver and old_silver != gs.silver, "new_game_keeps_previous_autosave")
+	var silver_run2 := gs.silver
+	sv.begin_new_run()
+	gs.add_silver(20)
+	await tree.create_timer(0.3).timeout
+	check.call(_file_silver(sv, "auto_prev") == silver_run2 and _file_silver(sv, "auto_prev2") == old_silver, "two_played_runs_keep_both_backups")
+	# 自动存档坏了：不拿坏文件冲掉好备份（审查 S1）
+	_write(sv.slot_path("auto"), "{ 坏的")
+	sv.begin_new_run()
+	gs.add_silver(1)
+	await tree.create_timer(0.3).timeout
+	check.call(_file_silver(sv, "auto_prev") == silver_run2 and _file_silver(sv, "auto") == gs.silver, "corrupt_autosave_never_overwrites_backup")
+	# 写失败后会自己重试（审查 S2）：先把目录指到一个写不进去的地方
+	_write(SAVE_DIR + "/blocker", "x")
+	sv.save_dir = SAVE_DIR + "/blocker"
+	gs.add_silver(1)
+	await tree.create_timer(0.3).timeout
+	var pending: bool = sv.get("_dirty")
+	sv.save_dir = SAVE_DIR
+	sv.set("_dirty_timer", 0.05)
+	await tree.create_timer(0.3).timeout
+	check.call(pending and _file_silver(sv, "auto") == gs.silver, "failed_autosave_retries")
+	sv.autosave_enabled = false
+
+	# ---------- 9. 菜单
+	_press(main_node, KEY_ESCAPE)
+	await tree.process_frame
+	check.call(menu.is_open and menu.overlay_bg.visible and player.controls_locked, "esc_opens_menu_and_locks_player")
+	_press(main_node, KEY_P)
+	_press(main_node, KEY_B)
+	await tree.process_frame
+	check.call(menu.is_open and not growth.is_open and not bool(main_node.call("is_battle_transition_locked")), "menu_swallows_other_keys")
+	var vp := main_node.get_viewport().get_visible_rect()
+	check.call(vp.encloses(menu.main_panel.get_global_rect()) and menu.main_panel.size.y <= 560.0, "menu_fits_viewport", str(menu.main_panel.get_global_rect()))
+	(menu.save_btns["slot_1"] as Button).pressed.emit()
+	check.call(_file_silver(sv, "slot_1") == gs.silver, "save_button_writes_empty_slot_at_once")
+	gs.add_silver(50)
+	(menu.save_btns["slot_1"] as Button).pressed.emit()
+	check.call(_file_silver(sv, "slot_1") == gs.silver - 50, "overwrite_needs_second_click")
+	(menu.save_btns["slot_1"] as Button).pressed.emit()
+	check.call(_file_silver(sv, "slot_1") == gs.silver, "second_click_overwrites")
+	check.call((menu.load_btns["slot_2"] as Button).disabled and not (menu.load_btns["slot_1"] as Button).disabled, "empty_slot_cannot_be_loaded")
+	var saved_silver := gs.silver
+	gs.add_silver(500)
+	(menu.load_btns["slot_1"] as Button).pressed.emit()
+	check.call(menu.is_open and gs.silver == saved_silver + 500, "load_needs_second_click")
+	(menu.load_btns["slot_1"] as Button).pressed.emit()
+	await _wait_curtain(tree, router)
+	check.call(not menu.is_open and gs.silver == saved_silver and not player.controls_locked, "load_button_restores_and_unlocks")
+	_press(main_node, KEY_ESCAPE)
+	await tree.process_frame
+	_press(main_node, KEY_ESCAPE)
+	await tree.process_frame
+	check.call(not menu.is_open and not player.controls_locked, "esc_closes_menu")
+	growth.set_panel_visible(true)
+	_press(main_node, KEY_ESCAPE)
+	await tree.process_frame
+	check.call(not growth.is_open and not menu.is_open, "esc_in_other_panel_only_closes_that_panel")
+
+	# ---------- 10. 启动时接着上次玩
+	check.call(menu.open_on_launch() and menu.is_start_mode and menu.continue_btn.visible and not (menu.save_btns["slot_1"] as Button).visible, "start_menu_offers_continue")
+	_press(main_node, KEY_ENTER)
+	await _wait_curtain(tree, router)
+	check.call(not menu.is_open and not player.controls_locked, "enter_continues_last_save")
+	var chose := [0]
+	menu.new_game_chosen.connect(func() -> void: chose[0] += 1)
+	menu.open_on_launch()
+	_press(main_node, KEY_ESCAPE)
+	await tree.process_frame
+	check.call(chose[0] == 1 and not player.controls_locked, "start_menu_new_game_signals_once")
+
+	_wipe()
+	_new_game(gs, ms, sm, dir, dq, router)
+	var total := int(stats["passed"]) + failures.size()
+	if failures.is_empty():
+		print("[SAVE_VERIFY_PASS] All %d save checks passed!" % total)
+		tree.quit(0)
+	else:
+		print("[SAVE_VERIFY_FAIL] %d/%d failed: %s" % [failures.size(), total, str(failures)])
+		tree.quit(1)
+
+
+# ------------------------------------------------------------------ 实机截图（--capture-save-menu=<png>,<menu|start>）
+
+static func setup_capture(main_node: Node3D, scene: String) -> void:
+	var sv: SaveManager = main_node.get("save_manager")
+	var router: WorldRouter = main_node.get("world_router")
+	var sm: SectManager = main_node.get("sect_manager")
+	var gs: GameStateStore = main_node.get("game_state")
+	_wipe()
+	router.travel_to("C01_luoyang_city", "plaza", true)
+	sv.save_slot("slot_1")
+	gs.advance_day(4)
+	gs.set_morality(15)
+	router.travel_to(WD, "from_mountain_gate", true)
+	sm.pass_trial(SID)
+	sm.join_sect(SID)
+	sv.save_slot("slot_2")
+	sv.autosave()
+	(main_node.get("save_menu_ui") as SaveMenuUI).open_menu(scene == "start")
+
+
+# ------------------------------------------------------------------ 工具
+
+## 一局的完整内容，走一遍 JSON 抹平整数 / 浮点差别，去掉存档时间
+static func _snapshot(sv: SaveManager) -> Dictionary:
+	var d := sv.build_slot("snap").to_dict()
+	d.erase("saved_at_iso")
+	# 去过的区域和已清遭遇是集合，顺序不算
+	var w: Dictionary = d["system_states"]["world"]
+	(w["visited_regions"] as Array).sort()
+	(w["cleared_encounters"] as Array).sort()
+	return JSON.parse_string(JSON.stringify(d))
+
+
+static func _diff(a: Variant, b: Variant, path: String = "") -> String:
+	if a is Dictionary and b is Dictionary:
+		var out := ""
+		for k in a.keys():
+			if not b.has(k):
+				out += "%s/%s 丢了; " % [path, k]
+			elif a[k] != b[k]:
+				out += _diff(a[k], b[k], "%s/%s" % [path, k])
+		for k in b.keys():
+			if not a.has(k):
+				out += "%s/%s 多了; " % [path, k]
+		return out
+	return "%s: %s -> %s; " % [path, str(a), str(b)]
+
+
+static func _new_game(gs: GameStateStore, ms: MartialMeridianSystem, sm: SectManager, dir: SectStoryDirector,
+		dq: DialogueQuestManager, router: WorldRouter) -> void:
+	gs.reset_to_new_game()
+	ms.reset_to_starter_state(false)
+	sm.reset_states()
+	dir.reset_story()
+	dq.import_state({})
+	router.visited_regions.clear()
+	router.cleared_encounters.clear()
+	router.travel_to("T01_watertown_proto", "default", true)
+
+
+static func _encounter_pos(router: WorldRouter) -> Vector3:
+	var p: Array = router.active_encounters[0]["pos"]
+	return Vector3(float(p[0]), float(p[1]), float(p[2]))
+
+
+static func _file_silver(sv: SaveManager, slot_id: String) -> int:
+	var res := sv.read_slot(slot_id)
+	return int((res["slot"] as SaveSlotData).character_data["silver"]) if bool(res["ok"]) else -1
+
+
+static func _write(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+static func _wipe() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
+	for f in DirAccess.get_files_at(SAVE_DIR):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_DIR + "/" + f))
+
+
+static func _wait_curtain(tree: SceneTree, router: WorldRouter) -> void:
+	for _i in range(300):
+		await tree.process_frame
+		if not router.is_transition_busy():
+			return
+
+
+static func _press(main_node: Node, key: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = key
+	ev.physical_keycode = key
+	ev.pressed = true
+	main_node.get_viewport().push_input(ev)
+	var up := ev.duplicate() as InputEventKey
+	up.pressed = false
+	main_node.get_viewport().push_input(up)

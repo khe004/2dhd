@@ -561,6 +561,47 @@ func travel_to(target_region_id: String, spawn_id: String = "default", immediate
 	return true
 
 
+# ------------------------------------------------------------------ 存档（任务 #35）
+
+## 上一次 restore_region 是否真的回到了存档里的区域（区域没了就退回起点，坐标和天气不能照搬）
+var restored_exact: bool = false
+
+
+func export_state() -> Dictionary:
+	return {
+		"region_id": current_region_id,
+		"spawn_id": current_spawn_id,
+		"visited_regions": visited_regions.keys(),
+		"cleared_encounters": cleared_encounters.keys().filter(func(k: Variant) -> bool: return bool(cleared_encounters[k])),
+	}
+
+
+## 立即切到存档所在区域并恢复去过的区域和已清遭遇。先恢复已清遭遇再搭场景，路障才不会又冒出来
+func restore_region(d: Dictionary) -> void:
+	visited_regions.clear()
+	cleared_encounters.clear()
+	if d.get("visited_regions") is Array:
+		for rid in d["visited_regions"]:
+			if regions_by_id.has(str(rid)):
+				visited_regions[str(rid)] = true
+	if d.get("cleared_encounters") is Array:
+		for eid in d["cleared_encounters"]:
+			cleared_encounters[str(eid)] = true
+	var rid := str(d.get("region_id", ""))
+	restored_exact = rid in PLAYABLE_REGIONS and regions_by_id.has(rid)
+	var target: String = rid if restored_exact else str(PLAYABLE_REGIONS[0])
+	region_changing.emit(current_region_id, target)
+	_execute_region_switch(target, str(d.get("spawn_id", "default")) if restored_exact else "default")
+
+
+## 只借用墨幕：拉上后执行 on_midpoint，再拉开。读档用
+func play_curtain(on_midpoint: Callable) -> bool:
+	if _transition_busy:
+		return false
+	_play_ink_curtain_transition(on_midpoint)
+	return true
+
+
 func _play_ink_curtain_transition(on_midpoint: Callable) -> void:
 	_transition_busy = true
 	if player != null:
