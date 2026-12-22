@@ -58,7 +58,7 @@ static func part_mesh(part: String) -> ArrayMesh:
 
 
 ## 通用件自己的一份材质：GLB 全局材质带着翠湖茶楼的防雪范围，用在山上会缺一块雪
-static func _own(src: Material) -> Material:
+static func _own(src: Material, shared: bool = false) -> Material:
 	if not src is ShaderMaterial:
 		return src
 	var key := src.resource_name
@@ -67,12 +67,14 @@ static func _own(src: Material) -> Material:
 		m.set_shader_parameter("shelter_min", Vector3(999.0, 999.0, 999.0))
 		m.set_shader_parameter("shelter_max", Vector3(999.0, 999.0, 999.0))
 		_mats[key] = m
-	GlbLoader.get_world_materials().erase(src) # 原件没人用了，别留在全局表里每帧更新
+	if not shared:
+		GlbLoader.get_world_materials().erase(src) # 原件没人用了，别留在全局表里每帧更新
 	return _mats[key]
 
 
-## 别的 GLB 部件（牌坊、大殿、石灯）也换成自己的材质，之后随 world_materials() 一起登记
-static func own_part(node: Node) -> void:
+## 别的 GLB 部件（牌坊、大殿、石灯）也换成自己的材质，之后随 world_materials() 一起登记。
+## 别处（战斗棋盘）也在用的 GLB 传 shared = true，原件留在全局表里，不然那边不换季
+static func own_part(node: Node, shared: bool = false) -> void:
 	var list := node.find_children("*", "MeshInstance3D", true, false)
 	if node is MeshInstance3D:
 		list.append(node)
@@ -80,7 +82,7 @@ static func own_part(node: Node) -> void:
 		if mi.mesh == null:
 			continue
 		for s in range(mi.mesh.get_surface_count()):
-			mi.set_surface_override_material(s, _own(mi.get_active_material(s)))
+			mi.set_surface_override_material(s, _own(mi.get_active_material(s), shared))
 
 
 ## 用到的全部材质。要等石阶、崖壁、own_part 都摆完再取，漏掉的不会换季积雪；交给 AtmosphereSystem.register_region_materials

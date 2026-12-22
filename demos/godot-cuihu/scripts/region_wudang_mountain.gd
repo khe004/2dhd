@@ -1,633 +1,404 @@
 class_name RegionWudangMountain
-extends Node3D
+extends MountainRegion
 
-## S05 武当山门场景（Phase 3A 看板 #13）：
-## 贯通五大核心区域：
-##   1. 九曲松道（入口山门牌坊、道旗、古松与逐级而上青石阶）
-##   2. 太极广场（中心白石阴阳太极八卦拼花与八角石栏，4 向敞开互通）
-##   3. 玉虚宫（正北高台双檐歇山大殿、「玉虚宫」黑底金字匾额、暖光窗格与香炉）
-##   4. 武当丹房（东侧敞廊丹房、铜质三足八卦炼丹炉、燃烬炉火与百草药架）
-##   5. 悬崖静室（西侧临崖六角问道亭、飞瀑流泉与云海飘雾）
-## 高度复用既有 cliff_kit / bamboo_cluster / shrub_kit / shore_rock_kit / waterfall / water_mist，
-## 并接入 AtmosphereSystem 四季天气联动（含室内防雪排斥盒）与精准分层 3D 物理碰撞。
+## 武当山第二张图：太极广场和玉虚宫（看板 #53）。南边石阶上来 → 广场 → 三道石阶上高台 → 大殿。
+## 布局尺寸来自 assets_build/51_wudang_mountain/layout/layout_data.py（MAIN）；x 向东，z 向南（朝镜头）。
+## 丹炉和蒲团暂时摆在高台两侧，后院（#54）做好后搬过去；月洞门在那之前关着。
 
-# Key world anchors (Godot Y-Up, front facing +Z)
-const GATE_POS := Vector3(0.0, 0.65, 11.40)
-const RETURN_PORTAL_POS := Vector3(0.0, 0.65, 12.60)
-const SPAWN_GATE_POS := Vector3(0.0, 0.65, 10.10)
+const PLAZA_Y := 0.04
+const TERRACE_Y := 1.8
+const FLOOR_Y := 2.3
+const SOUTH_Y := -2.1
+const WALL_Z := -6.5
+const EDGE_Z := 10.5
+const UP := [Vector2(-2.6, 2.6), Vector2(-11.4, -8.4), Vector2(8.4, 11.4)] # 上高台的三道石阶（x 范围）
+const UP_Z := Vector2(-1.2, -6.5)
+const SOUTH_STAIR_Z := Vector2(16.5, 10.5)
+const SOUTH_STAIR_Y := -2.0
+const PORCH_STAIR_Z := Vector2(-10.6, -11.6)
+const PORCH_STAIR_X := 2.2
+const HALL_POS := Vector3(0.0, FLOOR_Y, -16.3)
+const PORCH_WALL_Z := -14.4
+const TERRACE_X := Vector2(-15.2, 14.4)
+const TERRACE_NORTH := -13.8
+const YARD := Rect2(-20.0, 1.6, 7.0, 3.4) # 弟子房前的小院
+const DISC := Vector3(0.0, PLAZA_Y + 0.012, 3.0)
+const DISC_R := 4.36
+const DORM_POS := Vector3(-17.3, 0.0, -1.4)
+const MOON_POS := Vector3(14.9, TERRACE_Y, -12.8)
+const FURNACE_POS := Vector3(12.8, TERRACE_Y, -9.0)
+const CUSHION_POS := Vector3(-12.6, TERRACE_Y, -10.0)
+const CENSERS := [Vector3(-6.0, TERRACE_Y, -9.0), Vector3(6.0, TERRACE_Y, -9.0)]
+const RACK_POS := Vector3(-10.4, PLAZA_Y, 8.9)
+const STAKES_POS := Vector3(11.0, PLAZA_Y, 7.2)
+## 朝南的挡土墙：x 起止、墙面 z、底、顶
+const WALLS := [
+	[-23.0, -11.86, WALL_Z, -0.1, TERRACE_Y], [-7.94, -3.06, WALL_Z, -0.1, TERRACE_Y], [3.06, 7.94, WALL_Z, -0.1, TERRACE_Y], [11.86, 23.0, WALL_Z, -0.1, TERRACE_Y],
+	[-23.0, -3.06, EDGE_Z, SOUTH_Y - 0.1, 0.0], [3.06, 23.0, EDGE_Z, SOUTH_Y - 0.1, 0.0],
+]
+const LAMPS := [Vector3(-3.7, PLAZA_Y, 9.4), Vector3(3.7, PLAZA_Y, 9.4), Vector3(-3.7, PLAZA_Y, -1.4), Vector3(3.7, PLAZA_Y, -1.4), Vector3(-3.4, TERRACE_Y, -10.6), Vector3(3.4, TERRACE_Y, -10.6)]
+const SHELTER_MIN := Vector3(-8.9, 2.2, -14.7)
+const SHELTER_MAX := Vector3(8.9, 5.7, -12.3)
 
-const TAIJI_CENTER := Vector3(0.0, 1.00, 0.0) # top walkable Y = 1.25
-const TAIJI_TOP_Y := 1.25
+const PATHS := [
+	# 广场底下的土，缺角处露出来
+	[Vector3(-11.0, 9.0, 2.0), Vector3(11.0, 9.0, 2.0)],
+	[Vector3(-11.0, 4.5, 2.6), Vector3(11.0, 4.5, 2.6)],
+	[Vector3(-11.0, 0.0, 2.4), Vector3(11.0, 0.0, 2.4)],
+	# 小院到弟子房
+	[Vector3(-12.0, 3.0, 1.1), Vector3(-15.5, 3.2, 1.1), Vector3(-17.3, 2.0, 1.0)],
+	# 高台：殿前、去月洞门、去松树下
+	[Vector3(-9.5, -9.0, 2.0), Vector3(9.5, -9.0, 2.0)],
+	[Vector3(9.0, -9.4, 1.1), Vector3(12.0, -11.2, 1.0), Vector3(16.5, -12.8, 1.0)],
+	[Vector3(-9.0, -9.2, 1.0), Vector3(-12.6, -9.6, 1.1)],
+	# 山下来路
+	[Vector3(0.0, 16.0, 2.4), Vector3(0.4, 22.0, 1.8), Vector3(1.6, 34.0, 1.6)],
+]
+const CLIFFS := [ # 件、x、z、转角、缩放、埋深
+	["WK_Cliff_B", -20.5, -20.0, 12.0, 1.15, 1.2], ["WK_Cliff_B", 21.5, -20.5, -14.0, 1.15, 1.2], ["WK_Cliff_A", -14.6, -22.6, 200.0, 1.2, 1.0], ["WK_Cliff_A", 15.6, -23.0, 20.0, 1.2, 1.0],
+	["WK_Cliff_B", 21.0, -3.6, 200.0, 0.9, 1.4], ["WK_Cliff_A", 23.0, 4.0, 60.0, 1.0, 1.2], ["WK_Cliff_C", 17.2, -4.4, 40.0, 0.9, 0.8], ["WK_Cliff_A", -24.5, 2.5, 120.0, 1.0, 1.2],
+	["WK_Boulder_A", 15.0, 5.4, 25.0, 1.2, 0.3], ["WK_Boulder_B", 14.6, 9.2, 80.0, 1.0, 0.2], ["WK_Boulder_A", -15.2, 8.6, -20.0, 1.25, 0.3], ["WK_Boulder_B", -13.6, -11.9, 40.0, 0.9, 0.2],
+	["WK_Boulder_A", -7.0, 14.6, 10.0, 1.3, 0.3], ["WK_Boulder_B", 6.4, 13.4, 60.0, 1.1, 0.2], ["WK_Boulder_A", 11.6, 15.0, 140.0, 1.2, 0.3],
+]
+const TREES := [
+	["fol_pine_gnarled", -14.4, -11.4], ["fol_fir_spire", -13.4, -18.4], ["fol_pine_tall", -18.4, -16.6], ["fol_fir_spire", 12.8, -18.8], ["fol_fir_spire", 18.4, -17.2], ["fol_pine_tall", 17.6, -10.0], ["fol_fir_slender", -18.6, -10.4], ["fol_fir_spire", -21.0, -12.6],
+	["fol_pine_gnarled", 16.6, -1.2], ["fol_fir_spire", 18.8, 1.8], ["fol_maple_full", 16.8, 7.4], ["fol_fir_slender", 19.6, 9.0], ["fol_fir_spire", -19.6, 8.2], ["fol_pine_tall", -22.0, 5.4], ["fol_maple_full", -17.0, 9.4], ["fol_fir_slender", -21.6, -3.2],
+	["fol_maple_sapling", -5.6, -5.4], ["fol_maple_sapling", 5.5, -5.5],
+]
+const DRILL_X := [6.2, 8.0]
+const DRILL_Z := [2.6, 4.5, 6.4]
+const OCCLUDERS := ["WT_Censer_*", "WT_Furnace", "WT_WeaponRack", "WT_Stakes", "WT_Lamp_*", "WDTree_*", "WDBanner_*", "SceneSign_*"]
 
-const TAIJI_SIGN_POS := Vector3(2.35, 1.25, -2.75) # 太极广场东北角栏杆内侧，不挡太极图和上山石阶
-const YUXU_POS := Vector3(0.0, 2.00, -12.00) # plinth top Y = 2.72
-const YUXU_FORECOURT_Y := 2.00
-const YUXU_FLOOR_Y := 2.72
-const YUXU_INTERACT_POS := Vector3(0.0, 2.00, -7.25)
 
-const ALCHEMY_POS := Vector3(10.0, 1.24, -0.60) # plinth top Y = 1.60
-const ALCHEMY_COURTYARD_Y := 1.25
-const ALCHEMY_FLOOR_Y := 1.60
-const CAULDRON_WORLD_POS := Vector3(10.0, 1.60, 1.02)
-
-const PAVILION_POS := Vector3(-9.80, 1.24, 0.20) # base top Y = 1.56
-const PAVILION_FLOOR_Y := 1.56
-
-# Dry shelter exclusion box covering Yuxu Hall main interior & front eaves
-const YUXU_SHELTER_MIN := Vector3(-3.90, 2.00, -14.40)
-const YUXU_SHELTER_MAX := Vector3(3.90, 6.20, -9.20)
-
-var region_world_mats: Array[ShaderMaterial] = []
-var region_veg_mats: Array[ShaderMaterial] = []
-## 会挡住侠客的东西：走到后面时淡出。山门又宽又高，脚边一圈地面也要露出来；松竹和能走进去的屋子只看上半身，
-## 免得站在屋里被栏杆挡住脚就整栋消失
-const OCCLUDERS_WIDE := ["WD_GatePaifang", "WD_BannerGateL", "WD_BannerGateR"]
-const OCCLUDERS_BODY := ["WD_AlchemyRoom", "WD_CliffPavilion", "WD_YuxuHall", "WDPine_*", "WDBamboo_*", "SceneSign_*"]
-const SAMPLES_BODY := [Vector3(0.0, 0.8, 0.0), Vector3(0.0, 1.3, 0.0)]
-const SAMPLES_WIDE := [Vector3(0.0, 0.2, 0.0), Vector3(0.0, 0.8, 0.0), Vector3(0.0, 1.3, 0.0), Vector3(-1.2, 0.1, 0.0), Vector3(1.2, 0.1, 0.0), Vector3(0.0, 0.1, 1.6)]
-
-var player: PlayerController = null
-var _occluder_fader: OccluderFader = null
-var _occlusion_entries: Array[Dictionary] = []
-var collision_root: StaticBody3D
-var waterfall_mat: ShaderMaterial
-var mist_mats: Array[ShaderMaterial] = []
-var wudang_lights: Array[OmniLight3D] = []
-var _world_shader: Shader = null
+static func up_y(z: float) -> float:
+	return MountainKit.stairs_height(z, UP_Z.x, PLAZA_Y, UP_Z.y, TERRACE_Y)
 
 
 static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) -> float:
-	# 1. Nine-Bend Pine Path Entrance terrace (Z in [8.4, 13.6], X in [-4.2, 4.2])
-	if p.x >= -4.2 and p.x <= 4.2 and p.y >= 8.4 and p.y <= 13.6:
-		return 0.65
+	if p.y > EDGE_Z:
+		return MountainKit.stairs_height(p.y, SOUTH_STAIR_Z.x, SOUTH_STAIR_Y, SOUTH_STAIR_Z.y, PLAZA_Y) if absf(p.x) <= 2.7 and p.y <= SOUTH_STAIR_Z.x else -999.0
+	if p.y > WALL_Z:
+		for s: Vector2 in UP:
+			if p.x >= s.x - 0.05 and p.x <= s.y + 0.05:
+				return up_y(p.y)
+		if absf(p.x) <= 13.0:
+			return PLAZA_Y
+		return 0.0 if YARD.grow(0.2).has_point(p) else -999.0
+	if absf(p.x) <= PORCH_STAIR_X + 0.05 and p.y > PORCH_STAIR_Z.y and p.y <= PORCH_STAIR_Z.x:
+		return MountainKit.stairs_height(p.y, PORCH_STAIR_Z.x, TERRACE_Y, PORCH_STAIR_Z.y, FLOOR_Y)
+	if absf(p.x) <= 10.5 and p.y <= PORCH_STAIR_Z.y:
+		return FLOOR_Y if p.y >= PORCH_WALL_Z else -999.0
+	return TERRACE_Y if p.x >= TERRACE_X.x and p.x <= TERRACE_X.y and p.y >= TERRACE_NORTH else -999.0
 
-	# 2. Lower stone stairs rising from Entrance (Z=8.4, Y=0.65) -> Taiji South (Z=4.9, Y=1.25)
-	if p.x >= -2.1 and p.x <= 2.1 and p.y >= 4.8 and p.y <= 8.4:
-		var t := clampf((8.4 - p.y) / 3.6, 0.0, 1.0)
-		return lerpf(0.65, TAIJI_TOP_Y, t)
 
-	# 3. Core Taiji Plaza octagon approximation (X in [-4.9, 4.9], Z in [-5.1, 5.1])
-	if p.x >= -4.9 and p.x <= 4.9 and p.y >= -5.1 and p.y <= 5.1:
-		return TAIJI_TOP_Y
+# ---------------------------------------------------------------- 地形：高台、广场两侧、南边坡下，各一片
 
-	# 4. Grand north approach stairs: Taiji North (Z=-4.8, Y=1.25) -> Yuxu Forecourt (Z=-6.6, Y=2.00)
-	if p.x >= -2.2 and p.x <= 2.2 and p.y >= -6.6 and p.y <= -4.8:
-		var t := clampf((-4.8 - p.y) / 1.8, 0.0, 1.0)
-		return lerpf(TAIJI_TOP_Y, YUXU_FORECOURT_Y, t)
+static func _wave(p: Vector2) -> float:
+	return 0.35 * sin(p.x * 0.41 + 1.3) + 0.25 * sin(p.x * 0.93 + p.y * 0.37)
 
-	# 5. Yuxu Forecourt terrace (X in [-5.6, 5.6], Z in [-9.6, -6.5])
-	if p.x >= -5.6 and p.x <= 5.6 and p.y >= -9.6 and p.y <= -6.5:
-		# Front Yuxu Hall stairs (X in [-1.55, 1.55], Z in [-9.4, -8.1]) rising 2.00 -> 2.72
-		if p.x >= -1.55 and p.x <= 1.55 and p.y >= -9.4 and p.y <= -8.1:
-			var ts := clampf((-8.1 - p.y) / 1.3, 0.0, 1.0)
-			return lerpf(YUXU_FORECOURT_Y, YUXU_FLOOR_Y, ts)
-		return YUXU_FORECOURT_Y
 
-	# 6. Yuxu Hall elevated porch veranda (X in [-4.6, 4.6], Z in [-10.9, -9.3])
-	if p.x >= -4.6 and p.x <= 4.6 and p.y >= -10.9 and p.y <= -9.3:
-		return YUXU_FLOOR_Y
+static func _upper(p: Vector2) -> float:
+	var side := maxf(0.0, absf(p.x) - 17.0)
+	var back := maxf(0.0, -21.0 - p.y)
+	return TERRACE_Y + side * 0.34 + back * 0.42 + minf(side + back, 1.5) * 0.35 * _wave(p)
 
-	# 7. East walkway & Alchemy Room courtyard
-	if p.x >= 4.5 and p.x <= 7.0 and p.y >= -1.6 and p.y <= 1.6:
-		return ALCHEMY_COURTYARD_Y
-	if p.x >= 6.4 and p.x <= 13.6 and p.y >= -3.2 and p.y <= 3.6:
-		# Step up onto Alchemy plinth (X in [6.8, 13.2], Z in [-2.8, 2.2])
-		if p.x >= 6.8 and p.x <= 13.2 and p.y >= -2.8 and p.y <= 2.2:
-			return ALCHEMY_FLOOR_Y
-		# Small front step ramp at Z in [2.15, 2.65], X in [8.6, 11.4]
-		if p.x >= 8.6 and p.x <= 11.4 and p.y >= 2.15 and p.y <= 2.65:
-			var ta := clampf((2.65 - p.y) / 0.50, 0.0, 1.0)
-			return lerpf(ALCHEMY_COURTYARD_Y, ALCHEMY_FLOOR_Y, ta)
-		return ALCHEMY_COURTYARD_Y
 
-	# 8. West Cliff Causeway & Cliff Pavilion
-	if p.x >= -7.7 and p.x <= -4.5 and p.y >= -1.3 and p.y <= 1.6:
-		if p.x <= -7.1:
-			var tp := clampf((-7.1 - p.x) / 0.6, 0.0, 1.0)
-			return lerpf(TAIJI_TOP_Y, PAVILION_FLOOR_Y, tp)
-		return TAIJI_TOP_Y
-	if p.x >= -12.1 and p.x <= -7.5 and p.y >= -2.1 and p.y <= 2.5:
-		return PAVILION_FLOOR_Y
+static func _middle(p: Vector2) -> float:
+	var side := maxf(0.0, absf(p.x) - (21.0 if p.x < 0.0 else 16.0))
+	return side * 0.42 + minf(side, 1.5) * 0.3 * _wave(p)
 
-	return -999.0
+
+static func _lower(p: Vector2) -> float:
+	var side := maxf(0.0, absf(p.x) - 12.0)
+	return SOUTH_Y + side * 0.12 + minf(side, 1.5) * 0.2 * _wave(p)
+
+
+## 植物脚下的真实高度
+static func ground_mesh_height(p: Vector2) -> float:
+	if p.y < WALL_Z:
+		return patch_height(p, -46.0, WALL_Z, _upper)
+	return patch_height(p, WALL_Z, EDGE_Z, _middle) if p.y < EDGE_Z else patch_height(p, EDGE_Z, 42.0, _lower)
 
 
 func build() -> Dictionary:
-	name = "Region_S05_WudangMountain"
-	_world_shader = load("res://shaders/world_season_pbr.gdshader") as Shader
-
-	var mat_stone := _make_region_world_mat("stone_block", 3, TextureLoader.pixel_uv_scale_for("stone_block"), Color(0.76, 0.79, 0.78), 0.88)
-	var mat_cobble := _make_region_world_mat("cobble", 3, TextureLoader.pixel_uv_scale_for("cobble"), Color(0.74, 0.78, 0.76), 0.90)
-	var mat_grass := _make_region_world_mat("grass", 1, TextureLoader.pixel_uv_scale_for("grass"), Color(0.76, 0.84, 0.78), 0.92)
-	var mat_cliff := _make_region_world_mat("cliff", 7, TextureLoader.pixel_uv_scale_for("cliff"), Color(0.60, 0.66, 0.68), 0.94)
-	var mat_white := _make_region_world_mat("plaster", 3, TextureLoader.pixel_uv_scale_for("plaster"), Color(0.84, 0.86, 0.85), 0.84)
-
-	region_world_mats = [mat_stone, mat_cobble, mat_grass, mat_cliff, mat_white]
-
-	_build_terraces_and_walkways(mat_stone, mat_cobble, mat_grass, mat_cliff, mat_white)
-	_build_hero_landmarks()
-	_build_cliffs_waterfall_and_cloud_sea()
-	_build_nature_pines_and_bamboo()
-	_build_warm_lights_and_markers()
+	begin("Region_S05_WudangMountain", "RegionS05Collisions", OCCLUDERS)
+	var ground := CragFlora.mountain_ground(GroundBlend.make_material(PATHS, 11.0, 1.1, 1.3))
+	var spots: Array = []
+	for r: Array in CLIFFS:
+		spots.append(Vector3(r[1], r[2], 1.6 if String(r[0]).begins_with("WK_Cliff") else 0.9))
+	GroundBlend.add_rock(ground, spots, 0.10)
+	ground_patch("GroundUpper", ground, -46.0, WALL_Z, _upper)
+	ground_patch("GroundMiddle", ground, WALL_Z, EDGE_Z, _middle)
+	ground_patch("GroundLower", ground, EDGE_Z, 42.0, _lower)
+	region_world_mats.append(ground)
+	_build_stonework()
+	_build_landmarks()
+	_build_nature()
+	for s: float in [-1.0, 1.0]:
+		for i in range(DRILL_X.size()):
+			for k in range(DRILL_Z.size()):
+				add_idle_figure("WT_Drill_%s%d%d" % ["W" if s < 0.0 else "E", i, k], "npc_wudang_disciple", Vector3(s * float(DRILL_X[i]), PLAZA_Y, DRILL_Z[k]), 2 if s < 0.0 else 1)
 	_build_collisions()
-
-	region_veg_mats = GlbLoader.get_vegetation_materials().duplicate()
-
-	return {
-		"world_materials": region_world_mats,
-		"veg_materials": region_veg_mats,
-		"collision_body": collision_root,
-		"shelter_min": YUXU_SHELTER_MIN,
-		"shelter_max": YUXU_SHELTER_MAX,
-	}
-
-
-func _make_region_world_mat(prefix: String, role: int, uv_scale: Vector3, tint: Color, roughness_v: float) -> ShaderMaterial:
-	var wm := ShaderMaterial.new()
-	wm.resource_name = "wd_tri_" + prefix
-	wm.shader = _world_shader
-	wm.set_shader_parameter("surface_role", role)
-	wm.set_shader_parameter("albedo_color", tint)
-	var a_tex := TextureLoader.load_tex(prefix + "_albedo.png")
-	if a_tex != null:
-		wm.set_shader_parameter("albedo_tex", a_tex)
-		wm.set_shader_parameter("has_albedo_tex", 1.0)
-	else:
-		wm.set_shader_parameter("has_albedo_tex", 0.0)
-	var n_tex := TextureLoader.load_tex(prefix + "_normal.png")
-	if n_tex != null:
-		wm.set_shader_parameter("normal_tex", n_tex)
-		wm.set_shader_parameter("has_normal_tex", 1.0)
-		wm.set_shader_parameter("normal_scale", 0.85)
-	else:
-		wm.set_shader_parameter("has_normal_tex", 0.0)
-	var r_tex := TextureLoader.load_tex(prefix + "_roughness.png")
-	if r_tex != null:
-		wm.set_shader_parameter("roughness_tex", r_tex)
-		wm.set_shader_parameter("has_roughness_tex", 1.0)
-		wm.set_shader_parameter("roughness_channel_mask", Vector4(1.0, 0.0, 0.0, 0.0))
-	else:
-		wm.set_shader_parameter("has_roughness_tex", 0.0)
-	wm.set_shader_parameter("roughness_val", roughness_v)
-	wm.set_shader_parameter("has_metallic_tex", 0.0)
-	wm.set_shader_parameter("metallic_val", 0.0)
-	wm.set_shader_parameter("use_triplanar", 1.0)
-	wm.set_shader_parameter("uv1_scale", uv_scale)
-	wm.set_shader_parameter("shelter_min", YUXU_SHELTER_MIN)
-	wm.set_shader_parameter("shelter_max", YUXU_SHELTER_MAX)
-	return wm
-
-
-func _add_box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, node_name: String = "Box", layer_mask: int = WaterSystem.LAYER_ABOVE_WATER) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.name = node_name
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	mi.rotation_degrees = rot_deg
-	mi.layers = layer_mask
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if layer_mask == WaterSystem.LAYER_ABOVE_WATER else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-	return mi
-
-
-func _build_terraces_and_walkways(mat_stone: Material, mat_cobble: Material, mat_grass: Material, mat_cliff: Material, mat_white: Material) -> void:
-	var terrain := Node3D.new()
-	terrain.name = "WudangTerraces"
-	add_child(terrain)
-
-	# 1. Nine-Bend Pine Path Entrance Terrace (top Y = 0.65)
-	_add_box(terrain, Vector3(0.0, 0.335, 11.00), Vector3(8.6, 0.63, 5.4), mat_cobble, Vector3.ZERO, "GateTerrace")
-	_add_box(terrain, Vector3(0.0, -0.58, 11.00), Vector3(9.4, 1.24, 6.2), mat_cliff, Vector3.ZERO, "GateCliffBase", WaterSystem.LAYER_MAIN_ONLY)
-	# Flanking grassy ledges beside the mountain gate
-	_add_box(terrain, Vector3(-5.8, 0.30, 10.6), Vector3(3.6, 0.62, 5.6), mat_grass, Vector3.ZERO, "GateGrassW")
-	_add_box(terrain, Vector3(5.8, 0.30, 10.6), Vector3(3.6, 0.62, 5.6), mat_grass, Vector3.ZERO, "GateGrassE")
-
-	# 2. Central Taiji Foundation Pillar (supports wd_taiji_plaza.glb seated at Y = 1.00)
-	_add_box(terrain, Vector3(0.0, 0.49, 0.0), Vector3(9.4, 1.02, 9.4), mat_cliff, Vector3.ZERO, "TaijiCliffBase")
-	_add_box(terrain, Vector3(0.0, -0.68, 0.0), Vector3(10.4, 1.38, 10.4), mat_cliff, Vector3.ZERO, "TaijiUnderBase", WaterSystem.LAYER_MAIN_ONLY)
-
-	# 3. Lower Approach Stone Stair Base (Z in [4.9, 8.5], gently sloped visual bed matching WD_StoneStair!)
-	for s in range(6):
-		var t := float(s + 1) / 6.0
-		var sy := 0.65 + t * 0.60
-		var sz := 8.5 - (float(s) + 0.5) * 0.60
-		_add_box(terrain, Vector3(0.0, sy * 0.5, sz), Vector3(4.2, sy, 0.64), mat_stone, Vector3.ZERO, "LowerStair_%d" % s)
-
-	# 4. Grand North Approach Stairs (Taiji Y=1.25 -> Yuxu Forecourt Y=2.00)
-	for s in range(5):
-		var t := float(s + 1) / 5.0
-		var sy := 1.25 + t * 0.75
-		var sz := -4.8 - (float(s) + 0.5) * 0.36
-		_add_box(terrain, Vector3(0.0, sy * 0.5, sz), Vector3(4.2, sy, 0.40), mat_stone, Vector3.ZERO, "NorthStair_%d" % s)
-		if s == 0:
-			_add_box(terrain, Vector3(-2.22, 1.62, -5.70), Vector3(0.28, 0.85, 2.05), mat_white, Vector3.ZERO, "NorthCheekL")
-			_add_box(terrain, Vector3(2.22, 1.62, -5.70), Vector3(0.28, 0.85, 2.05), mat_white, Vector3.ZERO, "NorthCheekR")
-
-	# 5. Yuxu Hall North High Terrace (top Y = 2.00, X in [-6.2, 6.2], Z in [-15.2, -6.5])
-	_add_box(terrain, Vector3(0.0, 1.00, -10.85), Vector3(12.6, 2.00, 8.8), mat_stone, Vector3.ZERO, "YuxuTerraceTop")
-	_add_box(terrain, Vector3(0.0, 0.52, -10.85), Vector3(13.4, 1.10, 9.4), mat_cliff, Vector3.ZERO, "YuxuCliffBase")
-	# Forecourt white-stone parapet walls flanking grand north stairs
-	_add_box(terrain, Vector3(-4.2, 2.34, -6.60), Vector3(3.8, 0.68, 0.22), mat_white, Vector3.ZERO, "YuxuForeWallL")
-	_add_box(terrain, Vector3(4.2, 2.34, -6.60), Vector3(3.8, 0.68, 0.22), mat_white, Vector3.ZERO, "YuxuForeWallR")
-
-	# 6. East Walkway & Alchemy Room Courtyard Terrace (top Y = 1.24)
-	_add_box(terrain, Vector3(5.8, 0.62, 0.0), Vector3(2.8, 1.24, 3.2), mat_stone, Vector3.ZERO, "EastWalkway")
-	_add_box(terrain, Vector3(10.0, 0.62, 0.2), Vector3(7.4, 1.24, 7.2), mat_cobble, Vector3.ZERO, "AlchemyCourtyard")
-	_add_box(terrain, Vector3(10.0, -0.58, 0.2), Vector3(8.2, 1.24, 8.0), mat_cliff, Vector3.ZERO, "AlchemyUnderBase", WaterSystem.LAYER_MAIN_ONLY)
-	# Side parapet along walkway edges
-	_add_box(terrain, Vector3(5.8, 1.48, -1.55), Vector3(2.6, 0.48, 0.18), mat_white, Vector3.ZERO, "EastWalkRailN")
-	_add_box(terrain, Vector3(5.8, 1.48, 1.55), Vector3(2.6, 0.48, 0.18), mat_white, Vector3.ZERO, "EastWalkRailS")
-
-	# 7. West Cliff Causeway & Cliff Pavilion Promontory Pillar (top Y = 1.24)
-	_add_box(terrain, Vector3(-6.1, 0.62, 0.2), Vector3(3.4, 1.24, 2.8), mat_stone, Vector3.ZERO, "WestCauseway")
-	_add_box(terrain, Vector3(-9.8, 0.62, 0.2), Vector3(4.9, 1.24, 4.9), mat_cliff, Vector3.ZERO, "PavilionCliffTop")
-	_add_box(terrain, Vector3(-9.8, -0.78, 0.2), Vector3(5.4, 1.60, 5.4), mat_cliff, Vector3.ZERO, "PavilionCliffDeep", WaterSystem.LAYER_MAIN_ONLY)
-	_add_box(terrain, Vector3(-6.1, 1.48, -1.15), Vector3(3.1, 0.48, 0.18), mat_white, Vector3.ZERO, "WestCauseRailN")
-	_add_box(terrain, Vector3(-6.1, 1.48, 1.55), Vector3(3.1, 0.48, 0.18), mat_white, Vector3.ZERO, "WestCauseRailS")
-
-
-func _build_hero_landmarks() -> void:
-	var landmarks := Node3D.new()
-	landmarks.name = "WudangLandmarks"
-	add_child(landmarks)
-
-	# 1. Core Taiji Plaza
-	GlbLoader.instantiate_glb("wd_taiji_plaza.glb", landmarks, TAIJI_CENTER, Vector3.ZERO, Vector3.ONE, "WD_TaijiPlaza")
-
-	# 2. Yuxu Hall (玉虚宫) on northern high terrace facing +Z
-	GlbLoader.instantiate_glb("wd_yuxu_hall.glb", landmarks, YUXU_POS, Vector3.ZERO, Vector3.ONE, "WD_YuxuHall")
-
-	# 3. Alchemy Room (武当丹房) on eastern courtyard facing +Z (cauldron crystal clear!)
-	GlbLoader.instantiate_glb("wd_alchemy_room.glb", landmarks, ALCHEMY_POS, Vector3.ZERO, Vector3.ONE, "WD_AlchemyRoom")
-
-	# 4. Cliff Pavilion (悬崖静室/云崖问道亭) overlooking western cliff waterfall & cloud sea
-	GlbLoader.instantiate_glb("wd_cliff_pavilion.glb", landmarks, PAVILION_POS, Vector3.ZERO, Vector3.ONE, "WD_CliffPavilion")
-
-	# 5. Nine-Bend Pine Path Entrance Stone Paifang Archway & flanking Taoist Banners
-	GlbLoader.instantiate_kit_part("wd_pine_steps.glb", "WD_GatePaifang", landmarks, GATE_POS, Vector3.ZERO, Vector3.ONE, "WD_GatePaifang")
-	GlbLoader.instantiate_kit_part("wd_pine_steps.glb", "WD_TaoBanner", landmarks, Vector3(-3.35, 0.65, 10.60), Vector3(0, 12, 0), Vector3.ONE, "WD_BannerGateL")
-	GlbLoader.instantiate_kit_part("wd_pine_steps.glb", "WD_TaoBanner", landmarks, Vector3(3.25, 0.65, 10.60), Vector3(0, -12, 0), Vector3.ONE, "WD_BannerGateR")
-	GlbLoader.instantiate_kit_part("wd_pine_steps.glb", "WD_TaoBanner", landmarks, Vector3(-4.55, 2.00, -7.25), Vector3(0, 18, 0), Vector3.ONE, "WD_BannerYuxuL")
-	GlbLoader.instantiate_kit_part("wd_pine_steps.glb", "WD_TaoBanner", landmarks, Vector3(4.35, 2.00, -7.25), Vector3(0, -18, 0), Vector3.ONE, "WD_BannerYuxuR")
-
-	# Subtle prop fences flanking entrance grass ledges (reusing prop_fence_seg.glb!)
-	GlbLoader.instantiate_glb("prop_fence_seg.glb", landmarks, Vector3(-4.5, 0.65, 12.6), Vector3(0, 12, 0), Vector3.ONE, "GateFenceW")
-	GlbLoader.instantiate_glb("prop_fence_seg.glb", landmarks, Vector3(4.5, 0.65, 12.6), Vector3(0, -12, 0), Vector3.ONE, "GateFenceE")
-
-
-func _build_cliffs_waterfall_and_cloud_sea() -> void:
-	var backdrop := Node3D.new()
-	backdrop.name = "WudangCliffsAndClouds"
-	add_child(backdrop)
-
-	# 1. Reused monumental mountain cliffs framing Yuxu Hall & the western waterfall gorge
-	var cliff_specs := [
-		["Cliff_Left", Vector3(-16.2, -0.4, -7.8), Vector3(0, 22, 0), Vector3(1.50, 1.55, 1.35)],
-		["Cliff_Gorge", Vector3(-14.6, 0.2, -13.0), Vector3(0, 32, 0), Vector3(1.45, 1.65, 1.40)],
-		["Cliff_Right", Vector3(-7.6, 0.6, -16.8), Vector3(0, -6, 0), Vector3(1.55, 1.62, 1.32)],
-		["Cliff_Left", Vector3(6.8, 0.6, -16.6), Vector3(0, 8, 0), Vector3(1.52, 1.58, 1.30)],
-		["Cliff_Right", Vector3(15.2, -0.2, -8.8), Vector3(0, -28, 0), Vector3(1.48, 1.52, 1.30)],
-		["Cliff_Left", Vector3(15.8, -0.4, -1.6), Vector3(0, -68, 0), Vector3(1.25, 1.28, 1.18)],
-		# Distant elevated ridge peaks behind Yuxu Hall
-		["Cliff_Right", Vector3(-1.0, 2.2, -22.5), Vector3(0, 4, 0), Vector3(1.85, 1.95, 1.35)],
-		["Cliff_Left", Vector3(11.5, 1.8, -20.8), Vector3(0, -14, 0), Vector3(1.65, 1.72, 1.30)],
-	]
-	var wf_parent: Node3D = null
-	for i in range(cliff_specs.size()):
-		var c: Array = cliff_specs[i]
-		var inst := GlbLoader.instantiate_kit_part("cliff_kit.glb", c[0], backdrop, c[1], c[2], c[3], "WDCliff_%02d" % i)
-		if i == 1:
-			wf_parent = inst
-
-	# 2. Reused animated Waterfall pouring behind/beside the Cliff Pavilion into the sea of clouds!
-	var wf_shader := load("res://shaders/waterfall.gdshader") as Shader
-	waterfall_mat = ShaderMaterial.new()
-	waterfall_mat.shader = wf_shader
-	var wf_mesh := MeshInstance3D.new()
-	wf_mesh.name = "WDWaterfallRibbon"
-	var q := QuadMesh.new()
-	q.size = Vector2(2.6, 8.6)
-	wf_mesh.mesh = q
-	wf_mesh.material_override = waterfall_mat
-	wf_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if wf_parent != null:
-		wf_mesh.position = Vector3(0.25, 3.8, 0.96)
-		wf_mesh.rotation_degrees = Vector3(-8.0, 0.0, 0.0)
-		wf_parent.add_child(wf_mesh)
-	else:
-		wf_mesh.position = Vector3(-13.8, 3.6, -11.6)
-		wf_mesh.rotation_degrees = Vector3(-8.0, 32.0, 0.0)
-		backdrop.add_child(wf_mesh)
-
-	# Waterfall plunge mist particles (Layer 2 main camera only)
-	var wf_mist := GPUParticles3D.new()
-	wf_mist.name = "WDWaterfallMist"
-	wf_mist.layers = WaterSystem.LAYER_MAIN_ONLY
-	wf_mist.amount = 38
-	wf_mist.lifetime = 2.8
-	var p_mat := ParticleProcessMaterial.new()
-	p_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	p_mat.emission_box_extents = Vector3(2.0, 0.4, 1.1)
-	p_mat.direction = Vector3(0.25, 1.0, 0.35)
-	p_mat.spread = 42.0
-	p_mat.initial_velocity_min = 0.22
-	p_mat.initial_velocity_max = 0.72
-	p_mat.gravity = Vector3(0.0, -0.10, 0.0)
-	p_mat.scale_min = 0.8
-	p_mat.scale_max = 1.9
-	wf_mist.process_material = p_mat
-	var quad_p := QuadMesh.new()
-	quad_p.size = Vector2(1.4, 1.4)
-	var mp_mat := StandardMaterial3D.new()
-	mp_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mp_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mp_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mp_mat.albedo_color = Color(0.84, 0.89, 0.88, 0.34)
-	quad_p.material = mp_mat
-	wf_mist.draw_pass_1 = quad_p
-	wf_mist.position = Vector3(-13.6, 0.45, -10.8)
-	backdrop.add_child(wf_mist)
-
-	# 3. Drifting Sea of Clouds around Cliff Pavilion & lower mountain abyss (reusing water_mist.gdshader on Layer 2!)
-	var mist_shader := load("res://shaders/water_mist.gdshader") as Shader
-	var cloud_patches := [
-		[Vector3(-12.8, 0.35, -3.6), Vector2(13.5, 9.5), Vector3(-86, 12, 0), 1.35, Vector2(0.28, 0.14), 0.5],
-		[Vector3(-11.2, 0.28, 4.8), Vector2(14.0, 9.0), Vector3(-88, -10, 0), 1.15, Vector2(0.32, 0.08), 1.9],
-		[Vector3(-14.6, 0.52, -9.4), Vector2(11.0, 7.6), Vector3(-80, 22, 0), 1.45, Vector2(0.20, 0.65), 3.3],
-		[Vector3(10.8, 0.24, 5.4), Vector2(12.0, 8.2), Vector3(-88, 8, 0), 0.95, Vector2(-0.22, 0.16), 4.7],
-		[Vector3(12.6, 0.36, -6.4), Vector2(11.5, 8.0), Vector3(-86, -16, 0), 1.05, Vector2(-0.18, 0.22), 5.8],
-		[Vector3(0.0, 0.68, -18.5), Vector2(28.0, 11.0), Vector3(-84, 0, 0), 1.25, Vector2(0.14, 0.04), 2.4],
-	]
-	for idx in range(cloud_patches.size()):
-		var cfg: Array = cloud_patches[idx]
-		var mm := ShaderMaterial.new()
-		mm.shader = mist_shader
-		mm.render_priority = 1
-		mm.set_shader_parameter("mist_color", Color(0.84, 0.87, 0.85)) # 云白 #D6DCD8
-		mm.set_shader_parameter("mist_opacity", 0.38)
-		mm.set_shader_parameter("density_scale", float(cfg[3]))
-		mm.set_shader_parameter("flow_dir", cfg[4])
-		mm.set_shader_parameter("phase_seed", float(cfg[5]))
-		mist_mats.append(mm)
-
-		var mi := MeshInstance3D.new()
-		mi.name = "WDCloudSea_%d" % idx
-		var qm := QuadMesh.new()
-		qm.size = cfg[1]
-		mi.mesh = qm
-		mi.material_override = mm
-		mi.position = cfg[0]
-		mi.rotation_degrees = cfg[2]
-		mi.layers = WaterSystem.LAYER_MAIN_ONLY
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		backdrop.add_child(mi)
-
-
-func _build_nature_pines_and_bamboo() -> void:
-	var nature := Node3D.new()
-	nature.name = "WudangPinesAndBamboo"
-	add_child(nature)
-
-	# 1. Iconic gnarled Wudang Ancient Pines (strictly clear of south camera line of sight!)
-	var pine_specs := [
-		[Vector3(-6.8, 0.62, 11.4), Vector3(0, 22, 0), Vector3(1.08, 1.12, 1.08)],
-		[Vector3(5.6, 0.62, 10.6), Vector3(0, -145, 0), Vector3(1.04, 1.08, 1.04)],
-		[Vector3(-4.8, 1.24, -4.6), Vector3(0, 38, 0), Vector3(0.95, 1.00, 0.95)],
-		[Vector3(5.1, 1.24, -4.4), Vector3(0, -52, 0), Vector3(0.98, 1.02, 0.98)],
-		[Vector3(-11.8, 1.24, -1.9), Vector3(0, 68, 0), Vector3(1.12, 1.16, 1.12)],
-		[Vector3(12.8, 1.24, -2.5), Vector3(0, -28, 0), Vector3(1.06, 1.10, 1.06)],
-		[Vector3(-6.0, 2.00, -11.4), Vector3(0, 14, 0), Vector3(1.18, 1.22, 1.18)],
-		[Vector3(5.7, 2.00, -11.0), Vector3(0, -162, 0), Vector3(1.14, 1.18, 1.14)],
-	]
-	for i in range(pine_specs.size()):
-		var p: Array = pine_specs[i]
-		GlbLoader.instantiate_kit_part("wd_pine_steps.glb", "WD_AncientPine", nature, p[0], p[1], p[2], "WDPine_%02d" % i)
-
-	# 平台外的松竹脚下垫石台（原来悬在水面上，任务 #40）：俯视轮廓、顶面高度
-	var mat_crag := GroundBlend.make_material([], 9.0, 0.0)
-	GroundBlend.add_rock(mat_crag, [], 0.25)
-	region_world_mats.append(mat_crag)
-	var crags := [
-		[[-6.5, -6.3, -6.7, -4.2, -5.4, -3.5, -4.2, -3.9, -4.1, -6.0], 1.23],
-		[[6.8, -6.2, 6.7, -4.0, 5.5, -3.3, 4.3, -3.7, 4.2, -5.9], 1.23],
-		[[-9.2, -15.0, -9.0, -12.4, -7.6, -12.0, -6.2, -12.3, -6.2, -15.1], 1.97],
-		[[9.2, -14.8, 9.3, -12.2, 7.8, -11.7, 6.2, -12.0, 6.2, -14.8], 1.97],
-		[[-9.0, 11.6, -9.1, 9.3, -8.0, 8.8, -6.6, 9.0, -6.6, 11.6], 0.60],
-		[[13.7, 11.0, 13.8, 8.7, 12.4, 8.1, 10.9, 8.5, 10.7, 10.4, 11.8, 11.2], 0.60],
-	]
-	for i in range(crags.size()):
-		var flat: Array = crags[i][0]
-		var outline := PackedVector2Array()
-		for k in range(0, flat.size(), 2):
-			outline.append(Vector2(flat[k], flat[k + 1]))
-		var crag := MeshInstance3D.new()
-		crag.name = "PlantCrag_%d" % i
-		crag.mesh = GroundBlend.make_ledge(outline, -0.10, float(crags[i][1]), 80 + i)
-		crag.material_override = mat_crag
-		crag.layers = WaterSystem.LAYER_ABOVE_WATER
-		nature.add_child(crag)
-
-	# 2. Reused mountain bamboo groves tucked behind Yuxu Hall & East Alchemy courtyard
-	var bamboo_specs := [
-		[Vector3(-7.4, 1.98, -13.6), Vector3(0, 18, 0), Vector3(0.96, 1.02, 0.96)],
-		[Vector3(7.6, 1.98, -13.2), Vector3(0, -34, 0), Vector3(1.00, 1.05, 1.00)],
-		[Vector3(13.2, 1.22, -1.2), Vector3(0, 86, 0), Vector3(0.95, 1.00, 0.95)],
-		[Vector3(12.9, 1.22, 2.1), Vector3(0, -112, 0), Vector3(0.92, 0.96, 0.92)],
-		[Vector3(-7.4, 0.62, 10.2), Vector3(0, 44, 0), Vector3(0.94, 0.98, 0.94)],
-		[Vector3(12.2, 0.62, 9.6), Vector3(0, -64, 0), Vector3(0.96, 1.00, 0.96)],
-	]
-	for i in range(bamboo_specs.size()):
-		var b: Array = bamboo_specs[i]
-		GlbLoader.instantiate_glb("bamboo_cluster.glb", nature, b[0], b[1], b[2], "WDBamboo_%02d" % i)
-
-	# 3. Reused shrubs & shoreline boulders softening retaining walls
-	var shrub_names := ["Shrub_01", "Shrub_02", "Shrub_03"]
-	var shrub_pts := [
-		[Vector3(-3.8, 0.64, 9.2), Vector3(0, 18, 0), Vector3(1.0, 0.95, 1.0)],
-		[Vector3(3.8, 0.64, 9.2), Vector3(0, -40, 0), Vector3(1.0, 0.95, 1.0)],
-		[Vector3(-5.2, 2.00, -7.2), Vector3(0, 70, 0), Vector3(1.05, 1.0, 1.05)],
-		[Vector3(5.2, 2.00, -7.2), Vector3(0, -85, 0), Vector3(1.05, 1.0, 1.05)],
-		[Vector3(7.4, 1.24, 2.9), Vector3(0, 110, 0), Vector3(0.96, 0.92, 0.96)],
-		[Vector3(12.8, 1.24, 2.8), Vector3(0, -25, 0), Vector3(1.0, 0.96, 1.0)],
-	]
-	for i in range(shrub_pts.size()):
-		var s: Array = shrub_pts[i]
-		GlbLoader.instantiate_kit_part("shrub_kit.glb", shrub_names[i % shrub_names.size()], nature, s[0], s[1], s[2], "WDShrub_%02d" % i)
-
-	var rock_names := ["ShoreRock_01", "ShoreRock_02", "ShoreRock_03", "ShoreRock_04"]
-	var rock_pts := [
-		[Vector3(-4.8, 0.56, 11.8), Vector3(0, 15, 0), Vector3(1.15, 0.92, 1.10)],
-		[Vector3(4.9, 0.56, 11.8), Vector3(0, -35, 0), Vector3(1.12, 0.90, 1.08)],
-		[Vector3(-11.4, 0.78, 2.4), Vector3(0, 88, 0), Vector3(1.22, 1.05, 1.18)],
-		[Vector3(12.8, 1.12, -3.1), Vector3(0, -52, 0), Vector3(1.15, 0.95, 1.10)],
-	]
-	for i in range(rock_pts.size()):
-		var r: Array = rock_pts[i]
-		GlbLoader.instantiate_kit_part("shore_rock_kit.glb", rock_names[i % rock_names.size()], nature, r[0], r[1], r[2], "WDRock_%02d" % i)
-
-
-func _build_warm_lights_and_markers() -> void:
-	var fx_root := Node3D.new()
-	fx_root.name = "WudangLightsAndMarkers"
-	add_child(fx_root)
-
-	# Warm amber practical lights inside Yuxu Hall porch, Alchemy cauldron firebox & Cliff Pavilion
-	var light_specs := [
-		[Vector3(0.0, 4.6, -9.2), Color(1.0, 0.78, 0.48), 2.4, 8.5, "YuxuPorchLight"],
-		[Vector3(10.0, 2.25, 1.02), Color(1.0, 0.62, 0.28), 2.8, 6.2, "CauldronEmberLight"],
-		[Vector3(-9.8, 3.3, 0.2), Color(1.0, 0.80, 0.52), 1.8, 6.5, "PavilionLanternLight"],
-	]
-	for ls in light_specs:
-		var ol := OmniLight3D.new()
-		ol.name = ls[4]
-		ol.position = ls[0]
-		ol.light_color = ls[1]
-		ol.light_energy = ls[2]
-		ol.omni_range = ls[3]
-		ol.shadow_enabled = false
-		fx_root.add_child(ol)
-		wudang_lights.append(ol)
-
-	# 出口路牌和各处立牌：牌面朝镜头
-	SceneSign.post(fx_root, "sign_cuihu_station", RETURN_PORTAL_POS + Vector3(-2.45, 0.0, -0.35))
-	SceneSign.post(fx_root, "sign_taiji", TAIJI_SIGN_POS)
-	SceneSign.post(fx_root, "sign_wendao", YUXU_INTERACT_POS + Vector3(2.60, 0.0, -0.6))
-	SceneSign.post(fx_root, "sign_danfang", CAULDRON_WORLD_POS + Vector3(-1.75, 0.0, 0.1))
-	SceneSign.post(fx_root, "sign_jingshi", PAVILION_POS + Vector3(2.90, 0.0, -0.95))
-
-
-func _build_collisions() -> void:
-	collision_root = StaticBody3D.new()
-	collision_root.name = "RegionS05Collisions"
-	collision_root.collision_layer = CollisionBuilder.LAYER_LOWER
-	collision_root.collision_mask = 0
-	add_child(collision_root)
-
-	# 1. Entrance Terrace boundary & Paifang pillars
-	_add_box_col(Vector3(0.0, 1.50, 13.75), Vector3(9.0, 2.2, 0.30), 0.0, "GateBackCap")
-	_add_box_col(Vector3(-4.35, 1.50, 11.00), Vector3(0.30, 2.2, 5.8), 0.0, "GateWallW")
-	_add_box_col(Vector3(4.35, 1.50, 11.00), Vector3(0.30, 2.2, 5.8), 0.0, "GateWallE")
-	# Gate entrance north edge flanking stair opening X in [-2.1, 2.1]
-	_add_box_col(Vector3(-3.20, 1.50, 8.25), Vector3(2.2, 2.2, 0.30), 0.0, "GateNorthL")
-	_add_box_col(Vector3(3.20, 1.50, 8.25), Vector3(2.2, 2.2, 0.30), 0.0, "GateNorthR")
-	# Stair side walls (lower flight)
-	_add_box_col(Vector3(-2.25, 1.80, 6.60), Vector3(0.30, 2.4, 3.80), 0.0, "LowerStairWallL")
-	_add_box_col(Vector3(2.25, 1.80, 6.60), Vector3(0.30, 2.4, 3.80), 0.0, "LowerStairWallR")
-
-	# 2. Taiji Plaza 4 diagonal stone balustrades (open cardinal exits!)
-	var r_rail := 4.68
-	for diag_idx in range(4):
-		var ang := PI * 0.25 + float(diag_idx) * (PI * 0.5)
-		var cx := cos(ang) * r_rail
-		var cz := sin(ang) * r_rail
-		var yaw_deg := -rad_to_deg(ang + PI * 0.5)
-		_add_box_col(Vector3(cx, 1.95, cz), Vector3(3.75, 2.0, 0.30), yaw_deg, "TaijiRail_%d" % diag_idx)
-
-	# 3. Grand North Stair cheek walls & Yuxu Hall forecourt parapet
-	_add_box_col(Vector3(-2.35, 2.20, -5.70), Vector3(0.30, 2.4, 2.10), 0.0, "NorthStairWallL")
-	_add_box_col(Vector3(2.35, 2.20, -5.70), Vector3(0.30, 2.4, 2.10), 0.0, "NorthStairWallR")
-	_add_box_col(Vector3(-4.10, 2.75, -6.55), Vector3(3.6, 2.2, 0.30), 0.0, "YuxuForeWallColL")
-	_add_box_col(Vector3(4.10, 2.75, -6.55), Vector3(3.6, 2.2, 0.30), 0.0, "YuxuForeWallColR")
-	_add_box_col(Vector3(-5.75, 2.75, -8.50), Vector3(0.30, 2.2, 4.4), 0.0, "YuxuForeSideL")
-	_add_box_col(Vector3(5.75, 2.75, -8.50), Vector3(0.30, 2.2, 4.4), 0.0, "YuxuForeSideR")
-
-	# 4. Yuxu Hall main body wall (blocks walking into hall interior behind veranda)
-	_add_box_col(Vector3(0.0, 3.60, -11.35), Vector3(8.2, 3.0, 0.60), 0.0, "YuxuHallFrontWall")
-	_add_box_col(Vector3(-4.75, 3.40, -10.20), Vector3(0.30, 2.8, 3.2), 0.0, "YuxuPorchSideL")
-	_add_box_col(Vector3(4.75, 3.40, -10.20), Vector3(0.30, 2.8, 3.2), 0.0, "YuxuPorchSideR")
-	# Front plinth balustrade flanking grand hall stairs X in [-1.55, 1.55]
-	_add_box_col(Vector3(-3.10, 2.95, -9.45), Vector3(3.0, 2.0, 0.25), 0.0, "YuxuPlinthRailL")
-	_add_box_col(Vector3(3.10, 2.95, -9.45), Vector3(3.0, 2.0, 0.25), 0.0, "YuxuPlinthRailR")
-
-	# 5. East Walkway & Alchemy Courtyard perimeter + Bronze Cauldron collider
-	_add_box_col(Vector3(5.8, 2.0, -1.70), Vector3(2.8, 2.0, 0.25), 0.0, "EastWalkWallN")
-	_add_box_col(Vector3(5.8, 2.0, 1.70), Vector3(2.8, 2.0, 0.25), 0.0, "EastWalkWallS")
-	_add_box_col(Vector3(10.0, 2.2, -2.95), Vector3(7.4, 2.6, 0.40), 0.0, "AlchemyRearWall")
-	_add_box_col(Vector3(13.65, 2.2, 0.2), Vector3(0.30, 2.6, 7.2), 0.0, "AlchemyEastWall")
-	_add_box_col(Vector3(10.0, 2.0, 3.70), Vector3(7.4, 2.2, 0.30), 0.0, "AlchemySouthEdge")
-	_add_box_col(Vector3(6.35, 2.0, -2.35), Vector3(0.30, 2.2, 1.50), 0.0, "AlchemyWestEdgeN")
-	_add_box_col(Vector3(6.35, 2.0, 2.65), Vector3(0.30, 2.2, 2.10), 0.0, "AlchemyWestEdgeS")
-	# Alchemy Cauldron solid cylinder collider (radius 0.88m at (10.0, 1.60, 1.02))
-	_add_cyl_col(CAULDRON_WORLD_POS + Vector3(0.0, 0.90, 0.0), 0.90, 1.90, "AlchemyCauldronCol")
-
-	# 6. West Cliff Causeway & Cliff Pavilion safety railings (zero cliff falloff!)
-	_add_box_col(Vector3(-6.1, 2.0, -1.35), Vector3(3.4, 2.0, 0.25), 0.0, "WestCauseWallN")
-	_add_box_col(Vector3(-6.1, 2.0, 1.75), Vector3(3.4, 2.0, 0.25), 0.0, "WestCauseWallS")
-	_add_box_col(Vector3(-12.20, 2.30, 0.20), Vector3(0.30, 2.4, 4.9), 0.0, "PavilionEdgeWest")
-	_add_box_col(Vector3(-9.80, 2.30, -2.20), Vector3(4.9, 2.4, 0.30), 0.0, "PavilionEdgeNorth")
-	_add_box_col(Vector3(-9.80, 2.30, 2.60), Vector3(4.9, 2.4, 0.30), 0.0, "PavilionEdgeSouth")
-	# Small central stone tea/incense table collider inside Cliff Pavilion
-	_add_cyl_col(PAVILION_POS + Vector3(0.0, 0.80, 0.0), 0.56, 1.40, "PavilionTableCol")
-
-
-func _add_box_col(center: Vector3, size: Vector3, rot_deg_y: float, col_name: String) -> CollisionShape3D:
-	var cs := CollisionShape3D.new()
-	cs.name = col_name
-	var box := BoxShape3D.new()
-	box.size = size
-	cs.shape = box
-	cs.position = center
-	cs.rotation_degrees = Vector3(0.0, rot_deg_y, 0.0)
-	collision_root.add_child(cs)
-	return cs
-
-
-func _add_cyl_col(center: Vector3, radius: float, height: float, col_name: String) -> CollisionShape3D:
-	var cs := CollisionShape3D.new()
-	cs.name = col_name
-	var cyl := CylinderShape3D.new()
-	cyl.radius = radius
-	cyl.height = height
-	cs.shape = cyl
-	cs.position = center
-	collision_root.add_child(cs)
-	return cs
-
-
-# ================================================================ 镜头遮挡让位（走 OccluderFader 淡出 / 淡入，影子保留）
-func _ready() -> void:
-	_occluder_fader = OccluderFader.new()
-	_occluder_fader.name = "OccluderFader"
-	add_child(_occluder_fader)
-	visibility_changed.connect(_occluder_fader.sync_shadow_visibility)
-
-
-func _process(delta: float) -> void:
-	var cam := get_viewport().get_camera_3d()
-	# 进战斗时本区域隐藏，当前是战斗镜头，不能拿来判定遮挡；状态原样留到回来
-	if cam == null or player == null or not is_visible_in_tree():
-		return
-	sync_camera_occlusion(cam.global_position, player.position, false)
-	_occluder_fader.advance(delta)
-
-
-## 挡在镜头和侠客之间的建筑让位，返回正在让位的 id
-func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool = true) -> Array[String]:
-	if _occlusion_entries.is_empty():
-		for pattern: String in OCCLUDERS_WIDE + OCCLUDERS_BODY:
-			for n in find_children(pattern, "Node3D", true, false):
-				var entry := OccluderFader.build_entry(n.name, n as Node3D)
-				if entry.is_empty():
-					continue
-				entry["samples"] = SAMPLES_WIDE if pattern in OCCLUDERS_WIDE else SAMPLES_BODY
-				_occluder_fader.register(n.name, n as Node3D)
-				_occlusion_entries.append(entry)
-	var blocked: Dictionary = {}
-	for entry: Dictionary in _occlusion_entries:
-		for off: Vector3 in entry["samples"]:
-			var dvec := hero_pos + off - cam_pos
-			var dist := dvec.length()
-			if dist > 0.05 and OccluderFader.ray_hits_entry(cam_pos, dvec / dist, dist, entry):
-				blocked[entry["id"]] = true
-				break
-	_occluder_fader.set_blocked(blocked, immediate)
-	var out: Array[String] = []
-	out.assign(blocked.keys())
+	var out := result()
+	out["shelter_min"] = SHELTER_MIN
+	out["shelter_max"] = SHELTER_MAX
 	return out
 
 
-func get_occluder_fader() -> OccluderFader:
-	return _occluder_fader
+func _build_stonework() -> void:
+	var root := group("TaijiStonework")
+	var kit := MountainKit.new(root, collision_root, 53)
+	for s: Vector2 in UP:
+		kit.stairs(s.x, s.y, UP_Z.x, PLAZA_Y, UP_Z.y, TERRACE_Y, s.x > -3.0 and s.x < 0.0)
+	kit.stairs(-2.6, 2.6, SOUTH_STAIR_Z.x, SOUTH_STAIR_Y, SOUTH_STAIR_Z.y, PLAZA_Y)
+	kit.stairs(-PORCH_STAIR_X, PORCH_STAIR_X, PORCH_STAIR_Z.x, TERRACE_Y, PORCH_STAIR_Z.y, FLOOR_Y, false, false)
+	for w: Array in WALLS:
+		kit.wall(w[0], w[1], w[2], w[3], w[4])
+	for r: Array in [
+		[Vector3(-7.75, TERRACE_Y, -6.72), Vector3(-3.25, TERRACE_Y, -6.72)], [Vector3(3.25, TERRACE_Y, -6.72), Vector3(7.75, TERRACE_Y, -6.72)],
+		[Vector3(-20.8, TERRACE_Y, -6.72), Vector3(-12.05, TERRACE_Y, -6.72)], [Vector3(12.05, TERRACE_Y, -6.72), Vector3(20.8, TERRACE_Y, -6.72)],
+		[Vector3(-13.0, 0.0, 10.28), Vector3(-3.25, 0.0, 10.28)], [Vector3(3.25, 0.0, 10.28), Vector3(13.0, 0.0, 10.28)],
+		[Vector3(-13.0, 0.0, -6.2), Vector3(-13.0, 0.0, 1.4)], [Vector3(-13.0, 0.0, 5.2), Vector3(-13.0, 0.0, 10.28)], [Vector3(13.0, 0.0, -6.2), Vector3(13.0, 0.0, 10.28)],
+	]:
+		kit.rail(r[0], r[1])
+	# 铺地：广场四周缺角长草，正中是石嵌太极图，南北甬道用条石
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 531
+	var slabs := ["WK_Slab_A", "WK_Slab_B", "WK_Slab_C"]
+	var plaza := func(c: Vector2) -> bool:
+		if Vector2(c.x - DISC.x, c.y - DISC.z).length() < DISC_R - 0.75 or (absf(c.x) < 2.6 and (c.y > 6.6 or c.y < -0.6)):
+			return true
+		if c.y < -1.4 and (absf(c.x) > 8.2 and absf(c.x) < 11.6):
+			return true
+		if c.y < -4.2 and absf(c.x) < 8.0: # 台脚花池
+			return true
+		var edge := minf(minf(12.6 - absf(c.x), 10.2 - c.y), c.y + 6.4)
+		return rng.randf() < (0.55 if edge < 0.8 else (0.22 if edge < 2.0 else 0.035))
+	kit.pave(-13.0, 13.0, -6.4, 10.2, PLAZA_Y, slabs, Vector2.ONE, plaza)
+	kit.pave(-2.6, 2.6, 7.0, 10.6, PLAZA_Y + 0.02, ["WK_Bar_A", "WK_Bar_B"], Vector2(1.2, 0.42))
+	var terrace := func(c: Vector2) -> bool:
+		var edge := minf(10.6 - absf(c.x), minf(c.y + 11.5, -6.9 - c.y))
+		return rng.randf() < (0.5 if absf(c.x) > 9.6 else (0.14 if edge < 0.8 and absf(c.x) > 3.0 else 0.03))
+	kit.pave(-10.6, 10.6, -11.6, -6.9, TERRACE_Y + 0.02, slabs, Vector2.ONE, terrace)
+	kit.pave(-10.4, 10.4, -14.5, -11.7, FLOOR_Y + 0.01, slabs, Vector2.ONE)
+	kit.commit()
+	var i := 0
+	for w: Array in WALLS:
+		_hang_vines(root, w, 5300 + i)
+		i += 1
+	for r: Array in CLIFFS:
+		var k := float(r[4])
+		var rock := kit.cliff(r[0], Vector3(r[1], ground_mesh_height(Vector2(r[1], r[2])) - float(r[5]), r[2]), r[3], Vector3(k, k, k))
+		rock.name = "WT_Rock_%d" % rock.get_index()
+		CragFlora.grow(rock, 560 + rock.get_index())
+	_build_disc(root)
+
+
+## 压顶石比墙面探出一截，垂草照着探出后的边沿长，不然全藏在压顶石下面
+func _hang_vines(root: Node3D, w: Array, rng_seed: int) -> void:
+	var guide := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(float(w[1]) - float(w[0]) - 0.3, float(w[4]) - float(w[3]), 0.12)
+	guide.mesh = bm
+	root.add_child(guide)
+	guide.position = Vector3((float(w[0]) + float(w[1])) * 0.5, (float(w[3]) + float(w[4])) * 0.5 + 0.03, float(w[2]) + 0.05)
+	var vines := CragFlora.grow(guide, rng_seed, 0.62)
+	if vines != null:
+		vines.reparent(root, true)
+	root.remove_child(guide)
+	guide.free()
+
+
+func _build_disc(root: Node3D) -> void:
+	var std := StandardMaterial3D.new()
+	std.resource_name = "wt_taiji_disc"
+	std.albedo_texture = TextureLoader.load_tex("wt_taiji_disc_albedo.png")
+	std.normal_enabled = true
+	std.normal_texture = TextureLoader.load_tex("wt_taiji_disc_normal.png")
+	std.roughness = 0.88
+	var mat := GlbLoader.upgrade_standard_to_world_season(std, 3)
+	GlbLoader.get_world_materials().erase(mat)
+	region_world_mats.append(mat)
+	var span := 512.0 * PlayerController.PIXEL_SIZE
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(48):
+		for a: float in [-1.0, float(i), float(i) + 1.0]:
+			var v := Vector2.ZERO if a < 0.0 else Vector2.from_angle(TAU * a / 48.0) * DISC_R
+			st.set_normal(Vector3.UP)
+			st.set_tangent(Plane(1.0, 0.0, 0.0, 1.0))
+			st.set_uv(v / span + Vector2(0.5, 0.5))
+			st.add_vertex(Vector3(v.x, 0.0, v.y))
+	var mi := MeshInstance3D.new()
+	mi.name = "WT_TaijiDisc"
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.position = DISC
+	mi.layers = WaterSystem.LAYER_ABOVE_WATER
+	root.add_child(mi)
+
+
+func _part(root: Node3D, part: String, pos: Vector3, yaw: float = 0.0, node_name: String = "") -> void:
+	MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_taiji.glb", part, root, pos, Vector3(0.0, yaw, 0.0), Vector3.ONE, part if node_name == "" else node_name))
+
+
+func _build_landmarks() -> void:
+	var root := group("WudangLandmarks")
+	_part(root, "WT_Hall", HALL_POS)
+	_part(root, "WT_Base", Vector3(0.0, TERRACE_Y, HALL_POS.z))
+	SceneSign.board(root, "sign_yuxu", HALL_POS + Vector3(0.0, 5.92, 2.68), Vector3(8.0, 0.0, 0.0))
+	_part(root, "WT_Dorm", DORM_POS)
+	_part(root, "WT_MoonGate", MOON_POS, 90.0)
+	_part(root, "WT_MoonDoor", MOON_POS, 90.0)
+	for i in range(2):
+		_part(root, "WT_Wall", Vector3(MOON_POS.x, TERRACE_Y, -10.05 + 2.1 * float(i)), 90.0, "WT_Wall_S%d" % i)
+	for i in range(3):
+		_part(root, "WT_Wall", Vector3(MOON_POS.x, TERRACE_Y, -15.55 - 2.1 * float(i)), 90.0, "WT_Wall_N%d" % i)
+	for i in range(CENSERS.size()):
+		_part(root, "WT_Censer", CENSERS[i], 0.0, "WT_Censer_%d" % i)
+	_part(root, "WT_Furnace", FURNACE_POS)
+	_part(root, "WT_Cushion", CUSHION_POS)
+	_part(root, "WT_WeaponRack", RACK_POS)
+	_part(root, "WT_Stakes", STAKES_POS)
+	for s: float in [-1.0, 1.0]:
+		MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_pine_steps.glb", "WD_TaoBanner", root, Vector3(s * 7.6, TERRACE_Y, -10.9), Vector3.ZERO, Vector3.ONE, "WDBanner_%s" % ("W" if s < 0.0 else "E")), true)
+		cyl_col(Vector3(s * 7.6, TERRACE_Y, -10.9), 0.28, 2.0)
+	add_lamps(root, LAMPS, "WT_Lamp")
+	for x: float in [-5.6, 0.0, 5.6]:
+		add_light(root, Vector3(x, 4.6, -12.9), 6.0) # 廊下
+	SceneSign.post(root, "sign_taiji", Vector3(8.6, PLAZA_Y, 9.5))
+	SceneSign.post(root, "sign_wendao", Vector3(4.5, TERRACE_Y, -11.1))
+	SceneSign.post(root, "sign_danfang", FURNACE_POS + Vector3(1.0, 0.0, 1.0))
+	SceneSign.post(root, "sign_jingshi", CUSHION_POS + Vector3(1.3, 0.0, -1.0))
+
+
+## 不许长东西的地方返回 NAN，其余返回地面高度
+static func plant_height(p: Vector2) -> float:
+	if p.y > EDGE_Z - 0.9 and p.y < EDGE_Z + 0.15 or p.y > WALL_Z - 0.75 and p.y < WALL_Z + 0.12:
+		return NAN # 挡土墙和栏杆
+	if absf(p.x) < 3.4 and p.y > 6.4 and p.y < 17.4:
+		return NAN
+	if p.y < EDGE_Z and p.y > WALL_Z:
+		var in_pool := absf(p.x) > 3.4 and absf(p.x) < 7.7 and p.y < -4.4
+		var rim := absf(p.x) > 12.05 and absf(p.x) < 12.75 and (p.x > 0.0 or p.y < 0.8 or p.y > 5.8)
+		if absf(p.x) < 13.3 and not in_pool and not rim:
+			return NAN
+		if absf(p.x - DORM_POS.x) < 3.7 and p.y > DORM_POS.z - 2.6 and p.y < DORM_POS.z + 3.0:
+			return NAN
+	if p.y < WALL_Z:
+		if absf(p.x) < 10.9 or absf(p.x - MOON_POS.x) < 0.75 and p.y > -21.0:
+			return NAN
+		for q: Vector3 in [FURNACE_POS, CUSHION_POS]:
+			if p.distance_to(Vector2(q.x, q.z)) < 1.35:
+				return NAN
+	for r: Array in CLIFFS:
+		if String(r[0]).begins_with("WK_Boulder") and p.distance_to(Vector2(r[1], r[2])) < 1.05 * float(r[4]):
+			return NAN
+	return NAN if absf(p.x) > 13.2 and GroundBlend.path_distance(p, PATHS) < 0.25 or p.y > EDGE_Z and GroundBlend.path_distance(p, PATHS) < 0.25 else ground_mesh_height(p)
+
+
+func _build_nature() -> void:
+	var root := group("TaijiNature")
+	var n := 0
+	for t: Array in TREES:
+		plant_tree(root, t[0], Vector2(t[1], t[2]), float(n) * 73.0, 0.94 + 0.05 * float(n % 4), "WDTree_%02d" % n, ground_mesh_height)
+		n += 1
+	# 大殿背后和两侧的林子
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5303
+	var spots: Array[Vector2] = []
+	var kinds := ["fol_fir_spire", "fol_fir_slender", "fol_pine_tall", "fol_fir_spire", "fol_pine_young"]
+	for _i in range(1400):
+		if spots.size() >= 62:
+			break
+		var p := Vector2(rng.randf_range(-33.0, 33.0), rng.randf_range(-36.0, 6.0))
+		if p.y > -22.5 and absf(p.x) < (22.5 if p.y > -7.5 else 19.5):
+			continue
+		var ok := absf(p.y - WALL_Z) > 1.2
+		for q in spots:
+			ok = ok and q.distance_to(p) > 3.0
+		for r: Array in CLIFFS:
+			ok = ok and Vector2(r[1], r[2]).distance_to(p) > 4.0
+		for t: Array in TREES:
+			ok = ok and Vector2(t[1], t[2]).distance_to(p) > 2.6
+		if ok:
+			plant_tree(root, kinds[rng.randi_range(0, kinds.size() - 1)], p, rng.randf_range(0.0, 360.0), rng.randf_range(0.85, 1.1), "WT_Forest_%02d" % spots.size(), ground_mesh_height)
+			spots.append(p)
+	add_mist(root, Vector3(-17.0, 6.0, -23.0), Vector2(22.0, 8.0), 1.2, 0.7)
+	add_mist(root, Vector3(18.0, 6.2, -24.0), Vector2(22.0, 8.0), 1.2, 4.1)
+	add_mist(root, Vector3(0.0, -0.7, 21.5), Vector2(44.0, 7.0), 1.1, 2.4, 0.30)
+	_build_beds(root)
+	var skip := func(p: Vector2) -> bool: return is_nan(plant_height(p)) or GroundBlend.path_distance(p, PATHS) < 0.15 and absf(p.x) > 13.2
+	CragFlora.meadow(root, Rect2(-16.9, -20.8, 5.9, 13.4), TERRACE_Y, 3.6, 541, skip, 0.16)
+	CragFlora.meadow(root, Rect2(11.0, -20.8, 5.9, 13.4), TERRACE_Y, 3.6, 542, skip, 0.16)
+	CragFlora.meadow(root, Rect2(-20.9, -6.2, 7.8, 15.6), 0.0, 3.4, 543, skip, 0.16)
+	CragFlora.meadow(root, Rect2(13.1, -6.2, 2.8, 15.6), 0.0, 4.2, 544, skip, 0.18)
+	CragFlora.meadow(root, Rect2(-11.9, 10.7, 23.8, 9.0), SOUTH_Y, 3.2, 545, skip, 0.16)
+	for s: float in [-1.0, 1.0]:
+		CragFlora.meadow(root, Rect2(3.4 if s > 0.0 else -7.7, -6.3, 4.3, 1.9), 0.0, 9.0, 546 + int(s), skip, 0.35)
+		CragFlora.meadow(root, Rect2(12.05 if s > 0.0 else -12.75, -6.2, 0.7, 15.6), 0.0, 5.0, 549 + int(s), skip, 0.3)
+	var tuft := GroundBlend.make_tuft_material()
+	region_veg_mats.append(tuft)
+	# 石板缝和缺角里的矮草
+	var joints := func(p: Vector2) -> float:
+		if Vector2(p.x, p.y - DISC.z).length() < DISC_R + 0.1 or p.y < -4.2 or absf(p.x) < 2.8 and (p.y > 6.6 or p.y < -0.4) or absf(p.x) > 8.0 and absf(p.x) < 11.9 and p.y < -0.9:
+			return NAN
+		return 0.0
+	GroundBlend.scatter_tufts(root, Rect2(-12.8, -4.0, 25.6, 14.0), 0.0, [], 420, tuft, 553, 0.12, Rect2(), joints).name = "TuftsPlaza"
+	GroundBlend.scatter_tufts(root, Rect2(-34.0, -36.0, 68.0, 15.0), 0.0, [], 1300, tuft, 554, 0.1, Rect2(), ground_mesh_height).name = "TuftsHill"
+
+
+func _build_beds(root: Node3D) -> void:
+	var beds := PlantBeds.new(5304, plant_height)
+	for s: float in [-1.0, 1.0]:
+		beds.fill(Rect2(3.6 if s > 0.0 else -7.5, -6.2, 3.9, 1.6), 24, PlantBeds.MEADOW) # 台脚花池
+		beds.along([Vector2(s * 12.4, -5.8), Vector2(s * 12.4, 9.4)], 0.2, 26, PlantBeds.MEADOW)
+		beds.along([Vector2(s * 3.9, 11.1), Vector2(s * 20.0, 11.1)], 0.3, 34, PlantBeds.SHADE)
+		beds.along([Vector2(s * 3.9, 11.6), Vector2(s * 3.9, 17.0)], 0.35, 14, PlantBeds.SHADE)
+		beds.fill(Rect2(4.0 if s > 0.0 else -16.0, 12.0, 12.0, 6.5), 60, PlantBeds.SHRUB)
+		beds.along([Vector2(s * 11.6, -7.6), Vector2(s * 11.6, -20.0)], 0.4, 22, PlantBeds.MEADOW)
+		beds.along([Vector2(s * 13.0, -7.6), Vector2(s * 20.5, -7.6)], 0.3, 18, PlantBeds.SHRUB)
+		beds.fill(Rect2(15.8 if s > 0.0 else -22.0, -20.0, 6.2, 12.0), 34, PlantBeds.SHADE)
+		beds.along([Vector2(s * 14.0, -5.9), Vector2(s * 21.0, -5.9)], 0.35, 18, PlantBeds.SHADE)
+	beds.along([Vector2(14.1, -5.0), Vector2(14.1, 9.6)], 0.5, 40, PlantBeds.SHRUB)
+	beds.fill(Rect2(14.5, -5.0, 7.0, 15.0), 50, PlantBeds.SHADE)
+	beds.along([Vector2(-14.0, 5.9), Vector2(-20.5, 5.9)], 0.4, 20, PlantBeds.SHRUB)
+	beds.along([Vector2(-14.0, 7.6), Vector2(-14.0, 9.6)], 0.4, 8, PlantBeds.MEADOW)
+	beds.fill(Rect2(-22.0, 6.0, 8.6, 3.6), 24, PlantBeds.SHADE)
+	beds.along([Vector2(-13.7, -5.6), Vector2(-13.7, 0.8)], 0.25, 16, PlantBeds.MEADOW)
+	beds.along([Vector2(14.0, -8.0), Vector2(14.0, -11.0)], 0.15, 8, PlantBeds.MEADOW)
+	beds.fill(Rect2(-15.8, -13.8, 3.8, 3.2), 14, PlantBeds.SHADE)
+	for r: Array in CLIFFS:
+		var big := String(r[0]).begins_with("WK_Cliff")
+		var rad := (3.0 if big else 1.35) * float(r[4])
+		beds.along([Vector2(r[1] - rad, r[2] + rad * 0.95), Vector2(r[1] + rad, r[2] + rad * 0.95)], 0.3, 14 if big else 8, PlantBeds.SHADE if big else PlantBeds.MEADOW)
+	beds.commit(root, collision_root)
+
+
+func _build_collisions() -> void:
+	cyl_col(Vector3(-13.6, TERRACE_Y, -11.9), 0.58 * 0.9, 2.0) # 蒲团北边的石头
+	# 高台：台基边沿、殿墙、西北两边、月洞门和院墙
+	for s: float in [-1.0, 1.0]:
+		box_col(Vector3(s * 6.4, 2.6, -11.75), Vector3(8.35, 1.6, 0.3))
+		box_col(Vector3(s * 10.45, 2.9, -14.0), Vector3(0.3, 2.2, 4.8))
+		box_col(Vector3(s * 12.6, 2.9, TERRACE_NORTH - 0.3), Vector3(4.6, 2.2, 0.6))
+	box_col(Vector3(0.0, 3.6, PORCH_WALL_Z - 0.3), Vector3(21.0, 3.0, 0.6))
+	box_col(Vector3(MOON_POS.x, 3.2, -14.0), Vector3(0.7, 2.8, 14.4))
+	box_col(Vector3(TERRACE_X.x - 0.3, 2.9, -10.4), Vector3(0.6, 2.2, 7.8))
+	for x: float in [-8.8, -6.9, -4.4, -1.7, 1.7, 4.4, 6.9, 8.8]:
+		cyl_col(Vector3(x, FLOOR_Y, HALL_POS.z + 3.2), 0.26, 2.0)
+	for c: Vector3 in CENSERS:
+		cyl_col(c, 0.78, 2.0)
+	cyl_col(FURNACE_POS, 0.66, 1.6)
+	cyl_col(Vector3(-14.4, TERRACE_Y, -11.4), 0.42, 2.4)
+	# 广场
+	box_col(RACK_POS + Vector3(0.0, 0.8, 0.0), Vector3(2.8, 1.6, 0.7))
+	box_col(STAKES_POS + Vector3(0.0, 0.8, 0.0), Vector3(2.2, 1.6, 1.8))
+	for s: float in [-1.0, 1.0]:
+		cyl_col(Vector3(s * 5.55, 0.0, -5.45), 0.3, 2.0)
+	# 南石阶下端、弟子房小院
+	box_col(Vector3(0.0, -1.0, SOUTH_STAIR_Z.x + 0.3), Vector3(6.4, 3.0, 0.6))
+	box_col(Vector3(DORM_POS.x, 1.2, DORM_POS.z + 0.4), Vector3(6.7, 2.6, 5.3))
+	box_col(Vector3(-16.8, 1.0, 5.3), Vector3(8.0, 2.4, 0.5))
+	box_col(Vector3(YARD.position.x - 0.2, 1.0, 3.2), Vector3(0.5, 2.4, 5.0))
+	box_col(Vector3(-13.5, 1.0, 0.9), Vector3(1.3, 2.4, 0.9))

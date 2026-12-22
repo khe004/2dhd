@@ -410,7 +410,7 @@
       "region_type": "sect_outskirts",
       "sect_id": "wudang",
       "facilities": [],
-      "npcs": [],
+      "npcs": ["npc_wudang_disciple"],
       "facility_anchors": [],
       "is_safe_zone": true,
       "uses_shared_water": false,
@@ -464,40 +464,40 @@
     {
       "region_id": "S05_wudang_mountain",
       "display_name": "武当山·玉虚宫",
-      "subtitle": "荆襄道宗 · 九曲松道 / 太极广场 / 玉虚宫 / 丹房 / 悬崖静室",
+      "subtitle": "荆襄道宗 · 太极广场 / 玉虚宫",
       "province": "jingxiang",
       "region_type": "sect_hq",
       "sect_id": "wudang",
       "facilities": ["sect_hall", "alchemy_room", "taiji_courtyard", "meditation_room"],
-      "npcs": ["npc_wudang_disciple", "npc_wudang_qingxu", "npc_wudang_song", "npc_wudang_songhe"],
+      "npcs": ["npc_wudang_qingxu", "npc_wudang_song", "npc_wudang_songhe"],
       "facility_anchors": [
         {
           "facility_id": "sect_hall",
           "label": "拜师问道台（玉虚宫）",
-          "pos": [0.0, 2.0, -7.25],
+          "pos": [0.0, 1.8, -9.2],
           "radius": 2.2
         },
         {
           "facility_id": "taiji_courtyard",
           "label": "太极演武场",
-          "pos": [0.0, 1.25, 0.0],
+          "pos": [0.0, 0.05, 3.0],
           "radius": 3.5
         },
         {
           "facility_id": "alchemy_room",
           "label": "丹房炼丹炉",
-          "pos": [10.0, 1.6, 1.02],
+          "pos": [12.8, 1.8, -8.0],
           "radius": 2.0
         },
         {
           "facility_id": "meditation_room",
           "label": "悬崖静室（云崖问道）",
-          "pos": [-9.8, 1.56, 0.2],
+          "pos": [-12.6, 1.8, -9.4],
           "radius": 2.1
         }
       ],
       "is_safe_zone": true,
-      "uses_shared_water": true,
+      "uses_shared_water": false,
       "scene_path": "res://scripts/region_wudang_mountain.gd",
       "default_atmosphere": {
         "season": "SPRING",
@@ -514,23 +514,23 @@
         "join_min_morality": 10,
         "hostile_reputation_threshold": -40
       },
+      "camera_follow": {
+        "target_clamp_x": [-10.5, 10.5],
+        "target_clamp_z": [-100.0, 12.0]
+      },
       "spawns": {
-        "from_mountain_gate": {
-          "pos": [0.0, 0.65, 10.1],
-          "facing": [0, -1]
-        },
-        "from_taiji_plaza": {
-          "pos": [0.0, 1.25, 2.2],
-          "facing": [0, -1]
-        }
+        "from_mountain_gate": { "pos": [0.0, -0.873, 13.4], "facing": [0, -1] },
+        "from_taiji_plaza": { "pos": [0.0, 0.05, 5.4], "facing": [0, -1] }
       },
       "portals": [
         {
           "portal_id": "portal_wudang_return_hub",
           "target_region": "S05_wudang_gate",
           "target_spawn": "from_mountain",
-          "trigger_pos": [0.0, 0.65, 12.6],
-          "trigger_radius": 1.6,
+          "trigger_pos": [0.0, -1.621, 15.6],
+          "trigger_radius": 0.9,
+          "trigger_half_x": 2.6,
+          "auto": true,
           "enabled": true,
           "interact_prompt": "下山 · 往山门"
         }

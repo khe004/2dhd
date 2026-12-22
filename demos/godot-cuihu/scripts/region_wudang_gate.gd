@@ -41,7 +41,8 @@ const TREES := [
 const SHELTER_POS := Vector3(9.2, 0.0, 12.0)
 const STELE_POS := Vector3(5.5, 0.0, 13.3)
 const EXIT_SIGN_POS := Vector3(6.9, 0.0, 17.0)
-const GUARDS := [Vector3(-3.3, 0.06, 1.0), Vector3(3.3, 0.06, 1.0)]
+## 牌坊西边的布景弟子；东边 (3.3, 1.0) 是能对话的武当外门弟子，位置在 dialogues.json
+const GUARDS := [Vector3(-3.3, 0.06, 1.0)]
 ## 石坪上的石灯，入夜点亮
 const LAMPS := [Vector3(-3.3, 0.06, 8.2), Vector3(3.3, 0.06, 8.2), Vector3(-6.0, 0.06, 1.3), Vector3(6.0, 0.06, 1.3)]
 const OCCLUDERS := ["WG_Tree_*", "WG_Shelter", "WG_Lamp_*", "SceneSign_sign_cuihu_station", "SceneSign_sign_wudang"]
@@ -363,7 +364,6 @@ func _plant(root: Node3D, id: String, p: Vector2, yaw: float, scl: float, node_n
 	GlbLoader.instantiate_glb(id + ".glb", root, Vector3(p.x, y - 0.02, p.y), Vector3(0.0, yaw, 0.0), Vector3(scl, scl, scl), node_name)
 
 
-## 守门弟子先只是布景；真打 / 日常那批合并后，再把可对话的武当外门弟子搬过来
 func _build_guards() -> void:
 	for i in range(GUARDS.size()):
 		var mat := ShaderMaterial.new()

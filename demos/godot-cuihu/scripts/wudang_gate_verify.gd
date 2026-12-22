@@ -42,30 +42,8 @@ static func run(main_node: Node3D) -> void:
 	atmo0.set_atmosphere_from_names("WINTER", "PRECIP", false, true)
 	await tree.process_frame
 	await tree.process_frame
-	var stale: Array[String] = []
-	var checked := 0
-	for mi in region.find_children("*", "GeometryInstance3D", true, false):
-		var top: Node = mi
-		while top.get_parent() != region and not (String(top.name).begins_with("WG_") or String(top.name).begins_with("Kit_")):
-			top = top.get_parent()
-		var kind := String(top.name)
-		if not (kind.begins_with("WG_Rock") or kind.begins_with("Kit_") or kind.begins_with("WG_Paifang") or kind.begins_with("WG_Wall") or kind.begins_with("WG_Lamp") or kind.begins_with("WG_Shelter")):
-			continue
-		var mats: Array = []
-		if mi is MeshInstance3D and (mi as MeshInstance3D).mesh != null:
-			for s in range((mi as MeshInstance3D).mesh.get_surface_count()):
-				mats.append((mi as MeshInstance3D).get_active_material(s))
-		elif mi is MultiMeshInstance3D and mi.material_override == null:
-			for s in range((mi as MultiMeshInstance3D).multimesh.mesh.get_surface_count()):
-				mats.append((mi as MultiMeshInstance3D).multimesh.mesh.surface_get_material(s))
-		for m: Variant in mats:
-			if not m is ShaderMaterial:
-				continue
-			checked += 1
-			var smin: Variant = (m as ShaderMaterial).get_shader_parameter("shelter_min")
-			if not atmo0.region_world_materials.has(m) or float((m as ShaderMaterial).get_shader_parameter("snow_amount")) < 0.1 or not smin is Vector3 or (smin as Vector3).x < 900.0:
-				stale.append("%s:%s" % [kind, (m as ShaderMaterial).resource_name])
-	check.call(checked > 40 and stale.is_empty(), "all_stone_follows_season_on_first_visit", "%d surfaces, stale=%s" % [checked, stale.slice(0, 6)])
+	var au := season_audit(region, atmo0, ["WG_Rock", "Kit_", "WG_Paifang", "WG_Wall", "WG_Lamp", "WG_Shelter"], 900.0)
+	check.call(int(au["checked"]) > 40 and (au["stale"] as Array).is_empty(), "all_stone_follows_season_on_first_visit", "%d surfaces, stale=%s" % [au["checked"], (au["stale"] as Array).slice(0, 6)])
 	var grass := CragFlora.material()
 	check.call(atmo0.region_veg_materials.has(grass) and grass.get_shader_parameter("wind_phase") != null and float(grass.get_shader_parameter("snow_amount")) > 0.1, "grass_gets_wind_and_snow", str(grass.get_shader_parameter("wind_phase")))
 	atmo0.set_atmosphere_from_names("SPRING", "MISTY", false, true)
@@ -174,3 +152,35 @@ static func _settle(tree: SceneTree, router: WorldRouter) -> void:
 		await tree.process_frame
 		if not router.is_transition_busy():
 			return
+
+
+## 冬天下雪时，名字以 prefixes 开头的部件，每个材质都要登记过、积了雪、防雪范围是这张图自己的
+static func season_audit(region: Node, atmo: AtmosphereSystem, prefixes: Array, shelter_x: float) -> Dictionary:
+	var stale: Array[String] = []
+	var checked := 0
+	for mi in region.find_children("*", "GeometryInstance3D", true, false):
+		var kind := ""
+		var n: Node = mi
+		while n != region and kind == "":
+			for pre: String in prefixes:
+				if String(n.name).begins_with(pre):
+					kind = String(n.name)
+			n = n.get_parent()
+		if kind == "":
+			continue
+		var mats: Array = []
+		if mi is MeshInstance3D and (mi as MeshInstance3D).mesh != null:
+			for s in range((mi as MeshInstance3D).mesh.get_surface_count()):
+				mats.append((mi as MeshInstance3D).get_active_material(s))
+		elif mi is MultiMeshInstance3D and mi.material_override == null:
+			for s in range((mi as MultiMeshInstance3D).multimesh.mesh.get_surface_count()):
+				mats.append((mi as MultiMeshInstance3D).multimesh.mesh.surface_get_material(s))
+		for m: Variant in mats:
+			if not m is ShaderMaterial:
+				continue
+			checked += 1
+			var smin: Variant = (m as ShaderMaterial).get_shader_parameter("shelter_min")
+			var snow: Variant = (m as ShaderMaterial).get_shader_parameter("snow_amount")
+			if not atmo.region_world_materials.has(m) or snow == null or float(snow) < 0.1 or not smin is Vector3 or absf((smin as Vector3).x - shelter_x) > 100.0 and shelter_x > 100.0 or shelter_x < 100.0 and absf((smin as Vector3).x - shelter_x) > 0.05:
+				stale.append("%s:%s" % [kind, (m as ShaderMaterial).resource_name])
+	return {"checked": checked, "stale": stale}
