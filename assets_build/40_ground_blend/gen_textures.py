@@ -3,6 +3,7 @@
 
 输出到 demos/godot-cuihu/assets/textures/：
 - dirt_albedo / dirt_normal：踩实的黄土，碎土块大小不一，128 px 四方连续（0.0175 m/px，约 2.24 m 一循环）
+- rock_albedo / rock_normal：岩台侧面和地上露出的石头，128 px 四方连续
 - grass_tuft：矮草丛图集，4 格 32x16，透明底
 """
 import os
@@ -41,6 +42,29 @@ def dirt():
     Image.fromarray(np.round((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(f"{OUT}/dirt_normal.png")
 
 
+def rock():
+    """岩面：斜裂成大块，块面朝上的一边亮、朝下的一边暗；灰里带一点黄绿，和崖壁、河石接得上"""
+    r = np.random.default_rng(4041)
+    pts = np.array([((gx + 0.5 + r.uniform(-0.42, 0.42)) * N / 5, (gy + 0.5 + r.uniform(-0.42, 0.42)) * N / 7) for gy in range(7) for gx in range(5)])
+    shade = r.uniform(-1.1, 1.1, len(pts))
+    yy, xx = np.mgrid[0:N, 0:N].astype(float)
+    dx = xx[..., None] - pts[:, 0]; dx -= N * np.round(dx / N)
+    dy = yy[..., None] - pts[:, 1]; dy -= N * np.round(dy / N)
+    d = np.abs(dx + dy * 0.25) + np.abs(dy) * 1.35  # 菱角块面，比圆形的土块硬
+    o = np.argsort(d, axis=-1)
+    take = lambda a, k: np.take_along_axis(a, o[..., k:k + 1], -1)[..., 0]
+    gap = take(d, 1) - take(d, 0)
+    ly = take(dy, 0)
+    v = 3.0 + shade[o[..., 0]] - np.clip(ly / 7.0, -1.3, 1.3) + r.normal(0, 0.42, (N, N))
+    v = np.where(gap < 1.6, 0.2 + r.uniform(0, 0.9, (N, N)), np.where((gap < 3.4) & (ly < 0), v + 1.0, v))
+    ramp = np.array([[42, 44, 38], [58, 60, 50], [74, 75, 62], [90, 90, 74], [107, 105, 87], [124, 121, 101], [141, 137, 116]], np.uint8)
+    Image.fromarray(ramp[np.clip(np.round(v), 0, 6).astype(int)]).save(f"{OUT}/rock_albedo.png")
+    h = np.clip(gap / 4.0, 0, 1)
+    n = np.dstack([-(np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.6, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.6, np.ones_like(h)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    Image.fromarray(np.round((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(f"{OUT}/rock_normal.png")
+
+
 def tufts():
     ramp = [(44, 62, 30), (62, 86, 38), (84, 110, 48), (112, 134, 62)]
     W, H = 32, 16
@@ -60,4 +84,5 @@ def tufts():
 
 
 dirt()
+rock()
 tufts()

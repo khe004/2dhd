@@ -1,7 +1,7 @@
 class_name RegionHeifengRoad
 extends Node3D
 
-## T02 黑风官道（野外官道原型）：高复用既有 9 个统一像素 GLB + 0.0175 m/px 三平面地形、
+## T02 黑风官道（野外官道原型）：草地打底的土路、高低岩台和石岸（GroundBlend，任务 #40）、
 ## 翻倒威远镖车遇险现场、劫镖路障（解耦对接 #3）、完整 3D 碰撞围栏、东返回门与西洛阳路碑。
 
 const WALK_X_MIN := -16.5
@@ -14,6 +14,30 @@ const ROADBLOCK_POS := Vector3(0.60, 0.65, 1.90)
 const WAGON_WRECK_POS := Vector3(-4.55, 0.65, 0.12)
 const PORTAL_EAST_POS := Vector3(16.00, 0.65, 1.80)
 const SIGNPOST_WEST_POS := Vector3(-16.00, 0.65, 1.50)
+
+## 土路折线：世界 X、世界 Z、半宽。主路贯穿东西，绕过镖车、穿过路障；一条岔路进北边山沟，一条踩到河边的断栏杆
+const ROAD_PATHS := [
+	[Vector3(-38.0, 2.6, 1.2), Vector3(-20.0, 1.1, 1.25), Vector3(-15.6, 1.8, 1.45), Vector3(-12.4, 1.2, 0.85), Vector3(-9.4, 2.3, 1.20), Vector3(-6.6, 2.5, 0.80), Vector3(-4.0, 1.9, 1.40), Vector3(-1.2, 2.4, 0.95), Vector3(1.6, 1.7, 1.45), Vector3(4.6, 1.1, 0.85), Vector3(7.4, 1.9, 1.15), Vector3(10.2, 2.6, 0.75), Vector3(13.2, 1.8, 1.15), Vector3(16.6, 1.6, 1.45), Vector3(20.0, 2.4, 1.1), Vector3(38.0, 1.4, 1.2)],
+	[Vector3(0.9, 1.2, 0.9), Vector3(0.3, -1.3, 0.55), Vector3(0.6, -3.8, 0.70), Vector3(-0.2, -10.0, 0.85)],
+	[Vector3(-3.6, 3.0, 0.7), Vector3(-3.1, 5.2, 0.55)],
+]
+
+## 北侧岩台：俯视轮廓（世界 XZ）、顶面高度。高的一层叠在矮的一层上，中间留出两棵柳树和山沟口的位置
+const LEDGES := [
+	[[-40.0, -9.0, -40.0, -2.2, -31.0, -2.8, -24.0, -2.1, -18.6, -2.5, -15.4, -2.2, -13.7, -3.3, -13.9, -9.0], 1.35],
+	[[-40.0, -9.0, -40.0, -4.4, -28.0, -4.9, -19.6, -4.0, -16.4, -4.6, -16.0, -9.0], 2.15],
+	[[-8.9, -9.0, -8.7, -3.4, -7.0, -2.6, -4.4, -2.9, -2.0, -2.5, -1.2, -3.6, -1.6, -9.0], 1.20],
+	[[-6.9, -9.0, -6.6, -4.7, -4.6, -4.3, -2.8, -5.0, -2.9, -9.0], 1.95],
+	[[1.9, -9.0, 1.7, -3.5, 2.9, -2.5, 5.4, -2.8, 7.6, -2.3, 8.5, -3.4, 8.4, -9.0], 1.45],
+	[[3.2, -9.0, 3.3, -4.6, 5.0, -4.2, 6.9, -4.8, 6.8, -9.0], 2.25],
+	[[12.8, -9.0, 12.9, -3.2, 14.6, -2.3, 18.4, -2.6, 25.0, -2.1, 32.0, -2.8, 40.0, -2.3, 40.0, -9.0], 1.25],
+	[[15.2, -9.0, 15.4, -4.6, 18.0, -4.1, 24.0, -4.8, 40.0, -4.3, 40.0, -9.0], 2.05],
+	# 路边的矮石台
+	[[-13.0, -1.35, -12.6, -2.2, -11.9, -2.1, -11.9, -1.3], 0.95],
+	[[9.0, -1.5, 9.2, -2.3, 10.1, -2.2, 10.0, -1.35], 0.92],
+]
+const GROUND_X := 38.0
+const GROUND_Z_BACK := -14.0
 
 var region_world_mats: Array[ShaderMaterial] = []
 var region_veg_mats: Array[ShaderMaterial] = []
@@ -34,17 +58,19 @@ func build() -> Dictionary:
 	name = "Region_T02_HeifengRoad"
 	_world_shader = load("res://shaders/world_season_pbr.gdshader") as Shader
 
-	var mat_road := _make_region_world_mat("cobble", 3, TextureLoader.pixel_uv_scale_for("cobble"), Color(0.84, 0.76, 0.64), 0.92)
-	var mat_grass := _make_region_world_mat("grass", 1, TextureLoader.pixel_uv_scale_for("grass"), Color(0.92, 0.89, 0.78), 0.92)
+	var mat_ground := GroundBlend.make_material(ROAD_PATHS, 5.0, 0.36, 1.0)
+	GroundBlend.add_rock(mat_ground, _rock_spots(), 0.12)
+	var mat_tuft := GroundBlend.make_tuft_material()
 	var mat_under := _make_region_world_mat("cliff", 8, TextureLoader.pixel_uv_scale_for("cliff"), Color(0.32, 0.40, 0.35), 0.94)
 	var mat_wood := _make_region_world_mat("wood_plank", 4, TextureLoader.pixel_uv_scale_for("wood_plank"), Color(0.82, 0.72, 0.58), 0.88)
 	var mat_wood_red := _make_region_world_mat("wood_red", 4, TextureLoader.pixel_uv_scale_for("wood_red"), Color(0.86, 0.76, 0.68), 0.85)
 	var mat_stone := _make_region_world_mat("stone_block", 3, TextureLoader.pixel_uv_scale_for("stone_block"), Color(0.76, 0.78, 0.76), 0.90)
 	var mat_cloth := _make_region_world_mat("plaster", 5, TextureLoader.pixel_uv_scale_for("plaster"), Color(0.68, 0.34, 0.28), 0.92)
 
-	region_world_mats = [mat_road, mat_grass, mat_under, mat_wood, mat_wood_red, mat_stone, mat_cloth]
+	region_world_mats = [mat_ground, mat_tuft, mat_under, mat_wood, mat_wood_red, mat_stone, mat_cloth]
 
-	_build_terrain_and_riverbank(mat_road, mat_grass, mat_under)
+	_build_terrain_and_riverbank(mat_ground, mat_under)
+	_build_tufts(mat_tuft)
 	_build_cliffs_and_vegetation()
 	_build_roadside_fences_and_rocks()
 	_build_overturned_escort_wagon(mat_wood, mat_wood_red, mat_cloth)
@@ -143,20 +169,119 @@ func _add_cyl(parent: Node3D, pos: Vector3, radius: float, height: float, mat: M
 	return mi
 
 
-func _build_terrain_and_riverbank(mat_road: Material, mat_grass: Material, mat_under: Material) -> void:
+## 地面高度（世界 XZ）：岩台顶、平地，河岸以外返回 NAN。植物和草丛都按它摆，不再各写各的高度
+static func ground_height(p: Vector2) -> float:
+	if p.y > bank_top_z(p.x) - 0.10:
+		return NAN
+	var y := ROAD_Y
+	for l: Array in LEDGES:
+		if float(l[1]) > y and Geometry2D.is_point_in_polygon(p, _outline(l[0])):
+			y = float(l[1])
+	return y
+
+
+## 离岩台边沿太近的地方不长草，免得草根悬在外面或插进石头
+static func _tuft_height(p: Vector2) -> float:
+	var y := ground_height(p)
+	for o: Vector2 in [Vector2(0.45, 0.0), Vector2(-0.45, 0.0), Vector2(0.0, 0.45), Vector2(0.0, -0.45)]:
+		if ground_height(p + o) != y:
+			return NAN
+	return y
+
+
+## 南岸上沿的 Z：不走直线，进进出出
+static func bank_top_z(x: float) -> float:
+	return 4.95 + 0.26 * sin(x * 0.83 + 0.6) + 0.17 * sin(x * 1.97 + 2.1) + 0.09 * sin(x * 4.3)
+
+
+static func _outline(flat: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(0, flat.size(), 2):
+		out.append(Vector2(flat[i], flat[i + 1]))
+	return out
+
+
+## 岩台、大石头脚下露出的石地
+static func _rock_spots() -> Array:
+	return [
+		Vector3(-15.5, -1.5, 0.75), Vector3(-10.8, -1.6, 0.8), Vector3(-6.4, -1.5, 0.7), Vector3(-0.9, -1.8, 0.6), Vector3(5.2, -1.6, 0.8), Vector3(11.4, -1.5, 0.75),
+		Vector3(-13.6, -2.7, 0.7), Vector3(-1.5, -3.0, 0.6), Vector3(8.4, -2.8, 0.7), Vector3(13.0, -2.6, 0.7), Vector3(-10.6, 4.4, 0.55), Vector3(1.3, 4.5, 0.6), Vector3(10.4, 4.5, 0.6),
+	]
+
+
+## 平地一整片，顶面 Y=0.65；南缘是不规则的石岸，一直斜到水下；北边叠几层岩台
+func _build_terrain_and_riverbank(mat_ground: Material, mat_under: Material) -> void:
 	var terrain := Node3D.new()
 	terrain.name = "RoadTerrain"
 	add_child(terrain)
 
-	# 1. Main wild post road corridor (top Y = 0.65, width 38m x depth 4.1m)
-	_add_box(terrain, Vector3(0.0, 0.405, 1.65), Vector3(38.0, 0.49, 4.10), mat_road, Vector3.ZERO, "HeifengMainRoad")
-	# Subtle worn stone road border strips along north & south edges
-	_add_box(terrain, Vector3(0.0, 0.39, -3.50), Vector3(42.0, 0.52, 6.40), mat_grass, Vector3.ZERO, "NorthCliffVerge")
-	_add_box(terrain, Vector3(0.0, 0.38, 4.40), Vector3(40.0, 0.46, 1.70), mat_grass, Vector3.ZERO, "SouthRiverVerge")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 408
+	# 岸坡的横断面：离上沿多远、多高。水面以上和以下分成两个网格，平面倒影只照水上的部分
+	var profile := [Vector2(0.0, ROAD_Y), Vector2(0.10, 0.42), Vector2(0.34, 0.33), Vector2(0.44, 0.03), Vector2(0.95, -0.45), Vector2(1.7, -1.35)]
+	const WATER_ROW := 3
+	var cols: Array = []
+	var x := -GROUND_X
+	while x <= GROUND_X:
+		var col: Array[Vector3] = []
+		for r in range(profile.size()):
+			var q: Vector2 = profile[r]
+			var jz := 0.0 if r == 0 else rng.randf_range(-0.09, 0.16)
+			var jy := rng.randf_range(-0.07, 0.07) if r in [1, 2] else 0.0
+			col.append(Vector3(x, q.y + jy, bank_top_z(x) + q.x + jz))
+		cols.append(col)
+		x += 0.5
+	var above := SurfaceTool.new()
+	above.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var below := SurfaceTool.new()
+	below.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(cols.size() - 1):
+		var a: Array = cols[i]
+		var b: Array = cols[i + 1]
+		var back_a := Vector3(a[0].x, ROAD_Y, GROUND_Z_BACK)
+		var back_b := Vector3(b[0].x, ROAD_Y, GROUND_Z_BACK)
+		GroundBlend.add_face(above, back_a, back_b, b[0], ROAD_Y, Vector3.UP)
+		GroundBlend.add_face(above, back_a, b[0], a[0], ROAD_Y, Vector3.UP)
+		for r in range(profile.size() - 1):
+			var st := above if r < WATER_ROW else below
+			var facing := Vector3(0.0, 0.6, 1.0)
+			GroundBlend.add_face(st, a[r], b[r], b[r + 1], ROAD_Y, facing)
+			GroundBlend.add_face(st, a[r], b[r + 1], a[r + 1], ROAD_Y, facing)
+	_add_mesh(terrain, above.commit(), mat_ground, "RoadGround", WaterSystem.LAYER_ABOVE_WATER)
+	_add_mesh(terrain, below.commit(), mat_under, "RiverbankUnderwater", WaterSystem.LAYER_MAIN_ONLY)
 
-	# 2. Split waterline collar (Y in [0.02, 0.16] Layer 1) + underwater embankment (Layer 2) for clean planar reflection!
-	_add_box(terrain, Vector3(0.0, 0.09, 2.30), Vector3(40.2, 0.14, 6.20), mat_under, Vector3.ZERO, "RiverbankWetTrim", WaterSystem.LAYER_ABOVE_WATER)
-	_add_box(terrain, Vector3(0.0, -0.665, 2.30), Vector3(40.6, 1.37, 6.60), mat_under, Vector3.ZERO, "RiverbankUnderBase", WaterSystem.LAYER_MAIN_ONLY)
+	for i in range(LEDGES.size()):
+		_add_mesh(terrain, GroundBlend.make_ledge(_outline(LEDGES[i][0]), ROAD_Y - 0.05, float(LEDGES[i][1]), 60 + i), mat_ground, "RockLedge_%02d" % i, WaterSystem.LAYER_ABOVE_WATER)
+
+
+func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, node_name: String, layer_mask: int) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.layers = layer_mask
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if layer_mask == WaterSystem.LAYER_ABOVE_WATER else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
+func _build_tufts(mat_tuft: ShaderMaterial) -> void:
+	var root := Node3D.new()
+	root.name = "RoadTufts"
+	add_child(root)
+	var h := Callable(RegionHeifengRoad, "_tuft_height")
+	GroundBlend.scatter_tufts(root, Rect2(-24.0, -7.0, 48.0, 6.4), ROAD_Y, ROAD_PATHS, 900, mat_tuft, 41, 0.22, Rect2(), h).name = "TuftsNorth"
+	GroundBlend.scatter_tufts(root, Rect2(-24.0, -0.6, 48.0, 4.6), ROAD_Y, ROAD_PATHS, 260, mat_tuft, 42, 0.06, Rect2(), h).name = "TuftsRoadside"
+	GroundBlend.scatter_tufts(root, Rect2(-24.0, 4.0, 48.0, 1.2), ROAD_Y, ROAD_PATHS, 420, mat_tuft, 43, 0.20, Rect2(), h).name = "TuftsBank"
+	# 石头和岩台脚下成片的野花
+	var beds := [Vector2(-14.6, -1.5), Vector2(-9.6, -1.7), Vector2(-7.4, -1.9), Vector2(-2.0, -1.8), Vector2(3.9, -1.7), Vector2(6.6, -1.6), Vector2(12.2, -1.8), Vector2(15.0, -1.6)]
+	for i in range(beds.size()):
+		var c: Vector2 = beds[i]
+		GroundBlend.scatter_tufts(root, Rect2(c.x - 0.9, c.y - 0.45, 1.8, 0.9), ROAD_Y, ROAD_PATHS, 26, mat_tuft, 50 + i, 0.8, Rect2(), h).name = "Flowers_%d" % i
+
+
+## 种在哪就取哪的地面高度，往下埋 2 cm
+static func _on_ground(p: Vector3) -> Vector3:
+	return Vector3(p.x, ground_height(Vector2(p.x, p.z)) - 0.02, p.z)
 
 
 func _build_cliffs_and_vegetation() -> void:
@@ -174,32 +299,42 @@ func _build_cliffs_and_vegetation() -> void:
 		["Cliff_Left", Vector3(-14.0, 0.90, -12.0), Vector3(0, 4, 0), Vector3(1.35, 1.35, 1.15)],
 		["Cliff_Right", Vector3(2.4, 0.95, -12.4), Vector3(0, -6, 0), Vector3(1.38, 1.38, 1.15)],
 		["Cliff_Left", Vector3(12.8, 0.85, -11.8), Vector3(0, 10, 0), Vector3(1.32, 1.32, 1.15)],
+		# 地面往两头延长后，崖壁也跟着接上，镜头到两端不再看见断口
+		["Cliff_Right", Vector3(-26.0, -0.25, -8.2), Vector3(0, -6, 0), Vector3(1.30, 1.30, 1.18)],
+		["Cliff_Gorge", Vector3(-34.5, -0.25, -8.0), Vector3(0, 8, 0), Vector3(1.28, 1.30, 1.18)],
+		["Cliff_Left", Vector3(24.0, -0.25, -8.2), Vector3(0, -8, 0), Vector3(1.30, 1.30, 1.18)],
+		["Cliff_Gorge", Vector3(32.6, -0.25, -8.0), Vector3(0, 6, 0), Vector3(1.28, 1.30, 1.18)],
 	]
 	for i in range(cliff_specs.size()):
 		var c: Array = cliff_specs[i]
 		GlbLoader.instantiate_kit_part("cliff_kit.glb", c[0], nature, c[1], c[2], c[3], "RoadCliff_%02d" % i)
 
-	# 2. Dense mountain bamboo groves along the northern cliff wall (reusing bamboo_cluster.glb)
+	# 2. 竹丛种在岩台顶上和岩台之间，高度由 ground_height 定（Y 写 0）
 	var bamboo_specs := [
-		[Vector3(-16.8, 0.64, -2.4), Vector3(0, 22, 0), Vector3(1.06, 1.12, 1.06)],
-		[Vector3(-14.4, 0.64, -3.2), Vector3(0, 108, 0), Vector3(1.00, 1.05, 1.00)],
-		[Vector3(-12.2, 0.64, -2.0), Vector3(0, -36, 0), Vector3(0.96, 1.02, 0.96)],
-		[Vector3(-9.6, 0.64, -3.4), Vector3(0, 74, 0), Vector3(1.04, 1.08, 1.04)],
-		[Vector3(-7.4, 0.64, -2.2), Vector3(0, -112, 0), Vector3(0.98, 1.00, 0.98)],
-		[Vector3(-5.0, 0.64, -3.6), Vector3(0, 155, 0), Vector3(1.06, 1.10, 1.06)],
-		[Vector3(-2.6, 0.64, -2.5), Vector3(0, 42, 0), Vector3(0.96, 0.98, 0.96)],
-		[Vector3(-0.2, 0.64, -3.3), Vector3(0, -68, 0), Vector3(1.05, 1.08, 1.05)],
-		[Vector3(2.4, 0.64, -2.2), Vector3(0, 128, 0), Vector3(0.98, 1.02, 0.98)],
-		[Vector3(4.8, 0.64, -3.5), Vector3(0, 16, 0), Vector3(1.06, 1.10, 1.06)],
-		[Vector3(7.2, 0.64, -2.3), Vector3(0, -84, 0), Vector3(1.00, 1.04, 1.00)],
-		[Vector3(9.8, 0.64, -3.2), Vector3(0, 62, 0), Vector3(1.04, 1.06, 1.04)],
-		[Vector3(12.2, 0.64, -2.1), Vector3(0, -25, 0), Vector3(0.98, 1.00, 0.98)],
-		[Vector3(14.8, 0.64, -3.0), Vector3(0, 145, 0), Vector3(1.05, 1.08, 1.05)],
-		[Vector3(17.2, 0.64, -2.2), Vector3(0, -52, 0), Vector3(1.02, 1.06, 1.02)],
+		[Vector3(-16.9, 0.0, -3.5), Vector3(0, 22, 0), Vector3(1.06, 1.10, 1.06)],
+		[Vector3(-15.2, 0.0, -3.4), Vector3(0, 108, 0), Vector3(1.00, 1.04, 1.00)],
+		[Vector3(-12.6, 0.0, -4.6), Vector3(0, -36, 0), Vector3(0.96, 1.00, 0.96)],
+		[Vector3(-18.8, 0.0, -5.6), Vector3(0, 74, 0), Vector3(1.06, 1.10, 1.06)],
+		[Vector3(-7.4, 0.0, -3.9), Vector3(0, -112, 0), Vector3(0.98, 1.02, 0.98)],
+		[Vector3(-5.0, 0.0, -5.8), Vector3(0, 155, 0), Vector3(1.06, 1.10, 1.06)],
+		[Vector3(-3.2, 0.0, -3.8), Vector3(0, 42, 0), Vector3(0.96, 1.00, 0.96)],
+		[Vector3(-9.9, 0.0, -5.2), Vector3(0, -68, 0), Vector3(1.00, 1.04, 1.00)],
+		[Vector3(2.8, 0.0, -3.6), Vector3(0, 128, 0), Vector3(0.98, 1.02, 0.98)],
+		[Vector3(5.0, 0.0, -5.8), Vector3(0, 16, 0), Vector3(1.06, 1.10, 1.06)],
+		[Vector3(7.3, 0.0, -3.8), Vector3(0, -84, 0), Vector3(1.00, 1.04, 1.00)],
+		[Vector3(9.6, 0.0, -5.4), Vector3(0, 62, 0), Vector3(1.04, 1.08, 1.04)],
+		[Vector3(12.0, 0.0, -4.6), Vector3(0, -25, 0), Vector3(0.98, 1.02, 0.98)],
+		[Vector3(14.3, 0.0, -3.6), Vector3(0, 145, 0), Vector3(1.05, 1.09, 1.05)],
+		[Vector3(17.2, 0.0, -3.4), Vector3(0, -52, 0), Vector3(1.02, 1.06, 1.02)],
+		[Vector3(18.2, 0.0, -5.7), Vector3(0, 30, 0), Vector3(1.05, 1.09, 1.05)],
+		[Vector3(-22.5, 0.0, -3.4), Vector3(0, 60, 0), Vector3(1.04, 1.08, 1.04)],
+		[Vector3(22.4, 0.0, -3.5), Vector3(0, 95, 0), Vector3(1.03, 1.07, 1.03)],
+		[Vector3(1.3, 0.0, -6.6), Vector3(0, 200, 0), Vector3(1.00, 1.04, 1.00)],
+		[Vector3(-1.0, 0.0, -7.0), Vector3(0, 75, 0), Vector3(1.00, 1.04, 1.00)],
 	]
 	for i in range(bamboo_specs.size()):
 		var b: Array = bamboo_specs[i]
-		GlbLoader.instantiate_glb("bamboo_cluster.glb", nature, b[0], b[1], b[2], "RoadBamboo_%02d" % i)
+		GlbLoader.instantiate_glb("bamboo_cluster.glb", nature, _on_ground(b[0]), b[1], b[2], "RoadBamboo_%02d" % i)
 
 	# 3. Flanking wild willows along the misty river edge (reusing willow_left.glb & willow_right.glb)
 	GlbLoader.instantiate_glb("willow_left.glb", nature, Vector3(-11.2, 0.62, -2.8), Vector3(0, 18, 0), Vector3(0.96, 0.96, 0.96), "RoadWillowWest")
@@ -215,11 +350,11 @@ func _build_cliffs_and_vegetation() -> void:
 		[Vector3(3.6, 0.64, -1.28), Vector3(0, -32, 0), Vector3(1.08, 1.04, 1.08)],
 		[Vector3(6.8, 0.64, 4.55), Vector3(0, 95, 0), Vector3(1.10, 1.05, 1.10)],
 		[Vector3(12.4, 0.64, -1.22), Vector3(0, 160, 0), Vector3(1.15, 1.12, 1.15)],
-		[Vector3(14.6, 0.64, 4.50), Vector3(0, -65, 0), Vector3(1.05, 1.00, 1.05)],
+		[Vector3(15.4, 0.64, 4.74), Vector3(0, -65, 0), Vector3(1.05, 1.00, 1.05)],
 	]
 	for i in range(shrub_pts.size()):
 		var s: Array = shrub_pts[i]
-		GlbLoader.instantiate_kit_part("shrub_kit.glb", shrub_names[i % shrub_names.size()], nature, s[0], s[1], s[2], "RoadShrub_%02d" % i)
+		GlbLoader.instantiate_kit_part("shrub_kit.glb", shrub_names[i % shrub_names.size()], nature, _on_ground(s[0]), s[1], s[2], "RoadShrub_%02d" % i)
 
 
 func _build_roadside_fences_and_rocks() -> void:
@@ -227,16 +362,16 @@ func _build_roadside_fences_and_rocks() -> void:
 	props.name = "RoadsideProps"
 	add_child(props)
 
-	# 1. South waterside wooden guardrail fences (reusing prop_fence_seg.glb, dramatic broken gap near ambush!)
-	var fence_xs: Array[float] = [-15.2, -13.6, -12.0, -10.4, -8.8, -7.2, -1.8, 2.8, 4.4, 6.0, 7.6, 9.2, 10.8, 12.4, 14.0]
+	# 1. South waterside wooden guardrail fences (reusing prop_fence_seg.glb, 断开几处，缺口用大石头补上)
+	var fence_xs: Array[float] = [-15.2, -13.6, -12.0, -8.8, -7.2, -1.8, 3.2, 4.8, 6.4, 8.0, 12.4, 14.0]
 	for i in range(fence_xs.size()):
 		var fx := fence_xs[i]
-		var yaw := 0.0
+		var yaw := [0.0, 4.0, -5.0, 2.0][i % 4] as float
 		if absf(fx - (-7.2)) < 0.2:
 			yaw = -14.0
 		elif absf(fx - (-1.8)) < 0.2:
 			yaw = 12.0
-		GlbLoader.instantiate_glb("prop_fence_seg.glb", props, Vector3(fx, ROAD_Y, 4.35), Vector3(0.0, yaw, 0.0), Vector3.ONE, "RoadFenceS_%02d" % i)
+		GlbLoader.instantiate_glb("prop_fence_seg.glb", props, Vector3(fx, ROAD_Y, 4.35 + 0.06 * float(i % 3 - 1)), Vector3(0.0, yaw, 0.0), Vector3.ONE, "RoadFenceS_%02d" % i)
 
 	# Broken fence segment knocked askew near overturned wagon
 	GlbLoader.instantiate_glb("prop_fence_seg.glb", props, Vector3(-4.2, ROAD_Y - 0.04, 4.60), Vector3(24.0, -28.0, 12.0), Vector3.ONE, "RoadFenceBroken")
@@ -251,6 +386,10 @@ func _build_roadside_fences_and_rocks() -> void:
 		[Vector3(-0.6, 0.48, -1.68), Vector3(0, 130, 0), Vector3(1.15, 0.92, 1.08)],
 		[Vector3(5.2, 0.46, -1.72), Vector3(0, 52, 0), Vector3(1.24, 1.04, 1.16)],
 		[Vector3(11.4, 0.48, -1.65), Vector3(0, -95, 0), Vector3(1.18, 0.96, 1.12)],
+		# 栏杆缺口处的大石头
+		[Vector3(-10.4, 0.46, 4.62), Vector3(0, 28, 0), Vector3(1.05, 0.80, 0.95)],
+		[Vector3(1.3, 0.44, 4.68), Vector3(0, -62, 0), Vector3(1.10, 0.78, 0.95)],
+		[Vector3(10.2, 0.45, 4.66), Vector3(0, 100, 0), Vector3(1.12, 0.82, 0.95)],
 		# South waterline rocks
 		[Vector3(-14.2, -0.06, 5.25), Vector3(0, 35, 0), Vector3(1.15, 0.88, 1.10)],
 		[Vector3(-9.5, -0.08, 5.30), Vector3(0, 115, 0), Vector3(1.22, 0.92, 1.15)],
