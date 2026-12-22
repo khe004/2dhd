@@ -2473,13 +2473,13 @@ func _run_verify_battle() -> void:
 	check.call(battle_manager.dummies[0].grid_cell == Vector2i(8, 5) and battle_manager.dummies[1].grid_cell == Vector2i(10, 3) and battle_manager.dummies[2].grid_cell == Vector2i(10, 7), "dummies_triangle_formation_cells")
 	check.call(battle_manager.dummies[0].max_hp == 600 and battle_manager.dummies[1].max_hp == 950 and battle_manager.dummies[2].max_hp == 520, "dummies_distinct_hp_profiles")
 
-	# Verify BFS occupation cutout: hero (3,3) move=4 reaches (6,3) but MUST carve out (7,3) occupied by dummy_green AND hero's own cell (3,3)!
+	# Verify BFS occupation cutout: hero (4,5) move=4 reaches (7,5) but MUST carve out (8,5) occupied by dummy_green AND hero's own cell (4,5)!
 	var occ := battle_manager.get_occupied_cells(battle_manager.hero)
 	var reach := battle_manager.grid.compute_reachable_cells(Vector2i(4, 5), 4, occ)
 	check.call(reach.has(Vector2i(7, 5)) and not reach.has(Vector2i(8, 5)) and not reach.has(Vector2i(4, 5)), "bfs_occupation_cutout_verified", "reach_count=%d" % reach.size())
 	check.call(battle_manager.grid.get_tile_state(Vector2i(7, 5)) == BattleGrid.TileState.MOVE_BLUE and battle_manager.grid.get_tile_state(Vector2i(8, 5)) == BattleGrid.TileState.HIDDEN, "grid_shader_move_blue_and_cutout")
 
-	# Verify A* path avoids occupied dummy at (7,3) when routing (6,3) -> (8,3)
+	# Verify A* path avoids occupied dummy at (8,5) when routing (7,5) -> (9,5)
 	var detour := battle_manager.grid.find_astar_path(Vector2i(7, 5), Vector2i(9, 5), occ, 8)
 	check.call(detour.size() == 4 and not detour.has(Vector2i(8, 5)) and detour[detour.size() - 1] == Vector2i(9, 5), "astar_detours_around_occupied_dummy", str(detour))
 	battle_manager.grid.show_path_preview(Vector2i(4, 5), [Vector2i(5, 5), Vector2i(6, 5)], false)
@@ -2494,13 +2494,13 @@ func _run_verify_battle() -> void:
 	battle_manager.cancel_skill_selection()
 	check.call(battle_manager.selected_skill_idx == -1, "cancel_skill_returns_cleanly")
 
-	# Skill 5 (踏雪无痕): vault behind dummy_green to (8, 3), grant 轻身 +2 move, DOES NOT end turn!
+	# Skill 5 (踏雪无痕): vault behind dummy_green to (9, 5), grant 轻身 +2 move, DOES NOT end turn!
 	var qg_res := battle_manager.execute_hero_skill(4, Vector2i(9, 5), Vector2i.ZERO, true)
 	check.call(bool(qg_res["executed"]) and battle_manager.hero.grid_cell == Vector2i(9, 5) and battle_manager.hero.qinggong_buff_turns == 2 and battle_manager.hero.get_effective_move_range() == 6, "skill5_qinggong_vault_and_move_buff", "cell=%s move=%d" % [str(battle_manager.hero.grid_cell), battle_manager.hero.get_effective_move_range()])
 	check.call(battle_manager.phase == BattleManager.Phase.PLAYER_TURN and battle_manager.skill_cooldowns[4] == 2, "skill5_does_not_end_turn_and_sets_cd")
 
 	# 6. Directional Flanking Damage Multipliers (Front 1.00 / Side 1.15 / Back 1.30)
-	var d0 := battle_manager.dummies[0] # at (7,3) facing (-1, 0)
+	var d0 := battle_manager.dummies[0] # at (8,5) facing (-1, 0)
 	var est_front := battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(7, 5))
 	var est_side := battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(8, 4))
 	var est_back := battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(9, 5))
@@ -2904,7 +2904,7 @@ func _run_verify_camera() -> void:
 	checks.append(["battle south row clear of skill bar (foot=%.0f <= %.0f)" % [south_foot_y, skill_top], south_foot_y <= skill_top])
 
 	var info_right := (battle_manager.hud.root.find_child("BattleTopLeftInfo", true, false) as Control).get_global_rect().end.x
-	checks.append(["battle title panel clear of TurnOrderBar (%.0f <= %.0f)" % [info_right, bar_x0], info_right <= bar_x0])
+	checks.append(["battle title panel clear of TurnOrderBar (%.0f <= %.0f)" % [info_right, bar_x0], info_right <= bar_x0 - 12.0])
 
 	# 8c. 滚轮缩放区间：zt=0.0 特写 & zt=1.0 整个盘面俯瞰
 	var b_pose_close := bstage.get_tactical_camera_pose_at(0.0)
@@ -2914,7 +2914,7 @@ func _run_verify_camera() -> void:
 	var last := Vector2i(BattleStage.COLS - 1, BattleStage.ROWS - 1)
 	var full_corners := [
 		BattleStage.grid_to_world(Vector2i(0, 0)),
-		BattleStage.grid_to_world(Vector2i(12, 2)),
+		BattleStage.grid_to_world(Vector2i(last.x, 0)),
 		BattleStage.grid_to_world(Vector2i(0, last.y)),
 		BattleStage.grid_to_world(last),
 	]

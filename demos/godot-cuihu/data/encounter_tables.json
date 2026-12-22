@@ -3,7 +3,8 @@
   "encounters": {
     "heifeng_bandits": {
       "name": "黑风寨劫匪",
-      "stage_title": "翠湖演武坪 · 黑风寨来袭",
+      "stage_title": "黑风官道 · 黑风寨劫镖",
+      "stage": "wild_road",
       "victory_text": "黑风寨劫匪尽数伏诛",
       "units": [
         {

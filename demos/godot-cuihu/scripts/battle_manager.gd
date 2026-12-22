@@ -3140,7 +3140,7 @@ func cycle_encounter() -> void:
 
 func _get_stage_title() -> String:
 	if is_table_encounter():
-		return str(EnemyAI.get_encounter(current_encounter).get("stage_title", "翠湖演武坪 · 黑风寨来袭"))
+		return str(EnemyAI.get_encounter(current_encounter).get("stage_title", "翠湖演武坪"))
 	return "翠湖演武坪"
 
 

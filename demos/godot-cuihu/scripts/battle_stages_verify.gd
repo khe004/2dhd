@@ -11,7 +11,7 @@ const T02 := "T02_heifeng_road_proto"
 const T01 := "T01_watertown_proto"
 const EXPECT := {
 	"training": "cuihu",
-	"heifeng_bandits": "cuihu",
+	"heifeng_bandits": "wild_road",
 	"wudang_arena_tiebi": "wudang_arena",
 	"wudang_arena_shuangdao": "wudang_arena",
 	"wudang_arena_heipao": "wudang_arena",
@@ -110,6 +110,13 @@ static func run(main_node: Node) -> void:
 	main_node.call("_exit_battle_immediate")
 	await tree.process_frame
 
+	# 剧情里的劫镖路障走同一张野道棋盘，打完棋盘复位
+	check.call(main_node.request_encounter_battle("enc_bandit_heifeng_squad", true), "roadblock_battle_starts")
+	check.call(bm.current_encounter == BattleManager.ENCOUNTER_BANDITS and bm.stage == road and road.visible and not cuihu.visible and water.visible, "roadblock_uses_wild_road_stage", bm.stage.name)
+	main_node.call("_exit_battle_immediate")
+	await tree.process_frame
+	check.call(bm.stage == cuihu and not road.visible, "roadblock_exit_restores_default_stage")
+
 	# ---------- 7. 翠湖演武照旧；战斗中切棋盘水面同步；来回切不重复搭建
 	router.travel_to(T01, "default", true)
 	await tree.process_frame
@@ -124,7 +131,7 @@ static func run(main_node: Node) -> void:
 		"winter_snow_around_cuihu_floor_swept", "%.2f" % curb_snow)
 	atmo.set_atmosphere_from_names("summer", "clear", false, true)
 	bm.cycle_encounter()
-	check.call(bm.current_encounter == BattleManager.ENCOUNTER_BANDITS and bm.stage == cuihu, "free_training_can_still_cycle")
+	check.call(bm.current_encounter == BattleManager.ENCOUNTER_BANDITS and bm.stage == road and water.visible, "free_training_can_still_cycle")
 	atmo.set_atmosphere_from_names("summer", "clear", true, true)
 	bm.set_encounter("wudang_arena_heipao")
 	var floor_now: Color = (arena as BattleStageWudang).cloud_floor_mat.albedo_color # 不等下一帧
