@@ -98,7 +98,9 @@ def herbs():
         if k == 3: continue  # 只要三种
         h = min(44, int(30 * c.shape[0] / c.shape[1])); rgb, al = shrink(c, m, h); h, w = al.shape
         A = np.zeros((48, 32, 4)); A[..., :3] = (58, 68, 38); y, x = 48 - h, (32 - w) // 2
-        A[y:, x:x + w, :3] = np.where(al[..., None], rgb * .9, (58, 68, 38)); A[y:, x:x + w, 3] = al * 255
+        A[y:, x:x + w, :3] = np.where(al[..., None], rgb * .9, (58, 68, 38)); hi = A[..., :3].max(2, keepdims=True)
+        A[..., :3] = np.maximum(A[..., :3], hi * .4)  # 红果压到饱和度 0.6 以内
+        A[y:, x:x + w, 3] = al * 255
         Image.fromarray(A.clip(0, 255).astype(np.uint8), "RGBA").save(f"{OUT}/wd2_herb_{'abc'[k]}_albedo.png")
 
 
@@ -137,7 +139,7 @@ def main():
     surface("wd2_wall_brick", "wd2_wall_brick", 256, (102, 102, 90), 1.0, .85, .6, 2.0)
     surface("wd2_plaster", "wd2_plaster", 256, (172, 166, 148), .9, .9, .7, 1.0)
     surface("wd2_roof_tile", "wd2_roof_tile", 128, (62, 70, 74), 1.0, 1.0, .4, 2.0, blend=False)
-    surface("wd2_timber", "wd2_timber", 256, (108, 56, 43), .85, .8, .6, 1.2)
+    surface("wd2_timber", "wd2_timber", 256, (108, 58, 46), .85, .76, .6, 1.2)
     surface("wd2_bronze", "wd2_bronze", 256, (84, 78, 58), .85, .6, .75, 1.2)
     cutout("wd2_taiji", "wd2_taiji", 457, 457, canvas=512, bump=1.2, gain=.7)
     cutout("wd2_window_lattice", "wd2_window_lattice", 74, 80, square=True)
