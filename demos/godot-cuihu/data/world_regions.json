@@ -410,7 +410,7 @@
       "region_type": "sect_outskirts",
       "sect_id": "wudang",
       "facilities": [],
-      "npcs": [],
+      "npcs": ["npc_wudang_disciple"],
       "facility_anchors": [],
       "is_safe_zone": true,
       "uses_shared_water": false,
@@ -469,7 +469,7 @@
       "region_type": "sect_hq",
       "sect_id": "wudang",
       "facilities": ["sect_hall", "alchemy_room", "taiji_courtyard", "meditation_room"],
-      "npcs": ["npc_wudang_disciple", "npc_wudang_qingxu", "npc_wudang_song", "npc_wudang_songhe"],
+      "npcs": ["npc_wudang_qingxu", "npc_wudang_song", "npc_wudang_songhe"],
       "facility_anchors": [
         {
           "facility_id": "sect_hall",

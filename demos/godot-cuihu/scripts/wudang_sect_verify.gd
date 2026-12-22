@@ -68,7 +68,7 @@ static func run(main_node: Node) -> void:
 	check.call(miss.is_empty(), "validator_catches_bad_content", "missing=%s" % str(miss))
 
 	# ---------- 2. 进山：守山弟子在山门，另外 3 名 NPC 在广场和高台，都站在可行走面上
-	router.travel_to("S05_wudang_gate", "from_taiji_plaza", true)
+	router.travel_to("S05_wudang_gate", "from_mountain", true)
 	for _i in range(6):
 		await tree.process_frame
 	var at_gate := false
@@ -77,6 +77,11 @@ static func run(main_node: Node) -> void:
 	var gp: Array = (dq.npcs_by_id[GATE] as Dictionary)["pos"]
 	var gy := RegionWudangGate.sample_walkable_height(Vector2(float(gp[0]), float(gp[2])))
 	check.call(at_gate and absf(gy - float(gp[1])) < 0.08, "gatekeeper_stands_at_the_gate", "y=%.2f ground=%.2f" % [float(gp[1]), gy])
+	var gate_clip := _npcs_clipping_colliders(main_node, dq, [GATE], "RegionS05GateCollisions")
+	check.call(gate_clip.is_empty(), "gatekeeper_clear_of_colliders", str(gate_clip))
+	main_node.player.set_pose(Vector3(float(gp[0]) - 0.9, gy, float(gp[2]) + 0.3), 3, 0)
+	check.call(dq.try_interact_nearby(true) and dq.is_dialogue_open and dq.active_dialogue_npc_id == GATE, "gatekeeper_talks_when_approached", dq.active_dialogue_npc_id)
+	dq.close_dialogue()
 	router.travel_to(REGION, "from_mountain_gate", true)
 	for _i in range(6):
 		await tree.process_frame
@@ -593,7 +598,7 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 			cam_pos = Vector3(0.9, 2.6, 10.6)
 			cam_tgt = Vector3(-0.6, 0.6, 1.6)
 		_:
-			await _travel(main_node, router, "S05_wudang_gate", "from_taiji_plaza")
+			await _travel(main_node, router, "S05_wudang_gate", "from_mountain")
 			player.set_pose(Vector3(2.2, 0.06, 1.4), 2, 0)
 			dq.open_dialogue_for_npc(GATE)
 			_pick(dq, _find_choice(dq, "拜入"))
@@ -617,11 +622,11 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 # ------------------------------------------------------------------ helpers
 
 ## NPC 站位（按 0.3 米身宽）不许落进 S05 的任何盒形碰撞体里
-static func _npcs_clipping_colliders(main_node: Node, dq: DialogueQuestManager, ids: Array) -> Array:
+static func _npcs_clipping_colliders(main_node: Node, dq: DialogueQuestManager, ids: Array, body: String = "RegionS05Collisions") -> Array:
 	var out := []
-	var col_root := main_node.find_child("RegionS05Collisions", true, false)
+	var col_root := main_node.find_child(body, true, false)
 	if col_root == null:
-		return ["no RegionS05Collisions"]
+		return ["no " + body]
 	for nid in ids:
 		var p: Array = (dq.npcs_by_id[nid] as Dictionary)["pos"]
 		var wp := Vector3(float(p[0]), float(p[1]) + 0.6, float(p[2]))

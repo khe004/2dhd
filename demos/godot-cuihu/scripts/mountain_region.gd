@@ -108,6 +108,7 @@ func add_lamps(root: Node3D, spots: Array, tag: String) -> void:
 	_lamp_mat.albedo_color = Color(0.86, 0.80, 0.66)
 	_lamp_mat.emission_enabled = true
 	_lamp_mat.emission = Color(1.0, 0.66, 0.30)
+	_lamp_mat.emission_energy_multiplier = 0.0
 	for i in range(spots.size()):
 		var lamp := GlbLoader.instantiate_kit_part("wd_gate.glb", "WG_Lamp", root, spots[i], Vector3.ZERO, Vector3.ONE, "%s_%d" % [tag, i])
 		MountainKit.own_part(lamp)

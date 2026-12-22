@@ -132,6 +132,10 @@ static func run(main_node: Node3D) -> void:
 	var wd_lin_bad: int = main_node._count_linear_filtered_world_mats(router.active_region_node)
 	check.call(wd_report.size() >= 10 and wd_px_bad == 0 and wd_lin_bad == 0, "wudang_pixel_density_and_nearest_zero_violations", "mats=%d px_bad=%d lin_bad=%d" % [wd_report.size(), wd_px_bad, wd_lin_bad])
 
+	for rock: Array in [["terrace_rock", Vector3(-13.6, 1.8, -10.4), -11.3], ["banner_west", Vector3(-7.6, 1.8, -9.8), -10.5], ["banner_east", Vector3(7.6, 1.8, -9.8), -10.5]]:
+		var re: Vector3 = await main_node._push_direction(rock[1], Vector2(0.0, -1.0), 24)
+		check.call(re.z > float(rock[2]), "blocked_" + String(rock[0]), str(re))
+
 	# 9. Physics collision checks (no falloff, no clipping into hall wall / cauldron / cliff edge)
 	for c: Array in [
 		["hall_wall", Vector3(0.0, 2.3, -13.2), Vector2(0.0, -1.0), "z", -14.45],
@@ -193,7 +197,36 @@ static func run(main_node: Node3D) -> void:
 					break
 	check.call(spots > 100 and hidden_spots.size() <= 3, "follow_cam_hero_visible_everywhere", "spots=%d hidden=%s" % [spots, str(hidden_spots)])
 	wd_region.get_occluder_fader().restore_all()
+	# 香炉挡住侠客时让开、影子留着，走到前面又回来
+	var censer := wd_region.find_child("WT_Censer_0", true, false) as Node3D
+	var behind := Vector3(censer.position.x, 1.8, censer.position.z - 1.3)
+	wd_region.sync_camera_occlusion(main_node.follow_pose_at(0, behind)["pos"], behind)
+	check.call(not censer.visible and wd_region.get_occluder_fader().has_shadow_stand_in("WT_Censer_0"), "censer_yields_and_keeps_shadow")
+	var ahead := Vector3(censer.position.x, 1.8, censer.position.z + 1.3)
+	wd_region.sync_camera_occlusion(main_node.follow_pose_at(0, ahead)["pos"], ahead)
+	check.call(censer.visible, "censer_returns_when_hero_in_front")
+	wd_region.get_occluder_fader().restore_all()
 	wd_region.set_process(true)
+
+	# 武当战斗棋盘也用这面道旗：进过这张图以后，它的材质仍要在全局表里，才会换季积雪
+	var spare := Node3D.new()
+	main_node.add_child(spare)
+	var flag := GlbLoader.instantiate_kit_part("wd_pine_steps.glb", "WD_TaoBanner", spare, Vector3.ZERO)
+	var flag_mats := 0
+	var orphan: Array[String] = []
+	var flag_parts := flag.find_children("*", "MeshInstance3D", true, false)
+	flag_parts.append(flag)
+	for fm in flag_parts:
+		if not fm is MeshInstance3D or (fm as MeshInstance3D).mesh == null:
+			continue
+		for si in range((fm as MeshInstance3D).mesh.get_surface_count()):
+			var sm := (fm as MeshInstance3D).get_active_material(si) as ShaderMaterial
+			if sm != null and sm.shader.resource_path.contains("world_season"):
+				flag_mats += 1
+				if not GlbLoader.get_world_materials().has(sm):
+					orphan.append(sm.resource_name)
+	check.call(flag_mats > 0 and orphan.is_empty(), "battle_banners_still_follow_season", "%d mats, orphan=%s" % [flag_mats, orphan])
+	spare.free()
 
 	# 植被：够密，根都在地上
 	var plants := 0

@@ -549,7 +549,7 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 			_bm._begin_hero_turn()
 		_bm.select_skill(0)
 	elif view == "duty":
-		router.travel_to("S05_wudang_gate", "from_taiji_plaza", true)
+		router.travel_to("S05_wudang_gate", "from_mountain", true)
 		await _frames(4)
 		player.set_pose(Vector3(2.2, 0.06, 1.4), 2, 0)
 		_dq.open_dialogue_for_npc(GATE)

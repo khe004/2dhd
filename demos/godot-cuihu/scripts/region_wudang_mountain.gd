@@ -261,7 +261,8 @@ func _build_landmarks() -> void:
 	_part(root, "WT_WeaponRack", RACK_POS)
 	_part(root, "WT_Stakes", STAKES_POS)
 	for s: float in [-1.0, 1.0]:
-		MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_pine_steps.glb", "WD_TaoBanner", root, Vector3(s * 7.6, TERRACE_Y, -10.9), Vector3.ZERO, Vector3.ONE, "WDBanner_%s" % ("W" if s < 0.0 else "E")))
+		MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_pine_steps.glb", "WD_TaoBanner", root, Vector3(s * 7.6, TERRACE_Y, -10.9), Vector3.ZERO, Vector3.ONE, "WDBanner_%s" % ("W" if s < 0.0 else "E")), true)
+		cyl_col(Vector3(s * 7.6, TERRACE_Y, -10.9), 0.28, 2.0)
 	add_lamps(root, LAMPS, "WT_Lamp")
 	for x: float in [-5.6, 0.0, 5.6]:
 		add_light(root, Vector3(x, 4.6, -12.9), 6.0) # 廊下
@@ -375,6 +376,7 @@ func _build_beds(root: Node3D) -> void:
 
 
 func _build_collisions() -> void:
+	cyl_col(Vector3(-13.6, TERRACE_Y, -11.9), 0.58 * 0.9, 2.0) # 蒲团北边的石头
 	# 高台：台基边沿、殿墙、西北两边、月洞门和院墙
 	for s: float in [-1.0, 1.0]:
 		box_col(Vector3(s * 6.4, 2.6, -11.75), Vector3(8.35, 1.6, 0.3))

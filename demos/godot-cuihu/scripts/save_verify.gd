@@ -303,6 +303,40 @@ static func run(main_node: Node) -> void:
 	await tree.process_frame
 	check.call(chose[0] == 1 and not player.controls_locked, "start_menu_new_game_signals_once")
 
+	# ---------- 11. 地图重做后，读档不会嵌进碰撞体
+	# 每张武当地图逐点核对：存档肯放人的位置，物理上都没有嵌进栏杆、柱子（用引擎自己的碰撞查询对照）
+	for rid: String in WorldRouter.PLAYABLE_REGIONS:
+		if not rid.begins_with("S05"):
+			continue
+		router.travel_to(rid, "", true)
+		await tree.physics_frame
+		await tree.physics_frame
+		var probe := CapsuleShape3D.new()
+		var hull := player.get_node("CollisionShape3D") as CollisionShape3D
+		probe.radius = (hull.shape as CapsuleShape3D).radius - 0.08
+		probe.height = (hull.shape as CapsuleShape3D).height - 0.16
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = probe
+		query.collision_mask = CollisionBuilder.LAYER_LOWER
+		var space := player.get_world_3d().direct_space_state
+		var stood := 0
+		var refused := 0
+		var stuck: Array[String] = []
+		for ix in range(-80, 81):
+			for iz in range(-60, 81):
+				var at := Vector3(ix * 0.25, 0.0, iz * 0.25)
+				at.y = float(player.walkable_height_provider.call(Vector2(at.x, at.z)))
+				if at.y < -900.0:
+					continue
+				if not sv.can_stand_at(at):
+					refused += 1
+					continue
+				stood += 1
+				query.transform = Transform3D(Basis.IDENTITY, at + hull.position)
+				if not space.intersect_shape(query, 1).is_empty():
+					stuck.append(str(at))
+		check.call(stood > 500 and refused > 20 and stuck.is_empty(), "loaded_pos_never_inside_colliders_" + rid, "stood=%d refused=%d stuck=%d %s" % [stood, refused, stuck.size(), stuck.slice(0, 5)])
+
 	_wipe()
 	_new_game(gs, ms, sm, dir, dq, router)
 	var total := int(stats["passed"]) + failures.size()
