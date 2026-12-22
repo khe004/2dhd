@@ -30,7 +30,7 @@ static func run(main_node: Node3D) -> void:
 			"parts": ["WH_Shell", "WH_Altar", "WH_Statue", "WH_Shrine", "WH_Table", "WH_Censer", "WH_Bell", "WH_Drum", "WH_Pillar_3", "WH_Candles_3", "WH_Cushion_12"],
 			"push": [
 				["censer", Vector3(0.0, 0.0, 1.0), Vector2(0.0, -1.0), "z", -0.55], ["altar", Vector3(4.0, 0.0, -2.6), Vector2(0.0, -1.0), "z", -4.0],
-				["pillar", Vector3(5.6, 0.0, 3.4), Vector2(0.0, -1.0), "z", 2.25], ["books", Vector3(9.0, 0.0, -0.6), Vector2(1.0, 0.0), "-x", 10.15], ["sill", Vector3(6.0, 0.0, 4.4), Vector2(0.0, 1.0), "-z", 5.4],
+				["pillar", Vector3(5.6, 0.0, 3.4), Vector2(0.0, -1.0), "z", 2.25], ["books", Vector3(9.0, 0.0, -0.6), Vector2(1.0, 0.0), "-x", 10.15], ["sill", Vector3(6.0, 0.0, 4.4), Vector2(0.0, 1.0), "-z", 5.38],
 			],
 		},
 		{
@@ -65,8 +65,17 @@ static func run(main_node: Node3D) -> void:
 				missing.append(part)
 		check.call(missing.is_empty(), id + "_furnished", str(missing))
 		if id == "S05_wudang_dorm":
-			var bed := router.get_nearby_region_point(Vector3(0.0, 0.0, -1.5))
-			check.call(str(bed.get("id", "")) == "disciple_dorm" and str(bed.get("prompt", "")).contains("睡到明日"), "bed_point_at_the_bunk", str(bed))
+			for bx: float in [-4.2, 0.0, 4.2]: # 通铺两头也能睡
+				var bed := router.get_nearby_region_point(Vector3(bx, 0.0, -1.5))
+				check.call(str(bed.get("id", "")) == "disciple_dorm" and str(bed.get("prompt", "")).contains("睡到明日"), "bed_point_at_%.1f" % bx, str(bed))
+		else:
+			# 烛架、柱子为了不挡侠客而隐去时，烛火和长幡跟着隐去
+			for host: String in ["WH_Candles_0", "WH_Candles_1", "WH_Candles_2", "WH_Candles_3", "WH_Pillar_0", "WH_Pillar_1"]:
+				var hung := region.find_child(host, true, false).get_children().filter(func(n: Node) -> bool: return String(n.name).contains("Flame") or String(n.name).contains("WH_Banner"))
+				region.get_occluder_fader().set_blocked({host: true}, true)
+				check.call(hung.size() >= (18 if host.contains("Candles") else 1) and hung.all(func(n: Node) -> bool: return not (n as Node3D).is_visible_in_tree()), "nothing_left_hanging_" + host, "%d" % hung.size())
+			check.call(region.find_child("HallRoom", true, false).get_children().all(func(n: Node) -> bool: return not String(n.name).begins_with("Flame")), "no_loose_flames")
+			region.get_occluder_fader().restore_all()
 		var density := PixelDensityAudit.collect(region)
 		var off: Array[String] = []
 		for k: Variant in density.keys():

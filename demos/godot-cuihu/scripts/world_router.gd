@@ -391,7 +391,9 @@ func _nearby_facility_anchor(player_pos: Vector3) -> Dictionary:
 		var fa: Dictionary = fa_v
 		var pa: Array = fa.get("pos", [0, 0, 0])
 		var p := Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
-		var d := Vector2(player_pos.x - p.x, player_pos.z - p.z).length()
+		# half_x：横着一长条的交互点（通铺），从头到尾都算
+		var dx := maxf(0.0, absf(player_pos.x - p.x) - float(fa.get("half_x", 0.0)))
+		var d := Vector2(dx, player_pos.z - p.z).length()
 		if d > float(fa.get("radius", 1.5)) or d >= best_d:
 			continue
 		var fid := str(fa.get("facility_id", ""))

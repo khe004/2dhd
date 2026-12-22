@@ -1,7 +1,7 @@
 class_name RegionWudangHall
 extends InteriorRoom
 
-## 玉虚宫大殿室内（区域 S05_wudang_hall）：北面神坛上真武坐像，前面供桌、香炉、九个蒲团，
+## 玉虚宫大殿室内（区域 S05_wudang_hall）：北面神坛上真武坐像，前面供桌、香炉、六个蒲团，
 ## 两排大柱挂长幡，西钟东鼓，靠墙经柜。
 
 const HALF_W := 10.8
@@ -39,21 +39,21 @@ func build() -> Dictionary:
 	for i in range(BOOKS.size()):
 		_part(root, "WH_Scriptures", BOOKS[i][0], BOOKS[i][1], "WH_Scriptures_%d" % i)
 	for i in range(PILLARS.size()):
-		_part(root, "WH_Pillar", PILLARS[i], 0.0, "WH_Pillar_%d" % i)
+		var pillar := _part(root, "WH_Pillar", PILLARS[i], 0.0, "WH_Pillar_%d" % i)
 		cyl_col(PILLARS[i], 0.55, 3.0)
 		if i < 2:
-			_part(root, "WH_Banner", PILLARS[i] + Vector3(0.0, 0.6, 0.42), 0.0, "WH_Banner_%d" % i)
+			_part(pillar, "WH_Banner", Vector3(0.0, 0.6, 0.42), 0.0, "WH_Banner_%d" % i)
 	for r in range(2):
 		for c in range(3):
 			_part(root, "WT_Cushion", Vector3((c - 1) * 1.9, 0.0, 1.0 + r * 1.5), 0.0, "WH_Cushion_%d%d" % [r, c], "wd_taiji.glb")
 	var flame := _glow_mat(Color(1.0, 0.72, 0.34), 2.6)
 	for i in range(CANDLES.size()):
 		var p: Vector3 = CANDLES[i]
-		_part(root, "WH_Candles", p, 0.0, "WH_Candles_%d" % i)
+		var stand := _part(root, "WH_Candles", p, 0.0, "WH_Candles_%d" % i) # 烛火挂在烛架下，挡镜头时一起隐去
 		for t: Array in [[0.72, 1.0, 8], [0.50, 1.55, 6], [0.28, 2.05, 4]]:
 			for k in range(int(t[2])):
 				var a := TAU * float(k) / float(t[2])
-				_glow_box(root, "Flame", p + Vector3(cos(a) * float(t[0]), float(t[1]) + 0.29, sin(a) * float(t[0])), Vector3(0.05, 0.10, 0.05), flame)
+				_glow_box(stand, "Flame_%d_%d" % [int(t[2]), k], Vector3(cos(a) * float(t[0]), float(t[1]) + 0.29, sin(a) * float(t[0])), Vector3(0.05, 0.10, 0.05), flame)
 		_omni(root, p + Vector3(0.0, 2.3, 0.7), Color(1.0, 0.74, 0.44), 2.6, 7.5, i < 2)
 		cyl_col(p, 0.75, 1.8)
 	for s: float in [-0.62, 0.62]:

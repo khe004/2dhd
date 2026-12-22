@@ -9,7 +9,6 @@ const Z_SOUTH := 4.1
 const BED := Vector3(0.0, 0.0, -3.05)
 const BED_Y := 0.66
 const CHESTS := [Vector3(-5.2, 0.0, -0.2), Vector3(-5.2, 0.0, 1.3)]
-const RACK := Vector3(-3.6, 0.0, 2.9)
 const DESK := Vector3(4.6, 0.0, -0.4)
 const BASIN := Vector3(5.3, 0.0, 1.5)
 const ROBES := Vector3(-5.1, 0.0, -2.8)
