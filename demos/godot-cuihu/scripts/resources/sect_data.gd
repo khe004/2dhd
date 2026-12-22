@@ -18,11 +18,11 @@ extends Resource
 @export var trial_required: bool = true
 @export var trial_label: String = ""
 
-# 本门专属特权：privilege -> 需要的支持度档位（20/40/60/80/100），如丹房、高阶心法研习。
-# 和 config.support_tiers 的通用特权一起，都可以被门规暂停。
+# 本门专属特权：privilege -> 需要的声望档位（20/40/60/80/100），如丹房、高阶心法研习。
+# 和 config.renown_tiers 的通用特权一起，都可以被门规暂停。
 @export var privileges: Dictionary = {}
 
-# 身份阶位，按顺序从低到高：[{id, label, min_support, min_loyalty}]
+# 身份阶位，按顺序从低到高：[{id, label, min_renown}]
 @export var ranks: Array[Dictionary] = []
 
 @export var rules: Array[SectRuleData] = []
@@ -34,13 +34,13 @@ extends Resource
 @export var arc_id: String = ""
 @export var arc_label: String = ""
 @export var arc_min_rank: String = ""
-@export var arc_min_support: int = 0
+@export var arc_min_renown: int = 0
 @export var arc_prosper_flags: PackedStringArray = PackedStringArray()
 @export var arc_decline_flags: PackedStringArray = PackedStringArray()
 
 # 合法出师
 @export var graduation_min_rank: String = ""
-@export var graduation_min_support: int = 0
+@export var graduation_min_renown: int = 0
 @export var graduation_requires_arc: bool = true
 @export var graduation_exam_label: String = ""
 
@@ -82,13 +82,13 @@ static func from_dict(d: Dictionary) -> SectData:
 	s.arc_id = str(arc.get("id", ""))
 	s.arc_label = str(arc.get("label", ""))
 	s.arc_min_rank = str(arc.get("min_rank", ""))
-	s.arc_min_support = int(arc.get("min_support", 0))
+	s.arc_min_renown = int(arc.get("min_renown", 0))
 	s.arc_prosper_flags = PackedStringArray(arc.get("prosper_flags", []))
 	s.arc_decline_flags = PackedStringArray(arc.get("decline_flags", []))
 
 	var gr: Dictionary = d.get("graduation", {})
 	s.graduation_min_rank = str(gr.get("min_rank", ""))
-	s.graduation_min_support = int(gr.get("min_support", 0))
+	s.graduation_min_renown = int(gr.get("min_renown", 0))
 	s.graduation_requires_arc = bool(gr.get("requires_arc_resolved", true))
 	s.graduation_exam_label = str(gr.get("exam_label", ""))
 

@@ -129,7 +129,12 @@ static func run(main_node: Node) -> void:
 	_pick(dq, _find_choice(dq, "拜入"))
 	check.call(_find_choice(dq, "站桩") >= 0 and gs.morality == mor_after_q, "trial_questions_once_then_straight_to_stance", "morality=%d" % gs.morality)
 	_pick(dq, _find_choice(dq, "站桩"))
-	check.call(bool(sm.get_state(SID)["trial_passed"]) and gs.stamina == gs.max_stamina - 30, "stance_passes_and_costs_stamina", "stamina=%d" % gs.stamina)
+	check.call(not bool(sm.get_state(SID)["trial_passed"]) and gs.stamina == gs.max_stamina - 30, "stance_passes_and_costs_stamina", "stamina=%d" % gs.stamina)
+	_pick(dq, _find_choice(dq, "试招"))
+	await tree.process_frame
+	await tree.process_frame
+	await _finish_battle(main_node, main_node.get("battle_manager"), true)
+	check.call(bool(sm.get_state(SID)["trial_passed"]), "trial_ends_with_real_fight")
 	dq.close_dialogue()
 
 	# ---------- 4. 拜师：善恶不够被拒 → 够了入门
@@ -145,6 +150,8 @@ static func run(main_node: Node) -> void:
 	_pick(dq, _find_choice(dq, "拜师"))
 	dq.close_dialogue()
 	check.call(sm.is_member(SID) and sm.get_rank(SID) == "outer", "joined_as_outer_disciple")
+	sm.get_state(SID)["joined_day"] = 0 # 情景从第一个轮起，下面好核对
+	dir.get_story(SID)["daily_seen"]["wd_taiji_sparring"] = 2
 
 	# ---------- 5. 执法弟子派差 + 设施日常
 	dq.open_dialogue_for_npc(ENFORCER)
@@ -152,27 +159,27 @@ static func run(main_node: Node) -> void:
 	var today := sm.dispatch_dailies(SID)
 	check.call(duty.contains("今日差事") and today.size() == 2 and not today.has("wd_jingxiang_errand"), "enforcer_dispatches_outer_dailies", str(today))
 	dq.close_dialogue()
+	sm.get_state(SID)["dailies_today"] = ["wd_alchemy_watch", "wd_taiji_sparring"] # 固定两件，下面好核对（派差轮换由 --verify-wudang-play 管）
 	var alch := router.get_nearby_region_point(Vector3(10.0, 1.6, 1.02))
-	check.call(str(alch.get("prompt", "")).contains("丹房采药"), "alchemy_prompt_shows_daily", str(alch.get("prompt", "")))
-	var sup0 := sm.get_support(SID)
+	check.call(str(alch.get("prompt", "")).contains("丹房看火"), "alchemy_prompt_shows_daily", str(alch.get("prompt", "")))
+	var sup0 := sm.get_renown(SID)
 	var silver0 := gs.silver
 	check.call(dir.interact_facility(REGION, "alchemy_room") and dq.is_dialogue_open, "alchemy_daily_opens_choice")
 	check.call(dq.dlg_speaker_lbl.text == "丹房炼丹炉", "facility_dialogue_speaker_label", dq.dlg_speaker_lbl.text)
 	_pick(dq, _find_choice(dq, "撤柴"))
 	dq.close_dialogue()
-	check.call(sm.get_support(SID) == sup0 + 6 and gs.silver == silver0 + 20, "best_choice_completes_with_bonus", "support %d->%d silver %d->%d" % [sup0, sm.get_support(SID), silver0, gs.silver])
+	check.call(sm.get_renown(SID) == sup0 + 7 and gs.silver == silver0 + 20, "best_choice_completes_with_bonus", "renown %d->%d silver %d->%d" % [sup0, sm.get_renown(SID), silver0, gs.silver])
 	dir.interact_facility(REGION, "taiji_courtyard")
-	_pick(dq, _find_choice(dq, "躲开"))
+	_pick(dq, _find_choice(dq, "让他一招"))
 	dq.close_dialogue()
 	var done: Array = sm.get_state(SID)["dailies_done"]
 	check.call(not done.has("wd_taiji_sparring") and dir.resolve_daily_choice(SID, "wd_taiji_sparring", 1).get("reason", "") == "failed_today", "failed_daily_locked_for_the_day")
 	var day0 := sm.current_day
-	dir.interact_facility(REGION, "meditation_room")
+	dir.rest_one_day(SID)
 	check.call(sm.current_day == day0 + 1 and gs.stamina == gs.max_stamina, "meditation_rest_advances_day_and_restores")
 
 	# ---------- 6. 晋升内门 + 门规：打翻村民 → 受罚、思过、停丹房
-	sm.grant_support(SID, 40 - sm.get_support(SID))
-	sm.add_loyalty(SID, 30 - sm.get_loyalty(SID))
+	sm.grant_renown(SID, 40 - sm.get_renown(SID))
 	dq.open_dialogue_for_npc(MASTER)
 	dq.close_dialogue()
 	check.call(sm.get_rank(SID) == "inner", "master_promotes_to_inner")
@@ -183,19 +190,19 @@ static func run(main_node: Node) -> void:
 			break
 		gs.advance_day(1)
 	check.call(found_errand, "inner_rank_unlocks_errand_daily")
-	var loy0 := sm.get_loyalty(SID)
+	var ren0 := sm.get_renown(SID)
 	dq.open_dialogue_for_npc(ENFORCER)
 	_pick(dq, _find_choice(dq, "行侠"))
 	_pick(dq, _find_choice(dq, "打翻"))
 	dq.close_dialogue()
-	check.call(sm.get_loyalty(SID) == loy0 - 15 and sm.is_confined(SID) and sm.is_suspended(SID, "alchemy_room"), "deed_choice_triggers_rule_penalty", "loyalty %d->%d" % [loy0, sm.get_loyalty(SID)])
+	check.call(sm.get_renown(SID) == ren0 - 10 and sm.is_confined(SID) and sm.is_suspended(SID, "alchemy_room"), "deed_choice_triggers_rule_penalty", "renown %d->%d" % [ren0, sm.get_renown(SID)])
 	dir.interact_facility(REGION, "alchemy_room")
 	check.call(dq.toast_lbl.text.contains("思过") and not dq.is_dialogue_open, "facilities_blocked_while_confined", dq.toast_lbl.text)
 	dq.open_dialogue_for_npc(STEWARD)
 	check.call(_all_pages(dq).contains("不许你进丹房"), "steward_mentions_suspension")
 	dq.close_dialogue()
-	dir.interact_facility(REGION, "meditation_room")
-	dir.interact_facility(REGION, "meditation_room")
+	dir.rest_one_day(SID, true)
+	dir.rest_one_day(SID, true)
 	check.call(not sm.is_confined(SID), "confinement_served_in_meditation_room")
 
 	# ---------- 7. 存档往返（剧情开始前快照）
@@ -203,7 +210,7 @@ static func run(main_node: Node) -> void:
 	check.call((snap.get("system_states", {}) as Dictionary).has("sect") and (snap["system_states"] as Dictionary).has("sect_story"), "save_slot_contains_sect_states")
 
 	# ---------- 8. 剧情（昌盛线）：查明应战 → 两条线索 → 拒贿擒凶 → 擂台三战二胜
-	sm.grant_support(SID, 60 - sm.get_support(SID))
+	sm.grant_renown(SID, 60 - sm.get_renown(SID))
 	check.call(dir.provide_indicator(ENFORCER) == "！", "enforcer_flags_arc_ready")
 	dq.open_dialogue_for_npc(ENFORCER)
 	_pick(dq, _find_choice(dq, "大典"))
@@ -240,7 +247,7 @@ static func run(main_node: Node) -> void:
 	var bt3 := await _fight_bout_via_ui(main_node, dir, dq, false)
 	check.call(str(bt3["foes"]) == "黑袍首领" and not main_node.in_battle_mode, "bout3_retreat_returns_to_world", str(bt3))
 	check.call(int(st["arena_wins"]) == 2 and int(st["arc_stage"]) == SectStoryDirector.ARC_DONE, "three_bouts_two_wins")
-	check.call(sm.get_fortune(SID) == SectManager.FORTUNE_PROSPER and sm.get_support_cap(SID) == 100 and bool(gs.get_flag("wudang_alchemy_recipe_free", false)), "prosper_ending_unlocks_100_cap")
+	check.call(sm.get_fortune(SID) == SectManager.FORTUNE_PROSPER and sm.get_renown_cap(SID) == 100 and bool(gs.get_flag("wudang_alchemy_recipe_free", false)), "prosper_ending_unlocks_100_cap")
 	check.call(gs.martial_points >= mp0 + 200 and gs.inventory_items.has("上品纯阳丹方"), "prosper_rewards_granted")
 
 	# ---------- 9. 昌盛福利：丹方（停丹房期间不给，期满才给）
@@ -258,7 +265,6 @@ static func run(main_node: Node) -> void:
 	dq.close_dialogue()
 
 	# ---------- 10. 出师大考：失败冷却 → 重考通过
-	sm.add_loyalty(SID, 50 - sm.get_loyalty(SID))
 	dq.open_dialogue_for_npc(MASTER)
 	check.call(sm.get_rank(SID) == "true_disciple", "promoted_to_true_disciple")
 	_pick(dq, _find_choice(dq, "出师"))
@@ -271,6 +277,10 @@ static func run(main_node: Node) -> void:
 	_pick(dq, _find_choice(dq, "出师"))
 	for best in [0, 1, 0]:
 		_pick(dq, best)
+	_pick(dq, _find_choice(dq, "赐招"))
+	await tree.process_frame
+	await tree.process_frame
+	await _finish_battle(main_node, main_node.get("battle_manager"), true)
 	dq.close_dialogue()
 	check.call(sm.get_state(SID)["status"] == SectManager.STATUS_GRADUATED and gs.inventory_items.has("武当出师文牒"), "graduation_exam_passed")
 	dq.open_dialogue_for_npc(STEWARD)
@@ -300,7 +310,7 @@ static func run(main_node: Node) -> void:
 	var null_sm := sm.import_state({"schema_version": null, "states": {}})
 	var null_sm2 := sm.import_state({"schema_version": 1, "current_day": null, "states": {SID: {"loyalty": null, "support": [], "offense_counts": {"no_harm_villagers": {}}, "suspensions": {"alchemy_room": null}, "hunted": "yes"}}})
 	check.call(SectManager.to_int("1e400", 7) == 7 and SectManager.to_int(1e300, 7) == 7 and SectManager.to_bool(NAN, false) == false and SectManager.to_bool(INF, false) == false and SectManager.to_float("1e400", 2.0) == 2.0, "converters_reject_nan_inf_and_overflow")
-	check.call(null_ok and int(ns["arc_stage"]) == 0 and (ns["clues"] as Array).is_empty() and int(ns["arena_bout"]) == 0 and not null_sm and null_sm2 and sm.get_loyalty(SID) == 0, "null_and_container_fields_sanitized_without_errors", str(ns))
+	check.call(null_ok and int(ns["arc_stage"]) == 0 and (ns["clues"] as Array).is_empty() and int(ns["arena_bout"]) == 0 and not null_sm and null_sm2 and sm.get_renown(SID) == 0, "null_and_container_fields_sanitized_without_errors", str(ns))
 	var dirty := {"schema_version": 1, "story": {SID: {"arc_stage": 9, "clues": ["spring", "bogus", "spring"], "arena_bout": 7, "arena_wins": 9}, "nope": {}}}
 	dir.import_state(dirty)
 	var ds := dir.get_story(SID)
@@ -309,7 +319,7 @@ static func run(main_node: Node) -> void:
 	# ---------- 12. 剧情（衰落线）：闭观忍让 → 收下暗杀单（中途掉档也能结局）→ 擂台借力加成
 	_fresh_start(gs, sm, dir, ms)
 	_quick_join_inner(sm, gs)
-	sm.grant_support(SID, 60 - sm.get_support(SID))
+	sm.grant_renown(SID, 60 - sm.get_renown(SID))
 	var bad_stance := dir.start_arc(SID, "bogus")
 	check.call(not bool(bad_stance["ok"]) and not sm.is_arc_started(SID), "invalid_stance_leaves_arc_unstarted")
 	var r1 := dir.start_arc(SID, "yield")
@@ -318,7 +328,7 @@ static func run(main_node: Node) -> void:
 	dir.find_clue(SID, "visitor")
 	dir.accuse(SID, "pilgrim")
 	var br := dir.resolve_bribe(SID, true)
-	check.call(sm.get_support(SID) < 60 and sm.get_state(SID)["offense_counts"].get("no_assassin_contract", 0) == 1, "taking_contract_breaks_rule", "support=%d" % sm.get_support(SID))
+	check.call(sm.get_renown(SID) < 60 and sm.get_state(SID)["offense_counts"].get("no_assassin_contract", 0) == 1, "taking_contract_breaks_rule", "renown=%d" % sm.get_renown(SID))
 	var yb := await _fight_bout_via_ui(main_node, dir, dq, true)
 	check.call(int(yb["hp"]) == 496 and str(yb["intro"]).contains("以柔克刚"), "yield_stance_weakens_arena_foe", str(yb))
 	gs.advance_day(1)
@@ -327,7 +337,7 @@ static func run(main_node: Node) -> void:
 	gs.advance_day(1)
 	var b3 := dir.record_bout(SID, false)
 	var reso: Dictionary = b3.get("resolution", {})
-	check.call(bool(reso.get("ok", false)) and sm.get_fortune(SID) == SectManager.FORTUNE_DECLINE and sm.get_support_cap(SID) == 60 and bool(gs.get_flag("xiangyang_bandit_rate_up", false)), "decline_ending_even_after_midarc_support_drop", str(reso))
+	check.call(bool(reso.get("ok", false)) and sm.get_fortune(SID) == SectManager.FORTUNE_DECLINE and sm.get_renown_cap(SID) == 60 and bool(gs.get_flag("xiangyang_bandit_rate_up", false)), "decline_ending_even_after_midarc_renown_drop", str(reso))
 
 	# ---------- 13. 叛师 → 追杀 → 自废心法赎罪（#24）
 	dq.open_dialogue_for_npc(MASTER)
@@ -559,7 +569,7 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 			return
 		"arena", "arena_battle":
 			_quick_join_inner(sm, gs)
-			sm.grant_support(SID, 60 - sm.get_support(SID))
+			sm.grant_renown(SID, 60 - sm.get_renown(SID))
 			dir.start_arc(SID, "fight")
 			dir.find_clue(SID, "dregs")
 			dir.accuse(SID, "pilgrim")
@@ -644,8 +654,7 @@ static func _quick_join_inner(sm: SectManager, gs: GameStateStore) -> void:
 	gs.set_morality(15)
 	sm.pass_trial(SID)
 	sm.join_sect(SID)
-	sm.grant_support(SID, 40)
-	sm.add_loyalty(SID, 40)
+	sm.grant_renown(SID, 40)
 	sm.try_promote(SID)
 
 

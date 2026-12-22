@@ -12,7 +12,7 @@ extends RefCounted
 ##   SELF        自身
 ##
 ## AI 四层优先级：
-##   P1 保命架招：雷彪 HP <= 55% 且铁臂横江就绪 → 走到距目标 1~2 格、朝向目标施放
+##   P1 保命架招：带 SELF 招式的（雷彪的铁臂横江等）血量低于该招 hp_threshold 且招式就绪 → 走到距目标 1~2 格、朝向目标施放
 ##   P2 寻侧背打点：遍历 BFS 可达格 × 可用招式 × 四向，score = 伤害 × 朝向偏好 + 击退加分 - 误伤友军
 ##   P3 职业走位：近战找与友军成夹角的格，枪兵保持直线 2 格
 ##   P4 逼近调息：打不到就朝目标走满移动力，朝向目标、回气 +20
@@ -168,8 +168,9 @@ static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 		candidates.append(c)
 
 	# P1 保命架招
-	if unit.has_enemy_skill("iron_guard_stance") and unit.guard_turns <= 0 and is_skill_ready(unit, "iron_guard_stance"):
-		var g := get_skill("iron_guard_stance")
+	var guard_id := _guard_skill(unit)
+	if guard_id != "" and unit.guard_turns <= 0 and is_skill_ready(unit, guard_id):
+		var g := get_skill(guard_id)
 		if float(unit.hp) <= float(unit.max_hp) * float(g.get("hp_threshold", 0.55)):
 			var best_c := unit.grid_cell
 			var best_d := 999
@@ -182,7 +183,7 @@ static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 					best_d = cost
 					best_c = c
 			var self_cells: Array[Vector2i] = [best_c]
-			return {"tier": "P1", "move_to": best_c, "skill_id": "iron_guard_stance",
+			return {"tier": "P1", "move_to": best_c, "skill_id": guard_id,
 				"dir": _cardinal(target.grid_cell - best_c), "leap_to": BattleGrid.INVALID_CELL,
 				"aoe": self_cells, "score": 9999.0}
 
@@ -306,3 +307,11 @@ static func _cardinal(v: Vector2i) -> Vector2i:
 	if absi(v.x) >= absi(v.y):
 		return Vector2i(1, 0) if v.x > 0 else Vector2i(-1, 0)
 	return Vector2i(0, 1) if v.y > 0 else Vector2i(0, -1)
+
+
+## 单位会的第一个架招（SELF 形状），没有返回空串
+static func _guard_skill(unit: BattleUnit) -> String:
+	for sid in unit.enemy_skill_ids:
+		if str(get_skill(sid).get("shape", "")) == "SELF":
+			return sid
+	return ""

@@ -37,6 +37,8 @@ var demo_root: Control # 只在 --demo-controls 时显示：机位、天气、�
 var demo_controls: bool = false
 var region_label: Label
 var date_label: Label
+var day_guide_label: Label # 眼下该做什么（门派地界里才有）
+var day_guide_bg: TextureRect # 墨条衬底，亮处也看得清
 var shichen_label: Label
 var icon_bar: MenuIconBar
 var bars: Dictionary = {} # hp / qi / stamina -> InkStatBar
@@ -224,6 +226,9 @@ func _build_status_card() -> void:
 	shichen_label = seal.get_child(0) as Label
 	date_label = InkUI.label(card, "", InkUI.rect(122, 204, 400, 50), 34, InkUI.PAPER, true, HORIZONTAL_ALIGNMENT_LEFT, 9)
 	region_label = InkUI.label(card, "翠湖小筑", InkUI.rect(38, 254, 500, 50), 34, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 9)
+	day_guide_bg = InkUI.image(card, "ink/hud_stroke", InkUI.rect(24, 302, 640, 46))
+	day_guide_bg.visible = false
+	day_guide_label = InkUI.label(card, "", InkUI.rect(40, 304, 620, 40), 25, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_LEFT, 8)
 	InkUI.hit_area(card, InkUI.rect(36, 33, 172, 172), func() -> void: menu_requested.emit("character"), "人物（P）")
 
 
@@ -265,6 +270,11 @@ func set_demo_controls(on: bool) -> void:
 ## 只显示地名；副标题是开发说明，不给玩家看
 func set_region_header(main_title: String, _subtitle: String) -> void:
 	region_label.text = main_title.get_slice(" · ", 0)
+
+
+func set_day_guide(text: String) -> void:
+	day_guide_label.text = "" if text == "" else "◆ " + text
+	day_guide_bg.visible = text != ""
 
 
 func set_interact_prompt(show_prompt: bool, text: String = "") -> void:

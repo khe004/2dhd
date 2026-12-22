@@ -165,6 +165,9 @@ func can_save() -> bool:
 	var cs: CutscenePlayer = main_root.get("cutscene_player")
 	if cs != null and cs.is_playing:
 		return false
+	var dc: DayCurtain = main_root.get("day_curtain")
+	if dc != null and dc.is_playing():
+		return false # 过夜过场里存读都不行，否则那一天会算到别的存档头上
 	return not bool(main_root.get("in_battle_mode")) and not bool(main_root.call("is_battle_transition_locked"))
 
 
@@ -322,6 +325,9 @@ func load_slot(slot_id: String, immediate: bool = false) -> String:
 func _apply_slot(slot: SaveSlotData, slot_id: String) -> void:
 	_loading = true
 	var w: Dictionary = _dict(slot.system_states.get(WORLD_KEY))
+	var dc: DayCurtain = main_root.get("day_curtain")
+	if dc != null:
+		dc.abort()
 	if dq.is_journal_open:
 		dq.set_journal_visible(false)
 	router.restore_region(w)

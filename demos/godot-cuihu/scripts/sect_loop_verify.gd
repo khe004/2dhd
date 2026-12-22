@@ -28,8 +28,8 @@ static func run(main_node: Node) -> void:
 	var sm := _fresh()
 	var errs := sm.validate_data()
 	check.call(errs.is_empty(), "sects_json_valid", str(errs))
-	check.call(sm.support_tiers.size() == 5, "five_support_tiers")
-	check.call(sm.get_support_cap("wudang") == 80, "neutral_cap_80")
+	check.call(sm.renown_tiers.size() == 5, "five_renown_tiers")
+	check.call(sm.get_renown_cap("wudang") == 80, "neutral_cap_80")
 
 	# 框架代码里不能出现具体门派
 	var hard := []
@@ -49,7 +49,7 @@ static func run(main_node: Node) -> void:
 	bw["gates"]["allowed_genders"] = []
 	bw["gates"]["entry_max_morality"] = -50
 	bw["dailies"]["slots_per_day"] = 0
-	bw["arc"]["min_support"] = 95
+	bw["arc"]["min_renown"] = 95
 	bw["rules"][0]["penalty"]["suspend"] = ["no_such_privilege"]
 	bw["dailies"]["pool"][1]["id"] = bw["dailies"]["pool"][0]["id"]
 	var sm_bad := SectManager.new()
@@ -94,13 +94,13 @@ static func run(main_node: Node) -> void:
 	var jr: Array = sm.check_join("wudang")["reasons"]
 	check.call(jr.size() == 1 and jr.has("trial_not_passed"), "trial_required_before_join", str(jr))
 	check.call(sm.pass_trial("wudang") and sm.join_sect("wudang")["ok"], "join_after_trial")
-	check.call(sm.get_rank("wudang") == "outer" and sm.get_support("wudang") == 20 and sm.get_loyalty("wudang") == 10, "join_starts_outer_support20")
+	check.call(sm.get_rank("wudang") == "outer" and sm.get_renown("wudang") == 20, "join_starts_outer_renown20")
 	check.call(bool(p.get_flag("sect_wudang_member")), "member_flag_written_to_player")
 	sm.pass_trial("tangmen")
 	check.call((sm.check_join("tangmen")["reasons"] as Array).has("member_of_other_sect"), "one_active_sect_at_a_time")
 	check.call(sm.change_master("wudang", "elder_b") and sm.is_member("wudang"), "change_master_is_not_betrayal")
 
-	# ---------- 3. 支持度档位
+	# ---------- 3. 声望档位
 	check.call(sm.is_privilege_available("wudang", "shop_basic") and not sm.is_privilege_available("wudang", "arts_grade_superior"), "tier20_unlocks_only_tier20")
 	check.call(sm.is_privilege_available("wudang", "alchemy_room") and not sm.is_privilege_available("wudang", "advanced_teach"), "sect_privileges_follow_tiers")
 
@@ -120,28 +120,28 @@ static func run(main_node: Node) -> void:
 	sm.set_day(31)
 	today = sm.dispatch_dailies("wudang")
 	var r1 := sm.complete_daily("wudang", today[0])
-	check.call(r1["ok"] and sm.get_loyalty("wudang") > 10 and sm.get_support("wudang") > 20, "daily_raises_loyalty_and_support", str(r1))
+	check.call(r1["ok"] and sm.get_renown("wudang") > 20, "daily_raises_renown", str(r1))
 	check.call(p.silver + p.martial_points > 0, "daily_public_rewards_go_to_player_state", "silver=%d mp=%d" % [p.silver, p.martial_points])
 	check.call(not sm.complete_daily("wudang", today[0])["ok"], "daily_not_repeatable_same_day")
 	check.call(not sm.complete_daily("wudang", "wd_jingxiang_errand")["ok"], "undispatched_daily_rejected")
 
 	# ---------- 5. 门规受罚
-	var loy_before := sm.get_loyalty("wudang")
+	var ren_before := sm.get_renown("wudang")
 	var pun := sm.report_deed("bully_weak")
-	check.call(pun.size() == 1 and sm.get_loyalty("wudang") == maxi(0, loy_before - 15), "rule_penalty_loyalty", str(pun))
+	check.call(pun.size() == 1 and sm.get_renown("wudang") == maxi(0, ren_before - 10), "rule_penalty_renown", str(pun))
 	check.call(sm.is_suspended("wudang", "alchemy_room") and sm.is_confined("wudang"), "rule_suspends_and_confines")
 	check.call(not sm.is_privilege_available("wudang", "alchemy_room"), "suspended_privilege_unavailable")
 	check.call(sm.complete_daily("wudang", today[1])["reason"] == "confined", "confined_blocks_dailies")
 	check.call(sm.is_member("wudang") and sm.report_deed("unrelated_deed").is_empty(), "unrelated_deed_no_penalty")
 	sm.advance_day(8)
 	check.call(not sm.is_suspended("wudang", "alchemy_room") and not sm.is_confined("wudang"), "suspension_expires")
-	if sm.get_support("wudang") < 20:
-		sm.grant_support("wudang", 20 - sm.get_support("wudang"))
-	check.call(sm.is_privilege_available("wudang", "alchemy_room"), "privilege_restored_after_expiry", "support=%d" % sm.get_support("wudang"))
+	if sm.get_renown("wudang") < 20:
+		sm.grant_renown("wudang", 20 - sm.get_renown("wudang"))
+	check.call(sm.is_privilege_available("wudang", "alchemy_room"), "privilege_restored_after_expiry", "renown=%d" % sm.get_renown("wudang"))
 
 	# ---------- 6. 积累 → 晋升 → 中性上限
 	_grind(sm, "wudang", 40)
-	check.call(sm.get_support("wudang") <= 80, "neutral_cap_respected", str(sm.get_support("wudang")))
+	check.call(sm.get_renown("wudang") <= 80, "neutral_cap_respected", str(sm.get_renown("wudang")))
 	check.call(sm.try_promote("wudang") and sm.get_rank("wudang") == "inner", "promote_to_inner")
 	var saw_inner_daily := false
 	for i in 20:
@@ -151,7 +151,7 @@ static func run(main_node: Node) -> void:
 	check.call(saw_inner_daily, "inner_rank_unlocks_inner_daily")
 	_grind(sm, "wudang", 40)
 	check.call(sm.try_promote("wudang") and sm.get_rank("wudang") == "true_disciple", "promote_to_true_disciple")
-	check.call(sm.get_support("wudang") == 80 and sm.is_privilege_available("wudang", "arts_grade_peerless") and not sm.is_privilege_available("wudang", "grandmaster_transmission"), "tier80_reached_tier100_locked_before_arc")
+	check.call(sm.get_renown("wudang") == 80 and sm.is_privilege_available("wudang", "arts_grade_peerless") and not sm.is_privilege_available("wudang", "grandmaster_transmission"), "tier80_reached_tier100_locked_before_arc")
 	check.call(sm.can_trigger_arc("wudang")["ok"], "arc_available")
 	check.call(not sm.check_graduation("wudang")["ok"], "graduation_needs_arc")
 
@@ -161,23 +161,23 @@ static func run(main_node: Node) -> void:
 	var p_d := SectPlayerProfile.new()
 	p_d.morality = 15
 	sm_d.bind_player(p_d)
-	check.call(sm_d.import_state(snap) and sm_d.get_support("wudang") == 80 and sm_d.get_rank("wudang") == "true_disciple", "save_load_roundtrip_json")
+	check.call(sm_d.import_state(snap) and sm_d.get_renown("wudang") == 80 and sm_d.get_rank("wudang") == "true_disciple", "save_load_roundtrip_json")
 
-	check.call(sm_d.resolve_arc("wudang", "decline") and sm_d.get_support("wudang") == 60 and sm_d.get_support_cap("wudang") == 60, "decline_locks_cap_60")
+	check.call(sm_d.resolve_arc("wudang", "decline") and sm_d.get_renown("wudang") == 60 and sm_d.get_renown_cap("wudang") == 60, "decline_locks_cap_60")
 	check.call(not sm_d.is_privilege_available("wudang", "arts_grade_peerless") and bool(p_d.get_flag("xiangyang_bandit_rate_up")), "decline_seals_tier80_and_sets_flags")
-	sm_d.grant_support("wudang", 30)
-	check.call(sm_d.get_support("wudang") == 60, "decline_cap_holds_after_gain")
+	sm_d.grant_renown("wudang", 30)
+	check.call(sm_d.get_renown("wudang") == 60, "decline_cap_holds_after_gain")
 	check.call(not sm_d.graduate("wudang", false)["ok"], "graduation_exam_fail")
 	check.call(sm_d.graduate("wudang", true)["ok"] and sm_d.get_state("wudang")["status"] == "graduated", "decline_line_can_graduate")
 	check.call(sm_d.is_privilege_available("wudang", "shop_basic"), "graduate_keeps_privileges")
 	sm_d.pass_trial("tangmen")
 	check.call(sm_d.join_sect("tangmen")["ok"], "graduate_may_join_another_sect")
 
-	check.call(sm.resolve_arc("wudang", "prosper") and sm.get_support_cap("wudang") == 100, "prosper_unlocks_cap_100")
-	var gained := sm.grant_support("wudang", 4)
+	check.call(sm.resolve_arc("wudang", "prosper") and sm.get_renown_cap("wudang") == 100, "prosper_unlocks_cap_100")
+	var gained := sm.grant_renown("wudang", 4)
 	check.call(is_equal_approx(gained, 5.0), "prosper_gain_mult_125", str(gained))
 	_grind(sm, "wudang", 20)
-	check.call(sm.get_support("wudang") == 100 and sm.is_privilege_available("wudang", "grandmaster_transmission"), "prosper_reaches_tier100")
+	check.call(sm.get_renown("wudang") == 100 and sm.is_privilege_available("wudang", "grandmaster_transmission"), "prosper_reaches_tier100")
 	check.call(not sm.resolve_arc("wudang", "decline"), "arc_resolves_once")
 	sm.report_deed("bully_weak")
 	check.call(sm.check_graduation("wudang")["reason"] == "confined", "no_graduation_while_confined")
@@ -185,14 +185,14 @@ static func run(main_node: Node) -> void:
 	# 脏存档：类型错、越界、未知枚举都被钳制；结构错则拒绝且不动当前状态
 	var sm_s := _fresh()
 	var dirty := {"schema_version": 1, "current_day": -5, "states": {"wudang": {
-		"status": "hacked", "support": 999, "loyalty": -50.0, "fortune": "invalid", "arc_resolved": true,
+		"status": "hacked", "support": 999, "fortune": "invalid", "arc_resolved": true,
 		"dailies_today": ["deleted_daily", "wd_alchemy_watch"], "dispatch_day": 3.0, "offense_counts": {"ghost_rule": 9}}}}
 	var imported := sm_s.import_state(dirty)
 	var ds := sm_s.get_state("wudang")
-	check.call(imported and ds["status"] == "none" and ds["fortune"] == "neutral" and not ds["arc_resolved"] and sm_s.get_support("wudang") == 80 and ds["loyalty"] == 0 and typeof(ds["loyalty"]) == TYPE_INT and sm_s.current_day == 1 and ds["dailies_today"] == ["wd_alchemy_watch"] and (ds["offense_counts"] as Dictionary).is_empty(), "dirty_save_sanitized", str(ds))
+	check.call(imported and ds["status"] == "none" and ds["fortune"] == "neutral" and not ds["arc_resolved"] and sm_s.get_renown("wudang") == 80 and sm_s.current_day == 1 and ds["dailies_today"] == ["wd_alchemy_watch"] and (ds["offense_counts"] as Dictionary).is_empty(), "dirty_save_sanitized", str(ds))
 	sm_s.import_state(snap)
-	var before_bad := sm_s.get_support("wudang")
-	check.call(not sm_s.import_state({"schema_version": 1, "states": {"wudang": "garbage"}}) and sm_s.get_support("wudang") == before_bad, "malformed_save_rejected_atomically")
+	var before_bad := sm_s.get_renown("wudang")
+	check.call(not sm_s.import_state({"schema_version": 1, "states": {"wudang": "garbage"}}) and sm_s.get_renown("wudang") == before_bad, "malformed_save_rejected_atomically")
 	sm_s.free()
 
 	# ---------- 8. 屡犯逐出
@@ -219,7 +219,7 @@ static func run(main_node: Node) -> void:
 	var res_b := sm_b.report_deed("leak_sect_blueprint")
 	var st_b := sm_b.get_state("tangmen")
 	check.call(res_b.size() == 1 and res_b[0]["outcome"] == "betrayed", "death_rule_triggers_betrayal")
-	check.call(st_b["loyalty"] == 0 and st_b["affinity"] == -80 and st_b["hunted"], "betrayal_zero_loyalty_hostile_hunted")
+	check.call(sm_b.get_renown("tangmen") == 0 and st_b["affinity"] == -80 and st_b["hunted"], "betrayal_zero_renown_hostile_hunted")
 	check.call(not sm_b.can_enter("tangmen")["ok"] and bool(p_b.get_flag("sect_tangmen_hunting")), "hunted_blocks_entry")
 	check.call(sm_b.atone("tangmen", "pay_silver")["reason"] == "not_enough_silver", "atonement_needs_silver")
 	check.call(sm_b.atone("tangmen", "forfeit_art")["reason"] == "forfeit_art_required" and sm_b.get_state("tangmen")["hunted"], "forfeit_atonement_needs_art_id")
