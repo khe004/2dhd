@@ -712,6 +712,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 	elif target_region_id == "S05_wudang_mountain":
 		_set_t01_world_active(false)
 		var wd := RegionWudangMountain.new()
+		wd.player = player
 		main_root.add_child(wd)
 		var wctx := wd.build()
 		active_region_node = wd

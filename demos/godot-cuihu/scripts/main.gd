@@ -57,12 +57,14 @@ var _shake_timer: float = 0.0
 var _shake_duration: float = 0.25
 var _shake_amp: float = 0.055
 
-# Camera presets（任务 #2：镜头拉近压低，角色在画面中放大到约 1.8 倍，对标《逸剑风云决》探索视角）
+# Camera presets（3A 返工：默认跟随拉远并抬高俯角，侠客约占画面高 11%，对标《逸剑风云决》室外视角；
+# 任务 #2 的 14 m / 11° 太近，显得地方小，高建筑也容易挡满屏）
 # "follow" 预设跟随侠客：dist 为相机到注视点的距离，pitch 俯角（度），yaw 水平偏转（度，负值 = 相机偏左），
 # look_h 为注视点在脚底之上的高度。固定预设保留 pos/target。景深焦点一律对准侠客（或固定预设的注视点）。
 var presets := [
 	# 0: 跟随侠客（默认探索视角）
-	{"follow": true, "dist": 14.0, "pitch": 11.0, "yaw": -7.0, "look_h": 1.1, "fov": 26.0},
+	{"follow": true, "dist": 22.8, "pitch": 19.0, "yaw": 0.0, "look_h": 1.1, "fov": 26.0,
+		"dof_amount": 0.09, "dof_near_margin": 9.0, "dof_far_margin": 11.0, "dof_near_transition": 6.0, "dof_far_transition": 16.0},
 	# 1: 侠客近景（跟随，更近更低）
 	{"follow": true, "dist": 8.6, "pitch": 9.5, "yaw": -4.0, "look_h": 1.5, "fov": 27.0},
 	# 2: Stone Arch Bridge & Waterfall（沿原视线推近约 1.26 倍，注视点压低，保住桥洞和水面倒影）
@@ -76,17 +78,21 @@ var presets := [
 		"dof_amount": 0.14, "dof_near_margin": 9.0, "dof_far_margin": 2.5, "dof_near_transition": 4.0, "dof_far_transition": 8.5},
 ]
 
-## 原默认全景机位的数值，--verify-camera 用它衡量角色放大倍数和俯角
+## 侠客精灵不透明部分的高度（74 px × 0.0175 m），--verify-camera 用它算画面占比
+const HERO_BODY_HEIGHT := 1.295
+## 原默认全景机位的数值，--verify-camera 用它对照近景放大倍数
 const LEGACY_MAIN_POS := Vector3(-1.85, 8.35, 22.80)
 const LEGACY_MAIN_TARGET := Vector3(0.45, 2.55, -0.35)
 const LEGACY_MAIN_FOV := 26.8
-## 景深：默认开启，强度从 0.14 提到 0.24，焦点带收窄到侠客前后几米
+## 近景的默认景深（默认跟随在预设里另写了更轻的一组）
 const DOF_AMOUNT := 0.24
 const DOF_NEAR_MARGIN := 3.2
 const DOF_FAR_MARGIN := 2.6
 const DOF_NEAR_TRANSITION := 2.2
 const DOF_FAR_TRANSITION := 5.5
 const FOLLOW_LERP := 4.0
+## 各区域的雾是按 14 m 的旧跟随距离调的。镜头拉远后雾会叠厚、整屏发灰，按距离等比减薄
+const FOG_TUNED_DIST := 14.0
 
 var cam_cur_pos: Vector3
 var cam_cur_target: Vector3
@@ -461,6 +467,11 @@ func _parse_cli_capture() -> void:
 			capture_mode = "ly_int"
 			capture_out_path = ispec[0]
 			ly_int_capture_view = ispec[1] if ispec.size() > 1 else "wuguan"
+		elif a.begins_with("--capture-follow="):
+			# --capture-follow=<png>,<站位>，站位见 follow_capture.gd
+			var fspec := a.substr("--capture-follow=".length()).split(",")
+			capture_mode = "follow_" + (fspec[1] if fspec.size() > 1 else "luoyang_street")
+			capture_out_path = fspec[0]
 		elif a == "--luoyang":
 			start_in_luoyang = true
 		elif a.begins_with("--capture-luoyang="):
@@ -1119,6 +1130,8 @@ func _parse_cli_capture() -> void:
 		WudangSectVerify.setup_capture(self, capture_mode.substr("wudang_sect_".length()))
 	elif capture_mode.begins_with("battle_stage_"):
 		BattleStagesVerify.setup_capture(self, capture_mode.substr("battle_stage_".length()).split(","))
+	elif capture_mode.begins_with("follow_"):
+		FollowCapture.setup_capture(self, capture_mode.substr("follow_".length()))
 	elif capture_mode.begins_with("save_menu_"):
 		SaveVerify.setup_capture(self, capture_mode.substr("save_menu_".length()))
 	elif capture_mode.begins_with("sect_panel_"):
@@ -1191,6 +1204,8 @@ func _parse_cli_capture() -> void:
 
 func _process(delta: float) -> void:
 	elapsed += delta
+	if atmosphere_system != null:
+		atmosphere_system.fog_distance_scale = _follow_fog_scale()
 
 	# Smooth camera transition + subtle 0.25s damped Qi burst shake (explore mode only; battle_manager owns camera in battle)
 	if not in_battle_mode:
@@ -1226,7 +1241,7 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
-		elif capture_mode == "luoyang" or capture_mode == "luoyang_north" or capture_mode == "ly_west" or capture_mode == "ly_int" or capture_mode == "luoyang_east" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_") or capture_mode.begins_with("save_menu_"):
+		elif capture_mode == "luoyang" or capture_mode == "luoyang_north" or capture_mode == "ly_west" or capture_mode == "ly_int" or capture_mode == "luoyang_east" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_") or capture_mode.begins_with("save_menu_") or capture_mode.begins_with("follow_"):
 			target_frame = 40
 		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
@@ -1313,12 +1328,17 @@ func _on_preset_selected(idx: int) -> void:
 
 ## 返回预设机位 {pos, target, fov}；跟随预设按侠客当前位置实时计算（若当前区域提供 camera_follow 则使用内景近景参数）
 func get_preset_pose(idx: int) -> Dictionary:
+	return follow_pose_at(idx, player.position)
+
+
+## 侠客站在 hero_pos 时的机位，门禁用它扫全图的遮挡
+func follow_pose_at(idx: int, hero_pos: Vector3) -> Dictionary:
 	var clamped_idx := clampi(idx, 0, presets.size() - 1)
 	var p: Dictionary = presets[clamped_idx]
 	if p.get("follow", false):
 		var cf: Dictionary = world_router.get_region_camera_follow() if (clamped_idx == 0 and world_router != null) else {}
 		var look_h := float(cf.get("look_h", p["look_h"]))
-		var look: Vector3 = player.position + Vector3(0.0, look_h, 0.0)
+		var look: Vector3 = hero_pos + Vector3(0.0, look_h, 0.0)
 		if cf.has("target_clamp_x"):
 			var cx: Array = cf["target_clamp_x"]
 			look.x = clampf(look.x, float(cx[0]), float(cx[1]))
@@ -1352,17 +1372,22 @@ func _dof_focus_distance() -> float:
 	return cam_cur_pos.distance_to(cam_cur_target)
 
 
-## 机位级景深参数：预设里写了 dof_* 就用预设的；跟随预设再看当前区域有没有覆盖（world_regions.json 的 camera_dof，
+## 机位级景深参数：跟随预设先看当前区域有没有覆盖（world_regions.json 的 camera_dof，
 ## 洛阳城街景纵深大要更宽的焦点带）；都没有用全局默认
 func _preset_dof(key: String, fallback: float) -> float:
 	var p: Dictionary = presets[active_preset]
-	if p.has(key):
-		return float(p[key])
 	if p.get("follow", false) and world_router != null:
 		var rd := world_router.get_region_camera_dof()
 		if rd.has(key):
 			return float(rd[key])
-	return fallback
+	return float(p.get(key, fallback))
+
+
+## 默认跟随镜头下的雾浓度系数；战斗和其他机位是 1，内景镜头近，算出来也是 1
+func _follow_fog_scale() -> float:
+	if in_battle_mode or active_preset != 0 or world_router == null:
+		return 1.0
+	return minf(1.0, FOG_TUNED_DIST / float(world_router.get_region_camera_follow().get("dist", presets[0]["dist"])))
 
 
 func _update_dof_focus() -> void:
@@ -2174,7 +2199,7 @@ func _run_verify_atmosphere() -> void:
 	atmosphere_system.set_weather(AtmosphereSystem.Weather.MISTY, true)
 	var misty_fog := world_env.environment.fog_density
 	var misty_wind := atmosphere_system.cur_effective_wind
-	check.call(misty_fog > clear_fog + 0.012 and misty_wind < clear_wind, "misty_thick_fog_and_calm_wind", "fog %.4f->%.4f wind %.2f->%.2f" % [clear_fog, misty_fog, clear_wind, misty_wind])
+	check.call(misty_fog > clear_fog + 0.008 and misty_wind < clear_wind, "misty_thick_fog_and_calm_wind", "fog %.4f->%.4f wind %.2f->%.2f" % [clear_fog, misty_fog, clear_wind, misty_wind])
 
 	atmosphere_system.set_weather(AtmosphereSystem.Weather.PRECIP, true)
 	var rain_u := float(water_mat.get_shader_parameter("rain_intensity"))
@@ -2743,25 +2768,28 @@ func _run_verify_camera() -> void:
 	checks.append(["default preset is follow camera", active_preset == 0 and bool(presets[0].get("follow", false))])
 	var attrs := camera.attributes as CameraAttributesPractical
 	checks.append(["DoF enabled by default (far+near)", dof_enabled and attrs != null and attrs.dof_blur_far_enabled and attrs.dof_blur_near_enabled])
-	checks.append(["DoF amount stronger (>=0.2, was 0.14)", attrs != null and attrs.dof_blur_amount >= 0.2])
+	checks.append(["default DoF is light (amount <=0.12, far margin >=10m)", attrs != null and attrs.dof_blur_amount > 0.05 and attrs.dof_blur_amount <= 0.12
+		and attrs.dof_blur_far_distance - _dof_focus_distance() >= 10.0])
 
-	# 2. 角色在画面中放大 1.5~2.2 倍（相对原全景主视角）
+	# 2. 侠客占画面高 11%~12.5%（3A 试玩后 Kai 选定的 C 档；任务 #2 是 19%，显得地方小）
 	var legacy_h := _player_screen_height(LEGACY_MAIN_POS, LEGACY_MAIN_TARGET, LEGACY_MAIN_FOV)
 	var pose0 := get_preset_pose(0)
 	var new_h := _player_screen_height(pose0["pos"], pose0["target"], pose0["fov"])
 	var ratio := new_h / maxf(legacy_h, 0.001)
 	print("[CAM_INFO] sprite height legacy %.1fpx -> follow %.1fpx (%.2fx)" % [legacy_h, new_h, ratio])
-	checks.append(["follow camera enlarges swordsman 1.5x~2.2x (%.2fx)" % ratio, ratio >= 1.5 and ratio <= 2.2])
+	var hero_share := _screen_span_720p(player.position, HERO_BODY_HEIGHT, pose0["pos"], pose0["target"], pose0["fov"]) / 720.0
+	print("[CAM_INFO] hero body takes %.1f%% of screen height" % (hero_share * 100.0))
+	checks.append(["hero takes 11%%~12.5%% of screen height (%.1f%%)" % (hero_share * 100.0), hero_share >= 0.11 and hero_share <= 0.125])
 	var pose1 := get_preset_pose(1)
 	var ratio1 := _player_screen_height(pose1["pos"], pose1["target"], pose1["fov"]) / maxf(legacy_h, 0.001)
 	checks.append(["close-up preset larger than default (%.2fx)" % ratio1, ratio1 > ratio])
 
-	# 3. 更低：俯角不高于原主视角，相机高度更低
-	var legacy_pitch := rad_to_deg(asin((LEGACY_MAIN_POS - LEGACY_MAIN_TARGET).normalized().y))
+	# 3. 俯角 19° 左右，正对不偏
 	var new_pitch := rad_to_deg(asin(((pose0["pos"] as Vector3) - (pose0["target"] as Vector3)).normalized().y))
-	print("[CAM_INFO] pitch legacy %.1f deg -> follow %.1f deg" % [legacy_pitch, new_pitch])
-	checks.append(["follow camera pitch lower than legacy", new_pitch < legacy_pitch])
-	checks.append(["follow camera height lower than legacy", (pose0["pos"] as Vector3).y < LEGACY_MAIN_POS.y])
+	print("[CAM_INFO] follow pitch %.1f deg" % new_pitch)
+	checks.append(["follow camera pitch in [18, 20] deg", new_pitch >= 18.0 and new_pitch <= 20.0])
+	checks.append(["follow camera faces straight north", absf((pose0["pos"] as Vector3).x - (pose0["target"] as Vector3).x) < 0.01])
+	checks.append(["fog thinned for the longer camera distance", is_equal_approx(atmosphere_system.fog_distance_scale, FOG_TUNED_DIST / float(presets[0]["dist"]))])
 
 	# 4. 景深焦点带包住侠客
 	_update_dof_focus()
@@ -2795,7 +2823,7 @@ func _run_verify_camera() -> void:
 	_on_dof_toggled()
 	var off_ok := not attrs.dof_blur_far_enabled and not attrs.dof_blur_near_enabled
 	_on_dof_toggled()
-	checks.append(["F toggles DoF off and back on", off_ok and attrs.dof_blur_far_enabled and attrs.dof_blur_amount >= 0.2])
+	checks.append(["F toggles DoF off and back on", off_ok and attrs.dof_blur_far_enabled and attrs.dof_blur_near_enabled])
 
 	# 8. 战斗默认机位、缩放区间、移轴景深与电影切镜落差（任务 #6）
 	_on_preset_selected(0)

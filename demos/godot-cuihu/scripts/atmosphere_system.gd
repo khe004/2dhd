@@ -26,6 +26,8 @@ const WIND_DIR_BASE := Vector2(0.88, 0.47)
 const SHELTER_MIN := Vector3(1.85, -10.0, -3.35)
 const SHELTER_MAX := Vector3(6.55, 3.40, 0.25)
 
+## 雾浓度系数，由主场景按跟随镜头的距离给出
+var fog_distance_scale: float = 1.0
 var current_season: int = Season.SUMMER
 var current_weather: int = Weather.CLEAR
 var is_dusk: bool = false
@@ -983,7 +985,7 @@ func _apply_environment_and_lighting() -> void:
 		env.ambient_light_color = amb_col
 		env.ambient_light_energy = amb_e
 		env.fog_light_color = fog_col
-		env.fog_density = fog_d
+		env.fog_density = fog_d * fog_distance_scale
 		env.fog_aerial_perspective = fog_ap
 		env.glow_intensity = glow_i
 		env.glow_bloom = glow_b

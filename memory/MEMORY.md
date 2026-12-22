@@ -8,7 +8,7 @@
 - [godot-hd2d-collision-and-water](godot-hd2d-collision-and-water.md) (decision, 2026-12-17): Godot 4.7 layered 3D collision contract (CharacterBody3D + 34-check verify) and Layer 1/2 Planar Reflection + Reverse-Z water pipeline
 - [godot-hd2d-tactical-grid-battle](godot-hd2d-tactical-grid-battle.md) (decision, 2026-12-20): Godot 4.7 v8.1 Wandering-Sword grid battle: shared BattleStage, 37deg-to-8.5deg eye-level skill camera, hit-flash/hit-stop/3.33s 4-act ult, 61-check verify
 - [hd2d-character-sprite-normal-pipeline](hd2d-character-sprite-normal-pipeline.md) (decision, 2026-12-19): Route C/1 AI reference-locked multi-action pixel sprites (walk/run/combat/sit/channel; head-locked scale, natural cadence) + OpenGL tangent normals & Layer 1 Qi aura VFX
-- [hd2d-explore-follow-camera](hd2d-explore-follow-camera.md) (decision, 2026-12-20): 探索相机改为跟随侠客：14m/11°/FOV26，角色放大 1.70 倍，景深默认开 0.24 且对焦侠客，全景保留宽景深
+- [hd2d-explore-follow-camera](hd2d-explore-follow-camera.md) (decision, 2026-12-21): 探索默认跟随镜头：室外 22.8m/19°/正对/FOV26，侠客占画面高 11.5%；小室内 13.2m；景深 0.09，雾按距离减薄，挡人的建筑淡出
 - [hd2d-pixel-density-standard](hd2d-pixel-density-standard.md) (decision, 2026-12-20): 全项目像素规范：0.0175 m/px、2 的幂缩放、调色量化管线与 --verify-pixel-density 门禁
 
 ## project
