@@ -198,6 +198,31 @@ func pave(x0: float, x1: float, z0: float, z1: float, y: float, parts: Array, ce
 	return laid
 
 
+## 铺青灰方砖：0.56 米一块，和贴图的砖缝对齐，拼成一整块网格；skip 让它缺角。用在大殿台面和后院
+func pave_brick(x0: float, x1: float, z0: float, z1: float, y: float, skip: Callable = Callable()) -> int:
+	const CELL := 0.56
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var laid := 0
+	for iz in range(int(floorf(z0 / CELL)), int(ceilf(z1 / CELL))):
+		for ix in range(int(floorf(x0 / CELL)), int(ceilf(x1 / CELL))):
+			var a := Vector2(maxf(x0, ix * CELL), maxf(z0, iz * CELL))
+			var b := Vector2(minf(x1, (ix + 1) * CELL), minf(z1, (iz + 1) * CELL))
+			var c := (a + b) * 0.5
+			if b.x - a.x < 0.02 or b.y - a.y < 0.02 or (skip.is_valid() and skip.call(c)):
+				continue
+			var brick := BoxMesh.new()
+			brick.size = Vector3(b.x - a.x, 0.08, b.y - a.y)
+			st.append_from(brick, 0, Transform3D(Basis.IDENTITY, Vector3(c.x, y - 0.04, c.y)))
+			laid += 1
+	var mi := MeshInstance3D.new()
+	mi.name = "Kit_Brick_%d" % parent.get_child_count()
+	mi.mesh = st.commit()
+	mi.material_override = world_material("wd2_paving", 3, Color.WHITE)
+	parent.add_child(mi)
+	return laid
+
+
 ## 沿 a 到 b 铺压顶石，可以带坡
 func _copes(a: Vector3, b: Vector3) -> void:
 	var d := b - a

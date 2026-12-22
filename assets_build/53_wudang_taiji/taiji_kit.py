@@ -5,12 +5,14 @@ H = os.path.dirname(os.path.abspath(__file__)); R = os.path.abspath(H + "/../.."
 sys.path.insert(0, R + "/tools/hd2d/blender")
 import bmesh, bpy
 import hd2d_blender as hb
-KT, WT, T = H + "/../51_wudang_mountain/textures", H + "/../13_wudang/textures", H + "/textures"
+KT, WT, T, AT = H + "/../51_wudang_mountain/textures", H + "/../13_wudang/textures", H + "/textures", R + "/demos/godot-cuihu/assets/textures"  # AT：#72 的正式贴图
 hb.reset_scene()
-SRC = {"stone": (KT, "wk_stone", 128), "tile": (WT, "wd_roof_tile", 128), "wall": (WT, "wd_plaster", 128), "wood": (WT, "wd_timber", 128), "bronze": (WT, "wd_bronze_metal", 128),
-       "red": (T, "wt_lacquer", 64), "paint": (T, "wt_paint", 64), "door": (T, "wt_door", 64), "window": (T, "wt_window", 64)}
+SRC = {"stone": (KT, "wk_stone", 128), "tile": (AT, "wd2_roof_tile", 128), "wall": (AT, "wd2_plaster", 256), "wood": (WT, "wd_timber", 128), "bronze": (WT, "wd_bronze_metal", 128),
+       "red": (AT, "wd2_timber", 256), "paint": (T, "wt_paint", 64), "door": (AT, "wd2_door_lattice", 64), "window": (AT, "wd2_window_lattice", 64)}
+# 名字决定引擎里的四季配色和积雪：roof_tile 屋瓦、plaster 白墙、metal 铜器、wood 木头
+MN = {"stone": "wk_stone", "tile": "wt_roof_tile", "wall": "wt_plaster", "wood": "wt_wood", "bronze": "wt_bronze_metal", "red": "wt_red_wood", "paint": "wt_paint", "door": "wt_door", "window": "wt_window"}
 NAMES = list(SRC); IDX = {n: i for i, n in enumerate(NAMES)}
-M = {n: hb.pixel_pbr_material("wt_" + n if n not in ("stone",) else "wk_stone", d, p, roughness=.55 if n == "bronze" else .86) for n, (d, p, _) in SRC.items()}
+M = {n: hb.pixel_pbr_material(MN[n], d, p, roughness=.55 if n == "bronze" else .86) for n, (d, p, _) in SRC.items()}
 KEEP = "KEEP"
 
 
@@ -138,17 +140,17 @@ def brackets(m, x0, x1, z, y, n, s=1):
 
 
 def bays(m, xs, z, y, door_bays, r=.19):
-    """两柱之间的隔扇：门扇 2.24 高，上面一排横窗。"""
+    """两柱之间的隔扇：门扇、方窗按贴图原大小（1.3 米宽），上面一排横窗。"""
     for i, (a, b) in enumerate(zip(xs, xs[1:])):
-        a, b = a + r * .8, b - r * .8; n = max(1, round((b - a) / 1.0)); w = (b - a) / n; d = i in door_bays
+        a, b = a + r * .8, b - r * .8; n = max(1, round((b - a) / 1.3)); w = (b - a) / n; d = i in door_bays
         if d: m.box(a, b, y, y + .12, z - .10, z + .10, "red")
-        else: m.box(a, b, y, y + .80, z - .14, z + .12, "stone", .02)
-        y0 = y + (.12 if d else .80); y1 = y + 2.36
+        else: m.box(a, b, y, y + .96, z - .14, z + .12, "stone", .02)
+        y0 = y + (.12 if d else .96); y1 = y + 2.36
         for k in range(n):
             u0, u1 = a + k * w, a + (k + 1) * w
-            if d: m.panel(u0, u1, y0, y1, z, "door")
-            else: m.panel(u0, u1, y0, y1, z, "window", 1 - (y1 - y0) / 2.24, 1.)
-            m.panel(u0, u1, y1 + .12, y1 + .80, z, "window", 1 - .68 / 2.24, 1.)
+            if d: m.panel(u0, u1, y0, y1, z, "door", 1 - 2.24 / 2.6, 1.)
+            else: m.panel(u0, u1, y0, y1, z, "window")
+            m.panel(u0, u1, y1 + .12, y1 + .80, z, "window", .5, 1.)
             if k: m.box(u0 - .035, u0 + .035, y0, y1 + .80, z - .02, z + .05, "red")
         m.box(a, b, y1, y1 + .12, z - .06, z + .08, "red")
 

@@ -137,7 +137,7 @@ func build() -> Dictionary:
 	for s: float in [-1.0, 1.0]:
 		for i in range(DRILL_X.size()):
 			for k in range(DRILL_Z.size()):
-				add_idle_figure("WT_Drill_%s%d%d" % ["W" if s < 0.0 else "E", i, k], "npc_wudang_disciple", Vector3(s * float(DRILL_X[i]), PLAZA_Y, DRILL_Z[k]), 2 if s < 0.0 else 1)
+				add_idle_figure("WT_Drill_%s%d%d" % ["W" if s < 0.0 else "E", i, k], "npc_wudang_drill", Vector3(s * float(DRILL_X[i]), PLAZA_Y, DRILL_Z[k]), 2 if s < 0.0 else 1)
 	_build_collisions()
 	var out := result()
 	out["shelter_min"] = SHELTER_MIN
@@ -179,9 +179,9 @@ func _build_stonework() -> void:
 	var terrace := func(c: Vector2) -> bool:
 		var edge := minf(10.6 - absf(c.x), minf(c.y + 11.5, -6.9 - c.y))
 		return rng.randf() < (0.5 if absf(c.x) > 9.6 else (0.14 if edge < 0.8 and absf(c.x) > 3.0 else 0.03))
-	kit.pave(-10.6, 10.6, -11.6, -6.9, TERRACE_Y + 0.02, slabs, Vector2.ONE, terrace)
-	kit.pave(10.6, 16.4, -13.3, -12.1, TERRACE_Y + 0.02, slabs, Vector2(1.0, 1.2), func(_c: Vector2) -> bool: return rng.randf() < 0.12) # 通月洞门的小路
-	kit.pave(-10.4, 10.4, -14.5, -11.7, FLOOR_Y + 0.01, slabs, Vector2.ONE)
+	kit.pave_brick(-10.6, 10.6, -11.6, -6.9, TERRACE_Y + 0.02, terrace)
+	kit.pave_brick(10.6, 16.4, -13.3, -12.1, TERRACE_Y + 0.02, func(_c: Vector2) -> bool: return rng.randf() < 0.12) # 通月洞门的小路
+	kit.pave_brick(-10.4, 10.4, -14.5, -11.7, FLOOR_Y + 0.01)
 	kit.commit()
 	var i := 0
 	for w: Array in WALLS:

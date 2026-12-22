@@ -186,10 +186,10 @@ func _build_stonework() -> void:
 			return true
 		var edge := minf(c.x + 15.6, 9.0 - c.y)
 		return rng.randf() < (0.6 if edge < 1.2 else (0.10 if absf(c.y - 2.6) < 1.8 else 0.24))
-	kit.pave(-15.4, 13.6, -8.4, 8.6, YARD_Y, slabs, Vector2.ONE, yard)
+	kit.pave_brick(-15.4, 13.6, -8.4, 8.6, YARD_Y, yard)
 	var terrace := func(c: Vector2) -> bool:
 		return rng.randf() < (0.55 if c.x < -1.6 or c.x > 12.6 or c.y < -11.8 and absf(c.x - 8.0) > 4.6 else 0.08)
-	kit.pave(-2.8, 13.6, -12.4, -9.0, TERRACE_Y + 0.02, slabs, Vector2.ONE, terrace)
+	kit.pave_brick(-2.8, 13.6, -12.4, -9.0, TERRACE_Y + 0.02, terrace)
 	kit.pave(13.6, 18.6, -0.5, 1.9, YARD_Y, slabs, Vector2.ONE, func(_c: Vector2) -> bool: return rng.randf() < 0.42)
 	kit.pave(18.7, 25.9, -4.3, 4.3, CRAG_Y, slabs, Vector2.ONE, func(c: Vector2) -> bool: return (absf(c.x - PAVILION_POS.x) > 3.0 or absf(c.y - PAVILION_POS.z) > 3.0) and rng.randf() < 0.26)
 	kit.commit()

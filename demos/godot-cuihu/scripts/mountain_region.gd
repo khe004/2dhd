@@ -14,6 +14,7 @@ var collision_root: StaticBody3D
 var lamp_lights: Array[OmniLight3D] = []
 var idle_mats: Array[ShaderMaterial] = []
 var _idle_rows: Array[int] = []
+var _idle_drill: Array[bool] = []
 var _lamp_mat: StandardMaterial3D
 var _fader: OccluderFader = null
 var _entries: Array[Dictionary] = []
@@ -142,7 +143,7 @@ func set_dusk(dusk: bool) -> void:
 		l.light_energy = 2.8 if dusk else 0.0
 
 
-## 只当布景的弟子：两帧待机，row 0 朝镜头 1 朝左 2 朝右 3 背面
+## 只当布景的弟子：两帧待机（*_drill 是四式练剑），row 0 朝镜头 1 朝左 2 朝右 3 背面
 func add_idle_figure(node_name: String, sheet: String, pos: Vector3, row: int) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
@@ -166,6 +167,7 @@ func add_idle_figure(node_name: String, sheet: String, pos: Vector3, row: int) -
 	add_child(mi)
 	idle_mats.append(mat)
 	_idle_rows.append(row)
+	_idle_drill.append(sheet.ends_with("_drill"))
 	cyl_col(pos, 0.28, 1.6)
 
 
@@ -251,7 +253,9 @@ func _process(delta: float) -> void:
 	if atmo is AtmosphereSystem:
 		set_dusk((atmo as AtmosphereSystem).is_dusk)
 	for i in range(idle_mats.size()):
-		idle_mats[i].set_shader_parameter("frame_coords", Vector2(float(int(_time / 0.55 + 0.37 * float(i)) % 2), float(_idle_rows[i])))
+		# 练剑弟子四式一轮，齐着走；其余两帧待机，各走各的
+		var col := int(_time / 0.6) % 4 if _idle_drill[i] else int(_time / 0.55 + 0.37 * float(i)) % 2
+		idle_mats[i].set_shader_parameter("frame_coords", Vector2(float(col), float(_idle_rows[i])))
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or player == null:
 		return
