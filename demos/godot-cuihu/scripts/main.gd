@@ -33,6 +33,7 @@ var sect_story_director: SectStoryDirector
 var sect_panel_ui: SectPanelUI
 var save_manager: SaveManager
 var save_menu_ui: SaveMenuUI
+var menu_pages: MenuPages
 
 ## 一场遭遇战（世界 / 对话 / 门派内容发起的）结束：胜负都会发，撤出战斗算负
 signal encounter_finished(encounter_id: String, victory: bool)
@@ -137,6 +138,7 @@ var verify_wudang_sect_mode: bool = false
 var verify_sect_panel_mode: bool = false
 var verify_battle_stages_mode: bool = false
 var verify_save_mode: bool = false
+var verify_ink_ui_mode: bool = false
 var verify_scene_signs_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
@@ -295,7 +297,7 @@ func _ready() -> void:
 	world_router.interior_toast_requested.connect(func(msg: String): dialogue_quest_manager.show_toast(msg))
 	dialogue_quest_manager.encounter_requested.connect(_on_dialogue_encounter_requested)
 
-	# Initialize #10 Character Growth Subsystems (Five-Vein Internals / Six Meridians / P-Key Panel)
+	# Initialize #10 Character Growth Subsystems (Five-Vein Internals / Six Meridians / K-Key Panel)
 	martial_meridian_system = MartialMeridianSystem.new()
 	martial_meridian_system.name = "MartialMeridianSystem"
 	add_child(martial_meridian_system)
@@ -342,6 +344,15 @@ func _ready() -> void:
 	save_menu_ui.name = "SaveMenuUI"
 	add_child(save_menu_ui)
 	save_menu_ui.setup(save_manager, dialogue_quest_manager, player, growth_panel_ui, sect_panel_ui, hud)
+
+	# #47 水墨主界面：右上角图标栏、全屏人物页和经脉页
+	menu_pages = MenuPages.new()
+	menu_pages.name = "MenuPages"
+	add_child(menu_pages)
+	menu_pages.setup(save_menu_ui, game_state, martial_meridian_system, sect_manager, audio_manager)
+	if OS.get_cmdline_user_args().has("--demo-controls"):
+		hud.set_demo_controls(true)
+		player.demo_controls = true
 
 	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --verify-meridian, --verify-sect-loop, --verify-wudang-sect, --capture=..., etc.)
 	var tool_run := _is_tool_run()
@@ -396,6 +407,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_battle_stages")
 	elif verify_save_mode:
 		call_deferred("_run_verify_save")
+	elif verify_ink_ui_mode:
+		InkUIVerify.run.call_deferred(self)
 	elif verify_scene_signs_mode:
 		call_deferred("_run_verify_scene_signs")
 	elif not tool_run:
@@ -530,6 +543,13 @@ func _parse_cli_capture() -> void:
 			verify_battle_stages_mode = true
 		elif a == "--verify-save":
 			verify_save_mode = true
+		elif a == "--verify-ink-ui":
+			verify_ink_ui_mode = true
+		elif a.begins_with("--capture-ink-ui="):
+			# --capture-ink-ui=<png>,<hud|character|meridian|ren|du|yang|yin|dai|chong>
+			var ikspec := a.substr("--capture-ink-ui=".length()).split(",")
+			capture_out_path = ikspec[0]
+			capture_mode = "ink_ui_" + (ikspec[1] if ikspec.size() > 1 else "hud")
 		elif a == "--verify-scene-signs":
 			verify_scene_signs_mode = true
 		elif a.begins_with("--save-dir="):
@@ -1140,10 +1160,12 @@ func _parse_cli_capture() -> void:
 		FollowCapture.setup_capture(self, capture_mode.substr("follow_".length()))
 	elif capture_mode.begins_with("save_menu_"):
 		SaveVerify.setup_capture(self, capture_mode.substr("save_menu_".length()))
+	elif capture_mode.begins_with("ink_ui_"):
+		InkUIVerify.setup_capture(self, capture_mode.substr("ink_ui_".length()))
 	elif capture_mode.begins_with("sect_panel_"):
 		SectPanelVerify.setup_capture(self, capture_mode.substr("sect_panel_".length()))
 	elif capture_mode == "growth_hero":
-		# P 键成长面板 Tab 0（出身四维/守卫锁定态/善恶立场/1主3副心法与归元调和）
+		# K 键武学面板 Tab 0（出身四维/守卫锁定态/善恶立场/1主3副心法与归元调和）
 		_on_preset_selected(0)
 		_apply_lighting_preset(false)
 		player.set_pose(Vector3(1.12, 0.72, 1.32), 2, 0)
@@ -1159,7 +1181,7 @@ func _parse_cli_capture() -> void:
 		growth_panel_ui.set_tab(0)
 		_snap_camera_to_preset(0)
 	elif capture_mode == "growth_meridians":
-		# P 键成长面板 Tab 1（六脉经脉加点 + 一键无损洗点 + 3 槽流派预设）
+		# K 键武学面板 Tab 1（六脉经脉加点 + 一键无损洗点 + 3 槽流派预设）
 		_on_preset_selected(0)
 		_apply_lighting_preset(false)
 		player.set_pose(Vector3(1.12, 0.72, 1.32), 2, 0)
@@ -1251,6 +1273,8 @@ func _process(delta: float) -> void:
 			target_frame = 32
 		elif capture_mode == "luoyang" or capture_mode == "luoyang_north" or capture_mode == "ly_west" or capture_mode == "ly_int" or capture_mode == "luoyang_east" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_") or capture_mode.begins_with("save_menu_") or capture_mode.begins_with("follow_"):
 			target_frame = 40
+		elif capture_mode.begins_with("ink_ui_"):
+			target_frame = 40
 		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
@@ -1271,7 +1295,8 @@ func _save_screenshot(out_path: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
+	# 演武、昼夜、四季、天气、机位、景深都是演示用的键，探索时只有 --demo-controls 才响应（#47）
+	if (in_battle_mode or hud.demo_controls) and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_B:
 			_on_battle_toggled()
 			get_viewport().set_input_as_handled()
@@ -1291,7 +1316,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 
-	if event is InputEventKey and event.pressed and not event.echo:
+	if event is InputEventKey and event.pressed and not event.echo and (hud.demo_controls or event.keycode == KEY_H):
 		match event.keycode:
 			KEY_1:
 				_on_preset_selected(0)
@@ -1311,9 +1336,6 @@ func _unhandled_input(event: InputEvent) -> void:
 					dialogue_quest_manager.set_hud_visible(not hud.is_hud_hidden)
 				if growth_panel_ui != null:
 					growth_panel_ui.set_hud_visible(not hud.is_hud_hidden)
-			KEY_M:
-				if audio_manager != null:
-					audio_manager.toggle_mute()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		is_dragging_cam = event.pressed
 	elif event is InputEventMouseMotion and is_dragging_cam:
@@ -1626,6 +1648,8 @@ func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 		growth_panel_ui.set_panel_visible(false)
 	if sect_panel_ui != null and sect_panel_ui.is_open:
 		sect_panel_ui.set_panel_visible(false)
+	if menu_pages != null:
+		menu_pages.close()
 	in_battle_mode = true
 	_saved_explore_pos = player.position
 	_saved_explore_facing = player.facing_row
@@ -2305,7 +2329,7 @@ func _run_verify_qi_aura() -> void:
 	check.call(_shake_timer > 0.15, "qi_burst_triggers_screen_shake", "shake=%.3f" % _shake_timer)
 	check.call(atmosphere_system.qi_gust_impulse >= 1.0 and atmosphere_system.cur_effective_wind > wind_before + 0.6, "qi_burst_injects_wind_gust", "impulse=%.2f wind %.2f->%.2f" % [atmosphere_system.qi_gust_impulse, wind_before, atmosphere_system.cur_effective_wind])
 	check.call(qi_aura_vfx.burst_progress < 0.20, "burst_shockwave_started", "bp=%.3f" % qi_aura_vfx.burst_progress)
-	check.call(hud.btn_qi.text == "K 运功中", "hud_btn_qi_channeling_label", hud.btn_qi.text)
+	check.call(hud.btn_qi.text == "U 运功中", "hud_btn_qi_channeling_label", hud.btn_qi.text)
 
 	# 4. Run 24 frames (~0.40s): verify channel animation advances, helix rotates, aura reaches full ~1.0, rim glow & light active
 	var hrot0 := qi_aura_vfx.helix_root.rotation.y
@@ -2353,7 +2377,7 @@ func _run_verify_qi_aura() -> void:
 	player.use_forced_input = false
 	check.call(player.get_state_name() == "WALK" and player.qi_aura_active and qi_aura_vfx.is_guard_mode, "move_keeps_guard_qi_aura", "state=%s guard=%s" % [player.get_state_name(), str(qi_aura_vfx.is_guard_mode)])
 	check.call(qi_aura_vfx.aura_strength >= 0.68 and qi_aura_vfx.aura_strength <= 0.78, "guard_aura_settles_around_72pct", "str=%.3f" % qi_aura_vfx.aura_strength)
-	check.call(hud.btn_qi.text == "K 护体中", "hud_btn_qi_guard_label", hud.btn_qi.text)
+	check.call(hud.btn_qi.text == "U 护体中", "hud_btn_qi_guard_label", hud.btn_qi.text)
 
 	# 7. Slash under Violet Thunder guard aura -> SwordVFX inherits purple palette + 1.18x radiance boost!
 	player.action_slash()
@@ -2396,7 +2420,7 @@ func _run_verify_qi_aura() -> void:
 
 	# 10. HUD K & V buttons MOUSE_FILTER_STOP & bottom hint text check
 	check.call(hud.btn_qi != null and hud.btn_qi.mouse_filter == Control.MOUSE_FILTER_STOP and hud.btn_qi_style != null and hud.btn_qi_style.mouse_filter == Control.MOUSE_FILTER_STOP, "hud_kv_buttons_mouse_filter_stop")
-	check.call(hud.status_label.text.contains("K 运功") and hud.status_label.text.contains("V 功法"), "hud_bottom_hint_includes_kv")
+	check.call(hud.status_label.text.contains("U 运功") and hud.status_label.text.contains("V 功法"), "hud_bottom_hint_includes_kv")
 
 	if failures.is_empty():
 		print("[QI_VERIFY_PASS] All %d Qi Aura checks passed!" % int(stats["passed"]))

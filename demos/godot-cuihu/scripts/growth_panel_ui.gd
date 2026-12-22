@@ -2,7 +2,7 @@ class_name GrowthPanelUI
 extends Node
 
 ## 宣纸墨金古风角色成长与六脉经脉面板（看板 #10）
-## - 物理按键 P 键开关（strictly physical_keycode，不与 O/J/E/B/M/K/V/WASD/R/F/1-5 冲突）
+## - 物理按键 K 开关（#47 起这里是「武学」，P 和 N 归全屏的人物页、经脉页；武学页做好后替换本面板）
 ## - 严格遵循 SYSTEMS_PLAN.md 痛点 (f)：任意核心页签同屏关键数值 <= 8 项（本面板每页严格 6 项）
 ## - 战斗中自动锁定洗点/经脉加点/流派切换，防误操作并清晰提示
 ## - 适配 1280x720 零溢出、零重叠、零乱码（复用 CuihuHUD.CJK_FONT_NAMES）
@@ -162,7 +162,7 @@ func handle_input(event: InputEvent) -> bool:
 	# 严格使用 physical_keycode（对齐 dialogue_quest_manager.gd 与 player_controller.gd）
 	var key := kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
 
-	if key == KEY_P:
+	if key == KEY_K:
 		if not is_open and dialogue_quest_manager != null and dialogue_quest_manager.is_dialogue_open:
 			return false
 		toggle_panel()
@@ -248,7 +248,7 @@ func _build_ui() -> void:
 	root_v.add_child(header)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "经脉修为 · 角色成长"
+	title_lbl.text = "武学 · 心法与流派"
 	title_lbl.add_theme_font_size_override("font_size", 17)
 	title_lbl.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56))
 	header.add_child(title_lbl)
@@ -267,7 +267,7 @@ func _build_ui() -> void:
 	tab_btn_meridian.pressed.connect(func(): set_tab(1))
 	header.add_child(tab_btn_meridian)
 
-	var close_btn := _make_tab_btn("关闭 [P]")
+	var close_btn := _make_tab_btn("关闭 [K]")
 	close_btn.pressed.connect(func(): set_panel_visible(false))
 	header.add_child(close_btn)
 
@@ -574,7 +574,7 @@ func refresh_ui() -> void:
 
 	var earned := martial_system.get_total_meridian_points_earned()
 	var avail := martial_system.get_available_meridian_points()
-	footer_lbl.text = "武学点 %d ｜ 经脉点 %d / %d ｜ 银两 %d ｜ 精力 %d/%d ｜ [Tab 切页 · P/Esc 关闭]" % [
+	footer_lbl.text = "武学点 %d ｜ 经脉点 %d / %d ｜ 银两 %d ｜ 精力 %d/%d ｜ [Tab 切页 · K/Esc 关闭]" % [
 		martial_system.martial_points,
 		avail,
 		earned,

@@ -146,6 +146,7 @@ var use_forced_input: bool = false
 var forced_input: Vector2 = Vector2.ZERO
 var forced_sprint: bool = false
 # Locked during v8 tactical battle mode or dialogue/journal modal so explore input & physics remain paused cleanly
+var demo_controls: bool = false # 运功、换斗气是演示功能，--demo-controls 才响应按键（#47）
 var controls_locked: bool = false
 # Optional cross-region walkable height callback (set by WorldRouter when leaving T01; empty = default T01)
 var walkable_height_provider: Callable = Callable()
@@ -324,10 +325,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action("attack_skill") or event.physical_keycode == KEY_J:
 			action_slash()
 			get_viewport().set_input_as_handled()
-		elif event.is_action("toggle_qi") or event.physical_keycode == KEY_K:
+		elif demo_controls and event.physical_keycode == KEY_U:
 			action_toggle_qi()
 			get_viewport().set_input_as_handled()
-		elif event.is_action("cycle_qi_style") or event.physical_keycode == KEY_V:
+		elif demo_controls and event.physical_keycode == KEY_V:
 			action_cycle_qi_style()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode == KEY_SPACE:
@@ -849,7 +850,7 @@ func _refresh_prompt() -> void:
 	elif state == State.CHANNELING:
 		var sname := qi_aura_vfx.get_style_name() if qi_aura_vfx != null else "真气"
 		vis = true
-		txt = "运功聚气 · %s  |  [V] 换功  ·  [K] 收功" % sname
+		txt = "运功聚气 · %s  |  [V] 换功  ·  [U] 收功" % sname
 	else:
 		var seat := get_nearby_seat_info()
 		if not seat.is_empty():

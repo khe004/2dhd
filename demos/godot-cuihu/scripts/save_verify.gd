@@ -44,7 +44,7 @@ static func run(main_node: Node) -> void:
 	# ---------- 1. 接入；门禁不碰玩家存档
 	check.call(sv != null and menu != null and not menu.is_open, "save_system_in_main_scene")
 	check.call(sv.save_dir == SAVE_DIR and not sv.autosave_enabled, "gate_never_touches_player_saves", sv.save_dir)
-	check.call(hud.status_label.text.contains("Esc 存档"), "hud_hint_lists_esc")
+	check.call(hud.icon_bar.buttons.has("system"), "hud_icon_bar_lists_system")
 	_wipe()
 	check.call(sv.latest_slot() == "" and not menu.open_on_launch(), "no_start_menu_without_saves")
 
@@ -247,7 +247,7 @@ static func run(main_node: Node) -> void:
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
 	check.call(menu.is_open and menu.overlay_bg.visible and player.controls_locked, "esc_opens_menu_and_locks_player")
-	_press(main_node, KEY_P)
+	_press(main_node, KEY_K)
 	_press(main_node, KEY_B)
 	await tree.process_frame
 	check.call(menu.is_open and not growth.is_open and not bool(main_node.call("is_battle_transition_locked")), "menu_swallows_other_keys")
