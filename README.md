@@ -137,7 +137,7 @@ flowchart LR
 | **场景与水体** | `main.gd`、`architecture_builder.gd`、`environment_builder.gd`、`glb_loader.gd`、`texture_loader.gd`、`water_system.gd` | 模块化 GLB 装配、Nearest 像素 PBR 升级、Y=0 正交平面倒影（Layer 1 水上实景 / Layer 2 水面湖床粒子分层）与探索/战斗双态切换 |
 | **物理与角色** | `collision_builder.gd`、`player_controller.gd`、`sword_vfx.gd`、`qi_aura_vfx.gd`、`hud.gd` | 分层 `StaticBody3D` 碰撞、60 帧侠客动作 FSM、茶凳慢品茶、「翠湖一剑」与五层动态 3D 斗气 |
 | **四季与天气** | `atmosphere_system.gd` | 默认微风、四季 × 天气 × 昼暮正交调度、室内防雪防湿与电影聚光压暗 |
-| **演武战斗（v8/v8.1）** | `battle_stage.gd`、`battle_grid.gd`、`battle_unit.gd`、`battle_manager.gd`、`battle_cinematic_vfx.gd`、`battle_hud.gd` | 共享底座翠湖演武坪、12×7 内缩地格、ATB 回合与 6 槽武学、俯视↔低平视切镜、抗泛白电影 VFX 与 1:1 古风战棋 HUD |
+| **演武战斗（v8/v8.1）** | `battle_stage.gd`、`battle_grid.gd`、`battle_unit.gd`、`battle_manager.gd`、`battle_cinematic_vfx.gd`、`battle_hud.gd` | 共享底座翠湖演武坪、15×11 内缩地格、ATB 回合与 6 槽武学、俯视↔低平视切镜、抗泛白电影 VFX 与 1:1 古风战棋 HUD |
 
 ---
 

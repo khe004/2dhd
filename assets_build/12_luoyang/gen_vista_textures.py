@@ -9,11 +9,15 @@
 """
 from __future__ import annotations
 
+import sys
 import os
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "22_scene_signs"))
+from build_signs import write_sources  # noqa: E402  匾额 / 招牌统一在 22_scene_signs/signs.json 里定义
 
 OUT = Path(__file__).resolve().parent / "textures"
 PX_PER_M = 1.0 / 0.0175
@@ -129,64 +133,12 @@ def gold_trim() -> None:
     save_set("ly_gold_trim", col, hgt, rough=0.68, colors=10)
 
 
-# ---------------------------------------------------------------- 文字 / 旗帜贴图
-def _font(size: int) -> ImageFont.FreeTypeFont:
-    for path, idx in [("/System/Library/Fonts/Supplemental/Songti.ttc", 6),
-                      ("/System/Library/Fonts/Supplemental/Songti.ttc", 2),
-                      ("/System/Library/Fonts/STHeiti Medium.ttc", 0)]:
-        if os.path.exists(path):
-            try:
-                return ImageFont.truetype(path, size=size, index=idx)
-            except Exception:
-                continue
-    return ImageFont.load_default()
-
-
-def plaque(prefix: str, text: str, w_m: float, h_m: float, vertical: bool = False,
-           bg: str = "#222E38", fg: str = "#CCA958", border: str = "#93743A",
-           emission_mul: float = 0.25) -> None:
-    w, h = max(8, round(w_m * PX_PER_M)), max(8, round(h_m * PX_PER_M))
-    img = Image.new("RGB", (w, h), tuple(int(c * 255) for c in hx(bg)))
-    d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, w - 1, h - 1], outline=tuple(int(c * 255) for c in hx(border)), width=2)
-    n = len(text)
-    if vertical:
-        size = int(min(w * 0.74, (h - 8) / n * 0.88))
-    else:
-        size = int(min(h * 0.72, (w - 10) / n * 0.90))
-    f = _font(size)
-    mask = Image.new("L", (w, h), 0)
-    md = ImageDraw.Draw(mask)
-    for i, ch in enumerate(text):
-        if vertical:
-            cx, cy = w / 2, 4 + (h - 8) * (i + 0.5) / n
-        else:
-            cx, cy = 5 + (w - 10) * (i + 0.5) / n, h / 2
-        md.text((cx, cy), ch, font=f, fill=255, anchor="mm")
-    m = np.array(mask) > 108
-    a = np.array(img).astype(np.float32) / 255.0
-    a[m] = hx(fg)
-    emis = np.zeros_like(a)
-    if emission_mul > 0.0:
-        emis[m] = hx(fg) * emission_mul
-    save_set(prefix, a, None, colors=8, emission=emis if emission_mul > 0.0 else None)
-
-
 def main() -> None:
     grey_brick()
     shop_awning()
     shop_awning_warm()
     gold_trim()
-    # 铺面幌子（严格按实物尺寸 × 57.14 px/m 出图，UV 1:1 -> 像素密度 1.00x）
-    plaque("ly_sign_tea", "茶", 0.56, 0.98, vertical=True, bg="#D2C5A2", fg="#3A2618", border="#6A4E34", emission_mul=0.0)
-    plaque("ly_sign_wine", "酒", 0.56, 0.98, vertical=True, bg="#384856", fg="#DFCF9E", border="#93743A", emission_mul=0.0)
-    plaque("ly_sign_silk", "布", 0.56, 0.98, vertical=True, bg="#874838", fg="#DFD4BC", border="#60362C", emission_mul=0.0)
-    # 城楼/角楼旌旗「洛」
-    plaque("ly_flag_luoyang", "洛", 0.72, 1.48, vertical=True, bg="#86342B", fg="#C9A858", border="#AA863E", emission_mul=0.0)
-    # 三座城门匾额
-    plaque("ly_plaque_gate_south", "定鼎门", 2.00, 0.62, bg="#1F2830", fg="#D0AE5E", border="#9A7B3E", emission_mul=0.30)
-    plaque("ly_plaque_gate_north", "北邙门", 2.00, 0.62, bg="#1F2830", fg="#D0AE5E", border="#9A7B3E", emission_mul=0.30)
-    plaque("ly_plaque_gate_east", "嵩阳门", 2.00, 0.62, bg="#1F2830", fg="#D0AE5E", border="#9A7B3E", emission_mul=0.30)
+    write_sources("12_luoyang", OUT)  # 幌子、旌旗、城门匾额
 
 
 if __name__ == "__main__":

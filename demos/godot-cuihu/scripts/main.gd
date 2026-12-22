@@ -94,6 +94,7 @@ const DOF_FAR_TRANSITION := 5.5
 const FOLLOW_LERP := 4.0
 ## 各区域的雾是按 14 m 的旧跟随距离调的。镜头拉远后雾会叠厚、整屏发灰，按距离等比减薄
 const FOG_TUNED_DIST := 14.0
+const FOG_TUNED_BATTLE_DIST := 16.6
 
 var cam_cur_pos: Vector3
 var cam_cur_target: Vector3
@@ -138,6 +139,7 @@ var verify_sect_panel_mode: bool = false
 var verify_battle_stages_mode: bool = false
 var verify_save_mode: bool = false
 var verify_ink_ui_mode: bool = false
+var verify_scene_signs_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
 
@@ -407,6 +409,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_save")
 	elif verify_ink_ui_mode:
 		InkUIVerify.run.call_deferred(self)
+	elif verify_scene_signs_mode:
+		call_deferred("_run_verify_scene_signs")
 	elif not tool_run:
 		_launch_game.call_deferred()
 
@@ -546,6 +550,8 @@ func _parse_cli_capture() -> void:
 			var ikspec := a.substr("--capture-ink-ui=".length()).split(",")
 			capture_out_path = ikspec[0]
 			capture_mode = "ink_ui_" + (ikspec[1] if ikspec.size() > 1 else "hud")
+		elif a == "--verify-scene-signs":
+			verify_scene_signs_mode = true
 		elif a.begins_with("--save-dir="):
 			# 换一个存档目录，实机测试时不动玩家自己的存档
 			save_manager.save_dir = a.substr("--save-dir=".length())
@@ -1227,7 +1233,9 @@ func _parse_cli_capture() -> void:
 func _process(delta: float) -> void:
 	elapsed += delta
 	if atmosphere_system != null:
-		atmosphere_system.fog_distance_scale = _follow_fog_scale()
+		# 跟着镜头一起渐变；战斗镜头是切过去的（有转场遮着），截图也要立刻到位
+		var fog_k := 1.0 if in_battle_mode or capture_mode != "" else clampf(delta * FOLLOW_LERP, 0.0, 1.0)
+		atmosphere_system.fog_distance_scale = lerpf(atmosphere_system.fog_distance_scale, _follow_fog_scale(), fog_k)
 
 	# Smooth camera transition + subtle 0.25s damped Qi burst shake (explore mode only; battle_manager owns camera in battle)
 	if not in_battle_mode:
@@ -1382,6 +1390,8 @@ func _snap_camera_to_preset(idx: int) -> void:
 	cam_cur_target = pose["target"]
 	cam_cur_fov = pose["fov"]
 	_apply_camera_immediate()
+	if atmosphere_system != null:
+		atmosphere_system.fog_distance_scale = _follow_fog_scale()
 
 
 ## 景深焦点：跟随预设对准侠客，固定预设对准注视点
@@ -1405,9 +1415,11 @@ func _preset_dof(key: String, fallback: float) -> float:
 	return float(p.get(key, fallback))
 
 
-## 默认跟随镜头下的雾浓度系数；战斗和其他机位是 1，内景镜头近，算出来也是 1
+## 默认跟随镜头下的雾浓度系数；战斗按默认战斗机位算；其他机位是 1，内景镜头近，算出来也是 1
 func _follow_fog_scale() -> float:
-	if in_battle_mode or active_preset != 0 or world_router == null:
+	if in_battle_mode:
+		return FOG_TUNED_BATTLE_DIST / BattleStage.CAM_DIST_DEFAULT
+	if active_preset != 0 or world_router == null:
 		return 1.0
 	return minf(1.0, FOG_TUNED_DIST / float(world_router.get_region_camera_follow().get("dist", presets[0]["dist"])))
 
@@ -2481,46 +2493,46 @@ func _run_verify_battle() -> void:
 	check.call(battle_manager.hud.btn_dusk.text == "L 暮色", "battle_shared_dusk_sync", battle_manager.hud.btn_dusk.text)
 	atmosphere_system.set_dusk(false, true)
 
-	# 4. 12x7 Grid coordinates, Y=0.72 / tile Y=0.735, occupation cutout, BFS & A*
-	var w_33 := BattleStage.grid_to_world(Vector2i(3, 3))
+	# 4. 15x11 Grid coordinates, Y=0.72 / tile Y=0.735, occupation cutout, BFS & A*
+	var w_33 := BattleStage.grid_to_world(Vector2i(4, 5))
 	var rt_33 := BattleStage.world_to_grid(w_33)
-	check.call(rt_33 == Vector2i(3, 3) and absf(w_33.y - 0.72) < 0.001, "grid_world_roundtrip_y072", "w=%s rt=%s" % [str(w_33), str(rt_33)])
+	check.call(rt_33 == Vector2i(4, 5) and absf(w_33.y - 0.72) < 0.001, "grid_world_roundtrip_y072", "w=%s rt=%s" % [str(w_33), str(rt_33)])
 	check.call(absf(BattleGrid.TILE_Y - 0.735) < 0.001, "grid_tile_y_0735_no_zfight", "y=%.3f" % BattleGrid.TILE_Y)
-	check.call(battle_manager.hero.grid_cell == Vector2i(3, 3) and battle_manager.dummies.size() == 3, "initial_hero_and_3_triangle_dummies")
-	check.call(battle_manager.dummies[0].grid_cell == Vector2i(7, 3) and battle_manager.dummies[1].grid_cell == Vector2i(9, 1) and battle_manager.dummies[2].grid_cell == Vector2i(9, 5), "dummies_triangle_formation_cells")
+	check.call(battle_manager.hero.grid_cell == Vector2i(4, 5) and battle_manager.dummies.size() == 3, "initial_hero_and_3_triangle_dummies")
+	check.call(battle_manager.dummies[0].grid_cell == Vector2i(8, 5) and battle_manager.dummies[1].grid_cell == Vector2i(10, 3) and battle_manager.dummies[2].grid_cell == Vector2i(10, 7), "dummies_triangle_formation_cells")
 	check.call(battle_manager.dummies[0].max_hp == 600 and battle_manager.dummies[1].max_hp == 950 and battle_manager.dummies[2].max_hp == 520, "dummies_distinct_hp_profiles")
 
-	# Verify BFS occupation cutout: hero (3,3) move=4 reaches (6,3) but MUST carve out (7,3) occupied by dummy_green AND hero's own cell (3,3)!
+	# Verify BFS occupation cutout: hero (4,5) move=4 reaches (7,5) but MUST carve out (8,5) occupied by dummy_green AND hero's own cell (4,5)!
 	var occ := battle_manager.get_occupied_cells(battle_manager.hero)
-	var reach := battle_manager.grid.compute_reachable_cells(Vector2i(3, 3), 4, occ)
-	check.call(reach.has(Vector2i(6, 3)) and not reach.has(Vector2i(7, 3)) and not reach.has(Vector2i(3, 3)), "bfs_occupation_cutout_verified", "reach_count=%d" % reach.size())
-	check.call(battle_manager.grid.get_tile_state(Vector2i(6, 3)) == BattleGrid.TileState.MOVE_BLUE and battle_manager.grid.get_tile_state(Vector2i(7, 3)) == BattleGrid.TileState.HIDDEN, "grid_shader_move_blue_and_cutout")
+	var reach := battle_manager.grid.compute_reachable_cells(Vector2i(4, 5), 4, occ)
+	check.call(reach.has(Vector2i(7, 5)) and not reach.has(Vector2i(8, 5)) and not reach.has(Vector2i(4, 5)), "bfs_occupation_cutout_verified", "reach_count=%d" % reach.size())
+	check.call(battle_manager.grid.get_tile_state(Vector2i(7, 5)) == BattleGrid.TileState.MOVE_BLUE and battle_manager.grid.get_tile_state(Vector2i(8, 5)) == BattleGrid.TileState.HIDDEN, "grid_shader_move_blue_and_cutout")
 
-	# Verify A* path avoids occupied dummy at (7,3) when routing (6,3) -> (8,3)
-	var detour := battle_manager.grid.find_astar_path(Vector2i(6, 3), Vector2i(8, 3), occ, 8)
-	check.call(detour.size() == 4 and not detour.has(Vector2i(7, 3)) and detour[detour.size() - 1] == Vector2i(8, 3), "astar_detours_around_occupied_dummy", str(detour))
-	battle_manager.grid.show_path_preview(Vector2i(3, 3), [Vector2i(4, 3), Vector2i(5, 3)], false)
+	# Verify A* path avoids occupied dummy at (8,5) when routing (7,5) -> (9,5)
+	var detour := battle_manager.grid.find_astar_path(Vector2i(7, 5), Vector2i(9, 5), occ, 8)
+	check.call(detour.size() == 4 and not detour.has(Vector2i(8, 5)) and detour[detour.size() - 1] == Vector2i(9, 5), "astar_detours_around_occupied_dummy", str(detour))
+	battle_manager.grid.show_path_preview(Vector2i(4, 5), [Vector2i(5, 5), Vector2i(6, 5)], false)
 	check.call(battle_manager.grid.get_visible_path_dot_count() >= 3, "astar_path_dots_visible", "dots=%d" % battle_manager.grid.get_visible_path_dot_count())
 
 	# 5. Same-turn Move + Skill selection + Cancel back to Move + Qinggong free action!
-	var mv_ok := battle_manager.execute_hero_move(Vector2i(6, 3), true)
-	check.call(mv_ok and battle_manager.hero.grid_cell == Vector2i(6, 3) and battle_manager.has_moved_this_turn and battle_manager.phase == BattleManager.Phase.PLAYER_TURN, "move_keeps_same_turn_for_skill")
+	var mv_ok := battle_manager.execute_hero_move(Vector2i(7, 5), true)
+	check.call(mv_ok and battle_manager.hero.grid_cell == Vector2i(7, 5) and battle_manager.has_moved_this_turn and battle_manager.phase == BattleManager.Phase.PLAYER_TURN, "move_keeps_same_turn_for_skill")
 
 	var sel3 := battle_manager.select_skill(2) # 翠湖横扫 3x2 fan
 	check.call(sel3 and battle_manager.current_aoe_cells.size() == 6 and battle_manager.grid.get_visible_tile_count(BattleGrid.TileState.AOE_CRIMSON) == 6, "skill3_sweep_6cell_crimson_aoe", "aoe=%d" % battle_manager.current_aoe_cells.size())
 	battle_manager.cancel_skill_selection()
 	check.call(battle_manager.selected_skill_idx == -1, "cancel_skill_returns_cleanly")
 
-	# Skill 5 (踏雪无痕): vault behind dummy_green to (8, 3), grant 轻身 +2 move, DOES NOT end turn!
-	var qg_res := battle_manager.execute_hero_skill(4, Vector2i(8, 3), Vector2i.ZERO, true)
-	check.call(bool(qg_res["executed"]) and battle_manager.hero.grid_cell == Vector2i(8, 3) and battle_manager.hero.qinggong_buff_turns == 2 and battle_manager.hero.get_effective_move_range() == 6, "skill5_qinggong_vault_and_move_buff", "cell=%s move=%d" % [str(battle_manager.hero.grid_cell), battle_manager.hero.get_effective_move_range()])
+	# Skill 5 (踏雪无痕): vault behind dummy_green to (9, 5), grant 轻身 +2 move, DOES NOT end turn!
+	var qg_res := battle_manager.execute_hero_skill(4, Vector2i(9, 5), Vector2i.ZERO, true)
+	check.call(bool(qg_res["executed"]) and battle_manager.hero.grid_cell == Vector2i(9, 5) and battle_manager.hero.qinggong_buff_turns == 2 and battle_manager.hero.get_effective_move_range() == 6, "skill5_qinggong_vault_and_move_buff", "cell=%s move=%d" % [str(battle_manager.hero.grid_cell), battle_manager.hero.get_effective_move_range()])
 	check.call(battle_manager.phase == BattleManager.Phase.PLAYER_TURN and battle_manager.skill_cooldowns[4] == 2, "skill5_does_not_end_turn_and_sets_cd")
 
 	# 6. Directional Flanking Damage Multipliers (Front 1.00 / Side 1.15 / Back 1.30)
-	var d0 := battle_manager.dummies[0] # at (7,3) facing (-1, 0)
-	var est_front := battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(6, 3))
-	var est_side := battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(7, 2))
-	var est_back := battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(8, 3))
+	var d0 := battle_manager.dummies[0] # at (8,5) facing (-1, 0)
+	var est_front := battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(7, 5))
+	var est_side := battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(8, 4))
+	var est_back := battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(9, 5))
 	check.call(str((est_front["relation"] as Dictionary)["type"]) == "FRONT" and absf(float((est_front["relation"] as Dictionary)["mult"]) - 1.00) < 0.001, "flank_front_100pct", str(est_front))
 	check.call(str((est_side["relation"] as Dictionary)["type"]) == "SIDE" and absf(float((est_side["relation"] as Dictionary)["mult"]) - 1.15) < 0.001, "flank_side_115pct", str(est_side))
 	check.call(str((est_back["relation"] as Dictionary)["type"]) == "BACK" and absf(float((est_back["relation"] as Dictionary)["mult"]) - 1.30) < 0.001, "flank_back_130pct", str(est_back))
@@ -2528,16 +2540,16 @@ func _run_verify_battle() -> void:
 
 	# Execute Skill 1 (青锋直刺) from behind (8,3) -> BACK +30% + Qi recovery (+25)!
 	var qi_before_s1 := battle_manager.hero.qi
-	var s1_res := battle_manager.execute_hero_skill(0, Vector2i(7, 3), Vector2i(-1, 0), true)
+	var s1_res := battle_manager.execute_hero_skill(0, Vector2i(8, 5), Vector2i(-1, 0), true)
 	check.call(bool(s1_res["executed"]) and (s1_res["hits"] as Array).size() == 1 and str((s1_res["hits"] as Array)[0]["relation"]) == "BACK" and battle_manager.hero.qi == mini(battle_manager.hero.max_qi, qi_before_s1 + 25), "skill1_backstab_hit_and_qi_gain", str(s1_res))
 
 	# 7. Skill 6 (运功聚气): 5-layer QiAuraVFX + heal + +25% damage buff + V 3-style cycle!
 	battle_manager.hero.hp = 900
 	battle_manager.hero.qi = 150
 	battle_manager._begin_hero_turn()
-	var dmg_no_qi := int(battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(6, 3))["damage"])
+	var dmg_no_qi := int(battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(7, 5))["damage"])
 	var s6_res := battle_manager.execute_hero_skill(5, battle_manager.hero.grid_cell, Vector2i.ZERO, true)
-	var dmg_with_qi := int(battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(6, 3))["damage"])
+	var dmg_with_qi := int(battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(7, 5))["damage"])
 	check.call(bool(s6_res["executed"]) and battle_manager.hero.hp == 1120 and battle_manager.hero.qi == 230 and battle_manager.hero.qi_buff_turns == 3, "skill6_qi_heal_and_buff", "hp=%d qi=%d buff=%d" % [battle_manager.hero.hp, battle_manager.hero.qi, battle_manager.hero.qi_buff_turns])
 	check.call(battle_manager.hero.qi_aura_vfx.is_active and dmg_with_qi >= int(round(float(dmg_no_qi) * 1.22)), "skill6_activates_v7_aura_and_25pct_boost", "no_qi=%d with_qi=%d" % [dmg_no_qi, dmg_with_qi])
 	var st_next := battle_manager.cycle_qi_style()
@@ -2545,18 +2557,18 @@ func _run_verify_battle() -> void:
 
 	# 8. Skill 2 (游龙穿云 3-cell line) & Skill 4 (翠湖剑阵 3x3 nine-grid ult)
 	battle_manager._begin_hero_turn()
-	battle_manager.hero.set_grid_cell(Vector2i(5, 3), true)
-	var s2_aoe := battle_manager.compute_skill_aoe_cells(1, Vector2i(5, 3), Vector2i(1, 0), Vector2i(6, 3))
-	check.call(s2_aoe.size() == 3 and s2_aoe.has(Vector2i(7, 3)), "skill2_pierce_3cell_line", str(s2_aoe))
-	var s2_res := battle_manager.execute_hero_skill(1, Vector2i(7, 3), Vector2i(1, 0), true)
+	battle_manager.hero.set_grid_cell(Vector2i(6, 5), true)
+	var s2_aoe := battle_manager.compute_skill_aoe_cells(1, Vector2i(6, 5), Vector2i(1, 0), Vector2i(7, 5))
+	check.call(s2_aoe.size() == 3 and s2_aoe.has(Vector2i(8, 5)), "skill2_pierce_3cell_line", str(s2_aoe))
+	var s2_res := battle_manager.execute_hero_skill(1, Vector2i(8, 5), Vector2i(1, 0), true)
 	check.call(bool(s2_res["executed"]) and int(s2_res["total_damage"]) > 0 and battle_manager.skill_cooldowns[1] == 1, "skill2_executes_and_sets_cd", str(s2_res))
 
 	battle_manager._begin_hero_turn()
 	battle_manager.hero.qi = 300
-	battle_manager.hero.set_grid_cell(Vector2i(6, 2), true)
-	var ult_aoe := battle_manager.compute_skill_aoe_cells(3, Vector2i(6, 2), Vector2i(1, 0), Vector2i(8, 2))
-	check.call(ult_aoe.size() == 9 and ult_aoe.has(Vector2i(7, 3)) and ult_aoe.has(Vector2i(9, 1)), "skill4_ult_3x3_hits_multiple_dummies", "cells=%d" % ult_aoe.size())
-	var s4_res := battle_manager.execute_hero_skill(3, Vector2i(8, 2), Vector2i(1, 0), true)
+	battle_manager.hero.set_grid_cell(Vector2i(7, 4), true)
+	var ult_aoe := battle_manager.compute_skill_aoe_cells(3, Vector2i(7, 4), Vector2i(1, 0), Vector2i(9, 4))
+	check.call(ult_aoe.size() == 9 and ult_aoe.has(Vector2i(8, 5)) and ult_aoe.has(Vector2i(10, 3)), "skill4_ult_3x3_hits_multiple_dummies", "cells=%d" % ult_aoe.size())
+	var s4_res := battle_manager.execute_hero_skill(3, Vector2i(9, 4), Vector2i(1, 0), true)
 	check.call(bool(s4_res["executed"]) and (s4_res["hits"] as Array).size() == 2 and battle_manager.skill_cooldowns[3] == 3, "skill4_ult_multihit_and_cd3", str(s4_res))
 
 	# 9. HUD Hover Tooltip 5x5 Mini AOE, Auto/x2 Diamonds, Rest (Z), Dummy Counter Mode
@@ -2570,7 +2582,7 @@ func _run_verify_battle() -> void:
 
 	# Verify 木人反击 mode actually deals damage to hero!
 	battle_manager.toggle_dummy_counter_mode()
-	battle_manager.hero.set_grid_cell(Vector2i(6, 3), true)
+	battle_manager.hero.set_grid_cell(Vector2i(7, 5), true)
 	var hp_pre_counter := battle_manager.hero.hp
 	battle_manager._execute_dummy_turn(d0, true)
 	check.call(battle_manager.dummy_counter_mode and battle_manager.hero.hp < hp_pre_counter, "dummy_counter_mode_strikes_hero", "hp %d->%d" % [hp_pre_counter, battle_manager.hero.hp])
@@ -2589,11 +2601,11 @@ func _run_verify_battle() -> void:
 	# 10b. v8.1 Real-Time Animated Impact, Cinematic Eye-Level Camera, Grid Hide, Hit-Stop, Hit-Flash, Knockback & 3.3s Ult Conservation!
 	# (a) Skill 1 (青锋直刺): STRICTLY top-down (~37°), NO eye-level cut, NO ink banner, NO dimming, crisp hit_flash + knockback + hit-stop!
 	battle_manager.speed_mult = 1.0
-	battle_manager.hero.set_grid_cell(Vector2i(6, 3), true)
+	battle_manager.hero.set_grid_cell(Vector2i(7, 5), true)
 	battle_manager.hero.set_facing_dir(Vector2i(1, 0))
 	battle_manager.stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
 	var pre_s1_pitch := battle_manager.stage.get_current_pitch_deg()
-	battle_manager.execute_hero_skill(0, Vector2i(7, 3), Vector2i(1, 0), false)
+	battle_manager.execute_hero_skill(0, Vector2i(8, 5), Vector2i(1, 0), false)
 	var wait_s1 := 0
 	while battle_manager.phase == BattleManager.Phase.ANIMATING and wait_s1 < 240:
 		await get_tree().process_frame
@@ -2630,18 +2642,18 @@ func _run_verify_battle() -> void:
 	# (c) Skill 4 (绝式 · 翠湖剑阵) at x1 real-time: >=3.0s four-act, ~8.5° low eye-level, dim & restore, 3x hit-stops, exact 3-wave damage conservation!
 	battle_manager.restart_battle(true)
 	battle_manager.speed_mult = 1.0
-	battle_manager.hero.set_grid_cell(Vector2i(6, 2), true)
+	battle_manager.hero.set_grid_cell(Vector2i(7, 4), true)
 	battle_manager.hero.qi = 300
 	battle_manager.dummies[0].hp = 600
 	battle_manager.dummies[1].hp = 950
 	var hp_sum_before := battle_manager.dummies[0].hp + battle_manager.dummies[1].hp + battle_manager.dummies[2].hp
 	var expected_ult_sum := 0
-	for c in battle_manager.compute_skill_aoe_cells(3, Vector2i(6, 2), Vector2i(1, 0), Vector2i(8, 2)):
+	for c in battle_manager.compute_skill_aoe_cells(3, Vector2i(7, 4), Vector2i(1, 0), Vector2i(9, 4)):
 		var tu := battle_manager.get_unit_at_cell(c)
 		if tu != null and not tu.is_player:
-			expected_ult_sum += int(battle_manager.estimate_damage(battle_manager.hero, tu, 3, Vector2i(6, 2))["damage"])
+			expected_ult_sum += int(battle_manager.estimate_damage(battle_manager.hero, tu, 3, Vector2i(7, 4))["damage"])
 
-	var s4_anim_res := battle_manager.execute_hero_skill(3, Vector2i(8, 2), Vector2i(1, 0), false)
+	var s4_anim_res := battle_manager.execute_hero_skill(3, Vector2i(9, 4), Vector2i(1, 0), false)
 	var ult_layer1_ok := true
 	var ult_grid_hidden_mid := false
 	var wait_s4 := 0
@@ -2813,6 +2825,7 @@ func _run_verify_camera() -> void:
 	print("[CAM_INFO] follow pitch %.1f deg" % new_pitch)
 	checks.append(["follow camera pitch in [18, 20] deg", new_pitch >= 18.0 and new_pitch <= 20.0])
 	checks.append(["follow camera faces straight north", absf((pose0["pos"] as Vector3).x - (pose0["target"] as Vector3).x) < 0.01])
+	_snap_camera_to_preset(0)
 	checks.append(["fog thinned for the longer camera distance", is_equal_approx(atmosphere_system.fog_distance_scale, FOG_TUNED_DIST / float(presets[0]["dist"]))])
 
 	# 4. 景深焦点带包住侠客
@@ -2866,24 +2879,25 @@ func _run_verify_camera() -> void:
 	var b_new_quad_h := _screen_span_720p(b_hero_world, BattleUnit.CELL_H * BattleUnit.PIXEL_SIZE, b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"]))
 	var b_zoom_ratio := b_new_quad_h / maxf(b_old_quad_h, 0.001)
 	print("[CAM_INFO] battle hero quad 720p legacy %.1fpx -> default %.1fpx (%.2fx) | dist %.2fm pitch %.1f° fov %.1f°" % [b_old_quad_h, b_new_quad_h, b_zoom_ratio, b_dist_def, b_pitch_def, float(b_pose_def["fov"])])
-	checks.append(["battle default camera closer (<17.75m, got %.2fm) and hero quad taller than legacy (%.1fpx, %.2fx)" % [b_dist_def, b_new_quad_h, b_zoom_ratio],
-		is_equal_approx(bstage.cam_zoom_t, 0.50) and b_dist_def <= 17.0 and b_new_quad_h >= 120.0 and b_new_quad_h <= 175.0 and b_new_quad_h > b_old_quad_h])
+	var b_hero_share := _screen_span_720p(b_hero_world, HERO_BODY_HEIGHT, b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"])) / 720.0
+	checks.append(["battle hero takes 9%%~10.5%% of screen height (%.1f%%, dist %.2fm)" % [b_hero_share * 100.0, b_dist_def],
+		is_equal_approx(bstage.cam_zoom_t, 0.50) and b_hero_share >= 0.09 and b_hero_share <= 0.105])
 	checks.append(["battle default pitch in [32°, 35.5°] (%.1f°)" % b_pitch_def, b_pitch_def >= 32.0 and b_pitch_def <= 35.5])
 
 	# 8b. 核心交锋区入镜且不撞右上角按钮 / 底部技能卡
 	var core_corners := [
-		BattleStage.grid_to_world(Vector2i(2, 1)),
-		BattleStage.grid_to_world(Vector2i(9, 1)),
-		BattleStage.grid_to_world(Vector2i(2, 5)),
-		BattleStage.grid_to_world(Vector2i(9, 5)),
+		BattleStage.grid_to_world(Vector2i(3, 3)),
+		BattleStage.grid_to_world(Vector2i(10, 3)),
+		BattleStage.grid_to_world(Vector2i(3, 7)),
+		BattleStage.grid_to_world(Vector2i(10, 7)),
 	]
 	var core_in_frame := true
 	for cp in core_corners:
 		var sp := _project_720p(cp, b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"]))
 		if sp.x < 40.0 or sp.x > 1240.0 or sp.y < 90.0 or sp.y > 580.0:
 			core_in_frame = false
-	var d1_bar_y := _project_720p(BattleStage.grid_to_world(Vector2i(9, 1)) + Vector3(0.0, 1.65, 0.0), b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"])).y
-	var d2_foot_y := _project_720p(BattleStage.grid_to_world(Vector2i(9, 5)), b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"])).y
+	var d1_bar_y := _project_720p(BattleStage.grid_to_world(Vector2i(10, 3)) + Vector3(0.0, 1.65, 0.0), b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"])).y
+	var d2_foot_y := _project_720p(BattleStage.grid_to_world(Vector2i(10, 7)), b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"])).y
 	checks.append(["battle core combat zone unclipped & HUD clear (d1Bar=%.0f d2Foot=%.0f)" % [d1_bar_y, d2_foot_y], core_in_frame and d1_bar_y >= 102.0 and d2_foot_y <= 565.0])
 
 	# 8b2. 顶部行动顺序条净空：第 0 行所有单位血条与飘字初始顶边均不进入顺序条矩形
@@ -2904,7 +2918,7 @@ func _run_verify_camera() -> void:
 	checks.append(["battle row 0 HP bar & floating text clear of TurnOrderBar (hp=%.1f flt=%.1f >= %.1f)" % [r0_min_hp_y, r0_min_flt_y, bar_bottom],
 		r0_min_hp_y >= bar_bottom and r0_min_flt_y >= bar_bottom])
 
-	# 8b3. 默认机位 12 列（col 0..11，含最宽的第 6 行）全部入镜不裁切
+	# 8b3. 默认机位所有列（含最宽的最南一行）全部入镜不裁切
 	var min_col_x := 9999.0
 	var max_col_x := -9999.0
 	for row in range(BattleStage.ROWS):
@@ -2912,25 +2926,33 @@ func _run_verify_camera() -> void:
 		var pr := _project_720p(BattleStage.grid_to_world(Vector2i(BattleStage.COLS - 1, row)), b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"]))
 		min_col_x = minf(min_col_x, pl.x)
 		max_col_x = maxf(max_col_x, pr.x)
-	checks.append(["battle default camera frames all 12 cols (x=[%.1f, %.1f])" % [min_col_x, max_col_x], min_col_x >= 10.0 and max_col_x <= 1270.0])
+	checks.append(["battle default camera frames all %d cols (x=[%.1f, %.1f])" % [BattleStage.COLS, min_col_x, max_col_x], min_col_x >= 10.0 and max_col_x <= 1270.0])
+	# 最南一行站的人，脚不能被底部武学栏盖住
+	var south_foot_y := _project_720p(BattleStage.grid_to_world(Vector2i(BattleStage.COLS / 2, BattleStage.ROWS - 1)), b_pose_def["pos"], b_pose_def["target"], float(b_pose_def["fov"])).y
+	var skill_top := (battle_manager.hud.root.find_child("SkillCardsBar", true, false) as Control).offset_top + 720.0 # 贴底锚定；无头模式的窗口不是 720p，不能读全局矩形
+	checks.append(["battle south row clear of skill bar (foot=%.0f <= %.0f)" % [south_foot_y, skill_top], south_foot_y <= skill_top])
 
-	# 8c. 滚轮缩放区间：zt=0.0 特写 & zt=1.0 完整 12x7 演武坪俯瞰
+	var info_right := (battle_manager.hud.root.find_child("BattleTopLeftInfo", true, false) as Control).get_global_rect().end.x
+	checks.append(["battle title panel clear of TurnOrderBar (%.0f <= %.0f)" % [info_right, bar_x0], info_right <= bar_x0 - 12.0])
+
+	# 8c. 滚轮缩放区间：zt=0.0 特写 & zt=1.0 整个盘面俯瞰
 	var b_pose_close := bstage.get_tactical_camera_pose_at(0.0)
 	var b_pose_wide := bstage.get_tactical_camera_pose_at(1.0)
 	var b_close_h := _screen_span_720p(b_hero_world, BattleUnit.CELL_H * BattleUnit.PIXEL_SIZE, b_pose_close["pos"], b_pose_close["target"], float(b_pose_close["fov"]))
 	var b_wide_dist := (b_pose_wide["pos"] as Vector3).distance_to(b_pose_wide["target"])
+	var last := Vector2i(BattleStage.COLS - 1, BattleStage.ROWS - 1)
 	var full_corners := [
 		BattleStage.grid_to_world(Vector2i(0, 0)),
-		BattleStage.grid_to_world(Vector2i(11, 0)),
-		BattleStage.grid_to_world(Vector2i(0, 6)),
-		BattleStage.grid_to_world(Vector2i(11, 6)),
+		BattleStage.grid_to_world(Vector2i(last.x, 0)),
+		BattleStage.grid_to_world(Vector2i(0, last.y)),
+		BattleStage.grid_to_world(last),
 	]
 	var full_in_frame := true
 	for fc in full_corners:
 		var sp := _project_720p(fc, b_pose_wide["pos"], b_pose_wide["target"], float(b_pose_wide["fov"]))
 		if sp.x < 10.0 or sp.x > 1270.0 or sp.y < 10.0 or sp.y > 700.0:
 			full_in_frame = false
-	checks.append(["battle zoom range close-up (%.0fpx) & full 12x7 overview (dist=%.1fm)" % [b_close_h, b_wide_dist],
+	checks.append(["battle zoom range close-up (%.0fpx) & full board overview (dist=%.1fm)" % [b_close_h, b_wide_dist],
 		b_close_h > b_new_quad_h * 1.25 and b_wide_dist >= 20.5 and full_in_frame])
 
 	# 8d. 战术景深强度与带宽（聚焦棋盘，远景移轴虚化；全盘自动放宽）
@@ -3064,3 +3086,7 @@ func _run_verify_battle_stages() -> void:
 
 func _run_verify_save() -> void:
 	await SaveVerify.run(self)
+
+
+func _run_verify_scene_signs() -> void:
+	await SceneSignsVerify.run(self)

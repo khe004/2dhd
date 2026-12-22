@@ -6,7 +6,7 @@ extends BattleStage
 ## - 北面玉虚宫、道旗、香客与观礼弟子；东西两侧是悬崖古松；四周云海（不用翠湖水面）
 ## - 网格、镜头、景深沿用 BattleStage
 
-const HALL_POS := Vector3(0.0, 0.72, -10.60)
+const HALL_POS := Vector3(0.0, 0.72, -10.60) # 12x7 布局坐标，搭好后随布景外推
 const MEDALLION_LOCAL_Y := 0.25 # 拼花件在 GLB 里的高度
 const MEDALLION_TINT := Color(0.66, 0.70, 0.72)
 const CLOUD_DAY := Color(0.84, 0.88, 0.87)
@@ -38,7 +38,7 @@ func uses_shared_water() -> bool:
 
 
 func get_shelter_box() -> AABB:
-	return AABB(HALL_POS + Vector3(-3.90, 0.0, -2.40), Vector3(7.80, 4.20, 5.20))
+	return AABB(fit_point(HALL_POS) + Vector3(-3.90, 0.0, -2.40), Vector3(7.80, 4.20, 5.20))
 
 
 func _build_scenery() -> void:
@@ -70,7 +70,7 @@ func _build_arena(mat_deck: Material, mat_white: Material, mat_plaza: Material, 
 	_add_box(root, Vector3(0.0, 0.08, 0.20), Vector3(14.60, 0.18, 8.90), mat_white, L, Vector3.ZERO, "ArenaPlinthTrim")
 	_add_box(root, Vector3(0.0, -4.50, 0.20), Vector3(15.40, 9.00, 9.60), mat_cliff, L, Vector3.ZERO, "ArenaCliffPillar")
 
-	# 2. 太极拼花：半径 3.85 m，正好铺满 7 行；比石面高 4 mm，低于格子层 0.735
+	# 2. 太极拼花：半径 3.85 m，铺在盘面正中 7 行；比石面高 4 mm，低于格子层 0.735
 	var medallion := GlbLoader.instantiate_kit_part("wd_taiji_plaza.glb", "Taiji_Medallion", root, Vector3(0.0, GRID_Y + 0.004 - MEDALLION_LOCAL_Y, GRID_CENTER_Z), Vector3.ZERO, Vector3.ONE, "ArenaTaijiMedallion")
 	if medallion != null:
 		_tone_down_medallion(medallion as MeshInstance3D)

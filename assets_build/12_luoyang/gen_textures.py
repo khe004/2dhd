@@ -10,11 +10,15 @@
 """
 from __future__ import annotations
 
+import sys
 import os
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "22_scene_signs"))
+from build_signs import write_sources  # noqa: E402  匾额 / 招牌统一在 22_scene_signs/signs.json 里定义
 
 OUT = Path(__file__).resolve().parent / "textures"
 PX_PER_M = 1.0 / 0.0175
@@ -188,47 +192,6 @@ def cloth_banner() -> None:
 
 
 # ---------------------------------------------------------------- 文字贴图
-def _font(size: int) -> ImageFont.FreeTypeFont:
-    for path, idx in [("/System/Library/Fonts/Supplemental/Songti.ttc", 6),
-                      ("/System/Library/Fonts/Supplemental/Songti.ttc", 2),
-                      ("/System/Library/Fonts/STHeiti Medium.ttc", 0)]:
-        if os.path.exists(path):
-            try:
-                return ImageFont.truetype(path, size=size, index=idx)
-            except Exception:
-                continue
-    return ImageFont.load_default()
-
-
-def plaque(prefix: str, text: str, w_m: float, h_m: float, vertical: bool = False,
-           bg: str = "#23303A", fg: str = "#D2AE5C", border: str = "#9C7A3E") -> None:
-    """匾额：按实物尺寸 × 57 px/m 出图，二值化文字（不抗锯齿），金字深底 + 一圈金边。"""
-    w, h = max(8, round(w_m * PX_PER_M)), max(8, round(h_m * PX_PER_M))
-    img = Image.new("RGB", (w, h), tuple(int(c * 255) for c in hx(bg)))
-    d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, w - 1, h - 1], outline=tuple(int(c * 255) for c in hx(border)), width=2)
-    n = len(text)
-    if vertical:
-        size = int(min(w * 0.78, (h - 6) / n * 0.92))
-    else:
-        size = int(min(h * 0.74, (w - 8) / n * 0.92))
-    f = _font(size)
-    mask = Image.new("L", (w, h), 0)
-    md = ImageDraw.Draw(mask)
-    for i, ch in enumerate(text):
-        if vertical:
-            cx, cy = w / 2, 3 + (h - 6) * (i + 0.5) / n
-        else:
-            cx, cy = 4 + (w - 8) * (i + 0.5) / n, h / 2
-        md.text((cx, cy), ch, font=f, fill=255, anchor="mm")
-    m = np.array(mask) > 110  # 二值化：像素字不发糊
-    a = np.array(img).astype(np.float32) / 255.0
-    a[m] = hx(fg)
-    emis = np.zeros_like(a)
-    emis[m] = hx(fg) * 0.35
-    save_set(prefix, a, None, colors=8, emission=emis)
-
-
 def notice_paper() -> None:
     """布告栏：木板上钉几张告示（横线代表字行），1.6 x 1.0 m。"""
     w, h = round(1.6 * PX_PER_M), round(1.0 * PX_PER_M)
@@ -250,11 +213,7 @@ def notice_paper() -> None:
 def main() -> None:
     rammed_earth(); grey_tile(); red_lacquer(); dark_wood(); stone(); plaster(); door_red(); paving()
     lattice(); lantern(); cloth_banner()
-    plaque("ly_plaque_luoyang", "洛阳", 1.40, 0.62)
-    plaque("ly_plaque_wuguan", "中州武馆", 2.10, 0.56)
-    plaque("ly_plaque_shuyuan", "洛邑书院", 2.10, 0.56)
-    plaque("ly_plaque_inn", "洛水客栈", 2.10, 0.56)
-    plaque("ly_plaque_banner", "客栈", 0.56, 1.30, vertical=True, bg="#CDBE9A", fg="#7A2E28", border="#8E3A30")
+    write_sources("12_luoyang", OUT)
     notice_paper()
 
 
