@@ -42,7 +42,7 @@ var region_veg_mats: Array[ShaderMaterial] = []
 ## 会挡住侠客的东西：走到后面时淡出。山门又宽又高，脚边一圈地面也要露出来；松竹和能走进去的屋子只看上半身，
 ## 免得站在屋里被栏杆挡住脚就整栋消失
 const OCCLUDERS_WIDE := ["WD_GatePaifang", "WD_BannerGateL", "WD_BannerGateR"]
-const OCCLUDERS_BODY := ["WD_AlchemyRoom", "WD_CliffPavilion", "WD_YuxuHall", "WDPine_*", "WDBamboo_*"]
+const OCCLUDERS_BODY := ["WD_AlchemyRoom", "WD_CliffPavilion", "WD_YuxuHall", "WDPine_*", "WDBamboo_*", "SceneSign_*"]
 const SAMPLES_BODY := [Vector3(0.0, 0.8, 0.0), Vector3(0.0, 1.3, 0.0)]
 const SAMPLES_WIDE := [Vector3(0.0, 0.2, 0.0), Vector3(0.0, 0.8, 0.0), Vector3(0.0, 1.3, 0.0), Vector3(-1.2, 0.1, 0.0), Vector3(1.2, 0.1, 0.0), Vector3(0.0, 0.1, 1.6)]
 
