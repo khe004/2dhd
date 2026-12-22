@@ -22,7 +22,7 @@ uniform float edge_rough = 0.85;      // 路边进出的幅度（米）
 uniform float patch_amount : hint_range(0.0, 1.0) = 0.5; // 草地里小土斑的多少
 uniform float seed = 0.0;
 
-uniform vec3 grass_tint : source_color = vec3(1.0);
+uniform vec3 grass_tint = vec3(1.0);
 uniform vec3 dirt_tint : source_color = vec3(1.0);
 
 uniform vec4 season_weights = vec4(0.0, 1.0, 0.0, 0.0);

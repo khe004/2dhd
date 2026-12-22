@@ -47,7 +47,7 @@
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :--- | :--- |
-| 36 | 新的默认镜头：拉远、俯一点，室内外各一档 | 8、10 | P1 | claude | 待 review | `claude/project-thread-kpr2xy` | `main.gd` 镜头和景深、`occluder_fader.gd`、`region_wudang_mountain.gd`、`world_regions.json`、`docs/hd2d-playbook/` | Kai 选了 C 档：室外侠客约占画面高 11.5%，小室内先用 B 档，客栈改两层后再换 C 档；武当山门等挡住侠客时淡出。镜头已合并（[PR #38](https://github.com/khe004/2dhd/pull/38)），棋盘放大到 15×11 在第二个 PR。报告 `files/2026-12-21-task36-follow-camera.md`、`files/2026-12-21-task36-battle-board.md` |
+| 36 | 新的默认镜头：拉远、俯一点，室内外各一档 | 8、10 | P1 | claude | 待 review | `claude/project-thread-kpr2xy` | `main.gd` 镜头和景深、`occluder_fader.gd`、`region_wudang_mountain.gd`、`world_regions.json`、`docs/hd2d-playbook/` | Kai 选了 C 档：室外侠客约占画面高 11.5%，小室内先用 B 档，客栈改两层后再换 C 档；武当山门等挡住侠客时淡出。镜头已合并（[PR #38](https://github.com/khe004/2dhd/pull/38)），棋盘放大到 15×11 在第二个 PR，野外棋盘的水泥地同时换成草地和土路。报告 `files/2026-12-21-task36-follow-camera.md`、`files/2026-12-21-task36-battle-board.md` |
 | 37 | 界面效果图：全屏水墨风的人物页、经脉页，左右上角的图标入口 | 22、23 | P1 | claude | 进行中 | - | 只出效果图，不写游戏代码 | Kai 点头后再另立实装任务 |
 
 **第二批：打基础**
@@ -56,7 +56,7 @@
 | :- | :--- | :- | :- | :- | :- | :- | :--- | :--- |
 | 38 | 清掉 demo 内容，翠湖改成新手村：拿掉右上角的天气、运功等按钮（最多留攻击）；开局不带 demo 招式和五本心法，在新手村学基础心法和基础剑法 | 1、16、24 | P1 | claude | 待认领 | - | `hud.gd`、`martial_meridian_system.gd` 的 `reset_to_starter_state()`、翠湖的对话和任务数据 | 建议：学艺后打木桩和一场简单切磋再出村，雷彪一战按新手水平重调；翠湖剑阵等留作以后的高阶武学 |
 | 39 | 通用演出系统，以黑风官道劫镖为样板：现在按 `E` 直接开战，没有过渡 | 15 | P1 | claude | 待认领 | - | 新增演出脚本与数据，接 `world_router.gd`、`dialogue_quest_manager.gd` | 建议：镜头、走位、表情气泡、对话都写进数据，战前战后都有演出；以后拜师、大典、追杀共用 |
-| 40 | 草、土、石混合地面材质，加植物贴地检查：路和平台现在像方正的水泥块，竹子浮空 | 13、14 | P1 | claude | 待认领 | - | 新增地面着色器、`region_heifeng_road.gd` 先用，新增贴地门禁 | 建议：先用在官道，第三批的武当、洛阳直接用；查出来的浮空竹子一起落地 |
+| 40 | 草、土、石混合地面材质，加植物贴地检查：路和平台现在像方正的水泥块，竹子浮空 | 13、14 | P1 | claude | 进行中 | `claude/project-thread-kpr2xy` | `ground_blend.gd`、`ground_blend.gdshader`、`ground_tuft.gdshader`；之后 `region_heifeng_road.gd`，新增贴地门禁 | 第一版（草和土）先用在野外棋盘，随 #36 的棋盘 PR 走。还没做：石头层、黑风官道换地面、植物贴地门禁和浮空竹子落地；第三批的武当、洛阳直接用 |
 | 41 | 共用植物库：树、灌木、花草各做几种 | 12、13 | P1 | gemini | 待认领 | - | `assets_build/` 新目录和成品资产，按 AGENTS.md 第 3 节像素规范 | 建议：松、杉、枫、柳各几个形态，灌木、野花、高草、蕨类；摆放由 #40 和场景任务做 |
 | 42 | 出口牌子字糊：翠湖、武当等全部出口一起查 | 2、5 | P2 | claude | 待认领 | - | `world_router.gd` 的出口标牌 | 武当出口只有半截柱子的问题随武当重做处理 |
 | 43 | 战斗棋盘和开打地点对不上：武馆要有自己的棋盘，并查其他战斗 | 19 | P2 | claude | 待认领 | - | `data/encounter_tables.json` 的 `stage`、新增武馆棋盘、`battle_stage.gd` | 已查到黑风官道劫镖也没写 `stage`，同样落在翠湖棋盘；官道棋盘等 #40 的地面材质 |

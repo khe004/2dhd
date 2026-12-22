@@ -9,6 +9,7 @@ extends RefCounted
 ## 两种材质都收 season_weights / snow_amount / wetness，放进区域或棋盘的 world_materials 就跟着换季。
 
 const MAX_POINTS := 32
+const OLIVE := Color(1.14, 0.90, 0.66) # 草皮原图偏翠，压成低饱和的橄榄绿
 const ROOTS_META := "tuft_roots"
 const TUFT_PX := Vector2(32.0, 16.0)
 
@@ -35,6 +36,7 @@ static func make_material(paths: Array, seed_v: float = 1.0, patch_amount: float
 	pts.resize(MAX_POINTS)
 	m.set_shader_parameter("path_points", pts)
 	m.set_shader_parameter("path_count", count)
+	m.set_shader_parameter("grass_tint", Vector3(OLIVE.r, OLIVE.g, OLIVE.b))
 	m.set_shader_parameter("seed", seed_v)
 	m.set_shader_parameter("patch_amount", patch_amount)
 	m.set_shader_parameter("edge_rough", edge_rough)

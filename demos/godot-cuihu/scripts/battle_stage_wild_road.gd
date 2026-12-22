@@ -93,9 +93,6 @@ func _build_cliffs_and_bamboo() -> void:
 		var b: Array = bamboo[i]
 		GlbLoader.instantiate_glb("bamboo_cluster.glb", root, Vector3(b[0], 0.70, b[1]), Vector3(0.0, b[2], 0.0), Vector3.ONE * (1.0 + 0.04 * float(i % 3)), "WildBamboo_%02d" % i)
 	GlbLoader.instantiate_glb("willow_left.glb", root, Vector3(-9.60, 0.68, -5.10), Vector3(0.0, 18.0, 0.0), Vector3.ONE * 0.96, "WildWillow")
-	# 远处两侧各一棵老松，挡住平直的地平线
-	GlbLoader.instantiate_kit_part("wd_pine_steps.glb", "WD_AncientPine", root, Vector3(-13.2, 0.70, -8.6), Vector3(0.0, 40.0, 0.0), Vector3.ONE * 0.9, "WildPine_0")
-	GlbLoader.instantiate_kit_part("wd_pine_steps.glb", "WD_AncientPine", root, Vector3(3.0, 0.70, -9.0), Vector3(0.0, 200.0, 0.0), Vector3.ONE * 0.8, "WildPine_1")
 
 
 func _build_roadside() -> void:
