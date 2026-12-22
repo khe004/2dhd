@@ -263,7 +263,7 @@ func _build_ui() -> void:
 	tab_btn_hero.pressed.connect(func(): set_tab(0))
 	header.add_child(tab_btn_hero)
 
-	tab_btn_meridian = _make_tab_btn("流派预设")
+	tab_btn_meridian = _make_tab_btn("六脉 · 流派")
 	tab_btn_meridian.pressed.connect(func(): set_tab(1))
 	header.add_child(tab_btn_meridian)
 
@@ -535,7 +535,6 @@ func _build_tab1_meridians_presets(paper: PanelContainer) -> void:
 	meridians_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	meridians_grid.add_theme_constant_override("h_separation", 8)
 	meridians_grid.add_theme_constant_override("v_separation", 8)
-	meridians_grid.visible = false # 加点已搬到全屏经脉页（#47）
 	tab_meridian_body.add_child(meridians_grid)
 
 	# 底部战斗派生核心 6 项数值条（严格 <= 8 项）

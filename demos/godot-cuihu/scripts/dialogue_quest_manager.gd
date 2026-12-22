@@ -1446,7 +1446,19 @@ func _build_tracker_card() -> void:
 	tracker_panel.offset_top = 134
 	tracker_panel.offset_bottom = 204
 	tracker_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	tracker_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	# 字后面垫一层从右往左淡出的墨影，压在亮背景上也看得清
+	var shade := Gradient.new()
+	shade.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	shade.colors = PackedColorArray([Color(0.05, 0.06, 0.06, 0.0), Color(0.05, 0.06, 0.06, 0.5), Color(0.05, 0.06, 0.06, 0.6)])
+	var shade_tex := GradientTexture2D.new()
+	shade_tex.gradient = shade
+	var st := StyleBoxTexture.new()
+	st.texture = shade_tex
+	st.expand_margin_left = 50
+	st.expand_margin_right = 28
+	st.expand_margin_top = 3
+	st.expand_margin_bottom = 5
+	tracker_panel.add_theme_stylebox_override("panel", st)
 	tracker_panel.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			toggle_journal()
@@ -1738,15 +1750,15 @@ func _refresh_tracker_ui() -> void:
 		var sidx := clampi(int(st_dict["step_index"]), 0, max(0, steps.size() - 1))
 		tracker_title_lbl.text = str(qd.get("title", tracked_id))
 		if int(st_dict["status"]) == QuestStatus.READY_TURNIN:
-			tracker_step_lbl.text = "◆ 可交付：" + str((steps[sidx] as Dictionary).get("text", ""))
+			tracker_step_lbl.text = "可交付：" + str((steps[sidx] as Dictionary).get("text", ""))
 		else:
-			tracker_step_lbl.text = "◆ " + str((steps[sidx] as Dictionary).get("text", ""))
+			tracker_step_lbl.text = str((steps[sidx] as Dictionary).get("text", ""))
 	elif get_quest_status("q_bounty_heifeng_road") == QuestStatus.COMPLETED:
 		tracker_title_lbl.text = "[悬赏] 黑风官道已肃清 ✓"
-		tracker_step_lbl.text = "◆ 银两 %d · 武学点 %d · 善恶 %+d" % [silver, martial_points, morality]
+		tracker_step_lbl.text = "银两 %d · 武学点 %d · 善恶 %+d" % [silver, martial_points, morality]
 	else:
 		tracker_title_lbl.text = "初入江湖 · 驿站寻访"
-		tracker_step_lbl.text = "◆ 室内寻周铁拳接悬赏，阶前问清风使"
+		tracker_step_lbl.text = "室内寻周铁拳接悬赏，阶前问清风使"
 
 
 func _refresh_journal_ui() -> void:

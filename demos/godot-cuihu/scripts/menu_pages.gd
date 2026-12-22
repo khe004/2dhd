@@ -91,7 +91,6 @@ func open(entry_id: String) -> bool:
 	current = entry_id
 	is_open = true
 	player.controls_locked = true
-	hud.set_interact_prompt(false)
 	if entry_id == "meridian":
 		meridian_page.in_detail = false
 	character_page.visible = entry_id == "character"

@@ -203,7 +203,7 @@ func _build_status_card() -> void:
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.theme = InkUI.theme()
 	root_panel.add_child(card)
-	InkUI.image(card, "ink/hud_stroke", InkUI.rect(110, 26, 560, 170))
+	InkUI.image(card, "ink/hud_stroke", InkUI.rect(110, 24, 560, 190))
 	var face := Control.new()
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -219,7 +219,7 @@ func _build_status_card() -> void:
 	InkUI.image(card, "ink/diamond_frame", InkUI.rect(36, 33, 172, 172), InkUI.GOLD)
 	var rows := [["气血", "hp"], ["真气", "qi"], ["精力", "stamina"]]
 	for i in range(rows.size()):
-		bars[rows[i][1]] = InkStatBar.create(card, str(rows[i][0]), str(rows[i][1]), InkUI.rect(222, 43 + i * 44, 370, 44))
+		bars[rows[i][1]] = InkStatBar.create(card, str(rows[i][0]), str(rows[i][1]), InkUI.rect(222, 58 + i * 43, 370, 44))
 	var seal := InkUI.seal(card, "辰时", 37, 208, 27)
 	shichen_label = seal.get_child(0) as Label
 	date_label = InkUI.label(card, "", InkUI.rect(122, 204, 400, 50), 34, InkUI.PAPER, true, HORIZONTAL_ALIGNMENT_LEFT, 9)
