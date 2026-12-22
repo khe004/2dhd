@@ -78,7 +78,7 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 		var d := Vector2(absf(p.x - PAVILION_POS.x), absf(p.y - PAVILION_POS.z))
 		return PAVILION_Y if maxf(d.x, d.y) <= 2.8 else CRAG_Y
 	if PATH_RECT.grow(0.05).has_point(p):
-		return lerpf(YARD_Y, CRAG_Y, smoothstep(17.4, 18.5, p.x))
+		return lerpf(YARD_Y, CRAG_Y, smoothstep(18.3, 18.6, p.x))
 	return -999.0
 
 
@@ -401,3 +401,5 @@ func _build_collisions() -> void:
 	for r: Vector3 in RACKS:
 		box_col(r + Vector3(0.0, 0.7, 0.0), Vector3(2.4, 1.5, 0.8))
 	cyl_col(Vector3(-12.8, 0.0, 7.4), 0.42, 2.4)
+	for t: Array in [[-14.4, 8.0, 0.95], [3.6, 8.4, 0.62], [1.2, 8.0, 0.24], [4.6, -5.6, 0.24]]: # 院里两块石头、两株小枫
+		cyl_col(Vector3(t[0], 0.0, t[1]), t[2], 2.0)

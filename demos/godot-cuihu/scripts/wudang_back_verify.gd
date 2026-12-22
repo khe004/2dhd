@@ -38,6 +38,16 @@ static func run(main_node: Node3D) -> void:
 	check.call(missing.is_empty(), "landmarks_built", str(missing))
 	check.call(not (main_node.get_node("Environment/CuihuWater") as Node3D).visible, "no_shared_water")
 
+	# 像素密度和点采样
+	var density := PixelDensityAudit.collect(region)
+	var coarse: Array[String] = []
+	for k: Variant in density.keys():
+		var ratio := float((density[k] as Dictionary)["m_per_px"]) / PixelDensityAudit.TARGET_M_PER_PX
+		if ratio < PixelDensityAudit.MIN_RATIO or ratio > PixelDensityAudit.MAX_RATIO:
+			coarse.append("%s %.2fx" % [k, ratio])
+	var linear: int = main_node._count_linear_filtered_world_mats(region)
+	check.call(density.size() >= 10 and coarse.is_empty() and linear == 0, "pixel_density_and_nearest", "mats=%d off=%s linear=%d" % [density.size(), coarse, linear])
+
 	# 换季：首次进图就登记齐
 	atmo.set_atmosphere_from_names("WINTER", "PRECIP", false, true)
 	await tree.process_frame
@@ -58,6 +68,8 @@ static func run(main_node: Node3D) -> void:
 	var np: Array = (main_node.dialogue_quest_manager.npcs_by_id["npc_wudang_songhe"] as Dictionary)["pos"]
 	var nh := RegionWudangBack.sample_walkable_height(Vector2(np[0], np[2]))
 	check.call(absf(nh - float(np[1])) < 0.08 and main_node.dialogue_quest_manager.get_npc_ids_in_region(REGION).has("npc_wudang_songhe"), "songhe_by_the_furnace", "%.2f / %.2f" % [nh, float(np[1])])
+	var clip := WudangSectVerify._npcs_clipping_colliders(main_node, main_node.dialogue_quest_manager, ["npc_wudang_songhe"], String(region.collision_root.name))
+	check.call(clip.is_empty(), "songhe_clear_of_colliders", str(clip))
 
 	# 脚下高度：院子 → 石阶 → 丹房廊下；院子 → 崖路 → 静室
 	for route: Array in [["alchemy", [Vector2(1.0, 0.0), Vector2(1.0, -9.6), Vector2(8.0, -9.4), Vector2(9.2, -9.4), Vector2(9.2, -13.0)], RegionWudangBack.FLOOR_Y], ["pavilion", [Vector2(1.0, 0.7), Vector2(22.4, 0.7)], RegionWudangBack.PAVILION_Y]]:
@@ -72,21 +84,25 @@ static func run(main_node: Node3D) -> void:
 				prev = y
 		check.call(worst < 0.2 and absf(prev - float(route[2])) < 0.03, "walk_height_" + String(route[0]), "max step %.3f, end %.2f" % [worst, prev])
 
-	# 碰撞：崖边、院墙、建筑都挡得住
+	# 碰撞：崖边、院墙、建筑都挡得住；阈值贴着碰撞体，少了哪个都会被查出来
 	for c: Array in [
-		["crag_south", Vector3(20.0, 0.2, 3.0), Vector2(0.0, 1.0), "-z", 4.3],
-		["crag_east", Vector3(25.2, 0.2, 2.8), Vector2(1.0, 0.0), "-x", 25.9],
-		["crag_north", Vector3(19.0, 0.2, -3.0), Vector2(0.0, -1.0), "z", -4.4],
-		["path_south", Vector3(16.0, 0.04, 1.4), Vector2(0.0, 1.0), "-z", 2.4],
-		["path_north", Vector3(16.0, 0.04, 0.0), Vector2(0.0, -1.0), "z", -1.0],
-		["yard_east", Vector3(12.8, 0.04, -4.0), Vector2(1.0, 0.0), "-x", 13.5],
-		["yard_south", Vector3(1.0, 0.04, 7.4), Vector2(0.0, 1.0), "-z", 9.0],
-		["terrace_rail", Vector3(6.0, 2.2, -9.4), Vector2(0.0, 1.0), "-z", -8.6],
-		["terrace_east", Vector3(13.0, 2.2, -10.4), Vector2(1.0, 0.0), "-x", 14.0],
-		["wing", Vector3(-9.0, 0.04, -1.6), Vector2(0.0, -1.0), "z", -3.1],
-		["alchemy_wall", Vector3(8.0, 2.6, -13.2), Vector2(0.0, -1.0), "z", -15.1],
-		["furnace", Vector3(8.0, 2.2, -9.4), Vector2(0.0, -1.0), "z", -10.1],
-		["pavilion_bench", Vector3(22.4, 0.34, -1.9), Vector2(0.0, -1.0), "z", -3.0],
+		["crag_south", Vector3(20.0, 0.2, 3.0), Vector2(0.0, 1.0), "-z", 3.95],
+		["crag_east", Vector3(25.2, 0.2, 2.8), Vector2(1.0, 0.0), "-x", 25.6],
+		["crag_north", Vector3(19.0, 0.2, -3.0), Vector2(0.0, -1.0), "z", -3.95],
+		["path_south", Vector3(16.0, 0.04, 1.4), Vector2(0.0, 1.0), "-z", 2.0],
+		["path_north", Vector3(16.0, 0.04, 0.0), Vector2(0.0, -1.0), "z", -0.6],
+		["yard_east", Vector3(12.8, 0.04, -4.0), Vector2(1.0, 0.0), "-x", 13.18],
+		["yard_south", Vector3(1.0, 0.04, 7.4), Vector2(0.0, 1.0), "-z", 8.7],
+		["terrace_rail", Vector3(6.0, 2.2, -9.4), Vector2(0.0, 1.0), "-z", -9.05],
+		["terrace_east", Vector3(13.0, 2.2, -10.4), Vector2(1.0, 0.0), "-x", 13.7],
+		["wing", Vector3(-9.0, 0.04, -1.6), Vector2(0.0, -1.0), "z", -2.8],
+		["alchemy_wall", Vector3(8.0, 2.6, -13.2), Vector2(0.0, -1.0), "z", -14.86],
+		["furnace", Vector3(8.0, 2.2, -9.4), Vector2(0.0, -1.0), "z", -9.85],
+		["boulder_west", Vector3(-14.4, 0.04, 6.2), Vector2(0.0, 1.0), "-z", 7.1],
+		["boulder_south", Vector3(3.6, 0.04, 6.8), Vector2(0.0, 1.0), "-z", 7.75],
+		["sapling_south", Vector3(1.2, 0.04, 6.4), Vector2(0.0, 1.0), "-z", 7.65],
+		["sapling_north", Vector3(4.6, 0.04, -4.0), Vector2(0.0, -1.0), "z", -5.25],
+		["pavilion_bench", Vector3(22.4, 0.34, -1.9), Vector2(0.0, -1.0), "z", -2.6],
 	]:
 		var e: Vector3 = await main_node._push_direction(c[1], c[2], 60)
 		var ok := false
@@ -146,7 +162,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(plants > 500 and off.is_empty(), "plant_beds_dense_and_grounded", "%d plants, off=%s" % [plants, off.slice(0, 5)])
 
 	# 走出月洞门回到玉虚宫；切图不漏节点
-	await main_node._push_direction(Vector3(-14.6, 0.04, 3.4), Vector2(-1.0, 0.0), 60)
+	await main_node._push_direction(Vector3(-15.6, 0.04, 3.4), Vector2(-1.0, 0.0), 24)
 	for _i in range(240):
 		await tree.process_frame
 		if not router.is_transition_busy():
