@@ -148,6 +148,7 @@ var verify_save_mode: bool = false
 var verify_foliage_lib_mode: bool = false
 var verify_mountain_kit_mode: bool = false
 var verify_wudang_gate_mode: bool = false
+var verify_wudang_back_mode: bool = false
 var mountain_kit_view: String = "stairs"
 var dump_foliage_density_path: String = ""
 var foliage_capture_view: String = "overview"
@@ -470,6 +471,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_foliage_lib")
 	elif verify_wudang_gate_mode:
 		call_deferred("_run_verify_wudang_gate")
+	elif verify_wudang_back_mode:
+		call_deferred("_run_verify_wudang_back")
 	elif verify_mountain_kit_mode:
 		call_deferred("_run_verify_mountain_kit")
 	elif capture_mode == "mountain_kit":
@@ -647,6 +650,8 @@ func _parse_cli_capture() -> void:
 			verify_foliage_lib_mode = true
 		elif a == "--verify-wudang-gate":
 			verify_wudang_gate_mode = true
+		elif a == "--verify-wudang-back":
+			verify_wudang_back_mode = true
 		elif a == "--verify-mountain-kit":
 			verify_mountain_kit_mode = true
 		elif a.begins_with("--capture-mountain-kit="):
@@ -3239,6 +3244,10 @@ func _run_verify_foliage_lib() -> void:
 
 func _run_verify_wudang_gate() -> void:
 	await WudangGateVerify.run(self)
+
+
+func _run_verify_wudang_back() -> void:
+	await WudangBackVerify.run(self)
 
 
 func _run_verify_mountain_kit() -> void:

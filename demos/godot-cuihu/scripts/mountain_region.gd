@@ -199,6 +199,21 @@ func add_mist(root: Node3D, pos: Vector3, size: Vector2, density: float, phase: 
 	root.add_child(mi)
 
 
+## 压顶石比墙面探出一截，垂草照着探出后的边沿长，不然全藏在压顶石下面
+func hang_vines(root: Node3D, w: Array, rng_seed: int) -> void:
+	var guide := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(float(w[1]) - float(w[0]) - 0.3, float(w[4]) - float(w[3]), 0.12)
+	guide.mesh = bm
+	root.add_child(guide)
+	guide.position = Vector3((float(w[0]) + float(w[1])) * 0.5, (float(w[3]) + float(w[4])) * 0.5 + 0.03, float(w[2]) + 0.05)
+	var vines := CragFlora.grow(guide, rng_seed, 0.62)
+	if vines != null:
+		vines.reparent(root, true)
+	root.remove_child(guide)
+	guide.free()
+
+
 func box_col(center: Vector3, size: Vector3, yaw: float = 0.0) -> void:
 	var cs := CollisionShape3D.new()
 	var b := BoxShape3D.new()

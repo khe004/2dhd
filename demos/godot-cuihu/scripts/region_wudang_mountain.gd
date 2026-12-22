@@ -3,7 +3,7 @@ extends MountainRegion
 
 ## 武当山第二张图：太极广场和玉虚宫（看板 #53）。南边石阶上来 → 广场 → 三道石阶上高台 → 大殿。
 ## 布局尺寸来自 assets_build/51_wudang_mountain/layout/layout_data.py（MAIN）；x 向东，z 向南（朝镜头）。
-## 丹炉和蒲团暂时摆在高台两侧，后院（#54）做好后搬过去；月洞门在那之前关着。
+## 高台东边的月洞门通后院（#54）。
 
 const PLAZA_Y := 0.04
 const TERRACE_Y := 1.8
@@ -26,8 +26,6 @@ const DISC := Vector3(0.0, PLAZA_Y + 0.012, 3.0)
 const DISC_R := 4.36
 const DORM_POS := Vector3(-17.3, 0.0, -1.4)
 const MOON_POS := Vector3(14.9, TERRACE_Y, -12.8)
-const FURNACE_POS := Vector3(12.8, TERRACE_Y, -9.0)
-const CUSHION_POS := Vector3(-12.6, TERRACE_Y, -10.0)
 const CENSERS := [Vector3(-6.0, TERRACE_Y, -9.0), Vector3(6.0, TERRACE_Y, -9.0)]
 const RACK_POS := Vector3(-10.4, PLAZA_Y, 8.9)
 const STAKES_POS := Vector3(11.0, PLAZA_Y, 7.2)
@@ -49,7 +47,7 @@ const PATHS := [
 	[Vector3(-12.0, 3.0, 1.1), Vector3(-15.5, 3.2, 1.1), Vector3(-17.3, 2.0, 1.0)],
 	# 高台：殿前、去月洞门、去松树下
 	[Vector3(-9.5, -9.0, 2.0), Vector3(9.5, -9.0, 2.0)],
-	[Vector3(9.0, -9.4, 1.1), Vector3(12.0, -11.2, 1.0), Vector3(16.5, -12.8, 1.0)],
+	[Vector3(9.0, -9.4, 1.1), Vector3(12.0, -11.6, 1.2), Vector3(19.0, -12.8, 1.2)],
 	[Vector3(-9.0, -9.2, 1.0), Vector3(-12.6, -9.6, 1.1)],
 	# 山下来路
 	[Vector3(0.0, 16.0, 2.4), Vector3(0.4, 22.0, 1.8), Vector3(1.6, 34.0, 1.6)],
@@ -67,7 +65,7 @@ const TREES := [
 ]
 const DRILL_X := [6.2, 8.0]
 const DRILL_Z := [2.6, 4.5, 6.4]
-const OCCLUDERS := ["WT_Censer_*", "WT_Furnace", "WT_WeaponRack", "WT_Stakes", "WT_Lamp_*", "WDTree_*", "WDBanner_*", "SceneSign_*"]
+const OCCLUDERS := ["WT_Censer_*", "WT_WeaponRack", "WT_Stakes", "WT_Lamp_*", "WDTree_*", "WDBanner_*", "SceneSign_*"]
 
 
 static func up_y(z: float) -> float:
@@ -88,6 +86,8 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 		return MountainKit.stairs_height(p.y, PORCH_STAIR_Z.x, TERRACE_Y, PORCH_STAIR_Z.y, FLOOR_Y)
 	if absf(p.x) <= 10.5 and p.y <= PORCH_STAIR_Z.y:
 		return FLOOR_Y if p.y >= PORCH_WALL_Z else -999.0
+	if p.x > TERRACE_X.y and p.x < 16.4 and absf(p.y - MOON_POS.z) < 1.0: # 月洞门
+		return TERRACE_Y
 	return TERRACE_Y if p.x >= TERRACE_X.x and p.x <= TERRACE_X.y and p.y >= TERRACE_NORTH else -999.0
 
 
@@ -180,11 +180,12 @@ func _build_stonework() -> void:
 		var edge := minf(10.6 - absf(c.x), minf(c.y + 11.5, -6.9 - c.y))
 		return rng.randf() < (0.5 if absf(c.x) > 9.6 else (0.14 if edge < 0.8 and absf(c.x) > 3.0 else 0.03))
 	kit.pave(-10.6, 10.6, -11.6, -6.9, TERRACE_Y + 0.02, slabs, Vector2.ONE, terrace)
+	kit.pave(10.6, 16.4, -13.3, -12.1, TERRACE_Y + 0.02, slabs, Vector2(1.0, 1.2), func(_c: Vector2) -> bool: return rng.randf() < 0.12) # 通月洞门的小路
 	kit.pave(-10.4, 10.4, -14.5, -11.7, FLOOR_Y + 0.01, slabs, Vector2.ONE)
 	kit.commit()
 	var i := 0
 	for w: Array in WALLS:
-		_hang_vines(root, w, 5300 + i)
+		hang_vines(root, w, 5300 + i)
 		i += 1
 	for r: Array in CLIFFS:
 		var k := float(r[4])
@@ -192,21 +193,6 @@ func _build_stonework() -> void:
 		rock.name = "WT_Rock_%d" % rock.get_index()
 		CragFlora.grow(rock, 560 + rock.get_index())
 	_build_disc(root)
-
-
-## 压顶石比墙面探出一截，垂草照着探出后的边沿长，不然全藏在压顶石下面
-func _hang_vines(root: Node3D, w: Array, rng_seed: int) -> void:
-	var guide := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(float(w[1]) - float(w[0]) - 0.3, float(w[4]) - float(w[3]), 0.12)
-	guide.mesh = bm
-	root.add_child(guide)
-	guide.position = Vector3((float(w[0]) + float(w[1])) * 0.5, (float(w[3]) + float(w[4])) * 0.5 + 0.03, float(w[2]) + 0.05)
-	var vines := CragFlora.grow(guide, rng_seed, 0.62)
-	if vines != null:
-		vines.reparent(root, true)
-	root.remove_child(guide)
-	guide.free()
 
 
 func _build_disc(root: Node3D) -> void:
@@ -249,15 +235,12 @@ func _build_landmarks() -> void:
 	SceneSign.board(root, "sign_yuxu", HALL_POS + Vector3(0.0, 5.92, 2.68), Vector3(8.0, 0.0, 0.0))
 	_part(root, "WT_Dorm", DORM_POS)
 	_part(root, "WT_MoonGate", MOON_POS, 90.0)
-	_part(root, "WT_MoonDoor", MOON_POS, 90.0)
 	for i in range(2):
 		_part(root, "WT_Wall", Vector3(MOON_POS.x, TERRACE_Y, -10.05 + 2.1 * float(i)), 90.0, "WT_Wall_S%d" % i)
 	for i in range(3):
 		_part(root, "WT_Wall", Vector3(MOON_POS.x, TERRACE_Y, -15.55 - 2.1 * float(i)), 90.0, "WT_Wall_N%d" % i)
 	for i in range(CENSERS.size()):
 		_part(root, "WT_Censer", CENSERS[i], 0.0, "WT_Censer_%d" % i)
-	_part(root, "WT_Furnace", FURNACE_POS)
-	_part(root, "WT_Cushion", CUSHION_POS)
 	_part(root, "WT_WeaponRack", RACK_POS)
 	_part(root, "WT_Stakes", STAKES_POS)
 	for s: float in [-1.0, 1.0]:
@@ -267,9 +250,8 @@ func _build_landmarks() -> void:
 	for x: float in [-5.6, 0.0, 5.6]:
 		add_light(root, Vector3(x, 4.6, -12.9), 6.0) # 廊下
 	SceneSign.post(root, "sign_taiji", Vector3(8.6, PLAZA_Y, 9.5))
+	SceneSign.post(root, "sign_houyuan", Vector3(14.0, TERRACE_Y, -13.9))
 	SceneSign.post(root, "sign_wendao", Vector3(4.5, TERRACE_Y, -11.1))
-	SceneSign.post(root, "sign_danfang", FURNACE_POS + Vector3(1.0, 0.0, 1.0))
-	SceneSign.post(root, "sign_jingshi", CUSHION_POS + Vector3(1.3, 0.0, -1.0))
 
 
 ## 不许长东西的地方返回 NAN，其余返回地面高度
@@ -286,11 +268,10 @@ static func plant_height(p: Vector2) -> float:
 		if absf(p.x - DORM_POS.x) < 3.7 and p.y > DORM_POS.z - 2.6 and p.y < DORM_POS.z + 3.0:
 			return NAN
 	if p.y < WALL_Z:
+		if p.x > 10.5 and p.x < 17.0 and p.y > -14.2 and p.y < -11.8:
+			return NAN # 通月洞门的小路
 		if absf(p.x) < 10.9 or absf(p.x - MOON_POS.x) < 0.75 and p.y > -21.0:
 			return NAN
-		for q: Vector3 in [FURNACE_POS, CUSHION_POS]:
-			if p.distance_to(Vector2(q.x, q.z)) < 1.35:
-				return NAN
 	for r: Array in CLIFFS:
 		if String(r[0]).begins_with("WK_Boulder") and p.distance_to(Vector2(r[1], r[2])) < 1.05 * float(r[4]):
 			return NAN
@@ -383,13 +364,16 @@ func _build_collisions() -> void:
 		box_col(Vector3(s * 10.45, 2.9, -14.0), Vector3(0.3, 2.2, 4.8))
 		box_col(Vector3(s * 12.6, 2.9, TERRACE_NORTH - 0.3), Vector3(4.6, 2.2, 0.6))
 	box_col(Vector3(0.0, 3.6, PORCH_WALL_Z - 0.3), Vector3(21.0, 3.0, 0.6))
-	box_col(Vector3(MOON_POS.x, 3.2, -14.0), Vector3(0.7, 2.8, 14.4))
+	box_col(Vector3(MOON_POS.x, 3.2, -9.4), Vector3(0.7, 2.8, 4.9))
+	box_col(Vector3(MOON_POS.x, 3.2, -17.4), Vector3(0.7, 2.8, 7.3))
+	for s: float in [-1.0, 1.0]:
+		box_col(Vector3(16.2, 3.0, MOON_POS.z + s * 1.25), Vector3(2.0, 2.4, 0.5))
+	box_col(Vector3(16.9, 3.0, MOON_POS.z), Vector3(0.6, 2.4, 3.0))
 	box_col(Vector3(TERRACE_X.x - 0.3, 2.9, -10.4), Vector3(0.6, 2.2, 7.8))
 	for x: float in [-8.8, -6.9, -4.4, -1.7, 1.7, 4.4, 6.9, 8.8]:
 		cyl_col(Vector3(x, FLOOR_Y, HALL_POS.z + 3.2), 0.26, 2.0)
 	for c: Vector3 in CENSERS:
 		cyl_col(c, 0.78, 2.0)
-	cyl_col(FURNACE_POS, 0.66, 1.6)
 	cyl_col(Vector3(-14.4, TERRACE_Y, -11.4), 0.42, 2.4)
 	# 广场
 	box_col(RACK_POS + Vector3(0.0, 0.8, 0.0), Vector3(2.8, 1.6, 0.7))

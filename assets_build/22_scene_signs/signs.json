@@ -61,6 +61,7 @@
     "sign_yuxu": {"text": "玉虚宫", "size": [2.10, 0.74], "bg": "#1C2A30", "fg": "#E2C070", "border": "#9A7A3C"},
     "sign_taiji": {"text": "太极广场", "size": [1.68, 0.50], "bg": "#2A3236", "fg": "#DCD8C4", "border": "#6C7672"},
     "sign_wendao": {"text": "问道台", "size": [1.26, 0.46], "bg": "#2A3236", "fg": "#E2C888", "border": "#6C7672"},
+    "sign_houyuan": {"text": "后院", "size": [0.91, 0.46], "bg": "#2A3236", "fg": "#E2C888", "border": "#6C7672"},
     "sign_danfang": {"text": "丹房", "size": [0.91, 0.46], "bg": "#3A2620", "fg": "#E6BC78", "border": "#7A5238"},
     "sign_jingshi": {"text": "静室", "size": [0.91, 0.46], "bg": "#2A3236", "fg": "#D6E2DC", "border": "#6C7672"},
     "sign_dummy": {"text": "木桩", "size": [0.84, 0.42], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"}

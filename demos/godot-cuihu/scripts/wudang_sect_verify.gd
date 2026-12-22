@@ -8,6 +8,7 @@ extends RefCounted
 
 const SID := "wudang"
 const REGION := "S05_wudang_mountain"
+const BACK := "S05_wudang_back"
 const GATE := "npc_wudang_disciple"
 const MASTER := "npc_wudang_qingxu"
 const ENFORCER := "npc_wudang_song"
@@ -67,7 +68,7 @@ static func run(main_node: Node) -> void:
 			miss.append(k)
 	check.call(miss.is_empty(), "validator_catches_bad_content", "missing=%s" % str(miss))
 
-	# ---------- 2. 进山：守山弟子在山门，另外 3 名 NPC 在广场和高台，都站在可行走面上
+	# ---------- 2. 进山：守山弟子在山门，掌教和执法弟子在玉虚宫（松鹤在后院，由 --verify-wudang-back 管），都站在可行走面上
 	router.travel_to("S05_wudang_gate", "from_mountain", true)
 	for _i in range(6):
 		await tree.process_frame
@@ -89,23 +90,25 @@ static func run(main_node: Node) -> void:
 	var spawned := []
 	for e in dq.active_npc_entries:
 		spawned.append(str(e["npc_id"]))
-	check.call(not spawned.has(GATE) and spawned.has(MASTER) and spawned.has(ENFORCER) and spawned.has(STEWARD), "wudang_npcs_spawned", str(spawned))
+	check.call(not spawned.has(GATE) and spawned.has(MASTER) and spawned.has(ENFORCER) and not spawned.has(STEWARD), "wudang_npcs_spawned", str(spawned))
 	var off := []
-	for nid in [MASTER, ENFORCER, STEWARD]:
+	for nid in [MASTER, ENFORCER]:
 		var p: Array = (dq.npcs_by_id[nid] as Dictionary)["pos"]
 		var h := RegionWudangMountain.sample_walkable_height(Vector2(float(p[0]), float(p[2])))
 		if absf(h - float(p[1])) > 0.08:
 			off.append("%s y=%.2f ground=%.2f" % [nid, float(p[1]), h])
 	check.call(off.is_empty(), "npcs_stand_on_walkable_ground", str(off))
-	var clip := _npcs_clipping_colliders(main_node, dq, [MASTER, ENFORCER, STEWARD])
+	var clip := _npcs_clipping_colliders(main_node, dq, [MASTER, ENFORCER])
 	check.call(clip.is_empty(), "npcs_clear_of_s05_colliders", str(clip))
 
 	_fresh_start(gs, sm, dir, ms)
 	check.call(dir.provide_indicator(GATE) == "！", "gatekeeper_shows_exclamation")
 	var hall := router.get_nearby_region_point(Vector3(0.0, 1.8, -9.2))
 	check.call(hall.is_empty() or str(hall.get("id", "")) != "sect_hall", "sect_hall_anchor_hidden_near_master")
-	var med := router.get_nearby_region_point(Vector3(-12.6, 1.8, -9.4))
+	await _travel(main_node, router, BACK, "from_moon_gate")
+	var med := router.get_nearby_region_point(Vector3(22.4, 0.34, -0.4))
 	check.call(str(med.get("id", "")) == "meditation_room" and str(med.get("prompt", "")).contains("静坐"), "meditation_prompt_rewritten", str(med))
+	await _travel(main_node, router, REGION, "from_mountain_gate")
 
 	# ---------- 3. 山门考核：三问失败 → 冷却 → 重考通过 → 太极桩
 	dq.open_dialogue_for_npc(GATE)
@@ -174,8 +177,10 @@ static func run(main_node: Node) -> void:
 	check.call(duty.contains("今日差事") and today.size() == 2 and not today.has("wd_jingxiang_errand"), "enforcer_dispatches_outer_dailies", str(today))
 	dq.close_dialogue()
 	sm.get_state(SID)["dailies_today"] = ["wd_alchemy_watch", "wd_taiji_sparring"] # 固定两件，下面好核对（派差轮换由 --verify-wudang-play 管）
-	var alch := router.get_nearby_region_point(Vector3(12.8, 1.8, -8.0))
+	await _travel(main_node, router, BACK, "from_moon_gate")
+	var alch := router.get_nearby_region_point(Vector3(8.0, 2.2, -9.6))
 	check.call(str(alch.get("prompt", "")).contains("丹房看火"), "alchemy_prompt_shows_daily", str(alch.get("prompt", "")))
+	await _travel(main_node, router, REGION, "from_mountain_gate")
 	var sup0 := sm.get_renown(SID)
 	var silver0 := gs.silver
 	check.call(dir.interact_facility(REGION, "alchemy_room") and dq.is_dialogue_open, "alchemy_daily_opens_choice")
@@ -563,14 +568,15 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 	match scene:
 		"daily":
 			_quick_join_inner(sm, gs)
-			player.set_pose(Vector3(12.4, 1.8, -7.6), 3, 0)
+			await _travel(main_node, router, BACK, "from_moon_gate")
+			player.set_pose(Vector3(7.0, 2.2, -9.7), 3, 0)
 			sm.dispatch_dailies(SID)
 			var today: Array = sm.get_state(SID)["dailies_today"]
 			if not today.has("wd_alchemy_watch"):
 				(sm.get_state(SID)["dailies_today"] as Array)[0] = "wd_alchemy_watch"
 			dir.interact_facility(REGION, "alchemy_room")
-			cam_pos = Vector3(12.0, 4.4, 0.4)
-			cam_tgt = Vector3(12.2, 2.4, -8.0)
+			cam_pos = Vector3(7.6, 4.8, -2.0)
+			cam_tgt = Vector3(7.6, 2.8, -10.4)
 		"hunt", "hunt_battle":
 			_quick_join_inner(sm, gs)
 			sm.betray(SID, "renounce")
