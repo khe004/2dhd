@@ -15,6 +15,8 @@ const EXPECTED := {
 	"S05_wudang_mountain": ["sign_yuxu", "sign_taiji", "sign_wendao", "sign_houyuan"],
 	"S05_wudang_back": ["sign_danfang", "sign_jingshi"],
 	"S05_wudang_alchemy": [],
+	"S05_wudang_hall": [],
+	"S05_wudang_dorm": [],
 }
 ## 人物头顶的名字和任务标记属于界面，不归这里管
 const UI_LABELS := ["Nameplate", "QuestIndicator"]

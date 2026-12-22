@@ -186,6 +186,7 @@ func validate_data() -> Array[String]:
 				for fa in (router.regions_by_id.get(str(rid), {}) as Dictionary).get("facility_anchors", []):
 					anchors.append(str((fa as Dictionary).get("facility_id", "")))
 		var used_facilities: Array[String] = [str((c.get("rest", {}) as Dictionary).get("facility", ""))]
+		used_facilities.append_array(((c.get("rest", {}) as Dictionary).get("beds", {}) as Dictionary).keys())
 		for k in (c.get("facilities", {}) as Dictionary).keys():
 			used_facilities.append(str(k))
 		var s := sect_manager.get_sect(sid) if sect_manager != null else null
@@ -739,6 +740,8 @@ func facility_prompt(region_id: String, facility_id: String, default_label: Stri
 	var rest: Dictionary = c.get("rest", {})
 	if facility_id == str(rest.get("facility", "")):
 		return str(rest.get("prompt", default_label))
+	if (rest.get("beds", {}) as Dictionary).has(facility_id):
+		return str(_rest_cfg(sid, facility_id).get("prompt", default_label))
 	var fac_labels: Dictionary = c.get("facilities", {})
 	if not fac_labels.has(facility_id):
 		return ""
@@ -774,6 +777,15 @@ func interact_facility(region_id: String, facility_id: String) -> bool:
 	var rest: Dictionary = c.get("rest", {})
 	if facility_id == str(rest.get("facility", "")):
 		return rest_one_day(sid)
+	if (rest.get("beds", {}) as Dictionary).has(facility_id):
+		# 床铺只给自家弟子睡；思过的人得去静室面壁
+		if not _status(sid) in [SectManager.STATUS_MEMBER, SectManager.STATUS_GRADUATED]:
+			_toast(_line(sid, "facility_locked"))
+			return true
+		if sect_manager.is_confined(sid):
+			_toast(str(_rest_cfg(sid, facility_id).get("confined_refuse", _line(sid, "facility_confined"))))
+			return true
+		return rest_one_day(sid, false, facility_id)
 	var fac_labels: Dictionary = c.get("facilities", {})
 	if not fac_labels.has(facility_id):
 		return false
@@ -818,28 +830,34 @@ func _open_facility_dialogue(label: String, spec: Dictionary) -> bool:
 	return did != "" and dq.open_dialogue("", did)
 
 
-## 静室静坐一日：过一天、气力回满（思过期间也在这里过日子）。还有差事没办会先问一句
-func rest_one_day(sid: String, confirmed: bool = false) -> bool:
+## 过夜的文案：静室是默认，床铺在 rest.beds 里只写不一样的几句
+func _rest_cfg(sid: String, bed: String = "") -> Dictionary:
+	var rest: Dictionary = content[sid].get("rest", {})
+	return ((rest.get("beds", {}) as Dictionary).get(bed, {}) as Dictionary).merged(rest)
+
+
+## 静室静坐一日（bed 不空时是睡床铺）：过一天、气力回满（思过期间也在静室过日子）。还有差事没办会先问一句
+func rest_one_day(sid: String, confirmed: bool = false, bed: String = "") -> bool:
 	if game_state == null:
 		return false
-	var rest: Dictionary = content[sid].get("rest", {})
+	var rest := _rest_cfg(sid, bed)
 	if not confirmed and str(rest.get("undone_line", "")) != "" and not sect_manager.is_confined(sid):
 		var left := _undone_dailies(sid).size()
 		if left > 0:
 			return _open_facility_dialogue(str(rest.get("label", "")), {"pages": [str(rest["undone_line"]) % left], "choices": [
-				_choice(str(rest.get("rest_label", "静坐")), "sect:rest:" + sid),
+				_choice(str(rest.get("rest_label", "静坐")), "sect:rest:%s:%s" % [sid, bed]),
 				_choice(str(rest.get("stay_label", "再等等"))),
 			]})
 	if day_curtain.is_valid():
-		day_curtain.call(_pass_night.bind(sid))
+		day_curtain.call(_pass_night.bind(sid, bed))
 	else:
-		_pass_night(sid)
+		_pass_night(sid, bed)
 	return true
 
 
 ## 过到第二天辰时
-func _pass_night(sid: String) -> void:
-	var rest: Dictionary = content[sid].get("rest", {})
+func _pass_night(sid: String, bed: String = "") -> void:
+	var rest := _rest_cfg(sid, bed)
 	var confined := sect_manager.is_confined(sid)
 	if game_state.has_method("advance_shichen"):
 		var cal: Dictionary = _game_get("world_calendar", {})
@@ -1800,7 +1818,7 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 			if bool(get_story(sid).get(story_key, false)):
 				start_duel.call_deferred(kind, sid, str(_duel_cfg(sid, kind).get("encounter", "")), npc)
 		"rest":
-			rest_one_day.call_deferred(sid, true)
+			rest_one_day.call_deferred(sid, true, parts[2] if parts.size() > 2 else "")
 		"gift":
 			_redirect(npc, claim_gift(sid, str((npc_roles.get(npc, {}) as Dictionary).get("role", "")), int(parts[2]) if parts.size() > 2 else 0)["pages"])
 		"join":

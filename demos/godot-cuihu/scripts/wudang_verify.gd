@@ -138,7 +138,7 @@ static func run(main_node: Node3D) -> void:
 
 	# 9. Physics collision checks (no falloff, no clipping into hall wall / cauldron / cliff edge)
 	for c: Array in [
-		["hall_wall", Vector3(0.0, 2.3, -13.2), Vector2(0.0, -1.0), "z", -14.45],
+		["hall_wall", Vector3(3.2, 2.3, -13.2), Vector2(0.0, -1.0), "z", -14.45],
 		["base_edge", Vector3(6.0, 1.8, -10.4), Vector2(0.0, -1.0), "z", -11.7],
 		["base_edge_from_porch", Vector3(5.6, 2.3, -12.4), Vector2(0.0, 1.0), "-z", -11.8],
 		["moon_wall", Vector3(13.4, 1.8, -10.6), Vector2(1.0, 0.0), "-x", 14.6],
@@ -162,7 +162,7 @@ static func run(main_node: Node3D) -> void:
 	for c: Array in [["mid", 0.0], ["west", -9.9], ["east", 9.9]]:
 		var e: Vector3 = await main_node._push_direction(Vector3(float(c[1]), 0.04, -0.4), Vector2(0.0, -1.0), 200)
 		check.call(e.z < -6.9 and e.y > 1.75, "climb_%s_stairs" % c[0], str(e))
-	var porch: Vector3 = await main_node._push_direction(Vector3(1.0, 1.8, -10.0), Vector2(0.0, -1.0), 90)
+	var porch: Vector3 = await main_node._push_direction(Vector3(1.0, 1.8, -10.0), Vector2(0.0, -1.0), 74)
 	check.call(porch.z < -12.0 and absf(porch.y - 2.3) < 0.05, "climb_porch_steps", str(porch))
 	var yard: Vector3 = await main_node._push_direction(Vector3(-11.6, 0.04, 3.2), Vector2(-1.0, 0.0), 120)
 	check.call(yard.x < -15.0, "walk_into_dorm_yard", str(yard))

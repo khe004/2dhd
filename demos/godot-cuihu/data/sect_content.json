@@ -3,7 +3,7 @@
   "_note": "门派内容数据（任务 #15）。SectStoryDirector 读这里驱动拜师考核、师门日常小抉择、门派剧情与出师大考；门派规则与数值在 sects.json。全部文本为本项目原创，单页不超过 45 字。",
   "sects": {
     "wudang": {
-      "region_ids": ["S05_wudang_mountain", "S05_wudang_gate", "S05_wudang_back", "S05_wudang_alchemy"],
+      "region_ids": ["S05_wudang_mountain", "S05_wudang_gate", "S05_wudang_back", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"],
       "join_art_id": "art_wudang_chunyang",
       "roles": {
         "gatekeeper": "npc_wudang_disciple",
@@ -28,7 +28,17 @@
         "label": "悬崖静室",
         "undone_line": "今日还有 %d 件差事没办，现在静坐，它们就算过去了。",
         "rest_label": "静坐到明日",
-        "stay_label": "先去办差事"
+        "stay_label": "先去办差事",
+        "beds": {
+          "disciple_dorm": {
+            "prompt": "弟子房通铺 · 睡到明日",
+            "label": "弟子房通铺",
+            "line": "你在通铺上睡了一夜，醒来气力尽复。",
+            "undone_line": "今日还有 %d 件差事没办，现在睡下，它们就算过去了。",
+            "rest_label": "睡到明日",
+            "confined_refuse": "你正在思过，不得回房，去悬崖静室面壁。"
+          }
+        }
       },
       "lines": {
         "gate_greet": "这位施主，是来进香还是问道？",
@@ -674,7 +684,7 @@
         "arena": "擂台等着你，去太极演武场",
         "gift": "有赏赐可领，去%s",
         "graduate": "可以出师了，去玉虚宫找掌教",
-        "rest": "今日事毕，去悬崖静室静坐到明日"
+        "rest": "今日事毕，回弟子房睡一觉，或静坐到明日"
       },
       "renown_perks": {
         "20": "入门：学纯阳功，可进丹房",
