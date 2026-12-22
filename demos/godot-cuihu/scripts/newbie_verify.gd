@@ -8,7 +8,7 @@ extends RefCounted
 const BASICS := ["qi_channel", "basic_thrust"]
 const SIM_FIGHTS := 20
 const SCOUT_MIN_WINS := 19
-const LEIBIAO_MIN_WINS := 14
+const LEIBIAO_MIN_WINS := 18
 
 static var _main: Node
 static var _dq: DialogueQuestManager
@@ -87,6 +87,22 @@ static func run(main_node: Node) -> void:
 	check.call(ms.learned_internal_ranks.keys() == ["art_tuna_basic"] and ms.primary_internal_id == "art_tuna_basic" and ms.learned_skill_ranks.keys() == ["qi_channel"], "learned_breath")
 
 	# ---------- 4. 周铁拳教剑，中途存档读档
+	var facing_zhou: Array[String] = []
+	for spot: Vector3 in [Vector3(4.2, 1.4, -1.0), Vector3(3.9, 1.4, -1.0), Vector3(4.5, 1.4, -1.0)]:
+		player.set_pose(spot, 3, 0)
+		await tree.physics_frame
+		await tree.process_frame
+		await tree.process_frame
+		_press_e(main_node)
+		await tree.process_frame
+		facing_zhou.append(_dq.active_dialogue_id if _dq.is_dialogue_open else player.get_state_name())
+		_dq.close_dialogue()
+	check.call(facing_zhou.all(func(s: String) -> bool: return s == "dlg_newbie_zhou_teach"), "e_in_front_of_zhou_talks_not_sits", str(facing_zhou))
+	player.set_pose(Vector3(2.9, 1.4, -1.2), 2, 0)
+	await tree.physics_frame
+	await tree.process_frame
+	check.call(player.has_native_prompt() and player.action_interact() and player.get_state_name() == "SIT", "stool_still_usable_from_outside")
+	player.action_interact()
 	_talk(NewbieVillage.NPC_ZHOU)
 	check.call(ms.learned_skill_ranks.keys() == BASICS and nv.current_step() == "hit_dummy", "learned_sword")
 	var mid_quest := _dq.export_state()
@@ -114,6 +130,8 @@ static func run(main_node: Node) -> void:
 	await tree.process_frame
 	await tree.process_frame
 	check.call(nv.current_step() == "stop_scout" and _dq.is_npc_spawned(NewbieVillage.NPC_SCOUT) and _indicator(NewbieVillage.NPC_SCOUT) == "！", "scout_appears")
+	player.set_pose(Vector3(-7.3, 0.67, 2.6), 1, 0)
+	check.call(str(_dq.get_nearest_interactable().get("id", "")) == NewbieVillage.NPC_SCOUT, "scout_comes_before_wudang_exit")
 	_near_scout(player)
 	await tree.process_frame
 	await tree.process_frame
@@ -173,13 +191,13 @@ static func run(main_node: Node) -> void:
 		var wins := 0
 		var hp_left := 0
 		for i in range(SIM_FIGHTS):
-			seed(1000 + i)
 			_enter(str(row[0]))
+			_shuffle_opening(1000 + i)
 			if _simulate():
 				wins += 1
 				hp_left += _bm.hero.hp
 			_leave()
-		check.call(wins >= int(row[1]), "beginner_beats_" + str(row[0]), "%d/%d 胜，平均剩 %d 气血" % [wins, SIM_FIGHTS, hp_left / maxi(1, wins)])
+		check.call(wins >= int(row[1]), "beginner_beats_" + str(row[0]), "%d/%d 胜，赢的平均剩 %d 气血" % [wins, SIM_FIGHTS, hp_left / maxi(1, wins)])
 
 	if failures.is_empty():
 		print("[NEWBIE_VERIFY_PASS] All %d newbie village checks passed!" % int(stats["passed"]))
@@ -217,6 +235,16 @@ static func _talk(npc_id: String) -> void:
 		_dq.advance_dialogue()
 
 
+## 走真实的按键分发，玩家控制器和对话系统谁接到都行
+static func _press_e(main_node: Node) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = KEY_E
+		ev.physical_keycode = KEY_E
+		ev.pressed = pressed
+		main_node.get_viewport().push_input(ev)
+
+
 static func _learn_action(dialogue_id: String, move_id: String) -> Dictionary:
 	for ch: Dictionary in _dq.dialogues_by_id[dialogue_id]["nodes"]["n_teach"]["choices"]:
 		if ch.get("action") is Dictionary and str(ch["action"].get("learn", "")) == move_id:
@@ -249,6 +277,21 @@ static func _enter(encounter_id: String) -> void:
 static func _leave() -> void:
 	_main.call("_exit_battle_immediate")
 	_bm.set_encounter(BattleManager.ENCOUNTER_TRAINING)
+
+
+## 打乱开局站位和行动条，每场才是不同的仗
+static func _shuffle_opening(seed_value: int) -> void:
+	seed(seed_value) # 暴击、闪避走全局随机
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	for u in _bm.all_units:
+		u.atb = rng.randf_range(0.0, BattleUnit.ATB_MAX * 0.8)
+		var occ := _bm.get_occupied_cells(u)
+		for attempt in range(20):
+			var cell := u.grid_cell + Vector2i(rng.randi_range(-2, 2), rng.randi_range(-2, 2))
+			if BattleStage.is_in_bounds(cell) and not occ.has(cell):
+				u.set_grid_cell(cell, true)
+				break
 
 
 ## 双方自动出招直到分出胜负；只推进 ATB，不播动画

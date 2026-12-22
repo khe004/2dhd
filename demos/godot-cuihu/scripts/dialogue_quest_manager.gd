@@ -136,6 +136,8 @@ func setup(p_main: Node3D, p_player: PlayerController, p_hud: CuihuHUD, p_router
 	world_router = p_router
 	game_state = p_game_state if p_game_state != null else GameStateStore.get_singleton(self)
 
+	player.npc_in_talk_range = func() -> bool: return not _get_nearest_npc().is_empty()
+
 	_load_json_data()
 	_init_quest_states()
 
@@ -696,7 +698,8 @@ func _clear_managed_prompt() -> void:
 			hud.set_interact_prompt(false)
 
 
-func get_nearest_interactable() -> Dictionary:
+## 对话范围内最近的 NPC；数据写 "interact_first": true 的压过旁边的出口和地标
+func _get_nearest_npc() -> Dictionary:
 	if player == null or world_router == null:
 		return {}
 	var ppos := player.position
@@ -706,7 +709,6 @@ func get_nearest_interactable() -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := 999.0
 
-	# 1. Active Region NPCs
 	for entry in active_npc_entries:
 		var nd: Dictionary = entry["data"]
 		var req_upper := bool(nd.get("require_upper", false))
@@ -722,7 +724,21 @@ func get_nearest_interactable() -> Dictionary:
 				"id": str(entry["npc_id"]),
 				"prompt": "与 %s 对话（%s）" % [str(nd.get("name", "")), str(nd.get("title", ""))],
 				"data": nd,
+				"distance": best_d,
 			}
+	return best
+
+
+func get_nearest_interactable() -> Dictionary:
+	if player == null or world_router == null:
+		return {}
+	var ppos := player.position
+
+	# 1. Active Region NPCs
+	var best := _get_nearest_npc()
+	if not best.is_empty() and bool((best["data"] as Dictionary).get("interact_first", false)):
+		return best
+	var best_d := float(best.get("distance", 999.0))
 
 	# 2. Active Region Portals
 	var portal := world_router.get_nearby_portal(ppos)

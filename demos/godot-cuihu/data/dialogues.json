@@ -50,7 +50,8 @@
       "facing_row": 2,
       "static_frame": true,
       "require_upper": false,
-      "interact_radius": 1.60,
+      "interact_radius": 2.40,
+      "interact_first": true,
       "sprite_sheet": "enemy_heifeng_blade_walk_sheet.png",
       "normal_sheet": "enemy_heifeng_blade_walk_normal.png",
       "quest_indicator_quest": "",
@@ -473,7 +474,7 @@
           ]
         },
         "n_dummy": {
-          "text": "院中木桩正可试剑，靠近按 E 或按 B 即可演武。练熟再来领悬赏。",
+          "text": "院中木桩正可试剑，靠近按 E 即可演武。练熟再来领悬赏。",
           "next": ""
         },
         "n_accept": {
