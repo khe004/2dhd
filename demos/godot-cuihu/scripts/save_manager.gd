@@ -156,9 +156,12 @@ func _copy_slot(from_id: String, to_id: String) -> bool:
 
 # ------------------------------------------------------------------ 能不能存 / 读
 
-## 战斗、墨幕转场和对话中都不存也不读：这些时候有还没结算的临时状态
+## 战斗、墨幕转场、对话和演出中都不存也不读：这些时候有还没结算的临时状态
 func can_save() -> bool:
 	if _loading or router.is_transition_busy() or dq.is_dialogue_open:
+		return false
+	var cs: CutscenePlayer = main_root.get("cutscene_player")
+	if cs != null and cs.is_playing:
 		return false
 	return not bool(main_root.get("in_battle_mode")) and not bool(main_root.call("is_battle_transition_locked"))
 
