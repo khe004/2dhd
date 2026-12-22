@@ -382,13 +382,22 @@ static func run(main_node: Node) -> void:
 	var amb := _all_pages(dq)
 	check.call(dq.active_portrait_file == "portrait_dlg_wudang_enforcer.png", "hunt_ambush_shows_enforcer_portrait", dq.active_portrait_file)
 	check.call(dq.is_dialogue_open and amb.contains("叛徒") and _find_choice(dq, "拔剑") >= 0 and _find_choice(dq, "赎罪银") >= 0 and _find_choice(dq, "逃走") < 0, "hunt_ambush_in_wild_region", amb)
+	var actors := dir._ambush_actors
+	var hero_x := (main_node.get("player") as PlayerController).position.x
+	var blocking := actors != null and actors.get_child_count() == 2 and actors.is_visible_in_tree()
+	if blocking:
+		for a in actors.get_children():
+			blocking = blocking and (a as Node3D).global_position.x < hero_x - 1.0 # 从东口进来往西走，人在西边
+	check.call(blocking, "ambush_actors_block_the_road")
 	_pick(dq, _find_choice(dq, "拔剑"))
 	await tree.process_frame
 	await tree.process_frame
 	var hunt_names: Array[String] = []
 	for d in bm.dummies:
 		hunt_names.append(d.unit_name)
-	check.call(main_node.in_battle_mode and bm.current_encounter == "wudang_hunt_squad" and hunt_names == ["武当执法弟子", "武当执法弟子"], "hunt_ambush_enters_battle", str(hunt_names))
+	check.call(main_node.in_battle_mode and bm.current_encounter == "wudang_hunt_squad" and hunt_names == ["武当执法师兄", "武当执法师弟"], "hunt_ambush_enters_battle", str(hunt_names))
+	check.call(bm.dummies[0].get_short_name() != bm.dummies[1].get_short_name(), "hunt_squad_short_names_differ", "%s / %s" % [bm.dummies[0].get_short_name(), bm.dummies[1].get_short_name()])
+	check.call(actors.get_child_count() == 2 and not actors.is_visible_in_tree(), "ambush_actors_hidden_in_battle")
 	check.call(bm.dummies.all(func(d: BattleUnit) -> bool: return d.sprite_variant == "wudang_enforcer"), "hunt_squad_uses_enforcer_sprite")
 	# 审查 M1：剧情遭遇里 N 不能换成木桩、R / 按钮不能重开
 	bm.cycle_encounter()
@@ -399,7 +408,9 @@ static func run(main_node: Node) -> void:
 	check.call(bm.hero.hp == 100 and bm.encounter_locked and hidden_restart and bm.hud._restart_buttons.size() == 2, "story_battle_cannot_restart", "hp=%d" % bm.hero.hp)
 	await _finish_battle(main_node, bm, true)
 	check.call(_all_pages(dq).contains("罢休") and int(dir.get_story(SID)["hunt_wins"]) == 1 and bool(sm.get_state(SID)["hunted"]), "hunt_first_win_repels_but_hunt_continues")
+	var seen_after := actors.is_visible_in_tree() and actors.get_child_count() == 2
 	dq.close_dialogue()
+	check.call(seen_after and actors.get_child_count() == 0, "ambush_actors_leave_after_last_words")
 	await _travel(main_node, router, "C01_luoyang_city", "from_east_road")
 	await _travel(main_node, router, "T02_heifeng_road_proto", "from_east")
 	check.call(not dq.is_dialogue_open and not main_node.in_battle_mode, "hunt_at_most_once_per_day")
@@ -456,6 +467,10 @@ static func run(main_node: Node) -> void:
 	await tree.process_frame
 	await tree.process_frame
 	check.call(not main_node.in_battle_mode and not bool(sm.get_state(SID)["hunted"]) and gs.silver == 2000, "ambush_atonement_avoids_battle", "silver=%d" % gs.silver)
+	check.call(actors.get_child_count() == 0, "ambush_actors_leave_after_atonement")
+	actors.block_road("wudang_hunt_squad", Vector3(-14.2, 0.65, 1.5), 2)
+	check.call(actors.get_children().all(func(a: Node3D) -> bool: return a.position.x > -13.2), "ambush_actors_from_west_stand_east")
+	actors.clear()
 	# 审查 M5：真实切图（墨幕）时，等墨幕散了再弹伏击，对话开着期间人不能动
 	_fresh_start(gs, sm, dir, ms)
 	_quick_join_inner(sm, gs)
@@ -477,6 +492,18 @@ static func run(main_node: Node) -> void:
 	await tree.process_frame
 	if main_node.in_battle_mode:
 		main_node.call("_exit_battle_immediate")
+	# PR #28 审查 S1：伏击对话开着时被带进安全区，不能在城里开打
+	_fresh_start(gs, sm, dir, ms)
+	_quick_join_inner(sm, gs)
+	sm.betray(SID, "renounce")
+	gs.advance_day(1)
+	await _travel(main_node, router, "C01_luoyang_city", "from_east_road")
+	await _travel(main_node, router, "T02_heifeng_road_proto", "from_east")
+	var ambush_open := dq.is_dialogue_open and actors.get_child_count() == 2
+	await _travel(main_node, router, "C01_luoyang_city", "from_east_road")
+	await tree.process_frame
+	await tree.process_frame
+	check.call(ambush_open and not main_node.in_battle_mode and actors.get_child_count() == 0, "ambush_cancelled_when_leaving_for_safe_zone")
 	dir.hunt_roll_override = -1.0
 
 	# ---------- 14. 运行时对话全部过 45 字校验
@@ -496,7 +523,7 @@ static func run(main_node: Node) -> void:
 		tree.quit(1)
 
 
-# ------------------------------------------------------------------ 实机截图（--capture-wudang-sect=<png>,<trial|daily|arena>）
+# ------------------------------------------------------------------ 实机截图（--capture-wudang-sect=<png>,<trial|daily|arena|hunt|hunt_battle>）
 
 static func setup_capture(main_node: Node3D, scene: String) -> void:
 	var dir: SectStoryDirector = main_node.get("sect_story_director")

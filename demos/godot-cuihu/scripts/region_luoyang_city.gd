@@ -101,6 +101,7 @@ var current_point: String = ""
 var last_triggered: String = ""
 var _occlusion_cache: Array = []
 var _occluded_ids: Dictionary = {}
+var _occluder_fader: OccluderFader
 
 
 ## 洛阳城的可走高度：广场、南大街和北街（含牌坊通道及 5 铺门前阶坪）都是 y = 0 的石板地，范围外返回 -999 让侠客停住
@@ -704,14 +705,17 @@ func _set_market_audio_level(level: float, immediate: bool) -> void:
 		am.set_city_market_level(level, immediate)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if player == null:
 		return
 	_sync_market_audio(false)
 	var vp := get_viewport()
 	var cam := vp.get_camera_3d() if vp != null else null
-	if cam != null:
-		sync_camera_occlusion(cam.global_position, player.position)
+	# 进战斗时本区域隐藏，当前镜头是战斗镜头，不能拿来判定遮挡；状态原样留到回来
+	if cam != null and is_visible_in_tree():
+		sync_camera_occlusion(cam.global_position, player.position, false)
+		if _occluder_fader != null:
+			_occluder_fader.advance(delta)
 	current_point = find_interaction_at(player.position)
 	# 走开（离开触发对白的那个点）就收起对白
 	if dialog_panel != null and dialog_panel.visible and current_point != last_triggered:
@@ -722,6 +726,10 @@ func _process(_delta: float) -> void:
 func _ensure_occlusion_cache() -> void:
 	if not _occlusion_cache.is_empty():
 		return
+	_occluder_fader = OccluderFader.new()
+	_occluder_fader.name = "OccluderFader"
+	add_child(_occluder_fader)
+	visibility_changed.connect(_occluder_fader.sync_shadow_visibility)
 	var targets: Array = []
 	for pid: String in OCCLUDER_PLAZA_IDS:
 		var pn := landmark_nodes.get(pid) as Node3D
@@ -755,6 +763,7 @@ func _ensure_occlusion_cache() -> void:
 			merged = w_aabb if not has_aabb else merged.merge(w_aabb)
 			has_aabb = true
 		if has_aabb:
+			_occluder_fader.register(oid, root_node)
 			_occlusion_cache.append({"id": oid, "node": root_node, "aabb": merged, "meshes": meshes})
 
 
@@ -780,26 +789,22 @@ static func _ray_hits_entry(orig: Vector3, dir: Vector3, max_t: float, entry: Di
 	return false
 
 
-## 恢复所有被让位隐藏的建筑可见性（回广场 / 离城时调用）
+## 立刻恢复所有被让位隐藏的建筑（离城、门禁用）
 func restore_all_occluders() -> void:
-	for oid: String in _occluded_ids:
-		var node := _occluded_ids[oid] as Node3D
-		if is_instance_valid(node):
-			node.visible = true
 	_occluded_ids.clear()
-	for entry: Dictionary in _occlusion_cache:
-		var node := entry["node"] as Node3D
-		if is_instance_valid(node):
-			node.visible = true
+	if _occluder_fader != null:
+		_occluder_fader.restore_all()
 
 
 ## 北街镜头遮挡自动让位：侠客位于北街（z < -8.0）时，检查镜头到侠客 0.4/0.9/1.4m 视线，
 ## 对挡住视线的广场北排地标或北街铺面自动隐藏；回广场后 100% 自动恢复 visible = true。
-func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3) -> Array[String]:
+## 返回此刻挡住视线的建筑。immediate = false 时由 OccluderFader 逐帧淡出 / 淡入（游戏内 _process 用）；默认直接到位。
+func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool = true) -> Array[String]:
 	var hidden: Array[String] = []
 	if hero_pos.z >= OCCLUSION_NORTH_Z:
-		if not _occluded_ids.is_empty():
-			restore_all_occluders()
+		_occluded_ids.clear()
+		if _occluder_fader != null:
+			_occluder_fader.set_blocked({}, immediate)
 		return hidden
 	if not is_inside_tree():
 		return hidden
@@ -830,13 +835,15 @@ func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3) -> Array[String]
 				var cross_x := lerpf(cam_pos.x, hero_pos.x, tz)
 				if cross_x >= p_aabb.position.x - 1.2 and cross_x <= p_aabb.end.x + 1.2:
 					blocks = true
+		# 已让位的建筑：侠客走到它北侧后，视线完全离开它的包围盒才算不挡，免得从屋顶和檐角的缝隙里反复闪出来
+		if not blocks and not immediate and _occluded_ids.has(oid):
+			var e_aabb: AABB = entry["aabb"]
+			blocks = hero_pos.z < e_aabb.position.z and e_aabb.intersects_segment(cam_pos, hero_pos + Vector3(0.0, 0.9, 0.0)) != null
 		if blocks:
-			node.visible = false
 			next_occluded[oid] = node
 			hidden.append(oid)
-		else:
-			node.visible = true
 	_occluded_ids = next_occluded
+	_occluder_fader.set_blocked(next_occluded, immediate)
 	return hidden
 
 

@@ -79,6 +79,7 @@ static func run(main_node: Node) -> void:
 	check.call(idt.contains("内门弟子") and idt.contains("✗"), "next_rank_requirements_shown")
 	var tiers := _t(panel.tiers_text)
 	check.call(tiers.contains("外门　已达") and tiers.contains("还差") and tiers.contains("宗师真传（气运所限）"), "support_tier_ladder_respects_fortune_cap", tiers)
+	check.call(panel.support_lbl.text.contains("/ 100") and panel.support_lbl.text.contains("气运上限 80") and panel.support_cap_mark.visible and is_equal_approx(panel.support_cap_mark.anchor_left, 0.8) and tiers.contains("上限升到 100"), "support_cap_hint_and_mark", panel.support_lbl.text)
 
 	# ---------- 4. 差事与特权（面板开着时随信号刷新）
 	var today := sm.dispatch_dailies(SID)
@@ -183,7 +184,7 @@ static func run(main_node: Node) -> void:
 		tree.quit(1)
 
 
-# ------------------------------------------------------------------ 实机截图（--capture-sect-panel=<png>,<none|member|confined|graduated|hunted>）
+# ------------------------------------------------------------------ 实机截图（--capture-sect-panel=<png>,<none|member|confined|graduated|hunted|capped>）
 
 static func setup_capture(main_node: Node3D, scene: String) -> void:
 	var panel: SectPanelUI = main_node.get("sect_panel_ui")
@@ -214,6 +215,8 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 			sm.resolve_arc(SID, SectManager.FORTUNE_PROSPER)
 			sm.try_promote(SID)
 			sm.graduate(SID, true)
+		"capped":
+			sm.grant_support(SID, 100)
 		"hunted":
 			sm.betray(SID, "renounce")
 		"member":
