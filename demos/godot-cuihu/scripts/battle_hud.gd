@@ -441,7 +441,7 @@ func _build_bottom() -> void:
 	InkUI.place(face, InkUI.rect(24, 24, 124, 124))
 	InkUI.image(hero, "ink/diamond_frame", InkUI.rect(0, 0, 172, 172), InkUI.GOLD)
 	hero_name_label = InkUI.label(hero, "", InkUI.rect(182, 14, 170, 46), 36, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 6)
-	hero_buff_label = InkUI.label(hero, "", InkUI.rect(334, 18, 166, 40), 20, InkUI.BRIGHT_GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT, 6)
+	hero_buff_label = InkUI.label(hero, "", InkUI.rect(334, 6, 166, 60), 20, InkUI.BRIGHT_GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT, 6)
 	hero_hp_bar = InkStatBar.create(hero, "气血", "hp", InkUI.rect(182, 68, 318, 44))
 	hero_qi_bar = InkStatBar.create(hero, "真气", "qi", InkUI.rect(182, 112, 318, 44))
 
@@ -547,7 +547,8 @@ func update_battle_state(
 		buffs.append("破甲 %d" % hero.armor_shred_turns)
 	if hero.slow_turns > 0:
 		buffs.append("锁步 %d" % hero.slow_turns)
-	hero_buff_label.text = " ".join(buffs)
+	# 一行放两个，三四个状态同时在时换行，不往左压住名字
+	hero_buff_label.text = " ".join(buffs.slice(0, 2)) + ("\n" + " ".join(buffs.slice(2)) if buffs.size() > 2 else "")
 
 	for i in range(skill_slots.size()):
 		var cost := int(_cost_of.call(i))
@@ -564,6 +565,8 @@ func set_selected_skill(idx: int) -> void:
 	_selected_idx = idx
 	for i in range(skill_slots.size()):
 		skill_slots[i].set_selected(i == idx)
+	if idx < 0: # 没有选招就没有预计伤害，所有出口都经过这里
+		set_hit_preview({})
 	_refresh_skill_panel()
 
 
@@ -652,14 +655,18 @@ func set_encounter_info(stage_title: String, encounter_label: String, is_bandits
 
 ## 开战时战斗名闪一下再退掉
 func play_intro() -> void:
-	if _intro_tween != null and _intro_tween.is_valid():
-		_intro_tween.kill()
-	_intro.modulate.a = 0.0
+	stop_intro()
 	_intro_tween = create_tween()
 	_intro_tween.tween_interval(0.35) # 等墨幕拉开
 	_intro_tween.tween_property(_intro, "modulate:a", 1.0, 0.3)
 	_intro_tween.tween_interval(1.2)
 	_intro_tween.tween_property(_intro, "modulate:a", 0.0, 0.5)
+
+
+func stop_intro() -> void:
+	if _intro_tween != null and _intro_tween.is_valid():
+		_intro_tween.kill()
+	_intro.modulate.a = 0.0
 
 
 func sync_atmosphere_labels(season_txt: String, weather_txt: String, is_dusk: bool) -> void:

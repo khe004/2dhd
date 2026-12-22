@@ -9,7 +9,7 @@ const MAX_H := 372.0
 const BAD := Color("f09a7c")
 ## 数值表里没有单独字段的效果，按招式写一句
 const NOTES := {
-	"snow_qinggong": ["移动 +2，两回合", "用完还能出招"],
+	"snow_qinggong": ["移动 +2，两回合"],
 	"qi_channel": ["气血 +220", "出招增伤 25%", "增伤持续三回合"],
 }
 
@@ -87,7 +87,7 @@ func show_enemy(u: BattleUnit) -> void:
 	_bar("气血", "hp", u.hp, u.max_hp)
 	if u.max_qi > 0:
 		_bar("真气", "qi", u.qi, u.max_qi)
-	var stats := ["攻 %d" % u.atk, "防 %d" % roundi(u.get_effective_def()), "移 %d" % u.get_effective_move_range()]
+	var stats := ["攻 %d" % roundi(u.atk * u.get_atk_buff_mult()), "防 %d" % roundi(u.get_effective_def()), "移 %d" % u.get_effective_move_range()]
 	for i in range(3):
 		InkUI.label(self, stats[i], InkUI.rect(26 + [0, 88, 166][i], _y, 70, 32), 21)
 	_y += 34.0

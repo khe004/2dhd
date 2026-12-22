@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// 草、土混合地面（任务 #40 第一版）：草地打底，土路按折线铺在里面，边缘是不规则的像素锯齿，草地里散着小土斑。
+// 草、土、石混合地面（任务 #40）：草地打底，土路按折线铺在里面，边缘是不规则的像素锯齿，草地里散着小土斑。
 // 参数由 scripts/ground_blend.gd 填；四季、雪、雨的参数名和 world_season_pbr 一致，AtmosphereSystem 直接能同步。
 
 const int MAX_POINTS = 32;
@@ -21,6 +21,16 @@ uniform int path_count = 0;
 uniform float edge_rough = 0.85;      // 路边进出的幅度（米）
 uniform float patch_amount : hint_range(0.0, 1.0) = 0.5; // 草地里小土斑的多少
 uniform float seed = 0.0;
+
+// 石头层：岩台侧面用石头，地面上可以零星露出石板。默认都关着，只有草和土
+uniform sampler2D rock_tex : source_color, filter_nearest, repeat_enable;
+uniform sampler2D rock_normal_tex : hint_normal, filter_nearest, repeat_enable;
+uniform float rock_uv_scale = 0.4464;
+uniform float rock_sides = 0.0;       // 1 = 陡面是石头，草从上沿垂下来（网格的 UV2.y = 离上沿多少米）
+uniform float rock_amount : hint_range(0.0, 1.0) = 0.0; // 平地上露出石头的多少
+const int MAX_ROCK_SPOTS = 24;
+uniform vec4 rock_spots[MAX_ROCK_SPOTS]; // xy = 世界 XZ，z = 半径：石头、岩台脚下露出的石地
+uniform int rock_spot_count = 0;
 
 uniform vec3 grass_tint = vec3(1.0);
 uniform vec3 dirt_tint : source_color = vec3(1.0);
@@ -70,6 +80,17 @@ float ground_field(vec2 p) {
 	return min(d, (mix(1.0, 0.70, patch_amount) - spot) * 3.0);
 }
 
+// 平地上露石头的地方，露出为负
+float rock_field(vec2 p) {
+	vec2 s = p + vec2(seed * 5.7, seed * 13.9);
+	float f = (mix(1.0, 0.62, rock_amount) - (vnoise(s * 0.7 + 90.0) * 0.7 + vnoise(s * 2.3 + 60.0) * 0.3)) * 3.0;
+	float wob = (vnoise(s * 2.1 + 15.0) - 0.5) * 0.9;
+	for (int i = 0; i < rock_spot_count; i++) {
+		f = min(f, distance(p, rock_spots[i].xy) - rock_spots[i].z + wob);
+	}
+	return f;
+}
+
 void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -83,6 +104,17 @@ void fragment() {
 	float f = ground_field((floor(v_wp.xz / (PX * 3.0)) + 0.5) * PX * 3.0);
 	float speck = hash12(floor(v_wp.xz / PX) + seed);
 	float dirt = top ? step(f + (speck - 0.5) * 0.16, 0.0) : 1.0;
+
+	float rock = 0.0;
+	if (top && (rock_amount > 0.0 || rock_spot_count > 0)) {
+		rock = step(rock_field((floor(v_wp.xz / (PX * 3.0)) + 0.5) * PX * 3.0) + (speck - 0.5) * 0.14, 0.0);
+	} else if (!top && rock_sides > 0.5) {
+		// 草沿上边垂下来，长短不一
+		float col_n = hash12(vec2(floor((uv.x) / (PX * 2.0)), 7.0 + seed));
+		float hang = 0.03 + 0.17 * col_n * col_n + 0.16 * vnoise(vec2(uv.x * 1.7, seed));
+		rock = step(hang, UV2.y);
+		dirt = 0.0;
+	}
 
 	vec3 g = texture(albedo_tex, uv * uv1_scale.x).rgb;
 	vec3 d = texture(dirt_tex, uv * dirt_uv_scale).rgb * dirt_tint;
@@ -105,6 +137,13 @@ void fragment() {
 		d *= 0.62;
 	}
 	vec3 col = mix(grass, d, dirt);
+	if (rock > 0.5) {
+		col = texture(rock_tex, uv * rock_uv_scale).rgb * mix(0.88, 1.08, broad);
+		// 石头上零星的苔点；贴水的一截发暗
+		float moss = step(0.70, vnoise(uv * 1.9 + seed) * 0.8 + hash12(floor(uv / (PX * 2.0))) * 0.25);
+		col = mix(col, grass * 0.9, moss * 0.75);
+		col *= mix(0.55, 1.0, smoothstep(0.10, 0.34, v_wp.y));
+	}
 
 	vec3 lo = step(shelter_min, v_wp);
 	vec3 hi = step(v_wp, shelter_max);
@@ -118,7 +157,10 @@ void fragment() {
 	col *= mix(1.0, 0.70, wet);
 	ALBEDO = col;
 	NORMAL_MAP = mix(texture(normal_tex, uv * uv1_scale.x).rgb, texture(dirt_normal_tex, uv * dirt_uv_scale).rgb, dirt);
-	NORMAL_MAP_DEPTH = top ? 0.7 * (1.0 - snow) : 0.0;
+	if (rock > 0.5) {
+		NORMAL_MAP = texture(rock_normal_tex, uv * rock_uv_scale).rgb;
+	}
+	NORMAL_MAP_DEPTH = (top || rock > 0.5) ? 0.7 * (1.0 - snow) : 0.0;
 	ROUGHNESS = mix(0.94, 0.42, wet * mix(0.4, 1.0, dirt));
 	SPECULAR = mix(0.22, 0.55, wet);
 }

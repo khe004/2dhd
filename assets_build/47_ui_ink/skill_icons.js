@@ -17,7 +17,7 @@ const J = {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 256, height: 256 } });
   fs.mkdirSync(`${A}/skills`, { recursive: true });
   for (const k in J) {
-    await p.setContent(`<style>*{margin:0}svg{display:block;width:100vw;height:100vh}</style><svg viewBox="-3 -3 70 70" fill="#fff">${J[k]}</svg>`);
+    await p.setContent(`<style>*{margin:0}svg{display:block;width:100vw;height:100vh}</style><svg viewBox="-3 -3 70 70" fill="#fff">${k == 'sword_array_ult' ? `<g transform="translate(32 32) scale(.8) translate(-32 -32)">${J[k]}</g>` : J[k]}</svg>`);
     await p.waitForTimeout(150);
     await p.screenshot({ path: `${A}/skills/${k}.png`, omitBackground: true });
   }

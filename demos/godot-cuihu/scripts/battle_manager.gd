@@ -658,6 +658,8 @@ func exit_battle_immediate() -> void:
 	units_root.visible = false
 	fx_root.visible = false
 	hud.set_battle_visible(false)
+	hud.stop_intro()
+	hud.set_selected_skill(-1)
 	hud.clear_floating_texts()
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.0, true)
@@ -712,6 +714,8 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	hud.hide_result_banner()
 	hud.hide_cast_banner()
 	hud.clear_floating_texts()
+	hud.stop_intro()
+	hud.set_selected_skill(-1)
 	hud.set_tooltip_skill(-1)
 	hud.update_enemy_card(null)
 
@@ -1029,6 +1033,8 @@ func execute_hero_move(dest_cell: Vector2i, instant: bool = false) -> bool:
 		return false
 
 	has_moved_this_turn = true
+	selected_skill_idx = -1
+	hud.set_selected_skill(-1)
 	grid.clear_path_preview()
 	grid.clear_all_tiles()
 
@@ -2129,7 +2135,7 @@ func _run_auto_ai_step() -> void:
 	for cand_pos in candidate_cells:
 		for s_idx in [3, 2, 1, 0]:
 			var sk := SKILLS[s_idx]
-			if skill_cooldowns[s_idx] > 0 or hero.qi < int(sk["qi_cost"]):
+			if skill_cooldowns[s_idx] > 0 or hero.qi < get_effective_skill_qi_cost(s_idx):
 				continue
 			var mode := str(sk["target_mode"])
 			if mode == "CARDINAL_DIR":

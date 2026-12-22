@@ -98,6 +98,21 @@ static func run(main_node: Node) -> void:
 		hud.set_tooltip_skill(i)
 		_check_clear(main_node, bm, hud.skill_panel, "skill%d" % (i + 1), bad)
 		_check_text_fits(hud.skill_panel, "skill%d" % (i + 1), bad)
+	# 带红字原因的是最高的一种，每招都量冷却中和缺真气
+	var qi_before := bm.hero.qi
+	for i in range(6):
+		var sk := BattleManager.SKILLS[i]
+		for cd in [int(sk["cd"]), 0]:
+			bm.hero.qi = bm.hero.max_qi if cd > 0 else 0
+			bm.skill_cooldowns[i] = cd
+			bm._refresh_hud_all()
+			hud.set_tooltip_skill(i)
+			var tag := "skill%d_%s" % [i + 1, "cooldown" if cd > 0 else "no_qi"]
+			_check_clear(main_node, bm, hud.skill_panel, tag, bad)
+			_check_text_fits(hud.skill_panel, tag, bad)
+	bm.hero.qi = qi_before
+	bm.skill_cooldowns = [0, 0, 0, 0, 0, 1]
+	bm._refresh_hud_all()
 	hud.set_tooltip_skill(-1)
 	for eid: String in _all_enemies():
 		var u := BattleUnit.new()
@@ -122,6 +137,61 @@ static func run(main_node: Node) -> void:
 	hud.set_story_locked(true)
 	check.call(hud.result_overlay.visible and hud._restart_buttons.all(func(b: Control) -> bool: return not b.visible) and hud._leave_btn.visible, "story_result_only_offers_leave")
 	hud.set_story_locked(false)
+
+	# ---------- 7. 选着招时调息、移动、重开、撤离再进，头顶预计伤害和片头都要收掉
+	var left: Array[String] = []
+	for how: String in ["rest", "move", "restart", "reenter"]:
+		_setup_scene(main_node)
+		bm.hovered_cell = bm.dummies[0].grid_cell
+		bm.select_skill(1)
+		if hud.overhead_layer.hits.size() != 2:
+			left.append(how + " had no preview")
+		hud.play_intro()
+		hud._intro.modulate.a = 1.0
+		match how:
+			"rest":
+				bm.action_rest()
+			"move":
+				if not bm.execute_hero_move(bm.reachable_cells[0], true):
+					left.append("move refused")
+			"restart":
+				bm.restart_battle(false)
+			"reenter":
+				bm.exit_battle_immediate()
+				if hud._intro.modulate.a > 0.0:
+					left.append("exit kept intro")
+				bm.enter_battle(-1, true)
+		if not hud.overhead_layer.hits.is_empty() or hud._selected_idx != -1:
+			left.append(how)
+		if how == "restart" and hud._intro.modulate.a > 0.0:
+			left.append("restart kept intro")
+	check.call(left.is_empty(), "leaving_aim_clears_preview", str(left))
+
+	# ---------- 8. 自动战斗按实际消耗选招：增耗时原价够、实价不够的绝式不能选，否则会一直重试
+	_setup_scene(main_node)
+	bm.hero.qi_cost_mult = 1.24
+	bm.hero.qi = 95
+	bm.hero.qi_buff_turns = 3
+	bm.skill_cooldowns = [0, 0, 0, 0, 0, 1]
+	var steps := 0
+	while bm.phase == BattleManager.Phase.PLAYER_TURN and steps < 4:
+		bm.has_moved_this_turn = true
+		bm._run_auto_ai_step()
+		steps += 1
+	check.call(95 < bm.get_effective_skill_qi_cost(3) and steps == 1, "auto_uses_effective_cost", "%d step(s)" % steps)
+	bm.hero.qi_cost_mult = mult_before
+
+	# ---------- 9. 四个状态同时在也不压名字
+	_setup_scene(main_node)
+	bm.hero.qi_buff_turns = 3
+	bm.hero.qinggong_buff_turns = 2
+	bm.hero.armor_shred_turns = 2
+	bm.hero.slow_turns = 1
+	bm._refresh_hud_all()
+	var bl := hud.hero_buff_label
+	var nl := hud.hero_name_label
+	var buff_left := bl.position.x + bl.size.x - bl.get_minimum_size().x
+	check.call(bl.get_minimum_size().x <= bl.size.x + 0.5 and nl.position.x + nl.get_minimum_size().x <= buff_left and bl.position.y + bl.get_minimum_size().y <= hud.hero_hp_bar.position.y + 4.0, "four_buffs_clear_of_name", "%s %s" % [bl.get_minimum_size(), bl.position])
 
 	if failures.is_empty():
 		print("[BATTLE_UI_VERIFY_PASS] All %d battle UI checks passed!" % int(stats["passed"]))
