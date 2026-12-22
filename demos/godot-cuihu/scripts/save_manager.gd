@@ -1,0 +1,307 @@
+class_name SaveManager
+extends Node
+
+## 看板 #35：玩家可用的存档与读档（规则层，不含界面，界面见 save_menu_ui.gd）
+## - 3 个手动档 + 1 个自动存档 + 1 个「上一局」自动存档，都在 save_dir 下的 JSON 文件
+## - 角色 / 武学 / 门派由 GameStateStore.export_save_slot 导出；这里补上所在区域、位置、昼夜季节和已清遭遇（"world"），
+##   任务进度由 DialogueQuestManager 自己挂进存档（"quests"）
+## - 读档先整份校验再动手：文件坏了、版本太新都不碰当前进度
+
+signal slot_saved(slot_id: String, is_auto: bool)
+signal slot_loaded(slot_id: String)
+signal save_failed(slot_id: String)
+
+const SLOT_AUTO := "auto"
+const SLOT_AUTO_PREV := "auto_prev"
+const MANUAL_SLOTS: Array[String] = ["slot_1", "slot_2", "slot_3"]
+const ALL_SLOTS: Array[String] = ["auto", "slot_1", "slot_2", "slot_3", "auto_prev"]
+const SLOT_LABELS := {
+	"auto": "自动存档",
+	"slot_1": "存档一",
+	"slot_2": "存档二",
+	"slot_3": "存档三",
+	"auto_prev": "上一局自动存档",
+}
+const WORLD_KEY := "world"
+const WORLD_SCHEMA := 1
+
+var save_dir: String = GameStateStore.SAVE_DIR_DEFAULT
+## 门禁和截图模式下关掉，免得测试数据写进玩家的存档
+var autosave_enabled: bool = true
+## 进度变化后静置这么久才写盘，把连着的几次变化合成一次
+var autosave_settle_sec: float = 1.0
+
+var main_root: Node3D
+var player: PlayerController
+var router: WorldRouter
+var atmosphere: AtmosphereSystem
+var game_state: GameStateStore
+var martial: MartialMeridianSystem
+var dq: DialogueQuestManager
+
+var _dirty: bool = false
+var _dirty_timer: float = 0.0
+var _touched: bool = false # 本局有过进度变化或读过档：退出时才值得自动存一次
+var _loading: bool = false
+## 换了一局（新开局，或读了自动存档以外的档）：下一次自动存档前先把原来的自动存档挪到「上一局」
+var _rotate_auto: bool = true
+
+
+func setup(p_main: Node3D, p_player: PlayerController, p_router: WorldRouter, p_atmo: AtmosphereSystem,
+		p_gs: GameStateStore, p_martial: MartialMeridianSystem, p_dq: DialogueQuestManager,
+		p_sect: SectManager, p_director: SectStoryDirector) -> void:
+	main_root = p_main
+	player = p_player
+	router = p_router
+	atmosphere = p_atmo
+	game_state = p_gs
+	martial = p_martial
+	dq = p_dq
+
+	game_state.state_changed.connect(mark_dirty)
+	martial.growth_changed.connect(mark_dirty)
+	router.region_changed.connect(mark_dirty.unbind(2))
+	dq.quest_accepted.connect(mark_dirty.unbind(1))
+	dq.quest_updated.connect(mark_dirty.unbind(2))
+	dq.quest_completed.connect(mark_dirty.unbind(2))
+	for sig in SectPanelUI.SECT_SIGNAL_ARGS.keys():
+		p_sect.connect(str(sig), mark_dirty.unbind(int(SectPanelUI.SECT_SIGNAL_ARGS[sig])))
+	p_director.story_event.connect(mark_dirty.unbind(3))
+	main_root.connect("encounter_finished", mark_dirty.unbind(2))
+
+
+# ------------------------------------------------------------------ 自动存档
+
+func mark_dirty() -> void:
+	if _loading:
+		return
+	_dirty = true
+	_touched = true
+	_dirty_timer = autosave_settle_sec
+
+
+func _process(delta: float) -> void:
+	if not _dirty or not autosave_enabled:
+		return
+	_dirty_timer -= delta
+	if _dirty_timer <= 0.0 and can_save():
+		autosave()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and autosave_enabled and _touched and not _loading:
+		autosave()
+
+
+func autosave() -> bool:
+	_dirty = false
+	var auto_path := slot_path(SLOT_AUTO)
+	if _rotate_auto and FileAccess.file_exists(auto_path):
+		if DirAccess.copy_absolute(_abs(auto_path), _abs(slot_path(SLOT_AUTO_PREV))) != OK:
+			save_failed.emit(SLOT_AUTO)
+			return false
+	var ok := _write_slot(SLOT_AUTO)
+	if ok:
+		_rotate_auto = false
+	return ok
+
+
+# ------------------------------------------------------------------ 能不能存 / 读
+
+## 战斗、墨幕转场和对话中都不存也不读：这些时候有还没结算的临时状态
+func can_save() -> bool:
+	if _loading or router.is_transition_busy() or dq.is_dialogue_open:
+		return false
+	return not bool(main_root.get("in_battle_mode")) and not bool(main_root.call("is_battle_transition_locked"))
+
+
+# ------------------------------------------------------------------ 存
+
+func slot_path(slot_id: String) -> String:
+	return "%s/%s.json" % [save_dir, slot_id]
+
+
+func save_slot(slot_id: String) -> bool:
+	if not MANUAL_SLOTS.has(slot_id) or not can_save():
+		return false
+	return _write_slot(slot_id)
+
+
+func build_slot(slot_id: String) -> SaveSlotData:
+	var slot := game_state.export_save_slot(slot_id, martial)
+	slot.system_states[WORLD_KEY] = _export_world()
+	return slot
+
+
+func _write_slot(slot_id: String) -> bool:
+	var res := GameStateStore.write_slot_json(build_slot(slot_id), slot_path(slot_id))
+	if not bool(res["ok"]):
+		push_warning("SaveManager: 写存档失败 %s" % str(res))
+		save_failed.emit(slot_id)
+		return false
+	slot_saved.emit(slot_id, slot_id == SLOT_AUTO)
+	return true
+
+
+func _export_world() -> Dictionary:
+	var pos := player.position
+	var facing := player.facing_row
+	if bool(main_root.get("in_battle_mode")):
+		pos = main_root.get("_saved_explore_pos")
+		facing = int(main_root.get("_saved_explore_facing"))
+	elif player.state == PlayerController.State.SIT:
+		pos = player.safe_stand_pos
+	var d := router.export_state()
+	d["schema_version"] = WORLD_SCHEMA
+	d["pos"] = [pos.x, pos.y, pos.z]
+	d["facing_row"] = facing
+	d["season"] = atmosphere.current_season
+	d["weather"] = atmosphere.current_weather
+	d["is_dusk"] = atmosphere.is_dusk
+	d["qi_style"] = player.qi_style_index
+	return d
+
+
+# ------------------------------------------------------------------ 读
+
+## 只读文件并校验，不改任何状态。返回 {"ok", "reason", "slot"}；reason：empty / corrupt / newer_version
+func read_slot(slot_id: String) -> Dictionary:
+	var path := slot_path(slot_id)
+	if not FileAccess.file_exists(path):
+		return {"ok": false, "reason": "empty"}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not (json.data is Dictionary):
+		return {"ok": false, "reason": "corrupt"}
+	var raw: Dictionary = json.data
+	var ver: Variant = raw.get("schema_version")
+	if not (ver is float or ver is int):
+		return {"ok": false, "reason": "corrupt"}
+	if int(ver) > SaveSlotData.CURRENT_SCHEMA_VERSION:
+		return {"ok": false, "reason": "newer_version"}
+	var cd: Variant = raw.get("character_data")
+	if not (cd is Dictionary) or not (cd as Dictionary).has("character_name") or not ((cd as Dictionary).get("inventory_items", []) is Array):
+		return {"ok": false, "reason": "corrupt"}
+	return {"ok": true, "reason": "ok", "slot": SaveSlotData.from_dict(raw)}
+
+
+## 存档列表要显示的摘要。返回 {"slot_id", "label", "status", ...}；status 同 read_slot 的 reason
+func describe_slot(slot_id: String) -> Dictionary:
+	var out := {"slot_id": slot_id, "label": str(SLOT_LABELS.get(slot_id, slot_id)), "status": "empty", "saved_unix": 0}
+	var res := read_slot(slot_id)
+	out["status"] = str(res["reason"])
+	if not bool(res["ok"]):
+		return out
+	var slot: SaveSlotData = res["slot"]
+	var world: Dictionary = _dict(slot.system_states.get(WORLD_KEY))
+	var region := router.get_region_data(str(world.get("region_id", "")))
+	out["character_name"] = str(slot.character_data.get("character_name", ""))
+	out["region_name"] = str(region.get("display_name", "未知之地"))
+	out["calendar"] = _calendar_text(slot.world_calendar)
+	out["sect"] = _sect_text(_dict(slot.system_states.get("sect")))
+	out["saved_unix"] = int(Time.get_unix_time_from_datetime_string(slot.saved_at_iso)) if slot.saved_at_iso != "" else 0
+	out["saved_text"] = _local_time_text(int(out["saved_unix"]))
+	return out
+
+
+## 最近一次存下的档，没有可读的档返回空串
+func latest_slot() -> String:
+	var best := ""
+	var best_t := -1
+	for sid in ALL_SLOTS:
+		var d := describe_slot(sid)
+		if str(d["status"]) == "ok" and int(d["saved_unix"]) > best_t:
+			best_t = int(d["saved_unix"])
+			best = sid
+	return best
+
+
+## 读档。返回 "ok" 或失败原因（empty / corrupt / newer_version / busy），失败时当前进度不变
+func load_slot(slot_id: String, immediate: bool = false) -> String:
+	if not can_save():
+		return "busy"
+	var res := read_slot(slot_id)
+	if not bool(res["ok"]):
+		return str(res["reason"])
+	var slot: SaveSlotData = res["slot"]
+	_loading = true
+	if immediate:
+		_apply_slot(slot, slot_id)
+	else:
+		router.play_curtain(func() -> void: _apply_slot(slot, slot_id))
+	return "ok"
+
+
+## 顺序有讲究：先切区域、再导入各系统。切区域会触发任务推进和追杀掷骰，它们落在旧进度上，随后被存档整体覆盖，
+## 读档本身就不会推进任务或招来伏击
+func _apply_slot(slot: SaveSlotData, slot_id: String) -> void:
+	_loading = true
+	var w: Dictionary = _dict(slot.system_states.get(WORLD_KEY))
+	if dq.is_journal_open:
+		dq.set_journal_visible(false)
+	router.restore_region(w)
+	game_state.import_save_slot(slot, martial)
+	_apply_world(w)
+	_loading = false
+	_dirty = false
+	_touched = true
+	_rotate_auto = slot_id != SLOT_AUTO
+	dq.show_toast("已读取：%s" % str(SLOT_LABELS.get(slot_id, slot_id)))
+	slot_loaded.emit(slot_id)
+
+
+func _apply_world(w: Dictionary) -> void:
+	var p: Variant = w.get("pos")
+	if router.restored_exact and p is Array and (p as Array).size() == 3:
+		var pos := Vector3(_num(p[0]), _num(p[1]), _num(p[2]))
+		if player.is_walkable_at(pos):
+			player.set_pose(pos, int(_num(w.get("facing_row", 0))), 0)
+	if router.restored_exact and w.has("season"):
+		atmosphere.set_season(int(_num(w.get("season"))), true)
+		atmosphere.set_weather(int(_num(w.get("weather"))), true)
+		atmosphere.set_dusk(bool(w.get("is_dusk") == true), true)
+	# 主修心法已经按脉象定好护体颜色；只有玩家自己换过功法颜色时才改回去
+	var style := int(_num(w.get("qi_style", player.qi_style_index)))
+	if style != player.qi_style_index and player.qi_aura_vfx != null:
+		player.qi_aura_vfx.set_style(style, true)
+		player.qi_style_index = player.qi_aura_vfx.style_index
+	main_root.call("_sync_qi_hud")
+	if router.on_snap_camera.is_valid():
+		router.on_snap_camera.call()
+
+
+# ------------------------------------------------------------------ 工具
+
+func _abs(path: String) -> String:
+	return ProjectSettings.globalize_path(path)
+
+
+static func _dict(v: Variant) -> Dictionary:
+	return v if v is Dictionary else {}
+
+
+static func _num(v: Variant) -> float:
+	return float(v) if (v is float or v is int) and is_finite(float(v)) else 0.0
+
+
+func _calendar_text(c: Dictionary) -> String:
+	var s := clampi(int(_num(c.get("season_index", 0))), 0, 3)
+	var yr := maxi(1, int(_num(c.get("year", 1))))
+	return "%s%s季第%d日" % ["元年" if yr == 1 else "第%d年" % yr, GameStateStore.SEASON_NAMES[s], int(_num(c.get("day", 1)))]
+
+
+func _sect_text(d: Dictionary) -> String:
+	var states := _dict(d.get("states"))
+	var sm: SectManager = main_root.get("sect_manager")
+	for sid in states.keys():
+		var status := str(_dict(states[sid]).get("status", SectManager.STATUS_NONE))
+		if status != SectManager.STATUS_NONE and sm.sect_order.has(str(sid)):
+			return "%s · %s" % [sm.get_sect(str(sid)).display_name, str(SectPanelUI.STATUS_LABELS.get(status, status))]
+	return "江湖散人"
+
+
+func _local_time_text(unix_utc: int) -> String:
+	if unix_utc <= 0:
+		return ""
+	var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	var t := Time.get_datetime_dict_from_unix_time(unix_utc + bias)
+	return "%d月%d日 %02d:%02d" % [t["month"], t["day"], t["hour"], t["minute"]]

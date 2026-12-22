@@ -189,7 +189,7 @@ func _build_ui() -> void:
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.text = "WASD 走 | Shift 跑 | B 演武 | P 经脉 | G 门派 | O 任务 | K 运功 | V 功法 | J/左键 剑招 | Q 拔剑 | E 交互 | 右键 视角 | 1-5 机位 | C 四季 | T 天气 | L 昼昏 | F 景深 | M 静音 | H 界面"
+	status_label.text = "WASD 走 | Shift 跑 | B 演武 | P 经脉 | G 门派 | O 任务 | Esc 存档 | K 运功 | V 功法 | J/左键 剑招 | Q 拔剑 | E 交互 | 右键 视角 | 1-5 机位 | C 四季 | T 天气 | L 昼昏 | F 景深 | M 静音 | H 界面"
 	status_label.add_theme_font_size_override("font_size", 11)
 	status_label.add_theme_color_override("font_color", Color(0.89, 0.91, 0.86))
 	hint_panel.add_child(status_label)

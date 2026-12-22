@@ -31,6 +31,8 @@ var growth_panel_ui: GrowthPanelUI
 var sect_manager: SectManager
 var sect_story_director: SectStoryDirector
 var sect_panel_ui: SectPanelUI
+var save_manager: SaveManager
+var save_menu_ui: SaveMenuUI
 
 ## 一场遭遇战（世界 / 对话 / 门派内容发起的）结束：胜负都会发，撤出战斗算负
 signal encounter_finished(encounter_id: String, victory: bool)
@@ -127,6 +129,7 @@ var verify_sect_loop_mode: bool = false
 var verify_wudang_sect_mode: bool = false
 var verify_sect_panel_mode: bool = false
 var verify_battle_stages_mode: bool = false
+var verify_save_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
 
@@ -321,7 +324,23 @@ func _ready() -> void:
 	sect_panel_ui.setup(sect_manager, sect_story_director, dialogue_quest_manager, player, growth_panel_ui,
 		func() -> bool: return in_battle_mode or is_battle_transition_locked() or (world_router != null and world_router.is_transition_busy()))
 
+	# #35 存档与读档：Esc 存档菜单、自动存档、启动时接着上次玩
+	save_manager = SaveManager.new()
+	save_manager.name = "SaveManager"
+	add_child(save_manager)
+	save_manager.setup(self, player, world_router, atmosphere_system, game_state, martial_meridian_system,
+		dialogue_quest_manager, sect_manager, sect_story_director)
+	save_menu_ui = SaveMenuUI.new()
+	save_menu_ui.name = "SaveMenuUI"
+	add_child(save_menu_ui)
+	save_menu_ui.setup(save_manager, dialogue_quest_manager, player, growth_panel_ui, sect_panel_ui, hud)
+
 	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --verify-meridian, --verify-sect-loop, --verify-wudang-sect, --capture=..., etc.)
+	var tool_run := _is_tool_run()
+	if tool_run:
+		# 门禁和截图不碰玩家的存档
+		save_manager.autosave_enabled = false
+		save_manager.save_dir = SaveVerify.SAVE_DIR
 	_parse_cli_capture()
 	if verify_collision_mode:
 		call_deferred("_run_verify_collision")
@@ -367,8 +386,20 @@ func _ready() -> void:
 		call_deferred("_run_verify_sect_panel")
 	elif verify_battle_stages_mode:
 		call_deferred("_run_verify_battle_stages")
+	elif verify_save_mode:
+		call_deferred("_run_verify_save")
 	elif start_in_luoyang and capture_mode == "":
 		world_router.travel_to("C01_luoyang_city", "from_east_road", true)
+	elif not tool_run:
+		save_menu_ui.open_on_launch.call_deferred()
+
+
+## 门禁、截图、导出数据这类跑完就退出的命令行模式
+func _is_tool_run() -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--verify-") or a.begins_with("--capture") or a.begins_with("--dump-"):
+			return true
+	return false
 
 
 func _parse_cli_capture() -> void:
@@ -474,6 +505,16 @@ func _parse_cli_capture() -> void:
 			verify_sect_panel_mode = true
 		elif a == "--verify-battle-stages":
 			verify_battle_stages_mode = true
+		elif a == "--verify-save":
+			verify_save_mode = true
+		elif a.begins_with("--save-dir="):
+			# 换一个存档目录，实机测试时不动玩家自己的存档
+			save_manager.save_dir = a.substr("--save-dir=".length())
+		elif a.begins_with("--capture-save-menu="):
+			# --capture-save-menu=<png>,<menu|start>
+			var svspec := a.substr("--capture-save-menu=".length()).split(",")
+			capture_out_path = svspec[0]
+			capture_mode = "save_menu_" + (svspec[1] if svspec.size() > 1 else "menu")
 		elif a.begins_with("--capture-battle-stage="):
 			# --capture-battle-stage=<png>,<遭遇 id>[,default|wide|close|cine|dusk|winter]
 			var sspec := a.substr("--capture-battle-stage=".length()).split(",")
@@ -1070,6 +1111,8 @@ func _parse_cli_capture() -> void:
 		WudangSectVerify.setup_capture(self, capture_mode.substr("wudang_sect_".length()))
 	elif capture_mode.begins_with("battle_stage_"):
 		BattleStagesVerify.setup_capture(self, capture_mode.substr("battle_stage_".length()).split(","))
+	elif capture_mode.begins_with("save_menu_"):
+		SaveVerify.setup_capture(self, capture_mode.substr("save_menu_".length()))
 	elif capture_mode.begins_with("sect_panel_"):
 		SectPanelVerify.setup_capture(self, capture_mode.substr("sect_panel_".length()))
 	elif capture_mode == "growth_hero":
@@ -1175,7 +1218,7 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
-		elif capture_mode == "luoyang" or capture_mode == "luoyang_north" or capture_mode == "ly_west" or capture_mode == "ly_int" or capture_mode == "luoyang_east" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_"):
+		elif capture_mode == "luoyang" or capture_mode == "luoyang_north" or capture_mode == "ly_west" or capture_mode == "ly_int" or capture_mode == "luoyang_east" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_") or capture_mode.begins_with("save_menu_"):
 			target_frame = 40
 		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
@@ -2957,3 +3000,7 @@ func _run_verify_wudang_enemy_sprites() -> void:
 
 func _run_verify_battle_stages() -> void:
 	await BattleStagesVerify.run(self)
+
+
+func _run_verify_save() -> void:
+	await SaveVerify.run(self)
