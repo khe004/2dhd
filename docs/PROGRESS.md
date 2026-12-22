@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 23 套门禁（见 `scripts/run_checks.sh`）。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 24 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -62,7 +62,7 @@
 | 43 | 战斗棋盘和开打地点对不上：武馆要有自己的棋盘，并查其他战斗 | 19 | P2 | claude | 待认领 | - | `data/encounter_tables.json` 的 `stage`、新增武馆棋盘、`battle_stage.gd` | 已查到黑风官道劫镖也没写 `stage`，同样落在翠湖棋盘；官道棋盘等 #40 的地面材质 |
 | 44 | 让学识有用：按武功品阶设学识门槛，面板写明还差几级 | 21 | P2 | claude | 待认领 | - | 武功数据、`martial_meridian_system.gd`、`growth_panel_ui.gd` | 现在多数武功只要求 1 级。建议：基础 1 级，进阶 3 到 5 级，顶级 8 级以上 |
 | 45 | 洛阳路人和摊主精灵：大爷大妈、商人小贩、读书人、武者，每种都有正经的走路动画 | 18、20 | P2 | gemini | 待认领 | - | `assets_build/` 新目录、精灵表与法线、`npc_sprite_catalog.json` | 现在的路人是复制的，走路像僵尸跳；接入场景和闲话在第三批做 |
-| 46 | 人物立绘：先做主角和武当主要人物 | 11 | P3 | gemini | 进行中 | `gemini/character-portraits` | `assets_build/46_character_portraits/`、`demos/godot-cuihu/assets/textures/portraits/`、`demos/godot-cuihu/data/character_portraits_catalog.json`、`demos/godot-cuihu/scripts/portraits_verify.gd` | 5 套统一国风工笔水墨高清透明底半身立绘母版（768×1024，3:4）与裁切规格清单；不改现行对话框/HUD 代码，尺寸与构图待 #37 定稿确认 |
+| 46 | 人物立绘：先做主角和武当主要人物 | 11 | P3 | gemini | 待 review | `gemini/character-portraits` | `assets_build/46_character_portraits/`、`demos/godot-cuihu/assets/textures/portraits/`、`demos/godot-cuihu/data/character_portraits_catalog.json`、`demos/godot-cuihu/scripts/portraits_verify.gd`、`scripts/run_checks.sh` | [PR #35](https://github.com/khe004/2dhd/pull/35)（保持 draft，待 #37 确认最终尺寸与构图）；5 套 768×1024 国风工笔水墨透明底母版（0.65–0.81 MB、0 品红、eye_y=0.280 跨人偏差 0.0000、底部柔和渐隐），`--verify-portraits` 60/60，不改现行对话框/HUD 代码，报告 `files/2026-12-21-task46-character-portraits.md` |
 
 **第三批：重做场景**（等 #36 镜头定了再开工，免得做两遍；开工时再编号）
 
