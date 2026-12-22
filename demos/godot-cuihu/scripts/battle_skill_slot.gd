@@ -20,6 +20,7 @@ var cooldown: int = 0
 var can_afford: bool = true
 var is_selected: bool = false
 var hint_text: String = ""
+var is_learned: bool = true
 
 var _qi_text: String = ""
 var _body: Control
@@ -28,6 +29,7 @@ var _glyph_mat: ShaderMaterial
 var _glyph: TextureRect
 var _halo: TextureRect
 var _wash: TextureRect
+var _key: Panel
 var _name: Label
 var _hint: Label
 
@@ -51,6 +53,8 @@ func _build(sk: Dictionary) -> void:
 	var col := color_of(skill_index)
 	var btn := InkUI.hit_area(self, InkUI.rect(0, 0, W, H), func() -> void: clicked.emit(skill_index))
 	btn.mouse_entered.connect(func() -> void:
+		if not is_learned:
+			return
 		_body.modulate = Color(1.2, 1.2, 1.2)
 		hovered.emit(skill_index))
 	btn.mouse_exited.connect(func() -> void:
@@ -93,6 +97,7 @@ func _build(sk: Dictionary) -> void:
 	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(key)
 	InkUI.place(key, InkUI.rect(18, 14, 32, 32))
+	_key = key
 	InkUI.label(key, str(sk["key"]), InkUI.rect(0, 0, 32, 32), 21, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_CENTER)
 
 	_name = InkUI.label(_body, str(sk["name"]), InkUI.rect(0, 112, W, 34), 29, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_CENTER, 8)
@@ -112,8 +117,19 @@ func set_selected(on: bool) -> void:
 	_refresh()
 
 
+## 空格子只画淡框：图标、按键号、招式名、消耗都不显示
+func set_learned(on: bool) -> void:
+	if is_learned == on:
+		return
+	is_learned = on
+	for c: CanvasItem in [_glyph, _key, _name, _hint]:
+		c.visible = on
+	_body.modulate = Color.WHITE
+	_refresh()
+
+
 func is_usable() -> bool:
-	return cooldown == 0 and can_afford
+	return is_learned and cooldown == 0 and can_afford
 
 
 func _refresh() -> void:
@@ -129,3 +145,4 @@ func _refresh() -> void:
 	_frame.modulate = (col.lerp(Color.WHITE, 0.25) if is_selected else InkUI.FRAME) if ok else Color("6f6b60")
 	_wash.visible = ok
 	_halo.visible = is_selected and ok
+	_frame.modulate.a = 1.0 if is_learned else 0.35

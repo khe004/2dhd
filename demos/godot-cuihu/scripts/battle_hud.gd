@@ -571,6 +571,11 @@ func set_selected_skill(idx: int) -> void:
 
 
 ## 鼠标停在某一招上时先看那一招，移开后回到已选中的招式
+## 没学过的招式只留一个淡淡的空框
+func set_skill_learned(idx: int, learned: bool) -> void:
+	skill_slots[idx].set_learned(learned)
+
+
 func set_tooltip_skill(idx: int) -> void:
 	_hover_idx = idx if idx < _skills_ref.size() else -1
 	_refresh_skill_panel()

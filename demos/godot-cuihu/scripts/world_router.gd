@@ -43,6 +43,8 @@ var region_list: Array[Dictionary] = []
 var sect_summaries: Array[Dictionary] = []
 var schema_version: int = 0
 
+## 剧情拦路：Callable(portal) -> String，返回非空就不放行并把这句话提示给玩家
+var portal_guard: Callable
 var current_region_id: String = "T01_watertown_proto"
 var current_spawn_id: String = "default"
 var visited_regions: Dictionary = {}
@@ -440,6 +442,10 @@ func interact_portal(portal: Dictionary, immediate: bool = false) -> bool:
 	if not bool(portal.get("enabled", true)):
 		var msg := str(portal.get("blocked_message", "前方道路尚未开放。"))
 		portal_blocked.emit(str(portal.get("portal_id", "")), msg)
+		return true
+	var guard_msg := str(portal_guard.call(portal)) if portal_guard.is_valid() else ""
+	if guard_msg != "":
+		portal_blocked.emit(str(portal.get("portal_id", "")), guard_msg)
 		return true
 	var target_r := str(portal.get("target_region", ""))
 	var target_s := str(portal.get("target_spawn", "default"))

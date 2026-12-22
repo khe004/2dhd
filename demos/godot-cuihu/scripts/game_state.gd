@@ -273,9 +273,9 @@ func _build_origin_catalog() -> void:
 			"starting_knowledge": 1,
 			"starting_martial_points": 80,
 			"starting_internal_art_id": "art_tuna_basic",
-			"starting_items": ["良品长剑", "基础吐纳心法"],
-			"perk_tag": "家传剑谱 · 悟性出众",
-			"description": "曾出身江南名门，家道中落后携良品长剑与基础吐纳法入江湖。",
+			"starting_items": ["良品长剑"],
+			"perk_tag": "名门之后 · 悟性出众",
+			"description": "曾出身江南名门，家道中落，只带一柄良品长剑入江湖。",
 		},
 		{
 			"origin_id": "border_orphan",
