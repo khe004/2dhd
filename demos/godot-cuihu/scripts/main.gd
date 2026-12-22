@@ -140,6 +140,9 @@ var verify_wudang_sect_mode: bool = false
 var verify_sect_panel_mode: bool = false
 var verify_battle_stages_mode: bool = false
 var verify_save_mode: bool = false
+var verify_foliage_lib_mode: bool = false
+var dump_foliage_density_path: String = ""
+var foliage_capture_view: String = "overview"
 var verify_ink_ui_mode: bool = false
 var verify_scene_signs_mode: bool = false
 var capture_preset_idx: int = 0
@@ -411,6 +414,12 @@ func _ready() -> void:
 		call_deferred("_run_verify_battle_stages")
 	elif verify_save_mode:
 		call_deferred("_run_verify_save")
+	elif verify_foliage_lib_mode:
+		call_deferred("_run_verify_foliage_lib")
+	elif dump_foliage_density_path != "":
+		call_deferred("_run_dump_foliage_density")
+	elif capture_mode == "foliage_lib":
+		call_deferred("_run_capture_foliage_lib")
 	elif verify_ink_ui_mode:
 		InkUIVerify.run.call_deferred(self)
 	elif verify_scene_signs_mode:
@@ -554,6 +563,15 @@ func _parse_cli_capture() -> void:
 			verify_battle_stages_mode = true
 		elif a == "--verify-save":
 			verify_save_mode = true
+		elif a == "--verify-foliage-lib":
+			verify_foliage_lib_mode = true
+		elif a.begins_with("--dump-foliage-density="):
+			dump_foliage_density_path = a.substr("--dump-foliage-density=".length())
+		elif a.begins_with("--capture-foliage-lib="):
+			var flspec := a.substr("--capture-foliage-lib=".length()).split(",")
+			capture_mode = "foliage_lib"
+			capture_out_path = flspec[0]
+			foliage_capture_view = flspec[1] if flspec.size() > 1 else "overview"
 		elif a == "--verify-ink-ui":
 			verify_ink_ui_mode = true
 		elif a.begins_with("--capture-ink-ui="):
@@ -1273,7 +1291,7 @@ func _process(delta: float) -> void:
 			water_system.sync_camera(camera)
 
 	# Handle automated CLI screenshot capture after rendering settles
-	if capture_mode != "":
+	if capture_mode != "" and capture_mode != "foliage_lib":
 		capture_frames_waited += 1
 		var target_frame := 16
 		if capture_mode in ["action_sit", "qi_snow_cyan", "qi_snow_purple"]:
@@ -3103,6 +3121,18 @@ func _run_verify_battle_stages() -> void:
 
 func _run_verify_save() -> void:
 	await SaveVerify.run(self)
+
+
+func _run_verify_foliage_lib() -> void:
+	await FoliageLibVerify.run(self)
+
+
+func _run_dump_foliage_density() -> void:
+	await FoliageLibVerify.dump_density(self, dump_foliage_density_path)
+
+
+func _run_capture_foliage_lib() -> void:
+	await FoliageLibVerify.capture_showcase(self, capture_out_path, foliage_capture_view)
 
 
 func _run_verify_scene_signs() -> void:
