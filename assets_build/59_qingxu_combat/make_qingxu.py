@@ -86,10 +86,12 @@ def main():
     export("enemy_wudang_qingxu_walk", ws, 64, wm); export("enemy_wudang_qingxu_combat", ks, 128, km)
     front = trim(ws[:H, 64:128])
     bust = pbs.build_diamond_portrait_256(front, pal, bust_ratio=.54); bust = wd.scrub_residual_magenta_gentle(bust); bust[bust[:, :, 3] == 0, :3] = 0
-    save("portrait_wudang_qingxu.png", bust); save("portrait_dlg_wudang_qingxu.png", wd.scrub_residual_magenta_gentle(pns.build_portrait_64(front, pal)))
+    small = wd.scrub_residual_magenta_gentle(pns.build_portrait_64(front, pal))
+    assert wd.compute_strict_magenta_count(bust) == 0 and wd.compute_strict_magenta_count(small) == 0, "头像有品红残留"
+    save("portrait_wudang_qingxu.png", bust); save("portrait_dlg_wudang_qingxu.png", small)
     d = json.loads(wd.MANIFEST_JSON.read_text()); key = "wudang_qingxu"
     e = dict(sprite=key, name="清虚道长", title="武当掌门", faction="wudang", usage="出师大考（#55 encounter_tables.json sprite 字段）",
-             portrait_region=wd.compute_recommended_portrait_region(ws[:H, :64]), walk_height_px=front.shape[0], foot_y=FOOT, pixel_size_m=.0175)
+             portrait_region=wd.compute_recommended_portrait_region(ws[:H, :64]), walk_height_px=trim(ws[:H, :64]).shape[0], foot_y=FOOT, pixel_size_m=.0175)
     for t in ("walk", "combat"): e[t + "_sheet"] = f"enemy_{key}_{t}_sheet.png"; e[t + "_normal"] = f"enemy_{key}_{t}_normal.png"
     e["battle_portrait"] = f"portrait_{key}.png"; e["dialogue_portrait"] = f"portrait_dlg_{key}.png"
     d["enemies"] = [x for x in d["enemies"] if x["sprite"] != key] + [e]

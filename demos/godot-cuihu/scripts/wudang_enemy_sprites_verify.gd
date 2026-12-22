@@ -2,13 +2,13 @@ class_name WudangEnemySpritesVerify
 extends RefCounted
 
 ## 看板 #28/#29 自动化无头门禁：--verify-wudang-enemy-sprites
-## 校验武当擂台 3 散修（铁臂散修/双刀散修/黑袍首领）+ 武当执法弟子的：
+## 校验武当擂台 3 散修（铁臂散修/双刀散修/黑袍首领）+ 武当执法弟子 + 清虚道长（#59）的，另查练剑弟子（#70）：
 ##   1) data/wudang_enemy_sprites.json 清单完整性
-##   2) 24 张正式贴图尺寸、二值化透明、零品红残像素、foot_y=92、0 裁边、低饱和 sat<=0.62
-##   3) 8 张专属 OpenGL 切线法线（区分主角法线、背景 (128,128,255)、alpha 100% 对齐）
-##   4) 24 个 .png.import 无损 Nearest 无 mipmap（法线设 compress/normal_map=1）
+##   2) 每人 6 张正式贴图尺寸、二值化透明、零品红残像素、foot_y=92、0 裁边、低饱和 sat<=0.62
+##   3) 专属 OpenGL 切线法线（区分主角法线、背景 (128,128,255)、alpha 100% 对齐）
+##   4) 全部 .png.import 无损 Nearest 无 mipmap（法线设 compress/normal_map=1）
 ##   5) 身高层次（黑袍首领 > 双刀散修）与推荐 portrait_region 头部覆盖
-##   6) BattleUnit / BattleHUD 对 4 名新敌人 + 3 名旧版 heifeng 劫匪的向后兼容加载
+##   6) BattleUnit / BattleHUD 对全部武当敌人 + 3 名旧版 heifeng 劫匪的向后兼容加载
 
 const MANIFEST_PATH := "res://data/wudang_enemy_sprites.json"
 const TEX_DIR := "res://assets/textures/"
@@ -269,6 +269,18 @@ static func run(main_node: Node3D) -> void:
 				var b := _measure_cell_bbox(dimg, r, c, 64)
 				if b.end.y - 1 != FOOT_Y or b.position.x < 1 or b.end.x > 63 or absi(b.size.y - guard_h) > 4:
 					drill_bad.append("r%dc%d %s" % [r, c, b])
+		var dn := drill_n.get_image()
+		var px_bad := 0
+		for y in range(dimg.get_height()):
+			for x in range(dimg.get_width()):
+				var c := dimg.get_pixel(x, y)
+				var n := dn.get_pixel(x, y)
+				var hi := maxf(c.r, maxf(c.g, c.b))
+				var sat := (hi - minf(c.r, minf(c.g, c.b))) / maxf(hi, 0.001)
+				var solid := c.a >= 0.98
+				if (c.a > 0.02 and not solid) or solid != (n.a >= 0.98) or (solid and (n.b < 0.49 or sat > MAX_SAT + 0.005 or _is_bad_magenta(c))) or (solid and y % CELL_H == 0):
+					px_bad += 1
+		check.call(px_bad == 0, "drill_pixels_and_normals", "bad=%d" % px_bad)
 		check.call(drill_bad.is_empty(), "drill_feet_height_and_margins", "guard_h=%d %s" % [guard_h, str(drill_bad)])
 
 	# 6. BattleUnit & BattleHUD compatibility (4 new + 3 legacy heifeng + dummy fallback)

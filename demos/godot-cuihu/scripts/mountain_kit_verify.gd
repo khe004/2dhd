@@ -194,12 +194,13 @@ static func capture(main_node: Node3D, out_path: String, view: String) -> void:
 		main_node.add_child(stage)
 		var kit := MountainKit.new(stage)
 		if view == "vista":
-			WudangArtStage.build_lookout(stage, kit, main_node.atmosphere_system)
+			WudangArtStage.build_lookout(stage, kit)
 		else:
-			WudangArtStage.build(stage, kit, main_node.atmosphere_system, not view in ["drill", "qingxu"])
+			WudangArtStage.build(stage, kit, not view in ["drill", "qingxu"])
 			if view in ["drill", "qingxu"]:
 				WudangArtStage.add_people(stage, view)
 		kit.commit()
+		(main_node.atmosphere_system as AtmosphereSystem).register_region_materials(kit.world_materials(), [] as Array[ShaderMaterial])
 		WudangArtStage.backdrop(stage, -4.0, -46.0)
 	else:
 		build_stage(main_node)

@@ -12,4 +12,4 @@
 看效果：`godot --windowed --resolution 1280x720 --path . -- --capture-mountain-kit=out.png,court`，视角可换 `herbs`、`vista`、`drill`、`qingxu`。
 样板院用方块搭，只给看贴图；正式场景由 #53、#54 建模接入。远景要放在离镜头 50 米以上，景深会自然虚掉。
 
-截图：`2026-12-22-task72-{court,herbs,vista}.jpg`、`2026-12-22-wudang-{drill,qingxu}.jpg`。
+截图：`2026-12-22-task72-{court,herbs,vista}.jpg`、`2026-12-22-wudang-{drill,qingxu,qingxu-battle}.jpg`。

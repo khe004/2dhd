@@ -3,11 +3,12 @@ extends RefCounted
 
 ## 武当场景贴图样板院（看板 #72）：--capture-mountain-kit=<png>,{court,herbs,vista,drill,qingxu}
 ## 用方块搭一个小院，只为把整套贴图放在同一画面里看颜色和像素大小；正式建筑在 #53、#54 建模。
+## 顺序：先摆件，再 kit.commit()，最后才登记 kit.world_materials()；提前登记会漏掉石阶、石栏的材质。
 
 const PX := 0.0175
 
 
-static func build(stage: Node3D, kit: MountainKit, atmo: AtmosphereSystem, props: bool = true) -> void:
+static func build(stage: Node3D, kit: MountainKit, props: bool = true) -> void:
 	var mats := {}
 	for n: String in ["wd2_paving", "wd2_path_stone", "wd2_plaster", "wd2_roof_tile", "wd2_timber", "wd2_bronze"]:
 		mats[n] = MountainKit.world_material(n, 3, Color.WHITE)
@@ -68,7 +69,6 @@ static func build(stage: Node3D, kit: MountainKit, atmo: AtmosphereSystem, props
 		box.call("wd2_plaster", Vector3(side * 13.0, 1.4, -7.4), Vector3(4.0, 2.8, 0.5))
 		box.call("", Vector3(side * 13.0, 0.35, -7.35), Vector3(4.1, 0.7, 0.6))
 		box.call("wd2_roof_tile", Vector3(side * 13.0, 2.95, -7.4), Vector3(4.3, 0.25, 0.9))
-	atmo.register_region_materials(kit.world_materials(), [] as Array[ShaderMaterial])
 	if not props:
 		return
 	# 铜香炉
@@ -98,7 +98,6 @@ static func build(stage: Node3D, kit: MountainKit, atmo: AtmosphereSystem, props
 	for row in range(3):
 		for i in range(7):
 			_card(stage, "wd2_herb_" + "abc"[row], Vector3(5.95 + float(i) * 0.55 + 0.1 * float(row % 2), 0.28 + 24.0 * PX, -0.25 + float(row) * 0.8), Vector2(32.0, 48.0) * PX)
-	atmo.register_region_materials(kit.world_materials(), [] as Array[ShaderMaterial])
 
 
 ## 人物：drill 是弟子列队练剑，每排摆一式；qingxu 是清虚道长走路一帧加出招四帧
@@ -137,7 +136,7 @@ static func person(stage: Node3D, stem: String, cell_w: int, foot: Vector3, row:
 
 
 ## 平台边：石栏外就是云海和远山
-static func build_lookout(stage: Node3D, kit: MountainKit, atmo: AtmosphereSystem) -> void:
+static func build_lookout(stage: Node3D, kit: MountainKit) -> void:
 	var floor_box := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(40.0, 0.5, 16.0)
@@ -147,7 +146,6 @@ static func build_lookout(stage: Node3D, kit: MountainKit, atmo: AtmosphereSyste
 	stage.add_child(floor_box)
 	kit.rail(Vector3(-13.0, 0.0, -3.6), Vector3(13.0, 0.0, -3.6))
 	GlbLoader.instantiate_glb("fol_pine_gnarled.glb", stage, Vector3(-6.2, 0.0, -2.2))
-	atmo.register_region_materials(kit.world_materials(), [] as Array[ShaderMaterial])
 
 
 ## 远山两层、云海两层，按画面从远到近排
