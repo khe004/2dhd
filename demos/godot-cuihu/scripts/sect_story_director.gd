@@ -38,9 +38,18 @@ var router: WorldRouter = null
 var martial: Object = null
 
 var _quiz: Dictionary = {} # 正在进行的问答 / 擂台（不存档，对话关掉就作废）
+## 擂台真打（任务 #26）：main 注入的开战回调 (encounter_id, hp_scale) -> bool；没注入时擂台走对话回合
+var battle_requester: Callable = Callable()
+var _pending_arena: Dictionary = {} # {"sid", "bout", "encounter"}：已经开打、等战斗结果的擂台
+## 叛门追杀（任务 #27）
+var hunt_roll_override: float = -1.0 # 门禁用：>=0 时代替随机数
+var _hunt_ambush_sid: String = "" # 伏击对话开着：关掉对话（除非已赎罪）就开打
+var _pending_hunt: Dictionary = {} # {"sid", "encounter"}：已经开打、等战斗结果的追杀
+var _queued_ambush_sid: String = "" # 掷中了伏击，等切图墨幕结束、玩家能动之后再拦路
 var _rt_counter: int = 0
 var _rt_ids: Array[String] = []
 var _speaker_override: String = ""
+var _speaker_portraits: Dictionary = {} # 擂台对手 / 执法弟子这类内容里的说话人 → 对话头像文件
 
 
 # ------------------------------------------------------------------ 数据
@@ -58,6 +67,7 @@ func load_content(path: String = CONTENT_PATH) -> bool:
 
 func load_content_dict(root: Dictionary) -> bool:
 	content.clear()
+	_speaker_portraits.clear()
 	content_order.clear()
 	npc_roles.clear()
 	if int(root.get("schema_version", 0)) != SUPPORTED_SCHEMA:
@@ -74,6 +84,13 @@ func load_content_dict(root: Dictionary) -> bool:
 		var roles: Dictionary = (c as Dictionary).get("roles", {})
 		for role in roles.keys():
 			npc_roles[str(roles[role])] = {"sect_id": str(sid), "role": str(role)}
+		var hunt: Dictionary = (c as Dictionary).get("hunt", {})
+		if str(hunt.get("portrait", "")) != "":
+			_speaker_portraits[str(hunt.get("speaker", ""))] = str(hunt["portrait"])
+		var arc_c: Dictionary = (c as Dictionary).get("arc", {})
+		for bout in (arc_c.get("arena", {}) as Dictionary).get("bouts", []):
+			if bout is Dictionary and str(bout.get("portrait", "")) != "":
+				_speaker_portraits[str(bout.get("foe", ""))] = str(bout["portrait"])
 	reset_story()
 	return true
 
@@ -82,7 +99,17 @@ func reset_story() -> void:
 	story.clear()
 	for sid in content_order:
 		story[sid] = _new_story()
+	_clear_runtime()
+
+
+## 不存档的运行时暂存：问答 / 擂台回合、已开打待结算的擂台与追杀、开着的伏击对话。读档或重置时一并清掉，
+## 免得旧战斗的结果写进新读入的存档
+func _clear_runtime() -> void:
 	_quiz.clear()
+	_pending_arena.clear()
+	_pending_hunt.clear()
+	_hunt_ambush_sid = ""
+	_queued_ambush_sid = ""
 
 
 func _new_story() -> Dictionary:
@@ -101,6 +128,8 @@ func _new_story() -> Dictionary:
 		"grad_retry_day": 0,
 		"daily_failed": {}, # daily_id -> 失手那天（当天不能再做）
 		"free_pill_day": -1,
+		"hunt_last_day": -1, # 追杀伏击最近一次的日子（一天最多一次）
+		"hunt_wins": 0, # 打退追兵的次数，够数执法堂就不追了
 	}
 
 
@@ -158,6 +187,19 @@ func validate_data() -> Array[String]:
 					errs.append("%s: daily %s deed option without deed tag" % [pre, did])
 			if not has_best:
 				errs.append("%s: daily %s has no best option" % [pre, did])
+		var hunt_c: Dictionary = c.get("hunt", {})
+		if not hunt_c.is_empty():
+			var hunt_enc := str(hunt_c.get("encounter", ""))
+			if (EnemyAI.get_encounter(hunt_enc).get("units", []) as Array).is_empty():
+				errs.append("%s: hunt unknown encounter %s" % [pre, hunt_enc])
+			var chance := float(hunt_c.get("chance", -1.0))
+			if chance <= 0.0 or chance > 1.0:
+				errs.append("%s: hunt chance must be in (0, 1]" % pre)
+			if int(hunt_c.get("give_up_after", 0)) < 1:
+				errs.append("%s: hunt give_up_after must be >= 1" % pre)
+			var pct := int(hunt_c.get("lose_silver_pct", -1))
+			if pct < 0 or pct > 100:
+				errs.append("%s: hunt lose_silver_pct must be 0-100" % pre)
 		var arena: Dictionary = (c.get("arc", {}) as Dictionary).get("arena", {})
 		used_facilities.append(str(arena.get("facility", "")))
 		if not anchors.is_empty():
@@ -172,6 +214,12 @@ func validate_data() -> Array[String]:
 		if int(arena.get("wins_needed", 0)) > bouts.size():
 			errs.append("%s: arena wins_needed exceeds bouts" % pre)
 		for bi in range(bouts.size()):
+			var bout_enc := str((bouts[bi] as Dictionary).get("encounter", ""))
+			if bout_enc != "":
+				if (EnemyAI.get_encounter(bout_enc).get("units", []) as Array).is_empty():
+					errs.append("%s: arena bout %d unknown encounter %s" % [pre, bi, bout_enc])
+			elif ((bouts[bi] as Dictionary).get("rounds", []) as Array).is_empty():
+				errs.append("%s: arena bout %d has neither encounter nor rounds" % [pre, bi])
 			for r in (bouts[bi] as Dictionary).get("rounds", []):
 				var rd: Dictionary = r
 				var opts: Array = rd.get("options", [])
@@ -247,6 +295,10 @@ func bind(p_sect_manager: SectManager, p_dq: DialogueQuestManager, p_game_state:
 		router.facility_prompt_provider = facility_prompt
 		if not router.region_point_triggered.is_connected(_on_region_point):
 			router.region_point_triggered.connect(_on_region_point)
+		if not router.region_changed.is_connected(_on_region_changed):
+			router.region_changed.connect(_on_region_changed)
+		if not router.transition_finished.is_connected(_on_transition_finished):
+			router.transition_finished.connect(_on_transition_finished)
 	if sect_manager != null:
 		if not sect_manager.rule_violated.is_connected(_on_rule_violated):
 			sect_manager.rule_violated.connect(_on_rule_violated)
@@ -320,6 +372,8 @@ func _make_dialogue(npc_id: String, pages: Array, choices: Array = [], tail_acti
 			node["next"] = ""
 		nodes["n%d" % i] = node
 	var speaker := _speaker_override if _speaker_override != "" else npc_id
+	if dq != null and _speaker_portraits.has(speaker):
+		dq.npc_portrait_by_id[speaker] = _speaker_portraits[speaker]
 	var d := {"speaker_id": speaker, "start_node": "n0", "nodes": nodes}
 	if dq != null:
 		var errs := dq.register_runtime_dialogue(did, d)
@@ -371,6 +425,11 @@ func _redirect(npc_id: String, pages: Array, choices: Array = [], tail_action: S
 
 
 func _on_dialogue_closed(_npc_id: String) -> void:
+	if _hunt_ambush_sid != "":
+		var hsid := _hunt_ambush_sid
+		_hunt_ambush_sid = ""
+		if bool(sect_manager.get_state(hsid).get("hunted", false)):
+			start_hunt_battle.call_deferred(hsid)
 	_forfeit_open_quiz()
 	_quiz.clear()
 	_speaker_override = ""
@@ -655,7 +714,7 @@ func interact_facility(region_id: String, facility_id: String) -> bool:
 func _open_facility_dialogue(label: String, spec: Dictionary) -> bool:
 	if dq == null or spec.is_empty():
 		return false
-	_speaker_override = label
+	_speaker_override = str(spec.get("speaker", label))
 	var did := _make_dialogue("", spec.get("pages", []), spec.get("choices", []), str(spec.get("tail", "")))
 	_speaker_override = ""
 	return did != "" and dq.open_dialogue("", did)
@@ -964,7 +1023,79 @@ func can_fight_today(sid: String) -> bool:
 	return sect_manager.is_member(sid) and int(st.get("arc_stage", 0)) == ARC_ARENA and int(st.get("arena_last_day", -1)) != _today()
 
 
-## 一场擂台的结算（answers 为每回合选的选项序号）。闭观忍让的立场在擂台上多算一招
+func _arena_uses_battle(bout: Dictionary) -> bool:
+	return str(bout.get("encounter", "")) != "" and battle_requester.is_valid()
+
+
+## 擂台真打：开战。闭观忍让的立场让对手气血打折（stance_hp_scale）
+func start_arena_battle(sid: String) -> Dictionary:
+	if not can_fight_today(sid):
+		return {"ok": false, "reason": "cannot_fight_today"}
+	var bouts: Array = _arena_cfg(sid).get("bouts", [])
+	var bi := int(get_story(sid).get("arena_bout", 0))
+	if bi >= bouts.size():
+		return {"ok": false, "reason": "no_more_bouts"}
+	var enc := str((bouts[bi] as Dictionary).get("encounter", ""))
+	if enc == "" or not battle_requester.is_valid():
+		return {"ok": false, "reason": "no_battle"}
+	var scale := float(_arena_cfg(sid).get("stance_hp_scale", 1.0)) if _stance_bonus(sid) == "arena" else 1.0
+	_pending_arena = {"sid": sid, "bout": bi, "encounter": enc}
+	if not bool(battle_requester.call(enc, scale)):
+		_pending_arena.clear()
+		return {"ok": false, "reason": "battle_refused"}
+	_emit(sid, "arena_battle_started", {"bout": bi, "encounter": enc, "hp_scale": scale})
+	return {"ok": true, "encounter": enc, "hp_scale": scale}
+
+
+## 战斗结束回调（main.encounter_finished）：打赢算胜，打输或撤出都算这一场输了
+func on_encounter_finished(encounter_id: String, victory: bool) -> void:
+	if not _pending_hunt.is_empty() and str(_pending_hunt.get("encounter", "")) == encounter_id:
+		var hsid := str(_pending_hunt["sid"])
+		_pending_hunt.clear()
+		var hr := record_hunt_result(hsid, victory)
+		if not bool(hr.get("ok", false)):
+			return
+		_open_facility_dialogue.call_deferred(str(_hunt_cfg(hsid).get("speaker", "")), {"pages": [str(hr.get("line", ""))]})
+		return
+	if _pending_arena.is_empty() or str(_pending_arena.get("encounter", "")) != encounter_id:
+		return
+	var sid := str(_pending_arena["sid"])
+	var bi := int(_pending_arena["bout"])
+	_pending_arena.clear()
+	if int(get_story(sid).get("arena_bout", 0)) != bi:
+		return
+	var res := record_bout(sid, victory)
+	if not bool(res.get("ok", false)):
+		return
+	var pages: Array = [str(res.get("line", ""))]
+	if res.has("resolution"):
+		pages.append(str((res["resolution"] as Dictionary).get("line", "")))
+	var bout: Dictionary = (_arena_cfg(sid).get("bouts", []) as Array)[bi]
+	_open_facility_dialogue.call_deferred(str(bout.get("foe", "")), {"pages": pages})
+
+
+## 记一场擂台的胜负（对话回合和真打共用），三场打完落定门派气运
+func record_bout(sid: String, won: bool, hits: int = -1) -> Dictionary:
+	if not can_fight_today(sid):
+		return {"ok": false, "reason": "cannot_fight_today"}
+	var st := get_story(sid)
+	var arena := _arena_cfg(sid)
+	var bouts: Array = arena.get("bouts", [])
+	var bi := int(st.get("arena_bout", 0))
+	if bi >= bouts.size():
+		return {"ok": false, "reason": "no_more_bouts"}
+	st["arena_bout"] = bi + 1
+	st["arena_last_day"] = _today()
+	if won:
+		st["arena_wins"] = int(st.get("arena_wins", 0)) + 1
+	var res := {"ok": true, "won": won, "hits": hits, "bout": bi, "line": str(arena.get("bout_win" if won else "bout_lose", ""))}
+	_emit(sid, "bout_fought", res)
+	if int(st["arena_bout"]) >= bouts.size():
+		res["resolution"] = _resolve_arc(sid)
+	return res
+
+
+## 一场擂台的对话回合结算（answers 为每回合选的选项序号）。闭观忍让的立场在擂台上多算一招
 func fight_bout(sid: String, answers: Array) -> Dictionary:
 	if not can_fight_today(sid):
 		return {"ok": false, "reason": "cannot_fight_today"}
@@ -980,16 +1111,7 @@ func fight_bout(sid: String, answers: Array) -> Dictionary:
 		if int(answers[i]) == int((rounds[i] as Dictionary).get("answer", -1)):
 			hits += 1
 	var score := hits + (1 if _stance_bonus(sid) == "arena" else 0)
-	var won := score >= int(arena.get("round_pass", 2))
-	st["arena_bout"] = bi + 1
-	st["arena_last_day"] = _today()
-	if won:
-		st["arena_wins"] = int(st.get("arena_wins", 0)) + 1
-	var res := {"ok": true, "won": won, "hits": hits, "bout": bi, "line": str(arena.get("bout_win" if won else "bout_lose", ""))}
-	_emit(sid, "bout_fought", res)
-	if int(st["arena_bout"]) >= bouts.size():
-		res["resolution"] = _resolve_arc(sid)
-	return res
+	return record_bout(sid, score >= int(arena.get("round_pass", 2)), hits)
 
 
 func _stance_bonus(sid: String) -> String:
@@ -1023,8 +1145,17 @@ func _arena_begin_pages(sid: String) -> Dictionary:
 	var bi := int(get_story(sid).get("arena_bout", 0))
 	if bi >= bouts.size():
 		return {}
-	_quiz = {"kind": "arena", "sid": sid, "npc": "", "bout": bi, "round": 0, "answers": []}
 	var bout: Dictionary = bouts[bi]
+	if _arena_uses_battle(bout):
+		var arena := _arena_cfg(sid)
+		var intro: Array = [str(bout.get("intro", ""))]
+		if _stance_bonus(sid) == "arena" and str(arena.get("stance_hp_line", "")) != "":
+			intro.append(str(arena["stance_hp_line"]))
+		return {"speaker": str(bout.get("foe", "")), "pages": intro, "choices": [
+			_choice(str(arena.get("battle_label", "登台比武")), "sect:arena_battle:" + sid),
+			_choice(str(arena.get("later_label", "改日再来"))),
+		]}
+	_quiz = {"kind": "arena", "sid": sid, "npc": "", "bout": bi, "round": 0, "answers": []}
 	return {"pages": [str(bout.get("intro", ""))], "tail": "sect:arena_round:" + sid}
 
 
@@ -1039,6 +1170,100 @@ func _redirect_arena_round(sid: String) -> void:
 	_speaker_override = str(bout.get("foe", ""))
 	_redirect("", [str(rd.get("text", ""))], choices)
 	_speaker_override = prev
+
+
+# ------------------------------------------------------------------ 叛门追杀（任务 #27）
+
+func _hunt_cfg(sid: String) -> Dictionary:
+	return content.get(sid, {}).get("hunt", {})
+
+
+func _region_is_wild(region_id: String) -> bool:
+	if router == null or not router.regions_by_id.has(region_id):
+		return false
+	var r: Dictionary = router.regions_by_id[region_id]
+	return not bool(r.get("is_safe_zone", true)) and str(r.get("sect_id", "")) == ""
+
+
+## 进入野外区域时掷一次：被追杀的门派按 chance 派执法弟子伏击，一天最多一次。返回伏击的门派 id
+func roll_hunt(region_id: String) -> String:
+	if sect_manager == null or not _region_is_wild(region_id):
+		return ""
+	for sid in content_order:
+		var h := _hunt_cfg(sid)
+		if h.is_empty() or not bool(sect_manager.get_state(sid).get("hunted", false)):
+			continue
+		var st := get_story(sid)
+		if int(st.get("hunt_last_day", -1)) == _today():
+			continue
+		var roll := hunt_roll_override if hunt_roll_override >= 0.0 else randf()
+		if roll < float(h.get("chance", 0.0)):
+			return sid
+	return ""
+
+
+## 进区域时掷骰；墨幕还没散就先记下，等切图结束（墨幕会在结束时放开操作）再弹出，免得对话开着人还能走
+func _on_region_changed(region_id: String, _spawn_id: String) -> void:
+	_queued_ambush_sid = roll_hunt(region_id)
+
+
+func _on_transition_finished(region_id: String) -> void:
+	var sid := _queued_ambush_sid
+	_queued_ambush_sid = ""
+	if sid == "" or not _region_is_wild(region_id) or not bool(sect_manager.get_state(sid).get("hunted", false)):
+		return
+	open_hunt_ambush.call_deferred(sid)
+
+
+## 伏击对话：应战，或当场赎罪。不选就关掉对话也会开打（跑不掉）
+func open_hunt_ambush(sid: String) -> bool:
+	if dq == null or dq.is_dialogue_open:
+		return false
+	var h := _hunt_cfg(sid)
+	var choices: Array = [_choice(str(h.get("fight_label", "应战")))]
+	var atone_opts := _atonement_choices(sid)
+	atone_opts.pop_back() # 去掉“离开”：伏击时跑不掉
+	choices.append_array(atone_opts)
+	var ok := _open_facility_dialogue(str(h.get("speaker", "")), {"pages": [str(h.get("ambush_line", ""))], "choices": choices})
+	if ok:
+		_hunt_ambush_sid = sid
+		get_story(sid)["hunt_last_day"] = _today() # 真拦下了才算今天这一次
+		_emit(sid, "hunt_ambush", {"region": router.current_region_id if router != null else ""})
+	return ok
+
+
+func start_hunt_battle(sid: String) -> bool:
+	var enc := str(_hunt_cfg(sid).get("encounter", ""))
+	if enc == "" or not battle_requester.is_valid() or not bool(sect_manager.get_state(sid).get("hunted", false)):
+		return false
+	_pending_hunt = {"sid": sid, "encounter": enc}
+	if not bool(battle_requester.call(enc, 1.0)):
+		_pending_hunt.clear()
+		return false
+	_emit(sid, "hunt_battle_started", {"encounter": enc})
+	return true
+
+
+## 追杀战结算：打退追兵累计够数，执法堂就不追了；打输罚没一成银两（按配置的百分比）
+func record_hunt_result(sid: String, victory: bool) -> Dictionary:
+	if sect_manager == null or not bool(sect_manager.get_state(sid).get("hunted", false)):
+		return {"ok": false, "reason": "not_hunted", "line": ""}
+	var h := _hunt_cfg(sid)
+	var st := get_story(sid)
+	if victory:
+		st["hunt_wins"] = int(st.get("hunt_wins", 0)) + 1
+		if int(st["hunt_wins"]) >= int(h.get("give_up_after", 2)):
+			sect_manager.end_hunt(sid, "gave_up")
+			_emit(sid, "hunt_called_off", {})
+			return {"ok": true, "won": true, "called_off": true, "line": str(h.get("give_up_line", ""))}
+		_emit(sid, "hunt_repelled", {"wins": int(st["hunt_wins"])})
+		return {"ok": true, "won": true, "called_off": false, "line": str(h.get("win_line", ""))}
+	var silver := maxi(0, int(_game_get("silver", 0)))
+	var lost := silver * int(h.get("lose_silver_pct", 0)) / 100
+	if lost > 0 and game_state != null and game_state.has_method("spend_silver"):
+		game_state.call("spend_silver", lost)
+	_emit(sid, "hunt_lost", {"silver_lost": lost})
+	return {"ok": true, "won": false, "called_off": false, "silver_lost": lost, "line": str(h.get("lose_line", "")) % lost}
 
 
 # ------------------------------------------------------------------ 出师 / 叛师 / 赎罪
@@ -1215,6 +1440,12 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 			var br := resolve_bribe(sid, parts.size() > 2 and parts[2] == "1")
 			if bool(br.get("ok", false)):
 				_redirect(npc, [str(br["line"]), str((content[sid].get("arc", {}) as Dictionary).get("arena_hint", ""))])
+		"arena_battle":
+			# 等这段对话关掉再开战，免得对话框和战斗切场叠在一起
+			if can_fight_today(sid):
+				start_arena_battle.call_deferred(sid)
+			else:
+				_redirect(npc, [str(_arena_cfg(sid).get("wait_line", ""))])
 		"arena_round":
 			if not _quiz.is_empty() and str(_quiz.get("kind", "")) == "arena":
 				_redirect_arena_round(sid)
@@ -1330,7 +1561,9 @@ func import_state(d: Dictionary) -> bool:
 	var raw: Variant = d.get("story", null)
 	if SectManager.to_int(d.get("schema_version", 0)) != SUPPORTED_SCHEMA or not (raw is Dictionary):
 		story = fresh
-		_quiz.clear()
+		_clear_runtime()
+		if dq != null:
+			dq.refresh_npc_indicators()
 		return false
 	for sid in (raw as Dictionary).keys():
 		if not fresh.has(str(sid)) or not (raw[sid] is Dictionary):
@@ -1360,13 +1593,15 @@ func import_state(d: Dictionary) -> bool:
 		st["arena_last_day"] = SectManager.to_int(r.get("arena_last_day", -1), -1)
 		st["grad_retry_day"] = SectManager.to_int(r.get("grad_retry_day", 0), 0)
 		st["free_pill_day"] = SectManager.to_int(r.get("free_pill_day", -1), -1)
+		st["hunt_last_day"] = SectManager.to_int(r.get("hunt_last_day", -1), -1)
+		st["hunt_wins"] = maxi(0, SectManager.to_int(r.get("hunt_wins", 0), 0))
 		var failed: Dictionary = {}
 		if r.get("daily_failed") is Dictionary:
 			for k in (r["daily_failed"] as Dictionary).keys():
 				failed[str(k)] = SectManager.to_int(r["daily_failed"][k], -1)
 		st["daily_failed"] = failed
 	story = fresh
-	_quiz.clear()
+	_clear_runtime()
 	if dq != null:
 		dq.refresh_npc_indicators()
 	return true

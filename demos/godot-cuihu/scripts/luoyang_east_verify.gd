@@ -287,6 +287,19 @@ static func run(main_node: Node3D) -> void:
 	check.call(leaves != null and leaves.emitting and leaves.layers == WaterSystem.LAYER_MAIN_ONLY and leaves.amount >= 100,
 		"autumn_leaves_layer2_emitting", "amt=%d layers=%d" % [leaves.amount if leaves else 0, leaves.layers if leaves else 0])
 
+	# 9b. 秋叶渐变：初始色全程为低亮度秋色（不得混入默认纯白），生命周期首尾透明、中段可见
+	var leaf_white := 0
+	var leaf_fade_ok := false
+	if leaves != null and leaves.color_initial_ramp != null and leaves.color_ramp != null:
+		for li in range(21):
+			var lc := leaves.color_initial_ramp.sample(float(li) / 20.0)
+			if lc.b > 0.4:
+				leaf_white += 1
+		leaf_fade_ok = leaves.color_ramp.sample(0.0).a < 0.05 and leaves.color_ramp.sample(0.5).a > 0.8 and leaves.color_ramp.sample(1.0).a < 0.05
+	else:
+		leaf_white = -1
+	check.call(leaf_white == 0 and leaf_fade_ok, "autumn_leaves_color_ramps_ok", "white=%d fade=%s" % [leaf_white, str(leaf_fade_ok)])
+
 	# 10. 市井环境声加载、靠近东市增强、进室内/战斗淡出停止
 	var has_market_stream := AudioManager.AUDIO_PATHS.has("amb_luoyang_market") and ResourceLoader.exists(str(AudioManager.AUDIO_PATHS["amb_luoyang_market"]))
 	var m_stream := load(str(AudioManager.AUDIO_PATHS["amb_luoyang_market"])) as AudioStreamOggVorbis if has_market_stream else null

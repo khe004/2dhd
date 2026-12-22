@@ -226,18 +226,19 @@ func _build_autumn_leaves() -> void:
 	quad.material = mat
 	_leaf_particles.mesh = quad
 
+	# 先设首尾两点再 add_point：add_point 之后索引 1 就不再是末尾点
 	var init_ramp := Gradient.new()
 	init_ramp.set_color(0, Color(0.70, 0.50, 0.18, 1.0))      # 枯黄
+	init_ramp.set_color(1, Color(0.66, 0.52, 0.22, 1.0))      # 枯金
 	init_ramp.add_point(0.36, Color(0.58, 0.24, 0.16, 1.0))   # 赭红
 	init_ramp.add_point(0.70, Color(0.68, 0.38, 0.16, 1.0))   # 褐橙
-	init_ramp.set_color(1, Color(0.66, 0.52, 0.22, 1.0))      # 枯金
 	_leaf_particles.color_initial_ramp = init_ramp
 
 	var life_ramp := Gradient.new()
 	life_ramp.set_color(0, Color(1.0, 1.0, 1.0, 0.0))
+	life_ramp.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
 	life_ramp.add_point(0.12, Color(1.0, 1.0, 1.0, 0.96))
 	life_ramp.add_point(0.86, Color(1.0, 1.0, 1.0, 0.88))
-	life_ramp.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
 	_leaf_particles.color_ramp = life_ramp
 
 	add_child(_leaf_particles)
