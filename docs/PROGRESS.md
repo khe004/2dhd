@@ -61,7 +61,7 @@
 | 42 | 出口牌子字糊：翠湖、武当等全部出口一起查 | 2、5 | P2 | claude | 待认领 | - | `world_router.gd` 的出口标牌 | 武当出口只有半截柱子的问题随武当重做处理 |
 | 43 | 战斗棋盘和开打地点对不上：武馆要有自己的棋盘，并查其他战斗 | 19 | P2 | claude | 待认领 | - | `data/encounter_tables.json` 的 `stage`、新增武馆棋盘、`battle_stage.gd` | 已查到黑风官道劫镖也没写 `stage`，同样落在翠湖棋盘；官道棋盘等 #40 的地面材质 |
 | 44 | 让学识有用：按武功品阶设学识门槛，面板写明还差几级 | 21 | P2 | claude | 待认领 | - | 武功数据、`martial_meridian_system.gd`、`growth_panel_ui.gd` | 现在多数武功只要求 1 级。建议：基础 1 级，进阶 3 到 5 级，顶级 8 级以上 |
-| 45 | 洛阳路人和摊主精灵：大爷大妈、商人小贩、读书人、武者，每种都有正经的走路动画 | 18、20 | P2 | gemini | 待认领 | - | `assets_build/` 新目录、精灵表与法线、`npc_sprite_catalog.json` | 现在的路人是复制的，走路像僵尸跳；接入场景和闲话在第三批做 |
+| 45 | 洛阳路人和摊主精灵：大爷大妈、商人小贩、读书人、武者，每种都有正经的走路动画 | 18、20 | P2 | gemini | 进行中 | `gemini/luoyang-citizen-sprites` | `assets_build/45_luoyang_citizens/`、精灵表/法线/头像、`npc_sprite_catalog.json`、`scripts/citizen_sprites_verify.gd`、`main.gd`、`scripts/run_checks.sh` | 10 套独立 4向4帧真实迈步精灵（6 路人 + 4 东市摊主）；接入场景和闲话在第三批做 |
 | 46 | 人物立绘：先做主角和武当主要人物 | 11 | P3 | gemini | 待认领 | - | 立绘成品和统一规格 | 不急，可以提前画；尺寸和构图等 #37 定稿后确认；对话框在第四批改 |
 
 **第三批：重做场景**（等 #36 镜头定了再开工，免得做两遍；开工时再编号）
