@@ -145,6 +145,8 @@ var verify_sect_panel_mode: bool = false
 var verify_battle_stages_mode: bool = false
 var verify_save_mode: bool = false
 var verify_foliage_lib_mode: bool = false
+var verify_mountain_kit_mode: bool = false
+var mountain_kit_view: String = "stairs"
 var dump_foliage_density_path: String = ""
 var foliage_capture_view: String = "overview"
 var verify_newbie_mode: bool = false
@@ -450,6 +452,10 @@ func _ready() -> void:
 		call_deferred("_run_verify_save")
 	elif verify_foliage_lib_mode:
 		call_deferred("_run_verify_foliage_lib")
+	elif verify_mountain_kit_mode:
+		call_deferred("_run_verify_mountain_kit")
+	elif capture_mode == "mountain_kit":
+		call_deferred("_run_capture_mountain_kit")
 	elif dump_foliage_density_path != "":
 		call_deferred("_run_dump_foliage_density")
 	elif capture_mode == "foliage_lib":
@@ -628,6 +634,13 @@ func _parse_cli_capture() -> void:
 			demo_cutscene_spec = a.substr("--demo-cutscene=".length())
 		elif a == "--verify-foliage-lib":
 			verify_foliage_lib_mode = true
+		elif a == "--verify-mountain-kit":
+			verify_mountain_kit_mode = true
+		elif a.begins_with("--capture-mountain-kit="):
+			var mkspec := a.substr("--capture-mountain-kit=".length()).split(",")
+			capture_mode = "mountain_kit"
+			capture_out_path = mkspec[0]
+			mountain_kit_view = mkspec[1] if mkspec.size() > 1 else "stairs"
 		elif a.begins_with("--dump-foliage-density="):
 			dump_foliage_density_path = a.substr("--dump-foliage-density=".length())
 		elif a.begins_with("--capture-foliage-lib="):
@@ -1381,7 +1394,7 @@ func _process(delta: float) -> void:
 			water_system.sync_camera(camera)
 
 	# Handle automated CLI screenshot capture after rendering settles
-	if capture_mode != "" and capture_mode != "foliage_lib":
+	if capture_mode != "" and capture_mode != "foliage_lib" and capture_mode != "mountain_kit":
 		capture_frames_waited += 1
 		var target_frame := 16
 		if capture_mode in ["action_sit", "qi_snow_cyan", "qi_snow_purple"]:
@@ -3239,6 +3252,14 @@ func _run_verify_save() -> void:
 
 func _run_verify_foliage_lib() -> void:
 	await FoliageLibVerify.run(self)
+
+
+func _run_verify_mountain_kit() -> void:
+	await MountainKitVerify.run(self)
+
+
+func _run_capture_mountain_kit() -> void:
+	await MountainKitVerify.capture(self, capture_out_path, mountain_kit_view)
 
 
 func _run_dump_foliage_density() -> void:
