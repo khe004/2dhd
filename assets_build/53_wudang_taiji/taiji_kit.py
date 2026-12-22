@@ -59,7 +59,12 @@ class Mesh:
         for i, n in enumerate(NAMES): hb.box_uv([f for f in bm.faces if f.material_index == i and not f[s.keep]], s.uv, SRC[n][2])
         used = sorted({f.material_index for f in bm.faces}); re = {o: k for k, o in enumerate(used)}
         for f in bm.faces: f.material_index = re[f.material_index]
-        return hb.bmesh_to_object(bm, name, [M[NAMES[i]] for i in used])
+        ob = hb.bmesh_to_object(bm, name, [M[NAMES[i]] for i in used]); south = hb.v_eng(0, 0, 1)
+        # 导出前统一朝向时，单片的门窗可能被翻到背面，引擎里就看不见；一律翻回朝南
+        panes = {k for k, i in enumerate(used) if NAMES[i] in ("door", "window")}
+        for p in ob.data.polygons:
+            if p.material_index in panes and p.normal.dot(south) < 0: p.flip()
+        ob.data.update(); return ob
 
 
 def roof(m, ex, ez, ix, iz, y0, y1, flare, cx=0., cz=0., pitch=.29, back=True):
