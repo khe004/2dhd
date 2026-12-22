@@ -68,18 +68,18 @@ static func run(main_node: Node) -> void:
 	check.call(dq.is_dialogue_open and not panel.is_open, "panel_blocked_during_dialogue")
 	dq.close_dialogue()
 
-	# ---------- 3. 在籍：身份、师父、门忠、支持度、晋升条件
+	# ---------- 3. 在籍：身份、师父、声望、晋升条件
 	gs.set_morality(15)
 	sm.pass_trial(SID)
 	sm.join_sect(SID)
 	panel.set_panel_visible(true)
 	var idt := _t(panel.identity_text)
 	check.call(panel.title_lbl.text.contains("武当派") and panel.status_lbl.text == "在籍弟子" and idt.contains("外门弟子") and idt.contains("清虚"), "member_identity_and_master", idt)
-	check.call(int(panel.loyalty_bar.value) == sm.get_loyalty(SID) and int(panel.support_bar.value) == sm.get_support(SID) and panel.support_lbl.text.contains("外门"), "bars_match_loyalty_and_support", panel.support_lbl.text)
-	check.call(idt.contains("内门弟子") and idt.contains("✗"), "next_rank_requirements_shown")
+	check.call(int(panel.renown_bar.value) == sm.get_renown(SID) and panel.renown_lbl.text.contains("外门"), "bar_matches_renown", panel.renown_lbl.text)
+	check.call(idt.contains("内门弟子：再攒 20 点声望"), "next_rank_gap_shown", idt)
 	var tiers := _t(panel.tiers_text)
-	check.call(tiers.contains("外门　已达") and tiers.contains("还差") and tiers.contains("宗师真传（气运所限）"), "support_tier_ladder_respects_fortune_cap", tiers)
-	check.call(panel.support_lbl.text.contains("/ 100") and panel.support_lbl.text.contains("气运上限 80") and panel.support_cap_mark.visible and is_equal_approx(panel.support_cap_mark.anchor_left, 0.8) and tiers.contains("上限升到 100"), "support_cap_hint_and_mark", panel.support_lbl.text)
+	check.call(tiers.contains("领内门月例　还差 20") and tiers.contains("掌教亲传，倾囊相授（气运所限）"), "renown_tier_ladder_respects_fortune_cap", tiers)
+	check.call(panel.renown_lbl.text.contains("/ 100") and panel.renown_lbl.text.contains("气运上限 80") and panel.renown_cap_mark.visible and is_equal_approx(panel.renown_cap_mark.anchor_left, 0.8) and tiers.contains("上限升到 100"), "renown_cap_hint_and_mark", panel.renown_lbl.text)
 
 	# ---------- 4. 差事与特权（面板开着时随信号刷新）
 	var today := sm.dispatch_dailies(SID)
@@ -87,11 +87,11 @@ static func run(main_node: Node) -> void:
 	var labels_ok := not today.is_empty()
 	for did in today:
 		labels_ok = labels_ok and dut.contains(sm.get_sect(SID).get_daily(did).label)
-	check.call(labels_ok and dut.contains("待办"), "dispatched_dailies_listed_live", dut)
+	check.call(labels_ok and dut.contains("待办，去"), "dispatched_dailies_listed_live", dut)
 	sm.complete_daily(SID, today[0])
 	check.call(_t(panel.duties_text).contains("已毕"), "completed_daily_marked_live")
 	dut = _t(panel.duties_text)
-	check.call(dut.contains("丹房研习") and dut.contains("可用") and dut.contains("长老传功") and dut.contains("需支持度 60"), "privileges_show_label_and_threshold", dut)
+	check.call(dut.contains("丹房研习") and dut.contains("可用") and dut.contains("长老传功") and dut.contains("需声望 60"), "privileges_show_label_and_threshold", dut)
 
 	# ---------- 5. 门规：犯规计次、停特权、思过
 	sm.report_deed("bully_weak")
@@ -104,8 +104,7 @@ static func run(main_node: Node) -> void:
 	gs.advance_day(2)
 
 	# ---------- 6. 门派大事：可开启 → 查案 → 擂台 → 落定；出师条件
-	sm.add_loyalty(SID, 40)
-	sm.grant_support(SID, 60 - sm.get_support(SID))
+	sm.grant_renown(SID, 60 - sm.get_renown(SID))
 	sm.try_promote(SID)
 	panel.set_panel_visible(true)
 	check.call(_t(panel.arc_text).contains("可开启"), "arc_ready_hint", _t(panel.arc_text))
@@ -123,7 +122,6 @@ static func run(main_node: Node) -> void:
 	check.call(_t(panel.arc_text).contains("已落定 · 昌盛") and _t(panel.identity_text).contains("昌盛"), "arc_resolved_prosper_shown", _t(panel.arc_text))
 
 	# ---------- 7. 出师 / 叛门
-	sm.add_loyalty(SID, 50 - sm.get_loyalty(SID))
 	sm.try_promote(SID)
 	sm.graduate(SID, true)
 	panel.refresh_ui()
@@ -136,7 +134,7 @@ static func run(main_node: Node) -> void:
 	sm.betray(SID, "renounce")
 	panel.set_panel_visible(true)
 	check.call(panel.status_lbl.text == "叛出师门" and _t(panel.identity_text).contains("追杀"), "betrayed_hunted_view", _t(panel.identity_text))
-	check.call(_t(panel.duties_text).contains("已失资格") and not _t(panel.duties_text).contains("需支持度"), "betrayed_privileges_forfeited", _t(panel.duties_text))
+	check.call(_t(panel.duties_text).contains("已失资格") and not _t(panel.duties_text).contains("需声望"), "betrayed_privileges_forfeited", _t(panel.duties_text))
 
 	# ---------- 8. 版面：不超出画面，内容不把面板撑大
 	await tree.process_frame
@@ -198,8 +196,7 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 		gs.set_morality(15)
 		sm.pass_trial(SID)
 		sm.join_sect(SID)
-		sm.add_loyalty(SID, 25)
-		sm.grant_support(SID, 22)
+		sm.grant_renown(SID, 22)
 		sm.try_promote(SID)
 		var today := sm.dispatch_dailies(SID)
 		if not today.is_empty():
@@ -208,20 +205,18 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 		"confined":
 			sm.report_deed("bully_weak")
 		"graduated":
-			sm.add_loyalty(SID, 60)
-			sm.grant_support(SID, 60)
+			sm.grant_renown(SID, 60)
 			sm.try_promote(SID)
 			sm.start_arc(SID)
 			sm.resolve_arc(SID, SectManager.FORTUNE_PROSPER)
 			sm.try_promote(SID)
 			sm.graduate(SID, true)
 		"capped":
-			sm.grant_support(SID, 100)
+			sm.grant_renown(SID, 100)
 		"hunted":
 			sm.betray(SID, "renounce")
 		"member":
-			sm.add_loyalty(SID, 10)
-			sm.grant_support(SID, 20)
+			sm.grant_renown(SID, 20)
 			sm.try_promote(SID)
 			dir.start_arc(SID, "fight")
 	panel.set_panel_visible(true)

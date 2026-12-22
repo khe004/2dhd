@@ -3,7 +3,7 @@ extends Node
 
 ## 看板 #25：门派面板（G 键）。只读展示，不改任何门派状态。
 ## 数据全部来自 SectManager（规则层）和 SectStoryDirector（内容层），面板里不写任何具体门派。
-## 三栏：身份与进境（门忠、支持度、晋升、气运）｜差事与特权｜门规与思过；底栏是门派大事与出师条件。
+## 三栏：身份与进境（声望、晋升、气运）｜差事与特权｜门规与思过；底栏是门派大事与出师条件。
 
 signal panel_toggled(is_open: bool)
 
@@ -32,7 +32,7 @@ var is_in_battle_fn: Callable = Callable()
 
 ## SectManager 的信号和各自参数个数（只为刷新面板，参数都丢掉）
 const SECT_SIGNAL_ARGS := {
-	"sect_joined": 1, "sect_left": 2, "rank_changed": 2, "support_changed": 2, "loyalty_changed": 2,
+	"sect_joined": 1, "sect_left": 2, "rank_changed": 2, "renown_changed": 2,
 	"rule_violated": 3, "dailies_dispatched": 2, "daily_completed": 3, "fortune_changed": 2,
 	"graduated": 1, "betrayed": 2, "atoned": 2, "hunt_ended": 2,
 }
@@ -48,11 +48,9 @@ var main_panel: PanelContainer
 var title_lbl: Label
 var status_lbl: Label
 var identity_text: RichTextLabel
-var loyalty_bar: ProgressBar
-var loyalty_lbl: Label
-var support_bar: ProgressBar
-var support_lbl: Label
-var support_cap_mark: ColorRect # 支持度条上被气运挡住的那一段
+var renown_bar: ProgressBar
+var renown_lbl: Label
+var renown_cap_mark: ColorRect # 声望条上被气运挡住的那一段
 var tiers_text: RichTextLabel
 var duties_text: RichTextLabel
 var rules_text: RichTextLabel
@@ -186,11 +184,9 @@ func refresh_ui() -> void:
 func _refresh_unaffiliated() -> void:
 	title_lbl.text = "门派 · 江湖散人"
 	status_lbl.text = STATUS_LABELS["none"]
-	loyalty_bar.value = 0
-	loyalty_lbl.text = "门忠 —"
-	support_bar.value = 0
-	support_lbl.text = "支持度 —"
-	support_cap_mark.visible = false
+	renown_bar.value = 0
+	renown_lbl.text = "声望 —"
+	renown_cap_mark.visible = false
 	tiers_text.text = ""
 	var lines: Array[String] = ["[color=%s]你尚未拜入任何门派。[/color]" % INK, "", "[b]可拜之门[/b]"]
 	for sid in sect_manager.sect_order:
@@ -212,19 +208,15 @@ func _refresh_sect(sid: String) -> void:
 	title_lbl.text = "门派 · %s" % s.display_name
 	status_lbl.text = STATUS_LABELS.get(status, status)
 
-	var loyalty := sect_manager.get_loyalty(sid)
-	loyalty_bar.max_value = sect_manager.max_loyalty
-	loyalty_bar.value = loyalty
-	loyalty_lbl.text = "门忠 %d / %d" % [loyalty, sect_manager.max_loyalty]
-	var support := sect_manager.get_support(sid)
-	var cap := sect_manager.get_support_cap(sid)
-	support_bar.max_value = 100
-	support_bar.value = support
-	support_lbl.text = "支持度 %d / 100（%s）" % [support, _tier_label(sid)]
+	var renown := sect_manager.get_renown(sid)
+	var cap := sect_manager.get_renown_cap(sid)
+	renown_bar.max_value = 100
+	renown_bar.value = renown
+	renown_lbl.text = "声望 %d / 100（%s）" % [renown, _tier_label(sid)]
 	if cap < 100:
-		support_lbl.text += "　%s %d" % ["已到气运上限" if support >= cap else "气运上限", cap]
-	support_cap_mark.visible = cap < 100
-	support_cap_mark.anchor_left = float(cap) / 100.0
+		renown_lbl.text += "　%s %d" % ["已到气运上限" if renown >= cap else "气运上限", cap]
+	renown_cap_mark.visible = cap < 100
+	renown_cap_mark.anchor_left = float(cap) / 100.0
 
 	tiers_text.text = "\n".join(_tier_lines(sid))
 	identity_text.text = "\n".join(_identity_lines(sid, s, st, status))
@@ -247,20 +239,15 @@ func _identity_lines(sid: String, s: SectData, st: Dictionary, status: String) -
 		out.append("[b]师父[/b]　%s" % master)
 	var fortune := sect_manager.get_fortune(sid)
 	var f_hex := OK_HEX if fortune == SectManager.FORTUNE_PROSPER else (BAD_HEX if fortune == SectManager.FORTUNE_DECLINE else INK)
-	out.append("[b]气运[/b]　[color=%s]%s[/color]（支持度上限 %d）" % [f_hex, FORTUNE_LABELS.get(fortune, fortune), sect_manager.get_support_cap(sid)])
+	out.append("[b]气运[/b]　[color=%s]%s[/color]（声望上限 %d）" % [f_hex, FORTUNE_LABELS.get(fortune, fortune), sect_manager.get_renown_cap(sid)])
 	if status == SectManager.STATUS_MEMBER:
-		var idx := s.rank_index(str(st.get("rank", "")))
-		if idx >= 0 and idx + 1 < s.ranks.size():
-			var nxt: Dictionary = s.ranks[idx + 1]
-			var need_s := int(nxt.get("min_support", 0))
-			var need_l := int(nxt.get("min_loyalty", 0))
-			out.append("[b]晋升[/b]　%s：支持度 %s · 门忠 %s" % [
-				str(nxt.get("label", "")),
-				_mark(sect_manager.get_support(sid) >= need_s, str(need_s)),
-				_mark(sect_manager.get_loyalty(sid) >= need_l, str(need_l)),
-			])
-		else:
+		var nxt := sect_manager.get_next_rank(sid)
+		if nxt.is_empty():
 			out.append("[b]晋升[/b]　[color=%s]已至本门最高位阶[/color]" % MUTED)
+		else:
+			var gap := int(nxt.get("min_renown", 0)) - sect_manager.get_renown(sid)
+			var how := "[color=%s]再攒 %d 点声望[/color]" % [WARN_HEX, gap] if gap > 0 else "[color=%s]声望已够，去见师父[/color]" % OK_HEX
+			out.append("[b]晋升[/b]　%s：%s" % [str(nxt.get("label", "")), how])
 	elif status == SectManager.STATUS_BETRAYED:
 		if bool(st.get("hunted", false)):
 			out.append("[color=%s]执法弟子正在追杀你，可找他赎罪。[/color]" % BAD_HEX)
@@ -269,20 +256,20 @@ func _identity_lines(sid: String, s: SectData, st: Dictionary, status: String) -
 	return out
 
 
-## 支持度档位阶梯：已到的标绿，被气运上限挡住的标灰
+## 声望阶梯：每一档还差多少、到了得到什么。已到的标绿，被气运上限挡住的标灰
 func _tier_lines(sid: String) -> Array[String]:
-	var out: Array[String] = ["[b]支持度档位[/b]"]
-	var sup := sect_manager.get_support(sid)
-	var cap := sect_manager.get_support_cap(sid)
-	for t in sect_manager.support_tiers:
+	var out: Array[String] = ["[b]声望到了能得什么[/b]"]
+	var ren := sect_manager.get_renown(sid)
+	var cap := sect_manager.get_renown_cap(sid)
+	for t in sect_manager.renown_tiers:
 		var pct := int(t.get("pct", 0))
-		var label := str(t.get("label", ""))
+		var perk := _perk_text(sid, pct, str(t.get("label", "")))
 		if pct > cap:
-			out.append("[color=%s]· %d　%s（气运所限）[/color]" % [MUTED, pct, label])
-		elif sup >= pct:
-			out.append("[color=%s]· %d　%s　已达[/color]" % [OK_HEX, pct, label])
+			out.append("[color=%s]%d　%s（气运所限）[/color]" % [MUTED, pct, perk])
+		elif ren >= pct:
+			out.append("[color=%s]%d　%s　✓[/color]" % [OK_HEX, pct, perk])
 		else:
-			out.append("· %d　%s　[color=%s]还差 %d[/color]" % [pct, label, MUTED, pct - sup])
+			out.append("%d　%s　[color=%s]还差 %d[/color]" % [pct, perk, WARN_HEX, pct - ren])
 	var in_sect := str(sect_manager.get_state(sid).get("status", "none")) == SectManager.STATUS_MEMBER
 	var cap_hint := _cap_hint(sid, cap) if in_sect else ""
 	if cap_hint != "":
@@ -290,14 +277,21 @@ func _tier_lines(sid: String) -> Array[String]:
 	return out
 
 
+## 这一档实际给的东西，写在门派内容里；没写就用档位名
+func _perk_text(sid: String, pct: int, fallback: String) -> String:
+	if director != null and director.content.has(sid):
+		return str((director.content[sid].get("renown_perks", {}) as Dictionary).get(str(pct), fallback))
+	return fallback
+
+
 ## 气运上限从哪来、能不能再提高
 func _cap_hint(sid: String, cap: int) -> String:
 	match sect_manager.get_fortune(sid):
 		SectManager.FORTUNE_NEUTRAL:
-			var best := int(sect_manager.support_cap_by_fortune[SectManager.FORTUNE_PROSPER])
+			var best := int(sect_manager.renown_cap_by_fortune[SectManager.FORTUNE_PROSPER])
 			return "办成门派大事、气运昌盛后，上限升到 %d。" % best
 		SectManager.FORTUNE_DECLINE:
-			return "门派气运衰落，支持度最多到 %d。" % cap
+			return "门派气运衰落，声望最多到 %d。" % cap
 	return ""
 
 
@@ -321,7 +315,8 @@ func _duty_lines(sid: String, s: SectData, st: Dictionary, member: bool) -> Arra
 				elif director != null and director._daily_failed_today(sid, str(did)):
 					out.append("· %s　[color=%s]今日已办砸[/color]" % [label, BAD_HEX])
 				else:
-					out.append("· %s　[color=%s]待办[/color]" % [label, WARN_HEX])
+					var place := director.daily_place(sid, str(did)) if director != null else ""
+					out.append("· %s　[color=%s]待办%s[/color]" % [label, WARN_HEX, "，去" + place if place != "" else ""])
 	out.append("")
 	out.append("[b]门派特权[/b]")
 	if s.privileges.is_empty():
@@ -337,7 +332,7 @@ func _duty_lines(sid: String, s: SectData, st: Dictionary, member: bool) -> Arra
 		elif sect_manager.is_privilege_available(sid, str(priv)):
 			out.append("· %s　[color=%s]可用[/color]" % [label, OK_HEX])
 		else:
-			out.append("· %s　[color=%s]需支持度 %d[/color]" % [label, MUTED, need])
+			out.append("· %s　[color=%s]需声望 %d[/color]" % [label, MUTED, need])
 	return out
 
 
@@ -371,7 +366,7 @@ func _arc_lines(sid: String, s: SectData, st: Dictionary, status: String) -> Arr
 		var chk := sect_manager.check_graduation(sid)
 		var parts: Array[String] = []
 		parts.append(_mark(s.rank_index(str(st.get("rank", ""))) >= s.rank_index(s.graduation_min_rank), _rank_label(s, s.graduation_min_rank)))
-		parts.append(_mark(sect_manager.get_support(sid) >= s.graduation_min_support, "支持度 %d" % s.graduation_min_support))
+		parts.append(_mark(sect_manager.get_renown(sid) >= s.graduation_min_renown, "声望 %d" % s.graduation_min_renown))
 		if s.graduation_requires_arc:
 			parts.append(_mark(bool(st.get("arc_resolved", false)), "大事落定"))
 		var tail := "[color=%s]可找师父请求出师[/color]" % OK_HEX if bool(chk.get("ok", false)) else ""
@@ -401,7 +396,7 @@ func _arc_progress(sid: String, s: SectData, st: Dictionary) -> String:
 		return "[color=%s]未参与[/color]" % MUTED
 	if bool(sect_manager.can_trigger_arc(sid).get("ok", false)):
 		return "[color=%s]可开启，去找执法弟子[/color]" % OK_HEX
-	return "[color=%s]未开启（需%s · 支持度 %d）[/color]" % [MUTED, _rank_label(s, s.arc_min_rank), s.arc_min_support]
+	return "[color=%s]未开启（需%s · 声望 %d）[/color]" % [MUTED, _rank_label(s, s.arc_min_rank), s.arc_min_renown]
 
 
 # ------------------------------------------------------------------ 文字小工具
@@ -420,7 +415,7 @@ func _rank_label(s: SectData, rank_id: String) -> String:
 func _tier_label(sid: String) -> String:
 	var label := "未入档"
 	var unlocked := sect_manager.get_unlocked_tiers(sid)
-	for t in sect_manager.support_tiers:
+	for t in sect_manager.renown_tiers:
 		if unlocked.has(int(t.get("pct", 0))):
 			label = str(t.get("label", label))
 	return label
@@ -458,10 +453,8 @@ func _confine_place(s: SectData) -> String:
 
 func _penalty_text(r: SectRuleData) -> String:
 	var parts: Array[String] = []
-	if r.loyalty_delta != 0:
-		parts.append("门忠 %d" % r.loyalty_delta)
-	if r.support_delta != 0:
-		parts.append("支持度 %d" % r.support_delta)
+	if r.renown_delta != 0:
+		parts.append("声望 %d" % r.renown_delta)
 	if r.suspend_days > 0 and not r.suspend_privileges.is_empty():
 		parts.append("停特权 %d 日" % r.suspend_days)
 	if r.confine_days > 0:
@@ -567,17 +560,15 @@ func _build_ui() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 6)
 	left.add_child(gap)
-	loyalty_lbl = _small_label(left)
-	loyalty_bar = _bar(left, Color(0.55, 0.32, 0.24))
-	support_lbl = _small_label(left)
-	support_bar = _bar(left, Color(0.28, 0.46, 0.40))
-	support_cap_mark = ColorRect.new()
-	support_cap_mark.name = "SupportCapMark"
-	support_cap_mark.color = Color(0.20, 0.17, 0.13, 0.55)
-	support_cap_mark.set_anchors_preset(Control.PRESET_FULL_RECT)
-	support_cap_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	support_cap_mark.visible = false
-	support_bar.add_child(support_cap_mark)
+	renown_lbl = _small_label(left)
+	renown_bar = _bar(left, Color(0.28, 0.46, 0.40))
+	renown_cap_mark = ColorRect.new()
+	renown_cap_mark.name = "RenownCapMark"
+	renown_cap_mark.color = Color(0.20, 0.17, 0.13, 0.55)
+	renown_cap_mark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	renown_cap_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	renown_cap_mark.visible = false
+	renown_bar.add_child(renown_cap_mark)
 	tiers_text = _rich(left, "SectTiers")
 
 	cols.add_child(_vsep())

@@ -3,8 +3,8 @@ extends Node
 
 ## 通用门派框架（看板 #11，规格见 STORY_OUTLINE.md 第 1 节、SYSTEMS_PLAN.md 2.2）。
 ##
-## 一条门派生命周期：入山 → 拜师考核 → 拜师（外门）→ 师门日常 / 守门规 / 积门忠与支持度 → 晋升
-## → 门派剧情分歧（昌盛 / 衰落）→ 合法出师；或触犯死律 / 私投他派 → 叛师（门忠清零、敌对、追杀、赎罪）。
+## 一条门派生命周期：入山 → 拜师考核 → 拜师（外门）→ 师门日常 / 守门规 / 积声望 → 晋升
+## → 门派剧情分歧（昌盛 / 衰落）→ 合法出师；或触犯死律 / 私投他派 → 叛师（声望清零、敌对、追杀、赎罪）。
 ##
 ## 所有门派差异（门槛、阶位、门规、日常池、剧情、出师条件、赎罪方式）都来自 data/sects.json，
 ## 本脚本不出现任何具体门派名。玩家状态通过鸭子类型读写（接口见 SectPlayerProfile），
@@ -13,8 +13,7 @@ extends Node
 signal sect_joined(sect_id: String)
 signal sect_left(sect_id: String, reason: String)
 signal rank_changed(sect_id: String, rank_id: String)
-signal support_changed(sect_id: String, support: int)
-signal loyalty_changed(sect_id: String, loyalty: int)
+signal renown_changed(sect_id: String, renown: int)
 signal rule_violated(sect_id: String, rule_id: String, result: Dictionary)
 signal dailies_dispatched(sect_id: String, daily_ids: Array)
 signal daily_completed(sect_id: String, daily_id: String, rewards: Dictionary)
@@ -25,7 +24,9 @@ signal atoned(sect_id: String, method_id: String)
 signal hunt_ended(sect_id: String, reason: String)
 
 const DATA_PATH := "res://data/sects.json"
-const SUPPORTED_SCHEMA := 1
+const SUPPORTED_SCHEMA := 2
+## 旧存档（任务 #57 之前）：门忠和支持度分开记，读入时换算成声望
+const LEGACY_SAVE_SCHEMA := 1
 
 const STATUS_NONE := "none"
 const STATUS_MEMBER := "member"
@@ -51,12 +52,10 @@ var sects_by_id: Dictionary = {} # sect_id -> SectData
 var sect_order: Array[String] = []
 
 # 全局刻度（config 段）
-var support_tiers: Array[Dictionary] = [] # [{pct, label, unlocks}]，按 pct 升序
-var support_cap_by_fortune: Dictionary = {FORTUNE_NEUTRAL: 80, FORTUNE_PROSPER: 100, FORTUNE_DECLINE: 60}
+var renown_tiers: Array[Dictionary] = [] # [{pct, label, unlocks}]，按 pct 升序
+var renown_cap_by_fortune: Dictionary = {FORTUNE_NEUTRAL: 80, FORTUNE_PROSPER: 100, FORTUNE_DECLINE: 60}
 var prosper_gain_mult: float = 1.25
-var join_initial_support: int = 20
-var join_initial_loyalty: int = 10
-var max_loyalty: int = 100
+var join_initial_renown: int = 20
 var betrayal_affinity: int = -80
 var expel_affinity: int = -40
 
@@ -90,20 +89,18 @@ func load_from_dict(root: Dictionary) -> bool:
 	schema_version = int(root.get("schema_version", 0))
 	sects_by_id.clear()
 	sect_order.clear()
-	support_tiers.clear()
+	renown_tiers.clear()
 
 	var cfg: Dictionary = root.get("config", {})
-	for t in cfg.get("support_tiers", []):
-		support_tiers.append((t as Dictionary).duplicate(true))
-	support_tiers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("pct", 0)) < int(b.get("pct", 0)))
-	var caps: Dictionary = cfg.get("support_cap", {})
+	for t in cfg.get("renown_tiers", []):
+		renown_tiers.append((t as Dictionary).duplicate(true))
+	renown_tiers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("pct", 0)) < int(b.get("pct", 0)))
+	var caps: Dictionary = cfg.get("renown_cap", {})
 	for k in [FORTUNE_NEUTRAL, FORTUNE_PROSPER, FORTUNE_DECLINE]:
 		if caps.has(k):
-			support_cap_by_fortune[k] = int(caps[k])
+			renown_cap_by_fortune[k] = int(caps[k])
 	prosper_gain_mult = float(cfg.get("prosper_gain_mult", prosper_gain_mult))
-	join_initial_support = int(cfg.get("join_initial_support", join_initial_support))
-	join_initial_loyalty = int(cfg.get("join_initial_loyalty", join_initial_loyalty))
-	max_loyalty = int(cfg.get("max_loyalty", max_loyalty))
+	join_initial_renown = int(cfg.get("join_initial_renown", join_initial_renown))
 	betrayal_affinity = int(cfg.get("betrayal_affinity", betrayal_affinity))
 	expel_affinity = int(cfg.get("expel_affinity", expel_affinity))
 
@@ -123,24 +120,24 @@ func validate_data() -> Array[String]:
 	var errs: Array[String] = []
 	if schema_version != SUPPORTED_SCHEMA:
 		errs.append("schema_version=%d，应为 %d" % [schema_version, SUPPORTED_SCHEMA])
-	if support_tiers.size() != 5:
-		errs.append("support_tiers 应为 5 档，实际 %d" % support_tiers.size())
+	if renown_tiers.size() != 5:
+		errs.append("renown_tiers 应为 5 档，实际 %d" % renown_tiers.size())
 	var expect_pct := [20, 40, 60, 80, 100]
-	for i in mini(support_tiers.size(), 5):
-		if int(support_tiers[i].get("pct", 0)) != expect_pct[i]:
-			errs.append("support_tiers[%d].pct 应为 %d" % [i, expect_pct[i]])
-	var cap_n := int(support_cap_by_fortune[FORTUNE_NEUTRAL])
-	var cap_p := int(support_cap_by_fortune[FORTUNE_PROSPER])
-	var cap_d := int(support_cap_by_fortune[FORTUNE_DECLINE])
+	for i in mini(renown_tiers.size(), 5):
+		if int(renown_tiers[i].get("pct", 0)) != expect_pct[i]:
+			errs.append("renown_tiers[%d].pct 应为 %d" % [i, expect_pct[i]])
+	var cap_n := int(renown_cap_by_fortune[FORTUNE_NEUTRAL])
+	var cap_p := int(renown_cap_by_fortune[FORTUNE_PROSPER])
+	var cap_d := int(renown_cap_by_fortune[FORTUNE_DECLINE])
 	if not (cap_d < cap_n and cap_n <= cap_p and cap_p == 100):
-		errs.append("support_cap 应满足 decline < neutral <= prosper = 100")
+		errs.append("renown_cap 应满足 decline < neutral <= prosper = 100")
 	var tier_pcts: Array[int] = []
 	var tier_unlocks: Array[String] = []
-	for t in support_tiers:
+	for t in renown_tiers:
 		tier_pcts.append(int(t.get("pct", 0)))
 		for u in t.get("unlocks", []):
 			if tier_unlocks.has(str(u)):
-				errs.append("support_tiers 特权 %s 重复" % u)
+				errs.append("renown_tiers 特权 %s 重复" % u)
 			tier_unlocks.append(str(u))
 	if not _raw_duplicate_ids.is_empty():
 		errs.append("门派 id 重复或为空：%s" % str(_raw_duplicate_ids))
@@ -159,8 +156,8 @@ func validate_data() -> Array[String]:
 			errs.append(p + " allowed_genders 为空，任何人都拜不了师")
 		if s.daily_slots_per_day <= 0:
 			errs.append(p + " daily_slots_per_day 必须大于 0")
-		if s.arc_min_support > cap_n:
-			errs.append(p + " 剧情触发支持度高于中性上限，剧情永远触发不了")
+		if s.arc_min_renown > cap_n:
+			errs.append(p + " 剧情触发声望高于中性上限，剧情永远触发不了")
 		for pk in s.privileges.keys():
 			if tier_unlocks.has(str(pk)):
 				errs.append(p + " 专属特权 %s 与通用特权重名" % pk)
@@ -186,12 +183,12 @@ func validate_data() -> Array[String]:
 				errs.append(p + " 未知性别 " + gd)
 		if s.ranks.is_empty():
 			errs.append(p + " 至少要有一个阶位")
-		var last_support := -1
+		var last_renown := -1
 		for rk in s.ranks:
-			var ms := int(rk.get("min_support", 0))
-			if ms < last_support:
-				errs.append(p + " 阶位 min_support 必须递增")
-			last_support = ms
+			var ms := int(rk.get("min_renown", 0))
+			if ms < last_renown:
+				errs.append(p + " 阶位 min_renown 必须递增")
+			last_renown = ms
 		for r in s.rules:
 			if not VALID_SEVERITIES.has(r.severity):
 				errs.append(p + " 门规 %s severity 非法" % r.rule_id)
@@ -205,8 +202,8 @@ func validate_data() -> Array[String]:
 		for rk_ref in [s.arc_min_rank, s.graduation_min_rank]:
 			if rk_ref != "" and s.rank_index(rk_ref) < 0:
 				errs.append(p + " 引用未知阶位 " + rk_ref)
-		if s.graduation_requires_arc and s.graduation_min_support > cap_d:
-			errs.append(p + " 出师支持度要求高于衰落上限，衰落线将无法出师")
+		if s.graduation_requires_arc and s.graduation_min_renown > cap_d:
+			errs.append(p + " 出师声望要求高于衰落上限，衰落线将无法出师")
 		if s.atonements.is_empty():
 			errs.append(p + " 缺叛师赎罪方式")
 	return errs
@@ -292,8 +289,7 @@ func _new_state() -> Dictionary:
 		"trial_passed": false,
 		"rank": "",
 		"master_id": "",
-		"loyalty": 0,
-		"support": 0.0,
+		"renown": 0.0,
 		"fortune": FORTUNE_NEUTRAL,
 		"arc_started": false,
 		"arc_resolved": false,
@@ -305,6 +301,7 @@ func _new_state() -> Dictionary:
 		"dispatch_day": -1,
 		"dailies_today": [],
 		"dailies_done": [],
+		"dailies_recent": [], # 最近派过的差事（新的在后），派差时先避开它们
 		"joined_day": 0,
 	}
 
@@ -453,14 +450,13 @@ func join_sect(sect_id: String) -> Dictionary:
 	var st: Dictionary = states[sect_id]
 	st["status"] = STATUS_MEMBER
 	st["rank"] = str(s.ranks[0].get("id", ""))
-	st["loyalty"] = join_initial_loyalty
-	st["support"] = float(join_initial_support)
+	st["renown"] = float(join_initial_renown)
 	st["joined_day"] = current_day
 	st["affinity"] = maxi(int(st["affinity"]), 20)
 	_p_set_flag("sect_%s_member" % sect_id, true)
 	sect_joined.emit(sect_id)
 	rank_changed.emit(sect_id, st["rank"])
-	support_changed.emit(sect_id, get_support(sect_id))
+	renown_changed.emit(sect_id, get_renown(sect_id))
 	return chk
 
 
@@ -484,14 +480,10 @@ func is_member(sect_id: String) -> bool:
 	return states.has(sect_id) and states[sect_id]["status"] == STATUS_MEMBER
 
 
-# ------------------------------------------------------------------ 门忠、支持度、阶位
+# ------------------------------------------------------------------ 声望、阶位
 
-func get_support(sect_id: String) -> int:
-	return int(floor(float(states.get(sect_id, {}).get("support", 0.0)) + 0.0001))
-
-
-func get_loyalty(sect_id: String) -> int:
-	return int(states.get(sect_id, {}).get("loyalty", 0))
+func get_renown(sect_id: String) -> int:
+	return int(floor(float(states.get(sect_id, {}).get("renown", 0.0)) + 0.0001))
 
 
 func get_rank(sect_id: String) -> String:
@@ -502,42 +494,33 @@ func get_fortune(sect_id: String) -> String:
 	return str(states.get(sect_id, {}).get("fortune", FORTUNE_NEUTRAL))
 
 
-func get_support_cap(sect_id: String) -> int:
-	return int(support_cap_by_fortune.get(get_fortune(sect_id), 80))
+func get_renown_cap(sect_id: String) -> int:
+	return int(renown_cap_by_fortune.get(get_fortune(sect_id), 80))
 
 
 func get_gain_mult(sect_id: String) -> float:
 	return prosper_gain_mult if get_fortune(sect_id) == FORTUNE_PROSPER else 1.0
 
 
-## 推升支持度（师门日常、门派大比、地区助人任务都走这里），返回实际增加量
-func grant_support(sect_id: String, amount: int, _source: String = "") -> float:
+## 推升声望（师门日常、门派大比、地区助人任务都走这里），返回实际增加量
+func grant_renown(sect_id: String, amount: int, _source: String = "") -> float:
 	if not is_member(sect_id) or amount == 0:
 		return 0.0
 	var st: Dictionary = states[sect_id]
-	var before: float = st["support"]
+	var before: float = st["renown"]
 	var delta := float(amount) * (get_gain_mult(sect_id) if amount > 0 else 1.0)
-	st["support"] = clampf(before + delta, 0.0, float(get_support_cap(sect_id)))
-	support_changed.emit(sect_id, get_support(sect_id))
-	return float(st["support"]) - before
+	st["renown"] = clampf(before + delta, 0.0, float(get_renown_cap(sect_id)))
+	renown_changed.emit(sect_id, get_renown(sect_id))
+	return float(st["renown"]) - before
 
 
-func add_loyalty(sect_id: String, delta: int) -> int:
-	if not states.has(sect_id):
-		return 0
-	var st: Dictionary = states[sect_id]
-	st["loyalty"] = clampi(int(st["loyalty"]) + delta, 0, max_loyalty)
-	loyalty_changed.emit(sect_id, st["loyalty"])
-	return st["loyalty"]
-
-
-## 已解锁的支持度档位（20/40/60/80/100）
+## 已解锁的声望档位（20/40/60/80/100）
 func get_unlocked_tiers(sect_id: String) -> Array[int]:
 	var out: Array[int] = []
-	var sup := get_support(sect_id)
-	for t in support_tiers:
+	var sup := get_renown(sect_id)
+	for t in renown_tiers:
 		var pct := int(t.get("pct", 0))
-		if sup >= pct and pct <= get_support_cap(sect_id):
+		if sup >= pct and pct <= get_renown_cap(sect_id):
 			out.append(pct)
 	return out
 
@@ -553,9 +536,9 @@ func is_privilege_available(sect_id: String, privilege: String) -> bool:
 		return false
 	var s := get_sect(sect_id)
 	if s.privileges.has(privilege):
-		return get_support(sect_id) >= int(s.privileges[privilege])
+		return get_renown(sect_id) >= int(s.privileges[privilege])
 	var unlocked := get_unlocked_tiers(sect_id)
-	for t in support_tiers:
+	for t in renown_tiers:
 		if unlocked.has(int(t.get("pct", 0))) and (t.get("unlocks", []) as Array).has(privilege):
 			return true
 	return false
@@ -570,15 +553,22 @@ func is_confined(sect_id: String) -> bool:
 	return int(states.get(sect_id, {}).get("confined_until", 0)) > current_day
 
 
+## 下一个阶位的配置，已是最高阶位返回空字典
+func get_next_rank(sect_id: String) -> Dictionary:
+	var s := get_sect(sect_id)
+	if s == null:
+		return {}
+	var idx := s.rank_index(get_rank(sect_id))
+	return s.ranks[idx + 1] if idx >= 0 and idx + 1 < s.ranks.size() else {}
+
+
 func get_promotion_target(sect_id: String) -> String:
 	if not is_member(sect_id):
 		return ""
-	var s := get_sect(sect_id)
-	var idx := s.rank_index(get_rank(sect_id))
-	if idx < 0 or idx + 1 >= s.ranks.size():
+	var nxt := get_next_rank(sect_id)
+	if nxt.is_empty():
 		return ""
-	var nxt: Dictionary = s.ranks[idx + 1]
-	if get_support(sect_id) >= int(nxt.get("min_support", 0)) and get_loyalty(sect_id) >= int(nxt.get("min_loyalty", 0)):
+	if get_renown(sect_id) >= int(nxt.get("min_renown", 0)):
 		return str(nxt.get("id", ""))
 	return ""
 
@@ -602,7 +592,8 @@ func _rank_at_least(sect_id: String, rank_id: String) -> bool:
 
 # ------------------------------------------------------------------ 师门日常派发
 
-## 按天确定性派发今日日常：同一门派同一天结果固定，跨天轮换；只从当前阶位能领的日常里抽
+## 按天确定性派发今日日常：同一门派同一天结果固定；只从当前阶位能领的日常里抽，
+## 并先避开最近派过的（至少留出两天的量可抽），所以接连几天不会撞同一件
 func dispatch_dailies(sect_id: String) -> Array[String]:
 	var out: Array[String] = []
 	if not is_member(sect_id):
@@ -617,6 +608,10 @@ func dispatch_dailies(sect_id: String) -> Array[String]:
 	for dd in s.dailies:
 		if _rank_at_least(sect_id, dd.min_rank):
 			eligible.append(dd.daily_id)
+	var recent: Array = st["dailies_recent"]
+	var avoid := maxi(0, eligible.size() - s.daily_slots_per_day * 2)
+	for i in range(maxi(0, recent.size() - avoid), recent.size()):
+		eligible.erase(str(recent[i]))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s#%d" % [sect_id, current_day])
 	for i in range(eligible.size() - 1, 0, -1):
@@ -629,6 +624,9 @@ func dispatch_dailies(sect_id: String) -> Array[String]:
 	st["dispatch_day"] = current_day
 	st["dailies_today"] = out.duplicate()
 	st["dailies_done"] = []
+	for id in out:
+		recent.erase(id)
+		recent.append(id)
 	dailies_dispatched.emit(sect_id, out)
 	return out
 
@@ -649,11 +647,9 @@ func complete_daily(sect_id: String, daily_id: String) -> Dictionary:
 	if dd == null:
 		return {"ok": false, "reason": "unknown_daily"}
 	(st["dailies_done"] as Array).append(daily_id)
-	add_loyalty(sect_id, dd.loyalty_gain)
-	var gained := grant_support(sect_id, dd.support_gain, "daily:" + daily_id)
+	var gained := grant_renown(sect_id, dd.renown_gain, "daily:" + daily_id)
 	var rewards := {
-		"loyalty": dd.loyalty_gain,
-		"support": gained,
+		"renown": gained,
 		"silver": dd.silver,
 		"martial_points": dd.martial_points,
 	}
@@ -688,10 +684,8 @@ func _apply_rule_penalty(sect_id: String, r: SectRuleData) -> Dictionary:
 		betray(sect_id, "death_rule:" + r.rule_id)
 		res["outcome"] = "betrayed"
 	else:
-		if r.loyalty_delta != 0:
-			add_loyalty(sect_id, r.loyalty_delta)
-		if r.support_delta != 0:
-			grant_support(sect_id, r.support_delta, "rule:" + r.rule_id)
+		if r.renown_delta != 0:
+			grant_renown(sect_id, r.renown_delta, "rule:" + r.rule_id)
 		var sus: Dictionary = st["suspensions"]
 		for p in r.suspend_privileges:
 			sus[p] = maxi(int(sus.get(p, 0)), current_day + r.suspend_days)
@@ -724,12 +718,12 @@ func can_trigger_arc(sect_id: String) -> Dictionary:
 		return {"ok": false, "reason": "arc_resolved"}
 	if not _rank_at_least(sect_id, s.arc_min_rank):
 		return {"ok": false, "reason": "rank_too_low"}
-	if get_support(sect_id) < s.arc_min_support:
-		return {"ok": false, "reason": "support_too_low"}
+	if get_renown(sect_id) < s.arc_min_renown:
+		return {"ok": false, "reason": "renown_too_low"}
 	return {"ok": true, "reason": "ok", "arc_id": s.arc_id}
 
 
-## 开启门派剧情：满足 can_trigger_arc 时记下"已开启"。开启后剧情中途支持度掉档（例如剧情里犯了门规）
+## 开启门派剧情：满足 can_trigger_arc 时记下"已开启"。开启后剧情中途声望掉档（例如剧情里犯了门规）
 ## 也能正常落定结局，不会卡死在半路
 func start_arc(sect_id: String) -> bool:
 	if is_arc_started(sect_id):
@@ -744,7 +738,7 @@ func is_arc_started(sect_id: String) -> bool:
 	return is_member(sect_id) and bool(states[sect_id].get("arc_started", false)) and not bool(states[sect_id]["arc_resolved"])
 
 
-## 门派剧情结局落定：prosper 解锁 100 档且支持度获取 +25%，decline 上限锁 60 档
+## 门派剧情结局落定：prosper 解锁 100 档且声望获取 +25%，decline 上限锁 60 档
 func resolve_arc(sect_id: String, outcome: String) -> bool:
 	if outcome != FORTUNE_PROSPER and outcome != FORTUNE_DECLINE:
 		return false
@@ -755,12 +749,12 @@ func resolve_arc(sect_id: String, outcome: String) -> bool:
 	st["arc_resolved"] = true
 	st["arc_started"] = true
 	st["fortune"] = outcome
-	st["support"] = minf(float(st["support"]), float(get_support_cap(sect_id)))
+	st["renown"] = minf(float(st["renown"]), float(get_renown_cap(sect_id)))
 	for f in (s.arc_prosper_flags if outcome == FORTUNE_PROSPER else s.arc_decline_flags):
 		_p_set_flag(f, true)
 	_p_set_flag("sect_%s_fortune" % sect_id, outcome)
 	fortune_changed.emit(sect_id, outcome)
-	support_changed.emit(sect_id, get_support(sect_id))
+	renown_changed.emit(sect_id, get_renown(sect_id))
 	return true
 
 
@@ -776,8 +770,8 @@ func check_graduation(sect_id: String) -> Dictionary:
 		return {"ok": false, "reason": "arc_unresolved"}
 	if not _rank_at_least(sect_id, s.graduation_min_rank):
 		return {"ok": false, "reason": "rank_too_low"}
-	if get_support(sect_id) < s.graduation_min_support:
-		return {"ok": false, "reason": "support_too_low"}
+	if get_renown(sect_id) < s.graduation_min_renown:
+		return {"ok": false, "reason": "renown_too_low"}
 	return {"ok": true, "reason": "ok"}
 
 
@@ -798,20 +792,20 @@ func graduate(sect_id: String, exam_passed: bool) -> Dictionary:
 
 # ------------------------------------------------------------------ 叛师与赎罪
 
-## 强行叛师（触犯死律、私投他派或玩家主动叛出）：门忠清零、原派敌对、执事追杀
+## 强行叛师（触犯死律、私投他派或玩家主动叛出）：声望清零、原派敌对、执事追杀
 func betray(sect_id: String, reason: String = "renounce") -> bool:
 	if not is_member(sect_id):
 		return false
 	var st: Dictionary = states[sect_id]
 	st["status"] = STATUS_BETRAYED
-	st["loyalty"] = 0
+	st["renown"] = 0.0
 	st["affinity"] = betrayal_affinity
 	st["hunted"] = true
 	st["dailies_today"] = []
 	_p_set_flag("sect_%s_member" % sect_id, false)
 	_p_set_flag("sect_%s_betrayed" % sect_id, true)
 	_p_set_flag("sect_%s_hunting" % sect_id, true)
-	loyalty_changed.emit(sect_id, 0)
+	renown_changed.emit(sect_id, 0)
 	betrayed.emit(sect_id, reason)
 	sect_left.emit(sect_id, "betrayed:" + reason)
 	return true
@@ -901,7 +895,8 @@ func export_state() -> Dictionary:
 ## 读档：先整体校验再替换，任何结构错误都返回 false 且不动当前状态；
 ## 数值统一转整型并钳制到合法范围（JSON 会把整数读成浮点），未知门派 / 日常 / 枚举值丢弃或回退默认
 func import_state(d: Dictionary) -> bool:
-	if to_int(d.get("schema_version", 0)) != SUPPORTED_SCHEMA:
+	var ver := to_int(d.get("schema_version", 0))
+	if ver != SUPPORTED_SCHEMA and ver != LEGACY_SAVE_SCHEMA:
 		return false
 	var saved: Variant = d.get("states", null)
 	if typeof(saved) != TYPE_DICTIONARY:
@@ -915,11 +910,19 @@ func import_state(d: Dictionary) -> bool:
 		var raw: Variant = saved[sid]
 		if typeof(raw) != TYPE_DICTIONARY:
 			return false
-		new_states[sid] = _sanitize_state(str(sid), raw)
+		new_states[sid] = _sanitize_state(str(sid), _upgrade_legacy_state(raw) if ver == LEGACY_SAVE_SCHEMA else raw)
 	current_day = maxi(1, to_int(d.get("current_day", 1), 1))
 	states = new_states
 	sync_day_to_calendar()
 	return true
+
+
+## 旧存档换算：晋升、大典、出师、特权以前都看支持度，所以声望直接取支持度，已经解锁的不会丢；
+## 门忠不再单独记。叛出的门派以前只清门忠，现在声望一并清零
+func _upgrade_legacy_state(raw: Dictionary) -> Dictionary:
+	var out := raw.duplicate(true)
+	out["renown"] = 0.0 if str(raw.get("status", "")) == STATUS_BETRAYED else to_float(raw.get("support", 0.0))
+	return out
 
 
 func _sanitize_state(sect_id: String, raw: Dictionary) -> Dictionary:
@@ -931,14 +934,13 @@ func _sanitize_state(sect_id: String, raw: Dictionary) -> Dictionary:
 	var rank := str(raw.get("rank", ""))
 	st["rank"] = rank if s.rank_index(rank) >= 0 else (str(s.ranks[0].get("id", "")) if st["status"] == STATUS_MEMBER else "")
 	st["master_id"] = str(raw.get("master_id", ""))
-	st["loyalty"] = clampi(to_int(raw.get("loyalty", 0), 0), 0, max_loyalty)
 	var fortune := str(raw.get("fortune", FORTUNE_NEUTRAL))
 	st["fortune"] = fortune if VALID_FORTUNES.has(fortune) else FORTUNE_NEUTRAL
 	st["arc_resolved"] = to_bool(raw.get("arc_resolved", false)) and st["fortune"] != FORTUNE_NEUTRAL
 	if not st["arc_resolved"]:
 		st["fortune"] = FORTUNE_NEUTRAL
 	st["arc_started"] = (to_bool(raw.get("arc_started", false)) or st["arc_resolved"]) and st["status"] != STATUS_NONE
-	st["support"] = clampf(to_float(raw.get("support", 0.0)), 0.0, float(support_cap_by_fortune.get(st["fortune"], 80)))
+	st["renown"] = clampf(to_float(raw.get("renown", 0.0)), 0.0, float(renown_cap_by_fortune.get(st["fortune"], 80)))
 	st["affinity"] = clampi(to_int(raw.get("affinity", 0), 0), -100, 100)
 	st["hunted"] = to_bool(raw.get("hunted", false)) and st["status"] == STATUS_BETRAYED
 	var counts: Dictionary = {}
@@ -957,7 +959,7 @@ func _sanitize_state(sect_id: String, raw: Dictionary) -> Dictionary:
 	st["confined_until"] = to_int(raw.get("confined_until", 0), 0)
 	st["dispatch_day"] = to_int(raw.get("dispatch_day", -1), -1)
 	st["joined_day"] = to_int(raw.get("joined_day", 0), 0)
-	for key in ["dailies_today", "dailies_done"]:
+	for key in ["dailies_today", "dailies_done", "dailies_recent"]:
 		var ids: Array = []
 		var raw_ids: Variant = raw.get(key, [])
 		if typeof(raw_ids) == TYPE_ARRAY:
