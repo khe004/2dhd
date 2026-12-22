@@ -53,7 +53,7 @@
 
 ## 3. 验证
 
-- 新门禁 `--verify-wudang-play`：62 项。
+- 新门禁 `--verify-wudang-play`：63 项。
 - 全部门禁通过，明细见 PR。
 
 ### 审查后修的（agy 与 Claude 审 PR #46）

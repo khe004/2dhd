@@ -345,6 +345,7 @@ func _ready() -> void:
 	encounter_finished.connect(sect_story_director.on_encounter_finished)
 	sect_story_director.day_guide_changed.connect(hud.set_day_guide)
 	sect_story_director.transition_busy = is_battle_transition_locked
+	battle_manager.curtain_finished.connect(sect_story_director.on_curtain_finished)
 
 	# #25 门派面板（G 键，只读）：身份、声望、差事、特权、门规、门派大事与出师条件
 	sect_panel_ui = SectPanelUI.new()

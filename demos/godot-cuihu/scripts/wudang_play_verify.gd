@@ -379,11 +379,13 @@ static func run(main_node: Node) -> void:
 	for i in range(600):
 		await tree.process_frame
 		early = early or (_dq.is_dialogue_open and bool(_main.call("is_battle_transition_locked")))
+		_press(KEY_G) # 等的时候按键开不出面板
+		early = early or panel.is_open
 		if _dq.is_dialogue_open:
 			break
 	_choose("再来")
 	await _frames(2)
-	check.call(not early and _in_battle(TRIAL), "retry_right_after_curtain_works")
+	check.call(not early and _in_battle(TRIAL), "retry_right_after_curtain_works", "early=%s panel=%s in=%s dlg=%s" % [early, panel.is_open, _in_battle(TRIAL), _dq.is_dialogue_open])
 	# 第三回合被打倒算输，不算撑过
 	_bm.set_simulation_frozen(true)
 	_bm.round_number = 3
@@ -392,6 +394,22 @@ static func run(main_node: Node) -> void:
 	check.call(_bm.phase == BattleManager.Phase.DEFEAT, "falling_in_round_three_is_a_loss")
 	await _leave_battle(false)
 	_dq.close_dialogue()
+	# 等墨幕时重置了进度：旧的战后对话作废，操作还给玩家
+	_dir.start_duel("trial", SID, TRIAL, GATE)
+	await _frames(2)
+	_main.call("_on_battle_exit_requested")
+	for i in range(600):
+		await tree.process_frame
+		if not bool(_main.get("in_battle_mode")):
+			break
+	var waiting := bool(_main.call("is_battle_transition_locked"))
+	_dir.reset_story()
+	for i in range(600):
+		await tree.process_frame
+		if not bool(_main.call("is_battle_transition_locked")):
+			break
+	await _frames(3)
+	check.call(waiting and not _dq.is_dialogue_open and not player.controls_locked, "reset_drops_waiting_dialogue")
 	# 打到一半读别的档，旧战果不能写进新档
 	_dir._pending_duel = {"kind": "trial", "sid": SID, "encounter": TRIAL, "npc": GATE}
 	_dir.import_state(gsave)

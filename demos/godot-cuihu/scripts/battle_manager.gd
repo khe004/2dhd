@@ -3,6 +3,7 @@ extends Node3D
 
 # v8 《逸剑风云决》级棋盘回合制演武战斗总控 (ATB + 15x11 Grid + 6 Skills + Directional Flanking + VFX)
 
+signal curtain_finished # 进出战斗的墨幕拉完
 signal battle_entered()
 signal stage_changed(stage_id: String)
 signal battle_exited()
@@ -604,6 +605,7 @@ func play_ink_curtain_transition(on_midpoint: Callable, immediate: bool = false)
 		_curtain_top.visible = false
 		_curtain_bottom.visible = false
 		_transition_busy = false
+		curtain_finished.emit()
 	)
 
 

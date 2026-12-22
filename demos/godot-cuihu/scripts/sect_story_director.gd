@@ -48,6 +48,7 @@ var _pending_arena: Dictionary = {} # {"sid", "bout", "encounter"}：已经开�
 ## 门派里的切磋（任务 #55）：拜师试剑、日常切磋、出师大考，已经开打、等结果的那一场
 var transition_busy: Callable = Callable() # 进出战斗的墨幕还没拉完
 var _guide_bound := false
+var _pending_talk: Dictionary = {} # 等退场墨幕拉完再说的战后对话
 var _pending_duel: Dictionary = {} # {"kind": trial / daily / grad, "sid", "encounter", "npc", ...}
 ## 静坐过日的过场（任务 #58）：main 注入 (标题 Callable, 天黑时执行的 Callable)；没注入就直接过日
 var day_curtain: Callable = Callable()
@@ -117,6 +118,9 @@ func reset_story() -> void:
 ## 不存档的运行时暂存：问答 / 擂台回合、已开打待结算的擂台与追杀、开着的伏击对话。读档或重置时一并清掉，
 ## 免得旧战斗的结果写进新读入的存档
 func _clear_runtime() -> void:
+	if not _pending_talk.is_empty():
+		_pending_talk.clear() # 读了档或重置了，这番话就不说了
+		_release_controls()
 	_quiz.clear()
 	_pending_arena.clear()
 	_pending_duel.clear()
@@ -1113,22 +1117,36 @@ func _finish_duel(won: bool) -> void:
 
 
 ## 打完回到场景里接着说话。等退场的墨幕拉完再开口，不然马上点「再来一回」会撞上还没结束的转场
-func _open_after_battle(sid: String, npc: String, pages: Array, choices: Array = [], speaker: String = "") -> void:
-	if transition_busy.is_valid() and bool(transition_busy.call()):
-		if dq != null and dq.player != null:
-			dq.player.controls_locked = true
-		while bool(transition_busy.call()):
-			await get_tree().process_frame
-		if dq != null and dq.player != null:
-			dq.player.controls_locked = false
-		_open_after_battle(sid, npc, pages, choices, speaker)
+func _open_after_battle(_sid: String, npc: String, pages: Array, choices: Array = [], speaker: String = "") -> void:
+	if dq == null:
 		return
+	if not transition_busy.is_valid() or not bool(transition_busy.call()):
+		_say_after_battle.call_deferred(npc, pages, choices, speaker)
+		return
+	_pending_talk = {"npc": npc, "pages": pages, "choices": choices, "speaker": speaker}
+	dq.player.controls_locked = true
+
+
+## 进出战斗的墨幕拉完的那一刻（battle_manager.curtain_finished），当场开口，中间不留能按键的空档
+func on_curtain_finished() -> void:
+	if _pending_talk.is_empty():
+		return
+	var t := _pending_talk
+	_pending_talk = {}
+	if not _say_after_battle(str(t["npc"]), t["pages"], t["choices"], str(t["speaker"])):
+		_release_controls()
+
+
+func _release_controls() -> void:
+	if dq != null and dq.player != null and not dq.is_dialogue_open and (router == null or not router.is_transition_busy()):
+		dq.player.controls_locked = false
+
+
+func _say_after_battle(npc: String, pages: Array, choices: Array, speaker: String) -> bool:
 	if npc == "":
-		_open_facility_dialogue.call_deferred(speaker, {"pages": pages, "choices": choices})
-		return
+		return _open_facility_dialogue(speaker, {"pages": pages, "choices": choices})
 	var did := _make_dialogue(npc, pages, choices)
-	if did != "" and dq != null:
-		dq.open_dialogue.call_deferred(npc, did)
+	return did != "" and dq.open_dialogue(npc, did)
 
 
 # ------------------------------------------------------------------ 拜师考核
