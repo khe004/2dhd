@@ -28,6 +28,7 @@ static func build_stage(main_node: Node3D) -> Dictionary:
 	kit.cliff("WK_Boulder_A", Vector3(-7.5, 0.0, 1.6), 20.0)
 	kit.cliff("WK_Boulder_B", Vector3(-5.8, 0.0, 2.4), 80.0)
 	kit.commit()
+	(main_node.get("atmosphere_system") as AtmosphereSystem).register_region_materials(kit.world_materials(), [] as Array[ShaderMaterial])
 	var ground := GroundBlend.make_material([[Vector3(0.0, 9.0, 1.6), Vector3(0.0, 0.0, 2.6)]], 3.0, 0.3)
 	for g: Array in [[Vector3(0.0, -0.25, 3.5), Vector3(36.0, 0.5, 19.0)], [Vector3(0.0, 1.54, -13.45), Vector3(36.0, 0.5, 15.8)]]:
 		var mi := MeshInstance3D.new()
@@ -39,7 +40,7 @@ static func build_stage(main_node: Node3D) -> Dictionary:
 		stage.add_child(mi)
 	for t: Array in [["fol_pine_gnarled.glb", Vector3(-9.6, 0.0, -2.2)], ["fol_fir_spire.glb", Vector3(11.5, 1.8, -9.0)], ["fol_pine_tall.glb", Vector3(-13.0, 1.8, -9.0)], ["fol_bush_sprawl.glb", Vector3(5.2, 0.0, -4.2)], ["fol_wildflower_white.glb", Vector3(4.4, 0.0, -2.6)], ["fol_fern_broad.glb", Vector3(-4.6, 0.0, -4.0)], ["fol_fir_slender.glb", Vector3(8.2, 0.0, -2.6)]]:
 		GlbLoader.instantiate_glb(t[0], stage, t[1])
-	return {"stage": stage, "body": body, "steps": steps}
+	return {"stage": stage, "body": body, "steps": steps, "kit": kit}
 
 
 static func run(main_node: Node3D) -> void:
@@ -81,6 +82,22 @@ static func run(main_node: Node3D) -> void:
 	check.call(hit.call(Vector3(0.0, 1.6, -2.6), Vector3(4.5, 1.6, -2.6)), "stair_rail_blocks", "")
 	check.call(hit.call(Vector3(6.0, 0.7, -2.0), Vector3(6.0, 0.7, -8.0)), "wall_blocks", "")
 	check.call(not hit.call(Vector3(0.0, 0.8, 2.0), Vector3(0.0, 2.6, -8.0)), "stairs_open", "")
+	check.call(hit.call(Vector3(2.0, 0.3, -1.0), Vector3(2.7, 0.3, -1.0)), "stair_cheek_blocks", "")
+	# 石栏：任何长度的柱距都不超过栏板够得到的 1.74 米
+	var kit: MountainKit = ctx["kit"]
+	var widest := 0.0
+	for len_m: float in [1.0, 2.55, 3.4, 9.4, 13.0]:
+		kit.batches.clear()
+		kit.rail(Vector3.ZERO, Vector3(len_m, 0.0, 0.0))
+		widest = maxf(widest, len_m / float((kit.batches["WK_Panel"] as Array).size()))
+	kit.batches.clear()
+	check.call(widest <= MountainKit.RAIL_PITCH * 1.011, "rail_no_gap", "widest pitch %.2f" % widest)
+	# 材质：全局只有一份、不进 GLB 全局表、不带翠湖的防雪范围
+	var again := MountainKit.new(stage)
+	var own := true
+	for m in kit.world_materials():
+		own = own and not GlbLoader.get_world_materials().has(m) and (m.get_shader_parameter("shelter_min") as Vector3).x > 900.0
+	check.call(own and again.wall_mat == kit.wall_mat and kit.world_materials().size() == 4, "materials_shared_and_region_owned", "%d materials" % kit.world_materials().size())
 	# 像素密度
 	var density := PixelDensityAudit.collect(stage)
 	var bad: Array[String] = []
@@ -107,6 +124,12 @@ static func _texel_size(mesh: ArrayMesh) -> Vector2:
 	var lo := 9.0
 	var hi := 0.0
 	for s in range(mesh.get_surface_count()):
+		# 按材质里那张贴图的实际尺寸算；没贴图直接判不合格
+		var mat := mesh.surface_get_material(s) as ShaderMaterial
+		var tex_v: Variant = mat.get_shader_parameter("albedo_tex") if mat != null else null
+		if not tex_v is Texture2D:
+			return Vector2(0.0, 9.0)
+		var texels := float((tex_v as Texture2D).get_width() * (tex_v as Texture2D).get_height())
 		var arr := mesh.surface_get_arrays(s)
 		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
@@ -115,7 +138,7 @@ static func _texel_size(mesh: ArrayMesh) -> Vector2:
 		var total := 0.0
 		for t in range(0, idx.size(), 3):
 			var area := (v[idx[t + 1]] - v[idx[t]]).cross(v[idx[t + 2]] - v[idx[t]]).length()
-			var tex := absf((uv[idx[t + 1]] - uv[idx[t]]).cross(uv[idx[t + 2]] - uv[idx[t]])) * 128.0 * 128.0
+			var tex := absf((uv[idx[t + 1]] - uv[idx[t]]).cross(uv[idx[t + 2]] - uv[idx[t]])) * texels
 			if tex > 1.0:
 				sizes.append(Vector2(sqrt(area / tex), area))
 				total += area

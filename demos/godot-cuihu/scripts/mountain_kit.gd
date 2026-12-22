@@ -9,6 +9,7 @@ extends RefCounted
 ##   kit.wall(-13, 13, -6.5, 0.0, 1.8)                    # 朝南的挡土墙，带压顶石
 ##   kit.cliff("WK_Cliff_A", Vector3(-9, 0, -12), 30.0)
 ##   kit.commit()                                         # 最后调用一次，合批生成
+##   mats.append_array(kit.world_materials())             # 必须登记成区域材质，换季、落雪才跟得上
 ## 走路高度用 stairs_height()，和画面同一套数，脚不会悬空或陷进去。
 
 const GLB := "wd_kit.glb"
@@ -26,13 +27,14 @@ var batches: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 
 static var _meshes: Dictionary = {}
+static var _mats: Dictionary = {} # 名字 -> 材质，全局共用一份；不进 GlbLoader 的全局表，由各区域自己登记
 
 
 func _init(p_parent: Node3D, p_body: StaticBody3D = null, rng_seed: int = 7) -> void:
 	parent = p_parent
 	body = p_body
 	_rng.seed = rng_seed
-	wall_mat = world_material("stone_block", 3, Color(0.86, 0.87, 0.78))
+	wall_mat = world_material("wd2_wall_brick", 3, Color.WHITE)
 
 
 ## 合批用的网格：从 GLB 取出，材质换成会换季的场景材质
@@ -46,7 +48,7 @@ static func part_mesh(part: String) -> ArrayMesh:
 	if mi != null and mi.mesh is ArrayMesh:
 		out = mi.mesh.duplicate() as ArrayMesh
 		for s in range(out.get_surface_count()):
-			out.surface_set_material(s, mi.get_active_material(s))
+			out.surface_set_material(s, _own(mi.get_active_material(s)))
 	holder.free()
 	if out == null:
 		push_error("MountainKit: 取不到 " + part)
@@ -55,7 +57,30 @@ static func part_mesh(part: String) -> ArrayMesh:
 	return out
 
 
+## 通用件自己的一份材质：GLB 全局材质带着翠湖茶楼的防雪范围，用在山上会缺一块雪
+static func _own(src: Material) -> Material:
+	if not src is ShaderMaterial:
+		return src
+	var key := src.resource_name
+	if not _mats.has(key):
+		var m := src.duplicate() as ShaderMaterial
+		m.set_shader_parameter("shelter_min", Vector3(999.0, 999.0, 999.0))
+		m.set_shader_parameter("shelter_max", Vector3(999.0, 999.0, 999.0))
+		_mats[key] = m
+	return _mats[key]
+
+
+## 通用件用到的全部材质，交给 AtmosphereSystem.register_region_materials
+func world_materials() -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = []
+	out.assign(_mats.values())
+	return out
+
+
 static func world_material(prefix: String, role: int, tint: Color) -> ShaderMaterial:
+	var key := "wk_tri_" + prefix
+	if _mats.has(key):
+		return _mats[key]
 	var std := StandardMaterial3D.new()
 	std.resource_name = "wk_tri_" + prefix
 	std.albedo_color = tint
@@ -66,7 +91,9 @@ static func world_material(prefix: String, role: int, tint: Color) -> ShaderMate
 	std.roughness = 0.9
 	std.uv1_triplanar = true
 	std.uv1_scale = TextureLoader.pixel_uv_scale_for(prefix)
-	return GlbLoader.upgrade_standard_to_world_season(std, role)
+	var up := GlbLoader.upgrade_standard_to_world_season(std, role)
+	GlbLoader.get_world_materials().erase(up)
+	return _own(up) as ShaderMaterial
 
 
 static func step_count(y_bottom: float, y_top: float) -> int:
@@ -126,7 +153,7 @@ func stairs(x0: float, x1: float, z_bottom: float, y_bottom: float, z_top: float
 			_copes(a, b)
 			if with_rail:
 				rail(a + Vector3(0.0, 0.14, -0.15), b + Vector3(0.0, 0.14, 0.0))
-			elif body != null:
+			if body != null:
 				_box_col(Vector3(a.x, (a.y + b.y) * 0.5 + 0.6, (a.z + b.z) * 0.5), Vector3(CHEEK_W, absf(b.y - a.y) + 1.2, absf(a.z - b.z)), 0.0)
 	return n
 
@@ -146,7 +173,7 @@ func _copes(a: Vector3, b: Vector3) -> void:
 ## 石栏：a 到 b，两端都有望柱；a、b 高度不同时栏板跟着斜
 func rail(a: Vector3, b: Vector3) -> void:
 	var flat := Vector2(b.x - a.x, b.z - a.z).length()
-	var n := maxi(1, int(round(flat / RAIL_PITCH)))
+	var n := maxi(1, int(ceil(flat / RAIL_PITCH - 0.01))) # 柱距只许缩、不许拉长，否则栏板够不到柱子
 	var d := (b - a) / float(n)
 	var side := Vector3(d.x, 0.0, d.z).normalized().cross(Vector3.UP)
 	for i in range(n + 1):
@@ -176,7 +203,12 @@ func wall(x0: float, x1: float, z: float, y0: float, y1: float, depth: float = 0
 
 ## 崖壁和大石头是单个节点，方便登记遮挡淡出
 func cliff(part: String, pos: Vector3, yaw_deg: float = 0.0, scl: Vector3 = Vector3.ONE) -> Node3D:
-	return GlbLoader.instantiate_kit_part(GLB, part, parent, pos, Vector3(0.0, yaw_deg, 0.0), scl, "Kit_" + part)
+	var node := GlbLoader.instantiate_kit_part(GLB, part, parent, pos, Vector3(0.0, yaw_deg, 0.0), scl, "Kit_" + part)
+	var mi := node as MeshInstance3D
+	if mi != null:
+		for s in range(mi.mesh.get_surface_count()):
+			mi.set_surface_override_material(s, _own(mi.get_active_material(s)))
+	return node
 
 
 ## 楔形实体：石阶和垂带下面的填充
