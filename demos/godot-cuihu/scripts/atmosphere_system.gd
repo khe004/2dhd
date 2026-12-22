@@ -983,7 +983,7 @@ func _apply_environment_and_lighting() -> void:
 		env.ambient_light_color = amb_col
 		env.ambient_light_energy = amb_e
 		env.fog_light_color = fog_col
-		env.fog_density = fog_d
+		env.fog_density = fog_d * CameraTrials.fog_scale()
 		env.fog_aerial_perspective = fog_ap
 		env.glow_intensity = glow_i
 		env.glow_bloom = glow_b

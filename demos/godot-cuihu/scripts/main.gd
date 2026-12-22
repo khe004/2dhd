@@ -461,6 +461,16 @@ func _parse_cli_capture() -> void:
 			capture_mode = "ly_int"
 			capture_out_path = ispec[0]
 			ly_int_capture_view = ispec[1] if ispec.size() > 1 else "wuguan"
+		elif a.begins_with("--cam-trial="):
+			CameraTrials.active = a.substr("--cam-trial=".length()).to_upper()
+		elif a.begins_with("--capture-cam="):
+			# --capture-cam=<png>,<站位>,<A|B|C|D>[,old_dof|no_gate]
+			var cspec := a.substr("--capture-cam=".length()).split(",")
+			capture_mode = "cam_trial_" + cspec[1]
+			capture_out_path = cspec[0]
+			CameraTrials.active = cspec[2]
+			CameraTrials.keep_old_dof = "old_dof" in cspec
+			CameraTrials.hide_gate = "no_gate" in cspec
 		elif a == "--luoyang":
 			start_in_luoyang = true
 		elif a.begins_with("--capture-luoyang="):
@@ -1119,6 +1129,8 @@ func _parse_cli_capture() -> void:
 		WudangSectVerify.setup_capture(self, capture_mode.substr("wudang_sect_".length()))
 	elif capture_mode.begins_with("battle_stage_"):
 		BattleStagesVerify.setup_capture(self, capture_mode.substr("battle_stage_".length()).split(","))
+	elif capture_mode.begins_with("cam_trial_"):
+		CameraTrials.setup_capture(self, capture_mode.substr("cam_trial_".length()))
 	elif capture_mode.begins_with("save_menu_"):
 		SaveVerify.setup_capture(self, capture_mode.substr("save_menu_".length()))
 	elif capture_mode.begins_with("sect_panel_"):
@@ -1226,7 +1238,7 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
-		elif capture_mode == "luoyang" or capture_mode == "luoyang_north" or capture_mode == "ly_west" or capture_mode == "ly_int" or capture_mode == "luoyang_east" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_") or capture_mode.begins_with("save_menu_"):
+		elif capture_mode == "luoyang" or capture_mode == "luoyang_north" or capture_mode == "ly_west" or capture_mode == "ly_int" or capture_mode == "luoyang_east" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_") or capture_mode.begins_with("save_menu_") or capture_mode.begins_with("cam_trial_"):
 			target_frame = 40
 		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
@@ -1316,7 +1328,7 @@ func get_preset_pose(idx: int) -> Dictionary:
 	var clamped_idx := clampi(idx, 0, presets.size() - 1)
 	var p: Dictionary = presets[clamped_idx]
 	if p.get("follow", false):
-		var cf: Dictionary = world_router.get_region_camera_follow() if (clamped_idx == 0 and world_router != null) else {}
+		var cf: Dictionary = CameraTrials.follow_override(world_router.get_region_camera_follow()) if (clamped_idx == 0 and world_router != null) else {}
 		var look_h := float(cf.get("look_h", p["look_h"]))
 		var look: Vector3 = player.position + Vector3(0.0, look_h, 0.0)
 		if cf.has("target_clamp_x"):
@@ -1346,7 +1358,7 @@ func _snap_camera_to_preset(idx: int) -> void:
 func _dof_focus_distance() -> float:
 	var p: Dictionary = presets[active_preset]
 	if p.get("follow", false):
-		var cf: Dictionary = world_router.get_region_camera_follow() if (active_preset == 0 and world_router != null) else {}
+		var cf: Dictionary = CameraTrials.follow_override(world_router.get_region_camera_follow()) if (active_preset == 0 and world_router != null) else {}
 		var look_h := float(cf.get("look_h", p["look_h"]))
 		return cam_cur_pos.distance_to(player.position + Vector3(0.0, look_h, 0.0))
 	return cam_cur_pos.distance_to(cam_cur_target)
@@ -1359,7 +1371,7 @@ func _preset_dof(key: String, fallback: float) -> float:
 	if p.has(key):
 		return float(p[key])
 	if p.get("follow", false) and world_router != null:
-		var rd := world_router.get_region_camera_dof()
+		var rd := CameraTrials.dof_override(world_router.get_region_camera_dof())
 		if rd.has(key):
 			return float(rd[key])
 	return fallback
