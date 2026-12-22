@@ -26,6 +26,7 @@ const DIALOGUES_PATH := "res://data/dialogues.json"
 const QUESTS_PATH := "res://data/quests.json"
 const NPC_CATALOG_PATH := "res://data/npc_sprite_catalog.json"
 const MAX_DIALOGUE_CHARS_PER_PAGE := 45
+const SAVE_KEY := "quests"
 
 # Loaded immutable definitions
 var dialogues_schema_version: int = 0
@@ -149,6 +150,54 @@ func setup(p_main: Node3D, p_player: PlayerController, p_hud: CuihuHUD, p_router
 	var gs := get_game_state()
 	if gs != null and not gs.state_changed.is_connected(_on_game_state_changed):
 		gs.state_changed.connect(_on_game_state_changed)
+	if gs != null:
+		gs.register_save_provider(SAVE_KEY, export_state, import_state)
+
+
+# ------------------------------------------------------------------ 存档（任务 #35）
+
+func export_state() -> Dictionary:
+	var quests: Dictionary = {}
+	for qid in quest_states.keys():
+		var st: Dictionary = quest_states[qid]
+		quests[qid] = {
+			"status": QuestStatus.keys()[int(st["status"])],
+			"step_index": int(st["step_index"]),
+			"completed_steps": (st["completed_steps"] as Array).duplicate(),
+		}
+	return {
+		"schema_version": 1,
+		"quests": quests,
+		"selected_quest_id": selected_quest_id,
+		"world_sects_marked": world_sects_marked,
+	}
+
+
+## 读档：先回到初始，再逐个任务恢复；旧存档没有这一项（空字典）就停在初始，未知任务和步骤丢弃
+func import_state(d: Dictionary) -> void:
+	_init_quest_states()
+	world_sects_marked = d.get("world_sects_marked") == true
+	var sel := str(d.get("selected_quest_id", ""))
+	if quests_by_id.has(sel):
+		selected_quest_id = sel
+	var quests: Dictionary = d["quests"] if d.get("quests") is Dictionary else {}
+	for qid in quest_states.keys():
+		if not (quests.get(qid) is Dictionary):
+			continue
+		var raw: Dictionary = quests[qid]
+		var steps: Array = (quests_by_id[qid] as Dictionary).get("steps", [])
+		var st: Dictionary = quest_states[qid]
+		st["status"] = int(QuestStatus.get(str(raw.get("status", "")), QuestStatus.NOT_STARTED))
+		var idx: Variant = raw.get("step_index", 0)
+		st["step_index"] = clampi(int(idx) if (idx is float or idx is int) else 0, 0, maxi(0, steps.size() - 1))
+		if raw.get("completed_steps") is Array:
+			for s in steps:
+				var sid := str((s as Dictionary).get("step_id", ""))
+				if (raw["completed_steps"] as Array).has(sid):
+					(st["completed_steps"] as Array).append(sid)
+	_refresh_tracker_ui()
+	_refresh_journal_ui()
+	_refresh_npc_indicators()
 
 
 func get_game_state() -> GameStateStore:

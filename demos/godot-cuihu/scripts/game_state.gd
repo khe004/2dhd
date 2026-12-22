@@ -1118,14 +1118,26 @@ func save_to_json(file_path: String = "", martial_system: Node = null, slot_id: 
 		if base_dir != "":
 			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(base_dir))
 
-	var slot := export_save_slot(slot_id, martial_system)
+	return write_slot_json(export_save_slot(slot_id, martial_system), target_path)
+
+
+## 先写临时文件再改名换上去：写到一半断电或磁盘满，原来的存档还在
+static func write_slot_json(slot: SaveSlotData, target_path: String) -> Dictionary:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(target_path.get_base_dir()))
 	var json_str := JSON.stringify(slot.to_dict(), "\t")
-	var f := FileAccess.open(target_path, FileAccess.WRITE)
+	var tmp_path := target_path + ".tmp"
+	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if f == null:
 		return {"ok": false, "path": target_path, "error": FileAccess.get_open_error()}
-	f.store_string(json_str)
+	var stored := f.store_string(json_str)
+	f.flush()
+	var write_err := f.get_error()
 	f.close()
-	return {"ok": true, "path": target_path, "bytes": json_str.length()}
+	if not stored or write_err != OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_path))
+		return {"ok": false, "path": target_path, "error": write_err}
+	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp_path), ProjectSettings.globalize_path(target_path))
+	return {"ok": err == OK, "path": target_path, "error": err, "bytes": json_str.length()}
 
 
 func load_from_json(file_path: String, martial_system: Node = null) -> Dictionary:

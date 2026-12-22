@@ -831,6 +831,12 @@ func _sample_current_walkable_height(p: Vector2, is_upper_layer: bool = false) -
 	return sample_walkable_height(p, is_upper_layer)
 
 
+## 读档用：存档里的位置现在还能不能站人（地图改过就可能不能）
+func is_walkable_at(pos: Vector3) -> bool:
+	var upper := t01_native_interacts_enabled and pos.x >= 1.40 and pos.z <= 1.25 and pos.y >= UPPER_LAYER_Y_THRESHOLD
+	return _sample_current_walkable_height(Vector2(pos.x, pos.z), upper) > -900.0
+
+
 func _refresh_prompt() -> void:
 	var vis := false
 	var txt := ""

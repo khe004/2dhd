@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 22 套门禁（见 `scripts/run_checks.sh`）。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 23 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -36,6 +36,7 @@
 | 32 | 武当遗留小问题一轮修：两名追兵分开命名、伏击时路上能看到拦路的人、门派面板气运上限提示、行动顺序条不压清虚道长头顶、冬季擂台两侧崖壁提亮 | P2 | claude | 已完成 | `claude/project-thread-lwlqg8` | `data/encounter_tables.json`、`sect_story_director.gd`、新增 `hunt_ambush_actors.gd`、`sect_panel_ui.gd`、`battle_stage_wudang.gd` 及对应门禁 | [PR #28](https://github.com/khe004/2dhd/pull/28)，报告 `files/2026-12-21-task32-wudang-polish.md`；19 套门禁 1009/1009 |
 | 33 | 洛阳北街挡镜头的建筑改成淡入淡出：现在瞬间隐藏和出现，沿西侧店铺走时布庄会闪 | P2 | claude | 已完成 | `claude/project-thread-lwlqg8` | `region_luoyang_city.gd` 的镜头遮挡让位、新增 `occluder_fader.gd` | 和 #32 同在 [PR #28](https://github.com/khe004/2dhd/pull/28)，报告 `files/2026-12-21-task33-occluder-fade.md`；21 套门禁 1083/1083 |
 | 34 | 偏巷壁灯悬空：院墙给镜头让位淡出时，墙上的壁灯留在半空 | P3 | claude | 待 review | `claude/project-thread-ma2uuk` | `region_luoyang_west.gd` 壁灯挂点、`luoyang_west_verify.gd` | [PR #30](https://github.com/khe004/2dhd/pull/30)；PR #29 复审遗留（S5）；灯体改挂到院墙节点下，点光源不动 |
+| 35 | 存档与读档：Esc 存档菜单（3 个手动档 + 自动存档）、启动时可接着上次玩；补存所在区域与位置、昼夜季节、任务进度、已清遭遇 | P1 | claude | 已完成 | `claude/project-thread-scogyt` | 新增 `scripts/save_manager.gd`、`scripts/save_menu_ui.gd`、`scripts/save_verify.gd`，`game_state.gd` / `dialogue_quest_manager.gd` / `world_router.gd` / `main.gd` 接入，新增 `--verify-save` | [PR #31](https://github.com/khe004/2dhd/pull/31)，报告 `files/2026-12-21-task35-save-load.md`；`--verify-save` 69/69，23 套门禁全过；供 #31 试玩用 |
 
 ### 后续阶段（3A 验证通过后再拆编号）
 
