@@ -18,6 +18,8 @@ const GRID_CENTER_Z: float = 0.20
 ## 以后改盘面大小只改 COLS / ROWS，再重调默认机位
 const LAYOUT_COLS: int = 12
 const LAYOUT_ROWS: int = 7
+## 已经按现在盘面摆好的节点打上这个标记，外推时整棵跳过
+const NO_FIT_META := "board_space"
 
 # Camera rig parameters (closer 3/4 Wandering-Sword tactical angle with the full 15x11 board in frame & TurnOrderBar clearance)
 const CAM_BASE_TARGET := Vector3(0.0, 0.72, 0.45)
@@ -125,6 +127,11 @@ func uses_shared_water() -> bool:
 	return true
 
 
+## 常驻底格是否只画细线（野外地面用，别把草和土盖住）
+func uses_line_grid() -> bool:
+	return false
+
+
 ## 不落雪、不淋雨的屋内范围
 func get_shelter_box() -> AABB:
 	return AABB(Vector3(0.45, -10.0, -8.85) + fit_offset(TEAHOUSE_POS), Vector3(4.70, 13.40, 3.60))
@@ -151,7 +158,7 @@ static func _fit_axis(v: float, from_cells: int, to_cells: int) -> float:
 func _fit_scenery_to_board(group: Node3D) -> void:
 	for c in group.get_children():
 		var n := c as Node3D
-		if n == null:
+		if n == null or n.has_meta(NO_FIT_META):
 			continue
 		if n.get_class() == "Node3D" and n.position == Vector3.ZERO and n.scene_file_path == "":
 			_fit_scenery_to_board(n)

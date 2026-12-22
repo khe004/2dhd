@@ -1206,7 +1206,9 @@ func _parse_cli_capture() -> void:
 func _process(delta: float) -> void:
 	elapsed += delta
 	if atmosphere_system != null:
-		atmosphere_system.fog_distance_scale = _follow_fog_scale()
+		# 跟着镜头一起渐变；战斗镜头是切过去的（有转场遮着），截图也要立刻到位
+		var fog_k := 1.0 if in_battle_mode or capture_mode != "" else clampf(delta * FOLLOW_LERP, 0.0, 1.0)
+		atmosphere_system.fog_distance_scale = lerpf(atmosphere_system.fog_distance_scale, _follow_fog_scale(), fog_k)
 
 	# Smooth camera transition + subtle 0.25s damped Qi burst shake (explore mode only; battle_manager owns camera in battle)
 	if not in_battle_mode:
@@ -1361,6 +1363,8 @@ func _snap_camera_to_preset(idx: int) -> void:
 	cam_cur_target = pose["target"]
 	cam_cur_fov = pose["fov"]
 	_apply_camera_immediate()
+	if atmosphere_system != null:
+		atmosphere_system.fog_distance_scale = _follow_fog_scale()
 
 
 ## 景深焦点：跟随预设对准侠客，固定预设对准注视点
@@ -2792,6 +2796,7 @@ func _run_verify_camera() -> void:
 	print("[CAM_INFO] follow pitch %.1f deg" % new_pitch)
 	checks.append(["follow camera pitch in [18, 20] deg", new_pitch >= 18.0 and new_pitch <= 20.0])
 	checks.append(["follow camera faces straight north", absf((pose0["pos"] as Vector3).x - (pose0["target"] as Vector3).x) < 0.01])
+	_snap_camera_to_preset(0)
 	checks.append(["fog thinned for the longer camera distance", is_equal_approx(atmosphere_system.fog_distance_scale, FOG_TUNED_DIST / float(presets[0]["dist"]))])
 
 	# 4. 景深焦点带包住侠客

@@ -4,7 +4,7 @@ extends RefCounted
 ## 看板 #30 无头门禁：--verify-battle-stages
 ## 遭遇表的 stage 字段选对棋盘；每张棋盘地面平整、棋盘内无遮挡、像素密度合规；
 ## 切换后水面 / 四季 / 昼夜跟着走，离开战斗能还原；剧情遭遇中不能用 N 键换掉对手。
-## 截图：--capture-battle-stage=<png>,<遭遇 id>[,default|wide|close|cine|dusk|winter]
+## 截图：--capture-battle-stage=<png>,<遭遇 id>[,default|wide|close|cine|dusk|winter|spring|summer]
 
 const S05 := "S05_wudang_mountain"
 const T02 := "T02_heifeng_road_proto"
@@ -215,6 +215,9 @@ static func _check_board(check: Callable, stage: BattleStage, cam: Camera3D, bm:
 			intruders.append(str(mi.name))
 	check.call(intruders.is_empty() or not is_new, sid + "_nothing_inside_board", str(intruders))
 
+	if stage is BattleStageWildRoad:
+		_check_wild_ground(check, stage, AABB(volume.position - Vector3(0.0, 0.02, 0.0), volume.size))
+
 	var blockers := {}
 	for zt in [0.0, 0.5, 1.0]:
 		var pose := stage.get_tactical_camera_pose_at(zt)
@@ -274,6 +277,46 @@ static func _mesh_hits_box(mi: MeshInstance3D, box: AABB) -> bool:
 	return false
 
 
+## 野外地面（任务 #40 第一版）：草打底、土路穿过，格子只画细线；盘内草丛只到脚踝，不能挡人
+static func _check_wild_ground(check: Callable, stage: BattleStage, board: AABB) -> void:
+	var ground := stage.find_child("WildGround", true, false) as MeshInstance3D
+	var mat: ShaderMaterial = null
+	if ground != null:
+		mat = ground.get_active_material(0) as ShaderMaterial
+	check.call(mat != null and mat.resource_name == "ground_blend" and stage.battle_world_mats.has(mat), "wild_road_ground_is_blended", "")
+	if mat == null:
+		return
+	var dirt := 0
+	for r in range(BattleStage.ROWS):
+		for c in range(BattleStage.COLS):
+			var w := BattleStage.grid_to_world(Vector2i(c, r))
+			if GroundBlend.path_distance(Vector2(w.x, w.z), BattleStageWildRoad.ROAD_PATHS) < 0.0:
+				dirt += 1
+	var share := float(dirt) / float(BattleStage.ROWS * BattleStage.COLS)
+	check.call(share >= 0.10 and share <= 0.40, "wild_road_mostly_grass", "dirt cells %.0f%%" % (share * 100.0))
+	var dirt_tex := mat.get_shader_parameter("dirt_tex") as Texture2D
+	var m_per_px := 1.0 / (float(dirt_tex.get_width()) * float(mat.get_shader_parameter("dirt_uv_scale")))
+	check.call(absf(m_per_px - PixelDensityAudit.TARGET_M_PER_PX) < 0.0002, "wild_road_dirt_pixel_density", "%.4f m/px" % m_per_px)
+
+	var inside := 0
+	var tallest := 0.0
+	var off_ground := 0
+	for n in stage.find_children("*", "MultiMeshInstance3D", true, false):
+		var mmi := n as MultiMeshInstance3D
+		if not mmi.has_meta(GroundBlend.ROOTS_META):
+			continue
+		var h := (mmi.multimesh.mesh as QuadMesh).size.y
+		for root: Vector3 in mmi.get_meta(GroundBlend.ROOTS_META):
+			var o := mmi.global_transform * root
+			if o.y > BattleStage.GRID_Y + 0.001 or o.y < BattleStage.GRID_Y - 0.03:
+				off_ground += 1
+			if board.has_point(o + Vector3(0.0, h, 0.0)):
+				inside += 1
+				tallest = maxf(tallest, o.y + h - BattleStage.GRID_Y)
+	check.call(inside > 0 and tallest <= 0.30, "wild_road_board_tufts_ankle_high", "%d tufts, %.2f m" % [inside, tallest])
+	check.call(off_ground == 0, "wild_road_tufts_rooted", str(off_ground))
+
+
 static func _segment_hits_mesh(mi: MeshInstance3D, from: Vector3, to: Vector3) -> bool:
 	if not (mi.global_transform * mi.get_aabb()).intersects_segment(from, to):
 		return false
@@ -290,8 +333,8 @@ static func setup_capture(main_node: Node, spec: PackedStringArray) -> void:
 	var region := {"wudang_arena": S05, "wild_road": T02}.get(bm.get_encounter_stage_id(eid), T01) as String
 	if region != T01:
 		(main_node.get("world_router") as WorldRouter).travel_to(region, "from_east" if region == T02 else "from_mountain_gate", true)
-	if view == "dusk" or view == "winter":
-		atmo.set_atmosphere_from_names("winter" if view == "winter" else "autumn", "clear", view == "dusk", true)
+	if view in ["dusk", "winter", "spring", "summer"]:
+		atmo.set_atmosphere_from_names("autumn" if view == "dusk" else view, "clear", view == "dusk", true)
 	main_node.request_encounter_battle(eid, true)
 	bm.set_simulation_frozen(true)
 	# 藏起切季之前还飘着的花瓣落叶

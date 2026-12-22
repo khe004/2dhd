@@ -13,6 +13,9 @@ uniform float snow_amount = 0.0;
 uniform float fill_scale = 0.72;
 uniform float base_fill_alpha = 0.035;
 uniform float base_rim_alpha = 0.24;
+// 野外棋盘用：常驻底格只在格子交界画一条细线，不填色，草和土完整露出来
+uniform float base_line_only = 0.0;
+uniform vec3 base_line_color : source_color = vec3(0.80, 0.84, 0.58);
 
 varying vec4 v_tile_data;
 
@@ -35,7 +38,8 @@ void fragment() {
 	// Inset rounded square inside each 1.10m cell -> crisp natural bluestone gaps, zero grid clutter
 	vec2 p = (UV - vec2(0.5)) * 2.0;
 	float sdf = sd_rounded_box(p, vec2(0.86, 0.86), 0.16);
-	if (sdf > 0.0) {
+	bool line_cell = state == 6 && base_line_only > 0.5;
+	if (line_cell ? max(abs(p.x), abs(p.y)) < 0.962 : sdf > 0.0) {
 		discard;
 	}
 
@@ -108,5 +112,9 @@ void fragment() {
 		float base_a = mix(base_fill_alpha, base_rim_alpha * mix(1.0, 1.25, is_dusk), thin) * vis;
 		ALBEDO = mix(base_col * 0.9, base_col, thin);
 		ALPHA = clamp(base_a, 0.0, 0.5);
+		if (line_cell) {
+			ALBEDO = mix(base_line_color, vec3(0.42, 0.52, 0.64), snow_amount * 0.7) * mix(1.0, 0.62, is_dusk);
+			ALPHA = 0.42 * vis;
+		}
 	}
 }

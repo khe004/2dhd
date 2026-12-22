@@ -399,6 +399,11 @@ static func _facing_dir_to_yaw_deg(d: Vector2i) -> float:
 	return 0.0
 
 
+## 野外棋盘的常驻底格只画细线，不填色
+func set_line_only(on: bool) -> void:
+	_tiles_mat.set_shader_parameter("base_line_only", 1.0 if on else 0.0)
+
+
 func _build_tile_multimesh() -> void:
 	var total := BattleStage.COLS * BattleStage.ROWS
 	_tile_states.resize(total)

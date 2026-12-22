@@ -3116,6 +3116,7 @@ func _switch_stage(stage_id: String) -> void:
 		stage.exit_cinematic_camera(0.1, true)
 		stage.set_stage_active(false)
 	stage = next
+	grid.set_line_only(stage.uses_line_grid())
 	if atmosphere_system != null:
 		atmosphere_system.register_battle_stage(_stage_ctxs[stage_id])
 	if is_active:
