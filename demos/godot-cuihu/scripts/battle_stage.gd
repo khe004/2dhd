@@ -1,7 +1,7 @@
 class_name BattleStage
 extends Node3D
 
-# 同源翠湖演武坪 (Cuīhú Martial Courtyard) — 12x7 bluestone arena at Y=0.72
+# 同源翠湖演武坪 (Cuīhú Martial Courtyard) — 15x11 bluestone arena at Y=0.72
 # Shares the exact live WaterSystem (Y=0 planar reflection), AtmosphereSystem (4 seasons/weather/wind/dusk),
 # CuihuWater, PondBed, and DistantInkMountains with Explore mode!
 #
@@ -9,46 +9,52 @@ extends Node3D
 # 子类只覆盖 get_stage_id() / uses_shared_water() / get_shelter_box() / _build_scenery()。
 # 遭遇表用 `stage` 字段选棋盘，由 BattleManager 切换。
 
-const COLS: int = 12
-const ROWS: int = 7
+const COLS: int = 15
+const ROWS: int = 11
 const CELL_SIZE: float = 1.10
 const GRID_Y: float = 0.72
 const GRID_CENTER_Z: float = 0.20
+## 各棋盘的布景坐标都按 12x7 的盘面写；搭好以后 _fit_scenery_to_board() 统一推到现在的盘面外面。
+## 以后改盘面大小只改 COLS / ROWS，再重调默认机位
+const LAYOUT_COLS: int = 12
+const LAYOUT_ROWS: int = 7
 
-# Camera rig parameters (closer 3/4 Wandering-Sword tactical angle with full 12-col framing & TurnOrderBar clearance)
-const CAM_BASE_TARGET := Vector3(0.0, 0.72, -1.52)
-const CAM_PAN_MIN := Vector2(-4.4, -2.6)
-const CAM_PAN_MAX := Vector2(4.4, 2.6)
+# Camera rig parameters (closer 3/4 Wandering-Sword tactical angle with the full 15x11 board in frame & TurnOrderBar clearance)
+const CAM_BASE_TARGET := Vector3(0.0, 0.72, 0.45)
+const CAM_PAN_MIN := Vector2(-6.0, -4.8)
+const CAM_PAN_MAX := Vector2(6.0, 4.8)
 const CAM_PAN_SPEED := 7.2
 
 # Piecewise zoom anchors: zt=0.0 close-up, zt=0.50 default tactical framing, zt=1.0 full-arena overview
 const CAM_DIST_CLOSE := 10.6
-const CAM_DIST_DEFAULT := 16.6
-const CAM_DIST_WIDE := 21.8
+const CAM_DIST_DEFAULT := 21.25
+const CAM_DIST_WIDE := 27.0
 const CAM_PITCH_CLOSE := 29.0
 const CAM_PITCH_DEFAULT := 32.5
 const CAM_PITCH_WIDE := 42.0
 const CAM_FOV_CLOSE := 25.0
 const CAM_FOV_DEFAULT := 31.5
 const CAM_FOV_WIDE := 32.0
-const CAM_TARGET_OFF_CLOSE := Vector3(0.0, 0.0, 1.72)
-const CAM_TARGET_OFF_WIDE := Vector3(0.0, 0.0, 0.92)
+const CAM_TARGET_OFF_CLOSE := Vector3(0.0, 0.0, -0.25)
+const CAM_TARGET_OFF_WIDE := Vector3(0.0, 0.0, -0.05)
 const CAM_SIDE_X_DEFAULT := 0.0
 const CAM_SIDE_X_FOCUS := -0.20
 
-# Tactical tilt-shift DoF anchors (sharp across the 12x7 combat board, soft bokeh on rear teahouse/bamboo)
+# Tactical tilt-shift DoF anchors (sharp across the 15x11 combat board, soft bokeh on rear teahouse/bamboo)
 const TAC_DOF_FAR_CLOSE := 3.2
-const TAC_DOF_FAR_DEFAULT := 4.8
+const TAC_DOF_FAR_DEFAULT := 5.8
 const TAC_DOF_FAR_WIDE := 11.5
 const TAC_DOF_FAR_TR_CLOSE := 3.8
 const TAC_DOF_FAR_TR_DEFAULT := 5.0
 const TAC_DOF_FAR_TR_WIDE := 8.5
 const TAC_DOF_NEAR_CLOSE := 3.0
-const TAC_DOF_NEAR_DEFAULT := 4.2
+const TAC_DOF_NEAR_DEFAULT := 5.4
 const TAC_DOF_NEAR_WIDE := 7.5
 const TAC_DOF_AMT_CLOSE := 0.18
 const TAC_DOF_AMT_DEFAULT := 0.15
 const TAC_DOF_AMT_WIDE := 0.08
+
+const TEAHOUSE_POS := Vector3(2.80, 0.72, -6.85) # 12x7 布局坐标
 
 var stage_active: bool = false
 var battle_world_mats: Array[ShaderMaterial] = []
@@ -67,8 +73,8 @@ var lotus_buds_group: Node3D = null
 
 # Dynamic tactical camera state
 var cam_pan: Vector2 = Vector2.ZERO
-var cam_zoom_t: float = 0.50 # 0.0 = tight close-up, 0.50 = default 12x7 tactical view showing teahouse eaves + Cuihu lake, 1.0 = wide overview
-var _cam_cur_pos: Vector3 = Vector3(0.0, 9.64, 12.48)
+var cam_zoom_t: float = 0.50 # 0.0 = tight close-up, 0.50 = default 15x11 tactical view showing teahouse eaves + Cuihu lake, 1.0 = wide overview
+var _cam_cur_pos: Vector3 = Vector3(0.0, 12.14, 18.37)
 var _cam_cur_target: Vector3 = CAM_BASE_TARGET
 var _cam_cur_fov: float = CAM_FOV_DEFAULT
 var _focus_override_active: bool = false
@@ -121,12 +127,50 @@ func uses_shared_water() -> bool:
 
 ## 不落雪、不淋雨的屋内范围
 func get_shelter_box() -> AABB:
-	return AABB(Vector3(0.45, -10.0, -8.85), Vector3(4.70, 13.40, 3.60))
+	return AABB(Vector3(0.45, -10.0, -8.85) + fit_offset(TEAHOUSE_POS), Vector3(4.70, 13.40, 3.60))
+
+
+## 12x7 布局里的一点在现在盘面里该去的位置：盘内按比例铺开，盘外整体外推，高度不变
+static func fit_point(p: Vector3) -> Vector3:
+	return Vector3(_fit_axis(p.x, LAYOUT_COLS, COLS), p.y, _fit_axis(p.z - GRID_CENTER_Z, LAYOUT_ROWS, ROWS) + GRID_CENTER_Z)
+
+
+static func fit_offset(p: Vector3) -> Vector3:
+	return fit_point(p) - p
+
+
+static func _fit_axis(v: float, from_cells: int, to_cells: int) -> float:
+	var half_from := float(from_cells) * CELL_SIZE * 0.5
+	var half_to := float(to_cells) * CELL_SIZE * 0.5
+	if absf(v) <= half_from:
+		return v * half_to / half_from
+	return v + signf(v) * (half_to - half_from)
+
+
+## 分组节点往里走；没有旋转的大块（台面、路基、栏板）两端跟着伸长，其余只挪位置、不缩放，像素密度不变
+func _fit_scenery_to_board(group: Node3D) -> void:
+	for c in group.get_children():
+		var n := c as Node3D
+		if n == null:
+			continue
+		if n.get_class() == "Node3D" and n.position == Vector3.ZERO and n.scene_file_path == "":
+			_fit_scenery_to_board(n)
+			continue
+		var bm := (n as MeshInstance3D).mesh as BoxMesh if n is MeshInstance3D else null
+		if bm != null and n.rotation == Vector3.ZERO:
+			var half := Vector3(bm.size.x if bm.size.x > 1.0 else 0.0, 0.0, bm.size.z if bm.size.z > 1.0 else 0.0) * 0.5
+			var lo := fit_point(n.position - half)
+			var hi := fit_point(n.position + half)
+			bm.size += (hi - lo) - half * 2.0
+			n.position = (lo + hi) * 0.5
+		else:
+			n.position = fit_point(n.position)
 
 
 func build() -> Dictionary:
 	visible = false
 	_build_scenery()
+	_fit_scenery_to_board(self)
 
 	# Subtle warm-moonlit front fill light active only in dusk/winter-dusk so wooden dummies show rich wood grain instead of dark silhouettes!
 	dusk_front_fill_light = OmniLight3D.new()
@@ -261,17 +305,24 @@ func enter_cinematic_camera(
 	_cinematic_fov = clampf(fov, 26.0, 36.0)
 	_cinematic_side_x = side_x
 	_cinematic_dof_amount = clampf(dof_amount, 0.14, 0.30)
-	_cinematic_focus_world = Vector3(clampf(world_focus.x, -4.2, 4.2), target_y, clampf(world_focus.z, -2.0, 2.2))
+	_cinematic_focus_world = _clamp_cinematic_focus(world_focus, target_y)
 	_cinematic_transition_dur = maxf(0.08, drop_duration)
 	if immediate:
 		_cinematic_blend = 1.0
+
+
+## 切镜焦点离盘边至少留 2.4 m（左右）/ 1.8 m（前后），免得半个画面都是盘外
+static func _clamp_cinematic_focus(p: Vector3, y: float) -> Vector3:
+	var lim_x := float(COLS) * CELL_SIZE * 0.5 - 2.4
+	var lim_z := float(ROWS) * CELL_SIZE * 0.5 - 1.8
+	return Vector3(clampf(p.x, -lim_x, lim_x), y, clampf(p.z, GRID_CENTER_Z - lim_z, GRID_CENTER_Z + lim_z))
 
 
 func update_cinematic_focus(world_focus: Vector3, pitch_deg: float = -1.0, dist: float = -1.0, fov: float = -1.0, target_y: float = -1.0) -> void:
 	if not _cinematic_target_active:
 		return
 	var use_y := target_y if target_y > 0.0 else _cinematic_focus_world.y
-	_cinematic_focus_world = Vector3(clampf(world_focus.x, -4.2, 4.2), use_y, clampf(world_focus.z, -2.0, 2.2))
+	_cinematic_focus_world = _clamp_cinematic_focus(world_focus, use_y)
 	if pitch_deg > 0.0:
 		_cinematic_pitch_deg = clampf(pitch_deg, 7.5, 11.5)
 	if dist > 0.0:
@@ -514,7 +565,8 @@ func _build_courtyard_terrace(mat_stone: ShaderMaterial, mat_curb: ShaderMateria
 	terrace.name = "BattleCourtyardTerrace"
 	add_child(terrace)
 
-	# 1. Main 12x7 Bluestone Arena Platform (top at Y=0.72, covers X in [-7.1, +7.1], Z in [-4.05, +4.45])
+	# 以下坐标是 12x7 布局坐标，见 _fit_scenery_to_board()
+	# 1. Main Bluestone Arena Platform (top at Y=0.72, covers X in [-7.1, +7.1], Z in [-4.05, +4.45])
 	# Above-water stone slab (Y in [0.16, 0.72]) -> Layer 1 (reflects in Cuihu Lake!)
 	_add_box(terrace, Vector3(0.0, 0.44, 0.20), Vector3(14.20, 0.56, 8.50), mat_stone, WaterSystem.LAYER_ABOVE_WATER, Vector3.ZERO, "ArenaBluestoneDeck")
 	# Damp mossy waterline stone collar (Y in [0.02, 0.16]) -> Layer 1
@@ -522,7 +574,7 @@ func _build_courtyard_terrace(mat_stone: ShaderMaterial, mat_curb: ShaderMateria
 	# Submerged foundation plinth (Y in [-1.35, 0.02]) -> Layer 2 (main camera only -> zero reflection occlusion!)
 	_add_box(terrace, Vector3(0.0, -0.665, 0.20), Vector3(14.60, 1.37, 8.90), mat_under, WaterSystem.LAYER_MAIN_ONLY, Vector3.ZERO, "ArenaUnderwaterBase", false)
 
-	# 2. Carved low stone perimeter curb framing the 12x7 martial arena (keeps south-east lakeside view airy)
+	# 2. Carved low stone perimeter curb framing the martial arena (keeps south-east lakeside view airy)
 	_add_box(terrace, Vector3(0.0, 0.745, -3.92), Vector3(14.20, 0.08, 0.24), mat_curb, WaterSystem.LAYER_ABOVE_WATER, Vector3.ZERO, "CurbNorth")
 	_add_box(terrace, Vector3(-6.98, 0.745, 0.20), Vector3(0.24, 0.08, 8.50), mat_curb, WaterSystem.LAYER_ABOVE_WATER, Vector3.ZERO, "CurbWest")
 	_add_box(terrace, Vector3(6.98, 0.745, -1.20), Vector3(0.24, 0.08, 5.70), mat_curb, WaterSystem.LAYER_ABOVE_WATER, Vector3.ZERO, "CurbEast")
@@ -547,7 +599,7 @@ func _build_scenic_backdrop() -> void:
 	var th_res := GlbLoader.instantiate_glb(
 		"teahouse.glb",
 		backdrop,
-		Vector3(2.80, 0.72, -6.85),
+		TEAHOUSE_POS,
 		Vector3(0.0, -6.0, 0.0),
 		Vector3.ONE,
 		"BattleTeahouse"
@@ -615,7 +667,7 @@ func _build_scenic_backdrop() -> void:
 		if b != null:
 			WaterSystem.set_subtree_visual_layer(b, WaterSystem.LAYER_ABOVE_WATER)
 
-	# 5. Courtyard perimeter fences, props & shrubs strictly OUTSIDE the 12x7 grid
+	# 5. Courtyard perimeter fences, props & shrubs strictly OUTSIDE the grid
 	var fence_cfgs := [
 		[Vector3(-6.0, 0.72, -4.32), Vector3(0, 0, 0), "BattleFence_0"],
 		[Vector3(-4.5, 0.72, -4.32), Vector3(0, 0, 0), "BattleFence_1"],

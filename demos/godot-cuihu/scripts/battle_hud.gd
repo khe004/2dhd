@@ -745,10 +745,11 @@ func _build_top_left_info() -> void:
 	panel.add_child(vb)
 
 	lbl_battle_title = Label.new()
-	lbl_battle_title.text = "翠湖演武坪 · 回合 1 · 清风剑客 行动中"
+	lbl_battle_title.text = "翠湖演武坪\n回合 1 · 清风剑客 行动中"
 	lbl_battle_title.add_theme_font_override("font", _serif_font)
 	lbl_battle_title.add_theme_font_size_override("font_size", 15)
 	lbl_battle_title.add_theme_color_override("font_color", Color(0.97, 0.87, 0.56))
+	lbl_battle_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # 宽度跟着下面的操作提示走，不伸到行动顺序条底下
 	vb.add_child(lbl_battle_title)
 
 	lbl_battle_sub = Label.new()
@@ -1250,7 +1251,7 @@ func update_battle_state(
 	qi_accent: Color
 ) -> void:
 	if lbl_battle_title != null:
-		lbl_battle_title.text = "%s · 回合 %d · %s" % [_stage_title, round_num, status_text]
+		lbl_battle_title.text = "%s\n回合 %d · %s" % [_stage_title, round_num, status_text]
 
 	if dia_auto != null:
 		dia_auto.set_state("自动" if auto_on else "手动", auto_on)
@@ -1388,8 +1389,8 @@ func _build_turn_order_bar() -> void:
 	turn_order_bar.anchor_right = 0.5
 	turn_order_bar.offset_left = -TurnOrderBar.BAR_W * 0.5
 	turn_order_bar.offset_right = TurnOrderBar.BAR_W * 0.5
-	turn_order_bar.offset_top = 82
-	turn_order_bar.offset_bottom = 82 + TurnOrderBar.BAR_H
+	turn_order_bar.offset_top = 10 # 贴着顶边，把下面让给棋盘北边几行
+	turn_order_bar.offset_bottom = 10 + TurnOrderBar.BAR_H
 	turn_order_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(turn_order_bar)
 

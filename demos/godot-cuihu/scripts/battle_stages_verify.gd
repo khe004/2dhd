@@ -201,7 +201,7 @@ static func _check_board(check: Callable, stage: BattleStage, cam: Camera3D, bm:
 						top = maxf(top, bb.end.y)
 			if absf(top - BattleStage.GRID_Y) > 0.002:
 				floating.append(Vector2i(c, r))
-	check.call(floating.is_empty(), sid + "_ground_flat_under_84_cells", str(floating))
+	check.call(floating.is_empty(), sid + "_ground_flat_under_every_cell", str(floating))
 
 	# 翠湖是既有棋盘，南角石灯和柳枝本来就略微探进边格，这里只约束新棋盘
 	var is_new := sid != BattleManager.DEFAULT_STAGE
@@ -304,8 +304,8 @@ static func setup_capture(main_node: Node, spec: PackedStringArray) -> void:
 		"close":
 			st.cam_zoom_t = 0.0
 		"cine":
-			bm.hero.set_grid_cell(Vector2i(4, 3), true)
-			bm.dummies[0].set_grid_cell(Vector2i(6, 3), true)
+			bm.hero.set_grid_cell(Vector2i(5, 5), true)
+			bm.dummies[0].set_grid_cell(Vector2i(7, 5), true)
 			st.enter_cinematic_camera((bm.hero.position + bm.dummies[0].position) * 0.5, 8.8, 9.6, 31.5, 0.08, 0.0, 1.08, 0.22, true)
 			bm.grid.set_cinematic_hidden(true)
 	st.apply_camera(main_node.get("camera"), main_node.get("water_system"), 0.0, true, bm.dof_enabled)

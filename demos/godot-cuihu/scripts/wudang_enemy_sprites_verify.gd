@@ -336,10 +336,10 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 
 	# 隐藏既有劫匪占位，放置 4 名新武当敌人用于同台实机审图
 	var specs := [
-		{"key": "wudang_ironarm", "name": "铁臂散修", "sub": "江湖拳师", "cell": Vector2i(7, 2), "pr": [12, 10, 40, 40], "facing": Vector2i(-1, 0), "hp": 720},
-		{"key": "wudang_twinblade", "name": "双刀散修", "sub": "短兵好手", "cell": Vector2i(8, 4), "pr": [12, 14, 40, 40], "facing": Vector2i(-1, 0), "hp": 540},
-		{"key": "wudang_blackrobe", "name": "黑袍首领", "sub": "玄阴掌魁首", "cell": Vector2i(9, 2), "pr": [12, 6, 40, 40], "facing": Vector2i(-1, 0), "hp": 960},
-		{"key": "wudang_enforcer", "name": "武当执法弟子", "sub": "戒律院", "cell": Vector2i(6, 5), "pr": [12, 12, 40, 40], "facing": Vector2i(-1, 0), "hp": 620},
+		{"key": "wudang_ironarm", "name": "铁臂散修", "sub": "江湖拳师", "cell": Vector2i(8, 4), "pr": [12, 10, 40, 40], "facing": Vector2i(-1, 0), "hp": 720},
+		{"key": "wudang_twinblade", "name": "双刀散修", "sub": "短兵好手", "cell": Vector2i(9, 6), "pr": [12, 14, 40, 40], "facing": Vector2i(-1, 0), "hp": 540},
+		{"key": "wudang_blackrobe", "name": "黑袍首领", "sub": "玄阴掌魁首", "cell": Vector2i(10, 4), "pr": [12, 6, 40, 40], "facing": Vector2i(-1, 0), "hp": 960},
+		{"key": "wudang_enforcer", "name": "武当执法弟子", "sub": "戒律院", "cell": Vector2i(7, 7), "pr": [12, 12, 40, 40], "facing": Vector2i(-1, 0), "hp": 620},
 	]
 	if FileAccess.file_exists(MANIFEST_PATH):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
@@ -375,7 +375,7 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 		})
 		units.append(u)
 
-	bm.hero.set_grid_cell(Vector2i(3, 3), true)
+	bm.hero.set_grid_cell(Vector2i(4, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
 	bm.hero.set_sheet("walk")
 	bm.hero.set_frame(0)
@@ -392,10 +392,10 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 	var dof_on: bool = bool(main_node.get("dof_enabled"))
 	if view == "combat":
 		# 出招近景：4 名新敌人同时切至 Combat 发力帧（Col 2），视角拉近审阅刀剑/重拳/玄阴掌与法线受光
-		units[0].set_grid_cell(Vector2i(6, 2), true)
-		units[1].set_grid_cell(Vector2i(7, 4), true)
-		units[2].set_grid_cell(Vector2i(8, 2), true)
-		units[3].set_grid_cell(Vector2i(5, 4), true)
+		units[0].set_grid_cell(Vector2i(7, 4), true)
+		units[1].set_grid_cell(Vector2i(8, 6), true)
+		units[2].set_grid_cell(Vector2i(9, 4), true)
+		units[3].set_grid_cell(Vector2i(6, 6), true)
 		for u in units:
 			u.set_facing_dir(Vector2i(-1, 0))
 			u.set_sheet("combat")
@@ -407,10 +407,10 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 		bstage.apply_camera(cam, ws, 0.0, true, dof_on)
 	elif view == "hud":
 		# HUD 头像展示：聚焦武当执法弟子，右侧铜金菱形头像框 + 底部信息 + 四人正面同台
-		units[0].set_grid_cell(Vector2i(6, 2), true)
-		units[1].set_grid_cell(Vector2i(7, 3), true)
-		units[2].set_grid_cell(Vector2i(8, 2), true)
-		units[3].set_grid_cell(Vector2i(5, 3), true)
+		units[0].set_grid_cell(Vector2i(7, 4), true)
+		units[1].set_grid_cell(Vector2i(8, 5), true)
+		units[2].set_grid_cell(Vector2i(9, 4), true)
+		units[3].set_grid_cell(Vector2i(6, 5), true)
 		for u in units:
 			u.set_facing_dir(Vector2i(0, 1))
 			u.set_sheet("walk")
@@ -421,7 +421,7 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 		bstage.enter_cinematic_camera(focus_h, 10.5, 9.2, 28.0, 0.1, 0.0, 0.98, 0.12, true)
 		bstage.apply_camera(cam, ws, 0.0, true, dof_on)
 	else:
-		# 默认 lineup：战棋俯视标准列阵，12 列战场清晰对比 4 名新敌人身高层次与配色区分
+		# 默认 lineup：战棋俯视标准列阵，整个战场清晰对比 4 名新敌人身高层次与配色区分
 		bm.hud.update_enemy_card(units[0], {"damage": 192, "relation": {"type": "FRONT"}, "guarded": false})
 		bm.hud.set_encounter_info("武当敌方实机验收 · 全员列阵", "验收: 散修与执法", true)
 		bstage.exit_cinematic_camera(0.1, true)

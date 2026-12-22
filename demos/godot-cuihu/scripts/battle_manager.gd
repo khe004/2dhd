@@ -1,7 +1,7 @@
 class_name BattleManager
 extends Node3D
 
-# v8 《逸剑风云决》级棋盘回合制演武战斗总控 (ATB + 12x7 Grid + 6 Skills + Directional Flanking + VFX)
+# v8 《逸剑风云决》级棋盘回合制演武战斗总控 (ATB + 15x11 Grid + 6 Skills + Directional Flanking + VFX)
 
 signal battle_entered()
 signal stage_changed(stage_id: String)
@@ -20,7 +20,7 @@ enum Phase {
 }
 
 const ATB_BASE_RATE := 2.65
-const HERO_START_CELL := Vector2i(3, 3)
+const HERO_START_CELL := Vector2i(4, 5)
 const COMBO_FOLLOWUP_MULT := 0.45
 
 # 遭遇（任务 #3）：默认仍是翠湖演武木桩；黑风寨劫匪数据在 data/encounter_tables.json
@@ -166,7 +166,7 @@ const DUMMY_PRESETS: Array[Dictionary] = [
 		"id": "dummy_green",
 		"name": "青木练功桩",
 		"subtitle": "中坚木人",
-		"cell": Vector2i(7, 3),
+		"cell": Vector2i(8, 5),
 		"facing": Vector2i(-1, 0),
 		"hp": 600,
 		"atk": 85,
@@ -181,7 +181,7 @@ const DUMMY_PRESETS: Array[Dictionary] = [
 		"id": "dummy_iron",
 		"name": "铁箍重木桩",
 		"subtitle": "高防重桩",
-		"cell": Vector2i(9, 1),
+		"cell": Vector2i(10, 3),
 		"facing": Vector2i(-1, 0),
 		"hp": 950,
 		"atk": 108,
@@ -196,7 +196,7 @@ const DUMMY_PRESETS: Array[Dictionary] = [
 		"id": "dummy_wind",
 		"name": "疾风转木桩",
 		"subtitle": "高速旋桩",
-		"cell": Vector2i(9, 5),
+		"cell": Vector2i(10, 7),
 		"facing": Vector2i(-1, 0),
 		"hp": 520,
 		"atk": 94,
@@ -254,7 +254,7 @@ var selected_skill_idx: int = -1 # -1 = Move Mode, 0..5 = Skill Aiming Mode
 var skill_cooldowns: Array[int] = [0, 0, 0, 0, 0, 0]
 var hovered_cell: Vector2i = BattleGrid.INVALID_CELL
 var aim_dir: Vector2i = Vector2i(1, 0)
-var aim_center_cell: Vector2i = Vector2i(7, 3)
+var aim_center_cell: Vector2i = Vector2i(8, 5)
 var reachable_cells: Array[Vector2i] = []
 var valid_range_cells: Array[Vector2i] = []
 var current_aoe_cells: Array[Vector2i] = []
@@ -690,7 +690,7 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	skill_cooldowns = [0, 0, 0, 0, 0, 0]
 	hovered_cell = BattleGrid.INVALID_CELL
 	aim_dir = Vector2i(1, 0)
-	aim_center_cell = Vector2i(7, 3)
+	aim_center_cell = Vector2i(8, 5)
 	active_unit = null
 	_auto_think_timer = 0.0
 	_hero_pending_atb_refund = 0.0
@@ -2747,13 +2747,13 @@ func setup_capture_scene(mode: String) -> void:
 	match mode:
 		"cinematic_windup":
 			# 1:1 Ref 3 (final_step_586.png): Ult Act 1 low eye-level ~8.6°, grid hidden, hero clearly readable holding raised sword inside slim white-gold pillar + gossamer Fresnel dome + splashed-ink 翠湖剑阵!
-			hero.set_grid_cell(Vector2i(5, 3), true)
+			hero.set_grid_cell(Vector2i(6, 5), true)
 			hero.set_facing_dir(Vector2i(1, 0))
 			hero.set_sheet("combat")
 			hero.set_frame(1)
 			grid.clear_all_tiles()
 			grid.set_cinematic_hidden(true)
-			var mid_focus := hero.position.lerp(BattleStage.grid_to_world(Vector2i(8, 3)), 0.42)
+			var mid_focus := hero.position.lerp(BattleStage.grid_to_world(Vector2i(9, 5)), 0.42)
 			if atmosphere_system != null:
 				atmosphere_system.set_cinematic_dim(0.24, true)
 			stage.enter_cinematic_camera(mid_focus, 8.6, 9.8, 32.0, 0.35, -0.10, 1.08, 0.22, true)
@@ -2767,7 +2767,7 @@ func setup_capture_scene(mode: String) -> void:
 
 		"cinematic_ult_peak":
 			# 1:1 Ref 2 (紫庭七元剑高潮): Low eye-level ~8.4°, dim 0.56, 7 slim 10m sky-sword beams + 28 razor-crisp upper lightning arcs + 6.8m vivid crimson-magenta spinning horizontal disc + pure-white hit-flashed dummies + MASSIVE staggered gold-orange damage numbers!
-			hero.set_grid_cell(Vector2i(4, 3), true)
+			hero.set_grid_cell(Vector2i(5, 5), true)
 			hero.set_facing_dir(Vector2i(1, 0))
 			hero.set_sheet("combat")
 			hero.set_frame(2)
@@ -2775,7 +2775,7 @@ func setup_capture_scene(mode: String) -> void:
 			grid.clear_all_tiles()
 			grid.set_cinematic_hidden(true)
 
-			var target_center := Vector2i(8, 3)
+			var target_center := Vector2i(9, 5)
 			var target_w := BattleStage.grid_to_world(target_center)
 			if atmosphere_system != null:
 				atmosphere_system.set_cinematic_dim(0.56, true)
@@ -2804,7 +2804,7 @@ func setup_capture_scene(mode: String) -> void:
 		"cinematic_qi_pillar":
 			# 1:1 Ref 1 (达摩武经): Low eye-level ~8.8°, grid hidden, rich fiery crimson-orange 8m sky-piercing swirling energy pillar + sweeping storm rings + crisp right-ground embers + green heal & splashed-ink 纯阳金罡!
 			hero_qi_style = QiAuraVFX.QiStyle.SOLAR_YANG
-			hero.set_grid_cell(Vector2i(5, 3), true)
+			hero.set_grid_cell(Vector2i(6, 5), true)
 			hero.set_facing_dir(Vector2i(1, 0))
 			hero.qi_buff_turns = 3
 			hero.set_sheet("channel")
@@ -2828,7 +2828,7 @@ func setup_capture_scene(mode: String) -> void:
 
 		"cinematic_sweep":
 			# Skill 3 翠湖横扫: Low eye-level ~9.6°, grid hidden, 4.8m wide dual-layered thick jade-gold crescent tidal wave + pure-white hit-flash & knockback + splinters/sparks + 34px popups + splashed-ink 翠湖横扫!
-			hero.set_grid_cell(Vector2i(6, 3), true)
+			hero.set_grid_cell(Vector2i(7, 5), true)
 			hero.set_facing_dir(Vector2i(1, 0))
 			hero.set_sheet("combat")
 			hero.set_frame(2)
@@ -2858,7 +2858,7 @@ func setup_capture_scene(mode: String) -> void:
 
 		"battle_basic_topdown":
 			# Skill 1 青锋直刺: STRICTLY stays original ~37° tactical top-down, NO eye-level cut, NO ambient dim, NO right ink banner! Crisp lunge + SwordVFX + pure-white hit-flash + 0.19m knockback + splinters/sparks + 24px popup!
-			hero.set_grid_cell(Vector2i(6, 3), true)
+			hero.set_grid_cell(Vector2i(7, 5), true)
 			hero.set_facing_dir(Vector2i(1, 0))
 			hero.set_sheet("combat")
 			hero.set_frame(2)
@@ -2883,21 +2883,21 @@ func setup_capture_scene(mode: String) -> void:
 
 		"battle_move":
 			# Clean move phase: misty-blue BFS diamond with enemy/hero occupation cutout + A* glowing path dots + facing triangles!
-			hovered_cell = Vector2i(6, 2)
+			hovered_cell = Vector2i(7, 4)
 			_refresh_hover_feedback()
 			hud.update_enemy_card(dummies[0], {})
 			hud.update_unit_overlays(all_units, active_unit, camera)
 
 		"battle_aim_hover":
 			# Hero stepped to flank (7, 2) or behind (8, 3), aiming Skill 3 (翠湖横扫) at 青木练功桩 while hovering Skill 3 card -> shows gold range, crimson 3x2 AOE, hover tooltip with 5x5 red mini AOE diagram, AND mirrored enemy card with 侧击/背击 preview!
-			hero.set_grid_cell(Vector2i(8, 3), true)
+			hero.set_grid_cell(Vector2i(9, 5), true)
 			hero.set_facing_dir(Vector2i(-1, 0))
 			hero.qi_buff_turns = 3
 			hero.qi_aura_vfx.set_deterministic_pose(QiAuraVFX.QiStyle.CYAN_LOTUS, true, 1.45, 0.90)
 			has_moved_this_turn = true
 			grid.sync_unit_facing_markers(all_units)
 			select_skill(2) # 翠湖横扫
-			hovered_cell = Vector2i(7, 3)
+			hovered_cell = Vector2i(8, 5)
 			aim_dir = Vector2i(-1, 0)
 			_recompute_skill_preview()
 			hud.set_tooltip_skill(2)
@@ -2907,14 +2907,14 @@ func setup_capture_scene(mode: String) -> void:
 
 		"battle_ult_cast":
 			# Dramatic Ultimate 翠湖剑阵: Hero in combat slash pose with Pure Solar Yang / Cyan Qi guard, 5 falling spirit swords + Bagua array + crimson 3x3 AOE + vertical calligraphy banner + hit dummies + outlined floating damage numbers!
-			hero.set_grid_cell(Vector2i(5, 3), true)
+			hero.set_grid_cell(Vector2i(6, 5), true)
 			hero.set_facing_dir(Vector2i(1, 0))
 			hero.qi_buff_turns = 3
 			hero.qi_aura_vfx.set_deterministic_pose(QiAuraVFX.QiStyle.SOLAR_YANG, true, 1.80, 0.85)
 			hero.set_sheet("combat")
 			hero.set_frame(2)
 			hero_qi_style = QiAuraVFX.QiStyle.SOLAR_YANG
-			var target_center := Vector2i(8, 3)
+			var target_center := Vector2i(9, 5)
 			var aoe := compute_skill_aoe_cells(3, hero.grid_cell, Vector2i(1, 0), target_center)
 			var tmap := {}
 			for ac in aoe:
@@ -2925,7 +2925,7 @@ func setup_capture_scene(mode: String) -> void:
 			var qi_ov := hero.qi_aura_vfx.get_sword_qi_override()
 			_spawn_sword_array_ult_vfx(BattleStage.grid_to_world(target_center), qi_ov, true)
 			battle_sword_vfx.freeze_at_peak(hero.position, hero.facing_row, 0.28, 0, qi_ov)
-			stage.set_focus_closeup(true, BattleStage.grid_to_world(Vector2i(7, 3)) + Vector3(0.0, 0.25, -0.35), -0.06, -0.8)
+			stage.set_focus_closeup(true, BattleStage.grid_to_world(Vector2i(8, 5)) + Vector3(0.0, 0.25, -0.35), -0.06, -0.8)
 			stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
 
 			# Apply visible damage & hit frames to vanguard dummy
@@ -2944,7 +2944,7 @@ func setup_capture_scene(mode: String) -> void:
 			if atmosphere_system != null:
 				atmosphere_system.set_deterministic_state(AtmosphereSystem.Season.WINTER, AtmosphereSystem.Weather.PRECIP, true, 1.45, 0.0)
 			hero_qi_style = QiAuraVFX.QiStyle.VIOLET_THUNDER
-			hero.set_grid_cell(Vector2i(4, 3), true)
+			hero.set_grid_cell(Vector2i(5, 5), true)
 			hero.set_facing_dir(Vector2i(1, 0))
 			hero.qi_buff_turns = 3
 			hero.set_sheet("channel")
@@ -2953,7 +2953,7 @@ func setup_capture_scene(mode: String) -> void:
 			hero.qi_aura_vfx.set_winter_mode(true)
 			hero.qi_aura_vfx.set_deterministic_pose(QiAuraVFX.QiStyle.VIOLET_THUNDER, false, 1.65, 0.45)
 			_enter_move_mode()
-			hovered_cell = Vector2i(6, 4)
+			hovered_cell = Vector2i(7, 6)
 			_refresh_hover_feedback()
 			hud.update_enemy_card(dummies[2], {})
 			sync_atmosphere_hud()
@@ -3419,49 +3419,49 @@ func setup_bandit_capture_scene(mode: String) -> void:
 	_deterministic_frozen = true
 	match mode:
 		"bandit_move":
-			hero.set_grid_cell(Vector2i(4, 3), true)
+			hero.set_grid_cell(Vector2i(5, 5), true)
 			hero.set_facing_dir(Vector2i(1, 0))
-			dummies[0].set_grid_cell(Vector2i(7, 3), true)
-			dummies[1].set_grid_cell(Vector2i(6, 1), true)
-			dummies[2].set_grid_cell(Vector2i(8, 5), true)
+			dummies[0].set_grid_cell(Vector2i(8, 5), true)
+			dummies[1].set_grid_cell(Vector2i(7, 3), true)
+			dummies[2].set_grid_cell(Vector2i(9, 7), true)
 			for d in dummies:
 				d.face_toward_cell(hero.grid_cell)
 			hero.atb = BattleUnit.ATB_MAX
 			_begin_hero_turn()
-			hovered_cell = Vector2i(5, 4)
+			hovered_cell = Vector2i(6, 6)
 			_refresh_hover_feedback()
 		"bandit_aim":
-			hero.set_grid_cell(Vector2i(5, 3), true)
+			hero.set_grid_cell(Vector2i(6, 5), true)
 			hero.set_facing_dir(Vector2i(1, 0))
-			dummies[0].set_grid_cell(Vector2i(7, 3), true)
+			dummies[0].set_grid_cell(Vector2i(8, 5), true)
 			dummies[0].guard_turns = 2
 			dummies[0].hp = 430
 			_apply_guard_stance(dummies[0], EnemyAI.get_skill("iron_guard_stance"))
 			dummies[0].hp = 430
-			dummies[1].set_grid_cell(Vector2i(6, 2), true)
-			dummies[2].set_grid_cell(Vector2i(7, 5), true)
+			dummies[1].set_grid_cell(Vector2i(7, 4), true)
+			dummies[2].set_grid_cell(Vector2i(8, 7), true)
 			for d in dummies:
 				d.face_toward_cell(hero.grid_cell)
 			hero.atb = BattleUnit.ATB_MAX
 			_begin_hero_turn()
 			select_skill(1)
-			hovered_cell = Vector2i(6, 3)
+			hovered_cell = Vector2i(7, 5)
 			_recompute_skill_preview()
 		"bandit_attack":
 			# 雷彪挥厚背大刀 + 枪哨长枪突刺电影级平视特写（验证 128x96 出招帧与专属 OpenGL 法线立体受光）
-			hero.set_grid_cell(Vector2i(4, 3), true)
+			hero.set_grid_cell(Vector2i(5, 5), true)
 			hero.set_facing_dir(Vector2i(1, 0))
 			hero.set_sheet("combat")
 			hero.set_frame(1)
-			dummies[0].set_grid_cell(Vector2i(6, 3), true)
+			dummies[0].set_grid_cell(Vector2i(7, 5), true)
 			dummies[0].set_facing_dir(Vector2i(-1, 0))
 			dummies[0].set_sheet("combat")
 			dummies[0].set_frame(1)
-			dummies[1].set_grid_cell(Vector2i(8, 2), true)
+			dummies[1].set_grid_cell(Vector2i(9, 4), true)
 			dummies[1].set_facing_dir(Vector2i(-1, 0))
 			dummies[1].set_sheet("combat")
 			dummies[1].set_frame(2)
-			dummies[2].set_grid_cell(Vector2i(7, 4), true)
+			dummies[2].set_grid_cell(Vector2i(8, 6), true)
 			dummies[2].set_facing_dir(Vector2i(-1, 0))
 			dummies[2].set_sheet("combat")
 			dummies[2].set_frame(2)
@@ -3474,19 +3474,19 @@ func setup_bandit_capture_scene(mode: String) -> void:
 			return
 		"bandit_blade":
 			# 刀客弯刀出招 + 敌方状态栏头像特写
-			hero.set_grid_cell(Vector2i(5, 3), true)
+			hero.set_grid_cell(Vector2i(6, 5), true)
 			hero.set_facing_dir(Vector2i(1, 0))
 			hero.set_sheet("walk")
 			hero.set_frame(0)
-			dummies[0].set_grid_cell(Vector2i(8, 1), true)
+			dummies[0].set_grid_cell(Vector2i(9, 3), true)
 			dummies[0].set_facing_dir(Vector2i(-1, 0))
 			dummies[0].set_sheet("walk")
 			dummies[0].set_frame(0)
-			dummies[1].set_grid_cell(Vector2i(6, 3), true)
+			dummies[1].set_grid_cell(Vector2i(7, 5), true)
 			dummies[1].set_facing_dir(Vector2i(-1, 0))
 			dummies[1].set_sheet("combat")
 			dummies[1].set_frame(2)
-			dummies[2].set_grid_cell(Vector2i(10, 5), true)
+			dummies[2].set_grid_cell(Vector2i(11, 7), true)
 			dummies[2].set_facing_dir(Vector2i(-1, 0))
 			dummies[2].set_sheet("walk")
 			dummies[2].set_frame(0)
