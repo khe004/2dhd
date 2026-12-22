@@ -352,7 +352,7 @@ static func _diff(a: Variant, b: Variant, path: String = "") -> String:
 static func _new_game(gs: GameStateStore, ms: MartialMeridianSystem, sm: SectManager, dir: SectStoryDirector,
 		dq: DialogueQuestManager, router: WorldRouter) -> void:
 	gs.reset_to_new_game()
-	ms.reset_to_starter_state(false)
+	ms.reset_to_showcase_state(false)
 	sm.reset_states()
 	dir.reset_story()
 	dq.import_state({})

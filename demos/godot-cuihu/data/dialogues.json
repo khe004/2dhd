@@ -13,7 +13,9 @@
       "sprite_sheet": "npc_zhou_sheet.png",
       "normal_sheet": "npc_zhou_normal.png",
       "quest_indicator_quest": "q_bounty_heifeng_road",
+      "indicator_provider": "newbie_village",
       "dialogue_routes": [
+        { "provider": "newbie_village" },
         { "when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_zhou_done" },
         { "when_quest": "q_bounty_heifeng_road", "status": "READY_TURNIN", "dialogue_id": "dlg_zhou_turnin_hint" },
         { "when_quest": "q_bounty_heifeng_road", "status": "ACTIVE", "dialogue_id": "dlg_zhou_active" },
@@ -32,9 +34,31 @@
       "sprite_sheet": "npc_envoy_sheet.png",
       "normal_sheet": "npc_envoy_normal.png",
       "quest_indicator_quest": "q_sect_waypoints",
+      "indicator_provider": "newbie_village",
       "dialogue_routes": [
+        { "provider": "newbie_village" },
         { "when_quest": "q_sect_waypoints", "status": "COMPLETED", "dialogue_id": "dlg_envoy_revisit" },
         { "default": true, "dialogue_id": "dlg_envoy_intro" }
+      ]
+    },
+    {
+      "npc_id": "npc_heifeng_scout",
+      "name": "黑衣探子",
+      "title": "黑风寨",
+      "region_id": "T01_watertown_proto",
+      "pos": [-9.3, 0.67, 3.2],
+      "facing_row": 2,
+      "static_frame": true,
+      "require_upper": false,
+      "interact_radius": 2.40,
+      "interact_first": true,
+      "sprite_sheet": "enemy_heifeng_blade_walk_sheet.png",
+      "normal_sheet": "enemy_heifeng_blade_walk_normal.png",
+      "quest_indicator_quest": "",
+      "indicator_provider": "newbie_village",
+      "presence_provider": "newbie_village",
+      "dialogue_routes": [
+        { "provider": "newbie_village" }
       ]
     },
     {
@@ -197,6 +221,246 @@
         "n1": { "text": "丹炉烫手，施主当心些。", "next": "" }
       }
     },
+    "dlg_newbie_opening": {
+      "speaker_id": "npc_sect_envoy",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "少侠是刚下船的吧？背着剑，脚步却虚浮，可曾正经学过武？",
+          "next": "n2"
+        },
+        "n2": {
+          "text": "翠湖虽小，却有两样值得学：一口吐纳，一套剑法。",
+          "choices": [
+            {
+              "label": "请先生指点吐纳",
+              "next": "n_teach",
+              "action": "newbie:learn_breath"
+            },
+            {
+              "label": "先四处看看",
+              "next": "n_later"
+            }
+          ]
+        },
+        "n_teach": {
+          "text": "气沉丹田，三长一短，随湖水起落。对，就是这样，记住这口气。",
+          "next": "n_use"
+        },
+        "n_use": {
+          "text": "这叫基础吐纳诀。与人交手时按 6 运功，能回气血，也能回真气。",
+          "next": "n_go"
+        },
+        "n_go": {
+          "text": "剑法我教不了你。上茶楼找周铁拳，他当过镖师，剑走得最稳。",
+          "next": ""
+        },
+        "n_later": {
+          "text": "不急。出身来历想改的话按 K，想好了再来找我。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_newbie_breath": {
+      "speaker_id": "npc_sect_envoy",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "想好了？这口吐纳不难，难在日日都练。",
+          "choices": [
+            {
+              "label": "请先生指点吐纳",
+              "next": "n_teach",
+              "action": "newbie:learn_breath"
+            },
+            {
+              "label": "先四处看看",
+              "next": "n_later"
+            }
+          ]
+        },
+        "n_teach": {
+          "text": "气沉丹田，三长一短，随湖水起落。对，就是这样，记住这口气。",
+          "next": "n_use"
+        },
+        "n_use": {
+          "text": "这叫基础吐纳诀。与人交手时按 6 运功，能回气血，也能回真气。",
+          "next": "n_go"
+        },
+        "n_go": {
+          "text": "剑法我教不了你。上茶楼找周铁拳，他当过镖师，剑走得最稳。",
+          "next": ""
+        },
+        "n_later": {
+          "text": "不急。出身来历想改的话按 K，想好了再来找我。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_newbie_envoy_to_zhou": {
+      "speaker_id": "npc_sect_envoy",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "茶楼就在湖边，沿石阶上去便是。周铁拳多半在喝茶。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_newbie_envoy_practice": {
+      "speaker_id": "npc_sect_envoy",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "听见木桩响了。先练扎实，再想着出门。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_newbie_envoy_scout": {
+      "speaker_id": "npc_sect_envoy",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "西石桥头来了个生面孔。你若要过去，剑别离手。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_newbie_zhou_early": {
+      "speaker_id": "npc_master_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "剑先放下。气都没调顺，练什么都是花架子，去找清风使。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_newbie_zhou_teach": {
+      "speaker_id": "npc_master_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "清风使让你来的？呼吸稳了不少。我这趟回乡，正好闲着。",
+          "next": "n2"
+        },
+        "n2": {
+          "text": "教你一套基础剑法。头一式青锋直刺：脚到、腰到、剑才到。",
+          "choices": [
+            {
+              "label": "请教头指点",
+              "next": "n3",
+              "action": "newbie:learn_sword"
+            },
+            {
+              "label": "稍后再来",
+              "next": ""
+            }
+          ]
+        },
+        "n3": {
+          "text": "剑尖别抖。侧面出剑多一成半力，背后出剑多三成，记牢了。",
+          "next": "n4"
+        },
+        "n4": {
+          "text": "院中那根木桩是我立的。去把它打倒，再回来见我。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_newbie_zhou_dummy": {
+      "speaker_id": "npc_master_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "木桩就在楼下石坪上，走近按 E 动手。绕到侧面再刺，省力。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_newbie_zhou_report": {
+      "speaker_id": "npc_master_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "木桩都叫你刺裂了，底子不差。往后按 K 练招式，按 N 冲经脉。",
+          "next": "n2"
+        },
+        "n2": {
+          "text": "等等，你听。西石桥那头，是不是有人在翻货担？",
+          "next": "n3"
+        },
+        "n3": {
+          "text": "黑衣挎刀，是黑风寨的路数。你去拦下他，我守着茶楼。",
+          "next": "",
+          "action": "newbie:hear_noise"
+        }
+      }
+    },
+    "dlg_newbie_zhou_scout": {
+      "speaker_id": "npc_master_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "人还在石桥西头。打不过就退回来，歇口气再去，不丢人。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_newbie_scout_meet": {
+      "speaker_id": "npc_heifeng_scout",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "看什么看？爷替寨里踩个点，数数你们这儿有几条船。",
+          "next": "n2"
+        },
+        "n2": {
+          "text": "哟，还背着剑？让开，不然连你一起捆了。",
+          "choices": [
+            {
+              "label": "拔剑",
+              "next": "",
+              "action": "newbie:fight_scout"
+            },
+            {
+              "label": "先退开",
+              "next": ""
+            }
+          ]
+        }
+      }
+    },
+    "dlg_newbie_scout_beaten": {
+      "speaker_id": "npc_heifeng_scout",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "别打了，别打了！我就是个探路的，正主在西边官道上。",
+          "next": "n2"
+        },
+        "n2": {
+          "text": "二当家雷彪带人在黑风官道截威远镖局的镖，今日就动手。",
+          "choices": [
+            {
+              "label": "这桩事我管了",
+              "next": "n3",
+              "action": "newbie:finish_and_accept"
+            },
+            {
+              "label": "先放他走，容我想想",
+              "next": "n3",
+              "action": "newbie:finish"
+            }
+          ]
+        },
+        "n3": {
+          "text": "多谢不杀之恩！小的这就滚，这就滚。",
+          "next": ""
+        }
+      }
+    },
     "dlg_zhou_intro": {
       "speaker_id": "npc_master_zhou",
       "start_node": "n1",
@@ -210,7 +474,7 @@
           ]
         },
         "n_dummy": {
-          "text": "院中木桩正可试剑，靠近按 E 或按 B 即可演武。练熟再来领悬赏。",
+          "text": "院中木桩正可试剑，靠近按 E 即可演武。练熟再来领悬赏。",
           "next": ""
         },
         "n_accept": {
@@ -231,7 +495,7 @@
           ]
         },
         "n_tip": {
-          "text": "战棋侧击增伤一成五，背击增伤三成；轻功踏雪无痕可绕后不耗行动。",
+          "text": "战棋侧击增伤一成五，背击增伤三成；先移步绕到身后，再出剑。",
           "next": ""
         }
       }
@@ -251,7 +515,60 @@
       "start_node": "n1",
       "nodes": {
         "n1": {
-          "text": "官道匪患已清，少侠身手不凡！日后西赴洛阳城或武当山大可展翅。",
+          "text": "官道匪患已清，少侠身手不凡！我还有两式压箱底的剑招，想学吗？",
+          "choices": [
+            {
+              "label": "请教剑招",
+              "next": "n_teach"
+            },
+            {
+              "label": "改日再来",
+              "next": "n_bye"
+            }
+          ]
+        },
+        "n_teach": {
+          "text": "横扫好学，剑阵难懂。没读过几本书，听我讲剑阵也是白听。",
+          "choices": [
+            {
+              "label": "翠湖横扫（80 武学点）",
+              "next": "n_taught",
+              "fail_next": "n_teach",
+              "action": {
+                "learn": "cuihu_sweep",
+                "cost": {
+                  "martial_points": 80
+                },
+                "insufficient_text": "武学点不够 80，先去历练历练。",
+                "success_text": "学会招式「翠湖横扫」"
+              }
+            },
+            {
+              "label": "翠湖剑阵（300 武学点，学识 Lv.3）",
+              "next": "n_taught",
+              "fail_next": "n_teach",
+              "action": {
+                "learn": "sword_array_ult",
+                "cost": {
+                  "martial_points": 300
+                },
+                "insufficient_text": "武学点不够 300，这招急不得。",
+                "success_text": "学会招式「翠湖剑阵」",
+                "require_knowledge": 3
+              }
+            },
+            {
+              "label": "先不学了",
+              "next": ""
+            }
+          ]
+        },
+        "n_taught": {
+          "text": "剑路就是这样，剩下的靠你自己磨。",
+          "next": ""
+        },
+        "n_bye": {
+          "text": "日后西赴洛阳城或武当山，大可展翅。",
           "next": ""
         }
       }
@@ -381,8 +698,48 @@
                 "already_claimed_text": "周铁拳：「拳脚要诀贵在勤练，去院中木桩多试几趟！」"
               }
             },
+            { "label": "花银两学招", "next": "n_teach" },
             { "label": "暂且告辞", "next": "" }
           ]
+        },
+        "n_teach": {
+          "text": "武馆开门授艺，明码标价。想学哪一样？",
+          "choices": [
+            {
+              "label": "游龙穿云（60 两）",
+              "next": "n_taught",
+              "fail_next": "n_teach",
+              "action": {
+                "learn": "dragon_pierce",
+                "cost": {
+                  "silver": 60
+                },
+                "insufficient_text": "银两不够 60 两。",
+                "success_text": "学会招式「游龙穿云」"
+              }
+            },
+            {
+              "label": "踏雪无痕（80 两）",
+              "next": "n_taught",
+              "fail_next": "n_teach",
+              "action": {
+                "learn": "snow_qinggong",
+                "cost": {
+                  "silver": 80
+                },
+                "insufficient_text": "银两不够 80 两。",
+                "success_text": "学会招式「踏雪无痕」"
+              }
+            },
+            {
+              "label": "先不学了",
+              "next": ""
+            }
+          ]
+        },
+        "n_taught": {
+          "text": "要领都给你了。回去对着木桩多练，别急着使。",
+          "next": ""
         },
         "n_tip": {
           "text": "扎稳下盘、借势抢侧背击；多对着木桩练招，筋骨自会沉实。",

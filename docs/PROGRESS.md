@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 28 套门禁（见 `scripts/run_checks.sh`）。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 32 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -50,13 +50,14 @@
 | 36 | 新的默认镜头：拉远、俯一点，室内外各一档 | 8、10 | P1 | claude | 已完成 | `claude/project-thread-kpr2xy` | `main.gd` 镜头和景深、`occluder_fader.gd`、`region_wudang_mountain.gd`、`world_regions.json`、`docs/hd2d-playbook/` | Kai 选了 C 档：室外侠客约占画面高 11.5%，小室内先用 B 档，客栈改两层后再换 C 档；武当山门等挡住侠客时淡出。镜头已合并（[PR #38](https://github.com/khe004/2dhd/pull/38)），棋盘放大到 15×11 也已合并（[PR #39](https://github.com/khe004/2dhd/pull/39)），野外棋盘的水泥地同时换成草地和土路。报告 `files/2026-12-21-task36-follow-camera.md`、`files/2026-12-21-task36-battle-board.md` |
 | 37 | 界面效果图：全屏水墨风的人物页、经脉页，左右上角的图标入口 | 22、23 | P1 | claude | 已完成 | - | 只出效果图，不写游戏代码 | Kai 2026-12-22 点头：方向和布局可以，图的细节另外生成。实装见 #47，出图规格见 `docs/UI_ART_SPEC.md` |
 | 47 | 水墨风界面实装：主界面（左上头像和三条、右上图标栏）、人物页、经脉页；顺带收起右上角 demo 按钮和底部按键提示 | 1、22、23 | P1 | claude | 已完成 | `claude/ink-ui` | 新增 `ink_*.gd`、`menu_*.gd`、`character_page.gd`、`meridian_page.gd`、`assets/ui/`；改 `hud.gd`、`growth_panel_ui.gd`，`main.gd` 只加接线 | [PR #37](https://github.com/khe004/2dhd/pull/37)，报告 `files/2026-12-22-task47-ink-ui.md`。图是占位，换同名文件即可；心法和流派预设暂留旧面板，按 `K` 打开；`M` 留给大地图；演示按键加 `--demo-controls` 才有 |
+| 50 | 战斗界面水墨风实装：六个招式按颜色区分，顶部行动顺序，左右竖幅看招式和敌人；演示按钮收起 | 22、23 | P1 | claude | 已完成 | `claude/battle-ink-ui` | `battle_hud.gd`、`battle_turn_order_bar.gd`、新增 `battle_skill_slot.gd` 等 `battle_*` 界面脚本、`assets/ui/skills/`；`battle_manager.gd` 和 `main.gd` 只改接线 | [PR #44](https://github.com/khe004/2dhd/pull/44)；效果图 Kai 2026-12-22 看过：招式给不同颜色，别的可以。报告 `files/2026-12-22-task50-battle-ink-ui.md`。敌人水墨头像还没有，先用像素头像。#38（PR #40）也改了 `battle_hud.gd`，后合的一方处理冲突 |
 | 48 | 界面正式图：7 张人形剪影、图标、物品、水墨底图，替换 #47 的占位 | 22、23 | P1 | gemini | 待认领 | - | 只覆盖 `demos/godot-cuihu/assets/ui/` 下的同名文件；剪影换姿势时同步 `data/ui_meridian_layout.json` | 清单、尺寸、风格、透明底要求见 `docs/UI_ART_SPEC.md`。先画剪影和 `page_bg`、`enso`。立绘不在这里，归 #46，规格在同一份文档第一节，PR #35 的尺寸和构图已对得上 |
 
 **第二批：打基础**
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :--- | :--- |
-| 38 | 清掉 demo 内容，翠湖改成新手村：右上角的天气、运功等按钮由 #47 收起；开局不带 demo 招式和五本心法，在新手村学基础心法和基础剑法 | 1、16、24 | P1 | claude | 待认领 | - | `hud.gd`、`martial_meridian_system.gd` 的 `reset_to_starter_state()`、翠湖的对话和任务数据 | 建议：学艺后打木桩和一场简单切磋再出村，雷彪一战按新手水平重调；翠湖剑阵等留作以后的高阶武学；开局数值要统一：没加过点时 `battle_manager.gd` 的 `restart_battle()` 用固定数值（气血 1200），主界面按成长公式显示（1322），重做开局时一律套用成长数值，并同步战斗门禁 |
+| 38 | 清掉 demo 内容，翠湖改成新手村：右上角的天气、运功等按钮由 #47 收起；开局不带 demo 招式和五本心法，在新手村学基础心法和基础剑法 | 1、16、24 | P1 | claude | 已完成 | `claude/newbie-village` | `hud.gd`、`martial_meridian_system.gd` 的 `reset_to_starter_state()`、翠湖的对话和任务数据 | 建议：学艺后打木桩和一场简单切磋再出村，雷彪一战按新手水平重调；翠湖剑阵等留作以后的高阶武学；开局数值要统一：没加过点时 `battle_manager.gd` 的 `restart_battle()` 用固定数值（气血 1200），主界面按成长公式显示（1322），重做开局时一律套用成长数值，并同步战斗门禁 已完成开发（[PR #40](https://github.com/khe004/2dhd/pull/40)）；雷彪一队数值已按新手调低。报告 `files/2026-12-22-task38-newbie-village.md` |
 | 39 | 通用演出系统，以黑风官道劫镖为样板：现在按 `E` 直接开战，没有过渡 | 15 | P1 | claude | 已完成 | `claude/heifeng-cutscene` | 新增 `cutscene_*.gd`、`data/cutscenes.json`；接 `world_router.gd`、`dialogue_quest_manager.gd`、`dialogues.json` 的劫镖一段，`main.gd` 只加接线；不改 `region_heifeng_road.gd`（#40）和雷彪数值（#38） | [PR #41](https://github.com/khe004/2dhd/pull/41)。镜头、走位、表情气泡、对白、选项都写在 `data/cutscenes.json`，写法见 `docs/CUTSCENES.md`，战前、打赢、打输各一段；以后拜师、大典、追杀共用。门禁 `--verify-cutscene`，报告 `files/2026-12-22-task39-cutscene.md` |
 | 40 | 草、土、石混合地面材质，加植物贴地检查：路和平台现在像方正的水泥块，竹子浮空 | 13、14 | P1 | claude | 已完成 | `claude/project-thread-kpr2xy` | `ground_blend.gd` 和两个着色器、`region_heifeng_road.gd`、`plants_verify.gd`；翠湖、武当、翠湖棋盘只补植物脚下的地 | 第一版（草和土）随 [PR #39](https://github.com/khe004/2dhd/pull/39) 合并，野外棋盘在用。第二版加石头层，黑风官道换成草地土路和岩台，新增 `--verify-plants`。没动劫匪触发和对话。[PR #42](https://github.com/khe004/2dhd/pull/42)，报告 `files/2026-12-21-task40-heifeng-ground.md` |
 | 41 | 共用植物库：树、灌木、花草各做几种 | 12、13 | P1 | gemini | 已完成 | `gemini/foliage-library` | `assets_build/41_foliage_library/`、`demos/godot-cuihu/assets/models/fol_*.glb`、`data/foliage_catalog.json`、`scripts/foliage_lib_verify.gd`、`glb_loader.gd`、`nature_wind_season.gdshader`、`main.gd`、`scripts/run_checks.sh` | [PR #34](https://github.com/khe004/2dhd/pull/34)；19 件精细 HD-2D 植物（古松 3/杉树 2/红枫 3/垂柳 2/灌木 3/野花 2/高草 2/蕨类 2）、61 张无损无 mipmap 导入、0.0175 m/px 像素密度（原生 0.83x–1.08x）、贴地契约（乔木 min_y∈[-0.072,-0.059]，灌木花草 min_y=-0.028）、扩展 `veg_type 5..8` 兼容风动与四季；已同步 master 并通过全量门禁（含 `foliage-lib` 69/69）。审查建议（枫树背光偏黑、`fol_bush_berry` 秋季整株变红）留第三批摆放观察 |

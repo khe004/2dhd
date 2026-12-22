@@ -706,6 +706,13 @@ func _refresh_tab0(locked: bool) -> void:
 		p_desc.add_theme_color_override("font_color", Color(0.34, 0.27, 0.20))
 		primary_art_card_box.add_child(p_desc)
 
+	else:
+		var none_l := Label.new()
+		none_l.text = "主修：还没学过心法"
+		none_l.add_theme_font_size_override("font_size", 13)
+		none_l.add_theme_color_override("font_color", Color(0.34, 0.27, 0.20))
+		primary_art_card_box.add_child(none_l)
+
 	# 副挂 3 槽 + 归元调和状态
 	var harmony := martial_system.compute_internal_harmony()
 	harmony_badge_lbl.text = str(harmony["label"])
@@ -873,7 +880,7 @@ func _refresh_tab1(locked: bool) -> void:
 		vb.add_child(title_l)
 
 		var sub_l := Label.new()
-		sub_l.text = "主脉：%s · 副心法 %d" % [v_lbl, prof.sub_internal_ids.size() if prof != null else 0]
+		sub_l.text = "空槽 · 可存入当前搭配" if p_art == null else "主脉：%s · 副心法 %d" % [v_lbl, prof.sub_internal_ids.size()]
 		sub_l.add_theme_font_size_override("font_size", 11)
 		sub_l.add_theme_color_override("font_color", Color(0.36, 0.29, 0.20))
 		vb.add_child(sub_l)
@@ -1071,7 +1078,7 @@ func _on_apply_preset(slot_idx: int) -> void:
 		_status_msg = "已一键切换至「%s」" % str(res["preset_name"])
 		primary_vein_switched.emit(vein_id, str(res["primary_internal_id"]))
 	else:
-		_status_msg = "战斗中禁止切换流派预设！"
+		_status_msg = "这一槽还没存过搭配" if str(res.get("reason", "")) == "empty_preset" else "战斗中禁止切换流派预设！"
 	refresh_ui()
 
 
