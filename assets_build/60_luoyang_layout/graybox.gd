@@ -198,7 +198,7 @@ func _item(o: Dictionary) -> void:
 		"house": _house(o)
 		"stairsx":
 			for i in 3:
-				_box(o.xt, lerpf(o.xb, o.xt, i / 3.0), o.yb - 0.2, lerpf(o.yb, o.yt, (i + 1) / 3.0), o.z0, o.z1, "b4b6ac" if i % 2 == 0 else "9fa299")
+				_box(minf(o.xt, lerpf(o.xb, o.xt, i / 3.0)), maxf(o.xt, lerpf(o.xb, o.xt, i / 3.0)), o.yb - 0.2, lerpf(o.yb, o.yt, (i + 1) / 3.0), o.z0, o.z1, "b4b6ac" if i % 2 == 0 else "9fa299")
 		"banner":
 			_box(o.x - 0.05, o.x + 0.05, o.y0, o.y0 + 3.1, o.z - 0.05, o.z + 0.05, "6a4a34")
 			_box(o.x - 0.05, o.x + 0.75, o.y0 + 2.95, o.y0 + 3.02, o.z - 0.03, o.z + 0.03, "6a4a34")
@@ -243,19 +243,19 @@ func _item(o: Dictionary) -> void:
 			_roof(o.x - o.w * 0.36, o.x + o.w * 0.36, o.z - 0.8, o.z + 0.8, o.clear + 0.85, 0.9)
 			_plaque(o.sign, Vector3(o.x, o.clear + 0.43, o.z + 0.3), 0.8)
 		"stall":
-			_box(o.x - 1.5, o.x + 1.5, 0, 0.5, o.z, o.z + 0.75, "8a6244")
+			_box(o.x - 1.5, o.x + 1.5, o.y0, o.y0 + 0.5, o.z, o.z + 0.75, "8a6244")
 			for i in 5:
-				_box(o.x - 1.4 + i * 0.58, o.x - 0.95 + i * 0.58, 0.5, 0.64, o.z + 0.12, o.z + 0.6, ["b5603c", "c8a050", "7f8d62", "a8503c", "d0c4a0"][i])
+				_box(o.x - 1.4 + i * 0.58, o.x - 0.95 + i * 0.58, o.y0 + 0.5, o.y0 + 0.64, o.z + 0.12, o.z + 0.6, ["b5603c", "c8a050", "7f8d62", "a8503c", "d0c4a0"][i])
 			for sx in [-1.5, 1.5]:
-				_box(o.x + sx - 0.05, o.x + sx + 0.05, 0, 2.3, o.z + 0.7, o.z + 0.8, "6a4a34")
-				_box(o.x + sx - 0.05, o.x + sx + 0.05, 0, 2.7, o.z - 1.2, o.z - 1.1, "6a4a34")
-			_slab(Vector3(o.x, 2.5, o.z - 0.1), Vector3(3.6, 0.07, 2.3), 11.0, o.c)
-			_plaque(o.sign, Vector3(o.x + 1.95, 1.75, o.z + 0.85), 0.85)
+				_box(o.x + sx - 0.05, o.x + sx + 0.05, o.y0, o.y0 + 2.3, o.z + 0.7, o.z + 0.8, "6a4a34")
+				_box(o.x + sx - 0.05, o.x + sx + 0.05, o.y0, o.y0 + 2.7, o.z - 1.2, o.z - 1.1, "6a4a34")
+			_slab(Vector3(o.x, o.y0 + 2.5, o.z - 0.1), Vector3(3.6, 0.07, 2.3), 11.0, o.c)
+			_plaque(o.sign, Vector3(o.x + 1.95, o.y0 + 1.75, o.z + 0.85), 0.85)
 		"awning":
-			_slab(Vector3((o.x0 + o.x1) * 0.5, o.h, (o.z0 + o.z1) * 0.5), Vector3(o.x1 - o.x0, 0.12, o.z1 - o.z0 + 0.3), 9.0, o.c)
+			_slab(Vector3((o.x0 + o.x1) * 0.5, o.y0 + o.h, (o.z0 + o.z1) * 0.5), Vector3(o.x1 - o.x0, 0.12, o.z1 - o.z0 + 0.3), 9.0, o.c)
 			for x in [o.x0 + 0.2, o.x1 - 0.2]:
 				for z in [o.z0 + 0.2, o.z1 - 0.2]:
-					_box(x - 0.07, x + 0.07, 0, o.h, z - 0.07, z + 0.07, "6a4a34")
+					_box(x - 0.07, x + 0.07, o.y0, o.y0 + o.h, z - 0.07, z + 0.07, "6a4a34")
 		"boat":
 			_box(o.x - 2.6, o.x + 2.6, o.y, o.y + 0.55, o.z - 0.8, o.z + 0.8, "6f4f38")
 			_box(o.x - 3.1, o.x - 2.6, o.y + 0.25, o.y + 0.75, o.z - 0.55, o.z + 0.55, "6f4f38")
@@ -263,11 +263,11 @@ func _item(o: Dictionary) -> void:
 			_box(o.x - 1.2, o.x + 1.2, o.y + 0.55, o.y + 1.35, o.z - 0.65, o.z + 0.65, "4a4a40")
 		"laundry":
 			for x in [o.x0, o.x1]:
-				_box(x - 0.05, x + 0.05, 0, 2.0, o.z - 0.05, o.z + 0.05, "8a7a4a")
-			_box(o.x0, o.x1, 1.9, 1.95, o.z - 0.03, o.z + 0.03, "8a7a4a")
+				_box(x - 0.05, x + 0.05, o.y0, o.y0 + 2.0, o.z - 0.05, o.z + 0.05, "8a7a4a")
+			_box(o.x0, o.x1, o.y0 + 1.9, o.y0 + 1.95, o.z - 0.03, o.z + 0.03, "8a7a4a")
 			for i in 5:
 				var x: float = lerpf(o.x0 + 0.5, o.x1 - 0.5, i / 4.0)
-				_box(x - 0.36, x + 0.36, 0.85 + 0.15 * (i % 2), 1.9, o.z - 0.02, o.z + 0.02, ["5d7284", "d8cfb8", "a5673a", "d8cfb8", "7a8a80"][i])
+				_box(x - 0.36, x + 0.36, o.y0 + 0.85 + 0.15 * (i % 2), o.y0 + 1.9, o.z - 0.02, o.z + 0.02, ["5d7284", "d8cfb8", "a5673a", "d8cfb8", "7a8a80"][i])
 		"vines":
 			var x: float = o.x0
 			while x < o.x1:

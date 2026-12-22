@@ -85,7 +85,7 @@ for m in MAPS:
         return all(height(m, ax + (bx - ax) * f, az + (bz - az) * f) is not None for f in (.2, .4, .6, .8))
 
     ends = [(o["name"], o["x"], o["z"], o["y"]) for o in m["items"] if o["k"] == "point"] + [(o["label"], o["x"], o["z"], o["y0"]) for o in m["items"] if o["k"] == "portal"]
-    # 先按连通分块，再从最后一个出入口所在的块开始认
+    # 先按连通分块，最大的一块算主路，其余的算孤岛
     comp, parts = {}, []
     for s0 in cells:
         if s0 in comp: continue
@@ -102,6 +102,9 @@ for m in MAPS:
         if not ok: print("  走不到:", m["id"], nme); bad += 1
     lost = [p for p in parts if p[0] not in seen and len(p) * STEP ** 2 > .5]
     for p in lost: print("  孤岛:", m["id"], "%.1f 平方米，在 (%.1f, %.1f) 附近" % (len(p) * STEP ** 2, *at(p[len(p) // 2]))); bad += 1
+    for t in (o for o in m["items"] if o["k"] == "tree"):
+        for o in m["items"]:
+            if (o["k"] == "house" or o["k"] == "box" and o["y1"] > t["y0"] + .15) and o["x0"] - .1 < t["x"] < o["x1"] + .1 and o["z0"] - .1 < t["z"] < o["z1"] + .1: print("  树长在房子或台基里:", m["id"], (t["x"], t["z"]), o["label"]); bad += 1
     by, where = collections.Counter(), {}
     for c in seen:
         (x, z), y = at(c), cells[c]
