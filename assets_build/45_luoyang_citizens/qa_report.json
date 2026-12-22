@@ -543,8 +543,8 @@
       "alternating_feet_ok": true,
       "col0_issues": [],
       "alt_issues": [],
-      "min_consec_shift_inv_px": 233,
-      "min_cycle_max_shift_inv_px": 303,
+      "min_consec_shift_inv_px": 223,
+      "min_cycle_max_shift_inv_px": 267,
       "rows": [
         {
           "row": 0,
@@ -678,26 +678,26 @@
           ],
           "leg_width_spread": 0,
           "consec_raw_diff_px": [
-            327,
-            327,
-            303,
-            303
+            331,
+            331,
+            267,
+            267
           ],
           "consec_shift_inv_diff_px": [
+            251,
+            223,
             267,
-            239,
-            303,
-            303
+            267
           ],
-          "all_pair_raw_max": 330,
+          "all_pair_raw_max": 331,
           "all_pair_shift_inv_min": 0,
-          "all_pair_shift_inv_max": 303,
-          "all_pair_shift_inv_mean": 224.3,
+          "all_pair_shift_inv_max": 267,
+          "all_pair_shift_inv_mean": 207.0,
           "full_consec_diff_px": [
-            828,
-            828,
-            496,
-            496
+            832,
+            832,
+            460,
+            460
           ],
           "passed": true,
           "reasons": []
@@ -915,16 +915,16 @@
                 "cx": 32.0,
                 "ly_max": 92,
                 "ry_max": 92,
-                "l_gcols": 5,
+                "l_gcols": 6,
                 "r_gcols": 6,
-                "l_y92": 3,
+                "l_y92": 5,
                 "r_y92": 5,
-                "l_gpx": 8,
+                "l_gpx": 11,
                 "r_gpx": 11,
                 "d_y": 0,
-                "g_diff": -3,
-                "asym_score": -3.0,
-                "stance_w": 16
+                "g_diff": 0,
+                "asym_score": 0.0,
+                "stance_w": 15
               },
               {
                 "cx": 32.0,
@@ -945,16 +945,16 @@
                 "cx": 32.0,
                 "ly_max": 92,
                 "ry_max": 92,
-                "l_gcols": 5,
+                "l_gcols": 6,
                 "r_gcols": 6,
-                "l_y92": 3,
+                "l_y92": 5,
                 "r_y92": 5,
-                "l_gpx": 8,
+                "l_gpx": 11,
                 "r_gpx": 11,
                 "d_y": 0,
-                "g_diff": -3,
-                "asym_score": -3.0,
-                "stance_w": 16
+                "g_diff": 0,
+                "asym_score": 0.0,
+                "stance_w": 15
               },
               {
                 "cx": 32.0,
@@ -1502,7 +1502,7 @@
     "used_colors": 45,
     "palette_cap": 48,
     "sat": {
-      "mean": 0.327,
+      "mean": 0.326,
       "p95": 0.516,
       "max": 0.6
     },
@@ -1656,26 +1656,26 @@
           ],
           "leg_width_spread": 1,
           "consec_raw_diff_px": [
-            329,
-            329,
-            452,
-            452
+            369,
+            369,
+            429,
+            429
           ],
           "consec_shift_inv_diff_px": [
-            308,
-            308,
-            410,
-            435
+            314,
+            314,
+            404,
+            404
           ],
-          "all_pair_raw_max": 452,
+          "all_pair_raw_max": 429,
           "all_pair_shift_inv_min": 0,
-          "all_pair_shift_inv_max": 410,
+          "all_pair_shift_inv_max": 404,
           "all_pair_shift_inv_mean": 299.0,
           "full_consec_diff_px": [
-            729,
-            729,
-            964,
-            964
+            769,
+            769,
+            941,
+            941
           ],
           "passed": true,
           "reasons": []
@@ -1893,16 +1893,16 @@
                 "cx": 32.0,
                 "ly_max": 92,
                 "ry_max": 92,
-                "l_gcols": 5,
+                "l_gcols": 7,
                 "r_gcols": 6,
-                "l_y92": 3,
+                "l_y92": 6,
                 "r_y92": 5,
-                "l_gpx": 8,
+                "l_gpx": 13,
                 "r_gpx": 11,
                 "d_y": 0,
-                "g_diff": -3,
-                "asym_score": -3.0,
-                "stance_w": 18
+                "g_diff": 2,
+                "asym_score": 2.0,
+                "stance_w": 17
               },
               {
                 "cx": 31.0,
@@ -1923,16 +1923,16 @@
                 "cx": 32.0,
                 "ly_max": 92,
                 "ry_max": 92,
-                "l_gcols": 5,
+                "l_gcols": 7,
                 "r_gcols": 6,
-                "l_y92": 3,
+                "l_y92": 6,
                 "r_y92": 5,
-                "l_gpx": 8,
+                "l_gpx": 13,
                 "r_gpx": 11,
                 "d_y": 0,
-                "g_diff": -3,
-                "asym_score": -3.0,
-                "stance_w": 18
+                "g_diff": 2,
+                "asym_score": 2.0,
+                "stance_w": 17
               },
               {
                 "cx": 31.0,
