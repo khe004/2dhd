@@ -14,7 +14,7 @@ extends RefCounted
 ##  9. 3 槽一键流派预设保存与完整切换（心法 + 6招 + 六脉 + 斗气脉系）
 ## 10. BattleManager 防御保底 25% 精确公式防归零/防负与五脉战斗结算挂钩
 ## 11. 属性丹生涯耐受上限防线（前5颗100%、6-10颗50%、满10颗锁定、药王谷+2特权扩展）
-## 12. P 键宣纸墨金成长面板开关（physical_keycode 不冲突 O/J）、同屏关键数值<=8、1280x720 零溢出、战斗中锁定洗点保护
+## 12. K 键宣纸墨金成长面板开关（physical_keycode 不冲突 O/J）、同屏关键数值<=8、1280x720 零溢出、战斗中锁定洗点保护
 
 
 static func run(main_node: Node3D) -> void:
@@ -821,7 +821,7 @@ static func run(main_node: Node3D) -> void:
 	# ------------------------------------------------------------------ 13. P-Key Panel Toggle (physical_keycode), <=8 Key Metrics & 1280x720 Zero Overflow
 	var ev_p := InputEventKey.new()
 	ev_p.pressed = true
-	ev_p.physical_keycode = KEY_P
+	ev_p.physical_keycode = KEY_K
 	var p_open_ok := gp.handle_input(ev_p)
 	await tree.process_frame
 	var vp_size := main_node.get_viewport().get_visible_rect().size
@@ -836,7 +836,7 @@ static func run(main_node: Node3D) -> void:
 		and min0.x <= 980.0 and min0.y <= 558.0
 		and top0_720 >= 16.0 and end0_720 <= 676.0
 	)
-	check.call(p_open_ok and gp.is_open and gp.overlay_bg.visible and player.controls_locked, "p_key_physical_keycode_opens_growth_panel_and_locks_player")
+	check.call(p_open_ok and gp.is_open and gp.overlay_bg.visible and player.controls_locked, "k_key_physical_keycode_opens_growth_panel_and_locks_player")
 	check.call(tab0_metrics <= GrowthPanelUI.MAX_KEY_METRICS_PER_SCREEN and in_bounds0, "tab0_key_metrics_le8_and_1280x720_zero_overflow", "metrics=%d rect=%s min=%s y720=[%.0f,%.0f]" % [tab0_metrics, str(rect0), str(min0), top0_720, end0_720])
 
 	gp.set_tab(1)
@@ -855,9 +855,9 @@ static func run(main_node: Node3D) -> void:
 	check.call(tab1_metrics <= GrowthPanelUI.MAX_KEY_METRICS_PER_SCREEN and in_bounds1 and not gp.battle_lock_banner.visible, "tab1_key_metrics_le8_and_1280x720_zero_overflow", "metrics=%d rect=%s min=%s y720=[%.0f,%.0f]" % [tab1_metrics, str(rect1), str(min1), top1_720, end1_720])
 
 	var p_close_ok := gp.handle_input(ev_p)
-	check.call(p_close_ok and not gp.is_open and not player.controls_locked, "p_key_closes_growth_panel_and_unlocks_player")
+	check.call(p_close_ok and not gp.is_open and not player.controls_locked, "k_key_closes_growth_panel_and_unlocks_player")
 
-	# Non-conflict check: O & J keys pass through GrowthPanelUI when closed; bottom HUD shows P 经脉
+	# Non-conflict check: O & J keys pass through GrowthPanelUI when closed; HUD icon bar lists both
 	var ev_o := InputEventKey.new()
 	ev_o.pressed = true
 	ev_o.physical_keycode = KEY_O
@@ -865,7 +865,7 @@ static func run(main_node: Node3D) -> void:
 	ev_j.pressed = true
 	ev_j.physical_keycode = KEY_J
 	check.call(not gp.handle_input(ev_o) and not gp.handle_input(ev_j), "growth_panel_does_not_intercept_o_or_j_when_closed")
-	check.call(hud.status_label.text.contains("P 经脉") and hud.status_label.text.contains("O 任务") and hud.status_label.text.contains("J/左键 剑招"), "hud_bottom_hint_contains_p_meridian_and_preserves_existing", hud.status_label.text)
+	check.call(hud.icon_bar.buttons.has("martial") and hud.icon_bar.buttons.has("quest"), "hud_icon_bar_lists_martial_and_quest", str(hud.icon_bar.buttons.keys()))
 
 	if failures.is_empty():
 		print("[MRD_VERIFY_PASS] All %d meridian growth checks passed!" % int(stats["passed"]))
