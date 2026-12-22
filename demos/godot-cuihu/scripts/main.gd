@@ -109,9 +109,11 @@ var verify_dialogue_world_mode: bool = false
 ## 洛阳城（任务 #12）：WorldRouter 区域 C01，--luoyang 启动后直接进城（调试捷径），--verify-luoyang 门禁，--capture-luoyang=<png>[,<视角>] 截图
 var verify_luoyang_mode: bool = false
 var verify_luoyang_interiors_mode: bool = false
+var verify_luoyang_east_mode: bool = false
 var start_in_luoyang: bool = false
 var luoyang_capture_view: String = ""
 var ly_int_capture_view: String = ""
+var ly_east_capture_view: String = ""
 var verify_wudang_mode: bool = false
 var verify_wudang_enemy_sprites_mode: bool = false
 var wudang_enemy_capture_view: String = "lineup"
@@ -339,6 +341,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_luoyang")
 	elif verify_luoyang_interiors_mode:
 		call_deferred("_run_verify_luoyang_interiors")
+	elif verify_luoyang_east_mode:
+		call_deferred("_run_verify_luoyang_east")
 	elif verify_wudang_mode:
 		call_deferred("_run_verify_wudang")
 	elif verify_wudang_enemy_sprites_mode:
@@ -384,6 +388,13 @@ func _parse_cli_capture() -> void:
 			verify_luoyang_mode = true
 		elif a == "--verify-luoyang-interiors":
 			verify_luoyang_interiors_mode = true
+		elif a == "--verify-luoyang-east":
+			verify_luoyang_east_mode = true
+		elif a.begins_with("--capture-luoyang-east="):
+			var espec := a.substr("--capture-luoyang-east=".length()).split(",")
+			capture_mode = "luoyang_east"
+			capture_out_path = espec[0]
+			ly_east_capture_view = espec[1] if espec.size() > 1 else "overview"
 		elif a.begins_with("--capture-ly-int="):
 			var ispec := a.substr("--capture-ly-int=".length()).split(",")
 			capture_mode = "ly_int"
@@ -961,6 +972,8 @@ func _parse_cli_capture() -> void:
 		LuoyangVerify.setup_capture(self, luoyang_capture_view)
 	elif capture_mode == "ly_int":
 		LuoyangInteriorsVerify.setup_capture(self, ly_int_capture_view)
+	elif capture_mode == "luoyang_east":
+		LuoyangEastVerify.setup_capture(self, ly_east_capture_view)
 	elif capture_mode == "t02_road":
 		# T02 Heifeng Road panorama showing autumn misty cliff & bamboo road, overturned escort wagon, Zhao Biaotou & bandit roadblock
 		dialogue_quest_manager.accept_quest("q_bounty_heifeng_road", false)
@@ -1136,7 +1149,7 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
-		elif capture_mode == "luoyang" or capture_mode == "ly_int" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_"):
+		elif capture_mode == "luoyang" or capture_mode == "ly_int" or capture_mode == "luoyang_east" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_"):
 			target_frame = 40
 		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
@@ -2874,6 +2887,10 @@ func _run_verify_luoyang() -> void:
 
 func _run_verify_luoyang_interiors() -> void:
 	await LuoyangInteriorsVerify.run(self)
+
+
+func _run_verify_luoyang_east() -> void:
+	await LuoyangEastVerify.run(self)
 
 
 func _run_verify_wudang() -> void:
