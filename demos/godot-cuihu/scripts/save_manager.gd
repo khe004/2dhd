@@ -2,7 +2,7 @@ class_name SaveManager
 extends Node
 
 ## 看板 #35：玩家可用的存档与读档（规则层，不含界面，界面见 save_menu_ui.gd）
-## - 3 个手动档 + 1 个自动存档 + 1 个「上一局」自动存档，都在 save_dir 下的 JSON 文件
+## - 3 个手动档 + 1 个自动存档 + 前两局的自动存档，都在 save_dir 下的 JSON 文件
 ## - 角色 / 武学 / 门派由 GameStateStore.export_save_slot 导出；这里补上所在区域、位置、昼夜季节和已清遭遇（"world"），
 ##   任务进度由 DialogueQuestManager 自己挂进存档（"quests"）
 ## - 读档先整份校验再动手：文件坏了、版本太新都不碰当前进度
@@ -13,17 +13,22 @@ signal save_failed(slot_id: String)
 
 const SLOT_AUTO := "auto"
 const SLOT_AUTO_PREV := "auto_prev"
+const SLOT_AUTO_PREV2 := "auto_prev2"
+const RETRY_SEC := 10.0 # 自动存档写失败后隔这么久再试
 const MANUAL_SLOTS: Array[String] = ["slot_1", "slot_2", "slot_3"]
-const ALL_SLOTS: Array[String] = ["auto", "slot_1", "slot_2", "slot_3", "auto_prev"]
+const ALL_SLOTS: Array[String] = ["auto", "slot_1", "slot_2", "slot_3", "auto_prev", "auto_prev2"]
 const SLOT_LABELS := {
 	"auto": "自动存档",
 	"slot_1": "存档一",
 	"slot_2": "存档二",
 	"slot_3": "存档三",
 	"auto_prev": "上一局自动存档",
+	"auto_prev2": "再上一局自动存档",
 }
 const WORLD_KEY := "world"
 const WORLD_SCHEMA := 1
+## 键不固定、值必须是数字的字段
+const NUMBER_MAPS: Array[String] = ["counts", "learned_internal_ranks", "learned_skill_ranks", "meridian_unlocked_counts", "meridian_allocations"]
 
 var save_dir: String = GameStateStore.SAVE_DIR_DEFAULT
 ## 门禁和截图模式下关掉，免得测试数据写进玩家的存档
@@ -45,6 +50,7 @@ var _touched: bool = false # 本局有过进度变化或读过档：退出时才
 var _loading: bool = false
 ## 换了一局（新开局，或读了自动存档以外的档）：下一次自动存档前先把原来的自动存档挪到「上一局」
 var _rotate_auto: bool = true
+var _run_baseline: Dictionary = {} # 换局那一刻的进度，用来判断这一局有没有真的玩出东西
 
 
 func setup(p_main: Node3D, p_player: PlayerController, p_router: WorldRouter, p_atmo: AtmosphereSystem,
@@ -68,6 +74,7 @@ func setup(p_main: Node3D, p_player: PlayerController, p_router: WorldRouter, p_
 		p_sect.connect(str(sig), mark_dirty.unbind(int(SectPanelUI.SECT_SIGNAL_ARGS[sig])))
 	p_director.story_event.connect(mark_dirty.unbind(3))
 	main_root.connect("encounter_finished", mark_dirty.unbind(2))
+	begin_new_run()
 
 
 # ------------------------------------------------------------------ 自动存档
@@ -93,17 +100,58 @@ func _notification(what: int) -> void:
 		autosave()
 
 
+## 换了一局：从现在的进度算起，玩出新东西之前不动已有的自动存档
+func begin_new_run() -> void:
+	_rotate_auto = true
+	_run_baseline = _progress_of_current_run()
+
+
+## 返回 false 表示没写：写失败，或这一局还没有实际进度、不该顶掉上一局
 func autosave() -> bool:
 	_dirty = false
-	var auto_path := slot_path(SLOT_AUTO)
-	if _rotate_auto and FileAccess.file_exists(auto_path):
-		if DirAccess.copy_absolute(_abs(auto_path), _abs(slot_path(SLOT_AUTO_PREV))) != OK:
-			save_failed.emit(SLOT_AUTO)
+	if _rotate_auto:
+		if FileAccess.file_exists(slot_path(SLOT_AUTO)) and _progress_of_current_run() == _run_baseline:
 			return false
-	var ok := _write_slot(SLOT_AUTO)
-	if ok:
+		if not _rotate_backups():
+			save_failed.emit(SLOT_AUTO)
+			_retry_later()
+			return false
+		# 备份已经挪好；就算下面写失败，重试时也不能再挪一遍
 		_rotate_auto = false
-	return ok
+	if not _write_slot(SLOT_AUTO):
+		_retry_later()
+		return false
+	return true
+
+
+func _retry_later() -> void:
+	_dirty = true
+	_dirty_timer = RETRY_SEC
+
+
+## 除了人在哪、天气如何、几点存的，其余都算进度
+func _progress_of_current_run() -> Dictionary:
+	var d := build_slot(SLOT_AUTO).to_dict()
+	d.erase("saved_at_iso")
+	d["system_states"][WORLD_KEY] = {"cleared_encounters": d["system_states"][WORLD_KEY]["cleared_encounters"]}
+	return d
+
+
+## 上一局 -> 再上一局，自动存档 -> 上一局。坏文件不往后挪，免得冲掉好的备份
+func _rotate_backups() -> bool:
+	return _copy_slot(SLOT_AUTO_PREV, SLOT_AUTO_PREV2) and _copy_slot(SLOT_AUTO, SLOT_AUTO_PREV) if _worth_keeping(SLOT_AUTO) else true
+
+
+func _worth_keeping(slot_id: String) -> bool:
+	return str(read_slot(slot_id)["reason"]) in ["ok", "newer_version"]
+
+
+func _copy_slot(from_id: String, to_id: String) -> bool:
+	if not _worth_keeping(from_id):
+		return true
+	var tmp := _abs(slot_path(to_id)) + ".tmp"
+	return DirAccess.copy_absolute(_abs(slot_path(from_id)), tmp) == OK \
+		and DirAccess.rename_absolute(tmp, _abs(slot_path(to_id))) == OK
 
 
 # ------------------------------------------------------------------ 能不能存 / 读
@@ -179,9 +227,42 @@ func read_slot(slot_id: String) -> Dictionary:
 	if int(ver) > SaveSlotData.CURRENT_SCHEMA_VERSION:
 		return {"ok": false, "reason": "newer_version"}
 	var cd: Variant = raw.get("character_data")
-	if not (cd is Dictionary) or not (cd as Dictionary).has("character_name") or not ((cd as Dictionary).get("inventory_items", []) is Array):
+	if not (cd is Dictionary) or not (cd as Dictionary).has("character_name") or not _types_match(raw, _type_template()):
 		return {"ok": false, "reason": "corrupt"}
 	return {"ok": true, "reason": "ok", "slot": SaveSlotData.from_dict(raw)}
+
+
+## 拿当前进度导出的样子当字段类型模板。全局标记内容不限；system_states 由各系统导入时自己逐项校验
+func _type_template() -> Dictionary:
+	var t := game_state.export_save_slot("template", martial).to_dict()
+	t["global_flags"] = {}
+	t["system_states"] = {}
+	return t
+
+
+## 存档里有的字段类型都要对得上（缺字段由导入给默认值）
+static func _types_match(v: Variant, t: Variant, key: String = "") -> bool:
+	if t is Dictionary:
+		if not (v is Dictionary):
+			return false
+		for k in (v as Dictionary).keys():
+			if key in NUMBER_MAPS:
+				if not (v[k] is float or v[k] is int):
+					return false
+			elif (t as Dictionary).has(k) and not _types_match(v[k], t[k], str(k)):
+				return false
+		return true
+	if t is Array:
+		if not (v is Array):
+			return false
+		if not (t as Array).is_empty():
+			for item in v:
+				if not _types_match(item, t[0]):
+					return false
+		return true
+	if t is int or t is float:
+		return v is int or v is float
+	return typeof(v) == typeof(t)
 
 
 ## 存档列表要显示的摘要。返回 {"slot_id", "label", "status", ...}；status 同 read_slot 的 reason
@@ -239,12 +320,19 @@ func _apply_slot(slot: SaveSlotData, slot_id: String) -> void:
 	if dq.is_journal_open:
 		dq.set_journal_visible(false)
 	router.restore_region(w)
-	game_state.import_save_slot(slot, martial)
+	var imported := game_state.import_save_slot(slot, martial)
 	_apply_world(w)
 	_loading = false
 	_dirty = false
 	_touched = true
-	_rotate_auto = slot_id != SLOT_AUTO
+	if slot_id == SLOT_AUTO:
+		_rotate_auto = false
+	else:
+		begin_new_run()
+	if not imported: # read_slot 已经挡掉坏档，走到这里说明校验有漏
+		push_error("SaveManager: 导入存档失败 %s" % slot_id)
+		dq.show_toast("读档失败")
+		return
 	dq.show_toast("已读取：%s" % str(SLOT_LABELS.get(slot_id, slot_id)))
 	slot_loaded.emit(slot_id)
 

@@ -140,6 +140,14 @@ static func run(main_node: Node) -> void:
 	check.call(sv.load_slot("slot_3", true) == "corrupt", "wrong_shape_rejected")
 	_write(sv.slot_path("slot_3"), '{"schema_version": 99, "character_data": {"character_name": "x"}}')
 	check.call(sv.load_slot("slot_3", true) == "newer_version", "newer_version_rejected")
+	# 字段类型不对也整份拒读（审查 S3）
+	for bad in [["character_data", "silver", null], ["character_data", "silver", []], ["character_data", "free_attr_alloc", {"strength": null}],
+			["world_calendar", "day", "五"], ["pill_tolerance", "counts", {"pill_agility": null}], ["martial_meridian", "presets", [{"slot_index": []}]],
+			["martial_meridian", "learned_skill_ranks", {"x": {}}], ["martial_meridian", "sub_internal_ids", null]]:
+		var bd := sv.build_slot("slot_3").to_dict()
+		bd[bad[0]][bad[1]] = bad[2]
+		_write(sv.slot_path("slot_3"), JSON.stringify(bd))
+		check.call(sv.load_slot("slot_3", true) == "corrupt", "wrong_type_rejected_%s_%s" % [bad[1], str(bad[2])])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(sv.slot_path("slot_3")))
 	check.call(sv.load_slot("slot_3", true) == "empty", "empty_slot_rejected")
 	check.call(_snapshot(sv) == cur, "failed_loads_change_nothing")
@@ -159,7 +167,7 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 8. 自动存档
 	_wipe()
-	sv.set("_rotate_auto", true)
+	sv.begin_new_run()
 	sv.autosave_settle_sec = 0.05
 	sv.autosave_enabled = true
 	gs.add_silver(1)
@@ -197,13 +205,42 @@ static func run(main_node: Node) -> void:
 	await tree.create_timer(0.3).timeout
 	# 新开一局：第一次自动存档前把上一局挪走
 	var old_silver := _file_silver(sv, "auto")
-	sv.set("_rotate_auto", true)
+	# 连开两次新局、只进了趟城就关掉：旧进度原样还在（审查 M1）
+	for _n in range(2):
+		_new_game(gs, ms, sm, dir, dq, router)
+		sv.begin_new_run()
+		router.travel_to("C01_luoyang_city", "from_east_road", true)
+		await tree.create_timer(0.3).timeout
+		sv.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	check.call(_file_silver(sv, "auto") == old_silver and _file_silver(sv, "auto_prev") == -1, "idle_new_games_never_replace_autosave")
 	_new_game(gs, ms, sm, dir, dq, router)
+	sv.begin_new_run()
 	gs.add_silver(3)
 	await tree.create_timer(0.3).timeout
 	gs.add_silver(3)
 	await tree.create_timer(0.3).timeout
 	check.call(_file_silver(sv, "auto_prev") == old_silver and _file_silver(sv, "auto") == gs.silver and old_silver != gs.silver, "new_game_keeps_previous_autosave")
+	var silver_run2 := gs.silver
+	sv.begin_new_run()
+	gs.add_silver(20)
+	await tree.create_timer(0.3).timeout
+	check.call(_file_silver(sv, "auto_prev") == silver_run2 and _file_silver(sv, "auto_prev2") == old_silver, "two_played_runs_keep_both_backups")
+	# 自动存档坏了：不拿坏文件冲掉好备份（审查 S1）
+	_write(sv.slot_path("auto"), "{ 坏的")
+	sv.begin_new_run()
+	gs.add_silver(1)
+	await tree.create_timer(0.3).timeout
+	check.call(_file_silver(sv, "auto_prev") == silver_run2 and _file_silver(sv, "auto") == gs.silver, "corrupt_autosave_never_overwrites_backup")
+	# 写失败后会自己重试（审查 S2）：先把目录指到一个写不进去的地方
+	_write(SAVE_DIR + "/blocker", "x")
+	sv.save_dir = SAVE_DIR + "/blocker"
+	gs.add_silver(1)
+	await tree.create_timer(0.3).timeout
+	var pending: bool = sv.get("_dirty")
+	sv.save_dir = SAVE_DIR
+	sv.set("_dirty_timer", 0.05)
+	await tree.create_timer(0.3).timeout
+	check.call(pending and _file_silver(sv, "auto") == gs.silver, "failed_autosave_retries")
 	sv.autosave_enabled = false
 
 	# ---------- 9. 菜单
@@ -246,6 +283,12 @@ static func run(main_node: Node) -> void:
 	_press(main_node, KEY_ENTER)
 	await _wait_curtain(tree, router)
 	check.call(not menu.is_open and not player.controls_locked, "enter_continues_last_save")
+	var chose := [0]
+	menu.new_game_chosen.connect(func() -> void: chose[0] += 1)
+	menu.open_on_launch()
+	_press(main_node, KEY_ESCAPE)
+	await tree.process_frame
+	check.call(chose[0] == 1 and not player.controls_locked, "start_menu_new_game_signals_once")
 
 	_wipe()
 	_new_game(gs, ms, sm, dir, dq, router)

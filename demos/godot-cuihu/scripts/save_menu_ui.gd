@@ -1,6 +1,8 @@
 class_name SaveMenuUI
 extends Node
 
+signal new_game_chosen()
+
 ## 看板 #35：存档菜单。探索时按 Esc 打开；启动时如果有存档，先以「继续上次」的样子出现。
 ## 只管显示和点击，存读规则都在 SaveManager。覆盖存档、读档丢进度这两件事要点第二下才生效。
 
@@ -83,12 +85,15 @@ func open_on_launch() -> bool:
 func close_menu() -> void:
 	if not is_open:
 		return
+	var was_start := is_start_mode
 	is_open = false
 	is_start_mode = false
 	overlay_bg.visible = false
 	_disarm()
 	if save_manager.can_save() and not _other_ui_open():
 		player.controls_locked = false
+	if was_start:
+		new_game_chosen.emit()
 
 
 # 打开时在 _input 就把按键全收走：区域场景是后加进来的，_unhandled_input 会排在菜单前面
@@ -255,8 +260,8 @@ func _build_ui() -> void:
 	main_panel.set_anchors_preset(Control.PRESET_CENTER)
 	main_panel.offset_left = -330
 	main_panel.offset_right = 330
-	main_panel.offset_top = -215
-	main_panel.offset_bottom = 215
+	main_panel.offset_top = -245
+	main_panel.offset_bottom = 245
 	main_panel.add_theme_stylebox_override("panel", _style(Color(0.10, 0.14, 0.14, 0.97), Color(0.82, 0.68, 0.38, 0.95), 2, 14))
 	overlay_bg.add_child(main_panel)
 

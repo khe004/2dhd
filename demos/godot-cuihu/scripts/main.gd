@@ -388,10 +388,18 @@ func _ready() -> void:
 		call_deferred("_run_verify_battle_stages")
 	elif verify_save_mode:
 		call_deferred("_run_verify_save")
-	elif start_in_luoyang and capture_mode == "":
-		world_router.travel_to("C01_luoyang_city", "from_east_road", true)
 	elif not tool_run:
-		save_menu_ui.open_on_launch.call_deferred()
+		_launch_game.call_deferred()
+
+
+## 有存档先问要不要接着玩；--luoyang 只决定新的一局从哪里开始
+func _launch_game() -> void:
+	var enter_luoyang := func() -> void: world_router.travel_to("C01_luoyang_city", "from_east_road", true)
+	if save_menu_ui.open_on_launch():
+		if start_in_luoyang:
+			save_menu_ui.new_game_chosen.connect(enter_luoyang, CONNECT_ONE_SHOT)
+	elif start_in_luoyang:
+		enter_luoyang.call()
 
 
 ## 门禁、截图、导出数据这类跑完就退出的命令行模式
