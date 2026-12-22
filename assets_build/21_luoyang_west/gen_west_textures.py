@@ -16,11 +16,15 @@
 """
 from __future__ import annotations
 
+import sys
 import os
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "22_scene_signs"))
+from build_signs import write_sources  # noqa: E402  匾额 / 招牌统一在 22_scene_signs/signs.json 里定义
 
 OUT = Path(__file__).resolve().parent / "textures"
 PX_PER_M = 1.0 / 0.0175
@@ -68,20 +72,6 @@ def save_set(
     if emission is not None:
         Image.fromarray((np.clip(emission, 0, 1) * 255).astype(np.uint8), "RGB").save(OUT / f"{prefix}_emission.png")
     print("wrote", prefix)
-
-
-def _font(size: int) -> ImageFont.FreeTypeFont:
-    for path, idx in [
-        ("/System/Library/Fonts/Supplemental/Songti.ttc", 6),
-        ("/System/Library/Fonts/Supplemental/Songti.ttc", 2),
-        ("/System/Library/Fonts/STHeiti Medium.ttc", 0),
-    ]:
-        if os.path.exists(path):
-            try:
-                return ImageFont.truetype(path, size=size, index=idx)
-            except Exception:
-                continue
-    return ImageFont.load_default()
 
 
 def west_bluestone() -> None:
@@ -138,36 +128,6 @@ def ghost_lantern() -> None:
     save_set("ly_west_ghost_lantern_emissive", col, None, colors=6, emission=emis)
 
 
-def plaque(
-    prefix: str,
-    text: str,
-    w_m: float,
-    h_m: float,
-    bg: str = "#23303A",
-    fg: str = "#D2AE5C",
-    border: str = "#9C7A3E",
-    emis_mul: float = 0.32,
-) -> None:
-    w, h = max(8, round(w_m * PX_PER_M)), max(8, round(h_m * PX_PER_M))
-    img = Image.new("RGB", (w, h), tuple(int(c * 255) for c in hx(bg)))
-    d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, w - 1, h - 1], outline=tuple(int(c * 255) for c in hx(border)), width=2)
-    n = len(text)
-    size = int(min(h * 0.74, (w - 8) / n * 0.92))
-    f = _font(size)
-    mask = Image.new("L", (w, h), 0)
-    md = ImageDraw.Draw(mask)
-    for i, ch in enumerate(text):
-        cx, cy = 4 + (w - 8) * (i + 0.5) / n, h / 2
-        md.text((cx, cy), ch, font=f, fill=255, anchor="mm")
-    m = np.array(mask) > 110
-    a = np.array(img).astype(np.float32) / 255.0
-    a[m] = hx(fg)
-    emis = np.zeros_like(a)
-    emis[m] = hx(fg) * emis_mul
-    save_set(prefix, a, None, colors=8, emission=emis)
-
-
 def tree_bark() -> None:
     h = w = 32
     x = np.arange(w)[None, :].repeat(h, 0)
@@ -216,10 +176,7 @@ def main() -> None:
     west_bluestone()
     west_dark_door()
     ghost_lantern()
-    plaque("ly_west_plaque_pawn", "恒通当", 1.26, 0.42, bg="#26282E", fg="#CFAF64", border="#8E7242")
-    plaque("ly_west_plaque_grocer", "西坊杂货", 1.40, 0.42, bg="#473326", fg="#DFC58E", border="#8D6E48")
-    plaque("ly_west_plaque_lane", "幽巷", 0.98, 0.42, bg="#3E4448", fg="#D5CCB6", border="#6F7470", emis_mul=0.12)
-    plaque("ly_west_plaque_dark", "子夜", 0.98, 0.35, bg="#1C262B", fg="#58C4BE", border="#3B5D60", emis_mul=0.70)
+    write_sources("21_luoyang_west", OUT)
     tree_bark()
     tree_foliage()
 

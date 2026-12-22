@@ -64,6 +64,8 @@
   统一像素任务完成后，以它在 `memory/` 里写下的最终数值为准（见 `memory/hd2d-pixel-density-standard.md`）。
   新增或改动场景贴图后，先 `--dump-pixel-density` 再跑 `assets_build/10_pixel_unify/pixel_unify.py`，`--verify-pixel-density` 必须通过。
 - **采样**：所有像素贴图一律 Nearest（点采样）、关闭 mipmap、无损导入，不允许线性过滤把像素糊掉。
+- **场景里的字**：匾额、招牌、路牌一律用毛笔书法字，不用宋体、黑体这类打印字体。在 `assets_build/22_scene_signs/signs.json` 加一行，
+  跑 `build_signs.py` 出图；路牌用 `SceneSign` 摆成实体牌子，不用悬空的 `Label3D`。
 - **调色**：低饱和国风色调（青绿、黛灰、暖木、朱红点缀），新资产先对照 `files/` 里已有截图和《逸剑风云决》参考。
 - **角色精灵**：沿用 `assets_build/08_char_actions_v5/` 的管线（纯 `#FF00FF` 背景原稿 → 清洗 → OpenGL 法线），
   统一挂 `shaders/pixel_sprite_normal.gdshader`，脚底锁 `foot_y=92`，同一角色不同动作按头部尺寸联合缩放。

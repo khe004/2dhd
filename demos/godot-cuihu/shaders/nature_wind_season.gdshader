@@ -20,7 +20,11 @@ uniform float alpha_scissor_threshold = 0.45;
 // Vegetation role:
 // 0 = mat_bamboo_stalk, 1 = mat_bamboo_leaves,
 // 2 = mat_willow_bark,  3 = mat_willow_leaves,
-// 4 = mat_shrub_leaves
+// 4 = mat_shrub_leaves,
+// 5 = evergreen conifer needles (pine/fir),
+// 6 = red maple leaves,
+// 7 = groundcover herbs/grass/reed/fern/wildflowers,
+// 8 = shared foliage library tree/shrub bark
 uniform int veg_type = 1;
 
 // Unified global wind field (monotonic phase prevents snaps during transitions)
@@ -122,6 +126,30 @@ void vertex() {
 		vec2 s_xz = (wdir * (s_lean + s_wave * storm_bend)
 			+ wperp * cos(wind_phase * 2.8 + s_proj) * 0.026 * wind_strength) * shrub_w;
 		wp.xz += s_xz;
+	} else if (veg_type == 5 || veg_type == 6 || veg_type == 8) {
+		// (d) Tall trees (pine/fir evergreen, red maple, & coupled tree bark)
+		float h_scale = (veg_type == 6) ? 5.2 : 6.2;
+		float tree_w = pow(clamp(VERTEX.y / h_scale, 0.0, 1.0), 1.65);
+		float t_seed = dot(NODE_POSITION_WORLD.xz, vec2(0.39, 0.57));
+		float t_sway = (0.024 + 0.020 * sin(wind_phase * 1.15 + t_seed)) * storm_bend * tree_w;
+		float t_cross = cos(wind_phase * 1.48 + t_seed) * 0.012 * wind_strength * tree_w;
+		wp.xz += wdir * t_sway + wperp * t_cross;
+		// Subtle leaf flutter on canopy tips only (bark veg_type == 8 stays rigid to trunk sway)
+		if (veg_type == 5 || veg_type == 6) {
+			float fl_amp = (veg_type == 5) ? 0.016 : 0.026;
+			float fl_p = wind_phase * 4.2 + wp.x * 2.1 + wp.y * 1.6 + wp.z * 2.3;
+			wp.xz += (wdir * sin(fl_p) + wperp * cos(fl_p * 1.31)) * fl_amp * wind_strength * tree_w;
+			wp.y += sin(fl_p * 1.17) * (fl_amp * 0.35) * wind_strength * tree_w;
+		}
+	} else if (veg_type == 7) {
+		// (e) Groundcover (wildflowers, tall grass, reed, ferns): root anchored at VERTEX.y == 0
+		float gc_w = pow(clamp(VERTEX.y / 0.85, 0.0, 1.0), 1.48);
+		float g_proj = dot(NODE_POSITION_WORLD.xz, wdir);
+		float g_wave = sin(wind_phase * 2.75 - g_proj * 0.85 + wp.x * 2.5) * 0.072
+			+ sin(wind_phase * 5.4 + wp.z * 3.8) * 0.022;
+		float g_lean = (0.042 + 0.032 * gust_amount) * storm_bend;
+		wp.xz += (wdir * (g_lean + g_wave * storm_bend)
+			+ wperp * cos(wind_phase * 3.1 + g_proj) * 0.028 * wind_strength) * gc_w;
 	}
 
 	v_world_pos = wp.xyz;
@@ -198,6 +226,26 @@ void fragment() {
 		col_autumn = mix(maple_crimson, maple_orange, red_or_orange);
 
 		col_winter = mix(base_col * vec3(0.66, 0.80, 0.86), vec3(luma) * vec3(0.64, 0.76, 0.84), 0.42);
+	} else if (veg_type == 5) {
+		// Evergreen conifers (pine/fir): deep ink-jade all 4 seasons (NEVER turns red in autumn!)
+		col_spring = base_col * vec3(1.02, 1.10, 0.94);
+		col_autumn = base_col * vec3(0.92, 0.96, 0.98);
+		col_winter = mix(base_col * vec3(0.76, 0.88, 0.92), vec3(luma) * vec3(0.68, 0.82, 0.88), 0.26);
+	} else if (veg_type == 6) {
+		// Red maple: stays rich muted crimson-russet in summer, radiant vermilion in autumn
+		col_spring = mix(base_col, base_col * vec3(0.96, 1.08, 0.82), 0.28);
+		col_autumn = mix(base_col * vec3(1.16, 0.96, 0.86), vec3(0.84, 0.28, 0.16) * (0.65 + luma * 1.1), 0.32);
+		col_winter = mix(base_col * vec3(0.78, 0.74, 0.82), vec3(luma) * vec3(0.72, 0.68, 0.78), 0.36);
+	} else if (veg_type == 7) {
+		// Groundcover (wildflowers, tall grass, reed, ferns)
+		col_spring = base_col * vec3(1.04, 1.10, 0.92);
+		col_autumn = mix(base_col, base_col * vec3(1.12, 1.00, 0.80), 0.42);
+		col_winter = mix(base_col * vec3(0.76, 0.84, 0.88), vec3(luma) * vec3(0.72, 0.80, 0.86), 0.38);
+	} else if (veg_type == 8) {
+		// Tree/shrub bark seasonal frost
+		col_spring = base_col * vec3(1.02, 1.04, 0.98);
+		col_autumn = base_col * vec3(1.05, 0.98, 0.90);
+		col_winter = mix(base_col * vec3(0.84, 0.89, 0.95), vec3(luma * 0.92), 0.22);
 	}
 
 	vec3 col = col_spring * w_spring + col_summer * w_summer + col_autumn * w_autumn + col_winter * w_winter;
@@ -216,11 +264,16 @@ void fragment() {
 			// Willow crown top snow cap (UV.y near 0 = upper dome)
 			float top_dome = smoothstep(0.64, 0.04, UV.y);
 			snow_mask = step(0.38 + (1.0 - snow_amount) * 0.38, top_dome * 0.84 + pix_noise * 0.34) * top_dome;
-		} else if (veg_type == 4) {
-			// Shrub rounded crown snow cap
-			float crown_h = smoothstep(0.16, 0.52, v_local_y);
+		} else if (veg_type == 4 || veg_type == 7) {
+			// Shrub & groundcover crown snow cap
+			float crown_h = smoothstep(0.14, 0.50, v_local_y);
 			float up_s = smoothstep(0.24, 0.72, n_up * 0.75 + crown_h * 0.40);
 			snow_mask = step(0.36 + (1.0 - snow_amount) * 0.40, up_s * 0.84 + pix_noise * 0.34) * crown_h;
+		} else if (veg_type == 5 || veg_type == 6) {
+			// Conifer & maple upper-tier snow pockets
+			float crown_h = smoothstep(1.4, 4.8, v_local_y);
+			float up_t = smoothstep(0.18, 0.65, n_up + crown_h * 0.42);
+			snow_mask = step(0.38 + (1.0 - snow_amount) * 0.38, up_t * 0.82 + pix_noise * 0.34) * crown_h;
 		} else {
 			// Stalk / willow bark light upward frost snow
 			snow_mask = step(0.64 + (1.0 - snow_amount) * 0.30, max(v_world_normal.y, 0.0) + pix_noise * 0.20);
@@ -236,7 +289,7 @@ void fragment() {
 		rgh = clamp(dot(texture(roughness_tex, UV), roughness_channel_mask) * roughness_val, 0.05, 1.0);
 	}
 	float eff_wet = wetness * (1.0 - snow_mask);
-	bool is_leaf_card = (veg_type == 1 || veg_type == 3 || veg_type == 4);
+	bool is_leaf_card = (veg_type == 1 || veg_type == 3 || veg_type == 4 || veg_type == 5 || veg_type == 6 || veg_type == 7);
 	col *= mix(1.0, is_leaf_card ? 0.82 : 0.74, eff_wet);
 	rgh = mix(rgh, is_leaf_card ? 0.62 : 0.34, eff_wet);
 	rgh = mix(rgh, 0.80, snow_mask);

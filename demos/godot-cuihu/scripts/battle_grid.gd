@@ -1,7 +1,7 @@
 class_name BattleGrid
 extends Node3D
 
-# 12x7 Tactical Grid Controller & Renderer (《逸剑风云决》 style):
+# 15x11 Tactical Grid Controller & Renderer (《逸剑风云决》 style):
 # - Never draws full-screen noisy wireframe grid lines; instead every cell shows a faint translucent
 #   outlined base slab (state 6, task #3) so the board stays readable without clutter
 # - Renders ONLY inset rounded translucent tile slabs at Y=0.735 (MultiMeshInstance3D, zero Z-fighting)
@@ -397,6 +397,11 @@ static func _facing_dir_to_yaw_deg(d: Vector2i) -> float:
 	if d == Vector2i(-1, 0):
 		return -90.0
 	return 0.0
+
+
+## 野外棋盘的常驻底格只画细线，不填色
+func set_line_only(on: bool) -> void:
+	_tiles_mat.set_shader_parameter("base_line_only", 1.0 if on else 0.0)
 
 
 func _build_tile_multimesh() -> void:

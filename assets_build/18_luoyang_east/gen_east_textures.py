@@ -6,11 +6,15 @@
 """
 from __future__ import annotations
 
+import sys
 import os
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "22_scene_signs"))
+from build_signs import write_sources  # noqa: E402  匾额 / 招牌统一在 22_scene_signs/signs.json 里定义
 
 OUT = Path(__file__).resolve().parent / "textures"
 PX_PER_M = 1.0 / 0.0175
@@ -175,49 +179,6 @@ def teahouse_lattice() -> None:
     save_set("ly_east_lattice", col, bar.astype(np.float32) * 0.6, rough=0.78, colors=6, emission=emis)
 
 
-def _font(size: int) -> ImageFont.FreeTypeFont:
-    for path, idx in [("/System/Library/Fonts/Supplemental/Songti.ttc", 6),
-                      ("/System/Library/Fonts/Supplemental/Songti.ttc", 2),
-                      ("/System/Library/Fonts/STHeiti Medium.ttc", 0)]:
-        if os.path.exists(path):
-            try:
-                return ImageFont.truetype(path, size=size, index=idx)
-            except Exception:
-                continue
-    return ImageFont.load_default()
-
-
-def plaque(prefix: str, text: str, w_m: float, h_m: float, vertical: bool = False,
-           bg: str = "#1C2124", fg: str = "#CFA95A", border: str = "#9C7B3C",
-           emission_mul: float = 0.30) -> None:
-    """按实物尺寸 × 57.14 px/m 出图，二值化像素文字，严格 0.0175 m/px。"""
-    w, h = max(12, round(w_m * PX_PER_M)), max(12, round(h_m * PX_PER_M))
-    img = Image.new("RGB", (w, h), tuple(int(c * 255) for c in hx(bg)))
-    d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, w - 1, h - 1], outline=tuple(int(c * 255) for c in hx(border)), width=2)
-    n = len(text)
-    if vertical:
-        size = int(min(w * 0.72, (h - 8) / n * 0.88))
-    else:
-        size = int(min(h * 0.70, (w - 10) / n * 0.90))
-    f = _font(max(8, size))
-    mask = Image.new("L", (w, h), 0)
-    md = ImageDraw.Draw(mask)
-    for i, ch in enumerate(text):
-        if vertical:
-            cx, cy = w / 2, 4 + (h - 8) * (i + 0.5) / n
-        else:
-            cx, cy = 5 + (w - 10) * (i + 0.5) / n, h / 2
-        md.text((cx, cy), ch, font=f, fill=255, anchor="mm")
-    m = np.array(mask) > 105
-    a = np.array(img).astype(np.float32) / 255.0
-    a[m] = hx(fg)
-    emis = np.zeros_like(a)
-    if emission_mul > 0.0:
-        emis[m] = hx(fg) * emission_mul
-    save_set(prefix, a, None, colors=8, emission=emis if emission_mul > 0.0 else None)
-
-
 def main() -> None:
     make_awning("ly_east_awning_fruit", "#627354", "#C4B99B", "#4C5840")
     make_awning("ly_east_awning_snack", "#8C5442", "#C9BCA0", "#5C362B")
@@ -229,14 +190,7 @@ def main() -> None:
     silk_rolls()
     scroll_art()
     teahouse_lattice()
-    plaque("ly_east_plaque_teahouse", "清茗茶楼", 2.24, 0.52, vertical=False,
-           bg="#1B1E20", fg="#D4B05E", border="#9F7E40", emission_mul=0.35)
-    plaque("ly_east_flag_tea", "茗茶", 0.56, 1.12, vertical=True,
-           bg="#CDBE96", fg="#3A291C", border="#6F4C36", emission_mul=0.0)
-    plaque("ly_east_flag_snack", "茶点", 0.48, 0.90, vertical=True,
-           bg="#864C3A", fg="#DFD2B4", border="#583226", emission_mul=0.0)
-    plaque("ly_east_flag_curio", "古玩", 0.48, 0.90, vertical=True,
-           bg="#3E4E5A", fg="#D4C7A6", border="#8F7642", emission_mul=0.0)
+    write_sources("18_luoyang_east", OUT)
 
 
 if __name__ == "__main__":

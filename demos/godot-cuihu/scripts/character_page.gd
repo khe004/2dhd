@@ -1,0 +1,177 @@
+class_name CharacterPage
+extends InkPage
+
+## 人物页（P）：左边属性，中间立绘，右边装备和背包。只看不改；加点和换心法在武学、经脉页。
+
+const ITEM_PATH := "res://data/ui_items.json"
+const ATTR_FIGURES := {"strength": "ren", "comprehension": "sit", "constitution": "chong", "agility": "dai"}
+const SLOT_INFO := {
+	"weapon": ["兵器", "sword"], "robe": ["衣袍", "robe"], "bracer": ["护腕", "bracer"],
+	"boots": ["鞋履", "boots"], "jade_pendant": ["玉佩", "jade"],
+}
+## 立绘统一 3:4、768×1024 透明底，和 #46 共用一套
+const PORTRAIT_DIR := "res://assets/textures/portraits/"
+const BAG_COLUMNS := 5
+const BAG_MIN_CELLS := 15
+
+var game_state: GameStateStore
+var martial: MartialMeridianSystem
+var sects: SectManager
+
+var bag_items: Array[String] = []
+var selected: String = "" # 选中的物品名
+var detail_name_lbl: Label
+var detail_desc_lbl: Label
+var _items: Dictionary = {}
+
+
+func setup(gs: GameStateStore, ms: MartialMeridianSystem, sm: SectManager) -> void:
+	game_state = gs
+	martial = ms
+	sects = sm
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(ITEM_PATH))
+	if raw is Dictionary:
+		_items = (raw as Dictionary).get("items", {})
+
+
+func _page_title() -> String:
+	return "人物"
+
+
+func select(item_name: String) -> void:
+	selected = item_name
+	rebuild.call_deferred()
+
+
+func item_icon(item_name: String) -> String:
+	return str((_items.get(item_name, {}) as Dictionary).get("icon", "letter"))
+
+
+## 背包里不重复列已经穿戴在身上的东西
+func _collect_bag() -> void:
+	bag_items.clear()
+	var worn: Array = game_state.equipment_slots.values()
+	for it in game_state.inventory_items:
+		if not worn.has(it):
+			bag_items.append(it)
+	if not bag_items.has(selected) and not (selected != "" and worn.has(selected)):
+		selected = bag_items[0] if not bag_items.is_empty() else str(game_state.equipment_slots.get("weapon", ""))
+
+
+func _fill(root: Control) -> void:
+	_collect_bag()
+	_fill_portrait(root)
+	_fill_stats(root)
+	_fill_gear(root)
+
+
+func _fill_portrait(root: Control) -> void:
+	InkUI.image(root, "ink/enso", InkUI.rect(545, 160, 860, 860), Color(1, 1, 1, 0.9))
+	InkUI.image(root, "ink/wash", InkUI.rect(545, 160, 860, 860))
+	var hero := InkUI.image(root, "", InkUI.rect(600, 122, 720, 960))
+	hero.texture = load(PORTRAIT_DIR + "bust_hero_swordsman.png") as Texture2D
+	InkUI.vertical_label(root, game_state.character_name, 528, 214, 66, Color("f3ead2"), true, 12)
+	var sid := sects.active_sect_id() if sects != null else ""
+	InkUI.seal(root, "散人" if sid == "" else sects.get_sect(sid).display_name, 618, 232, 29, true)
+
+
+func _fill_stats(root: Control) -> void:
+	InkUI.image(root, "ink/panel_left", InkUI.rect(16, 146, 520, 896))
+	var x := 66.0
+	InkUI.label(root, "属性", InkUI.rect(x, 194, 300, 56), 46, InkUI.CREAM, true)
+	var d := martial.compute_derived_stats(game_state)
+	var rows := [["气血", "hp", int(d["max_hp"]), int(d["max_hp"])], ["真气", "qi", int(d["max_qi"]), int(d["max_qi"])],
+		["精力", "stamina", game_state.stamina, game_state.max_stamina]]
+	for i in range(rows.size()):
+		var bar := InkStatBar.create(root, str(rows[i][0]), str(rows[i][1]), InkUI.rect(x, 272 + i * 52, 420, 44))
+		bar.set_values(int(rows[i][2]), int(rows[i][3]))
+	for i in range(GameStateStore.ATTR_KEYS.size()):
+		var key := GameStateStore.ATTR_KEYS[i]
+		var ax := x - 10 + i * 109.3
+		InkUI.diamond(root, InkUI.rect(ax, 443, 112, 112))
+		InkUI.image(root, "silhouettes/" + str(ATTR_FIGURES[key]), InkUI.rect(ax + 14, 446, 86, 86))
+		InkUI.label(root, GameStateStore.ATTR_LABELS[key], InkUI.rect(ax, 520, 112, 38), 30, Color("f1dca0"), true, HORIZONTAL_ALIGNMENT_CENTER, 7)
+		InkUI.label(root, str(game_state.get_attr(key)), InkUI.rect(ax, 556, 112, 46), 38, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_CENTER)
+		var tip := InkUI.hit_area(root, InkUI.rect(ax, 443, 112, 160), func() -> void: pass, "%s：%s" % [GameStateStore.ATTR_LABELS[key], GameStateStore.ATTR_DESCS[key]])
+		tip.mouse_default_cursor_shape = Control.CURSOR_HELP
+	InkUI.rule(root, x, 624, 420)
+	var stats := [["sword", "攻击", str(int(d["atk"]))], ["shield", "防御", str(int(d["def_stat"]))],
+		["wing", "身速", str(int(d["spd"]))], ["boot", "移动", "%d 格" % int(d["base_move"])],
+		["burst", "暴击", _pct(float(d["crit_rate"]))], ["swirl", "闪避", _pct(float(d["dodge_rate"]))]]
+	for i in range(stats.size()):
+		var sx := x + (i % 2) * 210
+		var sy := 646.0 + floorf(i / 2.0) * 57
+		InkUI.image(root, "icons/stat_" + str(stats[i][0]), InkUI.rect(sx, sy + 8, 32, 32), Color("e9dcb6"))
+		InkUI.label(root, str(stats[i][1]), InkUI.rect(sx + 44, sy, 60, 48), 25)
+		InkUI.label(root, str(stats[i][2]), InkUI.rect(sx + 110, sy, 100, 48), 30)
+	InkUI.rule(root, x, 831, 420)
+	var tier := game_state.get_morality_tier()
+	var facts := [["出身", game_state.get_origin_data().display_name], ["门派", _sect_text()],
+		["处世", "%s　善恶 %s %s" % [game_state.get_stance_label(), tier["title"], "0" if game_state.morality == 0 else "%+d" % game_state.morality]]]
+	for i in range(facts.size()):
+		InkUI.label(root, str(facts[i][0]), InkUI.rect(x, 848 + i * 42, 70, 40), 26, InkUI.GOLD)
+		InkUI.label(root, str(facts[i][1]), InkUI.rect(x + 76, 848 + i * 42, 344, 40), 26)
+
+
+func _sect_text() -> String:
+	var sid := sects.active_sect_id() if sects != null else ""
+	if sid == "":
+		return "江湖散人"
+	var s := sects.get_sect(sid)
+	var idx := s.rank_index(sects.get_rank(sid))
+	return s.display_name + ("" if idx < 0 else " · " + str(s.ranks[idx].get("label", "")))
+
+
+static func _pct(v: float) -> String:
+	return ("%.1f" % (v * 100.0)).trim_suffix(".0") + "%"
+
+
+func _fill_gear(root: Control) -> void:
+	InkUI.image(root, "ink/panel_right", InkUI.rect(1364, 146, 560, 896))
+	var x := 1402.0
+	InkUI.label(root, "装备", InkUI.rect(x, 194, 300, 56), 46, InkUI.CREAM, true)
+	for i in range(GameStateStore.EQUIPMENT_SLOT_KEYS.size()):
+		var key := GameStateStore.EQUIPMENT_SLOT_KEYS[i]
+		var info: Array = SLOT_INFO[key]
+		var worn := str(game_state.equipment_slots.get(key, ""))
+		_slot(root, x + i * 97, 266, worn, item_icon(worn) if _items.has(worn) else str(info[1]))
+		InkUI.label(root, str(info[0]), InkUI.rect(x + i * 97, 354, 88, 32), 21, InkUI.DIM, false, HORIZONTAL_ALIGNMENT_CENTER)
+	InkUI.label(root, "背包", InkUI.rect(x, 410, 300, 56), 46, InkUI.CREAM, true)
+	InkUI.label(root, "银两", InkUI.rect(x + 236, 422, 130, 44), 28, InkUI.GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	InkUI.label(root, str(game_state.silver), InkUI.rect(x + 376, 422, 100, 44), 28, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_RIGHT)
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(scroll)
+	InkUI.place(scroll, InkUI.rect(x, 480, 500, 288))
+	var cells := maxi(BAG_MIN_CELLS, ceili(bag_items.size() / float(BAG_COLUMNS)) * BAG_COLUMNS)
+	var grid := Control.new()
+	grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	grid.custom_minimum_size = Vector2(476, floorf(cells / float(BAG_COLUMNS)) * 97 - 9) * InkUI.U
+	scroll.add_child(grid)
+	for i in range(cells):
+		var it := bag_items[i] if i < bag_items.size() else ""
+		_slot(grid, (i % BAG_COLUMNS) * 97, floorf(i / float(BAG_COLUMNS)) * 97, it, item_icon(it) if it != "" else "")
+
+	InkUI.rule(root, x, 788, 476)
+	detail_name_lbl = InkUI.label(root, selected, InkUI.rect(x, 806, 476, 46), 32, Color("f3dfa6"))
+	detail_desc_lbl = InkUI.label(root, str((_items.get(selected, {}) as Dictionary).get("desc", "")), InkUI.rect(x, 852, 476, 70), 24, Color("d5cfbf"))
+	detail_desc_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	detail_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+
+
+func _slot(parent: Control, x: float, y: float, item_name: String, icon: String) -> void:
+	var p := Panel.new()
+	var sb := StyleBoxFlat.new()
+	var on := item_name != "" and item_name == selected
+	sb.bg_color = Color("262b2c") if item_name != "" else Color("1d2122")
+	sb.border_color = Color("ecd083") if on else Color("5a5b52")
+	sb.set_border_width_all(2 if on else 1)
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(p)
+	InkUI.place(p, InkUI.rect(x, y, 88, 88))
+	if icon != "":
+		InkUI.image(p, "items/" + icon, InkUI.rect(8, 8, 72, 72), Color.WHITE if item_name != "" else Color(1, 1, 1, 0.2))
+	if item_name != "":
+		InkUI.hit_area(parent, InkUI.rect(x, y, 88, 88), select.bind(item_name), item_name)

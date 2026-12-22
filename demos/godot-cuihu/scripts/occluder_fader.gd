@@ -76,6 +76,54 @@ func shadows_visible_count() -> int:
 	return n
 
 
+## 建筑的碰线数据（世界坐标的包围盒 + 三角面），给 ray_hits_entry() 用；没有网格就返回空
+static func build_entry(id: String, node: Node3D) -> Dictionary:
+	var meshes: Array = []
+	var merged := AABB()
+	var found: Array[Node] = node.find_children("*", "MeshInstance3D", true, false)
+	if node is MeshInstance3D:
+		found.append(node)
+	for n in found:
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var faces := mi.mesh.get_faces()
+		if faces.is_empty():
+			continue
+		var xf := mi.global_transform
+		var w_aabb := xf * mi.get_aabb()
+		var w_faces := PackedVector3Array()
+		w_faces.resize(faces.size())
+		for i in range(faces.size()):
+			w_faces[i] = xf * faces[i]
+		merged = w_aabb if meshes.is_empty() else merged.merge(w_aabb)
+		meshes.append({"aabb": w_aabb, "faces": w_faces})
+	return {} if meshes.is_empty() else {"id": id, "node": node, "aabb": merged, "meshes": meshes}
+
+
+## orig 沿 dir 走 max_t 米之内有没有碰到这栋建筑
+static func ray_hits_entry(orig: Vector3, dir: Vector3, max_t: float, entry: Dictionary) -> bool:
+	var seg_end := orig + dir * max_t
+	var e_aabb: AABB = entry["aabb"]
+	if not e_aabb.has_point(orig) and not e_aabb.intersects_segment(orig, seg_end):
+		return false
+	for m: Dictionary in entry["meshes"]:
+		var m_aabb: AABB = m["aabb"]
+		if not m_aabb.has_point(orig) and not m_aabb.intersects_segment(orig, seg_end):
+			continue
+		var faces: PackedVector3Array = m["faces"]
+		var i := 0
+		var n := faces.size()
+		while i + 2 < n:
+			var hit = Geometry3D.ray_intersects_triangle(orig, dir, faces[i], faces[i + 1], faces[i + 2])
+			if hit != null:
+				var t := (hit as Vector3).distance_to(orig)
+				if t > 0.001 and t < max_t - 0.001:
+					return true
+			i += 3
+	return false
+
+
 func _apply(e: Dictionary, fade: float) -> void:
 	e["fade"] = fade
 	var node: Node3D = e["node"] if is_instance_valid(e["node"]) else null

@@ -37,7 +37,7 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 1. 接入
 	check.call(panel != null and panel.is_inside_tree() and not panel.is_open, "panel_in_main_scene_closed_by_default")
-	check.call(hud.status_label.text.contains("G 门派") and hud.status_label.text.contains("P 经脉"), "hud_hint_lists_g_key", hud.status_label.text)
+	check.call(hud.icon_bar.buttons.has("sect"), "hud_icon_bar_lists_sect")
 	var src := FileAccess.get_file_as_string("res://scripts/sect_panel_ui.gd")
 	check.call(not src.contains('"%s"' % SID) and not src.contains("武当"), "panel_has_no_hardcoded_sect")
 
@@ -51,9 +51,9 @@ static func run(main_node: Node) -> void:
 	await tree.process_frame
 	check.call(panel.is_open and panel.overlay_bg.visible and player.controls_locked, "g_opens_panel_and_locks_player")
 	check.call(panel.title_lbl.text.contains("散人") and _t(panel.identity_text).contains("武当派") and _t(panel.identity_text).contains("可入山"), "unaffiliated_lists_joinable_sects", _t(panel.identity_text))
-	_press(main_node, KEY_P)
+	_press(main_node, KEY_K)
 	await tree.process_frame
-	check.call(panel.is_open and not growth.is_open, "panel_swallows_p_key")
+	check.call(panel.is_open and not growth.is_open, "panel_swallows_k_key")
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
 	check.call(not panel.is_open and not player.controls_locked, "esc_closes_and_unlocks")

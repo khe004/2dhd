@@ -13,7 +13,7 @@ extends RefCounted
 ##   func _run_verify_camera() -> void:
 ##       var g := VerifyGate.new("CAMERA", "camera checks")
 ##       await get_tree().process_frame
-##       g.check(rig.follow_pitch_deg < 13.0, "low_pitch", "%.1f" % rig.follow_pitch_deg)
+##       g.check(rig.follow_pitch_deg < 21.0, "low_pitch", "%.1f" % rig.follow_pitch_deg)
 ##       g.finish(get_tree())
 
 var name: String
