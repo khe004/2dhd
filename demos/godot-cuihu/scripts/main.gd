@@ -1510,7 +1510,7 @@ func follow_pose_at(idx: int, hero_pos: Vector3) -> Dictionary:
 		for z: Dictionary in cf.get("tall_zones", []):
 			var rc: Array = z["rect"]
 			var off := Vector2(maxf(maxf(float(rc[0]) - hero_pos.x, hero_pos.x - float(rc[2])), 0.0), maxf(maxf(float(rc[1]) - hero_pos.z, hero_pos.z - float(rc[3])), 0.0))
-			var w := 1.0 - smoothstep(0.0, float(z["ease"]), off.length())
+			var w := 1.0 - smoothstep(0.0, maxf(float(z["ease"]), 0.01), off.length())
 			look.y += float(z["rise"]) * w
 			dist += float(z["back"]) * w
 		var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))

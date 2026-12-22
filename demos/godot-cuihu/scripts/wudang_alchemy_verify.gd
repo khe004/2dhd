@@ -48,6 +48,14 @@ static func run(main_node: Node3D) -> void:
 			missing.append(ln)
 	check.call(missing.is_empty(), "room_furnished", str(missing))
 
+	var density := PixelDensityAudit.collect(region)
+	var off: Array[String] = []
+	for k: Variant in density.keys():
+		var ratio := float((density[k] as Dictionary)["m_per_px"]) / PixelDensityAudit.TARGET_M_PER_PX
+		if ratio < PixelDensityAudit.MIN_RATIO or ratio > PixelDensityAudit.MAX_RATIO:
+			off.append("%s %.2fx" % [k, ratio])
+	check.call(density.size() >= 6 and off.is_empty() and main_node._count_linear_filtered_world_mats(region) == 0, "pixel_density_and_nearest", "mats=%d off=%s" % [density.size(), off])
+
 	# 丹炉要比大殿门口的香炉高大
 	var tall := _height(region.find_child("WA_Furnace", true, false) as Node3D)
 	var holder := Node3D.new()
@@ -79,8 +87,8 @@ static func run(main_node: Node3D) -> void:
 		["shelf", Vector3(5.0, 0.0, -1.4), Vector2(1.0, 0.0), "-x", 6.5],
 		["bellows", Vector3(-3.6, 0.0, 0.6), Vector2(0.0, -1.0), "z", -1.6],
 		["desk", Vector3(4.5, 0.0, 0.3), Vector2(0.0, 1.0), "-z", 1.6],
-		["wall_w", Vector3(-4.5, 0.0, 1.0), Vector2(-1.0, 0.0), "x", -6.9],
-		["sill", Vector3(3.0, 0.0, 3.4), Vector2(0.0, 1.0), "-z", 4.8],
+		["wall_w", Vector3(-4.5, 0.0, 1.0), Vector2(-1.0, 0.0), "x", -6.75],
+		["sill", Vector3(3.0, 0.0, 3.4), Vector2(0.0, 1.0), "-z", 4.48],
 	]:
 		var e: Vector3 = await main_node._push_direction(c[1], c[2], 60)
 		var ok := false
@@ -118,12 +126,17 @@ static func run(main_node: Node3D) -> void:
 					break
 	check.call(spots > 30 and hidden.size() <= 4, "hero_visible", "spots=%d hidden=%s" % [spots, hidden])
 
-	# 出门回到廊下，不会马上又被吸进去
-	await main_node._push_direction(Vector3(0.0, 0.0, 3.4), Vector2(0.0, 1.0), 60)
-	await _settle(tree, router)
-	for _i in range(20):
-		await tree.physics_frame
-	check.call(router.current_region_id == BACK and player.position.distance_to(Vector3(8.0, 2.6, -13.1)) < 0.9, "exit_returns_to_porch", "%s %s" % [router.current_region_id, player.position])
+	# 出门回到廊下，不会马上又被吸进去；门洞两边也走得出去
+	for x: float in [-1.2, 0.0, 1.2]:
+		if router.current_region_id != REGION:
+			router.travel_to(REGION, "from_yard", true)
+			for _i in range(5):
+				await tree.physics_frame
+		await main_node._push_direction(Vector3(x, 0.0, 3.4), Vector2(0.0, 1.0), 60)
+		await _settle(tree, router)
+		for _i in range(20):
+			await tree.physics_frame
+		check.call(router.current_region_id == BACK and player.position.distance_to(Vector3(8.0, 2.6, -13.1)) < 0.9, "exit_returns_to_porch_%.1f" % x, "%s %s" % [router.current_region_id, player.position])
 	router.travel_to("T01_watertown_proto", "from_wudang", true)
 	await tree.physics_frame
 	await tree.process_frame

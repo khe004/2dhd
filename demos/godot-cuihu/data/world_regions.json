@@ -565,6 +565,7 @@
           "target_spawn": "from_alchemy",
           "trigger_pos": [0.0, 0.0, 5.4],
           "trigger_radius": 0.9,
+          "trigger_half_x": 0.9,
           "auto": true,
           "enabled": true,
           "interact_prompt": "出门 · 回后院"
@@ -609,8 +610,8 @@
         "tall_zones": [{ "rect": [4.0, -16.0, 12.0, -8.6], "ease": 5.0, "rise": 2.5, "back": 4.0 }]
       },
       "spawns": {
-        "from_alchemy": { "pos": [8.0, 2.6, -13.1], "facing": [0, 1] },
-        "from_moon_gate": { "pos": [-14.3, 0.04, 3.4], "facing": [1, 0] }
+        "from_moon_gate": { "pos": [-14.3, 0.04, 3.4], "facing": [1, 0] },
+        "from_alchemy": { "pos": [8.0, 2.6, -13.1], "facing": [0, 1] }
       },
       "portals": [
         {
@@ -619,6 +620,7 @@
           "target_spawn": "from_yard",
           "trigger_pos": [8.0, 2.6, -15.0],
           "trigger_radius": 0.75,
+          "trigger_half_x": 0.7,
           "auto": true,
           "enabled": true,
           "interact_prompt": "进丹房"
