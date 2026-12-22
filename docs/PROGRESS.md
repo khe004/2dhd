@@ -51,7 +51,7 @@
 | 37 | 界面效果图：全屏水墨风的人物页、经脉页，左右上角的图标入口 | 22、23 | P1 | claude | 已完成 | - | 只出效果图，不写游戏代码 | Kai 2026-12-22 点头：方向和布局可以，图的细节另外生成。实装见 #47，出图规格见 `docs/UI_ART_SPEC.md` |
 | 47 | 水墨风界面实装：主界面（左上头像和三条、右上图标栏）、人物页、经脉页；顺带收起右上角 demo 按钮和底部按键提示 | 1、22、23 | P1 | claude | 已完成 | `claude/ink-ui` | 新增 `ink_*.gd`、`menu_*.gd`、`character_page.gd`、`meridian_page.gd`、`assets/ui/`；改 `hud.gd`、`growth_panel_ui.gd`，`main.gd` 只加接线 | [PR #37](https://github.com/khe004/2dhd/pull/37)，报告 `files/2026-12-22-task47-ink-ui.md`。图是占位，换同名文件即可；心法和流派预设暂留旧面板，按 `K` 打开；`M` 留给大地图；演示按键加 `--demo-controls` 才有 |
 | 48 | 界面正式图：7 张人形剪影、图标、物品、水墨底图，替换 #47 的占位 | 22、23 | P1 | gemini | 待认领 | - | 只覆盖 `demos/godot-cuihu/assets/ui/` 下的同名文件；剪影换姿势时同步 `data/ui_meridian_layout.json` | 清单、尺寸、风格、透明底要求见 `docs/UI_ART_SPEC.md`。先画剪影和 `page_bg`、`enso`。立绘不在这里，归 #46，规格在同一份文档第一节，PR #35 的尺寸和构图已对得上 |
-| 49 | 剧情设计：串联翠湖新手村、黑风官道、洛阳支线、武当大典与跨门派长线暗线的完整叙事设计（含关键演出剧本与人物弧光） | 15、16、28、32、33、34 | P1 | gemini | 进行中 | `gemini/story-design` | `docs/STORY_DESIGN.md`（及定稿后同步 `docs/STORY_OUTLINE.md`） | [PR #43](https://github.com/khe004/2dhd/pull/43)（Draft）；初稿已完成并推送至 Draft PR #43，待 Kai 审阅拍板 |
+| 49 | 剧情设计：串联翠湖新手村、黑风官道、洛阳支线、武当大典与跨门派长线暗线的完整叙事设计（含关键演出剧本与人物弧光） | 15、16、28、32、33、34 | P1 | gemini | 进行中 | `gemini/story-design` | `docs/STORY_DESIGN.md`、`docs/STORY_OUTLINE.md`、`AGENTS.md`、`docs/WORLDVIEW.md`、`files/2026-12-21-task49-story-design.md` | [PR #43](https://github.com/khe004/2dhd/pull/43)（Draft）；已按 4 轮审查意见与 Kai 拍板方向全面修订并同步 master（无固定血脉身世、5 派涉案+7 派独立、8 碎片+暗线可零触发、善恶中立全兜底结局、对齐 PR #40/#41 与 `docs/CUTSCENES.md`、补交导览报告），待 Claude 复审与 Kai 细看 |
 
 **第二批：打基础**
 
@@ -87,7 +87,7 @@
 | 支持度改「声望」 | 31 | claude | **已定**：改名，和门忠合成一个数，面板写明再攒多少能升、能得到什么 | 同步 `docs/SYSTEMS_PLAN.md` 和旧存档的换算 |
 | 日期时辰与过一天的指引 | 30 | claude | 不知道怎么过一天 | 显示日期时辰；日常做完提示去静室；静坐加过场 |
 | 洛阳有事可做 | 28 | claude | 现在能做的太少 | 押镖、悬赏、武馆学招、铁匠铺和药铺、两三条支线 |
-| 大典之后的内容 | 33 | claude | 之后内容很薄。**待 Kai 定**：要不要一条贯穿各门派的主线（第四批开工前定） | 真传大事、结局有后果、出师有演出；倾向从投毒案牵出主线 |
+| 大典之后的内容 | 33 | claude | 之后内容很薄。**Kai 已定方向**：门派独立 + 可整局不触发的隐藏真主线 + 善/恶/中立多结局（详见 `docs/STORY_DESIGN.md`） | 真传追查（可选）、结局有后果、出师真打与九曲松道送别；不追查暗线则直接出师自由游历 |
 | 对话框美化 | 11 | claude | 对话框再好看一点，不太重要 | 和 #46 的立绘一起换 |
 
 ### 后续阶段（3A 验证通过后再拆编号）
