@@ -104,6 +104,8 @@ func _notification(what: int) -> void:
 func begin_new_run() -> void:
 	_rotate_auto = true
 	_run_baseline = _progress_of_current_run()
+	_dirty = false
+	_touched = false
 
 
 ## 返回 false 表示没写：写失败，或这一局还没有实际进度、不该顶掉上一局

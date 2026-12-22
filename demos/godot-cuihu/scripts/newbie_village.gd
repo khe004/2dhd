@@ -194,7 +194,7 @@ func _on_action(action: String) -> void:
 			_finish()
 		"finish_and_accept":
 			_finish()
-			dq.accept_quest(BOUNTY_ID)
+			dq.accept_quest(BOUNTY_ID, false) # 不弹接取提示，留着学艺奖励那条
 
 
 func _finish() -> void:

@@ -137,7 +137,7 @@ class SkewedSkillCard extends Control:
 			accept_event()
 
 	func _draw() -> void:
-		var lift := -7.0 if is_selected else (-4.0 if _hovered else 0.0)
+		var lift := 0.0 if not learned else -7.0 if is_selected else (-4.0 if _hovered else 0.0)
 		var skew := 6.5 # Subtle classical rightward lean matching Wandering Sword cards
 		var top_y := 8.0 + lift
 		var bot_y := size.y - 3.0 + lift
@@ -760,7 +760,7 @@ func _build_top_left_info() -> void:
 	vb.add_child(lbl_battle_title)
 
 	lbl_battle_sub = Label.new()
-	lbl_battle_sub.text = "WASD 移镜 · 滚轮缩放 · 左键走位/出招 · 右键取消 · B 撤离"
+	lbl_battle_sub.text = "WASD 移镜 · 滚轮缩放 · 左键走位/出招 · 右键取消 · X 撤离"
 	lbl_battle_sub.add_theme_font_size_override("font_size", 11)
 	lbl_battle_sub.add_theme_color_override("font_color", Color(0.82, 0.88, 0.86, 0.88))
 	lbl_battle_sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

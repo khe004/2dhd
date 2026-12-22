@@ -200,6 +200,7 @@ func import_state(d: Dictionary) -> void:
 				var sid := str((s as Dictionary).get("step_id", ""))
 				if (raw["completed_steps"] as Array).has(sid):
 					(st["completed_steps"] as Array).append(sid)
+	respawn_npcs() # 区域先于任务恢复，谁在场要按读进来的进度重算
 	_refresh_tracker_ui()
 	_refresh_journal_ui()
 	_refresh_npc_indicators()
@@ -477,13 +478,10 @@ func _consume_redirect() -> bool:
 
 
 # ------------------------------------------------------------------ 3D NPCs
+## 连同已交给剧情脚本、还在退场的 NPC 一起清掉
 func _clear_active_npcs() -> void:
-	for entry in active_npc_entries:
-		var nd: Node3D = entry.get("node")
-		if nd != null and is_instance_valid(nd):
-			if nd.get_parent() != null:
-				nd.get_parent().remove_child(nd)
-			nd.free()
+	for nd in npcs_root.get_children():
+		nd.free()
 	active_npc_entries.clear()
 
 
@@ -830,23 +828,14 @@ func handle_input(event: InputEvent) -> bool:
 	var key := kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
 	var is_interact := kev.is_action("interact") or key == KEY_E
 
-	# 1. Dialogue modal consumes 1/2/3, E, Space, Enter, Esc
+	# 1. Dialogue modal consumes 1-9, E, Space, Enter, Esc
 	if is_dialogue_open:
 		if is_interact or key == KEY_SPACE or key == KEY_ENTER or key == KEY_KP_ENTER:
 			advance_dialogue()
 			return true
 		match key:
-			KEY_1:
-				if active_dialogue_choices.size() >= 1:
-					select_choice(0)
-				return true
-			KEY_2:
-				if active_dialogue_choices.size() >= 2:
-					select_choice(1)
-				return true
-			KEY_3:
-				if active_dialogue_choices.size() >= 3:
-					select_choice(2)
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+				select_choice(int(key) - int(KEY_1)) # 超出选项数时自己会忽略
 				return true
 			KEY_ESCAPE:
 				close_dialogue()

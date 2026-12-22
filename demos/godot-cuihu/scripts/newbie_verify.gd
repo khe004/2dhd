@@ -69,7 +69,9 @@ static func run(main_node: Node) -> void:
 	# ---------- 3. 开场：清风使先开口，学吐纳
 	_fresh(gs, ms)
 	nv.set_process(true)
-	nv.start_new_game()
+	var sv: SaveManager = main_node.get("save_manager")
+	main_node.call("_begin_new_game")
+	check.call(not sv._touched and not sv._dirty and sv._progress_of_current_run() == sv._run_baseline, "fresh_start_does_not_count_as_progress")
 	check.call(_dq.is_dialogue_open and _dq.active_dialogue_npc_id == NewbieVillage.NPC_ENVOY and nv.current_step() == "learn_breath", "envoy_opens_the_game")
 	check.call(growth.can_switch_origin(), "origin_still_switchable_during_tutorial")
 	_dq.close_dialogue()
@@ -93,7 +95,7 @@ static func run(main_node: Node) -> void:
 		await tree.physics_frame
 		await tree.process_frame
 		await tree.process_frame
-		_press_e(main_node)
+		_press(main_node, KEY_E)
 		await tree.process_frame
 		facing_zhou.append(_dq.active_dialogue_id if _dq.is_dialogue_open else player.get_state_name())
 		_dq.close_dialogue()
@@ -118,6 +120,7 @@ static func run(main_node: Node) -> void:
 	await _wait_battle(tree)
 	_bm.set_simulation_frozen(true)
 	check.call(_bm.current_encounter == NewbieVillage.ENC_DUMMY and _bm.dummies.size() == 1 and _bm.encounter_locked, "lesson_has_one_dummy")
+	check.call(not _bm._get_encounter_label().begins_with("N "), "lesson_label_hides_switch_key")
 	check.call(_simulate(), "lesson_dummy_falls")
 	check.call(_bm.hud.result_overlay.visible, "lesson_result_shown")
 	_leave()
@@ -153,10 +156,19 @@ static func run(main_node: Node) -> void:
 	_bm.phase = BattleManager.Phase.VICTORY
 	_leave()
 	check.call(_dq.active_dialogue_id == "dlg_newbie_scout_beaten", "beaten_scout_talks")
+	# 探子在场时读一个已经不在教学中的档，他不能留在桥头
+	var beaten := _dq.export_state()
+	_dq.import_state({})
+	check.call(not _dq.is_npc_spawned(NewbieVillage.NPC_SCOUT), "loading_old_save_removes_scout")
+	_dq.import_state(beaten)
+	check.call(_dq.is_npc_spawned(NewbieVillage.NPC_SCOUT), "loading_mid_save_brings_scout_back")
+	_dq.close_dialogue()
+	_dq.open_dialogue_for_npc(NewbieVillage.NPC_SCOUT)
 	var mp0 := gs.martial_points
 	var ag0 := gs.silver
 	_dq.advance_dialogue()
 	_dq.select_choice(0)
+	check.call(_dq.toast_lbl.text.contains("武学点+60"), "reward_toast_stays", _dq.toast_lbl.text)
 	_dq.advance_dialogue()
 	check.call(_dq.get_quest_status_name(NewbieVillage.QUEST_ID) == "COMPLETED" and gs.martial_points == mp0 + 60 and gs.silver == ag0 + 40, "tutorial_pays_out")
 	check.call(_dq.get_quest_status_name(NewbieVillage.BOUNTY_ID) == "ACTIVE" and not growth.can_switch_origin(), "bounty_accepted_and_origin_locked")
@@ -183,6 +195,16 @@ static func run(main_node: Node) -> void:
 	gs.knowledge_level = 3
 	_dq._execute_dialogue_action(_learn_action("dlg_zhou_done", "sword_array_ult"))
 	check.call(ms.learned_skill_ranks.size() == 6 and gs.martial_points == 0, "all_six_moves_reachable")
+
+	_dq.open_dialogue("npc_zhou", "dlg_ly_zhou_wuguan")
+	_press(main_node, KEY_4)
+	check.call(not _dq.is_dialogue_open, "fourth_choice_has_a_key")
+	var sm: SectManager = main_node.get("sect_manager")
+	var director: SectStoryDirector = main_node.get("sect_story_director")
+	gs.set_morality(15)
+	sm.pass_trial("wudang")
+	var joined := director.try_join("wudang")
+	check.call(bool(joined["ok"]) and ms.is_learned("art_wudang_chunyang") and (joined["pages"] as Array).size() == 2, "wudang_teaches_its_art")
 
 	# ---------- 8. 数值：只会基础功夫的新手打得过
 	_fresh(gs, ms)
@@ -236,11 +258,11 @@ static func _talk(npc_id: String) -> void:
 
 
 ## 走真实的按键分发，玩家控制器和对话系统谁接到都行
-static func _press_e(main_node: Node) -> void:
+static func _press(main_node: Node, key: Key) -> void:
 	for pressed in [true, false]:
 		var ev := InputEventKey.new()
-		ev.keycode = KEY_E
-		ev.physical_keycode = KEY_E
+		ev.keycode = key
+		ev.physical_keycode = key
 		ev.pressed = pressed
 		main_node.get_viewport().push_input(ev)
 

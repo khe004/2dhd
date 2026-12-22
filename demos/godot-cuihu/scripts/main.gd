@@ -459,6 +459,7 @@ func _begin_new_game() -> void:
 		world_router.travel_to("C01_luoyang_city", "from_east_road", true)
 	elif not hud.demo_controls:
 		newbie_village.start_new_game()
+	save_manager.begin_new_run() # 接引导任务、送基本功不算进度，别拿空档顶掉已有的自动存档
 
 
 ## 门禁、截图、导出数据这类跑完就退出的命令行模式

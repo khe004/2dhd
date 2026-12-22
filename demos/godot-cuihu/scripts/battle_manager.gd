@@ -3177,7 +3177,7 @@ func _get_encounter_label() -> String:
 		return "N 遭遇:黑风寨"
 	if is_table_encounter():
 		return "遭遇:" + str(EnemyAI.get_encounter(current_encounter).get("short_label", EnemyAI.get_encounter(current_encounter).get("name", "")))
-	return "N 遭遇:木桩"
+	return "遭遇:木桩" if encounter_locked else "N 遭遇:木桩"
 
 
 func _get_victory_text() -> String:
