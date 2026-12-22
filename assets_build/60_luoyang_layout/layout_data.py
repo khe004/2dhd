@@ -45,7 +45,7 @@ def hero(x, z, y0=0.0): return {"k": "person", "x": x, "z": z, "y0": y0, "name":
 def point(id, name, x, z, y=0.0): return {"k": "point", "id": id, "name": name, "x": x, "z": z, "y": y}
 def portal(x, z, label, to, y0=0.0): return {"k": "portal", "x": x, "z": z, "label": label, "to": to, "y0": y0}
 def route(*p): return {"k": "route", "pts": [list(q) for q in p]}
-def gate(x, z, w, h, sign, label, d=4.0, tower=True, opening=4.4): return {"k": "citygate", "x": x, "z": z, "w": w, "h": h, "d": d, "sign": sign, "label": label, "tower": tower, "open": opening}
+def gate(x, z, w, h, sign, label, d=4.0, tower=True, opening=4.4, y0=0.0): return {"k": "citygate", "y0": y0, "x": x, "z": z, "w": w, "h": h, "d": d, "sign": sign, "label": label, "tower": tower, "open": opening}
 def stall(x, z, sign, label, c, y=0.0): return {"k": "stall", "x": x, "z": z, "w": 3.2, "sign": sign, "label": label, "c": c, "y0": y}
 def cart(x, z, y=0.0, label=""): return prop(x, z, 2.2, 1.1, .85, WOOD, label, y)
 def lamps(z, y, *xs): return [{"k": "lamp", "x": x, "z": z, "y0": y} for x in xs]
@@ -89,7 +89,7 @@ CITY = {
     "sub": "南大街最低，上几级台阶到广场，再上几级到街面，铺面又都在台基上，越往北越高",
     "items": [
         rect(-29, 29, -15, 1, -.05, YARD), rect(-29, 29, 1, 8.7, -.55, GRASS), rect(-29, 29, 8.7, 25, -1.25, GRASS), rect(-20.2, -3.2, 8.5, 8.8, -1.3, BRICK, "", -.44), rect(3.2, 20.2, 8.5, 8.8, -1.3, BRICK, "", -.44),
-        rect(-29, 29, -3.6, 1, 0, ROAD), rect(-29, 29, -5.2, -3.6, .02, COOL), rect(-29, 29, .6, 1, -.5, SLAB, "", .06),
+        rect(-29, 29, -3.6, 1, 0, ROAD), rect(-29, 29, -5.2, -3.6, .02, COOL), *[rect(a, b, .6, 1, -.5, SLAB, "", .06) for a, b in ((-29, -14.8), (-11.2, -3.2), (3.2, 11.2), (14.8, 29))], *[rect(a, b, .6, 1, -.5, SLAB, "", 0) for a, b in ((-14.8, -11.2), (-3.2, 3.2), (11.2, 14.8))],
         rect(-20, 20, 1, 8.6, -.45, COOL), rect(-3.2, 3.2, 1, 8.8, -.43, ROAD), rect(-20, 20, 4.0, 6.0, -.44, ROAD),
         *[stairs(x - w, x + w, 2.0, 1.0, -.45, 0) for x, w in ((-13, 1.8), (0, 3.2), (13, 1.8))],
         rail(-20, .85, -14.9, .85, .05), rail(-11.1, .85, -3.4, .85, .05), rail(3.4, .85, 11.1, .85, .05), rail(14.9, .85, 20, .85, .05),
@@ -191,14 +191,14 @@ WEST = {
         prop(-3.1, -4.9, .7, .7, 3.0, SLAB, "巷口石柱"), prop(3.1, -4.9, .7, .7, 3.0, SLAB), {"k": "plaque", "x": -4.55, "z": -4.7, "y": 2.2, "sign": "ly_west_plaque_lane"},
         rect(-3.0, -2.6, -21.4, -6.2, -.9, BRICK, "", 2.0), rect(2.6, 3.0, -21.4, -6.2, -.9, BRICK, "", 2.0),
         *shop(-14.8, -7.2, -5.6, .3, "民居院门", "", d=3.0, h=2.9, tone="#c9c2b0"), house(-15.6, -4.6, -15.4, -10.6, -.9, 3.6, "民居（街景）"), house(4.6, 14, -16.4, -11.8, -.9, 3.6, "民居（街景）"), house(-25.6, -19.4, -11.6, -7.8, 0, 2.8, "民居（街景）"),
-        gate(0, -22.6, 6.2, 3.6, "ly_west_plaque_dark", "暗市的门（白天关，夜里开）", 2.0, False, 2.6),
+        gate(0, -22.6, 6.2, 3.6, "ly_west_plaque_dark", "暗市的门（白天关，夜里开）", 2.0, False, 2.6, -.9),
         prop(-3.9, -4.4, .6, .5, 1.4, SLAB), prop(4.0, -4.4, .6, .5, 1.4, SLAB), *jars(14.4, -4.4), prop(5.6, -3.6, 1.4, .9, .8, WOOD, "干货筐"), cart(25.4, -3.6, 0), prop(-16.8, -4.2, 1.8, .9, 1.0, "#8a6a4a", "柴堆"),
         {"k": "laundry", "x0": -24.4, "x1": -19.6, "z": -5.4, "y0": 0, "label": "晾衣竿"}, prop(-25.6, -3.0, .5, 3.2, 2.6, BRICK, "影壁"),
         rect(-24, -16, 6.0, 9.6, -.3, "#7f6a4c", "菜畦"), rect(8, 17, 6.0, 9.6, -.3, "#7f6a4c", "菜畦"), prop(-6, 3.1, 1.6, .6, .45, SLAB, "石凳"), prop(10, 3.1, 1.6, .6, .45, SLAB),
         *[prop(sx * 2.05, z, .7, .7, .6, "#6a4a38", "", -.9) for sx, z in ((-1, -11), (1, -14.5), (-1, -17.6))],
         tree(-17.4, -6.6, 0, "fol_maple_full"), tree(15.0, -8.0, 0, "fol_maple_lean", 2.2, 4.5), tree(-4.6, -8.2, 0, "fol_maple_sapling", 1.7, 3.3), tree(25.8, -8.6, 0), tree(4.3, -8.6, -.05, "bamboo_cluster", 1.0, 4.5),
         bed(-26.5, 26.5, 4.6, 5.8, -.35, 80), bed(-23.6, -16.4, 6.4, 9.2, -.3, 26), bed(8.4, 16.6, 6.4, 9.2, -.3, 28), bed(-14, 6, 6.4, 10, -.35, 50), bed(-6.6, -3.4, -6.4, -4.8, .02, 9), bed(3.3, 5.2, -6.4, -4.8, .02, 7), bed(13.8, 16, -6.2, -5.2, .02, 7), bed(-25, -18.6, -7, -5.9, .02, 16), bed(-2.5, -1.9, -20.8, -8.8, -.9, 16), bed(1.9, 2.5, -20.8, -8.8, -.9, 16),
-        {"k": "vines", "x0": -2.9, "x1": 2.9, "z": -21.5, "y": 2.4},
+        {"k": "vines", "x0": -2.9, "x1": -1.5, "z": -21.5, "y": 2.7}, {"k": "vines", "x0": 1.5, "x1": 2.7, "z": -21.5, "y": 2.7},
         walk(-26.4, 26.4, -4.2, 3.6, 0), walk(-2.4, 2.4, -6.4, -4.2, 0), walk(-2.0, 2.0, -21.0, -8.5, -.9),
         who(9.6, -3.2, "少年", "npc_civ_05", 0, 3), who(-6.0, 2.2, "老者", "npc_civ_07"), who(-20.6, -3.2, "洗衣妇人", "npc_civ_03"), who(1.1, -19.8, "暗市接引人（夜里才在）", "npc_west_dm_guide", -.9),
         point("west_pawnshop", "当铺门口", 20.5, -5.0, .6), point("west_grocer", "杂货铺门口", 9.6, -5.0, .3), point("west_lane_arch", "巷口", 0, -3.8), point("west_courtyard", "民居院门", -11, -5.0, .3), point("dark_market_gate", "暗市的门", 0, -20.2, -.9),

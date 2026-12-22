@@ -214,23 +214,24 @@ func _item(o: Dictionary) -> void:
 			var z0: float = o.z - o.d * 0.5
 			var w: float = o.w * 0.5
 			var g: float = o.open * 0.5
-			var clear: float = o.h * 0.72
-			_box(o.x - w, o.x - g, -1.0, o.h, z0, z1, "868b88")
-			_box(o.x + g, o.x + w, -1.0, o.h, z0, z1, "868b88")
-			_box(o.x - g, o.x + g, clear, o.h, z0, z1, "868b88")
-			_box(o.x - g, o.x + g, -1.0, clear, z0 + 0.2, z0 + 0.4, "2a2826" if o.d > 3.5 else "5e3428")
+			var clear: float = o.y0 + o.h * 0.72
+			var top: float = o.y0 + o.h
+			_box(o.x - w, o.x - g, o.y0 - 1.0, top, z0, z1, "868b88")
+			_box(o.x + g, o.x + w, o.y0 - 1.0, top, z0, z1, "868b88")
+			_box(o.x - g, o.x + g, clear, top, z0, z1, "868b88")
+			_box(o.x - g, o.x + g, o.y0 - 1.0, clear, z0 + 0.2, z0 + 0.4, "2a2826" if o.d > 3.5 else "5e3428")
 			for i in int(o.w / 1.1):
 				var bx: float = o.x - w + 0.55 + i * 1.1
-				_box(bx - 0.32, bx + 0.32, o.h, o.h + 0.45, z1 - 0.35, z1, "7b807d")
-			_plaque(o.sign, Vector3(o.x, clear + (o.h - clear) * 0.5, z1 + 0.12), minf(0.95, (o.h - clear) * 0.8))
+				_box(bx - 0.32, bx + 0.32, top, top + 0.45, z1 - 0.35, z1, "7b807d")
+			_plaque(o.sign, Vector3(o.x, clear + (top - clear) * 0.5, z1 + 0.12), minf(0.95, (top - clear) * 0.8))
 			if o.tower:
-				_box(o.x - w * 0.72, o.x + w * 0.72, o.h, o.h + 2.6, z0 + 0.6, z1 - 0.8, "a5573f")
+				_box(o.x - w * 0.72, o.x + w * 0.72, top, top + 2.6, z0 + 0.6, z1 - 0.8, "a5573f")
 				for i in 6:
 					var cx: float = lerpf(o.x - w * 0.72, o.x + w * 0.72, i / 5.0)
-					_box(cx - 0.15, cx + 0.15, o.h, o.h + 2.6, z1 - 0.8, z1 - 0.55, "6a3626")
-				_roof(o.x - w * 0.9, o.x + w * 0.9, z0 - 0.4, z1 + 0.3, o.h + 2.6, 1.2)
-				_box(o.x - w * 0.55, o.x + w * 0.55, o.h + 3.4, o.h + 5.2, z0 + 1.0, z1 - 1.2, "a5573f")
-				_roof(o.x - w * 0.75, o.x + w * 0.75, z0, z1, o.h + 5.2, 2.2)
+					_box(cx - 0.15, cx + 0.15, top, top + 2.6, z1 - 0.8, z1 - 0.55, "6a3626")
+				_roof(o.x - w * 0.9, o.x + w * 0.9, z0 - 0.4, z1 + 0.3, top + 2.6, 1.2)
+				_box(o.x - w * 0.55, o.x + w * 0.55, top + 3.4, top + 5.2, z0 + 1.0, z1 - 1.2, "a5573f")
+				_roof(o.x - w * 0.75, o.x + w * 0.75, z0, z1, top + 5.2, 2.2)
 		"paifang":
 			for q in [-0.5, -0.29, 0.29, 0.5]:
 				var tall: float = o.clear + (0.0 if absf(q) < 0.4 else -0.7)

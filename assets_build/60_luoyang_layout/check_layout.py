@@ -31,8 +31,8 @@ def solids(m):
             add(o["x"] - .3, o["x"] + .3, o["y0"], o["y0"] + 2, o["z"] - .3, o["z"] + .3, "树")
             for lo, hi, f in ((.32, .5, .75), (.5, .75, .9), (.75, 1, .5)): add(o["x"] - q * f, o["x"] + q * f, o["y0"] + h * lo, o["y0"] + h * hi, o["z"] - q * f, o["z"] + q * f, "树冠", False)
         if k == "citygate":
-            for sx in (-1, 1): a, b = sorted((o["x"] + sx * o["open"] / 2, o["x"] + sx * o["w"] / 2)); add(a, b, -1, o["h"], o["z"] - o["d"] / 2, o["z"] + o["d"] / 2, o["label"])
-            add(o["x"] - o["w"] / 2, o["x"] + o["w"] / 2, o["h"] * .72, o["h"] + (5 if o["tower"] else 0), o["z"] - o["d"] / 2, o["z"] + o["d"] / 2, o["label"], False)
+            for sx in (-1, 1): a, b = sorted((o["x"] + sx * o["open"] / 2, o["x"] + sx * o["w"] / 2)); add(a, b, o["y0"] - 1, o["y0"] + o["h"], o["z"] - o["d"] / 2, o["z"] + o["d"] / 2, o["label"])
+            add(o["x"] - o["w"] / 2, o["x"] + o["w"] / 2, o["y0"] + o["h"] * .72, o["y0"] + o["h"] + (5 if o["tower"] else 0), o["z"] - o["d"] / 2, o["z"] + o["d"] / 2, o["label"], False)
         if k == "paifang":
             for q in (-.5, -.29, .29, .5): add(o["x"] + o["w"] * q - .25, o["x"] + o["w"] * q + .25, 0, o["clear"], o["z"] - .25, o["z"] + .25, o["label"])
             add(o["x"] - o["w"] / 2, o["x"] + o["w"] / 2, o["clear"], o["h"], o["z"] - .5, o["z"] + .5, o["label"], False)
