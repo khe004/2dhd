@@ -67,7 +67,7 @@ Blender 导出的 `StandardMaterial3D` 是静止的，没有风动和季节。`G
 `shaders/{nature_wind_season,world_season_pbr,weather_particle}.gdshader`、
 `memory/godot-hd2d-atmosphere-wind-season.md`、`memory/godot-hd2d-collision-and-water.md`、`memory/local-toolchain-godot47.md`。
 
-## 草土混合地面
+## 草、土、石混合地面
 
 野外不要用整块石板盒子当地面。用 `scripts/ground_blend.gd`（样板是 `battle_stage_wild_road.gd`）：
 
@@ -75,4 +75,6 @@ Blender 导出的 `StandardMaterial3D` 是静止的，没有风动和季节。`G
 - 路边先用低频噪声推出进出，再按 3 像素取整、撒 1 像素碎点，得到像素锯齿；土路靠边一线压暗，看起来草比土高。
 - 矮草丛用 MultiMesh，单丛 32×16 像素，法线朝上，跟地面一起受光。棋盘内不超过 0.3 m。
 - 雪只留成片残雪，土路上更少，格子才看得清。
+- 有高低的野外（样板是 `region_heifeng_road.gd`）：`add_rock()` 打开石头层，`make_ledge()` 按俯视轮廓生成岩台。写一个 `ground_height()`，植物和草丛都问它要高度，不要各写各的 Y。
+- 植物放完跑 `--verify-plants`：每根竹竿、树根往下找地面，离地超过 5 cm 报错。植物库里的植物按 `foliage_catalog.json` 自动登记，库以外的在 `plants_verify.gd` 的 `PLANTS` 加一行。
 - 无头模式读不回 MultiMesh 的实例变换，门禁要用的位置另存到节点 meta。
