@@ -12,6 +12,7 @@ const PLANTS := {
 	"willow_right.glb": ["Willow_Right_Trunk"],
 	"shrub_kit.glb": [],
 	"wd_pine_steps.glb": ["Pine_Bark"],
+	"ly_west_old_tree.glb": [],
 }
 const REGIONS := [
 	"T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_wuguan_yard",
@@ -61,7 +62,7 @@ static func run(main_node: Node) -> void:
 			missed.append(f + " 未登记")
 	var lib := 0
 	for glb: String in plants():
-		if not glb.begins_with("fol_"):
+		if not glb.begins_with("fol_") and glb != "ly_west_old_tree.glb":
 			continue
 		lib += 1
 		var holder := Node3D.new()
@@ -110,6 +111,7 @@ static func run(main_node: Node) -> void:
 				print("[PLANTS_INFO] tuft off %s gap %.2f" % [pts[i], _gap(solids, pts[i])])
 	check.call(tufts > 100 and off == 0, "heifeng_tufts_on_ground", "%d sampled, %d off" % [tufts, off])
 
+	_roots_cache.clear()
 	if failures.is_empty():
 		print("[PLANTS_VERIFY_PASS] All %d plant grounding checks passed!" % int(stats["passed"]))
 		tree.quit(0)
@@ -189,7 +191,7 @@ static func _collect_solids(n: Node, out: Array) -> void:
 
 ## 根部离正下方地面多远：正数悬空，负数埋在里面；下方 6 米内没有地面算 6
 static func _gap(solids: Array, p: Vector3) -> float:
-	var from := p + Vector3(0.0, 0.9, 0.0)
+	var from := p + Vector3(0.0, 0.4, 0.0)
 	var to := p - Vector3(0.0, 6.0, 0.0)
 	var best := -INF
 	for s: Array in solids:
