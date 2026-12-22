@@ -352,7 +352,9 @@ func _apply_world(w: Dictionary) -> void:
 	var p: Variant = w.get("pos")
 	if router.restored_exact and p is Array and (p as Array).size() == 3:
 		var pos := Vector3(_num(p[0]), _num(p[1]), _num(p[2]))
-		if player.is_walkable_at(pos):
+		# 地图重做过的话，存档里的高度和现在的地面对不上：留在出生点，免得悬空或卡进栏杆
+		var ground: float = player.walkable_height_provider.call(Vector2(pos.x, pos.z)) if player.walkable_height_provider.is_valid() else pos.y
+		if player.is_walkable_at(pos) and absf(ground - pos.y) < 0.5:
 			player.set_pose(pos, int(_num(w.get("facing_row", 0))), 0)
 	if router.restored_exact and w.has("season"):
 		atmosphere.set_season(int(_num(w.get("season"))), true)

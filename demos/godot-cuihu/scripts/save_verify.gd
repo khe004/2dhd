@@ -108,6 +108,20 @@ static func run(main_node: Node) -> void:
 		router.travel_to("T01_watertown_proto" if rid != "T01_watertown_proto" else WD, "", true)
 		sv.load_slot("slot_3", true)
 		check.call(router.current_region_id == str(rid) and player.position.distance_to(p0) < 0.01, "region_roundtrip_" + str(rid))
+	# 武当山重做前的存档：老平台高 1.25 米，读到新地图里回出生点
+	router.travel_to(WD, "", true)
+	sv.save_slot("slot_3")
+	var old: Dictionary = sv.read_slot("slot_3")["slot"].system_states["world"].duplicate(true)
+	var wd_spawn := player.position
+	var landed := true
+	for op: Array in [[1.4, 1.25, 3.1], [-0.15, 0.65, 9.45], [0.0, 2.0, -7.25], [8.75, 1.25, 1.9]]:
+		old["pos"] = op
+		router.travel_to("T01_watertown_proto", "", true)
+		router.restore_region(old)
+		sv._apply_world(old)
+		var gy := RegionWudangMountain.sample_walkable_height(Vector2(player.position.x, player.position.z))
+		landed = landed and router.current_region_id == WD and (player.position.distance_to(wd_spawn) < 0.01 or absf(player.position.y - gy) < 0.5)
+	check.call(landed, "old_wudang_save_lands_on_ground", str(player.position))
 	# 坐着喝茶时存：读回来站在凳子旁边
 	router.travel_to("T01_watertown_proto", "default", true)
 	player._sit_down(PlayerController.SEAT_SPOTS[0])
