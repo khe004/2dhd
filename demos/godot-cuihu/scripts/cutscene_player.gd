@@ -1,0 +1,965 @@
+class_name CutscenePlayer
+extends Node
+
+## 通用演出系统（看板 #39）。镜头、走位、表情气泡、对白、选项和进战斗都写在 data/cutscenes.json，
+## 步骤一条条往下走；写法见 docs/CUTSCENES.md。
+##
+## - 触发：玩家走进 triggers 的范围自动开演；遭遇点按 E、对话动作 "cutscene:<id>"、别的系统直接 play(id) 也行
+## - 站台演员（cast）：遭遇没解决时一直站在地图上，玩家远远就能看见，开演时直接接着演
+## - 打完按 after_battle 接收尾；没配演出的遭遇一切照旧
+## - 跳过（Esc）：没演完的步骤立刻落到最终状态，一直到下一个选项、战斗或结尾，不会漏掉旗标和奖励
+
+signal started(scene_id: String)
+signal finished(scene_id: String)
+
+const DATA_PATH := "res://data/cutscenes.json"
+const LINE_MAX := 45 # 一句对白最多几个字，和 DialogueQuestManager 的约定一致
+const CONFIRM_QUIET_SEC := 0.4 # 选项弹出后要停手这么久才收确认键，免得连按 E 翻对白时直接选了第一项
+const STEP_BUDGET := 400 # 单帧最多走多少步，写出死循环时不至于卡死
+const FACINGS := {"down": 0, "left": 1, "right": 2, "up": 3}
+## 每种步骤的必填字段
+const STEP_FIELDS := {
+	"say": ["who", "text"], "emote": ["who", "kind"], "move": ["who", "to"], "face": ["who", "at"],
+	"pose": ["who", "pose"], "swing": ["who"], "hit": ["who"], "place": ["who", "at"], "show": ["who"], "hide": ["who"],
+	"camera": ["target"], "shake": [], "flash": [], "fade": ["to"], "title": ["text"], "sfx": ["id"], "wait": ["time"],
+	"choice": ["options"], "label": ["id"], "goto": ["id"], "if": ["goto"], "flag": ["key"], "action": ["action"],
+	"battle": ["encounter"], "end": [],
+}
+
+## 门禁和截图模式关掉自动开演，免得老门禁走着走着被演出接管
+var auto_trigger: bool = true
+## 请求一场遭遇战：Callable(encounter_id, hp_scale) -> bool，由 main.gd 接上
+var battle_requester: Callable = Callable()
+
+var is_playing: bool = false
+var scene_id: String = ""
+var side: String = ""
+var step_index: int = 0
+var ui: CutsceneUI
+var actors: Dictionary = {} # id -> CutsceneActor，cast_id 那一组；开演时就是正在演的人
+var cast_id: String = ""
+var groups: Dictionary = {} # cast_id -> 那一组的 actors；同一张地图可以站几组人
+
+var camera_active: bool = false
+var camera_dof: Dictionary = {}
+
+var scenes: Dictionary = {}
+var casts: Dictionary = {}
+var triggers: Array = []
+var after_battle: Dictionary = {}
+
+var _main: Node3D
+var _player: PlayerController
+var _dq: DialogueQuestManager
+var _router: WorldRouter
+var _gs: GameStateStore
+var _audio: AudioManager
+var _actor_root: Node3D
+var _steps: Array = []
+var _tasks: Array[Dictionary] = [] # {tick: Callable(delta) -> bool, finish: Callable, blocking: bool}
+var _waiting: String = "" # "" / "say" / "choice" / "battle"
+var _instant: bool = false
+var _last_say: Dictionary = {}
+var _options: Array = []
+var _confirm_wait: float = 0.0
+var _queued_scene: String = "" # 对话里点的演出，等对话和别的面板都关了再开
+var _queued_side: String = ""
+var _hidden_npcs: Array[Node3D] = []
+var _cam_pos: Vector3
+var _cam_target: Vector3
+var _cam_fov: float = 26.0
+var _cam_step: Dictionary = {}
+var _cam_from: Dictionary = {}
+var _cam_t: float = 0.0
+var _cam_time: float = 0.0
+var _shake_t: float = 0.0
+var _shake_sec: float = 0.0
+var _shake_amp: float = 0.0
+var _clock: float = 0.0
+
+
+func setup(p_main: Node3D, p_player: PlayerController, p_router: WorldRouter, p_dq: DialogueQuestManager,
+		p_gs: GameStateStore, p_audio: AudioManager, p_battle: BattleManager) -> void:
+	_main = p_main
+	_player = p_player
+	_router = p_router
+	_dq = p_dq
+	_gs = p_gs
+	_audio = p_audio
+	_load()
+	ui = CutsceneUI.new()
+	ui.name = "CutsceneUI"
+	add_child(ui)
+	ui.advance_clicked.connect(func() -> void:
+		if _waiting == "say": # 选选项要点在选项上，点空白处不算
+			advance()
+	)
+	ui.skip_clicked.connect(skip)
+	ui.choice_clicked.connect(func(idx: int) -> void:
+		if _confirm_ready():
+			choose(idx)
+	)
+	_actor_root = Node3D.new()
+	_actor_root.name = "CutsceneActors"
+	_dq.npcs_root.add_child(_actor_root) # 和 NPC 一起在进战斗时隐藏、战后回来
+	_router.region_changing.connect(func(_from: String, _to: String) -> void:
+		abort()
+		_clear_casts()
+	)
+	_router.region_changed.connect(func(_region: String, _spawn: String) -> void: sync_cast())
+	p_battle.battle_entered.connect(func() -> void:
+		if _waiting == "battle":
+			_finish()
+	)
+	_dq.register_action_handler("cutscene:", _on_dialogue_action)
+	_dq.dialogue_closed.connect(_on_dialogue_closed)
+	(_main.get("save_manager") as SaveManager).slot_loaded.connect(func(_slot: String) -> void: sync_cast()) # 旗标是切图之后才读进来的
+	sync_cast()
+
+
+func _load() -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
+	if not (parsed is Dictionary):
+		push_error("CutscenePlayer: 读不了 " + DATA_PATH)
+		return
+	var d: Dictionary = parsed
+	scenes = d.get("scenes", {})
+	casts = d.get("casts", {})
+	triggers = d.get("triggers", [])
+	after_battle = d.get("after_battle", {})
+
+
+# ------------------------------------------------------------------ 触发
+
+func _process(delta: float) -> void:
+	if is_playing:
+		tick(delta)
+		return
+	_advance_actors(delta)
+	if start_queued():
+		return
+	if auto_trigger:
+		check_triggers()
+
+
+func check_triggers() -> bool:
+	if not can_start():
+		return false
+	var p := _player.position
+	for t: Dictionary in triggers:
+		if str(t.get("region", "")) != _router.current_region_id or not _is_open(t):
+			continue
+		var xr: Array = t["x"]
+		var zr: Array = t["z"]
+		if p.x >= float(xr[0]) and p.x <= float(xr[1]) and p.z >= float(zr[0]) and p.z <= float(zr[1]):
+			return play(str(t["scene"]), _side_of(t))
+	return false
+
+
+## 触发器和演员组共用的开关：遭遇已解决、if_flag 还没有、unless_flag 已经有、once 演过了，都算关
+func _is_open(d: Dictionary) -> bool:
+	return not _router.is_encounter_cleared(str(d.get("encounter", ""))) \
+		and (not d.has("if_flag") or bool(_gs.get_flag(str(d["if_flag"]), false))) \
+		and (not d.has("unless_flag") or not bool(_gs.get_flag(str(d["unless_flag"]), false))) \
+		and not (bool(d.get("once", false)) and bool(_gs.get_flag(seen_flag(str(d.get("scene", ""))), false)))
+
+
+## 每段演出演完都会记这个旗标，存档里带着
+static func seen_flag(id: String) -> String:
+	return "cs_seen_" + id
+
+
+## 对话动作 "cutscene:<演出 id>"：对话关掉后开演
+func _on_dialogue_action(action: String) -> void:
+	_queued_scene = action.trim_prefix("cutscene:")
+
+
+func _on_dialogue_closed(npc_id: String) -> void:
+	_queued_side = "east"
+	for e in _dq.active_npc_entries:
+		if str(e["npc_id"]) == npc_id and _player.position.x < (e["node"] as Node3D).position.x:
+			_queued_side = "west"
+
+
+func start_queued() -> bool:
+	if _queued_scene == "" or not can_start():
+		return false
+	var id := _queued_scene
+	_queued_scene = ""
+	return play(id, _queued_side)
+
+
+func can_start() -> bool:
+	return not is_playing and not _player.controls_locked and not _dq.is_dialogue_open and not _router.is_transition_busy() \
+		and not (_main.get("save_menu_ui") as SaveMenuUI)._other_ui_open() \
+		and not bool(_main.get("in_battle_mode")) and not bool(_main.call("is_battle_transition_locked"))
+
+
+## 遭遇点按 E 时先问这里：有配演出就开演并返回 true，没有就照旧直接开打
+func play_for_encounter(encounter_id: String) -> bool:
+	if not auto_trigger:
+		return false
+	for t: Dictionary in triggers:
+		if str(t.get("encounter", "")) == encounter_id and str(t.get("region", "")) == _router.current_region_id and _is_open(t):
+			return play(str(t["scene"]), _side_of(t))
+	return false
+
+
+func on_encounter_finished(encounter_id: String, victory: bool) -> void:
+	var next: Dictionary = after_battle.get(encounter_id, {})
+	if auto_trigger and not next.is_empty() and play(str(next["victory" if victory else "defeat"])):
+		return
+	sync_cast()
+
+
+## 玩家从哪边来：站位和镜头可以按边各写一份
+func _side_of(t: Dictionary) -> String:
+	return "east" if _player.position.x >= float(t.get("pivot_x", 0.0)) else "west"
+
+
+# ------------------------------------------------------------------ 站台演员
+
+## 让地图上的站台演员和当前进度一致：没解决就站着，解决了就撤
+func sync_cast() -> void:
+	for cid: String in casts:
+		if str(casts[cid].get("region", "")) == _router.current_region_id and _is_open(casts[cid]):
+			_use_cast(cid)
+			for a: CutsceneActor in actors.values():
+				a.reset_home()
+		else:
+			_drop_cast(cid)
+	if not groups.has(cast_id):
+		cast_id = "" if groups.is_empty() else str(groups.keys()[0])
+		actors = groups.get(cast_id, {})
+
+
+## 切到这一组演员，还没站到地图上就先摆上
+func _use_cast(cid: String) -> void:
+	cast_id = cid
+	if groups.has(cid):
+		actors = groups[cid]
+		return
+	actors = {}
+	groups[cid] = actors
+	var defs: Dictionary = casts[cid]["actors"]
+	for id: String in defs:
+		if str(defs[id].get("enemy", "")) != "":
+			_add_actor(id, defs[id])
+
+
+func _advance_actors(delta: float) -> void:
+	for g: Dictionary in groups.values():
+		for a: CutsceneActor in g.values():
+			a.advance(delta)
+
+
+func _add_actor(id: String, d: Dictionary) -> CutsceneActor:
+	var a := CutsceneActor.new()
+	a.actor_id = id
+	a.def = d
+	a.name = "Actor_" + id
+	if bool(d.get("player", false)):
+		a.setup_player(_player)
+		a.row = _player.facing_row
+	elif d.has("npc"):
+		var nd: Dictionary = _dq.npcs_by_id[str(d["npc"])]
+		a.setup_npc(str(nd["sprite_sheet"]), str(nd["normal_sheet"]))
+	else:
+		a.setup_enemy(str(d["enemy"]))
+	_actor_root.add_child(a)
+	if a.player == null:
+		if d.has("npc"):
+			var np: Array = _dq.npcs_by_id[str(d["npc"])]["pos"]
+			a.home = Vector3(float(np[0]), float(np[1]), float(np[2]))
+			a.home_row = int(_dq.npcs_by_id[str(d["npc"])].get("facing_row", 0))
+		else:
+			a.home = _ground(d["pos"])
+			a.home_row = int(FACINGS[str(d.get("facing", "down"))])
+		a.reset_home()
+	actors[id] = a
+	return a
+
+
+func _drop_cast(cid: String) -> void:
+	if not groups.has(cid):
+		return
+	actors = groups[cid]
+	for id: String in actors.keys():
+		_remove_actor(id)
+	groups.erase(cid)
+	actors = groups.get(cast_id, {})
+
+
+func _clear_casts() -> void:
+	for cid: String in groups.keys():
+		_drop_cast(cid)
+	cast_id = ""
+
+
+func _remove_actor(id: String) -> void:
+	var a: CutsceneActor = actors[id]
+	a.dispose_emote()
+	actors.erase(id)
+	_actor_root.remove_child(a)
+	a.free()
+
+
+# ------------------------------------------------------------------ 开演与收场
+
+func play(id: String, from_side: String = "") -> bool:
+	if is_playing or not scenes.has(id):
+		return false
+	var s: Dictionary = scenes[id]
+	is_playing = true
+	scene_id = id
+	if from_side != "":
+		side = from_side
+	elif side == "":
+		side = "east"
+	_steps = s["steps"]
+	step_index = 0
+	_waiting = ""
+	_instant = false
+	_last_say = {}
+	_tasks.clear()
+	_cam_step = {}
+	camera_dof = {}
+	camera_active = false
+	_shake_t = 0.0
+	_player.controls_locked = true
+	_player.velocity = Vector3.ZERO
+
+	_use_cast(str(s["cast"]))
+	var defs: Dictionary = casts[cast_id]["actors"]
+	for aid: String in defs:
+		if not actors.has(aid):
+			_add_actor(aid, defs[aid])
+		if defs[aid].has("npc"):
+			for entry in _dq.active_npc_entries:
+				if str(entry["npc_id"]) == str(defs[aid]["npc"]):
+					(entry["node"] as Node3D).visible = false
+					_hidden_npcs.append(entry["node"])
+
+	_set_world_ui(false)
+	ui.reset()
+	ui.visible = true
+	started.emit(id)
+	return true
+
+
+## 不改 hud.is_hud_hidden：进战斗时 main 会记下它，战后照着恢复
+func _set_world_ui(vis: bool) -> void:
+	(_main.get("hud") as CanvasLayer).visible = vis
+	_dq.ui_layer.visible = vis
+
+
+func _teardown() -> void:
+	is_playing = false
+	_waiting = ""
+	_tasks.clear()
+	camera_active = false
+	camera_dof = {}
+	ui.reset()
+	ui.visible = false
+	_set_world_ui(true)
+	for n in _hidden_npcs:
+		if is_instance_valid(n):
+			n.visible = true
+	_hidden_npcs.clear()
+	for id: String in actors.keys():
+		var a: CutsceneActor = actors[id]
+		a.clear_flash()
+		if a.player != null:
+			_player.set_pose(_player.position, a.row, 0)
+		if a.player != null or a.def.has("npc"):
+			_remove_actor(id)
+
+
+func _finish(toast: String = "") -> void:
+	var id := scene_id
+	var to_battle := _waiting == "battle"
+	_gs.set_flag(seen_flag(id), true)
+	_teardown()
+	if not to_battle:
+		_player.controls_locked = false
+		for act: Variant in (scenes[id] as Dictionary).get("on_finish", []):
+			_dq.run_action(act)
+		sync_cast() # 放在 on_finish 后面：它可能改了演员组的开关
+		if toast != "":
+			_dq.show_toast(toast)
+	finished.emit(id)
+
+
+## 半路被切图打断：直接收场，不发奖励
+func abort() -> void:
+	if not is_playing:
+		return
+	var id := scene_id
+	_teardown()
+	_player.controls_locked = false
+	sync_cast()
+	finished.emit(id)
+
+
+# ------------------------------------------------------------------ 推进
+
+func tick(delta: float) -> void:
+	_clock += delta
+	_confirm_wait = maxf(0.0, _confirm_wait - delta)
+	_advance_actors(delta)
+	ui.advance(delta)
+	for t: Dictionary in _tasks.duplicate():
+		if bool((t["tick"] as Callable).call(delta)):
+			_tasks.erase(t)
+	if _waiting == "say" and ui.is_text_complete():
+		(actors[str(_last_say["who"])] as CutsceneActor).talking = false
+		if _next_do() == "choice":
+			_waiting = ""
+	_run_until_blocked()
+	_update_camera(delta)
+
+
+func _run_until_blocked() -> void:
+	var budget := STEP_BUDGET
+	while is_playing and _waiting == "" and not _blocked():
+		budget -= 1
+		if budget < 0:
+			push_error("CutscenePlayer: %s 走进了死循环" % scene_id)
+			_finish()
+			return
+		if step_index >= _steps.size():
+			_finish()
+			return
+		var s: Dictionary = _steps[step_index]
+		step_index += 1
+		_run_step(s)
+
+
+func _blocked() -> bool:
+	return _tasks.any(func(t: Dictionary) -> bool: return bool(t["blocking"]))
+
+
+func _next_do() -> String:
+	return str((_steps[step_index] as Dictionary)["do"]) if step_index < _steps.size() else ""
+
+
+func advance() -> void:
+	if not is_playing:
+		return
+	if _waiting == "choice":
+		if _confirm_ready():
+			choose(ui.choice_index)
+	elif _waiting == "say":
+		if not ui.is_text_complete():
+			ui.complete_text()
+			return
+		_waiting = ""
+		(actors[str(_last_say["who"])] as CutsceneActor).talking = false
+		if not (_next_do() in ["say", "choice"]):
+			ui.hide_speech()
+
+
+## 还在连按就重新计时，停手够久才算数
+func _confirm_ready() -> bool:
+	if _confirm_wait <= 0.0:
+		return true
+	_confirm_wait = CONFIRM_QUIET_SEC
+	return false
+
+
+func choose(idx: int) -> bool:
+	if not is_playing or _waiting != "choice" or idx < 0 or idx >= _options.size():
+		return false
+	var o: Dictionary = _options[idx]
+	_waiting = ""
+	ui.hide_choices()
+	ui.hide_speech()
+	if _audio != null:
+		_audio.play_ui("sfx_ui_confirm")
+	step_index = _label_index(str(o["goto"]))
+	return true
+
+
+func skip() -> void:
+	if not is_playing or _waiting in ["choice", "battle"]:
+		return
+	_instant = true
+	for t: Dictionary in _tasks:
+		(t["finish"] as Callable).call()
+	_tasks.clear()
+	_waiting = ""
+	ui.hide_speech()
+	ui.hide_card()
+	for a: CutsceneActor in actors.values():
+		a.talking = false
+		a.hide_emote()
+	_run_until_blocked()
+	_instant = false
+
+
+# 演出中在 _input 就把按键收走，别的面板、对话和侠客都收不到
+func _input(event: InputEvent) -> void:
+	if is_playing and handle_input(event):
+		get_viewport().set_input_as_handled()
+
+
+func handle_input(event: InputEvent) -> bool:
+	if not (event is InputEventKey or event is InputEventJoypadButton):
+		return false
+	if not event.is_pressed() or event.is_echo():
+		return true
+	var kev := event as InputEventKey
+	var key := KEY_NONE
+	if kev != null:
+		key = kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
+	if key == KEY_ESCAPE:
+		skip()
+	elif event.is_action("interact") or key in [KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		advance()
+	elif _waiting == "choice":
+		if key >= KEY_1 and key <= KEY_9:
+			if _confirm_ready():
+				choose(key - KEY_1)
+		elif event.is_action("move_up"):
+			ui.select_choice(ui.choice_index - 1)
+		elif event.is_action("move_down"):
+			ui.select_choice(ui.choice_index + 1)
+	return true
+
+
+# ------------------------------------------------------------------ 步骤
+
+func _run_step(s: Dictionary) -> void:
+	var time := float(s.get("time", 0.0))
+	match str(s["do"]):
+		"say":
+			_say(s)
+		"emote":
+			if not _instant:
+				time = float(s.get("time", 0.9))
+				for a in _who(s):
+					a.show_emote(str(s["kind"]), time)
+				_wait_task(s, minf(time, 0.6))
+		"move":
+			for a in _who(s):
+				_move(a, s)
+		"face":
+			for a in _who(s):
+				_face(a, _sided(s["at"]))
+		"pose":
+			for a in _who(s):
+				a.set_pose(str(s["pose"]))
+		"swing":
+			for a in _who(s):
+				if _instant:
+					a.set_pose(str(s.get("then", "guard")))
+				else:
+					_swing(a, s)
+		"hit":
+			if not _instant:
+				for a in _who(s):
+					a.flash()
+				_sfx("sfx_hit_light")
+		"place":
+			for a in _who(s):
+				a.set_pos(_point(s["at"], a))
+				a.apply()
+		"show", "hide":
+			for a in _who(s):
+				a.visible = str(s["do"]) == "show"
+		"camera":
+			_start_camera(s, 0.0 if _instant else time)
+			if not _instant:
+				_wait_task(s, time)
+		"shake":
+			if not _instant:
+				_shake_sec = float(s.get("time", 0.3))
+				_shake_t = _shake_sec
+				_shake_amp = float(s.get("amp", 0.06))
+		"flash":
+			if not _instant:
+				ui.flash(Color(str(s.get("color", "#fff6e0"))), float(s.get("time", 0.25)))
+		"fade":
+			_fade(s, 0.0 if _instant else time)
+		"title":
+			if not _instant:
+				ui.show_card(str(s["text"]), str(s.get("sub", "")), float(s.get("time", 2.2)))
+				_wait_task(s, float(s.get("time", 2.2)))
+		"sfx":
+			_sfx(str(s["id"]), float(s.get("db", 0.0)))
+		"wait":
+			if not _instant:
+				_wait_task(s, time)
+		"choice":
+			_choice(s)
+		"goto":
+			step_index = _label_index(str(s["id"]))
+		"if":
+			if _test(s):
+				step_index = _label_index(str(s["goto"]))
+		"flag":
+			_gs.set_flag(str(s["key"]), s.get("value", true))
+		"action":
+			_dq.run_action(s["action"])
+		"battle":
+			_waiting = "battle"
+			if not battle_requester.is_valid() or not bool(battle_requester.call(str(s["encounter"]), float(s.get("hp_scale", 1.0)))):
+				_waiting = ""
+				_finish()
+		"end":
+			_finish(str(_sided(s.get("toast", ""))))
+
+
+func _test(s: Dictionary) -> bool:
+	if s.has("side"):
+		return side == str(s["side"])
+	return bool(_gs.get_flag(str(s["flag"]), false))
+
+
+func _label_index(id: String) -> int:
+	for i in range(_steps.size()):
+		if str(_steps[i]["do"]) == "label" and str(_steps[i]["id"]) == id:
+			return i + 1
+	push_error("CutscenePlayer: %s 没有标签 %s" % [scene_id, id])
+	return _steps.size()
+
+
+## 默认等这一步做完再走下一步；写了 "async": true 就边做边往下走
+func _wait_task(s: Dictionary, sec: float) -> void:
+	var left := [sec]
+	_tasks.append({
+		"blocking": not bool(s.get("async", false)),
+		"finish": func() -> void: pass,
+		"tick": func(delta: float) -> bool:
+			left[0] -= delta
+			return left[0] <= 0.0,
+	})
+
+
+func _say(s: Dictionary) -> void:
+	_last_say = s.duplicate()
+	_last_say["who"] = _sided(s["who"])
+	if _instant:
+		return
+	_show_say(_last_say)
+	(actors[str(_last_say["who"])] as CutsceneActor).talking = true
+	_waiting = "say"
+
+
+func _show_say(s: Dictionary) -> void:
+	var d: Dictionary = (actors[str(s["who"])] as CutsceneActor).def
+	var npc: Dictionary = _dq.npcs_by_id.get(str(d.get("npc", "")), {})
+	if bool(d.get("player", false)):
+		npc = {"name": _gs.character_name}
+	ui.show_speech(str(d.get("name", npc.get("name", ""))), str(d.get("title", npc.get("title", ""))),
+		_portrait(d), str(_sided(s["text"])))
+
+
+func _portrait(d: Dictionary) -> Texture2D:
+	var file := str(d.get("portrait", ""))
+	if file == "" and d.has("npc"):
+		file = _dq.get_portrait_filename_for_npc(str(d["npc"]))
+	if file == "" and bool(d.get("player", false)):
+		return InkUI.tex("portraits/hero_face")
+	return TextureLoader.load_tex(file) if file != "" else null
+
+
+func _choice(s: Dictionary) -> void:
+	_options = (s["options"] as Array).filter(func(o: Dictionary) -> bool:
+		return not o.has("unless_flag") or not bool(_gs.get_flag(str(o["unless_flag"]), false)))
+	if _options.is_empty():
+		push_error("CutscenePlayer: %s 的选项全被藏起来了，当作没有这一步" % scene_id)
+		return
+	if _instant and not _last_say.is_empty():
+		_show_say(_last_say) # 跳过来的：把选项前最后一句摆出来，不然不知道在选什么
+		ui.complete_text()
+	_instant = false
+	ui.show_choices(_options)
+	_confirm_wait = CONFIRM_QUIET_SEC
+	_waiting = "choice"
+
+
+func _move(a: CutsceneActor, s: Dictionary) -> void:
+	var route: Array[Vector3] = []
+	var raw: Variant = _sided(s["to"])
+	for p: Variant in (raw as Array if raw is Array and not (raw as Array).is_empty() and not _is_num(raw[0]) else [raw]):
+		route.append(_point(p, a))
+	var speed := float(s.get("speed", 4.6 if bool(s.get("run", false)) else 2.4))
+	var arrive := func() -> void:
+		a.set_pos(route[-1])
+		a.moving = false
+		if s.has("face"):
+			_face(a, _sided(s["face"]))
+		a.apply()
+	if _instant:
+		var from := a.get_pos() if route.size() == 1 else route[-2]
+		a.face_dir(Vector2(route[-1].x - from.x, route[-1].z - from.z))
+		arrive.call()
+		return
+	a.pose = "idle"
+	a.moving = true
+	a.running = bool(s.get("run", false))
+	var idx := [0]
+	_tasks.append({
+		"blocking": not bool(s.get("async", false)),
+		"finish": arrive,
+		"tick": func(delta: float) -> bool:
+			var left := speed * delta
+			while idx[0] < route.size():
+				var here := a.get_pos()
+				var goal := route[idx[0]]
+				var d := Vector2(goal.x - here.x, goal.z - here.z)
+				if d.length() > left:
+					a.face_dir(d)
+					var next := Vector2(here.x, here.z) + d.normalized() * left
+					a.set_pos(_ground([next.x, next.y]))
+					return false
+				left -= d.length()
+				a.set_pos(goal)
+				idx[0] += 1
+			arrive.call()
+			return true,
+	})
+
+
+func _face(a: CutsceneActor, at: Variant) -> void:
+	if at is String and FACINGS.has(at):
+		a.row = int(FACINGS[at])
+		a.apply()
+	else:
+		a.face_point(_point(at, a))
+
+
+## 比划一刀：蓄力、劈出、收招
+func _swing(a: CutsceneActor, s: Dictionary) -> void:
+	var t := [0.0]
+	a.set_pose("windup")
+	var stop := func() -> void: a.set_pose(str(s.get("then", "guard")))
+	_tasks.append({
+		"blocking": not bool(s.get("async", false)),
+		"finish": stop,
+		"tick": func(delta: float) -> bool:
+			var before: float = t[0]
+			t[0] += delta
+			if before < 0.32 and t[0] >= 0.32:
+				a.set_pose("slash")
+				_sfx(str(s.get("sfx", "sfx_sword_slash")), -3.0)
+			elif before < 0.48 and t[0] >= 0.48:
+				a.set_pose("recover")
+			if t[0] < 0.75:
+				return false
+			stop.call()
+			return true,
+	})
+
+
+func _fade(s: Dictionary, sec: float) -> void:
+	var from := ui.fade_rect.color.a
+	var to := float(s["to"])
+	if sec <= 0.0:
+		ui.fade_rect.color.a = to
+		return
+	var t := [0.0]
+	_tasks.append({
+		"blocking": not bool(s.get("async", false)),
+		"finish": func() -> void: ui.fade_rect.color.a = to,
+		"tick": func(delta: float) -> bool:
+			t[0] = minf(t[0] + delta, sec)
+			ui.fade_rect.color.a = lerpf(from, to, t[0] / sec)
+			return t[0] >= sec,
+	})
+
+
+func _sfx(id: String, db: float = 0.0) -> void:
+	if _audio != null and not _instant:
+		_audio.play_sfx(id, db)
+
+
+# ------------------------------------------------------------------ 取值
+
+## {"east": 甲, "west": 乙} 按玩家来的方向取一份，其他值原样返回
+func _sided(v: Variant) -> Variant:
+	if v is Dictionary and (v as Dictionary).has("east") and (v as Dictionary).has("west"):
+		return v[side]
+	return v
+
+
+static func _is_num(v: Variant) -> bool:
+	return v is float or v is int
+
+
+func _who(s: Dictionary) -> Array[CutsceneActor]:
+	var out: Array[CutsceneActor] = []
+	var who: Variant = _sided(s["who"])
+	for id: Variant in (who as Array if who is Array else [who]):
+		out.append(actors[str(id)])
+	return out
+
+
+## 地点可以写：[x, z]、marks 里的名字、演员 id、"home"（自己的站台位置）、{"mid": [甲, 乙]}
+func _point(ref: Variant, me: CutsceneActor = null) -> Vector3:
+	var v: Variant = _sided(ref)
+	if v is Dictionary and (v as Dictionary).has("mid"):
+		var pair: Array = v["mid"]
+		return (_point(pair[0], me) + _point(pair[1], me)) * 0.5
+	if v is Array:
+		return _ground(v)
+	var id := str(v)
+	if id == "home" and me != null:
+		return me.home
+	if actors.has(id):
+		return (actors[id] as CutsceneActor).get_pos()
+	return _ground(_sided((casts[cast_id]["marks"] as Dictionary)[id]))
+
+
+func _ground(xz: Array) -> Vector3:
+	var p := Vector2(float(xz[0]), float(xz[1]))
+	var h := _player._sample_current_walkable_height(p, false)
+	return Vector3(p.x, h if h > -900.0 else _player.position.y, p.y)
+
+
+# ------------------------------------------------------------------ 镜头
+
+func _start_camera(s: Dictionary, sec: float) -> void:
+	if not camera_active:
+		_cam_pos = _main.get("cam_cur_pos")
+		_cam_target = _main.get("cam_cur_target")
+		_cam_fov = _main.get("cam_cur_fov")
+		camera_active = true
+	_cam_from = {"pos": _cam_pos, "target": _cam_target, "fov": _cam_fov}
+	_cam_step = s
+	_cam_t = 0.0
+	_cam_time = sec
+	camera_dof = s.get("dof", {})
+	_apply_camera_step(1.0 if sec <= 0.0 else 0.0)
+
+
+## 机位写法和默认镜头一致：目标点 + 距离 + 俯角 + 偏转
+func _apply_camera_step(u: float) -> void:
+	var look := _point(_cam_step["target"]) + Vector3(0.0, float(_cam_step.get("look_h", 1.0)), 0.0)
+	var pitch := deg_to_rad(float(_cam_step.get("pitch", 13.0)))
+	var yaw := deg_to_rad(float(_sided(_cam_step.get("yaw", 0.0))))
+	var pos := look + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * float(_cam_step.get("dist", 10.0))
+	var k := smoothstep(0.0, 1.0, u)
+	_cam_pos = (_cam_from["pos"] as Vector3).lerp(pos, k)
+	_cam_target = (_cam_from["target"] as Vector3).lerp(look, k)
+	_cam_fov = lerpf(_cam_from["fov"], float(_cam_step.get("fov", 26.0)), k)
+
+
+func _update_camera(delta: float) -> void:
+	_shake_t = maxf(0.0, _shake_t - delta)
+	if not camera_active:
+		return
+	if _cam_t < _cam_time:
+		_cam_t = minf(_cam_time, _cam_t + delta)
+		_apply_camera_step(_cam_t / _cam_time)
+	elif bool(_cam_step.get("track", false)):
+		_apply_camera_step(1.0)
+
+
+func camera_pose() -> Dictionary:
+	return {"pos": _cam_pos, "target": _cam_target, "fov": _cam_fov}
+
+
+func camera_shake() -> Vector3:
+	if _shake_t <= 0.0:
+		return Vector3.ZERO
+	var k := _shake_t / _shake_sec
+	return Vector3(sin(_clock * 58.0) * 0.75, cos(_clock * 79.0) * 0.65, 0.0) * _shake_amp * k * k
+
+
+# ------------------------------------------------------------------ 数据检查（门禁用）
+
+func validate_data() -> Array[String]:
+	var errs: Array[String] = []
+	for t: Dictionary in triggers:
+		if not scenes.has(str(t.get("scene", ""))) or not _router.regions_by_id.has(str(t.get("region", ""))):
+			errs.append("trigger %s：演出或区域不存在" % str(t.get("id", "")))
+		elif str(t.get("encounter", "")) == "" and not bool(t.get("once", false)) and not _sets_flag(str(t["scene"]), str(t.get("unless_flag", ""))):
+			errs.append("trigger %s：演完会立刻重播，要写 encounter、once，或让演出自己记下 unless_flag" % str(t.get("id", "")))
+	for did: String in _dq.dialogues_by_id:
+		for hit in RegEx.create_from_string("cutscene:(\\w+)").search_all(JSON.stringify(_dq.dialogues_by_id[did])):
+			if not scenes.has(hit.get_string(1)):
+				errs.append("对话 %s：没有演出 %s" % [did, hit.get_string(1)])
+	for enc: String in after_battle:
+		for k: String in ["victory", "defeat"]:
+			if not scenes.has(str(after_battle[enc].get(k, ""))):
+				errs.append("after_battle %s.%s 指向不存在的演出" % [enc, k])
+	for cid: String in casts:
+		if not _router.regions_by_id.has(str(casts[cid].get("region", ""))):
+			errs.append("演员组 %s：区域不存在" % cid)
+		if casts[cid].has("once"):
+			errs.append("演员组 %s：once 只有触发器能写，用 unless_flag" % cid)
+		for aid: String in casts[cid]["actors"]:
+			var npc := str(casts[cid]["actors"][aid].get("npc", ""))
+			if npc != "" and not _dq.npcs_by_id.has(npc):
+				errs.append("演员组 %s：没有 NPC %s" % [cid, npc])
+	for id: String in scenes:
+		_validate_scene(id, errs)
+	return errs
+
+
+func _sets_flag(id: String, flag: String) -> bool:
+	return flag != "" and (scenes[id]["steps"] as Array).any(func(s: Dictionary) -> bool: return s.get("do") == "flag" and s.get("key") == flag)
+
+
+func _validate_scene(id: String, errs: Array[String]) -> void:
+	var s: Dictionary = scenes[id]
+	if not casts.has(str(s.get("cast", ""))):
+		errs.append(id + "：没有这组演员")
+		return
+	var c: Dictionary = casts[str(s["cast"])]
+	var cast_defs: Dictionary = c["actors"]
+	var refs: Array = cast_defs.keys() + (c.get("marks", {}) as Dictionary).keys() + FACINGS.keys() + ["home"]
+	var labels: Array[String] = []
+	for st: Dictionary in s["steps"]:
+		if str(st.get("do", "")) == "label":
+			if labels.has(str(st["id"])):
+				errs.append("%s：标签 %s 重复" % [id, st["id"]])
+			labels.append(str(st["id"]))
+	for i in range((s["steps"] as Array).size()):
+		var st: Dictionary = s["steps"][i]
+		var kind := str(st.get("do", ""))
+		var at := "%s 第 %d 步 %s" % [id, i + 1, kind]
+		if not STEP_FIELDS.has(kind):
+			errs.append(at + "：没有这种步骤")
+			continue
+		for f: String in STEP_FIELDS[kind]:
+			if not st.has(f):
+				errs.append("%s：缺 %s" % [at, f])
+		if st.has("who"):
+			var who: Variant = (st["who"] as Dictionary).values() if st["who"] is Dictionary else st["who"]
+			for w: Variant in (who as Array if who is Array else [who]):
+				if not cast_defs.has(str(w)):
+					errs.append("%s：没有演员 %s" % [at, w])
+		for f: String in ["target", "at", "face"] + (["to"] if kind == "move" else []):
+			if st.has(f):
+				_validate_ref(st[f], refs, at, errs)
+		if kind == "say":
+			for line: Variant in ((st["text"] as Dictionary).values() if st["text"] is Dictionary else [st["text"]]):
+				if str(line).length() > LINE_MAX:
+					errs.append("%s：对白超过 %d 字" % [at, LINE_MAX])
+		if kind == "emote" and not CutsceneActor.EMOTES.has(str(st["kind"])):
+			errs.append("%s：没有表情 %s" % [at, st["kind"]])
+		if kind == "goto" and not labels.has(str(st["id"])) or kind == "if" and not labels.has(str(st["goto"])):
+			errs.append(at + "：跳转标签不存在")
+		if kind == "if" and not st.has("flag") and not st.has("side"):
+			errs.append(at + "：要写 flag 或 side")
+		if kind == "choice":
+			if (st["options"] as Array).all(func(o: Dictionary) -> bool: return o.has("unless_flag")):
+				errs.append(at + "：至少留一个不带 unless_flag 的选项，不然可能一个都不剩")
+			for o: Dictionary in st["options"]:
+				if not labels.has(str(o.get("goto", ""))):
+					errs.append("%s：选项「%s」的标签不存在" % [at, o.get("label", "")])
+
+
+func _validate_ref(v: Variant, refs: Array, at: String, errs: Array[String]) -> void:
+	if v is Dictionary:
+		for sub: Variant in (v as Dictionary).values():
+			_validate_ref(sub, refs, at, errs)
+	elif v is Array:
+		if not (v as Array).is_empty() and not _is_num(v[0]):
+			for sub: Variant in v:
+				_validate_ref(sub, refs, at, errs)
+	elif not refs.has(str(v)):
+		errs.append("%s：没有地点 %s" % [at, v])
