@@ -136,6 +136,7 @@ var verify_wudang_sect_mode: bool = false
 var verify_sect_panel_mode: bool = false
 var verify_battle_stages_mode: bool = false
 var verify_save_mode: bool = false
+var verify_scene_signs_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
 
@@ -394,6 +395,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_battle_stages")
 	elif verify_save_mode:
 		call_deferred("_run_verify_save")
+	elif verify_scene_signs_mode:
+		call_deferred("_run_verify_scene_signs")
 	elif not tool_run:
 		_launch_game.call_deferred()
 
@@ -526,6 +529,8 @@ func _parse_cli_capture() -> void:
 			verify_battle_stages_mode = true
 		elif a == "--verify-save":
 			verify_save_mode = true
+		elif a == "--verify-scene-signs":
+			verify_scene_signs_mode = true
 		elif a.begins_with("--save-dir="):
 			# 换一个存档目录，实机测试时不动玩家自己的存档
 			save_manager.save_dir = a.substr("--save-dir=".length())
@@ -3040,3 +3045,7 @@ func _run_verify_battle_stages() -> void:
 
 func _run_verify_save() -> void:
 	await SaveVerify.run(self)
+
+
+func _run_verify_scene_signs() -> void:
+	await SceneSignsVerify.run(self)
