@@ -36,6 +36,13 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 			_apply_follow_capture(main_node, city, Vector3(-1.85, 0.0, -14.0), 2)
 		"follow_escort":
 			_apply_follow_capture(main_node, city, Vector3(-3.35, 0.0, -25.0), 2)
+		"fade_mid":
+			# 布庄淡出到一半（任务 #33）
+			_apply_follow_capture(main_node, city, Vector3(-3.35, 0.0, -25.0), 2)
+			city.restore_all_occluders()
+			city.sync_camera_occlusion(main_node.cam_cur_pos, player.position, false)
+			city._occluder_fader.advance(OccluderFader.FADE_OUT_SEC * 0.5)
+			city.set_process(false)
 		"follow_south":
 			_apply_follow_capture(main_node, city, Vector3(4.0, 0.0, -13.5), 3)
 		"follow_mid":
@@ -299,6 +306,9 @@ static func run(main_node: Node3D) -> void:
 		"north_occlusion_yields_and_restores_in_plaza",
 		"cloth_hid=%s escort_hid=%s still_hidden=%s" % [str(cloth_hidden), str(escort_hidden), str(still_hidden)])
 
+	# 8c. 游戏内走逐帧淡出 / 淡入（任务 #33）
+	_check_occluder_fade(check, main_node, city)
+
 	# 9. 离城零残留
 	router.travel_to("T01_watertown_proto", "default", true)
 	await tree.process_frame
@@ -315,6 +325,76 @@ static func run(main_node: Node3D) -> void:
 		print("[LUOYANG_NORTH_VERIFY_FAIL] %d/%d passed, failed: %s" % [int(stats["passed"]), int(stats["total"]), str(failures)])
 		await tree.process_frame
 		tree.quit(1)
+
+
+## 淡出中途半透明 → 完全隐藏但影子还在 → 短暂不挡时不急着回来 → 淡入复原；再沿西侧店铺走一趟，确认不闪
+static func _check_occluder_fade(check: Callable, main_node: Node3D, city: RegionLuoyangCity) -> void:
+	const DT := 1.0 / 30.0
+	city.set_process(false) # 只由这里推进
+	city.restore_all_occluders()
+	var fader := city._occluder_fader
+	var hero := Vector3(-3.35, 0.0, -25.0)
+	var cam_p: Vector3 = LuoyangVerify.follow_pose(main_node, hero)["pos"]
+	var shop := city.get_occluder_nodes()["cloth_shop"] as Node3D
+	var geom := shop.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	city.sync_camera_occlusion(cam_p, hero, false)
+	fader.advance(OccluderFader.FADE_OUT_SEC * 0.5)
+	var mid := geom.transparency
+	fader.advance(OccluderFader.FADE_OUT_SEC)
+	check.call(mid > 0.2 and mid < 0.8 and not shop.visible and fader.has_shadow_stand_in("cloth_shop"),
+		"occluder_fades_out_and_keeps_shadow", "mid=%.2f" % mid)
+	fader.set_blocked({}, false)
+	fader.advance(OccluderFader.HOLD_SEC * 0.5)
+	var held := not shop.visible
+	fader.advance(OccluderFader.HOLD_SEC)
+	fader.advance(OccluderFader.FADE_IN_SEC * 0.5)
+	var mid_in := geom.transparency
+	fader.advance(OccluderFader.FADE_IN_SEC)
+	check.call(held and mid_in > 0.2 and mid_in < 0.8 and shop.visible and geom.transparency == 0.0 and not fader.has_shadow_stand_in("cloth_shop"),
+		"occluder_holds_then_fades_in", "mid=%.2f" % mid_in)
+
+	# 沿西侧店铺以步行速度走几趟（贴檐下到街心）：raw = 视线判定翻转次数，seen = 建筑真正隐藏 / 出现的次数
+	var raw := 0
+	var seen := 0
+	var worst := 0
+	var max_step := 0.0
+	var lines: Array[String] = []
+	var ids_all := city.get_occluder_nodes().keys()
+	var step_z := (main_node.player as PlayerController).move_speed * DT
+	for x: float in [-4.6, -4.0, -3.35, -2.6, -1.85]:
+		city.restore_all_occluders()
+		var blocked_was := {}
+		var shown_was := {}
+		var fade_was := {}
+		var raw_by := {}
+		var seen_by := {}
+		var z := -9.0
+		while z > -44.0:
+			var p := Vector3(x, 0.0, z)
+			z -= step_z
+			if RegionLuoyangNorth.sample_walkable_height_north(Vector2(p.x, p.z)) < -900.0:
+				continue
+			var ids := city.sync_camera_occlusion(LuoyangVerify.follow_pose(main_node, p)["pos"] as Vector3, p, false)
+			fader.advance(DT)
+			for id: String in ids_all:
+				var shown := (city.get_occluder_nodes()[id] as Node3D).visible
+				if ids.has(id) != bool(blocked_was.get(id, false)):
+					raw_by[id] = int(raw_by.get(id, 0)) + 1
+				if shown != bool(shown_was.get(id, true)):
+					seen_by[id] = int(seen_by.get(id, 0)) + 1
+				max_step = maxf(max_step, absf(fader.get_fade(id) - float(fade_was.get(id, 1.0))))
+				blocked_was[id] = ids.has(id)
+				shown_was[id] = shown
+				fade_was[id] = fader.get_fade(id)
+		lines.append("x=%.2f raw=%s seen=%s" % [x, str(raw_by), str(seen_by)])
+		for id: String in raw_by:
+			raw += int(raw_by[id])
+			seen += int(seen_by.get(id, 0))
+			worst = maxi(worst, int(seen_by.get(id, 0)))
+	print("[LYN_INFO] " + " | ".join(lines))
+	check.call(raw > 0 and worst <= 3 and max_step < 0.16, "occluders_do_not_flicker_along_west_side", "raw=%d seen=%d worst=%d max_step=%.3f" % [raw, seen, worst, max_step])
+	city.restore_all_occluders()
+	city.set_process(true)
 
 
 static func _collect_city_meshes(city: RegionLuoyangCity) -> Array:

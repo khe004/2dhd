@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 19 套门禁（见 `scripts/run_checks.sh`）。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 21 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -24,7 +24,7 @@
 | 12 | 洛阳城第一版：中央广场，客栈、书院、北街牌坊、武馆、布告栏、古井，碰撞、E 键交互占位对白、南门出城锚点 | P2 | claude-5 | 已完成 | `claude/luoyang-city` | `assets_build/12_luoyang/`、`scripts/region_luoyang_city.gd`、`scripts/luoyang_verify.gd`、`data/world_regions.json` | [PR #9](https://github.com/khe004/2dhd/pull/9)，报告 `files/2026-12-20-luoyang-city.md`；Kai 试玩后定为第一版；全城规划见 `docs/LUOYANG_MAP.md`，其余拆成 #17–#21；按审查意见改成 `WorldRouter` 区域 C01 在主场景加载，原 #22 一并做了 |
 | 18 | 洛阳北街：牌坊以北的主街，威远镖局、六扇门衙署、布庄、药铺、铁匠铺门面，和广场连通 | P2 | gemini | 已完成 | `gemini/luoyang-north-street` | `assets_build/17_luoyang_north/`、`scripts/region_luoyang_north.gd`、`scripts/luoyang_north_verify.gd`、`region_luoyang_city.gd` 薄接入 | [PR #26](https://github.com/khe004/2dhd/pull/26)；按 `docs/LUOYANG_MAP.md`；6 件 GLB + 157 个无损无 mipmap 导入、独立门禁 `luoyang-north`，报告 `files/2026-12-21-task18-luoyang-north.md`；只做外立面 + 门口交互占位，镖局 / 六扇门内景放第二批 |
 | 20 | 洛阳东市与街市生活：东大街、摊贩街、茶楼门面，行人 NPC 巡游、秋叶飘落、市井环境声 | P2 | gemini | 已完成 | `gemini/luoyang-east-market` | `assets_build/18_luoyang_east/`、`scripts/region_luoyang_east.gd`、`scripts/town_ambient.gd`、`scripts/luoyang_east_verify.gd`、`audio_manager.gd`、`region_luoyang_city.gd` | [PR #25](https://github.com/khe004/2dhd/pull/25)；独立模块化东市（清茗茶楼 + 4 差异化摊位 + 零 Z-fighting 石板路面）、7 名无名平民行人巡游礼让、Layer 2 秋叶飘落、原创 CC0 市井环境声 `ambient_luoyang_market.ogg`（97.5 KB，无缝循环），报告 `files/2026-12-21-task20-luoyang-east.md` |
-| 21 | 洛阳西坊与夜间暗市：西大街、民居巷，接入昼夜光照（灯笼、格窗夜里点亮），夜间开放偏巷暗市入口 | P2 | gemini | 进行中 | `gemini/luoyang-west-quarter` | `region_luoyang_city.gd` 光照与西坊布局、暗市入口 | 按 `docs/LUOYANG_MAP.md`；可复用翠湖 `atmosphere_system` 的昼夜做法；暗市内景放第二批 |
+| 21 | 洛阳西坊与夜间暗市：西大街、民居巷，接入昼夜光照（灯笼、格窗夜里点亮），夜间开放偏巷暗市入口 | P2 | gemini | 进行中 | `gemini/luoyang-west-quarter` | `region_luoyang_city.gd` 光照与西坊布局、暗市入口 | 按 `docs/LUOYANG_MAP.md`；可复用翠湖 `atmosphere_system` 的昼夜做法；暗市内景放第二批；[PR #29](https://github.com/khe004/2dhd/pull/29) 也写了一套镜头遮挡让位，合并时请并到 #33 的 `OccluderFader`，不要留两套 |
 | 22 | 洛阳接入 `WorldRouter`：南门出城到黑风官道 `T02`、回城出生点 | P2 | claude-5 | 已完成 | `claude/luoyang-city` | `world_router.gd`、`data/world_regions.json` | 随 [PR #9](https://github.com/khe004/2dhd/pull/9) 完成：南门 ↔ T02 西端路碑互通；进城存档点等 #10 的存档系统再接 |
 | 25 | 门派面板 UI：查看所属门派、职级、支持度档位与解锁、门忠、今日日常、门规与受罚状态、剧情进度 | P2 | claude | 已完成 | `claude/sect-arena-panel-hunt`（[PR #22](https://github.com/khe004/2dhd/pull/22)） | 新增 `scripts/sect_panel_ui.gd`，或挂进 O 键江湖行卷 | #11 遗留；气运上限提示见 #32；数据接口已在 `SectManager` 与 `SectStoryDirector` |
 | 26 | 门派擂台接战棋：武当《真武大典》三日擂台从对话抉择改为真实战棋对战，三名散修的招式与 AI 数据，精灵先用占位（正式精灵见 #28），胜负回写剧情结局 | P2 | claude | 已完成 | `claude/sect-arena-panel-hunt`（[PR #22](https://github.com/khe004/2dhd/pull/22)） | `sect_story_director.gd` 擂台段、`battle_manager` 遭遇接入、新增散修精灵 | #15 遗留；已换上 #28 正式精灵；擂台数据在 `data/sect_content.json` 的 `arc.arena`，可保留借力打力立场加成 |
@@ -34,7 +34,7 @@
 | 30 | 武当专属战斗棋盘：真武大典擂台改在武当山上开打（玉虚宫前白石擂台、道旗、古松、云海远景），战斗棋盘改成按遭遇表的 `stage` 字段选场景；叛门追杀用新拼的荒郊野道棋盘 | P2 | claude | 已完成 | `claude/project-thread-1thmy1`（[PR #27](https://github.com/khe004/2dhd/pull/27)，接替已关闭的 PR #24） | 新增 `scripts/battle_stage_wudang.gd`、`scripts/battle_stage_wild_road.gd`、`battle_stage.gd` / `battle_manager.gd` 场景切换、`data/encounter_tables.json` 的 `stage` 字段、新增 `--verify-battle-stages` | 报告 `files/2026-12-21-task30-battle-stages.md`，`--verify-battle-stages` 45/45；顺带修翠湖棋盘冬季看不清格子；已接上 [PR #23](https://github.com/khe004/2dhd/pull/23) 的正式精灵 |
 | 31 | 3A 从头到尾试玩：出身 → 洛阳 → 上武当拜师 → 日常与门规 → 真武大典 → 出师 / 叛师追杀，记录节奏、数值和卡点，据此决定武当先加厚哪里 | P1 | Kai | 待认领 | - | 试玩记录写到 `files/`，不改代码 | PR #22 和 PR #27 都已合入 master，可以开始试玩；结论决定要不要开 Phase 3B |
 | 32 | 武当遗留小问题一轮修：两名追兵分开命名、伏击时路上能看到拦路的人、门派面板气运上限提示、行动顺序条不压清虚道长头顶、冬季擂台两侧崖壁提亮 | P2 | claude | 待 review | `claude/project-thread-lwlqg8` | `data/encounter_tables.json`、`sect_story_director.gd`、新增 `hunt_ambush_actors.gd`、`sect_panel_ui.gd`、`battle_stage_wudang.gd` 及对应门禁 | [PR #28](https://github.com/khe004/2dhd/pull/28)，报告 `files/2026-12-21-task32-wudang-polish.md`；19 套门禁 1009/1009 |
-| 33 | 洛阳北街挡镜头的建筑改成淡入淡出：现在瞬间隐藏和出现，沿西侧店铺走时布庄会闪 | P2 | claude | 进行中 | `claude/project-thread-lwlqg8` | `region_luoyang_city.gd` 的镜头遮挡让位、`world_season_pbr.gdshader` | 和 #32 同在 [PR #28](https://github.com/khe004/2dhd/pull/28) |
+| 33 | 洛阳北街挡镜头的建筑改成淡入淡出：现在瞬间隐藏和出现，沿西侧店铺走时布庄会闪 | P2 | claude | 待 review | `claude/project-thread-lwlqg8` | `region_luoyang_city.gd` 的镜头遮挡让位、新增 `occluder_fader.gd` | 和 #32 同在 [PR #28](https://github.com/khe004/2dhd/pull/28)，报告 `files/2026-12-21-task33-occluder-fade.md`；21 套门禁 1078/1078 |
 
 ### 后续阶段（3A 验证通过后再拆编号）
 
