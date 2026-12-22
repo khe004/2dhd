@@ -1,7 +1,7 @@
 class_name MountainKitVerify
 extends RefCounted
 
-## 山地通用件（看板 #51）门禁和实拍：--verify-mountain-kit、--capture-mountain-kit=<png>,{stairs,cliff}
+## 山地通用件（看板 #51）门禁和实拍：--verify-mountain-kit、--capture-mountain-kit=<png>,{stairs,cliff,court,herbs,vista,drill,qingxu}
 ## 只在离地图很远的临时台子上搭，不动现有地图。
 
 const PARTS := ["WK_Step_A", "WK_Step_B", "WK_Step_C", "WK_Step_D", "WK_Cope_A", "WK_Cope_B", "WK_Post", "WK_Panel", "WK_Slab_A", "WK_Slab_B", "WK_Slab_C", "WK_Bar_A", "WK_Bar_B", "WK_Cliff_A", "WK_Cliff_B", "WK_Cliff_C", "WK_Boulder_A", "WK_Boulder_B"]
@@ -187,7 +187,23 @@ static func _texel_size(mesh: ArrayMesh) -> Vector2:
 
 static func capture(main_node: Node3D, out_path: String, view: String) -> void:
 	var tree := main_node.get_tree()
-	build_stage(main_node)
+	var art := view in ["court", "herbs", "vista", "drill", "qingxu"]
+	if art:
+		var stage := Node3D.new()
+		stage.position.y = STAGE_Y
+		main_node.add_child(stage)
+		var kit := MountainKit.new(stage)
+		if view == "vista":
+			WudangArtStage.build_lookout(stage, kit)
+		else:
+			WudangArtStage.build(stage, kit, not view in ["drill", "qingxu"])
+			if view in ["drill", "qingxu"]:
+				WudangArtStage.add_people(stage, view)
+		kit.commit()
+		(main_node.atmosphere_system as AtmosphereSystem).register_region_materials(kit.world_materials(), [] as Array[ShaderMaterial])
+		WudangArtStage.backdrop(stage, -4.0, -46.0)
+	else:
+		build_stage(main_node)
 	for c in main_node.find_children("*", "CanvasLayer", true, false):
 		(c as CanvasLayer).visible = false
 	var atmo: AtmosphereSystem = main_node.atmosphere_system
@@ -204,12 +220,27 @@ static func capture(main_node: Node3D, out_path: String, view: String) -> void:
 	# 和默认跟随镜头同一套数：22.8 m、俯角 19°、FOV 26
 	var look := Vector3(0.0, STAGE_Y + 1.1, 1.0) if view == "stairs" else Vector3(-4.0, STAGE_Y + 2.9, -7.4)
 	var p := deg_to_rad(19.0)
-	cam.fov = 26.0
+	match view:
+		"court":
+			look = Vector3(0.0, STAGE_Y + 1.1, -2.6)
+		"drill":
+			look = Vector3(0.0, STAGE_Y + 1.1, -0.6)
+		"qingxu":
+			look = Vector3(0.0, STAGE_Y + 0.9, 2.6)
+		"herbs":
+			look = Vector3(4.4, STAGE_Y + 1.1, 1.2)
+		"vista":
+			look = Vector3(0.0, STAGE_Y + 2.2, -3.0)
+			p = deg_to_rad(8.0)
+	cam.fov = 15.0 if view == "qingxu" else 26.0
 	cam.global_position = look + Vector3(0.0, sin(p), cos(p)) * 22.8
 	cam.look_at(look, Vector3.UP)
+	main_node.player.visible = not view in ["drill", "qingxu"]
 	main_node.player.set_physics_process(false)
 	main_node.player.set_process(false)
-	main_node.player.set_pose(look - Vector3(0.0, 1.1, 0.0), 3, 0)
+	main_node.player.set_pose((Vector3(look.x + (1.6 if art else 0.0), STAGE_Y, look.z + (3.0 if art else 0.0)) if art else look - Vector3(0.0, 1.1, 0.0)), 3, 0)
+	if art:
+		main_node.player.global_position.y = STAGE_Y # set_pose 会按翠湖的地面重算高度
 	for _i in range(20):
 		await tree.process_frame
 	await RenderingServer.frame_post_draw

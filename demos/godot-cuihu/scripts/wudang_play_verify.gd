@@ -122,12 +122,19 @@ static func run(main_node: Node) -> void:
 	var over_early := _bm._check_battle_end()
 	check.call(not over_early and not _bm.dummies[0].visible and _bm.dummies[1].is_alive, "one_of_two_yields_other_fights_on")
 	_leave()
-	_enter(GRAD)
+	_enter("wudang_spar_song") # 宋明远没有战斗表，沿用场景 NPC 的
 	_bm.dummies[0].set_sheet("combat")
 	_bm.dummies[0].set_frame(2)
 	var fc: Vector2 = _bm.dummies[0].sprite_mat.get_shader_parameter("frame_coords")
 	var qw := (_bm.dummies[0].sprite_mesh.mesh as QuadMesh).size.x
 	check.call(int(fc.x) == 3 and is_equal_approx(qw, 64.0 * BattleUnit.PIXEL_SIZE), "npc_sheet_frames_reused_for_strikes", "col=%d w=%.2f" % [int(fc.x), qw])
+	_leave()
+	_enter(GRAD)
+	_bm.dummies[0].set_sheet("combat")
+	_bm.dummies[0].set_frame(2)
+	fc = _bm.dummies[0].sprite_mat.get_shader_parameter("frame_coords")
+	qw = (_bm.dummies[0].sprite_mesh.mesh as QuadMesh).size.x
+	check.call(int(fc.x) == 2 and is_equal_approx(qw, 128.0 * BattleUnit.PIXEL_SIZE), "master_uses_combat_sheet", "col=%d w=%.2f" % [int(fc.x), qw])
 	_bm.dummies[0].hp = int(_bm.dummies[0].max_hp * 0.6)
 	check.call(str(EnemyAI.plan_turn(_bm.dummies[0], _bm)["skill_id"]) == "wd_taiji_guard", "guard_skill_from_data_is_used")
 	_leave()
