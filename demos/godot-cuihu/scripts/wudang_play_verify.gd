@@ -534,7 +534,7 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 	_sm.dispatch_dailies(SID)
 	_sm.get_state(SID)["dailies_today"] = ["wd_gate_duty", "wd_taiji_sparring"]
 	_dir.refresh_day_guide()
-	player.set_pose(Vector3(-1.2, 1.25, 2.2), 3, 0)
+	player.set_pose(Vector3(-1.2, 0.05, 4.2), 3, 0)
 	var battles := {"trial": TRIAL, "spar": "wudang_spar_song", "array": "wudang_spar_array", "thief": "wudang_night_thief", "grad": GRAD}
 	if battles.has(view):
 		_main.call("request_encounter_battle", battles[view], true)
@@ -549,7 +549,9 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 			_bm._begin_hero_turn()
 		_bm.select_skill(0)
 	elif view == "duty":
-		player.set_pose(Vector3(-0.15, 0.65, 9.45), 2, 0)
+		router.travel_to("S05_wudang_gate", "from_mountain", true)
+		await _frames(4)
+		player.set_pose(Vector3(2.2, 0.06, 1.4), 2, 0)
 		_dq.open_dialogue_for_npc(GATE)
 		_choose("山门知客")
 	elif view == "panel":

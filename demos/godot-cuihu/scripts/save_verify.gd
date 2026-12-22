@@ -68,7 +68,7 @@ static func run(main_node: Node) -> void:
 	sm.dispatch_dailies(SID)
 	dir.start_arc(SID, "fight")
 	dir.find_clue(SID, "dregs")
-	player.set_pose(Vector3(1.4, 1.25, 3.1), 1, 0)
+	player.set_pose(Vector3(1.4, 0.04, 8.0), 1, 0)
 	atmo.set_season(AtmosphereSystem.Season.WINTER, true)
 	atmo.set_dusk(true, true)
 	var before := _snapshot(sv)
@@ -108,6 +108,20 @@ static func run(main_node: Node) -> void:
 		router.travel_to("T01_watertown_proto" if rid != "T01_watertown_proto" else WD, "", true)
 		sv.load_slot("slot_3", true)
 		check.call(router.current_region_id == str(rid) and player.position.distance_to(p0) < 0.01, "region_roundtrip_" + str(rid))
+	# 武当山重做前的存档：老平台高 1.25 米，读到新地图里回出生点
+	router.travel_to(WD, "", true)
+	sv.save_slot("slot_3")
+	var old: Dictionary = sv.read_slot("slot_3")["slot"].system_states["world"].duplicate(true)
+	var wd_spawn := player.position
+	var landed := true
+	for op: Array in [[1.4, 1.25, 3.1], [-0.15, 0.65, 9.45], [0.0, 2.0, -7.25], [8.75, 1.25, 1.9]]:
+		old["pos"] = op
+		router.travel_to("T01_watertown_proto", "", true)
+		router.restore_region(old)
+		sv._apply_world(old)
+		var gy := RegionWudangMountain.sample_walkable_height(Vector2(player.position.x, player.position.z))
+		landed = landed and router.current_region_id == WD and (player.position.distance_to(wd_spawn) < 0.01 or absf(player.position.y - gy) < 0.5)
+	check.call(landed, "old_wudang_save_lands_on_ground", str(player.position))
 	# 坐着喝茶时存：读回来站在凳子旁边
 	router.travel_to("T01_watertown_proto", "default", true)
 	player._sit_down(PlayerController.SEAT_SPOTS[0])
@@ -288,6 +302,40 @@ static func run(main_node: Node) -> void:
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
 	check.call(chose[0] == 1 and not player.controls_locked, "start_menu_new_game_signals_once")
+
+	# ---------- 11. 地图重做后，读档不会嵌进碰撞体
+	# 每张武当地图逐点核对：存档肯放人的位置，物理上都没有嵌进栏杆、柱子（用引擎自己的碰撞查询对照）
+	for rid: String in WorldRouter.PLAYABLE_REGIONS:
+		if not rid.begins_with("S05"):
+			continue
+		router.travel_to(rid, "", true)
+		await tree.physics_frame
+		await tree.physics_frame
+		var probe := CapsuleShape3D.new()
+		var hull := player.get_node("CollisionShape3D") as CollisionShape3D
+		probe.radius = (hull.shape as CapsuleShape3D).radius - 0.08
+		probe.height = (hull.shape as CapsuleShape3D).height - 0.16
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = probe
+		query.collision_mask = CollisionBuilder.LAYER_LOWER
+		var space := player.get_world_3d().direct_space_state
+		var stood := 0
+		var refused := 0
+		var stuck: Array[String] = []
+		for ix in range(-80, 81):
+			for iz in range(-60, 81):
+				var at := Vector3(ix * 0.25, 0.0, iz * 0.25)
+				at.y = float(player.walkable_height_provider.call(Vector2(at.x, at.z)))
+				if at.y < -900.0:
+					continue
+				if not sv.can_stand_at(at):
+					refused += 1
+					continue
+				stood += 1
+				query.transform = Transform3D(Basis.IDENTITY, at + hull.position)
+				if not space.intersect_shape(query, 1).is_empty():
+					stuck.append(str(at))
+		check.call(stood > 500 and refused > 20 and stuck.is_empty(), "loaded_pos_never_inside_colliders_" + rid, "stood=%d refused=%d stuck=%d %s" % [stood, refused, stuck.size(), stuck.slice(0, 5)])
 
 	_wipe()
 	_new_game(gs, ms, sm, dir, dq, router)

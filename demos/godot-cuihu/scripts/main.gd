@@ -595,18 +595,9 @@ func _parse_cli_capture() -> void:
 			capture_mode = "wudang_enemies"
 			capture_out_path = wspec[0]
 			wudang_enemy_capture_view = wspec[1] if wspec.size() > 1 else "lineup"
-		elif a.begins_with("--capture-wudang-gate="):
-			capture_mode = "wudang_gate"
-			capture_out_path = a.substr("--capture-wudang-gate=".length())
 		elif a.begins_with("--capture-wudang-yuxu="):
 			capture_mode = "wudang_yuxu"
 			capture_out_path = a.substr("--capture-wudang-yuxu=".length())
-		elif a.begins_with("--capture-wudang-alchemy="):
-			capture_mode = "wudang_alchemy"
-			capture_out_path = a.substr("--capture-wudang-alchemy=".length())
-		elif a.begins_with("--capture-wudang-cliff="):
-			capture_mode = "wudang_cliff"
-			capture_out_path = a.substr("--capture-wudang-cliff=".length())
 		elif a == "--verify-npc-sprites":
 			verify_npc_sprites_mode = true
 		elif a == "--verify-citizen-sprites":
@@ -1250,53 +1241,17 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_near_distance = 3.0
 			attrs.dof_blur_far_distance = 24.0
 			attrs.dof_blur_amount = 0.09
-	elif capture_mode == "wudang_gate":
-		world_router.travel_to("S05_wudang_mountain", "from_mountain_gate", true)
-		player.set_pose(Vector3(0.0, 0.65, 10.2), 3, 0)
-		cam_cur_pos = Vector3(1.8, 5.0, 24.8)
-		cam_cur_target = Vector3(0.0, 2.2, 1.4)
-		cam_cur_fov = 29.5
-		_apply_camera_immediate()
-		var attrs := camera.attributes as CameraAttributesPractical
-		if attrs != null:
-			attrs.dof_blur_near_distance = 4.0
-			attrs.dof_blur_far_distance = 38.0
-			attrs.dof_blur_amount = 0.07
 	elif capture_mode == "wudang_yuxu":
 		world_router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
-		player.set_pose(Vector3(0.0, 2.00, -7.15), 3, 0)
-		cam_cur_pos = Vector3(2.2, 5.2, 2.4)
-		cam_cur_target = Vector3(0.0, 4.2, -11.5)
+		player.set_pose(Vector3(0.0, 1.82, -8.4), 3, 0)
+		cam_cur_pos = Vector3(2.4, 9.0, 21.0)
+		cam_cur_target = Vector3(0.0, 5.6, -13.0)
 		cam_cur_fov = 28.5
 		_apply_camera_immediate()
 		var attrs := camera.attributes as CameraAttributesPractical
 		if attrs != null:
 			attrs.dof_blur_near_distance = 3.0
 			attrs.dof_blur_far_distance = 30.0
-			attrs.dof_blur_amount = 0.07
-	elif capture_mode == "wudang_alchemy":
-		world_router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
-		player.set_pose(Vector3(8.55, 1.60, 1.35), 2, 0)
-		cam_cur_pos = Vector3(8.8, 4.3, 10.2)
-		cam_cur_target = Vector3(9.9, 2.5, 0.0)
-		cam_cur_fov = 28.5
-		_apply_camera_immediate()
-		var attrs := camera.attributes as CameraAttributesPractical
-		if attrs != null:
-			attrs.dof_blur_near_distance = 3.0
-			attrs.dof_blur_far_distance = 26.0
-			attrs.dof_blur_amount = 0.07
-	elif capture_mode == "wudang_cliff":
-		world_router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
-		player.set_pose(Vector3(-8.45, 1.56, 0.75), 1, 0)
-		cam_cur_pos = Vector3(-6.2, 4.4, 9.0)
-		cam_cur_target = Vector3(-11.4, 2.3, -3.4)
-		cam_cur_fov = 31.0
-		_apply_camera_immediate()
-		var attrs := camera.attributes as CameraAttributesPractical
-		if attrs != null:
-			attrs.dof_blur_near_distance = 3.5
-			attrs.dof_blur_far_distance = 34.0
 			attrs.dof_blur_amount = 0.07
 	elif capture_mode in ["npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait"]:
 		NpcSpritesVerify.setup_showcase_capture(self, capture_mode)
@@ -1437,7 +1392,7 @@ func _process(delta: float) -> void:
 			target_frame = 40
 		elif capture_mode.begins_with("ink_ui_") or capture_mode.begins_with("battle_ui_"):
 			target_frame = 40
-		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "citizen_showcase", "portraits", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_yuxu", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "citizen_showcase", "portraits", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
