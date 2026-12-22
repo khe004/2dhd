@@ -99,9 +99,9 @@
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :- | :--- | :--- |
-| 60 | 洛阳新布局图：重排街区，更新 `docs/LUOYANG_MAP.md` | 17、26、27 | P2 | claude | 进行中 | #52 到 #54 | `claude/project-thread-mdypo8` | `docs/LUOYANG_MAP.md`、`assets_build/60_luoyang_layout/`、`files/2026-12-22-luoyang-layout-*.png` | 能进的建筑放街道北侧、门朝屏幕，门牌醒目；朝侧面的只当街景；城里加小高低差。要 Kai 点头再建模 |
+| 60 | 洛阳新布局图：重排街区，更新 `docs/LUOYANG_MAP.md` | 17、26、27 | P2 | claude | 待审 | #52 到 #54 | `claude/project-thread-mdypo8` | `docs/LUOYANG_MAP.md`、`assets_build/60_luoyang_layout/`、`files/2026-12-22-luoyang-layout-*.jpg` | [PR #54](https://github.com/khe004/2dhd/pull/54)，拆成五张图，等 Kai 看布局。能进的建筑放街道北侧、门朝屏幕，门牌醒目；朝侧面的只当街景；城里加小高低差。要 Kai 点头再建模 |
 | 61 | 洛阳街市贴图：街砖、台基、铺面门窗、布棚布幌、灯笼、货品、兵器架、杂草 | 17、27 | P2 | gemini | 待认领 | 无 | - | `assets_build/61_luoyang_street_art/` | 规格第 5 节。只出图，建模摆放在 #62 到 #64 |
-| 62 | 重做中央广场和南大街：客栈、书院、武馆的门面，并做好三块街区共用的货摊、推车等物件 | 17、26、27 | P2 | claude | 待认领 | #60；贴图 #61 | - | `region_luoyang_city.gd`、`assets_build/` 新目录 | 三处内景的入口和出生点要跟着改 |
+| 62 | 重做中央广场和南大街，新加定鼎门外小图：客栈、书院、武馆的门面，并做好三块街区共用的货摊、推车等物件 | 17、26、27 | P2 | claude | 待认领 | #60；贴图 #61 | - | `region_luoyang_city.gd`、`assets_build/` 新目录 | 布局和旧存档换算见 `docs/LUOYANG_MAP.md`。三处内景的入口和出生点要跟着改 |
 | 63 | 重做北街：镖局、六扇门、布庄、药铺、铁匠铺 | 17、26、27 | P2 | claude | 待认领 | #60、#62 的共用物件；贴图 #61 | - | `region_luoyang_north.gd` | 门面位置留好，以后押镖、买卖要用 |
 | 64 | 重做东市和西坊：东大街、摊贩街、茶楼、民居巷、夜里的暗市 | 17、26、27 | P2 | claude | 待认领 | #60、#62 的共用物件；贴图 #61 | - | `region_luoyang_east.gd`、`region_luoyang_west.gd` | 每个摊位留出摊主站的地方，给 #65 用；夜景照旧 |
 | 65 | 路人和摊主进场，能搭话闲聊，摊主能买卖 | 18、20 | P2 | claude | 待认领 | #45；站位等 #62 到 #64 | - | `town_ambient.gd`、`dialogues.json`、各街区站位 | 路人不重样；闲话里夹一点有用的传闻。对白和买卖可以先写。#45 里两个路人背面踮脚由 #70 顺手补 |
