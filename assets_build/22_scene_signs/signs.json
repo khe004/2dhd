@@ -1,0 +1,66 @@
+{
+  "_说明": "全部场景匾额 / 招牌 / 路牌的唯一清单。size 是牌面实物尺寸（米），贴图按 0.0175 m/px 出图。改完跑 build_signs.py。",
+  "12_luoyang": {
+    "ly_plaque_luoyang": {"text": "洛阳", "size": [1.40, 0.56]},
+    "ly_plaque_wuguan": {"text": "中州武馆", "size": [2.10, 0.56]},
+    "ly_plaque_shuyuan": {"text": "洛邑书院", "size": [2.10, 0.56]},
+    "ly_plaque_inn": {"text": "洛水客栈", "size": [2.10, 0.56]},
+    "ly_plaque_banner": {"text": "客栈", "size": [0.52, 1.22], "vertical": true, "bg": "#CDBE9A", "fg": "#7A2E28", "border": "#8E3A30"},
+    "ly_sign_tea": {"text": "茶", "size": [0.56, 0.98], "vertical": true, "bg": "#D2C5A2", "fg": "#3A2618", "border": "#6A4E34", "emission": 0},
+    "ly_sign_wine": {"text": "酒", "size": [0.56, 0.98], "vertical": true, "bg": "#384856", "fg": "#DFCF9E", "border": "#93743A", "emission": 0},
+    "ly_sign_silk": {"text": "布", "size": [0.56, 0.98], "vertical": true, "bg": "#874838", "fg": "#DFD4BC", "border": "#60362C", "emission": 0},
+    "ly_flag_luoyang": {"text": "洛", "size": [0.72, 1.48], "vertical": true, "bg": "#86342B", "fg": "#C9A858", "border": "#AA863E", "emission": 0},
+    "ly_plaque_gate_south": {"text": "定鼎门", "size": [2.00, 0.62], "bg": "#1F2830", "fg": "#D0AE5E", "border": "#9A7B3E"},
+    "ly_plaque_gate_north": {"text": "北邙门", "size": [2.00, 0.62], "bg": "#1F2830", "fg": "#D0AE5E", "border": "#9A7B3E"},
+    "ly_plaque_gate_east": {"text": "嵩阳门", "size": [2.00, 0.62], "bg": "#1F2830", "fg": "#D0AE5E", "border": "#9A7B3E"}
+  },
+  "15_luoyang_interiors": {
+    "ly_int_plaque_yanwu": {"text": "演武堂", "size": [1.80, 0.50], "bg": "#222E36", "fg": "#E8C672", "border": "#9E7C40", "emission": 0.6},
+    "ly_int_plaque_inn": {"text": "洛水佳酿", "size": [1.80, 0.48], "bg": "#38251C", "fg": "#D9B462", "border": "#A47D40"},
+    "ly_int_plaque_shuyuan": {"text": "明德笃学", "size": [1.90, 0.50], "bg": "#253034", "fg": "#D8BA6A", "border": "#9B8147"},
+    "ly_int_sign_upstairs": {"text": "修葺", "size": [0.90, 0.34], "bg": "#4A3526", "fg": "#DFC58C", "border": "#8C683E"}
+  },
+  "17_luoyang_north": {
+    "ly_plaque_cloth": {"text": "织锦布庄", "size": [2.10, 0.56], "bg": "#253442", "fg": "#E6CC80", "border": "#9B7E42", "emission": 0},
+    "ly_sign_cloth": {"text": "布", "size": [0.56, 1.05], "vertical": true, "bg": "#7E3B32", "fg": "#E8DEC2", "border": "#C9B278", "emission": 0},
+    "ly_plaque_escort": {"text": "威远镖局", "size": [2.50, 0.62], "bg": "#191716", "fg": "#E4BD5A", "border": "#A8823A", "emission": 0},
+    "ly_flag_escort": {"text": "威远", "size": [0.72, 1.48], "vertical": true, "bg": "#7E2B26", "fg": "#E3BD5E", "border": "#B08A3C", "emission": 0},
+    "ly_plaque_liushanmen": {"text": "六扇门", "size": [2.40, 0.62], "bg": "#1C232C", "fg": "#E4C05C", "border": "#A6823C", "emission": 0},
+    "ly_flag_yamen": {"text": "捕", "size": [0.60, 1.15], "vertical": true, "bg": "#20252C", "fg": "#DFB354", "border": "#8C3A32", "emission": 0},
+    "ly_plaque_apothecary": {"text": "回春药铺", "size": [2.10, 0.56], "bg": "#21352A", "fg": "#E4C874", "border": "#9A8142", "emission": 0},
+    "ly_sign_gourd": {"text": "药", "size": [0.56, 1.02], "vertical": true, "bg": "#CFC3A2", "fg": "#294832", "border": "#635238", "emission": 0},
+    "ly_plaque_blacksmith": {"text": "百炼铁匠", "size": [2.10, 0.56], "bg": "#2B211C", "fg": "#E8B866", "border": "#8F5E34", "emission": 0},
+    "ly_sign_smith": {"text": "铁", "size": [0.56, 1.02], "vertical": true, "bg": "#2D3035", "fg": "#E5A252", "border": "#7C5634", "emission": 0}
+  },
+  "18_luoyang_east": {
+    "ly_east_plaque_teahouse": {"text": "清茗茶楼", "size": [2.24, 0.52], "bg": "#1B1E20", "fg": "#D4B05E", "border": "#9F7E40", "emission": 0.35},
+    "ly_east_flag_tea": {"text": "茗茶", "size": [0.56, 1.12], "vertical": true, "bg": "#CDBE96", "fg": "#3A291C", "border": "#6F4C36", "emission": 0},
+    "ly_east_flag_snack": {"text": "茶点", "size": [0.48, 0.90], "vertical": true, "bg": "#864C3A", "fg": "#DFD2B4", "border": "#583226", "emission": 0},
+    "ly_east_flag_curio": {"text": "古玩", "size": [0.48, 0.90], "vertical": true, "bg": "#3E4E5A", "fg": "#D4C7A6", "border": "#8F7642", "emission": 0}
+  },
+  "21_luoyang_west": {
+    "ly_west_plaque_pawn": {"text": "恒通当", "size": [1.26, 0.42], "bg": "#26282E", "fg": "#CFAF64", "border": "#8E7242"},
+    "ly_west_plaque_grocer": {"text": "西坊杂货", "size": [1.40, 0.42], "bg": "#473326", "fg": "#DFC58E", "border": "#8D6E48"},
+    "ly_west_plaque_lane": {"text": "幽巷", "size": [0.98, 0.42], "bg": "#3E4448", "fg": "#D5CCB6", "border": "#6F7470", "emission": 0.12},
+    "ly_west_plaque_dark": {"text": "子夜", "size": [0.98, 0.35], "bg": "#1C262B", "fg": "#58C4BE", "border": "#3B5D60", "emission": 0.70}
+  },
+  "13_wudang": {
+    "wd_plaque_gate": {"text": "武当山", "size": [1.62, 0.58], "bg": "#161B1F", "fg": "#D8B45E", "border": "#8A6A34", "emission": 0},
+    "wd_plaque_yuxu": {"text": "玉虚宫", "size": [2.08, 0.76], "bg": "#161B1F", "fg": "#D8B45E", "border": "#8A6A34", "emission": 0}
+  },
+  "01_teahouse": {
+    "plaque_cuihu": {"text": "翠湖小筑", "size": [1.48, 0.40], "bg": "#1E140E", "fg": "#E8BE62", "border": "#A67C36", "emission": 0.85}
+  },
+  "world": {
+    "sign_heifeng_road": {"text": "黑风官道", "size": [1.68, 0.50], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
+    "sign_cuihu_station": {"text": "翠湖驿站", "size": [1.68, 0.50], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
+    "sign_wudang": {"text": "武当山", "size": [0.56, 1.40], "vertical": true, "bg": "#4A5250", "fg": "#E6E2D0", "border": "#6C7672"},
+    "sign_luoyang": {"text": "洛阳城", "size": [0.56, 1.40], "vertical": true, "bg": "#4A5250", "fg": "#E6D9A8", "border": "#6C7672"},
+    "sign_heifeng_flag": {"text": "黑风寨", "size": [1.12, 0.46], "bg": "#5E2622", "fg": "#E6D2A0", "border": "#3A1816"},
+    "sign_taiji": {"text": "太极广场", "size": [1.68, 0.50], "bg": "#2A3236", "fg": "#DCD8C4", "border": "#6C7672"},
+    "sign_wendao": {"text": "问道台", "size": [1.26, 0.46], "bg": "#2A3236", "fg": "#E2C888", "border": "#6C7672"},
+    "sign_danfang": {"text": "丹房", "size": [0.91, 0.46], "bg": "#3A2620", "fg": "#E6BC78", "border": "#7A5238"},
+    "sign_jingshi": {"text": "静室", "size": [0.91, 0.46], "bg": "#2A3236", "fg": "#D6E2DC", "border": "#6C7672"},
+    "sign_dummy": {"text": "木桩", "size": [0.84, 0.42], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"}
+  }
+}

@@ -33,12 +33,10 @@ TARGET = 0.0175
 # 因此最终密度落在目标的 0.71x~1.41x 之间。
 KEEP_LO, KEEP_HI = 0.71, 1.41
 ROOT = Path(__file__).resolve().parents[2] / "demos" / "godot-cuihu"
-# 牌匾上的字缩到角色密度会糊成一团，保留原密度（它是招牌文字，不是材质纹理）
-SKIP = {
-    "teahouse_plaque_cuihu_albedo.png",
-    "wd_yuxu_hall_wd_plaque_yuxu_albedo.png",
-    "wd_pine_steps_wd_plaque_gate_albedo.png",
-}
+# 匾额 / 招牌由 22_scene_signs/build_signs.py 直接按目标密度出图、颜色也已定好，这里不再缩放和调色
+SIGNS_JSON = Path(__file__).resolve().parents[1] / "22_scene_signs" / "signs.json"
+SIGN_NAMES = [n for k, g in json.loads(SIGNS_JSON.read_text()).items() if not k.startswith("_") for n in g]
+SKIP_SUFFIXES = tuple(f"{n}_albedo.png" for n in SIGN_NAMES)
 # 个别贴图的明度修正：木箱的暗面原来采到一像素宽的木缝，缩小后整体发浅，压回和红木栈桥协调的深木色
 VALUE_SCALE = {"prop_crate_crate_wood_albedo.png": 0.72}
 GRAIN_AMOUNT = 0.07
@@ -196,7 +194,7 @@ def main() -> None:
     for key, e in sorted(report.items()):
         tri = e["triplanar"] or "@tri" in key
         p = res_to_path(e["tex"])
-        if not p.exists() or p.name in done or p.name in SKIP:
+        if not p.exists() or p.name in done or p.name.endswith(SKIP_SUFFIXES):
             continue
         group = siblings(p)
         if all(manifest.get(q.name) == sha256(q) for q in group):

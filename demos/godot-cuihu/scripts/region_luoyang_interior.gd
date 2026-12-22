@@ -238,18 +238,7 @@ func _build_wuguan_training_dummy() -> void:
 	mi.material_override = mat
 	dummy_node.add_child(mi)
 
-	var lbl := Label3D.new()
-	lbl.name = "DummyLabel"
-	lbl.text = "演武木桩"
-	lbl.position = Vector3(0.0, 1.48, 0.0)
-	lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	lbl.font_size = 18
-	lbl.pixel_size = 0.0050
-	lbl.modulate = Color(0.95, 0.86, 0.56, 0.95)
-	lbl.outline_modulate = Color(0.08, 0.09, 0.09, 0.95)
-	lbl.outline_size = 6
-	lbl.layers = WaterSystem.LAYER_MAIN_ONLY
-	dummy_node.add_child(lbl)
+	SceneSign.post(dummy_node, "sign_dummy", Vector3(1.0, 0.0, -0.45), 0.70)
 
 
 # ====================================================================== 2. 洛水客栈 · 大堂

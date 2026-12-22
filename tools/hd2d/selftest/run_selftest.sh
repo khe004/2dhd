@@ -37,6 +37,11 @@ assert a.size == (64, 64) and n.size == (64, 64) and c.size == (16, 16), (a.size
 assert len(set(a.convert("RGB").getdata())) <= 28
 PY
 out="$(python3 "$TOOLS/pixel/pixel_unify.py" "$TMP/d.json" --root "$TMP/proj" --manifest "$TMP/m.json")"
+echo "== python: plaque_tool =="
+python3 "$TOOLS/pixel/plaque_tool.py" "洛邑书院" --size 2.10x0.56 --out "$TMP/plaque.png" --out-emission "$TMP/plaque_e.png" >/dev/null \
+  && python3 -c "import sys; from PIL import Image; a=Image.open(sys.argv[1]); assert a.size==(120,32) and len(a.getcolors())==4" "$TMP/plaque.png" \
+  && ! python3 "$TOOLS/pixel/plaque_tool.py" "髎" --size 0.5x0.5 --out "$TMP/x.png" >/dev/null 2>&1 \
+  && ok "plaque_tool: 尺寸和色数正确，缺字报错" || bad plaque_tool
 echo "$out" | grep -q "processed 0 texture sets, skipped 2" && ok "pixel_unify: 重复运行跳过（幂等）" || bad pixel_unify_idempotent
 
 echo "== python: sprite_tool =="
