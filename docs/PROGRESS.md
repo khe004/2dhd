@@ -82,8 +82,8 @@
 | 53 | 太极广场和玉虚宫：大广场、长台阶、高台上的大殿 | 4、8、9、12 | P1 | claude | 待认领 | 布局已定；通用件 #51；贴图 #69、#72，先用占位 | - | 太极广场和玉虚宫场景、`world_regions.json` | 玉虚宫不能穿模；太极图附近不能有东西挡满屏幕。真武大典也在这里办，要给观礼的人留位置 |
 | 54 | 武当后院：侧院、丹房、悬崖静室 | 7、9、12 | P1 | claude | 待认领 | 布局已定；通用件 #51；贴图 #69、#72，先用占位 | - | 后院各场景、`world_regions.json` | 采药、炼丹、静坐的交互点都在这里，交互点 id 尽量不改，要改先和 #55、#56 说一声 |
 | 69 | 武当通用件贴图：石阶石栏的石料、崖壁、岩顶苔草，三张地图共用 | 7、12 | P1 | claude（agy 出图） | 已完成 | #51（PR #47 先合，占位图在里面） | `claude/project-thread-mh4skf` | `assets_build/51_wudang_mountain/textures/`、`wd_kit_wk_*.png` | 已随 [PR #49](https://github.com/khe004/2dhd/pull/49) 合并：石料、崖壁换成 agy 原稿，另加草皮土路和 `CragFlora` 自动长草 |
-| 72 | 武当地面、建筑和远景贴图：方砖、甬道、挡墙、灰墙、太极图、瓦、木、门窗、旧铜、远山、云海、草药 | 4、7、9 | P1 | claude（agy 出图） | 待 review | 无 | `claude/project-thread-yolnul` | `assets_build/72_wudang_scene_art/`、`assets/textures/` 新文件 | 图齐了，等 Kai 看截图。`wd2_far_ridge_a` 改成 1024×384，墙砖、灰墙、木、铜改成 256×256，规格已同步。用法样例 `scripts/wudang_art_stage.gd`，看效果用 `--capture-mountain-kit=<png>,court`（或 `herbs`、`vista`） |
-| 70 | 武当弟子练剑精灵，顺手补 #45 里两个路人背面踮脚 | 9、18 | P1 | claude（agy 出图） | 待 review | 无 | `claude/project-thread-yolnul` | `assets_build/70_wudang_drill/`、`assets/textures/` 新文件 | 图齐了，等 Kai 看截图。`npc_wudang_drill_sheet.png` 四列循环；行脚武者和大妈背面已站平 |
+| 72 | 武当地面、建筑和远景贴图：方砖、甬道、挡墙、灰墙、太极图、瓦、木、门窗、旧铜、远山、云海、草药 | 4、7、9 | P1 | claude（agy 出图） | 待 review | 无 | `claude/project-thread-yolnul` | `assets_build/72_wudang_scene_art/`、`assets/textures/` 新文件 | 图齐了，[PR #52](https://github.com/khe004/2dhd/pull/52)，等 Kai 看截图。`wd2_far_ridge_a` 改成 1024×384，墙砖、灰墙、木、铜改成 256×256，规格已同步。用法样例 `scripts/wudang_art_stage.gd`，看效果用 `--capture-mountain-kit=<png>,court`（或 `herbs`、`vista`） |
+| 70 | 武当弟子练剑精灵，顺手补 #45 里两个路人背面踮脚 | 9、18 | P1 | claude（agy 出图） | 待 review | 无 | `claude/project-thread-yolnul` | `assets_build/70_wudang_drill/`、`assets/textures/` 新文件 | 图齐了，[PR #52](https://github.com/khe004/2dhd/pull/52)，等 Kai 看截图。`npc_wudang_drill_sheet.png` 四列循环；行脚武者和大妈背面已站平 |
 
 **B. 武当玩法**（「补上武当的真打和日常」线程负责；四件都改门派数据，在同一条线里依次做）
 
@@ -93,7 +93,7 @@
 | 56 | 日常扩充：扩到 8 到 10 种，情景多样，穿插小事件，三四天能到大典 | 32 | P1 | claude | 已完成 | 无 | `claude/wudang-battles-dailies` | `sect_content.json`、`sect_story_director.gd`、日常门禁 | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。不能天天一样；有切磋的日常接 #55 |
 | 57 | 支持度和门忠合成「声望」：面板写明再攒多少能升、能得到什么 | 31 | P1 | claude | 已完成 | 无 | `claude/wudang-battles-dailies` | `sect_manager.gd`、`sect_panel_ui.gd`、存档换算、`docs/SYSTEMS_PLAN.md` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。**Kai 已定**：改名并合成一个数。旧存档要能读 |
 | 58 | 过日子的指引：日常做完提示去静室，静坐加天黑到天亮的过场 | 30 | P1 | claude | 已完成 | 无 | `claude/wudang-battles-dailies` | `sect_story_director.gd`、`hud.gd` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。日期和时辰已随 #47 上了主界面，这里只补提示和过场 |
-| 59 | 清虚道长战斗精灵：走路、出招，加法线和战斗头像 | 29 | P1 | claude（agy 出图） | 待 review | 无 | `claude/project-thread-yolnul` | `assets_build/59_qingxu_combat/`、`assets/textures/` 新文件 | 图齐了，等 Kai 看截图。#55 里 `sprite` 写 `wudang_qingxu` |
+| 59 | 清虚道长战斗精灵：走路、出招，加法线和战斗头像 | 29 | P1 | claude（agy 出图） | 待 review | 无 | `claude/project-thread-yolnul` | `assets_build/59_qingxu_combat/`、`assets/textures/` 新文件 | 图齐了，[PR #52](https://github.com/khe004/2dhd/pull/52)，等 Kai 看截图。#55 里 `sprite` 写 `wudang_qingxu` |
 
 **C. 洛阳**（武当场景做完后开工，沿用同样的做法）
 
