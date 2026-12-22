@@ -79,9 +79,14 @@ static func run(main_node: Node) -> void:
 	check.call(snow > 0.5 and arena.swept_mats.size() == 2 and float(deck.get_shader_parameter("snow_amount")) == 0.0
 		and deck.get_shader_parameter("season_weights") == arena.battle_world_mats[0].get_shader_parameter("season_weights"), "winter_snow_around_arena_deck_swept", "%.2f" % snow)
 	check.call(_glb_shelter_is(atmo, arena.get_shelter_box().position), "arena_hall_uses_arena_shelter_box")
+	var cliff_mat := (arena as BattleStageWudang).side_cliff_mat
+	check.call((cliff_mat.get_shader_parameter("albedo_color") as Color).is_equal_approx(BattleStageWudang.CLIFF_TINT_WINTER), "winter_side_cliffs_lifted")
 	check.call(cloud.is_equal_approx(BattleStageWudang.CLOUD_DUSK) and arena.dusk_front_fill_light.light_energy > 0.5, "dusk_reaches_clouds_and_fill")
 	check.call(arena.lantern_lights.size() == 4 and arena.lantern_lights[0].light_energy > 4.0, "dusk_lanterns_brighten")
 	atmo.set_atmosphere_from_names("summer", "clear", false, true)
+	await tree.process_frame
+	check.call((cliff_mat.get_shader_parameter("albedo_color") as Color).is_equal_approx(BattleStageWudang.CLIFF_TINT), "summer_side_cliffs_unchanged")
+	_check_spectators_clear_of_turn_bar(check, main_node, arena, bm)
 	_check_board(check, arena, cam, bm)
 
 	# ---------- 5. 撤出：回到武当山，默认棋盘复位
@@ -150,6 +155,29 @@ static func run(main_node: Node) -> void:
 	else:
 		print("[STAGES_VERIFY_FAIL] %d failed: %s" % [failures.size(), str(failures)])
 		tree.quit(1)
+
+
+## 默认机位下，行动顺序条横向范围内的观礼人物，头顶要在条的下沿以下（任务 #32）
+static func _check_spectators_clear_of_turn_bar(check: Callable, main_node: Node, stage: BattleStage, bm: BattleManager) -> void:
+	var pose := stage.get_tactical_camera_pose_at(0.5)
+	var bar := bm.hud.turn_order_bar.get_global_rect()
+	var bar_bottom := bar.position.y + 4.0 + TurnOrderBar.ACTIVE_H + 18.0 # 底板实际画到这里
+	var hits: Array[String] = []
+	var min_top := 9999.0
+	var root := stage.find_child("WudangSpectators", true, false)
+	for mi: MeshInstance3D in root.get_children():
+		var mat := mi.material_override as ShaderMaterial
+		var fc: Vector2 = mat.get_shader_parameter("frame_coords")
+		var img := (mat.get_shader_parameter("albedo_tex") as Texture2D).get_image()
+		var used := img.get_region(Rect2i(int(fc.x) * 64, int(fc.y) * 96, 64, 96)).get_used_rect()
+		var head := mi.global_position + Vector3(0.0, (48.0 - float(used.position.y)) * PlayerController.PIXEL_SIZE, 0.0)
+		var sp: Vector2 = main_node.call("_project_720p", head, pose["pos"], pose["target"], float(pose["fov"]))
+		if sp.x < bar.position.x - 12.0 or sp.x > bar.end.x + 12.0:
+			continue
+		min_top = minf(min_top, sp.y)
+		if sp.y < bar_bottom:
+			hits.append("%s y=%.0f" % [mi.name, sp.y])
+	check.call(root.get_child_count() == 6 and min_top < 9000.0 and hits.is_empty(), "spectators_clear_of_turn_order_bar", "top=%.0f bar=%.0f %s" % [min_top, bar_bottom, str(hits)])
 
 
 ## 一张棋盘的通用几何检查：格子下有地、格子上没东西、镜头到角色不被挡

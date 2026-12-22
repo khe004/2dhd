@@ -236,7 +236,7 @@
       "units": [
         {
           "id": "hunt_wudang_sword_01",
-          "name": "武当执法弟子",
+          "name": "武当执法师兄",
           "subtitle": "执法堂",
           "sprite": "wudang_enforcer",
           "portrait_region": [14, 15, 36, 36],
@@ -269,7 +269,7 @@
         },
         {
           "id": "hunt_wudang_sword_02",
-          "name": "武当执法弟子",
+          "name": "武当执法师弟",
           "subtitle": "执法堂",
           "sprite": "wudang_enforcer",
           "portrait_region": [14, 15, 36, 36],

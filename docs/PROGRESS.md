@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`），7 套门禁 264/264 全绿。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 19 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -33,7 +33,7 @@
 | 29 | 武当执法追兵精灵：武当执法弟子（`76px`）正式战斗精灵、专属法线与双规格头像 | P2 | gemini | 已完成 | `gemini/wudang-enemy-sprites`（[PR #23](https://github.com/khe004/2dhd/pull/23)） | `assets_build/16_wudang_enemies/`、`assets/textures/*wudang_enforcer*`、`data/wudang_enemy_sprites.json`、`battle_unit.gd`、`battle_hud.gd`、`wudang_enemy_sprites_verify.gd` | 6 张成品 + 6 `.png.import`（呼应 #14 宋明远家族但更干练朴素：`0` 品红、`0` 裁边、`foot_y=92`、`sat<=0.49`、`pal=46`）；供 #27 `encounter_tables.json` 直接引用；同 PR 与 #28 一并验收 |
 | 30 | 武当专属战斗棋盘：真武大典擂台改在武当山上开打（玉虚宫前白石擂台、道旗、古松、云海远景），战斗棋盘改成按遭遇表的 `stage` 字段选场景；叛门追杀用新拼的荒郊野道棋盘 | P2 | claude | 已完成 | `claude/project-thread-1thmy1`（[PR #27](https://github.com/khe004/2dhd/pull/27)，接替已关闭的 PR #24） | 新增 `scripts/battle_stage_wudang.gd`、`scripts/battle_stage_wild_road.gd`、`battle_stage.gd` / `battle_manager.gd` 场景切换、`data/encounter_tables.json` 的 `stage` 字段、新增 `--verify-battle-stages` | 报告 `files/2026-12-21-task30-battle-stages.md`，`--verify-battle-stages` 45/45；顺带修翠湖棋盘冬季看不清格子；已接上 [PR #23](https://github.com/khe004/2dhd/pull/23) 的正式精灵 |
 | 31 | 3A 从头到尾试玩：出身 → 洛阳 → 上武当拜师 → 日常与门规 → 真武大典 → 出师 / 叛师追杀，记录节奏、数值和卡点，据此决定武当先加厚哪里 | P1 | Kai | 待认领 | - | 试玩记录写到 `files/`，不改代码 | PR #22 和 PR #27 都已合入 master，可以开始试玩；结论决定要不要开 Phase 3B |
-| 32 | 武当遗留小问题一轮修：两名追兵分开命名、伏击时路上能看到拦路的人、门派面板气运上限提示、行动顺序条不压清虚道长头顶、冬季擂台两侧崖壁提亮 | P2 | claude | 进行中 | `claude/project-thread-lwlqg8` | `data/encounter_tables.json`、`sect_story_director.gd`、`sect_panel_ui.gd`、`battle_stage_wudang.gd` 及对应门禁 | 来自 PR #22 与 PR #24 的审查遗留 |
+| 32 | 武当遗留小问题一轮修：两名追兵分开命名、伏击时路上能看到拦路的人、门派面板气运上限提示、行动顺序条不压清虚道长头顶、冬季擂台两侧崖壁提亮 | P2 | claude | 待 review | `claude/project-thread-lwlqg8` | `data/encounter_tables.json`、`sect_story_director.gd`、新增 `hunt_ambush_actors.gd`、`sect_panel_ui.gd`、`battle_stage_wudang.gd` 及对应门禁 | [PR #28](https://github.com/khe004/2dhd/pull/28)，报告 `files/2026-12-21-task32-wudang-polish.md`；19 套门禁 1009/1009 |
 | 33 | 洛阳北街挡镜头的建筑改成淡入淡出：现在瞬间隐藏和出现，沿西侧店铺走时布庄会闪 | P2 | claude | 待认领 | - | 北街遮挡处理（`region_luoyang_north.gd` 等） | 等 #18 的 [PR #26](https://github.com/khe004/2dhd/pull/26) 合入后开工 |
 
 ### 后续阶段（3A 验证通过后再拆编号）

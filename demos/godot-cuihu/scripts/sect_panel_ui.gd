@@ -52,6 +52,7 @@ var loyalty_bar: ProgressBar
 var loyalty_lbl: Label
 var support_bar: ProgressBar
 var support_lbl: Label
+var support_cap_mark: ColorRect # 支持度条上被气运挡住的那一段
 var tiers_text: RichTextLabel
 var duties_text: RichTextLabel
 var rules_text: RichTextLabel
@@ -189,6 +190,7 @@ func _refresh_unaffiliated() -> void:
 	loyalty_lbl.text = "门忠 —"
 	support_bar.value = 0
 	support_lbl.text = "支持度 —"
+	support_cap_mark.visible = false
 	tiers_text.text = ""
 	var lines: Array[String] = ["[color=%s]你尚未拜入任何门派。[/color]" % INK, "", "[b]可拜之门[/b]"]
 	for sid in sect_manager.sect_order:
@@ -218,7 +220,11 @@ func _refresh_sect(sid: String) -> void:
 	var cap := sect_manager.get_support_cap(sid)
 	support_bar.max_value = 100
 	support_bar.value = support
-	support_lbl.text = "支持度 %d / %d（%s）" % [support, cap, _tier_label(sid)]
+	support_lbl.text = "支持度 %d / 100（%s）" % [support, _tier_label(sid)]
+	if cap < 100:
+		support_lbl.text += "　%s %d" % ["已到气运上限" if support >= cap else "气运上限", cap]
+	support_cap_mark.visible = cap < 100
+	support_cap_mark.anchor_left = float(cap) / 100.0
 
 	tiers_text.text = "\n".join(_tier_lines(sid))
 	identity_text.text = "\n".join(_identity_lines(sid, s, st, status))
@@ -277,7 +283,22 @@ func _tier_lines(sid: String) -> Array[String]:
 			out.append("[color=%s]· %d　%s　已达[/color]" % [OK_HEX, pct, label])
 		else:
 			out.append("· %d　%s　[color=%s]还差 %d[/color]" % [pct, label, MUTED, pct - sup])
+	var in_sect := str(sect_manager.get_state(sid).get("status", "none")) == SectManager.STATUS_MEMBER
+	var cap_hint := _cap_hint(sid, cap) if in_sect else ""
+	if cap_hint != "":
+		out.append("[color=%s]%s[/color]" % [WARN_HEX, cap_hint])
 	return out
+
+
+## 气运上限从哪来、能不能再提高
+func _cap_hint(sid: String, cap: int) -> String:
+	match sect_manager.get_fortune(sid):
+		SectManager.FORTUNE_NEUTRAL:
+			var best := int(sect_manager.support_cap_by_fortune[SectManager.FORTUNE_PROSPER])
+			return "办成门派大事、气运昌盛后，上限升到 %d。" % best
+		SectManager.FORTUNE_DECLINE:
+			return "门派气运衰落，支持度最多到 %d。" % cap
+	return ""
 
 
 func _duty_lines(sid: String, s: SectData, st: Dictionary, member: bool) -> Array[String]:
@@ -550,6 +571,13 @@ func _build_ui() -> void:
 	loyalty_bar = _bar(left, Color(0.55, 0.32, 0.24))
 	support_lbl = _small_label(left)
 	support_bar = _bar(left, Color(0.28, 0.46, 0.40))
+	support_cap_mark = ColorRect.new()
+	support_cap_mark.name = "SupportCapMark"
+	support_cap_mark.color = Color(0.20, 0.17, 0.13, 0.55)
+	support_cap_mark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	support_cap_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	support_cap_mark.visible = false
+	support_bar.add_child(support_cap_mark)
 	tiers_text = _rich(left, "SectTiers")
 
 	cols.add_child(_vsep())

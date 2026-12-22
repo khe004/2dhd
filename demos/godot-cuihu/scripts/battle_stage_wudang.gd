@@ -14,10 +14,17 @@ const CLOUD_DUSK := Color(0.30, 0.38, 0.54)
 const CLOUD_FLOOR_DAY := Color(0.40, 0.51, 0.53)
 const CLOUD_FLOOR_DUSK := Color(0.10, 0.14, 0.23)
 const SPECTATOR_FRAME_SEC := 0.72
+## 台外草坡与崖壁的底色。冬天积雪只落在朝上的面，竖直的坡壁会显得又绿又暗，所以冬天换一档带霜的亮色（任务 #32）
+const GRASS_TINT := Color(0.76, 0.84, 0.78)
+const GRASS_TINT_WINTER := Color(1.90, 2.00, 2.10)
+const CLIFF_TINT := Color(0.58, 0.64, 0.66)
+const CLIFF_TINT_WINTER := Color(1.15, 1.25, 1.32)
 
 var cloud_mats: Array[ShaderMaterial] = []
 var cloud_floor_mat: StandardMaterial3D
 var spectator_mats: Array[ShaderMaterial] = []
+var side_grass_mat: ShaderMaterial
+var side_cliff_mat: ShaderMaterial
 var _spectator_rows: Array[int] = []
 var _spectator_time: float = 0.0
 
@@ -38,9 +45,11 @@ func _build_scenery() -> void:
 	var mat_deck := _make_world_season_mat("stone_block", 3, TextureLoader.pixel_uv_scale_for("stone_block"), Color(0.66, 0.70, 0.71), 0.90, 0.60)
 	var mat_white := _make_world_season_mat("plaster", 3, TextureLoader.pixel_uv_scale_for("plaster"), Color(0.80, 0.83, 0.82), 0.84, 0.60)
 	var mat_plaza := _make_world_season_mat("cobble", 3, TextureLoader.pixel_uv_scale_for("cobble"), Color(0.70, 0.74, 0.73), 0.90, 0.60)
-	var mat_grass := _make_world_season_mat("grass", 1, TextureLoader.pixel_uv_scale_for("grass"), Color(0.76, 0.84, 0.78), 0.92, 0.80)
-	var mat_cliff := _make_world_season_mat("cliff", 7, TextureLoader.pixel_uv_scale_for("cliff"), Color(0.58, 0.64, 0.66), 0.94, 0.80)
+	var mat_grass := _make_world_season_mat("grass", 1, TextureLoader.pixel_uv_scale_for("grass"), GRASS_TINT, 0.92, 0.80)
+	var mat_cliff := _make_world_season_mat("cliff", 7, TextureLoader.pixel_uv_scale_for("cliff"), CLIFF_TINT, 0.94, 0.80)
 	battle_world_mats = [mat_white, mat_plaza, mat_grass, mat_cliff]
+	side_grass_mat = mat_grass
+	side_cliff_mat = mat_cliff
 	swept_mats = [mat_deck] # 大典期间有弟子扫雪
 
 	_build_arena(mat_deck, mat_white, mat_plaza, mat_grass, mat_cliff)
@@ -276,16 +285,16 @@ func _build_cloud_sea() -> void:
 		root.add_child(mi)
 
 
-## 观礼的武当众人：只是布景，全部站在棋盘外（精灵行序：0 正面 / 1 向左 / 2 向右）
+## 观礼的武当众人：只是布景，全部站在棋盘外；默认机位下头顶要低于行动顺序条（精灵行序：0 正面 / 1 向左 / 2 向右）
 func _build_spectators() -> void:
 	var root := Node3D.new()
 	root.name = "WudangSpectators"
 	add_child(root)
 	var cast := [
-		["npc_wudang_qingxu", Vector3(-0.95, 0.72, -5.35), 0],
-		["npc_wudang_song", Vector3(0.95, 0.72, -5.35), 0],
+		["npc_wudang_qingxu", Vector3(-0.95, 0.72, -4.55), 0],
+		["npc_wudang_song", Vector3(0.95, 0.72, -4.55), 0],
 		["npc_wudang_disciple", Vector3(-4.95, 0.72, -4.95), 0],
-		["npc_wudang_disciple", Vector3(-3.85, 0.72, -5.20), 0],
+		["npc_wudang_disciple", Vector3(-3.85, 0.72, -4.70), 0],
 		["npc_wudang_songhe", Vector3(3.95, 0.72, -4.95), 0],
 		["npc_wudang_disciple", Vector3(5.05, 0.72, -5.20), 0],
 	]
@@ -328,6 +337,8 @@ func _process(delta: float) -> void:
 ## BattleManager 每帧调用；云海是无光照材质，要自己跟着昼夜变色
 func sync_dusk_fill(is_dusk: bool, is_winter: bool) -> void:
 	super.sync_dusk_fill(is_dusk, is_winter)
+	side_grass_mat.set_shader_parameter("albedo_color", GRASS_TINT_WINTER if is_winter else GRASS_TINT)
+	side_cliff_mat.set_shader_parameter("albedo_color", CLIFF_TINT_WINTER if is_winter else CLIFF_TINT)
 	cloud_floor_mat.albedo_color = CLOUD_FLOOR_DUSK if is_dusk else CLOUD_FLOOR_DAY
 	for m in cloud_mats:
 		m.set_shader_parameter("mist_color", CLOUD_DUSK if is_dusk else CLOUD_DAY)

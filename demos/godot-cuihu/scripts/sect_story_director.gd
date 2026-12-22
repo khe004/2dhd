@@ -46,6 +46,7 @@ var hunt_roll_override: float = -1.0 # 门禁用：>=0 时代替随机数
 var _hunt_ambush_sid: String = "" # 伏击对话开着：关掉对话（除非已赎罪）就开打
 var _pending_hunt: Dictionary = {} # {"sid", "encounter"}：已经开打、等战斗结果的追杀
 var _queued_ambush_sid: String = "" # 掷中了伏击，等切图墨幕结束、玩家能动之后再拦路
+var _ambush_actors: HuntAmbushActors = null # 站在路上拦人的追兵（任务 #32）
 var _rt_counter: int = 0
 var _rt_ids: Array[String] = []
 var _speaker_override: String = ""
@@ -110,6 +111,7 @@ func _clear_runtime() -> void:
 	_pending_hunt.clear()
 	_hunt_ambush_sid = ""
 	_queued_ambush_sid = ""
+	_clear_ambush_actors()
 
 
 func _new_story() -> Dictionary:
@@ -429,7 +431,11 @@ func _on_dialogue_closed(_npc_id: String) -> void:
 		var hsid := _hunt_ambush_sid
 		_hunt_ambush_sid = ""
 		if bool(sect_manager.get_state(hsid).get("hunted", false)):
-			start_hunt_battle.call_deferred(hsid)
+			_start_ambush_battle.call_deferred(hsid)
+		else:
+			_clear_ambush_actors() # 当场赎罪，放行
+	elif _pending_hunt.is_empty():
+		_clear_ambush_actors() # 战后的话说完，人就走了
 	_forfeit_open_quiz()
 	_quiz.clear()
 	_speaker_override = ""
@@ -1054,6 +1060,7 @@ func on_encounter_finished(encounter_id: String, victory: bool) -> void:
 		_pending_hunt.clear()
 		var hr := record_hunt_result(hsid, victory)
 		if not bool(hr.get("ok", false)):
+			_clear_ambush_actors()
 			return
 		_open_facility_dialogue.call_deferred(str(_hunt_cfg(hsid).get("speaker", "")), {"pages": [str(hr.get("line", ""))]})
 		return
@@ -1204,6 +1211,7 @@ func roll_hunt(region_id: String) -> String:
 
 ## 进区域时掷骰；墨幕还没散就先记下，等切图结束（墨幕会在结束时放开操作）再弹出，免得对话开着人还能走
 func _on_region_changed(region_id: String, _spawn_id: String) -> void:
+	_clear_ambush_actors()
 	_queued_ambush_sid = roll_hunt(region_id)
 
 
@@ -1228,8 +1236,30 @@ func open_hunt_ambush(sid: String) -> bool:
 	if ok:
 		_hunt_ambush_sid = sid
 		get_story(sid)["hunt_last_day"] = _today() # 真拦下了才算今天这一次
+		_show_ambush_actors(str(h.get("encounter", "")))
 		_emit(sid, "hunt_ambush", {"region": router.current_region_id if router != null else ""})
 	return ok
+
+
+func _start_ambush_battle(sid: String) -> void:
+	if not start_hunt_battle(sid):
+		_clear_ambush_actors()
+
+
+## 挂在探索 NPC 的根节点下，开战时跟着探索场景一起隐藏、战后一起回来
+func _show_ambush_actors(encounter_id: String) -> void:
+	if dq == null or dq.player == null or dq.npcs_root == null:
+		return
+	if _ambush_actors == null:
+		_ambush_actors = HuntAmbushActors.new()
+		_ambush_actors.name = "HuntAmbushActors"
+		dq.npcs_root.add_child(_ambush_actors)
+	_ambush_actors.block_road(encounter_id, dq.player.position, dq.player.facing_row)
+
+
+func _clear_ambush_actors() -> void:
+	if _ambush_actors != null:
+		_ambush_actors.clear()
 
 
 func start_hunt_battle(sid: String) -> bool:
