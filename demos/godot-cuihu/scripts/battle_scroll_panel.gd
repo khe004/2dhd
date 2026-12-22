@@ -1,0 +1,151 @@
+class_name BattleScrollPanel
+extends Control
+
+## 战斗两侧的竖幅（看板 #50）：左边写选中招式的威力、消耗和范围，右边写敌人的气血和状态。
+## 宽和高都压在棋盘北边两角的空档里，默认机位下不盖格子（--verify-battle-ui 会量）。
+
+const W := 262.0
+const MAX_H := 372.0
+const BAD := Color("f09a7c")
+## 数值表里没有单独字段的效果，按招式写一句
+const NOTES := {
+	"snow_qinggong": ["移动 +2，两回合", "用完还能出招"],
+	"qi_channel": ["气血 +220", "出招增伤 25%", "增伤持续三回合"],
+}
+
+var aoe_cells: Array = [] # 左幅范围小图里标红的格子
+var content_h: float = 0.0
+
+var _art: String = ""
+var _y: float = 0.0
+
+
+## 5×5 的范围小图
+class RangeGrid extends Control:
+	var cells: Array = []
+	var origin: Vector2i = Vector2i(2, 2)
+	var hit_color: Color = Color("c63d2c")
+
+	func _draw() -> void:
+		var step := size.x / 5.0
+		for y in range(5):
+			for x in range(5):
+				var c := Color("30383a")
+				if cells.has([x, y]):
+					c = hit_color
+				if Vector2i(x, y) == origin:
+					c = Color("6fc3b4") if not cells.has([x, y]) else hit_color.lerp(Color("6fc3b4"), 0.7)
+				draw_rect(Rect2(x * step, y * step, step - 2.0, step - 2.0), c)
+
+
+static func create(parent: Node, art: String, x: float, y: float) -> BattleScrollPanel:
+	var p := BattleScrollPanel.new()
+	p._art = art
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.visible = false
+	parent.add_child(p)
+	InkUI.place(p, InkUI.rect(x, y, W, MAX_H))
+	return p
+
+
+func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int) -> void:
+	_begin()
+	var aoe_type := str(sk["aoe_type"])
+	_head(str(sk["name"]), str(sk["tag"]), BattleSkillSlot.color_of(int(sk["index"])).lerp(Color.WHITE, 0.35), 40)
+	if mult > 0.0:
+		_row("威力", "%d%%" % roundi(mult * 100.0))
+	_row("真气", str(cost) if cost > 0 else "不耗", BAD if cost > qi else InkUI.BRIGHT_GOLD)
+	if int(sk["range"]) > 0:
+		_row("射程", "%d 格" % int(sk["range"]))
+	if int(sk["cd"]) > 0:
+		_row("冷却", "%d 回合" % int(sk["cd"]))
+	aoe_cells = sk["mini_aoe"]
+	if aoe_type != "SELF":
+		var g := RangeGrid.new()
+		g.cells = aoe_cells
+		g.origin = Vector2i(int(sk["mini_origin"][0]), int(sk["mini_origin"][1]))
+		if aoe_type == "QINGGONG":
+			g.hit_color = Color("5a93b5")
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(g)
+		InkUI.place(g, InkUI.rect((W - 100.0) * 0.5, _y + 6.0, 100, 100))
+		_y += 110.0
+	if int(sk["qi_gain"]) > 0:
+		_line("出招后回真气 %d" % int(sk["qi_gain"]))
+	for note: String in NOTES.get(str(sk["id"]), []):
+		_line(note)
+	if cooldown > 0:
+		_line("还要等 %d 回合" % cooldown, BAD)
+	elif cost > qi:
+		_line("真气还差 %d" % (cost - qi), BAD)
+	_end()
+
+
+func show_enemy(u: BattleUnit) -> void:
+	_begin()
+	_head(u.unit_name, u.subtitle, InkUI.CREAM, 32)
+	_bar("气血", "hp", u.hp, u.max_hp)
+	if u.max_qi > 0:
+		_bar("真气", "qi", u.qi, u.max_qi)
+	var stats := ["攻 %d" % u.atk, "防 %d" % roundi(u.get_effective_def()), "移 %d" % u.get_effective_move_range()]
+	for i in range(3):
+		InkUI.label(self, stats[i], InkUI.rect(26 + [0, 88, 166][i], _y, 70, 32), 21)
+	_y += 34.0
+	if u.guard_turns > 0:
+		_rule()
+		_line("架招 · %d 回合" % u.guard_turns, InkUI.BRIGHT_GOLD)
+		_line("正面受伤减少 %d%%" % roundi(u.get_effective_front_dr() * 100.0))
+	elif not u.enemy_skill_ids.is_empty():
+		_rule()
+		for sid in u.enemy_skill_ids:
+			_line(str(EnemyAI.get_skill(sid).get("name", sid)))
+	_end()
+
+
+func get_text() -> String:
+	var out := PackedStringArray()
+	for l: Label in find_children("*", "Label", true, false):
+		out.append(l.text)
+	return "\n".join(out)
+
+
+func _begin() -> void:
+	InkUI.clear(self)
+	aoe_cells = []
+	_y = 18.0
+	InkUI.image(self, _art, InkUI.rect(0, 0, W, 100)).name = "Paper"
+
+
+func _end() -> void:
+	content_h = _y + 16.0
+	(get_node("Paper") as TextureRect).size.y = content_h * InkUI.U
+	size.y = content_h * InkUI.U
+	visible = true
+
+
+func _head(title: String, sub: String, color: Color, title_size: float) -> void:
+	InkUI.label(self, title, InkUI.rect(26, _y, W - 40, 44), title_size, color, true)
+	InkUI.label(self, sub, InkUI.rect(26, _y + 43, W - 40, 30), 21, InkUI.GOLD)
+	_y += 74.0
+	_rule()
+
+
+func _rule() -> void:
+	InkUI.rule(self, 22, _y + 2.0, W - 44)
+	_y += 9.0
+
+
+func _row(key: String, value: String, color: Color = InkUI.BRIGHT_GOLD) -> void:
+	InkUI.label(self, key, InkUI.rect(26, _y, 100, 34), 24)
+	InkUI.label(self, value, InkUI.rect(26, _y - 2.0, W - 50, 38), 26, color, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	_y += 30.0
+
+
+func _line(text: String, color: Color = InkUI.PAPER) -> void:
+	InkUI.label(self, text, InkUI.rect(26, _y, W - 44, 30), 22, color)
+	_y += 27.0
+
+
+func _bar(title: String, kind: String, value: int, max_value: int) -> void:
+	InkStatBar.create(self, title, kind, InkUI.rect(26, _y + 6.0, W - 50, 44)).set_values(value, max_value)
+	_y += 42.0

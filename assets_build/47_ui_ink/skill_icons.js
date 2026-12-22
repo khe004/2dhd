@@ -1,0 +1,25 @@
+// 战斗武学栏的六个招式图标（看板 #50）：白色 + 透明底，颜色由游戏里的着色器染。
+// 用法：node skill_icons.js ../../demos/godot-cuihu/assets/ui
+const fs = require('fs'), { chromium } = require('playwright');
+const A = process.argv[2], sil = n => 'data:image/png;base64,' + fs.readFileSync(`${A}/silhouettes/${n}.png`).toString('base64');
+const BL = 'M0-27l3.2 8v26h-6.4v-26zM-7.5 8.500q7.500-3 15 0v3.500h-15zM-2 13h4v9l-2 2.500-2-2.500z';
+const sword = (x, y, a, k = 1) => `<path transform="translate(${x} ${y}) rotate(${a}) scale(${k})" d="${BL}"/>`;
+const dots = l => l.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('');
+const J = {
+  basic_thrust: sword(33, 33, 45, 1.12) + `<g opacity=".6"><path d="M5 27c10-2 18-7 26-16-4 11-13 18-26 16zM3 40c6 0 11-2 16-6-3 7-9 10-16 6zM34 60c1-7 4-12 9-17 0 8-3 14-9 17z"/></g><path d="M56 2l1.500 5L62 8.500 57.500 10 56 15l-1.500-5L50 8.500 54.500 7z"/>` + dots([[13, 17, 1.500], [44, 57, 1.300]]),
+  dragon_pierce: `<path d="M6 54c14 4 26-2 25-13-1-9-13-8-12-17C20 13 34 7 47 11l-3-7 8 6 8 1-4 7-8 5c-1-5-6-6-11-4-6 2-7 6-3 10 9 8 7 20-3 26-8 5-18 4-25-1z"/><g opacity=".6"><path d="M41 31l19-10-13 16zM45 43l15-4-16 11zM17 34C9 33 5 27 5 19c4 6 8 9 13 10zM12 14c4-5 9-8 15-9-5 4-8 7-10 11z"/></g>` + dots([[56, 52, 1.600], [49, 57, 1.200], [7, 45, 1.400]]),
+  cuihu_sweep: `<path d="M3 43C8 15 36 1 62 13 41 12 25 23 19 48c-3 8-15 4-16-5z"/><g opacity=".62"><path d="M23 56c4-17 18-28 38-31-15 7-24 16-28 31-2 6-10 6-10 0zM41 58c3-9 9-16 20-19-7 6-11 12-13 19-1 4-7 4-7 0z"/></g>` + dots([[11, 11, 1.600], [17, 6, 1.100], [56, 52, 1.500]]),
+  sword_array_ult: [-62, 62].map(a => `<g opacity=".6">${sword(32 + 21 * Math.sin(a * Math.PI / 180), 48 - 21 * Math.cos(a * Math.PI / 180), a, .72)}</g>`).join('') + [-31, 31].map(a => sword(32 + 23 * Math.sin(a * Math.PI / 180), 50 - 23 * Math.cos(a * Math.PI / 180), a, .84)).join('') + sword(32, 28, 0, 1.040) + `<g fill="none" stroke="#fff" opacity=".7"><path stroke-width="2.200" d="M8 53c12 8 36 8 48 0"/><path stroke-width="1.400" d="M17 60c9 4 21 4 30 0"/></g>`,
+  snow_qinggong: `<image href="${sil('dai')}" x="6" y="0" width="60" height="60"/><g opacity=".6"><path d="M2 22c8 0 14-1 20-4-5 5-12 7-20 4zM0 34c8 1 14 0 20-3-5 6-13 7-20 3zM2 47c7 1 12 0 17-3-4 6-11 7-17 3zM14 60c12-3 26-3 40 0-14 3-28 3-40 0z"/></g>`,
+  qi_channel: `<image href="${sil('sit')}" x="8" y="10" width="48" height="48"/><g fill="none" stroke="#fff" stroke-linecap="round" opacity=".75"><path stroke-width="3" d="M13 47A25 25 0 0 1 20 11"/><path stroke-width="3" d="M51 47A25 25 0 0 0 44 11"/><path stroke-width="1.600" d="M6 40A29 29 0 0 1 12 12M58 40A29 29 0 0 0 52 12"/></g><path d="M32 1c4 5 4 8 0 11-4-3-4-6 0-11z"/>`,
+};
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 256, height: 256 } });
+  fs.mkdirSync(`${A}/skills`, { recursive: true });
+  for (const k in J) {
+    await p.setContent(`<style>*{margin:0}svg{display:block;width:100vw;height:100vh}</style><svg viewBox="-3 -3 70 70" fill="#fff">${J[k]}</svg>`);
+    await p.waitForTimeout(150);
+    await p.screenshot({ path: `${A}/skills/${k}.png`, omitBackground: true });
+  }
+  await b.close();
+})();

@@ -1,0 +1,224 @@
+class_name BattleUIVerify
+extends RefCounted
+
+## 看板 #50 无头门禁：--verify-battle-ui
+## 战斗界面各块不盖棋盘格子、互不重叠；六招颜色各不相同；用不了的招式写明原因；
+## 选招时的预计伤害、消耗和规则一致；演示按钮和按键默认收起。
+
+const BOARD_MARGIN := 2.0
+
+
+static func run(main_node: Node) -> void:
+	var tree := main_node.get_tree()
+	await tree.process_frame
+
+	var failures: Array[String] = []
+	var stats := {"passed": 0}
+	var check := func(cond: bool, label: String, detail: String = "") -> void:
+		if cond:
+			stats["passed"] = int(stats["passed"]) + 1
+			print("[BATTLE_UI_OK] %s %s" % [label, detail])
+		else:
+			print("[BATTLE_UI_FAIL] %s FAILED %s" % [label, detail])
+			failures.append(label)
+
+	var bm: BattleManager = main_node.get("battle_manager")
+	var hud := bm.hud
+	_setup_scene(main_node)
+	await tree.process_frame
+	await tree.process_frame
+
+	# ---------- 1. 演示控件收起，按键不响应
+	check.call(not hud.demo_root.visible and not hud.demo_controls, "demo_row_hidden_by_default")
+	var enc := bm.current_encounter
+	var style := bm.hero_qi_style
+	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
+	var season := atmo.get_season_name()
+	for k: Key in [KEY_V, KEY_N, KEY_F, KEY_C, KEY_T, KEY_L]:
+		SaveVerify._press(main_node, k)
+	check.call(bm.current_encounter == enc and bm.hero_qi_style == style and atmo.get_season_name() == season and bm.dof_enabled, "demo_keys_do_nothing_in_battle")
+
+	# ---------- 2. 顶部、底部
+	check.call(hud.round_label.text == "第三回合", "round_number_in_chinese", hud.round_label.text)
+	check.call(hud.turn_order_bar.entries.size() == BattleManager.TURN_ORDER_SLOTS and hud.turn_order_bar.entries.all(func(e: Dictionary) -> bool: return e["tex"] != null), "turn_order_has_portraits")
+	check.call(hud.hero_hp_bar.value == bm.hero.hp and hud.hero_qi_bar.value == bm.hero.qi and hud.hero_qi_bar.max_value == bm.hero.max_qi, "hero_bars_match_unit")
+
+	# ---------- 3. 六招：颜色、图标、用不了的原因
+	var close: Array[String] = []
+	for i in range(6):
+		for j in range(i):
+			var a := BattleSkillSlot.color_of(i)
+			var b := BattleSkillSlot.color_of(j)
+			var d := Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+			if d < 0.35:
+				close.append("%d-%d %.2f" % [j + 1, i + 1, d])
+	check.call(close.is_empty(), "six_skills_have_distinct_colors", str(close))
+	var no_art := BattleManager.SKILLS.filter(func(sk: Dictionary) -> bool: return InkUI.tex("skills/" + str(sk["id"])) == null)
+	check.call(no_art.is_empty(), "every_skill_has_an_icon", str(no_art))
+	var s := hud.skill_slots
+	check.call(s[0].hint_text == "不耗真气" and s[1].hint_text == "真气 35" and s[3].hint_text == "真气不足" and s[5].hint_text == "冷却 1 回合", "slots_show_cost_or_reason", str(s.map(func(x: BattleSkillSlot) -> String: return x.hint_text)))
+	check.call(s[1].is_usable() and not s[3].is_usable() and not s[5].is_usable(), "slots_know_if_usable")
+	check.call(not bm.select_skill(3) and bm.selected_skill_idx == -1, "unusable_skill_cannot_be_selected")
+	hud.skill_hovered.emit(3)
+	check.call(hud.skill_panel.visible and hud.skill_panel.get_text().contains("真气还差 12"), "hover_explains_why_unusable", hud.skill_panel.get_text().replace("\n", " "))
+	hud.skill_hovered.emit(-1)
+	check.call(not hud.skill_panel.visible, "panel_closes_when_not_hovering")
+
+	# ---------- 4. 选招：左右竖幅、消耗、每个目标的预计伤害
+	bm.hovered_cell = bm.dummies[0].grid_cell
+	bm.select_skill(1)
+	check.call(s[1].is_selected and hud.skill_panel.visible and hud.skill_panel.aoe_cells.size() == 3 and hud.hero_qi_bar.cost == 35, "selecting_shows_range_and_cost", hud.skill_panel.get_text().replace("\n", " "))
+	var hits: Dictionary = hud.overhead_layer.hits
+	var want := {}
+	for u in bm.dummies:
+		if bm.current_aoe_cells.has(u.grid_cell):
+			want[u.unit_id] = int(bm.estimate_damage(bm.hero, u, 1, bm.hero.grid_cell)["damage"])
+	var same := hits.size() == want.size() and want.keys().all(func(id: String) -> bool: return int(hits[id]["damage"]) == int(want[id]))
+	check.call(want.size() == 2 and same, "every_target_shows_expected_damage", str(want))
+	var et := hud.enemy_panel.get_text()
+	check.call(hud.enemy_panel.visible and et.contains("雷彪") and et.contains("架招 · 2 回合") and et.contains("35%"), "enemy_panel_shows_guard", et.replace("\n", " "))
+	hud.skill_hovered.emit(0)
+	check.call(hud.skill_panel.get_text().contains("青锋直刺") or hud.skill_panel.get_text().contains(str(BattleManager.SKILLS[0]["name"])), "hover_peeks_other_skill")
+	hud.skill_hovered.emit(-1)
+	check.call(hud.skill_panel.get_text().contains("游龙穿云"), "panel_returns_to_selected_skill")
+	bm.cancel_skill_selection()
+	check.call(not hud.skill_panel.visible and hud.overhead_layer.hits.is_empty() and hud.hero_qi_bar.cost == 0 and not s[1].is_selected, "cancel_clears_preview")
+
+	# 减耗的心法、经脉要反映在武学栏上
+	var mult_before := bm.hero.qi_cost_mult
+	bm.hero.qi_cost_mult = 0.8
+	bm._refresh_hud_all()
+	check.call(s[1].hint_text == "真气 28" and s[3].is_usable() == (bm.hero.qi >= bm.get_effective_skill_qi_cost(3)), "slots_use_discounted_cost", s[1].hint_text)
+	bm.hero.qi_cost_mult = mult_before
+	bm._refresh_hud_all()
+
+	# ---------- 5. 默认机位下不盖格子（两侧竖幅按每一招、每个敌人都量一遍）
+	var bad: Array[String] = []
+	for i in range(6):
+		hud.set_tooltip_skill(i)
+		_check_clear(main_node, bm, hud.skill_panel, "skill%d" % (i + 1), bad)
+		_check_text_fits(hud.skill_panel, "skill%d" % (i + 1), bad)
+	hud.set_tooltip_skill(-1)
+	for eid: String in _all_enemies():
+		var u := BattleUnit.new()
+		bm.units_root.add_child(u)
+		u.setup_bandit(_all_enemies()[eid])
+		for guard in [0, 2]:
+			u.guard_turns = guard
+			hud.update_enemy_card(u)
+			_check_clear(main_node, bm, hud.enemy_panel, eid, bad)
+			_check_text_fits(hud.enemy_panel, eid, bad)
+		u.queue_free()
+	hud.update_enemy_card(null)
+	for n: String in ["BattleTopLeftInfo", "BattleTopRightBar", "HeroStatusCard", "SkillCardsBar", "BattleActions", "TurnOrderBar"]:
+		_check_clear(main_node, bm, hud.root.find_child(n, true, false) as Control, n, bad)
+	check.call(bad.is_empty(), "nothing_covers_the_board", str(bad))
+
+	# ---------- 6. 出招后收起说明，剧情战斗不能重开
+	bm.select_skill(0)
+	bm.execute_hero_skill(0, bm.dummies[0].grid_cell, Vector2i(1, 0), true)
+	check.call(not hud.skill_panel.visible and hud.overhead_layer.hits.is_empty() and not hud.enemy_panel.visible, "cast_clears_panels")
+	hud.show_result_banner(true, "黑风寨劫匪尽数伏诛")
+	hud.set_story_locked(true)
+	check.call(hud.result_overlay.visible and hud._restart_buttons.all(func(b: Control) -> bool: return not b.visible) and hud._leave_btn.visible, "story_result_only_offers_leave")
+	hud.set_story_locked(false)
+
+	if failures.is_empty():
+		print("[BATTLE_UI_VERIFY_PASS] All %d battle UI checks passed!" % int(stats["passed"]))
+		tree.quit(0)
+	else:
+		push_error("[BATTLE_UI_VERIFY_FAIL] " + str(failures))
+		tree.quit(1)
+
+
+## 遭遇表里的全部敌人：id -> 配置
+static func _all_enemies() -> Dictionary:
+	var out := {}
+	for enc: Dictionary in (EnemyAI.load_data()["encounters"] as Dictionary).values():
+		for u: Dictionary in enc.get("units", []):
+			out[str(u["id"])] = u
+	return out
+
+
+## 控件在 1280×720 画布上的矩形。无头模式的窗口不是 720p，按锚点自己算
+static func _rect_720p(c: Control) -> Rect2:
+	var o := Vector2.ZERO
+	var n: Node = c
+	while n is Control:
+		var p := n.get_parent()
+		if p == null or p.name == "BattleHUDRoot":
+			var ctl := n as Control
+			o += Vector2(ctl.anchor_left * 1280.0 + ctl.offset_left, ctl.anchor_top * 720.0 + ctl.offset_top)
+			break
+		o += (n as Control).position
+		n = p
+	return Rect2(o, c.size)
+
+
+static func _check_clear(main_node: Node, bm: BattleManager, c: Control, label: String, bad: Array[String]) -> void:
+	var r := _rect_720p(c)
+	if not Rect2(-40, 0, 1360, 721).encloses(r):
+		bad.append("%s off screen %s" % [label, r])
+	var pose := bm.stage.get_tactical_camera_pose_at(0.5)
+	var quad := PackedVector2Array()
+	for cc: Vector2 in [Vector2(-0.5, -0.5), Vector2(BattleStage.COLS - 0.5, -0.5), Vector2(BattleStage.COLS - 0.5, BattleStage.ROWS - 0.5), Vector2(-0.5, BattleStage.ROWS - 0.5)]:
+		var w0 := BattleStage.grid_to_world(Vector2i.ZERO)
+		var w := w0 + Vector3(cc.x, 0, cc.y) * BattleStage.CELL_SIZE
+		quad.append(main_node.call("_project_720p", w, pose["pos"], pose["target"], float(pose["fov"])))
+	r = r.grow(-BOARD_MARGIN)
+	var box := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	if not Geometry2D.intersect_polygons(quad, box).is_empty():
+		bad.append("%s covers cells %s" % [label, r])
+
+
+static func _check_text_fits(panel: BattleScrollPanel, label: String, bad: Array[String]) -> void:
+	for l: Label in panel.find_children("*", "Label", true, false):
+		if l.get_minimum_size().x > l.size.x + 0.5 or l.position.x + l.get_minimum_size().x > panel.size.x and l.get_parent() == panel:
+			bad.append("%s text too wide: %s" % [label, l.text])
+
+
+## 和 2026-12-22 效果图同一局面：侠客贴着架招的雷彪，刀客和枪哨在后
+static func _setup_scene(main_node: Node) -> void:
+	var bm: BattleManager = main_node.get("battle_manager")
+	bm.set_encounter(BattleManager.ENCOUNTER_BANDITS)
+	main_node.call("_enter_battle_immediate", true)
+	bm.set_simulation_frozen(true)
+	bm.hero.set_grid_cell(Vector2i(6, 5), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	var cells: Array[Vector2i] = [Vector2i(7, 5), Vector2i(9, 5), Vector2i(8, 6)]
+	for i in range(3):
+		bm.dummies[i].set_grid_cell(cells[i], true)
+		bm.dummies[i].face_toward_cell(bm.hero.grid_cell)
+	bm.dummies[0].hp = 640
+	bm.dummies[0].guard_turns = 2
+	bm.dummies[1].hp = 372
+	bm.skill_cooldowns[5] = 2 # 回合开始时减 1
+	bm.round_number = 3
+	bm.hero.hp = 905
+	bm.hero.qi = 78
+	bm._begin_hero_turn()
+	bm.grid.sync_unit_facing_markers(bm.all_units)
+
+
+## 实机截图：--capture-battle-ui=<png>,<turn|ready|s1..s6|enemy|intro|result>
+static func setup_capture(main_node: Node, view: String) -> void:
+	var bm: BattleManager = main_node.get("battle_manager")
+	_setup_scene(main_node)
+	if view == "ready": # 真气充足、没有冷却，六招全亮
+		bm.hero.qi = bm.hero.max_qi
+		bm.skill_cooldowns[5] = 0
+		bm._refresh_hud_all()
+	elif view.begins_with("s"):
+		var i := int(view.substr(1)) - 1
+		bm.hovered_cell = bm.dummies[0].grid_cell if i != 4 else Vector2i(8, 4)
+		if not bm.select_skill(i):
+			bm.hud.clear_floating_texts()
+			bm.hud.set_tooltip_skill(i)
+	elif view == "enemy":
+		bm.hovered_cell = bm.dummies[2].grid_cell
+		bm._refresh_hover_feedback()
+	elif view == "intro":
+		bm.hud._intro.modulate.a = 1.0
+	elif view == "result":
+		bm.hud.show_result_banner(true, "黑风寨劫匪尽数伏诛")
+	bm.stage.apply_camera(bm.camera, bm.water_system, 0.0, true, bm.dof_enabled)

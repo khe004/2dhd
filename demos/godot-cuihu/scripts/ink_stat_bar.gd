@@ -7,6 +7,7 @@ var title: String = ""
 var fill: Color = Color.WHITE
 var value: int = 0
 var max_value: int = 1
+var cost: int = 0 # 预计要花掉的一段，画成浅色
 
 var _num: Label
 
@@ -31,6 +32,11 @@ func set_values(p_value: int, p_max: int) -> void:
 	queue_redraw()
 
 
+func set_cost(p_cost: int) -> void:
+	cost = p_cost
+	queue_redraw()
+
+
 func _draw() -> void:
 	var x0 := 76.0 * InkUI.U
 	var y0 := 22.0 * InkUI.U
@@ -40,6 +46,9 @@ func _draw() -> void:
 	if inner.size.x > 6.0:
 		_bar(inner, fill)
 		_bar(Rect2(inner.position, Vector2(inner.size.x, inner.size.y * 0.45)), Color(1, 1, 1, 0.16))
+	if cost > 0 and value > 0:
+		var cw := inner.size.x * minf(1.0, float(cost) / float(value))
+		_bar(Rect2(inner.end.x - cw, inner.position.y, cw, inner.size.y), Color(1, 1, 1, 0.5))
 
 
 func _bar(r: Rect2, c: Color) -> void:
