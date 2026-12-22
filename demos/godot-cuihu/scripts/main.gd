@@ -40,6 +40,7 @@ var cutscene_player: CutscenePlayer
 ## 一场遭遇战（世界 / 对话 / 门派内容发起的）结束：胜负都会发，撤出战斗算负
 signal encounter_finished(encounter_id: String, victory: bool)
 var active_encounter_id: String = ""
+var day_curtain: DayCurtain = null
 var _saved_encounter_before_world_enc: String = BattleManager.ENCOUNTER_TRAINING
 var in_battle_mode: bool = false
 var _battle_transition_pending: bool = false
@@ -148,6 +149,7 @@ var verify_foliage_lib_mode: bool = false
 var dump_foliage_density_path: String = ""
 var foliage_capture_view: String = "overview"
 var verify_newbie_mode: bool = false
+var verify_wudang_play_mode: bool = false
 var verify_ink_ui_mode: bool = false
 var verify_battle_ui_mode: bool = false
 var verify_cutscene_mode: bool = false
@@ -339,8 +341,15 @@ func _ready() -> void:
 	sect_story_director.bind(sect_manager, dialogue_quest_manager, game_state, world_router, martial_meridian_system)
 	sect_story_director.battle_requester = request_sect_encounter
 	encounter_finished.connect(sect_story_director.on_encounter_finished)
+	sect_story_director.day_guide_changed.connect(hud.set_day_guide)
+	if not _is_tool_run():
+		day_curtain = DayCurtain.new()
+		day_curtain.name = "DayCurtain"
+		add_child(day_curtain)
+		day_curtain.setup(player, game_state, func() -> bool: return in_battle_mode or dialogue_quest_manager.is_dialogue_open)
+		sect_story_director.day_curtain = day_curtain.play
 
-	# #25 门派面板（G 键，只读）：身份、门忠、支持度、差事、特权、门规、门派大事与出师条件
+	# #25 门派面板（G 键，只读）：身份、声望、差事、特权、门规、门派大事与出师条件
 	sect_panel_ui = SectPanelUI.new()
 	sect_panel_ui.name = "SectPanelUI"
 	add_child(sect_panel_ui)
@@ -458,6 +467,8 @@ func _ready() -> void:
 		NewbieVerify.run.call_deferred(self)
 	elif verify_battle_ui_mode:
 		BattleUIVerify.run(self)
+	elif verify_wudang_play_mode:
+		WudangPlayVerify.run.call_deferred(self)
 	elif verify_ink_ui_mode:
 		InkUIVerify.run.call_deferred(self)
 	elif verify_cutscene_mode:
@@ -648,6 +659,12 @@ func _parse_cli_capture() -> void:
 			var bkspec := a.substr("--capture-battle-ui=".length()).split(",")
 			capture_out_path = bkspec[0]
 			capture_mode = "battle_ui_" + (bkspec[1] if bkspec.size() > 1 else "turn")
+		elif a == "--verify-wudang-play":
+			verify_wudang_play_mode = true
+		elif a.begins_with("--capture-wudang-play="):
+			# --capture-wudang-play=<png>,<guide|duty|trial|spar|array|thief|grad|panel|night>
+			var wpspec := a.substr("--capture-wudang-play=".length()).split(",")
+			WudangPlayVerify.capture.call_deferred(self, wpspec[0], wpspec[1])
 		elif a == "--verify-ink-ui":
 			verify_ink_ui_mode = true
 		elif a.begins_with("--capture-ink-ui="):
@@ -1856,7 +1873,7 @@ func request_sect_encounter(encounter_id: String, hp_scale: float = 1.0) -> bool
 	if battle_manager == null or not battle_manager.is_table_encounter(encounter_id):
 		return false
 	battle_manager.enemy_hp_scale = hp_scale
-	var ok := request_encounter_battle(encounter_id, verify_wudang_sect_mode or verify_sect_panel_mode or capture_mode != "")
+	var ok := request_encounter_battle(encounter_id, _is_tool_run())
 	if not ok:
 		battle_manager.enemy_hp_scale = 1.0
 	return ok
