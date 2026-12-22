@@ -80,12 +80,15 @@ static func run(main_node: Node) -> void:
 		and deck.get_shader_parameter("season_weights") == arena.battle_world_mats[0].get_shader_parameter("season_weights"), "winter_snow_around_arena_deck_swept", "%.2f" % snow)
 	check.call(_glb_shelter_is(atmo, arena.get_shelter_box().position), "arena_hall_uses_arena_shelter_box")
 	var cliff_mat := (arena as BattleStageWudang).side_cliff_mat
-	check.call((cliff_mat.get_shader_parameter("albedo_color") as Color).is_equal_approx(BattleStageWudang.CLIFF_TINT_WINTER), "winter_side_cliffs_lifted")
+	var grass_mat := (arena as BattleStageWudang).side_grass_mat
+	check.call((cliff_mat.get_shader_parameter("albedo_color") as Color).is_equal_approx(BattleStageWudang.CLIFF_TINT_WINTER)
+		and (grass_mat.get_shader_parameter("albedo_color") as Color).is_equal_approx(BattleStageWudang.GRASS_TINT_WINTER), "winter_side_cliffs_lifted")
 	check.call(cloud.is_equal_approx(BattleStageWudang.CLOUD_DUSK) and arena.dusk_front_fill_light.light_energy > 0.5, "dusk_reaches_clouds_and_fill")
 	check.call(arena.lantern_lights.size() == 4 and arena.lantern_lights[0].light_energy > 4.0, "dusk_lanterns_brighten")
 	atmo.set_atmosphere_from_names("summer", "clear", false, true)
 	await tree.process_frame
-	check.call((cliff_mat.get_shader_parameter("albedo_color") as Color).is_equal_approx(BattleStageWudang.CLIFF_TINT), "summer_side_cliffs_unchanged")
+	check.call((cliff_mat.get_shader_parameter("albedo_color") as Color).is_equal_approx(BattleStageWudang.CLIFF_TINT)
+		and (grass_mat.get_shader_parameter("albedo_color") as Color).is_equal_approx(BattleStageWudang.GRASS_TINT), "summer_side_cliffs_unchanged")
 	_check_spectators_clear_of_turn_bar(check, main_node, arena, bm)
 	_check_board(check, arena, cam, bm)
 

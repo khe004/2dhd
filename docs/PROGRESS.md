@@ -34,7 +34,7 @@
 | 30 | 武当专属战斗棋盘：真武大典擂台改在武当山上开打（玉虚宫前白石擂台、道旗、古松、云海远景），战斗棋盘改成按遭遇表的 `stage` 字段选场景；叛门追杀用新拼的荒郊野道棋盘 | P2 | claude | 已完成 | `claude/project-thread-1thmy1`（[PR #27](https://github.com/khe004/2dhd/pull/27)，接替已关闭的 PR #24） | 新增 `scripts/battle_stage_wudang.gd`、`scripts/battle_stage_wild_road.gd`、`battle_stage.gd` / `battle_manager.gd` 场景切换、`data/encounter_tables.json` 的 `stage` 字段、新增 `--verify-battle-stages` | 报告 `files/2026-12-21-task30-battle-stages.md`，`--verify-battle-stages` 45/45；顺带修翠湖棋盘冬季看不清格子；已接上 [PR #23](https://github.com/khe004/2dhd/pull/23) 的正式精灵 |
 | 31 | 3A 从头到尾试玩：出身 → 洛阳 → 上武当拜师 → 日常与门规 → 真武大典 → 出师 / 叛师追杀，记录节奏、数值和卡点，据此决定武当先加厚哪里 | P1 | Kai | 待认领 | - | 试玩记录写到 `files/`，不改代码 | PR #22 和 PR #27 都已合入 master，可以开始试玩；结论决定要不要开 Phase 3B |
 | 32 | 武当遗留小问题一轮修：两名追兵分开命名、伏击时路上能看到拦路的人、门派面板气运上限提示、行动顺序条不压清虚道长头顶、冬季擂台两侧崖壁提亮 | P2 | claude | 待 review | `claude/project-thread-lwlqg8` | `data/encounter_tables.json`、`sect_story_director.gd`、新增 `hunt_ambush_actors.gd`、`sect_panel_ui.gd`、`battle_stage_wudang.gd` 及对应门禁 | [PR #28](https://github.com/khe004/2dhd/pull/28)，报告 `files/2026-12-21-task32-wudang-polish.md`；19 套门禁 1009/1009 |
-| 33 | 洛阳北街挡镜头的建筑改成淡入淡出：现在瞬间隐藏和出现，沿西侧店铺走时布庄会闪 | P2 | claude | 待 review | `claude/project-thread-lwlqg8` | `region_luoyang_city.gd` 的镜头遮挡让位、新增 `occluder_fader.gd` | 和 #32 同在 [PR #28](https://github.com/khe004/2dhd/pull/28)，报告 `files/2026-12-21-task33-occluder-fade.md`；21 套门禁 1078/1078 |
+| 33 | 洛阳北街挡镜头的建筑改成淡入淡出：现在瞬间隐藏和出现，沿西侧店铺走时布庄会闪 | P2 | claude | 待 review | `claude/project-thread-lwlqg8` | `region_luoyang_city.gd` 的镜头遮挡让位、新增 `occluder_fader.gd` | 和 #32 同在 [PR #28](https://github.com/khe004/2dhd/pull/28)，报告 `files/2026-12-21-task33-occluder-fade.md`；21 套门禁 1083/1083 |
 
 ### 后续阶段（3A 验证通过后再拆编号）
 

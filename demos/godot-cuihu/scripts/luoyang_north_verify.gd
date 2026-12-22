@@ -308,6 +308,7 @@ static func run(main_node: Node3D) -> void:
 
 	# 8c. 游戏内走逐帧淡出 / 淡入（任务 #33）
 	_check_occluder_fade(check, main_node, city)
+	await _check_occluder_battle_round_trip(check, main_node, city)
 
 	# 9. 离城零残留
 	router.travel_to("T01_watertown_proto", "default", true)
@@ -395,6 +396,46 @@ static func _check_occluder_fade(check: Callable, main_node: Node3D, city: Regio
 	check.call(raw > 0 and worst <= 3 and max_step < 0.16, "occluders_do_not_flicker_along_west_side", "raw=%d seen=%d worst=%d max_step=%.3f" % [raw, seen, worst, max_step])
 	city.restore_all_occluders()
 	city.set_process(true)
+
+
+## 在北街进出战斗（PR #28 审查 M1）：战斗镜头不能改写遮挡状态。分别从完全淡出、淡出一半时进战，
+## 回来后布庄不闪回、影子还在，战斗里影子替身也藏起来
+static func _check_occluder_battle_round_trip(check: Callable, main_node: Node3D, city: RegionLuoyangCity) -> void:
+	var tree := main_node.get_tree()
+	var fader := city._occluder_fader
+	var shop := city.get_occluder_nodes()["cloth_shop"] as Node3D
+	var spot := Vector3(-1.85, 0.0, -22.0)
+	for half: bool in [false, true]:
+		city.set_process(false)
+		_apply_follow_capture(main_node, city, spot, 2)
+		if half:
+			city.restore_all_occluders()
+			city.sync_camera_occlusion(main_node.cam_cur_pos, spot, false)
+			fader.advance(OccluderFader.FADE_OUT_SEC * 0.5)
+		city.set_process(true)
+		var before := {}
+		for id: String in city.get_occluder_nodes():
+			before[id] = fader.get_fade(id)
+		main_node.call("_enter_battle_immediate")
+		var kept := not city.is_visible_in_tree()
+		var shadows_hidden := fader.shadows_visible_count() == 0
+		for _i in range(90):
+			await tree.process_frame
+			shadows_hidden = shadows_hidden and fader.shadows_visible_count() == 0
+			for id: String in before:
+				kept = kept and is_equal_approx(fader.get_fade(id), float(before[id]))
+		main_node.call("_exit_battle_immediate")
+		var popped := false
+		for _i in range(60):
+			await tree.process_frame
+			popped = popped or fader.get_fade("cloth_shop") > float(before["cloth_shop"]) + 0.01
+		if half: # 无头模式帧时长不固定，补足剩下的淡出时间
+			fader.advance(OccluderFader.FADE_OUT_SEC)
+		var tag := "half_faded" if half else "faded"
+		check.call(kept and shadows_hidden, "battle_keeps_occluder_state_" + tag, "kept=%s shadows_hidden=%s" % [kept, shadows_hidden])
+		check.call(not popped and not shop.visible and fader.has_shadow_stand_in("cloth_shop") and fader.shadows_visible_count() > 0,
+			"battle_exit_no_pop_and_shadow_kept_" + tag, "popped=%s visible=%s shadow=%s" % [popped, shop.visible, fader.has_shadow_stand_in("cloth_shop")])
+	city.restore_all_occluders()
 
 
 static func _collect_city_meshes(city: RegionLuoyangCity) -> Array:

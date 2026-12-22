@@ -1212,6 +1212,7 @@ func roll_hunt(region_id: String) -> String:
 ## 进区域时掷骰；墨幕还没散就先记下，等切图结束（墨幕会在结束时放开操作）再弹出，免得对话开着人还能走
 func _on_region_changed(region_id: String, _spawn_id: String) -> void:
 	_clear_ambush_actors()
+	_hunt_ambush_sid = ""
 	_queued_ambush_sid = roll_hunt(region_id)
 
 
@@ -1242,7 +1243,9 @@ func open_hunt_ambush(sid: String) -> bool:
 
 
 func _start_ambush_battle(sid: String) -> void:
-	if not start_hunt_battle(sid):
+	# 对话可能是换区域时被关掉的：人已经不在野外就不打了
+	var in_wild := router == null or _region_is_wild(router.current_region_id)
+	if not in_wild or not start_hunt_battle(sid):
 		_clear_ambush_actors()
 
 

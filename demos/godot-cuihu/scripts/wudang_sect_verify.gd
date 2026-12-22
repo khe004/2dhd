@@ -492,6 +492,18 @@ static func run(main_node: Node) -> void:
 	await tree.process_frame
 	if main_node.in_battle_mode:
 		main_node.call("_exit_battle_immediate")
+	# PR #28 审查 S1：伏击对话开着时被带进安全区，不能在城里开打
+	_fresh_start(gs, sm, dir, ms)
+	_quick_join_inner(sm, gs)
+	sm.betray(SID, "renounce")
+	gs.advance_day(1)
+	await _travel(main_node, router, "C01_luoyang_city", "from_east_road")
+	await _travel(main_node, router, "T02_heifeng_road_proto", "from_east")
+	var ambush_open := dq.is_dialogue_open and actors.get_child_count() == 2
+	await _travel(main_node, router, "C01_luoyang_city", "from_east_road")
+	await tree.process_frame
+	await tree.process_frame
+	check.call(ambush_open and not main_node.in_battle_mode and actors.get_child_count() == 0, "ambush_cancelled_when_leaving_for_safe_zone")
 	dir.hunt_roll_override = -1.0
 
 	# ---------- 14. 运行时对话全部过 45 字校验

@@ -711,7 +711,8 @@ func _process(delta: float) -> void:
 	_sync_market_audio(false)
 	var vp := get_viewport()
 	var cam := vp.get_camera_3d() if vp != null else null
-	if cam != null:
+	# 进战斗时本区域隐藏，当前镜头是战斗镜头，不能拿来判定遮挡；状态原样留到回来
+	if cam != null and is_visible_in_tree():
 		sync_camera_occlusion(cam.global_position, player.position, false)
 		if _occluder_fader != null:
 			_occluder_fader.advance(delta)
@@ -728,6 +729,7 @@ func _ensure_occlusion_cache() -> void:
 	_occluder_fader = OccluderFader.new()
 	_occluder_fader.name = "OccluderFader"
 	add_child(_occluder_fader)
+	visibility_changed.connect(_occluder_fader.sync_shadow_visibility)
 	var targets: Array = []
 	for pid: String in OCCLUDER_PLAZA_IDS:
 		var pn := landmark_nodes.get(pid) as Node3D

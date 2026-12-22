@@ -13,6 +13,8 @@ var _entries: Dictionary = {} # id -> {"node", "geoms", "shadows", "fade"(1=完�
 
 
 func register(id: String, node: Node3D) -> void:
+	if _entries.has(id):
+		_free_shadows(_entries[id])
 	var geoms: Array[GeometryInstance3D] = []
 	for g in node.find_children("*", "GeometryInstance3D", true, false):
 		geoms.append(g as GeometryInstance3D)
@@ -45,8 +47,6 @@ func advance(delta: float) -> void:
 			e["hold"] = float(e["hold"]) - delta
 		elif fade < 1.0:
 			_apply(e, minf(1.0, fade + delta / FADE_IN_SEC))
-		if not (e["shadows"] as Array).is_empty():
-			_sync_shadow_visibility(e)
 
 
 func restore_all() -> void:
@@ -59,6 +59,21 @@ func get_fade(id: String) -> float:
 
 func has_shadow_stand_in(id: String) -> bool:
 	return _entries.has(id) and not (_entries[id]["shadows"] as Array).is_empty()
+
+
+## 所在区域整体隐藏 / 恢复时调用（进出战斗）：替身不在场景树里，要跟着藏
+func sync_shadow_visibility() -> void:
+	for id: String in _entries:
+		_sync_shadow_visibility(_entries[id])
+
+
+## 正在投影的替身数量（门禁用）
+func shadows_visible_count() -> int:
+	var n := 0
+	for id: String in _entries:
+		if bool(_entries[id].get("shadows_shown", true)):
+			n += (_entries[id]["shadows"] as Array).size()
+	return n
 
 
 func _apply(e: Dictionary, fade: float) -> void:
@@ -81,7 +96,7 @@ func _apply(e: Dictionary, fade: float) -> void:
 func _make_shadows(e: Dictionary) -> void:
 	for g: GeometryInstance3D in e["geoms"]:
 		var mi := g as MeshInstance3D
-		if mi == null or mi.mesh == null or not mi.is_inside_tree() or not mi.is_visible_in_tree() \
+		if mi == null or mi.mesh == null or not mi.is_inside_tree() or not _shown_within(mi, e["node"]) \
 				or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			continue
 		var rid := RenderingServer.instance_create2(mi.mesh.get_rid(), mi.get_world_3d().scenario)
@@ -93,12 +108,25 @@ func _make_shadows(e: Dictionary) -> void:
 			if m != null:
 				RenderingServer.instance_set_surface_override_material(rid, s, m.get_rid())
 		(e["shadows"] as Array).append(rid)
+	_sync_shadow_visibility(e)
 
 
-## 进战斗时整个区域会被藏起来，替身不在场景树里，要跟着藏
+## 只看建筑内部有没有被单独藏起来，不管外面的区域当前是否可见，免得漏建替身
+static func _shown_within(n: Node3D, root: Node3D) -> bool:
+	var cur: Node = n
+	while cur is Node3D:
+		if not (cur as Node3D).visible:
+			return false
+		if cur == root:
+			return true
+		cur = cur.get_parent()
+	return true
+
+
 func _sync_shadow_visibility(e: Dictionary) -> void:
 	var parent := (e["node"] as Node3D).get_parent() as Node3D if is_instance_valid(e["node"]) else null
 	var vis := parent != null and parent.is_visible_in_tree()
+	e["shadows_shown"] = vis
 	for rid: RID in e["shadows"]:
 		RenderingServer.instance_set_visible(rid, vis)
 
