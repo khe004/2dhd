@@ -850,7 +850,7 @@ func _refresh_prompt() -> void:
 	elif state == State.CHANNELING:
 		var sname := qi_aura_vfx.get_style_name() if qi_aura_vfx != null else "真气"
 		vis = true
-		txt = "运功聚气 · %s  |  [V] 换功  ·  [K] 收功" % sname
+		txt = "运功聚气 · %s  |  [V] 换功  ·  [U] 收功" % sname
 	else:
 		var seat := get_nearby_seat_info()
 		if not seat.is_empty():
