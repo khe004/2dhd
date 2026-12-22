@@ -82,6 +82,7 @@ var martial_system: MartialMeridianSystem = null # 对话里传功授招用，ma
 
 # Spawned 3D NPCs for current active region
 var npcs_root: Node3D
+var _released_npc_nodes: Array = [] # 交给剧情脚本退场的 NPC，可能已被对方释放
 var active_npc_entries: Array[Dictionary] = [] # [{npc_id, data, node, mat, indicator_label, anim_t}]
 
 # Active dialogue runtime state
@@ -425,6 +426,7 @@ func release_npc_node(npc_id: String) -> Node3D:
 			var node: Node3D = active_npc_entries[i]["node"]
 			(active_npc_entries[i]["indicator_label"] as Label3D).visible = false
 			active_npc_entries.remove_at(i)
+			_released_npc_nodes.append(node)
 			return node
 	return null
 
@@ -480,9 +482,13 @@ func _consume_redirect() -> bool:
 # ------------------------------------------------------------------ 3D NPCs
 ## 连同已交给剧情脚本、还在退场的 NPC 一起清掉
 func _clear_active_npcs() -> void:
-	for nd in npcs_root.get_children():
-		nd.free()
+	for entry in active_npc_entries:
+		(entry["node"] as Node3D).free()
 	active_npc_entries.clear()
+	for nd in _released_npc_nodes:
+		if is_instance_valid(nd):
+			nd.free()
+	_released_npc_nodes.clear()
 
 
 func _respawn_npcs_for_region(region_id: String) -> void:
