@@ -155,8 +155,8 @@
         "waterfront",
         "luoyang"
       ],
-      "height_m": 5.314,
-      "canopy_radius_m": 3.222,
+      "height_m": 5.304,
+      "canopy_radius_m": 3.305,
       "trunk_radius_m": 0.213,
       "embed_depth_m": 0.072,
       "glb": "fol_willow_weeping.glb"
@@ -171,8 +171,8 @@
         "riverbank",
         "jiangnan"
       ],
-      "height_m": 4.134,
-      "canopy_radius_m": 3.899,
+      "height_m": 4.241,
+      "canopy_radius_m": 3.916,
       "trunk_radius_m": 0.179,
       "embed_depth_m": 0.072,
       "glb": "fol_willow_bank.glb"

@@ -192,16 +192,17 @@
       "waterfront",
       "luoyang"
     ],
-    "height_m": 5.314,
-    "canopy_radius_m": 3.222,
+    "height_m": 5.304,
+    "canopy_radius_m": 3.305,
     "trunk_radius_m": 0.213,
     "embed_depth_m": 0.072,
     "min_y": -0.072,
-    "tri_count": 1458,
+    "tri_count": 1546,
     "glb": "fol_willow_weeping.glb",
     "m_per_px": {
       "fol_willow_bark": 0.01744,
-      "fol_willow_leaves": 0.0189
+      "fol_willow_leaves": 0.01907,
+      "fol_willow_leaves_crown": 0.01827
     }
   },
   {
@@ -214,16 +215,17 @@
       "riverbank",
       "jiangnan"
     ],
-    "height_m": 4.134,
-    "canopy_radius_m": 3.899,
+    "height_m": 4.241,
+    "canopy_radius_m": 3.916,
     "trunk_radius_m": 0.179,
     "embed_depth_m": 0.072,
     "min_y": -0.072,
-    "tri_count": 1266,
+    "tri_count": 1338,
     "glb": "fol_willow_bank.glb",
     "m_per_px": {
-      "fol_willow_bark": 0.01745,
-      "fol_willow_leaves": 0.0176
+      "fol_willow_bark": 0.01744,
+      "fol_willow_leaves": 0.01826,
+      "fol_willow_leaves_crown": 0.01827
     }
   },
   {

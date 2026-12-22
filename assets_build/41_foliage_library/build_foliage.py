@@ -816,9 +816,11 @@ def build_willow(variant: str) -> dict:
     reset_scene()
     m_bark = make_bark_mat("fol_willow_bark", 1.15)
     m_leaf = make_leaf_mat("fol_willow_leaves", "fol_willow_leaves_albedo.png")
+    m_crown = make_leaf_mat("fol_willow_leaves_crown", "fol_willow_crown_albedo.png")
 
     bm_bark = bmesh.new(); uv_bark = bm_bark.loops.layers.uv.new("UVMap")
     bm_leaf = bmesh.new(); uv_leaf = bm_leaf.loops.layers.uv.new("UVMap")
+    bm_crown = bmesh.new(); uv_crown = bm_crown.loops.layers.uv.new("UVMap")
 
     if variant == "weeping":
         rng = random.Random(409)
@@ -830,14 +832,16 @@ def build_willow(variant: str) -> dict:
         add_swept_tube(bm_bark, uv_bark, trunk_pts, lerp_radii(0.34, 0.16, len(trunk_pts)), sides=9, flute_amp=0.09, flutes=6, twist=0.8)
         add_buttress_roots(bm_bark, uv_bark, Vector((0, 0, 0)), 0.32, 6, 0.72, -0.08, seed=409)
         boughs = [
-            (Vector((0.02, -0.08, 3.45)), Vector((-1.15, -0.92, 4.45)), Vector((-2.15, -1.42, 4.18))),
-            (Vector((0.05, -0.08, 3.55)), Vector((1.22, -0.82, 4.52)), Vector((2.18, -1.25, 4.26))),
-            (Vector((0.00, -0.06, 3.60)), Vector((-1.05, 1.05, 4.62)), Vector((-1.95, 1.65, 4.35))),
-            (Vector((0.06, -0.05, 3.65)), Vector((1.02, 1.12, 4.68)), Vector((1.88, 1.72, 4.40))),
-            (Vector((0.08, -0.08, 3.82)), Vector((0.15, -1.28, 5.10)), Vector((0.18, -2.05, 4.72))),
-            (Vector((0.06, -0.06, 3.82)), Vector((-0.12, 1.18, 5.20)), Vector((-0.18, 1.92, 4.82))),
+            (Vector((0.02, -0.08, 3.45)), Vector((-1.15, -0.92, 4.42)), Vector((-2.12, -1.38, 4.10))),
+            (Vector((0.05, -0.08, 3.55)), Vector((1.20, -0.82, 4.48)), Vector((2.15, -1.22, 4.18))),
+            (Vector((0.00, -0.06, 3.60)), Vector((-1.02, 1.02, 4.55)), Vector((-1.92, 1.60, 4.25))),
+            (Vector((0.06, -0.05, 3.65)), Vector((1.00, 1.08, 4.60)), Vector((1.84, 1.66, 4.30))),
+            (Vector((0.08, -0.08, 3.82)), Vector((0.15, -1.25, 4.95)), Vector((0.18, -2.02, 4.58))),
+            (Vector((0.06, -0.06, 3.82)), Vector((-0.12, 1.15, 5.02)), Vector((-0.18, 1.88, 4.66))),
         ]
-        curtain_w, curtain_h = 1.16, 2.08
+        curtain_w, curtain_h = 1.16, 2.12
+        crown_center = Vector((0.04, -0.04, 4.68))
+        crown_spread = 1.55
         name, tags = "fol_willow_weeping.glb", ["cuihu", "jiangnan", "waterfront", "luoyang"]
 
     else:  # bank (dramatically overhanging toward -Y Blender / +Z Godot)
@@ -850,40 +854,62 @@ def build_willow(variant: str) -> dict:
         add_swept_tube(bm_bark, uv_bark, trunk_pts, lerp_radii(0.30, 0.14, len(trunk_pts)), sides=9, flute_amp=0.09, flutes=6, twist=0.9)
         add_buttress_roots(bm_bark, uv_bark, Vector((0, 0, 0)), 0.28, 5, 0.68, -0.08, seed=421, lean_bias=Vector((0, -0.25, 0)))
         boughs = [
-            (Vector((0.14, -1.35, 2.75)), Vector((-1.05, -1.95, 3.62)), Vector((-1.92, -2.35, 3.35))),
-            (Vector((0.14, -1.45, 2.85)), Vector((1.12, -1.98, 3.72)), Vector((1.95, -2.38, 3.45))),
-            (Vector((0.10, -1.72, 3.22)), Vector((0.12, -2.62, 4.02)), Vector((0.08, -3.28, 3.72))),
-            (Vector((0.12, -1.42, 2.95)), Vector((-0.78, -0.68, 3.92)), Vector((-1.42, -0.25, 3.76))),
-            (Vector((0.12, -1.42, 3.00)), Vector((0.88, -0.62, 4.02)), Vector((1.48, -0.22, 3.82))),
+            (Vector((0.14, -1.35, 2.75)), Vector((-1.05, -1.95, 3.60)), Vector((-1.90, -2.32, 3.28))),
+            (Vector((0.14, -1.45, 2.85)), Vector((1.10, -1.98, 3.68)), Vector((1.92, -2.36, 3.38))),
+            (Vector((0.10, -1.72, 3.22)), Vector((0.12, -2.60, 3.96)), Vector((0.08, -3.22, 3.64))),
+            (Vector((0.12, -1.42, 2.95)), Vector((-0.78, -0.68, 3.86)), Vector((-1.40, -0.25, 3.68))),
+            (Vector((0.12, -1.42, 3.00)), Vector((0.86, -0.62, 3.94)), Vector((1.44, -0.22, 3.74))),
         ]
-        curtain_w, curtain_h = 1.12, 2.02
+        curtain_w, curtain_h = 1.12, 2.06
+        crown_center = Vector((0.08, -1.55, 3.76))
+        crown_spread = 1.48
         name, tags = "fol_willow_bank.glb", ["cuihu", "waterfront", "riverbank", "jiangnan"]
 
     for b0, b1, b2 in boughs:
         b_pts = catmull_rom_chain([b0, b1, b2], 3)
         add_swept_tube(bm_bark, uv_bark, b_pts, lerp_radii(0.11, 0.032, len(b_pts)), sides=6)
 
-        # Hang staggered willow curtains at mid-bough & tip
-        # pivot='top' extends along local -Y; +90° around X hangs straight DOWN along -Z!
-        for anchor, h_mul, n_ring in [(b1, 0.96, 2), (b2, 1.05, 3)]:
+        # Hang staggered willow curtains nestled slightly under the arching bough shoulder
+        for anchor, h_mul, n_ring in [(b1 + Vector((0, 0, -0.06)), 0.96, 2), (b2 + Vector((0, 0, -0.08)), 1.05, 3)]:
             for k in range(n_ring):
                 ang = rng.uniform(0.0, math.tau)
-                off = Vector((math.cos(ang) * 0.24, math.sin(ang) * 0.24, rng.uniform(-0.08, 0.14)))
+                off = Vector((math.cos(ang) * 0.22, math.sin(ang) * 0.22, rng.uniform(-0.14, 0.04)))
                 rot = Matrix.Rotation(ang + (k * 1.05), 4, "Z") @ Matrix.Rotation(math.radians(90.0 + rng.uniform(-10.0, 12.0)), 4, "X")
                 cw = curtain_w * rng.uniform(0.92, 1.10)
                 ch = curtain_h * h_mul * rng.uniform(0.90, 1.12)
                 add_curved_card(bm_leaf, uv_leaf, cw, ch, Matrix.Translation(anchor + off) @ rot, nx=2, ny=3, cup_x=0.14, arch_y=0.06, pivot="top")
 
-    # Upper dome cap curtains nestled softly into upper boughs (rounded silhouette!)
-    apex = boughs[0][1].lerp(boughs[1][1], 0.5) - Vector((0, 0, 0.22))
-    for k in range(6):
-        ang = (k / 6.0) * math.tau + rng.uniform(-0.18, 0.18)
-        pos = apex + Vector((math.cos(ang) * 0.46, math.sin(ang) * 0.46, rng.uniform(-0.08, 0.04)))
-        rot = Matrix.Rotation(ang + math.pi * 0.5, 4, "Z") @ Matrix.Rotation(math.radians(rng.uniform(46.0, 68.0)), 4, "X")
-        add_curved_card(bm_leaf, uv_leaf, curtain_w * 0.96, curtain_h * 0.86, Matrix.Translation(pos) @ rot, nx=2, ny=3, cup_x=0.22, arch_y=0.22, pivot="top")
+        # Soft arched feathery crown foliage caps directly over bough shoulders (hides curtain hang points!)
+        for anchor, cs in [(b1 + Vector((0, 0, 0.06)), 1.14), (b2 + Vector((0, 0, 0.04)), 1.04)]:
+            ang = math.atan2(anchor.y - crown_center.y, anchor.x - crown_center.x)
+            rot = (
+                Matrix.Rotation(ang + math.pi * 0.5, 4, "Z")
+                @ Matrix.Rotation(math.radians(rng.uniform(22.0, 38.0)), 4, "X")
+                @ Matrix.Rotation(math.radians(rng.uniform(-14.0, 14.0)), 4, "Y")
+            )
+            add_curved_card(bm_crown, uv_crown, cs, cs, Matrix.Translation(anchor) @ rot, nx=2, ny=2, cup_x=0.22, arch_y=0.24, pivot="center")
+
+    # Layered organic rounded dome cap at apex (zero flat boxy horizontal line!)
+    for k in range(7):
+        ang = (k / 7.0) * math.tau + rng.uniform(-0.22, 0.22)
+        rr = crown_spread * rng.uniform(0.18, 0.52)
+        h_off = 0.26 * (1.0 - rr / crown_spread) + rng.uniform(-0.08, 0.10)
+        pos = crown_center + Vector((math.cos(ang) * rr, math.sin(ang) * rr, h_off))
+        rot = Euler((
+            math.radians(rng.uniform(-28.0, 28.0)),
+            math.radians(rng.uniform(-28.0, 28.0)),
+            ang + rng.uniform(-0.4, 0.4),
+        ), "XYZ").to_matrix().to_4x4()
+        cs = rng.uniform(1.06, 1.24)
+        add_curved_card(bm_crown, uv_crown, cs, cs, Matrix.Translation(pos) @ rot, nx=2, ny=2, cup_x=0.24, arch_y=0.26, pivot="center")
+
+    # Topmost single soft rounded cap tuft
+    rot_top = Euler((math.radians(rng.uniform(-12, 12)), math.radians(rng.uniform(-12, 12)), rng.uniform(0, math.tau)), "XYZ").to_matrix().to_4x4()
+    add_curved_card(bm_crown, uv_crown, 1.18, 1.18, Matrix.Translation(crown_center + Vector((0, 0, 0.36))) @ rot_top, nx=2, ny=2, cup_x=0.26, arch_y=0.26, pivot="center")
 
     finalize_bmesh(bm_bark, f"{name[:-4]}_bark", m_bark, smooth=True)
     finalize_bmesh(bm_leaf, f"{name[:-4]}_leaves", m_leaf, smooth=True, recalc_normals=False)
+    finalize_bmesh(bm_crown, f"{name[:-4]}_crown", m_crown, smooth=True, recalc_normals=False)
     return measure_and_export(name, "tree", "willow", tags, is_tree=True)
 
 

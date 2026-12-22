@@ -9,8 +9,8 @@
 | 维度 | 结果 |
 | :--- | :--- |
 | 植物 GLB 总数 | **19 件**（古松 3 / 杉树 2 / 红枫 3 / 垂柳 2 / 灌木 3 / 野花 2 / 高草 2 / 蕨类 2） |
-| 像素贴图与导入 | 28 张原创源贴图（`assets_build/41_foliage_library/textures/`），61 张 `fol_*.png.import` 全部 `compress/mode=0`、`mipmaps/generate=false` |
-| 像素密度 | 全部 **0.0175 m/px** 档位（`pixel_unify.py` 实测 35 组原生 0.83x–1.08x，0 张需缩放） |
+| 像素贴图与导入 | 29 张原创源贴图（`assets_build/41_foliage_library/textures/`），63 张 `fol_*.png.import` 全部 `compress/mode=0`、`mipmaps/generate=false` |
+| 像素密度 | 全部 **0.0175 m/px** 档位（`pixel_unify.py` 实测 37 组原生 0.83x–1.09x，0 张需缩放） |
 | 色彩与 Alpha | 全部二值 Alpha `0/255`，国风低饱和量化 `HSV sat ≤ 0.62` |
 | 贴地原点契约 | 乔木 `min_y ∈ [-0.072, -0.059]`（要求 `[-0.10, -0.01]`）；灌木花草 `min_y = -0.028`（要求 `[-0.04, 0.00]`） |
 | 风动与四季兼容 | `glb_loader.gd` + `nature_wind_season.gdshader` 增量扩展 `veg_type 5..8`（松杉常绿不红、红枫、花草蕨类、树干微摆），垂柳保持 `UV.y=0` 枝梢挂点锁定 |
@@ -31,8 +31,8 @@
 | `fol_maple_full.glb` | tree | maple | 5.58m | 3.19m | 0.168m | 0.072m | 1486 | maple_bark:0.0175, maple_leaves:0.0196 |
 | `fol_maple_lean.glb` | tree | maple | 4.45m | 3.67m | 0.146m | 0.072m | 1208 | maple_bark:0.0174, maple_leaves:0.0185 |
 | `fol_maple_sapling.glb` | tree | maple | 3.19m | 2.06m | 0.090m | 0.059m | 814 | maple_bark:0.0175, maple_leaves:0.0173 |
-| `fol_willow_weeping.glb` | tree | willow | 5.31m | 3.22m | 0.213m | 0.072m | 1458 | willow_bark:0.0174, willow_leaves:0.0189 |
-| `fol_willow_bank.glb` | tree | willow | 4.13m | 3.90m | 0.179m | 0.072m | 1266 | willow_bark:0.0175, willow_leaves:0.0176 |
+| `fol_willow_weeping.glb` | tree | willow | 5.30m | 3.30m | 0.213m | 0.072m | 1546 | willow_bark:0.0174, willow_leaves:0.0191, willow_crown:0.0183 |
+| `fol_willow_bank.glb` | tree | willow | 4.24m | 3.92m | 0.179m | 0.072m | 1338 | willow_bark:0.0174, willow_leaves:0.0183, willow_crown:0.0183 |
 | `fol_bush_round.glb` | bush | bush_round | 1.08m | 0.65m | 0.000m | 0.028m | 194 | shrub_bark:0.0183, shrub_leaves:0.0176 |
 | `fol_bush_sprawl.glb` | bush | bush_sprawl | 0.70m | 0.90m | 0.000m | 0.028m | 202 | shrub_bark:0.0173, shrub_leaves:0.0171 |
 | `fol_bush_berry.glb` | bush | bush_berry | 1.15m | 0.65m | 0.000m | 0.028m | 202 | shrub_bark:0.0183, shrub_berry_leaves:0.0180 |
@@ -55,6 +55,7 @@
 1. **贴图阶段**：将松树皮从规则砖块感改为纵向拉长的鱼鳞松皮；将杉针从实心椭圆刷重绘为张开羽状三角枝片；加密枫叶与灌木叶簇；将芦苇花穗从圆球改为随风轻斜的羽状芦花；柔化垂柳顶缘。
 2. **几何阶段（首轮实拍）**：修正杉树叶卡倾角（`48°~66°` → `14°~30°` 外展，枝棍内缩消除穿出），插值中段补齐 10 层/8 层羽状枝轮；加密红枫枝梢叶簇并收紧散布半径消除悬空孤卡；下沉并圆化垂柳穹顶叶卡；修正树皮圆周 UV 系数（`0.024` → `0.0175 m/px`）。
 3. **展台阶段**：隐藏全部 `CanvasLayer` 去除右上角任务栏干扰，拉开 `trees` 与 `groundcover` 机位使全部资产完整入镜。
+4. **二轮精修（审图意见 #12，仅改 2 棵垂柳，其余 17 件零改动）**：重绘 `fol_willow_leaves_albedo.png` 上缘为参差弧形细叶（彻底消除齐平横边），新增柔和圆润穹顶叶簇贴图 `fol_willow_crown_albedo.png`（64×64，0.0175 m/px，二值 Alpha、`sat≤0.62`）覆盖枝肩与垂帘挂点；`fol_willow_weeping` / `fol_willow_bank` 保持 `UV.y=0` 枝梢挂点锁定与贴地契约，`pixel_unify` 仅更新 4 组柳树贴图（1.04x–1.09x，跳过 33 组），24/24 门禁 1247/1247 全绿，重拍 4 张实机图确认垂柳穹顶圆润无方边。
 
 ## 5. 接入与复现命令
 
@@ -74,4 +75,4 @@ godot --windowed --resolution 1280x720 --path demos/godot-cuihu -- --capture-fol
 
 ## 6. 版权与来源
 
-全部 28 张像素贴图、19 件 Blender GLB、目录与 GDScript 验证脚本均由本项目程序化原创生成，零外部素材。
+全部 29 张像素贴图、19 件 Blender GLB、目录与 GDScript 验证脚本均由本项目程序化原创生成，零外部素材。

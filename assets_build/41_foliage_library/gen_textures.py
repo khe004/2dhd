@@ -502,6 +502,7 @@ def gen_maple_leaves(name: str = "fol_maple_leaves_albedo.png", size: int = 64, 
 # ---------------------------------------------------------------------------
 
 def gen_willow_curtain(name: str = "fol_willow_leaves_albedo.png", w: int = 64, h: int = 112, seed: int = 409) -> None:
+    """Weeping willow curtain with jagged organic arched upper edge (zero flat horizontal top bar!)."""
     rng = random.Random(seed)
     buf = np.zeros((h, w, 4), dtype=np.uint8)
     c_stem = (84, 96, 62)
@@ -509,34 +510,83 @@ def gen_willow_curtain(name: str = "fol_willow_leaves_albedo.png", w: int = 64, 
     c_mid = (72, 112, 76)
     c_hi = (104, 144, 96)
 
-    # 8 graceful drooping whips of varied length
+    # 8 graceful drooping whips whose START heights form a ragged organic arch (never a straight top line!)
     whips = [
-        (7, 82, -2.0), (14, 96, 1.5), (22, 108, -1.2), (30, 104, 1.8),
-        (37, 109, -1.5), (44, 99, 1.2), (51, 88, -2.0), (57, 74, 1.6),
+        (6,  20, 86, -2.2),
+        (14, 13, 98,  1.6),
+        (22,  8, 108, -1.3),
+        (30,  4, 105,  1.9),
+        (37,  9, 109, -1.6),
+        (44, 12, 99,  1.3),
+        (51, 17, 90, -2.0),
+        (57, 23, 76,  1.8),
     ]
-    # Soft leafy crown arches (avoids a harsh horizontal stick edge)
-    for x0, end_y, sway in whips:
-        draw_lance_leaf(buf, x0, 1, x0 - 4, 8, 1.8, c_dark, c_mid, c_hi)
-        draw_lance_leaf(buf, x0, 1, x0 + 4, 8, 1.8, c_dark, c_mid, c_hi)
-        p0 = (x0, 1)
-        p1 = (x0 + sway * 1.6, end_y * 0.48)
-        p2 = (x0 + sway * 0.7, end_y)
+    for x0, start_y, end_y, sway in whips:
+        # Irregular wispy upward-then-arching crown shoots at each whip's origin
+        for s_idx in range(3):
+            ox = x0 + (s_idx - 1) * 2.5 + rng.uniform(-1.0, 1.0)
+            oy = start_y + rng.uniform(1.0, 5.5)
+            ang = math.radians(-90 + (s_idx - 1) * 32 + rng.uniform(-12, 12))
+            slen = rng.uniform(5.5, 9.5)
+            draw_lance_leaf(buf, ox, oy, ox + math.cos(ang) * slen, oy + math.sin(ang) * slen, 1.65, c_dark, c_mid, c_hi)
+
+        p0 = (x0, start_y)
+        p1 = (x0 + sway * 1.6, start_y + (end_y - start_y) * 0.46)
+        p2 = (x0 + sway * 0.8, end_y)
         draw_curve(buf, p0, p1, p2, c_stem, 1.1)
 
         # Paired slender pointed willow leaves hanging down along each whip
-        n_pairs = int(end_y / 6.2)
+        n_pairs = max(6, int((end_y - start_y) / 6.0))
         for k in range(n_pairs):
-            t = (k + 0.5) / n_pairs
+            t = (k + 0.35) / n_pairs
             mt = 1.0 - t
             bx = mt * mt * p0[0] + 2 * mt * t * p1[0] + t * t * p2[0]
             by = mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1]
-            taper = 1.0 - 0.35 * t
+            taper = 1.0 - 0.34 * t
             for side in (-1, 1):
-                llen = rng.uniform(7.5, 11.5) * taper
-                lx = bx + side * rng.uniform(3.2, 5.2) * taper
+                llen = rng.uniform(7.5, 11.8) * taper
+                lx = bx + side * rng.uniform(3.2, 5.4) * taper
                 ly = by + llen
                 col_d, col_m, col_h = (c_dark, c_mid, c_hi) if rng.random() > 0.25 else (c_dark, c_dark, c_mid)
-                draw_lance_leaf(buf, bx, by, lx, ly, 1.55 * taper, col_d, col_m, col_h, curve=side * 0.9)
+                draw_lance_leaf(buf, bx, by, lx, ly, 1.65 * taper, col_d, col_m, col_h, curve=side * 0.9)
+
+    save_rgba_binary(name, buf, c_dark, max_sat=0.48)
+
+
+def gen_willow_crown(name: str = "fol_willow_crown_albedo.png", size: int = 64, seed: int = 443) -> None:
+    """Rounded feathery willow dome spray card (covers bough shoulders & curtain hang points organically)."""
+    rng = random.Random(seed)
+    buf = np.zeros((size, size, 4), dtype=np.uint8)
+    c_twig = (78, 82, 56)
+    c_dark = (44, 76, 54)
+    c_mid = (70, 110, 74)
+    c_hi = (104, 144, 96)
+
+    cx, cy = size * 0.5, size * 0.52
+    for i in range(5):
+        ang = math.radians(-160 + i * 35)
+        draw_line(buf, cx, cy + 4, cx + math.cos(ang) * 18, cy + math.sin(ang) * 14, c_twig, 1.3)
+
+    # Organic feathered oval mass (strictly zero straight edge anywhere near canvas borders!)
+    for pass_idx, (cnt, r_scale, lw_lo, lw_hi) in enumerate([
+        (36, 0.38, 2.2, 3.0),
+        (38, 0.36, 1.8, 2.5),
+        (28, 0.32, 1.3, 1.9),
+    ]):
+        for _ in range(cnt):
+            ang = rng.uniform(0.0, math.tau)
+            rr = rng.uniform(0.10, 1.0) ** 0.72
+            px = cx + math.cos(ang) * (size * r_scale * rr)
+            py = cy + math.sin(ang) * (size * (r_scale * 0.80) * rr)
+            # Point leaves gently arching outward & downward like real willow crown sprays
+            lang = ang * 0.45 + math.pi * 0.5 + rng.uniform(-0.8, 0.8) if math.sin(ang) > -0.2 else ang + rng.uniform(-0.45, 0.45)
+            llen = rng.uniform(8.0, 14.0)
+            tx = px + math.cos(lang) * llen
+            ty = py + math.sin(lang) * llen
+            # Clamp slightly inside margin so card border is NEVER touched
+            if 2 <= tx <= size - 3 and 2 <= ty <= size - 3:
+                col_pair = (c_dark, c_dark, c_mid) if pass_idx == 0 else ((c_dark, c_mid, c_hi) if pass_idx == 1 else (c_mid, c_hi, c_hi))
+                draw_lance_leaf(buf, px, py, tx, ty, rng.uniform(lw_lo, lw_hi), col_pair[0], col_pair[1], col_pair[2], curve=rng.uniform(-1.5, 1.5))
 
     save_rgba_binary(name, buf, c_dark, max_sat=0.48)
 

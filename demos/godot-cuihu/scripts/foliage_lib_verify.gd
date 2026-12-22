@@ -313,8 +313,8 @@ static func run(main_node: Node3D) -> void:
 						var thr := float(sm.get_shader_parameter("alpha_scissor_threshold"))
 						if absf(thr - 0.45) > 0.01 or mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED:
 							leaf_shadow_ok = false
-					# Verify weeping willow UV.y=0 locked at top branch hang point, UV.y=1 at drooping tip!
-					if vt == 3 and aid.begins_with("fol_willow"):
+					# Verify weeping willow hanging curtain UV.y=0 locked at top branch hang point, UV.y=1 at drooping tip!
+					if vt == 3 and aid.begins_with("fol_willow") and mi.name.ends_with("_leaves"):
 						var arr := mi.mesh.surface_get_arrays(s)
 						var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 						var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
