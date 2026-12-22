@@ -3,7 +3,8 @@ extends RefCounted
 
 ## 看板 #40 无头门禁：--verify-plants
 ## 每个地图和战斗棋盘里的竹子、树、灌木、草丛都要长在地上：每根竹竿、每段树根往下找地面，离地超过 MAX_GAP 就算浮空。
-## 新的植物模型在 PLANTS 里登记一行：GLB 名 -> 哪几个网格是根部（空数组 = 全部）。
+## 植物库（data/foliage_catalog.json）里的植物自动登记；库以外的植物模型在 PLANTS 里加一行：
+## GLB 名 -> 哪几个网格是根部（空数组 = 全部）。
 
 const PLANTS := {
 	"bamboo_cluster.glb": ["Bamboo_Culms"],
@@ -16,10 +17,12 @@ const REGIONS := [
 	"T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_wuguan_yard",
 	"C01_ly_inn_hall", "C01_ly_shuyuan_hall", "S05_wudang_mountain",
 ]
+const CATALOG := "res://data/foliage_catalog.json"
 const MAX_GAP := 0.05
 ## 离模型最低点这么高以内的分离部件算作根部，再高的是枝杈和叶片
 const ROOT_BAND := 0.06
 
+static var _plants_cache: Dictionary = {} # GLB 名 -> 根部网格名
 static var _roots_cache: Dictionary = {} # Mesh -> PackedVector3Array（每段根的最低点，网格本地坐标）
 
 
@@ -49,6 +52,30 @@ static func run(main_node: Node) -> void:
 	bamboo.position.y = 500.1
 	var ok_up: bool = (survey(probe)["floating"] as Array).size() == 1
 	check.call(ok_down and ok_up, "detects_a_lifted_bamboo")
+	bamboo.queue_free()
+
+	# 植物库每一件都要认得出来：平地通过，抬高 15 cm 报浮空；模型目录里的 fol_* 不许漏登记
+	var missed: Array[String] = []
+	for f in ResourceLoader.list_directory("res://assets/models/"):
+		if f.begins_with("fol_") and f.ends_with(".glb") and not plants().has(f):
+			missed.append(f + " 未登记")
+	var lib := 0
+	for glb: String in plants():
+		if not glb.begins_with("fol_"):
+			continue
+		lib += 1
+		var holder := Node3D.new()
+		probe.add_child(holder)
+		slab.reparent(holder)
+		var fol := GlbLoader.instantiate_glb(glb, holder, Vector3(0.0, 500.0, 0.0))["node"] as Node3D
+		var down := survey(holder)
+		fol.position.y = 500.15
+		var up := survey(holder)
+		if int(down["plants"]) != 1 or not (down["floating"] as Array).is_empty() or (up["floating"] as Array).size() != 1:
+			missed.append(glb)
+		slab.reparent(probe)
+		holder.free()
+	check.call(lib > 0 and missed.is_empty(), "foliage_library_registered", "%d plants, missed=%s" % [lib, missed])
 	probe.queue_free()
 
 	var router: WorldRouter = main_node.get("world_router")
@@ -91,6 +118,17 @@ static func run(main_node: Node) -> void:
 		tree.quit(1)
 
 
+## PLANTS 加上植物库目录：乔木、灌木看树干 <id>_bark，花草蕨类看整株
+static func plants() -> Dictionary:
+	if _plants_cache.is_empty():
+		_plants_cache = PLANTS.duplicate()
+		var catalog: Variant = JSON.parse_string(FileAccess.get_file_as_string(CATALOG))
+		if catalog is Dictionary:
+			for a: Dictionary in catalog["assets"]:
+				_plants_cache[a["glb"]] = [String(a["id"]) + "_bark"] if a["category"] in ["tree", "bush"] else []
+	return _plants_cache
+
+
 static func _report(check: Callable, label: String, r: Dictionary) -> void:
 	check.call((r["floating"] as Array).is_empty(), label + "_plants_grounded", "%d plants %s" % [int(r["plants"]), str(r["floating"])])
 
@@ -101,9 +139,9 @@ static func survey(root: Node) -> Dictionary:
 	var plants := 0
 	var floating: Array[String] = []
 	for n in root.find_children("*", "Node3D", true, false):
-		if not n.has_meta(GlbLoader.SOURCE_META) or not PLANTS.has(n.get_meta(GlbLoader.SOURCE_META)):
+		if not n.has_meta(GlbLoader.SOURCE_META) or not plants().has(n.get_meta(GlbLoader.SOURCE_META)):
 			continue
-		var only: Array = PLANTS[n.get_meta(GlbLoader.SOURCE_META)]
+		var only: Array = plants()[n.get_meta(GlbLoader.SOURCE_META)]
 		var meshes: Array[MeshInstance3D] = []
 		_meshes_of(n, meshes)
 		var worst := -INF
@@ -140,7 +178,7 @@ static func _solids(root: Node) -> Array:
 
 
 static func _collect_solids(n: Node, out: Array) -> void:
-	if n.has_meta(GlbLoader.SOURCE_META) and PLANTS.has(n.get_meta(GlbLoader.SOURCE_META)) and n.get_meta(GlbLoader.SOURCE_META) != "wd_pine_steps.glb":
+	if n.has_meta(GlbLoader.SOURCE_META) and plants().has(n.get_meta(GlbLoader.SOURCE_META)) and n.get_meta(GlbLoader.SOURCE_META) != "wd_pine_steps.glb":
 		return
 	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null and not String(n.name).begins_with("Pine_") and not n.mesh is QuadMesh and not n.mesh is PlaneMesh and not String(n.name).contains("Water"):
 		var mi := n as MeshInstance3D

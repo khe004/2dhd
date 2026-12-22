@@ -350,7 +350,7 @@ func _build_cliffs_and_vegetation() -> void:
 		[Vector3(3.6, 0.64, -1.28), Vector3(0, -32, 0), Vector3(1.08, 1.04, 1.08)],
 		[Vector3(6.8, 0.64, 4.55), Vector3(0, 95, 0), Vector3(1.10, 1.05, 1.10)],
 		[Vector3(12.4, 0.64, -1.22), Vector3(0, 160, 0), Vector3(1.15, 1.12, 1.15)],
-		[Vector3(14.6, 0.64, 4.18), Vector3(0, -65, 0), Vector3(1.05, 1.00, 1.05)],
+		[Vector3(15.4, 0.64, 4.74), Vector3(0, -65, 0), Vector3(1.05, 1.00, 1.05)],
 	]
 	for i in range(shrub_pts.size()):
 		var s: Array = shrub_pts[i]

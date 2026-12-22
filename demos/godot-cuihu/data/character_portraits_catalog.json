@@ -1,0 +1,428 @@
+{
+  "schema_version": 1,
+  "task": 46,
+  "origin": "100% project-original AI-assisted guofeng gongbi ink-wash half-body portraits (image-generator pure #FF00FF raw -> process_portraits.py matting, de-magenta, alignment & soft fade)",
+  "style": "guofeng_gongbi_ink_wash",
+  "master_size": [
+    768,
+    1024
+  ],
+  "aspect_ratio": "3:4",
+  "head_top_margin_target": 0.1,
+  "eye_y_target": 0.28,
+  "max_file_bytes": 2097152,
+  "eye_spread": 0.0,
+  "crop_spec_note": "Normalized [x, y, w, h] anchors allow zero-rework UI cropping once task #37 finalizes panel dimensions.",
+  "portraits": [
+    {
+      "id": "hero_swordsman",
+      "dialogue_npc_id": "player",
+      "name": "白衣少侠",
+      "title": "主角",
+      "faction": "jianghu_wanderer",
+      "faction_label": "江湖散人",
+      "facing": "three_quarter_right",
+      "file": "bust_hero_swordsman.png",
+      "path": "res://assets/textures/portraits/bust_hero_swordsman.png",
+      "size": [
+        768,
+        1024
+      ],
+      "file_bytes": 775792,
+      "sha256": "1b48e858584fee2f1d6d66356cbf68e7bbf762ebf5ad0043a9f3f5e008a83e6d",
+      "head_top_y": 0.0674,
+      "head_top_px": 69,
+      "eye_y": 0.2803,
+      "eye_px": [
+        384,
+        287
+      ],
+      "fade_start_y": 0.8,
+      "fade_end_y": 0.992,
+      "safe_bust_crop": [
+        0.04,
+        0.0274,
+        0.92,
+        0.9326
+      ],
+      "safe_bust_crop_px": [
+        31,
+        28,
+        707,
+        955
+      ],
+      "dialogue_crop": [
+        0.11,
+        0.0695,
+        0.78,
+        0.62
+      ],
+      "dialogue_crop_px": [
+        84,
+        71,
+        599,
+        635
+      ],
+      "sheet_panel_crop": [
+        0.05,
+        0.0174,
+        0.9,
+        0.92
+      ],
+      "sheet_panel_crop_px": [
+        38,
+        18,
+        691,
+        942
+      ],
+      "avatar_crop": [
+        0.24,
+        0.1087,
+        0.52,
+        0.39
+      ],
+      "avatar_crop_px": [
+        184,
+        111,
+        399,
+        399
+      ],
+      "qa": {
+        "magenta_fringe_px": 0,
+        "transparent_nonzero_rgb_px": 0,
+        "semi_transparent_aa_px": 106816,
+        "opaque_ratio": 0.3981,
+        "bottom_2rows_max_alpha": 0,
+        "file_kb": 757.6
+      }
+    },
+    {
+      "id": "npc_wudang_qingxu",
+      "dialogue_npc_id": "npc_wudang_qingxu",
+      "name": "清虚道长",
+      "title": "武当掌教",
+      "faction": "wudang",
+      "faction_label": "武当派",
+      "facing": "three_quarter_right",
+      "file": "bust_npc_wudang_qingxu.png",
+      "path": "res://assets/textures/portraits/bust_npc_wudang_qingxu.png",
+      "size": [
+        768,
+        1024
+      ],
+      "file_bytes": 850106,
+      "sha256": "48007106f2a7c1721ab48cdc0ffe9be4c3607543a95dd1427898d585c3509132",
+      "head_top_y": 0.082,
+      "head_top_px": 84,
+      "eye_y": 0.2803,
+      "eye_px": [
+        384,
+        287
+      ],
+      "fade_start_y": 0.8,
+      "fade_end_y": 0.992,
+      "safe_bust_crop": [
+        0.04,
+        0.042,
+        0.92,
+        0.918
+      ],
+      "safe_bust_crop_px": [
+        31,
+        43,
+        707,
+        940
+      ],
+      "dialogue_crop": [
+        0.11,
+        0.0695,
+        0.78,
+        0.62
+      ],
+      "dialogue_crop_px": [
+        84,
+        71,
+        599,
+        635
+      ],
+      "sheet_panel_crop": [
+        0.05,
+        0.032,
+        0.9,
+        0.92
+      ],
+      "sheet_panel_crop_px": [
+        38,
+        33,
+        691,
+        942
+      ],
+      "avatar_crop": [
+        0.24,
+        0.1087,
+        0.52,
+        0.39
+      ],
+      "avatar_crop_px": [
+        184,
+        111,
+        399,
+        399
+      ],
+      "qa": {
+        "magenta_fringe_px": 0,
+        "transparent_nonzero_rgb_px": 0,
+        "semi_transparent_aa_px": 113066,
+        "opaque_ratio": 0.4148,
+        "bottom_2rows_max_alpha": 0,
+        "file_kb": 830.2
+      }
+    },
+    {
+      "id": "npc_wudang_song",
+      "dialogue_npc_id": "npc_wudang_song",
+      "name": "宋明远",
+      "title": "武当执法弟子",
+      "faction": "wudang",
+      "faction_label": "武当派",
+      "facing": "three_quarter_right",
+      "file": "bust_npc_wudang_song.png",
+      "path": "res://assets/textures/portraits/bust_npc_wudang_song.png",
+      "size": [
+        768,
+        1024
+      ],
+      "file_bytes": 727884,
+      "sha256": "c74d8991c216f106b317a5c2cfeaa1b0f03aef5f60b34f4f670ada9538408879",
+      "head_top_y": 0.0957,
+      "head_top_px": 98,
+      "eye_y": 0.2803,
+      "eye_px": [
+        384,
+        287
+      ],
+      "fade_start_y": 0.8,
+      "fade_end_y": 0.992,
+      "safe_bust_crop": [
+        0.04,
+        0.0557,
+        0.92,
+        0.9043
+      ],
+      "safe_bust_crop_px": [
+        31,
+        57,
+        707,
+        926
+      ],
+      "dialogue_crop": [
+        0.11,
+        0.0695,
+        0.78,
+        0.62
+      ],
+      "dialogue_crop_px": [
+        84,
+        71,
+        599,
+        635
+      ],
+      "sheet_panel_crop": [
+        0.05,
+        0.0457,
+        0.9,
+        0.92
+      ],
+      "sheet_panel_crop_px": [
+        38,
+        47,
+        691,
+        942
+      ],
+      "avatar_crop": [
+        0.24,
+        0.1087,
+        0.52,
+        0.39
+      ],
+      "avatar_crop_px": [
+        184,
+        111,
+        399,
+        399
+      ],
+      "qa": {
+        "magenta_fringe_px": 0,
+        "transparent_nonzero_rgb_px": 0,
+        "semi_transparent_aa_px": 100451,
+        "opaque_ratio": 0.3775,
+        "bottom_2rows_max_alpha": 0,
+        "file_kb": 710.8
+      }
+    },
+    {
+      "id": "npc_wudang_songhe",
+      "dialogue_npc_id": "npc_wudang_songhe",
+      "name": "松鹤",
+      "title": "武当丹房道童",
+      "faction": "wudang",
+      "faction_label": "武当派",
+      "facing": "three_quarter_right",
+      "file": "bust_npc_wudang_songhe.png",
+      "path": "res://assets/textures/portraits/bust_npc_wudang_songhe.png",
+      "size": [
+        768,
+        1024
+      ],
+      "file_bytes": 672308,
+      "sha256": "fe2ac09a34a16a30822db8b86c7ee650a6d3b6dcdfd7143445d732ee617c3d89",
+      "head_top_y": 0.0879,
+      "head_top_px": 90,
+      "eye_y": 0.2803,
+      "eye_px": [
+        384,
+        287
+      ],
+      "fade_start_y": 0.82,
+      "fade_end_y": 0.992,
+      "safe_bust_crop": [
+        0.04,
+        0.0479,
+        0.92,
+        0.9121
+      ],
+      "safe_bust_crop_px": [
+        31,
+        49,
+        707,
+        934
+      ],
+      "dialogue_crop": [
+        0.11,
+        0.0695,
+        0.78,
+        0.62
+      ],
+      "dialogue_crop_px": [
+        84,
+        71,
+        599,
+        635
+      ],
+      "sheet_panel_crop": [
+        0.05,
+        0.0379,
+        0.9,
+        0.92
+      ],
+      "sheet_panel_crop_px": [
+        38,
+        39,
+        691,
+        942
+      ],
+      "avatar_crop": [
+        0.24,
+        0.1087,
+        0.52,
+        0.39
+      ],
+      "avatar_crop_px": [
+        184,
+        111,
+        399,
+        399
+      ],
+      "qa": {
+        "magenta_fringe_px": 0,
+        "transparent_nonzero_rgb_px": 0,
+        "semi_transparent_aa_px": 65386,
+        "opaque_ratio": 0.3347,
+        "bottom_2rows_max_alpha": 0,
+        "file_kb": 656.6
+      }
+    },
+    {
+      "id": "npc_wudang_disciple",
+      "dialogue_npc_id": "npc_wudang_disciple",
+      "name": "武当外门弟子",
+      "title": "外门执役",
+      "faction": "wudang",
+      "faction_label": "武当派",
+      "facing": "three_quarter_right",
+      "file": "bust_npc_wudang_disciple.png",
+      "path": "res://assets/textures/portraits/bust_npc_wudang_disciple.png",
+      "size": [
+        768,
+        1024
+      ],
+      "file_bytes": 742097,
+      "sha256": "a8002b42cb3a6b313891e49f91eac03b7ea6311d532b30213dfe4c1389a68a40",
+      "head_top_y": 0.0957,
+      "head_top_px": 98,
+      "eye_y": 0.2803,
+      "eye_px": [
+        384,
+        287
+      ],
+      "fade_start_y": 0.8,
+      "fade_end_y": 0.992,
+      "safe_bust_crop": [
+        0.04,
+        0.0557,
+        0.92,
+        0.9043
+      ],
+      "safe_bust_crop_px": [
+        31,
+        57,
+        707,
+        926
+      ],
+      "dialogue_crop": [
+        0.11,
+        0.0695,
+        0.78,
+        0.62
+      ],
+      "dialogue_crop_px": [
+        84,
+        71,
+        599,
+        635
+      ],
+      "sheet_panel_crop": [
+        0.05,
+        0.0457,
+        0.9,
+        0.92
+      ],
+      "sheet_panel_crop_px": [
+        38,
+        47,
+        691,
+        942
+      ],
+      "avatar_crop": [
+        0.24,
+        0.1087,
+        0.52,
+        0.39
+      ],
+      "avatar_crop_px": [
+        184,
+        111,
+        399,
+        399
+      ],
+      "qa": {
+        "magenta_fringe_px": 0,
+        "transparent_nonzero_rgb_px": 0,
+        "semi_transparent_aa_px": 79924,
+        "opaque_ratio": 0.3957,
+        "bottom_2rows_max_alpha": 0,
+        "file_kb": 724.7
+      }
+    }
+  ]
+}
