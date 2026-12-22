@@ -4,7 +4,7 @@ extends Node
 ## 通用演出系统（看板 #39）。镜头、走位、表情气泡、对白、选项和进战斗都写在 data/cutscenes.json，
 ## 步骤一条条往下走；写法见 docs/CUTSCENES.md。
 ##
-## - 触发：玩家走进 triggers 的范围自动开演；遭遇点按 E、别的系统直接 play(id) 也行
+## - 触发：玩家走进 triggers 的范围自动开演；遭遇点按 E、对话动作 "cutscene:<id>"、别的系统直接 play(id) 也行
 ## - 站台演员（cast）：遭遇没解决时一直站在地图上，玩家远远就能看见，开演时直接接着演
 ## - 打完按 after_battle 接收尾；没配演出的遭遇一切照旧
 ## - 跳过（Esc）：没演完的步骤立刻落到最终状态，一直到下一个选项、战斗或结尾，不会漏掉旗标和奖励
@@ -14,6 +14,7 @@ signal finished(scene_id: String)
 
 const DATA_PATH := "res://data/cutscenes.json"
 const LINE_MAX := 45 # 一句对白最多几个字，和 DialogueQuestManager 的约定一致
+const CONFIRM_QUIET_SEC := 0.4 # 选项弹出后要停手这么久才收确认键，免得连按 E 翻对白时直接选了第一项
 const STEP_BUDGET := 400 # 单帧最多走多少步，写出死循环时不至于卡死
 const FACINGS := {"down": 0, "left": 1, "right": 2, "up": 3}
 ## 每种步骤的必填字段
@@ -35,8 +36,9 @@ var scene_id: String = ""
 var side: String = ""
 var step_index: int = 0
 var ui: CutsceneUI
-var actors: Dictionary = {} # id -> CutsceneActor
+var actors: Dictionary = {} # id -> CutsceneActor，cast_id 那一组；开演时就是正在演的人
 var cast_id: String = ""
+var groups: Dictionary = {} # cast_id -> 那一组的 actors；同一张地图可以站几组人
 
 var camera_active: bool = false
 var camera_dof: Dictionary = {}
@@ -59,6 +61,8 @@ var _waiting: String = "" # "" / "say" / "choice" / "battle"
 var _instant: bool = false
 var _last_say: Dictionary = {}
 var _options: Array = []
+var _confirm_wait: float = 0.0
+var _queued_scene: String = "" # 对话里点的演出，等对话关了再开
 var _hidden_npcs: Array[Node3D] = []
 var _cam_pos: Vector3
 var _cam_target: Vector3
@@ -87,19 +91,24 @@ func setup(p_main: Node3D, p_player: PlayerController, p_router: WorldRouter, p_
 	add_child(ui)
 	ui.advance_clicked.connect(advance)
 	ui.skip_clicked.connect(skip)
-	ui.choice_clicked.connect(choose)
+	ui.choice_clicked.connect(func(idx: int) -> void:
+		if _confirm_ready():
+			choose(idx)
+	)
 	_actor_root = Node3D.new()
 	_actor_root.name = "CutsceneActors"
 	_dq.npcs_root.add_child(_actor_root) # 和 NPC 一起在进战斗时隐藏、战后回来
 	_router.region_changing.connect(func(_from: String, _to: String) -> void:
 		abort()
-		_clear_cast()
+		_clear_casts()
 	)
 	_router.region_changed.connect(func(_region: String, _spawn: String) -> void: sync_cast())
 	p_battle.battle_entered.connect(func() -> void:
 		if _waiting == "battle":
 			_finish()
 	)
+	_dq.register_action_handler("cutscene:", _on_dialogue_action)
+	_dq.dialogue_closed.connect(_on_dialogue_closed)
 	sync_cast()
 
 
@@ -121,8 +130,7 @@ func _process(delta: float) -> void:
 	if is_playing:
 		tick(delta)
 		return
-	for a: CutsceneActor in actors.values():
-		a.advance(delta)
+	_advance_actors(delta)
 	if auto_trigger:
 		check_triggers()
 
@@ -132,13 +140,43 @@ func check_triggers() -> bool:
 		return false
 	var p := _player.position
 	for t: Dictionary in triggers:
-		if str(t.get("region", "")) != _router.current_region_id or _router.is_encounter_cleared(str(t.get("encounter", ""))):
+		if str(t.get("region", "")) != _router.current_region_id or not _is_open(t):
 			continue
 		var xr: Array = t["x"]
 		var zr: Array = t["z"]
 		if p.x >= float(xr[0]) and p.x <= float(xr[1]) and p.z >= float(zr[0]) and p.z <= float(zr[1]):
 			return play(str(t["scene"]), _side_of(t))
 	return false
+
+
+## 触发器和演员组共用的开关：遭遇已解决、if_flag 还没有、unless_flag 已经有、once 演过了，都算关
+func _is_open(d: Dictionary) -> bool:
+	return not _router.is_encounter_cleared(str(d.get("encounter", ""))) \
+		and (not d.has("if_flag") or bool(_gs.get_flag(str(d["if_flag"]), false))) \
+		and (not d.has("unless_flag") or not bool(_gs.get_flag(str(d["unless_flag"]), false))) \
+		and not (bool(d.get("once", false)) and bool(_gs.get_flag(seen_flag(str(d.get("scene", ""))), false)))
+
+
+## 每段演出演完都会记这个旗标，存档里带着
+static func seen_flag(id: String) -> String:
+	return "cs_seen_" + id
+
+
+## 对话动作 "cutscene:<演出 id>"：对话关掉后开演
+func _on_dialogue_action(action: String) -> void:
+	_queued_scene = action.trim_prefix("cutscene:")
+
+
+func _on_dialogue_closed(npc_id: String) -> void:
+	var id := _queued_scene
+	_queued_scene = ""
+	if id == "":
+		return
+	var from := "east"
+	for e in _dq.active_npc_entries:
+		if str(e["npc_id"]) == npc_id and _player.position.x < (e["node"] as Node3D).position.x:
+			from = "west"
+	play(id, from)
 
 
 func can_start() -> bool:
@@ -170,27 +208,38 @@ func _side_of(t: Dictionary) -> String:
 
 # ------------------------------------------------------------------ 站台演员
 
-## 让地图上的站台演员和遭遇状态一致：没解决就站着，解决了就撤
+## 让地图上的站台演员和当前进度一致：没解决就站着，解决了就撤
 func sync_cast() -> void:
 	for cid: String in casts:
-		var c: Dictionary = casts[cid]
-		if str(c.get("region", "")) == _router.current_region_id and not _router.is_encounter_cleared(str(c.get("encounter", ""))):
-			_ensure_cast(cid)
+		if str(casts[cid].get("region", "")) == _router.current_region_id and _is_open(casts[cid]):
+			_use_cast(cid)
 			for a: CutsceneActor in actors.values():
 				a.reset_home()
-			return
-	_clear_cast()
+		else:
+			_drop_cast(cid)
+	if not groups.has(cast_id):
+		cast_id = "" if groups.is_empty() else str(groups.keys()[0])
+		actors = groups.get(cast_id, {})
 
 
-func _ensure_cast(cid: String) -> void:
-	if cast_id == cid or not casts.has(cid):
-		return
-	_clear_cast()
+## 切到这一组演员，还没站到地图上就先摆上
+func _use_cast(cid: String) -> void:
 	cast_id = cid
+	if groups.has(cid):
+		actors = groups[cid]
+		return
+	actors = {}
+	groups[cid] = actors
 	var defs: Dictionary = casts[cid]["actors"]
 	for id: String in defs:
 		if str(defs[id].get("enemy", "")) != "":
 			_add_actor(id, defs[id])
+
+
+func _advance_actors(delta: float) -> void:
+	for g: Dictionary in groups.values():
+		for a: CutsceneActor in g.values():
+			a.advance(delta)
 
 
 func _add_actor(id: String, d: Dictionary) -> CutsceneActor:
@@ -220,9 +269,19 @@ func _add_actor(id: String, d: Dictionary) -> CutsceneActor:
 	return a
 
 
-func _clear_cast() -> void:
+func _drop_cast(cid: String) -> void:
+	if not groups.has(cid):
+		return
+	actors = groups[cid]
 	for id: String in actors.keys():
 		_remove_actor(id)
+	groups.erase(cid)
+	actors = groups.get(cast_id, {})
+
+
+func _clear_casts() -> void:
+	for cid: String in groups.keys():
+		_drop_cast(cid)
 	cast_id = ""
 
 
@@ -259,7 +318,7 @@ func play(id: String, from_side: String = "") -> bool:
 	_player.controls_locked = true
 	_player.velocity = Vector3.ZERO
 
-	_ensure_cast(str(s["cast"]))
+	_use_cast(str(s["cast"]))
 	var defs: Dictionary = casts[cast_id]["actors"]
 	for aid: String in defs:
 		if not actors.has(aid):
@@ -308,6 +367,7 @@ func _teardown() -> void:
 func _finish(toast: String = "") -> void:
 	var id := scene_id
 	var to_battle := _waiting == "battle"
+	_gs.set_flag(seen_flag(id), true)
 	_teardown()
 	if not to_battle:
 		_player.controls_locked = false
@@ -333,8 +393,8 @@ func abort() -> void:
 
 func tick(delta: float) -> void:
 	_clock += delta
-	for a: CutsceneActor in actors.values():
-		a.advance(delta)
+	_confirm_wait = maxf(0.0, _confirm_wait - delta)
+	_advance_actors(delta)
 	ui.advance(delta)
 	for t: Dictionary in _tasks.duplicate():
 		if bool((t["tick"] as Callable).call(delta)):
@@ -375,7 +435,8 @@ func advance() -> void:
 	if not is_playing:
 		return
 	if _waiting == "choice":
-		choose(ui.choice_index)
+		if _confirm_ready():
+			choose(ui.choice_index)
 	elif _waiting == "say":
 		if not ui.is_text_complete():
 			ui.complete_text()
@@ -384,6 +445,14 @@ func advance() -> void:
 		(actors[str(_last_say["who"])] as CutsceneActor).talking = false
 		if not (_next_do() in ["say", "choice"]):
 			ui.hide_speech()
+
+
+## 还在连按就重新计时，停手够久才算数
+func _confirm_ready() -> bool:
+	if _confirm_wait <= 0.0:
+		return true
+	_confirm_wait = CONFIRM_QUIET_SEC
+	return false
 
 
 func choose(idx: int) -> bool:
@@ -584,6 +653,7 @@ func _choice(s: Dictionary) -> void:
 		ui.complete_text()
 	_instant = false
 	ui.show_choices(_options)
+	_confirm_wait = CONFIRM_QUIET_SEC
 	_waiting = "choice"
 
 
@@ -783,6 +853,12 @@ func validate_data() -> Array[String]:
 	for t: Dictionary in triggers:
 		if not scenes.has(str(t.get("scene", ""))) or not _router.regions_by_id.has(str(t.get("region", ""))):
 			errs.append("trigger %s：演出或区域不存在" % str(t.get("id", "")))
+		elif str(t.get("encounter", "")) == "" and not bool(t.get("once", false)) and not _sets_flag(str(t["scene"]), str(t.get("unless_flag", ""))):
+			errs.append("trigger %s：演完会立刻重播，要写 encounter、once，或让演出自己记下 unless_flag" % str(t.get("id", "")))
+	for did: String in _dq.dialogues_by_id:
+		for hit in RegEx.create_from_string("cutscene:(\\w+)").search_all(JSON.stringify(_dq.dialogues_by_id[did])):
+			if not scenes.has(hit.get_string(1)):
+				errs.append("对话 %s：没有演出 %s" % [did, hit.get_string(1)])
 	for enc: String in after_battle:
 		for k: String in ["victory", "defeat"]:
 			if not scenes.has(str(after_battle[enc].get(k, ""))):
@@ -790,6 +866,10 @@ func validate_data() -> Array[String]:
 	for id: String in scenes:
 		_validate_scene(id, errs)
 	return errs
+
+
+func _sets_flag(id: String, flag: String) -> bool:
+	return flag != "" and (scenes[id]["steps"] as Array).any(func(s: Dictionary) -> bool: return s.get("do") == "flag" and s.get("key") == flag)
 
 
 func _validate_scene(id: String, errs: Array[String]) -> void:

@@ -13,10 +13,18 @@
 
 ## 数据分四块
 
-- `triggers`：玩家走进某个区域的 `x`、`z` 范围就开演 `scene`。`encounter` 打赢后不再触发。`pivot_x` 用来分玩家从东边还是西边来。
-- `casts`：一组演员（`actors`）和地点（`marks`）。写了 `enemy` 的演员在遭遇解决前一直站在地图上，玩家远远就能看见。
+- `triggers`：玩家走进某个区域的 `x`、`z` 范围就开演 `scene`。什么时候不再触发见下面的开关，至少写一个。`pivot_x` 用来分玩家从东边还是西边来。
+- `casts`：一组演员（`actors`）和地点（`marks`）。写了 `enemy` 的演员会一直站在地图上，玩家远远就能看见，直到开关关掉。同一张地图可以有几组。
 - `after_battle`：某场遭遇打赢、打输各接哪段演出。
 - `scenes`：一段演出的 `steps`。`on_finish` 是演完才执行的对话动作（发奖励等），跳过也会执行。
+
+`triggers` 和 `casts` 共用一套开关：
+
+- `encounter`：这场遭遇打赢后就关。
+- `unless_flag`：有了这个旗标就关。`if_flag`：有了这个旗标才开。
+- `once`（只有触发器能写）：演完一次就关。每段演出演完都会记 `cs_seen_<演出 id>`，也能拿来当上面两个旗标用。
+
+从对话里开演：在 `dialogues.json` 的选项或节点上写 `"action": "cutscene:<演出 id>"`，对话关掉后就开始。
 
 演员有三种写法：`"player": true` 是主角，`"npc": "<npc_id>"` 顶替地图上的 NPC，`"enemy": "<精灵名>"` 是敌人。
 
@@ -28,7 +36,7 @@
 | `do` | 字段 | 说明 |
 | :- | :- | :- |
 | `say` | `who` `text` | 对白，一句最多 45 字，等玩家按 `E` |
-| `choice` | `options` | 每项写 `label`、`hint`、`goto`，可加 `unless_flag` 隐藏 |
+| `choice` | `options` | 每项写 `label`、`hint`、`goto`，可加 `unless_flag` 隐藏。连按 `E` 不会误选，停手 0.4 秒后才收确认键 |
 | `camera` | `target` `dist` `pitch` `yaw` `look_h` `time` | 写法同默认镜头；`track` 跟着目标走；`time` 为 0 是硬切 |
 | `move` | `who` `to` `run` `speed` `face` | `to` 可以是一串路点 |
 | `face` `place` `show` `hide` | `who` `at` | 转身、直接摆过去、显示、隐藏 |

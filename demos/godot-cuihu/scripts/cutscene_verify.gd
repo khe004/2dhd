@@ -101,6 +101,16 @@ static func run(main_node: Node) -> void:
 	_press(main_node, KEY_S)
 	check.call(cs.ui.choice_index == 1, "down_moves_selection")
 
+	# ---------- 4b. 连按 E 不会误选，停手后才收
+	for i in range(30):
+		_press(main_node, KEY_E)
+		cs.tick(DT)
+	cs.ui.choice_clicked.emit(0)
+	check.call(cs._waiting == "choice", "mashing_e_does_not_pick")
+	for i in range(13):
+		cs.tick(DT)
+	check.call(cs._confirm_ready(), "confirm_works_after_pause")
+
 	# ---------- 5. 退开：不打、站回原位、能再来
 	_press(main_node, KEY_3)
 	_play_through(cs)
@@ -182,6 +192,42 @@ static func run(main_node: Node) -> void:
 	router.travel_to(T01, "default", true)
 	check.call(not cs.is_playing and not player.controls_locked and hud.visible and cs.actors.is_empty() and not cs.ui.visible, "travel_aborts_scene_cleanly")
 	check.call(cs._actor_root.get_child_count() == 0 and cs._hidden_npcs.is_empty() and cs._tasks.is_empty(), "nothing_left_behind")
+
+	# ---------- 10. 不带遭遇的演出：只播一次、两组人同台、从对话里开演（临时数据）
+	var steps := [{"do": "say", "who": "a", "text": "来了？"}]
+	for g: String in ["one", "two"]:
+		cs.casts[g] = {"region": T01, "actors": {"hero": {"player": true}, "a": {"enemy": "blade", "name": "甲", "pos": [0.5, 2.2]}}, "marks": {}}
+		cs.scenes[g] = {"cast": g, "steps": steps}
+	var trig := {"id": "t", "region": T01, "scene": "one", "x": [-50, 50], "z": [-50, 50]}
+	cs.triggers.append(trig)
+	check.call(cs.validate_data().size() == 1, "validator_catches_endless_replay", str(cs.validate_data()))
+	trig["once"] = true
+	check.call(cs.validate_data().is_empty(), "once_trigger_is_valid", str(cs.validate_data()))
+	cs.sync_cast()
+	check.call(cs.groups.size() == 2 and cs._actor_root.get_child_count() == 2, "two_casts_share_a_map")
+	check.call(cs.check_triggers() and cs.cast_id == "one", "once_trigger_plays")
+	_play_through(cs)
+	check.call(not cs.is_playing and not cs.check_triggers() and bool(gs.get_flag("cs_seen_one", false)), "once_trigger_plays_once")
+	check.call(cs.groups.size() == 2, "casts_stay_after_scene")
+	var envoy: Dictionary = dq.dialogues_by_id["dlg_envoy_intro"]["nodes"]
+	var first: Dictionary = envoy[dq.dialogues_by_id["dlg_envoy_intro"]["start_node"]]
+	var kept := first.duplicate(true)
+	first.erase("choices")
+	first.merge({"action": "cutscene:nope", "next": ""}, true)
+	check.call(cs.validate_data().size() == 1, "validator_catches_unknown_scene_in_dialogue", str(cs.validate_data()))
+	first["action"] = "cutscene:two"
+	dq.open_dialogue("npc_sect_envoy", "dlg_envoy_intro")
+	check.call(not cs.is_playing, "scene_waits_for_dialogue")
+	dq.advance_dialogue()
+	check.call(cs.is_playing and cs.scene_id == "two" and player.controls_locked and not dq.is_dialogue_open, "dialogue_starts_scene")
+	_play_through(cs)
+	check.call(not cs.is_playing and not player.controls_locked, "dialogue_scene_gives_control_back")
+	first.clear()
+	first.merge(kept)
+	for g: String in ["one", "two"]:
+		cs.casts.erase(g)
+		cs.scenes.erase(g)
+	cs.triggers.erase(trig)
 
 	if failures.is_empty():
 		print("[CS_VERIFY_PASS] All %d cutscene checks passed!" % int(stats["passed"]))
