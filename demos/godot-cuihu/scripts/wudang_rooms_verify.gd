@@ -64,6 +64,9 @@ static func run(main_node: Node3D) -> void:
 			if region.find_child(part, true, false) == null:
 				missing.append(part)
 		check.call(missing.is_empty(), id + "_furnished", str(missing))
+		if id == "S05_wudang_dorm":
+			var bed := router.get_nearby_region_point(Vector3(0.0, 0.0, -1.5))
+			check.call(str(bed.get("id", "")) == "disciple_dorm" and str(bed.get("prompt", "")).contains("睡到明日"), "bed_point_at_the_bunk", str(bed))
 		var density := PixelDensityAudit.collect(region)
 		var off: Array[String] = []
 		for k: Variant in density.keys():

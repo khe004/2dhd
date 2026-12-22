@@ -674,9 +674,11 @@
       "province": "jingxiang",
       "region_type": "interior_room",
       "sect_id": "wudang",
-      "facilities": [],
+      "facilities": ["disciple_dorm"],
       "npcs": [],
-      "facility_anchors": [],
+      "facility_anchors": [
+        { "facility_id": "disciple_dorm", "label": "弟子房通铺", "pos": [0.0, 0.0, -1.5], "radius": 1.7 }
+      ],
       "is_safe_zone": true,
       "uses_shared_water": false,
       "scene_path": "res://scripts/region_wudang_dorm.gd",

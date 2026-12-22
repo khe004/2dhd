@@ -164,6 +164,33 @@ static func run(main_node: Node) -> void:
 	check.call(hud.day_guide_label.text.contains("静坐到明日"), "guide_says_rest", hud.day_guide_label.text)
 	_dir.interact_facility("S05_wudang_back", "meditation_room")
 	check.call(not _dq.is_dialogue_open and _sm.current_day == day0 + 1 and int(_gs.world_calendar["shichen_index"]) == 4, "rest_wakes_next_morning")
+	# 弟子房的床铺：差事没办完先问，答应了才睡到第二天辰时；思过和外人睡不了
+	var bed_prompt := _dir.facility_prompt("S05_wudang_dorm", "disciple_dorm", "")
+	check.call(bed_prompt.contains("睡到明日"), "bed_prompt", bed_prompt)
+	_sm.dispatch_dailies(SID)
+	_gs.stamina = 5
+	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
+	check.call(_dq.is_dialogue_open and _dq.dlg_speaker_lbl.text == "弟子房通铺" and WudangSectVerify._all_pages(_dq).contains("现在睡下"), "sleeping_early_asks_first")
+	_choose("先去办")
+	_dq.close_dialogue()
+	check.call(_sm.current_day == day0 + 1, "declining_bed_keeps_the_day")
+	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
+	WudangSectVerify._all_pages(_dq)
+	_choose("睡到明日")
+	_dq.close_dialogue()
+	for _i in range(3):
+		await tree.process_frame
+	check.call(_sm.current_day == day0 + 2 and int(_gs.world_calendar["shichen_index"]) == 4 and _gs.stamina == _gs.max_stamina and _dq.toast_lbl.text.contains("通铺"), "bed_wakes_next_morning_rested", _dq.toast_lbl.text)
+	var sst := _sm.get_state(SID)
+	sst["confined_until"] = _sm.current_day + 2
+	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
+	check.call(_sm.current_day == day0 + 2 and not _dq.is_dialogue_open and _dq.toast_lbl.text.contains("静室面壁"), "no_bed_while_confined", _dq.toast_lbl.text)
+	sst["confined_until"] = 0
+	var kept_status := str(sst["status"])
+	sst["status"] = SectManager.STATUS_NONE
+	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
+	check.call(_sm.current_day == day0 + 2 and not _dq.is_dialogue_open and _dq.toast_lbl.text.contains("外人"), "no_bed_for_visitors", _dq.toast_lbl.text)
+	sst["status"] = kept_status
 	router.travel_to("C01_luoyang_city", "from_east_road", true)
 	check.call(hud.day_guide_label.text == "", "guide_silent_off_the_mountain")
 	router.travel_to(REGION, "from_mountain_gate", true)
