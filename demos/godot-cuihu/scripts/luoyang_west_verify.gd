@@ -58,6 +58,11 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 			city.set_dusk_visuals(true, true)
 			player.set_pose(Vector3(RegionLuoyangWest.LANE_CENTER_X - 0.15, 0.0, -23.8), 3, 0)
 			_snap_follow(main_node, city)
+		"lane_wall_night":
+			atmo.set_dusk(true, true)
+			city.set_dusk_visuals(true, true)
+			player.set_pose(Vector3(-38.2, 0.0, -17.5), 3, 0)
+			_snap_follow(main_node, city)
 		"plaza_night":
 			atmo.set_dusk(true, true)
 			city.set_dusk_visuals(true, true)
@@ -255,6 +260,23 @@ static func run(main_node: Node3D) -> void:
 			still_hid.append(str(k))
 	check.call(arch_hid and still_hid.is_empty(), "west_occlusion_yields_and_restores_in_plaza",
 		"arch_hid=%s still_hid=%s" % [str(arch_hid), str(still_hid)])
+
+	# 7b. 壁灯挂在院墙上，院墙让位时灯体一起消失、点光源还在（PR #29 复审 S5）
+	var lamp_pos := Vector3(-38.2, 0.0, -17.5)
+	city.restore_all_occluders()
+	var lamps_mounted := west.lane_sconce_nodes.size() == 2
+	for lamp: Node3D in west.lane_sconce_nodes:
+		var wall := lamp.get_parent() as Node3D
+		var off := lamp.global_position - wall.global_position
+		lamps_mounted = lamps_mounted and west.lane_wall_nodes.has(wall) and lamp.is_visible_in_tree() \
+			and absf(off.x) < 0.3 and absf(off.z) < 3.0 and absf(absf(lamp.global_position.x - RegionLuoyangWest.LANE_CENTER_X) - 2.03) < 0.01 \
+			and lamp.global_basis.is_equal_approx(Basis.IDENTITY)
+	city.sync_camera_occlusion(follow_pose(main_node, lamp_pos)["pos"], lamp_pos)
+	var lamp_w := west.lane_sconce_nodes[0]
+	var lamp_hid := not west.lane_wall_nodes[0].visible and not lamp_w.is_visible_in_tree() and west.mid_lane_lights[0].is_visible_in_tree()
+	city.restore_all_occluders()
+	check.call(lamps_mounted and lamp_hid and lamp_w.is_visible_in_tree(), "lane_sconces_fade_with_their_wall",
+		"mounted=%s hid=%s" % [str(lamps_mounted), str(lamp_hid)])
 
 	# 8. 昼夜光照 + 灯笼/格窗点亮 + 暗市昼闭夜开双态切换
 	atmo.set_dusk(false, true)
