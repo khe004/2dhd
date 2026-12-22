@@ -1,0 +1,431 @@
+[
+  {
+    "id": "fol_pine_tall",
+    "category": "tree",
+    "species": "pine",
+    "biome_tags": [
+      "wudang",
+      "mountain",
+      "cliff",
+      "jiangnan",
+      "wild_road"
+    ],
+    "height_m": 7.142,
+    "canopy_radius_m": 2.999,
+    "trunk_radius_m": 0.181,
+    "embed_depth_m": 0.072,
+    "min_y": -0.072,
+    "tri_count": 1658,
+    "glb": "fol_pine_tall.glb",
+    "m_per_px": {
+      "fol_pine_bark": 0.01744,
+      "fol_pine_needles": 0.01731,
+      "fol_pine_needles_b": 0.01514
+    }
+  },
+  {
+    "id": "fol_pine_gnarled",
+    "category": "tree",
+    "species": "pine",
+    "biome_tags": [
+      "wudang",
+      "cliff",
+      "mountain",
+      "vista"
+    ],
+    "height_m": 5.272,
+    "canopy_radius_m": 3.645,
+    "trunk_radius_m": 0.197,
+    "embed_depth_m": 0.072,
+    "min_y": -0.072,
+    "tri_count": 1510,
+    "glb": "fol_pine_gnarled.glb",
+    "m_per_px": {
+      "fol_pine_bark": 0.01751,
+      "fol_pine_needles": 0.01865,
+      "fol_pine_needles_b": 0.01724
+    }
+  },
+  {
+    "id": "fol_pine_young",
+    "category": "tree",
+    "species": "pine",
+    "biome_tags": [
+      "wudang",
+      "mountain",
+      "wild_road",
+      "courtyard"
+    ],
+    "height_m": 3.696,
+    "canopy_radius_m": 2.02,
+    "trunk_radius_m": 0.117,
+    "embed_depth_m": 0.069,
+    "min_y": -0.069,
+    "tri_count": 1096,
+    "glb": "fol_pine_young.glb",
+    "m_per_px": {
+      "fol_pine_bark": 0.01754,
+      "fol_pine_needles": 0.01535,
+      "fol_pine_needles_b": 0.0145
+    }
+  },
+  {
+    "id": "fol_fir_spire",
+    "category": "tree",
+    "species": "fir",
+    "biome_tags": [
+      "wudang",
+      "mountain",
+      "forest",
+      "wild_road"
+    ],
+    "height_m": 7.299,
+    "canopy_radius_m": 1.615,
+    "trunk_radius_m": 0.162,
+    "embed_depth_m": 0.072,
+    "min_y": -0.072,
+    "tri_count": 2906,
+    "glb": "fol_fir_spire.glb",
+    "m_per_px": {
+      "fol_fir_bark": 0.01782,
+      "fol_fir_needles": 0.01982
+    }
+  },
+  {
+    "id": "fol_fir_slender",
+    "category": "tree",
+    "species": "fir",
+    "biome_tags": [
+      "wudang",
+      "mountain",
+      "cliff",
+      "forest"
+    ],
+    "height_m": 5.648,
+    "canopy_radius_m": 1.606,
+    "trunk_radius_m": 0.136,
+    "embed_depth_m": 0.072,
+    "min_y": -0.072,
+    "tri_count": 2178,
+    "glb": "fol_fir_slender.glb",
+    "m_per_px": {
+      "fol_fir_bark": 0.01777,
+      "fol_fir_needles": 0.01751
+    }
+  },
+  {
+    "id": "fol_maple_full",
+    "category": "tree",
+    "species": "maple",
+    "biome_tags": [
+      "wudang",
+      "cuihu",
+      "luoyang",
+      "courtyard",
+      "autumn"
+    ],
+    "height_m": 5.585,
+    "canopy_radius_m": 3.186,
+    "trunk_radius_m": 0.168,
+    "embed_depth_m": 0.072,
+    "min_y": -0.072,
+    "tri_count": 1486,
+    "glb": "fol_maple_full.glb",
+    "m_per_px": {
+      "fol_maple_bark": 0.01748,
+      "fol_maple_leaves": 0.01964
+    }
+  },
+  {
+    "id": "fol_maple_lean",
+    "category": "tree",
+    "species": "maple",
+    "biome_tags": [
+      "wudang",
+      "cliff",
+      "cuihu",
+      "waterfront",
+      "autumn"
+    ],
+    "height_m": 4.447,
+    "canopy_radius_m": 3.671,
+    "trunk_radius_m": 0.146,
+    "embed_depth_m": 0.072,
+    "min_y": -0.072,
+    "tri_count": 1208,
+    "glb": "fol_maple_lean.glb",
+    "m_per_px": {
+      "fol_maple_bark": 0.0174,
+      "fol_maple_leaves": 0.01849
+    }
+  },
+  {
+    "id": "fol_maple_sapling",
+    "category": "tree",
+    "species": "maple",
+    "biome_tags": [
+      "wudang",
+      "cuihu",
+      "luoyang",
+      "courtyard",
+      "garden"
+    ],
+    "height_m": 3.193,
+    "canopy_radius_m": 2.057,
+    "trunk_radius_m": 0.09,
+    "embed_depth_m": 0.0592,
+    "min_y": -0.0592,
+    "tri_count": 814,
+    "glb": "fol_maple_sapling.glb",
+    "m_per_px": {
+      "fol_maple_bark": 0.01755,
+      "fol_maple_leaves": 0.01731
+    }
+  },
+  {
+    "id": "fol_willow_weeping",
+    "category": "tree",
+    "species": "willow",
+    "biome_tags": [
+      "cuihu",
+      "jiangnan",
+      "waterfront",
+      "luoyang"
+    ],
+    "height_m": 5.304,
+    "canopy_radius_m": 3.305,
+    "trunk_radius_m": 0.213,
+    "embed_depth_m": 0.072,
+    "min_y": -0.072,
+    "tri_count": 1546,
+    "glb": "fol_willow_weeping.glb",
+    "m_per_px": {
+      "fol_willow_bark": 0.01744,
+      "fol_willow_leaves": 0.01907,
+      "fol_willow_leaves_crown": 0.01827
+    }
+  },
+  {
+    "id": "fol_willow_bank",
+    "category": "tree",
+    "species": "willow",
+    "biome_tags": [
+      "cuihu",
+      "waterfront",
+      "riverbank",
+      "jiangnan"
+    ],
+    "height_m": 4.241,
+    "canopy_radius_m": 3.916,
+    "trunk_radius_m": 0.179,
+    "embed_depth_m": 0.072,
+    "min_y": -0.072,
+    "tri_count": 1338,
+    "glb": "fol_willow_bank.glb",
+    "m_per_px": {
+      "fol_willow_bark": 0.01744,
+      "fol_willow_leaves": 0.01826,
+      "fol_willow_leaves_crown": 0.01827
+    }
+  },
+  {
+    "id": "fol_bush_round",
+    "category": "bush",
+    "species": "bush_round",
+    "biome_tags": [
+      "cuihu",
+      "wudang",
+      "luoyang",
+      "wild_road",
+      "courtyard"
+    ],
+    "height_m": 1.082,
+    "canopy_radius_m": 0.645,
+    "trunk_radius_m": 0.0,
+    "embed_depth_m": 0.028,
+    "min_y": -0.028,
+    "tri_count": 194,
+    "glb": "fol_bush_round.glb",
+    "m_per_px": {
+      "fol_shrub_bark": 0.01829,
+      "fol_shrub_leaves": 0.01765
+    }
+  },
+  {
+    "id": "fol_bush_sprawl",
+    "category": "bush",
+    "species": "bush_sprawl",
+    "biome_tags": [
+      "wudang",
+      "cliff",
+      "wild_road",
+      "forest"
+    ],
+    "height_m": 0.703,
+    "canopy_radius_m": 0.901,
+    "trunk_radius_m": 0.0,
+    "embed_depth_m": 0.028,
+    "min_y": -0.028,
+    "tri_count": 202,
+    "glb": "fol_bush_sprawl.glb",
+    "m_per_px": {
+      "fol_shrub_bark": 0.01731,
+      "fol_shrub_leaves": 0.01707
+    }
+  },
+  {
+    "id": "fol_bush_berry",
+    "category": "bush",
+    "species": "bush_berry",
+    "biome_tags": [
+      "cuihu",
+      "wudang",
+      "wild_road",
+      "autumn",
+      "winter"
+    ],
+    "height_m": 1.153,
+    "canopy_radius_m": 0.654,
+    "trunk_radius_m": 0.0,
+    "embed_depth_m": 0.028,
+    "min_y": -0.028,
+    "tri_count": 202,
+    "glb": "fol_bush_berry.glb",
+    "m_per_px": {
+      "fol_shrub_bark": 0.01833,
+      "fol_shrub_berry_leaves": 0.01798
+    }
+  },
+  {
+    "id": "fol_wildflower_white",
+    "category": "flower",
+    "species": "wildflower_white",
+    "biome_tags": [
+      "cuihu",
+      "wild_road",
+      "meadow",
+      "wudang",
+      "courtyard"
+    ],
+    "height_m": 0.545,
+    "canopy_radius_m": 0.373,
+    "trunk_radius_m": 0.0,
+    "embed_depth_m": 0.028,
+    "min_y": -0.028,
+    "tri_count": 48,
+    "glb": "fol_wildflower_white.glb",
+    "m_per_px": {
+      "fol_wildflower_white": 0.0171
+    }
+  },
+  {
+    "id": "fol_wildflower_gold",
+    "category": "flower",
+    "species": "wildflower_gold",
+    "biome_tags": [
+      "cuihu",
+      "wild_road",
+      "meadow",
+      "wudang",
+      "courtyard"
+    ],
+    "height_m": 0.527,
+    "canopy_radius_m": 0.389,
+    "trunk_radius_m": 0.0,
+    "embed_depth_m": 0.028,
+    "min_y": -0.028,
+    "tri_count": 56,
+    "glb": "fol_wildflower_gold.glb",
+    "m_per_px": {
+      "fol_wildflower_gold": 0.01663
+    }
+  },
+  {
+    "id": "fol_tallgrass_clump",
+    "category": "grass",
+    "species": "tallgrass_clump",
+    "biome_tags": [
+      "wild_road",
+      "meadow",
+      "wudang",
+      "cuihu",
+      "forest"
+    ],
+    "height_m": 0.801,
+    "canopy_radius_m": 0.572,
+    "trunk_radius_m": 0.0,
+    "embed_depth_m": 0.028,
+    "min_y": -0.028,
+    "tri_count": 56,
+    "glb": "fol_tallgrass_clump.glb",
+    "m_per_px": {
+      "fol_tallgrass_clump": 0.01748
+    }
+  },
+  {
+    "id": "fol_tallgrass_reed",
+    "category": "grass",
+    "species": "tallgrass_reed",
+    "biome_tags": [
+      "cuihu",
+      "waterfront",
+      "riverbank",
+      "jiangnan",
+      "wild_road"
+    ],
+    "height_m": 1.73,
+    "canopy_radius_m": 0.452,
+    "trunk_radius_m": 0.0,
+    "embed_depth_m": 0.028,
+    "min_y": -0.028,
+    "tri_count": 72,
+    "glb": "fol_tallgrass_reed.glb",
+    "m_per_px": {
+      "fol_tallgrass_reed": 0.01784
+    }
+  },
+  {
+    "id": "fol_fern_broad",
+    "category": "fern",
+    "species": "fern_broad",
+    "biome_tags": [
+      "forest",
+      "wudang",
+      "cliff",
+      "cuihu",
+      "shade"
+    ],
+    "height_m": 0.667,
+    "canopy_radius_m": 0.97,
+    "trunk_radius_m": 0.0,
+    "embed_depth_m": 0.028,
+    "min_y": -0.028,
+    "tri_count": 132,
+    "glb": "fol_fern_broad.glb",
+    "m_per_px": {
+      "fol_fern_broad": 0.01756
+    }
+  },
+  {
+    "id": "fol_fern_small",
+    "category": "fern",
+    "species": "fern_small",
+    "biome_tags": [
+      "forest",
+      "wudang",
+      "cliff",
+      "cuihu",
+      "shade"
+    ],
+    "height_m": 0.462,
+    "canopy_radius_m": 0.627,
+    "trunk_radius_m": 0.0,
+    "embed_depth_m": 0.028,
+    "min_y": -0.028,
+    "tri_count": 96,
+    "glb": "fol_fern_small.glb",
+    "m_per_px": {
+      "fol_fern_small": 0.01787
+    }
+  }
+]

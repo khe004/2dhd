@@ -1,0 +1,50 @@
+{
+  "_note": "Measured eye-line and head-top lock coordinates on approved 864x1152 raw portraits (Task #46). Guarantees exact y=0.280 pupil alignment across all 5 characters, natural ~7-10% headroom, and intact props (Qingxu whisk, Song right-edge scabbard flush to border, Songhe gourd & herbs, Disciple cap ribbons).",
+  "characters": {
+    "hero_swordsman": {
+      "raw_head_top_norm": 0.063,
+      "raw_eye_y_norm": 0.285,
+      "raw_center_x_norm": 0.505,
+      "scale_override": 0.855,
+      "fade_start_y": 0.80,
+      "fade_end_y": 0.992,
+      "facing": "three_quarter_right"
+    },
+    "npc_wudang_qingxu": {
+      "raw_head_top_norm": 0.057,
+      "raw_eye_y_norm": 0.262,
+      "raw_center_x_norm": 0.505,
+      "scale_override": 0.865,
+      "fade_start_y": 0.80,
+      "fade_end_y": 0.992,
+      "facing": "three_quarter_right"
+    },
+    "npc_wudang_song": {
+      "raw_head_top_norm": 0.061,
+      "raw_eye_y_norm": 0.246,
+      "raw_center_x_norm": 0.500,
+      "scale_override": 0.889,
+      "fade_start_y": 0.80,
+      "fade_end_y": 0.992,
+      "facing": "three_quarter_right"
+    },
+    "npc_wudang_songhe": {
+      "raw_head_top_norm": 0.063,
+      "raw_eye_y_norm": 0.258,
+      "raw_center_x_norm": 0.500,
+      "scale_override": 0.880,
+      "fade_start_y": 0.82,
+      "fade_end_y": 0.992,
+      "facing": "three_quarter_right"
+    },
+    "npc_wudang_disciple": {
+      "raw_head_top_norm": 0.088,
+      "raw_eye_y_norm": 0.275,
+      "raw_center_x_norm": 0.500,
+      "scale_override": 0.880,
+      "fade_start_y": 0.80,
+      "fade_end_y": 0.992,
+      "facing": "three_quarter_right"
+    }
+  }
+}

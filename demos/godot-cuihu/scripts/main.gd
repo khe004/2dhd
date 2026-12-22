@@ -133,12 +133,17 @@ var verify_wudang_mode: bool = false
 var verify_wudang_enemy_sprites_mode: bool = false
 var wudang_enemy_capture_view: String = "lineup"
 var verify_npc_sprites_mode: bool = false
+var verify_portraits_mode: bool = false
+var portraits_capture_view: String = "dark_ink"
 var verify_meridian_mode: bool = false
 var verify_sect_loop_mode: bool = false
 var verify_wudang_sect_mode: bool = false
 var verify_sect_panel_mode: bool = false
 var verify_battle_stages_mode: bool = false
 var verify_save_mode: bool = false
+var verify_foliage_lib_mode: bool = false
+var dump_foliage_density_path: String = ""
+var foliage_capture_view: String = "overview"
 var verify_ink_ui_mode: bool = false
 var verify_cutscene_mode: bool = false
 var demo_cutscene_spec: String = ""
@@ -407,6 +412,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_wudang_enemy_sprites")
 	elif verify_npc_sprites_mode:
 		call_deferred("_run_verify_npc_sprites")
+	elif verify_portraits_mode:
+		call_deferred("_run_verify_portraits")
 	elif verify_meridian_mode:
 		call_deferred("_run_verify_meridian")
 	elif verify_sect_loop_mode:
@@ -419,6 +426,12 @@ func _ready() -> void:
 		call_deferred("_run_verify_battle_stages")
 	elif verify_save_mode:
 		call_deferred("_run_verify_save")
+	elif verify_foliage_lib_mode:
+		call_deferred("_run_verify_foliage_lib")
+	elif dump_foliage_density_path != "":
+		call_deferred("_run_dump_foliage_density")
+	elif capture_mode == "foliage_lib":
+		call_deferred("_run_capture_foliage_lib")
 	elif verify_ink_ui_mode:
 		InkUIVerify.run.call_deferred(self)
 	elif verify_cutscene_mode:
@@ -535,6 +548,13 @@ func _parse_cli_capture() -> void:
 			capture_out_path = a.substr("--capture-wudang-cliff=".length())
 		elif a == "--verify-npc-sprites":
 			verify_npc_sprites_mode = true
+		elif a == "--verify-portraits":
+			verify_portraits_mode = true
+		elif a.begins_with("--capture-portraits="):
+			var pspec := a.substr("--capture-portraits=".length()).split(",")
+			capture_mode = "portraits"
+			capture_out_path = pspec[0]
+			portraits_capture_view = pspec[1] if pspec.size() > 1 else "dark_ink"
 		elif a.begins_with("--capture-npc-t01="):
 			capture_mode = "npc_showcase_t01"
 			capture_out_path = a.substr("--capture-npc-t01=".length())
@@ -564,6 +584,15 @@ func _parse_cli_capture() -> void:
 		elif a.begins_with("--demo-cutscene="):
 			# --demo-cutscene=<截图目录>,<east|west>,<选第几项>[,lose]，自动从头演到尾，录像和截图用，见 cutscene_demo.gd
 			demo_cutscene_spec = a.substr("--demo-cutscene=".length())
+		elif a == "--verify-foliage-lib":
+			verify_foliage_lib_mode = true
+		elif a.begins_with("--dump-foliage-density="):
+			dump_foliage_density_path = a.substr("--dump-foliage-density=".length())
+		elif a.begins_with("--capture-foliage-lib="):
+			var flspec := a.substr("--capture-foliage-lib=".length()).split(",")
+			capture_mode = "foliage_lib"
+			capture_out_path = flspec[0]
+			foliage_capture_view = flspec[1] if flspec.size() > 1 else "overview"
 		elif a == "--verify-ink-ui":
 			verify_ink_ui_mode = true
 		elif a.begins_with("--capture-ink-ui="):
@@ -1173,6 +1202,8 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_amount = 0.07
 	elif capture_mode in ["npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait"]:
 		NpcSpritesVerify.setup_showcase_capture(self, capture_mode)
+	elif capture_mode == "portraits":
+		PortraitsVerify.setup_capture(self, portraits_capture_view)
 	elif capture_mode.begins_with("wudang_sect_"):
 		WudangSectVerify.setup_capture(self, capture_mode.substr("wudang_sect_".length()))
 	elif capture_mode.begins_with("battle_stage_"):
@@ -1289,7 +1320,7 @@ func _process(delta: float) -> void:
 			water_system.sync_camera(camera)
 
 	# Handle automated CLI screenshot capture after rendering settles
-	if capture_mode != "":
+	if capture_mode != "" and capture_mode != "foliage_lib":
 		capture_frames_waited += 1
 		var target_frame := 16
 		if capture_mode in ["action_sit", "qi_snow_cyan", "qi_snow_purple"]:
@@ -1304,7 +1335,7 @@ func _process(delta: float) -> void:
 			target_frame = 40
 		elif capture_mode.begins_with("ink_ui_"):
 			target_frame = 40
-		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "portraits", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
@@ -3106,6 +3137,10 @@ func _run_verify_npc_sprites() -> void:
 	await NpcSpritesVerify.run(self)
 
 
+func _run_verify_portraits() -> void:
+	await PortraitsVerify.run(self)
+
+
 func _run_verify_meridian() -> void:
 	await MeridianVerify.run(self)
 
@@ -3132,6 +3167,18 @@ func _run_verify_battle_stages() -> void:
 
 func _run_verify_save() -> void:
 	await SaveVerify.run(self)
+
+
+func _run_verify_foliage_lib() -> void:
+	await FoliageLibVerify.run(self)
+
+
+func _run_dump_foliage_density() -> void:
+	await FoliageLibVerify.dump_density(self, dump_foliage_density_path)
+
+
+func _run_capture_foliage_lib() -> void:
+	await FoliageLibVerify.capture_showcase(self, capture_out_path, foliage_capture_view)
 
 
 func _run_verify_scene_signs() -> void:
