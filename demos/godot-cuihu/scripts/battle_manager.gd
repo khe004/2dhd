@@ -4,6 +4,7 @@ extends Node3D
 # v8 《逸剑风云决》级棋盘回合制演武战斗总控 (ATB + 12x7 Grid + 6 Skills + Directional Flanking + VFX)
 
 signal battle_entered()
+signal stage_changed(stage_id: String)
 signal battle_exited()
 signal atmosphere_cycle_season_requested()
 signal atmosphere_cycle_weather_requested()
@@ -25,6 +26,13 @@ const COMBO_FOLLOWUP_MULT := 0.45
 # 遭遇（任务 #3）：默认仍是翠湖演武木桩；黑风寨劫匪数据在 data/encounter_tables.json
 const ENCOUNTER_TRAINING := "training"
 const ENCOUNTER_BANDITS := "heifeng_bandits"
+## 战斗棋盘（任务 #30）：遭遇表的 `stage` 字段取这里的键，没填就是翠湖；除翠湖外第一次用到才搭建
+const DEFAULT_STAGE := "cuihu"
+const STAGE_SCRIPTS := {
+	"cuihu": preload("res://scripts/battle_stage.gd"),
+	"wudang_arena": preload("res://scripts/battle_stage_wudang.gd"),
+	"wild_road": preload("res://scripts/battle_stage_wild_road.gd"),
+}
 const ENCOUNTER_ORDER: Array[String] = [ENCOUNTER_TRAINING, ENCOUNTER_BANDITS]
 const TURN_ORDER_SLOTS := 8
 
@@ -232,6 +240,8 @@ var hero: BattleUnit
 var dummies: Array[BattleUnit] = [] # 当前遭遇的全部敌方单位（木桩或劫匪）
 var all_units: Array[BattleUnit] = []
 var current_encounter: String = ENCOUNTER_TRAINING
+var _stages: Dictionary = {} # stage_id -> BattleStage
+var _stage_ctxs: Dictionary = {} # stage_id -> build() 返回的气氛挂接上下文
 ## 剧情 / 野外遭遇进行中时锁住遭遇切换（N 键），否则能把对手换成木桩再领胜利
 var encounter_locked: bool = false
 ## 门派擂台等外部系统可临时调低（或调高）敌方气血，例如“借力打力”的立场；退出战斗时由 main 复位为 1.0
@@ -296,10 +306,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	water_system = p_water
 	atmosphere_system = p_atmo
 
-	stage = BattleStage.new()
-	stage.name = "BattleStage"
-	add_child(stage)
-	var stage_ctx := stage.build()
+	stage = _get_or_build_stage(DEFAULT_STAGE)
 
 	grid = BattleGrid.new()
 	grid.name = "BattleGrid"
@@ -334,7 +341,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 
 	# Register battle stage & VFX with shared AtmosphereSystem (zero regression to explore verify suites!)
 	if atmosphere_system != null:
-		atmosphere_system.register_battle_stage(stage_ctx)
+		atmosphere_system.register_battle_stage(_stage_ctxs[DEFAULT_STAGE])
 		atmosphere_system.register_battle_vfx(battle_sword_vfx, hero.qi_aura_vfx)
 
 	hud = BattleHUD.new()
@@ -3060,6 +3067,7 @@ func set_encounter(encounter_id: String) -> void:
 	if encounter_id == current_encounter and not dummies.is_empty():
 		return
 	current_encounter = encounter_id
+	_switch_stage(get_encounter_stage_id(encounter_id))
 	# 先让进行中的敌方 / 主角动画协程作废，再释放旧单位
 	_cast_generation += 1
 	_set_hitstop_state(false)
@@ -3073,6 +3081,50 @@ func set_encounter(encounter_id: String) -> void:
 ## 门禁 / 截图用：冻结 ATB 推进，避免等待帧时别的单位自动出手
 func set_simulation_frozen(frozen: bool) -> void:
 	_deterministic_frozen = frozen
+
+
+func get_encounter_stage_id(encounter_id: String) -> String:
+	if encounter_id == ENCOUNTER_TRAINING:
+		return DEFAULT_STAGE
+	var raw: Variant = EnemyAI.get_encounter(encounter_id).get("stage")
+	var sid := "" if raw == null else str(raw)
+	if sid == "":
+		return DEFAULT_STAGE # 没填就是翠湖
+	if not STAGE_SCRIPTS.has(sid):
+		push_error("BattleManager: 遭遇 %s 的 stage 未知：%s" % [encounter_id, sid])
+		return DEFAULT_STAGE
+	return sid
+
+
+func _get_or_build_stage(stage_id: String) -> BattleStage:
+	if _stages.has(stage_id):
+		return _stages[stage_id]
+	var st := (STAGE_SCRIPTS[stage_id] as GDScript).new() as BattleStage
+	st.name = "BattleStage" if stage_id == DEFAULT_STAGE else "BattleStage_" + stage_id
+	add_child(st)
+	_stages[stage_id] = st
+	_stage_ctxs[stage_id] = st.build()
+	return st
+
+
+## 换棋盘：旧场景藏起来，新场景接上四季 / 天气 / 灯光；战斗中切换遭遇时立即生效
+func _switch_stage(stage_id: String) -> void:
+	var next := _get_or_build_stage(stage_id)
+	if next == stage:
+		return
+	if stage != null:
+		stage.exit_cinematic_camera(0.1, true)
+		stage.set_stage_active(false)
+	stage = next
+	if atmosphere_system != null:
+		atmosphere_system.register_battle_stage(_stage_ctxs[stage_id])
+	if is_active:
+		stage.set_stage_active(true)
+		stage.reset_camera()
+		if atmosphere_system != null:
+			atmosphere_system.set_battle_mode(true)
+			stage.sync_dusk_fill(atmosphere_system.is_dusk, atmosphere_system.current_season == AtmosphereSystem.Season.WINTER)
+	stage_changed.emit(stage_id)
 
 
 func cycle_encounter() -> void:

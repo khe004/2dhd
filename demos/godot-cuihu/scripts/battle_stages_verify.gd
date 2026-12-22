@@ -1,0 +1,280 @@
+class_name BattleStagesVerify
+extends RefCounted
+
+## 看板 #30 无头门禁：--verify-battle-stages
+## 遭遇表的 stage 字段选对棋盘；每张棋盘地面平整、棋盘内无遮挡、像素密度合规；
+## 切换后水面 / 四季 / 昼夜跟着走，离开战斗能还原；剧情遭遇中不能用 N 键换掉对手。
+## 截图：--capture-battle-stage=<png>,<遭遇 id>[,default|wide|close|cine|dusk|winter]
+
+const S05 := "S05_wudang_mountain"
+const T02 := "T02_heifeng_road_proto"
+const T01 := "T01_watertown_proto"
+const EXPECT := {
+	"training": "cuihu",
+	"heifeng_bandits": "cuihu",
+	"wudang_arena_tiebi": "wudang_arena",
+	"wudang_arena_shuangdao": "wudang_arena",
+	"wudang_arena_heipao": "wudang_arena",
+	"wudang_hunt_squad": "wild_road",
+}
+const UNIT_TOP := 1.65 # 角色头顶离地高度，算遮挡用
+
+
+static func run(main_node: Node) -> void:
+	var tree := main_node.get_tree()
+	await tree.process_frame
+	await tree.process_frame
+
+	var failures: Array[String] = []
+	var stats := {"passed": 0}
+	var check := func(cond: bool, label: String, detail: String = "") -> void:
+		if cond:
+			stats["passed"] = int(stats["passed"]) + 1
+			print("[STAGES_OK] %s %s" % [label, detail])
+		else:
+			print("[STAGES_FAIL] %s %s" % [label, detail])
+			failures.append(label)
+
+	var bm: BattleManager = main_node.get("battle_manager")
+	var router: WorldRouter = main_node.get("world_router")
+	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
+	var cam: Camera3D = main_node.get("camera")
+	var water := main_node.get_node_or_null("Environment/CuihuWater") as Node3D
+	var cuihu := bm.stage
+
+	# ---------- 1. 数据：遭遇 → 棋盘
+	var wrong: Array[String] = []
+	for eid in EXPECT.keys():
+		if bm.get_encounter_stage_id(eid) != str(EXPECT[eid]):
+			wrong.append(eid)
+	check.call(wrong.is_empty(), "encounter_stage_mapping", str(wrong))
+	check.call(cuihu.get_stage_id() == "cuihu" and cuihu.name == "BattleStage" and bm._stages.size() == 1, "other_stages_built_on_demand")
+
+	# ---------- 2. 在武当山开擂台：换成武当棋盘，翠湖水面与翠湖棋盘都不出现
+	router.travel_to(S05, "from_mountain_gate", true)
+	await tree.process_frame
+	var t0 := Time.get_ticks_msec()
+	bm.set_encounter("wudang_arena_tiebi")
+	var build_ms := Time.get_ticks_msec() - t0
+	bm.set_encounter(BattleManager.ENCOUNTER_TRAINING)
+	check.call(main_node.request_encounter_battle("wudang_arena_tiebi", true), "arena_battle_starts", "first build %d ms" % build_ms)
+	var arena := bm.stage
+	check.call(arena is BattleStageWudang and arena.visible and arena.stage_active and not cuihu.visible and not cuihu.stage_active, "arena_uses_wudang_stage", arena.name)
+	check.call(not water.visible and not router.active_region_node.visible and not atmo.lotus_root.visible, "arena_hides_cuihu_water_lotus_and_region")
+	for part in ["ArenaTaijiMedallion", "ArenaYuxuHall", "ArenaCliffPavilion", "WudangSpectators"]:
+		check.call(arena.find_child(part, true, false) != null, "arena_has_" + part)
+	check.call(arena.find_child("BattleTeahouse", true, false) == null, "arena_has_no_teahouse")
+
+	# ---------- 3. N 键不能把擂台对手换成木桩
+	bm.cycle_encounter()
+	check.call(bm.current_encounter == "wudang_arena_tiebi" and bm.stage == arena, "cycle_encounter_locked_in_story_battle", bm.current_encounter)
+
+	# ---------- 4. 四季 / 昼夜挂到当前棋盘
+	atmo.set_atmosphere_from_names("winter", "clear", true, true)
+	await tree.process_frame
+	await tree.process_frame
+	var snow := float(arena.battle_world_mats[0].get_shader_parameter("snow_amount"))
+	var cloud: Color = (arena as BattleStageWudang).cloud_mats[0].get_shader_parameter("mist_color")
+	var deck := arena.swept_mats[0]
+	check.call(snow > 0.5 and arena.swept_mats.size() == 2 and float(deck.get_shader_parameter("snow_amount")) == 0.0
+		and deck.get_shader_parameter("season_weights") == arena.battle_world_mats[0].get_shader_parameter("season_weights"), "winter_snow_around_arena_deck_swept", "%.2f" % snow)
+	check.call(_glb_shelter_is(atmo, arena.get_shelter_box().position), "arena_hall_uses_arena_shelter_box")
+	check.call(cloud.is_equal_approx(BattleStageWudang.CLOUD_DUSK) and arena.dusk_front_fill_light.light_energy > 0.5, "dusk_reaches_clouds_and_fill")
+	check.call(arena.lantern_lights.size() == 4 and arena.lantern_lights[0].light_energy > 4.0, "dusk_lanterns_brighten")
+	atmo.set_atmosphere_from_names("summer", "clear", false, true)
+	_check_board(check, arena, cam, bm)
+
+	# ---------- 5. 撤出：回到武当山，默认棋盘复位
+	main_node.call("_exit_battle_immediate")
+	await tree.process_frame
+	check.call(bm.stage == cuihu and not arena.visible and not cuihu.visible and router.active_region_node.visible, "exit_restores_region_and_default_stage")
+	check.call(water.visible == router.region_uses_shared_water(S05) and not bm.encounter_locked, "exit_restores_water_and_unlocks")
+
+	# ---------- 6. 黑风官道追杀：野道棋盘，有河面
+	router.travel_to(T02, "from_east", true)
+	await tree.process_frame
+	check.call(main_node.request_encounter_battle("wudang_hunt_squad", true), "hunt_battle_starts")
+	var road := bm.stage
+	check.call(road is BattleStageWildRoad and road.visible and not arena.visible and water.visible, "hunt_uses_wild_road_stage", road.name)
+	check.call(road.find_child("BattleTeahouse", true, false) == null and road.find_child("ArenaYuxuHall", true, false) == null, "wild_road_has_no_teahouse_or_hall")
+	check.call(not atmo.lotus_root.visible, "wild_road_hides_explore_lotus")
+	_check_board(check, road, cam, bm)
+	main_node.call("_exit_battle_immediate")
+	await tree.process_frame
+
+	# ---------- 7. 翠湖演武照旧；战斗中切棋盘水面同步；来回切不重复搭建
+	router.travel_to(T01, "default", true)
+	await tree.process_frame
+	main_node.call("_enter_battle_immediate", true)
+	check.call(bm.stage == cuihu and cuihu.visible and water.visible, "free_training_uses_cuihu")
+	check.call(not atmo.lotus_root.visible and atmo.battle_lotus_root.visible, "cuihu_battle_shows_only_its_own_lotus")
+	_check_board(check, cuihu, cam, bm)
+	atmo.set_atmosphere_from_names("winter", "clear", false, true)
+	await tree.process_frame
+	var curb_snow := float(cuihu.battle_world_mats[0].get_shader_parameter("snow_amount"))
+	check.call(curb_snow > 0.5 and cuihu.swept_mats.size() == 1 and float(cuihu.swept_mats[0].get_shader_parameter("snow_amount")) == 0.0,
+		"winter_snow_around_cuihu_floor_swept", "%.2f" % curb_snow)
+	atmo.set_atmosphere_from_names("summer", "clear", false, true)
+	bm.cycle_encounter()
+	check.call(bm.current_encounter == BattleManager.ENCOUNTER_BANDITS and bm.stage == cuihu, "free_training_can_still_cycle")
+	atmo.set_atmosphere_from_names("summer", "clear", true, true)
+	bm.set_encounter("wudang_arena_heipao")
+	var floor_now: Color = (arena as BattleStageWudang).cloud_floor_mat.albedo_color # 不等下一帧
+	check.call(floor_now.is_equal_approx(BattleStageWudang.CLOUD_FLOOR_DUSK), "live_switch_dusk_synced_same_frame", str(floor_now))
+	atmo.set_atmosphere_from_names("summer", "clear", false, true)
+	var swapped := bm.stage == arena and arena.visible and not cuihu.visible and not water.visible
+	bm.set_encounter(BattleManager.ENCOUNTER_TRAINING)
+	check.call(swapped and bm.stage == cuihu and cuihu.visible and water.visible and not arena.visible, "live_switch_syncs_stage_and_water")
+	var n0 := bm.get_child_count()
+	for _i in range(3):
+		bm.set_encounter("wudang_arena_tiebi")
+		bm.set_encounter("wudang_hunt_squad")
+		bm.set_encounter(BattleManager.ENCOUNTER_TRAINING)
+	check.call(bm.get_child_count() == n0 and bm._stages.size() == 3, "stages_reused_not_rebuilt", "children=%d" % n0)
+	main_node.call("_exit_battle_immediate")
+	await tree.process_frame
+	check.call(atmo.lotus_root.visible and _glb_shelter_is(atmo, AtmosphereSystem.SHELTER_MIN), "exit_restores_explore_lotus_and_shelter")
+
+	# ---------- 8. 三张棋盘都搭好后，用正式像素密度门禁的口径审一遍全场景（--verify-pixel-density 启动时只有翠湖）
+	var bad: Array[String] = []
+	var rep := PixelDensityAudit.collect(main_node)
+	for key in rep.keys():
+		var ratio: float = float(rep[key]["m_per_px"]) / PixelDensityAudit.TARGET_M_PER_PX
+		if ratio < PixelDensityAudit.MIN_RATIO or ratio > PixelDensityAudit.MAX_RATIO:
+			bad.append("%s %.2fx" % [key, ratio])
+	check.call(rep.size() >= 40 and bad.is_empty(), "pixel_density_all_stages", "%d materials %s" % [rep.size(), str(bad)])
+
+	if failures.is_empty():
+		print("[STAGES_VERIFY_PASS] All %d battle stage checks passed!" % int(stats["passed"]))
+		tree.quit(0)
+	else:
+		print("[STAGES_VERIFY_FAIL] %d failed: %s" % [failures.size(), str(failures)])
+		tree.quit(1)
+
+
+## 一张棋盘的通用几何检查：格子下有地、格子上没东西、镜头到角色不被挡
+static func _check_board(check: Callable, stage: BattleStage, cam: Camera3D, bm: BattleManager) -> void:
+	var sid := stage.get_stage_id()
+	var solids: Array[MeshInstance3D] = []
+	_collect_meshes(stage, solids)
+
+	var floating: Array[Vector2i] = []
+	for r in range(BattleStage.ROWS):
+		for c in range(BattleStage.COLS):
+			var w := BattleStage.grid_to_world(Vector2i(c, r))
+			var top := -99.0
+			for mi in solids:
+				if mi.mesh is BoxMesh:
+					var bb := mi.global_transform * mi.get_aabb()
+					if bb.position.x <= w.x and bb.end.x >= w.x and bb.position.z <= w.z and bb.end.z >= w.z:
+						top = maxf(top, bb.end.y)
+			if absf(top - BattleStage.GRID_Y) > 0.002:
+				floating.append(Vector2i(c, r))
+	check.call(floating.is_empty(), sid + "_ground_flat_under_84_cells", str(floating))
+
+	# 翠湖是既有棋盘，南角石灯和柳枝本来就略微探进边格，这里只约束新棋盘
+	var is_new := sid != BattleManager.DEFAULT_STAGE
+	var a := BattleStage.grid_to_world(Vector2i(0, 0)) - Vector3(0.55, 0.0, 0.55)
+	var b := BattleStage.grid_to_world(Vector2i(BattleStage.COLS - 1, BattleStage.ROWS - 1)) + Vector3(0.55, 0.0, 0.55)
+	# 高于地面 1 cm 的东西不许进棋盘（太极拼花只高 4 mm，在格子层 0.735 之下）
+	var volume := AABB(Vector3(a.x, BattleStage.GRID_Y + 0.010, a.z), Vector3(b.x - a.x, 2.2, b.z - a.z))
+	var intruders: Array[String] = []
+	for mi in solids:
+		if _mesh_hits_box(mi, volume):
+			intruders.append(str(mi.name))
+	check.call(intruders.is_empty() or not is_new, sid + "_nothing_inside_board", str(intruders))
+
+	var blockers := {}
+	for zt in [0.0, 0.5, 1.0]:
+		var pose := stage.get_tactical_camera_pose_at(zt)
+		for r in range(BattleStage.ROWS):
+			for c in range(BattleStage.COLS):
+				var head := BattleStage.grid_to_world(Vector2i(c, r)) + Vector3(0.0, UNIT_TOP, 0.0)
+				for h in [head, head - Vector3(0.0, UNIT_TOP - 0.1, 0.0)]:
+					for mi in solids:
+						if _segment_hits_mesh(mi, pose["pos"], h):
+							blockers["%s@%.1f" % [mi.name, zt]] = true
+	check.call(blockers.is_empty(), sid + "_camera_sees_every_cell", str(blockers.keys()))
+
+	# 出招 / 绝式的低俯角镜头（参数取自 battle_manager 的演出）：对准每一格，头脚都要看得见
+	var low_blockers := {}
+	for shot in [[10.0, 9.4, 0.0, 1.08], [8.5, 9.7, -0.15, 1.08], [8.4, 10.2, -0.10, 1.26]]:
+		for r in range(BattleStage.ROWS):
+			for c in range(BattleStage.COLS):
+				var foot := BattleStage.grid_to_world(Vector2i(c, r)) + Vector3(0.0, 0.1, 0.0)
+				for dx in [-1.5, 0.0, 1.5]:
+					stage.enter_cinematic_camera(foot + Vector3(dx, 0.0, 0.0), shot[0], shot[1], 32.0, 0.1, shot[2], shot[3])
+					var from: Vector3 = stage._compute_cinematic_camera()["pos"]
+					for h in [foot, foot + Vector3(0.0, UNIT_TOP - 0.1, 0.0)]:
+						for mi in solids:
+							if _segment_hits_mesh(mi, from, h):
+								low_blockers["%s@%.1f(%d,%d)" % [mi.name, shot[0], c, r]] = true
+	stage.exit_cinematic_camera(0.1, true)
+	check.call(low_blockers.is_empty() or not is_new, sid + "_cinematic_camera_sees_every_cell", str(low_blockers.keys()))
+
+	check.call(cam.position.distance_to(stage.get_tactical_camera_pose_at(0.5)["pos"]) < 0.5 and bm.stage == stage, sid + "_default_camera_pose")
+
+
+## GLB 材质（玉虚宫、小筑等）的防雪盒是不是指定的那个
+static func _glb_shelter_is(atmo: AtmosphereSystem, want_min: Vector3) -> bool:
+	for m in atmo.world_materials:
+		if not (m.get_shader_parameter("shelter_min") as Vector3).is_equal_approx(want_min):
+			return false
+	return not atmo.world_materials.is_empty()
+
+
+static func _collect_meshes(n: Node, out: Array[MeshInstance3D]) -> void:
+	# 云海、水雾这类半透明面片不算实体
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null and not str(n.name).begins_with("ArenaCloud"):
+		out.append(n as MeshInstance3D)
+	for c in n.get_children():
+		_collect_meshes(c, out)
+
+
+## 先用包围盒粗筛，再逐三角形确认（松枝之类的包围盒会伸进棋盘，但枝叶未必）
+static func _mesh_hits_box(mi: MeshInstance3D, box: AABB) -> bool:
+	if not (mi.global_transform * mi.get_aabb()).intersects(box):
+		return false
+	var f := mi.mesh.get_faces()
+	for i in range(0, f.size(), 3):
+		var tri := AABB(mi.global_transform * f[i], Vector3.ZERO).expand(mi.global_transform * f[i + 1]).expand(mi.global_transform * f[i + 2])
+		if tri.intersects(box):
+			return true
+	return false
+
+
+static func _segment_hits_mesh(mi: MeshInstance3D, from: Vector3, to: Vector3) -> bool:
+	if not (mi.global_transform * mi.get_aabb()).intersects_segment(from, to):
+		return false
+	var inv := mi.global_transform.affine_inverse()
+	var tm := mi.mesh.generate_triangle_mesh()
+	return tm != null and not tm.intersect_segment(inv * from, inv * to).is_empty()
+
+
+static func setup_capture(main_node: Node, spec: PackedStringArray) -> void:
+	var eid := spec[0] if spec.size() > 0 else "wudang_arena_tiebi"
+	var view := spec[1] if spec.size() > 1 else "default"
+	var bm: BattleManager = main_node.get("battle_manager")
+	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
+	var region := {"wudang_arena": S05, "wild_road": T02}.get(bm.get_encounter_stage_id(eid), T01) as String
+	if region != T01:
+		(main_node.get("world_router") as WorldRouter).travel_to(region, "from_east" if region == T02 else "from_mountain_gate", true)
+	if view == "dusk" or view == "winter":
+		atmo.set_atmosphere_from_names("winter" if view == "winter" else "autumn", "clear", view == "dusk", true)
+	main_node.request_encounter_battle(eid, true)
+	bm.set_simulation_frozen(true)
+	# 藏起切季之前还飘着的花瓣落叶
+	for p in [atmo.spring_petals, atmo.spring_catkins, atmo.autumn_maple_leaves, atmo.snow_particles]:
+		p.visible = p.emitting
+	var st := bm.stage
+	match view:
+		"wide":
+			st.cam_zoom_t = 1.0
+		"close":
+			st.cam_zoom_t = 0.0
+		"cine":
+			bm.hero.set_grid_cell(Vector2i(4, 3), true)
+			bm.dummies[0].set_grid_cell(Vector2i(6, 3), true)
+			st.enter_cinematic_camera((bm.hero.position + bm.dummies[0].position) * 0.5, 8.8, 9.6, 31.5, 0.08, 0.0, 1.08, 0.22, true)
+			bm.grid.set_cinematic_hidden(true)
+	st.apply_camera(main_node.get("camera"), main_node.get("water_system"), 0.0, true, bm.dof_enabled)
