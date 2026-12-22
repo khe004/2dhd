@@ -232,6 +232,10 @@ var hero: BattleUnit
 var dummies: Array[BattleUnit] = [] # 当前遭遇的全部敌方单位（木桩或劫匪）
 var all_units: Array[BattleUnit] = []
 var current_encounter: String = ENCOUNTER_TRAINING
+## 剧情 / 野外遭遇进行中时锁住遭遇切换（N 键），否则能把对手换成木桩再领胜利
+var encounter_locked: bool = false
+## 门派擂台等外部系统可临时调低（或调高）敌方气血，例如“借力打力”的立场；退出战斗时由 main 复位为 1.0
+var enemy_hp_scale: float = 1.0
 var last_enemy_plan: Dictionary = {} # 最近一次敌方 AI 决策，供门禁读取
 var active_unit: BattleUnit = null
 
@@ -344,7 +348,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	hud.skill_clicked.connect(_on_hud_skill_clicked)
 	hud.skill_hovered.connect(_on_hud_skill_hovered)
 	hud.rest_pressed.connect(action_rest)
-	hud.restart_pressed.connect(restart_battle)
+	hud.restart_pressed.connect(request_restart)
 	hud.retreat_pressed.connect(func(): request_exit_battle(false))
 	hud.auto_toggled.connect(toggle_auto_mode)
 	hud.speed_toggled.connect(toggle_speed_mult)
@@ -599,6 +603,8 @@ func enter_battle(initial_qi_style: int = -1, start_immediately_player_turn: boo
 		hero_qi_style = posmod(initial_qi_style, QiAuraVFX.STYLES.size())
 	is_active = true
 	_deterministic_frozen = false
+	if hud != null:
+		hud.set_story_locked(encounter_locked)
 	stage.set_stage_active(true)
 	grid.visible = true
 	units_root.visible = true
@@ -647,6 +653,13 @@ func exit_battle_immediate() -> void:
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.0, true)
 		atmosphere_system.set_battle_mode(false)
+
+
+## 玩家要求重开（R 键 / 按钮）。剧情遭遇不许重开，否则输了也能满血再来；切场过渡中也不响应
+func request_restart() -> void:
+	if encounter_locked or _transition_busy:
+		return
+	restart_battle(false)
 
 
 func restart_battle(immediate_hero_turn: bool = false) -> void:
@@ -2245,7 +2258,7 @@ func handle_input(event: InputEvent) -> bool:
 				action_rest()
 				return true
 			KEY_R:
-				restart_battle(false)
+				request_restart()
 				return true
 			KEY_X:
 				request_exit_battle(false)
@@ -2359,7 +2372,7 @@ func _refresh_hud_all() -> void:
 			status_str = "胜败乃兵家常事"
 	var qi_label := hero.qi_aura_vfx.get_style_hud_label() if hero.qi_aura_vfx != null else "V 碧海青莲"
 	var qi_col := hero.qi_aura_vfx.get_style_accent_color() if hero.qi_aura_vfx != null else Color(0.28, 0.94, 1.0)
-	hud.set_encounter_info(_get_stage_title(), _get_encounter_label(), current_encounter == ENCOUNTER_BANDITS)
+	hud.set_encounter_info(_get_stage_title(), _get_encounter_label(), is_table_encounter())
 	hud.update_battle_state(
 		hero,
 		skill_cooldowns,
@@ -2993,13 +3006,14 @@ func _build_enemy_units() -> void:
 		if is_instance_valid(d):
 			d.queue_free()
 	dummies.clear()
-	if current_encounter == ENCOUNTER_BANDITS:
-		var enc := EnemyAI.get_encounter(ENCOUNTER_BANDITS)
+	if is_table_encounter():
+		var enc := EnemyAI.get_encounter(current_encounter)
 		for cfg in enc.get("units", []):
 			var b := BattleUnit.new()
 			b.name = "BattleBandit_" + str(cfg["id"])
 			units_root.add_child(b)
 			b.setup_bandit(cfg)
+			_apply_enemy_hp_scale(b)
 			dummies.append(b)
 	else:
 		for cfg in DUMMY_PRESETS:
@@ -3014,18 +3028,34 @@ func _build_enemy_units() -> void:
 
 
 func _reset_enemy_units() -> void:
-	if current_encounter == ENCOUNTER_BANDITS:
-		var units: Array = EnemyAI.get_encounter(ENCOUNTER_BANDITS).get("units", [])
+	if is_table_encounter():
+		var units: Array = EnemyAI.get_encounter(current_encounter).get("units", [])
 		for i in range(mini(dummies.size(), units.size())):
 			dummies[i].setup_bandit(units[i])
+			_apply_enemy_hp_scale(dummies[i])
 	else:
 		for i in range(dummies.size()):
 			dummies[i].setup_dummy(DUMMY_PRESETS[i])
 
 
+## 遭遇表（encounter_tables.json）里带 units 的遭遇：黑风寨劫匪、门派擂台对手等
+func is_table_encounter(encounter_id: String = "") -> bool:
+	var eid := current_encounter if encounter_id == "" else encounter_id
+	if eid == ENCOUNTER_TRAINING:
+		return false
+	return not (EnemyAI.get_encounter(eid).get("units", []) as Array).is_empty()
+
+
+func _apply_enemy_hp_scale(u: BattleUnit) -> void:
+	if is_equal_approx(enemy_hp_scale, 1.0):
+		return
+	u.max_hp = maxi(1, int(round(float(u.max_hp) * enemy_hp_scale)))
+	u.hp = u.max_hp
+
+
 ## 切换遭遇：重建敌方单位；战斗中切换会直接重开一局
 func set_encounter(encounter_id: String) -> void:
-	if not ENCOUNTER_ORDER.has(encounter_id):
+	if not ENCOUNTER_ORDER.has(encounter_id) and not is_table_encounter(encounter_id):
 		return
 	if encounter_id == current_encounter and not dummies.is_empty():
 		return
@@ -3046,6 +3076,8 @@ func set_simulation_frozen(frozen: bool) -> void:
 
 
 func cycle_encounter() -> void:
+	if encounter_locked:
+		return
 	# 敌人出手动画中不切换，避免回合状态被打断（R 重开仍然可用）
 	if phase == Phase.ANIMATING and active_unit != null and not active_unit.is_player:
 		return
@@ -3054,18 +3086,22 @@ func cycle_encounter() -> void:
 
 
 func _get_stage_title() -> String:
-	if current_encounter == ENCOUNTER_BANDITS:
-		return str(EnemyAI.get_encounter(ENCOUNTER_BANDITS).get("stage_title", "翠湖演武坪 · 黑风寨来袭"))
+	if is_table_encounter():
+		return str(EnemyAI.get_encounter(current_encounter).get("stage_title", "翠湖演武坪 · 黑风寨来袭"))
 	return "翠湖演武坪"
 
 
 func _get_encounter_label() -> String:
-	return "N 遭遇:黑风寨" if current_encounter == ENCOUNTER_BANDITS else "N 遭遇:木桩"
+	if current_encounter == ENCOUNTER_BANDITS:
+		return "N 遭遇:黑风寨"
+	if is_table_encounter():
+		return "遭遇:" + str(EnemyAI.get_encounter(current_encounter).get("short_label", EnemyAI.get_encounter(current_encounter).get("name", "")))
+	return "N 遭遇:木桩"
 
 
 func _get_victory_text() -> String:
-	if current_encounter == ENCOUNTER_BANDITS:
-		return str(EnemyAI.get_encounter(ENCOUNTER_BANDITS).get("victory_text", "劫匪尽数伏诛"))
+	if is_table_encounter():
+		return str(EnemyAI.get_encounter(current_encounter).get("victory_text", "劫匪尽数伏诛"))
 	return "三桩尽破 · 剑意通明"
 
 

@@ -22,6 +22,7 @@ signal fortune_changed(sect_id: String, fortune: String)
 signal graduated(sect_id: String)
 signal betrayed(sect_id: String, reason: String)
 signal atoned(sect_id: String, method_id: String)
+signal hunt_ended(sect_id: String, reason: String)
 
 const DATA_PATH := "res://data/sects.json"
 const SUPPORTED_SCHEMA := 1
@@ -243,16 +244,23 @@ static func to_int(v: Variant, default_val: int = 0) -> int:
 		TYPE_INT:
 			return v
 		TYPE_FLOAT:
-			return int(v) if is_finite(v) else default_val
+			return _float_to_int(v, default_val)
 		TYPE_BOOL:
 			return 1 if v else 0
 		TYPE_STRING, TYPE_STRING_NAME:
 			var t := str(v)
-			if t.is_valid_int():
+			if t.is_valid_int() and t.lstrip("+-").length() <= 18:
 				return t.to_int()
 			if t.is_valid_float():
-				return int(t.to_float())
+				return _float_to_int(t.to_float(), default_val)
 	return default_val
+
+
+## 坏档里的 NaN / 无穷 / 超出整数范围的数一律当默认值，免得溢出成极大值
+static func _float_to_int(f: float, default_val: int) -> int:
+	if not is_finite(f) or absf(f) > 9.0e15:
+		return default_val
+	return int(f)
 
 
 static func to_float(v: Variant, default_val: float = 0.0) -> float:
@@ -262,7 +270,7 @@ static func to_float(v: Variant, default_val: float = 0.0) -> float:
 		TYPE_FLOAT:
 			return v if is_finite(v) else default_val
 		TYPE_STRING, TYPE_STRING_NAME:
-			if str(v).is_valid_float():
+			if str(v).is_valid_float() and is_finite(str(v).to_float()):
 				return str(v).to_float()
 	return default_val
 
@@ -271,8 +279,10 @@ static func to_bool(v: Variant, default_val: bool = false) -> bool:
 	match typeof(v):
 		TYPE_BOOL:
 			return v
-		TYPE_INT, TYPE_FLOAT:
+		TYPE_INT:
 			return v != 0
+		TYPE_FLOAT:
+			return v != 0.0 if is_finite(v) else default_val
 	return default_val
 
 
@@ -870,6 +880,16 @@ func atone(sect_id: String, method_id: String, forfeited_art_id: String = "") ->
 		_p_set_flag("sect_%s_forfeited_art" % sect_id, forfeited_art_id)
 	atoned.emit(sect_id, method_id)
 	return {"ok": true, "reason": "ok", "method": method_id, "forfeited_art_id": forfeited_art_id}
+
+
+## 追杀解除但不算赎罪（例如执法堂屡次拿人不成，任务 #27）：仍是叛徒，只是不再被追
+func end_hunt(sect_id: String, reason: String = "gave_up") -> bool:
+	if not states.has(sect_id) or states[sect_id]["status"] != STATUS_BETRAYED or not states[sect_id]["hunted"]:
+		return false
+	states[sect_id]["hunted"] = false
+	_p_set_flag("sect_%s_hunting" % sect_id, false)
+	hunt_ended.emit(sect_id, reason)
+	return true
 
 
 # ------------------------------------------------------------------ 存档

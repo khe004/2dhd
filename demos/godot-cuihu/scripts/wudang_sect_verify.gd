@@ -57,7 +57,7 @@ static func run(main_node: Node) -> void:
 	check.call(hard.is_empty(), "no_hardcoded_sect_in_content_engine", str(hard))
 
 	var bad_errs := _bad_content_errors(dir)
-	var expect := ["answer out of range", "unreachable", "exactly 1 culprit", "exceeds 45", "not in region facility_anchors", "has no content"]
+	var expect := ["unknown encounter", "hunt chance", "hunt lose_silver_pct", "unreachable", "exactly 1 culprit", "exceeds 45", "not in region facility_anchors", "has no content"]
 	var miss := []
 	for k in expect:
 		var hit := false
@@ -225,16 +225,20 @@ static func run(main_node: Node) -> void:
 	dq.close_dialogue()
 	check.call(bool(st["poisoner_caught"]) and int(st["arc_stage"]) == SectStoryDirector.ARC_ARENA, "refusing_bribe_catches_poisoner")
 	check.call(str(router.get_nearby_region_point(Vector3(0.0, 1.25, 0.0)).get("prompt", "")).contains("擂台"), "taiji_prompt_shows_arena")
-	await _fight_bout_via_ui(dir, dq, [0, 1, 2])
-	check.call(int(st["arena_wins"]) == 1, "bout1_won_via_dialogue")
+	var bt1 := await _fight_bout_via_ui(main_node, dir, dq, true)
+	check.call(bool(bt1["entered"]) and str(bt1["encounter"]) == "wudang_arena_tiebi" and str(bt1["foes"]) == "铁臂散修" and int(bt1["hp"]) == 620, "arena_bout_enters_real_battle", str(bt1))
+	check.call(str(bt1["sprite"]) == "wudang_ironarm" and str(bt1["intro_portrait"]) == "portrait_dlg_wudang_ironarm.png", "arena_foe_uses_official_sprite_and_portrait", str(bt1))
+	check.call(int(st["arena_wins"]) == 1 and str(bt1["after"]).contains("胜了这一场"), "bout1_won_via_battle", str(bt1["after"]))
 	dir.interact_facility(REGION, "taiji_courtyard")
 	check.call(_all_pages(dq).contains("明日再来"), "one_bout_per_day")
 	dq.close_dialogue()
 	gs.advance_day(1)
-	await _fight_bout_via_ui(dir, dq, [0, 2, 1])
+	var bt2 := await _fight_bout_via_ui(main_node, dir, dq, true)
+	check.call(str(bt2["foes"]) == "双刀散修" and int(st["arena_wins"]) == 2, "bout2_vs_twin_blades_won", str(bt2))
 	gs.advance_day(1)
 	var mp0 := gs.martial_points
-	await _fight_bout_via_ui(dir, dq, [1, 0, 0])
+	var bt3 := await _fight_bout_via_ui(main_node, dir, dq, false)
+	check.call(str(bt3["foes"]) == "黑袍首领" and not main_node.in_battle_mode, "bout3_retreat_returns_to_world", str(bt3))
 	check.call(int(st["arena_wins"]) == 2 and int(st["arc_stage"]) == SectStoryDirector.ARC_DONE, "three_bouts_two_wins")
 	check.call(sm.get_fortune(SID) == SectManager.FORTUNE_PROSPER and sm.get_support_cap(SID) == 100 and bool(gs.get_flag("wudang_alchemy_recipe_free", false)), "prosper_ending_unlocks_100_cap")
 	check.call(gs.martial_points >= mp0 + 200 and gs.inventory_items.has("上品纯阳丹方"), "prosper_rewards_granted")
@@ -295,6 +299,7 @@ static func run(main_node: Node) -> void:
 	var ns := dir.get_story(SID)
 	var null_sm := sm.import_state({"schema_version": null, "states": {}})
 	var null_sm2 := sm.import_state({"schema_version": 1, "current_day": null, "states": {SID: {"loyalty": null, "support": [], "offense_counts": {"no_harm_villagers": {}}, "suspensions": {"alchemy_room": null}, "hunted": "yes"}}})
+	check.call(SectManager.to_int("1e400", 7) == 7 and SectManager.to_int(1e300, 7) == 7 and SectManager.to_bool(NAN, false) == false and SectManager.to_bool(INF, false) == false and SectManager.to_float("1e400", 2.0) == 2.0, "converters_reject_nan_inf_and_overflow")
 	check.call(null_ok and int(ns["arc_stage"]) == 0 and (ns["clues"] as Array).is_empty() and int(ns["arena_bout"]) == 0 and not null_sm and null_sm2 and sm.get_loyalty(SID) == 0, "null_and_container_fields_sanitized_without_errors", str(ns))
 	var dirty := {"schema_version": 1, "story": {SID: {"arc_stage": 9, "clues": ["spring", "bogus", "spring"], "arena_bout": 7, "arena_wins": 9}, "nope": {}}}
 	dir.import_state(dirty)
@@ -314,15 +319,13 @@ static func run(main_node: Node) -> void:
 	dir.accuse(SID, "pilgrim")
 	var br := dir.resolve_bribe(SID, true)
 	check.call(sm.get_support(SID) < 60 and sm.get_state(SID)["offense_counts"].get("no_assassin_contract", 0) == 1, "taking_contract_breaks_rule", "support=%d" % sm.get_support(SID))
-	var b1 := dir.fight_bout(SID, [0, 0, 0])
-	check.call(bool(b1["won"]), "yield_stance_one_hit_plus_bonus_wins")
+	var yb := await _fight_bout_via_ui(main_node, dir, dq, true)
+	check.call(int(yb["hp"]) == 496 and str(yb["intro"]).contains("以柔克刚"), "yield_stance_weakens_arena_foe", str(yb))
 	gs.advance_day(1)
-	dir.interact_facility(REGION, "taiji_courtyard")
-	_pick(dq, 2)
-	dq.close_dialogue()
-	check.call(int(dir.get_story(SID)["arena_bout"]) == 2 and not dir.can_fight_today(SID), "arena_esc_midway_forfeits_bout", str(dir.get_story(SID)["arena_bout"]))
+	await _fight_bout_via_ui(main_node, dir, dq, false)
+	check.call(int(dir.get_story(SID)["arena_bout"]) == 2 and int(dir.get_story(SID)["arena_wins"]) == 1 and not dir.can_fight_today(SID), "arena_retreat_counts_as_loss", str(dir.get_story(SID)))
 	gs.advance_day(1)
-	var b3 := dir.fight_bout(SID, [2, 2, 0])
+	var b3 := dir.record_bout(SID, false)
 	var reso: Dictionary = b3.get("resolution", {})
 	check.call(bool(reso.get("ok", false)) and sm.get_fortune(SID) == SectManager.FORTUNE_DECLINE and sm.get_support_cap(SID) == 60 and bool(gs.get_flag("xiangyang_bandit_rate_up", false)), "decline_ending_even_after_midarc_support_drop", str(reso))
 
@@ -367,6 +370,115 @@ static func run(main_node: Node) -> void:
 	dq.redirect_dialogue("dlg_wudang_qingxu_fallback")
 	check.call(dq._pending_redirect_dialogue == "", "redirect_ignored_when_dialogue_closed")
 
+	# ---------- 15. 叛门追杀遭遇战（#27）：野外伏击 → 应战 / 关对话也开打 → 胜负结算 → 两胜后不再追；伏击时可赎罪
+	var bm: BattleManager = main_node.get("battle_manager")
+	_fresh_start(gs, sm, dir, ms)
+	_quick_join_inner(sm, gs)
+	sm.betray(SID, "renounce")
+	dir.hunt_roll_override = 0.0
+	await _travel(main_node, router, "C01_luoyang_city", "from_east_road")
+	check.call(not dq.is_dialogue_open, "no_hunt_ambush_in_safe_city")
+	await _travel(main_node, router, "T02_heifeng_road_proto", "from_east")
+	var amb := _all_pages(dq)
+	check.call(dq.active_portrait_file == "portrait_dlg_wudang_enforcer.png", "hunt_ambush_shows_enforcer_portrait", dq.active_portrait_file)
+	check.call(dq.is_dialogue_open and amb.contains("叛徒") and _find_choice(dq, "拔剑") >= 0 and _find_choice(dq, "赎罪银") >= 0 and _find_choice(dq, "逃走") < 0, "hunt_ambush_in_wild_region", amb)
+	_pick(dq, _find_choice(dq, "拔剑"))
+	await tree.process_frame
+	await tree.process_frame
+	var hunt_names: Array[String] = []
+	for d in bm.dummies:
+		hunt_names.append(d.unit_name)
+	check.call(main_node.in_battle_mode and bm.current_encounter == "wudang_hunt_squad" and hunt_names == ["武当执法弟子", "武当执法弟子"], "hunt_ambush_enters_battle", str(hunt_names))
+	check.call(bm.dummies.all(func(d: BattleUnit) -> bool: return d.sprite_variant == "wudang_enforcer"), "hunt_squad_uses_enforcer_sprite")
+	# 审查 M1：剧情遭遇里 N 不能换成木桩、R / 按钮不能重开
+	bm.cycle_encounter()
+	check.call(bm.current_encounter == "wudang_hunt_squad", "story_battle_cannot_cycle_to_training", bm.current_encounter)
+	bm.hero.hp = 100
+	bm.request_restart()
+	var hidden_restart := bm.hud._restart_buttons.all(func(b: Control) -> bool: return not b.visible)
+	check.call(bm.hero.hp == 100 and bm.encounter_locked and hidden_restart and bm.hud._restart_buttons.size() == 2, "story_battle_cannot_restart", "hp=%d" % bm.hero.hp)
+	await _finish_battle(main_node, bm, true)
+	check.call(_all_pages(dq).contains("罢休") and int(dir.get_story(SID)["hunt_wins"]) == 1 and bool(sm.get_state(SID)["hunted"]), "hunt_first_win_repels_but_hunt_continues")
+	dq.close_dialogue()
+	await _travel(main_node, router, "C01_luoyang_city", "from_east_road")
+	await _travel(main_node, router, "T02_heifeng_road_proto", "from_east")
+	check.call(not dq.is_dialogue_open and not main_node.in_battle_mode, "hunt_at_most_once_per_day")
+	gs.advance_day(1)
+	gs.silver = 500
+	await _travel(main_node, router, "C01_luoyang_city", "from_east_road")
+	await _travel(main_node, router, "T02_heifeng_road_proto", "from_east")
+	dq.close_dialogue()
+	await tree.process_frame
+	await tree.process_frame
+	check.call(main_node.in_battle_mode and bm.current_encounter == "wudang_hunt_squad", "closing_ambush_dialogue_still_fights")
+	await _finish_battle(main_node, bm, false)
+	check.call(gs.silver == 400 and bool(sm.get_state(SID)["hunted"]) and _all_pages(dq).contains("罚没了 100 两"), "hunt_loss_fines_silver", "silver=%d" % gs.silver)
+	dq.close_dialogue()
+	gs.advance_day(1)
+	dir.hunt_roll_override = 0.99
+	await _travel(main_node, router, "C01_luoyang_city", "from_east_road")
+	await _travel(main_node, router, "T02_heifeng_road_proto", "from_east")
+	check.call(not dq.is_dialogue_open, "hunt_roll_can_miss")
+	dir.hunt_roll_override = 0.0
+	gs.advance_day(1)
+	await _travel(main_node, router, "C01_luoyang_city", "from_east_road")
+	await _travel(main_node, router, "T02_heifeng_road_proto", "from_east")
+	_pick(dq, _find_choice(dq, "拔剑"))
+	await tree.process_frame
+	await tree.process_frame
+	await _finish_battle(main_node, bm, true)
+	check.call(_all_pages(dq).contains("不再追你") and not bool(sm.get_state(SID)["hunted"]) and not bool(gs.get_flag("sect_wudang_hunting", true)) and sm.get_state(SID)["status"] == SectManager.STATUS_BETRAYED, "hunt_called_off_after_two_wins")
+	dq.close_dialogue()
+	var hsave := dir.export_state()
+	dir.reset_story()
+	dir.import_state(hsave)
+	check.call(int(dir.get_story(SID)["hunt_wins"]) == 2 and int(dir.get_story(SID)["hunt_last_day"]) == sm.current_day, "hunt_progress_saved")
+	check.call(not bm.encounter_locked, "story_lock_released_after_battle")
+	# 审查 M4：追杀战打到一半读入别的存档，旧战果不能写进新档
+	dir._pending_hunt = {"sid": SID, "encounter": "wudang_hunt_squad"}
+	dir._hunt_ambush_sid = SID
+	dir.import_state(hsave)
+	var silver_before := gs.silver
+	dir.on_encounter_finished("wudang_hunt_squad", false)
+	await tree.process_frame
+	check.call(dir._pending_hunt.is_empty() and dir._hunt_ambush_sid == "" and gs.silver == silver_before and not dq.is_dialogue_open, "import_drops_pending_story_battles")
+	var not_hunted := dir.record_hunt_result(SID, false)
+	check.call(not bool(not_hunted["ok"]) and gs.silver == silver_before, "hunt_result_ignored_when_not_hunted")
+	_fresh_start(gs, sm, dir, ms)
+	_quick_join_inner(sm, gs)
+	sm.betray(SID, "renounce")
+	gs.silver = 5000
+	gs.advance_day(1)
+	await _travel(main_node, router, "C01_luoyang_city", "from_east_road")
+	await _travel(main_node, router, "T02_heifeng_road_proto", "from_east")
+	_pick(dq, _find_choice(dq, "赎罪银"))
+	dq.close_dialogue()
+	await tree.process_frame
+	await tree.process_frame
+	check.call(not main_node.in_battle_mode and not bool(sm.get_state(SID)["hunted"]) and gs.silver == 2000, "ambush_atonement_avoids_battle", "silver=%d" % gs.silver)
+	# 审查 M5：真实切图（墨幕）时，等墨幕散了再弹伏击，对话开着期间人不能动
+	_fresh_start(gs, sm, dir, ms)
+	_quick_join_inner(sm, gs)
+	sm.betray(SID, "renounce")
+	gs.advance_day(1)
+	await _travel(main_node, router, "C01_luoyang_city", "from_east_road")
+	router.travel_to("T02_heifeng_road_proto", "from_east", false)
+	var mid_open := false
+	for _i in range(240):
+		await tree.process_frame
+		if router.is_transition_busy() and dq.is_dialogue_open:
+			mid_open = true
+		if not router.is_transition_busy() and dq.is_dialogue_open:
+			break
+	var player: PlayerController = main_node.get("player")
+	check.call(not mid_open and dq.is_dialogue_open and player.controls_locked and router.current_region_id == "T02_heifeng_road_proto", "curtain_travel_ambush_waits_and_stays_locked", "mid_open=%s locked=%s" % [mid_open, player.controls_locked])
+	dq.close_dialogue()
+	await tree.process_frame
+	await tree.process_frame
+	if main_node.in_battle_mode:
+		main_node.call("_exit_battle_immediate")
+	dir.hunt_roll_override = -1.0
+
 	# ---------- 14. 运行时对话全部过 45 字校验
 	var rt_errs: Array[String] = []
 	for did in dq.runtime_dialogue_ids.keys():
@@ -408,7 +520,17 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 			dir.interact_facility(REGION, "alchemy_room")
 			cam_pos = Vector3(8.4, 3.3, 8.6)
 			cam_tgt = Vector3(9.3, 1.75, 1.4)
-		"arena":
+		"hunt", "hunt_battle":
+			_quick_join_inner(sm, gs)
+			sm.betray(SID, "renounce")
+			dir.hunt_roll_override = 0.0 if scene == "hunt" else 1.0
+			router.travel_to("T02_heifeng_road_proto", "from_east", true)
+			if scene == "hunt_battle":
+				dir.start_hunt_battle(SID)
+			if dq.toast_panel != null:
+				dq.toast_panel.visible = false
+			return
+		"arena", "arena_battle":
 			_quick_join_inner(sm, gs)
 			sm.grant_support(SID, 60 - sm.get_support(SID))
 			dir.start_arc(SID, "fight")
@@ -418,6 +540,10 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 			player.set_pose(Vector3(0.35, 1.25, 1.1), 3, 0)
 			dir.interact_facility(REGION, "taiji_courtyard")
 			_advance_to_choices(dq)
+			if scene == "arena_battle":
+				dq.close_dialogue()
+				dir.start_arena_battle(SID)
+				return
 			cam_pos = Vector3(0.9, 3.5, 7.4)
 			cam_tgt = Vector3(-0.6, 1.5, -1.6)
 		_:
@@ -460,6 +586,22 @@ static func _npcs_clipping_colliders(main_node: Node, dq: DialogueQuestManager, 
 			if absf(lp.x) < half.x + 0.3 and absf(lp.z) < half.z + 0.3 and absf(lp.y) < half.y + 0.6:
 				out.append("%s in %s" % [nid, cs.name])
 	return out
+
+
+static func _travel(main_node: Node, router: WorldRouter, region: String, spawn: String) -> void:
+	router.travel_to(region, spawn, true)
+	for _i in range(3):
+		await main_node.get_tree().process_frame
+
+
+static func _finish_battle(main_node: Node, bm: BattleManager, win: bool) -> void:
+	if win:
+		for d in bm.dummies:
+			d.apply_damage(99999, true, bm.hero.position)
+		bm._check_battle_end()
+	main_node.call("_exit_battle_immediate")
+	await main_node.get_tree().process_frame
+	await main_node.get_tree().process_frame
 
 
 static func _fresh_start(gs: GameStateStore, sm: SectManager, dir: SectStoryDirector, ms: MartialMeridianSystem) -> void:
@@ -525,17 +667,43 @@ static func _pick(dq: DialogueQuestManager, idx: int) -> void:
 		dq.select_choice(idx)
 
 
-static func _fight_bout_via_ui(dir: SectStoryDirector, dq: DialogueQuestManager, picks: Array) -> void:
+## 走演武场 → 登台比武 → 真正进入战棋；win 时打倒对手，否则直接撤出战斗（算输）
+static func _fight_bout_via_ui(main_node: Node, dir: SectStoryDirector, dq: DialogueQuestManager, win: bool) -> Dictionary:
+	var tree := main_node.get_tree()
+	var bm: BattleManager = main_node.get("battle_manager")
+	var out := {"entered": false, "encounter": "", "foes": "", "hp": 0, "intro": "", "after": "", "sprite": "", "intro_portrait": ""}
 	dir.interact_facility(REGION, "taiji_courtyard")
-	for p in picks:
-		_pick(dq, int(p))
+	out["intro"] = _all_pages(dq)
+	out["intro_portrait"] = dq.active_portrait_file
+	_pick(dq, _find_choice(dq, "登台"))
+	await tree.process_frame
+	await tree.process_frame
+	out["entered"] = bool(main_node.get("in_battle_mode"))
+	out["encounter"] = bm.current_encounter
+	var names: Array[String] = []
+	for d in bm.dummies:
+		names.append(d.unit_name)
+		out["hp"] = d.max_hp
+		out["sprite"] = d.sprite_variant
+	out["foes"] = ",".join(names)
+	if win:
+		for d in bm.dummies:
+			d.apply_damage(99999, true, bm.hero.position)
+		bm._check_battle_end()
+	main_node.call("_exit_battle_immediate")
+	await tree.process_frame
+	await tree.process_frame
+	out["after"] = _all_pages(dq)
 	dq.close_dialogue()
+	return out
 
 
 static func _bad_content_errors(live: SectStoryDirector) -> Array[String]:
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SectStoryDirector.CONTENT_PATH))
 	var w: Dictionary = raw["sects"][SID]
-	w["arc"]["arena"]["bouts"][0]["rounds"][0]["answer"] = 9
+	w["arc"]["arena"]["bouts"][0]["encounter"] = "no_such_encounter"
+	w["hunt"]["chance"] = 1.5
+	w["hunt"]["lose_silver_pct"] = 120
 	w["trial"]["pass_score"] = 99
 	w["arc"]["investigation"]["suspects"][0]["culprit"] = true
 	w["lines"]["gate_greet"] = "这一句话故意写得非常非常长，长到超过对话框单页四十五个字的上限，用来验证校验器能不能抓住它。"

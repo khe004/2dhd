@@ -1354,17 +1354,18 @@ func _build_particles() -> void:
 	maple_mat.set_shader_parameter("shelter_max", SHELTER_MAX)
 	maple_quad.material = maple_mat
 	autumn_maple_leaves.mesh = maple_quad
+	# 先设首尾再 add_point，否则索引 1 不是末尾点，部分枫叶会变成纯白
 	var maple_init := Gradient.new()
 	maple_init.set_color(0, Color(0.98, 0.18, 0.10, 1.0))   # Vivid crimson maple
+	maple_init.set_color(1, Color(1.00, 0.84, 0.18, 1.0))    # Golden willow leaf
 	maple_init.add_point(0.50, Color(1.00, 0.30, 0.10, 1.0)) # Scarlet-vermilion maple
 	maple_init.add_point(0.78, Color(1.00, 0.56, 0.12, 1.0)) # Warm autumn orange
-	maple_init.set_color(1, Color(1.00, 0.84, 0.18, 1.0))    # Golden willow leaf
 	autumn_maple_leaves.color_initial_ramp = maple_init
 	var maple_grad := Gradient.new()
 	maple_grad.set_color(0, Color(1.0, 1.0, 1.0, 0.0))
+	maple_grad.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
 	maple_grad.add_point(0.10, Color(1.0, 1.0, 1.0, 0.98))
 	maple_grad.add_point(0.86, Color(1.0, 1.0, 1.0, 0.90))
-	maple_grad.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
 	autumn_maple_leaves.color_ramp = maple_grad
 	particle_root.add_child(autumn_maple_leaves)
 
