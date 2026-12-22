@@ -1,0 +1,244 @@
+class_name CutsceneVerify
+extends RefCounted
+
+## 看板 #39 无头门禁：--verify-cutscene
+## 数据写法、走近开演、锁操作和藏界面、翻对白、跳过不漏结果、三个选项、战前战后衔接、两个来向、切图打断。
+
+const T01 := "T01_watertown_proto"
+const T02 := "T02_heifeng_road_proto"
+const ENC := "enc_bandit_heifeng_squad"
+const QUEST := "q_bounty_heifeng_road"
+const DT := 1.0 / 30.0
+
+
+static func run(main_node: Node) -> void:
+	var tree := main_node.get_tree()
+	await tree.process_frame
+	var failures: Array[String] = []
+	var stats := {"passed": 0}
+	var check := func(cond: bool, label: String, detail: String = "") -> void:
+		if cond:
+			stats["passed"] = int(stats["passed"]) + 1
+			print("[CS_OK] %s %s" % [label, detail])
+		else:
+			print("[CS_FAIL] %s FAILED %s" % [label, detail])
+			failures.append(label)
+
+	var cs: CutscenePlayer = main_node.get("cutscene_player")
+	var player: PlayerController = main_node.get("player")
+	var router: WorldRouter = main_node.get("world_router")
+	var dq: DialogueQuestManager = main_node.get("dialogue_quest_manager")
+	var gs: GameStateStore = main_node.get("game_state")
+	var bm: BattleManager = main_node.get("battle_manager")
+	var hud: CuihuHUD = main_node.get("hud")
+	var menu: SaveMenuUI = main_node.get("save_menu_ui")
+	var save: SaveManager = main_node.get("save_manager")
+	cs.set_process(false) # 时间全由门禁推进
+
+	# ---------- 1. 数据
+	var errs := cs.validate_data()
+	check.call(errs.is_empty(), "data_valid", str(errs))
+	for sid: String in cs.scenes:
+		cs.scenes[sid]["steps"].append({"do": "say", "who": "nobody", "text": "字".repeat(46)})
+		var bad := cs.validate_data()
+		cs.scenes[sid]["steps"].pop_back()
+		check.call(bad.size() == 2, "validator_catches_bad_step_" + sid, str(bad))
+	check.call(not cs.auto_trigger, "auto_trigger_off_in_tool_runs")
+
+	# ---------- 2. 站台演员
+	check.call(cs.actors.is_empty(), "no_cast_in_cuihu")
+	router.travel_to(T02, "from_east", true)
+	check.call(_ids(cs) == ["blade", "leibiao", "spear"], "bandits_stand_on_road", str(_ids(cs)))
+	router.travel_to(T01, "default", true)
+	check.call(cs.actors.is_empty(), "cast_leaves_with_region")
+
+	# ---------- 3. 走近开演
+	cs.auto_trigger = true
+	router.travel_to(T02, "from_east", true)
+	check.call(not cs.check_triggers() and not cs.is_playing, "far_away_does_not_trigger")
+	player.set_pose(Vector3(5.5, 0.65, 1.7), 1, 0)
+	dq.open_dialogue_for_npc("npc_escort_zhao")
+	check.call(not cs.check_triggers(), "open_dialogue_blocks_trigger")
+	dq.close_dialogue()
+	check.call(cs.check_triggers() and cs.scene_id == "heifeng_robbery" and cs.side == "east", "walking_in_starts_scene")
+	check.call(player.controls_locked and not hud.visible and not dq.ui_layer.visible and cs.ui.visible and not hud.is_hud_hidden, "scene_locks_player_and_hides_hud")
+	var zhao: Node3D = dq.active_npc_entries[0]["node"]
+	check.call(not zhao.visible and cs.actors.has("zhao") and cs.actors.has("hero"), "npc_replaced_by_stand_in")
+	check.call(not save.can_save() and not menu.can_open(), "no_saving_mid_scene")
+	_press(main_node, KEY_P)
+	_press(main_node, KEY_O)
+	_press(main_node, KEY_K)
+	check.call(not dq.is_journal_open and not bool(main_node.get("menu_pages").is_open) and not bool(main_node.get("growth_panel_ui").is_open), "scene_swallows_hotkeys")
+
+	# ---------- 4. 镜头、走位、翻对白
+	_run_to(cs, "say")
+	check.call(cs.camera_active and cs.ui.box.visible and cs.ui.name_lbl.text == "黑风刀客", "first_line_after_camera_move", cs.ui.name_lbl.text)
+	var pose := cs.camera_pose()
+	check.call(absf((pose["pos"] as Vector3).distance_to(pose["target"]) - 11.0) < 0.05, "camera_reaches_shot", str(pose))
+	await tree.process_frame
+	check.call((main_node.get("cam_cur_pos") as Vector3).is_equal_approx(cs.camera_pose()["pos"]), "main_camera_follows_scene")
+	check.call(player.position.distance_to(Vector3(4.9, 0.65, 1.6)) < 0.05 and not (cs.actors["hero"] as CutsceneActor).moving, "hero_reaches_mark", str(player.position))
+	check.call(not cs.ui.is_text_complete(), "text_types_out")
+	_press(main_node, KEY_E)
+	check.call(cs.ui.is_text_complete() and cs._waiting == "say", "first_press_completes_line")
+	_press(main_node, KEY_E)
+	check.call(cs._waiting == "", "second_press_moves_on")
+	var guard := 0
+	var clipped := ""
+	while cs._waiting != "choice" and guard < 3000:
+		guard += 1
+		cs.tick(DT)
+		if cs._waiting == "say" and cs.ui.is_text_complete():
+			cs.advance()
+		if cs.ui.box.visible and cs.ui.text_lbl.get_line_count() > 3:
+			clipped = cs.ui.text_lbl.text
+	check.call(cs._waiting == "choice" and cs.ui.choice_rows.size() == 3, "reaches_three_choices", "ticks=%d" % guard)
+	check.call(clipped == "", "lines_fit_box", clipped)
+	check.call(cs.ui.box.visible and cs.ui.text_lbl.text.contains("把命搁这儿"), "last_line_stays_with_choices")
+	var played := _positions(cs)
+	_press(main_node, KEY_ESCAPE)
+	check.call(cs._waiting == "choice" and not menu.is_open, "esc_does_not_skip_choice")
+	_press(main_node, KEY_S)
+	check.call(cs.ui.choice_index == 1, "down_moves_selection")
+
+	# ---------- 5. 退开：不打、站回原位、能再来
+	_press(main_node, KEY_3)
+	_play_through(cs)
+	check.call(not cs.is_playing and not player.controls_locked and hud.visible and dq.ui_layer.visible and not cs.camera_active, "leave_gives_control_back")
+	check.call(player.position.distance_to(Vector3(9.0, 0.65, 1.7)) < 0.05 and not cs.check_triggers(), "leave_walks_out_of_zone", str(player.position))
+	check.call((cs.actors["leibiao"] as CutsceneActor).position.is_equal_approx((cs.actors["leibiao"] as CutsceneActor).home), "bandits_back_home")
+	check.call(zhao.visible and not cs.actors.has("zhao") and not cs.actors.has("hero") and player.get_node_or_null("Emote") == null, "stand_ins_removed")
+	check.call(not router.is_encounter_cleared(ENC) and dq.toast_panel.visible, "leave_keeps_encounter")
+
+	# ---------- 6. 再来一次走短版；跳过和看完的结果一致
+	player.set_pose(Vector3(5.5, 0.65, 1.7), 1, 0)
+	cs.check_triggers()
+	_run_to(cs, "say")
+	check.call(cs.ui.text_lbl.text.contains("又转回来"), "second_visit_short_version", cs.ui.text_lbl.text)
+	cs.abort()
+	check.call(not cs.is_playing and not player.controls_locked and hud.visible, "abort_restores_everything")
+	gs.set_flag("cs_heifeng_met", false)
+	cs.sync_cast()
+	player.set_pose(Vector3(5.5, 0.65, 1.7), 1, 0)
+	cs.check_triggers()
+	cs.tick(DT)
+	_press(main_node, KEY_ESCAPE)
+	check.call(cs._waiting == "choice" and bool(gs.get_flag("cs_heifeng_met", false)) and cs.ui.text_lbl.text.contains("把命搁这儿"), "skip_stops_at_choice")
+	var worst := 0.0
+	var now := _positions(cs)
+	for id: String in played:
+		worst = maxf(worst, (played[id] as Vector3).distance_to(now[id]))
+	check.call(worst < 0.01, "skip_lands_on_same_marks", "worst=%.3f" % worst)
+
+	# ---------- 7. 诈他一诈：气血减一成进战斗；打输有收尾
+	var full_hp := _boss_hp(bm)
+	cs.choose(1)
+	_play_through(cs)
+	check.call(bool(main_node.get("in_battle_mode")) and bm.current_encounter == BattleManager.ENCOUNTER_BANDITS and not cs.is_playing, "bluff_enters_battle")
+	check.call(absf(bm.dummies[0].max_hp - full_hp * 0.9) <= 1.0, "bluff_weakens_bandits", "%d / %d" % [bm.dummies[0].max_hp, full_hp])
+	check.call(not cs.ui.visible and not cs._actor_root.is_visible_in_tree(), "scene_hidden_in_battle")
+	bm.phase = BattleManager.Phase.DEFEAT
+	main_node.call("_exit_battle_immediate")
+	check.call(cs.is_playing and cs.scene_id == "heifeng_beaten" and player.controls_locked, "defeat_plays_aftermath")
+	_play_through(cs)
+	check.call(not cs.is_playing and not player.controls_locked and hud.visible and hud.root_panel.visible and not router.is_encounter_cleared(ENC) and not cs.check_triggers(), "defeat_leaves_player_outside")
+	player.set_pose(Vector3(5.5, 0.65, 1.7), 1, 0)
+	cs.check_triggers()
+	cs.skip()
+	check.call(cs._waiting == "choice" and cs._options.size() == 2 and cs.ui.text_lbl.text.contains("又是你"), "rematch_line_and_no_second_bluff", str(cs._options.size()))
+
+	# ---------- 8. 正面打赢：收尾、当面交付悬赏、路障和劫匪都撤
+	var silver := gs.silver
+	cs.choose(0)
+	cs.skip()
+	check.call(bool(main_node.get("in_battle_mode")) and bm.dummies[0].max_hp == full_hp, "fight_uses_full_strength", str(bm.dummies[0].max_hp))
+	for d in bm.dummies:
+		d.apply_damage(99999, true, bm.hero.position)
+	bm._check_battle_end()
+	main_node.call("_exit_battle_immediate")
+	check.call(cs.is_playing and cs.scene_id == "heifeng_rescue", "victory_plays_aftermath")
+	cs.skip()
+	check.call(not cs.is_playing and not player.controls_locked and dq.get_quest_status(QUEST) == DialogueQuestManager.QuestStatus.COMPLETED, "skipping_still_pays_out")
+	check.call(gs.silver - silver == 180 and dq.toast_panel.visible, "reward_granted_once", str(gs.silver - silver))
+	check.call(cs.actors.is_empty() and router.is_encounter_cleared(ENC) and zhao.visible, "bandits_gone_after_win")
+	player.set_pose(Vector3(0.0, 0.65, 1.7), 1, 0)
+	check.call(not cs.check_triggers() and not cs.play_for_encounter("no_such_encounter"), "cleared_road_stays_quiet")
+	router.travel_to(T01, "default", true)
+	router.travel_to(T02, "from_east", true)
+	check.call(cs.actors.is_empty(), "bandits_stay_gone")
+
+	# ---------- 9. 从西边来：站位换边；路上经过的点都在能走的地方
+	router.cleared_encounters.erase(ENC)
+	for f: String in ["cs_heifeng_met", "cs_heifeng_beaten", "cs_heifeng_bluffed"]:
+		gs.set_flag(f, false)
+	router.travel_to(T01, "default", true)
+	router.travel_to(T02, "from_west", true)
+	player.set_pose(Vector3(-9.0, 0.65, 1.8), 2, 0)
+	check.call(cs.check_triggers() and cs.side == "west", "west_side_triggers")
+	_run_to(cs, "choice")
+	var boss := cs.actors["leibiao"] as CutsceneActor
+	check.call(boss.position.x < -5.0 and boss.position.x > player.position.x and boss.row == 1, "west_side_marks", str(boss.position))
+	check.call(_marks_walkable(cs), "marks_on_walkable_ground")
+	router.travel_to(T01, "default", true)
+	check.call(not cs.is_playing and not player.controls_locked and hud.visible and cs.actors.is_empty() and not cs.ui.visible, "travel_aborts_scene_cleanly")
+	check.call(cs._actor_root.get_child_count() == 0 and cs._hidden_npcs.is_empty() and cs._tasks.is_empty(), "nothing_left_behind")
+
+	if failures.is_empty():
+		print("[CS_VERIFY_PASS] All %d cutscene checks passed!" % int(stats["passed"]))
+	else:
+		print("[CS_VERIFY_FAIL] %d failures, %d passed: %s" % [failures.size(), int(stats["passed"]), str(failures)])
+	await tree.process_frame
+	tree.quit(0 if failures.is_empty() else 1)
+
+
+static func _ids(cs: CutscenePlayer) -> Array:
+	var ids := cs.actors.keys()
+	ids.sort()
+	return ids
+
+
+static func _positions(cs: CutscenePlayer) -> Dictionary:
+	var out := {}
+	for id: String in cs.actors:
+		out[id] = (cs.actors[id] as CutsceneActor).get_pos()
+	return out
+
+
+static func _boss_hp(bm: BattleManager) -> int:
+	return int((EnemyAI.get_encounter(BattleManager.ENCOUNTER_BANDITS)["units"][0] as Dictionary)["hp"])
+
+
+## 推进到指定的等待状态，途中自动翻对白
+static func _run_to(cs: CutscenePlayer, waiting: String) -> void:
+	for i in range(3000):
+		if not cs.is_playing or cs._waiting == waiting:
+			return
+		cs.tick(DT)
+		if cs._waiting == "say" and waiting != "say":
+			cs.advance()
+
+
+static func _play_through(cs: CutscenePlayer) -> void:
+	for i in range(4000):
+		if not cs.is_playing:
+			return
+		cs.tick(DT)
+		if cs._waiting == "say":
+			cs.advance()
+
+
+static func _marks_walkable(cs: CutscenePlayer) -> bool:
+	for v: Variant in (cs.casts["heifeng_robbery"]["marks"] as Dictionary).values():
+		for p: Array in ((v as Dictionary).values() if v is Dictionary else [v]):
+			if RegionHeifengRoad.sample_walkable_height(Vector2(float(p[0]), float(p[1]))) < -900.0:
+				return false
+	return true
+
+
+static func _press(main_node: Node, key: Key) -> void:
+	for down: bool in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = key
+		ev.physical_keycode = key
+		ev.pressed = down
+		main_node.get_viewport().push_input(ev)

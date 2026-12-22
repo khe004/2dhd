@@ -34,6 +34,7 @@ var sect_panel_ui: SectPanelUI
 var save_manager: SaveManager
 var save_menu_ui: SaveMenuUI
 var menu_pages: MenuPages
+var cutscene_player: CutscenePlayer
 
 ## 一场遭遇战（世界 / 对话 / 门派内容发起的）结束：胜负都会发，撤出战斗算负
 signal encounter_finished(encounter_id: String, victory: bool)
@@ -139,6 +140,8 @@ var verify_sect_panel_mode: bool = false
 var verify_battle_stages_mode: bool = false
 var verify_save_mode: bool = false
 var verify_ink_ui_mode: bool = false
+var verify_cutscene_mode: bool = false
+var demo_cutscene_spec: String = ""
 var verify_scene_signs_mode: bool = false
 var capture_preset_idx: int = 0
 var capture_battle_zoom_t: float = 0.50
@@ -354,11 +357,20 @@ func _ready() -> void:
 		hud.set_demo_controls(true)
 		player.demo_controls = true
 
+	# #39 演出：走近劫镖现场自动开演，战前战后都由 data/cutscenes.json 编排
+	cutscene_player = CutscenePlayer.new()
+	cutscene_player.name = "CutscenePlayer"
+	add_child(cutscene_player)
+	cutscene_player.setup(self, player, world_router, dialogue_quest_manager, game_state, audio_manager, battle_manager)
+	cutscene_player.battle_requester = _on_cutscene_battle_requested
+	encounter_finished.connect(cutscene_player.on_encounter_finished)
+
 	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --verify-meridian, --verify-sect-loop, --verify-wudang-sect, --capture=..., etc.)
 	var tool_run := _is_tool_run()
 	if tool_run:
 		# 门禁和截图不碰玩家的存档
 		save_manager.autosave_enabled = false
+		cutscene_player.auto_trigger = false
 		save_manager.save_dir = SaveVerify.SAVE_DIR
 	_parse_cli_capture()
 	if verify_collision_mode:
@@ -409,6 +421,10 @@ func _ready() -> void:
 		call_deferred("_run_verify_save")
 	elif verify_ink_ui_mode:
 		InkUIVerify.run.call_deferred(self)
+	elif verify_cutscene_mode:
+		CutsceneVerify.run.call_deferred(self)
+	elif demo_cutscene_spec != "":
+		CutsceneDemo.run.call_deferred(self, demo_cutscene_spec)
 	elif verify_scene_signs_mode:
 		call_deferred("_run_verify_scene_signs")
 	elif not tool_run:
@@ -428,7 +444,7 @@ func _launch_game() -> void:
 ## 门禁、截图、导出数据这类跑完就退出的命令行模式
 func _is_tool_run() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--verify-") or a.begins_with("--capture") or a.begins_with("--dump-"):
+		if a.begins_with("--verify-") or a.begins_with("--capture") or a.begins_with("--dump-") or a.begins_with("--demo-cutscene"):
 			return true
 	return false
 
@@ -543,6 +559,11 @@ func _parse_cli_capture() -> void:
 			verify_battle_stages_mode = true
 		elif a == "--verify-save":
 			verify_save_mode = true
+		elif a == "--verify-cutscene":
+			verify_cutscene_mode = true
+		elif a.begins_with("--demo-cutscene="):
+			# --demo-cutscene=<截图目录>,<east|west>,<选第几项>[,lose]，自动从头演到尾，录像和截图用，见 cutscene_demo.gd
+			demo_cutscene_spec = a.substr("--demo-cutscene=".length())
 		elif a == "--verify-ink-ui":
 			verify_ink_ui_mode = true
 		elif a.begins_with("--capture-ink-ui="):
@@ -1239,7 +1260,15 @@ func _process(delta: float) -> void:
 
 	# Smooth camera transition + subtle 0.25s damped Qi burst shake (explore mode only; battle_manager owns camera in battle)
 	if not in_battle_mode:
-		if capture_mode == "":
+		if cutscene_player.camera_active:
+			var shot := cutscene_player.camera_pose()
+			cam_cur_pos = shot["pos"]
+			cam_cur_target = shot["target"]
+			cam_cur_fov = shot["fov"]
+			if dof_enabled:
+				_update_dof_focus()
+			_apply_camera_immediate(cutscene_player.camera_shake())
+		elif capture_mode == "":
 			var pose := get_preset_pose(active_preset)
 			var target_pos: Vector3 = pose["pos"] + Vector3(cam_orbit_offset.x, cam_orbit_offset.y, 0.0)
 			var target_look: Vector3 = pose["target"]
@@ -1396,6 +1425,8 @@ func _snap_camera_to_preset(idx: int) -> void:
 
 ## 景深焦点：跟随预设对准侠客，固定预设对准注视点
 func _dof_focus_distance() -> float:
+	if cutscene_player != null and cutscene_player.camera_active:
+		return cam_cur_pos.distance_to(cam_cur_target)
 	var p: Dictionary = presets[active_preset]
 	if p.get("follow", false):
 		var cf: Dictionary = world_router.get_region_camera_follow() if (active_preset == 0 and world_router != null) else {}
@@ -1407,6 +1438,8 @@ func _dof_focus_distance() -> float:
 ## 机位级景深参数：跟随预设先看当前区域有没有覆盖（world_regions.json 的 camera_dof，
 ## 洛阳城街景纵深大要更宽的焦点带）；都没有用全局默认
 func _preset_dof(key: String, fallback: float) -> float:
+	if cutscene_player != null and cutscene_player.camera_active and cutscene_player.camera_dof.has(key):
+		return float(cutscene_player.camera_dof[key])
 	var p: Dictionary = presets[active_preset]
 	if p.get("follow", false) and world_router != null:
 		var rd := world_router.get_region_camera_dof()
@@ -1419,6 +1452,8 @@ func _preset_dof(key: String, fallback: float) -> float:
 func _follow_fog_scale() -> float:
 	if in_battle_mode:
 		return FOG_TUNED_BATTLE_DIST / BattleStage.CAM_DIST_DEFAULT
+	if cutscene_player != null and cutscene_player.camera_active:
+		return minf(1.0, FOG_TUNED_DIST / cam_cur_pos.distance_to(cam_cur_target))
 	if active_preset != 0 or world_router == null:
 		return 1.0
 	return minf(1.0, FOG_TUNED_DIST / float(world_router.get_region_camera_follow().get("dist", presets[0]["dist"])))
@@ -1588,7 +1623,18 @@ func request_encounter_battle(encounter_id: String, immediate: bool = false) -> 
 
 func _on_world_encounter_triggered(encounter_id: String, _meta: Dictionary) -> void:
 	# 衔接任务 #3（黑风寨劫匪）：T02 劫镖路障切入真实雷彪 3 人劫匪小队，战后自动还原原遭遇配置
+	# 配了演出的先开演（#39），由演出里的选择决定打不打
+	if cutscene_player != null and cutscene_player.play_for_encounter(encounter_id):
+		return
 	request_encounter_battle(encounter_id, verify_dialogue_world_mode)
+
+
+func _on_cutscene_battle_requested(encounter_id: String, hp_scale: float) -> bool:
+	battle_manager.enemy_hp_scale = hp_scale
+	var ok := request_encounter_battle(encounter_id, verify_cutscene_mode)
+	if not ok:
+		battle_manager.enemy_hp_scale = 1.0
+	return ok
 
 
 func _on_dialogue_encounter_requested(encounter_id: String) -> void:
