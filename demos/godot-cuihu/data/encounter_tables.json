@@ -99,6 +99,7 @@
       "name": "真武大典·铁臂散修",
       "short_label": "铁臂散修",
       "stage_title": "武当太极广场 · 真武大典擂台",
+      "stage": "wudang_arena",
       "victory_text": "铁臂散修认输下台",
       "repeatable": true,
       "units": [
@@ -142,6 +143,7 @@
       "name": "真武大典·双刀散修",
       "short_label": "双刀散修",
       "stage_title": "武当太极广场 · 真武大典擂台",
+      "stage": "wudang_arena",
       "victory_text": "双刀散修收刀认输",
       "repeatable": true,
       "units": [
@@ -184,6 +186,7 @@
       "name": "真武大典·黑袍首领",
       "short_label": "黑袍首领",
       "stage_title": "武当太极广场 · 真武大典擂台",
+      "stage": "wudang_arena",
       "victory_text": "黑袍首领败走擂台",
       "repeatable": true,
       "units": [
@@ -227,6 +230,7 @@
       "name": "武当执法追兵",
       "short_label": "执法追兵",
       "stage_title": "荒郊野道 · 武当执法堂追兵",
+      "stage": "wild_road",
       "victory_text": "执法弟子败退",
       "repeatable": true,
       "units": [
