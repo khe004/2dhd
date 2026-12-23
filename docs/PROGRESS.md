@@ -106,6 +106,7 @@
 | 57 | 支持度和门忠合成「声望」：面板写明再攒多少能升、能得到什么 | 31 | P1 | claude | 已完成 | 无 | `claude/wudang-battles-dailies` | `sect_manager.gd`、`sect_panel_ui.gd`、存档换算、`docs/SYSTEMS_PLAN.md` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。**Kai 已定**：改名并合成一个数。旧存档要能读 |
 | 58 | 过日子的指引：日常做完提示去静室，静坐加天黑到天亮的过场 | 30 | P1 | claude | 已完成 | 无 | `claude/wudang-battles-dailies` | `sect_story_director.gd`、`hud.gd` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。日期和时辰已随 #47 上了主界面，这里只补提示和过场 |
 | 59 | 清虚道长战斗精灵：走路、出招，加法线和战斗头像 | 29 | P1 | claude（agy 出图） | 已完成 | 无 | `claude/project-thread-yolnul` | `assets_build/59_qingxu_combat/`、`assets/textures/` 新文件 | 图齐了，[PR #52](https://github.com/khe004/2dhd/pull/52)，Kai 已同意（2026-12-22）。出师大考（`wudang_grad_qingxu`）已换成 `wudang_qingxu` |
+| 86 | 沈青鸢美术：五张半身立绘、说话、走路、出剑和扮小贩的像素小人、战斗头像 | Kai 2026-12-23 | P1 | claude（立绘 Kai 提供，精灵 agy 出图） | 审查中 | 无 | `claude/project-thread-yolnul` | `assets_build/85_shen_qingyuan/`、`assets/textures/` 新文件、`npc_sprite_catalog.json`、`wudang_enemy_sprites.json`、相关门禁 | 写进剧情由 #85 做。Kai 看过实机截图后才合并，报告 `files/2026-12-23-task86-shen-qingyuan-art.md` |
 
 **C. 洛阳**（武当场景做完后开工，沿用同样的做法）
 

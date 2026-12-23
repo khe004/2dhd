@@ -9,7 +9,7 @@ extends RefCounted
 
 const CATALOG_PATH := "res://data/npc_sprite_catalog.json"
 const TEX_DIR := "res://assets/textures/"
-const EXPECTED_NPC_COUNT := 9
+const EXPECTED_NPC_COUNT := 11
 const EXPECTED_SHEET_W := 256
 const EXPECTED_SHEET_H := 384
 const EXPECTED_CELL_W := 64
@@ -47,7 +47,7 @@ static func run(main_node: Node3D) -> void:
 		return
 
 	var npcs: Array = (parsed as Dictionary).get("npcs", [])
-	check.call(npcs.size() == EXPECTED_NPC_COUNT, "catalog_has_9_npcs", "count=%d" % npcs.size())
+	check.call(npcs.size() == EXPECTED_NPC_COUNT, "catalog_has_all_npcs", "count=%d" % npcs.size())
 
 	var seen_ids := {}
 	var expected_replaces := {"npc_zhou": true, "npc_envoy": true, "npc_zhao": true}
@@ -207,6 +207,8 @@ static func run(main_node: Node3D) -> void:
 			["npc_escort_zhao", "portrait_npc_zhao.png"],
 			["npc_luoyang_scholar", "portrait_npc_luoyang_scholar.png"],
 			["npc_wudang_song", "portrait_npc_wudang_song.png"],
+			["npc_wudang_shen", "portrait_npc_wudang_shen.png"],
+			["npc_wudang_shen_casual", "portrait_npc_wudang_shen_casual.png"],
 		]:
 			var query_id: String = pair[0]
 			var expected_pf: String = pair[1]

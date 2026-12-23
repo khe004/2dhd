@@ -98,6 +98,10 @@ static func run(main_node: Node) -> void:
 	dq.close_dialogue()
 	dq.open_dialogue_for_npc("npc_master_zhou")
 	var bust := SpeechView.bust_for(dq.active_portrait_file) != ""
+	for suffix: String in ["", "_casual", "_laugh", "_stern", "_fierce"]:
+		var shen := SpeechView.bust_for("portrait_npc_wudang_shen%s.png" % suffix)
+		var tex := load(SpeechView.BUST_DIR % shen) as Texture2D if shen != "" else null
+		check.call(shen == "npc_wudang_shen" + suffix and tex != null and tex.get_size() == Vector2(768, 1024), "shen_bust_ready" + suffix, shen)
 	check.call(v.portrait_frame.visible != bust and v.bust_rect.visible == bust, "pixel_portrait_until_bust_exists")
 	dq.close_dialogue()
 	v.show_speech("丹房炼丹炉", "", null, "", "炉火正旺。")
@@ -189,7 +193,7 @@ static func _press(main_node: Node, key: Key) -> void:
 	SaveVerify._press(main_node, key)
 
 
-## 实机截图：--capture-dialogue=<png>,<master|choices|pixel|facility|scout|envoy|zhao|leibiao>
+## 实机截图：--capture-dialogue=<png>,<master|choices|pixel|facility|scout|envoy|zhao|leibiao|shen|shen_casual|shen_laugh|shen_stern|shen_fierce>
 static func capture(main_node: Node, out_path: String, view: String) -> void:
 	var tree := main_node.get_tree()
 	var dq: DialogueQuestManager = main_node.get("dialogue_quest_manager")
@@ -226,6 +230,9 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 		"zhao", "leibiao":
 			var file := "portrait_npc_zhao.png" if view == "zhao" else "portrait_heifeng_leibiao.png"
 			dq.speech.show_speech("赵镖头" if view == "zhao" else "雷彪", "威远镖局" if view == "zhao" else "黑风寨二当家", TextureLoader.load_tex(file), file, "立绘摆位截图用的一句话。")
+		"shen", "shen_casual", "shen_laugh", "shen_stern", "shen_fierce":
+			var casual := view == "shen_casual"
+			dq.speech.show_speech("小贩" if casual else "沈青鸢", "山道摆摊" if casual else "武当二师姐", TextureLoader.load_tex("portrait_npc_wudang_shen.png"), "portrait_npc_wudang_%s.png" % view, "立绘摆位截图用的一句话。")
 		_:
 			for e in dq.active_npc_entries:
 				if str(e["npc_id"]) == "npc_master_zhou":
