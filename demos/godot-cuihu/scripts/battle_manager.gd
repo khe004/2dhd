@@ -33,6 +33,9 @@ const STAGE_SCRIPTS := {
 	"cuihu": preload("res://scripts/battle_stage.gd"),
 	"wudang_arena": preload("res://scripts/battle_stage_wudang.gd"),
 	"wild_road": preload("res://scripts/battle_stage_wild_road.gd"),
+	"houshan_forest": preload("res://scripts/battle_stage_houshan_forest.gd"),
+	"houshan_pool": preload("res://scripts/battle_stage_houshan_pool.gd"),
+	"houshan_pines": preload("res://scripts/battle_stage_houshan_pines.gd"),
 }
 const ENCOUNTER_ORDER: Array[String] = [ENCOUNTER_TRAINING, ENCOUNTER_BANDITS]
 const TURN_ORDER_SLOTS := 8
@@ -3197,10 +3200,7 @@ func cycle_encounter() -> void:
 
 
 func _get_stage_title() -> String:
-	if is_table_encounter():
-		var enc := EnemyAI.get_encounter(current_encounter)
-		return str(enc.get("stage_title", "翠湖演武坪"))
-	return "翠湖演武坪"
+	return str(EnemyAI.get_encounter(current_encounter).get("stage_title", "翠湖演武坪"))
 
 
 func _get_encounter_label() -> String:

@@ -8,6 +8,7 @@ extends RefCounted
 
 const S05 := "S05_wudang_mountain"
 const T02 := "T02_heifeng_road_proto"
+const WILD := "S05_wudang_wild"
 const T01 := "T01_watertown_proto"
 const EXPECT := {
 	"training": "cuihu",
@@ -22,7 +23,10 @@ const EXPECT := {
 	"wudang_spar_song": "wudang_arena",
 	"wudang_grad_qingxu": "wudang_arena",
 	"wudang_gate_brawler": "wild_road",
-	"wudang_night_thief": "wild_road",
+	"wudang_night_thief": "houshan_forest",
+	"houshan_tiger": "houshan_forest",
+	"houshan_python": "houshan_pool",
+	"houshan_wolves": "houshan_pines",
 	"wudang_ferry_thugs": "wild_road",
 }
 const UNIT_TOP := 1.65 # 角色头顶离地高度，算遮挡用
@@ -125,6 +129,42 @@ static func run(main_node: Node) -> void:
 	await tree.process_frame
 	check.call(bm.stage == cuihu and not road.visible, "roadblock_exit_restores_default_stage")
 
+	# ---------- 6b. 后山三张棋盘：各开一场，场景对得上，盘面干净，四季昼夜跟着走
+	router.travel_to(WILD, "from_yard", true)
+	await tree.process_frame
+	for row: Array in [["houshan_tiger", "houshan_forest", "HoushanWoods"], ["houshan_python", "houshan_pool", "HS_Waterfall"], ["houshan_wolves", "houshan_pines", "WW_Hut"]]:
+		check.call(main_node.request_encounter_battle(row[0], true), str(row[0]) + "_starts")
+		var hs := bm.stage as BattleStageHoushan
+		check.call(hs != null and hs.get_stage_id() == row[1] and hs.visible and not water.visible and not router.active_region_node.visible and hs.find_child(row[2], true, false) != null, str(row[1]) + "_in_use", bm.stage.name)
+		check.call(bm._get_stage_title().begins_with("武当后山"), str(row[1]) + "_title", bm._get_stage_title())
+		if hs != null:
+			_check_board(check, hs, cam, bm)
+			_check_houshan_plants(check, hs)
+			atmo.set_atmosphere_from_names("winter", "clear", true, true)
+			await tree.process_frame
+			await tree.process_frame
+			var cold := hs.battle_world_mats.filter(func(m: ShaderMaterial) -> bool: return float(m.get_shader_parameter("snow_amount")) < 0.5)
+			check.call(cold.is_empty() and hs.battle_world_mats.size() > 6 and hs.night_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy > 1.0), str(row[1]) + "_winter_dusk", "no snow: %d" % cold.size())
+			atmo.set_atmosphere_from_names("summer", "clear", false, true)
+			await tree.process_frame
+			await tree.process_frame
+			check.call(hs.night_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy <= 0.0), str(row[1]) + "_moon_off_by_day")
+		main_node.call("_exit_battle_immediate")
+		await tree.process_frame
+		check.call(bm.stage == cuihu and router.active_region_node.visible, str(row[1]) + "_exit_back_to_mountain")
+	# 夜捉药贼从太极广场（宋明远那儿）进场：山石材质和大地图共用，战斗中不能吃到玉虚宫的防雪盒，打完要还回去
+	router.travel_to(S05, "", true)
+	await tree.process_frame
+	check.call(main_node.request_encounter_battle("wudang_night_thief", true) and bm.stage.get_stage_id() == "houshan_forest", "thief_caught_in_the_woods")
+	await tree.process_frame
+	await tree.process_frame
+	var boxed := bm.stage.battle_world_mats.filter(func(m: ShaderMaterial) -> bool: return (m.get_shader_parameter("shelter_min") as Vector3).x < 900.0)
+	check.call(boxed.is_empty(), "woods_ignore_hall_snow_box", "%d" % boxed.size())
+	main_node.call("_exit_battle_immediate")
+	await tree.process_frame
+	await tree.process_frame
+	check.call((MountainKit.all_materials()[0].get_shader_parameter("shelter_min") as Vector3).is_equal_approx(atmo.region_shelter_min) and atmo.region_shelter_min.x < 0.0, "hall_snow_box_back_after_battle", str(atmo.region_shelter_min))
+
 	# ---------- 7. 翠湖演武照旧；战斗中切棋盘水面同步；来回切不重复搭建
 	router.travel_to(T01, "default", true)
 	await tree.process_frame
@@ -153,12 +193,12 @@ static func run(main_node: Node) -> void:
 		bm.set_encounter("wudang_arena_tiebi")
 		bm.set_encounter("wudang_hunt_squad")
 		bm.set_encounter(BattleManager.ENCOUNTER_TRAINING)
-	check.call(bm.get_child_count() == n0 and bm._stages.size() == 3, "stages_reused_not_rebuilt", "children=%d" % n0)
+	check.call(bm.get_child_count() == n0 and bm._stages.size() == 6, "stages_reused_not_rebuilt", "children=%d" % n0)
 	main_node.call("_exit_battle_immediate")
 	await tree.process_frame
 	check.call(atmo.lotus_root.visible and _glb_shelter_is(atmo, AtmosphereSystem.SHELTER_MIN), "exit_restores_explore_lotus_and_shelter")
 
-	# ---------- 8. 三张棋盘都搭好后，用正式像素密度门禁的口径审一遍全场景（--verify-pixel-density 启动时只有翠湖）
+	# ---------- 8. 六张棋盘都搭好后，用正式像素密度门禁的口径审一遍全场景（--verify-pixel-density 启动时只有翠湖）
 	var bad: Array[String] = []
 	var rep := PixelDensityAudit.collect(main_node)
 	for key in rep.keys():
@@ -230,8 +270,9 @@ static func _check_board(check: Callable, stage: BattleStage, cam: Camera3D, bm:
 			intruders.append(str(mi.name))
 	check.call(intruders.is_empty() or not is_new, sid + "_nothing_inside_board", str(intruders))
 
-	if stage is BattleStageWildRoad:
-		_check_wild_ground(check, stage, AABB(volume.position - Vector3(0.0, 0.02, 0.0), volume.size))
+	if stage is BattleStageWildRoad or stage is BattleStageHoushan:
+		var paths: Array = BattleStageWildRoad.ROAD_PATHS if stage is BattleStageWildRoad else (stage as BattleStageHoushan)._paths()
+		_check_wild_ground(check, stage, paths, AABB(volume.position - Vector3(0.0, 0.02, 0.0), volume.size))
 
 	var blockers := {}
 	for zt in [0.0, 0.5, 1.0]:
@@ -293,25 +334,26 @@ static func _mesh_hits_box(mi: MeshInstance3D, box: AABB) -> bool:
 
 
 ## 野外地面（任务 #40 第一版）：草打底、土路穿过，格子只画细线；盘内草丛只到脚踝，不能挡人
-static func _check_wild_ground(check: Callable, stage: BattleStage, board: AABB) -> void:
+static func _check_wild_ground(check: Callable, stage: BattleStage, paths: Array, board: AABB) -> void:
+	var sid := stage.get_stage_id()
 	var ground := stage.find_child("WildGround", true, false) as MeshInstance3D
 	var mat: ShaderMaterial = null
 	if ground != null:
 		mat = ground.get_active_material(0) as ShaderMaterial
-	check.call(mat != null and mat.resource_name == "ground_blend" and stage.battle_world_mats.has(mat), "wild_road_ground_is_blended", "")
+	check.call(mat != null and mat.resource_name == "ground_blend" and stage.battle_world_mats.has(mat), sid + "_ground_is_blended", "")
 	if mat == null:
 		return
 	var dirt := 0
 	for r in range(BattleStage.ROWS):
 		for c in range(BattleStage.COLS):
 			var w := BattleStage.grid_to_world(Vector2i(c, r))
-			if GroundBlend.path_distance(Vector2(w.x, w.z), BattleStageWildRoad.ROAD_PATHS) < 0.0:
+			if GroundBlend.path_distance(Vector2(w.x, w.z), paths) < 0.0:
 				dirt += 1
 	var share := float(dirt) / float(BattleStage.ROWS * BattleStage.COLS)
-	check.call(share >= 0.10 and share <= 0.40, "wild_road_mostly_grass", "dirt cells %.0f%%" % (share * 100.0))
+	check.call(share >= 0.10 and share <= (0.70 if sid == "houshan_pines" else 0.40), sid + "_dirt_share", "dirt cells %.0f%%" % (share * 100.0))
 	var dirt_tex := mat.get_shader_parameter("dirt_tex") as Texture2D
 	var m_per_px := 1.0 / (float(dirt_tex.get_width()) * float(mat.get_shader_parameter("dirt_uv_scale")))
-	check.call(absf(m_per_px - PixelDensityAudit.TARGET_M_PER_PX) < 0.0002, "wild_road_dirt_pixel_density", "%.4f m/px" % m_per_px)
+	check.call(absf(m_per_px - PixelDensityAudit.TARGET_M_PER_PX) < 0.0002, sid + "_dirt_pixel_density", "%.4f m/px" % m_per_px)
 
 	var inside := 0
 	var tallest := 0.0
@@ -328,8 +370,43 @@ static func _check_wild_ground(check: Callable, stage: BattleStage, board: AABB)
 			if board.has_point(o + Vector3(0.0, h, 0.0)):
 				inside += 1
 				tallest = maxf(tallest, o.y + h - BattleStage.GRID_Y)
-	check.call(inside > 0 and tallest <= 0.30, "wild_road_board_tufts_ankle_high", "%d tufts, %.2f m" % [inside, tallest])
-	check.call(off_ground == 0, "wild_road_tufts_rooted", str(off_ground))
+	check.call(inside > 0 and tallest <= 0.30, sid + "_board_tufts_ankle_high", "%d tufts, %.2f m" % [inside, tallest])
+	check.call(off_ground == 0, sid + "_tufts_rooted", str(off_ground))
+
+
+## 后山棋盘的合批草木不是 MeshInstance3D，上面的遮挡检查看不到：按模型真实大小和种下时的缩放另查，枝叶不进盘面，盘南正中不立东西，根落在地上
+static func _check_houshan_plants(check: Callable, stage: BattleStageHoushan) -> void:
+	var reach: Dictionary = {}
+	for mmi: MultiMeshInstance3D in stage.find_children("Bed_*", "MultiMeshInstance3D", true, false):
+		for id: String in BattleStageHoushan.REACH:
+			if String(mmi.name).begins_with("Bed_%s_" % id):
+				reach[id] = maxf(reach.get(id, 0.0), _flat_reach(mmi.multimesh.mesh.get_aabb()))
+	var trees := 0
+	var bad: Array[String] = []
+	for it in stage.planted:
+		var id: String = it["id"]
+		var p: Vector2 = it["p"]
+		if id.begins_with("WK_") and not reach.has(id):
+			reach[id] = _flat_reach(MountainKit.part_mesh(id).get_aabb())
+		trees += 1 if float(BattleStageHoushan.REACH.get(id, 0.0)) > 1.5 else 0
+		if not reach.has(id) or BattleStageHoushan.off_board(p) < float(reach[id]) * float(it["scl"]) or p.y > BattleStageHoushan.board_rect().end.y and absf(p.x) < 9.0:
+			bad.append("%s %s" % [id, p])
+	var roots := 0
+	for mmi in stage.find_children("*", "MultiMeshInstance3D", true, false):
+		var key := PlantBeds.ROOTS_META if mmi.has_meta(PlantBeds.ROOTS_META) else CragFlora.ROOTS_META
+		if not mmi.has_meta(key) or String(mmi.get_parent().name).begins_with("HS_Rock"):
+			continue
+		for r: Vector3 in mmi.get_meta(key):
+			roots += 1
+			var p := Vector2(r.x, r.z)
+			var ground := stage.ground_y(p)
+			if BattleStageHoushan.off_board(p) < 0.4 or is_nan(ground) or absf(r.y - ground) > 0.1:
+				bad.append("%s root %s" % [mmi.name, r])
+	check.call(trees >= 30 and stage.planted.size() >= 250 and roots > 1000 and bad.is_empty(), stage.get_stage_id() + "_plants_clear_of_board", "%d trees, %d planted, %d roots, bad=%d %s" % [trees, stage.planted.size(), roots, bad.size(), bad.slice(0, 4)])
+
+
+static func _flat_reach(b: AABB) -> float:
+	return maxf(maxf(-b.position.x, b.end.x), maxf(-b.position.z, b.end.z))
 
 
 static func _segment_hits_mesh(mi: MeshInstance3D, from: Vector3, to: Vector3) -> bool:
@@ -345,8 +422,10 @@ static func setup_capture(main_node: Node, spec: PackedStringArray) -> void:
 	var view := spec[1] if spec.size() > 1 else "default"
 	var bm: BattleManager = main_node.get("battle_manager")
 	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
-	var region := {"wudang_arena": S05, "wild_road": T02}.get(bm.get_encounter_stage_id(eid), T01) as String
-	if region != T01:
+	var region := {"wudang_arena": S05, "wild_road": T02, "houshan_forest": WILD, "houshan_pool": WILD, "houshan_pines": WILD}.get(bm.get_encounter_stage_id(eid), T01) as String
+	if region == WILD:
+		(main_node.get("world_router") as WorldRouter).travel_to(WILD, "from_yard", true)
+	elif region != T01:
 		(main_node.get("world_router") as WorldRouter).travel_to(region, "from_east" if region == T02 else "from_mountain_gate", true)
 	if view in ["dusk", "winter", "spring", "summer"]:
 		atmo.set_atmosphere_from_names("autumn" if view == "dusk" else view, "clear", view == "dusk", true)
