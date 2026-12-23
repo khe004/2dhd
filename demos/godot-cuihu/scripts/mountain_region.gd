@@ -14,7 +14,7 @@ var collision_root: StaticBody3D
 var lamp_lights: Array[OmniLight3D] = []
 var idle_mats: Array[ShaderMaterial] = []
 var _idle_rows: Array[int] = []
-var _idle_drill: Array[bool] = []
+var _idle_sword: Array[bool] = []
 var _lamp_mat: StandardMaterial3D
 var _fader: OccluderFader = null
 var _entries: Array[Dictionary] = []
@@ -143,13 +143,32 @@ func set_dusk(dusk: bool) -> void:
 		l.light_energy = 2.8 if dusk else 0.0
 
 
-## 只当布景的弟子：两帧待机（*_drill 是四式练剑），row 0 朝镜头 1 朝左 2 朝右 3 背面
+## 舞剑一套十四格，每格停多少秒：过渡一带而过，定式稍停，看得出劲道
+const SWORD_FORM := [0.42, 0.26, 0.12, 0.42, 0.14, 0.34, 0.30, 0.14, 0.55, 0.14, 0.45, 0.16, 0.50, 0.18]
+const SWORD_GRID := Vector2(14.0, 2.0)
+
+
+## 舞剑到第 t 秒时用哪一格
+static func sword_frame(t: float) -> int:
+	var total := 0.0
+	for d: float in SWORD_FORM:
+		total += d
+	t = fposmod(t, total)
+	for i in range(SWORD_FORM.size()):
+		t -= float(SWORD_FORM[i])
+		if t < 0.0:
+			return i
+	return SWORD_FORM.size() - 1
+
+
+## 只当布景的弟子：两帧待机，row 0 朝镜头 1 朝左 2 朝右 3 背面。*_sword 是舞剑，row 0 朝右 1 朝左
 func add_idle_figure(node_name: String, sheet: String, pos: Vector3, row: int) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
 	mat.set_shader_parameter("albedo_tex", TextureLoader.load_tex(sheet + "_sheet.png"))
 	mat.set_shader_parameter("normal_tex", TextureLoader.load_tex(sheet + "_normal.png"))
-	mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+	var sword := sheet.ends_with("_sword")
+	mat.set_shader_parameter("grid_size", SWORD_GRID if sword else Vector2(4.0, 4.0))
 	mat.set_shader_parameter("frame_coords", Vector2(0.0, float(row)))
 	mat.set_shader_parameter("alpha_scissor_threshold", 0.5)
 	mat.set_shader_parameter("normal_depth", 1.05)
@@ -158,7 +177,7 @@ func add_idle_figure(node_name: String, sheet: String, pos: Vector3, row: int) -
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	var q := QuadMesh.new()
-	q.size = Vector2(64.0, 96.0) * PlayerController.PIXEL_SIZE
+	q.size = Vector2(160.0 if sword else 64.0, 96.0) * PlayerController.PIXEL_SIZE
 	mi.mesh = q
 	mi.material_override = mat
 	mi.position = pos + Vector3(0.0, PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE, 0.0)
@@ -167,7 +186,7 @@ func add_idle_figure(node_name: String, sheet: String, pos: Vector3, row: int) -
 	add_child(mi)
 	idle_mats.append(mat)
 	_idle_rows.append(row)
-	_idle_drill.append(sheet.ends_with("_drill"))
+	_idle_sword.append(sword)
 	cyl_col(pos, 0.28, 1.6)
 
 
@@ -286,8 +305,8 @@ func _process(delta: float) -> void:
 	if atmo is AtmosphereSystem:
 		set_dusk((atmo as AtmosphereSystem).is_dusk)
 	for i in range(idle_mats.size()):
-		# 练剑弟子四式一轮，齐着走；其余两帧待机，各走各的
-		var col := int(_time / 0.6) % 4 if _idle_drill[i] else int(_time / 0.55 + 0.37 * float(i)) % 2
+		# 舞剑的弟子齐着走；其余两帧待机，各走各的
+		var col := sword_frame(_time) if _idle_sword[i] else int(_time / 0.55 + 0.37 * float(i)) % 2
 		idle_mats[i].set_shader_parameter("frame_coords", Vector2(float(col), float(_idle_rows[i])))
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or player == null:

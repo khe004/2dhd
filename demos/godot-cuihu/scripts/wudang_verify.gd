@@ -70,7 +70,7 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 	check.call(router.current_region_id == "S05_wudang_mountain" and router.active_region_node != null, "arrived_in_s05_wudang_mountain")
 	check.call(player.position.distance_to(Vector3(0.0, RegionWudangMountain.sample_walkable_height(Vector2(0.0, 13.4)), 13.4)) < 0.08, "wudang_gate_spawn_pos", str(player.position))
-	check.call(atmo.get_season_name() == "SPRING" and atmo.get_weather_name() == "MISTY", "wudang_default_spring_misty", "%s/%s" % [atmo.get_season_name(), atmo.get_weather_name()])
+	check.call(atmo.get_season_name() == "SUMMER" and atmo.get_weather_name() == "CLEAR", "wudang_default_summer_clear", "%s/%s" % [atmo.get_season_name(), atmo.get_weather_name()])
 	if main_node.audio_manager != null:
 		check.call(main_node.audio_manager.resolved_region_id != "", "wudang_audio_fallback_no_error", main_node.audio_manager.resolved_region_id)
 
@@ -85,9 +85,11 @@ static func run(main_node: Node3D) -> void:
 			shelter_persists = false
 	check.call(shelter_persists, "winter_snow_preserves_yuxu_shelter_box")
 	var au := WudangGateVerify.season_audit(router.active_region_node, atmo, ["WT_Hall", "WT_Base", "WT_Dorm", "WT_Moon", "WT_Wall", "WT_Censer", "WT_WeaponRack", "WT_Stakes", "WT_TaijiDisc", "Kit_", "WT_Rock", "WT_Lamp"], RegionWudangMountain.SHELTER_MIN.x)
+	var paving := MountainKit.paving_audit(router.active_region_node)
+	check.call(int(paving["cells"]) > 60 and (paving["weeds"] as Array).is_empty() and (paving["holes"] as Array).is_empty(), "paving_clean_and_whole", "%d cells, weeds=%s holes=%s" % [paving["cells"], (paving["weeds"] as Array).slice(0, 6), (paving["holes"] as Array).slice(0, 6)])
 	check.call(int(au["checked"]) > 40 and (au["stale"] as Array).is_empty(), "all_stone_follows_season_on_first_visit", "%d surfaces, stale=%s" % [au["checked"], (au["stale"] as Array).slice(0, 8)])
 	check.call(atmo.region_veg_materials.has(CragFlora.material()), "grass_gets_wind")
-	atmo.set_atmosphere_from_names("SPRING", "MISTY", false, true)
+	atmo.set_atmosphere_from_names("SUMMER", "CLEAR", false, true)
 
 	# 5. 这张图的交互点：演武场（拜师在大殿里，丹房和静室在后院）
 	var wd_data := router.get_region_data("S05_wudang_mountain")

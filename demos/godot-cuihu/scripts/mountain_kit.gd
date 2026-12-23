@@ -18,6 +18,8 @@ const STEP_LEN := 1.2
 const COPE_LEN := 0.8
 const RAIL_PITCH := 1.74
 const CHEEK_W := 0.46
+const EDGING_SINK := 0.02
+const PAVED_META := "paved_cells" # 挂在 parent 上：每块铺地 [Rect2, 顶面高度]，门禁用
 const RAIL_H := 1.0
 
 var parent: Node3D
@@ -178,7 +180,7 @@ func stairs(x0: float, x1: float, z_bottom: float, y_bottom: float, z_top: float
 
 
 ## 铺地：顶面在 y。parts 是同一尺寸 cell 的几种石板；skip(中心点) 返回 true 的格子不铺，露出草土
-func pave(x0: float, x1: float, z0: float, z1: float, y: float, parts: Array, cell: Vector2, skip: Callable = Callable()) -> int:
+func pave(x0: float, x1: float, z0: float, z1: float, y: float, parts: Array, cell: Vector2 = Vector2.ONE, skip: Callable = Callable()) -> int:
 	var nz := maxi(1, int(round((z1 - z0) / cell.y)))
 	var nx := maxi(1, int(round((x1 - x0) / cell.x)))
 	var step := Vector2((x1 - x0) / float(nx), (z1 - z0) / float(nz))
@@ -194,6 +196,7 @@ func pave(x0: float, x1: float, z0: float, z1: float, y: float, parts: Array, ce
 			var flip := PI if _rng.randf() < 0.5 else 0.0
 			var basis := Basis(Vector3.UP, flip) * Basis.from_scale(Vector3((b - a) / cell.x, 1.0, step.y / cell.y))
 			_put(parts[_rng.randi_range(0, parts.size() - 1)], Transform3D(basis, Vector3(c.x, y + _rng.randf_range(-0.012, 0.0), c.y)))
+			_mark_paved(Rect2(a, c.y - step.y * 0.5, b - a, step.y), y)
 			laid += 1
 	return laid
 
@@ -214,6 +217,7 @@ func pave_brick(x0: float, x1: float, z0: float, z1: float, y: float, skip: Call
 			var brick := BoxMesh.new()
 			brick.size = Vector3(b.x - a.x, 0.08, b.y - a.y)
 			st.append_from(brick, 0, Transform3D(Basis.IDENTITY, Vector3(c.x, y - 0.04, c.y)))
+			_mark_paved(Rect2(a, b - a), y)
 			laid += 1
 	var mi := MeshInstance3D.new()
 	mi.name = "Kit_Brick_%d" % parent.get_child_count()
@@ -221,6 +225,67 @@ func pave_brick(x0: float, x1: float, z0: float, z1: float, y: float, skip: Call
 	mi.material_override = world_material("wd2_paving", 3, Color.WHITE)
 	parent.add_child(mi)
 	return laid
+
+
+## 石板底下的灰浆层，比石板顶面低 3 厘米：板缝里看到的是灰缝，不是土
+func bedding(x0: float, x1: float, z0: float, z1: float, y: float) -> void:
+	_mark_paved(Rect2(x0, z0, x1 - x0, z1 - z0), y)
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(x1 - x0, z1 - z0)
+	var mi := MeshInstance3D.new()
+	mi.name = "Kit_Bedding_%d" % parent.get_child_count()
+	mi.mesh = pm
+	mi.material_override = world_material("wd2_paving", 3, Color(0.62, 0.62, 0.58))
+	mi.position = Vector3((x0 + x1) * 0.5, y - 0.03, (z0 + z1) * 0.5)
+	parent.add_child(mi)
+
+
+func _mark_paved(r: Rect2, y: float) -> void:
+	if not parent.has_meta(PAVED_META):
+		parent.set_meta(PAVED_META, [])
+	(parent.get_meta(PAVED_META) as Array).append([r, y])
+
+
+## 铺地干不干净：返回长在石板上的草木和铺地中间的缺口（四边都有石板、自己没有）
+static func paving_audit(region: Node) -> Dictionary:
+	var cells: Array = []
+	for n in region.find_children("*", "Node3D", true, false):
+		if n.has_meta(PAVED_META):
+			cells.append_array(n.get_meta(PAVED_META))
+	var weeds: Array[String] = []
+	for n in region.find_children("*", "MultiMeshInstance3D", true, false):
+		var roots := PackedVector3Array()
+		for key: String in [CragFlora.ROOTS_META, GroundBlend.ROOTS_META, PlantBeds.ROOTS_META]:
+			if n.has_meta(key) and not String(n.name).begins_with("CragFlora"): # 崖石自己身上的草不算
+				roots.append_array(n.get_meta(key))
+		for root in roots:
+			var p := (n as Node3D).to_global(root)
+			for c: Array in cells:
+				if minf(c[0].size.x, c[0].size.y) > 0.26 and absf(p.y - float(c[1])) < 0.4 and (c[0] as Rect2).grow(-0.12).has_point(Vector2(p.x, p.z)):
+					weeds.append("%s %s" % [n.name, p.snapped(Vector3.ONE * 0.1)])
+					break
+	var covered := {}
+	for c: Array in cells:
+		var r: Rect2 = c[0]
+		var level := int(round(float(c[1]) * 2.0))
+		for ix in range(int(ceilf(r.position.x / 0.25)), int(floorf(r.end.x / 0.25)) + 1):
+			for iz in range(int(ceilf(r.position.y / 0.25)), int(floorf(r.end.y / 0.25)) + 1):
+				covered[Vector3i(ix, level, iz)] = true
+	var holes: Array[Vector2] = []
+	for k: Vector3i in covered:
+		for gap in range(1, 5): # 往右数，1 米以内又接上石板，就是缺口
+			var q := k + Vector3i(gap, 0, 0)
+			if covered.has(q):
+				if gap > 1:
+					holes.append(Vector2(k.x, k.z) * 0.25)
+				break
+	return {"cells": cells.size(), "weeds": weeds, "holes": holes}
+
+
+## 铺地的收边石：沿折线走一圈，顶面和石板齐平（略高一点，压住石板的切口）
+func edging(points: Array[Vector2], y: float) -> void:
+	for i in range(points.size() - 1):
+		_copes(Vector3(points[i].x, y + EDGING_SINK, points[i].y), Vector3(points[i + 1].x, y + EDGING_SINK, points[i + 1].y))
 
 
 ## 沿 a 到 b 铺压顶石，可以带坡
