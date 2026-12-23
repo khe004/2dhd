@@ -122,6 +122,17 @@ static func run(main_node: Node) -> void:
 		var gy := RegionWudangMountain.sample_walkable_height(Vector2(player.position.x, player.position.z))
 		landed = landed and router.current_region_id == WD and (player.position.distance_to(wd_spawn) < 0.01 or absf(player.position.y - gy) < 0.5)
 	check.call(landed, "old_wudang_save_lands_on_ground", str(player.position))
+	# 山门、后院并进武当山之前的档：换算成新图里的同一处，去过的地方也跟着换
+	for op: Array in [["S05_wudang_gate", RegionWudangGate.AT, Vector3(0.4, 0.09, 7.2)], ["S05_wudang_back", RegionWudangBack.AT, Vector3(1.0, 0.04, 1.6)]]:
+		var o: Vector3 = op[2]
+		old["region_id"] = op[0]
+		old["pos"] = [o.x, o.y, o.z]
+		old["visited_regions"] = ["T01_watertown_proto", "S05_wudang_gate", WD, "S05_wudang_back"]
+		var now := WorldRouter.upgrade_world(old)
+		router.travel_to("T01_watertown_proto", "", true)
+		router.restore_region(now)
+		sv._apply_world(now)
+		check.call(router.current_region_id == WD and player.position.distance_to(o + op[1]) < 0.05 and now["visited_regions"] == ["T01_watertown_proto", WD], "merged_map_save_" + String(op[0]), "%s %s" % [player.position, now["visited_regions"]])
 	# 坐着喝茶时存：读回来站在凳子旁边
 	router.travel_to("T01_watertown_proto", "default", true)
 	player._sit_down(PlayerController.SEAT_SPOTS[0])

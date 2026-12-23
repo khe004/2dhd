@@ -1,8 +1,18 @@
 class_name RegionWudangBack
 extends MountainRegion
 
-## 武当山第三张图：后院（看板 #54）。西边月洞门进来 → 石板院子、厢房、药圃 → 北边石阶上丹房 → 东边崖路到悬崖静室。
+## 武当山的后院一块（看板 #54，#80 起是整张武当山的一部分）：西边月洞门进来 → 石板院子、弟子房、药圃 → 北边石阶上丹房 → 东边崖路到悬崖静室；
+## 南边有石阶下到广场旁的林间小路（在 region_wudang_links.gd）。
 ## 布局尺寸来自 assets_build/51_wudang_mountain/layout/layout_data.py（BACK）；x 向东，z 向南（朝镜头）。
+## 这里都是本块坐标，整张图里的位置 = 本块坐标 + AT。
+
+const AT := Vector3(31.0, 1.76, -16.2)
+## 本块管的范围：西到院墙，南到挡土墙
+const X_WEST := -16.0
+const X_EAST := 44.0
+const Z_SOUTH := 9.7
+## 院子南边通林间小路的口子
+const SOUTH_GAP := Vector2(-7.5, -5.3)
 
 const YARD_Y := 0.04
 const TERRACE_Y := 2.2
@@ -29,7 +39,7 @@ const JARS := [Vector3(-14.0, YARD_Y, -2.2), Vector3(-13.0, YARD_Y, -2.0), Vecto
 const FIREWOOD := [Vector3(-3.0, YARD_Y, -4.6), Vector3(4.2, TERRACE_Y, -11.6)]
 const FRAMES := [Vector3(7.0, 0.0, 4.1), Vector3(10.4, 0.0, 4.1), Vector3(7.0, 0.0, 5.7), Vector3(10.4, 0.0, 5.7), Vector3(7.0, 0.0, 7.3), Vector3(10.4, 0.0, 7.3)]
 const RACKS := [Vector3(-3.6, YARD_Y, 6.8), Vector3(11.6, YARD_Y, -6.6)]
-const WALLS := [[-23.0, -1.46, WALL_Z, -0.1, TERRACE_Y], [3.46, 14.2, WALL_Z, -0.1, TERRACE_Y]]
+const WALLS := [[-15.8, -1.46, WALL_Z, -0.1, TERRACE_Y], [3.46, 14.2, WALL_Z, -0.1, TERRACE_Y]]
 const LAMPS := [Vector3(-13.4, YARD_Y, 1.6), Vector3(-2.1, YARD_Y, -1.6), Vector3(4.1, YARD_Y, -1.6), Vector3(2.6, TERRACE_Y, -11.7), Vector3(12.6, TERRACE_Y, -9.3), Vector3(12.4, YARD_Y, 2.8), Vector3(19.5, CRAG_Y, -3.5)]
 const SHELTER_MIN := Vector3(3.6, 2.5, -15.0)
 const SHELTER_MAX := Vector3(12.4, 5.8, -13.5)
@@ -43,7 +53,7 @@ const PATHS := [
 ]
 ## 件、x、z、顶面高度（NAN 表示放在地面上，用埋深）、转角、缩放、埋深
 const CLIFFS := [
-	["WK_Cliff_B", -11.5, -15.6, NAN, 10.0, Vector3(1.0, 0.9, 1.0), 1.0], ["WK_Cliff_A", -6.0, -13.4, NAN, 200.0, Vector3(0.9, 0.8, 0.9), 0.8], ["WK_Cliff_B", -19.5, -10.8, NAN, 40.0, Vector3(0.9, 0.9, 0.9), 1.2],
+	["WK_Cliff_B", -11.5, -15.6, NAN, 10.0, Vector3(1.0, 0.9, 1.0), 1.0], ["WK_Cliff_A", -6.0, -13.4, NAN, 200.0, Vector3(0.9, 0.8, 0.9), 0.8], 
 	["WK_Boulder_A", -12.0, -10.4, NAN, 30.0, Vector3(1.1, 1.1, 1.1), 0.3], ["WK_Boulder_B", -3.6, -10.0, NAN, 80.0, Vector3.ONE, 0.2], ["WK_Boulder_A", -14.4, 8.0, NAN, -20.0, Vector3(1.0, 1.0, 1.0), 0.3], ["WK_Boulder_B", 3.6, 8.4, NAN, 60.0, Vector3(1.1, 1.1, 1.1), 0.2],
 	# 崖路和静室脚下的石崖，顶面压在石板下面
 	["WK_Cliff_A", 16.0, 3.7, -0.35, 10.0, Vector3(0.95, 1.8, 0.7), 0.0], ["WK_Cliff_A", 20.4, 5.3, -0.1, -8.0, Vector3(0.95, 1.8, 0.75), 0.0], ["WK_Cliff_A", 24.6, 5.2, -0.25, 12.0, Vector3(0.95, 1.8, 0.8), 0.0], ["WK_Cliff_A", 27.2, 0.6, -0.2, 95.0, Vector3(1.2, 1.8, 0.8), 0.0], ["WK_Cliff_C", 18.2, 5.6, -2.2, 30.0, Vector3(1.0, 2.2, 1.0), 0.0], ["WK_Cliff_C", 22.6, 7.0, -2.8, 70.0, Vector3(1.0, 2.0, 1.0), 0.0],
@@ -54,8 +64,8 @@ const CLIFFS := [
 ]
 const PART_TOP := {"WK_Cliff_A": 3.9, "WK_Cliff_B": 6.74, "WK_Cliff_C": 2.32}
 const TREES := [
-	["fol_fir_spire", -16.8, -12.6], ["fol_fir_slender", -9.0, -10.4], ["fol_pine_gnarled", -2.0, -12.2], ["fol_fir_spire", 0.4, -18.8], ["fol_pine_tall", -4.6, -18.6], ["fol_fir_spire", 11.4, -22.0],
-	["fol_maple_full", -12.8, 7.4], ["fol_fir_slender", -18.4, 9.8], ["fol_pine_tall", -20.4, -1.0], ["fol_fir_spire", -21.4, 6.4],
+	["fol_fir_slender", -9.0, -10.4], ["fol_pine_gnarled", -2.0, -12.2], ["fol_fir_spire", 0.4, -18.8], ["fol_pine_tall", -4.6, -18.6], ["fol_fir_spire", 11.4, -22.0],
+	["fol_maple_full", -12.8, 7.4],
 	["fol_maple_sapling", 1.2, 8.0], ["fol_maple_sapling", 4.6, -5.6],
 ]
 const OCCLUDERS := ["WB_Pavilion", "WB_Well", "WB_DryRack_*", "WB_Ding_*", "WB_Lamp_*", "WBTree_*", "SceneSign_*"]
@@ -72,6 +82,8 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 		return MountainKit.stairs_height(p.y, UP_Z.x, YARD_Y, UP_Z.y, TERRACE_Y)
 	if YARD.has_point(p):
 		return YARD_Y
+	if p.y > YARD.end.y and p.y <= Z_SOUTH:
+		return YARD_Y if p.x > SOUTH_GAP.x and p.x < SOUTH_GAP.y else -999.0
 	if p.x < YARD.position.x:
 		return YARD_Y if p.x > -17.6 and absf(p.y - MOON_POS.z) < 1.0 else -999.0
 	if CRAG.has_point(p):
@@ -98,13 +110,15 @@ static func _off_edge(p: Vector2, east: float) -> float:
 
 ## 崖底：近处沉在云里，北边和东边远处再升成山脊，把天际线挡住
 static func _abyss(p: Vector2) -> float:
-	return DEEP + clampf((-19.0 - p.y) * 0.56, 0.0, 17.0) + clampf((p.x - 31.0) * 1.3, 0.0, 11.0)
+	return DEEP + clampf((-19.0 - p.y) * 0.56, 0.0, 17.0) + clampf((p.x - 27.0) * 0.36, 0.0, 11.0)
 
 
 static func _upper(p: Vector2) -> float:
 	var west := maxf(0.0, -14.0 - p.x)
 	var back := maxf(0.0, -20.5 - p.y)
 	var y := TERRACE_Y + west * 0.34 + back * 0.40 + minf(west + back, 1.5) * 0.35 * _wave(p)
+	if p.x < -8.0: # 往西接上大殿背后的山坡
+		y = lerpf(RegionWudangMountain._upper(p + Vector2(AT.x, AT.z)) - AT.y, y, smoothstep(-16.0, -8.0, p.x))
 	return lerpf(y, _abyss(p), smoothstep(0.0, 1.8, _off_edge(p, 14.4)))
 
 
@@ -116,20 +130,20 @@ static func _lower(p: Vector2) -> float:
 
 
 static func ground_mesh_height(p: Vector2) -> float:
-	return patch_height(p, -46.0, WALL_Z, _upper) if p.y < WALL_Z else patch_height(p, WALL_Z, 42.0, _lower)
+	return patch_height(p, -46.0, WALL_Z, _upper) if p.y < WALL_Z else patch_height(p, WALL_Z, Z_SOUTH, _lower)
 
 
 func build() -> Dictionary:
 	begin("Region_S05_WudangBack", "RegionS05BackCollisions", OCCLUDERS)
-	var ground := CragFlora.mountain_ground(GroundBlend.make_material(PATHS, 11.0, 1.1, 1.3))
+	var ground := CragFlora.mountain_ground(GroundBlend.make_material(shifted(PATHS, AT), 11.0, 1.1, 1.3))
 	var spots: Array = []
 	for r: Array in CLIFFS:
 		if is_nan(r[3]):
 			spots.append(Vector3(r[1], r[2], 1.6 if String(r[0]).begins_with("WK_Cliff") else 0.9))
-	GroundBlend.add_rock(ground, spots, 0.10)
-	ground_patch("GroundUpper", ground, -46.0, WALL_Z, _upper)
-	ground_patch("GroundLower", ground, WALL_Z, 42.0, _lower)
-	_build_seam(ground)
+	GroundBlend.add_rock(ground, shifted(spots, AT), 0.10)
+	ground_patch("GroundUpper", ground, -46.0, WALL_Z, _upper, X_WEST, X_EAST)
+	ground_patch("GroundLower", ground, WALL_Z, Z_SOUTH, _lower, X_WEST, X_EAST)
+	ground_seam("GroundSeam", ground, Vector2(13.0, WALL_Z), Vector2(X_EAST, WALL_Z), _upper, _lower)
 	region_world_mats.append(ground)
 	_build_stonework()
 	_build_landmarks()
@@ -142,24 +156,6 @@ func build() -> Dictionary:
 	out["shelter_min"] = SHELTER_MIN
 	out["shelter_max"] = SHELTER_MAX
 	return out
-
-
-## 崖外两片地在 WALL_Z 处不一样高，竖着补一条，不然从缝里看得见天
-func _build_seam(mat: Material) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(13, int(X_HALF)):
-		var a := Vector3(i, _upper(Vector2(i, WALL_Z)), WALL_Z)
-		var b := Vector3(i + 1, _upper(Vector2(i + 1, WALL_Z)), WALL_Z)
-		var c := Vector3(i + 1, _lower(Vector2(i + 1, WALL_Z)), WALL_Z)
-		var d := Vector3(i, _lower(Vector2(i, WALL_Z)), WALL_Z)
-		GroundBlend.add_face(st, a, b, c, a.y, Vector3.BACK)
-		GroundBlend.add_face(st, a, c, d, a.y, Vector3.BACK)
-	var mi := MeshInstance3D.new()
-	mi.name = "GroundSeam"
-	mi.mesh = st.commit()
-	mi.material_override = mat
-	add_child(mi)
 
 
 func _build_stonework() -> void:
@@ -180,7 +176,9 @@ func _build_stonework() -> void:
 	var yard := func(c: Vector2) -> bool: # 石阶脚下和药圃不铺
 		return c.x > UP_X.x - 0.6 and c.x < UP_X.y + 0.6 and c.y < UP_Z.x + 0.4 or c.x > 4.48 and c.y > 2.8
 	kit.pave_brick(-15.8, 13.6, -3.0, 5.2, YARD_Y, yard)
-	kit.edging([Vector2(-15.4, 5.2), Vector2(4.48, 5.2), Vector2(4.48, 2.8), Vector2(13.4, 2.8)], YARD_Y)
+	kit.pave_brick(SOUTH_GAP.x, SOUTH_GAP.y, 5.2, Z_SOUTH, YARD_Y)
+	kit.edging([Vector2(-15.4, 5.2), Vector2(SOUTH_GAP.x, 5.2)], YARD_Y)
+	kit.edging([Vector2(SOUTH_GAP.y, 5.2), Vector2(4.48, 5.2), Vector2(4.48, 2.8), Vector2(13.4, 2.8)], YARD_Y)
 	kit.pave_brick(UP_X.x, UP_X.y, -9.0, WALL_Z, TERRACE_Y + 0.02)
 	kit.pave_brick(-2.8, 13.6, -12.4, -9.0, TERRACE_Y + 0.02)
 	kit.bedding(13.6, 18.6, -0.5, 1.9, YARD_Y)
@@ -224,7 +222,7 @@ func _build_landmarks() -> void:
 	root.add_child(puff("AlchemySmoke", ALCHEMY_POS + Vector3(0.0, 9.5, 0.7), 30, 6.0, 0.30, Color(0.80, 0.82, 0.82, 0.34), 0.55, Vector3(0.7, 0.1, 0.1)))
 	_part(root, "wd_taiji.glb", "WT_Cushion", CUSHION_POS, 0.0, "WB_Cushion")
 	_part(root, "wd_taiji.glb", "WT_MoonGate", MOON_POS, 90.0, "WB_MoonGate")
-	for z: float in [6.15, 8.25, 10.35, 0.65, -1.45, -3.55, -5.65, -7.75]:
+	for z: float in [6.15, 8.25, 0.65, -1.45, -3.55, -5.65, -7.75]:
 		_part(root, "wd_taiji.glb", "WT_Wall", Vector3(MOON_POS.x, 0.0, z), 90.0, "WB_Wall_%d" % root.get_child_count())
 	add_lamps(root, LAMPS, "WB_Lamp")
 	add_light(root, Vector3(8.0, 4.6, -13.9), 6.0)
@@ -265,6 +263,8 @@ func _build_waterfall() -> void:
 static func plant_height(p: Vector2) -> float:
 	if p.y > WALL_Z - 0.75 and p.y < WALL_Z + 0.12 or _off_edge(p, 13.9) > 0.1:
 		return NAN
+	if p.x < X_WEST + 0.8 or p.y > Z_SOUTH - 0.75 or p.x > SOUTH_GAP.x - 0.3 and p.x < SOUTH_GAP.y + 0.3 and p.y > 5.0:
+		return NAN
 	if p.y < WALL_Z:
 		if p.x > -2.9 and p.x < 13.7 and p.y > -12.55 or absf(p.x - ALCHEMY_POS.x) < 5.7 and p.y > -20.2 and p.y < -11.0:
 			return NAN
@@ -300,9 +300,9 @@ func _build_nature() -> void:
 		if spots.size() >= 70:
 			break
 		var p := Vector2(rng.randf_range(-33.0, 38.0), rng.randf_range(-36.0, 8.0))
-		if p.x > 30.0 or p.x > -19.0 and p.y > -21.5 or p.x > 12.0 and p.y > -26.0 or p.x < -16.0 and absf(p.y - MOON_POS.z) < 2.5:
+		if p.x < X_WEST + 1.0 or p.y > WALL_Z or p.x > 30.0 or p.x > -19.0 and p.y > -21.5 or p.x > 12.0 and p.y > -26.0 or p.x < -16.0 and absf(p.y - MOON_POS.z) < 2.5:
 			continue
-		var ok := absf(p.y - WALL_Z) > 1.2 and (_off_edge(p, 12.6) < 0.05 or p.x > 17.0 and p.y < -26.0)
+		var ok := gentle(p, ground_mesh_height) and absf(p.y - WALL_Z) > 1.2 and (_off_edge(p, 12.6) < 0.05 or p.x > 17.0 and p.y < -26.0)
 		for q in spots:
 			ok = ok and q.distance_to(p) > 3.0
 		for r: Array in CLIFFS:
@@ -354,11 +354,9 @@ func _build_collisions() -> void:
 	# 院墙和月洞门：洞口留 1.9 米
 	box_col(Vector3(MOON_POS.x, 1.4, -3.1), Vector3(0.7, 3.0, 11.0))
 	box_col(Vector3(MOON_POS.x, 1.4, 7.0), Vector3(0.7, 3.0, 5.2))
-	for s: float in [-1.0, 1.0]:
-		box_col(Vector3(-17.4, 1.2, MOON_POS.z + s * 1.25), Vector3(2.0, 2.6, 0.5))
-	box_col(Vector3(-18.1, 1.2, MOON_POS.z), Vector3(0.6, 2.6, 3.0))
 	# 院子南、东两边
-	box_col(Vector3(-1.2, 1.0, 9.1), Vector3(30.0, 2.6, 0.5))
+	box_col(Vector3((SOUTH_GAP.x - 16.2) * 0.5, 1.0, 9.1), Vector3(SOUTH_GAP.x + 16.2, 2.6, 0.5)) # 留出下山的口子
+	box_col(Vector3((SOUTH_GAP.y + 13.8) * 0.5, 1.0, 9.1), Vector3(13.8 - SOUTH_GAP.y, 2.6, 0.5))
 	box_col(Vector3(13.7, 1.0, 5.8), Vector3(0.6, 2.6, 6.9))
 	box_col(Vector3(13.7, 1.0, -4.8), Vector3(0.6, 2.6, 7.7))
 	box_col(Vector3(WING_POS.x, 1.2, WING_POS.z + 0.1), Vector3(11.3, 2.6, 5.2))

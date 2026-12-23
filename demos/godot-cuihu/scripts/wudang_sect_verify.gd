@@ -8,7 +8,7 @@ extends RefCounted
 
 const SID := "wudang"
 const REGION := "S05_wudang_mountain"
-const BACK := "S05_wudang_back"
+const BACK := "S05_wudang_mountain"
 const ALCHEMY := "S05_wudang_alchemy"
 const GATE := "npc_wudang_disciple"
 const MASTER := "npc_wudang_qingxu"
@@ -71,14 +71,14 @@ static func run(main_node: Node) -> void:
 	check.call(miss.is_empty(), "validator_catches_bad_content", "missing=%s" % str(miss))
 
 	# ---------- 2. 进山：守山弟子在山门，执法弟子在太极广场，掌教在大殿（松鹤在丹房，由 --verify-wudang-alchemy 管），都站在可行走面上
-	router.travel_to("S05_wudang_gate", "from_mountain", true)
+	router.travel_to("S05_wudang_mountain", "from_mountain", true)
 	for _i in range(6):
 		await tree.process_frame
 	var at_gate := false
 	for e in dq.active_npc_entries:
 		at_gate = at_gate or str(e["npc_id"]) == GATE
 	var gp: Array = (dq.npcs_by_id[GATE] as Dictionary)["pos"]
-	var gy := RegionWudangGate.sample_walkable_height(Vector2(float(gp[0]), float(gp[2])))
+	var gy := RegionWudangMountain.sample_walkable_height(Vector2(float(gp[0]), float(gp[2])))
 	check.call(at_gate and absf(gy - float(gp[1])) < 0.08, "gatekeeper_stands_at_the_gate", "y=%.2f ground=%.2f" % [float(gp[1]), gy])
 	var gate_clip := _npcs_clipping_colliders(main_node, dq, [GATE], "RegionS05GateCollisions")
 	check.call(gate_clip.is_empty(), "gatekeeper_clear_of_colliders", str(gate_clip))
@@ -92,7 +92,7 @@ static func run(main_node: Node) -> void:
 	var spawned := []
 	for e in dq.active_npc_entries:
 		spawned.append(str(e["npc_id"]))
-	check.call(not spawned.has(GATE) and not spawned.has(MASTER) and spawned.has(ENFORCER) and not spawned.has(STEWARD), "wudang_npcs_spawned", str(spawned))
+	check.call(spawned.has(GATE) and not spawned.has(MASTER) and spawned.has(ENFORCER) and not spawned.has(STEWARD), "wudang_npcs_spawned", str(spawned))
 	var off := []
 	for nid in [ENFORCER]:
 		var p: Array = (dq.npcs_by_id[nid] as Dictionary)["pos"]
@@ -139,7 +139,7 @@ static func run(main_node: Node) -> void:
 	dq.close_dialogue()
 	check.call((main_node.get_preset_pose(0)["pos"] as Vector3).is_equal_approx(plain["pos"]), "talk_camera_returns")
 	await _travel(main_node, router, BACK, "from_moon_gate")
-	var med := router.get_nearby_region_point(Vector3(22.4, 0.34, -0.4))
+	var med := router.get_nearby_region_point(RegionWudangBack.AT + Vector3(22.4, 0.34, -0.4))
 	check.call(str(med.get("id", "")) == "meditation_room" and str(med.get("prompt", "")).contains("静坐"), "meditation_prompt_rewritten", str(med))
 	await _travel(main_node, router, REGION, "from_mountain_gate")
 
@@ -637,13 +637,13 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 			cam_pos = Vector3(0.9, 2.6, 10.6)
 			cam_tgt = Vector3(-0.6, 0.6, 1.6)
 		_:
-			await _travel(main_node, router, "S05_wudang_gate", "from_mountain")
-			player.set_pose(Vector3(2.2, 0.06, 1.4), 2, 0)
+			await _travel(main_node, router, "S05_wudang_mountain", "from_mountain")
+			player.set_pose(Vector3(2.2, -6.74, 43.4), 2, 0)
 			dq.open_dialogue_for_npc(GATE)
 			_pick(dq, _find_choice(dq, "拜入"))
 			_advance_to_choices(dq)
-			cam_pos = Vector3(2.7, 1.8, 7.4)
-			cam_tgt = Vector3(2.7, 0.4, 1.0)
+			cam_pos = Vector3(2.7, -5.0, 49.4)
+			cam_tgt = Vector3(2.7, -6.4, 43.0)
 	if dq.toast_panel != null:
 		dq.toast_panel.visible = false
 	main_node.set("cam_cur_pos", cam_pos)

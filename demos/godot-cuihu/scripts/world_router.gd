@@ -26,13 +26,16 @@ const PLAYABLE_REGIONS := [
 	"C01_ly_wuguan_yard",
 	"C01_ly_inn_hall",
 	"C01_ly_shuyuan_hall",
-	"S05_wudang_gate",
-	"S05_wudang_back",
 	"S05_wudang_alchemy",
 	"S05_wudang_hall",
 	"S05_wudang_dorm",
 	"S05_wudang_mountain",
 ]
+## 并进别的图里的旧区域：旧 id -> [新 id, 坐标平移]。旧存档按这个换算，出生点名字没变
+const MERGED_REGIONS := {
+	"S05_wudang_gate": ["S05_wudang_mountain", RegionWudangGate.AT],
+	"S05_wudang_back": ["S05_wudang_mountain", RegionWudangBack.AT],
+}
 ## 武当室内：都继承 InteriorRoom，搭法相同
 const WUDANG_ROOMS := {
 	"S05_wudang_alchemy": "res://scripts/region_wudang_alchemy.gd",
@@ -139,7 +142,7 @@ func validate_data() -> Array[String]:
 	var errs: Array[String] = []
 	if schema_version != 3:
 		errs.append("world_regions.json schema_version expected 3, got %d" % schema_version)
-	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_gate", "S05_wudang_mountain", "S05_wudang_back", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"]:
+	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_mountain", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"]:
 		if not regions_by_id.has(req_id):
 			errs.append("world_regions.json missing required region: " + req_id)
 	for rid in regions_by_id.keys():
@@ -442,6 +445,8 @@ var _auto_portal_armed: bool = false
 func _physics_process(_delta: float) -> void:
 	if player == null or _transition_busy:
 		return
+	if not bool(main_root.get("in_battle_mode")):
+		_sync_area_header()
 	var pd := get_nearby_portal(player.position)
 	if pd.is_empty() or not bool(pd.get("auto", false)):
 		_auto_portal_armed = true
@@ -548,6 +553,48 @@ func export_state() -> Dictionary:
 
 
 ## 立即切到存档所在区域并恢复去过的区域和已清遭遇。先恢复已清遭遇再搭场景，路障才不会又冒出来
+## 旧存档里的区域如果已经并进别的图，换成新图和新坐标；其余原样返回
+static func upgrade_world(d: Dictionary) -> Dictionary:
+	var out := d.duplicate(true)
+	if out.get("visited_regions") is Array:
+		var seen: Array = []
+		for rid in out["visited_regions"]:
+			var now: Variant = (MERGED_REGIONS[str(rid)] as Array)[0] if MERGED_REGIONS.has(str(rid)) else rid
+			if not seen.has(now):
+				seen.append(now)
+		out["visited_regions"] = seen
+	var old := str(out.get("region_id", ""))
+	if not MERGED_REGIONS.has(old):
+		return out
+	out["region_id"] = MERGED_REGIONS[old][0]
+	var p: Variant = out.get("pos")
+	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(v: Variant) -> bool: return v is float or v is int):
+		var at: Vector3 = MERGED_REGIONS[old][1]
+		out["pos"] = [float(p[0]) + at.x, float(p[1]) + at.y, float(p[2]) + at.z]
+	return out
+
+
+## 大图里分几处地名（world_regions.json 的 areas），返回 pos 所在那处；没分就返回空
+func area_name(region_id: String, pos: Vector3) -> String:
+	for a: Dictionary in (regions_by_id.get(region_id, {}) as Dictionary).get("areas", []):
+		var r: Array = a["rect"]
+		if pos.x >= float(r[0]) and pos.z >= float(r[1]) and pos.x <= float(r[2]) and pos.z <= float(r[3]):
+			return str(a["name"])
+	return ""
+
+
+## 走到大图里另一处时换掉左上角的地名
+var _shown_area := ""
+
+
+func _sync_area_header() -> void:
+	var area := area_name(current_region_id, player.position)
+	if area == _shown_area or area == "":
+		return
+	_shown_area = area
+	_sync_region_hud_header(current_region_id)
+
+
 func restore_region(d: Dictionary) -> void:
 	visited_regions.clear()
 	cleared_encounters.clear()
@@ -680,19 +727,6 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		if player != null:
 			player.walkable_height_provider = RegionLuoyangInterior.walkable_callable_for(target_region_id)
 			player.t01_native_interacts_enabled = false
-	elif target_region_id == "S05_wudang_gate":
-		_set_t01_world_active(false)
-		var wg := RegionWudangGate.new()
-		wg.player = player
-		main_root.add_child(wg)
-		var gctx := wg.build()
-		active_region_node = wg
-		active_region_script_ref = wg
-		if atmosphere_system != null:
-			atmosphere_system.register_region_materials(gctx["world_materials"], gctx["veg_materials"])
-		if player != null:
-			player.walkable_height_provider = Callable(RegionWudangGate, "sample_walkable_height")
-			player.t01_native_interacts_enabled = false
 	elif target_region_id == "S05_wudang_mountain":
 		_set_t01_world_active(false)
 		var wd := RegionWudangMountain.new()
@@ -710,24 +744,6 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			)
 		if player != null:
 			player.walkable_height_provider = Callable(RegionWudangMountain, "sample_walkable_height")
-			player.t01_native_interacts_enabled = false
-	elif target_region_id == "S05_wudang_back":
-		_set_t01_world_active(false)
-		var wb := RegionWudangBack.new()
-		wb.player = player
-		main_root.add_child(wb)
-		var bctx := wb.build()
-		active_region_node = wb
-		active_region_script_ref = wb
-		if atmosphere_system != null:
-			atmosphere_system.register_region_materials(
-				bctx["world_materials"],
-				bctx["veg_materials"],
-				bctx.get("shelter_min", Vector3(999.0, 999.0, 999.0)),
-				bctx.get("shelter_max", Vector3(999.0, 999.0, 999.0))
-			)
-		if player != null:
-			player.walkable_height_provider = Callable(RegionWudangBack, "sample_walkable_height")
 			player.t01_native_interacts_enabled = false
 	elif WUDANG_ROOMS.has(target_region_id):
 		_set_t01_world_active(false)
@@ -883,7 +899,8 @@ func _sync_region_hud_header(region_id: String) -> void:
 	if region_id == "T01_watertown_proto":
 		hud.set_region_header("翠湖小筑 · HD-2D", "Godot 4.7 Forward+ · 像素体素微缩实景")
 	else:
-		hud.set_region_header(str(r.get("display_name", region_id)), str(r.get("subtitle", "")))
+		_shown_area = area_name(region_id, player.position)
+		hud.set_region_header(str(r.get("display_name", region_id)) + ("·" + _shown_area if _shown_area != "" else ""), str(r.get("subtitle", "")))
 
 
 static func _facing_vec_to_row(v: Vector2) -> int:

@@ -1,16 +1,20 @@
 class_name RegionWudangGate
 extends Node3D
 
-## 武当山第一张图：山门（看板 #52）。林间山路 → 石坪 → 石牌坊 → 上山石阶，走上七八级就切到下一张。
+## 武当山的山门一块（看板 #52，#80 起是整张武当山的一部分）：林间山路 → 石坪 → 石牌坊 → 上山石阶，石阶顶接半山平台。
 ## 布局尺寸来自 assets_build/51_wudang_mountain/layout/layout_data.py（GATE）；x 向东，z 向南（朝镜头），草地 y = 0。
+## 这里都是本块坐标，整张图里的位置 = 本块坐标 + AT。
+
+const AT := Vector3(0.0, -6.8, 42.0)
 
 const COURT_Y := 0.06
 const STRIP_Y := 0.09
 const STAIR := {"x": 2.6, "z0": -1.7, "y0": 0.06, "z1": -16.0, "y1": 4.8}
-const STAIR_WALK_END := -6.6 # 切图点后面一点就封住
 const WALK_X := 17.2
 const WALK_Z := 19.2
 const GATE_Z := -0.2
+const CREST_Y := 4.7 # 山脊顶，比平台石板低 10 厘米
+const VALLEY_Y := -1.8 # 两边的谷底
 const PATHS := [
 	[Vector3(7.5, 34.0, 1.6), Vector3(5.2, 23.0, 1.5), Vector3(4.5, 19.0, 1.5), Vector3(4.0, 16.5, 1.5), Vector3(1.8, 13.5, 1.45), Vector3(0.2, 10.6, 1.7), Vector3(0.0, 8.0, 2.2)],
 	[Vector3(4.0, 16.0, 1.0), Vector3(8.5, 14.6, 1.0), Vector3(13.5, 14.9, 1.0), Vector3(22.0, 14.2, 1.0), Vector3(36.0, 15.0, 1.0)],
@@ -18,15 +22,12 @@ const PATHS := [
 	[Vector3(-4.6, 7.2, 1.7), Vector3(4.6, 7.2, 1.7)],
 	[Vector3(-4.8, 4.2, 1.7), Vector3(4.8, 4.2, 1.7)],
 	[Vector3(-4.8, 1.2, 1.7), Vector3(4.8, 1.2, 1.7)],
-	# 石阶顶上继续往山里走的土路
-	[Vector3(0.0, -15.0, 2.0), Vector3(0.6, -21.0, 1.5), Vector3(-1.2, -28.0, 1.3)],
 ]
 ## 岩石：件、x、z、转角、缩放、埋深
 const ROCKS := [
 	["WK_Cliff_A", -7.6, -6.6, 12.0, 1.0, 1.2], ["WK_Cliff_A", 8.0, -7.2, 200.0, 1.1, 1.2],
 	["WK_Cliff_B", -15.0, -10.5, 14.0, 0.95, 1.8], ["WK_Cliff_B", 16.0, -10.0, -16.0, 0.9, 1.8],
 	["WK_Cliff_C", -5.4, -13.5, 60.0, 1.0, 1.0], ["WK_Cliff_C", 5.8, -14.5, 150.0, 1.05, 1.0],
-	["WK_Cliff_B", -9.0, -21.0, -8.0, 1.0, 1.5], ["WK_Cliff_B", 9.5, -22.0, 170.0, 1.05, 1.5],
 	["WK_Boulder_A", -15.4, 8.4, 20.0, 1.45, 0.35], ["WK_Boulder_B", -13.6, 9.3, 70.0, 1.0, 0.2],
 	["WK_Boulder_A", 14.6, 7.0, -35.0, 1.3, 0.3], ["WK_Boulder_B", 7.6, 2.2, 10.0, 0.7, 0.2], ["WK_Boulder_B", -7.7, 7.4, 130.0, 0.75, 0.2],
 ]
@@ -36,7 +37,7 @@ const TREES := [
 	["fol_pine_gnarled", -9.4, 3.0], ["fol_pine_gnarled", 9.8, 3.4], ["fol_maple_full", -13.8, 4.4],
 	["fol_fir_slender", -12.4, 12.4], ["fol_fir_spire", -16.8, 13.6], ["fol_fir_spire", 16.8, 10.6], ["fol_fir_slender", 15.4, 2.6],
 	["fol_pine_young", -9.8, 15.8], ["fol_fir_spire", -19.8, 4.0], ["fol_pine_tall", 20.6, 5.0], ["fol_pine_tall", -21.5, 10.0], ["fol_fir_spire", 21.8, 11.0],
-	["fol_maple_sapling", 6.9, -2.9], ["fol_fir_spire", -6.4, -18.6], ["fol_fir_slender", 6.4, -19.0], ["fol_fir_spire", 5.8, -26.5], ["fol_pine_tall", -6.0, -26.0],
+	["fol_maple_sapling", 6.9, -2.9],
 ]
 const SHELTER_POS := Vector3(9.2, 0.0, 12.0)
 const STELE_POS := Vector3(5.5, 0.0, 13.3)
@@ -45,7 +46,7 @@ const EXIT_SIGN_POS := Vector3(6.9, 0.0, 17.0)
 const GUARDS := [Vector3(-3.3, 0.06, 1.0)]
 ## 石坪上的石灯，入夜点亮
 const LAMPS := [Vector3(-3.3, 0.06, 8.2), Vector3(3.3, 0.06, 8.2), Vector3(-6.0, 0.06, 1.3), Vector3(6.0, 0.06, 1.3)]
-const OCCLUDERS := ["WG_Tree_*", "WG_Shelter", "WG_Lamp_*", "SceneSign_sign_cuihu_station", "SceneSign_sign_wudang"]
+const OCCLUDERS := ["WG_Paifang", "WG_Tree_*", "WG_Shelter", "WG_Lamp_*", "SceneSign_sign_cuihu_station", "SceneSign_sign_wudang"]
 
 var player: PlayerController = null
 var region_world_mats: Array[ShaderMaterial] = []
@@ -62,26 +63,28 @@ static func stair_y(z: float) -> float:
 	return MountainKit.stairs_height(z, STAIR["z0"], STAIR["y0"], STAIR["z1"], STAIR["y1"])
 
 
-## 地形高度（世界 XZ）：墙外平地，墙后山坡，中间给石阶让出一条槽
+## 地形高度：墙外平地；墙后是一道山脊，石阶走在脊上，两边落进山谷，中间给石阶让出一条槽。
+## 过了石阶顶（-16）脊高不变，半山平台和广场南边的坡也用这一份
 static func ground_height(p: Vector2) -> float:
 	var wave := 0.35 * sin(p.x * 0.41 + 1.3) + 0.25 * sin(p.x * 0.93 + p.y * 0.37)
 	var side := maxf(0.0, absf(p.x) - 18.5)
-	var y := side * 0.30 + minf(side, 1.0) * 0.12 * wave
+	var y := minf(side, 22.0) * 0.30 + minf(side, 1.0) * 0.12 * wave
 	if p.y < -1.21: # Vector2 是单精度，-1.2 存进去会略小；贴着写会把石坪边上的土抬起来
 		var d := -1.2 - p.y
-		y += d * 0.345 + minf(d * 0.12, 0.8) * wave + maxf(0.0, d - 16.0) * 0.10
+		var t := clampf(d / 14.8, 0.0, 1.0)
+		var off := maxf(0.0, absf(p.x) - lerpf(17.0, 12.0, t))
+		y = lerpf(CREST_Y * t, lerpf(y, VALLEY_Y, smoothstep(0.0, 10.0, d)), smoothstep(0.0, 13.0, off))
+		y += minf(d * 0.12, 0.8) * wave * lerpf(1.0, clampf(off / 3.0, 0.0, 1.0), smoothstep(12.0, 14.8, d))
 		var into := clampf((absf(p.x) - 3.0) / 1.6, 0.0, 1.0)
 		if into < 1.0:
 			var bed := stair_y(p.y) + (0.06 if absf(p.x) > 2.95 else -0.55)
-			if p.y < STAIR["z1"]:
-				bed = float(STAIR["y1"]) - 0.02 + maxf(0.0, -20.0 - p.y) * 0.30
-			y = lerpf(bed, y, into)
+			y = lerpf(bed, y, into) if p.y >= STAIR["z1"] else y
 	return y
 
 
 static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) -> float:
 	if absf(p.x) <= 2.75 and p.y < -1.2:
-		return stair_y(p.y) if p.y >= STAIR_WALK_END else -999.0
+		return stair_y(p.y) if p.y >= STAIR["z1"] else -999.0
 	if absf(p.x) > WALK_X or p.y > WALK_Z or p.y < -1.2:
 		return -999.0
 	if absf(p.x) <= 2.6 and p.y <= 9.0:
@@ -99,11 +102,11 @@ func build() -> Dictionary:
 	collision_root.collision_mask = 0
 	add_child(collision_root)
 
-	var ground := CragFlora.mountain_ground(GroundBlend.make_material(PATHS, 7.0, 1.15, 1.3))
+	var ground := CragFlora.mountain_ground(GroundBlend.make_material(MountainRegion.shifted(PATHS, AT), 11.0, 1.1, 1.3))
 	var spots: Array = []
 	for r: Array in ROCKS:
 		spots.append(Vector3(r[1], r[2], 1.6 if String(r[0]).begins_with("WK_Cliff") else 0.9))
-	GroundBlend.add_rock(ground, spots, 0.10)
+	GroundBlend.add_rock(ground, MountainRegion.shifted(spots, AT), 0.10)
 	var tuft := GroundBlend.make_tuft_material()
 	_build_ground(ground)
 	_build_stonework()
@@ -122,7 +125,7 @@ func build() -> Dictionary:
 func _build_ground(mat: Material) -> void:
 	var xs: Array[float] = []
 	var x := -40.0
-	while x <= 40.01:
+	while x <= 75.01:
 		xs.append(x)
 		x += 1.0
 	for extra: float in [-2.9, 2.9, -3.05, 3.05]:
@@ -132,7 +135,7 @@ func _build_ground(mat: Material) -> void:
 	xs.sort()
 	var zs: Array[float] = [-1.2, 8.0, 20.0, 40.0]
 	var z := -2.0
-	while z >= -44.0:
+	while z >= -16.0:
 		zs.append(z)
 		z -= 1.0
 	zs.sort()
@@ -183,8 +186,8 @@ func _build_landmarks() -> void:
 	var root := Node3D.new()
 	root.name = "GateLandmarks"
 	add_child(root)
-	GlbLoader.instantiate_kit_part("wd_gate.glb", "WG_Paifang", root, Vector3(0.0, COURT_Y, GATE_Z), Vector3.ZERO, Vector3.ONE, "WG_Paifang")
-	var plaque := SceneSign.board(root, "sign_wudang_gate", Vector3(0.0, COURT_Y + 4.89, GATE_Z + 0.15))
+	var paifang := GlbLoader.instantiate_kit_part("wd_gate.glb", "WG_Paifang", root, Vector3(0.0, COURT_Y, GATE_Z), Vector3.ZERO, Vector3.ONE, "WG_Paifang")
+	var plaque := SceneSign.board(paifang, "sign_wudang_gate", Vector3(0.0, 4.89, 0.15)) # 挂在牌坊上，一起淡出
 	plaque.name = "SceneSign_sign_wudang_gate"
 	for s: float in [-1.0, 1.0]:
 		for i in range(6):
@@ -240,10 +243,12 @@ func _build_nature(tuft: ShaderMaterial) -> void:
 	for _i in range(900):
 		if spots.size() >= 64:
 			break
-		var p := Vector2(rng.randf_range(-30.0, 30.0), rng.randf_range(-34.0, -7.5))
+		var p := Vector2(rng.randf_range(-30.0, 32.0), rng.randf_range(-15.5, -7.5))
 		if absf(p.x) < 4.6 or (absf(p.x) < 6.5 and p.y > -13.0):
 			continue
-		var ok := true
+		if p.y < -8.0 and p.x < 0.0 and p.x > -17.0: # 半山平台的解剑池前面留空
+			continue
+		var ok := MountainRegion.gentle(p, ground_mesh_height, 0.6)
 		for q in spots:
 			if q.distance_to(p) < 3.0:
 				ok = false
@@ -257,27 +262,6 @@ func _build_nature(tuft: ShaderMaterial) -> void:
 		if ok:
 			_plant(root, kinds[rng.randi_range(0, kinds.size() - 1)], p, rng.randf_range(0.0, 360.0), rng.randf_range(0.85, 1.1), "WG_Forest_%02d" % spots.size())
 			spots.append(p)
-	# 石阶尽头的山雾
-	for m: Array in [[Vector3(0.0, 6.2, -18.5), Vector2(26.0, 8.0), 1.2, 2.4], [Vector3(-9.0, 6.6, -24.0), Vector2(24.0, 9.0), 1.3, 0.7], [Vector3(10.0, 7.0, -25.0), Vector2(24.0, 9.0), 1.3, 4.1]]:
-		var mm := ShaderMaterial.new()
-		mm.shader = load("res://shaders/water_mist.gdshader") as Shader
-		mm.render_priority = 1
-		mm.set_shader_parameter("mist_color", Color(0.84, 0.87, 0.85))
-		mm.set_shader_parameter("mist_opacity", 0.42)
-		mm.set_shader_parameter("density_scale", m[2])
-		mm.set_shader_parameter("flow_dir", Vector2(0.14, 0.04))
-		mm.set_shader_parameter("phase_seed", m[3])
-		var mi := MeshInstance3D.new()
-		mi.name = "WG_Mist"
-		var q := QuadMesh.new()
-		q.size = m[1]
-		mi.mesh = q
-		mi.material_override = mm
-		mi.position = m[0]
-		mi.rotation_degrees.x = -52.0
-		mi.layers = WaterSystem.LAYER_MAIN_ONLY
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
 	_build_beds(root)
 	var h := func(p: Vector2) -> float:
 		if absf(p.x) < 3.4 and p.y < 9.35 or (absf(p.x) < 6.95 and p.y < 9.35 and p.y > -1.2):
@@ -290,7 +274,7 @@ func _build_nature(tuft: ShaderMaterial) -> void:
 	CragFlora.meadow(root, Rect2(-18.0, 0.4, 36.0, 24.0), 0.0, 3.4, 531, skip, 0.14)
 	for sx: float in [-18.0, 7.0]: # 墙脚
 		CragFlora.meadow(root, Rect2(sx, 0.35, 11.0, 0.8), 0.0, 8.0, 532 + int(sx), skip, 0.4)
-	GroundBlend.scatter_tufts(root, Rect2(-22.0, -16.0, 44.0, 15.0), 0.0, PATHS, 1800, tuft, 523, 0.15, Rect2(), h).name = "TuftsSlope"
+	GroundBlend.scatter_tufts(root, Rect2(-22.0, -16.0, 44.0, 14.8), 0.0, PATHS, 1800, tuft, 523, 0.15, Rect2(), h).name = "TuftsSlope"
 
 
 ## 山坡网格是 1 米一格的三角面，草和树按面上的真实高度摆
@@ -318,6 +302,8 @@ func _build_beds(root: Node3D) -> void:
 	var h := func(p: Vector2) -> float:
 		if absf(p.x) < 3.35 and p.y < 9.3 or (absf(p.x) < 6.95 and p.y < 9.35 and p.y > -1.2):
 			return NAN # 石阶和石坪
+		if p.y < -15.6:
+			return NAN # 再上去是半山平台
 		if absf(p.y - GATE_Z) < 0.62 and absf(p.x) > 4.2 or GroundBlend.path_distance(p, PATHS) < 0.25:
 			return NAN # 院墙和土路
 		if absf(p.x - SHELTER_POS.x) < 1.7 and absf(p.y - SHELTER_POS.z) < 1.5 or p.distance_to(Vector2(STELE_POS.x, STELE_POS.z + 0.5)) < 0.7 or p.distance_to(Vector2(EXIT_SIGN_POS.x, EXIT_SIGN_POS.z + 0.5)) < 0.7:
@@ -331,6 +317,7 @@ func _build_beds(root: Node3D) -> void:
 		beds.along([Vector2(s * 7.0, 0.85), Vector2(s * 21.0, 0.85)], 0.15, 34, PlantBeds.SHRUB)
 		beds.along([Vector2(s * 3.9, -1.6), Vector2(s * 3.9, -15.5)], 0.35, 46, PlantBeds.SHADE)
 		beds.fill(Rect2(3.6 if s > 0.0 else -18.0, -6.0, 14.4, 5.0), 60, PlantBeds.SHADE)
+		beds.fill(Rect2(4.4 if s > 0.0 else -15.4, -15.4, 11.0, 9.6), 90, PlantBeds.SHRUB) # 石阶两边的山坡
 		beds.along([Vector2(s * 7.3, 1.8), Vector2(s * 7.3, 9.6)], 0.3, 20, PlantBeds.MEADOW)
 	for r: Array in ROCKS:
 		var big := String(r[0]).begins_with("WK_Cliff")
@@ -392,7 +379,6 @@ func _build_collisions() -> void:
 		_box(Vector3(s * (WALK_X + 0.3), 1.4, 9.5), Vector3(0.6, 2.8, 22.0))
 		for x: float in [2.48, 4.6]:
 			_box(Vector3(s * x, 1.4, GATE_Z), Vector3(0.84, 2.8, 1.7))
-	_box(Vector3(0.0, 2.6, STAIR_WALK_END - 0.3), Vector3(5.6, 5.0, 0.6))
 	_box(Vector3(0.0, 1.4, WALK_Z + 0.3), Vector3(WALK_X * 2.0 + 1.0, 2.8, 0.6))
 	for l: Vector3 in LAMPS:
 		_cyl(l, 0.32, 1.7)
@@ -444,7 +430,7 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_time += delta
-	var atmo: Variant = get_parent().get("atmosphere_system")
+	var atmo: Variant = MountainRegion.host_of(self).get("atmosphere_system")
 	if atmo is AtmosphereSystem:
 		set_dusk((atmo as AtmosphereSystem).is_dusk)
 	for i in range(guard_mats.size()):
@@ -460,11 +446,9 @@ func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool 
 	if _entries.is_empty():
 		for pattern: String in OCCLUDERS:
 			for n in find_children(pattern, "Node3D", true, false):
-				if (n as Node3D).position.z < 0.0:
-					continue
 				var e := OccluderFader.build_entry(n.name, n as Node3D)
 				if not e.is_empty():
-					_fader.register(n.name, n as Node3D)
+					_fader.register(n.name, n as Node3D, 0.35 if n.name == "WG_Paifang" else 0.0)
 					_entries.append(e)
 	var blocked: Dictionary = {}
 	for e: Dictionary in _entries:

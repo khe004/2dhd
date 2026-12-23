@@ -281,7 +281,7 @@ func describe_slot(slot_id: String) -> Dictionary:
 	if not bool(res["ok"]):
 		return out
 	var slot: SaveSlotData = res["slot"]
-	var world: Dictionary = _dict(slot.system_states.get(WORLD_KEY))
+	var world: Dictionary = WorldRouter.upgrade_world(_dict(slot.system_states.get(WORLD_KEY)))
 	var region := router.get_region_data(str(world.get("region_id", "")))
 	out["character_name"] = str(slot.character_data.get("character_name", ""))
 	out["region_name"] = str(region.get("display_name", "未知之地"))
@@ -324,7 +324,7 @@ func load_slot(slot_id: String, immediate: bool = false) -> String:
 ## 读档本身就不会推进任务或招来伏击
 func _apply_slot(slot: SaveSlotData, slot_id: String) -> void:
 	_loading = true
-	var w: Dictionary = _dict(slot.system_states.get(WORLD_KEY))
+	var w: Dictionary = WorldRouter.upgrade_world(_dict(slot.system_states.get(WORLD_KEY)))
 	var dc: DayCurtain = main_root.get("day_curtain")
 	if dc != null:
 		dc.abort()
