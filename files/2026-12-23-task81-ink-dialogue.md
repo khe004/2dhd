@@ -13,9 +13,9 @@ Kai 对旧对话框的意见：字小框大，字顶格，头像小，名字黑�
 
 ## 验证
 
-- 新门禁 `dialogue-ui` 23 项，把 `dialogues.json` 里每一句和每个选项都排一遍，检查不溢出、不互相压住。
+- 新门禁 `dialogue-ui` 24 项，把 `dialogues.json` 里每一句和每个选项都排一遍，检查不溢出、不互相压住。
 - `cutscene` 门禁改用新画面，并补了立绘和自动播放的检查。
-- 实机截图：`--capture-dialogue=<png>,<master|choices|pixel|facility>`。
+- 实机截图：`--capture-dialogue=<png>,<master|choices|pixel|facility|scout>`。
 
 | 掌教 | 选项 |
 | :- | :- |

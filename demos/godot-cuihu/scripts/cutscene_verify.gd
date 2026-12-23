@@ -144,7 +144,7 @@ static func run(main_node: Node) -> void:
 		if cs._waiting == "choice":
 			break
 		cs.tick(DT)
-	check.call(cs.auto_play and cs._waiting == "choice" and cs.step_index > before_auto, "auto_turns_lines_and_stops_at_choice")
+	check.call(cs.auto_play and cs._waiting == "choice" and cs.step_index > before_auto, "auto_stops_at_choice")
 	check.call(cs.ui.view.visible and cs.ui.view.choice_rows.size() == cs._options.size() and cs.ui.view.text_lbl.text.contains("又转回来"), "choices_after_goto_are_on_screen")
 	cs.toggle_auto()
 	cs.abort()
@@ -166,6 +166,22 @@ static func run(main_node: Node) -> void:
 		check.call(shown and cs._waiting != "choice", "repeat_visit_by_hand_%s" % ("beaten" if beaten else "met"), cs._waiting)
 		cs.abort()
 	gs.set_flag("cs_heifeng_beaten", false)
+	# 第一次来有好几句对白：开着自动、一个键不按，也要一句句翻到选项
+	gs.set_flag("cs_heifeng_met", false)
+	cs.sync_cast()
+	player.set_pose(Vector3(5.5, 0.65, 1.7), 1, 0)
+	cs.check_triggers()
+	cs.toggle_auto()
+	var turned: Array[String] = []
+	for i in range(3000):
+		if not cs.is_playing or cs._waiting == "choice":
+			break
+		cs.tick(DT)
+		if cs._waiting == "say" and not turned.has(cs.ui.view.text_lbl.text):
+			turned.append(cs.ui.view.text_lbl.text)
+	check.call(turned.size() >= 3 and cs._waiting == "choice" and cs.ui.view.visible, "auto_turns_every_line_by_itself", "%d 句" % turned.size())
+	cs.toggle_auto()
+	cs.abort()
 	check.call(not cs.is_playing and not player.controls_locked and hud.visible, "abort_restores_everything")
 	gs.set_flag("cs_heifeng_met", false)
 	cs.sync_cast()
