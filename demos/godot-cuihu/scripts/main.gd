@@ -154,6 +154,7 @@ var dump_foliage_density_path: String = ""
 var foliage_capture_view: String = "overview"
 var verify_newbie_mode: bool = false
 var verify_wudang_play_mode: bool = false
+var verify_wudang_story_mode: bool = false
 var verify_ink_ui_mode: bool = false
 var verify_battle_ui_mode: bool = false
 var verify_cutscene_mode: bool = false
@@ -485,6 +486,8 @@ func _ready() -> void:
 		BattleUIVerify.run(self)
 	elif verify_wudang_play_mode:
 		WudangPlayVerify.run.call_deferred(self)
+	elif verify_wudang_story_mode:
+		WudangStoryVerify.run.call_deferred(self)
 	elif verify_ink_ui_mode:
 		InkUIVerify.run.call_deferred(self)
 	elif verify_cutscene_mode:
@@ -685,6 +688,10 @@ func _parse_cli_capture() -> void:
 			capture_mode = "battle_ui_" + (bkspec[1] if bkspec.size() > 1 else "turn")
 		elif a == "--verify-wudang-play":
 			verify_wudang_play_mode = true
+		elif a.begins_with("--capture-wudang-story="):
+			WudangStoryVerify.capture.call_deferred(self, a.substr("--capture-wudang-story=".length()))
+		elif a == "--verify-wudang-story":
+			verify_wudang_story_mode = true
 		elif a.begins_with("--capture-wudang-play="):
 			# --capture-wudang-play=<png>,<guide|duty|trial|spar|array|thief|grad|panel|night>
 			var wpspec := a.substr("--capture-wudang-play=".length()).split(",")

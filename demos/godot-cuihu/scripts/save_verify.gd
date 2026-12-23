@@ -66,7 +66,8 @@ static func run(main_node: Node) -> void:
 	sm.grant_renown(SID, 60)
 	sm.try_promote(SID)
 	sm.dispatch_dailies(SID)
-	dir.start_arc(SID, "fight")
+	dir.start_arc(SID)
+	dir.open_arena(SID, "attack")
 	dir.find_clue(SID, "dregs")
 	player.set_pose(Vector3(1.4, 0.04, 8.0), 1, 0)
 	atmo.set_season(AtmosphereSystem.Season.WINTER, true)
@@ -87,7 +88,7 @@ static func run(main_node: Node) -> void:
 	check.call(router.current_region_id == WD and player.position.distance_to(pos_before) < 0.01 and player.facing_row == 1, "back_at_same_spot", str(player.position))
 	check.call(atmo.is_dusk and atmo.current_season == AtmosphereSystem.Season.WINTER and bool(main_node.get("is_dusk")), "season_and_dusk_restored")
 	check.call(dq.get_quest_status(QUEST) == DialogueQuestManager.QuestStatus.READY_TURNIN, "quest_ready_to_turn_in", dq.get_quest_status_name(QUEST))
-	check.call(sm.is_member(SID) and int(dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_INVESTIGATING and (dir.get_story(SID)["clues"] as Array).has("dregs"), "sect_and_story_restored")
+	check.call(sm.is_member(SID) and int(dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_ARENA and (dir.get_story(SID)["clues"] as Array).has("dregs"), "sect_and_story_restored")
 	check.call(int(ms.learned_internal_ranks["art_wudang_chunyang"]) == 2, "martial_rank_restored")
 	check.call(not player.controls_locked, "player_can_move_after_load")
 

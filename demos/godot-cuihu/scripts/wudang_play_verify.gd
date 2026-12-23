@@ -12,12 +12,14 @@ const GATE := "npc_wudang_disciple"
 const MASTER := "npc_wudang_qingxu"
 const ENFORCER := "npc_wudang_song"
 const STEWARD := "npc_wudang_songhe"
-const TRIAL := "wudang_trial_gate"
+const TRIAL := "wudang_trial_shen"
+const SENIOR := "npc_wudang_shen"
 const GRAD := "wudang_grad_qingxu"
 const SIM_FIGHTS := 20
 ## 遭遇 -> [走到这一步时的本事, 自动出招 20 场最少赢几场, 赢的平均最多还剩百分之几气血]
 const SIMS := {
-	"wudang_trial_gate": ["newbie", 18, 88],
+	"wudang_stair_thugs": ["newbie", 18, 88],
+	"wudang_trial_shen": ["newbie", 18, 88],
 	"wudang_spar_disciple": ["outer", 18, 88],
 	"wudang_gate_brawler": ["outer", 18, 88],
 	"wudang_night_thief": ["outer", 18, 88],
@@ -25,7 +27,7 @@ const SIMS := {
 	"wudang_ferry_thugs": ["inner", 16, 80],
 	"wudang_spar_song": ["inner", 14, 75],
 	"wudang_arena_tiebi": ["inner", 14, 90], # 铁布衫现在真会用，守住不能打不过
-	"wudang_grad_qingxu": ["graduate", 12, 65],
+	"wudang_grad_qingxu": ["graduate", 12, 80],
 }
 
 static var _main: Node
@@ -72,24 +74,17 @@ static func run(main_node: Node) -> void:
 				fights += 1 if o["grade"] == "battle" else 0
 	check.call(s.dailies.size() >= 10 and thin.is_empty(), "ten_dailies_three_scenes_each", "%d 种 %d 个情景，%d 处能动手" % [s.dailies.size(), scenes, fights])
 
-	# ---------- 2. 拜师：三问 → 站桩 → 试剑，输了能马上再来，过了才能拜师
+	# ---------- 2. 拜师：过了上山暗考就接三招，输了能马上再来，过了才能拜师
 	_fresh()
-	check.call(hud.day_guide_label.text.contains("守山弟子"), "guide_sends_visitor_to_gate", hud.day_guide_label.text)
-	_dq.open_dialogue_for_npc(GATE)
-	_choose("拜入")
-	for best in [0, 1, 2]:
-		WudangSectVerify._pick(_dq, best)
-	_choose("站桩")
-	check.call(not _passed() and WudangSectVerify._all_pages(_dq).contains("撑过三回合"), "stance_then_offers_real_fight", WudangSectVerify._all_pages(_dq))
-	_dq.close_dialogue()
-	var kept := _dir.export_state()
-	_dir.import_state(kept)
-	_dq.open_dialogue_for_npc(GATE)
-	_choose("拜入")
-	check.call(WudangSectVerify._find_choice(_dq, "试招") >= 0, "leaving_before_fight_keeps_progress_through_save")
-	_choose("试招")
+	check.call(hud.day_guide_label.text.contains("山门牌坊"), "guide_sends_visitor_to_gate", hud.day_guide_label.text)
+	_dir.pass_trial_steps(SID)
+	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
+	_dir.refresh_day_guide()
+	check.call(hud.day_guide_label.text.contains("沈青鸢"), "hidden_trial_survives_save", hud.day_guide_label.text)
+	_dq.open_dialogue_for_npc(SENIOR)
+	_choose("接她三招")
 	await _frames(2)
-	check.call(_in_battle(TRIAL) and _bm.dummies[0].sprite_variant == GATE and _bm.hud.objective_label.text.contains("三回合"), "trial_fight_starts", _bm.hud.objective_label.text)
+	check.call(_in_battle(TRIAL) and _bm.dummies[0].sprite_variant == SENIOR and _bm.hud.objective_label.text.contains("三回合"), "trial_fight_starts", _bm.hud.objective_label.text)
 	await _leave_battle(false)
 	check.call(not _passed() and _dq.is_dialogue_open and WudangSectVerify._find_choice(_dq, "再来") >= 0, "losing_trial_offers_retry_at_once")
 	_choose("再来")
@@ -368,9 +363,9 @@ static func run(main_node: Node) -> void:
 	check.call(int(_sm.export_state()["schema_version"]) == 2 and _sm.try_promote(SID) and _sm.get_rank(SID) == "true_disciple", "old_save_moves_on_with_renown_alone")
 	check.call((_sm.get_state(SID)["dailies_recent"] as Array) == ["wd_alchemy_watch", "wd_taiji_sparring"], "old_save_remembers_todays_duties")
 	check.call(_dir._claimable_gifts(SID, "steward").size() == 1, "old_save_can_collect_past_gifts")
-	var junk := _dir.import_state({"schema_version": 1, "story": {SID: {"gifts_claimed": [40, 40, "x", null, -5], "daily_seen": {"wd_gate_duty": -3, "wd_spring_water": "2"}, "trial_stance_passed": []}}})
+	var junk := _dir.import_state({"schema_version": 1, "story": {SID: {"gifts_claimed": [40, 40, "x", null, -5], "daily_seen": {"wd_gate_duty": -3, "wd_spring_water": "2"}, "trial_questions_passed": []}}})
 	var js := _dir.get_story(SID)
-	check.call(junk and js["gifts_claimed"] == [40] and js["daily_seen"] == {"wd_gate_duty": 0, "wd_spring_water": 2} and js["trial_stance_passed"] == false, "dirty_play_fields_sanitized", str(js["gifts_claimed"]))
+	check.call(junk and js["gifts_claimed"] == [40] and js["daily_seen"] == {"wd_gate_duty": 0, "wd_spring_water": 2} and js["trial_questions_passed"] == false, "dirty_play_fields_sanitized", str(js["gifts_claimed"]))
 
 	# ---------- 10. 出师：三问 → 和掌教过招，输了隔天直接再打
 	_fresh()
@@ -417,8 +412,7 @@ static func run(main_node: Node) -> void:
 	# 真实的退场墨幕：战后的话等墨幕拉完才说，马上点「再来」一定能开打
 	_fresh()
 	_dir.get_story(SID)["trial_questions_passed"] = true
-	_dir.get_story(SID)["trial_stance_passed"] = true
-	_dir.start_duel("trial", SID, TRIAL, GATE)
+	_dir.start_duel("trial", SID, TRIAL, SENIOR)
 	await _frames(2)
 	_main.call("_on_battle_exit_requested")
 	var early := false
@@ -441,7 +435,7 @@ static func run(main_node: Node) -> void:
 	await _leave_battle(false)
 	_dq.close_dialogue()
 	# 等墨幕时重置了进度：旧的战后对话作废，操作还给玩家
-	_dir.start_duel("trial", SID, TRIAL, GATE)
+	_dir.start_duel("trial", SID, TRIAL, SENIOR)
 	await _frames(2)
 	_main.call("_on_battle_exit_requested")
 	for i in range(600):
@@ -457,7 +451,7 @@ static func run(main_node: Node) -> void:
 	await _frames(3)
 	check.call(waiting and not _dq.is_dialogue_open and not player.controls_locked, "reset_drops_waiting_dialogue")
 	# 打到一半读别的档，旧战果不能写进新档
-	_dir._pending_duel = {"kind": "trial", "sid": SID, "encounter": TRIAL, "npc": GATE}
+	_dir._pending_duel = {"kind": "trial", "sid": SID, "encounter": TRIAL, "npc": SENIOR}
 	_dir.import_state(gsave)
 	_fresh()
 	_dir.on_encounter_finished(TRIAL, true)

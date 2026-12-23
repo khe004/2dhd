@@ -119,18 +119,19 @@ static func run(main_node: Node) -> void:
 	t = await _read(tree, panel)
 	check.call(t.contains("可以开启"), "arc_ready_hint", t)
 	check.call(t.contains("办完门派大事") and t.contains("声望到 %d" % sm.get_sect(SID).graduation_min_renown), "graduation_conditions_listed")
-	dir.start_arc(SID, "fight")
+	dir.start_arc(SID)
 	t = await _read(tree, panel)
-	check.call(t.contains("正在查案，线索 1 / 3"), "arc_investigation_progress_live", t)
-	dir.find_clue(SID, "dregs")
-	dir.accuse(SID, "pilgrim")
-	dir.resolve_bribe(SID, false)
+	check.call(t.contains("已经登册"), "arc_signed_up_live", t)
+	dir.open_arena(SID, "yield")
 	dir.record_bout(SID, true)
 	t = await _read(tree, panel)
 	check.call(t.contains("擂台已打 1 / 3 场，胜 1 场"), "arena_progress_live", t)
 	for _d in range(2):
 		gs.advance_day(1)
 		dir.record_bout(SID, true)
+	t = await _read(tree, panel)
+	check.call(t.contains("等着当堂对质"), "arc_verdict_pending_live", t)
+	dir.resolve_verdict(SID, "catch")
 	t = await _read(tree, panel)
 	check.call(t.contains("已落定，门派气运昌盛") and not t.contains("气运昌盛才能到"), "arc_resolved_prosper_shown", t)
 
@@ -226,7 +227,7 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 		"member":
 			sm.grant_renown(SID, 20)
 			sm.try_promote(SID)
-			dir.start_arc(SID, "fight")
+			dir.start_arc(SID)
 	main_node.get_viewport().disable_3d = true
 	(main_node.get("menu_pages") as MenuPages).open("sect")
 
@@ -235,6 +236,7 @@ static func _fresh(gs: GameStateStore, sm: SectManager, dir: SectStoryDirector, 
 	sm.reset_states()
 	dir.reset_story()
 	gs.set_morality(0)
+	gs.set_flag("wudang_morning_sparring_habit", true)
 	gs.stamina = gs.max_stamina
 	if ms != null:
 		ms.reset_to_showcase_state(false)

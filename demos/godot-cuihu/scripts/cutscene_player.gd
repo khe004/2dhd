@@ -27,6 +27,9 @@ const STEP_FIELDS := {
 	"battle": ["encounter"], "travel": ["scene"], "end": [],
 }
 
+## 对白可以换的立绘表情（bust_<名字>_<表情>.png）
+const MOODS := ["laugh", "stern", "fierce"]
+
 ## 门禁和截图模式关掉自动开演，免得老门禁走着走着被演出接管
 var auto_trigger: bool = true
 ## 请求一场遭遇战：Callable(encounter_id, hp_scale) -> bool，由 main.gd 接上
@@ -732,7 +735,7 @@ func _show_say(s: Dictionary) -> void:
 	var npc: Dictionary = _dq.npcs_by_id.get(str(d.get("npc", "")), {})
 	if bool(d.get("player", false)):
 		npc = {"name": _gs.character_name}
-	var file := _portrait_file(d)
+	var file := _mood_file(_portrait_file(d), str(s.get("mood", "")))
 	var tex := _portrait(file)
 	if tex == null: # 没有头像就从精灵表里裁出脸
 		tex = _sprite_face(str(d["sheet"]) + "_sheet.png" if d.has("sheet") else str(npc.get("sprite_sheet", "")))
@@ -746,6 +749,12 @@ func _portrait_file(d: Dictionary) -> String:
 	if file == "" and d.has("npc"):
 		file = _dq.get_portrait_filename_for_npc(str(d["npc"]))
 	return "hero_face" if file == "" and bool(d.get("player", false)) else file
+
+
+## 同一个人换表情：立绘按 <名字>_<表情> 找，还没画就用平时那张
+static func _mood_file(file: String, mood: String) -> String:
+	var moody := file.get_basename() + "_" + mood + ".png"
+	return moody if mood != "" and SpeechView.bust_for(moody) != "" else file
 
 
 func _portrait(file: String) -> Texture2D:
@@ -1052,6 +1061,8 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 			for line: Variant in ((st["text"] as Dictionary).values() if st["text"] is Dictionary else [st["text"]]):
 				if str(line).length() > LINE_MAX:
 					errs.append("%s：对白超过 %d 字" % [at, LINE_MAX])
+			if st.has("mood") and not str(st["mood"]) in MOODS:
+				errs.append("%s：没有表情 %s" % [at, st["mood"]])
 		if kind == "emote" and not CutsceneActor.EMOTES.has(str(st["kind"])):
 			errs.append("%s：没有表情 %s" % [at, st["kind"]])
 		if kind == "goto" and not labels.has(str(st["id"])) or kind == "if" and not labels.has(str(st["goto"])):

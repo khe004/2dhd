@@ -2,8 +2,8 @@ class_name WudangSectVerify
 extends RefCounted
 
 ## 看板 #15（含 #23 #24）无头门禁：--verify-wudang-sect
-## 在主场景里真实走一遍武当门派内容：进山 → 山门考核（三问 + 太极桩，含失败冷却）→ 拜师 → 执法弟子派差 →
-## 设施日常小抉择 → 门规受罚与静室思过 → 晋升 → 《真武大典》查案 + 三日擂台（昌盛 / 衰落两条线）→
+## 在主场景里真实走一遍武当门派内容：进山 → 接师姐三招（上山暗考的演出由 --verify-wudang-story 走）→ 拜师 → 执法弟子派差 →
+## 设施日常小抉择 → 门规受罚与静室思过 → 晋升 → 《真武大典》登册 → 次日开擂三日 → 查线索 → 当堂对质（昌盛 / 衰落两条线）→
 ## 丹方福利 → 出师大考（含失败重考）→ 叛师与自废心法赎罪 → 存档往返与脏档。
 
 const SID := "wudang"
@@ -15,6 +15,7 @@ const MASTER := "npc_wudang_qingxu"
 const HALL := "S05_wudang_hall"
 const ENFORCER := "npc_wudang_song"
 const STEWARD := "npc_wudang_songhe"
+const SENIOR := "npc_wudang_shen"
 const FRAMEWORK_SCRIPTS := [
 	"res://scripts/sect_story_director.gd",
 	"res://scripts/sect_manager.gd",
@@ -60,7 +61,7 @@ static func run(main_node: Node) -> void:
 	check.call(hard.is_empty(), "no_hardcoded_sect_in_content_engine", str(hard))
 
 	var bad_errs := _bad_content_errors(dir)
-	var expect := ["unknown encounter", "hunt chance", "hunt lose_silver_pct", "unreachable", "exactly 1 culprit", "exceeds 45", "not in region facility_anchors", "has no content"]
+	var expect := ["unknown encounter", "hunt chance", "hunt lose_silver_pct", "unreachable", "no verdict catches", "unknown scene", "认不出条件", "npc_spots bad region", "exceeds 45", "not in region facility_anchors", "has no content"]
 	var miss := []
 	for k in expect:
 		var hit := false
@@ -104,7 +105,6 @@ static func run(main_node: Node) -> void:
 	check.call(clip.is_empty(), "npcs_clear_of_s05_colliders", str(clip))
 
 	_fresh_start(gs, sm, dir, ms)
-	check.call(dir.provide_indicator(GATE) == "！", "gatekeeper_shows_exclamation")
 	# 掌教在大殿里，走到跟前就能说话
 	await _travel(main_node, router, HALL, "from_yard")
 	var mp: Array = (dq.npcs_by_id[MASTER] as Dictionary)["pos"]
@@ -143,44 +143,25 @@ static func run(main_node: Node) -> void:
 	check.call(str(med.get("id", "")) == "meditation_room" and str(med.get("prompt", "")).contains("静坐"), "meditation_prompt_rewritten", str(med))
 	await _travel(main_node, router, REGION, "from_mountain_gate")
 
-	# ---------- 3. 山门考核：三问失败 → 冷却 → 重考通过 → 太极桩
+	# ---------- 3. 拜师：没过上山暗考时沈青鸢不在广场，守山弟子指路；过了只差试剑
+	for _i in range(3):
+		await tree.process_frame
+	check.call(not dq.is_npc_spawned(SENIOR), "senior_not_in_plaza_before_hidden_trial")
 	dq.open_dialogue_for_npc(GATE)
-	check.call(dq.is_dialogue_open and dq.active_dialogue_id.begins_with("rt_sect_"), "gatekeeper_runtime_dialogue", dq.active_dialogue_id)
-	_pick(dq, _find_choice(dq, "拜入"))
-	for worst in [2, 0, 0]:
-		_pick(dq, worst)
-	var fail_txt := _current_text(dq)
-	check.call(fail_txt.contains("日后再来"), "trial_fail_cooldown_line", fail_txt)
+	check.call(dq.active_dialogue_id.begins_with("rt_sect_") and _all_pages(dq).contains("上山路上"), "gatekeeper_points_up_the_mountain", _all_pages(dq))
 	dq.close_dialogue()
-	dq.open_dialogue_for_npc(GATE)
-	_pick(dq, _find_choice(dq, "拜入"))
-	check.call(_current_text(dq).contains("冷却"), "trial_retry_blocked_during_cooldown", _current_text(dq))
-	dq.close_dialogue()
-	gs.advance_day(3)
-	dq.open_dialogue_for_npc(GATE)
-	_pick(dq, _find_choice(dq, "拜入"))
-	_pick(dq, 2)
-	dq.close_dialogue()
-	check.call(int(dir.get_story(SID)["trial_retry_day"]) > sm.current_day, "trial_esc_midway_counts_as_fail", "retry=%d today=%d" % [int(dir.get_story(SID)["trial_retry_day"]), sm.current_day])
-	gs.advance_day(3)
-	var mor_before := gs.morality
-	dq.open_dialogue_for_npc(GATE)
-	_pick(dq, _find_choice(dq, "拜入"))
-	for best in [0, 1, 2]:
-		_pick(dq, best)
-	check.call(gs.morality == mor_before + 3, "kind_answers_raise_morality", "%d -> %d" % [mor_before, gs.morality])
-	gs.stamina = 10
-	_pick(dq, _find_choice(dq, "站桩"))
-	check.call(not bool(sm.get_state(SID)["trial_passed"]) and _current_text(dq).contains("气力不济"), "stance_fails_without_stamina")
-	dq.close_dialogue()
-	gs.stamina = gs.max_stamina
-	var mor_after_q := gs.morality
-	dq.open_dialogue_for_npc(GATE)
-	_pick(dq, _find_choice(dq, "拜入"))
-	check.call(_find_choice(dq, "站桩") >= 0 and gs.morality == mor_after_q, "trial_questions_once_then_straight_to_stance", "morality=%d" % gs.morality)
-	_pick(dq, _find_choice(dq, "站桩"))
-	check.call(not bool(sm.get_state(SID)["trial_passed"]) and gs.stamina == gs.max_stamina - 30, "stance_passes_and_costs_stamina", "stamina=%d" % gs.stamina)
-	_pick(dq, _find_choice(dq, "试招"))
+	dir.handle_action("sect:trial_duel:" + SID)
+	await tree.process_frame
+	await tree.process_frame
+	check.call(not main_node.in_battle_mode, "no_duel_before_hidden_trial")
+	check.call(dir.pass_trial_steps(SID) and not dir.pass_trial_steps(SID), "hidden_trial_passes_once")
+	for _i in range(3):
+		await tree.process_frame
+	check.call(dq.is_npc_spawned(SENIOR) and dir.provide_indicator(SENIOR) == "！", "senior_waits_in_plaza")
+	var senior_clip := _npcs_clipping_colliders(main_node, dq, [SENIOR])
+	check.call(senior_clip.is_empty(), "senior_clear_of_colliders", str(senior_clip))
+	dq.open_dialogue_for_npc(SENIOR)
+	_pick(dq, _find_choice(dq, "接她三招"))
 	await tree.process_frame
 	await tree.process_frame
 	await _finish_battle(main_node, main_node.get("battle_manager"), true)
@@ -261,31 +242,47 @@ static func run(main_node: Node) -> void:
 	var snap := gs.export_save_slot("verify_sect", ms).to_dict()
 	check.call((snap.get("system_states", {}) as Dictionary).has("sect") and (snap["system_states"] as Dictionary).has("sect_story"), "save_slot_contains_sect_states")
 
-	# ---------- 8. 剧情（昌盛线）：查明应战 → 两条线索 → 拒贿擒凶 → 擂台三战二胜
+	# ---------- 8. 剧情（昌盛线）：登册 → 次日开场选打法 → 两胜一负 → 查到线索 → 拿下真凶
 	sm.grant_renown(SID, 60 - sm.get_renown(SID))
+	gs.set_flag("wudang_morning_sparring_habit", false)
+	check.call(not dir.can_sign_up(SID), "arc_waits_for_the_pavilion_scene")
+	gs.set_flag("wudang_morning_sparring_habit", true)
 	check.call(dir.provide_indicator(ENFORCER) == "！", "enforcer_flags_arc_ready")
 	dq.open_dialogue_for_npc(ENFORCER)
 	_pick(dq, _find_choice(dq, "大典"))
-	_pick(dq, _find_choice(dq, "查明"))
+	_pick(dq, _find_choice(dq, "登册"))
 	dq.close_dialogue()
 	var st := dir.get_story(SID)
-	check.call(int(st["arc_stage"]) == SectStoryDirector.ARC_INVESTIGATING and (st["clues"] as Array).has("spring"), "fight_stance_grants_first_clue")
+	check.call(int(st["arc_stage"]) == SectStoryDirector.ARC_PREP and not dir.check_cond(SID + ":arc_day"), "signing_up_waits_for_tomorrow")
+	gs.advance_day(1)
+	check.call(dir.check_cond(SID + ":arc_day") and not bool(dir.open_arena(SID, "bogus")["ok"]) and bool(dir.open_arena(SID, "attack")["ok"]), "arena_opens_next_day")
+	for _i in range(3):
+		await tree.process_frame
+	check.call(dq.npc_region(ENFORCER) == "S05_wudang_dorm" and dq.npc_region(MASTER) == REGION and not dq.is_npc_spawned(ENFORCER) and dq.is_npc_spawned(MASTER), "cast_moves_for_the_ceremony")
+	var moved := []
+	for nid in [MASTER, SENIOR, ENFORCER]:
+		var mpos: Array = (dq.npcs_by_id[nid] as Dictionary)["pos"]
+		var mxz := Vector2(float(mpos[0]), float(mpos[2]))
+		var my := RegionWudangDorm.sample_walkable_height(mxz) if nid == ENFORCER else RegionWudangMountain.sample_walkable_height(mxz)
+		if absf(my - float(mpos[1])) > 0.08:
+			moved.append("%s y=%.2f ground=%.2f" % [nid, float(mpos[1]), my])
+	moved.append_array(_npcs_clipping_colliders(main_node, dq, [MASTER, SENIOR]))
+	check.call(moved.is_empty(), "ceremony_spots_are_clear", str(moved))
+	dir.interact_facility(ALCHEMY, "alchemy_room")
+	check.call(dq.toast_lbl.text.contains("差事都停了"), "chores_pause_during_ceremony", dq.toast_lbl.text)
 	check.call(dir.provide_indicator(STEWARD) == "？", "steward_flags_investigation")
 	dq.open_dialogue_for_npc(STEWARD)
 	_pick(dq, _find_choice(dq, "投毒"))
-	_pick(dq, _find_choice(dq, "心中有数"))
-	check.call(_all_pages(dq).contains("线索还不够"), "accuse_needs_min_clues")
-	_advance_to_choices(dq)
-	_pick(dq, _find_choice(dq, "药渣"))
-	_advance_to_choices(dq)
-	_pick(dq, _find_choice(dq, "心中有数"))
-	_pick(dq, _find_choice(dq, "香客"))
-	_pick(dq, _find_choice(dq, "拿下"))
+	for clue in ["水口", "黑渣", "来人"]:
+		_advance_to_choices(dq)
+		_pick(dq, _find_choice(dq, clue))
 	dq.close_dialogue()
-	check.call(bool(st["poisoner_caught"]) and int(st["arc_stage"]) == SectStoryDirector.ARC_ARENA, "refusing_bribe_catches_poisoner")
+	check.call(dir.check_cond(SID + ":clues>=3") and dir.provide_indicator(STEWARD) != "？", "three_clues_from_steward", str(st["clues"]))
 	check.call(str(router.get_nearby_region_point(Vector3(0.0, 0.05, 3.0)).get("prompt", "")).contains("擂台"), "taiji_prompt_shows_arena")
+	var ren_a := sm.get_renown(SID)
 	var bt1 := await _fight_bout_via_ui(main_node, dir, dq, true)
 	check.call(bool(bt1["entered"]) and str(bt1["encounter"]) == "wudang_arena_tiebi" and str(bt1["foes"]) == "铁臂散修" and int(bt1["hp"]) == 620, "arena_bout_enters_real_battle", str(bt1))
+	check.call(sm.get_renown(SID) == ren_a + 2, "attack_stance_earns_renown_per_win", "%d -> %d" % [ren_a, sm.get_renown(SID)])
 	check.call(str(bt1["sprite"]) == "wudang_ironarm" and str(bt1["intro_portrait"]) == "portrait_dlg_wudang_ironarm.png", "arena_foe_uses_official_sprite_and_portrait", str(bt1))
 	check.call(int(st["arena_wins"]) == 1 and str(bt1["after"]).contains("胜了这一场"), "bout1_won_via_battle", str(bt1["after"]))
 	dir.interact_facility(REGION, "taiji_courtyard")
@@ -298,7 +295,12 @@ static func run(main_node: Node) -> void:
 	var mp0 := gs.martial_points
 	var bt3 := await _fight_bout_via_ui(main_node, dir, dq, false)
 	check.call(str(bt3["foes"]) == "黑袍首领" and not main_node.in_battle_mode, "bout3_retreat_returns_to_world", str(bt3))
-	check.call(int(st["arena_wins"]) == 2 and int(st["arc_stage"]) == SectStoryDirector.ARC_DONE, "three_bouts_two_wins")
+	check.call(int(st["arena_wins"]) == 2 and int(st["arc_stage"]) == SectStoryDirector.ARC_VERDICT, "three_bouts_two_wins")
+	check.call(not bool(dir.resolve_verdict(SID, "bogus")["ok"]) and bool(dir.resolve_verdict(SID, "catch")["ok"]) and int(st["arc_stage"]) == SectStoryDirector.ARC_DONE and gs.inventory_items.has("半枚青玉牌"), "verdict_settles_the_ceremony")
+	check.call(not bool(dir.resolve_verdict(SID, "catch")["ok"]), "verdict_only_once")
+	for _i in range(3):
+		await tree.process_frame
+	check.call(dq.npc_region(ENFORCER) == REGION and dq.npc_region(MASTER) == HALL, "cast_goes_home_after_ceremony")
 	check.call(sm.get_fortune(SID) == SectManager.FORTUNE_PROSPER and sm.get_renown_cap(SID) == 100 and bool(gs.get_flag("wudang_alchemy_recipe_free", false)), "prosper_ending_unlocks_100_cap")
 	check.call(gs.martial_points >= mp0 + 200 and gs.inventory_items.has("上品纯阳丹方"), "prosper_rewards_granted")
 
@@ -356,40 +358,45 @@ static func run(main_node: Node) -> void:
 	gs.advance_day(1)
 	check.call(day_synced and sm.current_day == day_before_adv + 1, "old_save_resyncs_sect_day_to_calendar", "sm=%d cal=%d" % [sm.current_day, SectManager.calendar_to_day(gs.world_calendar)])
 	dir.import_state({"schema_version": 1, "story": {SID: {"arc_stage": 2, "clues": ["spring"]}}})
-	var null_story := {"schema_version": 1, "story": {SID: {"arc_stage": null, "clues": {}, "arena_bout": [], "arena_wins": "x", "trial_retry_day": {}, "poisoner_caught": null, "daily_failed": {"alchemy": null}}}}
+	var null_story := {"schema_version": 1, "story": {SID: {"arc_stage": null, "clues": {}, "arena_bout": [], "arena_wins": "x", "arc_day": {}, "poisoner_caught": null, "daily_failed": {"alchemy": null}}}}
 	var null_ok := dir.import_state(null_story)
 	var ns := dir.get_story(SID)
 	var null_sm := sm.import_state({"schema_version": null, "states": {}})
 	var null_sm2 := sm.import_state({"schema_version": 1, "current_day": null, "states": {SID: {"loyalty": null, "support": [], "offense_counts": {"no_harm_villagers": {}}, "suspensions": {"alchemy_room": null}, "hunted": "yes"}}})
 	check.call(SectManager.to_int("1e400", 7) == 7 and SectManager.to_int(1e300, 7) == 7 and SectManager.to_bool(NAN, false) == false and SectManager.to_bool(INF, false) == false and SectManager.to_float("1e400", 2.0) == 2.0, "converters_reject_nan_inf_and_overflow")
 	check.call(null_ok and int(ns["arc_stage"]) == 0 and (ns["clues"] as Array).is_empty() and int(ns["arena_bout"]) == 0 and not null_sm and null_sm2 and sm.get_renown(SID) == 0, "null_and_container_fields_sanitized_without_errors", str(ns))
+	# 改版前查案或打擂打到一半的旧档：回到登册之后，从开场重新接上
+	for old_stage in [1, 2]:
+		dir.import_state({"schema_version": 1, "story": {SID: {"arc_stage": old_stage, "arc_stance": "fight", "clues": ["spring"], "poisoner_caught": true, "arena_bout": 2, "arena_wins": 2}}})
+		var os := dir.get_story(SID)
+		check.call(int(os["arc_stage"]) == SectStoryDirector.ARC_PREP and int(os["arena_bout"]) == 0 and not bool(os["poisoner_caught"]) and str(os["arc_stance"]) == "", "old_midarc_save_restarts_ceremony_%d" % old_stage)
+	var keep := dir.export_state()
+	dir.import_state(JSON.parse_string(JSON.stringify(keep)))
+	check.call(int(dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_PREP and int(dir.get_story(SID)["arc_rev"]) == SectStoryDirector.ARC_REV, "new_save_is_not_reset")
 	var dirty := {"schema_version": 1, "story": {SID: {"arc_stage": 9, "clues": ["spring", "bogus", "spring"], "arena_bout": 7, "arena_wins": 9}, "nope": {}}}
 	dir.import_state(dirty)
 	var ds := dir.get_story(SID)
-	check.call(int(ds["arc_stage"]) == SectStoryDirector.ARC_DONE and (ds["clues"] as Array) == ["spring"] and int(ds["arena_bout"]) == 3 and int(ds["arena_wins"]) == 3 and not dir.story.has("nope"), "dirty_story_save_sanitized")
+	check.call(int(ds["arc_stage"]) == SectStoryDirector.ARC_VERDICT and (ds["clues"] as Array) == ["spring"] and int(ds["arena_bout"]) == 3 and int(ds["arena_wins"]) == 3 and not dir.story.has("nope"), "dirty_story_save_sanitized")
 
-	# ---------- 12. 剧情（衰落线）：闭观忍让 → 收下暗杀单（中途掉档也能结局）→ 擂台借力加成
+	# ---------- 12. 剧情（衰落线）：借力打力 → 一胜两负 → 收了黑钱放人
 	_fresh_start(gs, sm, dir, ms)
 	_quick_join_inner(sm, gs)
 	sm.grant_renown(SID, 60 - sm.get_renown(SID))
-	var bad_stance := dir.start_arc(SID, "bogus")
-	check.call(not bool(bad_stance["ok"]) and not sm.is_arc_started(SID), "invalid_stance_leaves_arc_unstarted")
-	var r1 := dir.start_arc(SID, "yield")
-	check.call(bool(r1["ok"]) and (dir.get_story(SID)["clues"] as Array).is_empty(), "yield_stance_no_free_clue")
-	dir.find_clue(SID, "spring")
-	dir.find_clue(SID, "visitor")
-	dir.accuse(SID, "pilgrim")
-	var br := dir.resolve_bribe(SID, true)
-	check.call(sm.get_renown(SID) < 60 and sm.get_state(SID)["offense_counts"].get("no_assassin_contract", 0) == 1, "taking_contract_breaks_rule", "renown=%d" % sm.get_renown(SID))
+	dir.start_arc(SID)
+	gs.advance_day(1)
+	dir.open_arena(SID, "yield")
 	var yb := await _fight_bout_via_ui(main_node, dir, dq, true)
 	check.call(int(yb["hp"]) == 496 and str(yb["intro"]).contains("以柔克刚"), "yield_stance_weakens_arena_foe", str(yb))
 	gs.advance_day(1)
 	await _fight_bout_via_ui(main_node, dir, dq, false)
 	check.call(int(dir.get_story(SID)["arena_bout"]) == 2 and int(dir.get_story(SID)["arena_wins"]) == 1 and not dir.can_fight_today(SID), "arena_retreat_counts_as_loss", str(dir.get_story(SID)))
 	gs.advance_day(1)
-	var b3 := dir.record_bout(SID, false)
-	var reso: Dictionary = b3.get("resolution", {})
-	check.call(bool(reso.get("ok", false)) and sm.get_fortune(SID) == SectManager.FORTUNE_DECLINE and sm.get_renown_cap(SID) == 60 and bool(gs.get_flag("xiangyang_bandit_rate_up", false)), "decline_ending_even_after_midarc_renown_drop", str(reso))
+	dir.record_bout(SID, false)
+	var ren_b := sm.get_renown(SID)
+	var silver_b := gs.silver
+	var reso := dir.resolve_verdict(SID, "bribe")
+	check.call(sm.get_renown(SID) < ren_b and gs.silver == silver_b + 300 and sm.get_state(SID)["offense_counts"].get("no_assassin_contract", 0) == 1, "taking_bribe_breaks_rule", "renown=%d" % sm.get_renown(SID))
+	check.call(bool(reso.get("ok", false)) and sm.get_fortune(SID) == SectManager.FORTUNE_DECLINE and sm.get_renown_cap(SID) == 60 and bool(gs.get_flag("xiangyang_bandit_rate_up", false)), "decline_ending_even_after_renown_drop", str(reso))
 
 	# ---------- 13. 叛师 → 追杀 → 自废心法赎罪（#24）
 	dq.open_dialogue_for_npc(MASTER)
@@ -623,10 +630,8 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 		"arena", "arena_battle":
 			_quick_join_inner(sm, gs)
 			sm.grant_renown(SID, 60 - sm.get_renown(SID))
-			dir.start_arc(SID, "fight")
-			dir.find_clue(SID, "dregs")
-			dir.accuse(SID, "pilgrim")
-			dir.resolve_bribe(SID, false)
+			dir.start_arc(SID)
+			dir.open_arena(SID, "attack")
 			player.set_pose(Vector3(0.35, 0.05, 4.1), 3, 0)
 			dir.interact_facility(REGION, "taiji_courtyard")
 			_advance_to_choices(dq)
@@ -637,13 +642,13 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 			cam_pos = Vector3(0.9, 2.6, 10.6)
 			cam_tgt = Vector3(-0.6, 0.6, 1.6)
 		_:
-			await _travel(main_node, router, "S05_wudang_mountain", "from_mountain")
-			player.set_pose(Vector3(2.2, -6.74, 43.4), 2, 0)
-			dq.open_dialogue_for_npc(GATE)
-			_pick(dq, _find_choice(dq, "拜入"))
+			dir.pass_trial_steps(SID)
+			await _travel(main_node, router, REGION, "from_mountain_gate")
+			player.set_pose(Vector3(-2.3, 0.04, 1.3), 1, 0)
+			dq.open_dialogue_for_npc(SENIOR)
 			_advance_to_choices(dq)
-			cam_pos = Vector3(2.7, -5.0, 49.4)
-			cam_tgt = Vector3(2.7, -6.4, 43.0)
+			cam_pos = Vector3(-2.6, 2.6, 8.4)
+			cam_tgt = Vector3(-2.8, 0.6, 0.9)
 	if dq.toast_panel != null:
 		dq.toast_panel.visible = false
 	main_node.set("cam_cur_pos", cam_pos)
@@ -713,6 +718,9 @@ static func _finish_battle(main_node: Node, bm: BattleManager, win: bool) -> voi
 static func _fresh_start(gs: GameStateStore, sm: SectManager, dir: SectStoryDirector, ms: MartialMeridianSystem) -> void:
 	sm.reset_states()
 	dir.reset_story()
+	for f in ["wudang_fake_manual", "wudang_hidden_trial_steps", "cs_seen_wd_fake_manual", "cs_seen_wd_reveal_fail"]:
+		gs.set_flag(f, false)
+	gs.set_flag("wudang_morning_sparring_habit", true)
 	gs.set_morality(0)
 	gs.stamina = gs.max_stamina
 	if ms != null:
@@ -809,8 +817,11 @@ static func _bad_content_errors(live: SectStoryDirector) -> Array[String]:
 	w["arc"]["arena"]["bouts"][0]["encounter"] = "no_such_encounter"
 	w["hunt"]["chance"] = 1.5
 	w["hunt"]["lose_silver_pct"] = 120
-	w["trial"]["pass_score"] = 99
-	w["arc"]["investigation"]["suspects"][0]["culprit"] = true
+	w["graduation"]["pass_score"] = 99
+	w["arc"]["verdicts"] = [{"id": "wrong"}]
+	w["trial"]["battle"]["win_scene"] = "no_such_scene"
+	w["trial"]["steps"][0]["cond"] = "sect:wudang:no_such_word"
+	w["npc_spots"][1]["region_id"] = "T01_watertown_proto"
 	w["lines"]["gate_greet"] = "这一句话故意写得非常非常长，长到超过对话框单页四十五个字的上限，用来验证校验器能不能抓住它。"
 	w["dailies"]["wd_alchemy_watch"]["facility"] = "no_such_room"
 	(w["dailies"] as Dictionary).erase("wd_taiji_sparring")
@@ -819,6 +830,8 @@ static func _bad_content_errors(live: SectStoryDirector) -> Array[String]:
 	d.dq = live.dq
 	d.router = live.router
 	d.martial = live.martial
+	d.conditions = live.conditions
+	d.scene_exists = live.scene_exists
 	d.load_content_dict(raw)
 	var errs := d.validate_data()
 	d.free()
