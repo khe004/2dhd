@@ -56,6 +56,11 @@ func _lamp_stands(root: Node3D, part: String, spots: Array) -> void:
 		cyl_col(p, 0.26, 1.8)
 
 
+## 南面门槛外的院子地面：说话时镜头下移也看不到场景边缘
+func _forecourt(kit: MountainKit, half_w: float, zs: float) -> void:
+	kit.pave_brick(-half_w - 5.0, half_w + 5.0, zs + 0.3, zs + 9.0, -0.3)
+
+
 ## 四面墙；南面门洞半宽 door
 func _wall_cols(half_w: float, zn: float, zs: float, door: float) -> void:
 	box_col(Vector3(0.0, 1.5, zn - 0.1), Vector3(half_w * 2.0 + 0.4, 3.0, 0.5))

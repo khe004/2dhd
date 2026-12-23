@@ -118,18 +118,24 @@ static func run(main_node: Node) -> void:
 	check.call(holders == [HALL], "sect_hall_anchor_only_in_the_hall", str(holders))
 	main_node.player.set_pose(Vector3(float(mp[0]) - 0.3, 0.0, float(mp[2]) + 1.0), 3, 0)
 	check.call(dq.try_interact_nearby(true) and dq.active_dialogue_npc_id == MASTER, "master_talks_when_approached", dq.active_dialogue_npc_id)
-	# 对话时两个人都在对话框上方，关掉后镜头回到原处
-	for _i in range(3):
+	# 对话时两个人都在对话框上方，关掉后镜头回到原处。无头窗口的比例不同，先摆成 1280×720 再量
+	var root := tree.root
+	var old_size := root.size
+	root.size = Vector2i(1280, 720)
+	for _i in range(4):
 		await tree.process_frame
 	var plain: Dictionary = main_node.follow_pose_at(0, main_node.player.position)
 	var talk: Dictionary = main_node.get_preset_pose(0)
 	var top := dq.dialogue_panel.get_global_rect().position.y / dq.dialogue_panel.get_viewport_rect().size.y
 	var low := 0.0
 	var head := 1.0
+	var low_plain := 0.0
 	for f: Vector3 in [main_node.player.position, Vector3(float(mp[0]), float(mp[1]), float(mp[2]))]:
 		low = maxf(low, _screen_y(talk, f))
+		low_plain = maxf(low_plain, _screen_y(plain, f))
 		head = minf(head, _screen_y(talk, f + Vector3(0.0, 1.9, 0.0)))
-	check.call(low < top and head > 0.05, "talk_camera_keeps_both_above_the_panel", "head=%.2f feet=%.2f panel=%.2f" % [head, low, top])
+	check.call(absf(top - 464.0 / 720.0) < 0.03 and low_plain > top and low < top and head > 0.05, "talk_camera_keeps_both_above_the_panel", "head=%.2f feet=%.2f (不平移 %.2f) panel=%.2f" % [head, low, low_plain, top])
+	root.size = old_size
 	dq.close_dialogue()
 	check.call((main_node.get_preset_pose(0)["pos"] as Vector3).is_equal_approx(plain["pos"]), "talk_camera_returns")
 	await _travel(main_node, router, BACK, "from_moon_gate")

@@ -63,6 +63,7 @@ func build() -> Dictionary:
 	root.add_child(puff("CenserSmoke", CENSER + Vector3(0.0, 2.7, 0.0), 26, 4.6, 0.12, Color(0.80, 0.79, 0.76, 0.26), 0.40, Vector3(0.08, 0.05, 0.08)))
 	var kit := MountainKit.new(root, collision_root, 75)
 	kit.pave_brick(-10.98, 10.98, -7.58, 5.6, 0.0)
+	_forecourt(kit, 11.0, 5.6)
 	_wall_cols(11.0, -7.6, 5.6, 2.0)
 	box_col(ALTAR + Vector3(0.0, 1.5, 0.0), Vector3(8.8, 3.0, 3.6))
 	box_col(TABLE + Vector3(0.0, 0.7, 0.0), Vector3(4.0, 1.4, 1.0))

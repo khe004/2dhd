@@ -23,6 +23,7 @@ const SPOTS := {
 	"wdhall_talk": ["S05_wudang_hall", "from_yard", Vector3(1.5, 0.0, -0.6), 3, "npc_wudang_qingxu"],
 	"wdhall_altar": ["S05_wudang_hall", "from_yard", Vector3(1.7, 0.0, -0.6), 3],
 	"wddorm_door": ["S05_wudang_dorm", "from_yard", Vector3(0.0, 0.0, 2.6), 3],
+	"wdalch_talk": ["S05_wudang_alchemy", "from_yard", Vector3(1.8, 0.0, 2.0), 3, "npc_wudang_songhe"],
 	"wdalch_door": ["S05_wudang_alchemy", "from_yard", Vector3(0.0, 0.0, 3.3), 3],
 	"wdalch_furnace": ["S05_wudang_alchemy", "from_yard", Vector3(-1.0, 0.4, 0.2), 3],
 	"wdalch_desk": ["S05_wudang_alchemy", "from_yard", Vector3(3.0, 0.0, 1.0), 2],

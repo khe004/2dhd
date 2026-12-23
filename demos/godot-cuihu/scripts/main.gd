@@ -1817,6 +1817,12 @@ func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 	_saved_explore_cam_pos = cam_cur_pos
 	_saved_explore_cam_target = cam_cur_target
 	_saved_explore_cam_fov = cam_cur_fov
+	if active_preset == 0 and DialogueFraming.is_interior(world_router):
+		# 说着话开战时镜头还压低着，记下的是平常的跟随机位，战后不会先低再滑回来
+		var calm := follow_pose_at(0, player.position)
+		_saved_explore_cam_pos = calm["pos"]
+		_saved_explore_cam_target = calm["target"]
+		_saved_explore_cam_fov = calm["fov"]
 	_saved_explore_hud_hidden = hud.is_hud_hidden
 
 	is_dragging_cam = false

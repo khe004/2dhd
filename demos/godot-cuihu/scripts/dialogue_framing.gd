@@ -28,11 +28,15 @@ static func apply(pose: Dictionary, feet: Array[Vector3], panel_top: float) -> D
 	return out
 
 
+static func is_interior(router: WorldRouter) -> bool:
+	return router != null and str(router.get_region_data(router.current_region_id).get("region_type", "")).begins_with("interior")
+
+
 ## 正在和谁说话、对话框多高，从对话系统里取；不在室内或没在和人说话就原样返回
 static func for_dialogue(pose: Dictionary, dq: DialogueQuestManager, router: WorldRouter, player: Node3D) -> Dictionary:
 	if dq == null or router == null or not dq.is_dialogue_open or dq.active_dialogue_npc_id == "" or dq.dialogue_panel == null:
 		return pose
-	if not str(router.get_region_data(router.current_region_id).get("region_type", "")).begins_with("interior"):
+	if not is_interior(router):
 		return pose
 	var view_h := dq.dialogue_panel.get_viewport_rect().size.y
 	if view_h <= 0.0:

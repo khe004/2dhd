@@ -399,6 +399,8 @@ static func run(main_node: Node) -> void:
 	check.call(_in_battle(GRAD) and _bm.dummies[0].unit_name == "清虚道长", "graduation_is_a_fight_with_master")
 	await _leave_battle(false)
 	check.call(_sm.is_member(SID) and WudangSectVerify._all_pages(_dq).contains("1 日再来"), "graduation_loss_waits_a_day", WudangSectVerify._all_pages(_dq))
+	var calm: Dictionary = _main.call("follow_pose_at", 0, duel_spot)
+	check.call((_main.get("_saved_explore_cam_pos") as Vector3).is_equal_approx(calm["pos"]), "duel_from_talk_saves_the_calm_camera", str(_main.get("_saved_explore_cam_pos")))
 	check.call(_back_in_hall(router, player, duel_spot, env, hall_ambient), "lost_duel_returns_to_the_hall", "%s %s %.2f/%.2f" % [router.current_region_id, player.position, env.ambient_light_energy, hall_ambient])
 	_dq.close_dialogue()
 	_dir.rest_one_day(SID, true)
