@@ -583,8 +583,9 @@ func area_name(region_id: String, pos: Vector3) -> String:
 	return ""
 
 
-## 落位之后让大图按人站的地方选防雪范围
-func sync_region_shelter() -> void:
+## 落位之后，大图的防雪范围和左上角地名都按人站的地方来
+func sync_to_player_spot() -> void:
+	_sync_region_hud_header(current_region_id)
 	if active_region_node != null and active_region_node.has_method("sync_shelter"):
 		active_region_node.call("sync_shelter")
 
@@ -805,7 +806,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 
 	# 6. Sync HUD header & snap explore follow camera immediately
 	_sync_region_hud_header(target_region_id)
-	sync_region_shelter()
+	sync_to_player_spot()
 	if on_snap_camera.is_valid():
 		on_snap_camera.call()
 

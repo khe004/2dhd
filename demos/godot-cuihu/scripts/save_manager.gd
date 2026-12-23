@@ -354,7 +354,7 @@ func _apply_world(w: Dictionary) -> void:
 		var pos := Vector3(_num(p[0]), _num(p[1]), _num(p[2]))
 		if can_stand_at(pos):
 			player.set_pose(pos, int(_num(w.get("facing_row", 0))), 0)
-			router.sync_region_shelter()
+			router.sync_to_player_spot()
 	if router.restored_exact and w.has("season"):
 		atmosphere.set_season(int(_num(w.get("season"))), true)
 		atmosphere.set_weather(int(_num(w.get("weather"))), true)
