@@ -105,8 +105,8 @@ static func run(main_node: Node) -> void:
 	# ---------- 3. 见死不救：被拦下 → 回去安顿药童 → 才揭底
 	await walk(0.0, 35.5, ["考核要紧"])
 	check.call(str(_gs.get_flag("wudang_hidden_trial_steps")) == "ignored" and _gs.morality == -4, "walked_past_the_boy", "善恶 %d" % _gs.morality)
-	await walk(0.0, 33.0)
-	check.call(_played.back() == "wd_stairs", "boy_scene_waits_for_the_scolding")
+	await settle()
+	check.call(_played.back() == "wd_stairs", "leaving_does_not_replay_at_once", str(_player.position))
 	await walk(0.0, 21.0)
 	await walk(0.0, 21.0)
 	check.call(_played.back() == "wd_reveal_fail" and _played.count("wd_reveal_fail") == 1 and not _in("wudang_trial_shen"), "turned_back_once_at_the_stone", str(_played))
@@ -116,6 +116,48 @@ static func run(main_node: Node) -> void:
 	check.call(_in("wudang_trial_shen") and _gs.morality >= 10, "second_chance_reaches_the_duel", "善恶 %d" % _gs.morality)
 	await end_battle(true)
 	_dq.close_dialogue()
+	# 没挨骂就自己回头，也认
+	await fresh()
+	await walk(0.0, 35.5, ["考核要紧"])
+	await walk(0.0, 33.0, ["拿着二十两"])
+	await walk(0.0, 21.0)
+	check.call(not _played.has("wd_reveal_fail") and _in("wudang_trial_shen") and _gs.silver == 480 and _gs.morality >= 10, "turning_back_unasked_counts", "%s 善恶 %d" % [_played, _gs.morality])
+
+	# ---------- 3b. 照实走墨幕：开战前台上的人不撤、操作不放开；打完墨幕没拉完就跳过，也能接着再打
+	await fresh()
+	_main.set("real_battle_curtain", true)
+	_gs.set_flag("wudang_hidden_trial_steps", "rescued_combat")
+	_gs.set_morality(4)
+	await go(MT, "from_mountain_gate")
+	_player.set_pose(Vector3(0.0, -2.0, 21.0), 1, 0)
+	_cs.check_triggers()
+	var gap := await _until_battle([])
+	check.call(gap == "" and _in("wudang_trial_shen"), "stage_holds_until_the_battle", gap)
+	_bm.hero.apply_damage(99999, true, _bm.dummies[0].position)
+	_bm._check_battle_end()
+	while _main.call("is_battle_transition_locked"):
+		await tree.process_frame
+	_main.call("_on_battle_exit_requested")
+	while not _cs.is_playing:
+		await tree.process_frame
+	var under_curtain := bool(_main.call("is_battle_transition_locked"))
+	gap = await _until_battle(["再来"])
+	check.call(under_curtain and gap == "" and _in("wudang_trial_shen") and _bm.hero.hp > 0, "retry_under_the_curtain_works", gap)
+	_main.set("real_battle_curtain", false)
+	await end_battle(true)
+	_dq.close_dialogue()
+
+	# ---------- 3c. 旧档：答过老三问、善恶不够十，接完三招也拜得了师
+	await fresh()
+	_dir.import_state({"schema_version": 1, "story": {SID: {"trial_questions_passed": true}}})
+	await go(MT, "from_mountain_gate")
+	_dq.open_dialogue_for_npc("npc_wudang_shen")
+	WudangSectVerify._pick(_dq, WudangSectVerify._find_choice(_dq, "接她三招"))
+	await settle()
+	await end_battle(true)
+	WudangSectVerify._pick(_dq, WudangSectVerify._find_choice(_dq, "拜师"))
+	_dq.close_dialogue()
+	check.call(_sm.is_member(SID), "old_save_can_still_join", "善恶 %d" % _gs.morality)
 
 	# ---------- 4. 入门次日：屋里叫起，或直接出门都会去松风亭
 	for indoors: bool in [true, false]:
@@ -137,6 +179,7 @@ static func run(main_node: Node) -> void:
 		var id: String = row[0]
 		await fresh()
 		join()
+		_skip = id in ["trace", "wrong"] # 两条线一路按跳过，结果要和看完一样
 		_gs.set_flag("wudang_morning_sparring_habit", true)
 		_sm.grant_renown(SID, 60 - _sm.get_renown(SID))
 		_sm.try_promote(SID)
@@ -157,7 +200,6 @@ static func run(main_node: Node) -> void:
 				_gs.advance_day(1)
 				check.call(_cs.is_cast_standing("wd_bouts") == false or not bool(_main.get("in_battle_mode")), "%s_day_%d_starts" % [id, i + 1])
 				_dir.interact_facility(MT, "taiji_courtyard")
-				WudangSectVerify._pick(_dq, WudangSectVerify._find_choice(_dq, "登台"))
 				await settle()
 				check.call(_played.back() == "wd_bout%d" % (i + 1) and bool(_main.get("in_battle_mode")), "%s_bout_%d" % [id, i + 1], str(_played.back()))
 			await end_battle(won[i], row[3] if i == 2 else [])
@@ -179,7 +221,23 @@ static func run(main_node: Node) -> void:
 			await end_battle(true)
 			check.call(_played.slice(-2) == ["wd_farewell_hall", "wd_farewell_road"] and str(_sm.get_state(SID)["status"]) == SectManager.STATUS_GRADUATED and _gs.inventory_items.has("纯阳佩") and _gs.inventory_items.has("桂花糕") and _router.current_region_id == MT and not _player.controls_locked, "graduated_and_seen_off", str(_played.slice(-3)))
 	check.call(ends["catch"][0] == SectManager.FORTUNE_PROSPER and ends["trace"][0] == SectManager.FORTUNE_PROSPER and ends["wrong"][0] == SectManager.FORTUNE_DECLINE, "endings_follow_the_choices", str(ends))
-	check.call(ends.values().all(func(e: Array) -> bool: return (e[0] == SectManager.FORTUNE_PROSPER) == e[3]), "last_words_match_the_ending", str(ends))
+	_skip = false
+	check.call(ends["catch"][3] and (ends["bribe"][0] == SectManager.FORTUNE_PROSPER) == ends["bribe"][3], "last_words_match_the_ending", str(ends))
+
+	# ---------- 6b. 旧档停在大典中途：次日才开场；收过黑钱的不再给收钱的选项
+	await fresh()
+	join()
+	_gs.set_flag("wudang_morning_sparring_habit", true)
+	_sm.grant_renown(SID, 60 - _sm.get_renown(SID))
+	_sm.try_promote(SID)
+	_dir.start_arc(SID)
+	_dir.import_state({"schema_version": 1, "story": {SID: {"arc_stage": 2, "contract_taken": true}}})
+	check.call(not _dir.check_cond(SID + ":arc_day") and _dir.check_cond(SID + ":bribed"), "old_midarc_save_opens_tomorrow")
+	_gs.advance_day(1)
+	check.call(_dir.check_cond(SID + ":arc_day"), "old_midarc_save_opens_next_day")
+	_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_VERDICT
+	await settle(["是香客", "?收下银票", "拿下"])
+	check.call(_sm.is_member(SID) and bool(_dir.get_story(SID)["poisoner_caught"]), "no_second_bribe")
 
 	# ---------- 7. 跳过不漏结果
 	await fresh()
@@ -193,6 +251,9 @@ static func run(main_node: Node) -> void:
 
 	for b: String in _bad:
 		print("[WDSTORY_CLIP] %s @ %s" % [b, _bad[b]])
+	for u: String in _uneven:
+		print("[WDSTORY_UNEVEN] ", u)
+	check.call(_uneven.is_empty(), "talkers_stand_level", "%d 处" % _uneven.size())
 	check.call(_bad.is_empty(), "nobody_walks_through_things", "%d 处" % _bad.size())
 	var missed := _cs.scenes.keys().filter(func(id: String) -> bool: return id.begins_with("wd_") and not _gs_seen.has(id))
 	check.call(missed.is_empty(), "every_scene_was_played", str(missed))
@@ -204,6 +265,8 @@ static func run(main_node: Node) -> void:
 	tree.quit(0 if failures.is_empty() else 1)
 
 
+static var _skip := false
+static var _uneven := {}
 static var _gs_seen: Dictionary = {}
 static var _missing: Array[String] = [] # 想选却没出现的选项
 
@@ -269,7 +332,12 @@ static func settle(wants: Array = []) -> void:
 				var t := str(_cs._last_say.get("text", ""))
 				if not _said.has(t):
 					_said.append(t)
-				_cs.advance()
+				if not _skip:
+					_check_level()
+				if _skip:
+					_cs.skip()
+				else:
+					_cs.advance()
 			elif _cs._waiting == "choice":
 				_choose(left)
 			elif _cs._waiting == "battle":
@@ -288,6 +356,36 @@ static func settle(wants: Array = []) -> void:
 				_cs.check_triggers()
 	for w: String in left:
 		_missing.append("%s（在 %s，锁 %s 战 %s 墨幕 %s 话 %s）" % [w, _player.position, _player.controls_locked, _main.get("in_battle_mode"), _main.call("is_battle_transition_locked"), _dq.is_dialogue_open])
+
+
+## 开口的人和主角挨着说话，脚下得在一条水平线上（镜头朝正北，前后差一点画面上就是一高一低）
+static func _check_level() -> void:
+	var who := str(_cs._last_say["who"])
+	if not _cs.actors.has("hero") or who == "hero":
+		return
+	var a: Vector3 = (_cs.actors["hero"] as CutsceneActor).get_pos()
+	var b: Vector3 = (_cs.actors[who] as CutsceneActor).get_pos()
+	var dz := absf(a.z - b.z)
+	if absf(a.x - b.x) < 3.2 and dz > 0.05 and dz < 1.4: # 再远就是一上一下对着，看得出是故意的
+		_uneven["%s/%s 主角 (%.2f, %.2f) 对方 (%.2f, %.2f)" % [_cs.scene_id, who, a.x, a.z, b.x, b.z]] = true
+
+
+## 一路跳过到真的进了战斗，按真实帧走。返回中途哪里漏了：演出先收了场，或操作被放开
+static func _until_battle(wants: Array) -> String:
+	var left := wants.duplicate()
+	for i in range(900):
+		if bool(_main.get("in_battle_mode")) and not _cs.is_playing and not bool(_main.call("is_battle_transition_locked")):
+			return ""
+		if not bool(_main.get("in_battle_mode")) and (not _cs.is_playing or not _player.controls_locked):
+			return "第 %d 帧：演出 %s 锁 %s" % [i, _cs.is_playing, _player.controls_locked]
+		if _cs.is_playing:
+			_cs.tick(DT)
+			if _cs._waiting == "choice":
+				_choose(left)
+			elif _cs._waiting == "say":
+				_cs.skip()
+		await _main.get_tree().process_frame
+	return "一直没开打"
 
 
 static func _choose(left: Array) -> void:
@@ -320,6 +418,9 @@ static func end_battle(win: bool, wants: Array = []) -> void:
 static func _look() -> void:
 	if not _cs.is_playing or _cs.ui.fade_rect.color.a > 0.98:
 		return
+	for e in _dq.active_npc_entries: # 离了场的人不能还在地图上站着
+		if str(e["npc_id"]) == "npc_wudang_song" and (e["node"] as Node3D).visible and _cs.scene_id.begins_with("wd_bout"):
+			_bad[_cs.scene_id + " 宋明远还在场"] = (e["node"] as Node3D).position
 	var space := _player.get_world_3d().direct_space_state
 	for id: String in _cs.actors:
 		var a := _cs.actors[id] as CutsceneActor

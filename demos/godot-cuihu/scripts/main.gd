@@ -41,6 +41,7 @@ var day_curtain: DayCurtain = null
 var _saved_encounter_before_world_enc: String = BattleManager.ENCOUNTER_TRAINING
 var in_battle_mode: bool = false
 var _battle_transition_pending: bool = false
+var real_battle_curtain: bool = false # 门禁用：门派的战斗照实走墨幕
 var _saved_explore_pos: Vector3 = Vector3(0.95, 0.72, 1.25)
 var _saved_explore_facing: int = 2
 var _saved_explore_cam_pos: Vector3 = Vector3.ZERO
@@ -388,6 +389,8 @@ func _ready() -> void:
 	sect_story_director.scene_exists = func(id: String) -> bool: return cutscene_player.scenes.has(id)
 	sect_story_director.story_busy = func() -> bool: return cutscene_player.is_playing or in_battle_mode or is_battle_transition_locked() or world_router.is_transition_busy()
 	sect_story_director.world_moved.connect(cutscene_player.refresh_cast)
+	cutscene_player.world_sync = sect_story_director.sync_world
+	save_manager.slot_loaded.connect(func(_slot: String) -> void: sect_story_director.sync_world()) # 趁读档的墨幕还黑着
 
 	# #58 过夜过场：排在各面板后面加，过场里的按键由它先收走。门禁里节点照建，默认不接，免得每次过夜都等四秒
 	day_curtain = DayCurtain.new()
@@ -1888,7 +1891,7 @@ func request_sect_encounter(encounter_id: String, hp_scale: float = 1.0) -> bool
 	if battle_manager == null or not battle_manager.is_table_encounter(encounter_id):
 		return false
 	battle_manager.enemy_hp_scale = hp_scale
-	var ok := request_encounter_battle(encounter_id, _is_tool_run())
+	var ok := request_encounter_battle(encounter_id, _is_tool_run() and not real_battle_curtain)
 	if not ok:
 		battle_manager.enemy_hp_scale = 1.0
 	return ok

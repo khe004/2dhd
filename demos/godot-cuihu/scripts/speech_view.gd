@@ -85,7 +85,7 @@ func _init() -> void:
 	title_lbl.add_theme_font_override("font", InkUI.body_font())
 	text_lbl = InkUI.label(stage, "", Rect2(), 42, Color("f3eee0"), false, HORIZONTAL_ALIGNMENT_LEFT, 6)
 	text_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	text_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text_lbl.add_theme_constant_override("line_spacing", 7)
 	more_mark = Control.new()
 	more_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE

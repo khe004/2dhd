@@ -30,7 +30,10 @@ func test(cond: Variant) -> bool:
 		"flag":
 			var eq := rest.find("=")
 			if eq >= 0:
-				return str(_gs.get_flag(rest.substr(0, eq), "")) == rest.substr(eq + 1)
+				var v: Variant = _gs.get_flag(rest.substr(0, eq), "")
+				if v is float and is_equal_approx(v, roundf(v)): # 存档读回来的整数是浮点
+					v = int(v)
+				return str(v) == rest.substr(eq + 1)
 			return true if _gs.get_flag(rest, false) else false # 旗标可能是数或字符串，bool() 转不了
 		"silver":
 			return _gs.silver >= int(rest)

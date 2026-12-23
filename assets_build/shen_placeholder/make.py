@@ -28,5 +28,5 @@ def recolor(hue_top, sat, lift):
 for name, args in {"npc_wudang_shen": (0.53, 0.22, 1.28), "npc_wudang_shen_casual": (0.55, 0.20, 0.92)}.items():
     recolor(*args).save(T + name + "_sheet.png")
     shutil.copy(T + SRC + "_normal.png", T + name + "_normal.png")
-    # 64×64 头像也从精灵上裁；半身立绘 bust_<同名>.png 画好后对白会自动换成立绘
-    Image.open(T + name + "_sheet.png").crop((16, 14, 48, 46)).resize((64, 64), 0).save(T + "portrait_" + name + ".png")
+    # 头像也从精灵上裁（和演出里没头像的人取同一块）；半身立绘 bust_<同名>.png 画好后对白会自动换成立绘
+    Image.open(T + name + "_sheet.png").crop((8, 12, 56, 60)).resize((96, 96), 0).save(T + "portrait_" + name + ".png")

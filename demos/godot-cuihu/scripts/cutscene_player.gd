@@ -30,6 +30,11 @@ const STEP_FIELDS := {
 ## 对白可以换的立绘表情（bust_<名字>_<表情>.png）
 const MOODS := ["laugh", "stern", "fierce"]
 
+const BATTLE_WAIT_SEC := 2.0
+var _battle_wait: float = 0.0
+## 剧情进度变了就给地图上的人换位置，由 main.gd 接上；连着演两段时中间要换一次
+var world_sync: Callable = Callable()
+
 ## 门禁和截图模式关掉自动开演，免得老门禁走着走着被演出接管
 var auto_trigger: bool = true
 ## 请求一场遭遇战：Callable(encounter_id, hp_scale) -> bool，由 main.gd 接上
@@ -462,6 +467,10 @@ func tick(delta: float) -> void:
 			_auto_left -= delta
 			if _auto_left <= 0.0:
 				advance()
+	if _waiting == "battle" and not bool(_main.call("is_battle_transition_locked")):
+		_battle_wait += delta
+		if _battle_wait > BATTLE_WAIT_SEC: # 没打成，别把人锁在台上
+			_waiting = ""
 	_run_until_blocked()
 	_update_camera(delta)
 
@@ -671,9 +680,13 @@ func _run_step(s: Dictionary) -> void:
 			var old: Variant = _gs.get_flag(str(s["key"]), 0)
 			_gs.set_flag(str(s["key"]), int(old) + int(s["add"]) if s.has("add") else s.get("value", true))
 		"action":
+			if bool(s.get("battle", false)): # 别的系统去开战：台上的人和黑边留到真进了战斗再撤
+				_waiting = "battle"
+				_battle_wait = 0.0
 			_dq.run_action(s["action"])
 		"battle":
 			_waiting = "battle"
+			_battle_wait = 0.0
 			if not battle_requester.is_valid() or not bool(battle_requester.call(str(s["encounter"]), float(s.get("hp_scale", 1.0)))):
 				_waiting = ""
 				_finish()
@@ -688,6 +701,8 @@ func _travel(s: Dictionary) -> void:
 	_finish()
 	if s.has("region"):
 		_router.travel_to(str(s["region"]), str(s["spawn"]), true)
+	if world_sync.is_valid():
+		world_sync.call()
 	play(str(s["scene"]), side)
 	ui.fade_rect.color.a = 1.0
 

@@ -12,7 +12,7 @@
     },
     { "id": "wd_fake_manual", "region": "S05_wudang_mountain", "scene": "wd_fake_manual", "cond": "sect:wudang:trial_open", "once": true, "x": [-7, 7], "z": [41.4, 46.6] },
     { "id": "wd_stairs", "region": "S05_wudang_mountain", "scene": "wd_stairs", "cond": ["sect:wudang:trial_open", "!flag:wudang_hidden_trial_steps"], "x": [-3, 3], "z": [33.6, 37.6] },
-    { "id": "wd_hurt_boy", "region": "S05_wudang_mountain", "scene": "wd_hurt_boy", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps=ignored", "flag:cs_seen_wd_reveal_fail"], "x": [-3, 3], "z": [30.6, 35.6] },
+    { "id": "wd_hurt_boy", "region": "S05_wudang_mountain", "scene": "wd_hurt_boy", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps=ignored"], "x": [-3, 3], "z": [30.6, 35.6] },
     { "id": "wd_reveal_fail", "region": "S05_wudang_mountain", "scene": "wd_reveal_fail", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps=ignored"], "once": true, "x": [-7, 7], "z": [17.2, 25.4] },
     { "id": "wd_reveal", "region": "S05_wudang_mountain", "scene": "wd_reveal", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps", "!flag:wudang_hidden_trial_steps=ignored"], "x": [-7, 7], "z": [17.2, 25.4] },
     { "id": "wd_knock", "region": "S05_wudang_dorm", "scene": "wd_knock", "cond": ["sect:wudang:rested", "!flag:wudang_morning_sparring_habit"], "x": [-60, 60], "z": [-60, 70] },
@@ -55,7 +55,7 @@
         "hero": { "player": true },
         "shen": { "sheet": "npc_wudang_shen_casual", "name": "卖册子的姑娘", "title": "叼着草茎的小贩", "portrait": "portrait_npc_wudang_shen_casual.png", "height": 1.36, "pos": [-1.7, 44.0], "facing": "down", "stand": true }
       },
-      "marks": { "hero_in": [0.2, 44.9], "talk": [-0.7, 44.4] }
+      "marks": { "hero_in": [0.1, 44.0], "talk": [0.1, 44.0] }
     },
     "wd_stairs": {
       "region": "S05_wudang_mountain",
@@ -63,10 +63,10 @@
       "actors": {
         "hero": { "player": true },
         "boy": { "sheet": "npc_civ_05", "name": "采药童子", "title": "山下药童", "height": 1.2, "pos": [1.2, 32.6], "facing": "left", "stand": true },
-        "blade": { "enemy": "blade", "name": "抢药的恶徒", "title": "山下泼皮", "portrait": "portrait_heifeng_blade.png", "pos": [-0.2, 32.7], "facing": "right" },
-        "spear": { "enemy": "spear", "name": "帮腔的同伙", "title": "山下泼皮", "portrait": "portrait_heifeng_spear.png", "pos": [-1.5, 31.4], "facing": "right" }
+        "blade": { "enemy": "blade", "name": "抢药的恶徒", "title": "山下泼皮", "portrait": "portrait_heifeng_blade.png", "pos": [-0.2, 32.6], "facing": "right" },
+        "spear": { "enemy": "spear", "name": "帮腔的同伙", "title": "山下泼皮", "portrait": "portrait_heifeng_spear.png", "pos": [-1.5, 32.6], "facing": "right" }
       },
-      "marks": { "hero_in": [0.4, 35.2], "scene": [0.2, 33.4], "hero_out": [0.0, 39.4] }
+      "marks": { "hero_in": [0.4, 35.2], "scene": [0.9, 33.4], "hero_out": [0.0, 39.4] }
     },
     "wd_hurt_boy": {
       "region": "S05_wudang_mountain",
@@ -75,7 +75,7 @@
         "hero": { "player": true },
         "boy": { "sheet": "npc_civ_05", "name": "采药童子", "title": "山下药童", "height": 1.2, "pos": [1.2, 32.6], "facing": "down", "stand": true }
       },
-      "marks": { "hero_in": [0.2, 33.2] }
+      "marks": { "hero_in": [0.0, 32.6] }
     },
     "wd_reveal": {
       "region": "S05_wudang_mountain",
@@ -84,7 +84,7 @@
         "shen": { "sheet": "npc_wudang_shen_casual", "name": "沈青鸢", "title": "武当二师姐", "portrait": "portrait_npc_wudang_shen_casual.png", "height": 1.36, "pos": [-6.1, 18.4], "facing": "down" },
         "sister": { "npc": "npc_wudang_shen", "height": 1.36, "pos": [-1.5, 3.4], "facing": "right" }
       },
-      "marks": { "hero_in": [-0.9, 21.4], "by_stone": [-2.6, 20.6], "ring_hero": [1.5, 3.4], "ring": [0.0, 3.4] }
+      "marks": { "hero_in": [-1.0, 20.6], "by_stone": [-2.6, 20.6], "ring_hero": [1.5, 3.4], "ring": [0.0, 3.4] }
     },
     "wd_ring": {
       "region": "S05_wudang_mountain",
@@ -100,7 +100,7 @@
         "hero": { "player": true },
         "qingxu": { "npc": "npc_wudang_qingxu" }
       },
-      "marks": { "hero_in": [3.2, -0.8] }
+      "marks": { "hero_in": [3.5, 0.0], "master": [2.0, 0.0] }
     },
     "wd_dorm": {
       "region": "S05_wudang_dorm",
@@ -108,7 +108,7 @@
         "hero": { "player": true },
         "shen": { "npc": "npc_wudang_shen", "height": 1.36, "pos": [0.0, 3.4], "facing": "up" }
       },
-      "marks": { "bed": [-0.6, -1.5], "shen_in": [-1.8, -1.0] }
+      "marks": { "bed": [-0.6, -1.5], "shen_in": [-1.9, -1.5] }
     },
     "wd_pavilion": {
       "region": "S05_wudang_mountain",
@@ -116,14 +116,14 @@
         "hero": { "player": true },
         "shen": { "npc": "npc_wudang_shen", "height": 1.36, "pos": [10.2, 56.3], "facing": "right" }
       },
-      "marks": { "hero_in": [12.0, 56.3], "mid": [11.1, 56.3], "step": [10.9, 56.9], "plaza": [0.0, 6.0] }
+      "marks": { "hero_in": [12.0, 56.3], "mid": [11.1, 56.3], "step": [10.8, 56.3], "plaza": [0.0, 6.0] }
     },
     "wd_dadian": {
       "region": "S05_wudang_mountain",
       "cond": "sect:wudang:arc_day",
       "actors": {
         "hero": { "player": true },
-        "shen": { "npc": "npc_wudang_shen", "height": 1.36, "pos": [-3.6, 3.3], "facing": "right" },
+        "shen": { "npc": "npc_wudang_shen", "height": 1.36, "pos": [-3.6, 3.6], "facing": "right" },
         "qingxu": { "npc": "npc_wudang_qingxu", "pos": [0.0, -8.2], "facing": "down" },
         "song": { "npc": "npc_wudang_song", "pos": [-0.6, 0.6], "facing": "right" },
         "songhe": { "npc": "npc_wudang_songhe", "pos": [11.0, -0.4], "facing": "left" },
@@ -135,7 +135,7 @@
         "shuang": { "enemy": "wudang_twinblade", "name": "双刀散修", "title": "问剑的外客", "portrait": "portrait_dlg_wudang_twinblade.png", "pos": [4.6, 3.4], "facing": "up" },
         "heipao": { "enemy": "wudang_blackrobe", "name": "黑袍首领", "title": "来历不明", "portrait": "portrait_dlg_wudang_blackrobe.png", "pos": [3.5, 2.2], "facing": "up" }
       },
-      "marks": { "hero_in": [-2.3, 3.6], "plaza": [0.0, 2.0], "near": [0.4, 0.2], "side": [1.9, 0.0] }
+      "marks": { "hero_in": [-2.3, 3.6], "plaza": [0.0, 2.0], "near": [0.4, 0.2], "side": [1.4, 0.6] }
     },
     "wd_bouts": {
       "region": "S05_wudang_mountain",
@@ -156,14 +156,14 @@
       "region": "S05_wudang_mountain",
       "actors": {
         "hero": { "player": true },
-        "shen": { "npc": "npc_wudang_shen", "height": 1.36, "pos": [-2.9, -8.0], "facing": "right" },
+        "shen": { "npc": "npc_wudang_shen", "height": 1.36, "pos": [-2.9, -8.4], "facing": "right" },
         "qingxu": { "npc": "npc_wudang_qingxu", "pos": [0.0, -9.9], "facing": "down" },
         "song": { "npc": "npc_wudang_song", "pos": [-2.4, -9.4], "facing": "right" },
-        "songhe": { "npc": "npc_wudang_songhe", "pos": [-1.6, -9.0], "facing": "right" },
-        "pilgrim": { "sheet": "npc_civ_03", "name": "外地香客", "title": "借水的香客", "pos": [1.7, -8.5], "facing": "left" },
-        "porter": { "sheet": "npc_civ_02", "name": "挑水杂役", "title": "山下帮工", "pos": [2.9, -8.9], "facing": "left" }
+        "songhe": { "npc": "npc_wudang_songhe", "pos": [-1.7, -8.4], "facing": "right" },
+        "pilgrim": { "sheet": "npc_civ_03", "name": "外地香客", "title": "借水的香客", "pos": [1.1, -8.4], "facing": "left" },
+        "porter": { "sheet": "npc_civ_02", "name": "挑水杂役", "title": "山下帮工", "pos": [2.3, -8.4], "facing": "left" }
       },
-      "marks": { "hero_in": [-0.4, -7.7], "court": [0.1, -8.8] }
+      "marks": { "hero_in": [-0.4, -8.4], "court": [0.1, -8.8] }
     },
     "wd_farewell": {
       "region": "S05_wudang_mountain",
@@ -173,7 +173,7 @@
         "song": { "npc": "npc_wudang_song", "pos": [-1.1, 43.9], "facing": "right" },
         "shen": { "npc": "npc_wudang_shen", "height": 1.36, "pos": [10.2, 56.3], "facing": "right" }
       },
-      "marks": { "stairs_top": [0.4, 20.0], "mid": [0.6, 22.6], "gate": [0.6, 44.3], "pavilion": [12.0, 56.3], "road": [4.2, 56.6], "road_out": [4.3, 58.4] }
+      "marks": { "stairs_top": [0.4, 20.0], "mid": [0.6, 22.6], "gate": [0.6, 43.9], "pavilion": [12.0, 56.3], "road": [4.2, 56.6], "road_out": [4.3, 58.4] }
     }
   },
   "scenes": {
@@ -368,11 +368,11 @@
         { "do": "flag", "key": "wudang_shen_affection", "add": 8 },
         { "do": "goto", "id": "go" },
         { "do": "label", "id": "buy" },
+        { "do": "flag", "key": "wudang_fake_manual", "value": "bought" },
         { "do": "action", "action": { "cost": { "silver": 50 }, "grant": { "item": "《偷抄武当考核捷径剑谱》" } } },
         { "do": "say", "who": "hero", "text": "……多练基本功、少走歪门路？就这一句？" },
         { "do": "emote", "who": "shen", "kind": "laugh" },
         { "do": "say", "who": "shen", "text": "字字珠玑，概不退换！" },
-        { "do": "flag", "key": "wudang_fake_manual", "value": "bought" },
         { "do": "flag", "key": "wudang_shen_affection", "add": 5 },
         { "do": "goto", "id": "go" },
         { "do": "label", "id": "grab" },
@@ -411,6 +411,7 @@
         { "do": "battle", "encounter": "wudang_stair_thugs" },
         { "do": "end" },
         { "do": "label", "id": "pay" },
+        { "do": "flag", "key": "wudang_hidden_trial_steps", "value": "rescued_silver" },
         { "do": "action", "action": { "cost": { "silver": 20 }, "grant": { "morality": 2 } } },
         { "do": "action", "action": "sect:stance:wudang:zhongyong:3" },
         { "do": "emote", "who": "blade", "kind": "laugh" },
@@ -419,14 +420,14 @@
         { "do": "move", "who": "blade", "to": [[-0.9, 34.4], [-0.8, 39.0]], "run": true },
         { "do": "hide", "who": ["blade", "spear"] },
         { "do": "say", "who": "boy", "text": "谢谢你……药一根没少。我娘有救了！" },
-        { "do": "flag", "key": "wudang_hidden_trial_steps", "value": "rescued_silver" },
         { "do": "end" },
         { "do": "label", "id": "leave" },
-        { "do": "action", "action": { "grant": { "morality": -4 } } },
         { "do": "flag", "key": "wudang_hidden_trial_steps", "value": "ignored" },
+        { "do": "action", "action": { "grant": { "morality": -4 } } },
         { "do": "say", "who": "blade", "text": "算你识相。上你的山去吧！" },
-        { "do": "move", "who": "hero", "to": [[-2.1, 34.0], [-2.2, 30.8]], "async": true },
+        { "do": "move", "who": "hero", "to": [-2.1, 33.8] },
         { "do": "say", "who": "boy", "text": "药……我的药……" },
+        { "do": "move", "who": "hero", "to": [-2.2, 29.4] },
         { "do": "end" }
       ]
     },
@@ -437,7 +438,7 @@
         { "do": "face", "who": "hero", "at": "up" },
         { "do": "place", "who": "blade", "at": [-0.4, 33.6] },
         { "do": "face", "who": "blade", "at": "hero" },
-        { "do": "place", "who": "spear", "at": [-1.6, 33.2] },
+        { "do": "place", "who": "spear", "at": [-1.6, 33.6] },
         { "do": "face", "who": "spear", "at": "hero" },
         { "do": "face", "who": "boy", "at": "hero" },
         { "do": "camera", "target": "scene", "dist": 8.0, "pitch": 12, "look_h": 0.6 },
@@ -448,7 +449,7 @@
         { "do": "move", "who": "spear", "to": [[-1.7, 35.6], [-1.4, 39.4]], "run": true, "async": true },
         { "do": "move", "who": "blade", "to": [[-1.0, 35.6], [-0.6, 39.4]], "run": true },
         { "do": "hide", "who": ["blade", "spear"] },
-        { "do": "move", "who": "hero", "to": [0.2, 33.4], "face": "boy" },
+        { "do": "move", "who": "hero", "to": [0.0, 32.6], "face": "boy" },
         { "do": "say", "who": "boy", "text": "药一根没少！我娘有救了，谢谢你！" },
         { "do": "say", "who": "boy", "text": "刚才有个叼草的姐姐，一直趴在上头看，还冲我眨眼睛呢。" },
         { "do": "action", "action": { "grant": { "morality": 4 } } },
@@ -475,23 +476,25 @@
       "cast": "wd_hurt_boy",
       "steps": [
         { "do": "move", "who": "hero", "to": "hero_in", "face": "boy" },
-        { "do": "camera", "target": { "mid": ["hero", "boy"] }, "dist": 7.0, "pitch": 11, "look_h": 0.55, "time": 0.8 },
+        { "do": "camera", "target": [1.1, 32.9], "dist": 7.0, "pitch": 11, "look_h": 0.55, "time": 0.8 },
         { "do": "face", "who": "boy", "at": "hero" },
         { "do": "say", "who": "boy", "text": "药被他们抢走了，脚也崴了……你怎么又回来了？" },
         { "do": "choice", "options": [{ "label": "我背你下山，送你回家", "hint": "耽误一个时辰", "goto": "carry" }, { "label": "拿着二十两，再抓一副药", "hint": "花二十两", "cond": "silver:20", "goto": "pay" }] },
         { "do": "label", "id": "carry" },
+        { "do": "flag", "key": "wudang_hidden_trial_steps", "value": "made_good" },
+        { "do": "action", "action": { "grant": { "morality": 6 } } },
         { "do": "say", "who": "hero", "text": "方才是我不对。上来，我背你回去。" },
         { "do": "action", "action": { "advance_shichen": 1 } },
         { "do": "goto", "id": "done" },
         { "do": "label", "id": "pay" },
+        { "do": "flag", "key": "wudang_hidden_trial_steps", "value": "made_good" },
+        { "do": "action", "action": { "grant": { "morality": 6 } } },
         { "do": "action", "action": { "cost": { "silver": 20 } } },
         { "do": "say", "who": "hero", "text": "方才是我不对。这些拿着，先去给你娘抓药。" },
         { "do": "label", "id": "done" },
         { "do": "say", "who": "boy", "text": "谢谢……你其实不是坏人。" },
         { "do": "fade", "to": 1, "time": 0.6 },
         { "do": "hide", "who": "boy" },
-        { "do": "action", "action": { "grant": { "morality": 6 } } },
-        { "do": "flag", "key": "wudang_hidden_trial_steps", "value": "made_good" },
         { "do": "wait", "time": 0.4 },
         { "do": "fade", "to": 0, "time": 0.6 },
         { "do": "end", "toast": "再去半山解剑石" }
@@ -523,6 +526,8 @@
         { "do": "move", "who": "shen", "to": [[-6.0, 19.3], [-2.6, 20.6]], "face": "hero" },
         { "do": "face", "who": "hero", "at": "shen" },
         { "do": "say", "who": "shen", "text": "哈哈，傻眼了吧？牌坊卖假谱、石阶遇药童，我一路跟着看呢，两关都是问心！", "mood": "laugh" },
+        { "do": "action", "action": "sect:trial_steps:wudang" },
+        { "do": "action", "action": { "grant": { "morality": 8 } } },
         { "do": "title", "text": "沈青鸢", "sub": "武当二师姐", "time": 2.1 },
         { "do": "if", "cond": "flag:wudang_fake_manual=bought", "goto": "bought" },
         { "do": "if", "cond": "flag:wudang_fake_manual=grabbed", "goto": "grabbed" },
@@ -535,7 +540,6 @@
         { "do": "label", "id": "grabbed" },
         { "do": "say", "who": "shen", "text": "不过抢我册子那笔账还在。待会儿三招，我可不收着！", "mood": "stern" },
         { "do": "label", "id": "next" },
-        { "do": "action", "action": { "grant": { "morality": 8 } } },
         { "do": "say", "who": "shen", "text": "问心算你过了，还差问剑。走，太极广场！" },
         { "do": "fade", "to": 1, "time": 0.5 },
         { "do": "hide", "who": "shen" },
@@ -550,8 +554,7 @@
         { "do": "pose", "who": "hero", "pose": "guard" },
         { "do": "sfx", "id": "sfx_sword_slash", "db": -4 },
         { "do": "flash", "time": 0.25 },
-        { "do": "action", "action": "sect:trial_steps:wudang" },
-        { "do": "action", "action": "sect:trial_duel:wudang" },
+        { "do": "action", "action": "sect:trial_duel:wudang", "battle": true },
         { "do": "end" }
       ]
     },
@@ -569,6 +572,10 @@
         { "do": "say", "who": "shen", "text": "下盘晃得跟刚下船似的！拿好这盒青露跌打膏，可别说是我给的。", "mood": "stern" },
         { "do": "action", "action": { "grant": { "item": "青露跌打膏" } } },
         { "do": "flag", "key": "wudang_shen_affection", "add": 3 },
+        { "do": "if", "cond": "flag:wudang_hidden_trial_steps", "goto": "known" },
+        { "do": "flag", "key": "wudang_hidden_trial_steps", "value": "old_save" },
+        { "do": "action", "action": { "grant": { "morality": 10 } } },
+        { "do": "label", "id": "known" },
         { "do": "say", "who": "shen", "text": "掌教在大殿等你。记住了，往后见面要叫师姐！" },
         { "do": "fade", "to": 1, "time": 0.6 },
         { "do": "travel", "region": "S05_wudang_hall", "spawn": "from_yard", "scene": "wd_meet_master" }
@@ -587,7 +594,7 @@
         { "do": "choice", "options": [{ "label": "再来！", "goto": "again" }, { "label": "让我歇会儿", "goto": "later" }] },
         { "do": "label", "id": "again" },
         { "do": "pose", "who": "hero", "pose": "guard" },
-        { "do": "action", "action": "sect:trial_duel:wudang" },
+        { "do": "action", "action": "sect:trial_duel:wudang", "battle": true },
         { "do": "end" },
         { "do": "label", "id": "later" },
         { "do": "pose", "who": "hero", "pose": "idle" },
@@ -599,11 +606,14 @@
       "on_finish": ["sect:greet_master:wudang"],
       "steps": [
         { "do": "fade", "to": 1 },
-        { "do": "camera", "target": [2.3, -1.2], "dist": 8.0, "pitch": 11, "look_h": 0.7 },
+        { "do": "camera", "target": [2.6, -0.1], "dist": 8.0, "pitch": 11, "look_h": 0.7 },
         { "do": "fade", "to": 0, "time": 0.6 },
-        { "do": "move", "who": "hero", "to": [[2.6, 0.6], [3.2, -0.8]], "face": "qingxu" },
+        { "do": "move", "who": "qingxu", "to": "master", "async": true },
+        { "do": "move", "who": "hero", "to": "hero_in", "face": "qingxu" },
+        { "do": "face", "who": "qingxu", "at": "hero" },
         { "do": "say", "who": "qingxu", "text": "山道上的事，贫道都听青鸢说了。" },
         { "do": "say", "who": "qingxu", "text": "剑可以慢慢教，心是教不来的。你若愿意，便留下吧。" },
+        { "do": "fade", "to": 1, "time": 0.4 },
         { "do": "end" }
       ]
     },
@@ -619,7 +629,7 @@
         { "do": "sfx", "id": "sfx_hit_light" },
         { "do": "fade", "to": 0, "time": 0.6 },
         { "do": "emote", "who": "hero", "kind": "ask", "async": true },
-        { "do": "move", "who": "shen", "to": [[-1.4, 1.0], [-1.8, -1.0]], "run": true, "face": "hero" },
+        { "do": "move", "who": "shen", "to": [[-1.4, 1.0], [-1.9, -1.5]], "run": true, "face": "hero" },
         { "do": "face", "who": "hero", "at": "shen" },
         { "do": "say", "who": "shen", "text": "快起来！别去斋堂排队喝早泉茶啦，跟我去松风亭拆两手！" },
         { "do": "emote", "who": "hero", "kind": "sweat" },
@@ -672,7 +682,7 @@
         { "do": "face", "who": "hero", "at": "down" },
         { "do": "camera", "target": [-1.1, -1.0], "dist": 7.8, "pitch": 12, "look_h": 0.6 },
         { "do": "fade", "to": 0, "time": 0.6 },
-        { "do": "move", "who": "shen", "to": [[-1.4, 1.0], [-1.8, -1.0]], "run": true, "face": "hero" },
+        { "do": "move", "who": "shen", "to": [[-1.4, 1.0], [-1.9, -1.5]], "run": true, "face": "hero" },
         { "do": "face", "who": "hero", "at": "shen" },
         { "do": "say", "who": "shen", "text": "今日大典，更得先活动开筋骨！老地方，走！" },
         { "do": "fade", "to": 1, "time": 0.5 },
@@ -713,7 +723,7 @@
         { "do": "say", "who": "song", "text": "门规我回头自去领罚。擂台交给你了。" },
         { "do": "move", "who": "song", "to": [[1.0, -0.4], [11.0, -0.4]], "run": true, "async": true },
         { "do": "move", "who": "songhe", "to": [[4.0, -0.2], [12.0, -0.2]], "run": true, "async": true },
-        { "do": "camera", "target": { "mid": ["hero", "shen"] }, "dist": 6.6, "pitch": 10, "look_h": 0.6, "time": 0.9 },
+        { "do": "camera", "target": [-2.3, 3.45], "dist": 6.8, "pitch": 10, "look_h": 0.6, "time": 0.9 },
         { "do": "hide", "who": ["song", "songhe"] },
         { "do": "face", "who": "shen", "at": "hero" },
         { "do": "face", "who": "hero", "at": "shen" },
@@ -751,7 +761,7 @@
         { "do": "swing", "who": "tiebi" },
         { "do": "shake", "amp": 0.08, "time": 0.3 },
         { "do": "flash", "time": 0.3 },
-        { "do": "action", "action": "sect:arena_battle:wudang" },
+        { "do": "action", "action": "sect:arena_battle:wudang", "battle": true },
         { "do": "end" }
       ]
     },
@@ -774,7 +784,7 @@
         { "do": "swing", "who": "shuang" },
         { "do": "shake", "amp": 0.08, "time": 0.3 },
         { "do": "flash", "time": 0.3 },
-        { "do": "action", "action": "sect:arena_battle:wudang" },
+        { "do": "action", "action": "sect:arena_battle:wudang", "battle": true },
         { "do": "end" }
       ]
     },
@@ -797,7 +807,7 @@
         { "do": "swing", "who": "heipao" },
         { "do": "shake", "amp": 0.08, "time": 0.3 },
         { "do": "flash", "time": 0.3 },
-        { "do": "action", "action": "sect:arena_battle:wudang" },
+        { "do": "action", "action": "sect:arena_battle:wudang", "battle": true },
         { "do": "end" }
       ]
     },
@@ -815,7 +825,7 @@
         { "do": "wait", "time": 0.6 },
         { "do": "hit", "who": "tiebi" },
         { "do": "say", "who": "tiebi", "text": "好小子，拳头硬，骨头更硬！明日还有我二弟等着你！" },
-        { "do": "move", "who": "shen", "to": [-2.5, 2.7], "face": "hero" },
+        { "do": "move", "who": "shen", "to": [-2.6, 3.2], "face": "hero" },
         { "do": "face", "who": "hero", "at": "shen" },
         { "do": "say", "who": "shen", "text": "漂亮！就该这么绕他。", "mood": "laugh" },
         { "do": "say", "who": "shen", "text": "丹泉的事，松鹤记了不少，得空去丹房问问他。" },
@@ -836,7 +846,7 @@
         { "do": "wait", "time": 0.6 },
         { "do": "emote", "who": "tiebi", "kind": "laugh" },
         { "do": "say", "who": "tiebi", "text": "武当新秀，不过如此！" },
-        { "do": "move", "who": "shen", "to": [-2.5, 2.7], "face": "hero" },
+        { "do": "move", "who": "shen", "to": [-2.6, 3.2], "face": "hero" },
         { "do": "face", "who": "hero", "at": "shen" },
         { "do": "say", "who": "shen", "text": "急什么，三日两胜。明日赢回来就是！" },
         { "do": "say", "who": "shen", "text": "丹泉的事，松鹤记了不少，得空去丹房问问他。" },
@@ -857,7 +867,7 @@
         { "do": "wait", "time": 0.6 },
         { "do": "hit", "who": "shuang" },
         { "do": "say", "who": "shuang", "text": "我的刀……你这剑法跟谁学的？" },
-        { "do": "move", "who": "shen", "to": [-2.5, 2.7], "face": "hero" },
+        { "do": "move", "who": "shen", "to": [-2.6, 3.2], "face": "hero" },
         { "do": "face", "who": "hero", "at": "shen" },
         { "do": "say", "who": "shen", "text": "跟我学的！哼。明天那个黑袍的，你千万小心。", "mood": "laugh" },
         { "do": "end", "toast": "歇过一夜，明日再战" }
@@ -877,7 +887,7 @@
         { "do": "wait", "time": 0.6 },
         { "do": "emote", "who": "shuang", "kind": "laugh" },
         { "do": "say", "who": "shuang", "text": "剑录擦干净些，明日我们兄弟来取。" },
-        { "do": "move", "who": "shen", "to": [-2.5, 2.7], "face": "hero" },
+        { "do": "move", "who": "shen", "to": [-2.6, 3.2], "face": "hero" },
         { "do": "face", "who": "hero", "at": "shen" },
         { "do": "say", "who": "shen", "text": "手没伤着吧？还有一场，别泄气。" },
         { "do": "end", "toast": "歇过一夜，明日再战" }
@@ -973,13 +983,19 @@
         { "do": "say", "who": "songhe", "text": "香灰和黑渣都在这儿！天天清晨在泉边打转的，就是这个外地香客！" },
         { "do": "label", "id": "ask" },
         { "do": "face", "who": "hero", "at": "pilgrim" },
+        { "do": "camera", "target": [1.9, -8.6], "dist": 9.0, "pitch": 12, "look_h": 0.7, "time": 0.7 },
         { "do": "choice", "options": [{ "label": "是香客，搜他的袖子", "goto": "pilgrim" }, { "label": "是挑水的杂役", "goto": "wrong" }] },
         { "do": "label", "id": "pilgrim" },
         { "do": "emote", "who": "pilgrim", "kind": "sweat" },
-        { "do": "camera", "target": { "mid": ["hero", "pilgrim"] }, "dist": 6.6, "pitch": 10, "look_h": 0.6, "time": 0.7 },
+        { "do": "camera", "target": [1.8, -8.2], "dist": 7.2, "pitch": 10, "look_h": 0.6, "time": 0.7 },
+        { "do": "if", "cond": "sect:wudang:clues>=2", "goto": "proof" },
+        { "do": "say", "who": "hero", "text": "天天在泉边打转的就是你。袖口这包伏阴草，还敢抵赖？" },
+        { "do": "goto", "id": "caught" },
+        { "do": "label", "id": "proof" },
         { "do": "say", "who": "hero", "text": "泉缝香灰、炉底黑渣，加上你袖中这包伏阴草和松鹤人证，还敢抵赖？" },
+        { "do": "label", "id": "caught" },
         { "do": "say", "who": "pilgrim", "text": "小兄弟，低声些。放我一马，三百两现在就是你的。" },
-        { "do": "choice", "options": [{ "label": "拿下！交给执法堂", "hint": "门派声望加五", "goto": "catch" }, { "label": "假意放他，鞋底抹上萤粉", "hint": "顺着脚印拿人", "goto": "trace" }, { "label": "收下银票，放他走", "hint": "得三百两，犯门规", "goto": "bribe" }] },
+        { "do": "choice", "options": [{ "label": "拿下！交给执法堂", "hint": "门派声望加五", "goto": "catch" }, { "label": "假意放他，鞋底抹上萤粉", "hint": "顺着脚印拿人", "goto": "trace" }, { "label": "收下银票，放他走", "hint": "得三百两，犯门规", "cond": "!sect:wudang:bribed", "goto": "bribe" }] },
         { "do": "label", "id": "catch" },
         { "do": "swing", "who": "hero", "then": "idle" },
         { "do": "hit", "who": "pilgrim" },
@@ -991,9 +1007,10 @@
         { "do": "move", "who": "pilgrim", "to": [[2.4, -7.2], [2.2, -6.4]], "run": true },
         { "do": "fade", "to": 1, "time": 0.4 },
         { "do": "wait", "time": 0.5 },
-        { "do": "place", "who": "pilgrim", "at": [1.5, -8.3] },
+        { "do": "hide", "who": "porter" },
+        { "do": "place", "who": "pilgrim", "at": [1.1, -8.4] },
         { "do": "face", "who": "pilgrim", "at": "left" },
-        { "do": "place", "who": "shen", "at": [2.4, -8.0] },
+        { "do": "place", "who": "shen", "at": [2.1, -8.4] },
         { "do": "face", "who": "shen", "at": "left" },
         { "do": "fade", "to": 0, "time": 0.4 },
         { "do": "say", "who": "shen", "text": "萤粉一路亮到后墙，人我给你拎回来了！", "mood": "laugh" },
@@ -1023,7 +1040,7 @@
         { "do": "fade", "to": 1, "time": 0.6 },
         { "do": "hide", "who": ["pilgrim", "porter"] },
         { "do": "show", "who": "song" },
-        { "do": "place", "who": "song", "at": [1.5, -8.6] },
+        { "do": "place", "who": "song", "at": [1.5, -8.4] },
         { "do": "face", "who": "song", "at": "left" },
         { "do": "place", "who": "shen", "at": "home" },
         { "do": "face", "who": "shen", "at": "right" },
@@ -1052,8 +1069,10 @@
     "wd_farewell_hall": {
       "cast": "wd_hall",
       "steps": [
+        { "do": "place", "who": "qingxu", "at": "master" },
         { "do": "place", "who": "hero", "at": "hero_in" },
         { "do": "face", "who": "hero", "at": "qingxu" },
+        { "do": "face", "who": "qingxu", "at": "hero" },
         { "do": "camera", "target": { "mid": ["hero", "qingxu"] }, "dist": 7.4, "pitch": 10, "look_h": 0.65 },
         { "do": "wait", "time": 0.6 },
         { "do": "say", "who": "qingxu", "text": "五招不乱，可以了。这份出师文牒，还有这枚纯阳佩，你收好。" },
@@ -1071,7 +1090,7 @@
         { "do": "camera", "target": "mid", "dist": 9.4, "pitch": 12, "look_h": 0.65 },
         { "do": "fade", "to": 0, "time": 0.7 },
         { "do": "move", "who": "hero", "to": "mid", "async": true },
-        { "do": "move", "who": "songhe", "to": [-0.6, 22.8], "run": true, "face": "hero" },
+        { "do": "move", "who": "songhe", "to": [-0.8, 22.6], "run": true, "face": "hero" },
         { "do": "face", "who": "hero", "at": "songhe" },
         { "do": "emote", "who": "songhe", "kind": "sweat" },
         { "do": "say", "who": "songhe", "text": "师兄山下风大，桂花糕和金疮药塞好了，记得常回来看看炉子！" },

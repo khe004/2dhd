@@ -50,7 +50,7 @@
 | `emote` | `who` `kind` | `alert` `ask` `dots` `anger` `sweat` `laugh` |
 | `title` | `text` `sub` | 人物登场的毛笔题名 |
 | `shake` `flash` `fade` `sfx` `wait` | | 震屏、闪白、黑幕、音效、停顿 |
-| `flag` `action` | `key` / `action` | 记旗标（进存档），`add` 是在原数上加；执行对话动作 |
+| `flag` `action` | `key` / `action` | 记旗标（进存档），`add` 是在原数上加；执行对话动作，动作会开战（如 `sect:arena_battle:wudang`）就加 `"battle": true`，等真进了战斗再收场 |
 | `if` `goto` `label` | | `if` 可以按 `flag`、`side` 或 `cond` 判断 |
 | `battle` | `encounter` `hp_scale` | 进战斗，这段演出到此为止 |
 | `travel` | `scene` `region` `spawn` | 收场，换到另一张地图（不写就留在原地），黑着屏接着演下一段 |
@@ -62,6 +62,7 @@
 
 - 会影响结果的事（旗标、奖励、站位）要写成步骤或 `on_finish`，这样跳过时也会落到同样的结果。
 - 走位是直线，不会自动绕路。路上有车、箱子或别的人，就用几个路点绕开。门禁会把每段劫镖演出从东西两头各走一遍，谁穿过东西就报错；新演出照着加进 `cutscene_verify.gd` 的 9b 段。
+- 镜头朝正北，挨着说话的人 z 要一样，否则画面上一高一低。要么就明显一上一下对着。`wd_` 演出由门禁查。
 - 对白框占画面底部约四分之一，近景把 `look_h` 压低一点，人才不会被挡住。
 - 头像写 `portrait: portrait_<名字>.png`（像素头像）。`assets/textures/portraits/bust_<名字>.png` 画好后自动换成半身立绘，裁切参数在 `data/ui_busts.json`。
 - 台词和情节要原创，规则见 `AGENTS.md` 1.1。

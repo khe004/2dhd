@@ -471,10 +471,15 @@ func _process(_delta: float) -> void:
 		fight.call()
 		return
 	if _world_dirty:
-		_world_dirty = false
-		if _apply_npc_spots():
-			dq.respawn_npcs()
-		world_moved.emit()
+		sync_world()
+
+
+## 马上按剧情进度摆好地图上的人。平时由 _process 等演出、战斗、切图都停了再做
+func sync_world() -> void:
+	_world_dirty = false
+	if _apply_npc_spots():
+		dq.respawn_npcs()
+	world_moved.emit()
 
 
 ## 按剧情进度给 NPC 换地方：第一条成立的站位算数，都不成立就回 dialogues.json 写的原位。返回当前地图上的人有没有变
@@ -539,17 +544,19 @@ func check_cond(rest: String) -> bool:
 			return stage == ARC_VERDICT
 		"dadian":
 			return stage == ARC_ARENA or stage == ARC_VERDICT
+		"bribed": # 收过黑钱：再收一次会被逐出师门
+			return bool(st["contract_taken"])
 		"prosper":
 			return sect_manager.get_fortune(sid) == SectManager.FORTUNE_PROSPER
 	return false
 
 
-const COND_WORDS := ["trial_open", "trial_duel", "trial_passed", "visitor", "member", "graduated", "foe", "rested", "arc_day", "arena", "verdict", "dadian", "prosper"]
+const COND_WORDS := ["trial_open", "trial_duel", "trial_passed", "visitor", "member", "graduated", "foe", "rested", "arc_day", "arena", "verdict", "dadian", "bribed", "prosper"]
 
 ## 门禁用：条件写得对不对，对就返回空串
 func check_cond_syntax(rest: String) -> String:
 	var what := rest.get_slice(":", 1)
-	var known := content.has(rest.get_slice(":", 0)) and (what in COND_WORDS or ["clues", "wins", "bout"].any(func(k: String) -> bool: return what.begins_with(k)))
+	var known := content.has(rest.get_slice(":", 0)) and (what in COND_WORDS or RegEx.create_from_string("^(clues|wins|bout)(>=|=)\\d+$").search(what) != null)
 	return "" if known else "认不出条件 sect:" + rest
 
 
@@ -851,7 +858,7 @@ func _enforcer_dialogue(sid: String, npc: String) -> String:
 		if can_sign_up(sid):
 			choices.append(_choice(str(arc.get("offer_label", "门派大事")), "sect:arc_start:" + sid))
 		elif not bool(sst.get("arc_resolved", false)):
-			pages.append(str(arc.get("locked_line", "")))
+			pages.append(str(arc.get("almost_line" if sect_manager.can_trigger_arc(sid)["ok"] else "locked_line", "")))
 	elif stage == ARC_PREP:
 		pages.append(str(arc.get("in_progress_line", "")))
 	return _member_dialogue(sid, npc, "enforcer", pages, choices)
@@ -1330,6 +1337,11 @@ func _open_after_battle(_sid: String, npc: String, pages: Array, choices: Array 
 
 ## 进出战斗的墨幕拉完的那一刻（battle_manager.curtain_finished），当场开口，中间不留能按键的空档
 func on_curtain_finished() -> void:
+	if _queued_fight.is_valid(): # 演出还占着台，_process 轮不到
+		var fight := _queued_fight
+		_queued_fight = Callable()
+		fight.call_deferred()
+		return
 	if _pending_talk.is_empty():
 		return
 	var t := _pending_talk
@@ -1718,6 +1730,7 @@ func roll_hunt(region_id: String) -> String:
 func _on_region_changed(region_id: String, _spawn_id: String) -> void:
 	_clear_ambush_actors()
 	_hunt_ambush_sid = ""
+	_queued_fight = Callable()
 	_queued_ambush_sid = roll_hunt(region_id)
 	refresh_day_guide()
 
@@ -2154,7 +2167,7 @@ func import_state(d: Dictionary) -> bool:
 		st["arena_last_day"] = SectManager.to_int(r.get("arena_last_day", -1), -1)
 		if SectManager.to_int(r.get("arc_rev", 0), 0) < ARC_REV and int(st["arc_stage"]) in [ARC_PREP, ARC_ARENA]:
 			# 改版前查案、打擂到一半：从登册之后的开场重新来
-			st.merge({"arc_stage": ARC_PREP, "arc_stance": "", "clues": [], "poisoner_caught": false, "arena_bout": 0, "arena_wins": 0, "arena_last_day": -1}, true)
+			st.merge({"arc_stage": ARC_PREP, "arc_stance": "", "clues": [], "poisoner_caught": false, "arena_bout": 0, "arena_wins": 0, "arena_last_day": -1, "arc_day": _today()}, true)
 		st["grad_retry_day"] = SectManager.to_int(r.get("grad_retry_day", 0), 0)
 		st["free_pill_day"] = SectManager.to_int(r.get("free_pill_day", -1), -1)
 		st["hunt_last_day"] = SectManager.to_int(r.get("hunt_last_day", -1), -1)

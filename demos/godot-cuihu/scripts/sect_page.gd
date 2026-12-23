@@ -84,7 +84,7 @@ func _fill_unaffiliated(root: Control) -> void:
 		y += 60.0
 	var r := right_panel(root)
 	heading(r, "怎么拜师", 0)
-	y = InkUI.paragraph(r, "你还没有拜入任何门派。去山门找守山弟子，过了考核就能拜师。", 0, 68, 456, 29, Color("d5cfbf"))
+	y = InkUI.paragraph(r, "你还没有拜入任何门派。去山门走一趟，过了考核就能拜师。", 0, 68, 456, 29, Color("d5cfbf"))
 	InkUI.rule(r, 0, y + 24, 460)
 	heading(r, "拜师以后", y + 46)
 	InkUI.paragraph(r, "每天有两件差事可做，攒够声望就能升位阶、学本门武功。散人不受门规约束，江湖自有公道。", 0, y + 114, 456, 29, Color("d5cfbf"))
@@ -310,6 +310,8 @@ func _arc_progress(sid: String, s: SectData, st: Dictionary) -> Array:
 		return ["没有参与", MUTED]
 	if director.can_sign_up(sid):
 		return ["可以开启，去找执法弟子", OK]
+	if sects.can_trigger_arc(sid)["ok"]:
+		return ["声望已够，歇一夜再去登册", WARN]
 	return ["%s、声望 %d 才能开启" % [_rank_label(s, s.arc_min_rank), s.arc_min_renown], MUTED]
 
 
