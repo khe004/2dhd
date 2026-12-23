@@ -63,8 +63,8 @@ static func run(main_node: Node3D) -> void:
 	await tree.physics_frame
 	await tree.process_frame
 
-	# 石碑先到山门（看板 #52，走上石阶切图由 --verify-wudang-gate 管），再上到这张图
-	check.call(router.current_region_id == "S05_wudang_gate", "cuihu_leads_to_gate_map", router.current_region_id)
+	# 石碑落在山门前的山路上；再到广场
+	check.call(router.current_region_id == "S05_wudang_mountain" and player.position.z > 50.0, "cuihu_leads_to_gate", "%s %s" % [router.current_region_id, player.position])
 	router.travel_to("S05_wudang_mountain", "from_mountain_gate", true)
 	await tree.physics_frame
 	await tree.process_frame
@@ -106,15 +106,15 @@ static func run(main_node: Node3D) -> void:
 	check.call(atmo.region_veg_materials.has(CragFlora.material()), "grass_gets_wind")
 	atmo.set_atmosphere_from_names("SUMMER", "CLEAR", false, true)
 
-	# 5. 这张图的交互点：演武场（拜师在大殿里，丹房和静室在后院）
+	# 5. 这张图的交互点：演武场和静室（拜师在大殿里，炼丹在丹房里）
 	var wd_data := router.get_region_data("S05_wudang_mountain")
 	var fac_list: Array = wd_data.get("facilities", [])
 	var fac_anchors: Array = wd_data.get("facility_anchors", [])
-	check.call(fac_list.has("taiji_courtyard") and fac_anchors.size() == 1, "wudang_facility_anchors_present", "anchors=%d" % fac_anchors.size())
+	check.call(fac_list.has("taiji_courtyard") and fac_list.has("meditation_room") and fac_anchors.size() == 2, "wudang_facility_anchors_present", "anchors=%d" % fac_anchors.size())
 
-	# 6. 脚下高度：从南石阶一路走到殿门口，每 0.1 米的高差不超过 0.2
+	# 6. 脚下高度：从山路口过牌坊、半山平台、广场，一路走到殿门口，每 0.1 米的高差不超过 0.2
 	var worst := 0.0
-	var wz := 16.4
+	var wz := 60.0
 	var prev := RegionWudangMountain.sample_walkable_height(Vector2(0.0, wz))
 	while wz > RegionWudangMountain.PORCH_WALL_Z + 0.1:
 		wz -= 0.1
@@ -132,7 +132,7 @@ static func run(main_node: Node3D) -> void:
 	# 7. 主要建筑都在
 	var lm := router.active_region_node.get_node_or_null("WudangLandmarks")
 	var missing: Array[String] = []
-	for ln in ["WT_Hall", "WT_Base", "WT_Dorm", "WT_MoonGate", "WT_Censer_0", "WT_WeaponRack", "WT_Stakes"]:
+	for ln in ["WT_Hall", "WT_Base", "WT_Dorm", "WT_Censer_0", "WT_WeaponRack", "WT_Stakes"]:
 		if lm == null or lm.get_node_or_null(ln) == null:
 			missing.append(ln)
 	check.call(missing.is_empty(), "landmarks_instantiated", str(missing))
@@ -164,6 +164,9 @@ static func run(main_node: Node3D) -> void:
 		["plaza_south_rail", Vector3(8.0, 0.04, 9.4), Vector2(0.0, 1.0), "-z", 10.3],
 		["plaza_east_rail", Vector3(12.0, 0.04, 1.0), Vector2(1.0, 0.0), "-x", 13.0],
 		["terrace_wall", Vector3(-6.0, 0.04, -3.4), Vector2(0.0, -1.0), "z", -6.5],
+		["landing_east", Vector3(6.0, -2.0, 21.0), Vector2(1.0, 0.0), "-x", 6.85],
+		["pool", Vector3(-6.0, -2.0, 21.0), Vector2(-1.0, 0.0), "x", -7.1],
+		["lane_side", Vector3(20.6, 0.0, 3.6), Vector2(0.6, 0.8), "-z", 5.2],
 		["yard_west", Vector3(-19.0, 0.0, 3.6), Vector2(-1.0, 0.0), "x", -20.2],
 	]:
 		var e: Vector3 = await main_node._push_direction(c[1], c[2], 60)
@@ -173,7 +176,7 @@ static func run(main_node: Node3D) -> void:
 			"-z": ok = e.z <= float(c[4])
 			"x": ok = e.x >= float(c[4])
 			"-x": ok = e.x <= float(c[4])
-		check.call(ok and e.y > -0.5, "blocked_" + String(c[0]), str(e))
+		check.call(ok and e.y > (c[1] as Vector3).y - 0.8, "blocked_" + String(c[0]), str(e))
 	check.call(router.current_region_id == "S05_wudang_mountain", "still_in_region_after_pushes")
 	# 三道石阶都走得上去，殿前踏步也走得上去
 	for c: Array in [["mid", 0.0], ["west", -9.9], ["east", 9.9]]:
@@ -186,33 +189,24 @@ static func run(main_node: Node3D) -> void:
 
 	# 9b. 默认跟随镜头：能走的地方上半身都看得见
 	var wd_region := router.active_region_node as RegionWudangMountain
-	wd_region.set_process(false)
-	var solid: Array[Dictionary] = []
-	for mi in wd_region.find_children("*", "MeshInstance3D", true, false):
-		var mn := String(mi.name)
-		if mn.begins_with("Ground") or mn.begins_with("KitWedge") or mn.begins_with("Mist") or mn.begins_with("WT_Drill") or mn.begins_with("@MeshInstance3D"):
-			continue
-		var se := OccluderFader.build_entry(mi.name, mi as Node3D)
-		if not se.is_empty():
-			solid.append(se)
+	WudangGateVerify.freeze(wd_region, true)
+	var solid := WudangGateVerify.solids(wd_region)
 	var spots := 0
 	var hidden_spots: Array[String] = []
-	for gx in range(-19, 15):
-		for gz in range(-14, 16):
+	for gx in range(-19, 27):
+		for gz in range(-14, 27):
 			var gy := RegionWudangMountain.sample_walkable_height(Vector2(gx, gz))
-			if gy < -900.0 or gz <= -13 and absi(gx) <= 9: # 廊柱后面被细柱子挡一下是正常的
+			if gy < -900.0 or RegionWudangMountain.in_back(Vector3(gx, 0.0, gz)) or gz <= -13 and absi(gx) <= 9: # 廊柱后面被细柱子挡一下是正常的
 				continue
 			spots += 1
 			var hero := Vector3(gx, gy, gz)
 			var cam_p: Vector3 = main_node.follow_pose_at(0, hero)["pos"]
 			wd_region.sync_camera_occlusion(cam_p, hero)
-			var d := hero + Vector3(0.0, 1.0, 0.0) - cam_p
-			for se: Dictionary in solid:
-				if (se["node"] as Node3D).is_visible_in_tree() and OccluderFader.ray_hits_entry(cam_p, d.normalized(), d.length(), se):
-					hidden_spots.append("%d,%d:%s" % [gx, gz, se["id"]])
-					break
+			var by := WudangGateVerify.hidden_by(cam_p, hero, solid)
+			if by != "":
+				hidden_spots.append("%d,%d:%s" % [gx, gz, by])
 	check.call(spots > 100 and hidden_spots.size() <= 3, "follow_cam_hero_visible_everywhere", "spots=%d hidden=%s" % [spots, str(hidden_spots)])
-	wd_region.get_occluder_fader().restore_all()
+	wd_region.restore_occluders()
 	# 香炉挡住侠客时让开、影子留着，走到前面又回来
 	var censer := wd_region.find_child("WT_Censer_0", true, false) as Node3D
 	var behind := Vector3(censer.position.x, 1.8, censer.position.z - 1.3)
@@ -221,8 +215,7 @@ static func run(main_node: Node3D) -> void:
 	var ahead := Vector3(censer.position.x, 1.8, censer.position.z + 1.3)
 	wd_region.sync_camera_occlusion(main_node.follow_pose_at(0, ahead)["pos"], ahead)
 	check.call(censer.visible, "censer_returns_when_hero_in_front")
-	wd_region.get_occluder_fader().restore_all()
-	wd_region.set_process(true)
+	WudangGateVerify.freeze(wd_region, false)
 
 	# 武当战斗棋盘也用这面道旗：进过这张图以后，它的材质仍要在全局表里，才会换季积雪
 	var spare := Node3D.new()
@@ -248,6 +241,8 @@ static func run(main_node: Node3D) -> void:
 	var plants := 0
 	var off: Array[String] = []
 	for n in wd_region.find_children("Bed_*", "MultiMeshInstance3D", true, false):
+		if wd_region.parts[1].is_ancestor_of(n) or wd_region.parts[2].is_ancestor_of(n): # 这两块由各自的门禁查
+			continue
 		var roots: PackedVector3Array = n.get_meta(PlantBeds.ROOTS_META)
 		plants += roots.size()
 		for q in roots:
@@ -256,23 +251,20 @@ static func run(main_node: Node3D) -> void:
 				off.append(str(q))
 	check.call(plants > 500 and off.is_empty(), "plant_beds_dense_and_grounded", "%d plants, off=%s" % [plants, off.slice(0, 5)])
 
-	# 走进月洞门自动到后院，再走回来
-	await main_node._push_direction(Vector3(13.4, 1.8, -12.8), Vector2(1.0, 0.0), 60)
-	for _i in range(240):
-		await tree.process_frame
-		if not router.is_transition_busy():
-			break
-	check.call(router.current_region_id == "S05_wudang_back", "moon_gate_leads_to_back", router.current_region_id)
-	router.travel_to("S05_wudang_mountain", "from_back", true)
-	await tree.physics_frame
+	# 走进月洞门就是后院，防雪范围换成丹房廊下；走回来又换回大殿；左上角地名跟着变
+	var inside: Vector3 = await main_node._push_direction(Vector3(13.4, 1.8, -12.8), Vector2(1.0, 0.0), 110)
+	await tree.process_frame
+	await tree.process_frame
+	check.call(router.current_region_id == "S05_wudang_mountain" and inside.x > 16.0 and atmo.region_shelter_min.is_equal_approx(RegionWudangBack.SHELTER_MIN + RegionWudangBack.AT), "moon_gate_opens_to_back", "%s %s" % [inside, atmo.region_shelter_min])
+	check.call(router.area_name("S05_wudang_mountain", inside) == "后院" and router.area_name("S05_wudang_mountain", Vector3(0.0, 0.0, 2.0)) == "太极广场" and router._shown_area == "后院", "area_names_follow_hero", router._shown_area)
+	await main_node._push_direction(Vector3(17.0, 1.8, -12.8), Vector2(-1.0, 0.0), 110)
+	await tree.process_frame
+	await tree.process_frame
+	check.call(atmo.region_shelter_min.is_equal_approx(RegionWudangMountain.SHELTER_MIN), "shelter_back_to_hall")
 
-	# 10. 走下南石阶自动回山门；切图不漏节点
-	await main_node._push_direction(Vector3(0.0, -0.5, 13.0), Vector2(0.0, 1.0), 120)
-	for _i in range(240):
-		await tree.process_frame
-		if not router.is_transition_busy():
-			break
-	check.call(router.current_region_id == "S05_wudang_gate", "walk_down_returns_to_gate", router.current_region_id)
+	# 10. 走下南石阶是半山平台，再往下是山门石阶，都不切图
+	var down: Vector3 = await main_node._push_direction(Vector3(0.0, -0.5, 13.0), Vector2(0.0, 1.0), 420)
+	check.call(router.current_region_id == "S05_wudang_mountain" and down.z > 28.0 and down.y < -2.5, "walk_down_past_landing", str(down))
 	router.travel_to("T01_watertown_proto", "from_wudang", true)
 	await tree.physics_frame
 	await tree.process_frame

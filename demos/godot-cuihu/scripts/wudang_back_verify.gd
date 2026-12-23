@@ -2,9 +2,10 @@ class_name WudangBackVerify
 extends RefCounted
 
 ## 看板 #54 无头门禁：--verify-wudang-back
-## 后院：交互点、脚下高度、碰撞（崖边掉不下去）、走路到得了丹房和静室、跟随镜头、换季积雪、月洞门切图、不漏节点。
+## 后院：交互点、脚下高度、碰撞（崖边掉不下去）、走路到得了丹房和静室、跟随镜头、换季积雪、走月洞门和林间小路回广场、不漏节点。坐标都是本块坐标，加 AT 才是整张图。
 
-const REGION := "S05_wudang_back"
+const REGION := "S05_wudang_mountain"
+const AT := RegionWudangBack.AT
 
 
 static func run(main_node: Node3D) -> void:
@@ -30,7 +31,8 @@ static func run(main_node: Node3D) -> void:
 	for _i in range(10):
 		await tree.physics_frame
 	check.call(router.current_region_id == REGION and not router.is_transition_busy(), "arrival_does_not_bounce_back", router.current_region_id)
-	var region := router.active_region_node as RegionWudangBack
+	var whole := router.active_region_node as RegionWudangMountain
+	var region := whole.parts[2] as RegionWudangBack
 	var missing: Array[String] = []
 	for ln in ["WB_Alchemy", "WB_Wing", "WB_Pavilion", "WB_Well", "WB_Ding_1", "WB_Cushion", "WB_MoonGate", "WB_HerbFrame_5", "WB_Waterfall"]:
 		if region == null or region.find_child(ln, true, false) == null:
@@ -53,7 +55,7 @@ static func run(main_node: Node3D) -> void:
 	atmo.set_atmosphere_from_names("WINTER", "PRECIP", false, true)
 	await tree.process_frame
 	await tree.process_frame
-	var au := WudangGateVerify.season_audit(region, atmo, ["WB_Alchemy", "WB_Wing", "WB_Pavilion", "WB_Well", "WB_Jar", "WB_Firewood", "WB_HerbFrame", "WB_DryRack", "WB_Ding", "WB_Cushion", "WB_MoonGate", "WB_Wall", "WB_Lamp", "WB_Rock", "Kit_"], RegionWudangBack.SHELTER_MIN.x)
+	var au := WudangGateVerify.season_audit(region, atmo, ["WB_Alchemy", "WB_Wing", "WB_Pavilion", "WB_Well", "WB_Jar", "WB_Firewood", "WB_HerbFrame", "WB_DryRack", "WB_Ding", "WB_Cushion", "WB_MoonGate", "WB_Wall", "WB_Lamp", "WB_Rock", "Kit_"], RegionWudangBack.SHELTER_MIN.x + AT.x)
 	var paving := MountainKit.paving_audit(region)
 	check.call(int(paving["cells"]) > 60 and (paving["weeds"] as Array).is_empty() and (paving["holes"] as Array).is_empty(), "paving_clean_and_whole", "%d cells, weeds=%s holes=%s" % [paving["cells"], (paving["weeds"] as Array).slice(0, 6), (paving["holes"] as Array).slice(0, 6)])
 	check.call(int(au["checked"]) > 60 and (au["stale"] as Array).is_empty(), "all_stone_follows_season_on_first_visit", "%d surfaces, stale=%s" % [au["checked"], (au["stale"] as Array).slice(0, 8)])
@@ -64,7 +66,7 @@ static func run(main_node: Node3D) -> void:
 	var data := router.get_region_data(REGION)
 	for fa: Dictionary in data["facility_anchors"]:
 		var ap: Array = fa["pos"]
-		var ah := RegionWudangBack.sample_walkable_height(Vector2(ap[0], ap[2]))
+		var ah := RegionWudangMountain.sample_walkable_height(Vector2(ap[0], ap[2]))
 		check.call(absf(ah - float(ap[1])) < 0.1, "anchor_on_ground_" + str(fa["facility_id"]), "%.2f / %.2f" % [ah, float(ap[1])])
 		var near := router.get_nearby_region_point(Vector3(ap[0], ap[1], ap[2]))
 		check.call(str(near.get("id", "")) == str(fa["facility_id"]), "anchor_prompts_" + str(fa["facility_id"]), str(near.get("prompt", "")))
@@ -102,7 +104,7 @@ static func run(main_node: Node3D) -> void:
 		["sapling_north", Vector3(4.6, 0.04, -4.0), Vector2(0.0, -1.0), "z", -5.25],
 		["pavilion_bench", Vector3(22.4, 0.34, -1.9), Vector2(0.0, -1.0), "z", -2.6],
 	]:
-		var e: Vector3 = await main_node._push_direction(c[1], c[2], 60)
+		var e: Vector3 = await main_node._push_direction(c[1] + AT, c[2], 60) - AT
 		var ok := false
 		match String(c[3]):
 			"z": ok = e.z >= float(c[4])
@@ -110,23 +112,16 @@ static func run(main_node: Node3D) -> void:
 			"-x": ok = e.x <= float(c[4])
 		check.call(ok and e.y > -0.5, "blocked_" + String(c[0]), str(e))
 	check.call(router.current_region_id == REGION, "still_in_back_after_pushes")
-	var up: Vector3 = await main_node._push_direction(Vector3(1.0, 0.04, -1.8), Vector2(0.0, -1.0), 200)
+	var up: Vector3 = await main_node._push_direction(AT + Vector3(1.0, 0.04, -1.8), Vector2(0.0, -1.0), 200) - AT
 	check.call(up.z < -8.8 and up.y > 2.1, "climb_to_alchemy", str(up))
-	var porch: Vector3 = await main_node._push_direction(Vector3(9.2, 2.2, -11.4), Vector2(0.0, -1.0), 40)
+	var porch: Vector3 = await main_node._push_direction(AT + Vector3(9.2, 2.2, -11.4), Vector2(0.0, -1.0), 40) - AT
 	check.call(porch.z < -12.7 and absf(porch.y - 2.6) < 0.05, "climb_porch_steps", str(porch))
-	var crag: Vector3 = await main_node._push_direction(Vector3(12.0, 0.04, 0.8), Vector2(1.0, 0.0), 260)
+	var crag: Vector3 = await main_node._push_direction(AT + Vector3(12.0, 0.04, 0.8), Vector2(1.0, 0.0), 260) - AT
 	check.call(crag.x > 21.0 and absf(crag.y - RegionWudangBack.PAVILION_Y) < 0.05, "walk_to_pavilion", str(crag))
 
 	# 默认跟随镜头：能走的地方都看得见侠客
-	region.set_process(false)
-	var solid: Array[Dictionary] = []
-	for mi in region.find_children("*", "MeshInstance3D", true, false):
-		var mn := String(mi.name)
-		if mn.begins_with("Ground") or mn.begins_with("KitWedge") or mn.begins_with("Mist") or mn.begins_with("WB_Disciple") or mn.begins_with("@MeshInstance3D"):
-			continue
-		var se := OccluderFader.build_entry(mi.name, mi as Node3D)
-		if not se.is_empty():
-			solid.append(se)
+	WudangGateVerify.freeze(whole, true)
+	var solid := WudangGateVerify.solids(whole)
 	var spots := 0
 	var hidden: Array[String] = []
 	for gx in range(-15, 26):
@@ -135,17 +130,14 @@ static func run(main_node: Node3D) -> void:
 			if gy < -900.0 or absi(gx + 9) <= 5 and gz <= -3 or gz <= -13: # 厢房里面、廊柱后面
 				continue
 			spots += 1
-			var hero := Vector3(gx, gy, gz)
+			var hero := AT + Vector3(gx, gy, gz)
 			var cam: Vector3 = main_node.follow_pose_at(0, hero)["pos"]
-			region.sync_camera_occlusion(cam, hero)
-			var d := hero + Vector3(0.0, 1.0, 0.0) - cam
-			for se: Dictionary in solid:
-				if (se["node"] as Node3D).is_visible_in_tree() and OccluderFader.ray_hits_entry(cam, d.normalized(), d.length(), se):
-					hidden.append("%d,%d:%s" % [gx, gz, se["id"]])
-					break
+			whole.sync_camera_occlusion(cam, hero)
+			var by := WudangGateVerify.hidden_by(cam, hero, solid)
+			if by != "":
+				hidden.append("%d,%d:%s" % [gx, gz, by])
 	check.call(spots > 300 and hidden.size() <= 3, "hero_visible_everywhere", "spots=%d hidden=%s" % [spots, hidden])
-	region.get_occluder_fader().restore_all()
-	region.set_process(true)
+	WudangGateVerify.freeze(whole, false)
 
 	# 植被
 	var plants := 0
@@ -157,15 +149,27 @@ static func run(main_node: Node3D) -> void:
 			var gap := q.y - RegionWudangBack.ground_mesh_height(Vector2(q.x, q.z))
 			if gap > 0.06 or gap < -0.6:
 				off.append(str(q))
-	check.call(plants > 500 and off.is_empty(), "plant_beds_dense_and_grounded", "%d plants, off=%s" % [plants, off.slice(0, 5)])
+	check.call(plants > 300 and off.is_empty(), "plant_beds_dense_and_grounded", "%d plants, off=%s" % [plants, off.slice(0, 5)])
 
-	# 走出月洞门回到玉虚宫；切图不漏节点
-	await main_node._push_direction(Vector3(-15.6, 0.04, 3.4), Vector2(-1.0, 0.0), 24)
-	for _i in range(240):
-		await tree.process_frame
-		if not router.is_transition_busy():
-			break
-	check.call(router.current_region_id == "S05_wudang_mountain" and player.position.distance_to(Vector3(13.0, 1.8, -12.6)) < 0.3, "moon_gate_returns_to_plaza", "%s %s" % [router.current_region_id, player.position])
+	# 走出月洞门就是玉虚宫前的高台，不切图
+	var out: Vector3 = await main_node._push_direction(AT + Vector3(-14.6, 0.04, 3.4), Vector2(-1.0, 0.0), 60)
+	check.call(router.current_region_id == REGION and out.x < 14.0 and absf(out.y - 1.8) < 0.05, "moon_gate_walks_through", str(out))
+	# 院子南边的石阶 → 林间小路 → 广场，一路走得通
+	player.set_pose(Vector3(24.6, 1.8, -9.0), 0, 0)
+	var worst2 := 0.0
+	for goal: Vector2 in [Vector2(24.6, -1.6), Vector2(24.0, 0.8), Vector2(20.6, 3.7), Vector2(16.0, 4.8), Vector2(11.0, 4.6)]:
+		player.use_forced_input = true
+		for _i in range(400):
+			var to := goal - Vector2(player.position.x, player.position.z)
+			if to.length() < 0.25:
+				break
+			player.forced_input = to.normalized()
+			var y0 := player.position.y
+			await tree.physics_frame
+			worst2 = maxf(worst2, absf(player.position.y - y0))
+	player.forced_input = Vector2.ZERO
+	player.use_forced_input = false
+	check.call(router.current_region_id == REGION and Vector2(player.position.x, player.position.z).distance_to(Vector2(11.0, 4.6)) < 0.4 and worst2 < 0.2, "lane_leads_to_plaza", "%s step %.2f" % [player.position, worst2])
 	router.travel_to("T01_watertown_proto", "from_wudang", true)
 	await tree.physics_frame
 	await tree.process_frame

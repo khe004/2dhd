@@ -34,8 +34,8 @@ static func run(main_node: Node3D) -> void:
 			],
 		},
 		{
-			"id": "S05_wudang_dorm", "outside": "S05_wudang_back", "spawn": "from_moon_gate", "auto": false,
-			"walk": [Vector3(-6.8, 0.04, -1.8), Vector2(0.0, -1.0), 12], "back_at": Vector3(-6.8, 0.04, -2.0), "exit_from": Vector3(0.0, 0.0, 2.6), "door_x": 1.0,
+			"id": "S05_wudang_dorm", "outside": "S05_wudang_mountain", "spawn": "from_moon_gate", "auto": false,
+			"walk": [RegionWudangBack.AT + Vector3(-6.8, 0.04, -1.8), Vector2(0.0, -1.0), 12], "back_at": RegionWudangBack.AT + Vector3(-6.8, 0.04, -2.0), "exit_from": Vector3(0.0, 0.0, 2.6), "door_x": 1.0,
 			"parts": ["WD_Shell", "WD_Bed", "WD_Bedding_5", "WD_Chest_1", "WD_SwordRack", "WD_Desk", "WD_Basin", "WD_Robes", "WD_Brazier", "WD_LampStand_1"],
 			"push": [
 				["bed", Vector3(0.0, 0.0, -0.6), Vector2(0.0, -1.0), "z", -1.75], ["desk", Vector3(4.6, 0.0, -1.6), Vector2(0.0, 1.0), "-z", -1.0],

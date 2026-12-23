@@ -34,10 +34,17 @@ func begin(node_name: String, col_name: String, occluders: Array) -> void:
 
 ## 全部摆完之后再调用：石头、建筑、草木的材质在这里一次登记齐
 func result() -> Dictionary:
-	region_world_mats.append_array(MountainKit.all_materials())
-	region_veg_mats.append_array(CragFlora.world_materials())
-	region_veg_mats.append_array(GlbLoader.get_vegetation_materials())
+	_add_new(region_world_mats, MountainKit.all_materials())
+	_add_new(region_veg_mats, CragFlora.world_materials())
+	_add_new(region_veg_mats, GlbLoader.get_vegetation_materials())
 	return {"world_materials": region_world_mats, "veg_materials": region_veg_mats, "collision_body": collision_root}
+
+
+## 同一份材质只登记一次
+static func _add_new(to: Array[ShaderMaterial], more: Array) -> void:
+	for m: ShaderMaterial in more:
+		if not to.has(m):
+			to.append(m)
 
 
 func group(node_name: String) -> Node3D:
@@ -60,20 +67,21 @@ static func grid_lines(z0: float, z1: float) -> Array[float]:
 	return out
 
 
-## 一片地：x 一米一格，height(Vector2) 给格点高度
-func ground_patch(node_name: String, mat: Material, z0: float, z1: float, height: Callable) -> void:
+## 一片地：x 一米一格，从 x0 到 x1（整数），height(Vector2) 给格点高度
+func ground_patch(node_name: String, mat: Material, z0: float, z1: float, height: Callable, x0: float = -X_HALF, x1: float = X_HALF) -> void:
+	var cols := int(x1 - x0)
 	var zs := grid_lines(z0, z1)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rows: Array[PackedVector3Array] = []
 	for z in zs:
 		var row := PackedVector3Array()
-		for i in range(int(X_HALF) * 2 + 1):
-			var x := float(i) - X_HALF
+		for i in range(cols + 1):
+			var x := x0 + float(i)
 			row.append(Vector3(x, float(height.call(Vector2(x, z))), z))
 		rows.append(row)
 	for k in range(zs.size() - 1):
-		for i in range(int(X_HALF) * 2):
+		for i in range(cols):
 			var a := rows[k][i]
 			var b := rows[k][i + 1]
 			var c := rows[k + 1][i + 1]
@@ -86,6 +94,39 @@ func ground_patch(node_name: String, mat: Material, z0: float, z1: float, height
 	mi.material_override = mat
 	mi.layers = WaterSystem.LAYER_ABOVE_WATER
 	add_child(mi)
+
+
+## 两片地在一条线上高度不一样时，沿线竖着补一条，不然从缝里看得见天。两面都有，不管哪边高
+func ground_seam(node_name: String, mat: Material, from: Vector2, to: Vector2, ha: Callable, hb: Callable) -> void:
+	var n := int(roundf(from.distance_to(to)))
+	var side := Vector3(to.y - from.y, 0.0, from.x - to.x).normalized()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(n):
+		var p := from.lerp(to, float(i) / float(n))
+		var q := from.lerp(to, float(i + 1) / float(n))
+		var a := Vector3(p.x, float(ha.call(p)), p.y)
+		var b := Vector3(q.x, float(ha.call(q)), q.y)
+		var c := Vector3(q.x, float(hb.call(q)), q.y)
+		var d := Vector3(p.x, float(hb.call(p)), p.y)
+		if maxf(absf(a.y - d.y), absf(b.y - c.y)) < 0.01:
+			continue
+		for f: Vector3 in [side, -side]:
+			GroundBlend.add_face(st, a, b, c, maxf(a.y, d.y), f)
+			GroundBlend.add_face(st, a, c, d, maxf(a.y, d.y), f)
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	add_child(mi)
+
+
+## 地面材质按世界坐标找土路和露石点；分块平移过，折线要跟着平移
+static func shifted(points: Array, at: Vector3) -> Array:
+	var out: Array = []
+	for p: Variant in points:
+		out.append(shifted(p, at) if p is Array else (p as Vector3) + Vector3(at.x, at.z, 0.0))
+	return out
 
 
 ## 上面那片网格在 p 处三角面上的真实高度，种植物用
@@ -190,6 +231,17 @@ func add_idle_figure(node_name: String, sheet: String, pos: Vector3, row: int) -
 	cyl_col(pos, 0.28, 1.6)
 
 
+## 坡太陡的地方不种树：根一边悬空一边埋得很深
+static func gentle(p: Vector2, height: Callable, limit: float = 0.9) -> bool:
+	var lo := INF
+	var hi := -INF
+	for o: Vector2 in [Vector2.ZERO, Vector2(1.1, 0.0), Vector2(-1.1, 0.0), Vector2(0.0, 1.1), Vector2(0.0, -1.1)]:
+		var y := float(height.call(p + o))
+		lo = minf(lo, y)
+		hi = maxf(hi, y)
+	return hi - lo <= limit
+
+
 ## 种一棵树；height 是地面高度，坡上取树根四周最低的一点
 func plant_tree(root: Node3D, id: String, p: Vector2, yaw: float, scl: float, node_name: String, height: Callable) -> void:
 	var y := float(height.call(p))
@@ -290,6 +342,12 @@ func cyl_col(foot: Vector3, radius: float, height: float) -> void:
 
 # ---------------------------------------------------------------- 每帧：昼夜、待机、遮挡淡出
 
+## 分块挂在整张图下面，再往上才是 main
+static func host_of(part: Node) -> Node:
+	var p := part.get_parent()
+	return p.get_parent() if p is MountainRegion else p
+
+
 func _ready() -> void:
 	_fader = OccluderFader.new()
 	_fader.name = "OccluderFader"
@@ -301,7 +359,7 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_time += delta
-	var atmo: Variant = get_parent().get("atmosphere_system")
+	var atmo: Variant = host_of(self).get("atmosphere_system")
 	if atmo is AtmosphereSystem:
 		set_dusk((atmo as AtmosphereSystem).is_dusk)
 	var sword_col := sword_frame(_time)
@@ -316,10 +374,17 @@ func _process(delta: float) -> void:
 	_fader.advance(delta)
 
 
+## 这个节点的淡出归不归自己管；下面挂了分块的整张图要把分块里的让出去
+func owns(_n: Node) -> bool:
+	return true
+
+
 func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool = true) -> Array[String]:
 	if _entries.is_empty():
 		for pattern: String in _occluder_patterns:
 			for n in find_children(pattern, "Node3D", true, false):
+				if not owns(n):
+					continue
 				var e := OccluderFader.build_entry(n.name, n as Node3D)
 				if not e.is_empty():
 					_fader.register(n.name, n as Node3D)

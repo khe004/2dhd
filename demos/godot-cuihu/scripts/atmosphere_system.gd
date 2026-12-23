@@ -437,6 +437,17 @@ func prewarm_active_particles() -> void:
 			p.emitting = true
 
 
+## 同一张图里换防雪范围（大图里几处屋檐，人到哪处用哪处），当帧生效
+func set_region_shelter(p_min: Vector3, p_max: Vector3) -> void:
+	if region_shelter_min == p_min and region_shelter_max == p_max:
+		return
+	region_shelter_min = p_min
+	region_shelter_max = p_max
+	for m in region_world_materials:
+		m.set_shader_parameter("shelter_min", p_min)
+		m.set_shader_parameter("shelter_max", p_max)
+
+
 func apply_immediate() -> void:
 	_season_weights = _target_season_weights()
 	_dusk_f = 1.0 if is_dusk else 0.0

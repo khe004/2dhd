@@ -315,6 +315,11 @@ func edging(points: Array[Vector2], y: float) -> void:
 		_copes(Vector3(points[i].x, y - COPE_H + 0.02, points[i].y), Vector3(points[i + 1].x, y - COPE_H + 0.02, points[i + 1].y))
 
 
+## 单独一道压顶石（池沿、矮墙顶），底面在 a、b 的高度
+func cope_line(a: Vector3, b: Vector3) -> void:
+	_copes(a, b)
+
+
 ## 沿 a 到 b 铺压顶石，可以带坡
 func _copes(a: Vector3, b: Vector3) -> void:
 	var d := b - a
