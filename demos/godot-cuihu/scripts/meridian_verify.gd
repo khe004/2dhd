@@ -815,7 +815,7 @@ static func run(main_node: Node3D) -> void:
 	SaveVerify._press(main_node, KEY_K)
 	check.call(not pages.is_open and not player.controls_locked, "k_key_closes_martial_page_and_unlocks_player")
 	SaveVerify._press(main_node, KEY_J)
-	check.call(not pages.is_open, "menu_pages_do_not_intercept_j_when_closed")
+	check.call(not pages.is_open and player.state == PlayerController.State.SKILL_SLASH, "menu_pages_do_not_intercept_j_when_closed", str(player.state))
 	check.call(hud.icon_bar.buttons.has("martial") and hud.icon_bar.buttons.has("quest"), "hud_icon_bar_lists_martial_and_quest", str(hud.icon_bar.buttons.keys()))
 
 	if failures.is_empty():

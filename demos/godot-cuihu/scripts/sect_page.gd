@@ -300,7 +300,7 @@ func _arc_progress(sid: String, s: SectData, st: Dictionary) -> Array:
 	var story: Dictionary = director.get_story(sid) if director.story.has(sid) else {}
 	match int(story.get("arc_stage", SectStoryDirector.ARC_NONE)):
 		SectStoryDirector.ARC_INVESTIGATING:
-			var clues := ((director.content[sid].get("arc", {}) as Dictionary).get("investigation", {}) as Dictionary).get("clues", []) as Array
+			var clues := ((director.content.get(sid, {}).get("arc", {}) as Dictionary).get("investigation", {}) as Dictionary).get("clues", []) as Array
 			return ["正在查案，线索 %d / %d" % [(story.get("clues", []) as Array).size(), clues.size()], WARN]
 		SectStoryDirector.ARC_ARENA:
 			var bouts := (director._arena_cfg(sid).get("bouts", []) as Array).size()

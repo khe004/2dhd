@@ -286,6 +286,11 @@ func describe_slot(slot_id: String) -> Dictionary:
 	var region := router.get_region_data(str(world.get("region_id", "")))
 	out["character_name"] = str(slot.character_data.get("character_name", ""))
 	out["region_name"] = str(region.get("display_name", "未知之地"))
+	var p: Variant = world.get("pos")
+	if p is Array and (p as Array).size() == 3: # 大图写清楚在哪一处，例如「武当山·后院」
+		var spot := router.area_name(str(world.get("region_id", "")), Vector3(float(p[0]), float(p[1]), float(p[2])))
+		if spot != "":
+			out["region_name"] += "·" + spot
 	out["calendar"] = _calendar_text(slot.world_calendar)
 	out["sect"] = _sect_text(_dict(slot.system_states.get("sect")))
 	out["saved_unix"] = int(Time.get_unix_time_from_datetime_string(slot.saved_at_iso)) if slot.saved_at_iso != "" else 0

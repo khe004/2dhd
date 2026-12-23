@@ -185,6 +185,17 @@ static func run(main_node: Node) -> void:
 	_press(main_node, KEY_ESCAPE)
 	await _settle(tree)
 	check.call(pages.is_open and not mp.in_detail, "esc_goes_back_to_overview_first")
+	ms.allocate_meridian_node("ren", false)
+	ms.allocate_meridian_node("du", false)
+	mp.rebuild()
+	mp.wash_all_btn.pressed.emit()
+	mp.wash_all()
+	await _settle(tree)
+	check.call(ms.get_meridian_spent_points() > 0 and mp.wash_all_btn.text.contains("再点一下") and _overflow(mp.stage) == "", "wash_all_needs_a_second_click")
+	await SaveVerify._confirm_pause(tree)
+	mp.wash_all_btn.pressed.emit()
+	await _settle(tree)
+	check.call(ms.get_meridian_spent_points() == 0 and mp.wash_all_btn.disabled, "wash_all_refunds_six_meridians")
 	pages.close()
 
 	# ---------- 7. 占位图：每个用到的名字都有图，穴位坐标齐全
@@ -245,6 +256,13 @@ static func _check_martial(check: Callable, main_node: Node, pages: MenuPages, g
 	var key := str(art.passive_bonuses.keys()[0])
 	var want := MeridianPage.format_bonus(key, float(art.passive_bonuses[key]) * (1.0 + rank * MartialMeridianSystem.INTERNAL_RANK_STEP))
 	check.call(_text(m.stage).contains(want), "art_bonus_grows_with_rank", want)
+	# 页面写的数要和真正加到身上的一样：拿掉主修前后各算一次
+	var with_art := int(ms.compute_derived_stats(gs)["atk"])
+	var main_id := ms.primary_internal_id
+	ms.primary_internal_id = ""
+	var real := with_art - int(ms.compute_derived_stats(gs)["atk"])
+	ms.primary_internal_id = main_id
+	check.call(real > 0 and _text(m.stage).contains("+%d\n" % real), "art_bonus_matches_real_stats", "+%d" % real)
 	while not ms.sub_internal_ids.is_empty():
 		ms.remove_sub_internal(ms.sub_internal_ids[0])
 	var spare: String = m.learned_arts().filter(func(a: String) -> bool: return a != ms.primary_internal_id)[0]
@@ -252,7 +270,7 @@ static func _check_martial(check: Callable, main_node: Node, pages: MenuPages, g
 	await _settle(tree)
 	m.sub_btn.pressed.emit()
 	await _settle(tree)
-	check.call(ms.sub_internal_ids == [spare] and m.sub_btn.text == "卸下副修" and _overflow(m.stage) == "", "set_sub_art")
+	check.call(ms.sub_internal_ids == [spare] and _text(m.stage).contains("按六成算") and m.sub_btn.text == "卸下副修" and _overflow(m.stage) == "", "set_sub_art")
 	m.save_preset(2)
 	await _settle(tree)
 	m.primary_btn.pressed.emit()
@@ -277,6 +295,7 @@ static func _check_martial(check: Callable, main_node: Node, pages: MenuPages, g
 	m.pick_skill("dragon_pierce")
 	await _settle(tree)
 	check.call(_text(m.stage).contains("未学会") and m.upgrade_btn == null and _text(m.stage).contains("肯教"), "unknown_move_says_who_teaches", m.learn_hint("dragon_pierce"))
+	check.call(m.learn_hint("basic_thrust").contains("周铁拳") and m.learn_hint("qi_channel").contains("清风使"), "village_moves_say_who_teaches", m.learn_hint("basic_thrust"))
 	ms.reset_to_starter_state()
 	m.set_tab(0)
 	await _settle(tree)
@@ -316,6 +335,15 @@ static func _check_quest(check: Callable, main_node: Node, pages: MenuPages, dq:
 	await _settle(tree)
 	check.call(dq.tracked_quest_id() == last and q.track_btn.disabled and dq.tracker_title_lbl.text == str(dq.quests_by_id[last]["title"]), "track_button_changes_corner", dq.tracker_title_lbl.text)
 	check.call(dq.export_state()["selected_quest_id"] == last, "tracking_is_saved")
+	for junk: Variant in [null, "q_no_such", 7, {}]:
+		var file := dq.export_state()
+		file["selected_quest_id"] = junk
+		if junk == null:
+			file.erase("selected_quest_id")
+		dq.selected_quest_id = last
+		dq.import_state(file)
+		check.call(dq.selected_quest_id == DialogueQuestManager.DEFAULT_TRACKED, "load_forgets_old_tracking_%s" % type_string(typeof(junk)), dq.selected_quest_id)
+	dq.track_quest(last)
 	dq.quest_states[last]["status"] = DialogueQuestManager.QuestStatus.COMPLETED
 	check.call(dq.tracked_quest_id() != last and dq.tracked_quest_id() != "", "finished_quest_hands_over_tracking", dq.tracked_quest_id())
 	q.rebuild()

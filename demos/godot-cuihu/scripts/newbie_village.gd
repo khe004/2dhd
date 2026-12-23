@@ -6,6 +6,7 @@ extends Node
 ## - 任务没接取 = 不在教学中：旧存档、门禁截图、--luoyang 直达都走这条，翠湖和以前一样
 ## - 对话文本在 data/dialogues.json 的 dlg_newbie_*，遭遇在 data/encounter_tables.json 的 cuihu_*
 
+const TEACHERS := {"qi_channel": "npc_sect_envoy", "basic_thrust": "npc_master_zhou"} # 招式 -> 谁教，武学页要用
 const QUEST_ID := "q_newbie_village"
 const BOUNTY_ID := "q_bounty_heifeng_road"
 const REGION_ID := "T01_watertown_proto"

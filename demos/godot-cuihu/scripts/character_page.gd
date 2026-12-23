@@ -102,6 +102,7 @@ func _fill_stats(root: Control) -> void:
 	InkUI.image(root, "ink/panel_left", InkUI.rect(16, 146, 520, 896))
 	var x := 66.0
 	InkUI.label(root, "属性", InkUI.rect(x, 194, 300, 56), 46, InkUI.CREAM, true)
+	InkUI.label(root, "已服属性丹 %d 颗" % game_state.get_total_pills_consumed(), InkUI.rect(x + 160, 204, 260, 44), 24, InkUI.GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT)
 	var d := martial.compute_derived_stats(game_state)
 	var rows := [["气血", "hp", int(d["max_hp"]), int(d["max_hp"])], ["真气", "qi", int(d["max_qi"]), int(d["max_qi"])],
 		["精力", "stamina", game_state.stamina, game_state.max_stamina]]
@@ -116,6 +117,7 @@ func _fill_stats(root: Control) -> void:
 		InkUI.label(root, GameStateStore.ATTR_LABELS[key], InkUI.rect(ax, 520, 112, 38), 30, Color("f1dca0"), true, HORIZONTAL_ALIGNMENT_CENTER, 7)
 		InkUI.label(root, str(game_state.get_attr(key)), InkUI.rect(ax, 556, 112, 46), 38, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_CENTER)
 		var tip := InkUI.hit_area(root, InkUI.rect(ax, 443, 112, 160), func() -> void: pass, "%s：%s" % [GameStateStore.ATTR_LABELS[key], GameStateStore.ATTR_DESCS[key]])
+		tip.tooltip_text += "\n" + _pill_text(key)
 		tip.mouse_default_cursor_shape = Control.CURSOR_HELP
 	InkUI.rule(root, x, 624, 420)
 	var stats := [["sword", "攻击", str(int(d["atk"]))], ["shield", "防御", str(int(d["def_stat"]))],
@@ -146,6 +148,16 @@ func _fill_stats(root: Control) -> void:
 		InkUI.image(b, "ink/button_red" if on else "ink/button_grey", InkUI.rect(0, 0, 68, 46))
 		InkUI.label(b, game_state.get_stance_label(sid), InkUI.rect(0, 0, 68, 44), 26, Color("fff3dc") if on else InkUI.DIM, true, HORIZONTAL_ALIGNMENT_CENTER)
 		stance_btns[sid] = b
+
+
+## 属性丹吃得越多越不管用，这里说清楚吃到哪了
+func _pill_text(attr: String) -> String:
+	for pid: String in GameStateStore.ATTRIBUTE_PILLS:
+		var def: Dictionary = GameStateStore.ATTRIBUTE_PILLS[pid]
+		if str(def["attr"]) == attr:
+			var st := game_state.get_pill_status(pid)
+			return "%s 已服 %d / %d 颗，%s" % [def["name"], st["count"], st["cap"], "再吃没有用了" if st["locked"] else "下一颗有 %d%% 药效" % st["next_efficacy_pct"]]
+	return ""
 
 
 func _fact(root: Control, key: String, text: String, x: float, y: float, w: float) -> void:
@@ -195,9 +207,8 @@ func _fill_gear(root: Control) -> void:
 
 	InkUI.rule(root, x, 788, 476)
 	detail_name_lbl = InkUI.label(root, selected, InkUI.rect(x, 806, 476, 46), 32, Color("f3dfa6"))
-	detail_desc_lbl = InkUI.label(root, str((_items.get(selected, {}) as Dictionary).get("desc", "")), InkUI.rect(x, 852, 476, 70), 24, Color("d5cfbf"))
+	detail_desc_lbl = InkUI.wrapped_label(root, str((_items.get(selected, {}) as Dictionary).get("desc", "")), InkUI.rect(x, 852, 476, 70), 24, Color("d5cfbf"))
 	detail_desc_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	detail_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 
 
 func _slot(parent: Control, x: float, y: float, item_name: String, icon: String) -> void:

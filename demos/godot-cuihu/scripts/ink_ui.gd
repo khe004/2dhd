@@ -127,6 +127,15 @@ static func label(parent: Node, text: String, r: Rect2, size: float, color: Colo
 	return l
 
 
+## 在固定框里折行的字。先开折行再放字：反过来宽度会被整行撑开，收不回来
+static func wrapped_label(parent: Node, text: String, r: Rect2, size: float, color: Color = PAPER, brush: bool = false,
+		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := label(parent, "", r, size, color, brush, align)
+	l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	l.text = text
+	return l
+
+
 ## 竖排字：一字一行
 static func vertical_label(parent: Node, text: String, x: float, y: float, size: float, color: Color,
 		brush: bool = true, outline: float = 0.0) -> Label:

@@ -17,6 +17,8 @@ signal encounter_requested(encounter_id: String)
 signal quest_page_requested() # 点了右上角的当前任务
 signal quest_tracked(quest_id: String)
 
+const DEFAULT_TRACKED := "q_bounty_heifeng_road"
+
 enum QuestStatus {
 	NOT_STARTED,
 	ACTIVE,
@@ -96,7 +98,7 @@ var active_dialogue_choices: Array[Dictionary] = []
 var active_portrait_file: String = ""
 
 # 右上角追踪的任务，在任务页里可以换
-var selected_quest_id: String = "q_bounty_heifeng_road"
+var selected_quest_id: String = DEFAULT_TRACKED
 
 # E-key arbitration state (never clobbers PlayerController native prompts!)
 var _managing_prompt: bool = false
@@ -173,8 +175,7 @@ func import_state(d: Dictionary) -> void:
 	_init_quest_states()
 	world_sects_marked = d.get("world_sects_marked") == true
 	var sel := str(d.get("selected_quest_id", ""))
-	if quests_by_id.has(sel):
-		selected_quest_id = sel
+	selected_quest_id = sel if quests_by_id.has(sel) else DEFAULT_TRACKED # 别留着读档前那一局选的
 	var quests: Dictionary = d["quests"] if d.get("quests") is Dictionary else {}
 	for qid in quest_states.keys():
 		if not (quests.get(qid) is Dictionary):

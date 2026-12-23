@@ -23,6 +23,7 @@ var meridian_id: String = "ren"
 var node_index: int = 0
 var action_btn: Button # 总览里是「行功」，单脉里是「冲穴」
 var wash_btn: Button
+var wash_all_btn: Button
 var layout: Dictionary = {}
 
 
@@ -42,6 +43,7 @@ func _has_back() -> bool:
 
 
 func on_open() -> void:
+	super()
 	in_detail = false
 
 
@@ -69,9 +71,9 @@ static func any_affordable(ms: MartialMeridianSystem) -> bool:
 
 static func format_bonus(key: String, v: float) -> String:
 	if key == "base_move":
-		return "+%d 格" % int(v)
+		return "+%d 格" % roundi(v)
 	if FLAT_KEYS.has(key):
-		return "+%d" % int(v)
+		return "+%d" % roundi(v) # 和规则层一样四舍五入
 	return "%s%d%%" % ["-" if key == "qi_cost_reduction" else "+", roundi(v * 100.0)]
 
 
@@ -83,6 +85,7 @@ func show_overview() -> void:
 
 
 func pick(mid: String) -> void:
+	armed = ""
 	if mid == meridian_id:
 		enter()
 		return
@@ -91,12 +94,14 @@ func pick(mid: String) -> void:
 
 
 func enter() -> void:
+	armed = ""
 	in_detail = true
 	node_index = mini(opened(), nodes().size() - 1)
 	rebuild.call_deferred()
 
 
 func step(dir: int) -> void:
+	armed = ""
 	var order := MartialMeridianSystem.MERIDIAN_ORDER
 	meridian_id = order[posmod(order.find(meridian_id) + dir, order.size())]
 	node_index = mini(opened(), nodes().size() - 1)
@@ -126,6 +131,14 @@ func wash() -> void:
 		if not bool(martial.deallocate_meridian_node(meridian_id)["ok"]):
 			break
 	node_index = 0
+	rebuild.call_deferred()
+
+
+## 六条脉一起退回（无损）。退完要一穴一穴重新点，所以点两下才生效
+func wash_all() -> void:
+	if confirm("wash_all"):
+		martial.reset_all_meridians()
+		node_index = 0
 	rebuild.call_deferred()
 
 
@@ -218,6 +231,9 @@ func _fill_overview(root: Control) -> void:
 	InkUI.label(s, "经脉点　%d" % martial.get_available_meridian_points(), InkUI.rect(0, 614, 440, 50), 30, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_CENTER)
 	action_btn = InkUI.brush_button(s, "行功", InkUI.rect(65, 690, 310, 80), 42, enter)
 	wash_btn = null
+	wash_all_btn = InkUI.text_button(root, "再点一下，全部退回" if armed == "wash_all" else "六脉全洗", InkUI.rect(84, 930, 420 if armed == "wash_all" else 220, 60), 40, Color("f3ead2"), wash_all, true, 9)
+	wash_all_btn.tooltip_text = "退回六条脉用掉的全部经脉点，没有损耗"
+	wash_all_btn.disabled = martial.get_meridian_spent_points() == 0
 
 
 func _fill_detail(root: Control) -> void:

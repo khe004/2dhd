@@ -6,9 +6,14 @@ extends Control
 
 signal close_requested()
 
+const CONFIRM_QUIET_MS := 400 # 第一下之后停手这么久才收第二下，免得双击直接确认
+
 var stage: Control
 var tab: int = 0
 var tab_btns: Array[Button] = []
+var armed: String = "" # 已点过一下、等第二下确认的操作，例如 "save:slot_1"
+
+var _armed_ms: int = 0
 
 
 func _init() -> void:
@@ -62,7 +67,18 @@ func _has_back() -> bool:
 
 ## 打开页面时先调一次，把上次看到一半的状态收好
 func on_open() -> void:
-	pass
+	armed = ""
+
+
+## 覆盖存档这类收不回来的事要点两下：第一下只记住并返回 false，停一下再点同一处才返回 true
+func confirm(act: String) -> bool:
+	var now := Time.get_ticks_msec()
+	if armed == act and now - _armed_ms >= CONFIRM_QUIET_MS:
+		armed = ""
+		return true
+	armed = act
+	_armed_ms = now
+	return false
 
 
 func _page_title() -> String:

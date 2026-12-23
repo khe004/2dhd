@@ -76,7 +76,7 @@ static func run(main_node: Node) -> void:
 	check.call(sv.save_slot("slot_1") and FileAccess.file_exists(sv.slot_path("slot_1")), "manual_save_writes_file")
 	check.call(not FileAccess.file_exists(sv.slot_path("slot_1") + ".tmp"), "no_temp_file_left")
 	var d := sv.describe_slot("slot_1")
-	check.call(d["character_name"] == "测试书生" and str(d["region_name"]).contains("武当") and str(d["sect"]).contains("在籍弟子") and str(d["saved_text"]) != "", "slot_summary", str(d))
+	check.call(d["character_name"] == "测试书生" and str(d["region_name"]) == "武当山·太极广场" and str(d["sect"]).contains("在籍弟子") and str(d["saved_text"]) != "", "slot_summary", str(d))
 
 	# ---------- 3. 当作关掉重开：全部回到新档，再读回来，整份存档逐字段一致
 	_new_game(gs, ms, sm, dir, dq, router)
@@ -136,7 +136,7 @@ static func run(main_node: Node) -> void:
 		router.travel_to("T01_watertown_proto", "", true)
 		var res := sv.load_slot("slot_3", true)
 		var seen: Array = router.visited_regions.keys()
-		check.call(res == "ok" and shown == "武当山" and router.current_region_id == WD and player.position.distance_to(o + op[1]) < 0.05 and seen.has(WD) and not seen.has(op[0]), "merged_map_save_" + String(op[0]), "%s %s %s" % [shown, player.position, seen])
+		check.call(res == "ok" and shown == ("武当山·后院" if op[0] == "S05_wudang_back" else "武当山·山门") and router.current_region_id == WD and player.position.distance_to(o + op[1]) < 0.05 and seen.has(WD) and not seen.has(op[0]), "merged_map_save_" + String(op[0]), "%s %s %s" % [shown, player.position, seen])
 		var want: Vector3 = RegionWudangBack.SHELTER_MIN + RegionWudangBack.AT if op[0] == "S05_wudang_back" else RegionWudangMountain.SHELTER_MIN
 		# 存档的出生点在山门、人在后院：读完当帧，材质上的防雪范围和左上角地名都要跟着人
 		var shelter: Vector3 = (main_node.get("atmosphere_system") as AtmosphereSystem).region_world_materials[0].get_shader_parameter("shelter_min")
@@ -288,8 +288,26 @@ static func run(main_node: Node) -> void:
 	(menu.save_btns["slot_1"] as Button).pressed.emit()
 	check.call(_file_silver(sv, "slot_1") == gs.silver, "save_button_writes_empty_slot_at_once")
 	gs.add_silver(50)
+	# 用真实鼠标双击：同一帧连点，和隔 8 帧再点，都不能覆盖
+	var btn_at := (menu.save_btns["slot_1"] as Button).get_global_rect().get_center()
+	_click(main_node, btn_at)
+	_click(main_node, btn_at)
+	for _i in range(8):
+		await tree.process_frame
+	_click(main_node, btn_at)
+	check.call(menu.armed == "save:slot_1" and _file_silver(sv, "slot_1") == gs.silver - 50, "double_click_never_overwrites", "%s %s" % [menu.armed, _file_silver(sv, "slot_1")])
+	menu.sound_btn.pressed.emit()
+	menu.sound_btn.pressed.emit()
+	check.call(menu.armed == "" and menu.message == "" and (menu.save_btns["slot_1"] as Button).text == "存", "sound_button_drops_first_click")
+	await tree.process_frame
+	_click(main_node, btn_at)
+	await _confirm_pause(tree)
+	_click(main_node, btn_at)
+	check.call(_file_silver(sv, "slot_1") == gs.silver, "mouse_overwrites_after_a_pause")
+	gs.add_silver(50)
 	(menu.save_btns["slot_1"] as Button).pressed.emit()
 	check.call(_file_silver(sv, "slot_1") == gs.silver - 50, "overwrite_needs_second_click")
+	await _confirm_pause(tree)
 	(menu.save_btns["slot_1"] as Button).pressed.emit()
 	check.call(_file_silver(sv, "slot_1") == gs.silver, "second_click_overwrites")
 	check.call(not menu.load_btns.has("slot_2") and not (menu.load_btns["slot_1"] as Button).disabled, "empty_slot_cannot_be_loaded")
@@ -297,6 +315,9 @@ static func run(main_node: Node) -> void:
 	gs.add_silver(500)
 	(menu.load_btns["slot_1"] as Button).pressed.emit()
 	check.call(pages.is_open and gs.silver == saved_silver + 500, "load_needs_second_click")
+	(menu.load_btns["slot_1"] as Button).pressed.emit()
+	check.call(pages.is_open and gs.silver == saved_silver + 500, "double_click_never_loads")
+	await _confirm_pause(tree)
 	(menu.load_btns["slot_1"] as Button).pressed.emit()
 	await _wait_curtain(tree, router)
 	check.call(not pages.is_open and gs.silver == saved_silver and not player.controls_locked, "load_button_restores_and_unlocks")
@@ -307,6 +328,22 @@ static func run(main_node: Node) -> void:
 	pages.toggle("system")
 	menu.press_save("slot_1")
 	check.call(menu.armed == "save:slot_1", "leaving_page_forgets_first_click", menu.armed)
+	# 坏档、新版本档的说明要折在卡片里；自动存档写完，挂轴当场跟着变
+	var future_file := sv.build_slot("slot_3").to_dict()
+	future_file["schema_version"] = SaveSlotData.CURRENT_SCHEMA_VERSION + 1
+	_write(sv.slot_path("slot_3"), JSON.stringify(future_file))
+	menu.rebuild()
+	var note_lbl: Label = null
+	for l: Label in menu.stage.find_children("*", "Label", true, false):
+		if l.text == SystemPage.REASON_TEXT["newer_version"]:
+			note_lbl = l
+	check.call(note_lbl != null and note_lbl.size.x <= 280.0 * InkUI.U + 1.0 and note_lbl.get_line_count() >= 2, "newer_version_note_wraps_in_card", str(note_lbl.size) if note_lbl != null else "没有这行字")
+	router.travel_to("T01_watertown_proto", "", true)
+	pages.open("system")
+	sv.autosave()
+	await tree.process_frame
+	await tree.process_frame
+	check.call(InkUIVerify._text(menu.stage).contains("翠\n湖") and pages.current == "system", "autosave_refreshes_open_page")
 	menu.old_btn.pressed.emit()
 	check.call(menu.load_btns.keys() == SystemPage.OLD_SLOTS and menu.save_btns.is_empty(), "older_autosaves_can_only_be_loaded", str(menu.load_btns.keys()))
 	_press(main_node, KEY_ESCAPE)
@@ -470,6 +507,23 @@ static func _wait_curtain(tree: SceneTree, router: WorldRouter) -> void:
 		await tree.process_frame
 		if not router.is_transition_busy():
 			return
+
+
+## 等够确认按钮的停手时间。按真实时钟等：机器忙时一帧很长，SceneTreeTimer 会提前到点
+static func _confirm_pause(tree: SceneTree) -> void:
+	var until := Time.get_ticks_msec() + InkPage.CONFIRM_QUIET_MS + 20
+	while Time.get_ticks_msec() < until:
+		await tree.process_frame
+
+
+static func _click(main_node: Node, at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = at
+		ev.global_position = at
+		main_node.get_viewport().push_input(ev, true)
 
 
 static func _press(main_node: Node, key: Key) -> void:

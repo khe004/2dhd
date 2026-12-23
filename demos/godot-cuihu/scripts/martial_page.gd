@@ -203,7 +203,9 @@ func _fill_arts(root: Control) -> void:
 		y += 62.0
 	InkUI.rule(r, 0, y + 12, 460)
 	y = InkUI.paragraph(r, art.passive_summary + "。", 0, y + 28, 456, 27, Color("d5cfbf"))
-	InkUI.paragraph(r, _counter_text(art.vein_id), 0, y + 10, 456, 24, InkUI.GOLD)
+	y = InkUI.paragraph(r, _counter_text(art.vein_id), 0, y + 10, 456, 24, InkUI.GOLD)
+	if martial.sub_internal_ids.has(art_id):
+		InkUI.paragraph(r, "现在是副修，以上加成按六成算。", 0, y + 6, 456, 24, InkUI.DIM)
 	var cost := martial.get_upgrade_cost_internal(art_id)
 	_upgrade_block(r, cost, art.knowledge_req, "，得 %d 经脉点" % art.meridian_pts_per_rank, 596)
 	var is_main := martial.primary_internal_id == art_id
@@ -368,6 +370,9 @@ func _skill_diamond(root: Control, sk: SkillData, p: Vector2) -> void:
 
 ## 谁教、要什么，直接从对话数据里找，免得两边写得不一样
 func learn_hint(sid: String) -> String:
+	if NewbieVillage.TEACHERS.has(sid):
+		var t: Dictionary = dq.npcs_by_id[NewbieVillage.TEACHERS[sid]]
+		return "%s的%s会教。" % [_place_of(t), t["name"]]
 	for did: String in dq.dialogues_by_id:
 		var dlg: Dictionary = dq.dialogues_by_id[did]
 		for nd: Dictionary in (dlg["nodes"] as Dictionary).values():
@@ -384,6 +389,9 @@ func learn_hint(sid: String) -> String:
 					need.append("%d 两银子" % int(cost["silver"]))
 				if (act as Dictionary).has("require_knowledge"):
 					need.append("学识 %d" % int(act["require_knowledge"]))
-				var place := str(dq.world_router.get_region_data(str(npc.get("region_id", ""))).get("display_name", ""))
-				return "%s的%s肯教，要%s。" % [place.replace(" · ", "").replace("·", ""), npc.get("name", ""), "、".join(need)]
+				return "%s的%s肯教，要%s。" % [_place_of(npc), npc.get("name", ""), "、".join(need)]
 	return "还不知道谁会教这一招。"
+
+
+func _place_of(npc: Dictionary) -> String:
+	return str(dq.world_router.get_region_data(str(npc.get("region_id", ""))).get("display_name", "")).replace(" ", "").replace("·", "")

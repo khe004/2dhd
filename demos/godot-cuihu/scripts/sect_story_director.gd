@@ -928,11 +928,12 @@ func refresh_day_guide() -> void:
 
 ## 这件差事在哪办：设施名，或者找谁
 func daily_place(sid: String, did: String) -> String:
-	var dc: Dictionary = (content[sid].get("dailies", {}) as Dictionary).get(did, {})
+	var c: Dictionary = content.get(sid, {}) # 还没做内容的门派返回空
+	var dc: Dictionary = (c.get("dailies", {}) as Dictionary).get(did, {})
 	var fac := str(dc.get("facility", ""))
 	if fac != "":
-		return str((content[sid].get("facilities", {}) as Dictionary).get(fac, fac))
-	return str((content[sid].get("role_places", {}) as Dictionary).get(str(dc.get("npc", "")), ""))
+		return str((c.get("facilities", {}) as Dictionary).get(fac, fac))
+	return str((c.get("role_places", {}) as Dictionary).get(str(dc.get("npc", "")), ""))
 
 
 # ------------------------------------------------------------------ 声望赏赐（任务 #57）

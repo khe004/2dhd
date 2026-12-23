@@ -70,8 +70,11 @@ func setup(p_saves: SaveManager, p_dq: DialogueQuestManager, p_player: PlayerCon
 	saves.slot_loaded.connect(close.unbind(1))
 	saves.slot_saved.connect(func(_id: String, is_auto: bool) -> void:
 		if is_auto:
-			_flash_auto("已自动存档"))
-	saves.save_failed.connect(func(_id: String) -> void: _flash_auto("存档没写进去，请检查磁盘空间"))
+			_flash_auto("已自动存档")
+			_on_data_changed())
+	saves.save_failed.connect(func(id: String) -> void:
+		if id == SaveManager.SLOT_AUTO: # 手动存失败，系统页自己会说
+			_flash_auto("存档没写进去，请检查磁盘空间"))
 	dq.dialogue_opened.connect(func(_n: String, _d: String) -> void: close())
 	dq.quest_page_requested.connect(func() -> void: toggle("quest"))
 

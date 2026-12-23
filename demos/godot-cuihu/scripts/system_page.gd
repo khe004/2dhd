@@ -20,7 +20,6 @@ var audio: AudioManager
 var start_mode: bool = false
 var show_old: bool = false
 var message: String = ""
-var armed: String = "" # 已点过一下、等第二下确认的操作，例如 "save:slot_1"
 
 var save_btns: Dictionary = {} # slot_id -> Button
 var load_btns: Dictionary = {}
@@ -43,9 +42,9 @@ func _has_back() -> bool:
 
 
 func on_open() -> void:
+	super()
 	show_old = false
 	message = ""
-	armed = ""
 
 
 func handle_key(key: Key) -> bool:
@@ -62,7 +61,7 @@ func continue_last() -> void:
 
 
 func press_save(slot_id: String) -> void:
-	if str(saves.describe_slot(slot_id)["status"]) != "empty" and not _confirm("save:" + slot_id):
+	if str(saves.describe_slot(slot_id)["status"]) != "empty" and not confirm("save:" + slot_id):
 		message = "再点一下，覆盖「%s」原来的进度。" % SaveManager.SLOT_LABELS[slot_id]
 		rebuild()
 		return
@@ -74,7 +73,7 @@ func press_save(slot_id: String) -> void:
 
 
 func press_load(slot_id: String) -> void:
-	if not start_mode and not _confirm("load:" + slot_id):
+	if not start_mode and not confirm("load:" + slot_id):
 		message = "再点一下就读档。现在没存的进度会丢。"
 		rebuild()
 		return
@@ -90,6 +89,8 @@ func toggle_old() -> void:
 
 func toggle_sound() -> void:
 	audio.toggle_mute()
+	armed = ""
+	message = ""
 	rebuild()
 
 
@@ -101,14 +102,6 @@ func _do_load(slot_id: String) -> void:
 	else:
 		message = str(REASON_TEXT.get(res, res))
 		rebuild()
-
-
-## 第一下只记住并返回 false，再点同一个按钮才返回 true
-func _confirm(act: String) -> bool:
-	if armed == act:
-		return true
-	armed = act
-	return false
 
 
 # ------------------------------------------------------------------ 画面
@@ -152,8 +145,7 @@ func _scroll(c: Control, slot_id: String) -> void:
 			InkUI.label(c, line, InkUI.rect(42, y, 310, 36), 24, Color("b5b0a1"))
 			y += 36.0
 	else:
-		var l := InkUI.label(c, str(REASON_TEXT.get(status, status)), InkUI.rect(50, 250, 280, 160), 54 if status == "empty" else 30, Color("9a968a"), status == "empty", HORIZONTAL_ALIGNMENT_CENTER)
-		l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		InkUI.wrapped_label(c, str(REASON_TEXT.get(status, status)), InkUI.rect(50, 250, 280, 160), 54 if status == "empty" else 30, Color("9a968a"), status == "empty", HORIZONTAL_ALIGNMENT_CENTER)
 	if manual:
 		var text := "确定覆盖" if armed == "save:" + slot_id else ("存" if status != "empty" else "存在这里")
 		var b := InkUI.brush_button(c, text, InkUI.rect(36, 602, 150 if status != "empty" else 306, 62), 30, press_save.bind(slot_id))
