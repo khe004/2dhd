@@ -468,15 +468,9 @@
       "province": "jingxiang",
       "region_type": "sect_hq",
       "sect_id": "wudang",
-      "facilities": ["sect_hall", "taiji_courtyard"],
-      "npcs": ["npc_wudang_qingxu", "npc_wudang_song"],
+      "facilities": ["taiji_courtyard"],
+      "npcs": ["npc_wudang_song"],
       "facility_anchors": [
-        {
-          "facility_id": "sect_hall",
-          "label": "拜师问道台（玉虚宫）",
-          "pos": [0.0, 1.8, -9.2],
-          "radius": 2.2
-        },
         {
           "facility_id": "taiji_courtyard",
           "label": "太极演武场",
@@ -593,9 +587,11 @@
       "province": "jingxiang",
       "region_type": "interior_room",
       "sect_id": "wudang",
-      "facilities": [],
-      "npcs": [],
-      "facility_anchors": [],
+      "facilities": ["sect_hall"],
+      "npcs": ["npc_wudang_qingxu"],
+      "facility_anchors": [
+        { "facility_id": "sect_hall", "label": "拜师问道（玉虚宫大殿）", "pos": [0.0, 0.0, 1.0], "radius": 1.6 }
+      ],
       "is_safe_zone": true,
       "uses_shared_water": false,
       "scene_path": "res://scripts/region_wudang_hall.gd",

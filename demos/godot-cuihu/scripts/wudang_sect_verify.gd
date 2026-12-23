@@ -12,6 +12,7 @@ const BACK := "S05_wudang_back"
 const ALCHEMY := "S05_wudang_alchemy"
 const GATE := "npc_wudang_disciple"
 const MASTER := "npc_wudang_qingxu"
+const HALL := "S05_wudang_hall"
 const ENFORCER := "npc_wudang_song"
 const STEWARD := "npc_wudang_songhe"
 const FRAMEWORK_SCRIPTS := [
@@ -69,7 +70,7 @@ static func run(main_node: Node) -> void:
 			miss.append(k)
 	check.call(miss.is_empty(), "validator_catches_bad_content", "missing=%s" % str(miss))
 
-	# ---------- 2. 进山：守山弟子在山门，掌教和执法弟子在玉虚宫（松鹤在丹房，由 --verify-wudang-alchemy 管），都站在可行走面上
+	# ---------- 2. 进山：守山弟子在山门，执法弟子在太极广场，掌教在大殿（松鹤在丹房，由 --verify-wudang-alchemy 管），都站在可行走面上
 	router.travel_to("S05_wudang_gate", "from_mountain", true)
 	for _i in range(6):
 		await tree.process_frame
@@ -91,21 +92,52 @@ static func run(main_node: Node) -> void:
 	var spawned := []
 	for e in dq.active_npc_entries:
 		spawned.append(str(e["npc_id"]))
-	check.call(not spawned.has(GATE) and spawned.has(MASTER) and spawned.has(ENFORCER) and not spawned.has(STEWARD), "wudang_npcs_spawned", str(spawned))
+	check.call(not spawned.has(GATE) and not spawned.has(MASTER) and spawned.has(ENFORCER) and not spawned.has(STEWARD), "wudang_npcs_spawned", str(spawned))
 	var off := []
-	for nid in [MASTER, ENFORCER]:
+	for nid in [ENFORCER]:
 		var p: Array = (dq.npcs_by_id[nid] as Dictionary)["pos"]
 		var h := RegionWudangMountain.sample_walkable_height(Vector2(float(p[0]), float(p[2])))
 		if absf(h - float(p[1])) > 0.08:
 			off.append("%s y=%.2f ground=%.2f" % [nid, float(p[1]), h])
 	check.call(off.is_empty(), "npcs_stand_on_walkable_ground", str(off))
-	var clip := _npcs_clipping_colliders(main_node, dq, [MASTER, ENFORCER])
+	var clip := _npcs_clipping_colliders(main_node, dq, [ENFORCER])
 	check.call(clip.is_empty(), "npcs_clear_of_s05_colliders", str(clip))
 
 	_fresh_start(gs, sm, dir, ms)
 	check.call(dir.provide_indicator(GATE) == "！", "gatekeeper_shows_exclamation")
-	var hall := router.get_nearby_region_point(Vector3(0.0, 1.8, -9.2))
+	# 掌教在大殿里，走到跟前就能说话
+	await _travel(main_node, router, HALL, "from_yard")
+	var mp: Array = (dq.npcs_by_id[MASTER] as Dictionary)["pos"]
+	var in_hall: bool = dq.active_npc_entries.any(func(e: Dictionary) -> bool: return str(e["npc_id"]) == MASTER)
+	check.call(in_hall and absf(RegionWudangHall.sample_walkable_height(Vector2(float(mp[0]), float(mp[2]))) - float(mp[1])) < 0.08, "master_stands_in_the_hall", str(mp))
+	var hall_clip := _npcs_clipping_colliders(main_node, dq, [MASTER], "RegionS05HallCollisions")
+	check.call(hall_clip.is_empty(), "master_clear_of_hall_colliders", str(hall_clip))
+	var hall := router.get_nearby_region_point(Vector3(0.0, 0.0, 1.0))
 	check.call(hall.is_empty() or str(hall.get("id", "")) != "sect_hall", "sect_hall_anchor_hidden_near_master")
+	var holders := [HALL, REGION].filter(func(r: String) -> bool: return (router.regions_by_id[r]["facility_anchors"] as Array).any(func(a: Dictionary) -> bool: return a["facility_id"] == "sect_hall"))
+	check.call(holders == [HALL], "sect_hall_anchor_only_in_the_hall", str(holders))
+	main_node.player.set_pose(Vector3(float(mp[0]) - 0.3, 0.0, float(mp[2]) + 1.0), 3, 0)
+	check.call(dq.try_interact_nearby(true) and dq.active_dialogue_npc_id == MASTER, "master_talks_when_approached", dq.active_dialogue_npc_id)
+	# 对话时两个人都在对话框上方，关掉后镜头回到原处。无头窗口的比例不同，先摆成 1280×720 再量
+	var root := tree.root
+	var old_size := root.size
+	root.size = Vector2i(1280, 720)
+	for _i in range(4):
+		await tree.process_frame
+	var plain: Dictionary = main_node.follow_pose_at(0, main_node.player.position)
+	var talk: Dictionary = main_node.get_preset_pose(0)
+	var top := dq.dialogue_panel.get_global_rect().position.y / dq.dialogue_panel.get_viewport_rect().size.y
+	var low := 0.0
+	var head := 1.0
+	var low_plain := 0.0
+	for f: Vector3 in [main_node.player.position, Vector3(float(mp[0]), float(mp[1]), float(mp[2]))]:
+		low = maxf(low, _screen_y(talk, f))
+		low_plain = maxf(low_plain, _screen_y(plain, f))
+		head = minf(head, _screen_y(talk, f + Vector3(0.0, 1.9, 0.0)))
+	check.call(absf(top - 464.0 / 720.0) < 0.03 and low_plain > top and low < top and head > 0.05, "talk_camera_keeps_both_above_the_panel", "head=%.2f feet=%.2f (不平移 %.2f) panel=%.2f" % [head, low, low_plain, top])
+	root.size = old_size
+	dq.close_dialogue()
+	check.call((main_node.get_preset_pose(0)["pos"] as Vector3).is_equal_approx(plain["pos"]), "talk_camera_returns")
 	await _travel(main_node, router, BACK, "from_moon_gate")
 	var med := router.get_nearby_region_point(Vector3(22.4, 0.34, -0.4))
 	check.call(str(med.get("id", "")) == "meditation_room" and str(med.get("prompt", "")).contains("静坐"), "meditation_prompt_rewritten", str(med))
@@ -638,13 +670,28 @@ static func _npcs_clipping_colliders(main_node: Node, dq: DialogueQuestManager, 
 		var p: Array = (dq.npcs_by_id[nid] as Dictionary)["pos"]
 		var wp := Vector3(float(p[0]), float(p[1]) + 0.6, float(p[2]))
 		for cs in col_root.get_children():
-			if not (cs is CollisionShape3D) or not ((cs as CollisionShape3D).shape is BoxShape3D):
+			if not (cs is CollisionShape3D):
+				continue
+			var cyl := (cs as CollisionShape3D).shape as CylinderShape3D
+			if cyl != null:
+				var cp: Vector3 = (cs as CollisionShape3D).global_position
+				if Vector2(cp.x - wp.x, cp.z - wp.z).length() < cyl.radius + 0.3 and absf(cp.y - wp.y) < cyl.height * 0.5 + 0.6:
+					out.append("%s in %s" % [nid, cs.name])
+				continue
+			if not ((cs as CollisionShape3D).shape is BoxShape3D):
 				continue
 			var half: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size * 0.5
 			var lp: Vector3 = (cs as CollisionShape3D).global_transform.affine_inverse() * wp
 			if absf(lp.x) < half.x + 0.3 and absf(lp.z) < half.z + 0.3 and absf(lp.y) < half.y + 0.6:
 				out.append("%s in %s" % [nid, cs.name])
 	return out
+
+
+## 世界坐标在这个机位下的屏幕高度，0 顶、1 底
+static func _screen_y(pose: Dictionary, p: Vector3) -> float:
+	var xf := Transform3D(Basis.IDENTITY, pose["pos"]).looking_at(pose["target"], Vector3.UP)
+	var v := xf.affine_inverse() * p
+	return 0.5 - 0.5 * v.y / (-v.z * tan(deg_to_rad(float(pose["fov"]) * 0.5)))
 
 
 static func _travel(main_node: Node, router: WorldRouter, region: String, spawn: String) -> void:

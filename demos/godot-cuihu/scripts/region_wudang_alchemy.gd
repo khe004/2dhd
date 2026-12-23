@@ -51,6 +51,7 @@ func build() -> Dictionary:
 	var kit := MountainKit.new(root, collision_root, 77)
 	add_idle_figure("WA_Stoker", "npc_wudang_disciple", Vector3(-4.3, 0.0, -0.95), 3)
 	kit.pave_brick(-6.98, 6.98, -5.18, 4.7, 0.0)
+	_forecourt(kit, 7.0, 4.7)
 	_build_fire(root)
 	_lamp_stands(root, "WA_LampStand", LAMPS)
 	_build_collisions()

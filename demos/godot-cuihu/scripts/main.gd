@@ -1490,7 +1490,10 @@ func _on_preset_selected(idx: int) -> void:
 
 ## 返回预设机位 {pos, target, fov}；跟随预设按侠客当前位置实时计算（若当前区域提供 camera_follow 则使用内景近景参数）
 func get_preset_pose(idx: int) -> Dictionary:
-	return follow_pose_at(idx, player.position)
+	var pose := follow_pose_at(idx, player.position)
+	if idx == 0 and not in_battle_mode:
+		pose = DialogueFraming.for_dialogue(pose, dialogue_quest_manager, world_router, player)
+	return pose
 
 
 ## 侠客站在 hero_pos 时的机位，门禁用它扫全图的遮挡
@@ -1814,6 +1817,12 @@ func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 	_saved_explore_cam_pos = cam_cur_pos
 	_saved_explore_cam_target = cam_cur_target
 	_saved_explore_cam_fov = cam_cur_fov
+	if active_preset == 0 and DialogueFraming.is_interior(world_router):
+		# 说着话开战时镜头还压低着，记下的是平常的跟随机位，战后不会先低再滑回来
+		var calm := follow_pose_at(0, player.position)
+		_saved_explore_cam_pos = (calm["pos"] as Vector3) + Vector3(cam_orbit_offset.x, cam_orbit_offset.y, 0.0)
+		_saved_explore_cam_target = calm["target"]
+		_saved_explore_cam_fov = calm["fov"]
 	_saved_explore_hud_hidden = hud.is_hud_hidden
 
 	is_dragging_cam = false

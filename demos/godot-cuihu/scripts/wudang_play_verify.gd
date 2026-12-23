@@ -383,6 +383,14 @@ static func run(main_node: Node) -> void:
 	_sm.try_promote(SID)
 	_sm.start_arc(SID)
 	_sm.resolve_arc(SID, SectManager.FORTUNE_PROSPER)
+	# 从大殿里开打，输赢都要回到殿里原处，灯光也要恢复
+	router.travel_to("S05_wudang_hall", "from_yard", true)
+	await _frames(3)
+	var duel_spot := Vector3(1.6, 0.0, -0.6)
+	player.set_pose(duel_spot, 3, 0)
+	var env: Environment = _main.get("world_env").environment
+	var hall_ambient := env.ambient_light_energy
+	_main.set("cam_orbit_offset", Vector2(1.2, 0.6)) # 右键拖开过的镜头，战后也要还在原处
 	_dq.open_dialogue_for_npc(MASTER)
 	_choose("出师")
 	for best in [0, 1, 0]:
@@ -392,6 +400,10 @@ static func run(main_node: Node) -> void:
 	check.call(_in_battle(GRAD) and _bm.dummies[0].unit_name == "清虚道长", "graduation_is_a_fight_with_master")
 	await _leave_battle(false)
 	check.call(_sm.is_member(SID) and WudangSectVerify._all_pages(_dq).contains("1 日再来"), "graduation_loss_waits_a_day", WudangSectVerify._all_pages(_dq))
+	var calm: Dictionary = _main.call("follow_pose_at", 0, duel_spot)
+	check.call((_main.get("_saved_explore_cam_pos") as Vector3).is_equal_approx((calm["pos"] as Vector3) + Vector3(1.2, 0.6, 0.0)), "duel_from_talk_saves_the_calm_camera", str(_main.get("_saved_explore_cam_pos")))
+	_main.set("cam_orbit_offset", Vector2.ZERO)
+	check.call(_back_in_hall(router, player, duel_spot, env, hall_ambient), "lost_duel_returns_to_the_hall", "%s %s %.2f/%.2f" % [router.current_region_id, player.position, env.ambient_light_energy, hall_ambient])
 	_dq.close_dialogue()
 	_dir.rest_one_day(SID, true)
 	_dq.open_dialogue_for_npc(MASTER)
@@ -402,6 +414,9 @@ static func run(main_node: Node) -> void:
 	await _leave_battle(true)
 	_dq.close_dialogue()
 	check.call(_sm.get_state(SID)["status"] == SectManager.STATUS_GRADUATED, "beating_master_graduates")
+	check.call(_back_in_hall(router, player, duel_spot, env, hall_ambient), "won_duel_returns_to_the_hall", "%s %s %.2f/%.2f" % [router.current_region_id, player.position, env.ambient_light_energy, hall_ambient])
+	router.travel_to(REGION, "from_mountain_gate", true)
+	await _frames(3)
 	# 真实的退场墨幕：战后的话等墨幕拉完才说，马上点「再来」一定能开打
 	_fresh()
 	_dir.get_story(SID)["trial_questions_passed"] = true
@@ -540,6 +555,11 @@ static func _frames(n: int) -> void:
 
 static func _in_battle(enc: String) -> bool:
 	return bool(_main.get("in_battle_mode")) and _bm.current_encounter == enc
+
+
+static func _back_in_hall(router: WorldRouter, player: PlayerController, spot: Vector3, env: Environment, ambient: float) -> bool:
+	return router.current_region_id == "S05_wudang_hall" and router.active_region_node.visible and player.position.distance_to(spot) < 0.05 \
+			and absf(env.ambient_light_energy - ambient) < 0.05
 
 
 static func _leave_battle(win: bool) -> void:

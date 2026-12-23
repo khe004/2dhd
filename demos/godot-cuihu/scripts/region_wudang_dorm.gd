@@ -46,6 +46,7 @@ func build() -> Dictionary:
 	add_idle_figure("WD_Reader", "npc_wudang_disciple", DESK + Vector3(0.0, 0.0, 1.0), 3)
 	var kit := MountainKit.new(root, collision_root, 76)
 	kit.pave_brick(-5.98, 5.98, -4.18, 3.9, 0.0)
+	_forecourt(kit, 6.0, 3.9, [-3.6, 3.6])
 	_wall_cols(6.0, -4.2, 3.9, 1.3)
 	box_col(BED + Vector3(0.0, 0.8, 0.0), Vector3(8.8, 1.6, 2.3))
 	box_col(DESK + Vector3(0.0, 0.5, 0.0), Vector3(1.9, 1.0, 0.86))
