@@ -99,7 +99,8 @@ static func run(main_node: Node) -> void:
 	dq.open_dialogue_for_npc("npc_master_zhou")
 	var bust := SpeechView.bust_for(dq.active_portrait_file) != ""
 	for suffix: String in ["", "_casual", "_laugh", "_stern", "_fierce"]:
-		var shen := SpeechView.bust_for("portrait_npc_wudang_shen%s.png" % suffix)
+		var shen_file := "portrait_npc_wudang_shen%s.png" % suffix
+		var shen := SpeechView.bust_for(shen_file) if TextureLoader.load_tex(shen_file) != null else ""
 		var tex := load(SpeechView.BUST_DIR % shen) as Texture2D if shen != "" else null
 		check.call(shen == "npc_wudang_shen" + suffix and tex != null and tex.get_size() == Vector2(768, 1024), "shen_bust_ready" + suffix, shen)
 	check.call(v.portrait_frame.visible != bust and v.bust_rect.visible == bust, "pixel_portrait_until_bust_exists")
@@ -232,7 +233,7 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 			dq.speech.show_speech("赵镖头" if view == "zhao" else "雷彪", "威远镖局" if view == "zhao" else "黑风寨二当家", TextureLoader.load_tex(file), file, "立绘摆位截图用的一句话。")
 		"shen", "shen_casual", "shen_laugh", "shen_stern", "shen_fierce":
 			var casual := view == "shen_casual"
-			dq.speech.show_speech("小贩" if casual else "沈青鸢", "山道摆摊" if casual else "武当二师姐", TextureLoader.load_tex("portrait_npc_wudang_shen.png"), "portrait_npc_wudang_%s.png" % view, "立绘摆位截图用的一句话。")
+			dq.speech.show_speech("小贩" if casual else "沈青鸢", "山道摆摊" if casual else "武当二师姐", TextureLoader.load_tex("portrait_npc_wudang_%s.png" % view), "portrait_npc_wudang_%s.png" % view, "立绘摆位截图用的一句话。")
 		_:
 			for e in dq.active_npc_entries:
 				if str(e["npc_id"]) == "npc_master_zhou":

@@ -14,13 +14,14 @@
 | 像素头像 | `portrait_npc_wudang_shen.png`、`portrait_npc_wudang_shen_casual.png`、`portrait_dlg_wudang_shen.png`、战斗菱形 `portrait_wudang_shen.png` |
 
 - 战斗和演出里的精灵名是 `wudang_shen`。人物编号是 `npc_wudang_shen` 和 `npc_wudang_shen_casual`。
-- 对话要换表情时，头像文件名写成 `portrait_npc_wudang_shen_laugh.png` 这样，对话框会自动找到同名立绘。表情没有单独的像素头像。
+- 对话要换表情时，头像文件名写成 `portrait_npc_wudang_shen_laugh.png` 这样，对话框会自动换成同名立绘。对话和演出要先找到同名像素头像才会换，所以三个表情也各有一张像素头像，内容和默认的一样。
+- 普通对话现在按人物编号取头像，一段对话里不能逐句换表情。要逐句换，由 #85 在对话数据里加字段。
 - 小贩只有说话的表，没有走路的表。
 
 ## 做法
 
 - 五张立绘抠掉纸底，眼睛对到同一高度，底边渐隐：`make_busts.py`。
-- 四张像素表共用一个比例，站立高 74 像素，脚底在第 92 行：`make_sprites.py`。
+- 四张像素表的站立高统一为 74 像素，脚底在第 92 行：`make_sprites.py`。
 - 直接缩小后眉毛太粗、嘴看不清，像个男孩，所以正面的脸按 14×14 的小图重画。侧面只清掉脸上的白斑。
 - 待机第二帧用第一帧压低 1 像素做呼吸。
 
@@ -37,4 +38,4 @@
 
 - `npc-sprites` 和 `citizen-sprites` 的具名人物从 9 个改成 11 个。
 - `wudang-enemy-sprites` 加上 `wudang_shen`。
-- `speech` 检查五张立绘都在，尺寸是 768×1024。
+- `speech` 检查五张立绘的尺寸，以及各自有没有同名像素头像。

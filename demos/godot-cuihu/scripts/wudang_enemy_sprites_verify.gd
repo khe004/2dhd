@@ -376,6 +376,8 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 		{"key": "wudang_blackrobe", "name": "黑袍首领", "sub": "玄阴掌魁首", "cell": Vector2i(10, 4), "pr": [12, 6, 40, 40], "facing": Vector2i(-1, 0), "hp": 960},
 		{"key": "wudang_enforcer", "name": "武当执法弟子", "sub": "戒律院", "cell": Vector2i(7, 7), "pr": [12, 12, 40, 40], "facing": Vector2i(-1, 0), "hp": 620},
 	]
+	if view == "shen":
+		specs[0].merge({"key": "wudang_shen", "name": "沈青鸢", "sub": "武当二师姐"}, true)
 	if FileAccess.file_exists(MANIFEST_PATH):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
 		if parsed is Dictionary:
@@ -384,9 +386,6 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 					for s in specs:
 						if str(s["key"]) == str((ev as Dictionary).get("sprite", "")):
 							s["pr"] = (ev as Dictionary).get("portrait_region", s["pr"])
-
-	if view == "shen":
-		specs[0].merge({"key": "wudang_shen", "name": "沈青鸢", "sub": "武当二师姐"}, true)
 
 	for d in bm.dummies:
 		d.visible = false

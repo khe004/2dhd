@@ -2,10 +2,10 @@ class_name NpcSpritesVerify
 extends RefCounted
 
 ## 看板 #14 自动化无头门禁：--verify-npc-sprites
-## 校验全部 9 名洛阳与武当正式 NPC 的 catalog 元数据、精灵表/法线/头像加载、
+## 校验全部 11 套洛阳与武当正式 NPC 的 catalog 元数据、精灵表/法线/头像加载、
 ## 严格尺寸(256x384 / 64x64)、二值化透明与零品红残留、脚底锚定(foot_y=92±1)、
 ## 低饱和国风色域(sat<=0.62)、松鹤少年身高比例、OpenGL 法线背景与归一化合法性、
-## 以及全部 27 个 .import 无损 Nearest 无 mipmap 配置。
+## 以及全部 33 个 .import 无损 Nearest 无 mipmap 配置。
 
 const CATALOG_PATH := "res://data/npc_sprite_catalog.json"
 const TEX_DIR := "res://assets/textures/"

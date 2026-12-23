@@ -3,7 +3,7 @@ extends RefCounted
 
 ## 看板 #45 自动化无头门禁：--verify-citizen-sprites
 ## 校验全部 10 套洛阳路人与东市摊主正式 4向4帧真实迈步精灵：
-##   1) 向后兼容：npc_sprite_catalog.json 完整保留已有 9 名具名 NPC（不破坏 --verify-npc-sprites）
+##   1) 向后兼容：npc_sprite_catalog.json 完整保留已有 11 套具名 NPC（不破坏 --verify-npc-sprites）
 ##   2) citizens[] 清单包含全部 10 个规定 ID，含 anim_type="walk"、walk_cols=[0,1,2,3]、foot_y=92
 ##   3) 30 张贴图加载尺寸精确（sheet/normal 256x384，portrait 64x64）与 30 个 .png.import 无损 Nearest 无 mipmap
 ##   4) 全部 160 帧二值化透明、零品红残留（sheet + portrait）、foot_y=92 精准锚定、0 裁边、sat<=0.62、pal<=48

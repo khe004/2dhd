@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """沈青鸢像素精灵：说话、走路、出剑、扮小贩四张表，加像素头像和登记。用法：python3 make_sprites.py
-原稿由 agy 照 Kai 的立绘画（见 PROMPTS.md）。四张表共用一个比例，前三张共用一套颜色。"""
+原稿由 agy 照 Kai 的立绘画（见 PROMPTS.md）。站立高统一 74 像素，前三张共用一套颜色。"""
 import json, sys
 from pathlib import Path
 import numpy as np
@@ -80,7 +80,7 @@ def touch_up(s: np.ndarray, w: int, front_cols, grass=False):
                     for i, ch in enumerate(line):
                         if ch != "." and not (grass and c == 3 and i < 4): cell[fy + j, fx + i] = (*INK[ch], 255)
             if grass and c < 3:  # 狗尾草
-                a = {0: (fx + 4, fy + 11, -1), 1: (x0, y1 - 1, -1), 2: (x1, y1 - 1, 1)}[r]
+                a = (((x0 + x1 + 1) // 2 - 3, y1 - 2, -1), (x0, y1 - 1, -1), (x1, y1 - 1, 1))[r]
                 for i, (dx, dy) in enumerate(((0, 0), (1, 1), (2, 1), (3, 2), (4, 2), (4, 3), (5, 3), (5, 2))):
                     cell[a[1] + dy, a[0] + a[2] * dx] = (*GRASS[i > 2 and i % 2], 255)
 
@@ -106,24 +106,25 @@ def main():
     mq.export("npc_wudang_shen", ts, 64, tm); mq.export("npc_wudang_shen_casual", cs, 64, cm)
     mq.export("enemy_wudang_shen_walk", ws, 64, wm); mq.export("enemy_wudang_shen_combat", fs, 128, fm)
     portrait64("portrait_npc_wudang_shen.png", ts, pal); portrait64("portrait_npc_wudang_shen_casual.png", cs, pal_c)
-    portrait64("portrait_dlg_wudang_shen.png", ts, pal)
+    # 对话和演出都要先有同名像素头像，才会换上那张表情立绘
+    for n in ("dlg_wudang_shen", "npc_wudang_shen_laugh", "npc_wudang_shen_stern", "npc_wudang_shen_fierce"): portrait64(f"portrait_{n}.png", ts, pal)
     bust = wd.scrub_residual_magenta_gentle(pbs.build_diamond_portrait_256(mq.trim(ts[:H, :64]), pal, bust_ratio=.54)); bust[bust[:, :, 3] == 0, :3] = 0
     assert wd.compute_strict_magenta_count(bust) == 0; mq.save("portrait_wudang_shen.png", bust)
 
-    d = json.loads(wd.MANIFEST_JSON.read_text()); key = "wudang_shen"
+    d = json.loads(wd.MANIFEST_JSON.read_text(encoding="utf-8")); key = "wudang_shen"
     e = dict(sprite=key, name="沈青鸢", title="武当二师姐", faction="wudang", usage="接师姐三招、大典挡毒（encounter_tables.json sprite 字段）",
              portrait_region=wd.compute_recommended_portrait_region(ws[:H, 64:128]), walk_height_px=mq.trim(ws[:H, :64]).shape[0], foot_y=FOOT, pixel_size_m=.0175)
     for t in ("walk", "combat"): e[t + "_sheet"] = f"enemy_{key}_{t}_sheet.png"; e[t + "_normal"] = f"enemy_{key}_{t}_normal.png"
     e["battle_portrait"] = f"portrait_{key}.png"; e["dialogue_portrait"] = f"portrait_dlg_{key}.png"
     d["enemies"] = [x for x in d["enemies"] if x["sprite"] != key] + [e]
-    wd.MANIFEST_JSON.write_text(json.dumps(d, ensure_ascii=False, indent=2))
+    wd.MANIFEST_JSON.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    c = json.loads(CATALOG.read_text()); base = next(x for x in c["npcs"] if x["id"] == "npc_wudang_song")
+    c = json.loads(CATALOG.read_text(encoding="utf-8")); base = next(x for x in c["npcs"] if x["id"] == "npc_wudang_song")
     for i, title, s in (("npc_wudang_shen", "武当二师姐", ts), ("npc_wudang_shen_casual", "摆摊的姑娘", cs)):
         n = dict(base, id=i, dialogue_npc_id=i, name="沈青鸢", title=title, replaces_placeholder=False, sheet=i + "_sheet.png", normal=i + "_normal.png",
                  portrait=f"portrait_{i}.png", height_px=mq.trim(s[:H, :64]).shape[0])
         c["npcs"] = [x for x in c["npcs"] if x["id"] != i] + [n]
-    CATALOG.write_text(json.dumps(c, ensure_ascii=False, indent=2) + "\n")
+    CATALOG.write_text(json.dumps(c, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__": main()
