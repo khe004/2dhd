@@ -1,7 +1,7 @@
 class_name SpeechVerify
 extends RefCounted
 
-## 看板 #80 无头门禁：--verify-dialogue-ui
+## 看板 #81 无头门禁：--verify-dialogue-ui
 ## 对话框没有挤字、溢出和互相压住；键盘、鼠标都能翻和选，连按不误选；说话时主界面收起来；取景用的上沿不变。
 
 const HALL := "S05_wudang_hall"

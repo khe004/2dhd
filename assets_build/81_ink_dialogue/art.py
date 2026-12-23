@@ -1,4 +1,4 @@
-"""对话框的三张水墨底（任务 #80）。用法：python3 art.py
+"""对话框的三张水墨底（任务 #81）。用法：python3 art.py
 band  画面底部的淡墨带；blot  立绘胸口后面的墨团；edge  立绘下沿的枯笔噪声（三个通道三种粗细，给 ui_bust.gdshader 用）"""
 from pathlib import Path
 import numpy as np

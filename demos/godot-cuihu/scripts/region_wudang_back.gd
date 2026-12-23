@@ -175,23 +175,18 @@ func _build_stonework() -> void:
 		[Vector3(18.8, CRAG_Y, 4.2), Vector3(25.8, CRAG_Y, 4.2)], [Vector3(25.8, CRAG_Y, 4.2), Vector3(25.8, CRAG_Y, -4.2)], [Vector3(18.8, CRAG_Y, -4.2), Vector3(25.8, CRAG_Y, -4.2)],
 	]:
 		kit.rail(r[0], r[1])
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 541
 	var slabs := ["WK_Slab_A", "WK_Slab_B", "WK_Slab_C"]
-	# 院子不铺满：主路和房前铺石板，药圃、树下、墙根都露着土和草
-	var yard := func(c: Vector2) -> bool:
-		if c.x > UP_X.x - 0.6 and c.x < UP_X.y + 0.6 and c.y < UP_Z.x + 0.4 or c.x > 4.4 and c.y > 3.0 or c.x < -3.0 and c.y < -3.2:
-			return true
-		if c.y < -4.4 and c.x > 3.4 or c.y > 5.4 and c.x > -8.0 or Vector2(c.x + 12.8, c.y - 7.4).length() < 2.6:
-			return true
-		var edge := minf(c.x + 15.6, 9.0 - c.y)
-		return rng.randf() < (0.6 if edge < 1.2 else (0.10 if absf(c.y - 2.6) < 1.8 else 0.24))
-	kit.pave_brick(-15.4, 13.6, -8.4, 8.6, YARD_Y, yard)
-	var terrace := func(c: Vector2) -> bool:
-		return rng.randf() < (0.55 if c.x < -1.6 or c.x > 12.6 or c.y < -11.8 and absf(c.x - 8.0) > 4.6 else 0.08)
-	kit.pave_brick(-2.8, 13.6, -12.4, -9.0, TERRACE_Y + 0.02, terrace)
-	kit.pave(13.6, 18.6, -0.5, 1.9, YARD_Y, slabs, Vector2.ONE, func(_c: Vector2) -> bool: return rng.randf() < 0.42)
-	kit.pave(18.7, 25.9, -4.3, 4.3, CRAG_Y, slabs, Vector2.ONE, func(c: Vector2) -> bool: return (absf(c.x - PAVILION_POS.x) > 3.0 or absf(c.y - PAVILION_POS.z) > 3.0) and rng.randf() < 0.26)
+	# 院子不铺满：药圃、花圃和井边的树下留土，其余整块铺满，不缺角
+	var yard := func(c: Vector2) -> bool: # 石阶脚下和药圃不铺
+		return c.x > UP_X.x - 0.6 and c.x < UP_X.y + 0.6 and c.y < UP_Z.x + 0.4 or c.x > 4.48 and c.y > 2.8
+	kit.pave_brick(-15.8, 13.6, -3.0, 5.2, YARD_Y, yard)
+	kit.edging([Vector2(-15.4, 5.2), Vector2(4.48, 5.2), Vector2(4.48, 2.8), Vector2(13.4, 2.8)], YARD_Y)
+	kit.pave_brick(UP_X.x, UP_X.y, -9.0, WALL_Z, TERRACE_Y + 0.02)
+	kit.pave_brick(-2.8, 13.6, -12.4, -9.0, TERRACE_Y + 0.02)
+	kit.bedding(13.6, 18.6, -0.5, 1.9, YARD_Y)
+	kit.bedding(18.7, 25.9, -4.3, 4.3, CRAG_Y)
+	kit.pave(13.6, 18.6, -0.5, 1.9, YARD_Y, slabs)
+	kit.pave(18.7, 25.9, -4.3, 4.3, CRAG_Y, slabs)
 	kit.commit()
 	var i := 0
 	for w: Array in WALLS:
@@ -271,14 +266,14 @@ static func plant_height(p: Vector2) -> float:
 	if p.y > WALL_Z - 0.75 and p.y < WALL_Z + 0.12 or _off_edge(p, 13.9) > 0.1:
 		return NAN
 	if p.y < WALL_Z:
-		if p.x > -2.9 and p.x < 13.7 and p.y > -12.3 or absf(p.x - ALCHEMY_POS.x) < 5.7 and p.y > -20.2 and p.y < -11.0:
+		if p.x > -2.9 and p.x < 13.7 and p.y > -12.55 or absf(p.x - ALCHEMY_POS.x) < 5.7 and p.y > -20.2 and p.y < -11.0:
 			return NAN
 	else:
 		if p.x > UP_X.x - 0.7 and p.x < UP_X.y + 0.7 and p.y < UP_Z.x + 0.6 or absf(p.x - WING_POS.x) < 5.9 and p.y > WING_POS.z - 2.4 and p.y < WING_POS.z + 2.8:
 			return NAN
 		if absf(p.x - MOON_POS.x) < 0.75 or p.x > 13.2 and p.y > -1.3 and p.y < 2.7:
 			return NAN
-		if p.x > -15.4 and p.x < 13.2 and p.y > -3.0 and p.y < 5.2 and not (p.x > 4.6 and p.y > 3.2):
+		if p.x > -15.9 and p.x < 13.7 and p.y > -3.1 and p.y < 5.55 and not (p.x > 4.83 and p.y > 3.2):
 			return NAN
 		if p.x > 4.9 and p.x < 12.4 and p.y > 3.4 and p.y < 9.9:
 			return NAN # 药圃另外种
@@ -352,12 +347,6 @@ func _build_nature() -> void:
 	CragFlora.meadow(root, Rect2(-3.0, -20.4, 17.0, 11.4), TERRACE_Y, 3.6, 5435, skip, 0.16)
 	var tuft := GroundBlend.make_tuft_material()
 	region_veg_mats.append(tuft)
-	# 石板缝里的矮草
-	var joints := func(p: Vector2) -> float:
-		return NAN if p.x > UP_X.x - 0.6 and p.x < UP_X.y + 0.6 and p.y < UP_Z.x + 0.4 or p.x < -3.0 and p.y < -2.8 or p.x > 4.9 and p.y > 3.6 else 0.0
-	GroundBlend.scatter_tufts(root, Rect2(-15.2, -4.0, 28.4, 10.0), 0.0, [], 420, tuft, 5441, 0.12, Rect2(), joints).name = "TuftsYard"
-	GroundBlend.scatter_tufts(root, Rect2(-2.6, -12.2, 16.0, 3.2), TERRACE_Y, [], 90, tuft, 5442, 0.12).name = "TuftsTerrace"
-	GroundBlend.scatter_tufts(root, Rect2(18.9, -4.0, 6.8, 8.0), CRAG_Y - 0.02, [], 70, tuft, 5443, 0.12, Rect2(19.5, -3.7, 5.8, 5.8)).name = "TuftsCrag"
 	GroundBlend.scatter_tufts(root, Rect2(-34.0, -36.0, 46.0, 15.0), 0.0, [], 1000, tuft, 5444, 0.1, Rect2(), ground_mesh_height).name = "TuftsHill"
 
 

@@ -137,7 +137,7 @@ func build() -> Dictionary:
 	for s: float in [-1.0, 1.0]:
 		for i in range(DRILL_X.size()):
 			for k in range(DRILL_Z.size()):
-				add_idle_figure("WT_Drill_%s%d%d" % ["W" if s < 0.0 else "E", i, k], "npc_wudang_drill", Vector3(s * float(DRILL_X[i]), PLAZA_Y, DRILL_Z[k]), 2 if s < 0.0 else 1)
+				add_idle_figure("WT_Drill_%s%d%d" % ["W" if s < 0.0 else "E", i, k], "npc_wudang_sword", Vector3(s * float(DRILL_X[i]), PLAZA_Y, DRILL_Z[k]), 0 if s < 0.0 else 1)
 	_build_collisions()
 	var out := result()
 	out["shelter_min"] = SHELTER_MIN
@@ -161,26 +161,28 @@ func _build_stonework() -> void:
 		[Vector3(-13.0, 0.0, -6.2), Vector3(-13.0, 0.0, 1.4)], [Vector3(-13.0, 0.0, 5.2), Vector3(-13.0, 0.0, 10.28)], [Vector3(13.0, 0.0, -6.2), Vector3(13.0, 0.0, 10.28)],
 	]:
 		kit.rail(r[0], r[1])
-	# 铺地：广场四周缺角长草，正中是石嵌太极图，南北甬道用条石
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 531
+	# 铺地：整块铺满、收边，不缺角；正中是石嵌太极图，南北甬道用条石。两侧栏杆脚下各留一条花池
 	var slabs := ["WK_Slab_A", "WK_Slab_B", "WK_Slab_C"]
 	var plaza := func(c: Vector2) -> bool:
-		if Vector2(c.x - DISC.x, c.y - DISC.z).length() < DISC_R - 0.75 or (absf(c.x) < 2.6 and (c.y > 6.6 or c.y < -0.6)):
+		if Vector2(c.x - DISC.x, c.y - DISC.z).length() < DISC_R - 0.75 or (absf(c.x) < 2.6 and c.y < -1.6):
 			return true
 		if c.y < -1.4 and (absf(c.x) > 8.2 and absf(c.x) < 11.6):
 			return true
 		if c.y < -4.2 and absf(c.x) < 8.0: # 台脚花池
 			return true
-		var edge := minf(minf(12.6 - absf(c.x), 10.2 - c.y), c.y + 6.4)
-		return rng.randf() < (0.55 if edge < 0.8 else (0.22 if edge < 2.0 else 0.035))
-	kit.pave(-13.0, 13.0, -6.4, 10.2, PLAZA_Y, slabs, Vector2.ONE, plaza)
+		return false
+	kit.bedding(-12.0, 12.0, -4.2, 10.4, PLAZA_Y)
+	for i in range(-43, 43): # 太极图圆盘按条登记成铺地
+		var half := sqrt(DISC_R * DISC_R - pow((float(i) + 0.5) * 0.1, 2.0))
+		kit.mark_paved(Rect2(DISC.x - half, DISC.z + float(i) * 0.1, half * 2.0, 0.1), PLAZA_Y)
+	kit.pave(-12.0, -2.6, -6.4, 10.2, PLAZA_Y, slabs, Vector2.ONE, plaza)
+	kit.pave(-2.6, 2.6, -6.4, 7.0, PLAZA_Y, slabs, Vector2.ONE, plaza)
+	kit.pave(2.6, 12.0, -6.4, 10.2, PLAZA_Y, slabs, Vector2.ONE, plaza)
 	kit.pave(-2.6, 2.6, 7.0, 10.6, PLAZA_Y + 0.02, ["WK_Bar_A", "WK_Bar_B"], Vector2(1.2, 0.42))
-	var terrace := func(c: Vector2) -> bool:
-		var edge := minf(10.6 - absf(c.x), minf(c.y + 11.5, -6.9 - c.y))
-		return rng.randf() < (0.5 if absf(c.x) > 9.6 else (0.14 if edge < 0.8 and absf(c.x) > 3.0 else 0.03))
-	kit.pave_brick(-10.6, 10.6, -11.6, -6.9, TERRACE_Y + 0.02, terrace)
-	kit.pave_brick(10.6, 16.4, -13.3, -12.1, TERRACE_Y + 0.02, func(_c: Vector2) -> bool: return rng.randf() < 0.12) # 通月洞门的小路
+	kit.pave_brick(-10.9, 10.9, -11.6, -6.9, TERRACE_Y + 0.02)
+	for s: Vector2 in UP: # 石阶口接到台面
+		kit.pave_brick(s.x, s.y, -7.6 if absf(s.x) > 3.0 else -6.9, WALL_Z, TERRACE_Y + 0.02 if absf(s.x) < 3.0 else TERRACE_Y + 0.015)
+	kit.pave_brick(10.9, 16.4, -13.3, -12.1, TERRACE_Y + 0.02) # 通月洞门的小路
 	kit.pave_brick(-10.4, 10.4, -14.5, -11.7, FLOOR_Y + 0.01)
 	kit.commit()
 	var i := 0
@@ -269,7 +271,7 @@ static func plant_height(p: Vector2) -> float:
 	if p.y < WALL_Z:
 		if p.x > 10.5 and p.x < 17.0 and p.y > -14.2 and p.y < -11.8:
 			return NAN # 通月洞门的小路
-		if absf(p.x) < 10.9 or absf(p.x - MOON_POS.x) < 0.75 and p.y > -21.0:
+		if absf(p.x) < 11.0 or absf(p.x) > 8.3 and absf(p.x) < 11.5 and p.y > -7.7 or absf(p.x - MOON_POS.x) < 0.75 and p.y > -21.0:
 			return NAN
 	for r: Array in CLIFFS:
 		if String(r[0]).begins_with("WK_Boulder") and p.distance_to(Vector2(r[1], r[2])) < 1.05 * float(r[4]):
@@ -319,12 +321,6 @@ func _build_nature() -> void:
 		CragFlora.meadow(root, Rect2(12.05 if s > 0.0 else -12.75, -6.2, 0.7, 15.6), 0.0, 5.0, 549 + int(s), skip, 0.3)
 	var tuft := GroundBlend.make_tuft_material()
 	region_veg_mats.append(tuft)
-	# 石板缝和缺角里的矮草
-	var joints := func(p: Vector2) -> float:
-		if Vector2(p.x, p.y - DISC.z).length() < DISC_R + 0.1 or p.y < -4.2 or absf(p.x) < 2.8 and (p.y > 6.6 or p.y < -0.4) or absf(p.x) > 8.0 and absf(p.x) < 11.9 and p.y < -0.9:
-			return NAN
-		return 0.0
-	GroundBlend.scatter_tufts(root, Rect2(-12.8, -4.0, 25.6, 14.0), 0.0, [], 420, tuft, 553, 0.12, Rect2(), joints).name = "TuftsPlaza"
 	GroundBlend.scatter_tufts(root, Rect2(-34.0, -36.0, 68.0, 15.0), 0.0, [], 1300, tuft, 554, 0.1, Rect2(), ground_mesh_height).name = "TuftsHill"
 
 

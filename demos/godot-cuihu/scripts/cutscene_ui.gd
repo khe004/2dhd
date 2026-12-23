@@ -1,7 +1,7 @@
 class_name CutsceneUI
 extends CanvasLayer
 
-## 演出的界面层（看板 #39）：上下黑边、人物题名、闪白和黑幕，对白和选项用 SpeechView（#80）。只管画，流程在 CutscenePlayer。
+## 演出的界面层（看板 #39）：上下黑边、人物题名、闪白和黑幕，对白和选项用 SpeechView（#81）。只管画，流程在 CutscenePlayer。
 ## 坐标按 1280×720 画布写；零件和字体用 InkUI。
 
 signal choice_clicked(idx: int)

@@ -67,7 +67,7 @@ static func ground_height(p: Vector2) -> float:
 	var wave := 0.35 * sin(p.x * 0.41 + 1.3) + 0.25 * sin(p.x * 0.93 + p.y * 0.37)
 	var side := maxf(0.0, absf(p.x) - 18.5)
 	var y := side * 0.30 + minf(side, 1.0) * 0.12 * wave
-	if p.y < -1.2:
+	if p.y < -1.21: # Vector2 是单精度，-1.2 存进去会略小；贴着写会把石坪边上的土抬起来
 		var d := -1.2 - p.y
 		y += d * 0.345 + minf(d * 0.12, 0.8) * wave + maxf(0.0, d - 16.0) * 0.10
 		var into := clampf((absf(p.x) - 3.0) / 1.6, 0.0, 1.0)
@@ -161,17 +161,13 @@ func _build_stonework() -> void:
 	add_child(root)
 	var kit := MountainKit.new(root, collision_root, 52)
 	kit.stairs(-STAIR["x"], STAIR["x"], STAIR["z0"], STAIR["y0"], STAIR["z1"], STAIR["y1"], false)
-	# 石坪：外圈缺几块，越靠边缺得越多，边线不是直的
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 521
-	var skip := func(c: Vector2) -> bool:
-		if absf(c.x) < 2.6:
-			return true
-		var edge := minf(6.5 - absf(c.x), 9.0 - c.y)
-		return rng.randf() < (0.62 if edge < 0.55 else (0.16 if edge < 1.6 else 0.03))
-	kit.pave(-6.6, -2.6, -1.0, 9.0, COURT_Y, ["WK_Slab_A", "WK_Slab_B", "WK_Slab_C"], Vector2.ONE, skip)
-	kit.pave(2.6, 6.6, -1.0, 9.0, COURT_Y, ["WK_Slab_A", "WK_Slab_B", "WK_Slab_C"], Vector2.ONE, skip)
-	kit.pave(-2.6, 2.6, -1.7, 9.0, STRIP_Y, ["WK_Bar_A", "WK_Bar_B"], Vector2(1.2, 0.42), func(c: Vector2) -> bool: return c.y > 8.4 and rng.randf() < 0.35)
+	# 石坪：整块铺满，四边收齐
+	kit.bedding(-6.6, 6.6, -1.1, 9.0, COURT_Y)
+	kit.pave(-6.6, -2.6, -1.1, 9.0, COURT_Y, ["WK_Slab_A", "WK_Slab_B", "WK_Slab_C"])
+	kit.pave(2.6, 6.6, -1.1, 9.0, COURT_Y, ["WK_Slab_A", "WK_Slab_B", "WK_Slab_C"])
+	for s: float in [-1.0, 1.0]:
+		kit.edging([Vector2(s * 6.6, 0.6), Vector2(s * 6.6, 9.0), Vector2(s * 2.6, 9.0)], COURT_Y)
+	kit.pave(-2.6, 2.6, -1.7, 9.0, STRIP_Y, ["WK_Bar_A", "WK_Bar_B"], Vector2(1.2, 0.42))
 	# 牌坊两侧间立石栏，只有中间走人
 	for s: float in [-1.0, 1.0]:
 		kit.rail(Vector3(s * 2.86, COURT_Y, GATE_Z), Vector3(s * 4.22, COURT_Y, GATE_Z))
@@ -284,7 +280,7 @@ func _build_nature(tuft: ShaderMaterial) -> void:
 		root.add_child(mi)
 	_build_beds(root)
 	var h := func(p: Vector2) -> float:
-		if absf(p.x) < 3.4 and p.y < 9.2 or (absf(p.x) < 6.7 and p.y < 9.1 and p.y > -1.2):
+		if absf(p.x) < 3.4 and p.y < 9.35 or (absf(p.x) < 6.95 and p.y < 9.35 and p.y > -1.2):
 			return NAN
 		if absf(p.y - GATE_Z) < 0.55 or p.distance_to(Vector2(SHELTER_POS.x, SHELTER_POS.z)) < 1.7:
 			return NAN
@@ -320,7 +316,7 @@ static func ground_mesh_height(p: Vector2) -> float:
 ## 成簇的灌木和野花：墙根、石阶两侧、崖脚、树下、路边、石坪边
 func _build_beds(root: Node3D) -> void:
 	var h := func(p: Vector2) -> float:
-		if absf(p.x) < 3.35 and p.y < 9.3 or (absf(p.x) < 6.75 and p.y < 9.2 and p.y > -1.0):
+		if absf(p.x) < 3.35 and p.y < 9.3 or (absf(p.x) < 6.95 and p.y < 9.35 and p.y > -1.2):
 			return NAN # 石阶和石坪
 		if absf(p.y - GATE_Z) < 0.62 and absf(p.x) > 4.2 or GroundBlend.path_distance(p, PATHS) < 0.25:
 			return NAN # 院墙和土路

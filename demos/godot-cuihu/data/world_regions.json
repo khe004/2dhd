@@ -416,8 +416,8 @@
       "uses_shared_water": false,
       "scene_path": "res://scripts/region_wudang_gate.gd",
       "default_atmosphere": {
-        "season": "SPRING",
-        "weather": "MISTY",
+        "season": "SUMMER",
+        "weather": "CLEAR",
         "is_dusk": false
       },
       "audio_profile": {
@@ -482,8 +482,8 @@
       "uses_shared_water": false,
       "scene_path": "res://scripts/region_wudang_mountain.gd",
       "default_atmosphere": {
-        "season": "SPRING",
-        "weather": "MISTY",
+        "season": "SUMMER",
+        "weather": "CLEAR",
         "is_dusk": false
       },
       "audio_profile": {
@@ -558,7 +558,7 @@
       "is_safe_zone": true,
       "uses_shared_water": false,
       "scene_path": "res://scripts/region_wudang_alchemy.gd",
-      "default_atmosphere": { "season": "SPRING", "weather": "MISTY", "is_dusk": false },
+      "default_atmosphere": { "season": "SUMMER", "weather": "CLEAR", "is_dusk": false },
       "audio_profile": { "bgm_id": "bgm_jingxiang_tao", "ambient_id": "amb_waterfall_pine" },
       "world_map_pos": [0.51, 0.55],
       "camera_follow": { "dist": 17.5, "pitch": 16.0, "yaw": 0.0, "look_h": 2.0, "fov": 27.0, "target_clamp_x": [-1.6, 1.6], "target_clamp_z": [-1.4, 1.6] },
@@ -596,8 +596,8 @@
       "uses_shared_water": false,
       "scene_path": "res://scripts/region_wudang_hall.gd",
       "default_atmosphere": {
-        "season": "SPRING",
-        "weather": "MISTY",
+        "season": "SUMMER",
+        "weather": "CLEAR",
         "is_dusk": false
       },
       "audio_profile": {
@@ -679,8 +679,8 @@
       "uses_shared_water": false,
       "scene_path": "res://scripts/region_wudang_dorm.gd",
       "default_atmosphere": {
-        "season": "SPRING",
-        "weather": "MISTY",
+        "season": "SUMMER",
+        "weather": "CLEAR",
         "is_dusk": false
       },
       "audio_profile": {
@@ -767,8 +767,8 @@
       "uses_shared_water": false,
       "scene_path": "res://scripts/region_wudang_back.gd",
       "default_atmosphere": {
-        "season": "SPRING",
-        "weather": "MISTY",
+        "season": "SUMMER",
+        "weather": "CLEAR",
         "is_dusk": false
       },
       "audio_profile": {

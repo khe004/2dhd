@@ -1,4 +1,4 @@
-# 水墨风对话框（任务 #80）
+# 水墨风对话框（任务 #81）
 
 Kai 对旧对话框的意见：字小框大，字顶格，头像小，名字黑框突兀，按钮提示碍眼。效果图 2026-12-23 已同意，这次按效果图写进游戏。
 
@@ -19,6 +19,6 @@ Kai 对旧对话框的意见：字小框大，字顶格，头像小，名字黑�
 
 | 掌教 | 选项 |
 | :- | :- |
-| ![](2026-12-23-task80-master.jpg) | ![](2026-12-23-task80-choices.jpg) |
-| ![](2026-12-23-task80-pixel.jpg) | ![](2026-12-23-task80-facility.jpg) |
-| ![](2026-12-23-task80-cutscene.jpg) | ![](2026-12-23-task80-cutscene-choice.jpg) |
+| ![](2026-12-23-task81-master.jpg) | ![](2026-12-23-task81-choices.jpg) |
+| ![](2026-12-23-task81-pixel.jpg) | ![](2026-12-23-task81-facility.jpg) |
+| ![](2026-12-23-task81-cutscene.jpg) | ![](2026-12-23-task81-cutscene-choice.jpg) |

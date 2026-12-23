@@ -8,7 +8,7 @@
 | `scripts/cutscene_player.gd` | 流程：触发、一步步执行、跳过、收场、数据检查 |
 | `scripts/cutscene_actor.gd` | 一个角色：站位、朝向、动作、表情气泡 |
 | `scripts/cutscene_ui.gd` | 黑边、人物题名、闪白、黑幕、自动和跳过 |
-| `scripts/speech_view.gd` | 对白和选项，和平时对话共用（#80） |
+| `scripts/speech_view.gd` | 对白和选项，和平时对话共用（#81） |
 | `scripts/cutscene_verify.gd` | 门禁 `--verify-cutscene` |
 | `scripts/cutscene_demo.gd` | 自动播放，截图和录像用 |
 
