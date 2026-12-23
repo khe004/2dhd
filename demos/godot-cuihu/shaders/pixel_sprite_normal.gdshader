@@ -39,7 +39,8 @@ void vertex() {
 	);
 	MODELVIEW_MATRIX = VIEW_MATRIX * billboard_model;
 	if (PROJECTION_MATRIX[3][3] > 0.5) {
-		// Sun shadow pass (orthographic): this quad faces the sun and crosses the camera-facing one on the
+		// Only the sun's shadow pass is orthographic here; an orthographic Camera3D would hit this branch too.
+		// Sun shadow pass: this quad faces the sun and crosses the camera-facing one on the
 		// character's centre line, so half the body would shade itself. Push the caster away along the ray:
 		// the shadow on the ground stays where it is.
 		MODELVIEW_MATRIX[3].z -= shadow_push * sy;

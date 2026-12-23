@@ -140,9 +140,9 @@ static func run(main_node: Node) -> void:
 	_main.call("_on_battle_exit_requested")
 	while not _cs.is_playing:
 		await tree.process_frame
-	var under_curtain := bool(_main.call("is_battle_transition_locked"))
+	_queued_seen = false
 	gap = await _until_battle(["再来"])
-	check.call(under_curtain and gap == "" and _in("wudang_trial_shen") and _bm.hero.hp > 0, "retry_under_the_curtain_works", gap)
+	check.call(_queued_seen and gap == "" and _in("wudang_trial_shen") and _bm.hero.hp > 0, "retry_under_the_curtain_works", gap)
 	_main.set("real_battle_curtain", false)
 	await end_battle(true)
 	_dq.close_dialogue()
@@ -198,7 +198,7 @@ static func run(main_node: Node) -> void:
 		for i in range(3):
 			if i > 0:
 				_gs.advance_day(1)
-				check.call(_cs.is_cast_standing("wd_bouts") == false or not bool(_main.get("in_battle_mode")), "%s_day_%d_starts" % [id, i + 1])
+				check.call(_cs.is_cast_standing("wd_bouts") and _dir.can_fight_today(SID) and not bool(_main.get("in_battle_mode")), "%s_day_%d_starts" % [id, i + 1])
 				_dir.interact_facility(MT, "taiji_courtyard")
 				await settle()
 				check.call(_played.back() == "wd_bout%d" % (i + 1) and bool(_main.get("in_battle_mode")), "%s_bout_%d" % [id, i + 1], str(_played.back()))
@@ -266,6 +266,7 @@ static func run(main_node: Node) -> void:
 
 
 static var _skip := false
+static var _queued_seen := false # 真的排过队等墨幕
 static var _uneven := {}
 static var _gs_seen: Dictionary = {}
 static var _missing: Array[String] = [] # 想选却没出现的选项
@@ -382,8 +383,9 @@ static func _until_battle(wants: Array) -> String:
 			_cs.tick(DT)
 			if _cs._waiting == "choice":
 				_choose(left)
-			elif _cs._waiting == "say":
+			elif _cs._waiting != "battle":
 				_cs.skip()
+		_queued_seen = _queued_seen or _dir._queued_fight.is_valid()
 		await _main.get_tree().process_frame
 	return "一直没开打"
 

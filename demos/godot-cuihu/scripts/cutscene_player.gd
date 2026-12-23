@@ -590,7 +590,8 @@ func handle_input(event: InputEvent) -> bool:
 	if kev != null:
 		key = kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
 	if key == KEY_ESCAPE:
-		skip()
+		if not bool(_main.call("is_battle_transition_locked")): # 墨幕还没拉完就跳过，会提前放开操作
+			skip()
 	elif key == KEY_A and _waiting != "choice":
 		toggle_auto()
 	elif event.is_action("interact") or key in [KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
