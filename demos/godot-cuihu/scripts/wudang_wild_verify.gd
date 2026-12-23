@@ -175,8 +175,8 @@ static func run(main_node: Node3D) -> void:
 	# 贴着单棵树的北边站，树不能把人盖住
 	var tucked: Array[String] = []
 	for t: Array in RegionWudangWild.LONE_TREES:
-		for back: float in [0.7, 1.0, 1.6]:
-			var q := Vector2(float(t[1]), float(t[2]) - back)
+		for off_by: Vector2 in [Vector2(0.0, 0.7), Vector2(0.0, 1.0), Vector2(0.0, 1.6), Vector2(-0.6, 0.5), Vector2(0.6, 0.5), Vector2(-0.6, 0.9), Vector2(0.6, 0.9), Vector2(-1.0, 0.3), Vector2(1.0, 0.3)]:
+			var q := Vector2(float(t[1]) + off_by.x, float(t[2]) - off_by.y)
 			var h := Vector3(q.x, WildGround.walk_height(q), q.y)
 			if h.y < -900.0 or not save.can_stand_at(h):
 				continue

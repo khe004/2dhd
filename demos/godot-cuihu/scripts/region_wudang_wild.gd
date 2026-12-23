@@ -270,26 +270,30 @@ static func view_half(dz: float, cam_dist: float = 21.5) -> float:
 
 ## 除了正好挡住人的，镜头前面正中的高树也淡掉，不然虚化的一大团占掉半个画面
 func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool = true) -> Array[String]:
-	if _entries.is_empty():
+	if _entries.is_empty() and _edge_trees.is_empty():
 		_register_occluders()
 	var blocked: Dictionary = {}
 	# 镜头可能拉远、被夹偏或被玩家转开，前景按镜头到人的真实方向和距离算
 	var back := Vector2(cam_pos.x - hero_pos.x, cam_pos.z - hero_pos.z)
 	var reach := back.length()
 	var axis := back / maxf(reach, 0.01)
-	var chest := hero_pos + Vector3(0.0, 0.85, 0.0)
 	for t: Dictionary in _edge_trees:
 		var node := t["node"] as Node3D
 		var d := Vector2(node.global_position.x - hero_pos.x, node.global_position.z - hero_pos.z)
 		var along := d.dot(axis)
 		if along > 1.0 and along < reach and absf(d.cross(axis)) < view_half(along, reach):
 			blocked[t["id"]] = true
-		elif (t["aabb"] as AABB).intersects_segment(cam_pos, chest):
+			continue
+		for h: float in [0.5, 0.85, 1.0, 1.2]:
+			var aim := hero_pos + Vector3(0.0, h, 0.0)
+			if not (t["aabb"] as AABB).intersects_segment(cam_pos, aim):
+				continue
 			if not t.has("entry"): # 三角面用到了才算，两百棵一起算太慢
 				t["entry"] = OccluderFader.build_entry(t["id"], node)
-			var v := chest - cam_pos
-			if OccluderFader.ray_hits_entry(cam_pos, v.normalized(), v.length(), t["entry"]):
+			var v := aim - cam_pos
+			if not (t["entry"] as Dictionary).is_empty() and OccluderFader.ray_hits_entry(cam_pos, v.normalized(), v.length(), t["entry"]):
 				blocked[t["id"]] = true
+				break
 	for e: Dictionary in _entries:
 		for h: float in [0.5, 0.85, 1.2]:
 			var v := hero_pos + Vector3(0.0, h, 0.0) - cam_pos
@@ -309,6 +313,8 @@ func _register_occluders() -> void:
 			if id.begins_with("WWEdge") or id.begins_with("WWTree"):
 				var box := AABB()
 				for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false) + ([n] if n is MeshInstance3D else []):
+					if mi.mesh == null:
+						continue
 					var part := mi.global_transform * mi.get_aabb()
 					box = part if box.size == Vector3.ZERO else box.merge(part)
 				_edge_trees.append({"id": id, "node": n, "aabb": box})
