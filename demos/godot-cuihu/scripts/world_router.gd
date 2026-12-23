@@ -805,7 +805,6 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			atmosphere_system.clear_region_env_override()
 
 	# 6. Sync HUD header & snap explore follow camera immediately
-	_sync_region_hud_header(target_region_id)
 	sync_to_player_spot()
 	if on_snap_camera.is_valid():
 		on_snap_camera.call()
