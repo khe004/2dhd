@@ -1,7 +1,7 @@
 # 任务 #49 剧情设计导览与修订清单（Draft PR #43 · R4 武当新骨架 × 沈青鸢红颜打样 × 旬月季历法版）
 
 - **交付文档**：[`docs/STORY_DESIGN.md`](../docs/STORY_DESIGN.md)（含 7 幅 Mermaid 架构/分叉图、结构化表格与 3 份工程 JSON 契约）
-- **同步更新**：[`docs/STORY_OUTLINE.md`](../docs/STORY_OUTLINE.md)、[`AGENTS.md`](../AGENTS.md)、[`docs/WORLDVIEW.md`](../docs/WORLDVIEW.md)、[`docs/PROGRESS.md`](../docs/PROGRESS.md)（已合并同步最新 `origin/master` 至 `85ecc4b`，含 PR `#46` / `#52` / `#57` / `#59` / `#61`）
+- **同步更新**：[`docs/STORY_OUTLINE.md`](../docs/STORY_OUTLINE.md)、[`AGENTS.md`](../AGENTS.md)、[`docs/WORLDVIEW.md`](../docs/WORLDVIEW.md)、[`docs/PROGRESS.md`](../docs/PROGRESS.md)（已合并同步最新 `origin/master` 至 `db7124e`，含 PR `#46`~`#61`）
 - **所在分支 / PR**：`gemini/story-design` → [PR #43](https://github.com/khe004/2dhd/pull/43)（保持 **Draft** 待终审拍板，零游戏源码改动）
 - **叙事基调与策略**：「叙事 A」古典武侠侠义 + 悬疑烟火气（全部引文对白经脚本校验严格 `≤ 45 字`）；**洛阳暂按 R3 现状 Hold 不扩新红颜，优先打透武当 R4 五阶段新骨架 + 沈青鸢红颜双层结局打样 + 仿《侠客风云传》旬/月/季四季历法**。
 
@@ -52,7 +52,7 @@ flowchart LR
 
 | 检查项 | 结果 | 说明 |
 | :--- | :-: | :--- |
-| 同步最新 `origin/master` | **通过** | 已无损合并 `origin/master`（`85ecc4b`，含 PR `#46`~`#61`），相对 master 仅改动 6 个文档文件、零游戏源码改动 |
+| 同步最新 `origin/master` | **通过** | 已无损合并 `origin/master`（`db7124e`，含 PR `#46`~`#61`），相对 master 仅改动 6 个文档文件、零游戏源码改动 |
 | JSON 契约与字段一致性 | **通过** | 3 处 JSON 全合法；新增 `world_calendar` 旬/月/季、`companion_fates` 红颜三合一与 `romance_epilogue` 字段完整；Bug 6 三处 10 字段 100% 一致 |
 | Mermaid 语法与 Markdown 表格 | **通过** | 全部 Mermaid 零 `<br>`、引号与 `subgraph`/`end` 全闭合；全部 Markdown 表格列数零错位 |
 | 全文引文与 JSON 台词 `≤ 45 字` | **通过** | 所有引文对白与 JSON `text` 经脚本逐句计量均严格 `≤ 45 字`，0 句超长 |
