@@ -61,12 +61,36 @@ static func run(main_node: Node) -> void:
 	check.call(dq.active_dialogue_node_id == "b" and v.choice_rows.size() == 2, "mashing_e_does_not_pick")
 	v.advance_clicked.emit()
 	check.call(dq.active_dialogue_node_id == "b", "clicking_empty_space_does_not_pick")
+	var row_at := v.choice_rows[1].get_global_rect().get_center()
 	_press(main_node, KEY_DOWN)
 	check.call(v.choice_index == 1 and (v.choice_rows[1].get_node("On") as Control).visible, "down_moves_selection")
 	v.tick(1.0)
 	_press(main_node, KEY_E)
 	check.call(dq.active_dialogue_node_id == "d", "confirm_picks_highlighted")
 	dq.close_dialogue()
+	# 数字键、鼠标：选项还没摆出来时只把字出完，刚弹出时不收，停手后才选
+	for by: String in ["key", "mouse"]:
+		var pick := func() -> void:
+			if by == "key":
+				_press(main_node, KEY_2)
+			else:
+				_click(main_node, row_at)
+		dq.open_dialogue(MASTER, did)
+		dq.active_dialogue_node_id = "b"
+		dq._render_current_dialogue_node()
+		pick.call()
+		var early := dq.active_dialogue_node_id == "b" and v.choice_rows.size() == 2
+		pick.call()
+		var mashed := dq.active_dialogue_node_id == "b"
+		v.tick(1.0)
+		pick.call()
+		check.call(early and mashed and dq.active_dialogue_node_id == "d", by + "_waits_for_choices", "%s %s %s" % [early, mashed, dq.active_dialogue_node_id])
+		dq.close_dialogue()
+	v.show_speech("甲", "", null, "", "乙")
+	v.complete_text()
+	v.show_choices([])
+	check.call(v.choice_rows.is_empty() and v.confirm_ready(), "no_choices_is_harmless")
+	v.hide_speech()
 
 	# ---------- 3. 半身立绘、像素头像、没有头像
 	dq.open_dialogue(MASTER, did)
@@ -80,6 +104,15 @@ static func run(main_node: Node) -> void:
 	check.call(not v.blot.visible and not v.title_seal.visible and v.text_lbl.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER, "facility_text_is_centred")
 	v.hide_speech()
 
+	# 没登记头像的人从精灵表裁一块，菱形要按裁出来的那块算
+	var crop := dq.resolve_portrait_texture("", {"sprite_sheet": str((dq.npcs_by_id["npc_heifeng_scout"] as Dictionary)["sprite_sheet"])})
+	v.show_speech("黑衣探子", "", crop, "", "……")
+	var uv: Vector4 = (v.portrait_rect.material as ShaderMaterial).get_shader_parameter("region")
+	var at := crop as AtlasTexture
+	check.call(at != null and v.portrait_frame.visible and (Vector2(uv.x, uv.y) * at.atlas.get_size()).is_equal_approx(at.region.position)
+		and (Vector2(uv.z, uv.w) * at.atlas.get_size()).is_equal_approx(at.region.size), "cropped_portrait_fills_diamond", str(uv))
+	v.hide_speech()
+
 	# ---------- 4. 全部对白：正文不超框，选项不出屏、不压正文，名字和身份排得下
 	var bad := PackedStringArray()
 	var lines := 0
@@ -90,11 +123,18 @@ static func run(main_node: Node) -> void:
 		for nid: String in dlg["nodes"]:
 			var node: Dictionary = dlg["nodes"][nid]
 			lines += 1
-			v.show_speech(str(spk.get("name", "无名")), str(spk.get("title", "")), null, "", str(node["text"]))
+			dq.active_dialogue_npc_id = ""
+			var face := dq.resolve_portrait_texture(str(dlg.get("speaker_id", "")), spk)
+			v.show_speech(str(spk.get("name", "无名")), str(spk.get("title", "")), face, dq.active_portrait_file, str(node["text"]))
 			v.complete_text()
 			v.show_choices(node.get("choices", []))
 			if not _text_fits(v):
 				bad.append("%s/%s 正文" % [id, nid])
+			var names := v.name_lbl.get_global_rect()
+			if v.title_seal.visible:
+				names = names.merge(v.title_seal.get_global_rect())
+			if not screen.encloses(names) or names.intersects(v.text_lbl.get_global_rect()):
+				bad.append("%s/%s 名字" % [id, nid])
 			for row in v.choice_rows:
 				var r := row.get_global_rect()
 				var lb := row.get_node("Text") as Label
@@ -132,11 +172,21 @@ static func _frames(tree: SceneTree) -> void:
 		await tree.process_frame
 
 
+static func _click(main_node: Node, at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = at
+		ev.global_position = at
+		main_node.get_viewport().push_input(ev, true)
+
+
 static func _press(main_node: Node, key: Key) -> void:
 	SaveVerify._press(main_node, key)
 
 
-## 实机截图：--capture-dialogue=<png>,<master|choices|pixel|facility>
+## 实机截图：--capture-dialogue=<png>,<master|choices|pixel|facility|scout>
 static func capture(main_node: Node, out_path: String, view: String) -> void:
 	var tree := main_node.get_tree()
 	var dq: DialogueQuestManager = main_node.get("dialogue_quest_manager")
@@ -166,6 +216,8 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 			else:
 				dq.dialogues_by_id["dlg_cap"] = {"speaker_id": "玉虚宫大殿", "start_node": "a", "nodes": {"a": {"text": "此乃武当门内重地，外人不得擅动。"}}}
 				dq.open_dialogue("", "dlg_cap")
+		"scout":
+			dq.open_dialogue("npc_heifeng_scout", "dlg_newbie_scout_meet")
 		_:
 			for e in dq.active_npc_entries:
 				if str(e["npc_id"]) == "npc_master_zhou":

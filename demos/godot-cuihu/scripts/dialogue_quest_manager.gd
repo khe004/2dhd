@@ -840,7 +840,7 @@ func handle_input(event: InputEvent) -> bool:
 			speech.select_choice(speech.choice_index + 1)
 		match key:
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
-				select_choice(int(key) - int(KEY_1)) # 超出选项数时自己会忽略
+				pick_choice(int(key) - int(KEY_1))
 				return true
 			KEY_ESCAPE:
 				close_dialogue()
@@ -973,6 +973,14 @@ func select_choice(choice_idx: int) -> bool:
 		active_dialogue_node_id = next_id
 		_render_current_dialogue_node()
 	return true
+
+
+## 玩家按数字键或点选项。和确认键一样：字没出完、选项刚弹出来时不收；超出选项数的忽略
+func pick_choice(idx: int) -> void:
+	if not speech.is_text_complete():
+		speech.complete_text()
+	elif not active_dialogue_choices.is_empty() and speech.confirm_ready():
+		select_choice(idx)
 
 
 ## 玩家按键或点击：字没出完先出完；选项刚弹出来时不收，免得连按把第一项选了
@@ -1473,8 +1481,8 @@ func _build_ui() -> void:
 	ui_layer.add_child(ui_root)
 
 	_build_tracker_card()
-	_build_toast_banner()
 	_build_dialogue_panel()
+	_build_toast_banner() # 提示条压在对话上面，选项多时也看得见
 
 
 ## 右上角图标栏下面的当前任务：没有底框，字右对齐，点一下打开任务（#47）
@@ -1550,7 +1558,7 @@ func _build_dialogue_panel() -> void:
 		if active_dialogue_choices.is_empty() or not speech.is_text_complete(): # 选选项要点在选项上，点空白处不算
 			confirm_dialogue()
 	)
-	speech.choice_clicked.connect(func(idx: int) -> void: select_choice(idx))
+	speech.choice_clicked.connect(pick_choice)
 	dialogue_panel = speech.band
 	dlg_speaker_lbl = speech.name_lbl
 	dlg_portrait_rect = speech.portrait_rect

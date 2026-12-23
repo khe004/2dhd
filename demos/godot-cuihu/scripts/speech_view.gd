@@ -140,6 +140,7 @@ func show_speech(speaker: String, title: String, portrait: Texture2D, portrait_f
 	bust_rect.visible = bust != null
 	portrait_rect.texture = portrait
 	portrait_frame.visible = bust == null and portrait != null
+	(portrait_rect.material as ShaderMaterial).set_shader_parameter("region", region_uv(portrait))
 	blot.visible = bust != null or portrait != null
 	if bust != null:
 		_place_bust(bust_id)
@@ -151,6 +152,15 @@ func show_speech(speaker: String, title: String, portrait: Texture2D, portrait_f
 	text_lbl.visible_characters = 0
 	more_mark.visible = false
 	visible = true
+
+
+## 裁剪贴图（AtlasTexture）在整张图里的位置，按比例；普通贴图就是整张
+static func region_uv(t: Texture2D) -> Vector4:
+	var at := t as AtlasTexture
+	if at == null:
+		return Vector4(0, 0, 1, 1)
+	var full := at.atlas.get_size()
+	return Vector4(at.region.position.x / full.x, at.region.position.y / full.y, at.region.size.x / full.x, at.region.size.y / full.y)
 
 
 static func bust_for(portrait_file: String) -> String:
@@ -246,6 +256,8 @@ func point_bubble(cam: Camera3D, at: Vector3, top: float = 0.0) -> void:
 ## options：[{label, hint}]。对白还在逐字出时先记着，字出完再摆
 func show_choices(options: Array) -> void:
 	hide_choices()
+	if options.is_empty():
+		return
 	if is_text_complete():
 		_build_choices(options)
 	else:
@@ -301,8 +313,10 @@ func select_choice(idx: int) -> void:
 		(b.get_node("Text") as Label).add_theme_color_override("font_color", Color("fff6dc") if on else Color("f3eee0"))
 
 
-## 选项刚弹出、还在连按时不收确认键；停手够久才算数
+## 确认键、数字键、点选项都先问这里。选项还没摆出来，或刚弹出还在连按时不收；停手够久才算数
 func confirm_ready() -> bool:
+	if not _pending.is_empty():
+		return false
 	if _confirm_wait <= 0.0:
 		return true
 	_confirm_wait = CONFIRM_QUIET_SEC

@@ -198,10 +198,7 @@ static func run(main_node: Node) -> void:
 	# ---------- 5. 过场（用主场景里接好的那一份）：全黑时才换日，期间按键和存读档都不通
 	var curtain: DayCurtain = main_node.get("day_curtain")
 	var saves: SaveManager = main_node.get("save_manager")
-	var menu: SaveMenuUI = main_node.get("save_menu_ui")
 	var pages: MenuPages = main_node.get("menu_pages")
-	var panel: SectPanelUI = main_node.get("sect_panel_ui")
-	var growth: GrowthPanelUI = main_node.get("growth_panel_ui")
 	_dir.day_curtain = curtain.play
 	var d1 := _sm.current_day
 	_dir.rest_one_day(SID, true)
@@ -217,7 +214,7 @@ static func run(main_node: Node) -> void:
 		if pressed < keys.size() * 3:
 			_press(keys[pressed % keys.size()])
 			pressed += 1
-		if not player.controls_locked or saves.can_save() or menu.is_open or _dq.is_journal_open or pages.is_open or panel.is_open or growth.is_open or _dq.is_dialogue_open:
+		if not player.controls_locked or saves.can_save() or pages.is_open or _dq.is_dialogue_open:
 			leaks.append(pressed)
 		await tree.process_frame
 	check.call(pressed == keys.size() * 3 and leaks.is_empty(), "night_swallows_keys_and_blocks_saving", str(leaks))
@@ -429,12 +426,12 @@ static func run(main_node: Node) -> void:
 		await tree.process_frame
 		early = early or (_dq.is_dialogue_open and bool(_main.call("is_battle_transition_locked")))
 		_press(KEY_G) # 等的时候按键开不出面板
-		early = early or panel.is_open
+		early = early or pages.is_open
 		if _dq.is_dialogue_open:
 			break
 	_choose("再来")
 	await _frames(2)
-	check.call(not early and _in_battle(TRIAL), "retry_right_after_curtain_works", "early=%s panel=%s in=%s dlg=%s" % [early, panel.is_open, _in_battle(TRIAL), _dq.is_dialogue_open])
+	check.call(not early and _in_battle(TRIAL), "retry_right_after_curtain_works", "early=%s panel=%s in=%s dlg=%s" % [early, pages.is_open, _in_battle(TRIAL), _dq.is_dialogue_open])
 	# 第三回合被打倒算输，不算撑过
 	_bm.set_simulation_frozen(true)
 	_bm.round_number = 3
@@ -610,7 +607,7 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 		_choose("山门知客")
 	elif view == "panel":
 		_dir._finish_daily(SID, "wd_gate_duty", "best")
-		(main_node.get("sect_panel_ui") as SectPanelUI).set_panel_visible(true)
+		(main_node.get("menu_pages") as MenuPages).open("sect")
 	elif view == "night":
 		var curtain := DayCurtain.new()
 		main_node.add_child(curtain)

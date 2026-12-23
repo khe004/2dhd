@@ -36,7 +36,9 @@ static func run(main_node: Node3D) -> void:
 	var gs: GameStateStore = main_node.game_state
 	var root_gs: GameStateStore = main_node.get_node_or_null("/root/GameState") as GameStateStore
 	var ms: MartialMeridianSystem = main_node.martial_meridian_system
-	var gp: GrowthPanelUI = main_node.growth_panel_ui
+	var pages: MenuPages = main_node.menu_pages
+	var cp := pages.character_page
+	var mp := pages.martial_page
 	var dq: DialogueQuestManager = main_node.dialogue_quest_manager
 	var bm: BattleManager = main_node.battle_manager
 	var player: PlayerController = main_node.player
@@ -50,7 +52,7 @@ static func run(main_node: Node3D) -> void:
 		and GameStateStore.instance == gs
 		and ms != null and ms.get_game_state() == gs
 		and dq != null and dq.get_game_state() == gs
-		and gp != null and gp.game_state == gs
+		and cp.game_state == gs and mp.game_state == gs
 		and bm != null and bm.game_state == gs,
 		"gamestate_autoload_root_and_all_systems_unified",
 		"parent=%s" % (gs.get_parent().name if gs != null and gs.get_parent() != null else "null")
@@ -63,39 +65,30 @@ static func run(main_node: Node3D) -> void:
 	gs.reset_to_new_game(false)
 	ms.reset_to_showcase_state(false)
 	dq._init_quest_states()
-	gp.debug_allow_origin_switch = false
-	gp.set_panel_visible(true)
-	gp.set_tab(0)
-	await tree.process_frame
+	cp.debug_allow_origin_switch = false
+	pages.open("character")
+	await _settle(tree)
 	var origin_fresh_before := gs.origin_id
-	var fresh_can_switch := gp.can_switch_origin() and gp.cycle_origin_btn != null and not gp.cycle_origin_btn.disabled
-	gp._on_cycle_origin_pressed()
-	var fresh_switched_ok := fresh_can_switch and gs.origin_id != origin_fresh_before
-	check.call(fresh_switched_ok, "origin_switch_allowed_on_fresh_new_game", "%s->%s" % [origin_fresh_before, gs.origin_id])
+	var fresh_can_switch := cp.can_switch_origin() and not cp.origin_btn.disabled
+	cp.origin_btn.pressed.emit()
+	check.call(fresh_can_switch and gs.origin_id != origin_fresh_before, "origin_switch_allowed_on_fresh_new_game", "%s->%s" % [origin_fresh_before, gs.origin_id])
 
 	# Spending martial points MUST lock origin switch button with hint "出身仅限开局选定"
 	var origin_locked_snap := gs.origin_id
 	var spend_up := ms.upgrade_internal_art("art_tuna_basic", gs.knowledge_level)
-	gp.refresh_ui()
-	await tree.process_frame
-	var locked_after_spend := (
-		bool(spend_up.get("ok", false))
-		and not gp.can_switch_origin()
-		and gp.cycle_origin_btn.disabled
-		and gp.cycle_origin_btn.tooltip_text.contains("出身仅限开局选定")
-		and gp.hero_origin_sub_lbl.text.contains("出身仅限开局选定")
-	)
-	gp._on_cycle_origin_pressed()
-	check.call(locked_after_spend and gs.origin_id == origin_locked_snap and gp._status_msg == "出身仅限开局选定", "origin_switch_locked_after_spending_mp_with_hint", gp._status_msg)
+	await _settle(tree)
+	var locked_after_spend := bool(spend_up.get("ok", false)) and not cp.can_switch_origin() and cp.origin_btn.disabled
+	cp.next_origin()
+	check.call(locked_after_spend and gs.origin_id == origin_locked_snap and cp.origin_btn.tooltip_text == "出身仅限开局选定", "origin_switch_locked_after_spending_mp_with_hint", cp.origin_btn.tooltip_text)
 
 	# Debug flag debug_allow_origin_switch=true unlocks switch cleanly
-	gp.debug_allow_origin_switch = true
-	gp.refresh_ui()
-	var debug_can_switch := gp.can_switch_origin() and not gp.cycle_origin_btn.disabled
-	gp._on_cycle_origin_pressed()
+	cp.debug_allow_origin_switch = true
+	cp.rebuild()
+	var debug_can_switch := cp.can_switch_origin() and not cp.origin_btn.disabled
+	cp.origin_btn.pressed.emit()
 	check.call(debug_can_switch and gs.origin_id != origin_locked_snap, "origin_switch_unlocked_by_debug_flag", "%s->%s" % [origin_locked_snap, gs.origin_id])
-	gp.debug_allow_origin_switch = false
-	gp.set_panel_visible(false)
+	cp.debug_allow_origin_switch = false
+	pages.close()
 
 	# ------------------------------------------------------------------ 1c. End-to-End Single Source of Truth: Bounty Quest -> GameState.grant_rewards -> P-Key Spend
 	gs.reset_to_new_game(false)
@@ -106,8 +99,8 @@ static func run(main_node: Node3D) -> void:
 	var e2e_mor0 := gs.morality
 	var q_acc := dq.accept_quest("q_bounty_heifeng_road", false)
 	# Accepting a quest also locks origin switching
-	gp.refresh_ui()
-	var locked_after_quest := not gp.can_switch_origin() and gp.cycle_origin_btn.disabled
+	cp.rebuild()
+	var locked_after_quest := not cp.can_switch_origin() and cp.origin_btn.disabled
 	var q_done := dq.complete_quest("q_bounty_heifeng_road", false)
 	check.call(
 		q_acc and q_done and locked_after_quest
@@ -123,26 +116,27 @@ static func run(main_node: Node3D) -> void:
 		"mp=%d(+%d) ag=%d(+%d) mor=%d(+%d)" % [gs.martial_points, gs.martial_points - e2e_mp0, gs.silver, gs.silver - e2e_ag0, gs.morality, gs.morality - e2e_mor0]
 	)
 
-	# Immediately spend bounty-earned martial points inside P-key GrowthPanelUI to upgrade internal art!
-	gp.set_panel_visible(true)
-	gp.set_tab(0)
-	await tree.process_frame
+	# Immediately spend bounty-earned martial points on the martial page (K) to upgrade internal art!
+	pages.open("martial")
+	mp.set_tab(0)
+	mp.pick_art("art_wudang_chunyang")
+	await _settle(tree)
 	var mp_before_p_spend := gs.martial_points
 	var rank_before_p_spend := ms.get_internal_rank("art_wudang_chunyang")
 	var upgrade_cost_p := ms.get_upgrade_cost_internal("art_wudang_chunyang")
-	var footer_shows_bounty := gp.footer_lbl.text.contains("武学点 %d" % mp_before_p_spend) and gp.footer_lbl.text.contains("银两 %d" % gs.silver)
-	gp._on_upgrade_internal("art_wudang_chunyang")
-	await tree.process_frame
+	var page_shows_bounty := InkUIVerify._text(mp.stage).contains("\n%d\n" % mp_before_p_spend)
+	mp.upgrade_btn.pressed.emit()
+	await _settle(tree)
 	check.call(
-		footer_shows_bounty
+		page_shows_bounty
 		and ms.get_internal_rank("art_wudang_chunyang") == rank_before_p_spend + 1
 		and gs.martial_points == mp_before_p_spend - upgrade_cost_p
 		and ms.martial_points == gs.martial_points
 		and dq.martial_points == gs.martial_points,
-		"bounty_mp_immediately_spendable_in_growth_panel",
+		"bounty_mp_immediately_spendable_on_martial_page",
 		"rank %d->%d mp %d->%d" % [rank_before_p_spend, ms.get_internal_rank("art_wudang_chunyang"), mp_before_p_spend, gs.martial_points]
 	)
-	gp.set_panel_visible(false)
+	pages.close()
 	gs.reset_to_new_game(false)
 	ms.reset_to_showcase_state(false)
 	dq._init_quest_states()
@@ -802,69 +796,26 @@ static func run(main_node: Node3D) -> void:
 	var reset_in_battle := ms.reset_all_meridians(main_node.in_battle_mode)
 	var preset_in_battle := ms.apply_preset(0, main_node.in_battle_mode)
 	var alloc_in_battle := ms.allocate_meridian_node("ren", main_node.in_battle_mode)
-	gp.set_panel_visible(true)
-	gp.set_tab(1)
-	await tree.process_frame
+	var page_opened := pages.open("meridian") or pages.open("martial")
 	check.call(
 		not bool(reset_in_battle["ok"]) and str(reset_in_battle["reason"]) == "in_battle_locked"
 		and not bool(preset_in_battle["ok"]) and str(preset_in_battle["reason"]) == "in_battle_locked"
 		and not bool(alloc_in_battle["ok"]) and str(alloc_in_battle["reason"]) == "in_battle_locked"
 		and ms.get_meridian_unlocked_count("du") == du_before_lock
-		and gp.battle_lock_banner.visible
-		and gp.reset_meridian_btn.disabled,
+		and not page_opened,
 		"in_battle_locks_meridian_reset_alloc_and_preset_switch"
 	)
-	gp.set_panel_visible(false)
 	main_node._exit_battle_immediate()
 	await tree.process_frame
 
-	# ------------------------------------------------------------------ 13. P-Key Panel Toggle (physical_keycode), <=8 Key Metrics & 1280x720 Zero Overflow
-	var ev_p := InputEventKey.new()
-	ev_p.pressed = true
-	ev_p.physical_keycode = KEY_K
-	var p_open_ok := gp.handle_input(ev_p)
-	await tree.process_frame
-	var vp_size := main_node.get_viewport().get_visible_rect().size
-	var tab0_metrics := gp.get_visible_key_metric_count()
-	var rect0 := gp.main_panel.get_global_rect()
-	var min0 := gp.main_panel.get_combined_minimum_size()
-	var top0_720 := 720.0 * gp.main_panel.anchor_top + gp.main_panel.offset_top
-	var end0_720 := top0_720 + maxf(rect0.size.y, min0.y)
-	var in_bounds0 := (
-		rect0.position.x >= 0.0 and rect0.position.y >= 0.0
-		and rect0.end.x <= vp_size.x and rect0.end.y <= vp_size.y
-		and min0.x <= 980.0 and min0.y <= 558.0
-		and top0_720 >= 16.0 and end0_720 <= 676.0
-	)
-	check.call(p_open_ok and gp.is_open and gp.overlay_bg.visible and player.controls_locked, "k_key_physical_keycode_opens_growth_panel_and_locks_player")
-	check.call(tab0_metrics <= GrowthPanelUI.MAX_KEY_METRICS_PER_SCREEN and in_bounds0, "tab0_key_metrics_le8_and_1280x720_zero_overflow", "metrics=%d rect=%s min=%s y720=[%.0f,%.0f]" % [tab0_metrics, str(rect0), str(min0), top0_720, end0_720])
-
-	gp.set_tab(1)
-	await tree.process_frame
-	var tab1_metrics := gp.get_visible_key_metric_count()
-	var rect1 := gp.main_panel.get_global_rect()
-	var min1 := gp.main_panel.get_combined_minimum_size()
-	var top1_720 := 720.0 * gp.main_panel.anchor_top + gp.main_panel.offset_top
-	var end1_720 := top1_720 + maxf(rect1.size.y, min1.y)
-	var in_bounds1 := (
-		rect1.position.x >= 0.0 and rect1.position.y >= 0.0
-		and rect1.end.x <= vp_size.x and rect1.end.y <= vp_size.y
-		and min1.x <= 980.0 and min1.y <= 558.0
-		and top1_720 >= 16.0 and end1_720 <= 676.0
-	)
-	check.call(tab1_metrics <= GrowthPanelUI.MAX_KEY_METRICS_PER_SCREEN and in_bounds1 and not gp.battle_lock_banner.visible, "tab1_key_metrics_le8_and_1280x720_zero_overflow", "metrics=%d rect=%s min=%s y720=[%.0f,%.0f]" % [tab1_metrics, str(rect1), str(min1), top1_720, end1_720])
-
-	var p_close_ok := gp.handle_input(ev_p)
-	check.call(p_close_ok and not gp.is_open and not player.controls_locked, "k_key_closes_growth_panel_and_unlocks_player")
-
-	# Non-conflict check: O & J keys pass through GrowthPanelUI when closed; HUD icon bar lists both
-	var ev_o := InputEventKey.new()
-	ev_o.pressed = true
-	ev_o.physical_keycode = KEY_O
-	var ev_j := InputEventKey.new()
-	ev_j.pressed = true
-	ev_j.physical_keycode = KEY_J
-	check.call(not gp.handle_input(ev_o) and not gp.handle_input(ev_j), "growth_panel_does_not_intercept_o_or_j_when_closed")
+	# ------------------------------------------------------------------ 13. K-Key Martial Page Toggle (physical_keycode)
+	SaveVerify._press(main_node, KEY_K)
+	await _settle(tree)
+	check.call(pages.current == "martial" and mp.visible and player.controls_locked, "k_key_physical_keycode_opens_martial_page_and_locks_player")
+	SaveVerify._press(main_node, KEY_K)
+	check.call(not pages.is_open and not player.controls_locked, "k_key_closes_martial_page_and_unlocks_player")
+	SaveVerify._press(main_node, KEY_J)
+	check.call(not pages.is_open, "menu_pages_do_not_intercept_j_when_closed")
 	check.call(hud.icon_bar.buttons.has("martial") and hud.icon_bar.buttons.has("quest"), "hud_icon_bar_lists_martial_and_quest", str(hud.icon_bar.buttons.keys()))
 
 	if failures.is_empty():
@@ -877,3 +828,8 @@ static func run(main_node: Node3D) -> void:
 		print("[MRD_VERIFY_FAIL] %d failures, %d passed" % [failures.size(), int(stats["passed"])])
 		await tree.process_frame
 		tree.quit(1)
+
+
+static func _settle(tree: SceneTree) -> void:
+	await tree.process_frame
+	await tree.process_frame

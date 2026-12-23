@@ -111,21 +111,23 @@ static func run(main_node: Node3D) -> void:
 	ev_j.pressed = true
 	ev_j.physical_keycode = KEY_J
 	ev_j.keycode = KEY_J
+	var pages: MenuPages = main_node.get("menu_pages")
 	var dq_consumed_j := dq.handle_input(ev_j)
-	check.call(not dq_consumed_j and not dq.is_journal_open, "j_key_not_intercepted_by_journal")
+	check.call(not dq_consumed_j and not pages.is_open, "j_key_not_intercepted_by_quest_page")
 	player.set_pose(Vector3(1.65, 0.75, 1.32), 2, 0)
 	player._unhandled_input(ev_j)
 	check.call(player.state == PlayerController.State.SKILL_SLASH, "j_key_triggers_player_sword_slash", player.get_state_name())
 	player.set_pose(Vector3(1.65, 0.75, 1.32), 2, 0)
 
-	var ev_o := InputEventKey.new()
-	ev_o.pressed = true
-	ev_o.physical_keycode = KEY_O
-	check.call(dq.handle_input(ev_o) and dq.is_journal_open and dq.journal_overlay.visible and player.controls_locked, "o_key_physical_keycode_opens_journal_and_locks_player")
-	dq.set_journal_tab(1)
-	check.call(dq.journal_sects_box.visible and dq.journal_sects_box.get_child_count() >= 5, "journal_sects_tab_lists_wudang_luoyang", "children=%d" % dq.journal_sects_box.get_child_count())
-	dq.set_journal_tab(0)
-	check.call(dq.handle_input(ev_o) and not dq.is_journal_open and not player.controls_locked, "o_key_closes_journal_and_unlocks_player")
+	SaveVerify._press(main_node, KEY_O)
+	check.call(pages.current == "quest" and player.controls_locked, "o_key_physical_keycode_opens_quest_page_and_locks_player")
+	pages.quest_page.set_tab(1)
+	await tree.process_frame
+	await tree.process_frame
+	var heard := InkUIVerify._text(pages.quest_page.stage).replace("\n", "")
+	check.call(router.sect_summaries.size() >= 5 and router.sect_summaries.all(func(s: Dictionary) -> bool: return heard.contains(str(s["name"]).get_slice("（", 0))), "places_tab_lists_every_sect", heard.left(60))
+	SaveVerify._press(main_node, KEY_O)
+	check.call(not pages.is_open and not player.controls_locked, "o_key_closes_quest_page_and_unlocks_player")
 	check.call(hud.icon_bar.buttons.has("quest"), "hud_icon_bar_lists_quest")
 
 	# 7. T01 -> T02 WorldRouter transition via West Portal

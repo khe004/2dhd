@@ -1,8 +1,8 @@
 class_name InkUIVerify
 extends RefCounted
 
-## 看板 #47 无头门禁：--verify-ink-ui
-## 图标栏和快捷键能开关每个界面、和旧面板互不打架；人物页、经脉页显示的数和规则一致；
+## 看板 #47、#82 无头门禁：--verify-ink-ui
+## 图标栏和快捷键能开关六个全屏页面；人物、经脉、武学、任务、系统页显示的数和规则一致（门派页见 --verify-sect-panel）；
 ## 占位图都在、换图不用改代码；演示用的按键在正式界面里不响应。
 
 
@@ -27,9 +27,6 @@ static func run(main_node: Node) -> void:
 	var sm: SectManager = main_node.get("sect_manager")
 	var dq: DialogueQuestManager = main_node.get("dialogue_quest_manager")
 	var player: PlayerController = main_node.get("player")
-	var growth: GrowthPanelUI = main_node.get("growth_panel_ui")
-	var sect: SectPanelUI = main_node.get("sect_panel_ui")
-	var menu: SaveMenuUI = main_node.get("save_menu_ui")
 	var audio: AudioManager = main_node.get("audio_manager")
 	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
 	var ch := pages.character_page
@@ -77,33 +74,30 @@ static func run(main_node: Node) -> void:
 	check.call(pages.is_open and not bool(main_node.call("is_battle_transition_locked")), "page_swallows_other_keys")
 	_press(main_node, KEY_ESCAPE)
 	await _settle(tree)
-	check.call(not pages.is_open and not pages.ui_layer.visible and not player.controls_locked and not menu.is_open, "esc_closes_page_without_opening_menu")
+	check.call(not pages.is_open and not pages.ui_layer.visible and not player.controls_locked, "esc_closes_page_without_opening_menu")
 	(hud.icon_bar.buttons["meridian"] as Button).pressed.emit()
 	await _settle(tree)
 	check.call(pages.current == "meridian", "icon_click_opens_page")
 	(pages.icon_bar.buttons["meridian"] as Button).pressed.emit()
 	check.call(not pages.is_open, "icon_click_again_closes")
-	var legacy := [["martial", KEY_K, growth], ["sect", KEY_G, sect]]
-	for row: Array in legacy:
-		pages.open("character")
+	for row: Array in [["character", KEY_P], ["meridian", KEY_N], ["martial", KEY_K], ["sect", KEY_G], ["quest", KEY_O], ["system", KEY_ESCAPE]]:
+		var id := str(row[0])
 		_press(main_node, row[1])
 		await _settle(tree)
-		check.call(not pages.is_open and bool((row[2] as Node).get("is_open")) and player.controls_locked, "page_hands_over_to_" + str(row[0]))
-		_press(main_node, KEY_P)
-		check.call(not pages.is_open and bool((row[2] as Node).get("is_open")), str(row[0]) + "_panel_keeps_focus")
-		(row[2] as Node).call("set_panel_visible", false)
-	(hud.icon_bar.buttons["quest"] as Button).pressed.emit()
-	check.call(dq.is_journal_open and not pages.is_open, "quest_icon_opens_journal")
-	dq.set_journal_visible(false)
-	(hud.icon_bar.buttons["system"] as Button).pressed.emit()
-	check.call(menu.is_open, "system_icon_opens_menu")
-	var muted := audio.is_muted()
-	menu.sound_btn.pressed.emit()
-	check.call(audio.is_muted() != muted and menu.sound_btn.text == ("声音：开" if muted else "声音：关"), "sound_toggle_in_system_menu", menu.sound_btn.text)
-	menu.sound_btn.pressed.emit()
-	check.call(not pages.open("character"), "page_blocked_while_menu_open")
-	menu.close_menu()
-	check.call(not player.controls_locked, "all_closed_unlocks_player")
+		var shown := pages.pages.values().filter(func(p: InkPage) -> bool: return p.visible)
+		check.call(pages.current == id and shown == [pages.pages[id]] and player.controls_locked and (pages.icon_bar._reds[id] as Control).visible, "key_opens_" + id)
+		check.call(_overflow(pages.page().stage) == "" and _outside(pages.page().stage, vp) == "", "text_fits_" + id, _overflow(pages.page().stage) + _outside(pages.page().stage, vp))
+		_press(main_node, KEY_ESCAPE)
+		check.call(not pages.is_open and not player.controls_locked, "esc_closes_" + id)
+		(hud.icon_bar.buttons[id] as Button).pressed.emit()
+		check.call(pages.current == id, "icon_opens_" + id)
+		pages.open("character" if id != "character" else "meridian")
+	pages.open("quest")
+	await _settle(tree)
+	var back := pages.quest_page.stage.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "返回")
+	check.call(back.size() == 1, "back_button_on_page")
+	(back[0] as Button).pressed.emit()
+	check.call(not pages.is_open, "back_button_closes")
 
 	# ---------- 4. 对话、战斗
 	pages.open("character")
@@ -137,6 +131,16 @@ static func run(main_node: Node) -> void:
 	await _settle(tree)
 	check.call(ch.detail_name_lbl.text == weapon, "worn_item_can_be_inspected", weapon)
 	check.call(_overflow(ch.stage) == "", "character_text_fits", _overflow(ch.stage))
+
+	check.call(ch.stance_btns.size() == 5 and text.contains("学识") and text.contains("善恶"), "stances_live_on_character_page")
+	var other := "panni" if gs.stance_id != "panni" else "renshan"
+	(ch.stance_btns[other] as Button).pressed.emit()
+	await _settle(tree)
+	check.call(gs.stance_id == other and (ch.stance_btns[other] as Button).tooltip_text.contains(str(GameStateStore.STANCES[other]["desc"])), "clicking_stance_changes_it", gs.stance_id)
+
+	await _check_martial(check, main_node, pages, gs, ms)
+	await _check_quest(check, main_node, pages, dq)
+	await _check_system(check, main_node, pages, audio)
 
 	# ---------- 6. 经脉页：总览、冲穴、洗穴，数目和规则一致
 	ms.reset_all_meridians(false)
@@ -180,7 +184,6 @@ static func run(main_node: Node) -> void:
 	await _settle(tree)
 	check.call(pages.is_open and not mp.in_detail, "esc_goes_back_to_overview_first")
 	pages.close()
-	sm.pass_trial("wudang")
 
 	# ---------- 7. 占位图：每个用到的名字都有图，穴位坐标齐全
 	var missing := PackedStringArray()
@@ -200,6 +203,16 @@ static func run(main_node: Node) -> void:
 			for k: String in nd["bonuses"]:
 				if not MeridianPage.BONUS_INFO.has(k):
 					missing.append(k)
+	for mid: String in MartialMeridianSystem.MERIDIAN_ORDER + ["sit"]:
+		if InkUI.tex("figures/" + mid) == null:
+			missing.append("figure " + mid)
+	for n: String in ["diamond_on", "sect_mountain", "enso", "page_bg", "title_stroke", "button_grey"]:
+		if InkUI.tex("ink/" + n) == null:
+			missing.append(n)
+	for qd: Dictionary in dq.quests_by_id.values():
+		var it := str((qd.get("rewards", {}) as Dictionary).get("item", ""))
+		if it != "" and not ch._items.has(it):
+			missing.append(it)
 	check.call(missing.is_empty(), "every_art_slot_has_a_placeholder", str(missing))
 
 	if failures.is_empty():
@@ -210,22 +223,159 @@ static func run(main_node: Node) -> void:
 		tree.quit(1)
 
 
-## 实机截图：--capture-ink-ui=<png>,<hud|character|meridian|ren|du|yang|yin|dai|chong>
+## 武学页：升重、主副修、常用搭配、没学会的招式去哪学
+static func _check_martial(check: Callable, main_node: Node, pages: MenuPages, gs: GameStateStore, ms: MartialMeridianSystem) -> void:
+	var tree := main_node.get_tree()
+	var m := pages.martial_page
+	ms.reset_to_showcase_state(false)
+	ms.add_martial_points(2000)
+	gs.knowledge_level = 5
+	pages.open("martial")
+	await _settle(tree)
+	check.call(m.tab == 0 and m.art_id == ms.primary_internal_id and _text(m.stage).contains(ms.get_primary_art().display_name), "martial_opens_on_primary_art")
+	var rank := ms.get_internal_rank(m.art_id)
+	var cost := ms.get_upgrade_cost_internal(m.art_id)
+	var have := ms.martial_points
+	m.upgrade_btn.pressed.emit()
+	await _settle(tree)
+	check.call(ms.get_internal_rank(m.art_id) == rank + 1 and ms.martial_points == have - cost and _text(m.stage).contains("第%s重，共十重" % MartialPage.TIER_CN[rank + 1]), "upgrade_art_spends_points")
+	var art := ms.internal_arts_by_id[m.art_id] as InternalArtData
+	var key := str(art.passive_bonuses.keys()[0])
+	var want := MeridianPage.format_bonus(key, float(art.passive_bonuses[key]) * (1.0 + rank * MartialMeridianSystem.INTERNAL_RANK_STEP))
+	check.call(_text(m.stage).contains(want), "art_bonus_grows_with_rank", want)
+	while not ms.sub_internal_ids.is_empty():
+		ms.remove_sub_internal(ms.sub_internal_ids[0])
+	var spare: String = m.learned_arts().filter(func(a: String) -> bool: return a != ms.primary_internal_id)[0]
+	m.pick_art(spare)
+	await _settle(tree)
+	m.sub_btn.pressed.emit()
+	await _settle(tree)
+	check.call(ms.sub_internal_ids == [spare] and m.sub_btn.text == "卸下副修" and _overflow(m.stage) == "", "set_sub_art")
+	m.save_preset(2)
+	await _settle(tree)
+	m.primary_btn.pressed.emit()
+	await _settle(tree)
+	check.call(ms.primary_internal_id == spare and m.primary_btn.disabled, "set_primary_art")
+	m.preset_btns[2].pressed.emit()
+	await _settle(tree)
+	check.call(ms.primary_internal_id == art.art_id and ms.sub_internal_ids == [spare], "preset_round_trip")
+	gs.martial_points = 0
+	m.rebuild()
+	check.call(m.upgrade_btn.disabled and _text(m.stage).contains("还差"), "cannot_afford_says_how_much")
+
+	_press(main_node, KEY_TAB)
+	await _settle(tree)
+	check.call(m.tab == 1 and m.stage.find_children("Skill_*", "Button", true, false).size() == ms.skill_order.size(), "tab_key_shows_moves")
+	for sid in ms.skill_order:
+		m.pick_skill(sid)
+		await _settle(tree)
+		var mult := float(BattleManager.SKILLS[(ms.skills_by_id[sid] as SkillData).battle_skill_index]["mult"])
+		check.call(_overflow(m.stage) == "" and (mult <= 0.0 or _text(m.stage).contains("%d%%" % roundi(mult * 100.0))), "move_matches_battle_" + sid, _overflow(m.stage))
+	ms.learned_skill_ranks.erase("dragon_pierce")
+	m.pick_skill("dragon_pierce")
+	await _settle(tree)
+	check.call(_text(m.stage).contains("未学会") and m.upgrade_btn == null and _text(m.stage).contains("肯教"), "unknown_move_says_who_teaches", m.learn_hint("dragon_pierce"))
+	ms.reset_to_starter_state()
+	m.set_tab(0)
+	await _settle(tree)
+	check.call(m.learned_arts().is_empty() == (m.upgrade_btn == null) and _overflow(m.stage) == "", "fresh_hero_page_is_fine")
+	ms.reset_to_showcase_state(false)
+	pages.close()
+
+
+## 任务页：每个任务的字都放得下、分组对、能换追踪；见闻页按标记状态显示
+static func _check_quest(check: Callable, main_node: Node, pages: MenuPages, dq: DialogueQuestManager) -> void:
+	var tree := main_node.get_tree()
+	var q := pages.quest_page
+	var vp := q.get_viewport_rect()
+	dq._init_quest_states()
+	pages.open("quest")
+	await _settle(tree)
+	check.call(q.tab == 0 and _text(q.stage).contains("眼下没有要办的事") and _text(q.stage).contains("可以接的事"), "empty_hands_shown")
+	var hidden := dq.quest_order.filter(func(id: String) -> bool: return bool((dq.quests_by_id[id] as Dictionary).get("hidden_until_started", false)))
+	check.call(not hidden.is_empty() and hidden.all(func(id: String) -> bool: return not q.quest_btns.has(id)), "hidden_quests_stay_hidden", str(hidden))
+	var bad := PackedStringArray()
+	for id in dq.quest_order:
+		dq.quest_states[id]["status"] = DialogueQuestManager.QuestStatus.ACTIVE
+		for i in range((dq.quests_by_id[id]["steps"] as Array).size()):
+			dq.quest_states[id]["step_index"] = i
+			q.quest_id = id
+			q.rebuild()
+			await tree.process_frame
+			var why := _overflow(q.stage) + _outside(q.stage, vp)
+			if why != "" or _text(q.stage).count("现在该做这件") != 1:
+				bad.append("%s/%d %s" % [id, i, why])
+	check.call(bad.is_empty(), "every_quest_step_fits", str(bad))
+	var last: String = dq.quest_order[-1]
+	q.pick(last)
+	await _settle(tree)
+	if not q.track_btn.disabled:
+		q.track_btn.pressed.emit()
+	await _settle(tree)
+	check.call(dq.tracked_quest_id() == last and q.track_btn.disabled and dq.tracker_title_lbl.text == str(dq.quests_by_id[last]["title"]), "track_button_changes_corner", dq.tracker_title_lbl.text)
+	check.call(dq.export_state()["selected_quest_id"] == last, "tracking_is_saved")
+	dq.quest_states[last]["status"] = DialogueQuestManager.QuestStatus.COMPLETED
+	check.call(dq.tracked_quest_id() != last and dq.tracked_quest_id() != "", "finished_quest_hands_over_tracking", dq.tracked_quest_id())
+	q.rebuild()
+	check.call(q.track_btn == null and _text(q.stage).contains("办完的事"), "finished_quest_listed_as_done")
+	pages.close()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	dq.tracker_panel.gui_input.emit(click)
+	check.call(pages.current == "quest", "corner_tracker_opens_quest_page")
+	dq.world_sects_marked = false
+	q.set_tab(1)
+	await _settle(tree)
+	var before := _text(q.stage)
+	dq.world_sects_marked = true
+	q.rebuild()
+	await _settle(tree)
+	check.call(not before.contains("已标记") and _text(q.stage).contains("已标记") and _overflow(q.stage) == "" and _outside(q.stage, vp) == "", "places_follow_marks", _overflow(q.stage))
+	dq._init_quest_states()
+	pages.close()
+
+
+## 系统页的声音开关；存读档本身在 --verify-save
+static func _check_system(check: Callable, main_node: Node, pages: MenuPages, audio: AudioManager) -> void:
+	var s := pages.system_page
+	pages.open("system")
+	var muted := audio.is_muted()
+	s.sound_btn.pressed.emit()
+	check.call(audio.is_muted() != muted and s.sound_btn.text == "声音　" + ("开" if muted else "关"), "sound_toggle_on_system_page", s.sound_btn.text)
+	s.sound_btn.pressed.emit()
+	check.call(s.save_btns.size() == 3 and s.load_btns.has("auto") and not s.save_btns.has("auto"), "autosave_slot_is_read_only")
+	check.call(SystemPage.place_parts("武当山·玉虚宫") == ["武当山", "玉虚宫"] and SystemPage.place_parts("中原 · 洛阳城") == ["洛阳城", "中原"] and SystemPage.place_parts("翠湖小筑") == ["翠湖小筑", ""], "place_names_split")
+	pages.close()
+	await main_node.get_tree().process_frame
+
+
+## 实机截图：--capture-ink-ui=<png>,<hud|character|meridian|ren|du|yang|yin|dai|chong|martial|skills|quest|places|system|start>
 static func setup_capture(main_node: Node, view: String) -> void:
 	var ms: MartialMeridianSystem = main_node.get("martial_meridian_system")
+	var dq: DialogueQuestManager = main_node.get("dialogue_quest_manager")
 	var pages: MenuPages = main_node.get("menu_pages")
+	if view == "system" or view == "start":
+		SaveVerify.setup_capture(main_node, view)
+		main_node.get_viewport().disable_3d = true
+		return
 	main_node.call("_on_preset_selected", 0)
 	main_node.call("_apply_lighting_preset", false)
+	ms.reset_to_showcase_state(false)
 	ms.add_martial_points(3000)
 	for i in range(3):
 		ms.upgrade_internal_art(ms.primary_internal_id, 9)
 	ms.reset_all_meridians(false)
 	for mid: String in ["ren", "ren", "ren", "du", "du", "yang", "yin", "chong"]:
 		ms.allocate_meridian_node(mid, false)
+	dq.accept_quest("q_bounty_heifeng_road", false)
+	dq.world_sects_marked = true
 	if view == "hud":
 		return
 	main_node.get_viewport().disable_3d = true # 页面盖满全屏，截图时不必渲染后面的场景
-	pages.open("character" if view == "character" else "meridian")
+	pages.open({"skills": "martial", "places": "quest"}.get(view, view if pages.pages.has(view) else "meridian"))
+	if view == "skills" or view == "places":
+		pages.page().set_tab(1)
 	if MartialMeridianSystem.MERIDIAN_ORDER.has(view):
 		pages.meridian_page.meridian_id = view
 		pages.meridian_page.enter()
@@ -249,6 +399,22 @@ static func _overflow(root: Node) -> String:
 		if l.autowrap_mode == TextServer.AUTOWRAP_OFF and not l.text.contains("\n") and l.get_minimum_size().x > l.get_parent_area_size().x + 1.0:
 			return l.text
 	return ""
+
+
+## 画出屏幕外的字（滚动框里的不算）；没有就返回空串
+static func _outside(root: Node, vp: Rect2) -> String:
+	for l: Label in root.find_children("*", "Label", true, false):
+		if l.text != "" and l.is_visible_in_tree() and not vp.encloses(l.get_global_rect()) and not _in_scroll(l):
+			return "%s %s" % [l.text, l.get_global_rect()]
+	return ""
+
+
+static func _in_scroll(n: Node) -> bool:
+	while n != null:
+		if n is ScrollContainer:
+			return true
+		n = n.get_parent()
+	return false
 
 
 static func _press(main_node: Node, key: Key) -> void:

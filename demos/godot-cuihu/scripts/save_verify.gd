@@ -29,7 +29,8 @@ static func run(main_node: Node) -> void:
 			failures.append(msg)
 
 	var sv: SaveManager = main_node.get("save_manager")
-	var menu: SaveMenuUI = main_node.get("save_menu_ui")
+	var pages: MenuPages = main_node.get("menu_pages")
+	var menu := pages.system_page
 	var gs: GameStateStore = main_node.get("game_state")
 	var ms: MartialMeridianSystem = main_node.get("martial_meridian_system")
 	var sm: SectManager = main_node.get("sect_manager")
@@ -39,14 +40,13 @@ static func run(main_node: Node) -> void:
 	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
 	var player: PlayerController = main_node.get("player")
 	var hud: CuihuHUD = main_node.get("hud")
-	var growth: GrowthPanelUI = main_node.get("growth_panel_ui")
 
 	# ---------- 1. 接入；门禁不碰玩家存档
-	check.call(sv != null and menu != null and not menu.is_open, "save_system_in_main_scene")
+	check.call(sv != null and not pages.is_open, "save_system_in_main_scene")
 	check.call(sv.save_dir == SAVE_DIR and not sv.autosave_enabled, "gate_never_touches_player_saves", sv.save_dir)
 	check.call(hud.icon_bar.buttons.has("system"), "hud_icon_bar_lists_system")
 	_wipe()
-	check.call(sv.latest_slot() == "" and not menu.open_on_launch(), "no_start_menu_without_saves")
+	check.call(sv.latest_slot() == "" and not pages.open_on_launch(), "no_start_menu_without_saves")
 
 	# ---------- 2. 造一局有进度的：清了劫匪、接了悬赏、拜入武当、剧情查案中、改了武学和昼夜
 	gs.apply_origin("poor_scholar", "测试书生", "female", {"comprehension": 4})
@@ -208,7 +208,7 @@ static func run(main_node: Node) -> void:
 	check.call(bool(main_node.get("in_battle_mode")) and _file_silver(sv, "auto") == silver_a + 10 and sv.load_slot("auto", true) == "busy", "no_save_or_load_in_battle")
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
-	check.call(not menu.is_open, "menu_blocked_in_battle")
+	check.call(not pages.is_open, "menu_blocked_in_battle")
 	# 战斗中关窗口：记的是进战斗前站的地方
 	var explore_pos: Vector3 = main_node.get("_saved_explore_pos")
 	sv.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
@@ -259,13 +259,13 @@ static func run(main_node: Node) -> void:
 	# ---------- 9. 菜单
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
-	check.call(menu.is_open and menu.overlay_bg.visible and player.controls_locked, "esc_opens_menu_and_locks_player")
-	_press(main_node, KEY_K)
+	check.call(pages.current == "system" and menu.visible and player.controls_locked, "esc_opens_menu_and_locks_player")
 	_press(main_node, KEY_B)
+	_press(main_node, KEY_J)
 	await tree.process_frame
-	check.call(menu.is_open and not growth.is_open and not bool(main_node.call("is_battle_transition_locked")), "menu_swallows_other_keys")
+	check.call(pages.current == "system" and not bool(main_node.call("is_battle_transition_locked")), "menu_swallows_other_keys")
 	var vp := main_node.get_viewport().get_visible_rect()
-	check.call(vp.encloses(menu.main_panel.get_global_rect()) and menu.main_panel.size.y <= 560.0, "menu_fits_viewport", str(menu.main_panel.get_global_rect()))
+	check.call(InkUIVerify._outside(menu.stage, vp) == "" and InkUIVerify._overflow(menu.stage) == "", "menu_fits_viewport", InkUIVerify._outside(menu.stage, vp) + InkUIVerify._overflow(menu.stage))
 	(menu.save_btns["slot_1"] as Button).pressed.emit()
 	check.call(_file_silver(sv, "slot_1") == gs.silver, "save_button_writes_empty_slot_at_once")
 	gs.add_silver(50)
@@ -277,28 +277,33 @@ static func run(main_node: Node) -> void:
 	var saved_silver := gs.silver
 	gs.add_silver(500)
 	(menu.load_btns["slot_1"] as Button).pressed.emit()
-	check.call(menu.is_open and gs.silver == saved_silver + 500, "load_needs_second_click")
+	check.call(pages.is_open and gs.silver == saved_silver + 500, "load_needs_second_click")
 	(menu.load_btns["slot_1"] as Button).pressed.emit()
 	await _wait_curtain(tree, router)
-	check.call(not menu.is_open and gs.silver == saved_silver and not player.controls_locked, "load_button_restores_and_unlocks")
+	check.call(not pages.is_open and gs.silver == saved_silver and not player.controls_locked, "load_button_restores_and_unlocks")
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
+	menu.press_save("slot_1")
+	pages.toggle("character")
+	pages.toggle("system")
+	menu.press_save("slot_1")
+	check.call(menu.armed == "save:slot_1", "leaving_page_forgets_first_click", menu.armed)
+	menu.old_btn.pressed.emit()
+	check.call(menu.load_btns.keys() == SystemPage.OLD_SLOTS and menu.save_btns.is_empty(), "older_autosaves_can_only_be_loaded", str(menu.load_btns.keys()))
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
-	check.call(not menu.is_open and not player.controls_locked, "esc_closes_menu")
-	growth.set_panel_visible(true)
-	_press(main_node, KEY_ESCAPE)
-	await tree.process_frame
-	check.call(not growth.is_open and not menu.is_open, "esc_in_other_panel_only_closes_that_panel")
+	check.call(not pages.is_open and not player.controls_locked, "esc_closes_menu")
 
 	# ---------- 10. 启动时接着上次玩
-	check.call(menu.open_on_launch() and menu.is_start_mode and menu.continue_btn.visible and not (menu.save_btns["slot_1"] as Button).visible, "start_menu_offers_continue")
+	check.call(pages.open_on_launch() and menu.start_mode and menu.continue_btn != null and menu.save_btns.is_empty() and not pages.icon_bar.visible, "start_menu_offers_continue")
 	_press(main_node, KEY_ENTER)
 	await _wait_curtain(tree, router)
-	check.call(not menu.is_open and not player.controls_locked, "enter_continues_last_save")
+	check.call(not pages.is_open and not player.controls_locked, "enter_continues_last_save")
 	var chose := [0]
-	menu.new_game_chosen.connect(func() -> void: chose[0] += 1)
-	menu.open_on_launch()
+	pages.new_game_chosen.connect(func() -> void: chose[0] += 1)
+	pages.open_on_launch()
+	_press(main_node, KEY_P)
+	check.call(pages.current == "system", "start_menu_has_no_other_pages")
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
 	check.call(chose[0] == 1 and not player.controls_locked, "start_menu_new_game_signals_once")
@@ -365,7 +370,11 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 	sm.join_sect(SID)
 	sv.save_slot("slot_2")
 	sv.autosave()
-	(main_node.get("save_menu_ui") as SaveMenuUI).open_menu(scene == "start")
+	var pages: MenuPages = main_node.get("menu_pages")
+	if scene == "start":
+		pages.open_on_launch()
+	else:
+		pages.open("system")
 
 
 # ------------------------------------------------------------------ 工具
