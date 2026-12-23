@@ -250,7 +250,7 @@ func plant_tree(root: Node3D, id: String, p: Vector2, yaw: float, scl: float, no
 	GlbLoader.instantiate_glb(id + ".glb", root, Vector3(p.x, y - 0.02, p.y), Vector3(0.0, yaw, 0.0), Vector3(scl, scl, scl), node_name)
 
 
-func add_mist(root: Node3D, pos: Vector3, size: Vector2, density: float, phase: float, opacity: float = 0.42) -> void:
+static func add_mist(root: Node3D, pos: Vector3, size: Vector2, density: float, phase: float, opacity: float = 0.42) -> void:
 	var mm := ShaderMaterial.new()
 	mm.shader = load("res://shaders/water_mist.gdshader") as Shader
 	mm.render_priority = 1
@@ -273,7 +273,7 @@ func add_mist(root: Node3D, pos: Vector3, size: Vector2, density: float, phase: 
 
 
 ## 一缕往上飘的烟或火星
-func puff(node_name: String, pos: Vector3, count: int, life: float, size: float, color: Color, rise: float, area: Vector3) -> CPUParticles3D:
+static func puff(node_name: String, pos: Vector3, count: int, life: float, size: float, color: Color, rise: float, area: Vector3) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = node_name
 	p.position = pos

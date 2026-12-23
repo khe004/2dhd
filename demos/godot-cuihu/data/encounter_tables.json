@@ -379,13 +379,16 @@
     "wudang_gate_brawler": {"name": "闯山的江湖客", "short_label": "江湖客", "stage_title": "武当山道 · 拦下闯山的人", "stage": "wild_road", "victory_text": "江湖客酒醒了一半", "repeatable": true, "units": [
       {"id": "brawler", "name": "醉酒刀客", "subtitle": "过路江湖人", "sprite": "blade", "portrait_region": [14, 18, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 540, "qi": 120, "atk": 134, "def": 30, "spd": 104, "move": 3, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["bandit_sweep", "bandit_slash"]}
     ]},
-    "wudang_night_thief": {"name": "后山毛贼", "short_label": "毛贼", "stage_title": "武当后山 · 夜捉药贼", "stage": "wild_road", "victory_text": "毛贼束手就擒", "repeatable": true, "units": [
+    "wudang_night_thief": {"name": "后山毛贼", "short_label": "毛贼", "stage_title": "武当后山 · 夜捉药贼", "stage": "houshan_forest", "victory_text": "毛贼束手就擒", "repeatable": true, "units": [
       {"id": "thief_spear", "name": "偷药贼", "subtitle": "山下毛贼", "sprite": "spear", "portrait_region": [14, 17, 36, 36], "cell": [9, 5], "facing": [-1, 0], "hp": 480, "qi": 120, "atk": 120, "def": 26, "spd": 128, "move": 4, "init_atb": 360, "role": "ranged_poker", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["spear_pin", "spear_thrust_2"]}
     ]},
     "wudang_ferry_thugs": {"name": "渡口恶霸", "short_label": "渡口恶霸", "stage_title": "襄阳渡口 · 拦路收钱的", "stage": "wild_road", "victory_text": "恶霸丢刀逃走", "repeatable": true, "units": [
       {"id": "ferry_blade", "name": "收钱的恶霸", "subtitle": "渡口地头蛇", "sprite": "blade", "portrait_region": [14, 18, 36, 36], "cell": [8, 4], "facing": [-1, 0], "hp": 520, "qi": 120, "atk": 120, "def": 30, "spd": 110, "move": 4, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["bandit_sweep", "bandit_slash"]},
       {"id": "ferry_spear", "name": "帮腔的跟班", "subtitle": "渡口地头蛇", "sprite": "spear", "portrait_region": [14, 17, 36, 36], "cell": [10, 6], "facing": [-1, 0], "hp": 420, "qi": 120, "atk": 112, "def": 26, "spd": 122, "move": 3, "init_atb": 460, "role": "ranged_poker", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["spear_pin", "spear_thrust_2"]}
-    ]}
+    ]},
+    "houshan_tiger": {"battle_preset": "houshan_tiger", "_note": "后山三张棋盘先用木桩占位，野兽做好以后换成 units（任务 #84）", "name": "险林·老虎", "short_label": "险林", "stage_title": "武当后山 · 险林", "stage": "houshan_forest", "repeatable": true, "dummies": ["dummy_green"]},
+    "houshan_python": {"battle_preset": "houshan_python", "name": "寒潭·巨蟒", "short_label": "寒潭", "stage_title": "武当后山 · 寒潭", "stage": "houshan_pool", "repeatable": true, "dummies": ["dummy_green"]},
+    "houshan_wolves": {"battle_preset": "houshan_wolves", "name": "松岭·狼群", "short_label": "松岭", "stage_title": "武当后山 · 松岭", "stage": "houshan_pines", "repeatable": true, "dummies": ["dummy_green", "dummy_iron", "dummy_wind"]}
   },
   "enemy_skills": {
     "iron_arm_cleave": {"name": "黑风断浪劈", "qi_cost": 0, "qi_gain": 25, "cd": 0, "shape": "SINGLE", "mult": 1.05, "flank_armor_shred": 0.10, "heavy": false},
