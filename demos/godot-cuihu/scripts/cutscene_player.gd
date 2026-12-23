@@ -106,7 +106,7 @@ func setup(p_main: Node3D, p_player: PlayerController, p_router: WorldRouter, p_
 		if _waiting == "say": # 选选项要点在选项上，点空白处不算
 			advance()
 	)
-	ui.skip_clicked.connect(skip)
+	ui.skip_clicked.connect(_skip_pressed)
 	ui.auto_clicked.connect(toggle_auto)
 	ui.choice_clicked.connect(func(idx: int) -> void:
 		if ui.view.confirm_ready():
@@ -559,6 +559,12 @@ func choose(idx: int) -> bool:
 	return true
 
 
+## 玩家按 Esc 或点「跳过」。墨幕还没拉完就跳过会提前放开操作，先不理
+func _skip_pressed() -> void:
+	if not bool(_main.call("is_battle_transition_locked")):
+		skip()
+
+
 func skip() -> void:
 	if not is_playing or _waiting in ["choice", "battle"]:
 		return
@@ -592,8 +598,7 @@ func handle_input(event: InputEvent) -> bool:
 	if kev != null:
 		key = kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
 	if key == KEY_ESCAPE:
-		if not bool(_main.call("is_battle_transition_locked")): # 墨幕还没拉完就跳过，会提前放开操作
-			skip()
+		_skip_pressed()
 	elif key == KEY_A and _waiting != "choice":
 		toggle_auto()
 	elif event.is_action("interact") or key in [KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
@@ -1025,6 +1030,13 @@ func validate_data() -> Array[String]:
 			var sheet := str(casts[cid]["actors"][aid].get("sheet", ""))
 			if sheet != "" and TextureLoader.load_tex(sheet + "_sheet.png") == null:
 				errs.append("演员组 %s：没有精灵表 %s" % [cid, sheet])
+			for k: String in ["moves", "enemy"]:
+				var variant := str(casts[cid]["actors"][aid].get(k, ""))
+				if variant == "":
+					continue
+				var p := BattleUnit.resolve_enemy_sprite_paths(variant)
+				if TextureLoader.load_tex(str(p["walk_sheet"])) == null or TextureLoader.load_tex(str(p["combat_sheet"])) == null:
+					errs.append("演员组 %s：没有战斗精灵 %s" % [cid, variant])
 			var npc := str(casts[cid]["actors"][aid].get("npc", ""))
 			if npc != "" and not _dq.npcs_by_id.has(npc):
 				errs.append("演员组 %s：没有 NPC %s" % [cid, npc])
