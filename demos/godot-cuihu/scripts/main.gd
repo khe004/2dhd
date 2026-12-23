@@ -1488,11 +1488,15 @@ func follow_pose_at(idx: int, hero_pos: Vector3) -> Dictionary:
 		var look: Vector3 = hero_pos + Vector3(0.0, look_h, 0.0)
 		if cf.has("target_clamp_x"):
 			var cx: Array = cf["target_clamp_x"]
+			for z: Dictionary in cf.get("clamp_zones", []): # 大图里某一段横向收得更紧
+				var zr: Array = z["rect"]
+				if hero_pos.x >= float(zr[0]) and hero_pos.z >= float(zr[1]) and hero_pos.x <= float(zr[2]) and hero_pos.z <= float(zr[3]):
+					cx = z["target_clamp_x"]
 			look.x = clampf(look.x, float(cx[0]), float(cx[1]))
 		if cf.has("target_clamp_z"):
 			var cz: Array = cf["target_clamp_z"]
 			look.z = clampf(look.z, float(cz[0]), float(cz[1]))
-		var pitch := deg_to_rad(float(cf.get("pitch", p["pitch"])))
+		var pitch_deg := float(cf.get("pitch", p["pitch"]))
 		var yaw := deg_to_rad(float(cf.get("yaw", p["yaw"])))
 		var dist := float(cf.get("dist", p["dist"]))
 		var fov_v := float(cf.get("fov", p["fov"]))
@@ -1503,6 +1507,8 @@ func follow_pose_at(idx: int, hero_pos: Vector3) -> Dictionary:
 			var w := 1.0 - smoothstep(0.0, maxf(float(z["ease"]), 0.01), off.length())
 			look.y += float(z["rise"]) * w
 			dist += float(z["back"]) * w
+			pitch_deg += float(z.get("pitch", 0.0)) * w
+		var pitch := deg_to_rad(pitch_deg)
 		var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 		return {"pos": look + dir * dist, "target": look, "fov": fov_v}
 	return {"pos": p["pos"], "target": p["target"], "fov": float(p["fov"])}

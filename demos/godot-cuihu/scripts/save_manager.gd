@@ -282,7 +282,7 @@ func describe_slot(slot_id: String) -> Dictionary:
 	if not bool(res["ok"]):
 		return out
 	var slot: SaveSlotData = res["slot"]
-	var world: Dictionary = _dict(slot.system_states.get(WORLD_KEY))
+	var world: Dictionary = WorldRouter.upgrade_world(_dict(slot.system_states.get(WORLD_KEY)))
 	var region := router.get_region_data(str(world.get("region_id", "")))
 	out["character_name"] = str(slot.character_data.get("character_name", ""))
 	out["region_name"] = str(region.get("display_name", "未知之地"))
@@ -325,7 +325,7 @@ func load_slot(slot_id: String, immediate: bool = false) -> String:
 ## 读档本身就不会推进任务或招来伏击
 func _apply_slot(slot: SaveSlotData, slot_id: String) -> void:
 	_loading = true
-	var w: Dictionary = _dict(slot.system_states.get(WORLD_KEY))
+	var w: Dictionary = WorldRouter.upgrade_world(_dict(slot.system_states.get(WORLD_KEY)))
 	var dc: DayCurtain = main_root.get("day_curtain")
 	if dc != null:
 		dc.abort()
@@ -353,6 +353,7 @@ func _apply_world(w: Dictionary) -> void:
 		var pos := Vector3(_num(p[0]), _num(p[1]), _num(p[2]))
 		if can_stand_at(pos):
 			player.set_pose(pos, int(_num(w.get("facing_row", 0))), 0)
+			router.sync_to_player_spot()
 	if router.restored_exact and w.has("season"):
 		atmosphere.set_season(int(_num(w.get("season"))), true)
 		atmosphere.set_weather(int(_num(w.get("weather"))), true)

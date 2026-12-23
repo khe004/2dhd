@@ -150,7 +150,7 @@ static func run(main_node: Node) -> void:
 	var today := _sm.dispatch_dailies(SID)
 	var named := today.all(func(id: String) -> bool: return brief.contains(s.get_daily(id).label) and brief.contains(_dir.daily_place(SID, id)))
 	check.call(named and hud.day_guide_label.text.contains("0/2"), "duties_come_with_places", brief + hud.day_guide_label.text)
-	_dir.interact_facility("S05_wudang_back", "meditation_room")
+	_dir.interact_facility("S05_wudang_mountain", "meditation_room")
 	check.call(_dq.is_dialogue_open and WudangSectVerify._all_pages(_dq).contains("2 件差事"), "resting_early_asks_first")
 	_choose("先去办")
 	_dq.close_dialogue()
@@ -162,7 +162,7 @@ static func run(main_node: Node) -> void:
 	check.call(str(last["lines"]).contains("静室") and str(last["lines"]).contains("声望 +"), "last_duty_says_what_next", str(last["lines"]))
 	check.call(_sm.get_renown(SID) >= ren0 + 12 and _sm.current_day == day0 and int(_gs.world_calendar["shichen_index"]) == 8, "duties_pass_time_within_the_day", "声望 %d -> %d" % [ren0, _sm.get_renown(SID)])
 	check.call(hud.day_guide_label.text.contains("静坐到明日"), "guide_says_rest", hud.day_guide_label.text)
-	_dir.interact_facility("S05_wudang_back", "meditation_room")
+	_dir.interact_facility("S05_wudang_mountain", "meditation_room")
 	check.call(not _dq.is_dialogue_open and _sm.current_day == day0 + 1 and int(_gs.world_calendar["shichen_index"]) == 4, "rest_wakes_next_morning")
 	# 弟子房的床铺：差事没办完先问，答应了才睡到第二天辰时；思过和外人睡不了
 	var bed_prompt := _dir.facility_prompt("S05_wudang_dorm", "disciple_dorm", "")
@@ -600,9 +600,9 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 			_bm._begin_hero_turn()
 		_bm.select_skill(0)
 	elif view == "duty":
-		router.travel_to("S05_wudang_gate", "from_mountain", true)
+		router.travel_to("S05_wudang_mountain", "from_mountain", true)
 		await _frames(4)
-		player.set_pose(Vector3(2.2, 0.06, 1.4), 2, 0)
+		player.set_pose(Vector3(2.2, -6.74, 43.4), 2, 0)
 		_dq.open_dialogue_for_npc(GATE)
 		_choose("山门知客")
 	elif view == "panel":

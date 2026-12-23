@@ -5,7 +5,7 @@ extends RefCounted
 ## 从后院走进丹房、炼丹交互点和松鹤、脚下高度、碰撞、镜头不被挡、走出门回到廊下、不漏节点。
 
 const REGION := "S05_wudang_alchemy"
-const BACK := "S05_wudang_back"
+const BACK := "S05_wudang_mountain"
 
 
 static func run(main_node: Node3D) -> void:
@@ -31,7 +31,7 @@ static func run(main_node: Node3D) -> void:
 	router.travel_to(BACK, "from_moon_gate", true)
 	for _i in range(5):
 		await tree.physics_frame
-	await main_node._push_direction(Vector3(8.0, 2.2, -10.4), Vector2(0.0, -1.0), 110)
+	await main_node._push_direction(RegionWudangBack.AT + Vector3(8.0, 2.2, -10.4), Vector2(0.0, -1.0), 110)
 	await _settle(tree, router)
 	check.call(router.current_region_id == REGION, "door_leads_inside", router.current_region_id)
 	var region := router.active_region_node as RegionWudangAlchemy
@@ -136,7 +136,7 @@ static func run(main_node: Node3D) -> void:
 		await _settle(tree, router)
 		for _i in range(20):
 			await tree.physics_frame
-		check.call(router.current_region_id == BACK and player.position.distance_to(Vector3(8.0, 2.6, -13.1)) < 0.9, "exit_returns_to_porch_%.1f" % x, "%s %s" % [router.current_region_id, player.position])
+		check.call(router.current_region_id == BACK and player.position.distance_to(RegionWudangBack.AT + Vector3(8.0, 2.6, -13.1)) < 0.9, "exit_returns_to_porch_%.1f" % x, "%s %s" % [router.current_region_id, player.position])
 	router.travel_to("T01_watertown_proto", "from_wudang", true)
 	await tree.physics_frame
 	await tree.process_frame

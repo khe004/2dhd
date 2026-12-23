@@ -2,9 +2,10 @@ class_name WudangGateVerify
 extends RefCounted
 
 ## 看板 #52 无头门禁：--verify-wudang-gate
-## 从翠湖进山门、走路切图（上山 / 下山都不用按键）、脚下高度、碰撞、跟随镜头不被挡、切图不漏节点。
+## 武当山的山门一块：从翠湖进来、脚下高度、碰撞、跟随镜头不被挡、牌坊横梁变淡、走到路口出山、不漏节点。坐标都是本块坐标，加 AT 才是整张图。
 
-const REGION := "S05_wudang_gate"
+const REGION := "S05_wudang_mountain"
+const AT := RegionWudangGate.AT
 
 
 static func run(main_node: Node3D) -> void:
@@ -30,20 +31,21 @@ static func run(main_node: Node3D) -> void:
 	player.set_pose(Vector3(-7.80, 0.67, 2.38), 1, 0)
 	await tree.physics_frame
 	check.call(main_node.dialogue_quest_manager.try_interact_nearby(true) and router.current_region_id == REGION, "enter_from_cuihu", router.current_region_id)
-	var region := router.active_region_node as RegionWudangGate
+	var whole := router.active_region_node as RegionWudangMountain
+	var region := whole.parts[1] as RegionWudangGate if whole != null else null
 	check.call(region != null and region.find_child("WG_Paifang", true, false) != null and region.find_child("WG_Shelter", true, false) != null, "landmarks_built")
 	check.call(not (env.get_node("CuihuWater") as Node3D).visible, "no_water_around_gate")
 	for _i in range(10):
 		await tree.physics_frame
 	check.call(router.current_region_id == REGION and not router.is_transition_busy(), "arrival_does_not_bounce_back")
 
-	# 首次进图：石头、牌坊、院墙、草都登记过，换季积雪和风都跟得上；不带翠湖茶楼的防雪范围
+	# 首次进图：石头、牌坊、院墙、草都登记过，换季积雪和风都跟得上；防雪范围是大殿的
 	var atmo0: AtmosphereSystem = main_node.atmosphere_system
 	check.call(atmo0.get_season_name() == "SUMMER" and atmo0.get_weather_name() == "CLEAR", "default_summer_clear")
 	atmo0.set_atmosphere_from_names("WINTER", "PRECIP", false, true)
 	await tree.process_frame
 	await tree.process_frame
-	var au := season_audit(region, atmo0, ["WG_Rock", "Kit_", "WG_Paifang", "WG_Wall", "WG_Lamp", "WG_Shelter"], 900.0)
+	var au := season_audit(region, atmo0, ["WG_Rock", "Kit_", "WG_Paifang", "WG_Wall", "WG_Lamp", "WG_Shelter"], RegionWudangMountain.SHELTER_MIN.x)
 	var paving := MountainKit.paving_audit(region)
 	check.call(int(paving["cells"]) > 60 and (paving["weeds"] as Array).is_empty() and (paving["holes"] as Array).is_empty(), "paving_clean_and_whole", "%d cells, weeds=%s holes=%s" % [paving["cells"], (paving["weeds"] as Array).slice(0, 6), (paving["holes"] as Array).slice(0, 6)])
 	check.call(int(au["checked"]) > 40 and (au["stale"] as Array).is_empty(), "all_stone_follows_season_on_first_visit", "%d surfaces, stale=%s" % [au["checked"], (au["stale"] as Array).slice(0, 6)])
@@ -55,12 +57,12 @@ static func run(main_node: Node3D) -> void:
 	var worst := 0.0
 	var z := 18.0
 	var prev := RegionWudangGate.sample_walkable_height(Vector2(0.0, z))
-	while z > RegionWudangGate.STAIR_WALK_END:
+	while z > -15.9:
 		z -= 0.1
-		var y := RegionWudangGate.sample_walkable_height(Vector2(0.0, maxf(z, RegionWudangGate.STAIR_WALK_END)))
+		var y := RegionWudangGate.sample_walkable_height(Vector2(0.0, z))
 		worst = maxf(worst, absf(y - prev))
 		prev = y
-	check.call(worst < 0.2 and prev > 1.2, "walk_height_continuous", "max step %.3f, top %.2f" % [worst, prev])
+	check.call(worst < 0.2 and prev > 4.6, "walk_height_continuous", "max step %.3f, top %.2f" % [worst, prev])
 
 	# 3. 碰撞：院墙、牌坊两侧间、草地边界、守门弟子都挡得住
 	for c: Array in [
@@ -70,41 +72,55 @@ static func run(main_node: Node3D) -> void:
 		["edge_east", Vector3(16.2, 0.0, 6.0), Vector2(1.0, 0.0), "-x", 17.3],
 		["edge_south", Vector3(-6.0, 0.0, 18.2), Vector2(0.0, 1.0), "-z", 19.3],
 	]:
-		var e: Vector3 = await main_node._push_direction(c[1], c[2], 60)
+		var e: Vector3 = await main_node._push_direction(c[1] + AT, c[2], 60) - AT
 		var ok: bool = e.z >= c[4] if c[3] == "z" else (e.x <= c[4] if c[3] == "-x" else e.z <= c[4])
 		check.call(ok and e.y > -0.5, "blocked_" + String(c[0]), str(e))
 	check.call(router.current_region_id == REGION, "still_in_gate_region")
 
 	# 4. 默认跟随镜头：能走的地方都看得见侠客
-	region.set_process(false)
-	var solid: Array[Dictionary] = []
-	for mi in region.find_children("*", "MeshInstance3D", true, false):
-		if String(mi.name) in ["GateGround", "KitWedge"] or String(mi.name).begins_with("WG_Guard") or String(mi.name).begins_with("WG_Mist") or String(mi.name).begins_with("@MeshInstance3D"):
-			continue
-		var se := OccluderFader.build_entry(mi.name, mi as Node3D)
-		if not se.is_empty():
-			solid.append(se)
+	freeze(whole, true)
+	var solid := solids(whole)
 	var hidden: Array[String] = []
 	var spots := 0
 	for gx in range(-16, 17, 2):
-		for gz in range(-6, 19, 2):
+		for gz in range(-14, 19, 2):
 			var px := float(gx) if gz >= 0 else float(gx) * 0.12
 			var gy := RegionWudangGate.sample_walkable_height(Vector2(px, gz))
-			# z = 0 只有门洞能站人；z = -6 已经过了切图点
-			if gy < -900.0 or gz < -4 or (gz == 0 and absf(px) > 1.9):
+			# z = 0 只有门洞能站人
+			if gy < -900.0 or (gz == 0 and absf(px) > 1.9):
 				continue
 			spots += 1
-			var hero := Vector3(px, gy, gz)
+			var hero := AT + Vector3(px, gy, gz)
 			var cam: Vector3 = main_node.follow_pose_at(0, hero)["pos"]
-			region.sync_camera_occlusion(cam, hero)
-			var v := hero + Vector3(0.0, 1.0, 0.0) - cam
-			for se: Dictionary in solid:
-				if (se["node"] as Node3D).is_visible_in_tree() and OccluderFader.ray_hits_entry(cam, v.normalized(), v.length(), se):
-					hidden.append("%.1f,%d:%s" % [px, gz, se["id"]])
-					break
+			whole.sync_camera_occlusion(cam, hero)
+			var by := hidden_by(cam, hero, solid)
+			if by != "":
+				hidden.append("%.1f,%d:%s" % [px, gz, by])
 	check.call(spots > 100 and hidden.size() <= 3, "hero_visible_everywhere", "spots=%d hidden=%s" % [spots, hidden])
-	region.get_occluder_fader().restore_all()
-	region.set_process(true)
+	# 刚过牌坊往里走：横梁变淡但不消失，退回门前又变回来
+	var gate := region.find_child("WG_Paifang", true, false) as Node3D
+	var past := AT + Vector3(0.0, RegionWudangGate.stair_y(-5.5), -5.5)
+	whole.sync_camera_occlusion(main_node.follow_pose_at(0, past)["pos"], past)
+	var plaque := region.find_child("SceneSign_sign_wudang_gate", true, false) as Node3D
+	var both_shown := gate.visible and plaque.visible
+	var faded := region.get_occluder_fader().get_fade("WG_Paifang")
+	var front := AT + Vector3(0.0, 0.09, 3.0)
+	whole.sync_camera_occlusion(main_node.follow_pose_at(0, front)["pos"], front)
+	check.call(both_shown and is_equal_approx(faded, 0.35) and region.get_occluder_fader().get_fade("WG_Paifang") == 1.0, "paifang_thins_after_passing", "%.2f" % faded)
+	# 整张图和各分块的淡出名单不能有同一个节点，不然两边抢着改透明度
+	var seen := {}
+	var twice: Array[String] = []
+	for holder: Node in [whole as Node] + whole.parts:
+		for e: Dictionary in holder.get("_entries"):
+			if seen.has(e["node"]):
+				twice.append(str(e["id"]))
+			seen[e["node"]] = true
+	var mats: Array = main_node.atmosphere_system.region_world_materials
+	var uniq := {}
+	for m: Variant in mats:
+		uniq[m] = true
+	check.call(seen.size() > 30 and twice.is_empty() and uniq.size() == mats.size(), "parts_do_not_overlap", "%d occluders twice=%s, %d mats" % [seen.size(), twice, mats.size()])
+	freeze(whole, false)
 
 	# 植被：够密，根都在地上，不长在路和石坪上
 	var plants := 0
@@ -129,14 +145,10 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 	check.call(lit > 1.0 and region.lamp_lights[0].light_energy == 0.0, "lamps_follow_dusk", "%.1f" % lit)
 
-	# 5. 走上石阶自动切到下一张；下来时落在牌坊前；走到路口自动出山
-	await main_node._push_direction(Vector3(0.0, 0.5, -3.0), Vector2(0.0, -1.0), 90)
-	await _settle(tree, router)
-	check.call(router.current_region_id == "S05_wudang_mountain", "walk_up_switches_map", router.current_region_id)
-	router.travel_to(REGION, "from_mountain", true)
-	await tree.physics_frame
-	check.call(player.position.distance_to(Vector3(0.0, 0.09, 1.4)) < 0.1, "come_down_in_front_of_gate", str(player.position))
-	await main_node._push_direction(Vector3(4.2, 0.0, 16.2), Vector2(0.0, 1.0), 90)
+	# 5. 走上石阶一直到半山平台，不切图；走到路口自动出山
+	var up: Vector3 = await main_node._push_direction(AT + Vector3(0.0, 0.5, -3.0), Vector2(0.0, -1.0), 420)
+	check.call(router.current_region_id == REGION and up.z < 25.0 and absf(up.y - RegionWudangLinks.LAND_Y) < 0.05, "stairs_lead_to_landing", str(up))
+	await main_node._push_direction(AT + Vector3(4.2, 0.0, 16.2), Vector2(0.0, 1.0), 90)
 	await _settle(tree, router)
 	check.call(router.current_region_id == "T01_watertown_proto", "walk_out_returns_to_cuihu", router.current_region_id)
 	check.call(main_node.get_child_count() == children and main_node.atmosphere_system.region_world_materials.is_empty(), "no_leak_after_round_trip", "%d -> %d" % [children, main_node.get_child_count()])
@@ -148,6 +160,38 @@ static func run(main_node: Node3D) -> void:
 	else:
 		print("[WUDANG_GATE_VERIFY_FAIL] %d failed: %s" % [fails.size(), fails])
 		tree.quit(1)
+
+
+## 停掉整张图每帧的淡入淡出，手动对每个站位算遮挡
+static func freeze(whole: RegionWudangMountain, on: bool) -> void:
+	if not on:
+		whole.restore_occluders()
+	whole.set_process(not on)
+	for part in whole.parts:
+		part.set_process(not on)
+
+
+## 整张图里会挡视线的实体
+static func solids(whole: Node3D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for mi in whole.find_children("*", "MeshInstance3D", true, false):
+		var skip := false
+		for pre: String in ["Ground", "GateGround", "KitWedge", "Mist", "WG_Mist", "WG_Guard", "WB_Disciple", "WT_Drill", "@MeshInstance3D"]:
+			skip = skip or String(mi.name).begins_with(pre)
+		var se := {} if skip else OccluderFader.build_entry(mi.name, mi as Node3D)
+		if not se.is_empty():
+			out.append(se)
+	return out
+
+
+## 镜头到侠客上半身之间被谁挡住；已经变淡的不算
+static func hidden_by(cam: Vector3, hero: Vector3, solid: Array[Dictionary]) -> String:
+	var v := hero + Vector3(0.0, 1.0, 0.0) - cam
+	for se: Dictionary in solid:
+		var n := se["node"] as GeometryInstance3D
+		if n.is_visible_in_tree() and n.transparency < 0.4 and OccluderFader.ray_hits_entry(cam, v.normalized(), v.length(), se):
+			return str(se["id"])
+	return ""
 
 
 static func _settle(tree: SceneTree, router: WorldRouter) -> void:
