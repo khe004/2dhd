@@ -369,8 +369,8 @@ func bind(p_sect_manager: SectManager, p_dq: DialogueQuestManager, p_game_state:
 			sect_manager.rank_changed.connect(_on_rank_changed)
 	if not _guide_bound and sect_manager != null and game_state != null:
 		_guide_bound = true
-		for sig in SectPanelUI.SECT_SIGNAL_ARGS.keys():
-			sect_manager.connect(str(sig), refresh_day_guide.unbind(int(SectPanelUI.SECT_SIGNAL_ARGS[sig])))
+		for sig in SectPage.SECT_SIGNAL_ARGS.keys():
+			sect_manager.connect(str(sig), refresh_day_guide.unbind(int(SectPage.SECT_SIGNAL_ARGS[sig])))
 		if game_state.has_signal("calendar_advanced"):
 			game_state.connect("calendar_advanced", refresh_day_guide.unbind(1))
 	if game_state != null and game_state.has_method("register_save_provider"):
@@ -928,11 +928,12 @@ func refresh_day_guide() -> void:
 
 ## 这件差事在哪办：设施名，或者找谁
 func daily_place(sid: String, did: String) -> String:
-	var dc: Dictionary = (content[sid].get("dailies", {}) as Dictionary).get(did, {})
+	var c: Dictionary = content.get(sid, {}) # 还没做内容的门派返回空
+	var dc: Dictionary = (c.get("dailies", {}) as Dictionary).get(did, {})
 	var fac := str(dc.get("facility", ""))
 	if fac != "":
-		return str((content[sid].get("facilities", {}) as Dictionary).get(fac, fac))
-	return str((content[sid].get("role_places", {}) as Dictionary).get(str(dc.get("npc", "")), ""))
+		return str((c.get("facilities", {}) as Dictionary).get(fac, fac))
+	return str((c.get("role_places", {}) as Dictionary).get(str(dc.get("npc", "")), ""))
 
 
 # ------------------------------------------------------------------ 声望赏赐（任务 #57）
@@ -1403,7 +1404,7 @@ func resolve_bribe(sid: String, accept: bool) -> Dictionary:
 
 
 func _arena_cfg(sid: String) -> Dictionary:
-	return (content[sid].get("arc", {}) as Dictionary).get("arena", {})
+	return (content.get(sid, {}).get("arc", {}) as Dictionary).get("arena", {})
 
 
 func can_fight_today(sid: String) -> bool:

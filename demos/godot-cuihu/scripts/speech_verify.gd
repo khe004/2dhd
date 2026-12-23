@@ -189,7 +189,7 @@ static func _press(main_node: Node, key: Key) -> void:
 	SaveVerify._press(main_node, key)
 
 
-## 实机截图：--capture-dialogue=<png>,<master|choices|pixel|facility|scout>
+## 实机截图：--capture-dialogue=<png>,<master|choices|pixel|facility|scout|envoy|zhao|leibiao>
 static func capture(main_node: Node, out_path: String, view: String) -> void:
 	var tree := main_node.get_tree()
 	var dq: DialogueQuestManager = main_node.get("dialogue_quest_manager")
@@ -203,7 +203,7 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 			player.set_pose(Vector3(float(p[0]) - 0.3, 0.0, float(p[2]) + 1.0), 3, 0)
 			dq.open_dialogue_for_npc(MASTER)
 		"choices", "facility":
-			router.travel_to("S05_wudang_mountain" if view == "facility" else "S05_wudang_gate", "", true)
+			router.travel_to("S05_wudang_mountain", "", true)
 			await _frames(tree)
 			if view == "choices":
 				for e in dq.active_npc_entries:
@@ -221,6 +221,11 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 				dq.open_dialogue("", "dlg_cap")
 		"scout":
 			dq.open_dialogue("npc_heifeng_scout", "dlg_newbie_scout_meet")
+		"envoy":
+			dq.open_dialogue_for_npc("npc_sect_envoy")
+		"zhao", "leibiao":
+			var file := "portrait_npc_zhao.png" if view == "zhao" else "portrait_heifeng_leibiao.png"
+			dq.speech.show_speech("赵镖头" if view == "zhao" else "雷彪", "威远镖局" if view == "zhao" else "黑风寨二当家", TextureLoader.load_tex(file), file, "立绘摆位截图用的一句话。")
 		_:
 			for e in dq.active_npc_entries:
 				if str(e["npc_id"]) == "npc_master_zhou":

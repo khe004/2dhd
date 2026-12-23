@@ -1,7 +1,7 @@
 class_name SaveManager
 extends Node
 
-## 看板 #35：玩家可用的存档与读档（规则层，不含界面，界面见 save_menu_ui.gd）
+## 看板 #35：玩家可用的存档与读档（规则层，不含界面，界面见 system_page.gd）
 ## - 3 个手动档 + 1 个自动存档 + 前两局的自动存档，都在 save_dir 下的 JSON 文件
 ## - 角色 / 武学 / 门派由 GameStateStore.export_save_slot 导出；这里补上所在区域、位置、昼夜季节和已清遭遇（"world"），
 ##   任务进度由 DialogueQuestManager 自己挂进存档（"quests"）
@@ -70,8 +70,9 @@ func setup(p_main: Node3D, p_player: PlayerController, p_router: WorldRouter, p_
 	dq.quest_accepted.connect(mark_dirty.unbind(1))
 	dq.quest_updated.connect(mark_dirty.unbind(2))
 	dq.quest_completed.connect(mark_dirty.unbind(2))
-	for sig in SectPanelUI.SECT_SIGNAL_ARGS.keys():
-		p_sect.connect(str(sig), mark_dirty.unbind(int(SectPanelUI.SECT_SIGNAL_ARGS[sig])))
+	dq.quest_tracked.connect(mark_dirty.unbind(1))
+	for sig in SectPage.SECT_SIGNAL_ARGS.keys():
+		p_sect.connect(str(sig), mark_dirty.unbind(int(SectPage.SECT_SIGNAL_ARGS[sig])))
 	p_director.story_event.connect(mark_dirty.unbind(3))
 	main_root.connect("encounter_finished", mark_dirty.unbind(2))
 	begin_new_run()
@@ -285,6 +286,11 @@ func describe_slot(slot_id: String) -> Dictionary:
 	var region := router.get_region_data(str(world.get("region_id", "")))
 	out["character_name"] = str(slot.character_data.get("character_name", ""))
 	out["region_name"] = str(region.get("display_name", "未知之地"))
+	var p: Variant = world.get("pos")
+	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(v: Variant) -> bool: return v is float or v is int): # 大图写清楚在哪一处，例如「武当山·后院」
+		var spot := router.area_name(str(world.get("region_id", "")), Vector3(float(p[0]), float(p[1]), float(p[2])))
+		if spot != "":
+			out["region_name"] += "·" + spot
 	out["calendar"] = _calendar_text(slot.world_calendar)
 	out["sect"] = _sect_text(_dict(slot.system_states.get("sect")))
 	out["saved_unix"] = int(Time.get_unix_time_from_datetime_string(slot.saved_at_iso)) if slot.saved_at_iso != "" else 0
@@ -328,8 +334,6 @@ func _apply_slot(slot: SaveSlotData, slot_id: String) -> void:
 	var dc: DayCurtain = main_root.get("day_curtain")
 	if dc != null:
 		dc.abort()
-	if dq.is_journal_open:
-		dq.set_journal_visible(false)
 	router.restore_region(w)
 	var imported := game_state.import_save_slot(slot, martial)
 	_apply_world(w)
@@ -433,7 +437,7 @@ func _sect_text(d: Dictionary) -> String:
 	for sid in states.keys():
 		var status := str(_dict(states[sid]).get("status", SectManager.STATUS_NONE))
 		if status != SectManager.STATUS_NONE and sm.sect_order.has(str(sid)):
-			return "%s · %s" % [sm.get_sect(str(sid)).display_name, str(SectPanelUI.STATUS_LABELS.get(status, status))]
+			return "%s · %s" % [sm.get_sect(str(sid)).display_name, str(SectPage.STATUS_LABELS.get(status, status))]
 	return "江湖散人"
 
 

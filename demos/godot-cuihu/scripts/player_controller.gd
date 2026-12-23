@@ -146,7 +146,7 @@ var _last_prompt_text: String = ""
 var use_forced_input: bool = false
 var forced_input: Vector2 = Vector2.ZERO
 var forced_sprint: bool = false
-# Locked during v8 tactical battle mode or dialogue/journal modal so explore input & physics remain paused cleanly
+# Locked during v8 tactical battle mode or dialogue / full-screen pages so explore input & physics remain paused cleanly
 var demo_controls: bool = false # 运功、换斗气是演示功能，--demo-controls 才响应按键（#47）
 var controls_locked: bool = false
 # Optional cross-region walkable height callback (set by WorldRouter when leaving T01; empty = default T01)

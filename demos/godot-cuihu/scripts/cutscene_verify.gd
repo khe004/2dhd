@@ -35,7 +35,7 @@ static func run(main_node: Node) -> void:
 	var gs: GameStateStore = main_node.get("game_state")
 	var bm: BattleManager = main_node.get("battle_manager")
 	var hud: CuihuHUD = main_node.get("hud")
-	var menu: SaveMenuUI = main_node.get("save_menu_ui")
+	var menu: MenuPages = main_node.get("menu_pages")
 	var save: SaveManager = main_node.get("save_manager")
 	cs.set_process(false) # 时间全由门禁推进
 
@@ -73,7 +73,7 @@ static func run(main_node: Node) -> void:
 	_press(main_node, KEY_P)
 	_press(main_node, KEY_O)
 	_press(main_node, KEY_K)
-	check.call(not dq.is_journal_open and not bool(main_node.get("menu_pages").is_open) and not bool(main_node.get("growth_panel_ui").is_open), "scene_swallows_hotkeys")
+	check.call(not menu.is_open, "scene_swallows_hotkeys")
 
 	# ---------- 4. 镜头、走位、翻对白
 	_run_to(cs, "say")
@@ -297,9 +297,11 @@ static func run(main_node: Node) -> void:
 	first["action"] = "cutscene:two"
 	dq.open_dialogue("npc_sect_envoy", "dlg_envoy_intro")
 	check.call(not cs.is_playing, "scene_waits_for_dialogue")
-	dq.toggle_journal()
-	check.call(not dq.is_dialogue_open and dq.is_journal_open and not cs.start_queued(), "scene_waits_for_open_panel")
-	dq.set_journal_visible(false)
+	dq.advance_dialogue()
+	menu.open("quest")
+	check.call(not dq.is_dialogue_open and menu.is_open and not cs.start_queued(), "scene_waits_for_open_page")
+	cs._queued_scene = "" # 换成关着页面再说一遍
+	menu.close()
 	dq.open_dialogue("npc_sect_envoy", "dlg_envoy_intro")
 	dq.advance_dialogue()
 	cs.start_queued()

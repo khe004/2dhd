@@ -6,6 +6,7 @@ extends Node
 ## - 任务没接取 = 不在教学中：旧存档、门禁截图、--luoyang 直达都走这条，翠湖和以前一样
 ## - 对话文本在 data/dialogues.json 的 dlg_newbie_*，遭遇在 data/encounter_tables.json 的 cuihu_*
 
+const TEACHERS := {"qi_channel": "npc_sect_envoy", "basic_thrust": "npc_master_zhou"} # 招式 -> 谁教，武学页要用
 const QUEST_ID := "q_newbie_village"
 const BOUNTY_ID := "q_bounty_heifeng_road"
 const REGION_ID := "T01_watertown_proto"
@@ -125,7 +126,7 @@ func on_encounter_finished(encounter_id: String, victory: bool) -> void:
 func _process(_delta: float) -> void:
 	if dq == null or not is_active() or world_router.current_region_id != REGION_ID:
 		return
-	if dq.is_dialogue_open or dq.is_journal_open or player.controls_locked or bool(is_busy.call()):
+	if dq.is_dialogue_open or player.controls_locked or bool(is_busy.call()):
 		return
 	# 读档、推进都会改变探子该不该在场
 	if _is_npc_present(NPC_SCOUT) != dq.is_npc_spawned(NPC_SCOUT):
