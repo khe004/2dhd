@@ -146,6 +146,7 @@ var verify_foliage_lib_mode: bool = false
 var verify_mountain_kit_mode: bool = false
 var verify_wudang_gate_mode: bool = false
 var verify_wudang_back_mode: bool = false
+var verify_wudang_wild_mode: bool = false
 var verify_wudang_alchemy_mode: bool = false
 var verify_wudang_rooms_mode: bool = false
 var mountain_kit_view: String = "stairs"
@@ -455,6 +456,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_wudang_gate")
 	elif verify_wudang_back_mode:
 		call_deferred("_run_verify_wudang_back")
+	elif verify_wudang_wild_mode:
+		call_deferred("_run_verify_wudang_wild")
 	elif verify_wudang_alchemy_mode:
 		call_deferred("_run_verify_wudang_alchemy")
 	elif verify_wudang_rooms_mode:
@@ -638,6 +641,8 @@ func _parse_cli_capture() -> void:
 			verify_wudang_gate_mode = true
 		elif a == "--verify-wudang-back":
 			verify_wudang_back_mode = true
+		elif a == "--verify-wudang-wild":
+			verify_wudang_wild_mode = true
 		elif a == "--verify-wudang-alchemy":
 			verify_wudang_alchemy_mode = true
 		elif a == "--verify-wudang-rooms":
@@ -3258,6 +3263,10 @@ func _run_verify_wudang_gate() -> void:
 
 func _run_verify_wudang_back() -> void:
 	await WudangBackVerify.run(self)
+
+
+func _run_verify_wudang_wild() -> void:
+	await WudangWildVerify.run(self)
 
 
 func _run_verify_wudang_alchemy() -> void:

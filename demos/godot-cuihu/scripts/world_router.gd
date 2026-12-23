@@ -30,6 +30,7 @@ const PLAYABLE_REGIONS := [
 	"S05_wudang_hall",
 	"S05_wudang_dorm",
 	"S05_wudang_mountain",
+	"S05_wudang_wild",
 ]
 ## 并进别的图里的旧区域：旧 id -> [新 id, 坐标平移]。旧存档按这个换算，出生点名字没变
 const MERGED_REGIONS := {
@@ -142,7 +143,7 @@ func validate_data() -> Array[String]:
 	var errs: Array[String] = []
 	if schema_version != 3:
 		errs.append("world_regions.json schema_version expected 3, got %d" % schema_version)
-	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_mountain", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"]:
+	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_mountain", "S05_wudang_wild", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"]:
 		if not regions_by_id.has(req_id):
 			errs.append("world_regions.json missing required region: " + req_id)
 	for rid in regions_by_id.keys():
@@ -751,6 +752,19 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			)
 		if player != null:
 			player.walkable_height_provider = Callable(RegionWudangMountain, "sample_walkable_height")
+			player.t01_native_interacts_enabled = false
+	elif target_region_id == "S05_wudang_wild":
+		_set_t01_world_active(false)
+		var wild := RegionWudangWild.new()
+		wild.player = player
+		main_root.add_child(wild)
+		var wild_ctx := wild.build()
+		active_region_node = wild
+		active_region_script_ref = wild
+		if atmosphere_system != null:
+			atmosphere_system.register_region_materials(wild_ctx["world_materials"], wild_ctx["veg_materials"])
+		if player != null:
+			player.walkable_height_provider = Callable(RegionWudangWild, "sample_walkable_height")
 			player.t01_native_interacts_enabled = false
 	elif WUDANG_ROOMS.has(target_region_id):
 		_set_t01_world_active(false)
