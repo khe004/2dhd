@@ -101,10 +101,25 @@ static func run(main_node: Node3D) -> void:
 	var gate := region.find_child("WG_Paifang", true, false) as Node3D
 	var past := AT + Vector3(0.0, RegionWudangGate.stair_y(-5.5), -5.5)
 	whole.sync_camera_occlusion(main_node.follow_pose_at(0, past)["pos"], past)
+	var plaque := region.find_child("SceneSign_sign_wudang_gate", true, false) as Node3D
+	var both_shown := gate.visible and plaque.visible
 	var faded := region.get_occluder_fader().get_fade("WG_Paifang")
 	var front := AT + Vector3(0.0, 0.09, 3.0)
 	whole.sync_camera_occlusion(main_node.follow_pose_at(0, front)["pos"], front)
-	check.call(gate.visible and is_equal_approx(faded, 0.35) and region.get_occluder_fader().get_fade("WG_Paifang") == 1.0, "paifang_thins_after_passing", "%.2f" % faded)
+	check.call(both_shown and is_equal_approx(faded, 0.35) and region.get_occluder_fader().get_fade("WG_Paifang") == 1.0, "paifang_thins_after_passing", "%.2f" % faded)
+	# 整张图和各分块的淡出名单不能有同一个节点，不然两边抢着改透明度
+	var seen := {}
+	var twice: Array[String] = []
+	for holder: Node in [whole as Node] + whole.parts:
+		for e: Dictionary in holder.get("_entries"):
+			if seen.has(e["node"]):
+				twice.append(str(e["id"]))
+			seen[e["node"]] = true
+	var mats: Array = main_node.atmosphere_system.region_world_materials
+	var uniq := {}
+	for m: Variant in mats:
+		uniq[m] = true
+	check.call(seen.size() > 30 and twice.is_empty() and uniq.size() == mats.size(), "parts_do_not_overlap", "%d occluders twice=%s, %d mats" % [seen.size(), twice, mats.size()])
 	freeze(whole, false)
 
 	# 植被：够密，根都在地上，不长在路和石坪上

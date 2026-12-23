@@ -34,10 +34,17 @@ func begin(node_name: String, col_name: String, occluders: Array) -> void:
 
 ## 全部摆完之后再调用：石头、建筑、草木的材质在这里一次登记齐
 func result() -> Dictionary:
-	region_world_mats.append_array(MountainKit.all_materials())
-	region_veg_mats.append_array(CragFlora.world_materials())
-	region_veg_mats.append_array(GlbLoader.get_vegetation_materials())
+	_add_new(region_world_mats, MountainKit.all_materials())
+	_add_new(region_veg_mats, CragFlora.world_materials())
+	_add_new(region_veg_mats, GlbLoader.get_vegetation_materials())
 	return {"world_materials": region_world_mats, "veg_materials": region_veg_mats, "collision_body": collision_root}
+
+
+## 同一份材质只登记一次
+static func _add_new(to: Array[ShaderMaterial], more: Array) -> void:
+	for m: ShaderMaterial in more:
+		if not to.has(m):
+			to.append(m)
 
 
 func group(node_name: String) -> Node3D:
@@ -367,10 +374,17 @@ func _process(delta: float) -> void:
 	_fader.advance(delta)
 
 
+## 这个节点的淡出归不归自己管；下面挂了分块的整张图要把分块里的让出去
+func owns(_n: Node) -> bool:
+	return true
+
+
 func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool = true) -> Array[String]:
 	if _entries.is_empty():
 		for pattern: String in _occluder_patterns:
 			for n in find_children(pattern, "Node3D", true, false):
+				if not owns(n):
+					continue
 				var e := OccluderFader.build_entry(n.name, n as Node3D)
 				if not e.is_empty():
 					_fader.register(n.name, n as Node3D)

@@ -82,7 +82,7 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 		return MountainKit.stairs_height(p.y, UP_Z.x, YARD_Y, UP_Z.y, TERRACE_Y)
 	if YARD.has_point(p):
 		return YARD_Y
-	if p.y > YARD.end.y and p.y <= Z_SOUTH:
+	if p.y >= YARD.end.y and p.y <= Z_SOUTH:
 		return YARD_Y if p.x > SOUTH_GAP.x and p.x < SOUTH_GAP.y else -999.0
 	if p.x < YARD.position.x:
 		return YARD_Y if p.x > -17.6 and absf(p.y - MOON_POS.z) < 1.0 else -999.0
@@ -347,7 +347,7 @@ func _build_nature() -> void:
 	CragFlora.meadow(root, Rect2(-3.0, -20.4, 17.0, 11.4), TERRACE_Y, 3.6, 5435, skip, 0.16)
 	var tuft := GroundBlend.make_tuft_material()
 	region_veg_mats.append(tuft)
-	GroundBlend.scatter_tufts(root, Rect2(-34.0, -36.0, 46.0, 15.0), 0.0, [], 1000, tuft, 5444, 0.1, Rect2(), ground_mesh_height).name = "TuftsHill"
+	GroundBlend.scatter_tufts(root, Rect2(X_WEST, -36.0, 28.0, 15.0), 0.0, [], 620, tuft, 5444, 0.1, Rect2(), ground_mesh_height).name = "TuftsHill"
 
 
 func _build_collisions() -> void:

@@ -76,23 +76,31 @@ const OCCLUDERS := ["WT_Censer_*", "WT_WeaponRack", "WT_Stakes", "WT_Lamp_*", "W
 
 ## 山门、后院、半山平台和小路
 var parts: Array[Node3D] = []
-var _in_back := false
 
 
 static func in_back(p: Vector3) -> bool:
 	return p.x > MOON_POS.x and p.z < WALL_Z
 
 
-## 防雪范围只有一个：人在后院时给丹房廊下，其余时候给大殿廊下
+## 防雪范围只有一个：人在后院时给丹房廊下，其余时候给大殿廊下。进图和读档落位后由 WorldRouter 再调一次
+func sync_shelter() -> void:
+	var atmo: Variant = host_of(self).get("atmosphere_system")
+	if player == null or not atmo is AtmosphereSystem:
+		return
+	if in_back(player.position):
+		(atmo as AtmosphereSystem).set_region_shelter(RegionWudangBack.SHELTER_MIN + RegionWudangBack.AT, RegionWudangBack.SHELTER_MAX + RegionWudangBack.AT)
+	else:
+		(atmo as AtmosphereSystem).set_region_shelter(SHELTER_MIN, SHELTER_MAX)
+
+
 func _process(delta: float) -> void:
 	super._process(delta)
-	if player == null or not is_visible_in_tree() or in_back(player.position) == _in_back:
-		return
-	_in_back = not _in_back
-	var atmo: Variant = host_of(self).get("atmosphere_system")
-	if atmo is AtmosphereSystem:
-		(atmo as AtmosphereSystem).region_shelter_min = RegionWudangBack.SHELTER_MIN + RegionWudangBack.AT if _in_back else SHELTER_MIN
-		(atmo as AtmosphereSystem).region_shelter_max = RegionWudangBack.SHELTER_MAX + RegionWudangBack.AT if _in_back else SHELTER_MAX
+	if is_visible_in_tree():
+		sync_shelter()
+
+
+func owns(n: Node) -> bool:
+	return not parts.any(func(part: Node) -> bool: return part.is_ancestor_of(n))
 
 
 func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool = true) -> Array[String]:
@@ -209,21 +217,15 @@ func build() -> Dictionary:
 			for k in range(DRILL_Z.size()):
 				add_idle_figure("WT_Drill_%s%d%d" % ["W" if s < 0.0 else "E", i, k], "npc_wudang_sword", Vector3(s * float(DRILL_X[i]), PLAZA_Y, DRILL_Z[k]), 0 if s < 0.0 else 1)
 	_build_collisions()
-	var veg: Array[ShaderMaterial] = []
 	for part: Node3D in [RegionWudangLinks.new(), RegionWudangGate.new(), RegionWudangBack.new()]:
 		part.set("player", player)
 		part.position = part.get("AT")
 		add_child(part)
 		var ctx: Dictionary = part.call("build")
 		parts.append(part)
-		for m: ShaderMaterial in ctx["world_materials"]:
-			if not region_world_mats.has(m):
-				region_world_mats.append(m)
-		veg.append_array(ctx["veg_materials"])
+		_add_new(region_world_mats, ctx["world_materials"])
+		_add_new(region_veg_mats, ctx["veg_materials"])
 	var out := result()
-	for m in veg:
-		if not region_veg_mats.has(m):
-			region_veg_mats.append(m)
 	out["shelter_min"] = SHELTER_MIN
 	out["shelter_max"] = SHELTER_MAX
 	return out
@@ -343,6 +345,8 @@ static func plant_height(p: Vector2) -> float:
 		return NAN # 南石阶、半山平台、后院
 	if p.x > 11.8 and p.x < 13.6 and p.y > 3.2 and p.y < 6.0:
 		return NAN # 栏杆缺口
+	if p.x > RegionWudangLinks.SIDE_X.x - 0.6 and p.x < RegionWudangLinks.SIDE_X.y + 0.6 and p.y < RegionWudangLinks.SIDE_Z.x + 0.3 and p.y > WALL_Z:
+		return NAN # 通后院的石阶
 	for l: Vector3 in RegionWudangLinks.LAMPS:
 		if p.distance_to(Vector2(l.x, l.z)) < 0.75:
 			return NAN

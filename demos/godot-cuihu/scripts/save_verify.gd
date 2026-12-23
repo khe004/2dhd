@@ -122,17 +122,23 @@ static func run(main_node: Node) -> void:
 		var gy := RegionWudangMountain.sample_walkable_height(Vector2(player.position.x, player.position.z))
 		landed = landed and router.current_region_id == WD and (player.position.distance_to(wd_spawn) < 0.01 or absf(player.position.y - gy) < 0.5)
 	check.call(landed, "old_wudang_save_lands_on_ground", str(player.position))
-	# 山门、后院并进武当山之前的档：换算成新图里的同一处，去过的地方也跟着换
-	for op: Array in [["S05_wudang_gate", RegionWudangGate.AT, Vector3(0.4, 0.09, 7.2)], ["S05_wudang_back", RegionWudangBack.AT, Vector3(1.0, 0.04, 1.6)]]:
+	# 山门、后院并进武当山之前的档：写成真的存档文件再读，落在新图里的同一处，去过的地方也跟着换
+	for op: Array in [["S05_wudang_gate", RegionWudangGate.AT, Vector3(0.4, 0.09, 7.2), "from_road"], ["S05_wudang_back", RegionWudangBack.AT, Vector3(8.0, 2.6, -13.1), "from_moon_gate"]]:
 		var o: Vector3 = op[2]
-		old["region_id"] = op[0]
-		old["pos"] = [o.x, o.y, o.z]
-		old["visited_regions"] = ["T01_watertown_proto", "S05_wudang_gate", WD, "S05_wudang_back"]
-		var now := WorldRouter.upgrade_world(old)
+		var file := sv.build_slot("slot_3").to_dict()
+		var fw: Dictionary = file["system_states"]["world"]
+		fw["region_id"] = op[0]
+		fw["spawn_id"] = op[3]
+		fw["pos"] = [o.x, o.y, o.z]
+		fw["visited_regions"] = ["T01_watertown_proto", "S05_wudang_gate", WD, "S05_wudang_back"]
+		_write(sv.slot_path("slot_3"), JSON.stringify(file))
+		var shown := str(sv.describe_slot("slot_3")["region_name"])
 		router.travel_to("T01_watertown_proto", "", true)
-		router.restore_region(now)
-		sv._apply_world(now)
-		check.call(router.current_region_id == WD and player.position.distance_to(o + op[1]) < 0.05 and now["visited_regions"] == ["T01_watertown_proto", WD], "merged_map_save_" + String(op[0]), "%s %s" % [player.position, now["visited_regions"]])
+		var res := sv.load_slot("slot_3", true)
+		var seen: Array = router.visited_regions.keys()
+		check.call(res == "ok" and shown == "武当山" and router.current_region_id == WD and player.position.distance_to(o + op[1]) < 0.05 and seen.has(WD) and not seen.has(op[0]), "merged_map_save_" + String(op[0]), "%s %s %s" % [shown, player.position, seen])
+		var want: Vector3 = RegionWudangBack.SHELTER_MIN + RegionWudangBack.AT if op[0] == "S05_wudang_back" else RegionWudangMountain.SHELTER_MIN
+		check.call((main_node.get("atmosphere_system") as AtmosphereSystem).region_shelter_min.is_equal_approx(want), "shelter_right_after_load_" + String(op[0]))
 	# 坐着喝茶时存：读回来站在凳子旁边
 	router.travel_to("T01_watertown_proto", "default", true)
 	player._sit_down(PlayerController.SEAT_SPOTS[0])
