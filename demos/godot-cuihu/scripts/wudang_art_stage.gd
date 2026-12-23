@@ -100,12 +100,11 @@ static func build(stage: Node3D, kit: MountainKit, props: bool = true) -> void:
 			_card(stage, "wd2_herb_" + "abc"[row], Vector3(5.95 + float(i) * 0.55 + 0.1 * float(row % 2), 0.28 + 24.0 * PX, -0.25 + float(row) * 0.8), Vector2(32.0, 48.0) * PX)
 
 
-## 人物：drill 是弟子列队练剑，每排摆一式；qingxu 是清虚道长走路一帧加出招四帧
+## 人物：drill 是弟子舞剑的十四格；qingxu 是清虚道长走路一帧加出招四帧
 static func add_people(stage: Node3D, view: String) -> void:
 	if view == "drill":
-		for row in range(4):
-			for x: float in [-7.6, -5.7, 5.7, 7.6]:
-				person(stage, "npc_wudang_drill", 64, Vector3(x, 0.0, -1.2 + 2.0 * float(row)), 0, row)
+		for i in range(14):
+			person(stage, "npc_wudang_sword", 160, Vector3(-7.8 + 2.6 * float(i % 7), 0.0, 1.0 + 2.6 * float(i / 7)), 0, i, MountainRegion.SWORD_GRID)
 		person(stage, "enemy_wudang_qingxu_walk", 64, Vector3(0.0, 0.0, -2.2), 0, 1)
 	else:
 		person(stage, "enemy_wudang_qingxu_walk", 64, Vector3(-4.4, 0.0, 1.6), 2, 0)
@@ -114,12 +113,12 @@ static func add_people(stage: Node3D, view: String) -> void:
 			person(stage, "enemy_wudang_qingxu_combat", 128, Vector3(-2.2 + 2.2 * float(c), 0.0, 4.0), 0, c)
 
 
-static func person(stage: Node3D, stem: String, cell_w: int, foot: Vector3, row: int, col: int) -> void:
+static func person(stage: Node3D, stem: String, cell_w: int, foot: Vector3, row: int, col: int, grid: Vector2 = Vector2(4.0, 4.0)) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
 	mat.set_shader_parameter("albedo_tex", TextureLoader.load_tex(stem + "_sheet.png"))
 	mat.set_shader_parameter("normal_tex", TextureLoader.load_tex(stem + "_normal.png"))
-	mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+	mat.set_shader_parameter("grid_size", grid)
 	mat.set_shader_parameter("frame_coords", Vector2(col, row))
 	mat.set_shader_parameter("alpha_scissor_threshold", 0.5)
 	mat.set_shader_parameter("normal_depth", 1.05)

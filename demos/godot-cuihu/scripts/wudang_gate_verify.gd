@@ -39,14 +39,17 @@ static func run(main_node: Node3D) -> void:
 
 	# 首次进图：石头、牌坊、院墙、草都登记过，换季积雪和风都跟得上；不带翠湖茶楼的防雪范围
 	var atmo0: AtmosphereSystem = main_node.atmosphere_system
+	check.call(atmo0.get_season_name() == "SUMMER" and atmo0.get_weather_name() == "CLEAR", "default_summer_clear")
 	atmo0.set_atmosphere_from_names("WINTER", "PRECIP", false, true)
 	await tree.process_frame
 	await tree.process_frame
 	var au := season_audit(region, atmo0, ["WG_Rock", "Kit_", "WG_Paifang", "WG_Wall", "WG_Lamp", "WG_Shelter"], 900.0)
+	var paving := MountainKit.paving_audit(region)
+	check.call(int(paving["cells"]) > 60 and (paving["weeds"] as Array).is_empty() and (paving["holes"] as Array).is_empty(), "paving_clean_and_whole", "%d cells, weeds=%s holes=%s" % [paving["cells"], (paving["weeds"] as Array).slice(0, 6), (paving["holes"] as Array).slice(0, 6)])
 	check.call(int(au["checked"]) > 40 and (au["stale"] as Array).is_empty(), "all_stone_follows_season_on_first_visit", "%d surfaces, stale=%s" % [au["checked"], (au["stale"] as Array).slice(0, 6)])
 	var grass := CragFlora.material()
 	check.call(atmo0.region_veg_materials.has(grass) and grass.get_shader_parameter("wind_phase") != null and float(grass.get_shader_parameter("snow_amount")) > 0.1, "grass_gets_wind_and_snow", str(grass.get_shader_parameter("wind_phase")))
-	atmo0.set_atmosphere_from_names("SPRING", "MISTY", false, true)
+	atmo0.set_atmosphere_from_names("SUMMER", "CLEAR", false, true)
 
 	# 2. 脚下高度：和石阶同一套数，走一步不超过 0.2 米
 	var worst := 0.0

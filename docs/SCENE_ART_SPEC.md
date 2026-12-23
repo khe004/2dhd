@@ -97,9 +97,9 @@
 **用处**：太极广场两侧列队练剑，远看整齐，近看有动作。
 **人物**：外门弟子，长相、衣服、身高和 `npc_wudang_disciple_sheet.png` 一致，手里多一把长剑。
 
-| 文件 | 尺寸 | 四列内容 |
+| 文件 | 尺寸 | 内容 |
 | :- | :- | :- |
-| `npc_wudang_drill_sheet.png` 加 `_normal` | 256×384，每格 64×96 | 一套循环的剑法：抱剑立正、弓步平刺、转身横扫、收剑回正，第四列能接回第一列。格子窄，剑和手脚都不能出格 |
+| `npc_wudang_sword_sheet.png` 加 `_normal`（#79 替换 `npc_wudang_drill`） | 2240×192，每格 160×96，14 列 2 行 | 一套循环的剑法：起势、引剑、收肘、平刺、带起、上撩、回身斩、提膝、独立架剑、落步、仆步下扫、起身、收势、垂剑。第 0 行朝右、第 1 行朝左；每格停多久见 `MountainRegion.SWORD_FORM` |
 
 原稿和脚本放 `assets_build/70_wudang_drill/`，成品放 `demos/godot-cuihu/assets/textures/`，按 `assets_build/08_char_actions_v5/` 的管线做。
 

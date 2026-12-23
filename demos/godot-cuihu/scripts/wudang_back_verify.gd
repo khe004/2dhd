@@ -49,13 +49,16 @@ static func run(main_node: Node3D) -> void:
 	check.call(density.size() >= 10 and coarse.is_empty() and linear == 0, "pixel_density_and_nearest", "mats=%d off=%s linear=%d" % [density.size(), coarse, linear])
 
 	# 换季：首次进图就登记齐
+	check.call(atmo.get_season_name() == "SUMMER" and atmo.get_weather_name() == "CLEAR", "default_summer_clear")
 	atmo.set_atmosphere_from_names("WINTER", "PRECIP", false, true)
 	await tree.process_frame
 	await tree.process_frame
 	var au := WudangGateVerify.season_audit(region, atmo, ["WB_Alchemy", "WB_Wing", "WB_Pavilion", "WB_Well", "WB_Jar", "WB_Firewood", "WB_HerbFrame", "WB_DryRack", "WB_Ding", "WB_Cushion", "WB_MoonGate", "WB_Wall", "WB_Lamp", "WB_Rock", "Kit_"], RegionWudangBack.SHELTER_MIN.x)
+	var paving := MountainKit.paving_audit(region)
+	check.call(int(paving["cells"]) > 60 and (paving["weeds"] as Array).is_empty() and (paving["holes"] as Array).is_empty(), "paving_clean_and_whole", "%d cells, weeds=%s holes=%s" % [paving["cells"], (paving["weeds"] as Array).slice(0, 6), (paving["holes"] as Array).slice(0, 6)])
 	check.call(int(au["checked"]) > 60 and (au["stale"] as Array).is_empty(), "all_stone_follows_season_on_first_visit", "%d surfaces, stale=%s" % [au["checked"], (au["stale"] as Array).slice(0, 8)])
 	check.call(atmo.region_veg_materials.has(CragFlora.material()), "grass_gets_wind")
-	atmo.set_atmosphere_from_names("SPRING", "MISTY", false, true)
+	atmo.set_atmosphere_from_names("SUMMER", "CLEAR", false, true)
 
 	# 交互点落在地上；走近有提示
 	var data := router.get_region_data(REGION)

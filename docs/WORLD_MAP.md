@@ -133,7 +133,7 @@ flowchart TB
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **中原腹地（洛阳 / 嵩山）** | 夯土褐 `#8C7458` · 古瓦灰 `#4A4F54` · 朱门 `#964135` · 苍松 `#4F6652` | `AUTUMN` / `CLEAR` / 白昼 | 古琴 + 编钟 + 低沉大鼓（沉稳庄重） | 远山晨钟暮鼓、市井人声车马、松风 | 禅杖顿地、木鱼、重拳闷响 |
 | **关中秦川（长安 / 华山 / 终南）** | 峭岩灰 `#666B6E` · 苍蓝 `#4D6A82` · 霜白 `#CFCFC8` · 秋叶 `#A87B46` | `AUTUMN` / `MISTY` / 白昼 | 洞箫 + 古筝（峻拔清越） | 峡谷山风、栈道木响、松针沙沙 | 快剑连鸣、剑气破空、风铃 |
-| **荆襄江汉（襄阳 / 武当）** | 黛青 `#4D656C` · 云白 `#D6DCD8` · 青石 `#626A6C` · 丹木 `#7D5840` | `SPRING` / `MISTY` / 白昼 | 古琴 + 轻笛 + 丝竹（清逸淡远） | 飞瀑流泉、云海山风、远鹤鸣 | 借力卸劲绵音、拂尘、丹炉微沸 |
+| **荆襄江汉（襄阳 / 武当）** | 黛青 `#4D656C` · 云白 `#D6DCD8` · 青石 `#626A6C` · 丹木 `#7D5840` | `SUMMER` / `CLEAR` / 白昼（Kai 试玩后定，#79） | 古琴 + 轻笛 + 丝竹（清逸淡远） | 飞瀑流泉、云海山风、远鹤鸣 | 借力卸劲绵音、拂尘、丹炉微沸 |
 | **江南水乡（姑苏 / 铸剑山庄）** | 翠碧 `#4F7B73` · 粉墙 `#D4D0C7` · 暖木 `#8B6748` · 灯暖 `#D89A56` | `SUMMER` / `CLEAR` / 白昼 | 琵琶 + 二胡 + 江南丝竹（温润清雅） | 湖水拍岸、夏蝉/细雨打荷、木舟吱呀、风箱 | 瓷杯落桌、炉铁锻打、划桨 |
 | **巴蜀天府（成都 / 峨眉 / 唐门）** | 幽竹 `#456656` · 雾灰 `#7A8482` · 墨紫 `#4B455B` · 蜀锦红 `#984A46` | `SPRING` / `PRECIP` / 暮色 | 竹笛 + 琵琶轮指（清幽深邃） | 密竹雨声、山涧溪水、机括轻响 | 暗器破风、机关弹射、银针细鸣 |
 | **南岭苗疆（药王谷 / 五毒）** | 苍绿 `#4A6F5E` · 瘴青 `#526A66` · 幽靛 `#3B455E` · 苗银 `#9CA6AE` | `SUMMER` / `MISTY` / 暮色 | 芦笙 + 骨笛 + 铃鼓（神秘奇诡） | 虫鸣蛙噪、瘴雾微风、银饰轻响 | 蛊铃、药杵捣药、软鞭抽风 |
@@ -186,7 +186,7 @@ flowchart TB
       "facilities": ["sect_hall", "alchemy_room", "taiji_courtyard", "meditation_room"],
       "is_safe_zone": true,
       "scene_path": "res://scenes/sects/wudang_hq.tscn",
-      "default_atmosphere": { "season": "SPRING", "weather": "MISTY", "is_dusk": false },
+      "default_atmosphere": { "season": "SUMMER", "weather": "CLEAR", "is_dusk": false },
       "audio_profile": { "bgm_id": "bgm_jingxiang_tao", "ambient_id": "amb_waterfall_pine" },
       "world_map_pos": [0.50, 0.56],
       "morality_policy": {

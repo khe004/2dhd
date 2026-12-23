@@ -2,7 +2,7 @@ class_name WudangEnemySpritesVerify
 extends RefCounted
 
 ## 看板 #28/#29 自动化无头门禁：--verify-wudang-enemy-sprites
-## 校验武当擂台 3 散修（铁臂散修/双刀散修/黑袍首领）+ 武当执法弟子 + 清虚道长（#59）的，另查练剑弟子（#70）：
+## 校验武当擂台 3 散修（铁臂散修/双刀散修/黑袍首领）+ 武当执法弟子 + 清虚道长（#59）的，另查舞剑弟子（#70，#79 重画）：
 ##   1) data/wudang_enemy_sprites.json 清单完整性
 ##   2) 每人 6 张正式贴图尺寸、二值化透明、零品红残像素、foot_y=92、0 裁边、低饱和 sat<=0.62
 ##   3) 专属 OpenGL 切线法线（区分主角法线、背景 (128,128,255)、alpha 100% 对齐）
@@ -255,19 +255,20 @@ static func run(main_node: Node3D) -> void:
 	var h_en := int(body_heights.get("wudang_enforcer", 0))
 	check.call(h_bl > h_tw and h_ir > h_tw, "height_hierarchy_boss_above_twinblade", "iron=%d twin=%d black=%d enf=%d" % [h_ir, h_tw, h_bl, h_en])
 
-	# 练剑弟子（#70）：尺寸、法线、脚底和出格；身高和站岗弟子一致
-	var drill := TextureLoader.load_tex("npc_wudang_drill_sheet.png")
-	var drill_n := TextureLoader.load_tex("npc_wudang_drill_normal.png")
-	check.call(drill != null and drill.get_size() == Vector2(256, 384) and drill_n != null and drill_n.get_size() == Vector2(256, 384), "drill_textures")
-	check.call(_check_import("npc_wudang_drill_sheet.png.import", false) and _check_import("npc_wudang_drill_normal.png.import", true), "drill_imports")
+	# 舞剑弟子（#70，#79 重画）：尺寸、法线、脚底和出格；身高和站岗弟子一致
+	var drill := TextureLoader.load_tex("npc_wudang_sword_sheet.png")
+	var drill_n := TextureLoader.load_tex("npc_wudang_sword_normal.png")
+	check.call(drill != null and drill.get_size() == Vector2(2240, 192) and drill_n != null and drill_n.get_size() == Vector2(2240, 192), "drill_textures")
+	check.call(_check_import("npc_wudang_sword_sheet.png.import", false) and _check_import("npc_wudang_sword_normal.png.import", true), "drill_imports")
 	if drill != null:
 		var dimg := drill.get_image()
 		var guard_h := _measure_cell_bbox(TextureLoader.load_tex("npc_wudang_disciple_sheet.png").get_image(), 0, 0, 64).size.y
 		var drill_bad: Array[String] = []
-		for r in range(4):
-			for c in range(4):
-				var b := _measure_cell_bbox(dimg, r, c, 64)
-				if b.end.y - 1 != FOOT_Y or b.position.x < 1 or b.end.x > 63 or absi(b.size.y - guard_h) > 4:
+		var standing: Array[int] = [0, 12, 13] # 起势、收势、垂剑：站直的几格和站岗弟子一样高
+		for r in range(2):
+			for c in range(14):
+				var b := _measure_cell_bbox(dimg, r, c, 160)
+				if b.end.y - 1 != FOOT_Y or b.position.x < 1 or b.end.x > 159 or b.position.y < 1 or (c in standing and absi(b.size.y - guard_h) > 4):
 					drill_bad.append("r%dc%d %s" % [r, c, b])
 		var dn := drill_n.get_image()
 		var px_bad := 0
@@ -282,6 +283,16 @@ static func run(main_node: Node3D) -> void:
 					px_bad += 1
 		check.call(px_bad == 0, "drill_pixels_and_normals", "bad=%d" % px_bad)
 		check.call(drill_bad.is_empty(), "drill_feet_height_and_margins", "guard_h=%d %s" % [guard_h, str(drill_bad)])
+	# 一轮里十四格依次都走到，顺序不乱
+	var seen: Array[int] = []
+	var form_t := 0.0
+	for d: float in MountainRegion.SWORD_FORM:
+		form_t += d
+	for i in range(int(form_t / 0.02)):
+		var f := MountainRegion.sword_frame(float(i) * 0.02 + 0.001)
+		if seen.is_empty() or seen[-1] != f:
+			seen.append(f)
+	check.call(seen == range(14) and MountainRegion.sword_frame(form_t + 0.01) == 0, "sword_form_plays_in_order", str(seen))
 
 	# 6. BattleUnit & BattleHUD compatibility (4 new + 3 legacy heifeng + dummy fallback)
 	var bm: BattleManager = main_node.get("battle_manager") as BattleManager
