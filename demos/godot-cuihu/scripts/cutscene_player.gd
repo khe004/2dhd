@@ -194,7 +194,7 @@ func start_queued() -> bool:
 
 func can_start() -> bool:
 	return not is_playing and not _player.controls_locked and not _dq.is_dialogue_open and not _router.is_transition_busy() \
-		and not (_main.get("save_menu_ui") as SaveMenuUI)._other_ui_open() \
+		and not (_main.get("menu_pages") as MenuPages).is_open \
 		and not bool(_main.get("in_battle_mode")) and not bool(_main.call("is_battle_transition_locked"))
 
 

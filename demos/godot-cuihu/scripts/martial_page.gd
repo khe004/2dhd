@@ -1,0 +1,389 @@
+class_name MartialPage
+extends InkPage
+
+## 武学页（K）。两个分页：心法（主修、副修、升重、三组常用搭配）和招式（六招、升重、没学会的去哪学）。
+## 规则全在 MartialMeridianSystem，这里只显示和转发。
+
+const TIER_CN := ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+## 脉系在墨底上的颜色，比 martial_meridians.json 里给斗气用的亮一些
+const VEIN_COLORS := {
+	"guiyuan": Color("b9d2c4"), "chunyang": Color("f0954a"), "xuanyin": Color("5fc0d6"),
+	"jingang": Color("d9a552"), "jinglei": Color("a996e8"),
+}
+const SUB_X := [705.0, 1165.0, 1300.0] # 副修菱形的中心
+const RING := Vector2(845, 580)
+
+var game_state: GameStateStore
+var martial: MartialMeridianSystem
+var dq: DialogueQuestManager
+
+var art_id: String = ""
+var skill_id: String = "basic_thrust"
+var upgrade_btn: Button
+var primary_btn: Button
+var sub_btn: Button
+var preset_btns: Array[Button] = []
+var preset_save_btns: Array[Button] = []
+
+
+func setup(gs: GameStateStore, ms: MartialMeridianSystem, p_dq: DialogueQuestManager) -> void:
+	game_state = gs
+	martial = ms
+	dq = p_dq
+
+
+func _page_title() -> String:
+	return "武学"
+
+
+func _tabs() -> Array[String]:
+	return ["心法", "招式"]
+
+
+func on_open() -> void:
+	if martial.primary_internal_id != "":
+		art_id = martial.primary_internal_id
+
+
+func learned_arts() -> Array[String]:
+	var out: Array[String] = []
+	for aid in martial.internal_art_order:
+		if martial.get_internal_rank(aid) > 0:
+			out.append(aid)
+	return out
+
+
+# ------------------------------------------------------------------ 操作
+
+func pick_art(aid: String) -> void:
+	art_id = aid
+	rebuild.call_deferred()
+
+
+func pick_skill(sid: String) -> void:
+	skill_id = sid
+	rebuild.call_deferred()
+
+
+func upgrade() -> void:
+	if tab == 0:
+		martial.upgrade_internal_art(art_id, game_state.knowledge_level)
+	else:
+		martial.upgrade_skill(skill_id, game_state.knowledge_level)
+
+
+func make_primary() -> void:
+	martial.set_primary_internal(art_id)
+
+
+func toggle_sub() -> void:
+	if martial.sub_internal_ids.has(art_id):
+		martial.remove_sub_internal(art_id)
+	else:
+		martial.add_sub_internal(art_id)
+
+
+func apply_preset(i: int) -> void:
+	if bool(martial.apply_preset(i)["ok"]):
+		art_id = martial.primary_internal_id
+	rebuild.call_deferred()
+
+
+func save_preset(i: int) -> void:
+	martial.save_preset(i, "", game_state.equipment_slots)
+	rebuild.call_deferred()
+
+
+func preset_is_empty(i: int) -> bool:
+	return i >= martial.presets.size() or martial.presets[i].primary_internal_id == ""
+
+
+func handle_key(key: Key) -> bool:
+	match key:
+		KEY_TAB:
+			set_tab(1 - tab)
+		KEY_LEFT, KEY_A:
+			set_tab(0)
+		KEY_RIGHT, KEY_D:
+			set_tab(1)
+		KEY_UP, KEY_W:
+			_step(-1)
+		KEY_DOWN, KEY_S:
+			_step(1)
+		_:
+			return false
+	return true
+
+
+func _step(dir: int) -> void:
+	if tab == 1:
+		var order := martial.skill_order
+		pick_skill(order[posmod(order.find(skill_id) + dir, order.size())])
+		return
+	var arts := learned_arts()
+	if not arts.is_empty():
+		pick_art(arts[posmod(arts.find(art_id) + dir, arts.size())])
+
+
+# ------------------------------------------------------------------ 画面
+
+func _fill(root: Control) -> void:
+	upgrade_btn = null
+	primary_btn = null
+	sub_btn = null
+	preset_btns.clear()
+	preset_save_btns.clear()
+	if tab == 0:
+		_fill_arts(root)
+	else:
+		_fill_skills(root)
+
+
+static func vein_color(vein_id: String) -> Color:
+	return VEIN_COLORS.get(vein_id, InkUI.PAPER)
+
+
+func _vein_name(vein_id: String) -> String:
+	return str(martial.get_vein_info(vein_id).get("short_name", ""))
+
+
+func _fill_arts(root: Control) -> void:
+	var arts := learned_arts()
+	if not arts.has(art_id):
+		art_id = martial.primary_internal_id if arts.has(martial.primary_internal_id) else ("" if arts.is_empty() else arts[0])
+	var l := left_panel(root)
+	heading(l, "已学心法", 0)
+	InkUI.label(l, "武学点", InkUI.rect(200, 8, 130, 44), 24, InkUI.GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	InkUI.label(l, str(martial.martial_points), InkUI.rect(330, 4, 90, 48), 32, InkUI.BRIGHT_GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	l.add_child(scroll)
+	InkUI.place(scroll, InkUI.rect(-16, 72, 462, 500))
+	var list := Control.new()
+	list.mouse_filter = Control.MOUSE_FILTER_PASS
+	list.custom_minimum_size = Vector2(450, arts.size() * 98) * InkUI.U
+	scroll.add_child(list)
+	for i in range(arts.size()):
+		_art_row(list, arts[i], i * 98.0)
+	_fill_presets(l)
+
+	var art := martial.internal_arts_by_id.get(art_id) as InternalArtData
+	var main := martial.get_primary_art()
+	var col := vein_color(main.vein_id) if main != null else Color("8fa09f")
+	InkUI.image(root, "ink/enso", InkUI.rect(555, 150, 790, 790))
+	_tinted_wash(root, InkUI.rect(555, 150, 790, 790), col)
+	InkUI.figure(root, "sit", InkUI.rect(665, 190, 580, 580), col)
+	if main != null:
+		InkUI.glow(root, InkUI.rect(895, 505, 120, 120), Color(col, 0.95))
+		_art_diamond(root, main, 955, 885, 170, true)
+	for i in range(martial.sub_internal_ids.size()):
+		_art_diamond(root, martial.internal_arts_by_id[martial.sub_internal_ids[i]], SUB_X[i], 915, 130, false)
+	if not martial.sub_internal_ids.is_empty():
+		var h := martial.compute_internal_harmony()
+		InkUI.label(root, str(h["label"]), InkUI.rect(755, 1022, 400, 40), 25,
+			Color("f09a7c") if str(h["status"]) == "conflict" else Color("ffe08a"), false, HORIZONTAL_ALIGNMENT_CENTER, 8)
+
+	var r := right_panel(root)
+	if art == null:
+		heading(r, "还没有学过心法", 0)
+		InkUI.paragraph(r, "先找人学一门。翠湖的清风使肯教吐纳功夫。", 0, 80, 456, 29, InkUI.DIM)
+		return
+	var rank := martial.get_internal_rank(art_id)
+	_title(r, art.display_name, art.tier_label, true)
+	var seal_w := (art.tier_label.length() + 0.8) * 27 + 16
+	InkUI.label(r, _vein_name(art.vein_id) + "脉", InkUI.rect(seal_w, 84, 90, 44), 28, vein_color(art.vein_id))
+	InkUI.label(r, "第%s重，共十重" % TIER_CN[rank], InkUI.rect(seal_w + 96, 84, 260, 44), 28, InkUI.GOLD)
+	InkUI.rule(r, 0, 144, 460)
+	var y := 156.0
+	var rank_scale := 1.0 + (rank - 1) * MartialMeridianSystem.INTERNAL_RANK_STEP
+	for k: String in art.passive_bonuses:
+		var info: Array = MeridianPage.BONUS_INFO.get(k, [k, "burst"])
+		var v := float(art.passive_bonuses[k]) * rank_scale
+		InkUI.stat_row(r, str(info[1]), str(info[0]), MeridianPage.format_bonus(k, v), 0, y, 456)
+		y += 62.0
+	InkUI.rule(r, 0, y + 12, 460)
+	y = InkUI.paragraph(r, art.passive_summary + "。", 0, y + 28, 456, 27, Color("d5cfbf"))
+	InkUI.paragraph(r, _counter_text(art.vein_id), 0, y + 10, 456, 24, InkUI.GOLD)
+	var cost := martial.get_upgrade_cost_internal(art_id)
+	_upgrade_block(r, cost, art.knowledge_req, "，得 %d 经脉点" % art.meridian_pts_per_rank, 596)
+	var is_main := martial.primary_internal_id == art_id
+	var is_sub := martial.sub_internal_ids.has(art_id)
+	primary_btn = InkUI.text_button(r, "主修中" if is_main else "设为主修", InkUI.rect(60, 742, 150, 48), 27, InkUI.GOLD, make_primary)
+	primary_btn.disabled = is_main
+	sub_btn = InkUI.text_button(r, "卸下副修" if is_sub else "设为副修", InkUI.rect(256, 742, 150, 48), 27, InkUI.GOLD, toggle_sub)
+	sub_btn.disabled = is_main or (not is_sub and martial.sub_internal_ids.size() >= MartialMeridianSystem.MAX_SUB_INTERNALS)
+	if sub_btn.disabled and not is_main:
+		sub_btn.tooltip_text = "最多三门副修，先卸下一门"
+
+
+func _art_row(list: Control, aid: String, y: float) -> void:
+	var a: InternalArtData = martial.internal_arts_by_id[aid]
+	var b := InkUI.list_row(list, InkUI.rect(0, y, 450, 94), aid == art_id, pick_art.bind(aid))
+	b.name = "Art_" + aid
+	b.mouse_filter = Control.MOUSE_FILTER_PASS # 滚轮要传给外面的滚动框
+	InkUI.gem(b, 32, 47, 26, vein_color(a.vein_id))
+	InkUI.label(b, a.display_name, InkUI.rect(64, 8, 270, 46), 32)
+	InkUI.label(b, "%s · %s · 第%s重" % [_vein_name(a.vein_id), a.tier_label, TIER_CN[martial.get_internal_rank(aid)]], InkUI.rect(64, 50, 280, 36), 23, Color("a9a496"))
+	if martial.primary_internal_id == aid:
+		InkUI.seal(b, "主修", 366, 30, 23)
+	elif martial.sub_internal_ids.has(aid):
+		InkUI.seal(b, "副修", 366, 30, 23, false, false)
+
+
+func _fill_presets(l: Control) -> void:
+	InkUI.rule(l, 0, 590, 420)
+	heading(l, "常用搭配", 604, 36)
+	for i in range(MartialMeridianSystem.PRESET_SLOT_COUNT):
+		var empty := preset_is_empty(i)
+		var on := not empty and martial.active_preset_index == i
+		var b := InkUI.text_button(l, "空" if empty else preset_label(martial.presets[i].preset_name), InkUI.rect(i * 144, 658, 132, 68), 30,
+			Color("77746a") if empty else (Color("ffe08a") if on else InkUI.PAPER), apply_preset.bind(i), true)
+		b.flat = false
+		b.disabled = empty
+		b.tooltip_text = "" if empty else "换成这一套心法、经脉加点"
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("262b2c")
+		sb.border_color = Color("ecd083") if on else Color("5a5b52")
+		sb.set_border_width_all(1)
+		for s: String in ["normal", "hover", "pressed", "disabled"]:
+			b.add_theme_stylebox_override(s, sb)
+		preset_btns.append(b)
+		var save := InkUI.text_button(l, "存入", InkUI.rect(i * 144, 732, 132, 40), 23, InkUI.GOLD, save_preset.bind(i))
+		save.tooltip_text = "把现在的心法和经脉加点存到这一格"
+		save.disabled = martial.primary_internal_id == ""
+		preset_save_btns.append(save)
+
+
+## 「流派一 · 纯阳剑势」只留后半截，前面的格子编号看位置就知道
+static func preset_label(full: String) -> String:
+	return full.get_slice(" · ", full.get_slice_count(" · ") - 1)
+
+
+func _art_diamond(root: Control, a: InternalArtData, cx: float, cy: float, size: float, main: bool) -> void:
+	var b := InkUI.hit_area(root, InkUI.rect(cx - size / 2, cy - size / 2, size, size), pick_art.bind(a.art_id), "主修" if main else "副修")
+	var f := InkUI.diamond(b, InkUI.rect(0, 0, size, size))
+	if main:
+		f.modulate = InkUI.FRAME_ON
+	InkUI.gem(b, size / 2, size / 2, size * 0.48, vein_color(a.vein_id))
+	InkUI.label(root, a.display_name, InkUI.rect(cx - 90, cy + size / 2 - 10, 180, 36), 25, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_CENTER, 8)
+
+
+## 环里的淡彩：把青色水墨换成脉系的颜色
+func _tinted_wash(root: Control, r: Rect2, color: Color) -> void:
+	var t := InkUI.image(root, "ink/wash", r)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/ui_tint.gdshader")
+	m.set_shader_parameter("tint", color)
+	t.material = m
+
+
+func _counter_text(vein_id: String) -> String:
+	var v := martial.get_vein_info(vein_id)
+	if bool(v.get("immune_to_counter", false)):
+		return "归元不受别脉克制，还能调和相冲的副修。"
+	return "克%s，怕%s。" % [_vein_name(str(v.get("counters", ""))), _vein_name(str(v.get("countered_by", "")))]
+
+
+func _title(r: Control, text: String, seal_text: String, bright: bool) -> void:
+	InkUI.label(r, text, InkUI.rect(0, 0, 460, 72), 62, Color("f7f0dc"), true)
+	InkUI.seal(r, seal_text, 0, 86, 27, false, bright)
+
+
+## 升重的花费和按钮。升不了时说清差什么
+func _upgrade_block(r: Control, cost: int, knowledge: int, gain: String, y: float) -> void:
+	var have := martial.martial_points
+	var msg := "已练到顶"
+	var ok := false
+	if cost > 0:
+		msg = "升下一重 %d 武学点%s" % [cost, gain]
+		ok = have >= cost and game_state.knowledge_level >= knowledge
+		if game_state.knowledge_level < knowledge:
+			msg = "学识要到 %d 才能再升，去书院读书" % knowledge
+		elif have < cost:
+			msg = "升下一重要 %d 武学点，还差 %d" % [cost, cost - have]
+	InkUI.label(r, msg, InkUI.rect(-10, y, 480, 44), 27, InkUI.PAPER if ok or cost <= 0 else Color("f09a7c"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	upgrade_btn = InkUI.brush_button(r, "圆满" if cost <= 0 else "升重", InkUI.rect(78, y + 52, 310, 78), 40, upgrade)
+	upgrade_btn.disabled = not ok
+
+
+# ------------------------------------------------------------------ 招式
+
+func _fill_skills(root: Control) -> void:
+	var sk: SkillData = martial.skills_by_id[skill_id]
+	var known := martial.get_skill_rank(skill_id) > 0
+	var col := BattleSkillSlot.color_of(sk.battle_skill_index)
+	InkUI.image(root, "ink/enso", InkUI.rect(RING.x - 425, RING.y - 410, 850, 850))
+	_tinted_wash(root, InkUI.rect(RING.x - 425, RING.y - 410, 850, 850), col if known else Color("8fa09f"))
+	InkUI.figure(root, "dai", InkUI.rect(RING.x - 280, RING.y - 280, 560, 560), col if known else Color("8fa09f"))
+	InkUI.vertical_label(root, sk.display_name, 96, 200, 96, InkUI.INK)
+	for i in range(martial.skill_order.size()):
+		var ang := -PI / 2 + i * TAU / martial.skill_order.size()
+		_skill_diamond(root, martial.skills_by_id[martial.skill_order[i]], RING + Vector2(372 * cos(ang), 350 * sin(ang)))
+
+	var r := right_panel(root)
+	var info: Dictionary = BattleManager.SKILLS[sk.battle_skill_index]
+	_title(r, sk.display_name, "已学会" if known else "未学会", known)
+	InkUI.label(r, str(info["tag"]), InkUI.rect(118, 84, 340, 44), 28, InkUI.GOLD)
+	InkUI.rule(r, 0, 144, 460)
+	var rank := maxi(1, martial.get_skill_rank(skill_id))
+	var rows: Array[Array] = []
+	if float(info["mult"]) > 0.0:
+		rows.append(["威力", "%d%%" % roundi(float(info["mult"]) * 100.0)])
+	rows.append(["真气", str(int(info["qi_cost"])) if int(info["qi_cost"]) > 0 else "不耗"])
+	if int(info["range"]) > 0:
+		rows.append(["射程", "%d 格" % int(info["range"])])
+	if int(info["cd"]) > 0:
+		rows.append(["冷却", "%d 回合" % int(info["cd"])])
+	var y := 156.0
+	for row in rows:
+		InkUI.stat_row(r, "", str(row[0]), str(row[1]), 0, y, 456)
+		y += 62.0
+	InkUI.rule(r, 0, y + 12, 460)
+	InkUI.paragraph(r, sk.description, 0, y + 28, 456, 28, Color("d5cfbf"))
+	if known:
+		InkUI.label(r, "第%s重，现有武学点 %d" % [TIER_CN[rank], martial.martial_points], InkUI.rect(-10, 580, 480, 44), 27, InkUI.GOLD, false, HORIZONTAL_ALIGNMENT_CENTER)
+		var cost := martial.get_upgrade_cost_skill(skill_id)
+		_upgrade_block(r, cost, sk.knowledge_req, "，得 %d 经脉点" % sk.meridian_pts_per_rank, 624)
+	else:
+		InkUI.paragraph(r, learn_hint(skill_id), 0, 640, 456, 29, Color("f3dfa6"))
+
+
+func _skill_diamond(root: Control, sk: SkillData, p: Vector2) -> void:
+	var known := martial.get_skill_rank(sk.skill_id) > 0
+	var on := sk.skill_id == skill_id
+	var b := InkUI.hit_area(root, InkUI.rect(p.x - 85, p.y - 85, 170, 200), pick_skill.bind(sk.skill_id))
+	b.name = "Skill_" + sk.skill_id
+	var f := InkUI.diamond(b, InkUI.rect(0, 0, 170, 170))
+	if on:
+		f.modulate = InkUI.FRAME_ON
+		InkUI.image(b, "ink/diamond_frame", InkUI.rect(-9, -9, 188, 188), Color(InkUI.FRAME_ON, 0.45))
+	var g := InkUI.image(b, "skills/" + sk.skill_id, InkUI.rect(38, 38, 94, 94), Color.WHITE if known else Color(1, 1, 1, 0.6))
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/ui_skill_glyph.gdshader")
+	m.set_shader_parameter("tint", BattleSkillSlot.color_of(sk.battle_skill_index) if known else Color("7b7f7c"))
+	m.set_shader_parameter("glow", 0.9 if known else 0.0)
+	g.material = m
+	InkUI.label(b, sk.display_name, InkUI.rect(-15, 150, 200, 46), 32, Color("ffe08a") if on else (Color("f3ead2") if known else Color("b3aea0")), true, HORIZONTAL_ALIGNMENT_CENTER, 9)
+
+
+## 谁教、要什么，直接从对话数据里找，免得两边写得不一样
+func learn_hint(sid: String) -> String:
+	for did: String in dq.dialogues_by_id:
+		var dlg: Dictionary = dq.dialogues_by_id[did]
+		for nd: Dictionary in (dlg["nodes"] as Dictionary).values():
+			for ch: Dictionary in nd.get("choices", []):
+				var act: Variant = ch.get("action")
+				if not (act is Dictionary) or str((act as Dictionary).get("learn", "")) != sid:
+					continue
+				var npc: Dictionary = dq.npcs_by_id.get(str(dlg.get("speaker_id", "")), {})
+				var cost: Dictionary = (act as Dictionary).get("cost", {})
+				var need := PackedStringArray()
+				if cost.has("martial_points"):
+					need.append("%d 武学点" % int(cost["martial_points"]))
+				if cost.has("silver"):
+					need.append("%d 两银子" % int(cost["silver"]))
+				if (act as Dictionary).has("require_knowledge"):
+					need.append("学识 %d" % int(act["require_knowledge"]))
+				var place := str(dq.world_router.get_region_data(str(npc.get("region_id", ""))).get("display_name", ""))
+				return "%s的%s肯教，要%s。" % [place.replace(" · ", "").replace("·", ""), npc.get("name", ""), "、".join(need)]
+	return "还不知道谁会教这一招。"

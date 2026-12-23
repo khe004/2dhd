@@ -176,7 +176,7 @@
       "qi_cost": 0,
       "mult_base": 1.00,
       "rank_mult_step": 0.02,
-      "description": "头一式「青锋直刺」：疾刺前方 1 格并回气 25 点。",
+      "description": "头一式「青锋直刺」：疾刺身前 1 格，打完回真气 25。",
       "source_note": "本项目原创基础剑招"
     },
     {
@@ -192,7 +192,7 @@
       "qi_cost": 35,
       "mult_base": 1.32,
       "rank_mult_step": 0.03,
-      "description": "直线 3 格穿透剑气，按 0.42 护甲系数结算并遵守 25% 防御保底。",
+      "description": "一剑贯穿前方 3 格，对厚甲的敌人也管用。",
       "source_note": "本项目原创剑招"
     },
     {
@@ -208,7 +208,7 @@
       "qi_cost": 50,
       "mult_base": 1.45,
       "rank_mult_step": 0.03,
-      "description": "前方 3×2 扇面剑气横扫。",
+      "description": "剑气横扫身前三格宽、两格深。",
       "source_note": "本项目原型原创招式"
     },
     {
@@ -224,7 +224,7 @@
       "qi_cost": 90,
       "mult_base": 1.95,
       "rank_mult_step": 0.04,
-      "description": "3×3 九宫绝式，五剑齐落造成三段守恒重击。",
+      "description": "绝式。五剑齐落，九宫格里的敌人连中三下。",
       "source_note": "本项目原型原创绝式"
     },
     {
@@ -240,7 +240,7 @@
       "qi_cost": 30,
       "mult_base": 0.0,
       "rank_mult_step": 0.0,
-      "description": "4 格轻功瞬跃绕背且不结束行动。",
+      "description": "跃出 4 格，落地还能出招，适合绕到背后。",
       "source_note": "公版古诗词踏雪意象轻功名"
     },
     {
@@ -256,7 +256,7 @@
       "qi_cost": 0,
       "mult_base": 0.0,
       "rank_mult_step": 0.0,
-      "description": "催动主修五脉护体斗气，回血回气并获 25% 增伤。",
+      "description": "催动主修心法护体，回气血和真气，出手重两成五。",
       "source_note": "公版武侠运功通用词"
     }
   ],

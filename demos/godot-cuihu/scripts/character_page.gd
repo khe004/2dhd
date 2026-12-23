@@ -1,7 +1,7 @@
 class_name CharacterPage
 extends InkPage
 
-## 人物页（P）：左边属性，中间立绘，右边装备和背包。只看不改；加点和换心法在武学、经脉页。
+## 人物页（P）：左边属性，中间立绘，右边装备和背包。能改的只有处世立场，和刚开局时的出身。
 
 const ITEM_PATH := "res://data/ui_items.json"
 const ATTR_FIGURES := {"strength": "ren", "comprehension": "sit", "constitution": "chong", "agility": "dai"}
@@ -17,16 +17,21 @@ const BAG_MIN_CELLS := 15
 var game_state: GameStateStore
 var martial: MartialMeridianSystem
 var sects: SectManager
+var dq: DialogueQuestManager
+var debug_allow_origin_switch: bool = false
 
 var bag_items: Array[String] = []
 var selected: String = "" # 选中的物品名
 var detail_name_lbl: Label
 var detail_desc_lbl: Label
+var origin_btn: Button
+var stance_btns: Dictionary = {} # stance_id -> Button
 var _items: Dictionary = {}
 
 
-func setup(gs: GameStateStore, ms: MartialMeridianSystem, sm: SectManager) -> void:
+func setup(gs: GameStateStore, ms: MartialMeridianSystem, sm: SectManager, p_dq: DialogueQuestManager) -> void:
 	game_state = gs
+	dq = p_dq
 	martial = ms
 	sects = sm
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(ITEM_PATH))
@@ -45,6 +50,24 @@ func select(item_name: String) -> void:
 
 func item_icon(item_name: String) -> String:
 	return str((_items.get(item_name, {}) as Dictionary).get("icon", "letter"))
+
+
+## 出身只能在刚开局时换：没花过武学点、没得过酬谢、没推进过任务。战斗中页面本来就开不了
+func can_switch_origin() -> bool:
+	if debug_allow_origin_switch:
+		return true
+	return game_state.is_fresh_origin_state() and not dq.has_any_quest_progressed()
+
+
+func next_origin() -> void:
+	if not can_switch_origin():
+		return
+	var order := game_state.origin_order
+	game_state.apply_origin(str(order[(order.find(game_state.origin_id) + 1) % order.size()]), game_state.character_name, game_state.gender)
+
+
+func pick_stance(sid: String) -> void:
+	game_state.set_stance(sid)
 
 
 ## 背包里不重复列已经穿戴在身上的东西
@@ -105,12 +128,29 @@ func _fill_stats(root: Control) -> void:
 		InkUI.label(root, str(stats[i][1]), InkUI.rect(sx + 44, sy, 60, 48), 25)
 		InkUI.label(root, str(stats[i][2]), InkUI.rect(sx + 110, sy, 100, 48), 30)
 	InkUI.rule(root, x, 831, 420)
-	var tier := game_state.get_morality_tier()
-	var facts := [["出身", game_state.get_origin_data().display_name], ["门派", _sect_text()],
-		["处世", "%s　善恶 %s %s" % [game_state.get_stance_label(), tier["title"], "0" if game_state.morality == 0 else "%+d" % game_state.morality]]]
-	for i in range(facts.size()):
-		InkUI.label(root, str(facts[i][0]), InkUI.rect(x, 848 + i * 42, 70, 40), 26, InkUI.GOLD)
-		InkUI.label(root, str(facts[i][1]), InkUI.rect(x + 76, 848 + i * 42, 344, 40), 26)
+	_fact(root, "出身", game_state.get_origin_data().display_name, x, 842, 300)
+	var free := can_switch_origin()
+	origin_btn = InkUI.text_button(root, "换出身" if free else "已定", InkUI.rect(x + 330, 842, 90, 38), 24, InkUI.GOLD, next_origin)
+	origin_btn.disabled = not free
+	origin_btn.tooltip_text = "刚开局可以换，做过事就定下来了" if free else "出身仅限开局选定"
+	_fact(root, "门派", _sect_text(), x, 878, 344)
+	_fact(root, "善恶", "%s %s" % [game_state.get_morality_tier()["title"], "0" if game_state.morality == 0 else "%+d" % game_state.morality], x, 914, 180)
+	_fact(root, "学识", str(game_state.knowledge_level), x + 270, 914, 80)
+	_fact(root, "处世", "", x, 956, 0)
+	stance_btns.clear()
+	for i in range(GameStateStore.STANCE_ORDER.size()):
+		var sid := GameStateStore.STANCE_ORDER[i]
+		var on := sid == game_state.stance_id
+		var b := InkUI.hit_area(root, InkUI.rect(x + 66 + i * 72, 952, 68, 46), pick_stance.bind(sid),
+			"%s：%s。会影响门派收不收你" % [game_state.get_stance_label(sid), GameStateStore.STANCES[sid]["desc"]])
+		InkUI.image(b, "ink/button_red" if on else "ink/button_grey", InkUI.rect(0, 0, 68, 46))
+		InkUI.label(b, game_state.get_stance_label(sid), InkUI.rect(0, 0, 68, 44), 26, Color("fff3dc") if on else InkUI.DIM, true, HORIZONTAL_ALIGNMENT_CENTER)
+		stance_btns[sid] = b
+
+
+func _fact(root: Control, key: String, text: String, x: float, y: float, w: float) -> void:
+	InkUI.label(root, key, InkUI.rect(x, y, 70, 38), 26, InkUI.GOLD)
+	InkUI.label(root, text, InkUI.rect(x + 76, y, w, 38), 26)
 
 
 func _sect_text() -> String:

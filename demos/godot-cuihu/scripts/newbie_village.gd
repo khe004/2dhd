@@ -125,7 +125,7 @@ func on_encounter_finished(encounter_id: String, victory: bool) -> void:
 func _process(_delta: float) -> void:
 	if dq == null or not is_active() or world_router.current_region_id != REGION_ID:
 		return
-	if dq.is_dialogue_open or dq.is_journal_open or player.controls_locked or bool(is_busy.call()):
+	if dq.is_dialogue_open or player.controls_locked or bool(is_busy.call()):
 		return
 	# 读档、推进都会改变探子该不该在场
 	if _is_npc_present(NPC_SCOUT) != dq.is_npc_spawned(NPC_SCOUT):

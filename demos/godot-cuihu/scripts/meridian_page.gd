@@ -37,6 +37,14 @@ func _page_title() -> String:
 	return "经脉"
 
 
+func _has_back() -> bool:
+	return not in_detail # 单脉里左下角是「返回六脉」
+
+
+func on_open() -> void:
+	in_detail = false
+
+
 func data() -> Dictionary:
 	return martial.meridians_by_id[meridian_id]
 
@@ -155,7 +163,7 @@ func _fill_overview(root: Control) -> void:
 	InkUI.image(root, "ink/enso", InkUI.rect(c.x - 390, c.y - 390, 780, 780))
 	InkUI.image(root, "ink/wash", InkUI.rect(c.x - 390, c.y - 390, 780, 780))
 	var body := InkUI.rect(c.x - 340, c.y - 352, 680, 680)
-	InkUI.silhouette(root, "silhouettes/sit", body)
+	InkUI.figure(root, "sit", body)
 	var web := Control.new()
 	web.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(web)
@@ -217,7 +225,7 @@ func _fill_detail(root: Control) -> void:
 	InkUI.image(root, "ink/enso", InkUI.rect(c.x - 430, 165, 860, 860))
 	InkUI.image(root, "ink/wash", InkUI.rect(c.x - 430, 165, 860, 860))
 	var body := InkUI.rect(c.x - 480, 126, 960, 960)
-	InkUI.silhouette(root, "silhouettes/" + meridian_id, body)
+	InkUI.figure(root, meridian_id, body)
 	var web := Control.new()
 	web.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(web)

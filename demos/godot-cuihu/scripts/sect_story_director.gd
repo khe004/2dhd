@@ -369,8 +369,8 @@ func bind(p_sect_manager: SectManager, p_dq: DialogueQuestManager, p_game_state:
 			sect_manager.rank_changed.connect(_on_rank_changed)
 	if not _guide_bound and sect_manager != null and game_state != null:
 		_guide_bound = true
-		for sig in SectPanelUI.SECT_SIGNAL_ARGS.keys():
-			sect_manager.connect(str(sig), refresh_day_guide.unbind(int(SectPanelUI.SECT_SIGNAL_ARGS[sig])))
+		for sig in SectPage.SECT_SIGNAL_ARGS.keys():
+			sect_manager.connect(str(sig), refresh_day_guide.unbind(int(SectPage.SECT_SIGNAL_ARGS[sig])))
 		if game_state.has_signal("calendar_advanced"):
 			game_state.connect("calendar_advanced", refresh_day_guide.unbind(1))
 	if game_state != null and game_state.has_method("register_save_provider"):

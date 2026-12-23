@@ -14,6 +14,8 @@ signal quest_updated(quest_id: String, step_index: int)
 signal quest_completed(quest_id: String, rewards: Dictionary)
 signal guide_dummy_requested()
 signal encounter_requested(encounter_id: String)
+signal quest_page_requested() # 点了右上角的当前任务
+signal quest_tracked(quest_id: String)
 
 enum QuestStatus {
 	NOT_STARTED,
@@ -93,9 +95,7 @@ var active_dialogue_node_id: String = ""
 var active_dialogue_choices: Array[Dictionary] = []
 var active_portrait_file: String = ""
 
-# Active journal runtime state
-var is_journal_open: bool = false
-var journal_tab_index: int = 0 # 0 = 江湖行卷 (Quests), 1 = 江湖堪舆 (Regions & Sects)
+# 右上角追踪的任务，在任务页里可以换
 var selected_quest_id: String = "q_bounty_heifeng_road"
 
 # E-key arbitration state (never clobbers PlayerController native prompts!)
@@ -115,14 +115,6 @@ var dialogue_panel: Control # 底部墨带，室内取景按它的上沿让位
 var dlg_speaker_lbl: Label
 var dlg_portrait_rect: TextureRect
 var dlg_body_lbl: Label
-var journal_overlay: ColorRect
-var journal_panel: PanelContainer
-var journal_tab_quests_btn: Button
-var journal_tab_sects_btn: Button
-var journal_quest_list_box: VBoxContainer
-var journal_detail_box: VBoxContainer
-var journal_sects_box: VBoxContainer
-var journal_stats_lbl: Label
 var toast_panel: PanelContainer
 var toast_lbl: Label
 var _toast_timer: float = 0.0
@@ -147,7 +139,6 @@ func setup(p_main: Node3D, p_player: PlayerController, p_hud: CuihuHUD, p_router
 	_build_ui()
 	_respawn_npcs_for_region(world_router.current_region_id)
 	_refresh_tracker_ui()
-	_refresh_journal_ui()
 
 	world_router.region_changed.connect(on_region_changed)
 	world_router.portal_blocked.connect(_on_portal_blocked)
@@ -201,7 +192,6 @@ func import_state(d: Dictionary) -> void:
 					(st["completed_steps"] as Array).append(sid)
 	respawn_npcs() # 区域先于任务恢复，谁在场要按读进来的进度重算
 	_refresh_tracker_ui()
-	_refresh_journal_ui()
 	_refresh_npc_indicators()
 
 
@@ -216,8 +206,6 @@ func get_game_state() -> GameStateStore:
 
 func _on_game_state_changed() -> void:
 	_refresh_tracker_ui()
-	if is_journal_open:
-		_refresh_journal_ui()
 
 
 func has_any_quest_progressed() -> bool:
@@ -611,8 +599,6 @@ func set_world_visible(vis: bool) -> void:
 	if not vis:
 		if is_dialogue_open:
 			close_dialogue()
-		if is_journal_open:
-			set_journal_visible(false)
 		_clear_managed_prompt()
 	_sync_ui_visibility()
 
@@ -625,7 +611,7 @@ func set_hud_visible(vis: bool) -> void:
 func _sync_ui_visibility() -> void:
 	var allow_hud := (not _in_battle_hidden) and (not _hud_hidden_external)
 	if tracker_panel != null:
-		tracker_panel.visible = allow_hud and (not is_dialogue_open) and (not is_journal_open)
+		tracker_panel.visible = allow_hud and (not is_dialogue_open)
 	if hud != null:
 		hud.set_talking(is_dialogue_open) # 说话时收起血条和图标
 	if toast_panel != null and not allow_hud:
@@ -676,7 +662,7 @@ func _process(delta: float) -> void:
 
 	if _in_battle_hidden or player == null or world_router == null:
 		return
-	if is_dialogue_open or is_journal_open or world_router.is_transition_busy():
+	if is_dialogue_open or world_router.is_transition_busy():
 		_clear_managed_prompt()
 		return
 	# Respect PlayerController's own sit/channel/slash/seat/dummy prompts!
@@ -806,8 +792,6 @@ func try_interact_nearby(immediate_travel: bool = false) -> bool:
 	if is_dialogue_open:
 		advance_dialogue()
 		return true
-	if is_journal_open:
-		return false
 	if player != null and player.has_native_prompt():
 		return false
 
@@ -863,19 +847,7 @@ func handle_input(event: InputEvent) -> bool:
 				return true
 		return true # Block world hotkeys while conversing
 
-	# 2. O toggles Quest Journal panel cleanly (J remains reserved for attack_skill sword slash!)
-	if key == KEY_O:
-		toggle_journal()
-		return true
-
-	# 3. Esc closes Quest Journal
-	if is_journal_open:
-		if key == KEY_ESCAPE:
-			set_journal_visible(false)
-			return true
-		return false
-
-	# 4. E key arbitration (yields to PlayerController when sitting or near seats/dummy!)
+	# 2. E key arbitration (yields to PlayerController when sitting or near seats/dummy!)
 	if is_interact:
 		if player != null and (player.state == PlayerController.State.SIT or player.has_native_prompt()):
 			return false
@@ -921,8 +893,6 @@ func open_dialogue_for_npc(npc_id: String) -> bool:
 func open_dialogue(npc_id: String, dialogue_id: String) -> bool:
 	if not dialogues_by_id.has(dialogue_id):
 		return false
-	if is_journal_open:
-		set_journal_visible(false)
 	_clear_managed_prompt()
 
 	_pending_redirect_dialogue = ""
@@ -1125,7 +1095,6 @@ func _execute_dialogue_action(action_val: Variant) -> bool:
 			complete_quest("q_sect_waypoints", false)
 		show_toast("已在江湖堪舆标出：洛阳城（中原）与 武当山（荆襄）")
 		_refresh_tracker_ui()
-		_refresh_journal_ui()
 		_refresh_npc_indicators()
 	return true
 
@@ -1323,7 +1292,6 @@ func advance_quest(quest_id: String, step_id: String) -> bool:
 		return false
 	_advance_quest_step(quest_id, step_id)
 	_refresh_tracker_ui()
-	_refresh_journal_ui()
 	_refresh_npc_indicators()
 	return true
 
@@ -1357,7 +1325,6 @@ func accept_quest(quest_id: String, announce: bool = true) -> bool:
 	if announce:
 		show_toast("接取任务：%s" % str(qd.get("title", quest_id)))
 	_refresh_tracker_ui()
-	_refresh_journal_ui()
 	_refresh_npc_indicators()
 	quest_accepted.emit(quest_id)
 	return true
@@ -1383,7 +1350,6 @@ func on_region_changed(region_id: String, _spawn_id: String) -> void:
 				_advance_quest_step(qid, str(step.get("step_id", "")))
 				show_toast("任务进度更新：已抵达黑风官道，清剿劫镖路障！")
 	_refresh_tracker_ui()
-	_refresh_journal_ui()
 	_refresh_npc_indicators()
 
 
@@ -1417,7 +1383,6 @@ func on_encounter_victory(encounter_id: String) -> void:
 				break
 
 	_refresh_tracker_ui()
-	_refresh_journal_ui()
 	_refresh_npc_indicators()
 
 
@@ -1471,7 +1436,6 @@ func complete_quest(quest_id: String, announce: bool = true) -> bool:
 		])
 
 	_refresh_tracker_ui()
-	_refresh_journal_ui()
 	_refresh_npc_indicators()
 	quest_completed.emit(quest_id, rew)
 	return true
@@ -1487,30 +1451,6 @@ func show_toast(msg: String, duration: float = 2.8) -> void:
 	toast_lbl.text = msg
 	toast_panel.visible = (not _in_battle_hidden) and (not _hud_hidden_external)
 	_toast_timer = duration
-
-
-# ------------------------------------------------------------------ Journal Panel Controls
-func toggle_journal() -> void:
-	set_journal_visible(not is_journal_open)
-
-
-func set_journal_visible(vis: bool) -> void:
-	if vis and is_dialogue_open:
-		close_dialogue()
-	is_journal_open = vis
-	if journal_overlay != null:
-		journal_overlay.visible = vis
-	if player != null and not _in_battle_hidden and (world_router == null or not world_router.is_transition_busy()):
-		player.controls_locked = vis
-	if vis:
-		_clear_managed_prompt()
-		_refresh_journal_ui()
-	_sync_ui_visibility()
-
-
-func set_journal_tab(tab_idx: int) -> void:
-	journal_tab_index = clampi(tab_idx, 0, 1)
-	_refresh_journal_ui()
 
 
 # ------------------------------------------------------------------ Xuan-Paper Ink-Gold UI Construction
@@ -1535,7 +1475,6 @@ func _build_ui() -> void:
 	_build_tracker_card()
 	_build_toast_banner()
 	_build_dialogue_panel()
-	_build_journal_panel()
 
 
 ## 右上角图标栏下面的当前任务：没有底框，字右对齐，点一下打开任务（#47）
@@ -1564,7 +1503,7 @@ func _build_tracker_card() -> void:
 	tracker_panel.add_theme_stylebox_override("panel", st)
 	tracker_panel.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			toggle_journal()
+			quest_page_requested.emit()
 	)
 	ui_root.add_child(tracker_panel)
 
@@ -1618,119 +1557,30 @@ func _build_dialogue_panel() -> void:
 	dlg_body_lbl = speech.text_lbl
 
 
-func _build_journal_panel() -> void:
-	journal_overlay = ColorRect.new()
-	journal_overlay.name = "QuestJournalOverlay"
-	journal_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	journal_overlay.color = Color(0.03, 0.05, 0.05, 0.56)
-	journal_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	journal_overlay.visible = false
-	ui_root.add_child(journal_overlay)
+## 右上角显示哪件事：优先玩家在任务页选的，它办完了就换成手上的第一件；手上没事返回空串
+func tracked_quest_id() -> String:
+	var in_hand := func(qid: String) -> bool:
+		return quests_by_id.has(qid) and get_quest_status(qid) in [QuestStatus.ACTIVE, QuestStatus.READY_TURNIN]
+	if in_hand.call(selected_quest_id):
+		return selected_quest_id
+	for qid in quest_order:
+		if in_hand.call(qid):
+			return qid
+	return ""
 
-	journal_panel = PanelContainer.new()
-	journal_panel.name = "QuestJournalPanel"
-	journal_panel.anchor_left = 0.5
-	journal_panel.anchor_right = 0.5
-	journal_panel.anchor_top = 0.5
-	journal_panel.anchor_bottom = 0.5
-	journal_panel.offset_left = -360
-	journal_panel.offset_right = 360
-	journal_panel.offset_top = -222
-	journal_panel.offset_bottom = 222
-	journal_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var frame_st := _make_style(Color(0.10, 0.14, 0.14, 0.96), Color(0.82, 0.68, 0.38, 0.95), 2, 6)
-	frame_st.content_margin_left = 10
-	frame_st.content_margin_right = 10
-	frame_st.content_margin_top = 10
-	frame_st.content_margin_bottom = 10
-	journal_panel.add_theme_stylebox_override("panel", frame_st)
-	journal_overlay.add_child(journal_panel)
 
-	var root_v := VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 8)
-	journal_panel.add_child(root_v)
-
-	# Header bar with Tabs + Close button
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 8)
-	root_v.add_child(header)
-
-	var title_lbl := Label.new()
-	title_lbl.text = "江湖行卷 · 任务与堪舆"
-	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_lbl.add_theme_font_size_override("font_size", 17)
-	title_lbl.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56))
-	header.add_child(title_lbl)
-
-	journal_tab_quests_btn = _make_tab_btn("悬赏任务")
-	journal_tab_quests_btn.pressed.connect(func(): set_journal_tab(0))
-	header.add_child(journal_tab_quests_btn)
-
-	journal_tab_sects_btn = _make_tab_btn("门派堪舆")
-	journal_tab_sects_btn.pressed.connect(func(): set_journal_tab(1))
-	header.add_child(journal_tab_sects_btn)
-
-	var close_btn := _make_tab_btn("关闭 [O]")
-	close_btn.pressed.connect(func(): set_journal_visible(false))
-	header.add_child(close_btn)
-
-	# Inner xuan-paper body
-	var body_paper := PanelContainer.new()
-	body_paper.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var bp_st := _make_style(Color(0.94, 0.90, 0.82, 0.98), Color(0.62, 0.50, 0.30, 0.85), 1, 4)
-	bp_st.content_margin_left = 14
-	bp_st.content_margin_right = 14
-	bp_st.content_margin_top = 12
-	bp_st.content_margin_bottom = 12
-	body_paper.add_theme_stylebox_override("panel", bp_st)
-	root_v.add_child(body_paper)
-
-	# Tab 0: Split quest list & detail
-	var q_split := HBoxContainer.new()
-	q_split.name = "QuestsTabBody"
-	q_split.add_theme_constant_override("separation", 14)
-	body_paper.add_child(q_split)
-
-	journal_quest_list_box = VBoxContainer.new()
-	journal_quest_list_box.custom_minimum_size = Vector2(226, 0)
-	journal_quest_list_box.add_theme_constant_override("separation", 6)
-	q_split.add_child(journal_quest_list_box)
-
-	var vsep := ColorRect.new()
-	vsep.custom_minimum_size = Vector2(1, 0)
-	vsep.color = Color(0.68, 0.58, 0.42, 0.65)
-	q_split.add_child(vsep)
-
-	journal_detail_box = VBoxContainer.new()
-	journal_detail_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	journal_detail_box.add_theme_constant_override("separation", 7)
-	q_split.add_child(journal_detail_box)
-
-	# Tab 1: Regions & Sects overview
-	journal_sects_box = VBoxContainer.new()
-	journal_sects_box.name = "SectsTabBody"
-	journal_sects_box.add_theme_constant_override("separation", 8)
-	journal_sects_box.visible = false
-	body_paper.add_child(journal_sects_box)
-
-	# Footer player progression strip
-	journal_stats_lbl = Label.new()
-	journal_stats_lbl.add_theme_font_size_override("font_size", 12)
-	journal_stats_lbl.add_theme_color_override("font_color", Color(0.86, 0.89, 0.82))
-	root_v.add_child(journal_stats_lbl)
+func track_quest(quest_id: String) -> void:
+	if not quests_by_id.has(quest_id):
+		return
+	selected_quest_id = quest_id
+	_refresh_tracker_ui()
+	quest_tracked.emit(quest_id)
 
 
 func _refresh_tracker_ui() -> void:
 	if tracker_title_lbl == null or tracker_step_lbl == null:
 		return
-	var tracked_id := ""
-	# Prefer active or ready-to-turn-in bounty quest
-	for qid in quest_order:
-		var st := get_quest_status(qid)
-		if st == QuestStatus.READY_TURNIN or st == QuestStatus.ACTIVE:
-			tracked_id = qid
-			break
-
+	var tracked_id := tracked_quest_id()
 	if tracked_id != "":
 		var qd: Dictionary = quests_by_id[tracked_id]
 		var st_dict: Dictionary = quest_states[tracked_id]
@@ -1749,146 +1599,6 @@ func _refresh_tracker_ui() -> void:
 		tracker_step_lbl.text = "室内寻周铁拳接悬赏，阶前问清风使"
 
 
-func _refresh_journal_ui() -> void:
-	if journal_quest_list_box == null or journal_detail_box == null or journal_sects_box == null:
-		return
-
-	var q_body := journal_quest_list_box.get_parent() as Control
-	q_body.visible = (journal_tab_index == 0)
-	journal_sects_box.visible = (journal_tab_index == 1)
-
-	journal_tab_quests_btn.add_theme_color_override("font_color", Color(0.98, 0.88, 0.50) if journal_tab_index == 0 else Color(0.80, 0.85, 0.82))
-	journal_tab_sects_btn.add_theme_color_override("font_color", Color(0.98, 0.88, 0.50) if journal_tab_index == 1 else Color(0.80, 0.85, 0.82))
-
-	# 1. Populate Quest List & Details
-	for c in journal_quest_list_box.get_children():
-		c.queue_free()
-	for c in journal_detail_box.get_children():
-		c.queue_free()
-
-	for qid in quest_order:
-		var qd: Dictionary = quests_by_id[qid]
-		var st := get_quest_status(qid)
-		if st == QuestStatus.NOT_STARTED and bool(qd.get("hidden_until_started", false)):
-			continue
-		var tag := "可接取"
-		match st:
-			QuestStatus.ACTIVE: tag = "进行中"
-			QuestStatus.READY_TURNIN: tag = "可交付"
-			QuestStatus.COMPLETED: tag = "已完成"
-		var btn := _make_choice_btn("%s\n状态：%s" % [str(qd.get("title", qid)), tag])
-		if qid == selected_quest_id:
-			var sel_st := _make_style(Color(0.20, 0.25, 0.24, 0.96), Color(0.84, 0.68, 0.34, 0.96), 2, 4)
-			sel_st.content_margin_left = 10
-			sel_st.content_margin_right = 10
-			sel_st.content_margin_top = 5
-			sel_st.content_margin_bottom = 5
-			btn.add_theme_stylebox_override("normal", sel_st)
-			btn.add_theme_color_override("font_color", Color(0.98, 0.90, 0.58))
-		var target_qid := qid
-		btn.pressed.connect(func():
-			selected_quest_id = target_qid
-			_refresh_journal_ui()
-		)
-		journal_quest_list_box.add_child(btn)
-
-	if quests_by_id.has(selected_quest_id):
-		var qd: Dictionary = quests_by_id[selected_quest_id]
-		var st_dict: Dictionary = quest_states[selected_quest_id]
-		var st: int = int(st_dict["status"])
-		var done_steps: Array = st_dict["completed_steps"]
-
-		var q_title := Label.new()
-		q_title.text = str(qd.get("title", selected_quest_id))
-		q_title.add_theme_font_size_override("font_size", 17)
-		q_title.add_theme_color_override("font_color", Color(0.16, 0.12, 0.09))
-		journal_detail_box.add_child(q_title)
-
-		var q_sum := Label.new()
-		q_sum.text = str(qd.get("summary", ""))
-		q_sum.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		q_sum.add_theme_font_size_override("font_size", 13)
-		q_sum.add_theme_color_override("font_color", Color(0.28, 0.23, 0.18))
-		journal_detail_box.add_child(q_sum)
-
-		var step_hdr := Label.new()
-		step_hdr.text = "任务脉络："
-		step_hdr.add_theme_font_size_override("font_size", 13)
-		step_hdr.add_theme_color_override("font_color", Color(0.48, 0.22, 0.16))
-		journal_detail_box.add_child(step_hdr)
-
-		var steps: Array = qd.get("steps", [])
-		for i in range(steps.size()):
-			var s: Dictionary = steps[i]
-			var sid := str(s.get("step_id", ""))
-			var is_done := done_steps.has(sid)
-			var is_cur := (st == QuestStatus.ACTIVE or st == QuestStatus.READY_TURNIN) and (i == int(st_dict["step_index"]))
-			var mark := "✓ " if is_done else ("◆ " if is_cur else "○ ")
-			var stext := str(s.get("done_text", s.get("text", ""))) if is_done else str(s.get("text", ""))
-			var sl := Label.new()
-			sl.text = mark + stext
-			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			sl.add_theme_font_size_override("font_size", 13)
-			sl.add_theme_color_override("font_color", Color(0.22, 0.44, 0.30) if is_done else (Color(0.52, 0.24, 0.14) if is_cur else Color(0.42, 0.38, 0.34)))
-			journal_detail_box.add_child(sl)
-
-		var rew: Dictionary = qd.get("rewards", {})
-		var rew_lbl := Label.new()
-		rew_lbl.text = "悬赏酬谢：武学点 +%d ｜ 银两 +%d ｜ 善恶 +%d ｜ 信物：%s" % [
-			int(rew.get("martial_points", 0)),
-			int(rew.get("silver", 0)),
-			int(rew.get("morality_delta", 0)),
-			str(rew.get("item", "无")),
-		]
-		rew_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		rew_lbl.add_theme_font_size_override("font_size", 12)
-		rew_lbl.add_theme_color_override("font_color", Color(0.45, 0.31, 0.12))
-		journal_detail_box.add_child(rew_lbl)
-
-	# 2. Populate World Regions & Sects Summary Tab
-	for c in journal_sects_box.get_children():
-		c.queue_free()
-
-	var cur_region_name := ""
-	if world_router != null:
-		var cr := world_router.get_region_data(world_router.current_region_id)
-		cur_region_name = str(cr.get("display_name", world_router.current_region_id))
-	var loc_lbl := Label.new()
-	loc_lbl.text = "当前所在：%s ｜ 门派坐标标记：%s" % [cur_region_name, "已开启（洛阳城 / 武当山）" if world_sects_marked else "未标记（可询问清风使）"]
-	loc_lbl.add_theme_font_size_override("font_size", 13)
-	loc_lbl.add_theme_color_override("font_color", Color(0.46, 0.22, 0.16))
-	journal_sects_box.add_child(loc_lbl)
-
-	if world_router != null:
-		for s in world_router.sect_summaries:
-			var card := PanelContainer.new()
-			var cst := _make_style(Color(0.89, 0.84, 0.74, 0.96), Color(0.66, 0.56, 0.38, 0.80), 1, 4)
-			cst.content_margin_left = 10
-			cst.content_margin_right = 10
-			cst.content_margin_top = 6
-			cst.content_margin_bottom = 6
-			card.add_theme_stylebox_override("panel", cst)
-			var line := Label.new()
-			var m_entry := int(s.get("entry_min_morality", -100))
-			var m_join := int(s.get("join_min_morality", -100))
-			var gate_str := "不限善恶" if m_join <= -60 else ("入山≥%d / 拜师≥%d" % [m_entry, m_join])
-			line.text = "【%s】%s · 内力：%s · 门槛：%s\n%s" % [
-				str(s.get("name", "")),
-				str(s.get("province", "")),
-				str(s.get("qi_vein", "")),
-				gate_str,
-				str(s.get("brief", "")),
-			]
-			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			line.add_theme_font_size_override("font_size", 12)
-			line.add_theme_color_override("font_color", Color(0.18, 0.15, 0.12))
-			card.add_child(line)
-			journal_sects_box.add_child(card)
-
-	var items_str := "、".join(inventory_items) if not inventory_items.is_empty() else "无"
-	journal_stats_lbl.text = "行囊名录：武学点 %d ｜ 银两 %d ｜ 善恶值 %+d ｜ 信物：%s" % [martial_points, silver, morality, items_str]
-
-
 func _make_style(bg: Color, border: Color, bw: int = 1, radius: int = 4) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
@@ -1896,50 +1606,3 @@ func _make_style(bg: Color, border: Color, bw: int = 1, radius: int = 4) -> Styl
 	sb.set_border_width_all(bw)
 	sb.set_corner_radius_all(radius)
 	return sb
-
-
-func _make_choice_btn(label_text: String) -> Button:
-	var b := Button.new()
-	b.text = label_text
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.focus_mode = Control.FOCUS_NONE
-	b.mouse_filter = Control.MOUSE_FILTER_STOP
-	b.add_theme_font_size_override("font_size", 13)
-	b.add_theme_color_override("font_color", Color(0.95, 0.91, 0.80))
-	var sn := _make_style(Color(0.16, 0.20, 0.20, 0.92), Color(0.68, 0.56, 0.32, 0.80), 1, 4)
-	sn.content_margin_left = 10
-	sn.content_margin_right = 10
-	sn.content_margin_top = 5
-	sn.content_margin_bottom = 5
-	var sh := _make_style(Color(0.24, 0.30, 0.28, 0.96), Color(0.94, 0.78, 0.42, 0.96), 1, 4)
-	sh.content_margin_left = 10
-	sh.content_margin_right = 10
-	sh.content_margin_top = 5
-	sh.content_margin_bottom = 5
-	b.add_theme_stylebox_override("normal", sn)
-	b.add_theme_stylebox_override("hover", sh)
-	b.add_theme_stylebox_override("pressed", sh)
-	return b
-
-
-func _make_tab_btn(label_text: String) -> Button:
-	var b := Button.new()
-	b.text = label_text
-	b.focus_mode = Control.FOCUS_NONE
-	b.mouse_filter = Control.MOUSE_FILTER_STOP
-	b.add_theme_font_size_override("font_size", 12)
-	b.add_theme_color_override("font_color", Color(0.90, 0.92, 0.88))
-	var sn := _make_style(Color(0.14, 0.19, 0.19, 0.90), Color(0.68, 0.56, 0.34, 0.78), 1, 4)
-	sn.content_margin_left = 10
-	sn.content_margin_right = 10
-	sn.content_margin_top = 4
-	sn.content_margin_bottom = 4
-	var sh := _make_style(Color(0.22, 0.28, 0.26, 0.95), Color(0.94, 0.78, 0.42, 0.95), 1, 4)
-	sh.content_margin_left = 10
-	sh.content_margin_right = 10
-	sh.content_margin_top = 4
-	sh.content_margin_bottom = 4
-	b.add_theme_stylebox_override("normal", sn)
-	b.add_theme_stylebox_override("hover", sh)
-	b.add_theme_stylebox_override("pressed", sh)
-	return b
