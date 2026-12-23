@@ -84,7 +84,7 @@ static func run(main_node: Node) -> void:
 	_dq.open_dialogue_for_npc(SENIOR)
 	_choose("接她三招")
 	await _frames(2)
-	check.call(_in_battle(TRIAL) and _bm.dummies[0].sprite_variant == SENIOR and _bm.hud.objective_label.text.contains("三回合"), "trial_fight_starts", _bm.hud.objective_label.text)
+	check.call(_in_battle(TRIAL) and _bm.dummies[0].sprite_variant == "wudang_shen" and _bm.hud.objective_label.text.contains("三回合"), "trial_fight_starts", _bm.hud.objective_label.text)
 	await _leave_battle(false)
 	check.call(not _passed() and _dq.is_dialogue_open and WudangSectVerify._find_choice(_dq, "再来") >= 0, "losing_trial_offers_retry_at_once")
 	_choose("再来")
