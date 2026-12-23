@@ -722,8 +722,9 @@ func _apply_vegetation_and_world_shaders() -> void:
 		mat.set_shader_parameter("season_weights", _season_weights)
 		mat.set_shader_parameter("snow_amount", _snow_amount)
 		mat.set_shader_parameter("wetness", _wetness)
-		mat.set_shader_parameter("shelter_min", region_shelter_min)
-		mat.set_shader_parameter("shelter_max", region_shelter_max)
+		# 山石木作的材质（MountainKit）和后山棋盘共用，战斗中同样跟着棋盘走
+		mat.set_shader_parameter("shelter_min", battle_shelter_min if in_battle_mode else region_shelter_min)
+		mat.set_shader_parameter("shelter_max", battle_shelter_max if in_battle_mode else region_shelter_max)
 
 
 func _apply_foliage_shaders() -> void:

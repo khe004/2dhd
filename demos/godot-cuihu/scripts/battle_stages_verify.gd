@@ -152,9 +152,18 @@ static func run(main_node: Node) -> void:
 		main_node.call("_exit_battle_immediate")
 		await tree.process_frame
 		check.call(bm.stage == cuihu and router.active_region_node.visible, str(row[1]) + "_exit_back_to_mountain")
+	# 夜捉药贼从太极广场（宋明远那儿）进场：山石材质和大地图共用，战斗中不能吃到玉虚宫的防雪盒，打完要还回去
+	router.travel_to(S05, "", true)
+	await tree.process_frame
 	check.call(main_node.request_encounter_battle("wudang_night_thief", true) and bm.stage.get_stage_id() == "houshan_forest", "thief_caught_in_the_woods")
+	await tree.process_frame
+	await tree.process_frame
+	var boxed := bm.stage.battle_world_mats.filter(func(m: ShaderMaterial) -> bool: return (m.get_shader_parameter("shelter_min") as Vector3).x < 900.0)
+	check.call(boxed.is_empty(), "woods_ignore_hall_snow_box", "%d" % boxed.size())
 	main_node.call("_exit_battle_immediate")
 	await tree.process_frame
+	await tree.process_frame
+	check.call((MountainKit.all_materials()[0].get_shader_parameter("shelter_min") as Vector3).is_equal_approx(atmo.region_shelter_min) and atmo.region_shelter_min.x < 0.0, "hall_snow_box_back_after_battle", str(atmo.region_shelter_min))
 
 	# ---------- 7. 翠湖演武照旧；战斗中切棋盘水面同步；来回切不重复搭建
 	router.travel_to(T01, "default", true)
@@ -365,28 +374,39 @@ static func _check_wild_ground(check: Callable, stage: BattleStage, paths: Array
 	check.call(off_ground == 0, sid + "_tufts_rooted", str(off_ground))
 
 
-## 后山棋盘的合批草木不是 MeshInstance3D，上面的遮挡检查看不到，按根的位置另查：树冠和灌木不进盘面，盘南正中不立东西，根落在地上
+## 后山棋盘的合批草木不是 MeshInstance3D，上面的遮挡检查看不到：按模型真实大小和种下时的缩放另查，枝叶不进盘面，盘南正中不立东西，根落在地上
 static func _check_houshan_plants(check: Callable, stage: BattleStageHoushan) -> void:
+	var reach: Dictionary = {}
+	for mmi: MultiMeshInstance3D in stage.find_children("Bed_*", "MultiMeshInstance3D", true, false):
+		for id: String in BattleStageHoushan.REACH:
+			if String(mmi.name).begins_with("Bed_%s_" % id):
+				reach[id] = maxf(reach.get(id, 0.0), _flat_reach(mmi.multimesh.mesh.get_aabb()))
 	var trees := 0
-	var plants := 0
 	var bad: Array[String] = []
+	for it in stage.planted:
+		var id: String = it["id"]
+		var p: Vector2 = it["p"]
+		if id.begins_with("WK_") and not reach.has(id):
+			reach[id] = _flat_reach(MountainKit.part_mesh(id).get_aabb())
+		trees += 1 if float(BattleStageHoushan.REACH.get(id, 0.0)) > 1.5 else 0
+		if not reach.has(id) or BattleStageHoushan.off_board(p) < float(reach[id]) * float(it["scl"]) or p.y > BattleStageHoushan.board_rect().end.y and absf(p.x) < 9.0:
+			bad.append("%s %s" % [id, p])
+	var roots := 0
 	for mmi in stage.find_children("*", "MultiMeshInstance3D", true, false):
 		var key := PlantBeds.ROOTS_META if mmi.has_meta(PlantBeds.ROOTS_META) else CragFlora.ROOTS_META
 		if not mmi.has_meta(key) or String(mmi.get_parent().name).begins_with("HS_Rock"):
 			continue
-		var id := ""
-		for k: String in BattleStageHoushan.CROWN:
-			if String(mmi.name).begins_with("Bed_%s_" % k):
-				id = k
 		for r: Vector3 in mmi.get_meta(key):
+			roots += 1
 			var p := Vector2(r.x, r.z)
-			trees += 1 if id != "" else 0
-			plants += 1 if id == "" else 0
-			var room := float(BattleStageHoushan.CROWN[id]) * 0.9 if id != "" else 0.6
 			var ground := stage.ground_y(p)
-			if BattleStageHoushan.off_board(p) < room or p.y > BattleStageHoushan.board_rect().end.y and absf(p.x) < 9.0 or is_nan(ground) or absf(r.y - ground) > 0.1:
-				bad.append("%s %s" % [mmi.name, r])
-	check.call(trees >= 30 and plants >= 250 and bad.is_empty(), stage.get_stage_id() + "_plants_clear_of_board", "%d meshes' trees, %d plants, bad=%s" % [trees, plants, bad.slice(0, 4)])
+			if BattleStageHoushan.off_board(p) < 0.4 or is_nan(ground) or absf(r.y - ground) > 0.1:
+				bad.append("%s root %s" % [mmi.name, r])
+	check.call(trees >= 30 and stage.planted.size() >= 250 and roots > 1000 and bad.is_empty(), stage.get_stage_id() + "_plants_clear_of_board", "%d trees, %d planted, %d roots, bad=%d %s" % [trees, stage.planted.size(), roots, bad.size(), bad.slice(0, 4)])
+
+
+static func _flat_reach(b: AABB) -> float:
+	return maxf(maxf(-b.position.x, b.end.x), maxf(-b.position.z, b.end.z))
 
 
 static func _segment_hits_mesh(mi: MeshInstance3D, from: Vector3, to: Vector3) -> bool:

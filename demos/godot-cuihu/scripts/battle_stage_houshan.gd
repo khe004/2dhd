@@ -5,13 +5,18 @@ extends BattleStage
 ## 坐标直接按现在的盘面写，不参与布景外推。子类给出 _paths()、_plan() 和自己的布景。
 ## 三条规矩：盘内只长到脚踝的草；盘南正中不立东西（出招镜头很低）；树冠不伸进盘面上空。
 
-## 树冠半径，离盘面至少留这么远
-const CROWN := {"fol_pine_gnarled": 3.4, "fol_pine_tall": 3.0, "fol_pine_young": 2.0, "fol_fir_spire": 1.8, "fol_fir_slender": 1.6, "fol_maple_lean": 3.6, "fol_maple_full": 3.0, "fol_willow_bank": 4.0}
+## 枝叶伸出多远（植物库的 canopy_radius_m 往上取整），离盘面至少留这么远
+const REACH := {
+	"fol_pine_gnarled": 3.7, "fol_pine_tall": 3.05, "fol_pine_young": 2.05, "fol_fir_spire": 1.65, "fol_fir_slender": 1.65,
+	"fol_bush_round": 0.7, "fol_bush_sprawl": 0.95, "fol_bush_berry": 0.7, "fol_fern_broad": 1.0, "fol_fern_small": 0.65,
+	"fol_tallgrass_clump": 0.6, "fol_tallgrass_reed": 0.5, "fol_wildflower_white": 0.4, "fol_wildflower_gold": 0.4,
+}
 const EXTENT := Rect2(-25.0, -25.0, 50.0, 36.0) # 草木种到哪
 
 var holder: Node3D
 var terraces: Array[Dictionary] = [] # {"poly": PackedVector2Array, "y"} 盘外高起来的坡台
 var rocks: Array[Rect2] = [] # 石头占的地方，草木避开
+var planted: Array[Dictionary] = [] # 合批的东西 {"id", "p", "scl"}，门禁按模型真实大小查有没有伸进盘面
 var night_lights: Array[OmniLight3D] = [] # 月光和火塘，白天不亮
 var north_edge := -30.0 # 平地到这里为止，再往北由子类接
 
@@ -140,6 +145,12 @@ func night_light(pos: Vector3, reach: float, color: Color = Color(1.0, 0.64, 0.2
 	night_lights.append(l)
 
 
+func set_stage_active(active: bool) -> void:
+	super(active)
+	for l in night_lights:
+		l.visible = active
+
+
 func sync_dusk_fill(is_dusk: bool, is_winter: bool) -> void:
 	super(is_dusk, is_winter)
 	for l in night_lights:
@@ -164,11 +175,12 @@ func woods(kinds: Array, step: float, rng_seed: int, open: Array = []) -> void:
 			var y := ground_y(p)
 			if off_board(p) > 7.0 and rng.randf() < 0.55: # 外圈被前排挡住，种密了只费帧
 				continue
-			if is_nan(y) or off_board(p) < float(CROWN[id]) * scl + 0.25 or p.y > 5.0 and absf(p.x) < 13.0:
+			if is_nan(y) or off_board(p) < float(REACH[id]) * scl + 0.2 or p.y > 5.0 and absf(p.x) < 13.0:
 				continue
 			if near_rock(p, 0.4) or GroundBlend.path_distance(p, _paths()) < 0.6 or open.any(func(r: Rect2) -> bool: return r.has_point(p)):
 				continue
 			beds.put(id, Vector3(p.x, y - 0.05, p.y), yaw, scl)
+			planted.append({"id": id, "p": p, "scl": scl})
 	var root := Node3D.new()
 	root.name = "HoushanWoods"
 	holder.add_child(root)
@@ -177,7 +189,11 @@ func woods(kinds: Array, step: float, rng_seed: int, open: Array = []) -> void:
 
 ## 单独点名的一棵树
 func tree(id: String, p: Vector2, yaw: float, scl: float = 1.0) -> void:
-	GlbLoader.instantiate_glb(id + ".glb", holder, Vector3(p.x, ground_y(p) - 0.05, p.y), Vector3(0.0, yaw, 0.0), Vector3.ONE * scl, "HSTree_" + id)
+	var y := ground_y(p)
+	if is_nan(y):
+		push_error("后山棋盘：%s 种在坡台边沿或水里 %s" % [id, p])
+		y = GRID_Y
+	GlbLoader.instantiate_glb(id + ".glb", holder, Vector3(p.x, y - 0.05, p.y), Vector3(0.0, yaw, 0.0), Vector3.ONE * scl, "HSTree_%d_%s" % [rocks.size(), id])
 	rocks.append(Rect2(p - Vector2(0.5, 0.5), Vector2.ONE))
 
 
@@ -192,10 +208,12 @@ func undergrowth(kinds: Array, share: float, rng_seed: int) -> void:
 			var p := EXTENT.position + Vector2(ix, iz) * step + Vector2(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.5, 0.5))
 			var id: String = kinds[rng.randi_range(0, kinds.size() - 1)]
 			var yaw := rng.randf_range(0.0, TAU)
+			var scl := rng.randf_range(0.85, 1.15)
 			var y := ground_y(p)
-			if rng.randf() > share or is_nan(y) or _blocks_low_view(p, 0.75) or near_rock(p, 0.1) or GroundBlend.path_distance(p, _paths()) < 0.35:
+			if rng.randf() > share or is_nan(y) or _blocks_low_view(p, maxf(0.75, float(REACH[id]) * scl)) or near_rock(p, 0.1) or GroundBlend.path_distance(p, _paths()) < 0.35:
 				continue
-			beds.put(id, Vector3(p.x, y - 0.05, p.y), yaw, rng.randf_range(0.85, 1.15))
+			beds.put(id, Vector3(p.x, y - 0.05, p.y), yaw, scl)
+			planted.append({"id": id, "p": p, "scl": scl})
 	var root := Node3D.new()
 	root.name = "HoushanUndergrowth"
 	holder.add_child(root)
