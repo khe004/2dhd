@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 32 套门禁（见 `scripts/run_checks.sh`）。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 39 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -52,6 +52,8 @@
 | 47 | 水墨风界面实装：主界面（左上头像和三条、右上图标栏）、人物页、经脉页；顺带收起右上角 demo 按钮和底部按键提示 | 1、22、23 | P1 | claude | 已完成 | `claude/ink-ui` | 新增 `ink_*.gd`、`menu_*.gd`、`character_page.gd`、`meridian_page.gd`、`assets/ui/`；改 `hud.gd`、`growth_panel_ui.gd`，`main.gd` 只加接线 | [PR #37](https://github.com/khe004/2dhd/pull/37)，报告 `files/2026-12-22-task47-ink-ui.md`。图是占位，换同名文件即可；心法和流派预设暂留旧面板，按 `K` 打开；`M` 留给大地图；演示按键加 `--demo-controls` 才有 |
 | 50 | 战斗界面水墨风实装：六个招式按颜色区分，顶部行动顺序，左右竖幅看招式和敌人；演示按钮收起 | 22、23 | P1 | claude | 已完成 | `claude/battle-ink-ui` | `battle_hud.gd`、`battle_turn_order_bar.gd`、新增 `battle_skill_slot.gd` 等 `battle_*` 界面脚本、`assets/ui/skills/`；`battle_manager.gd` 和 `main.gd` 只改接线 | [PR #44](https://github.com/khe004/2dhd/pull/44)；效果图 Kai 2026-12-22 看过：招式给不同颜色，别的可以。报告 `files/2026-12-22-task50-battle-ink-ui.md`。敌人水墨头像还没有，先用像素头像。#38（PR #40）也改了 `battle_hud.gd`，后合的一方处理冲突 |
 | 48 | 界面正式图：7 张人形剪影、图标、物品、水墨底图，替换 #47 的占位 | 22、23 | P1 | gemini | 待认领 | - | 只覆盖 `demos/godot-cuihu/assets/ui/` 下的同名文件；剪影换姿势时同步 `data/ui_meridian_layout.json` | 清单、尺寸、风格、透明底要求见 `docs/UI_ART_SPEC.md`。先画剪影和 `page_bg`、`enso`。立绘不在这里，归 #46，规格在同一份文档第一节，PR #35 的尺寸和构图已对得上 |
+| 81 | 水墨风对话框：去掉方框，半身立绘压左下角，毛笔名字，墨条选项；平时对话和剧情演出共用一套 | 11 | P1 | claude | 已完成 | `claude/ink-dialogue` | 新增 `speech_view.gd`，改 `dialogue_quest_manager.gd`、`cutscene_ui.gd`、`cutscene_player.gd`、相关门禁 | [PR #59](https://github.com/khe004/2dhd/pull/59)，Kai 2026-12-23 看过效果图和实机截图：可以。报告 `files/2026-12-23-task81-ink-dialogue.md`。缺的立绘另行安排，先用菱形像素头像 |
+| 82 | 武学、门派、任务、系统四页换成水墨风整页，顶部图标统一，处世立场挪到人物页 | Kai 2026-12-22 | P1 | claude | 待认领 | #81 先合并 | 新增四个 `*_page.gd`，改 `menu_pages.gd`、`character_page.gd`、`menu_icon_bar.gd` 和旧面板 | Kai 2026-12-23 看过效果图：可以 |
 
 **第二批：打基础**
 
@@ -129,7 +131,6 @@
 | 真武大典演出 | 34 | claude | 要有人到场，要有演出 | 开场、擂台、揭穿投毒、收场四幕，用 #39 的演出系统；等 #53 和 #55 |
 | 大典之后的内容 | 33 | claude | 之后内容很薄。主线方向 2026-12-22 已定：各门派剧情相对独立，真主线是不一定触发的暗线，善、恶、中立各有结局 | 真传大事、结局有后果、出师有演出；剧情稿见 [PR #43](https://github.com/khe004/2dhd/pull/43)，Kai 说可以慢慢来 |
 | 洛阳有事可做 | 28 | claude | 现在能做的太少 | 押镖、悬赏、武馆学招、铁匠铺和药铺、两三条支线；等 #62 到 #64 |
-| 对话框美化 | 11 | claude | 对话框再好看一点，不太重要 | 换水墨底，用上 #46 的立绘；对话框底图和洛阳人物立绘到时单独拆给 gemini |
 
 ### 后续阶段（3A 验证通过后再拆编号）
 

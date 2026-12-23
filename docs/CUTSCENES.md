@@ -7,7 +7,8 @@
 | :- | :- |
 | `scripts/cutscene_player.gd` | 流程：触发、一步步执行、跳过、收场、数据检查 |
 | `scripts/cutscene_actor.gd` | 一个角色：站位、朝向、动作、表情气泡 |
-| `scripts/cutscene_ui.gd` | 黑边、对白框、选项、人物题名、闪白、黑幕 |
+| `scripts/cutscene_ui.gd` | 黑边、人物题名、闪白、黑幕、自动和跳过 |
+| `scripts/speech_view.gd` | 对白和选项，和平时对话共用（#81） |
 | `scripts/cutscene_verify.gd` | 门禁 `--verify-cutscene` |
 | `scripts/cutscene_demo.gd` | 自动播放，截图和录像用 |
 
@@ -35,7 +36,7 @@
 
 | `do` | 字段 | 说明 |
 | :- | :- | :- |
-| `say` | `who` `text` | 对白，一句最多 45 字，等玩家按 `E` |
+| `say` | `who` `text` | 对白，一句最多 45 字，等玩家按 `E`；玩家按 `A` 可以自动往下翻 |
 | `choice` | `options` | 每项写 `label`、`hint`、`goto`，可加 `unless_flag` 隐藏，但至少留一项不带的。连按 `E` 不会误选，停手 0.4 秒后才收确认键 |
 | `camera` | `target` `dist` `pitch` `yaw` `look_h` `time` | 写法同默认镜头；`track` 跟着目标走；`time` 为 0 是硬切；`dof` 可以改景深参数 |
 | `move` | `who` `to` `run` `speed` `face` | `to` 可以是一串路点 |
@@ -57,7 +58,7 @@
 - 会影响结果的事（旗标、奖励、站位）要写成步骤或 `on_finish`，这样跳过时也会落到同样的结果。
 - 走位是直线，不会自动绕路。路上有车、箱子或别的人，就用几个路点绕开。门禁会把每段劫镖演出从东西两头各走一遍，谁穿过东西就报错；新演出照着加进 `cutscene_verify.gd` 的 9b 段。
 - 对白框占画面底部约四分之一，近景把 `look_h` 压低一点，人才不会被挡住。
-- 说话的人有立绘后，在演员上写 `portrait` 就能换图。
+- 头像写 `portrait: portrait_<名字>.png`（像素头像）。`assets/textures/portraits/bust_<名字>.png` 画好后自动换成半身立绘，裁切参数在 `data/ui_busts.json`。
 - 台词和情节要原创，规则见 `AGENTS.md` 1.1。
 
 ## 检查和出图

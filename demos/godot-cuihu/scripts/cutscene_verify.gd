@@ -77,15 +77,15 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 4. 镜头、走位、翻对白
 	_run_to(cs, "say")
-	check.call(cs.camera_active and cs.ui.box.visible and cs.ui.name_lbl.text == "黑风刀客", "first_line_after_camera_move", cs.ui.name_lbl.text)
+	check.call(cs.camera_active and cs.ui.view.visible and cs.ui.view.name_lbl.text == "黑风刀客", "first_line_after_camera_move", cs.ui.view.name_lbl.text)
 	var pose := cs.camera_pose()
 	check.call(absf((pose["pos"] as Vector3).distance_to(pose["target"]) - 11.0) < 0.05, "camera_reaches_shot", str(pose))
 	await tree.process_frame
 	check.call((main_node.get("cam_cur_pos") as Vector3).is_equal_approx(cs.camera_pose()["pos"]), "main_camera_follows_scene")
 	check.call(player.position.distance_to(Vector3(5.2, 0.65, 1.6)) < 0.05 and not (cs.actors["hero"] as CutsceneActor).moving, "hero_reaches_mark", str(player.position))
-	check.call(not cs.ui.is_text_complete(), "text_types_out")
+	check.call(not cs.ui.view.is_text_complete(), "text_types_out")
 	_press(main_node, KEY_E)
-	check.call(cs.ui.is_text_complete() and cs._waiting == "say", "first_press_completes_line")
+	check.call(cs.ui.view.is_text_complete() and cs._waiting == "say", "first_press_completes_line")
 	_press(main_node, KEY_E)
 	check.call(cs._waiting == "", "second_press_moves_on")
 	var guard := 0
@@ -93,18 +93,18 @@ static func run(main_node: Node) -> void:
 	while cs._waiting != "choice" and guard < 3000:
 		guard += 1
 		cs.tick(DT)
-		if cs._waiting == "say" and cs.ui.is_text_complete():
+		if cs._waiting == "say" and cs.ui.view.is_text_complete():
 			cs.advance()
-		if cs.ui.box.visible and cs.ui.text_lbl.get_line_count() > 3:
-			clipped = cs.ui.text_lbl.text
-	check.call(cs._waiting == "choice" and cs.ui.choice_rows.size() == 3, "reaches_three_choices", "ticks=%d" % guard)
+		if cs.ui.view.visible and cs.ui.view.text_lbl.get_line_count() > 3:
+			clipped = cs.ui.view.text_lbl.text
+	check.call(cs._waiting == "choice" and cs.ui.view.choice_rows.size() == 3, "reaches_three_choices", "ticks=%d" % guard)
 	check.call(clipped == "", "lines_fit_box", clipped)
-	check.call(cs.ui.box.visible and cs.ui.text_lbl.text.contains("把命搁这儿"), "last_line_stays_with_choices")
+	check.call(cs.ui.view.visible and cs.ui.view.text_lbl.text.contains("把命搁这儿"), "last_line_stays_with_choices")
 	var played := _positions(cs)
 	_press(main_node, KEY_ESCAPE)
 	check.call(cs._waiting == "choice" and not menu.is_open, "esc_does_not_skip_choice")
 	_press(main_node, KEY_S)
-	check.call(cs.ui.choice_index == 1, "down_moves_selection")
+	check.call(cs.ui.view.choice_index == 1, "down_moves_selection")
 
 	# ---------- 4b. 连按 E 不会误选，停手后才收
 	for i in range(30):
@@ -115,9 +115,14 @@ static func run(main_node: Node) -> void:
 	check.call(cs._waiting == "choice", "mashing_e_does_not_pick")
 	for i in range(13):
 		cs.tick(DT)
-	check.call(cs._confirm_ready(), "confirm_works_after_pause")
+	check.call(cs.ui.view.confirm_ready(), "confirm_works_after_pause")
 	cs.ui.advance_clicked.emit()
 	check.call(cs._waiting == "choice" and not cs.ui.skip_btn.visible, "clicking_empty_space_does_not_pick")
+
+	# ---------- 4c. 立绘：有半身像的换成立绘，没有的用菱形像素头像；自动播放只翻对白
+	check.call(SpeechView.bust_for("portrait_npc_wudang_qingxu.png") == "npc_wudang_qingxu" and SpeechView.bust_for("hero_face") == "hero_swordsman" and SpeechView.bust_for("portrait_nobody.png") == "", "bust_found_by_portrait_name")
+	check.call(cs.ui.view.portrait_frame.visible != cs.ui.view.bust_rect.visible, "speaker_shows_one_portrait")
+	check.call(not cs.ui.auto_btn.visible, "no_auto_on_choices")
 
 	# ---------- 5. 退开：不打、站回原位、能再来
 	_press(main_node, KEY_3)
@@ -132,7 +137,50 @@ static func run(main_node: Node) -> void:
 	player.set_pose(Vector3(5.5, 0.65, 1.7), 1, 0)
 	cs.check_triggers()
 	_run_to(cs, "say")
-	check.call(cs.ui.text_lbl.text.contains("又转回来"), "second_visit_short_version", cs.ui.text_lbl.text)
+	check.call(cs.ui.view.text_lbl.text.contains("又转回来"), "second_visit_short_version", cs.ui.view.text_lbl.text)
+	_press(main_node, KEY_A)
+	var before_auto := cs.step_index
+	for i in range(400):
+		if cs._waiting == "choice":
+			break
+		cs.tick(DT)
+	check.call(cs.auto_play and cs._waiting == "choice" and cs.step_index > before_auto, "auto_stops_at_choice")
+	check.call(cs.ui.view.visible and cs.ui.view.choice_rows.size() == cs._options.size() and cs.ui.view.text_lbl.text.contains("又转回来"), "choices_after_goto_are_on_screen")
+	cs.toggle_auto()
+	cs.abort()
+	# 同一段用手按，两种再来的说法都要能走到选项、停手后选得中
+	for beaten: bool in [false, true]:
+		gs.set_flag("cs_heifeng_met", not beaten)
+		gs.set_flag("cs_heifeng_beaten", beaten)
+		cs.sync_cast()
+		player.set_pose(Vector3(5.5, 0.65, 1.7), 1, 0)
+		cs.check_triggers()
+		for i in range(400):
+			if cs._waiting == "choice":
+				break
+			_press(main_node, KEY_E)
+			cs.tick(DT)
+		var shown := cs._waiting == "choice" and cs.ui.view.visible and not cs.ui.view.choice_rows.is_empty()
+		cs.tick(1.0) # 停手
+		_press(main_node, KEY_E)
+		check.call(shown and cs._waiting != "choice", "repeat_visit_by_hand_%s" % ("beaten" if beaten else "met"), cs._waiting)
+		cs.abort()
+	gs.set_flag("cs_heifeng_beaten", false)
+	# 第一次来有好几句对白：开着自动、一个键不按，也要一句句翻到选项
+	gs.set_flag("cs_heifeng_met", false)
+	cs.sync_cast()
+	player.set_pose(Vector3(5.5, 0.65, 1.7), 1, 0)
+	cs.check_triggers()
+	cs.toggle_auto()
+	var turned: Array[String] = []
+	for i in range(3000):
+		if not cs.is_playing or cs._waiting == "choice":
+			break
+		cs.tick(DT)
+		if cs._waiting == "say" and not turned.has(cs.ui.view.text_lbl.text):
+			turned.append(cs.ui.view.text_lbl.text)
+	check.call(turned.size() >= 3 and cs._waiting == "choice" and cs.ui.view.visible, "auto_turns_every_line_by_itself", "%d 句" % turned.size())
+	cs.toggle_auto()
 	cs.abort()
 	check.call(not cs.is_playing and not player.controls_locked and hud.visible, "abort_restores_everything")
 	gs.set_flag("cs_heifeng_met", false)
@@ -141,7 +189,7 @@ static func run(main_node: Node) -> void:
 	cs.check_triggers()
 	cs.tick(DT)
 	_press(main_node, KEY_ESCAPE)
-	check.call(cs._waiting == "choice" and bool(gs.get_flag("cs_heifeng_met", false)) and cs.ui.text_lbl.text.contains("把命搁这儿"), "skip_stops_at_choice")
+	check.call(cs._waiting == "choice" and bool(gs.get_flag("cs_heifeng_met", false)) and cs.ui.view.text_lbl.text.contains("把命搁这儿"), "skip_stops_at_choice")
 	var worst := 0.0
 	var now := _positions(cs)
 	for id: String in played:
@@ -163,7 +211,7 @@ static func run(main_node: Node) -> void:
 	player.set_pose(Vector3(5.5, 0.65, 1.7), 1, 0)
 	cs.check_triggers()
 	cs.skip()
-	check.call(cs._waiting == "choice" and cs._options.size() == 2 and cs.ui.text_lbl.text.contains("又是你"), "rematch_line_and_no_second_bluff", str(cs._options.size()))
+	check.call(cs._waiting == "choice" and cs._options.size() == 2 and cs.ui.view.text_lbl.text.contains("又是你"), "rematch_line_and_no_second_bluff", str(cs._options.size()))
 
 	# ---------- 8. 正面打赢：收尾、当面交付悬赏、路障和劫匪都撤
 	var silver := gs.silver
@@ -291,8 +339,10 @@ static func run(main_node: Node) -> void:
 	cs.skip()
 	check.call((cs.actors["a"] as CutsceneActor).pose == "guard", "skipped_swing_keeps_final_pose")
 	await tree.process_frame
-	var text_end := cs.ui.text_lbl.position.y + cs.ui.text_lbl.get_line_count() * CutsceneUI.TEXT_ROW
-	check.call(cs.ui.text_lbl.get_line_count() >= 2 and cs.ui.choice_rows[0].position.y >= text_end - 2.0, "long_line_does_not_overlap_choices", "%d 行 %.0f / %.0f" % [cs.ui.text_lbl.get_line_count(), text_end, cs.ui.choice_rows[0].position.y])
+	var v := cs.ui.view
+	var low_row := v.choice_rows[-1].get_global_rect()
+	check.call(v.text_lbl.get_line_count() >= 2 and v.text_lbl.get_line_count() * v.text_lbl.get_line_height() < v.text_lbl.size.y
+		and not low_row.intersects(v.text_lbl.get_global_rect()), "long_line_does_not_overlap_choices", "%d 行 %s / %s" % [v.text_lbl.get_line_count(), low_row, v.text_lbl.get_global_rect()])
 	cs.choose(0)
 	_play_through(cs)
 	cs.scenes["two"]["steps"] = [{"do": "choice", "options": [{"label": "好", "goto": "x", "unless_flag": "cs_seen_one"}]}, {"do": "label", "id": "x"}]

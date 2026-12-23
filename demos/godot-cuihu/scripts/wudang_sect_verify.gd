@@ -134,7 +134,7 @@ static func run(main_node: Node) -> void:
 		low = maxf(low, _screen_y(talk, f))
 		low_plain = maxf(low_plain, _screen_y(plain, f))
 		head = minf(head, _screen_y(talk, f + Vector3(0.0, 1.9, 0.0)))
-	check.call(absf(top - 464.0 / 720.0) < 0.03 and low_plain > top and low < top and head > 0.05, "talk_camera_keeps_both_above_the_panel", "head=%.2f feet=%.2f (不平移 %.2f) panel=%.2f" % [head, low, low_plain, top])
+	check.call(absf(top - 453.0 / 720.0) < 0.01 and low_plain > top and low < top and head > 0.05, "talk_camera_keeps_both_above_the_panel", "head=%.2f feet=%.2f (不平移 %.2f) panel=%.2f" % [head, low, low_plain, top])
 	root.size = old_size
 	dq.close_dialogue()
 	check.call((main_node.get_preset_pose(0)["pos"] as Vector3).is_equal_approx(plain["pos"]), "talk_camera_returns")
