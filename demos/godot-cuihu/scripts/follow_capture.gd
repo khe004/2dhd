@@ -20,6 +20,7 @@ const SPOTS := {
 	"wudang_yard": ["S05_wudang_mountain", "from_taiji_plaza", Vector3(-14.5, 0.0, 3.2), 1],
 	"wdhall_door": ["S05_wudang_hall", "from_yard", Vector3(0.0, 0.0, 4.0), 3],
 	"wdhall_master": ["S05_wudang_hall", "from_yard", Vector3(0.9, 0.0, 0.4), 3],
+	"wdhall_talk": ["S05_wudang_hall", "from_yard", Vector3(1.5, 0.0, -0.6), 3, "npc_wudang_qingxu"],
 	"wdhall_altar": ["S05_wudang_hall", "from_yard", Vector3(1.7, 0.0, -0.6), 3],
 	"wddorm_door": ["S05_wudang_dorm", "from_yard", Vector3(0.0, 0.0, 2.6), 3],
 	"wdalch_door": ["S05_wudang_alchemy", "from_yard", Vector3(0.0, 0.0, 3.3), 3],
@@ -65,6 +66,8 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 		main_node.atmosphere_system.set_atmosphere_from_names("autumn" if look == "dusk" else look, "clear", look == "dusk", true)
 	main_node.player.set_pose(spot[2], spot[3], 0)
 	main_node.hud.set_interact_prompt(false)
+	if spot.size() > 4: # 第五项：和谁说话
+		main_node.dialogue_quest_manager.open_dialogue_for_npc(spot[4])
 	main_node._on_preset_selected(0)
 	main_node._snap_camera_to_preset(0)
 	main_node._update_dof_focus()

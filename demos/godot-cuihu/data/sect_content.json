@@ -48,7 +48,7 @@
         "gate_betrayed": "叛门之人还敢上山？执法师兄正四处寻你！",
         "gate_expelled": "你已被逐出山门，请回吧。",
         "gate_other_sect": "施主已有师门，武当不收两姓弟子。",
-        "gate_trial_passed": "你已过了考核，快去玉虚宫拜见掌教。",
+        "gate_trial_passed": "你已过了考核，快去玉虚宫大殿拜见掌教。",
         "facility_locked": "此乃武当门内重地，外人不得擅动。",
         "facility_confined": "你正在静室思过，不得四处走动。",
         "facility_idle": "这里眼下没有派给你的差事。",
@@ -150,7 +150,7 @@
         "stance_intro": "三问已过。现在站桩，一炷香内不许动。",
         "stance_stamina_cost": 30,
         "stance_fail_line": "气力不济，下盘发虚。去静室歇一日再来。",
-        "stance_pass_line": "纹丝不动，好定力！去玉虚宫拜见掌教。",
+        "stance_pass_line": "纹丝不动，好定力！去玉虚宫大殿拜见掌教。",
         "battle": {
           "encounter": "wudang_trial_gate",
           "offer": [
@@ -159,7 +159,7 @@
           ],
           "label": "拔剑试招",
           "again_label": "再来一回",
-          "win_line": "好！这一关你过了。去玉虚宫拜见掌教吧。",
+          "win_line": "好！这一关你过了。去玉虚宫大殿拜见掌教吧。",
           "lose_line": "根基还浅。别灰心，喘口气就能再来。"
         }
       },

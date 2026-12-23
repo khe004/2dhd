@@ -251,7 +251,6 @@ func _build_landmarks() -> void:
 		add_light(root, Vector3(x, 4.6, -12.9), 6.0) # 廊下
 	SceneSign.post(root, "sign_taiji", Vector3(8.6, PLAZA_Y, 9.5))
 	SceneSign.post(root, "sign_houyuan", Vector3(14.0, TERRACE_Y, -13.9))
-	SceneSign.post(root, "sign_wendao", Vector3(4.5, TERRACE_Y, -11.1))
 
 
 ## 不许长东西的地方返回 NAN，其余返回地面高度

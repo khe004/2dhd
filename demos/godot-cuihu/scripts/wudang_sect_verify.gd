@@ -114,9 +114,24 @@ static func run(main_node: Node) -> void:
 	check.call(hall_clip.is_empty(), "master_clear_of_hall_colliders", str(hall_clip))
 	var hall := router.get_nearby_region_point(Vector3(0.0, 0.0, 1.0))
 	check.call(hall.is_empty() or str(hall.get("id", "")) != "sect_hall", "sect_hall_anchor_hidden_near_master")
+	var holders := [HALL, REGION].filter(func(r: String) -> bool: return (router.regions_by_id[r]["facility_anchors"] as Array).any(func(a: Dictionary) -> bool: return a["facility_id"] == "sect_hall"))
+	check.call(holders == [HALL], "sect_hall_anchor_only_in_the_hall", str(holders))
 	main_node.player.set_pose(Vector3(float(mp[0]) - 0.3, 0.0, float(mp[2]) + 1.0), 3, 0)
 	check.call(dq.try_interact_nearby(true) and dq.active_dialogue_npc_id == MASTER, "master_talks_when_approached", dq.active_dialogue_npc_id)
+	# 对话时两个人都在对话框上方，关掉后镜头回到原处
+	for _i in range(3):
+		await tree.process_frame
+	var plain: Dictionary = main_node.follow_pose_at(0, main_node.player.position)
+	var talk: Dictionary = main_node.get_preset_pose(0)
+	var top := dq.dialogue_panel.get_global_rect().position.y / dq.dialogue_panel.get_viewport_rect().size.y
+	var low := 0.0
+	var head := 1.0
+	for f: Vector3 in [main_node.player.position, Vector3(float(mp[0]), float(mp[1]), float(mp[2]))]:
+		low = maxf(low, _screen_y(talk, f))
+		head = minf(head, _screen_y(talk, f + Vector3(0.0, 1.9, 0.0)))
+	check.call(low < top and head > 0.05, "talk_camera_keeps_both_above_the_panel", "head=%.2f feet=%.2f panel=%.2f" % [head, low, top])
 	dq.close_dialogue()
+	check.call((main_node.get_preset_pose(0)["pos"] as Vector3).is_equal_approx(plain["pos"]), "talk_camera_returns")
 	await _travel(main_node, router, BACK, "from_moon_gate")
 	var med := router.get_nearby_region_point(Vector3(22.4, 0.34, -0.4))
 	check.call(str(med.get("id", "")) == "meditation_room" and str(med.get("prompt", "")).contains("静坐"), "meditation_prompt_rewritten", str(med))
@@ -649,13 +664,28 @@ static func _npcs_clipping_colliders(main_node: Node, dq: DialogueQuestManager, 
 		var p: Array = (dq.npcs_by_id[nid] as Dictionary)["pos"]
 		var wp := Vector3(float(p[0]), float(p[1]) + 0.6, float(p[2]))
 		for cs in col_root.get_children():
-			if not (cs is CollisionShape3D) or not ((cs as CollisionShape3D).shape is BoxShape3D):
+			if not (cs is CollisionShape3D):
+				continue
+			var cyl := (cs as CollisionShape3D).shape as CylinderShape3D
+			if cyl != null:
+				var cp: Vector3 = (cs as CollisionShape3D).global_position
+				if Vector2(cp.x - wp.x, cp.z - wp.z).length() < cyl.radius + 0.3 and absf(cp.y - wp.y) < cyl.height * 0.5 + 0.6:
+					out.append("%s in %s" % [nid, cs.name])
+				continue
+			if not ((cs as CollisionShape3D).shape is BoxShape3D):
 				continue
 			var half: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size * 0.5
 			var lp: Vector3 = (cs as CollisionShape3D).global_transform.affine_inverse() * wp
 			if absf(lp.x) < half.x + 0.3 and absf(lp.z) < half.z + 0.3 and absf(lp.y) < half.y + 0.6:
 				out.append("%s in %s" % [nid, cs.name])
 	return out
+
+
+## 世界坐标在这个机位下的屏幕高度，0 顶、1 底
+static func _screen_y(pose: Dictionary, p: Vector3) -> float:
+	var xf := Transform3D(Basis.IDENTITY, pose["pos"]).looking_at(pose["target"], Vector3.UP)
+	var v := xf.affine_inverse() * p
+	return 0.5 - 0.5 * v.y / (-v.z * tan(deg_to_rad(float(pose["fov"]) * 0.5)))
 
 
 static func _travel(main_node: Node, router: WorldRouter, region: String, spawn: String) -> void:

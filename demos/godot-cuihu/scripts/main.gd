@@ -1490,7 +1490,10 @@ func _on_preset_selected(idx: int) -> void:
 
 ## 返回预设机位 {pos, target, fov}；跟随预设按侠客当前位置实时计算（若当前区域提供 camera_follow 则使用内景近景参数）
 func get_preset_pose(idx: int) -> Dictionary:
-	return follow_pose_at(idx, player.position)
+	var pose := follow_pose_at(idx, player.position)
+	if idx == 0 and not in_battle_mode:
+		pose = DialogueFraming.for_dialogue(pose, dialogue_quest_manager, world_router, player)
+	return pose
 
 
 ## 侠客站在 hero_pos 时的机位，门禁用它扫全图的遮挡
