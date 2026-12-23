@@ -14,7 +14,8 @@ signal finished(scene_id: String)
 
 const DATA_PATH := "res://data/cutscenes.json"
 const LINE_MAX := 45 # 一句对白最多几个字，和 DialogueQuestManager 的约定一致
-const CONFIRM_QUIET_SEC := 0.4 # 选项弹出后要停手这么久才收确认键，免得连按 E 翻对白时直接选了第一项
+const AUTO_BASE_SEC := 0.9 # 自动播放：一句显示完后停多久，再按字数加
+const AUTO_CHAR_SEC := 0.06
 const STEP_BUDGET := 400 # 单帧最多走多少步，写出死循环时不至于卡死
 const FACINGS := {"down": 0, "left": 1, "right": 2, "up": 3}
 ## 每种步骤的必填字段
@@ -32,6 +33,7 @@ var auto_trigger: bool = true
 var battle_requester: Callable = Callable()
 
 var is_playing: bool = false
+var auto_play: bool = false # 对白自动往下翻，选项照样等玩家
 var scene_id: String = ""
 var side: String = ""
 var step_index: int = 0
@@ -61,7 +63,7 @@ var _waiting: String = "" # "" / "say" / "choice" / "battle"
 var _instant: bool = false
 var _last_say: Dictionary = {}
 var _options: Array = []
-var _confirm_wait: float = 0.0
+var _auto_left: float = 0.0
 var _queued_scene: String = "" # 对话里点的演出，等对话和别的面板都关了再开
 var _queued_side: String = ""
 var _hidden_npcs: Array[Node3D] = []
@@ -95,8 +97,9 @@ func setup(p_main: Node3D, p_player: PlayerController, p_router: WorldRouter, p_
 			advance()
 	)
 	ui.skip_clicked.connect(skip)
+	ui.auto_clicked.connect(toggle_auto)
 	ui.choice_clicked.connect(func(idx: int) -> void:
-		if _confirm_ready():
+		if ui.view.confirm_ready():
 			choose(idx)
 	)
 	_actor_root = Node3D.new()
@@ -405,18 +408,36 @@ func abort() -> void:
 
 func tick(delta: float) -> void:
 	_clock += delta
-	_confirm_wait = maxf(0.0, _confirm_wait - delta)
 	_advance_actors(delta)
 	ui.advance(delta)
+	_point_bubble()
 	for t: Dictionary in _tasks.duplicate():
 		if bool((t["tick"] as Callable).call(delta)):
 			_tasks.erase(t)
-	if _waiting == "say" and ui.is_text_complete():
+	if _waiting == "say" and ui.view.is_text_complete():
 		(actors[str(_last_say["who"])] as CutsceneActor).talking = false
 		if _next_do() == "choice":
 			_waiting = ""
+		elif auto_play:
+			_auto_left -= delta
+			if _auto_left <= 0.0:
+				advance()
 	_run_until_blocked()
 	_update_camera(delta)
+
+
+func toggle_auto() -> void:
+	auto_play = not auto_play
+	ui.set_auto(auto_play)
+
+
+func _point_bubble() -> void:
+	ui.view.bubble.visible = false
+	if _waiting != "say":
+		return
+	var a := actors[str(_last_say["who"])] as CutsceneActor
+	if not a.is_emoting():
+		ui.view.point_bubble(get_viewport().get_camera_3d(), a.get_pos() + Vector3(0.0, float(a.def.get("height", CutsceneActor.DEFAULT_HEIGHT)) - 0.08, 0.0), CutsceneUI.BAR_H)
 
 
 func _run_until_blocked() -> void:
@@ -447,24 +468,16 @@ func advance() -> void:
 	if not is_playing:
 		return
 	if _waiting == "choice":
-		if _confirm_ready():
-			choose(ui.choice_index)
+		if ui.view.confirm_ready():
+			choose(ui.view.choice_index)
 	elif _waiting == "say":
-		if not ui.is_text_complete():
-			ui.complete_text()
+		if not ui.view.is_text_complete():
+			ui.view.complete_text()
 			return
 		_waiting = ""
 		(actors[str(_last_say["who"])] as CutsceneActor).talking = false
 		if not (_next_do() in ["say", "choice"]):
 			ui.hide_speech()
-
-
-## 还在连按就重新计时，停手够久才算数
-func _confirm_ready() -> bool:
-	if _confirm_wait <= 0.0:
-		return true
-	_confirm_wait = CONFIRM_QUIET_SEC
-	return false
 
 
 func choose(idx: int) -> bool:
@@ -514,16 +527,18 @@ func handle_input(event: InputEvent) -> bool:
 		key = kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
 	if key == KEY_ESCAPE:
 		skip()
+	elif key == KEY_A and _waiting != "choice":
+		toggle_auto()
 	elif event.is_action("interact") or key in [KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 		advance()
 	elif _waiting == "choice":
 		if key >= KEY_1 and key <= KEY_9:
-			if _confirm_ready():
+			if ui.view.confirm_ready():
 				choose(key - KEY_1)
 		elif event.is_action("move_up"):
-			ui.select_choice(ui.choice_index - 1)
+			ui.view.select_choice(ui.view.choice_index - 1)
 		elif event.is_action("move_down"):
-			ui.select_choice(ui.choice_index + 1)
+			ui.view.select_choice(ui.view.choice_index + 1)
 	return true
 
 
@@ -651,15 +666,21 @@ func _show_say(s: Dictionary) -> void:
 	var npc: Dictionary = _dq.npcs_by_id.get(str(d.get("npc", "")), {})
 	if bool(d.get("player", false)):
 		npc = {"name": _gs.character_name}
-	ui.show_speech(str(d.get("name", npc.get("name", ""))), str(d.get("title", npc.get("title", ""))),
-		_portrait(d), str(_sided(s["text"])))
+	var file := _portrait_file(d)
+	ui.view.show_speech(str(d.get("name", npc.get("name", ""))), str(d.get("title", npc.get("title", ""))),
+		_portrait(file), file, str(_sided(s["text"])))
+	_auto_left = AUTO_BASE_SEC + ui.view.text_lbl.text.length() * AUTO_CHAR_SEC
 
 
-func _portrait(d: Dictionary) -> Texture2D:
+func _portrait_file(d: Dictionary) -> String:
 	var file := str(d.get("portrait", ""))
 	if file == "" and d.has("npc"):
 		file = _dq.get_portrait_filename_for_npc(str(d["npc"]))
-	if file == "" and bool(d.get("player", false)):
+	return "hero_face" if file == "" and bool(d.get("player", false)) else file
+
+
+func _portrait(file: String) -> Texture2D:
+	if file == "hero_face":
 		return InkUI.tex("portraits/hero_face")
 	return TextureLoader.load_tex(file) if file != "" else null
 
@@ -672,10 +693,9 @@ func _choice(s: Dictionary) -> void:
 		return
 	if _instant and not _last_say.is_empty():
 		_show_say(_last_say) # 跳过来的：把选项前最后一句摆出来，不然不知道在选什么
-		ui.complete_text()
+		ui.view.complete_text()
 	_instant = false
 	ui.show_choices(_options)
-	_confirm_wait = CONFIRM_QUIET_SEC
 	_waiting = "choice"
 
 

@@ -47,6 +47,7 @@ var _martial: MartialMeridianSystem
 var prompt_panel: PanelContainer
 var prompt_label: Label
 var is_hud_hidden: bool = false
+var is_talking: bool = false
 
 
 func _ready() -> void:
@@ -337,8 +338,18 @@ func update_qi_state(active: bool, channeling: bool, style_label: String, accent
 
 func set_hud_visible(vis: bool) -> void:
 	is_hud_hidden = not vis
+	_sync_root()
+
+
+## 和 NPC 说话时整个收起；和 H 键的隐藏各记各的
+func set_talking(on: bool) -> void:
+	is_talking = on
+	_sync_root()
+
+
+func _sync_root() -> void:
 	if root_panel != null:
-		root_panel.visible = vis
+		root_panel.visible = not is_hud_hidden and not is_talking
 
 
 func _make_btn(label_text: String) -> Button:
