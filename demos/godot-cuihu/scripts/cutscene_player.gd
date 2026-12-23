@@ -309,6 +309,8 @@ func _add_actor(id: String, d: Dictionary) -> CutsceneActor:
 		a.setup_npc(str(nd["sprite_sheet"]), str(nd["normal_sheet"]))
 	else:
 		a.setup_enemy(str(d["enemy"]))
+	if d.has("moves"):
+		a.add_moves(str(d["moves"]))
 	_actor_root.add_child(a)
 	if a.player == null:
 		if d.has("npc") and not d.has("pos"):

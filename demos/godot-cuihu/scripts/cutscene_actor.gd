@@ -55,6 +55,13 @@ func setup_npc(sheet: String, normal: String) -> void:
 	_build_sprite()
 
 
+## 有走路和出招图的人（data 里写 "moves"）：站着说话用 NPC 表，迈步和动手换成战斗那两张
+func add_moves(variant: String) -> void:
+	var p := BattleUnit.resolve_enemy_sprite_paths(variant)
+	_tex["step"] = [TextureLoader.load_tex(str(p["walk_sheet"])), TextureLoader.load_tex(str(p["walk_normal"]))]
+	_tex["combat"] = [TextureLoader.load_tex(str(p["combat_sheet"])), TextureLoader.load_tex(str(p["combat_normal"]))]
+
+
 func setup_player(p: PlayerController) -> void:
 	player = p
 	_mat = p.sprite_mat
@@ -192,7 +199,9 @@ func apply() -> void:
 	var col := 0
 	if moving:
 		col = int(_anim_t * (RUN_FPS if running else WALK_FPS)) % 4
-		if _has_talk_cols:
+		if _tex.has("step"):
+			sheet = "step"
+		elif _has_talk_cols:
 			col %= 2 # 这类 NPC 的后两列是说话动作，不是迈步
 		elif running and player != null:
 			sheet = "run"

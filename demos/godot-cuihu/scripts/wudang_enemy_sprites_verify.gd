@@ -12,7 +12,7 @@ extends RefCounted
 
 const MANIFEST_PATH := "res://data/wudang_enemy_sprites.json"
 const TEX_DIR := "res://assets/textures/"
-const EXPECTED_KEYS := ["wudang_ironarm", "wudang_twinblade", "wudang_blackrobe", "wudang_enforcer", "wudang_qingxu"]
+const EXPECTED_KEYS := ["wudang_ironarm", "wudang_twinblade", "wudang_blackrobe", "wudang_enforcer", "wudang_qingxu", "wudang_shen"]
 const LEGACY_KEYS := ["leibiao", "blade", "spear"]
 const CELL_H := 96
 const FOOT_Y := 92
@@ -376,6 +376,8 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 		{"key": "wudang_blackrobe", "name": "黑袍首领", "sub": "玄阴掌魁首", "cell": Vector2i(10, 4), "pr": [12, 6, 40, 40], "facing": Vector2i(-1, 0), "hp": 960},
 		{"key": "wudang_enforcer", "name": "武当执法弟子", "sub": "戒律院", "cell": Vector2i(7, 7), "pr": [12, 12, 40, 40], "facing": Vector2i(-1, 0), "hp": 620},
 	]
+	if view == "shen":
+		specs[0].merge({"key": "wudang_shen", "name": "沈青鸢", "sub": "武当二师姐"}, true)
 	if FileAccess.file_exists(MANIFEST_PATH):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
 		if parsed is Dictionary:
@@ -440,6 +442,21 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 		var focus := (units[0].position + units[1].position + units[2].position + units[3].position) * 0.25
 		bstage.enter_cinematic_camera(focus, 11.2, 8.2, 28.0, 0.1, 0.0, 1.02, 0.12, true)
 		bstage.apply_camera(cam, ws, 0.0, true, dof_on)
+	elif view == "shen":
+		# 沈青鸢出剑近景，另外三人站到画外
+		for i in range(1, 4):
+			units[i].set_grid_cell(Vector2i(12, i), true)
+			units[i].visible = false
+		units[0].set_grid_cell(Vector2i(6, 5), true)
+		units[0].set_facing_dir(Vector2i(-1, 0))
+		units[0].set_sheet("combat")
+		units[0].set_frame(2)
+		units = [units[0]] as Array[BattleUnit]
+		bm.hud.update_turn_order([bm.hero, units[0]] as Array[BattleUnit], bm.hero)
+		bm.hud.update_enemy_card(units[0])
+		bm.hud.set_encounter_info("接师姐三招", "验收: 沈青鸢出剑", true)
+		bstage.enter_cinematic_camera((bm.hero.position + units[0].position) * 0.5, 10.5, 9.2, 28.0, 0.1, 0.0, 0.98, 0.12, true)
+		bstage.apply_camera(cam, ws, 0.0, true, dof_on)
 	elif view == "hud":
 		# HUD 头像展示：聚焦武当执法弟子，右侧铜金菱形头像框 + 底部信息 + 四人正面同台
 		units[0].set_grid_cell(Vector2i(7, 4), true)
@@ -466,7 +483,9 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 	bm.hud.update_battle_state(
 		bm.hero, [0, 0, 0, 0, 0, 0], 0, 1, false, 1.0, false, "V 碧海青莲"
 	)
-	bm.hud.update_unit_overlays([bm.hero, units[0], units[1], units[2], units[3]], bm.hero, cam)
+	var shown: Array[BattleUnit] = [bm.hero]
+	shown.append_array(units)
+	bm.hud.update_unit_overlays(shown, bm.hero, cam)
 	# Also swap bm.dummies so BattleManager._process projects the 4 capture units instead of hidden bandits
 	bm.dummies = units
-	bm.all_units = [bm.hero, units[0], units[1], units[2], units[3]]
+	bm.all_units = shown

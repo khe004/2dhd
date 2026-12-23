@@ -1,7 +1,7 @@
 class_name WudangArtStage
 extends RefCounted
 
-## 武当场景贴图样板院（看板 #72）：--capture-mountain-kit=<png>,{court,herbs,vista,drill,qingxu}
+## 武当场景贴图样板院（看板 #72）：--capture-mountain-kit=<png>,{court,herbs,vista,drill,qingxu,shen}
 ## 用方块搭一个小院，只为把整套贴图放在同一画面里看颜色和像素大小；正式建筑在 #53、#54 建模。
 ## 顺序：先摆件，再 kit.commit()，最后才登记 kit.world_materials()；提前登记会漏掉石阶、石栏的材质。
 
@@ -100,12 +100,19 @@ static func build(stage: Node3D, kit: MountainKit, props: bool = true) -> void:
 			_card(stage, "wd2_herb_" + "abc"[row], Vector3(5.95 + float(i) * 0.55 + 0.1 * float(row % 2), 0.28 + 24.0 * PX, -0.25 + float(row) * 0.8), Vector2(32.0, 48.0) * PX)
 
 
-## 人物：drill 是弟子舞剑的十四格；qingxu 是清虚道长走路一帧加出招四帧
+## 人物：drill 是弟子舞剑的十四格；qingxu 是清虚道长走路一帧加出招四帧；shen 是沈青鸢说话、走路、扮小贩、出剑
 static func add_people(stage: Node3D, view: String) -> void:
 	if view == "drill":
 		for i in range(14):
 			person(stage, "npc_wudang_sword", 160, Vector3(-7.8 + 2.6 * float(i % 7), 0.0, 1.0 + 2.6 * float(i / 7)), 0, i, MountainRegion.SWORD_GRID)
 		person(stage, "enemy_wudang_qingxu_walk", 64, Vector3(0.0, 0.0, -2.2), 0, 1)
+	elif view == "shen":
+		for c in range(4):
+			person(stage, "npc_wudang_shen", 64, Vector3(-4.6 + 1.25 * float(c), 0.0, 1.6), 0, c)
+			person(stage, "npc_wudang_shen_casual", 64, Vector3(1.0 + 1.25 * float(c), 0.0, 1.6), 0, c)
+			person(stage, "enemy_wudang_shen_walk", 64, Vector3(-4.6 + 1.25 * float(c), 0.0, 4.0), 2, c)
+		person(stage, "enemy_wudang_shen_combat", 128, Vector3(0.9, 0.0, 4.0), 0, 0)
+		person(stage, "enemy_wudang_shen_combat", 128, Vector3(3.4, 0.0, 4.0), 2, 2)
 	else:
 		person(stage, "enemy_wudang_qingxu_walk", 64, Vector3(-4.4, 0.0, 1.6), 2, 0)
 		for c in range(4):

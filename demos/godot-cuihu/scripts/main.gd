@@ -702,7 +702,7 @@ func _parse_cli_capture() -> void:
 		elif a == "--verify-dialogue-ui":
 			SpeechVerify.run.call_deferred(self)
 		elif a.begins_with("--capture-dialogue="):
-			# --capture-dialogue=<png>,<master|choices|pixel|facility|scout|envoy|zhao|leibiao>
+			# --capture-dialogue=<png>,<master|choices|pixel|facility|scout|envoy|zhao|leibiao|shen|shen_casual|shen_laugh|shen_stern|shen_fierce>
 			var dlspec := a.substr("--capture-dialogue=".length()).split(",")
 			SpeechVerify.capture.call_deferred(self, dlspec[0], dlspec[1])
 		elif a == "--verify-ink-ui":

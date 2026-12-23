@@ -1,7 +1,7 @@
 class_name MountainKitVerify
 extends RefCounted
 
-## 山地通用件（看板 #51）门禁和实拍：--verify-mountain-kit、--capture-mountain-kit=<png>,{stairs,cliff,court,herbs,vista,drill,qingxu}
+## 山地通用件（看板 #51）门禁和实拍：--verify-mountain-kit、--capture-mountain-kit=<png>,{stairs,cliff,court,herbs,vista,drill,qingxu,shen}
 ## 只在离地图很远的临时台子上搭，不动现有地图。
 
 const PARTS := ["WK_Step_A", "WK_Step_B", "WK_Step_C", "WK_Step_D", "WK_Cope_A", "WK_Cope_B", "WK_Post", "WK_Panel", "WK_Slab_A", "WK_Slab_B", "WK_Slab_C", "WK_Bar_A", "WK_Bar_B", "WK_Cliff_A", "WK_Cliff_B", "WK_Cliff_C", "WK_Boulder_A", "WK_Boulder_B"]
@@ -187,7 +187,7 @@ static func _texel_size(mesh: ArrayMesh) -> Vector2:
 
 static func capture(main_node: Node3D, out_path: String, view: String) -> void:
 	var tree := main_node.get_tree()
-	var art := view in ["court", "herbs", "vista", "drill", "qingxu"]
+	var art := view in ["court", "herbs", "vista", "drill", "qingxu", "shen"]
 	if art:
 		var stage := Node3D.new()
 		stage.position.y = STAGE_Y
@@ -196,8 +196,8 @@ static func capture(main_node: Node3D, out_path: String, view: String) -> void:
 		if view == "vista":
 			WudangArtStage.build_lookout(stage, kit)
 		else:
-			WudangArtStage.build(stage, kit, not view in ["drill", "qingxu"])
-			if view in ["drill", "qingxu"]:
+			WudangArtStage.build(stage, kit, not view in ["drill", "qingxu", "shen"])
+			if view in ["drill", "qingxu", "shen"]:
 				WudangArtStage.add_people(stage, view)
 		kit.commit()
 		(main_node.atmosphere_system as AtmosphereSystem).register_region_materials(kit.world_materials(), [] as Array[ShaderMaterial])
@@ -225,17 +225,17 @@ static func capture(main_node: Node3D, out_path: String, view: String) -> void:
 			look = Vector3(0.0, STAGE_Y + 1.1, -2.6)
 		"drill":
 			look = Vector3(0.0, STAGE_Y + 1.1, -0.6)
-		"qingxu":
+		"qingxu", "shen":
 			look = Vector3(0.0, STAGE_Y + 0.9, 2.6)
 		"herbs":
 			look = Vector3(4.4, STAGE_Y + 1.1, 1.2)
 		"vista":
 			look = Vector3(0.0, STAGE_Y + 2.2, -3.0)
 			p = deg_to_rad(8.0)
-	cam.fov = 15.0 if view == "qingxu" else 26.0
+	cam.fov = 15.0 if view in ["qingxu", "shen"] else 26.0
 	cam.global_position = look + Vector3(0.0, sin(p), cos(p)) * 22.8
 	cam.look_at(look, Vector3.UP)
-	main_node.player.visible = not view in ["drill", "qingxu"]
+	main_node.player.visible = not view in ["drill", "qingxu", "shen"]
 	main_node.player.set_physics_process(false)
 	main_node.player.set_process(false)
 	main_node.player.set_pose((Vector3(look.x + (1.6 if art else 0.0), STAGE_Y, look.z + (3.0 if art else 0.0)) if art else look - Vector3(0.0, 1.1, 0.0)), 3, 0)
