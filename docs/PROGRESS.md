@@ -52,6 +52,8 @@
 | 47 | 水墨风界面实装：主界面（左上头像和三条、右上图标栏）、人物页、经脉页；顺带收起右上角 demo 按钮和底部按键提示 | 1、22、23 | P1 | claude | 已完成 | `claude/ink-ui` | 新增 `ink_*.gd`、`menu_*.gd`、`character_page.gd`、`meridian_page.gd`、`assets/ui/`；改 `hud.gd`、`growth_panel_ui.gd`，`main.gd` 只加接线 | [PR #37](https://github.com/khe004/2dhd/pull/37)，报告 `files/2026-12-22-task47-ink-ui.md`。图是占位，换同名文件即可；心法和流派预设暂留旧面板，按 `K` 打开；`M` 留给大地图；演示按键加 `--demo-controls` 才有 |
 | 50 | 战斗界面水墨风实装：六个招式按颜色区分，顶部行动顺序，左右竖幅看招式和敌人；演示按钮收起 | 22、23 | P1 | claude | 已完成 | `claude/battle-ink-ui` | `battle_hud.gd`、`battle_turn_order_bar.gd`、新增 `battle_skill_slot.gd` 等 `battle_*` 界面脚本、`assets/ui/skills/`；`battle_manager.gd` 和 `main.gd` 只改接线 | [PR #44](https://github.com/khe004/2dhd/pull/44)；效果图 Kai 2026-12-22 看过：招式给不同颜色，别的可以。报告 `files/2026-12-22-task50-battle-ink-ui.md`。敌人水墨头像还没有，先用像素头像。#38（PR #40）也改了 `battle_hud.gd`，后合的一方处理冲突 |
 | 48 | 界面正式图：7 张人形剪影、图标、物品、水墨底图，替换 #47 的占位 | 22、23 | P1 | gemini | 待认领 | - | 只覆盖 `demos/godot-cuihu/assets/ui/` 下的同名文件；剪影换姿势时同步 `data/ui_meridian_layout.json` | 清单、尺寸、风格、透明底要求见 `docs/UI_ART_SPEC.md`。先画剪影和 `page_bg`、`enso`。立绘不在这里，归 #46，规格在同一份文档第一节，PR #35 的尺寸和构图已对得上 |
+| 80 | 水墨风对话框：去掉方框，半身立绘压左下角，毛笔名字，墨条选项；平时对话和剧情演出共用一套 | 11 | P1 | claude | 进行中 | `claude/ink-dialogue` | 新增 `speech_view.gd`，改 `dialogue_quest_manager.gd`、`cutscene_ui.gd`、`cutscene_player.gd`、相关门禁 | Kai 2026-12-23 看过效果图：可以。缺的立绘另行安排，先用菱形像素头像 |
+| 81 | 武学、门派、任务、系统四页换成水墨风整页，顶部图标统一，处世立场挪到人物页 | Kai 2026-12-22 | P1 | claude | 待认领 | #80 先合并 | 新增四个 `*_page.gd`，改 `menu_pages.gd`、`character_page.gd`、`menu_icon_bar.gd` 和旧面板 | Kai 2026-12-23 看过效果图：可以 |
 
 **第二批：打基础**
 
@@ -85,7 +87,7 @@
 | 75 | 玉虚宫大殿室内：神像、供桌、殿柱、幔帐 | Kai 2026-12-22 | P1 | claude | 已完成 | #74 | 同上，另开 PR | 新区域，先不动现有流程 | Kai 已同意画面，真武像另记 #77 |
 | 76 | 武当弟子房室内：放在后院厢房，床铺、衣箱、书案、剑架 | Kai 2026-12-22 | P1 | claude | 已完成 | #74 | 同上，另开 PR | 新区域，先不动现有流程 | Kai 已同意；通铺可以睡到第二天 |
 | 77 | 重画大殿真武像，让人一眼认出是真武 | Kai 2026-12-22 | P2 | - | 待认领 | #75 | - | `assets_build/75_wudang_interiors/`、`wi_zhenwu_*` 贴图、大殿神坛 | Kai：现在这尊看不出是真武，先不改，算细节改进。要点：披发不束髻、不戴冠；赤脚；右手持七星剑，左手结印；脚下龟蛇要大而清楚，蛇缠龟身；深色帝袍，内露铠甲，武将气质，神情威严；两侧可加侍从。默认镜头下披发轮廓、剑和龟蛇要一眼看清，供桌和香炉别挡住龟蛇。先出 2 到 3 版放进大殿截图给 Kai 挑；Kai 发过一张参考，动手前先要图 |
-| 78 | 掌教搬进玉虚宫大殿，拜师、晋升、领赏、出师在殿里办 | Kai 2026-12-22 | P1 | claude | 待审 | #75 | `claude/project-thread-mh4skf` | `dialogues.json`、`world_regions.json`、`sect_content.json`、武当门禁 | 清虚道长和 `sect_hall` 交互点搬进 `S05_wudang_hall`，id 不变；宋明远仍在太极广场派差。室内对话时镜头平移，不让对话框挡人；殿外“问道台”路牌撤掉 |
+| 78 | 掌教搬进玉虚宫大殿，拜师、晋升、领赏、出师在殿里办 | Kai 2026-12-22 | P1 | claude | 已完成 | #75 | `claude/project-thread-mh4skf` | `dialogues.json`、`world_regions.json`、`sect_content.json`、武当门禁 | 清虚道长和 `sect_hall` 交互点搬进 `S05_wudang_hall`，id 不变；宋明远仍在太极广场派差。室内对话时镜头平移，不让对话框挡人；殿外“问道台”路牌撤掉 |
 | 69 | 武当通用件贴图：石阶石栏的石料、崖壁、岩顶苔草，三张地图共用 | 7、12 | P1 | claude（agy 出图） | 已完成 | #51（PR #47 先合，占位图在里面） | `claude/project-thread-mh4skf` | `assets_build/51_wudang_mountain/textures/`、`wd_kit_wk_*.png` | 已随 [PR #49](https://github.com/khe004/2dhd/pull/49) 合并：石料、崖壁换成 agy 原稿，另加草皮土路和 `CragFlora` 自动长草 |
 | 72 | 武当地面、建筑和远景贴图：方砖、甬道、挡墙、灰墙、太极图、瓦、木、门窗、旧铜、远山、云海、草药 | 4、7、9 | P1 | claude（agy 出图） | 已完成 | 无 | `claude/project-thread-yolnul` | `assets_build/72_wudang_scene_art/`、`assets/textures/` 新文件 | 图齐了，[PR #52](https://github.com/khe004/2dhd/pull/52)，Kai 已同意（2026-12-22）：太极图保留广场现有的；瓦、墙、柱、门窗换成这批；青灰方砖用在高台和后院。`wd2_far_ridge_a` 改成 1024×384，墙砖、灰墙、木、铜改成 256×256，规格已同步。用法样例 `scripts/wudang_art_stage.gd`，看效果用 `--capture-mountain-kit=<png>,court`（或 `herbs`、`vista`） |
 | 70 | 武当弟子练剑精灵，顺手补 #45 里两个路人背面踮脚 | 9、18 | P1 | claude（agy 出图） | 已完成 | 无 | `claude/project-thread-yolnul` | `assets_build/70_wudang_drill/`、`assets/textures/` 新文件 | 图齐了，[PR #52](https://github.com/khe004/2dhd/pull/52)，Kai 已同意（2026-12-22）。`npc_wudang_drill_sheet.png` 四列循环；行脚武者和大妈背面已站平 |
@@ -127,7 +129,6 @@
 | 真武大典演出 | 34 | claude | 要有人到场，要有演出 | 开场、擂台、揭穿投毒、收场四幕，用 #39 的演出系统；等 #53 和 #55 |
 | 大典之后的内容 | 33 | claude | 之后内容很薄。主线方向 2026-12-22 已定：各门派剧情相对独立，真主线是不一定触发的暗线，善、恶、中立各有结局 | 真传大事、结局有后果、出师有演出；剧情稿见 [PR #43](https://github.com/khe004/2dhd/pull/43)，Kai 说可以慢慢来 |
 | 洛阳有事可做 | 28 | claude | 现在能做的太少 | 押镖、悬赏、武馆学招、铁匠铺和药铺、两三条支线；等 #62 到 #64 |
-| 对话框美化 | 11 | claude | 对话框再好看一点，不太重要 | 换水墨底，用上 #46 的立绘；对话框底图和洛阳人物立绘到时单独拆给 gemini |
 
 ### 后续阶段（3A 验证通过后再拆编号）
 
