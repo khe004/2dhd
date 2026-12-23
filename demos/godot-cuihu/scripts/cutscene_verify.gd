@@ -145,8 +145,27 @@ static func run(main_node: Node) -> void:
 			break
 		cs.tick(DT)
 	check.call(cs.auto_play and cs._waiting == "choice" and cs.step_index > before_auto, "auto_turns_lines_and_stops_at_choice")
+	check.call(cs.ui.view.visible and cs.ui.view.choice_rows.size() == cs._options.size() and cs.ui.view.text_lbl.text.contains("又转回来"), "choices_after_goto_are_on_screen")
 	cs.toggle_auto()
 	cs.abort()
+	# 同一段用手按，两种再来的说法都要能走到选项、停手后选得中
+	for beaten: bool in [false, true]:
+		gs.set_flag("cs_heifeng_met", not beaten)
+		gs.set_flag("cs_heifeng_beaten", beaten)
+		cs.sync_cast()
+		player.set_pose(Vector3(5.5, 0.65, 1.7), 1, 0)
+		cs.check_triggers()
+		for i in range(400):
+			if cs._waiting == "choice":
+				break
+			_press(main_node, KEY_E)
+			cs.tick(DT)
+		var shown := cs._waiting == "choice" and cs.ui.view.visible and not cs.ui.view.choice_rows.is_empty()
+		cs.tick(1.0) # 停手
+		_press(main_node, KEY_E)
+		check.call(shown and cs._waiting != "choice", "repeat_visit_by_hand_%s" % ("beaten" if beaten else "met"), cs._waiting)
+		cs.abort()
+	gs.set_flag("cs_heifeng_beaten", false)
 	check.call(not cs.is_playing and not player.controls_locked and hud.visible, "abort_restores_everything")
 	gs.set_flag("cs_heifeng_met", false)
 	cs.sync_cast()

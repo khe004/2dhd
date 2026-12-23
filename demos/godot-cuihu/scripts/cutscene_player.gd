@@ -460,8 +460,23 @@ func _blocked() -> bool:
 	return _tasks.any(func(t: Dictionary) -> bool: return bool(t["blocking"]))
 
 
+## 接下来真正要演的是哪一步：标签、跳转、分支只是换位置，顺着走过去再看
 func _next_do() -> String:
-	return str((_steps[step_index] as Dictionary)["do"]) if step_index < _steps.size() else ""
+	var i := step_index
+	for _n in range(STEP_BUDGET):
+		if i >= _steps.size():
+			return ""
+		var s: Dictionary = _steps[i]
+		match str(s["do"]):
+			"label":
+				i += 1
+			"goto":
+				i = _label_index(str(s["id"]))
+			"if":
+				i = _label_index(str(s["goto"])) if _test(s) else i + 1
+			_:
+				return str(s["do"])
+	return ""
 
 
 func advance() -> void:
@@ -691,8 +706,11 @@ func _choice(s: Dictionary) -> void:
 	if _options.is_empty():
 		push_error("CutscenePlayer: %s 的选项全被藏起来了，当作没有这一步" % scene_id)
 		return
-	if _instant and not _last_say.is_empty():
-		_show_say(_last_say) # 跳过来的：把选项前最后一句摆出来，不然不知道在选什么
+	if not ui.view.visible: # 跳过来的，或前面的对白已经收了：把最后一句摆回来，不然不知道在选什么
+		if _last_say.is_empty():
+			ui.view.show_speech("", "", null, "", "")
+		else:
+			_show_say(_last_say)
 		ui.view.complete_text()
 	_instant = false
 	ui.show_choices(_options)
