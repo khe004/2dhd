@@ -61,8 +61,8 @@ func _fill(root: Control) -> void:
 	var st := sects.get_state(sid)
 	var status := str(st.get("status", "none"))
 	_fill_mountain(root, sid, status)
-	InkUI.vertical_label(root, s.display_name, 556, 176, 88, InkUI.INK)
-	InkUI.seal(root, _rank_label(s, str(st.get("rank", ""))) if status == SectManager.STATUS_MEMBER else str(STATUS_LABELS.get(status, status)), 672, 190, 28, true)
+	InkUI.vertical_label(root, s.display_name, 526, 176, 88, InkUI.INK)
+	InkUI.seal(root, _rank_label(s, str(st.get("rank", ""))) if status == SectManager.STATUS_MEMBER else str(STATUS_LABELS.get(status, status)), 644, 178, 28, true)
 	_fill_left(left_panel(root), sid, s, st, status)
 	_fill_right(right_panel(root), sid, s, st, status)
 
@@ -76,10 +76,11 @@ func _fill_unaffiliated(root: Control) -> void:
 	heading(l, "可拜之门", 0)
 	var y := 72.0
 	for sid in sects.sect_order:
+		var known := director.content.has(sid) # 还没做内容的门派，山门去不了
 		var enter := sects.can_enter(sid)
-		var ok := bool(enter.get("ok", false))
+		var ok := known and bool(enter.get("ok", false))
 		InkUI.label(l, sects.get_sect(sid).display_name, InkUI.rect(0, y, 240, 52), 32)
-		InkUI.label(l, "可入山" if ok else _join_reason(sid, str(enter.get("reason", ""))), InkUI.rect(160, y, 260, 52), 26, OK if ok else BAD, false, HORIZONTAL_ALIGNMENT_RIGHT)
+		InkUI.label(l, "可入山" if ok else (_join_reason(sid, str(enter.get("reason", ""))) if known else "山门还没寻到"), InkUI.rect(160, y, 260, 52), 26, OK if ok else (BAD if known else MUTED), false, HORIZONTAL_ALIGNMENT_RIGHT)
 		y += 60.0
 	var r := right_panel(root)
 	heading(r, "怎么拜师", 0)

@@ -236,7 +236,7 @@ static func text_button(parent: Node, text: String, r: Rect2, size: float, color
 ## 自动换行的一段字，返回下一段该从哪个 y 开始（都是效果图坐标）
 static func paragraph(parent: Node, text: String, x: float, y: float, w: float, size: float, color: Color = PAPER) -> float:
 	var l := label(parent, text, rect(x, y, w, size), size, color)
-	l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	l.add_theme_constant_override("line_spacing", roundi(size * U * 0.2))
 	l.size = Vector2(w * U, 0)

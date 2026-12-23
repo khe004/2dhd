@@ -346,7 +346,7 @@ static func _check_system(check: Callable, main_node: Node, pages: MenuPages, au
 	s.sound_btn.pressed.emit()
 	check.call(audio.is_muted() != muted and s.sound_btn.text == "声音　" + ("开" if muted else "关"), "sound_toggle_on_system_page", s.sound_btn.text)
 	s.sound_btn.pressed.emit()
-	check.call(s.save_btns.size() == 3 and s.load_btns.has("auto") and not s.save_btns.has("auto"), "autosave_slot_is_read_only")
+	check.call(s.save_btns.size() == 3 and not s.save_btns.has("auto"), "autosave_slot_is_read_only")
 	check.call(SystemPage.place_parts("武当山·玉虚宫") == ["武当山", "玉虚宫"] and SystemPage.place_parts("中原 · 洛阳城") == ["洛阳城", "中原"] and SystemPage.place_parts("翠湖小筑") == ["翠湖小筑", ""], "place_names_split")
 	pages.close()
 	await main_node.get_tree().process_frame

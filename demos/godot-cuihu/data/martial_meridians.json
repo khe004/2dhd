@@ -85,7 +85,7 @@
       "max_rank": 10,
       "knowledge_req": 1,
       "base_mp_cost": 30,
-      "passive_summary": "调和跨脉内息，微增气血与真气上限",
+      "passive_summary": "打底的功夫，气血和真气都长一点",
       "passive_bonuses": { "max_hp": 40, "max_qi": 20, "def": 3 },
       "source_note": "公版道家养生吐纳通用名"
     },
@@ -97,7 +97,7 @@
       "max_rank": 10,
       "knowledge_req": 1,
       "base_mp_cost": 45,
-      "passive_summary": "筋骨如铜，增厚防御与外功劲道",
+      "passive_summary": "筋骨如铜，更扛打，拳脚也更沉",
       "passive_bonuses": { "max_hp": 80, "def": 10, "atk": 6 },
       "source_note": "公版传统少林罗汉/金刚拳经语汇（WORLDVIEW.md 5.2）"
     },
@@ -109,7 +109,7 @@
       "max_rank": 10,
       "knowledge_req": 1,
       "base_mp_cost": 45,
-      "passive_summary": "剑意迅疾如雷，提升身法集气与暴击",
+      "passive_summary": "出手快如惊雷，身法更快，更容易打出暴击",
       "passive_bonuses": { "spd": 8, "atk": 8, "crit_rate": 0.04 },
       "source_note": "本项目原创，取材唐诗咏西岳华山意象（WORLDVIEW.md 5.2）"
     },
@@ -121,7 +121,7 @@
       "max_rank": 10,
       "knowledge_req": 1,
       "base_mp_cost": 60,
-      "passive_summary": "动静相济，丰沛真气上限与续航减耗",
+      "passive_summary": "动静相济，真气更足，出招更省",
       "passive_bonuses": { "max_qi": 55, "spd": 6, "qi_cost_reduction": 0.06 },
       "source_note": "真实传统峨眉气功公版套路名（WORLDVIEW.md 5.2）"
     },
@@ -133,7 +133,7 @@
       "max_rank": 10,
       "knowledge_req": 1,
       "base_mp_cost": 60,
-      "passive_summary": "阳和炽盛，强化外功破防与气血续航",
+      "passive_summary": "阳和炽盛，外功更猛，气血更足",
       "passive_bonuses": { "atk": 14, "max_hp": 70, "max_qi": 30 },
       "source_note": "公版《道藏》纯阳内丹意象（WORLDVIEW.md 5.2）"
     },
@@ -145,7 +145,7 @@
       "max_rank": 10,
       "knowledge_req": 2,
       "base_mp_cost": 85,
-      "passive_summary": "中正归元免疫克制，全面增幅攻防气血并调和杂脉",
+      "passive_summary": "中正平和，不受克制，攻守气血样样都长",
       "passive_bonuses": { "max_hp": 110, "max_qi": 60, "atk": 12, "def": 10 },
       "source_note": "公版全真道藏内丹丹鼎语汇（WORLDVIEW.md 5.2）"
     },
@@ -157,7 +157,7 @@
       "max_rank": 10,
       "knowledge_req": 2,
       "base_mp_cost": 110,
-      "passive_summary": "宗师伐毛洗髓，大增气血防御与正面免伤",
+      "passive_summary": "伐毛洗髓，气血防御大增，正面挨打更轻",
       "passive_bonuses": { "max_hp": 180, "def": 18, "atk": 16, "front_dr_bonus": 0.06 },
       "source_note": "公版传统健身导引古籍《易筋经》《洗髓经》（WORLDVIEW.md 5.2）"
     }

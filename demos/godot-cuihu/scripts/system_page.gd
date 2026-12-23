@@ -163,7 +163,7 @@ func _scroll(c: Control, slot_id: String) -> void:
 			sb.modulate_color = Color(1.25, 1.25, 1.25) if s == "hover" else Color.WHITE
 			b.add_theme_stylebox_override(s, sb)
 		save_btns[slot_id] = b
-	if status != "empty" or not manual:
+	if status != "empty":
 		var b := InkUI.brush_button(c, "确定读取" if armed == "load:" + slot_id else "读", InkUI.rect(192 if manual else 90, 602, 150 if manual else 200, 62), 30, press_load.bind(slot_id))
 		b.disabled = not ok
 		load_btns[slot_id] = b

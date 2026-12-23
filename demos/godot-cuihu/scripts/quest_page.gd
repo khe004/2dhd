@@ -272,7 +272,7 @@ func _fill_places(root: Control) -> void:
 			if veins.begins_with(k):
 				vcol = MartialPage.vein_color(VEIN_KEYS[k])
 		var join := int(s.get("join_min_morality", -100))
-		for row: Array in [["在", str(s.get("province", "")), InkUI.PAPER], ["脉", veins.replace(" / ", "、"), vcol], ["拜师", "不限善恶" if join <= -60 else "善恶 %+d" % join, InkUI.PAPER]]:
+		for row: Array in [["在", str(s.get("province", "")), InkUI.PAPER], ["脉", veins.replace(" / ", "、"), vcol], ["拜师", "不限善恶" if join <= -60 else "善恶 %d 以上" % join, InkUI.PAPER]]:
 			InkUI.label(c, str(row[0]), InkUI.rect(38, y, 60, 44), 25, InkUI.GOLD)
 			InkUI.label(c, str(row[1]), InkUI.rect(98, y, iw - 60, 44), 25, row[2])
 			y += 44.0
