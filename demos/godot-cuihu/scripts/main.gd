@@ -27,12 +27,9 @@ var world_router: WorldRouter
 var dialogue_quest_manager: DialogueQuestManager
 var game_state: GameStateStore
 var martial_meridian_system: MartialMeridianSystem
-var growth_panel_ui: GrowthPanelUI
 var sect_manager: SectManager
 var sect_story_director: SectStoryDirector
-var sect_panel_ui: SectPanelUI
 var save_manager: SaveManager
-var save_menu_ui: SaveMenuUI
 var newbie_village: NewbieVillage
 var menu_pages: MenuPages
 var cutscene_player: CutscenePlayer
@@ -327,11 +324,6 @@ func _ready() -> void:
 	battle_manager.bind_growth_systems(game_state, martial_meridian_system)
 	martial_meridian_system.primary_vein_changed.connect(_on_primary_vein_changed)
 
-	growth_panel_ui = GrowthPanelUI.new()
-	growth_panel_ui.name = "GrowthPanelUI"
-	add_child(growth_panel_ui)
-	growth_panel_ui.setup(game_state, martial_meridian_system, player, battle_manager, dialogue_quest_manager, func() -> bool: return in_battle_mode)
-
 	# Initialize #11 SectManager (data-driven sect lifecycle; bound to /root/GameState + MartialMeridianSystem)
 	sect_manager = SectManager.new()
 	sect_manager.name = "SectManager"
@@ -351,30 +343,18 @@ func _ready() -> void:
 	sect_story_director.transition_busy = is_battle_transition_locked
 	battle_manager.curtain_finished.connect(sect_story_director.on_curtain_finished)
 
-	# #25 门派面板（G 键，只读）：身份、声望、差事、特权、门规、门派大事与出师条件
-	sect_panel_ui = SectPanelUI.new()
-	sect_panel_ui.name = "SectPanelUI"
-	add_child(sect_panel_ui)
-	# 战斗中、进出战斗或切图的墨幕过渡中都不许开门派面板，免得关面板时误放开操作
-	sect_panel_ui.setup(sect_manager, sect_story_director, dialogue_quest_manager, player, growth_panel_ui,
-		func() -> bool: return in_battle_mode or is_battle_transition_locked() or (world_router != null and world_router.is_transition_busy()))
-
-	# #35 存档与读档：Esc 存档菜单、自动存档、启动时接着上次玩
+	# #35 存档与读档：自动存档、启动时接着上次玩
 	save_manager = SaveManager.new()
 	save_manager.name = "SaveManager"
 	add_child(save_manager)
 	save_manager.setup(self, player, world_router, atmosphere_system, game_state, martial_meridian_system,
 		dialogue_quest_manager, sect_manager, sect_story_director)
-	save_menu_ui = SaveMenuUI.new()
-	save_menu_ui.name = "SaveMenuUI"
-	add_child(save_menu_ui)
-	save_menu_ui.setup(save_manager, dialogue_quest_manager, player, growth_panel_ui, sect_panel_ui, hud)
 
-	# #47 水墨主界面：右上角图标栏、全屏人物页和经脉页
+	# #47、#82 右上角图标栏和六个全屏页面：人物、经脉、武学、门派、任务、系统（存读档）
 	menu_pages = MenuPages.new()
 	menu_pages.name = "MenuPages"
 	add_child(menu_pages)
-	menu_pages.setup(save_menu_ui, game_state, martial_meridian_system, sect_manager, audio_manager)
+	menu_pages.setup(save_manager, dialogue_quest_manager, player, hud, game_state, martial_meridian_system, sect_manager, sect_story_director, audio_manager)
 	dialogue_quest_manager.martial_system = martial_meridian_system
 
 	# #38 翠湖新手村：从零学心法、剑法，打过木桩和探子才出村
@@ -404,7 +384,7 @@ func _ready() -> void:
 	add_child(day_curtain)
 	day_curtain.setup(player, game_state, func() -> bool: return in_battle_mode or dialogue_quest_manager.is_dialogue_open \
 		or is_battle_transition_locked() or world_router.is_transition_busy() or cutscene_player.is_playing \
-		or save_menu_ui.is_open or save_menu_ui._other_ui_open())
+		or menu_pages.is_open)
 	if not _is_tool_run():
 		sect_story_director.day_curtain = day_curtain.play
 
@@ -509,8 +489,8 @@ func _ready() -> void:
 
 ## 有存档先问要不要接着玩；--luoyang 只决定新的一局从哪里开始
 func _launch_game() -> void:
-	if save_menu_ui.open_on_launch():
-		save_menu_ui.new_game_chosen.connect(_begin_new_game, CONNECT_ONE_SHOT)
+	if menu_pages.open_on_launch():
+		menu_pages.new_game_chosen.connect(_begin_new_game, CONNECT_ONE_SHOT)
 	else:
 		_begin_new_game()
 
@@ -698,13 +678,13 @@ func _parse_cli_capture() -> void:
 		elif a == "--verify-dialogue-ui":
 			SpeechVerify.run.call_deferred(self)
 		elif a.begins_with("--capture-dialogue="):
-			# --capture-dialogue=<png>,<master|choices|pixel|facility|scout>
+			# --capture-dialogue=<png>,<master|choices|pixel|facility|scout|envoy|zhao|leibiao>
 			var dlspec := a.substr("--capture-dialogue=".length()).split(",")
 			SpeechVerify.capture.call_deferred(self, dlspec[0], dlspec[1])
 		elif a == "--verify-ink-ui":
 			verify_ink_ui_mode = true
 		elif a.begins_with("--capture-ink-ui="):
-			# --capture-ink-ui=<png>,<hud|character|meridian|ren|du|yang|yin|dai|chong>
+			# --capture-ink-ui=<png>,<hud|character|meridian|ren|du|yang|yin|dai|chong|martial|skills|quest|places|system|start>
 			var ikspec := a.substr("--capture-ink-ui=".length()).split(",")
 			capture_out_path = ikspec[0]
 			capture_mode = "ink_ui_" + (ikspec[1] if ikspec.size() > 1 else "hud")
@@ -1218,7 +1198,7 @@ func _parse_cli_capture() -> void:
 		player.set_pose(Vector3(1.65, 0.75, 1.32), 2, 0)
 		dialogue_quest_manager.accept_quest("q_bounty_heifeng_road", false)
 		dialogue_quest_manager.world_sects_marked = true
-		dialogue_quest_manager.set_journal_visible(true)
+		menu_pages.open("quest")
 		_snap_camera_to_preset(0)
 	elif capture_mode == "t01_portal":
 		# T01 West Portal beside stone arch bridge & wooden milepost with [E] prompt & QuestTrackerCard
@@ -1295,7 +1275,7 @@ func _parse_cli_capture() -> void:
 	elif capture_mode.begins_with("sect_panel_"):
 		SectPanelVerify.setup_capture(self, capture_mode.substr("sect_panel_".length()))
 	elif capture_mode == "growth_hero":
-		# K 键武学面板 Tab 0（出身四维/守卫锁定态/善恶立场/1主3副心法与归元调和）
+		# K 键武学页（1 主 2 副心法与归元调和）
 		_on_preset_selected(0)
 		_apply_lighting_preset(false)
 		player.set_pose(Vector3(1.12, 0.72, 1.32), 2, 0)
@@ -1307,11 +1287,10 @@ func _parse_cli_capture() -> void:
 		martial_meridian_system.upgrade_internal_art("art_wudang_chunyang", game_state.knowledge_level)
 		martial_meridian_system.sync_qi_aura_vfx(qi_aura_vfx, true)
 		_sync_qi_hud()
-		growth_panel_ui.set_panel_visible(true)
-		growth_panel_ui.set_tab(0)
+		menu_pages.open("martial")
 		_snap_camera_to_preset(0)
 	elif capture_mode == "growth_meridians":
-		# K 键武学面板 Tab 1（六脉经脉加点 + 一键无损洗点 + 3 槽流派预设）
+		# N 键经脉页（六脉加点）
 		_on_preset_selected(0)
 		_apply_lighting_preset(false)
 		player.set_pose(Vector3(1.12, 0.72, 1.32), 2, 0)
@@ -1322,8 +1301,7 @@ func _parse_cli_capture() -> void:
 		martial_meridian_system.allocate_meridian_node("ren", false)
 		martial_meridian_system.allocate_meridian_node("du", false)
 		martial_meridian_system.allocate_meridian_node("yin", false)
-		growth_panel_ui.set_panel_visible(true)
-		growth_panel_ui.set_tab(1)
+		menu_pages.open("meridian")
 		_snap_camera_to_preset(0)
 	elif capture_mode == "growth_vein_jingang" or capture_mode == "growth_vein_guiyuan":
 		# 切换主修脉系触发五脉低饱和国风斗气实机截图（临湖栈桥无遮挡 + 实时倒影，金刚·暗铜金 / 归元·素白玉）
@@ -1472,8 +1450,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				hud.set_hud_visible(hud.is_hud_hidden)
 				if dialogue_quest_manager != null:
 					dialogue_quest_manager.set_hud_visible(not hud.is_hud_hidden)
-				if growth_panel_ui != null:
-					growth_panel_ui.set_hud_visible(not hud.is_hud_hidden)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		is_dragging_cam = event.pressed
 	elif event is InputEventMouseMotion and is_dragging_cam:
@@ -1817,10 +1793,6 @@ func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 	_battle_transition_pending = false
 	if in_battle_mode or battle_manager == null:
 		return
-	if growth_panel_ui != null and growth_panel_ui.is_open:
-		growth_panel_ui.set_panel_visible(false)
-	if sect_panel_ui != null and sect_panel_ui.is_open:
-		sect_panel_ui.set_panel_visible(false)
 	if menu_pages != null:
 		menu_pages.close()
 	in_battle_mode = true

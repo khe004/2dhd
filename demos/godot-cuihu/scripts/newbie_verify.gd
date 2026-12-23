@@ -34,7 +34,7 @@ static func run(main_node: Node) -> void:
 	var ms: MartialMeridianSystem = main_node.get("martial_meridian_system")
 	var router: WorldRouter = main_node.get("world_router")
 	var player: PlayerController = main_node.get("player")
-	var growth: GrowthPanelUI = main_node.get("growth_panel_ui")
+	var ch := (main_node.get("menu_pages") as MenuPages).character_page
 
 	# ---------- 1. 旧存档、工具模式：没接新手任务，翠湖照旧
 	check.call(not nv.is_active() and _dq.active_npc_entries.size() == 2 and _dq.resolve_dialogue_id_for_npc(NewbieVillage.NPC_ZHOU) == "dlg_zhou_intro", "tutorial_off_keeps_old_village")
@@ -73,7 +73,7 @@ static func run(main_node: Node) -> void:
 	main_node.call("_begin_new_game")
 	check.call(not sv._touched and not sv._dirty and sv._progress_of_current_run() == sv._run_baseline, "fresh_start_does_not_count_as_progress")
 	check.call(_dq.is_dialogue_open and _dq.active_dialogue_npc_id == NewbieVillage.NPC_ENVOY and nv.current_step() == "learn_breath", "envoy_opens_the_game")
-	check.call(growth.can_switch_origin(), "origin_still_switchable_during_tutorial")
+	check.call(ch.can_switch_origin(), "origin_still_switchable_during_tutorial")
 	_dq.close_dialogue()
 	check.call(_indicator(NewbieVillage.NPC_ENVOY) == "！" and _indicator(NewbieVillage.NPC_ZHOU) == "", "only_current_guide_marked")
 	for pid in ["portal_to_heifeng", "portal_to_wudang"]:
@@ -171,7 +171,7 @@ static func run(main_node: Node) -> void:
 	check.call(_dq.toast_lbl.text.contains("武学点+60"), "reward_toast_stays", _dq.toast_lbl.text)
 	_dq.advance_dialogue()
 	check.call(_dq.get_quest_status_name(NewbieVillage.QUEST_ID) == "COMPLETED" and gs.martial_points == mp0 + 60 and gs.silver == ag0 + 40, "tutorial_pays_out")
-	check.call(_dq.get_quest_status_name(NewbieVillage.BOUNTY_ID) == "ACTIVE" and not growth.can_switch_origin(), "bounty_accepted_and_origin_locked")
+	check.call(_dq.get_quest_status_name(NewbieVillage.BOUNTY_ID) == "ACTIVE" and not ch.can_switch_origin(), "bounty_accepted_and_origin_locked")
 	check.call(not _dq.is_npc_spawned(NewbieVillage.NPC_SCOUT) and not player.controls_locked, "scout_leaves")
 	check.call(_dq.resolve_dialogue_id_for_npc(NewbieVillage.NPC_ZHOU) == "dlg_zhou_active", "zhou_back_to_normal")
 	var west: Dictionary = router.active_portals.filter(func(p: Dictionary) -> bool: return str(p["portal_id"]) == "portal_to_heifeng")[0]

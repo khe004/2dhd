@@ -71,8 +71,8 @@
         },
         {
           "step_id": "defeat_bandits",
-          "text": "击退黑风官道劫镖路障（0/1）",
-          "done_text": "击退黑风官道劫镖路障（1/1）",
+          "text": "击退黑风官道的劫匪",
+          "done_text": "劫匪已经退走",
           "trigger_type": "encounter_victory",
           "trigger_target": "enc_bandit_heifeng_squad"
         },
