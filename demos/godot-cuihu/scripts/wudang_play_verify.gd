@@ -390,6 +390,7 @@ static func run(main_node: Node) -> void:
 	player.set_pose(duel_spot, 3, 0)
 	var env: Environment = _main.get("world_env").environment
 	var hall_ambient := env.ambient_light_energy
+	_main.set("cam_orbit_offset", Vector2(1.2, 0.6)) # 右键拖开过的镜头，战后也要还在原处
 	_dq.open_dialogue_for_npc(MASTER)
 	_choose("出师")
 	for best in [0, 1, 0]:
@@ -400,7 +401,8 @@ static func run(main_node: Node) -> void:
 	await _leave_battle(false)
 	check.call(_sm.is_member(SID) and WudangSectVerify._all_pages(_dq).contains("1 日再来"), "graduation_loss_waits_a_day", WudangSectVerify._all_pages(_dq))
 	var calm: Dictionary = _main.call("follow_pose_at", 0, duel_spot)
-	check.call((_main.get("_saved_explore_cam_pos") as Vector3).is_equal_approx(calm["pos"]), "duel_from_talk_saves_the_calm_camera", str(_main.get("_saved_explore_cam_pos")))
+	check.call((_main.get("_saved_explore_cam_pos") as Vector3).is_equal_approx((calm["pos"] as Vector3) + Vector3(1.2, 0.6, 0.0)), "duel_from_talk_saves_the_calm_camera", str(_main.get("_saved_explore_cam_pos")))
+	_main.set("cam_orbit_offset", Vector2.ZERO)
 	check.call(_back_in_hall(router, player, duel_spot, env, hall_ambient), "lost_duel_returns_to_the_hall", "%s %s %.2f/%.2f" % [router.current_region_id, player.position, env.ambient_light_energy, hall_ambient])
 	_dq.close_dialogue()
 	_dir.rest_one_day(SID, true)
