@@ -111,6 +111,9 @@ static func run(main_node: Node) -> void:
 	var at := crop as AtlasTexture
 	check.call(at != null and v.portrait_frame.visible and (Vector2(uv.x, uv.y) * at.atlas.get_size()).is_equal_approx(at.region.position)
 		and (Vector2(uv.z, uv.w) * at.atlas.get_size()).is_equal_approx(at.region.size), "cropped_portrait_fills_diamond", str(uv))
+	v.show_speech("周铁拳", "", InkUI.tex("portraits/hero_face"), "", "……")
+	uv = (v.portrait_rect.material as ShaderMaterial).get_shader_parameter("region")
+	check.call(uv == Vector4(0, 0, 1, 1), "full_portrait_after_cropped_one", str(uv))
 	v.hide_speech()
 
 	# ---------- 4. 全部对白：正文不超框，选项不出屏、不压正文，名字和身份排得下

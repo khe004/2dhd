@@ -273,7 +273,7 @@ static func run(main_node: Node) -> void:
 	check.call(_file_silver(sv, "slot_1") == gs.silver - 50, "overwrite_needs_second_click")
 	(menu.save_btns["slot_1"] as Button).pressed.emit()
 	check.call(_file_silver(sv, "slot_1") == gs.silver, "second_click_overwrites")
-	check.call((menu.load_btns["slot_2"] as Button).disabled and not (menu.load_btns["slot_1"] as Button).disabled, "empty_slot_cannot_be_loaded")
+	check.call(not menu.load_btns.has("slot_2") and not (menu.load_btns["slot_1"] as Button).disabled, "empty_slot_cannot_be_loaded")
 	var saved_silver := gs.silver
 	gs.add_silver(500)
 	(menu.load_btns["slot_1"] as Button).pressed.emit()

@@ -82,6 +82,8 @@ static func run(main_node: Node) -> void:
 	check.call(not pages.is_open, "icon_click_again_closes")
 	for row: Array in [["character", KEY_P], ["meridian", KEY_N], ["martial", KEY_K], ["sect", KEY_G], ["quest", KEY_O], ["system", KEY_ESCAPE]]:
 		var id := str(row[0])
+		if id != "system":
+			pages.open("system") # 从别的页直接切过来也行；Esc 只在都关着时开系统页
 		_press(main_node, row[1])
 		await _settle(tree)
 		var shown := pages.pages.values().filter(func(p: InkPage) -> bool: return p.visible)
@@ -91,7 +93,7 @@ static func run(main_node: Node) -> void:
 		check.call(not pages.is_open and not player.controls_locked, "esc_closes_" + id)
 		(hud.icon_bar.buttons[id] as Button).pressed.emit()
 		check.call(pages.current == id, "icon_opens_" + id)
-		pages.open("character" if id != "character" else "meridian")
+		pages.close()
 	pages.open("quest")
 	await _settle(tree)
 	var back := pages.quest_page.stage.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "返回")
