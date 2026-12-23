@@ -299,15 +299,16 @@ func _arc_progress(sid: String, s: SectData, st: Dictionary) -> Array:
 		return ["已落定，门派气运%s" % FORTUNE_LABELS.get(f, f), OK if f == SectManager.FORTUNE_PROSPER else BAD]
 	var story: Dictionary = director.get_story(sid) if director.story.has(sid) else {}
 	match int(story.get("arc_stage", SectStoryDirector.ARC_NONE)):
-		SectStoryDirector.ARC_INVESTIGATING:
-			var clues := ((director.content.get(sid, {}).get("arc", {}) as Dictionary).get("investigation", {}) as Dictionary).get("clues", []) as Array
-			return ["正在查案，线索 %d / %d" % [(story.get("clues", []) as Array).size(), clues.size()], WARN]
+		SectStoryDirector.ARC_PREP:
+			return ["已经登册，次日早上开擂", WARN]
+		SectStoryDirector.ARC_VERDICT:
+			return ["擂台打完，胜 %d 场，等着当堂对质" % int(story.get("arena_wins", 0)), WARN]
 		SectStoryDirector.ARC_ARENA:
 			var bouts := (director._arena_cfg(sid).get("bouts", []) as Array).size()
 			return ["擂台已打 %d / %d 场，胜 %d 场" % [int(story.get("arena_bout", 0)), bouts, int(story.get("arena_wins", 0))], WARN]
 	if str(st.get("status", "")) != SectManager.STATUS_MEMBER:
 		return ["没有参与", MUTED]
-	if bool(sects.can_trigger_arc(sid).get("ok", false)):
+	if director.can_sign_up(sid):
 		return ["可以开启，去找执法弟子", OK]
 	return ["%s、声望 %d 才能开启" % [_rank_label(s, s.arc_min_rank), s.arc_min_renown], MUTED]
 

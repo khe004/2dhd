@@ -372,12 +372,21 @@ func _ready() -> void:
 		battle_manager.hud.set_demo_controls(true)
 
 	# #39 演出：走近劫镖现场自动开演，战前战后都由 data/cutscenes.json 编排
+	var conditions := StoryConditions.new(game_state)
+	conditions.register("sect", sect_story_director.check_cond)
+	conditions.register("sect?", sect_story_director.check_cond_syntax)
+	sect_story_director.conditions = conditions
 	cutscene_player = CutscenePlayer.new()
+	cutscene_player.conditions = conditions
 	cutscene_player.name = "CutscenePlayer"
 	add_child(cutscene_player)
 	cutscene_player.setup(self, player, world_router, dialogue_quest_manager, game_state, audio_manager, battle_manager)
 	cutscene_player.battle_requester = _on_cutscene_battle_requested
 	encounter_finished.connect(cutscene_player.on_encounter_finished)
+	sect_story_director.scene_player = cutscene_player.play_story
+	sect_story_director.scene_exists = func(id: String) -> bool: return cutscene_player.scenes.has(id)
+	sect_story_director.story_busy = func() -> bool: return cutscene_player.is_playing or in_battle_mode or is_battle_transition_locked() or world_router.is_transition_busy()
+	sect_story_director.world_moved.connect(cutscene_player.refresh_cast)
 
 	# #58 过夜过场：排在各面板后面加，过场里的按键由它先收走。门禁里节点照建，默认不接，免得每次过夜都等四秒
 	day_curtain = DayCurtain.new()

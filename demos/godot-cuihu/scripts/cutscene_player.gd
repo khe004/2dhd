@@ -24,13 +24,15 @@ const STEP_FIELDS := {
 	"pose": ["who", "pose"], "swing": ["who"], "hit": ["who"], "place": ["who", "at"], "show": ["who"], "hide": ["who"],
 	"camera": ["target"], "shake": [], "flash": [], "fade": ["to"], "title": ["text"], "sfx": ["id"], "wait": ["time"],
 	"choice": ["options"], "label": ["id"], "goto": ["id"], "if": ["goto"], "flag": ["key"], "action": ["action"],
-	"battle": ["encounter"], "end": [],
+	"battle": ["encounter"], "travel": ["scene"], "end": [],
 }
 
 ## 门禁和截图模式关掉自动开演，免得老门禁走着走着被演出接管
 var auto_trigger: bool = true
 ## 请求一场遭遇战：Callable(encounter_id, hp_scale) -> bool，由 main.gd 接上
 var battle_requester: Callable = Callable()
+## 触发器、演员组、分支和选项里的 "cond"，由 main.gd 接上
+var conditions: StoryConditions = null
 
 var is_playing: bool = false
 var auto_play: bool = false # 对白自动往下翻，选项照样等玩家
@@ -164,7 +166,12 @@ func _is_open(d: Dictionary) -> bool:
 	return not _router.is_encounter_cleared(str(d.get("encounter", ""))) \
 		and (not d.has("if_flag") or bool(_gs.get_flag(str(d["if_flag"]), false))) \
 		and (not d.has("unless_flag") or not bool(_gs.get_flag(str(d["unless_flag"]), false))) \
+		and _cond(d) \
 		and not (bool(d.get("once", false)) and bool(_gs.get_flag(seen_flag(str(d.get("scene", ""))), false)))
+
+
+func _cond(d: Dictionary) -> bool:
+	return not d.has("cond") or conditions != null and conditions.test(d["cond"])
 
 
 ## 每段演出演完都会记这个旗标，存档里带着
@@ -209,10 +216,33 @@ func play_for_encounter(encounter_id: String) -> bool:
 
 
 func on_encounter_finished(encounter_id: String, victory: bool) -> void:
+	if is_playing: # 别的系统已经接着演了
+		return
 	var next: Dictionary = after_battle.get(encounter_id, {})
 	if auto_trigger and not next.is_empty() and play(str(next["victory" if victory else "defeat"])):
 		return
 	sync_cast()
+
+
+## 别的系统接一段剧情演出（门派切磋打完、上擂台之前）。门禁关了自动开演时返回 false，由调用方走对话
+func play_story(id: String) -> bool:
+	return auto_trigger and play(id)
+
+
+## 剧情进度变了：站台演员跟着撤换。正在演就等演完
+func refresh_cast() -> void:
+	if not is_playing and casts.keys().any(func(cid: String) -> bool: return groups.has(cid) != _should_stand(cid)):
+		sync_cast()
+
+
+func _should_stand(cid: String) -> bool:
+	return str(casts[cid].get("region", "")) == _router.current_region_id and _is_open(casts[cid]) \
+		and (casts[cid]["actors"] as Dictionary).values().any(_stands)
+
+
+## 平时就站在地图上的演员：敌人，和写了 "stand" 的人
+static func _stands(d: Dictionary) -> bool:
+	return str(d.get("enemy", "")) != "" or bool(d.get("stand", false))
 
 
 ## 玩家从哪边来：站位和镜头可以按边各写一份
@@ -225,7 +255,7 @@ func _side_of(t: Dictionary) -> String:
 ## 让地图上的站台演员和当前进度一致：没解决就站着，解决了就撤
 func sync_cast() -> void:
 	for cid: String in casts:
-		if str(casts[cid].get("region", "")) == _router.current_region_id and _is_open(casts[cid]):
+		if _should_stand(cid):
 			_use_cast(cid)
 			for a: CutsceneActor in actors.values():
 				a.reset_home()
@@ -246,7 +276,7 @@ func _use_cast(cid: String) -> void:
 	groups[cid] = actors
 	var defs: Dictionary = casts[cid]["actors"]
 	for id: String in defs:
-		if str(defs[id].get("enemy", "")) != "":
+		if _stands(defs[id]):
 			_add_actor(id, defs[id])
 
 
@@ -264,6 +294,8 @@ func _add_actor(id: String, d: Dictionary) -> CutsceneActor:
 	if bool(d.get("player", false)):
 		a.setup_player(_player)
 		a.row = _player.facing_row
+	elif d.has("sheet"):
+		a.setup_npc(str(d["sheet"]) + "_sheet.png", str(d["sheet"]) + "_normal.png")
 	elif d.has("npc"):
 		var nd: Dictionary = _dq.npcs_by_id[str(d["npc"])]
 		a.setup_npc(str(nd["sprite_sheet"]), str(nd["normal_sheet"]))
@@ -271,7 +303,7 @@ func _add_actor(id: String, d: Dictionary) -> CutsceneActor:
 		a.setup_enemy(str(d["enemy"]))
 	_actor_root.add_child(a)
 	if a.player == null:
-		if d.has("npc"):
+		if d.has("npc") and not d.has("pos"):
 			var np: Array = _dq.npcs_by_id[str(d["npc"])]["pos"]
 			a.home = Vector3(float(np[0]), float(np[1]), float(np[2]))
 			a.home_row = int(_dq.npcs_by_id[str(d["npc"])].get("facing_row", 0))
@@ -374,8 +406,13 @@ func _teardown() -> void:
 		a.clear_flash()
 		if a.player != null:
 			_player.set_pose(_player.position, a.row, 0)
-		if a.player != null or a.def.has("npc"):
+		if a.player != null or not _stands(a.def):
 			_remove_actor(id)
+
+
+## 门禁和站台用：演员组在不在地图上
+func is_cast_standing(cid: String) -> bool:
+	return groups.has(cid) and _should_stand(cid)
 
 
 func _finish(toast: String = "") -> void:
@@ -628,7 +665,8 @@ func _run_step(s: Dictionary) -> void:
 			if _test(s):
 				step_index = _label_index(str(s["goto"]))
 		"flag":
-			_gs.set_flag(str(s["key"]), s.get("value", true))
+			var old: Variant = _gs.get_flag(str(s["key"]), 0)
+			_gs.set_flag(str(s["key"]), int(old) + int(s["add"]) if s.has("add") else s.get("value", true))
 		"action":
 			_dq.run_action(s["action"])
 		"battle":
@@ -636,11 +674,24 @@ func _run_step(s: Dictionary) -> void:
 			if not battle_requester.is_valid() or not bool(battle_requester.call(str(s["encounter"]), float(s.get("hp_scale", 1.0)))):
 				_waiting = ""
 				_finish()
+		"travel":
+			_travel(s)
 		"end":
 			_finish(str(_sided(s.get("toast", ""))))
 
 
+## 接着演下一段；写了 region、spawn 就先换到那张地图。中间屏幕一直是黑的，下一段自己亮起来
+func _travel(s: Dictionary) -> void:
+	_finish()
+	if s.has("region"):
+		_router.travel_to(str(s["region"]), str(s["spawn"]), true)
+	play(str(s["scene"]), side)
+	ui.fade_rect.color.a = 1.0
+
+
 func _test(s: Dictionary) -> bool:
+	if s.has("cond"):
+		return _cond(s)
 	if s.has("side"):
 		return side == str(s["side"])
 	return bool(_gs.get_flag(str(s["flag"]), false))
@@ -682,8 +733,11 @@ func _show_say(s: Dictionary) -> void:
 	if bool(d.get("player", false)):
 		npc = {"name": _gs.character_name}
 	var file := _portrait_file(d)
-	ui.view.show_speech(str(d.get("name", npc.get("name", ""))), str(d.get("title", npc.get("title", ""))),
-		_portrait(file), file, str(_sided(s["text"])))
+	var tex := _portrait(file)
+	if tex == null: # 没有头像就从精灵表里裁出脸
+		tex = _sprite_face(str(d["sheet"]) + "_sheet.png" if d.has("sheet") else str(npc.get("sprite_sheet", "")))
+	ui.view.show_speech(str(s.get("name", d.get("name", npc.get("name", "")))), str(d.get("title", npc.get("title", ""))),
+		tex, file, str(_sided(s["text"])))
 	_auto_left = AUTO_BASE_SEC + ui.view.text_lbl.text.length() * AUTO_CHAR_SEC
 
 
@@ -700,9 +754,19 @@ func _portrait(file: String) -> Texture2D:
 	return TextureLoader.load_tex(file) if file != "" else null
 
 
+static func _sprite_face(sheet: String) -> Texture2D:
+	var tex := TextureLoader.load_tex(sheet) if sheet != "" else null
+	if tex == null:
+		return null
+	var face := AtlasTexture.new()
+	face.atlas = tex
+	face.region = Rect2(8, 12, 48, 48)
+	return face
+
+
 func _choice(s: Dictionary) -> void:
 	_options = (s["options"] as Array).filter(func(o: Dictionary) -> bool:
-		return not o.has("unless_flag") or not bool(_gs.get_flag(str(o["unless_flag"]), false)))
+		return _cond(o) and (not o.has("unless_flag") or not bool(_gs.get_flag(str(o["unless_flag"]), false))))
 	if _options.is_empty():
 		push_error("CutscenePlayer: %s 的选项全被藏起来了，当作没有这一步" % scene_id)
 		return
@@ -913,8 +977,9 @@ func validate_data() -> Array[String]:
 	for t: Dictionary in triggers:
 		if not scenes.has(str(t.get("scene", ""))) or not _router.regions_by_id.has(str(t.get("region", ""))):
 			errs.append("trigger %s：演出或区域不存在" % str(t.get("id", "")))
-		elif str(t.get("encounter", "")) == "" and not bool(t.get("once", false)) and not _sets_flag(str(t["scene"]), str(t.get("unless_flag", ""))):
+		elif str(t.get("encounter", "")) == "" and not t.has("cond") and not bool(t.get("once", false)) and not _sets_flag(str(t["scene"]), str(t.get("unless_flag", ""))):
 			errs.append("trigger %s：演完会立刻重播，要写 encounter、once，或让演出自己记下 unless_flag" % str(t.get("id", "")))
+		_check_cond(t, "trigger " + str(t.get("id", "")), errs)
 	for did: String in _dq.dialogues_by_id:
 		for hit in RegEx.create_from_string("cutscene:(\\w+)").search_all(JSON.stringify(_dq.dialogues_by_id[did])):
 			if not scenes.has(hit.get_string(1)):
@@ -928,13 +993,23 @@ func validate_data() -> Array[String]:
 			errs.append("演员组 %s：区域不存在" % cid)
 		if casts[cid].has("once"):
 			errs.append("演员组 %s：once 只有触发器能写，用 unless_flag" % cid)
+		_check_cond(casts[cid], "演员组 " + cid, errs)
 		for aid: String in casts[cid]["actors"]:
+			var sheet := str(casts[cid]["actors"][aid].get("sheet", ""))
+			if sheet != "" and TextureLoader.load_tex(sheet + "_sheet.png") == null:
+				errs.append("演员组 %s：没有精灵表 %s" % [cid, sheet])
 			var npc := str(casts[cid]["actors"][aid].get("npc", ""))
 			if npc != "" and not _dq.npcs_by_id.has(npc):
 				errs.append("演员组 %s：没有 NPC %s" % [cid, npc])
 	for id: String in scenes:
 		_validate_scene(id, errs)
 	return errs
+
+
+func _check_cond(d: Dictionary, at: String, errs: Array[String]) -> void:
+	var err := conditions.check_syntax(d["cond"]) if d.has("cond") and conditions != null else ""
+	if err != "":
+		errs.append("%s：%s" % [at, err])
 
 
 func _sets_flag(id: String, flag: String) -> bool:
@@ -981,12 +1056,16 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 			errs.append("%s：没有表情 %s" % [at, st["kind"]])
 		if kind == "goto" and not labels.has(str(st["id"])) or kind == "if" and not labels.has(str(st["goto"])):
 			errs.append(at + "：跳转标签不存在")
-		if kind == "if" and not st.has("flag") and not st.has("side"):
-			errs.append(at + "：要写 flag 或 side")
+		if kind == "if" and not st.has("flag") and not st.has("side") and not st.has("cond"):
+			errs.append(at + "：要写 flag、side 或 cond")
+		_check_cond(st, at, errs)
+		if kind == "travel" and (not scenes.has(str(st["scene"])) or st.has("region") and not ((_router.regions_by_id.get(str(st["region"]), {}) as Dictionary).get("spawns", {}) as Dictionary).has(str(st.get("spawn", "")))):
+			errs.append(at + "：区域或演出不存在")
 		if kind == "choice":
-			if (st["options"] as Array).all(func(o: Dictionary) -> bool: return o.has("unless_flag")):
-				errs.append(at + "：至少留一个不带 unless_flag 的选项，不然可能一个都不剩")
+			if (st["options"] as Array).all(func(o: Dictionary) -> bool: return o.has("unless_flag") or o.has("cond")):
+				errs.append(at + "：至少留一个不带 unless_flag、cond 的选项，不然可能一个都不剩")
 			for o: Dictionary in st["options"]:
+				_check_cond(o, at, errs)
 				if not labels.has(str(o.get("goto", ""))):
 					errs.append("%s：选项「%s」的标签不存在" % [at, o.get("label", "")])
 

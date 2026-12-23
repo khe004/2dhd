@@ -176,6 +176,23 @@
       ]
     },
     {
+      "npc_id": "npc_wudang_shen",
+      "name": "沈青鸢",
+      "title": "武当二师姐",
+      "region_id": "S05_wudang_mountain",
+      "pos": [-3.4, 0.04, 0.9],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.25,
+      "sprite_sheet": "npc_wudang_shen_sheet.png",
+      "normal_sheet": "npc_wudang_shen_normal.png",
+      "portrait": "portrait_npc_wudang_shen.png",
+      "indicator_provider": "sect_story",
+      "dialogue_routes": [
+        { "provider": "sect_story", "dialogue_id": "dlg_wudang_shen_fallback" }
+      ]
+    },
+    {
       "npc_id": "npc_wudang_songhe",
       "name": "松鹤",
       "title": "武当丹房道童",
@@ -212,6 +229,13 @@
       "start_node": "n1",
       "nodes": {
         "n1": { "text": "广场之上不得喧哗，有事找我宋明远。", "next": "" }
+      }
+    },
+    "dlg_wudang_shen_fallback": {
+      "speaker_id": "npc_wudang_shen",
+      "start_node": "n1",
+      "nodes": {
+        "n1": { "text": "我是沈青鸢，武当排行第二。看剑可以，别踩太极图。", "next": "" }
       }
     },
     "dlg_wudang_songhe_fallback": {
