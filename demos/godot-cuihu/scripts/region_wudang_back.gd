@@ -273,7 +273,7 @@ static func plant_height(p: Vector2) -> float:
 			return NAN
 		if absf(p.x - MOON_POS.x) < 0.75 or p.x > 13.2 and p.y > -1.3 and p.y < 2.7:
 			return NAN
-		if p.x > -15.9 and p.x < 13.7 and p.y > -3.1 and p.y < 5.3 and not (p.x > 4.6 and p.y > 3.2):
+		if p.x > -15.9 and p.x < 13.7 and p.y > -3.1 and p.y < 5.55 and not (p.x > 4.83 and p.y > 3.2):
 			return NAN
 		if p.x > 4.9 and p.x < 12.4 and p.y > 3.4 and p.y < 9.9:
 			return NAN # 药圃另外种

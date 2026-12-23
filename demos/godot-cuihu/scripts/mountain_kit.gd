@@ -246,11 +246,11 @@ func mark_paved(r: Rect2, y: float) -> void:
 	(parent.get_meta(PAVED_META) as Array).append([r, y])
 
 
-## 铺地干不干净：weeds 是根扎在石板上的草木（贴着外沿不到 0.1 米的不算），holes 是被石板围死的缺口
+## 铺地干不干净：weeds 是根扎在石板上的草木（贴着外沿不到 0.1 米的不算），holes 是被石板围死的缺口（外沿和石阶口敞着，灌水法看不出来，靠截图）
 static func paving_audit(region: Node) -> Dictionary:
 	const STEP := 0.1
 	var count := 0
-	var levels := {} # 高度档 -> {格点: true}
+	var levels := {} # 高度档 -> {"grid": {小格: true}, "lo", "hi"}
 	for n in region.find_children("*", "Node3D", true, false):
 		if not n.has_meta(PAVED_META):
 			continue
@@ -258,10 +258,15 @@ static func paving_audit(region: Node) -> Dictionary:
 		for c: Array in n.get_meta(PAVED_META):
 			count += 1
 			var r := Rect2((c[0] as Rect2).position + Vector2(at.x, at.z), (c[0] as Rect2).size)
-			var grid: Dictionary = levels.get_or_add(_paved_level(float(c[1]) + at.y), {})
-			for ix in range(ceili(r.position.x / STEP - 0.001), floori(r.end.x / STEP + 0.001) + 1):
-				for iz in range(ceili(r.position.y / STEP - 0.001), floori(r.end.y / STEP + 0.001) + 1):
-					grid[Vector2i(ix, iz)] = true
+			var y := float(c[1]) + at.y
+			var lv: Dictionary = levels.get_or_add(roundi(y * 2.0), {"grid": {}, "lo": y, "hi": y})
+			lv["lo"] = minf(lv["lo"], y)
+			lv["hi"] = maxf(lv["hi"], y)
+			# 小格中心落在石板里就算铺了；四边放宽 2 厘米，拼接误差不算缝
+			r = r.grow(0.02)
+			for ix in range(ceili(r.position.x / STEP - 0.5), floori(r.end.x / STEP - 0.5) + 1):
+				for iz in range(ceili(r.position.y / STEP - 0.5), floori(r.end.y / STEP - 0.5) + 1):
+					lv["grid"][Vector2i(ix, iz)] = true
 	var weeds: Array[String] = []
 	for n in region.find_children("*", "MultiMeshInstance3D", true, false):
 		if String(n.name).begins_with("CragFlora"):
@@ -271,12 +276,17 @@ static func paving_audit(region: Node) -> Dictionary:
 				continue
 			for root: Vector3 in n.get_meta(key):
 				var p := (n as Node3D).to_global(root)
-				var grid: Dictionary = levels.get(_paved_level(p.y), {})
 				var k := Vector2i(floori(p.x / STEP), floori(p.z / STEP))
-				if grid.has(k) and grid.has(k + Vector2i(1, 0)) and grid.has(k + Vector2i(0, 1)) and grid.has(k + Vector2i(1, 1)):
+				for lv: Dictionary in levels.values():
+					var grid: Dictionary = lv["grid"]
+					if p.y < float(lv["lo"]) - 0.35 or p.y > float(lv["hi"]) + 0.25 or not (grid.has(k) and grid.has(k + Vector2i.LEFT) and grid.has(k + Vector2i.RIGHT) and grid.has(k + Vector2i.UP) and grid.has(k + Vector2i.DOWN)):
+						continue
 					weeds.append("%s %s" % [n.name, p.snapped(Vector3.ONE * 0.01)])
 	var holes: Array[Vector2] = []
-	for grid: Dictionary in levels.values():
+	for lv: Dictionary in levels.values():
+		var grid: Dictionary = lv["grid"]
+		if grid.is_empty():
+			continue
 		var box := Rect2i(grid.keys()[0], Vector2i.ZERO)
 		for k: Vector2i in grid:
 			box = box.expand(k)
@@ -298,13 +308,10 @@ static func paving_audit(region: Node) -> Dictionary:
 	return {"cells": count, "weeds": weeds, "holes": holes}
 
 
-static func _paved_level(y: float) -> int:
-	return roundi(y * 2.0)
-
-
 ## 铺地的收边石：沿折线走一圈，顶面和石板齐平（略高一点，压住石板的切口）
 func edging(points: Array[Vector2], y: float) -> void:
 	for i in range(points.size() - 1):
+		mark_paved(Rect2(points[i], Vector2.ZERO).expand(points[i + 1]).grow(0.25), y)
 		_copes(Vector3(points[i].x, y - COPE_H + 0.02, points[i].y), Vector3(points[i + 1].x, y - COPE_H + 0.02, points[i + 1].y))
 
 

@@ -91,10 +91,13 @@ static func run(main_node: Node3D) -> void:
 	var seen_cols := {}
 	for step in range(8):
 		(router.active_region_node as MountainRegion)._process(0.5)
+		var col := -1.0
 		for sw in swords:
 			var sm := (sw as MeshInstance3D).material_override as ShaderMaterial
 			var fc: Vector2 = sm.get_shader_parameter("frame_coords")
 			sword_ok = sword_ok and sm.get_shader_parameter("grid_size") == MountainRegion.SWORD_GRID and fc.y == (0.0 if (sw as Node3D).position.x < 0.0 else 1.0)
+			sword_ok = sword_ok and (col < 0.0 or fc.x == col) and is_equal_approx(((sw as MeshInstance3D).mesh as QuadMesh).size.x, 160.0 * PlayerController.PIXEL_SIZE) and sm.get_shader_parameter("albedo_tex") == TextureLoader.load_tex("npc_wudang_sword_sheet.png")
+			col = fc.x
 			seen_cols[fc.x] = true
 	check.call(sword_ok and seen_cols.size() >= 5, "drill_disciples_play_sword_form", "%d disciples, frames=%s" % [swords.size(), seen_cols.keys()])
 	var paving := MountainKit.paving_audit(router.active_region_node)
