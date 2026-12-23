@@ -120,6 +120,15 @@ static func run(main_node: Node3D) -> void:
 	var closed := router.active_portals.filter(func(p: Dictionary) -> bool: return str(p["portal_id"]) == "portal_wudang_wild_village")
 	check.call(past.z < 8.8 and router.current_region_id == REGION and closed.size() == 1 and not bool(closed[0]["enabled"]) and str(closed[0]["blocked_message"]) != "", "village_road_is_closed", str(past))
 
+	var told: Array[String] = []
+	var on_blocked := func(id: String, msg: String) -> void: told.append(id + msg)
+	router.portal_blocked.connect(on_blocked)
+	var dq: DialogueQuestManager = main_node.dialogue_quest_manager
+	var near := dq.get_nearest_interactable()
+	dq.try_interact_nearby(true)
+	router.portal_blocked.disconnect(on_blocked)
+	check.call(str(near.get("prompt", "")).contains("药村") and told.size() == 1 and told[0].contains("木栅") and router.current_region_id == REGION, "barrier_says_why", "%s %s" % [near.get("prompt", ""), told])
+
 	# 松岭：中间空出一块，八个方向 5 米外都站得下人，几只狼围得上来
 	var centre := Vector2(27.6, -8.0)
 	var ring := 0
@@ -152,8 +161,38 @@ static func run(main_node: Node3D) -> void:
 			if by != "":
 				hidden.append("%d,%d:%s" % [gx, gz, by])
 	check.call(spots.size() > 350 and hidden.size() <= 3, "hero_visible_everywhere", "spots=%d hidden=%s" % [spots.size(), hidden.slice(0, 12)])
-	region.get_occluder_fader().restore_all()
+	# 从门底下走过：门慢慢淡到留一层影子，不会整个闪没
+	var fader := region.get_occluder_fader()
+	fader.restore_all()
+	var gate := region.find_child("WW_Gate", true, false) as Node3D
+	var under := Vector3(0.0, 2.0, 8.2)
+	var gate_cam: Vector3 = main_node.follow_pose_at(0, under)["pos"]
+	region.sync_camera_occlusion(gate_cam, under, false)
+	var gate_first := fader.get_fade("WW_Gate")
+	for _i in range(40):
+		fader.advance(0.02)
+	check.call(gate_first > 0.99 and absf(fader.get_fade("WW_Gate") - 0.35) < 0.01 and gate.visible, "gate_fades_to_a_ghost", "%.2f -> %.2f" % [gate_first, fader.get_fade("WW_Gate")])
+	# 贴着单棵树的北边站，树不能把人盖住
+	var tucked: Array[String] = []
+	for t: Array in RegionWudangWild.LONE_TREES:
+		for back: float in [0.7, 1.0, 1.6]:
+			var q := Vector2(float(t[1]), float(t[2]) - back)
+			var h := Vector3(q.x, WildGround.walk_height(q), q.y)
+			if h.y < -900.0 or not save.can_stand_at(h):
+				continue
+			var c: Vector3 = main_node.follow_pose_at(0, h)["pos"]
+			region.sync_camera_occlusion(c, h)
+			var by := WudangGateVerify.hidden_by(c, h, solid)
+			if by != "":
+				tucked.append("%s:%s" % [q, by])
+	check.call(tucked.is_empty(), "close_trees_fade_too", str(tucked))
+	fader.restore_all()
 	region.set_process(true)
+	region.set_dusk(true)
+	var lit := region.lamp_lights.filter(func(l: OmniLight3D) -> bool: return l.light_energy > 1.0).size()
+	region.set_dusk(false)
+	var unlit := region.lamp_lights.filter(func(l: OmniLight3D) -> bool: return l.light_energy <= 0.0).size()
+	check.call(lit == RegionWudangWild.MOONLIT.size() + 2 and unlit == lit, "moonlight_only_at_night", "%d lit, %d off" % [lit, unlit])
 	var trees := 0
 	var in_way: Array[String] = []
 	for n in region.get_node("WildForest").find_children("Bed_*", "MultiMeshInstance3D", true, false):
@@ -184,7 +223,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(herbs.size() == RegionWudangWild.HERBS.size() * 3 and bad_herbs.is_empty(), "herbs_on_ground", str(bad_herbs))
 
 	# 地名跟着走；出柴门回到丹房旁
-	check.call(router.area_name(REGION, Vector3(-22.0, 2.9, -6.0)) == "险林" and router.area_name(REGION, Vector3(1.5, 1.3, -16.0)) == "寒潭" and router.area_name(REGION, Vector3(27.0, 3.6, -8.0)) == "松岭" and router.area_name(REGION, Vector3(-19.0, 5.6, -23.0)) == "采参崖坡", "area_names")
+	check.call(router.area_name(REGION, Vector3(-22.0, 2.9, -6.0)) == "险林" and router.area_name(REGION, Vector3(1.5, 1.3, -16.0)) == "寒潭" and router.area_name(REGION, Vector3(27.0, 3.6, -8.0)) == "松岭" and router.area_name(REGION, Vector3(-19.0, 5.6, -23.0)) == "采参崖坡" and router.area_name(REGION, Vector3(0.0, 2.0, 3.0)) == "岔路口" and router.area_name(REGION, Vector3(0.0, 2.0, 10.8)) == "岔路口", "area_names")
 	await main_node._push_direction(Vector3(0.0, 2.0, 10.0), Vector2(0.0, 1.0), 120)
 	for _i in range(90):
 		await tree.physics_frame
