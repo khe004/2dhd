@@ -49,11 +49,12 @@ const PATHS := [
 	[Vector3(-24.0, 3.4, 1.0), Vector3(-16.5, 3.4, 1.2)],
 	[Vector3(-14.0, -1.0, 1.8), Vector3(11.0, -1.0, 2.2)],
 	[Vector3(-1.0, -10.2, 1.4), Vector3(12.0, -10.4, 1.4)],
+	[Vector3(-0.4, -12.0, 0.9), Vector3(-0.4, -17.0, 0.9), Vector3(-1.4, -23.0, 0.8)],
 	[Vector3(5.6, 4.1, 0.7), Vector3(11.8, 4.1, 0.7)], [Vector3(5.6, 5.7, 0.7), Vector3(11.8, 5.7, 0.7)], [Vector3(5.6, 7.3, 0.7), Vector3(11.8, 7.3, 0.7)],
 ]
 ## 件、x、z、顶面高度（NAN 表示放在地面上，用埋深）、转角、缩放、埋深
 const CLIFFS := [
-	["WK_Cliff_B", -11.5, -15.6, NAN, 10.0, Vector3(1.0, 0.9, 1.0), 1.0], ["WK_Cliff_A", -6.0, -13.4, NAN, 200.0, Vector3(0.9, 0.8, 0.9), 0.8], 
+	["WK_Cliff_B", -11.5, -15.6, NAN, 10.0, Vector3(1.0, 0.9, 1.0), 1.0], ["WK_Cliff_A", -7.2, -13.9, NAN, 200.0, Vector3(0.9, 0.8, 0.9), 0.8], 
 	["WK_Boulder_A", -12.0, -10.4, NAN, 30.0, Vector3(1.1, 1.1, 1.1), 0.3], ["WK_Boulder_B", -3.6, -10.0, NAN, 80.0, Vector3.ONE, 0.2], ["WK_Boulder_A", -14.4, 8.0, NAN, -20.0, Vector3(1.0, 1.0, 1.0), 0.3], ["WK_Boulder_B", 3.6, 8.4, NAN, 60.0, Vector3(1.1, 1.1, 1.1), 0.2],
 	# 崖路和静室脚下的石崖，顶面压在石板下面
 	["WK_Cliff_A", 16.0, 3.7, -0.35, 10.0, Vector3(0.95, 1.8, 0.7), 0.0], ["WK_Cliff_A", 20.4, 5.3, -0.1, -8.0, Vector3(0.95, 1.8, 0.75), 0.0], ["WK_Cliff_A", 24.6, 5.2, -0.25, 12.0, Vector3(0.95, 1.8, 0.8), 0.0], ["WK_Cliff_A", 27.2, 0.6, -0.2, 95.0, Vector3(1.2, 1.8, 0.8), 0.0], ["WK_Cliff_C", 18.2, 5.6, -2.2, 30.0, Vector3(1.0, 2.2, 1.0), 0.0], ["WK_Cliff_C", 22.6, 7.0, -2.8, 70.0, Vector3(1.0, 2.0, 1.0), 0.0],
@@ -64,11 +65,13 @@ const CLIFFS := [
 ]
 const PART_TOP := {"WK_Cliff_A": 3.9, "WK_Cliff_B": 6.74, "WK_Cliff_C": 2.32}
 const TREES := [
-	["fol_fir_slender", -9.0, -10.4], ["fol_pine_gnarled", -2.0, -12.2], ["fol_fir_spire", 0.4, -18.8], ["fol_pine_tall", -4.6, -18.6], ["fol_fir_spire", 11.4, -22.0],
+	["fol_fir_slender", -9.0, -10.4], ["fol_pine_gnarled", -4.4, -12.2], ["fol_fir_spire", -3.3, -16.2], ["fol_pine_tall", -4.6, -18.6], ["fol_fir_spire", 11.4, -22.0],
 	["fol_maple_full", -12.8, 7.4],
 	["fol_maple_sapling", 1.2, 8.0], ["fol_maple_sapling", 4.6, -5.6],
 ]
-const OCCLUDERS := ["WB_Pavilion", "WB_Well", "WB_DryRack_*", "WB_Ding_*", "WB_Lamp_*", "WBTree_*", "SceneSign_*"]
+## 通后山的柴门（看板 #83）
+const WILD_GATE := Vector3(-0.4, TERRACE_Y, -13.5)
+const OCCLUDERS := ["WB_WildGate", "WB_Pavilion", "WB_Well", "WB_DryRack_*", "WB_Ding_*", "WB_Lamp_*", "WBTree_*", "SceneSign_*"]
 
 
 static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) -> float:
@@ -77,6 +80,8 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 			return MountainKit.stairs_height(p.y, PORCH_Z.x, TERRACE_Y, PORCH_Z.y, FLOOR_Y)
 		if absf(p.x - ALCHEMY_POS.x) <= 5.4 and p.y <= PORCH_Z.y:
 			return FLOOR_Y if p.y >= ALCHEMY_POS.z + 1.2 else -999.0
+		if absf(p.x - WILD_GATE.x) <= 0.85 and p.y < -13.3 and p.y >= -15.0:
+			return TERRACE_Y
 		return TERRACE_Y if p.x >= -2.9 and p.x <= 13.8 and p.y >= -13.4 else -999.0
 	if p.x >= UP_X.x - 0.05 and p.x <= UP_X.y + 0.05 and p.y < UP_Z.x:
 		return MountainKit.stairs_height(p.y, UP_Z.x, YARD_Y, UP_Z.y, TERRACE_Y)
@@ -229,6 +234,10 @@ func _build_landmarks() -> void:
 	add_light(root, Vector3(-9.0, 2.4, -3.4), 5.0)
 	add_light(root, PAVILION_POS + Vector3(0.0, 2.4, 0.0), 5.5)
 	SceneSign.post(root, "sign_danfang", Vector3(4.6, TERRACE_Y, -9.7))
+	_part(root, "wd_wild.glb", "WW_Gate", WILD_GATE, 0.0, "WB_WildGate")
+	for x: float in [-2.12, 2.12]:
+		_part(root, "wd_wild.glb", "WW_Fence", WILD_GATE + Vector3(x, 0.0, 0.0), 0.0, "WB_WildFence_%d" % int(x))
+	SceneSign.post(root, "sign_houshan", Vector3(1.35, TERRACE_Y, -12.75))
 	SceneSign.post(root, "sign_jingshi", Vector3(19.6, CRAG_Y, -2.3))
 
 
@@ -267,6 +276,8 @@ static func plant_height(p: Vector2) -> float:
 		return NAN
 	if p.y < WALL_Z:
 		if p.x > -2.9 and p.x < 13.7 and p.y > -12.55 or absf(p.x - ALCHEMY_POS.x) < 5.7 and p.y > -20.2 and p.y < -11.0:
+			return NAN
+		if absf(p.x - WILD_GATE.x) < 1.3 and p.y > -24.0:
 			return NAN
 	else:
 		if p.x > UP_X.x - 0.7 and p.x < UP_X.y + 0.7 and p.y < UP_Z.x + 0.6 or absf(p.x - WING_POS.x) < 5.9 and p.y > WING_POS.z - 2.4 and p.y < WING_POS.z + 2.8:
@@ -362,8 +373,12 @@ func _build_collisions() -> void:
 	box_col(Vector3(WING_POS.x, 1.2, WING_POS.z + 0.1), Vector3(11.3, 2.6, 5.2))
 	# 丹房台地
 	box_col(Vector3(-3.2, 3.2, -11.0), Vector3(0.6, 2.4, 5.0))
-	for x: float in [-0.3, 13.8]:
-		box_col(Vector3(x, 3.2, -13.0), Vector3(5.8 if x < 0.0 else 0.8, 2.4, 0.6))
+	box_col(Vector3(13.8, 3.2, -13.0), Vector3(0.8, 2.4, 0.6))
+	for r: Vector2 in [Vector2(-3.2, WILD_GATE.x - 0.88), Vector2(WILD_GATE.x + 0.88, 2.6)]: # 柴门两边的篱笆，门后夹出一小段路
+		box_col(Vector3((r.x + r.y) * 0.5, 3.2, -13.5), Vector3(r.y - r.x, 2.4, 0.4))
+	for s: float in [-1.0, 1.0]:
+		box_col(WILD_GATE + Vector3(s * 1.03, 1.0, -1.0), Vector3(0.3, 2.4, 2.2))
+	box_col(WILD_GATE + Vector3(0.0, 1.0, -1.9), Vector3(2.4, 2.4, 0.3))
 	for s: float in [-1.0, 1.0]:
 		box_col(Vector3(ALCHEMY_POS.x + s * 3.55, 3.0, -12.68), Vector3(3.8, 1.6, 0.24))
 		box_col(Vector3(ALCHEMY_POS.x + s * 5.4, 3.4, -14.4), Vector3(0.3, 2.4, 3.6))

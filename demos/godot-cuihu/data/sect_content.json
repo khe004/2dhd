@@ -3,7 +3,7 @@
   "_note": "门派内容数据（任务 #15）。SectStoryDirector 读这里驱动拜师考核、师门日常小抉择、门派剧情与出师大考；门派规则与数值在 sects.json。全部文本为本项目原创，单页不超过 45 字。",
   "sects": {
     "wudang": {
-      "region_ids": ["S05_wudang_mountain", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"],
+      "region_ids": ["S05_wudang_mountain", "S05_wudang_wild", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"],
       "join_art_id": "art_wudang_chunyang",
       "roles": {
         "gatekeeper": "npc_wudang_disciple",

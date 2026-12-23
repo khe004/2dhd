@@ -401,8 +401,8 @@ static func run(main_node: Node) -> void:
 		var refused := 0
 		var stuck: Array[String] = []
 		# 整张武当山从山路口到悬崖静室都要扫到，格子放粗一点；室内照旧
-		var box := Rect2i(-42, -64, 160, 190) if rid == WD else Rect2i(-80, -60, 161, 141)
-		var step := 0.5 if rid == WD else 0.25
+		var box := Rect2i(-42, -64, 160, 190) if rid == WD else (Rect2i(-72, -60, 156, 96) if rid == "S05_wudang_wild" else Rect2i(-80, -60, 161, 141))
+		var step := 0.5 if rid in [WD, "S05_wudang_wild"] else 0.25
 		var reach := Rect2(Vector2.ZERO, Vector2.ZERO)
 		for ix in range(box.position.x, box.end.x):
 			for iz in range(box.position.y, box.end.y):

@@ -55,7 +55,7 @@ static func run(main_node: Node3D) -> void:
 	atmo.set_atmosphere_from_names("WINTER", "PRECIP", false, true)
 	await tree.process_frame
 	await tree.process_frame
-	var au := WudangGateVerify.season_audit(region, atmo, ["WB_Alchemy", "WB_Wing", "WB_Pavilion", "WB_Well", "WB_Jar", "WB_Firewood", "WB_HerbFrame", "WB_DryRack", "WB_Ding", "WB_Cushion", "WB_MoonGate", "WB_Wall", "WB_Lamp", "WB_Rock", "Kit_"], RegionWudangBack.SHELTER_MIN.x + AT.x)
+	var au := WudangGateVerify.season_audit(region, atmo, ["WB_Alchemy", "WB_Wing", "WB_Pavilion", "WB_Well", "WB_Jar", "WB_Firewood", "WB_HerbFrame", "WB_DryRack", "WB_Ding", "WB_Cushion", "WB_MoonGate", "WB_Wall", "WB_Lamp", "WB_Rock", "WB_WildGate", "WB_WildFence", "Kit_"], RegionWudangBack.SHELTER_MIN.x + AT.x)
 	var paving := MountainKit.paving_audit(region)
 	check.call(int(paving["cells"]) > 60 and (paving["weeds"] as Array).is_empty() and (paving["holes"] as Array).is_empty(), "paving_clean_and_whole", "%d cells, weeds=%s holes=%s" % [paving["cells"], (paving["weeds"] as Array).slice(0, 6), (paving["holes"] as Array).slice(0, 6)])
 	check.call(int(au["checked"]) > 60 and (au["stale"] as Array).is_empty(), "all_stone_follows_season_on_first_visit", "%d surfaces, stale=%s" % [au["checked"], (au["stale"] as Array).slice(0, 8)])

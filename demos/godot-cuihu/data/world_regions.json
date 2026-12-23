@@ -504,6 +504,10 @@
         "from_dorm": {
           "pos": [24.2, 1.8, -18.2],
           "facing": [0, 1]
+        },
+        "from_wild": {
+          "pos": [30.6, 3.96, -28.4],
+          "facing": [0, 1]
         }
       },
       "portals": [
@@ -548,6 +552,17 @@
           "trigger_radius": 1.1,
           "enabled": true,
           "interact_prompt": "进弟子房"
+        },
+        {
+          "portal_id": "portal_wudang_wild_gate",
+          "target_region": "S05_wudang_wild",
+          "target_spawn": "from_yard",
+          "trigger_pos": [30.6, 3.96, -30.6],
+          "trigger_radius": 0.7,
+          "trigger_half_x": 0.8,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "推开柴门 · 进后山"
         }
       ],
       "encounters": [],
@@ -577,6 +592,66 @@
           "name": "林间小路",
           "rect": [13, -6.5, 40, 10.5]
         }
+      ]
+    },
+    {
+      "region_id": "S05_wudang_wild",
+      "display_name": "武当后山",
+      "subtitle": "荆襄道宗 · 险林 / 寒潭 / 松岭",
+      "province": "jingxiang",
+      "region_type": "wild",
+      "sect_id": "wudang",
+      "facilities": [],
+      "npcs": [],
+      "facility_anchors": [],
+      "is_safe_zone": true,
+      "uses_shared_water": false,
+      "scene_path": "res://scripts/region_wudang_wild.gd",
+      "default_atmosphere": { "season": "SUMMER", "weather": "CLEAR", "is_dusk": false },
+      "audio_profile": { "bgm_id": "bgm_jingxiang_tao", "ambient_id": "amb_waterfall_pine" },
+      "world_map_pos": [0.51, 0.54],
+      "camera_follow": {
+        "target_clamp_x": [-26.0, 31.0],
+        "target_clamp_z": [-25.0, 10.0],
+        "tall_zones": [
+          { "rect": [-9.0, -22.0, 12.0, -12.0], "ease": 5.0, "rise": 1.6, "back": 4.0 }
+        ]
+      },
+      "spawns": {
+        "from_yard": { "pos": [0.0, 2.0, 10.8], "facing": [0, -1] },
+        "from_village": { "pos": [31.0, 2.6, 6.0], "facing": [0, -1] }
+      },
+      "portals": [
+        {
+          "portal_id": "portal_wudang_wild_yard",
+          "target_region": "S05_wudang_mountain",
+          "target_spawn": "from_wild",
+          "trigger_pos": [0.0, 2.0, 13.9],
+          "trigger_radius": 0.8,
+          "trigger_half_x": 0.9,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "回后院"
+        },
+        {
+          "portal_id": "portal_wudang_wild_village",
+          "target_region": "S05_yaocun",
+          "target_spawn": "from_wild",
+          "trigger_pos": [31.0, 2.5, 7.8],
+          "trigger_radius": 1.2,
+          "enabled": false,
+          "interact_prompt": "下山 · 药村",
+          "blocked_message": "山道塌了一截，药村的人用木栅封了路，眼下过不去。"
+        }
+      ],
+      "encounters": [],
+      "encounter_triggers": [],
+      "areas": [
+        { "name": "险林", "rect": [-46, -15, -9, 24] },
+        { "name": "采参崖坡", "rect": [-46, -52, -11, -15] },
+        { "name": "寒潭", "rect": [-11, -52, 15, -11] },
+        { "name": "松岭", "rect": [15, -52, 46, 24] },
+        { "name": "岔路口", "rect": [-9, -11, 15, 24] }
       ]
     },
     {

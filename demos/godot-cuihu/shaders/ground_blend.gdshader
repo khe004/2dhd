@@ -4,7 +4,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 // 草、土、石混合地面（任务 #40）：草地打底，土路按折线铺在里面，边缘是不规则的像素锯齿，草地里散着小土斑。
 // 参数由 scripts/ground_blend.gd 填；四季、雪、雨的参数名和 world_season_pbr 一致，AtmosphereSystem 直接能同步。
 
-const int MAX_POINTS = 32;
+const int MAX_POINTS = 48;
 const float PX = 0.0175; // 一个美术像素
 
 uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable; // 草
