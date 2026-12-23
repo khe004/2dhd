@@ -231,7 +231,7 @@ func _fill_overview(root: Control) -> void:
 	InkUI.label(s, "经脉点　%d" % martial.get_available_meridian_points(), InkUI.rect(0, 614, 440, 50), 30, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_CENTER)
 	action_btn = InkUI.brush_button(s, "行功", InkUI.rect(65, 690, 310, 80), 42, enter)
 	wash_btn = null
-	wash_all_btn = InkUI.text_button(root, "再点一下，全部退回" if armed == "wash_all" else "六脉全洗", InkUI.rect(84, 930, 420 if armed == "wash_all" else 220, 60), 40, Color("f3ead2"), wash_all, true, 9)
+	wash_all_btn = InkUI.text_button(root, "确定全洗" if armed == "wash_all" else "六脉全洗", InkUI.rect(84, 930, 220, 60), 40, Color("f3ead2"), wash_all, true, 9)
 	wash_all_btn.tooltip_text = "退回六条脉用掉的全部经脉点，没有损耗"
 	wash_all_btn.disabled = martial.get_meridian_spent_points() == 0
 

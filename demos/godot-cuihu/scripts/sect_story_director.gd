@@ -1404,7 +1404,7 @@ func resolve_bribe(sid: String, accept: bool) -> Dictionary:
 
 
 func _arena_cfg(sid: String) -> Dictionary:
-	return (content[sid].get("arc", {}) as Dictionary).get("arena", {})
+	return (content.get(sid, {}).get("arc", {}) as Dictionary).get("arena", {})
 
 
 func can_fight_today(sid: String) -> bool:

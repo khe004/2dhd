@@ -191,7 +191,10 @@ static func run(main_node: Node) -> void:
 	mp.wash_all_btn.pressed.emit()
 	mp.wash_all()
 	await _settle(tree)
-	check.call(ms.get_meridian_spent_points() > 0 and mp.wash_all_btn.text.contains("再点一下") and _overflow(mp.stage) == "", "wash_all_needs_a_second_click")
+	check.call(ms.get_meridian_spent_points() > 0 and mp.wash_all_btn.text == "确定全洗" and _overflow(mp.stage) == "", "wash_all_needs_a_second_click")
+	var hit := mp.wash_all_btn.get_global_rect()
+	check.call(MartialMeridianSystem.MERIDIAN_ORDER.all(func(mid: String) -> bool:
+		return not (mp.stage.find_child("Meridian_" + mid, true, false) as Control).get_global_rect().intersects(hit)), "wash_all_never_covers_a_meridian", str(hit))
 	await SaveVerify._confirm_pause(tree)
 	mp.wash_all_btn.pressed.emit()
 	await _settle(tree)

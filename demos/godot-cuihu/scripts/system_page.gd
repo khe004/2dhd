@@ -80,6 +80,13 @@ func press_load(slot_id: String) -> void:
 	_do_load(slot_id)
 
 
+## 自动存档会换掉或挪动那三格里的内容，正等着确认读它们的话就不算数了
+func forget_auto_load() -> void:
+	if armed.begins_with("load:auto"):
+		armed = ""
+		message = ""
+
+
 func toggle_old() -> void:
 	show_old = not show_old
 	armed = ""

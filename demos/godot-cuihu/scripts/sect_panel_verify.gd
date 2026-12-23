@@ -54,7 +54,7 @@ static func run(main_node: Node) -> void:
 	check.call(_fits(panel), "none_fits", InkUIVerify._overflow(panel.stage))
 	# 还没做内容的门派（唐门）：身在其中也不能报错
 	var bare := sm.sect_order.filter(func(id: String) -> bool: return not dir.content.has(id))
-	check.call(not bare.is_empty() and bare.all(func(id: String) -> bool: return dir.daily_place(id, "any") == ""), "sect_without_content_is_safe", str(bare))
+	check.call(not bare.is_empty() and bare.all(func(id: String) -> bool: return dir.daily_place(id, "any") == "" and dir._arena_cfg(id).is_empty()), "sect_without_content_is_safe", str(bare))
 	_press(main_node, KEY_J)
 	await tree.process_frame
 	check.call(pages.current == "sect" and player.state != PlayerController.State.SKILL_SLASH, "page_swallows_other_keys")

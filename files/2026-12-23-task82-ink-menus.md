@@ -22,7 +22,7 @@
 
 ## 验证
 
-- 39 套门禁全部通过。`ink-ui` 从 50 项加到 105 项，`sect-panel` 37 项、`save` 90 项、`meridian` 55 项改到新页面上。
+- 39 套门禁全部通过。`ink-ui` 从 50 项加到 106 项，`sect-panel` 37 项、`save` 94 项、`meridian` 55 项改到新页面上。
 - 截图命令：`--capture-ink-ui=<png>,<view>`、`--capture-sect-panel=<png>,<none|member|confined|graduated|hunted|capped>`。
 
 ## 1280×720 实机截图

@@ -71,6 +71,7 @@ func setup(p_saves: SaveManager, p_dq: DialogueQuestManager, p_player: PlayerCon
 	saves.slot_saved.connect(func(_id: String, is_auto: bool) -> void:
 		if is_auto:
 			_flash_auto("已自动存档")
+			system_page.forget_auto_load()
 			_on_data_changed())
 	saves.save_failed.connect(func(id: String) -> void:
 		if id == SaveManager.SLOT_AUTO: # 手动存失败，系统页自己会说

@@ -292,9 +292,11 @@ static func run(main_node: Node) -> void:
 	var btn_at := (menu.save_btns["slot_1"] as Button).get_global_rect().get_center()
 	_click(main_node, btn_at)
 	_click(main_node, btn_at)
+	var clicked_ms := Time.get_ticks_msec()
 	for _i in range(8):
 		await tree.process_frame
-	_click(main_node, btn_at)
+	if Time.get_ticks_msec() - clicked_ms < InkPage.CONFIRM_QUIET_MS - 50: # 机器卡到这几帧就超过停手时间，那就不算双击了
+		_click(main_node, btn_at)
 	check.call(menu.armed == "save:slot_1" and _file_silver(sv, "slot_1") == gs.silver - 50, "double_click_never_overwrites", "%s %s" % [menu.armed, _file_silver(sv, "slot_1")])
 	menu.sound_btn.pressed.emit()
 	menu.sound_btn.pressed.emit()
@@ -326,6 +328,7 @@ static func run(main_node: Node) -> void:
 	menu.press_save("slot_1")
 	pages.toggle("character")
 	pages.toggle("system")
+	await _confirm_pause(tree)
 	menu.press_save("slot_1")
 	check.call(menu.armed == "save:slot_1", "leaving_page_forgets_first_click", menu.armed)
 	# 坏档、新版本档的说明要折在卡片里；自动存档写完，挂轴当场跟着变
@@ -344,6 +347,20 @@ static func run(main_node: Node) -> void:
 	await tree.process_frame
 	await tree.process_frame
 	check.call(InkUIVerify._text(menu.stage).contains("翠\n湖") and pages.current == "system", "autosave_refreshes_open_page")
+	menu.press_load("auto")
+	var was_armed := menu.armed
+	gs.add_silver(1)
+	sv.autosave()
+	await tree.process_frame
+	await tree.process_frame
+	check.call(was_armed == "load:auto" and menu.armed == "" and menu.message == "" and (menu.load_btns["auto"] as Button).text == "读", "autosave_cancels_pending_load", menu.armed)
+	# 坐标坏了的档照样列出来，也不拖累别的档
+	for junk: Variant in [null, {}, "x"]:
+		var broken := sv.build_slot("slot_3").to_dict()
+		broken["system_states"]["world"]["pos"] = [junk, 0, 0]
+		_write(sv.slot_path("slot_3"), JSON.stringify(broken))
+		menu.rebuild()
+		check.call(str(sv.describe_slot("slot_3")["region_name"]).begins_with("翠湖驿站") and menu.load_btns.has("slot_3") and sv.latest_slot() != "", "broken_position_still_listed_%s" % type_string(typeof(junk)), str(sv.describe_slot("slot_3")))
 	menu.old_btn.pressed.emit()
 	check.call(menu.load_btns.keys() == SystemPage.OLD_SLOTS and menu.save_btns.is_empty(), "older_autosaves_can_only_be_loaded", str(menu.load_btns.keys()))
 	_press(main_node, KEY_ESCAPE)

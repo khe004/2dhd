@@ -287,7 +287,7 @@ func describe_slot(slot_id: String) -> Dictionary:
 	out["character_name"] = str(slot.character_data.get("character_name", ""))
 	out["region_name"] = str(region.get("display_name", "未知之地"))
 	var p: Variant = world.get("pos")
-	if p is Array and (p as Array).size() == 3: # 大图写清楚在哪一处，例如「武当山·后院」
+	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(v: Variant) -> bool: return v is float or v is int): # 大图写清楚在哪一处，例如「武当山·后院」
 		var spot := router.area_name(str(world.get("region_id", "")), Vector3(float(p[0]), float(p[1]), float(p[2])))
 		if spot != "":
 			out["region_name"] += "·" + spot
