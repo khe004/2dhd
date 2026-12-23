@@ -165,6 +165,9 @@ func can_save() -> bool:
 	var cs: CutscenePlayer = main_root.get("cutscene_player")
 	if cs != null and cs.is_playing:
 		return false
+	var dc: DayCurtain = main_root.get("day_curtain")
+	if dc != null and dc.is_playing():
+		return false # 过夜过场里存读都不行，否则那一天会算到别的存档头上
 	return not bool(main_root.get("in_battle_mode")) and not bool(main_root.call("is_battle_transition_locked"))
 
 
@@ -278,7 +281,7 @@ func describe_slot(slot_id: String) -> Dictionary:
 	if not bool(res["ok"]):
 		return out
 	var slot: SaveSlotData = res["slot"]
-	var world: Dictionary = _dict(slot.system_states.get(WORLD_KEY))
+	var world: Dictionary = WorldRouter.upgrade_world(_dict(slot.system_states.get(WORLD_KEY)))
 	var region := router.get_region_data(str(world.get("region_id", "")))
 	out["character_name"] = str(slot.character_data.get("character_name", ""))
 	out["region_name"] = str(region.get("display_name", "未知之地"))
@@ -321,7 +324,10 @@ func load_slot(slot_id: String, immediate: bool = false) -> String:
 ## 读档本身就不会推进任务或招来伏击
 func _apply_slot(slot: SaveSlotData, slot_id: String) -> void:
 	_loading = true
-	var w: Dictionary = _dict(slot.system_states.get(WORLD_KEY))
+	var w: Dictionary = WorldRouter.upgrade_world(_dict(slot.system_states.get(WORLD_KEY)))
+	var dc: DayCurtain = main_root.get("day_curtain")
+	if dc != null:
+		dc.abort()
 	if dq.is_journal_open:
 		dq.set_journal_visible(false)
 	router.restore_region(w)
@@ -346,8 +352,9 @@ func _apply_world(w: Dictionary) -> void:
 	var p: Variant = w.get("pos")
 	if router.restored_exact and p is Array and (p as Array).size() == 3:
 		var pos := Vector3(_num(p[0]), _num(p[1]), _num(p[2]))
-		if player.is_walkable_at(pos):
+		if can_stand_at(pos):
 			player.set_pose(pos, int(_num(w.get("facing_row", 0))), 0)
+			router.sync_to_player_spot()
 	if router.restored_exact and w.has("season"):
 		atmosphere.set_season(int(_num(w.get("season"))), true)
 		atmosphere.set_weather(int(_num(w.get("weather"))), true)
@@ -360,6 +367,44 @@ func _apply_world(w: Dictionary) -> void:
 	main_root.call("_sync_qi_hud")
 	if router.on_snap_camera.is_valid():
 		router.on_snap_camera.call()
+
+
+## 地图重做过的话，存档里的位置可能悬空，或者嵌在新的栏杆、柱子里：这时返回 false，留在出生点
+func can_stand_at(pos: Vector3) -> bool:
+	if not player.is_walkable_at(pos):
+		return false
+	var ground: float = player.walkable_height_provider.call(Vector2(pos.x, pos.z)) if player.walkable_height_provider.is_valid() else pos.y
+	if absf(ground - pos.y) >= 0.5:
+		return false
+	if router.active_region_node == null:
+		return true
+	var hull := player.get_node("CollisionShape3D") as CollisionShape3D
+	var cap := hull.shape as CapsuleShape3D
+	var reach := cap.radius - 0.05 # 平时贴着墙站着存的档不算卡住
+	var spine := cap.height * 0.5 - cap.radius
+	for body: StaticBody3D in router.active_region_node.find_children("*", "StaticBody3D", true, false):
+		if body.collision_layer & CollisionBuilder.LAYER_LOWER == 0:
+			continue
+		for cs: CollisionShape3D in body.find_children("*", "CollisionShape3D", true, false):
+			if cs.disabled:
+				continue
+			var inv := cs.global_transform.affine_inverse()
+			for k in range(5):
+				var q := inv * (Vector3(pos.x, ground, pos.z) + hull.position + Vector3(0.0, lerpf(-spine, spine, k / 4.0), 0.0))
+				if _shape_distance(cs.shape, q) < reach:
+					return false
+	return true
+
+
+## 点到碰撞体表面的距离，在里面是 0；场景里只用方块和圆柱
+static func _shape_distance(shape: Shape3D, q: Vector3) -> float:
+	if shape is BoxShape3D:
+		var h := (shape as BoxShape3D).size * 0.5
+		return Vector3(maxf(absf(q.x) - h.x, 0.0), maxf(absf(q.y) - h.y, 0.0), maxf(absf(q.z) - h.z, 0.0)).length()
+	if shape is CylinderShape3D:
+		var c := shape as CylinderShape3D
+		return Vector2(maxf(Vector2(q.x, q.z).length() - c.radius, 0.0), maxf(absf(q.y) - c.height * 0.5, 0.0)).length()
+	return INF
 
 
 # ------------------------------------------------------------------ 工具

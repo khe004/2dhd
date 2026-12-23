@@ -197,6 +197,8 @@ static func run(main_node: Node) -> void:
 	check.call(ms.learned_skill_ranks.size() == 6 and gs.martial_points == 0, "all_six_moves_reachable")
 
 	_dq.open_dialogue("npc_zhou", "dlg_ly_zhou_wuguan")
+	_dq.speech.complete_text()
+	_dq.speech.tick(1.0)
 	_press(main_node, KEY_4)
 	check.call(not _dq.is_dialogue_open, "fourth_choice_has_a_key")
 	var sm: SectManager = main_node.get("sect_manager")

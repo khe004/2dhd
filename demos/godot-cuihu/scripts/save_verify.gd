@@ -63,13 +63,12 @@ static func run(main_node: Node) -> void:
 	router.travel_to(WD, "from_mountain_gate", true)
 	sm.pass_trial(SID)
 	sm.join_sect(SID)
-	sm.add_loyalty(SID, 40)
-	sm.grant_support(SID, 60)
+	sm.grant_renown(SID, 60)
 	sm.try_promote(SID)
 	sm.dispatch_dailies(SID)
 	dir.start_arc(SID, "fight")
 	dir.find_clue(SID, "dregs")
-	player.set_pose(Vector3(1.4, 1.25, 3.1), 1, 0)
+	player.set_pose(Vector3(1.4, 0.04, 8.0), 1, 0)
 	atmo.set_season(AtmosphereSystem.Season.WINTER, true)
 	atmo.set_dusk(true, true)
 	var before := _snapshot(sv)
@@ -109,6 +108,39 @@ static func run(main_node: Node) -> void:
 		router.travel_to("T01_watertown_proto" if rid != "T01_watertown_proto" else WD, "", true)
 		sv.load_slot("slot_3", true)
 		check.call(router.current_region_id == str(rid) and player.position.distance_to(p0) < 0.01, "region_roundtrip_" + str(rid))
+	# 武当山重做前的存档：老平台高 1.25 米，读到新地图里回出生点
+	router.travel_to(WD, "", true)
+	sv.save_slot("slot_3")
+	var old: Dictionary = sv.read_slot("slot_3")["slot"].system_states["world"].duplicate(true)
+	var wd_spawn := player.position
+	var landed := true
+	for op: Array in [[1.4, 1.25, 3.1], [-0.15, 0.65, 9.45], [0.0, 2.0, -7.25], [8.75, 1.25, 1.9]]:
+		old["pos"] = op
+		router.travel_to("T01_watertown_proto", "", true)
+		router.restore_region(old)
+		sv._apply_world(old)
+		var gy := RegionWudangMountain.sample_walkable_height(Vector2(player.position.x, player.position.z))
+		landed = landed and router.current_region_id == WD and (player.position.distance_to(wd_spawn) < 0.01 or absf(player.position.y - gy) < 0.5)
+	check.call(landed, "old_wudang_save_lands_on_ground", str(player.position))
+	# 山门、后院并进武当山之前的档：写成真的存档文件再读，落在新图里的同一处，去过的地方也跟着换
+	for op: Array in [["S05_wudang_gate", RegionWudangGate.AT, Vector3(0.4, 0.09, 7.2), "from_road"], ["S05_wudang_back", RegionWudangBack.AT, Vector3(8.0, 2.6, -13.1), "from_road"]]:
+		var o: Vector3 = op[2]
+		var file := sv.build_slot("slot_3").to_dict()
+		var fw: Dictionary = file["system_states"]["world"]
+		fw["region_id"] = op[0]
+		fw["spawn_id"] = op[3]
+		fw["pos"] = [o.x, o.y, o.z]
+		fw["visited_regions"] = ["T01_watertown_proto", "S05_wudang_gate", WD, "S05_wudang_back"]
+		_write(sv.slot_path("slot_3"), JSON.stringify(file))
+		var shown := str(sv.describe_slot("slot_3")["region_name"])
+		router.travel_to("T01_watertown_proto", "", true)
+		var res := sv.load_slot("slot_3", true)
+		var seen: Array = router.visited_regions.keys()
+		check.call(res == "ok" and shown == "武当山" and router.current_region_id == WD and player.position.distance_to(o + op[1]) < 0.05 and seen.has(WD) and not seen.has(op[0]), "merged_map_save_" + String(op[0]), "%s %s %s" % [shown, player.position, seen])
+		var want: Vector3 = RegionWudangBack.SHELTER_MIN + RegionWudangBack.AT if op[0] == "S05_wudang_back" else RegionWudangMountain.SHELTER_MIN
+		# 存档的出生点在山门、人在后院：读完当帧，材质上的防雪范围和左上角地名都要跟着人
+		var shelter: Vector3 = (main_node.get("atmosphere_system") as AtmosphereSystem).region_world_materials[0].get_shader_parameter("shelter_min")
+		check.call(shelter.is_equal_approx(want) and router._shown_area == ("后院" if op[0] == "S05_wudang_back" else "山门"), "spot_synced_right_after_load_" + String(op[0]), "%s %s" % [shelter, router._shown_area])
 	# 坐着喝茶时存：读回来站在凳子旁边
 	router.travel_to("T01_watertown_proto", "default", true)
 	player._sit_down(PlayerController.SEAT_SPOTS[0])
@@ -289,6 +321,47 @@ static func run(main_node: Node) -> void:
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
 	check.call(chose[0] == 1 and not player.controls_locked, "start_menu_new_game_signals_once")
+
+	# ---------- 11. 地图重做后，读档不会嵌进碰撞体
+	# 每张武当地图逐点核对：存档肯放人的位置，物理上都没有嵌进栏杆、柱子（用引擎自己的碰撞查询对照）
+	for rid: String in WorldRouter.PLAYABLE_REGIONS:
+		if not rid.begins_with("S05"):
+			continue
+		router.travel_to(rid, "", true)
+		await tree.physics_frame
+		await tree.physics_frame
+		var probe := CapsuleShape3D.new()
+		var hull := player.get_node("CollisionShape3D") as CollisionShape3D
+		probe.radius = (hull.shape as CapsuleShape3D).radius - 0.08
+		probe.height = (hull.shape as CapsuleShape3D).height - 0.16
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = probe
+		query.collision_mask = CollisionBuilder.LAYER_LOWER
+		var space := player.get_world_3d().direct_space_state
+		var stood := 0
+		var refused := 0
+		var stuck: Array[String] = []
+		# 整张武当山从山路口到悬崖静室都要扫到，格子放粗一点；室内照旧
+		var box := Rect2i(-42, -64, 160, 190) if rid == WD else Rect2i(-80, -60, 161, 141)
+		var step := 0.5 if rid == WD else 0.25
+		var reach := Rect2(Vector2.ZERO, Vector2.ZERO)
+		for ix in range(box.position.x, box.end.x):
+			for iz in range(box.position.y, box.end.y):
+				var at := Vector3(ix * step, 0.0, iz * step)
+				at.y = float(player.walkable_height_provider.call(Vector2(at.x, at.z)))
+				if at.y < -900.0:
+					continue
+				if not sv.can_stand_at(at):
+					refused += 1
+					continue
+				stood += 1
+				reach = reach.expand(Vector2(at.x, at.z))
+				query.transform = Transform3D(Basis.IDENTITY, at + hull.position)
+				if not space.intersect_shape(query, 1).is_empty():
+					stuck.append(str(at))
+		check.call(stood > 500 and refused > 20 and stuck.is_empty(), "loaded_pos_never_inside_colliders_" + rid, "stood=%d refused=%d stuck=%d %s" % [stood, refused, stuck.size(), stuck.slice(0, 5)])
+		if rid == WD:
+			check.call(reach.encloses(Rect2(-18.0, -28.5, 74.0, 87.0)), "collider_scan_covers_whole_mountain", str(reach))
 
 	_wipe()
 	_new_game(gs, ms, sm, dir, dq, router)

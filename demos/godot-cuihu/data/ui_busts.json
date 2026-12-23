@@ -1,0 +1,7 @@
+{
+  "_comment": "对话框里的半身立绘怎么裁，单位是 768×1024 立绘的像素。键是立绘文件名去掉 bust_；没写的人用 default。cut_y 胸口收到哪里，center_x 和 half_width 左右留多宽，trim_right [x, y] 收掉右下角多出来的拂尘或兵器。",
+  "default": { "cut_y": 610, "center_x": 390, "half_width": 330 },
+  "npc_wudang_qingxu": { "cut_y": 640, "center_x": 390, "half_width": 330, "trim_right": [588, 415] },
+  "npc_wudang_disciple": { "cut_y": 560, "center_x": 400, "half_width": 320 },
+  "hero_swordsman": { "cut_y": 620, "center_x": 390, "half_width": 330 }
+}

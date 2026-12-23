@@ -90,6 +90,28 @@
       "combat_normal": "enemy_wudang_enforcer_combat_normal.png",
       "battle_portrait": "portrait_wudang_enforcer.png",
       "dialogue_portrait": "portrait_dlg_wudang_enforcer.png"
+    },
+    {
+      "sprite": "wudang_qingxu",
+      "name": "清虚道长",
+      "title": "武当掌门",
+      "faction": "wudang",
+      "usage": "出师大考（#55 encounter_tables.json sprite 字段）",
+      "portrait_region": [
+        14,
+        16,
+        36,
+        36
+      ],
+      "walk_height_px": 75,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_sheet": "enemy_wudang_qingxu_walk_sheet.png",
+      "walk_normal": "enemy_wudang_qingxu_walk_normal.png",
+      "combat_sheet": "enemy_wudang_qingxu_combat_sheet.png",
+      "combat_normal": "enemy_wudang_qingxu_combat_normal.png",
+      "battle_portrait": "portrait_wudang_qingxu.png",
+      "dialogue_portrait": "portrait_dlg_wudang_qingxu.png"
     }
   ]
 }

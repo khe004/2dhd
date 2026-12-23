@@ -49,7 +49,7 @@
         {
           "portal_id": "portal_to_wudang",
           "target_region": "S05_wudang_mountain",
-          "target_spawn": "from_mountain_gate",
+          "target_spawn": "from_road",
           "trigger_pos": [-7.8, 0.67, 2.38],
           "trigger_radius": 1.15,
           "enabled": true,
@@ -404,76 +404,379 @@
     },
     {
       "region_id": "S05_wudang_mountain",
-      "display_name": "武当山·玉虚宫",
-      "subtitle": "荆襄道宗 · 九曲松道 / 太极广场 / 玉虚宫 / 丹房 / 悬崖静室",
+      "display_name": "武当山",
+      "subtitle": "荆襄道宗 · 山门 / 太极广场 / 玉虚宫 / 后院",
       "province": "jingxiang",
       "region_type": "sect_hq",
       "sect_id": "wudang",
-      "facilities": ["sect_hall", "alchemy_room", "taiji_courtyard", "meditation_room"],
-      "npcs": ["npc_wudang_disciple", "npc_wudang_qingxu", "npc_wudang_song", "npc_wudang_songhe"],
+      "facilities": ["taiji_courtyard", "meditation_room"],
+      "npcs": ["npc_wudang_disciple", "npc_wudang_song"],
       "facility_anchors": [
-        {
-          "facility_id": "sect_hall",
-          "label": "拜师问道台（玉虚宫）",
-          "pos": [0.0, 2.0, -7.25],
-          "radius": 2.2
-        },
         {
           "facility_id": "taiji_courtyard",
           "label": "太极演武场",
-          "pos": [0.0, 1.25, 0.0],
+          "pos": [0.0, 0.05, 3.0],
           "radius": 3.5
-        },
-        {
-          "facility_id": "alchemy_room",
-          "label": "丹房炼丹炉",
-          "pos": [10.0, 1.6, 1.02],
-          "radius": 2.0
         },
         {
           "facility_id": "meditation_room",
           "label": "悬崖静室（云崖问道）",
-          "pos": [-9.8, 1.56, 0.2],
+          "pos": [53.4, 2.1, -16.6],
           "radius": 2.1
         }
       ],
       "is_safe_zone": true,
-      "uses_shared_water": true,
+      "uses_shared_water": false,
       "scene_path": "res://scripts/region_wudang_mountain.gd",
       "default_atmosphere": {
-        "season": "SPRING",
-        "weather": "MISTY",
+        "season": "SUMMER",
+        "weather": "CLEAR",
         "is_dusk": false
       },
       "audio_profile": {
         "bgm_id": "bgm_jingxiang_tao",
         "ambient_id": "amb_waterfall_pine"
       },
-      "world_map_pos": [0.50, 0.56],
+      "world_map_pos": [0.5, 0.56],
       "morality_policy": {
         "entry_min_morality": -20,
         "join_min_morality": 10,
         "hostile_reputation_threshold": -40
       },
+      "camera_follow": {
+        "target_clamp_x": [-10.5, 53.0],
+        "target_clamp_z": [-100.0, 56.5],
+        "clamp_zones": [
+          {
+            "rect": [-40, 30, 40, 100],
+            "target_clamp_x": [-9.0, 9.0]
+          }
+        ],
+        "tall_zones": [
+          {
+            "rect": [35.0, -32.2, 43.0, -24.8],
+            "ease": 5.0,
+            "rise": 2.5,
+            "back": 4.0
+          },
+          {
+            "rect": [-40, 40, 40, 100],
+            "ease": 6.0,
+            "rise": 0.0,
+            "back": 0.0,
+            "pitch": -2.0
+          }
+        ]
+      },
       "spawns": {
         "from_mountain_gate": {
-          "pos": [0.0, 0.65, 10.1],
+          "pos": [0.0, -0.873, 13.4],
           "facing": [0, -1]
         },
         "from_taiji_plaza": {
-          "pos": [0.0, 1.25, 2.2],
+          "pos": [0.0, 0.05, 5.4],
           "facing": [0, -1]
+        },
+        "from_hall": {
+          "pos": [0.0, 2.3, -12.8],
+          "facing": [0, 1]
+        },
+        "from_back": {
+          "pos": [13.0, 1.8, -12.6],
+          "facing": [-1, 0]
+        },
+        "from_road": {
+          "pos": [3.3, -6.8, 57.2],
+          "facing": [0, -1]
+        },
+        "from_mountain": {
+          "pos": [0.0, -6.71, 43.4],
+          "facing": [0, 1]
+        },
+        "from_moon_gate": {
+          "pos": [16.7, 1.8, -12.8],
+          "facing": [1, 0]
+        },
+        "from_alchemy": {
+          "pos": [39.0, 4.36, -29.3],
+          "facing": [0, 1]
+        },
+        "from_dorm": {
+          "pos": [24.2, 1.8, -18.2],
+          "facing": [0, 1]
         }
       },
       "portals": [
         {
-          "portal_id": "portal_wudang_return_hub",
+          "portal_id": "portal_wudang_hall_door",
+          "target_region": "S05_wudang_hall",
+          "target_spawn": "from_yard",
+          "trigger_pos": [0.0, 2.3, -14.25],
+          "trigger_radius": 0.7,
+          "trigger_half_x": 1.0,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "进大殿"
+        },
+        {
+          "portal_id": "portal_wudang_gate_exit",
           "target_region": "T01_watertown_proto",
           "target_spawn": "from_wudang",
-          "trigger_pos": [0.0, 0.65, 12.6],
-          "trigger_radius": 1.6,
+          "trigger_pos": [4.4, -6.8, 60.4],
+          "trigger_radius": 0.9,
+          "trigger_half_x": 1.9,
+          "auto": true,
           "enabled": true,
           "interact_prompt": "下山 · 返回翠湖驿站"
+        },
+        {
+          "portal_id": "portal_wudang_alchemy_door",
+          "target_region": "S05_wudang_alchemy",
+          "target_spawn": "from_yard",
+          "trigger_pos": [39.0, 4.36, -31.2],
+          "trigger_radius": 0.75,
+          "trigger_half_x": 0.7,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "进丹房"
+        },
+        {
+          "portal_id": "portal_wudang_dorm_door",
+          "target_region": "S05_wudang_dorm",
+          "target_spawn": "from_yard",
+          "trigger_pos": [24.2, 1.8, -18.7],
+          "trigger_radius": 1.1,
+          "enabled": true,
+          "interact_prompt": "进弟子房"
+        }
+      ],
+      "encounters": [],
+      "encounter_triggers": [],
+      "areas": [
+        {
+          "name": "山门",
+          "rect": [-40, 26, 40, 100]
+        },
+        {
+          "name": "解剑池",
+          "rect": [-12, 16.5, 12, 26]
+        },
+        {
+          "name": "后院",
+          "rect": [14.9, -60, 75, -6.5]
+        },
+        {
+          "name": "玉虚宫",
+          "rect": [-40, -60, 14.9, -6.5]
+        },
+        {
+          "name": "太极广场",
+          "rect": [-40, -6.5, 13, 16.5]
+        },
+        {
+          "name": "林间小路",
+          "rect": [13, -6.5, 40, 10.5]
+        }
+      ]
+    },
+    {
+      "region_id": "S05_wudang_alchemy",
+      "display_name": "武当山·丹房",
+      "subtitle": "荆襄道宗 · 丹炉 / 药柜 / 药架",
+      "province": "jingxiang",
+      "region_type": "interior_room",
+      "sect_id": "wudang",
+      "facilities": ["alchemy_room"],
+      "npcs": ["npc_wudang_songhe"],
+      "facility_anchors": [
+        { "facility_id": "alchemy_room", "label": "丹房炼丹炉", "pos": [0.0, 0.4, 0.35], "radius": 1.9 }
+      ],
+      "is_safe_zone": true,
+      "uses_shared_water": false,
+      "scene_path": "res://scripts/region_wudang_alchemy.gd",
+      "default_atmosphere": { "season": "SUMMER", "weather": "CLEAR", "is_dusk": false },
+      "audio_profile": { "bgm_id": "bgm_jingxiang_tao", "ambient_id": "amb_waterfall_pine" },
+      "world_map_pos": [0.51, 0.55],
+      "camera_follow": { "dist": 17.5, "pitch": 16.0, "yaw": 0.0, "look_h": 2.0, "fov": 27.0, "target_clamp_x": [-1.6, 1.6], "target_clamp_z": [-1.4, 1.6] },
+      "camera_dof": { "dof_amount": 0.08, "dof_near_margin": 10.0, "dof_far_margin": 12.0, "dof_near_transition": 6.0, "dof_far_transition": 16.0 },
+      "spawns": { "from_yard": { "pos": [0.0, 0.0, 3.5], "facing": [0, -1] } },
+      "portals": [
+        {
+          "portal_id": "portal_wudang_alchemy_exit",
+          "target_region": "S05_wudang_mountain",
+          "target_spawn": "from_alchemy",
+          "trigger_pos": [0.0, 0.0, 5.4],
+          "trigger_radius": 0.9,
+          "trigger_half_x": 0.9,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "出门 · 回后院"
+        }
+      ],
+      "encounters": [],
+      "encounter_triggers": []
+    },
+    {
+      "region_id": "S05_wudang_hall",
+      "display_name": "武当山·玉虚宫大殿",
+      "subtitle": "荆襄道宗 · 真武神像 / 供桌 / 钟鼓",
+      "province": "jingxiang",
+      "region_type": "interior_room",
+      "sect_id": "wudang",
+      "facilities": ["sect_hall"],
+      "npcs": ["npc_wudang_qingxu"],
+      "facility_anchors": [
+        { "facility_id": "sect_hall", "label": "拜师问道（玉虚宫大殿）", "pos": [0.0, 0.0, 1.0], "radius": 1.6 }
+      ],
+      "is_safe_zone": true,
+      "uses_shared_water": false,
+      "scene_path": "res://scripts/region_wudang_hall.gd",
+      "default_atmosphere": {
+        "season": "SUMMER",
+        "weather": "CLEAR",
+        "is_dusk": false
+      },
+      "audio_profile": {
+        "bgm_id": "bgm_jingxiang_tao",
+        "ambient_id": "amb_waterfall_pine"
+      },
+      "world_map_pos": [
+        0.51,
+        0.55
+      ],
+      "camera_follow": {
+        "dist": 23.5,
+        "pitch": 15.0,
+        "yaw": 0.0,
+        "look_h": 3.1,
+        "fov": 27.0,
+        "target_clamp_x": [
+          -3.0,
+          3.0
+        ],
+        "target_clamp_z": [
+          -2.4,
+          1.8
+        ]
+      },
+      "camera_dof": {
+        "dof_amount": 0.08,
+        "dof_near_margin": 10.0,
+        "dof_far_margin": 12.0,
+        "dof_near_transition": 6.0,
+        "dof_far_transition": 16.0
+      },
+      "spawns": {
+        "from_yard": {
+          "pos": [
+            0.0,
+            0.0,
+            4.2
+          ],
+          "facing": [
+            0,
+            -1
+          ]
+        }
+      },
+      "portals": [
+        {
+          "portal_id": "portal_wudang_hall_exit",
+          "target_region": "S05_wudang_mountain",
+          "target_spawn": "from_hall",
+          "trigger_pos": [
+            0.0,
+            0.0,
+            6.3
+          ],
+          "trigger_radius": 0.9,
+          "trigger_half_x": 1.4,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "出殿 · 回玉虚宫前"
+        }
+      ],
+      "encounters": [],
+      "encounter_triggers": []
+    },
+    {
+      "region_id": "S05_wudang_dorm",
+      "display_name": "武当山·弟子房",
+      "subtitle": "荆襄道宗 · 通铺 / 书案 / 剑架",
+      "province": "jingxiang",
+      "region_type": "interior_room",
+      "sect_id": "wudang",
+      "facilities": ["disciple_dorm"],
+      "npcs": [],
+      "facility_anchors": [
+        { "facility_id": "disciple_dorm", "label": "弟子房通铺", "pos": [0.0, 0.0, -1.5], "radius": 1.5, "half_x": 3.4 }
+      ],
+      "is_safe_zone": true,
+      "uses_shared_water": false,
+      "scene_path": "res://scripts/region_wudang_dorm.gd",
+      "default_atmosphere": {
+        "season": "SUMMER",
+        "weather": "CLEAR",
+        "is_dusk": false
+      },
+      "audio_profile": {
+        "bgm_id": "bgm_jingxiang_tao",
+        "ambient_id": "amb_waterfall_pine"
+      },
+      "world_map_pos": [
+        0.51,
+        0.55
+      ],
+      "camera_follow": {
+        "dist": 14.5,
+        "pitch": 18.0,
+        "yaw": 0.0,
+        "look_h": 1.4,
+        "fov": 28.0,
+        "target_clamp_x": [
+          -1.2,
+          1.2
+        ],
+        "target_clamp_z": [
+          -1.2,
+          1.2
+        ]
+      },
+      "camera_dof": {
+        "dof_amount": 0.08,
+        "dof_near_margin": 10.0,
+        "dof_far_margin": 12.0,
+        "dof_near_transition": 6.0,
+        "dof_far_transition": 16.0
+      },
+      "spawns": {
+        "from_yard": {
+          "pos": [
+            0.0,
+            0.0,
+            2.8
+          ],
+          "facing": [
+            0,
+            -1
+          ]
+        }
+      },
+      "portals": [
+        {
+          "portal_id": "portal_wudang_dorm_exit",
+          "target_region": "S05_wudang_mountain",
+          "target_spawn": "from_dorm",
+          "trigger_pos": [
+            0.0,
+            0.0,
+            4.6
+          ],
+          "trigger_radius": 0.9,
+          "trigger_half_x": 0.8,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "出门 · 回后院"
         }
       ],
       "encounters": [],

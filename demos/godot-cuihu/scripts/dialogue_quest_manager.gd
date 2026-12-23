@@ -4,7 +4,7 @@ extends Node3D
 ## 通用 NPC 对话树、悬赏/见闻任务面板与 E 键交互仲裁器（任务 #5）：
 ## - 数据驱动加载 data/dialogues.json 与 data/quests.json，严格校验单页 <= 45 字与引用完整
 ## - 按当前区域动态生成/销毁符合 0.0175 m/px & foot_y=92 规范的古风像素法线 NPC（Layer 1）
-## - 古风宣纸墨金 UI：底部对话分支窗（1/2/3 与鼠标点击）、右上角轻量任务追踪卡、O 键江湖行卷/堪舆面板
+## - 古风宣纸墨金 UI：底部对话（SpeechView，1/2/3、上下键与鼠标）、右上角轻量任务追踪卡、O 键江湖行卷/堪舆面板
 ## - 优雅仲裁 E 键与提示浮标（礼让既有坐茶凳/演武交互，零回归 --verify-actions）
 
 signal dialogue_opened(npc_id: String, dialogue_id: String)
@@ -110,13 +110,11 @@ var ui_root: Control
 var tracker_panel: PanelContainer
 var tracker_title_lbl: Label
 var tracker_step_lbl: Label
-var dialogue_panel: PanelContainer
+var speech: SpeechView
+var dialogue_panel: Control # 底部墨带，室内取景按它的上沿让位
 var dlg_speaker_lbl: Label
-var dlg_title_lbl: Label
 var dlg_portrait_rect: TextureRect
 var dlg_body_lbl: Label
-var dlg_choices_box: VBoxContainer
-var dlg_continue_lbl: Label
 var journal_overlay: ColorRect
 var journal_panel: PanelContainer
 var journal_tab_quests_btn: Button
@@ -628,6 +626,8 @@ func _sync_ui_visibility() -> void:
 	var allow_hud := (not _in_battle_hidden) and (not _hud_hidden_external)
 	if tracker_panel != null:
 		tracker_panel.visible = allow_hud and (not is_dialogue_open) and (not is_journal_open)
+	if hud != null:
+		hud.set_talking(is_dialogue_open) # 说话时收起血条和图标
 	if toast_panel != null and not allow_hud:
 		toast_panel.visible = false
 	# Hide overhead 3D nameplates while conversing so close-up dialogue shots stay crisp and unobstructed
@@ -642,6 +642,9 @@ func _sync_ui_visibility() -> void:
 
 # ------------------------------------------------------------------ Process & Proximity Arbitration
 func _process(delta: float) -> void:
+	if is_dialogue_open:
+		speech.tick(delta)
+		_point_bubble()
 	if _toast_timer > 0.0:
 		_toast_timer = maxf(0.0, _toast_timer - delta)
 		if _toast_timer <= 0.0 and toast_panel != null:
@@ -692,6 +695,14 @@ func _process(delta: float) -> void:
 				hud.set_interact_prompt(true, prompt_text)
 	else:
 		_clear_managed_prompt()
+
+
+func _point_bubble() -> void:
+	speech.bubble.visible = false
+	for entry in active_npc_entries:
+		if str(entry["npc_id"]) == active_dialogue_npc_id and is_instance_valid(entry["node"]):
+			speech.point_bubble(get_viewport().get_camera_3d(), (entry["node"] as Node3D).global_position + Vector3(0.0, 1.4, 0.0))
+			return
 
 
 func _clear_managed_prompt() -> void:
@@ -837,11 +848,15 @@ func handle_input(event: InputEvent) -> bool:
 	# 1. Dialogue modal consumes 1-9, E, Space, Enter, Esc
 	if is_dialogue_open:
 		if is_interact or key == KEY_SPACE or key == KEY_ENTER or key == KEY_KP_ENTER:
-			advance_dialogue()
+			confirm_dialogue()
 			return true
+		if event.is_action("move_up") or key == KEY_UP:
+			speech.select_choice(speech.choice_index - 1)
+		elif event.is_action("move_down") or key == KEY_DOWN:
+			speech.select_choice(speech.choice_index + 1)
 		match key:
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
-				select_choice(int(key) - int(KEY_1)) # 超出选项数时自己会忽略
+				pick_choice(int(key) - int(KEY_1))
 				return true
 			KEY_ESCAPE:
 				close_dialogue()
@@ -947,37 +962,14 @@ func _render_current_dialogue_node() -> void:
 	var speaker_id := str(dlg.get("speaker_id", active_dialogue_npc_id))
 	var spk: Dictionary = npcs_by_id.get(speaker_id, {})
 
-	dlg_speaker_lbl.text = str(spk.get("name", speaker_id))
-	dlg_title_lbl.text = str(spk.get("title", ""))
-	dlg_body_lbl.text = str(node.get("text", ""))
-
-	# 优先加载 npc_sprite_catalog.json 登记的正式 64x64 像素头像（匹配 dialogue_npc_id 或 id），无匹配/缺失时回退原精灵裁切
-	dlg_portrait_rect.texture = resolve_portrait_texture(speaker_id, spk)
-	var portrait_frame := dlg_portrait_rect.get_parent() as Control
-	if portrait_frame != null:
-		portrait_frame.visible = dlg_portrait_rect.texture != null # 设施 / 擂台对手没有头像时整框隐藏
-
-	# Rebuild branch choice buttons
-	for c in dlg_choices_box.get_children():
-		c.queue_free()
+	# 优先用 npc_sprite_catalog.json 登记的 64x64 像素头像，没有就裁精灵表；有半身立绘的人由 SpeechView 换成立绘
+	var portrait := resolve_portrait_texture(speaker_id, spk)
+	speech.show_speech(str(spk.get("name", speaker_id)), str(spk.get("title", "")), portrait, active_portrait_file, str(node.get("text", "")))
 	active_dialogue_choices.clear()
-
-	var choices: Array = node.get("choices", [])
-	if choices.is_empty():
-		dlg_choices_box.visible = false
-		dlg_continue_lbl.visible = true
-	else:
-		dlg_choices_box.visible = true
-		dlg_continue_lbl.visible = false
-		for i in range(choices.size()):
-			var cd: Dictionary = choices[i]
-			active_dialogue_choices.append(cd)
-			var btn := _make_choice_btn("[%d] %s" % [i + 1, str(cd.get("label", ""))])
-			var idx := i
-			btn.pressed.connect(func(): select_choice(idx))
-			dlg_choices_box.add_child(btn)
-
-	dialogue_panel.visible = true
+	for c: Dictionary in node.get("choices", []):
+		active_dialogue_choices.append(c)
+	if not active_dialogue_choices.is_empty():
+		speech.show_choices(active_dialogue_choices)
 
 
 var _last_action_fail_reason: String = ""
@@ -1013,11 +1005,29 @@ func select_choice(choice_idx: int) -> bool:
 	return true
 
 
+## 玩家按数字键或点选项。和确认键一样：字没出完、选项刚弹出来时不收；超出选项数的忽略
+func pick_choice(idx: int) -> void:
+	if not speech.is_text_complete():
+		speech.complete_text()
+	elif not active_dialogue_choices.is_empty() and speech.confirm_ready():
+		select_choice(idx)
+
+
+## 玩家按键或点击：字没出完先出完；选项刚弹出来时不收，免得连按把第一项选了
+func confirm_dialogue() -> void:
+	if not is_dialogue_open:
+		return
+	if not speech.is_text_complete():
+		speech.complete_text()
+	elif active_dialogue_choices.is_empty() or speech.confirm_ready():
+		advance_dialogue()
+
+
 func advance_dialogue() -> void:
 	if not is_dialogue_open:
 		return
 	if not active_dialogue_choices.is_empty():
-		select_choice(0)
+		select_choice(speech.choice_index)
 		return
 	var dlg: Dictionary = dialogues_by_id.get(active_dialogue_id, {})
 	var nodes: Dictionary = dlg.get("nodes", {})
@@ -1080,8 +1090,8 @@ func close_dialogue() -> void:
 	active_dialogue_node_id = ""
 	active_dialogue_choices.clear()
 	active_portrait_file = ""
-	if dialogue_panel != null:
-		dialogue_panel.visible = false
+	if speech != null:
+		speech.hide_speech()
 	if player != null and not _in_battle_hidden and (world_router == null or not world_router.is_transition_busy()):
 		player.controls_locked = false
 	_sync_ui_visibility()
@@ -1531,8 +1541,8 @@ func _build_ui() -> void:
 	ui_layer.add_child(ui_root)
 
 	_build_tracker_card()
-	_build_toast_banner()
 	_build_dialogue_panel()
+	_build_toast_banner() # 提示条压在对话上面，选项多时也看得见
 	_build_journal_panel()
 
 
@@ -1603,132 +1613,17 @@ func _build_toast_banner() -> void:
 
 
 func _build_dialogue_panel() -> void:
-	# Xuan-paper ink-gold scroll box cleanly above bottom hint bar (offset_bottom = -52)
-	dialogue_panel = PanelContainer.new()
-	dialogue_panel.name = "DialoguePanel"
-	dialogue_panel.anchor_left = 0.5
-	dialogue_panel.anchor_right = 0.5
-	dialogue_panel.anchor_top = 1.0
-	dialogue_panel.anchor_bottom = 1.0
-	dialogue_panel.offset_left = -410
-	dialogue_panel.offset_right = 410
-	dialogue_panel.offset_top = -256
-	dialogue_panel.offset_bottom = -50
-	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	dialogue_panel.visible = false
-
-	# Outer ink-gold frame
-	var outer_st := _make_style(Color(0.11, 0.14, 0.14, 0.95), Color(0.80, 0.66, 0.36, 0.95), 2, 6)
-	outer_st.content_margin_left = 8
-	outer_st.content_margin_right = 8
-	outer_st.content_margin_top = 8
-	outer_st.content_margin_bottom = 8
-	dialogue_panel.add_theme_stylebox_override("panel", outer_st)
-	dialogue_panel.gui_input.connect(func(ev: InputEvent):
-		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			if active_dialogue_choices.is_empty():
-				advance_dialogue()
+	speech = SpeechView.new()
+	ui_root.add_child(speech)
+	speech.advance_clicked.connect(func() -> void:
+		if active_dialogue_choices.is_empty() or not speech.is_text_complete(): # 选选项要点在选项上，点空白处不算
+			confirm_dialogue()
 	)
-	ui_root.add_child(dialogue_panel)
-
-	# Inner xuan-paper card
-	var paper := PanelContainer.new()
-	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var paper_st := _make_style(Color(0.94, 0.90, 0.81, 0.97), Color(0.64, 0.52, 0.30, 0.85), 1, 4)
-	paper_st.content_margin_left = 14
-	paper_st.content_margin_right = 14
-	paper_st.content_margin_top = 10
-	paper_st.content_margin_bottom = 10
-	paper.add_theme_stylebox_override("panel", paper_st)
-	dialogue_panel.add_child(paper)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	paper.add_child(row)
-
-	# Left column: crisp pixel portrait + speaker seal
-	var left_col := VBoxContainer.new()
-	left_col.custom_minimum_size = Vector2(108, 0)
-	left_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	left_col.add_theme_constant_override("separation", 6)
-	left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(left_col)
-
-	var portrait_frame := PanelContainer.new()
-	portrait_frame.custom_minimum_size = Vector2(72, 72)
-	portrait_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var p_st := _make_style(Color(0.14, 0.18, 0.18, 0.94), Color(0.76, 0.62, 0.34, 0.90), 2, 4)
-	p_st.content_margin_left = 2
-	p_st.content_margin_right = 2
-	p_st.content_margin_top = 2
-	p_st.content_margin_bottom = 2
-	portrait_frame.add_theme_stylebox_override("panel", p_st)
-	left_col.add_child(portrait_frame)
-
-	dlg_portrait_rect = TextureRect.new()
-	dlg_portrait_rect.custom_minimum_size = Vector2(64, 64)
-	dlg_portrait_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	dlg_portrait_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dlg_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	dlg_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	dlg_portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	dlg_portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait_frame.add_child(dlg_portrait_rect)
-
-	var name_plaque := PanelContainer.new()
-	name_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var n_st := _make_style(Color(0.14, 0.18, 0.18, 0.95), Color(0.78, 0.62, 0.32, 0.85), 1, 3)
-	n_st.content_margin_left = 6
-	n_st.content_margin_right = 6
-	n_st.content_margin_top = 3
-	n_st.content_margin_bottom = 3
-	name_plaque.add_theme_stylebox_override("panel", n_st)
-	left_col.add_child(name_plaque)
-
-	var nv := VBoxContainer.new()
-	nv.add_theme_constant_override("separation", 1)
-	nv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	name_plaque.add_child(nv)
-
-	dlg_speaker_lbl = Label.new()
-	dlg_speaker_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dlg_speaker_lbl.add_theme_font_size_override("font_size", 14)
-	dlg_speaker_lbl.add_theme_color_override("font_color", Color(0.98, 0.88, 0.56))
-	nv.add_child(dlg_speaker_lbl)
-
-	dlg_title_lbl = Label.new()
-	dlg_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dlg_title_lbl.add_theme_font_size_override("font_size", 10)
-	dlg_title_lbl.add_theme_color_override("font_color", Color(0.76, 0.83, 0.80))
-	nv.add_child(dlg_title_lbl)
-
-	# Right column: body text + choices
-	var right_col := VBoxContainer.new()
-	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_col.add_theme_constant_override("separation", 8)
-	right_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(right_col)
-
-	dlg_body_lbl = Label.new()
-	dlg_body_lbl.custom_minimum_size = Vector2(0, 56)
-	dlg_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dlg_body_lbl.add_theme_font_size_override("font_size", 17)
-	dlg_body_lbl.add_theme_color_override("font_color", Color(0.14, 0.11, 0.09))
-	right_col.add_child(dlg_body_lbl)
-
-	dlg_choices_box = VBoxContainer.new()
-	dlg_choices_box.add_theme_constant_override("separation", 5)
-	right_col.add_child(dlg_choices_box)
-
-	dlg_continue_lbl = Label.new()
-	dlg_continue_lbl.text = "点击或按 [E / Space] 继续 ▸"
-	dlg_continue_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	dlg_continue_lbl.add_theme_font_size_override("font_size", 12)
-	dlg_continue_lbl.add_theme_color_override("font_color", Color(0.54, 0.34, 0.16))
-	dlg_continue_lbl.visible = false
-	right_col.add_child(dlg_continue_lbl)
+	speech.choice_clicked.connect(pick_choice)
+	dialogue_panel = speech.band
+	dlg_speaker_lbl = speech.name_lbl
+	dlg_portrait_rect = speech.portrait_rect
+	dlg_body_lbl = speech.text_lbl
 
 
 func _build_journal_panel() -> void:

@@ -359,7 +359,33 @@
           ]
         }
       ]
-    }
+    },
+    "wudang_trial_gate": {"name": "拜师试剑", "short_label": "守山弟子", "stage_title": "武当 · 拜师试剑", "objective": "撑过三回合\n或逼对方认输", "stage": "wudang_arena", "victory_text": "剑心已稳 · 过关", "defeat_text": "点到为止 · 你输了这一场", "repeatable": true, "survive_rounds": 3, "survive_text": "三回合已过 · 过关", "yield_hp_pct": 35, "units": [
+      {"id": "trial_disciple", "name": "守山弟子", "subtitle": "武当外门", "sprite": "npc_wudang_disciple", "portrait_region": [14, 14, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 620, "qi": 120, "atk": 122, "def": 34, "spd": 112, "move": 3, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_yunshou", "wd_sword_point"]}
+    ]},
+    "wudang_spar_disciple": {"name": "同门切磋", "short_label": "守山师弟", "stage_title": "武当 · 同门切磋", "objective": "点到为止", "stage": "wudang_arena", "victory_text": "师弟收剑认输", "defeat_text": "点到为止 · 你输了这一场", "repeatable": true, "yield_hp_pct": 25, "units": [
+      {"id": "spar_disciple", "name": "守山师弟", "subtitle": "武当外门", "sprite": "npc_wudang_disciple", "portrait_region": [14, 14, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 600, "qi": 120, "atk": 122, "def": 34, "spd": 116, "move": 3, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_yunshou", "wd_sword_point"]}
+    ]},
+    "wudang_spar_array": {"name": "两仪剑阵", "short_label": "两仪剑阵", "stage_title": "武当 · 两仪剑阵", "objective": "点到为止", "stage": "wudang_arena", "victory_text": "剑阵已破", "defeat_text": "点到为止 · 你输了这一场", "repeatable": true, "yield_hp_pct": 25, "units": [
+      {"id": "array_yang", "name": "阳位师弟", "subtitle": "武当外门", "sprite": "npc_wudang_disciple", "portrait_region": [14, 14, 36, 36], "cell": [8, 4], "facing": [-1, 0], "hp": 430, "qi": 120, "atk": 108, "def": 30, "spd": 118, "move": 4, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_liangyi_sweep", "wd_sword_point"]},
+      {"id": "array_yin", "name": "阴位师弟", "subtitle": "武当外门", "sprite": "npc_wudang_disciple", "portrait_region": [14, 14, 36, 36], "cell": [9, 6], "facing": [-1, 0], "hp": 400, "qi": 120, "atk": 108, "def": 28, "spd": 122, "move": 3, "init_atb": 440, "role": "ranged_poker", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_lock_point", "wd_white_snake"]}
+    ]},
+    "wudang_spar_song": {"name": "执法师兄试剑", "short_label": "宋明远", "stage_title": "武当 · 与宋明远试剑", "objective": "点到为止", "stage": "wudang_arena", "victory_text": "宋明远收剑抱拳", "defeat_text": "点到为止 · 你输了这一场", "repeatable": true, "yield_hp_pct": 25, "units": [
+      {"id": "spar_song", "name": "宋明远", "subtitle": "执法弟子", "sprite": "npc_wudang_song", "portrait_region": [14, 14, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 900, "qi": 120, "atk": 142, "def": 42, "spd": 124, "move": 4, "init_atb": 440, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_liangyi_sweep", "wd_lock_point", "wd_white_snake"]}
+    ]},
+    "wudang_grad_qingxu": {"name": "出师大考", "short_label": "清虚道长", "stage_title": "武当 · 出师大考", "objective": "逼清虚道长收剑", "stage": "wudang_arena", "victory_text": "清虚道长收剑含笑", "defeat_text": "点到为止 · 你输了这一场", "repeatable": true, "yield_hp_pct": 10, "units": [
+      {"id": "grad_qingxu", "name": "清虚道长", "subtitle": "武当掌教", "sprite": "wudang_qingxu", "portrait_region": [14, 16, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 990, "qi": 120, "atk": 182, "def": 50, "spd": 126, "move": 4, "init_atb": 480, "role": "boss_bruiser", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_taiji_guard", "wd_taiji_sweep", "wd_white_snake"]}
+    ]},
+    "wudang_gate_brawler": {"name": "闯山的江湖客", "short_label": "江湖客", "stage_title": "武当山道 · 拦下闯山的人", "stage": "wild_road", "victory_text": "江湖客酒醒了一半", "repeatable": true, "units": [
+      {"id": "brawler", "name": "醉酒刀客", "subtitle": "过路江湖人", "sprite": "blade", "portrait_region": [14, 18, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 540, "qi": 120, "atk": 134, "def": 30, "spd": 104, "move": 3, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["bandit_sweep", "bandit_slash"]}
+    ]},
+    "wudang_night_thief": {"name": "后山毛贼", "short_label": "毛贼", "stage_title": "武当后山 · 夜捉药贼", "stage": "wild_road", "victory_text": "毛贼束手就擒", "repeatable": true, "units": [
+      {"id": "thief_spear", "name": "偷药贼", "subtitle": "山下毛贼", "sprite": "spear", "portrait_region": [14, 17, 36, 36], "cell": [9, 5], "facing": [-1, 0], "hp": 480, "qi": 120, "atk": 120, "def": 26, "spd": 128, "move": 4, "init_atb": 360, "role": "ranged_poker", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["spear_pin", "spear_thrust_2"]}
+    ]},
+    "wudang_ferry_thugs": {"name": "渡口恶霸", "short_label": "渡口恶霸", "stage_title": "襄阳渡口 · 拦路收钱的", "stage": "wild_road", "victory_text": "恶霸丢刀逃走", "repeatable": true, "units": [
+      {"id": "ferry_blade", "name": "收钱的恶霸", "subtitle": "渡口地头蛇", "sprite": "blade", "portrait_region": [14, 18, 36, 36], "cell": [8, 4], "facing": [-1, 0], "hp": 520, "qi": 120, "atk": 120, "def": 30, "spd": 110, "move": 4, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["bandit_sweep", "bandit_slash"]},
+      {"id": "ferry_spear", "name": "帮腔的跟班", "subtitle": "渡口地头蛇", "sprite": "spear", "portrait_region": [14, 17, 36, 36], "cell": [10, 6], "facing": [-1, 0], "hp": 420, "qi": 120, "atk": 112, "def": 26, "spd": 122, "move": 3, "init_atb": 460, "role": "ranged_poker", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["spear_pin", "spear_thrust_2"]}
+    ]}
   },
   "enemy_skills": {
     "iron_arm_cleave": {"name": "黑风断浪劈", "qi_cost": 0, "qi_gain": 25, "cd": 0, "shape": "SINGLE", "mult": 1.05, "flank_armor_shred": 0.10, "heavy": false},
@@ -480,6 +506,13 @@
       "shape": "ROW_3",
       "mult": 1.2,
       "heavy": true
-    }
+    },
+    "wd_sword_point": {"name": "太极剑·点剑", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "SINGLE", "mult": 1.0, "heavy": false},
+    "wd_yunshou": {"name": "云手", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "SINGLE", "mult": 1.2, "knockback": 1, "heavy": false},
+    "wd_white_snake": {"name": "太极剑·白蛇吐信", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "LINE_2", "mult": 1.0, "heavy": false},
+    "wd_lock_point": {"name": "踏罡锁步", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "REACH_2", "mult": 1.1, "slow_move": 1, "slow_turns": 1, "heavy": false},
+    "wd_liangyi_sweep": {"name": "两仪剑·分阴阳", "qi_cost": 40, "qi_gain": 0, "cd": 3, "shape": "ROW_3", "mult": 1.2, "heavy": true},
+    "wd_taiji_sweep": {"name": "太极剑·大魁星", "qi_cost": 40, "qi_gain": 0, "cd": 2, "shape": "ROW_3", "mult": 1.25, "heavy": true},
+    "wd_taiji_guard": {"name": "太极圈", "qi_cost": 40, "qi_gain": 0, "cd": 4, "shape": "SELF", "mult": 0.0, "guard_turns": 2, "heal": 90, "atk_buff": 0.1, "front_dr": 0.35, "hp_threshold": 0.7, "heavy": false}
   }
 }

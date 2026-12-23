@@ -12,7 +12,8 @@ const HOLD_SEC := 0.90
 var _entries: Dictionary = {} # id -> {"node", "geoms", "shadows", "fade"(1=完全显示), "hold", "blocked"}
 
 
-func register(id: String, node: Node3D) -> void:
+## floor_fade 大于 0：淡到这么多就停，留一层影子，不会整个消失（人就从它底下走过的牌坊用）
+func register(id: String, node: Node3D, floor_fade: float = 0.0) -> void:
 	if _entries.has(id):
 		_free_shadows(_entries[id])
 	var geoms: Array[GeometryInstance3D] = []
@@ -20,7 +21,7 @@ func register(id: String, node: Node3D) -> void:
 		geoms.append(g as GeometryInstance3D)
 	if node is GeometryInstance3D:
 		geoms.append(node as GeometryInstance3D)
-	_entries[id] = {"node": node, "geoms": geoms, "shadows": [] as Array[RID], "fade": 1.0, "hold": 0.0, "blocked": false}
+	_entries[id] = {"node": node, "geoms": geoms, "shadows": [] as Array[RID], "fade": 1.0, "hold": 0.0, "blocked": false, "floor": floor_fade}
 
 
 ## immediate：不走过渡，直接到位（截图、门禁、传送用）
@@ -33,7 +34,7 @@ func set_blocked(blocked: Dictionary, immediate: bool = false) -> void:
 		e["blocked"] = now
 		if immediate:
 			e["hold"] = 0.0
-			_apply(e, 0.0 if now else 1.0)
+			_apply(e, float(e["floor"]) if now else 1.0)
 
 
 func advance(delta: float) -> void:
@@ -41,8 +42,8 @@ func advance(delta: float) -> void:
 		var e: Dictionary = _entries[id]
 		var fade: float = e["fade"]
 		if e["blocked"]:
-			if fade > 0.0:
-				_apply(e, maxf(0.0, fade - delta / FADE_OUT_SEC))
+			if fade > float(e["floor"]):
+				_apply(e, maxf(float(e["floor"]), fade - delta / FADE_OUT_SEC))
 		elif float(e["hold"]) > 0.0:
 			e["hold"] = float(e["hold"]) - delta
 		elif fade < 1.0:

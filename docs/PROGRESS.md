@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 32 套门禁（见 `scripts/run_checks.sh`）。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 39 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -53,6 +53,8 @@
 | 50 | 战斗界面水墨风实装：六个招式按颜色区分，顶部行动顺序，左右竖幅看招式和敌人；演示按钮收起 | 22、23 | P1 | claude | 已完成 | `claude/battle-ink-ui` | `battle_hud.gd`、`battle_turn_order_bar.gd`、新增 `battle_skill_slot.gd` 等 `battle_*` 界面脚本、`assets/ui/skills/`；`battle_manager.gd` 和 `main.gd` 只改接线 | [PR #44](https://github.com/khe004/2dhd/pull/44)；效果图 Kai 2026-12-22 看过：招式给不同颜色，别的可以。报告 `files/2026-12-22-task50-battle-ink-ui.md`。敌人水墨头像还没有，先用像素头像。#38（PR #40）也改了 `battle_hud.gd`，后合的一方处理冲突 |
 | 48 | 界面正式图：7 张人形剪影、图标、物品、水墨底图，替换 #47 的占位 | 22、23 | P1 | gemini | 待认领 | - | 只覆盖 `demos/godot-cuihu/assets/ui/` 下的同名文件；剪影换姿势时同步 `data/ui_meridian_layout.json` | 清单、尺寸、风格、透明底要求见 `docs/UI_ART_SPEC.md`。先画剪影和 `page_bg`、`enso`。立绘不在这里，归 #46，规格在同一份文档第一节，PR #35 的尺寸和构图已对得上 |
 | 49 | 剧情设计：串联翠湖新手村、黑风官道、洛阳支线、武当大典与跨门派长线暗线的完整叙事设计（含关键演出剧本与人物弧光） | 15、16、28、32、33、34 | P1 | gemini | 进行中 | `gemini/story-design` | `docs/STORY_DESIGN.md`、`docs/STORY_OUTLINE.md`、`AGENTS.md`、`docs/WORLDVIEW.md`、`files/2026-12-21-task49-story-design.md` | [PR #43](https://github.com/khe004/2dhd/pull/43)（Draft）；已完成 **R3 全面升级与漏洞清零**并同步最新 master（含 PR #36/#40/#44/#45）：落地 3 项叙事高光（裴知衡初遇赠散手反转、宋明远大典违命卸牌托擂、洛阳截毒 vs 放线真实改写武当大典）+ 近期聚焦黑风→洛阳→武当精品闭环与 5 大记忆点 + 彻底修复全部 7 条逻辑漏洞（药单『癸三』青玉牌严丝合缝、半玦与 8 碎片解耦无卡门、灰邪真结局收口 `[-30,-20]` 与旧情豁免数学闭合、静默旧物与主动拼图 100% 零触发、黑账全分支补救、密报六扇门三处对齐、黑风官道去战前上帝视角），待终审拍板 |
+| 81 | 水墨风对话框：去掉方框，半身立绘压左下角，毛笔名字，墨条选项；平时对话和剧情演出共用一套 | 11 | P1 | claude | 已完成 | `claude/ink-dialogue` | 新增 `speech_view.gd`，改 `dialogue_quest_manager.gd`、`cutscene_ui.gd`、`cutscene_player.gd`、相关门禁 | [PR #59](https://github.com/khe004/2dhd/pull/59)，Kai 2026-12-23 看过效果图和实机截图：可以。报告 `files/2026-12-23-task81-ink-dialogue.md`。缺的立绘另行安排，先用菱形像素头像 |
+| 82 | 武学、门派、任务、系统四页换成水墨风整页，顶部图标统一，处世立场挪到人物页 | Kai 2026-12-22 | P1 | claude | 待认领 | #81 先合并 | 新增四个 `*_page.gd`，改 `menu_pages.gd`、`character_page.gd`、`menu_icon_bar.gd` 和旧面板 | Kai 2026-12-23 看过效果图：可以 |
 
 **第二批：打基础**
 
@@ -78,23 +80,30 @@
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :- | :--- | :--- |
-| 51 | 武当布局图和通用件：每张图的布局（带人物比例、行走路线、出入口），通用的石阶、石栏、崖壁 | 4、7、8、9 | P1 | claude | 进行中 | 无 | `claude/project-thread-mh4skf` | 布局图、`assets_build/` 新目录 | 三张布局图 Kai 2026-12-22 已同意，#52 到 #54 可以开工；通用件在 [PR #47](https://github.com/khe004/2dhd/pull/47) |
-| 52 | 武当山门：依山而建的石阶和山门，一段向上的台阶走到头切下一张图，出口像个路口 | 4、5、7、8、12 | P1 | claude | 待认领 | 布局已定；通用件 #51；贴图 #69、#72，先用占位 | - | `region_wudang_mountain.gd` 拆出山门一张、`world_regions.json` | 四周换成山体、崖壁、云海；人物附近要一直清楚，远处才虚。字体已由 #42 换好，景深已由 #36 调过，别改回去 |
-| 53 | 太极广场和玉虚宫：大广场、长台阶、高台上的大殿 | 4、8、9、12 | P1 | claude | 待认领 | 布局已定；通用件 #51；贴图 #69、#72，先用占位 | - | 太极广场和玉虚宫场景、`world_regions.json` | 玉虚宫不能穿模；太极图附近不能有东西挡满屏幕。真武大典也在这里办，要给观礼的人留位置 |
-| 54 | 武当后院：侧院、丹房、悬崖静室 | 7、9、12 | P1 | claude | 待认领 | 布局已定；通用件 #51；贴图 #69、#72，先用占位 | - | 后院各场景、`world_regions.json` | 采药、炼丹、静坐的交互点都在这里，交互点 id 尽量不改，要改先和 #55、#56 说一声 |
-| 69 | 武当通用件贴图：石阶石栏的石料、崖壁、岩顶苔草，三张地图共用 | 7、12 | P1 | gemini | 待认领 | #51（PR #47 先合，占位图在里面） | - | `assets_build/51_wudang_mountain/textures/`、`wd_kit_wk_*.png` | 规格第 2 节，**最先要**。同名替换占位图 |
-| 72 | 武当地面、建筑和远景贴图：方砖、甬道、挡墙、灰墙、太极图、瓦、木、门窗、旧铜、远山、云海、草药 | 4、7、9 | P1 | gemini | 待认领 | 无 | - | `assets_build/72_wudang_scene_art/`、`assets/textures/` 新文件 | 规格第 2 节。布局已定，可以直接画；门窗尺寸要改会先改规格。只出图，不建模 |
-| 70 | 武当弟子练剑精灵，顺手补 #45 里两个路人背面踮脚 | 9、18 | P1 | gemini | 待认领 | 无 | - | `assets_build/70_wudang_drill/`、`assets/textures/` 新文件 | 规格第 4 节。#53 广场两侧列队练剑用 |
+| 51 | 武当布局图和通用件：每张图的布局（带人物比例、行走路线、出入口），通用的石阶、石栏、崖壁 | 4、7、8、9 | P1 | claude | 已完成 | 无 | `claude/project-thread-mh4skf` | 布局图、`assets_build/` 新目录 | 三张布局图 Kai 2026-12-22 已同意，#52 到 #54 可以开工；通用件在 [PR #47](https://github.com/khe004/2dhd/pull/47) |
+| 52 | 武当山门：依山而建的石阶和山门，一段向上的台阶走到头切下一张图，出口像个路口 | 4、5、7、8、12 | P1 | claude | 已完成 | 布局已定；通用件 #51；贴图 #69、#72，先用占位 | `claude/project-thread-mh4skf`（#51 合并后从同名分支另开 PR） | `region_wudang_gate.gd`、`plant_beds.gd`、`wudang_gate_verify.gd`、`assets_build/52_wudang_gate/`、`world_router.gd`、`world_regions.json` | 四周换成山体、崖壁、云海；人物附近要一直清楚，远处才虚。字体已由 #42 换好，景深已由 #36 调过，别改回去 |
+| 53 | 太极广场和玉虚宫：大广场、长台阶、高台上的大殿 | 4、8、9、12 | P1 | claude | 已完成 | 布局已定；通用件 #51；贴图 #69、#72，先用占位 | `claude/project-thread-mh4skf` | 太极广场和玉虚宫场景、`world_regions.json` | [PR #51](https://github.com/khe004/2dhd/pull/51) 已合并；正式贴图由 #54 的 PR 换上。玉虚宫不能穿模；太极图附近不能有东西挡满屏幕。真武大典也在这里办，要给观礼的人留位置 |
+| 54 | 武当后院：侧院、丹房、悬崖静室 | 7、9、12 | P1 | claude | 已完成 | 布局已定；通用件 #51；贴图 #69、#72，先用占位 | `claude/project-thread-mh4skf`（#53 合并后从同名分支另开 PR） | 后院各场景、`world_regions.json` | [PR #53](https://github.com/khe004/2dhd/pull/53) 已合并。采药、炼丹、静坐的交互点都在这里，交互点 id 尽量不改，要改先和 #55、#56 说一声 |
+| 74 | 武当丹房室内：大丹炉、药柜药架，外观改重檐 | Kai 2026-12-22 | P1 | claude | 已完成 | #54 | `claude/project-thread-mh4skf` | `region_wudang_alchemy.gd`、`assets_build/54_wudang_alchemy/`、`wd_back.glb` 的丹房、后院镜头 | `alchemy_room` 交互点和松鹤搬进屋里，id 不变。布局 Kai 已同意 |
+| 75 | 玉虚宫大殿室内：神像、供桌、殿柱、幔帐 | Kai 2026-12-22 | P1 | claude | 已完成 | #74 | 同上，另开 PR | 新区域，先不动现有流程 | Kai 已同意画面，真武像另记 #77 |
+| 76 | 武当弟子房室内：放在后院厢房，床铺、衣箱、书案、剑架 | Kai 2026-12-22 | P1 | claude | 已完成 | #74 | 同上，另开 PR | 新区域，先不动现有流程 | Kai 已同意；通铺可以睡到第二天 |
+| 77 | 重画大殿真武像，让人一眼认出是真武 | Kai 2026-12-22 | P2 | - | 待认领 | #75 | - | `assets_build/75_wudang_interiors/`、`wi_zhenwu_*` 贴图、大殿神坛 | Kai：现在这尊看不出是真武，先不改，算细节改进。要点：披发不束髻、不戴冠；赤脚；右手持七星剑，左手结印；脚下龟蛇要大而清楚，蛇缠龟身；深色帝袍，内露铠甲，武将气质，神情威严；两侧可加侍从。默认镜头下披发轮廓、剑和龟蛇要一眼看清，供桌和香炉别挡住龟蛇。先出 2 到 3 版放进大殿截图给 Kai 挑；Kai 发过一张参考，动手前先要图 |
+| 78 | 掌教搬进玉虚宫大殿，拜师、晋升、领赏、出师在殿里办 | Kai 2026-12-22 | P1 | claude | 已完成 | #75 | `claude/project-thread-mh4skf` | `dialogues.json`、`world_regions.json`、`sect_content.json`、武当门禁 | 清虚道长和 `sect_hall` 交互点搬进 `S05_wudang_hall`，id 不变；宋明远仍在太极广场派差。室内对话时镜头平移，不让对话框挡人；殿外“问道台”路牌撤掉 |
+| 79 | 武当试玩反馈：光线改成翠湖那种晴天、铺砖地面不长草不露土、弟子舞剑重画 | Kai 2026-12-22 | P1 | claude（agy 出图） | 已完成 | #78 | `claude/project-thread-mh4skf` | 武当三张图、`mountain_kit.gd`、`mountain_region.gd`、`world_regions.json`、`assets_build/70_wudang_drill/` | [PR #58](https://github.com/khe004/2dhd/pull/58)，Kai 已同意；报告 `files/2026-12-22-task79-wudang-playtest.md` |
+| 80 | 武当进山门之后连成一片：山门内、太极广场、后院合成一张连续的大地图，中间不切场景 | Kai 2026-12-22 | P1 | claude | 待审 | #79 | `claude/project-thread-mh4skf` | 武当各 `region_wudang_*.gd`、`world_router.gd`、`world_regions.json`、存档换算、武当各门禁 | 布局图 Kai 已同意，画面等 Kai 点头；室内仍单独切换；报告 `files/2026-12-22-task80-wudang-one-map.md` |
+| 69 | 武当通用件贴图：石阶石栏的石料、崖壁、岩顶苔草，三张地图共用 | 7、12 | P1 | claude（agy 出图） | 已完成 | #51（PR #47 先合，占位图在里面） | `claude/project-thread-mh4skf` | `assets_build/51_wudang_mountain/textures/`、`wd_kit_wk_*.png` | 已随 [PR #49](https://github.com/khe004/2dhd/pull/49) 合并：石料、崖壁换成 agy 原稿，另加草皮土路和 `CragFlora` 自动长草 |
+| 72 | 武当地面、建筑和远景贴图：方砖、甬道、挡墙、灰墙、太极图、瓦、木、门窗、旧铜、远山、云海、草药 | 4、7、9 | P1 | claude（agy 出图） | 已完成 | 无 | `claude/project-thread-yolnul` | `assets_build/72_wudang_scene_art/`、`assets/textures/` 新文件 | 图齐了，[PR #52](https://github.com/khe004/2dhd/pull/52)，Kai 已同意（2026-12-22）：太极图保留广场现有的；瓦、墙、柱、门窗换成这批；青灰方砖用在高台和后院。`wd2_far_ridge_a` 改成 1024×384，墙砖、灰墙、木、铜改成 256×256，规格已同步。用法样例 `scripts/wudang_art_stage.gd`，看效果用 `--capture-mountain-kit=<png>,court`（或 `herbs`、`vista`） |
+| 70 | 武当弟子练剑精灵，顺手补 #45 里两个路人背面踮脚 | 9、18 | P1 | claude（agy 出图） | 已完成 | 无 | `claude/project-thread-yolnul` | `assets_build/70_wudang_drill/`、`assets/textures/` 新文件 | 图齐了，[PR #52](https://github.com/khe004/2dhd/pull/52)，Kai 已同意（2026-12-22）。`npc_wudang_drill_sheet.png` 四列循环（#79 换成 `npc_wudang_sword_sheet.png`）；行脚武者和大妈背面已站平 |
 
 **B. 武当玩法**（「补上武当的真打和日常」线程负责；四件都改门派数据，在同一条线里依次做）
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :- | :--- | :--- |
-| 55 | 武当接真打：拜师考验、日常切磋、出师大考进棋盘战斗 | 29 | P1 | claude | 待认领 | 无（#38 已合并） | - | `encounter_tables.json`、`sect_content.json`、`sect_story_director.gd` | 建议：拜师撑过几回合就算过，出师和清虚道长打一场。用武当棋盘；同门先用现成的执法弟子精灵，清虚道长等 #59，之前先占位 |
-| 56 | 日常扩充：扩到 8 到 10 种，情景多样，穿插小事件，三四天能到大典 | 32 | P1 | claude | 待认领 | 无 | - | `sect_content.json`、`sect_story_director.gd`、日常门禁 | 不能天天一样；有切磋的日常接 #55 |
-| 57 | 支持度和门忠合成「声望」：面板写明再攒多少能升、能得到什么 | 31 | P1 | claude | 待认领 | 无 | - | `sect_manager.gd`、`sect_panel_ui.gd`、存档换算、`docs/SYSTEMS_PLAN.md` | **Kai 已定**：改名并合成一个数。旧存档要能读 |
-| 58 | 过日子的指引：日常做完提示去静室，静坐加天黑到天亮的过场 | 30 | P1 | claude | 待认领 | 无 | - | `sect_story_director.gd`、`hud.gd` | 日期和时辰已随 #47 上了主界面，这里只补提示和过场 |
-| 59 | 清虚道长战斗精灵：走路、出招，加法线和战斗头像 | 29 | P1 | gemini | 待认领 | 无 | - | `assets_build/59_qingxu_combat/`、`assets/textures/` 新文件 | 规格第 3 节。供 #55 出师大考用，现在只有待机和对话两种动作 |
+| 55 | 武当接真打：拜师考验、日常切磋、出师大考进棋盘战斗 | 29 | P1 | claude | 已完成 | 无（#38 已合并） | `claude/wudang-battles-dailies` | `encounter_tables.json`、`sect_content.json`、`sect_story_director.gd` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。建议：拜师撑过几回合就算过，出师和清虚道长打一场。用武当棋盘；同门先用现成的执法弟子精灵，清虚道长等 #59，之前先占位 |
+| 56 | 日常扩充：扩到 8 到 10 种，情景多样，穿插小事件，三四天能到大典 | 32 | P1 | claude | 已完成 | 无 | `claude/wudang-battles-dailies` | `sect_content.json`、`sect_story_director.gd`、日常门禁 | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。不能天天一样；有切磋的日常接 #55 |
+| 57 | 支持度和门忠合成「声望」：面板写明再攒多少能升、能得到什么 | 31 | P1 | claude | 已完成 | 无 | `claude/wudang-battles-dailies` | `sect_manager.gd`、`sect_panel_ui.gd`、存档换算、`docs/SYSTEMS_PLAN.md` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。**Kai 已定**：改名并合成一个数。旧存档要能读 |
+| 58 | 过日子的指引：日常做完提示去静室，静坐加天黑到天亮的过场 | 30 | P1 | claude | 已完成 | 无 | `claude/wudang-battles-dailies` | `sect_story_director.gd`、`hud.gd` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。日期和时辰已随 #47 上了主界面，这里只补提示和过场 |
+| 59 | 清虚道长战斗精灵：走路、出招，加法线和战斗头像 | 29 | P1 | claude（agy 出图） | 已完成 | 无 | `claude/project-thread-yolnul` | `assets_build/59_qingxu_combat/`、`assets/textures/` 新文件 | 图齐了，[PR #52](https://github.com/khe004/2dhd/pull/52)，Kai 已同意（2026-12-22）。出师大考（`wudang_grad_qingxu`）已换成 `wudang_qingxu` |
 
 **C. 洛阳**（武当场景做完后开工，沿用同样的做法）
 
@@ -123,7 +132,6 @@
 | 真武大典演出 | 34 | claude | 要有人到场，要有演出 | 开场、擂台、揭穿投毒、收场四幕，用 #39 的演出系统；等 #53 和 #55 |
 | 大典之后的内容 | 33 | claude | 之后内容很薄。主线方向 2026-12-22 已定：各门派剧情相对独立，真主线是不一定触发的暗线，善、恶、中立各有结局 | 真传大事、结局有后果、出师有演出；剧情稿见 [PR #43](https://github.com/khe004/2dhd/pull/43)，Kai 说可以慢慢来 |
 | 洛阳有事可做 | 28 | claude | 现在能做的太少 | 押镖、悬赏、武馆学招、铁匠铺和药铺、两三条支线；等 #62 到 #64 |
-| 对话框美化 | 11 | claude | 对话框再好看一点，不太重要 | 换水墨底，用上 #46 的立绘；对话框底图和洛阳人物立绘到时单独拆给 gemini |
 
 ### 后续阶段（3A 验证通过后再拆编号）
 

@@ -53,7 +53,7 @@ static func run(main_node: Node, spec: String) -> void:
 				emotes += 1
 				await _shot(main_node, dir, "%02d_emote" % idx)
 				idx += 1
-			if (cs._waiting == "say" and cs.ui.is_text_complete()) or cs._waiting == "choice":
+			if (cs._waiting == "say" and cs.ui.view.is_text_complete()) or cs._waiting == "choice":
 				held += dt
 				if held > 0.5 and seen != key:
 					seen = key

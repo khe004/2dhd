@@ -594,6 +594,11 @@ def main() -> None:
     QA_JSON.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nwrote {QA_JSON.relative_to(ROOT)}")
 
+    # 别的脚本写进来的条目（如 #59 的清虚道长）要留着，不能重跑一次就抹掉
+    mine = {e["sprite"] for e in manifest_entries}
+    if MANIFEST_JSON.exists():
+        old = json.loads(MANIFEST_JSON.read_text(encoding="utf-8"))
+        manifest_entries += [e for e in old.get("enemies", []) if e["sprite"] not in mine]
     manifest = {
         "schema_version": 1,
         "pipeline": "16_wudang_enemies/process_wudang_enemy_sprites.py",
