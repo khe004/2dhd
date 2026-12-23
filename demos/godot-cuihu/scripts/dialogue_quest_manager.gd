@@ -47,6 +47,7 @@ var route_providers: Dictionary = {} # provider name -> Callable(npc_id: String)
 var action_handlers: Dictionary = {} # action 前缀（如 "sect:"）-> Callable(action_str: String)
 var runtime_dialogue_ids: Dictionary = {} # 运行时注册的 dialogue_id -> true
 const INDICATOR_HIDDEN := "-" # indicator_provider 返回它表示这个人头上什么都不显示
+var _npc_home: Dictionary = {} # 被剧情挪过的 NPC 原来在哪
 var presence_providers: Dictionary = {} # provider name -> Callable(npc_id: String) -> bool（这个 NPC 现在在不在场）
 var indicator_providers: Dictionary = {} # provider name -> Callable(npc_id: String) -> String（"！" / "？" / ""）
 var _pending_redirect_dialogue: String = "" # 动作处理器要求跳转到的对话（执行完动作后切过去）
@@ -259,6 +260,8 @@ func _load_json_data() -> void:
 				if n is Dictionary:
 					var nd: Dictionary = n
 					npcs_by_id[str(nd.get("npc_id", ""))] = nd
+					if nd.has("portrait"):
+						npc_portrait_by_id[str(nd["npc_id"])] = str(nd["portrait"])
 			var dlgs: Dictionary = dd.get("dialogues", {})
 			for k in dlgs.keys():
 				dialogues_by_id[str(k)] = dlgs[k]
@@ -391,6 +394,8 @@ func register_presence_provider(provider_name: String, cb: Callable) -> void:
 
 
 func _is_npc_present(nd: Dictionary) -> bool:
+	if bool(nd.get("hidden", false)):
+		return false
 	var provider := str(nd.get("presence_provider", ""))
 	if provider == "":
 		return true
@@ -400,6 +405,24 @@ func _is_npc_present(nd: Dictionary) -> bool:
 
 func respawn_npcs() -> void:
 	_respawn_npcs_for_region(world_router.current_region_id)
+
+
+## 剧情给 NPC 换地方：spot 写 region_id、pos、facing_row，或 hidden；空字典回原位。返回有没有变
+func set_npc_spot(npc_id: String, spot: Dictionary) -> bool:
+	var nd: Dictionary = npcs_by_id[npc_id]
+	if not _npc_home.has(npc_id):
+		_npc_home[npc_id] = {"region_id": nd["region_id"], "pos": nd["pos"], "facing_row": nd.get("facing_row", 0), "hidden": nd.get("hidden", false)}
+	var changed := false
+	for key: String in _npc_home[npc_id]:
+		var v: Variant = spot.get(key, _npc_home[npc_id][key] if key != "hidden" or spot.is_empty() else false)
+		if nd.get(key) != v:
+			nd[key] = v
+			changed = true
+	return changed
+
+
+func npc_region(npc_id: String) -> String:
+	return str((npcs_by_id[npc_id] as Dictionary)["region_id"])
 
 
 func is_npc_spawned(npc_id: String) -> bool:
@@ -1034,7 +1057,7 @@ func resolve_portrait_texture(speaker_id: String, spk: Dictionary) -> Texture2D:
 		var port_file := get_portrait_filename_for_npc(cand)
 		if port_file != "":
 			var port_tex := TextureLoader.load_tex(port_file)
-			if port_tex != null:
+			if port_tex != null or SpeechView.bust_for(port_file) != "":
 				active_portrait_file = port_file
 				return port_tex
 	# 优雅回退：目录无匹配或正式头像缺失时，裁切精灵表正面头像区

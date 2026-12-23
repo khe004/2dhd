@@ -10,6 +10,7 @@ uniform float normal_depth : hint_range(0.0, 2.5) = 1.05;
 uniform float roughness_val : hint_range(0.0, 1.0) = 0.85;
 uniform float specular_val : hint_range(0.0, 1.0) = 0.12;
 uniform bool invert_normal_y = false;
+uniform float shadow_push = 0.35; // metres; about half a body width
 
 // Layer D: 1px Pixel-Aligned Pulsing HDR Qi Contour Rim Glow (strictly clamped inside active cell!)
 uniform float qi_glow_strength : hint_range(0.0, 2.5) = 0.0;
@@ -37,6 +38,13 @@ void vertex() {
 		MODEL_MATRIX[3]
 	);
 	MODELVIEW_MATRIX = VIEW_MATRIX * billboard_model;
+	if (PROJECTION_MATRIX[3][3] > 0.5) {
+		// Only the sun's shadow pass is orthographic here; an orthographic Camera3D would hit this branch too.
+		// Sun shadow pass: this quad faces the sun and crosses the camera-facing one on the
+		// character's centre line, so half the body would shade itself. Push the caster away along the ray:
+		// the shadow on the ground stays where it is.
+		MODELVIEW_MATRIX[3].z -= shadow_push * sy;
+	}
 	MODELVIEW_NORMAL_MATRIX = mat3(VIEW_MATRIX) * mat3(right, up, forward);
 
 	// Explicit OpenGL tangent basis (+X right, +Y up, +Z toward viewer)

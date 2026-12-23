@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 39 套门禁（见 `scripts/run_checks.sh`）。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 41 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -92,7 +92,7 @@
 | 79 | 武当试玩反馈：光线改成翠湖那种晴天、铺砖地面不长草不露土、弟子舞剑重画 | Kai 2026-12-22 | P1 | claude（agy 出图） | 已完成 | #78 | `claude/project-thread-mh4skf` | 武当三张图、`mountain_kit.gd`、`mountain_region.gd`、`world_regions.json`、`assets_build/70_wudang_drill/` | [PR #58](https://github.com/khe004/2dhd/pull/58)，Kai 已同意；报告 `files/2026-12-22-task79-wudang-playtest.md` |
 | 80 | 武当进山门之后连成一片：山门内、太极广场、后院合成一张连续的大地图，中间不切场景 | Kai 2026-12-22 | P1 | claude | 已完成 | #79 | `claude/project-thread-mh4skf` | 武当各 `region_wudang_*.gd`、`world_router.gd`、`world_regions.json`、存档换算、武当各门禁 | [PR #61](https://github.com/khe004/2dhd/pull/61)，Kai 已同意；室内仍单独切换；报告 `files/2026-12-22-task80-wudang-one-map.md` |
 | 83 | 武当后山地图：险林、寒潭、松岭连成一圈，从后院丹房旁的柴门进 | Kai 2026-12-22 | P1 | claude | 已完成 | #80、#49 | `claude/project-thread-mh4skf` | `region_wudang_wild.gd`、`wild_ground.gd`、`assets_build/83_wudang_wild/`、`assets_build/51_wudang_mountain/layout/`、`region_wudang_back.gd` 北边开门、`world_regions.json` | [PR #62](https://github.com/khe004/2dhd/pull/62)，Kai 看过截图同意；野兽、采药、战斗玩法不在这次范围。Kai 2026-12-23：狼是群居的，清山狼可以同时打好几只，所以松岭的空地留到约 19×12 米，以后做战斗时按狼群来做 |
-| 84 | 武当后山战斗棋盘：险林、寒潭、松岭各一块，松岭要放得下好几只狼 | Kai 2026-12-23 | P1 | claude | 进行中 | #83、#30 | `claude/project-thread-mh4skf` | 新增 `battle_stage_houshan*.gd`、`battle_manager.gd` 登记棋盘、`encounter_tables.json`、`battle_stages_verify.gd` | 只做棋盘。老虎、巨蟒、狼群的造型和打法以后另开任务，现在用木桩占位。报告 `files/2026-12-23-houshan-boards.md`，Kai 已同意合并 |
+| 84 | 武当后山战斗棋盘：险林、寒潭、松岭各一块，松岭要放得下好几只狼 | Kai 2026-12-23 | P1 | claude | 已完成 | #83、#30 | `claude/project-thread-mh4skf` | 新增 `battle_stage_houshan*.gd`、`battle_manager.gd` 登记棋盘、`encounter_tables.json`、`battle_stages_verify.gd` | [PR #63](https://github.com/khe004/2dhd/pull/63)，已合并。只做棋盘。老虎、巨蟒、狼群的造型和打法以后另开任务，现在用木桩占位。报告 `files/2026-12-23-houshan-boards.md`，Kai 已同意合并 |
 | 69 | 武当通用件贴图：石阶石栏的石料、崖壁、岩顶苔草，三张地图共用 | 7、12 | P1 | claude（agy 出图） | 已完成 | #51（PR #47 先合，占位图在里面） | `claude/project-thread-mh4skf` | `assets_build/51_wudang_mountain/textures/`、`wd_kit_wk_*.png` | 已随 [PR #49](https://github.com/khe004/2dhd/pull/49) 合并：石料、崖壁换成 agy 原稿，另加草皮土路和 `CragFlora` 自动长草 |
 | 72 | 武当地面、建筑和远景贴图：方砖、甬道、挡墙、灰墙、太极图、瓦、木、门窗、旧铜、远山、云海、草药 | 4、7、9 | P1 | claude（agy 出图） | 已完成 | 无 | `claude/project-thread-yolnul` | `assets_build/72_wudang_scene_art/`、`assets/textures/` 新文件 | 图齐了，[PR #52](https://github.com/khe004/2dhd/pull/52)，Kai 已同意（2026-12-22）：太极图保留广场现有的；瓦、墙、柱、门窗换成这批；青灰方砖用在高台和后院。`wd2_far_ridge_a` 改成 1024×384，墙砖、灰墙、木、铜改成 256×256，规格已同步。用法样例 `scripts/wudang_art_stage.gd`，看效果用 `--capture-mountain-kit=<png>,court`（或 `herbs`、`vista`） |
 | 70 | 武当弟子练剑精灵，顺手补 #45 里两个路人背面踮脚 | 9、18 | P1 | claude（agy 出图） | 已完成 | 无 | `claude/project-thread-yolnul` | `assets_build/70_wudang_drill/`、`assets/textures/` 新文件 | 图齐了，[PR #52](https://github.com/khe004/2dhd/pull/52)，Kai 已同意（2026-12-22）。`npc_wudang_drill_sheet.png` 四列循环（#79 换成 `npc_wudang_sword_sheet.png`）；行脚武者和大妈背面已站平 |
@@ -106,7 +106,8 @@
 | 57 | 支持度和门忠合成「声望」：面板写明再攒多少能升、能得到什么 | 31 | P1 | claude | 已完成 | 无 | `claude/wudang-battles-dailies` | `sect_manager.gd`、`sect_panel_ui.gd`、存档换算、`docs/SYSTEMS_PLAN.md` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。**Kai 已定**：改名并合成一个数。旧存档要能读 |
 | 58 | 过日子的指引：日常做完提示去静室，静坐加天黑到天亮的过场 | 30 | P1 | claude | 已完成 | 无 | `claude/wudang-battles-dailies` | `sect_story_director.gd`、`hud.gd` | [PR #46](https://github.com/khe004/2dhd/pull/46)，四件一起做，报告 `files/2026-12-22-task55-58-wudang-play.md`。日期和时辰已随 #47 上了主界面，这里只补提示和过场 |
 | 59 | 清虚道长战斗精灵：走路、出招，加法线和战斗头像 | 29 | P1 | claude（agy 出图） | 已完成 | 无 | `claude/project-thread-yolnul` | `assets_build/59_qingxu_combat/`、`assets/textures/` 新文件 | 图齐了，[PR #52](https://github.com/khe004/2dhd/pull/52)，Kai 已同意（2026-12-22）。出师大考（`wudang_grad_qingxu`）已换成 `wudang_qingxu` |
-| 86 | 沈青鸢美术：五张半身立绘、说话、走路、出剑和扮小贩的像素小人、战斗头像 | Kai 2026-12-23 | P1 | claude（立绘 Kai 提供，精灵 agy 出图） | 审查中 | 无 | `claude/project-thread-yolnul` | `assets_build/85_shen_qingyuan/`、`assets/textures/` 新文件、`npc_sprite_catalog.json`、`wudang_enemy_sprites.json`、相关门禁 | 写进剧情由 #85 做。Kai 看过实机截图后才合并，报告 `files/2026-12-23-task86-shen-qingyuan-art.md` |
+| 85 | 武当剧情第一批：上山行动暗考、沈青鸢登场（默认版）、改版真武大典接清虚五招出师 | 33、34、Kai 2026-12-23 | P1 | claude | 已完成 | #49（[PR #43](https://github.com/khe004/2dhd/pull/43) 的 6.3 节）、#55、#80、#86 | `claude/project-thread-ovs00s` | `sect_content.json`、`cutscenes.json`、`dialogues.json`、`encounter_tables.json` 新增两场、`sect_story_director.gd`、演出系统、武当门禁 | [PR #64](https://github.com/khe004/2dhd/pull/64)，报告 `files/2026-12-23-task85-wudang-story.md`。四季、野兽、完整红颜线、玉虚夜谈、洛阳都不在这一批 |
+| 86 | 沈青鸢美术：五张半身立绘、说话、走路、出剑和扮小贩的像素小人、战斗头像 | Kai 2026-12-23 | P1 | claude（立绘 Kai 提供，精灵 agy 出图） | 已完成 | 无 | `claude/project-thread-yolnul` | `assets_build/85_shen_qingyuan/`、`assets/textures/` 新文件、`npc_sprite_catalog.json`、`wudang_enemy_sprites.json`、相关门禁 | [PR #65](https://github.com/khe004/2dhd/pull/65)，Kai 已同意。写进剧情由 #85 做，报告 `files/2026-12-23-task86-shen-qingyuan-art.md` |
 
 **C. 洛阳**（武当场景做完后开工，沿用同样的做法）
 
@@ -132,7 +133,6 @@
 
 | 任务 | 意见 | 负责人 | Kai 提的要求 | 建议做法和前提 |
 | :--- | :- | :- | :--- | :--- |
-| 真武大典演出 | 34 | claude | 要有人到场，要有演出 | 开场、擂台、揭穿投毒、收场四幕，用 #39 的演出系统；等 #53 和 #55 |
 | 大典之后的内容 | 33 | claude | 之后内容很薄。主线方向 2026-12-22 已定：各门派剧情相对独立，真主线是不一定触发的暗线，善、恶、中立各有结局 | 真传大事、结局有后果、出师有演出；剧情稿见 [PR #43](https://github.com/khe004/2dhd/pull/43)，Kai 说可以慢慢来 |
 | 洛阳有事可做 | 28 | claude | 现在能做的太少 | 押镖、悬赏、武馆学招、铁匠铺和药铺、两三条支线；等 #62 到 #64 |
 

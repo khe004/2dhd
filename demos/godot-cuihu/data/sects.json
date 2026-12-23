@@ -28,7 +28,7 @@
         "forbidden_stances": ["weiwo"],
         "allowed_genders": ["male", "female"],
         "trial_required": true,
-        "trial_label": "九曲松道问道心性三问与太极桩功演武"
+        "trial_label": "上山路上问心，太极广场接师姐三招"
       },
       "ranks": [
         {"id": "outer", "label": "外门弟子", "min_renown": 0},

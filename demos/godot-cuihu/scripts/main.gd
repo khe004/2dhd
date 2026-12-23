@@ -41,6 +41,7 @@ var day_curtain: DayCurtain = null
 var _saved_encounter_before_world_enc: String = BattleManager.ENCOUNTER_TRAINING
 var in_battle_mode: bool = false
 var _battle_transition_pending: bool = false
+var real_battle_curtain: bool = false # 门禁用：门派的战斗照实走墨幕
 var _saved_explore_pos: Vector3 = Vector3(0.95, 0.72, 1.25)
 var _saved_explore_facing: int = 2
 var _saved_explore_cam_pos: Vector3 = Vector3.ZERO
@@ -154,6 +155,7 @@ var dump_foliage_density_path: String = ""
 var foliage_capture_view: String = "overview"
 var verify_newbie_mode: bool = false
 var verify_wudang_play_mode: bool = false
+var verify_wudang_story_mode: bool = false
 var verify_ink_ui_mode: bool = false
 var verify_battle_ui_mode: bool = false
 var verify_cutscene_mode: bool = false
@@ -372,12 +374,23 @@ func _ready() -> void:
 		battle_manager.hud.set_demo_controls(true)
 
 	# #39 演出：走近劫镖现场自动开演，战前战后都由 data/cutscenes.json 编排
+	var conditions := StoryConditions.new(game_state)
+	conditions.register("sect", sect_story_director.check_cond)
+	conditions.register("sect?", sect_story_director.check_cond_syntax)
+	sect_story_director.conditions = conditions
 	cutscene_player = CutscenePlayer.new()
+	cutscene_player.conditions = conditions
 	cutscene_player.name = "CutscenePlayer"
 	add_child(cutscene_player)
 	cutscene_player.setup(self, player, world_router, dialogue_quest_manager, game_state, audio_manager, battle_manager)
 	cutscene_player.battle_requester = _on_cutscene_battle_requested
 	encounter_finished.connect(cutscene_player.on_encounter_finished)
+	sect_story_director.scene_player = cutscene_player.play_story
+	sect_story_director.scene_exists = func(id: String) -> bool: return cutscene_player.scenes.has(id)
+	sect_story_director.story_busy = func() -> bool: return cutscene_player.is_playing or in_battle_mode or is_battle_transition_locked() or world_router.is_transition_busy()
+	sect_story_director.world_moved.connect(cutscene_player.refresh_cast)
+	cutscene_player.world_sync = sect_story_director.sync_world
+	save_manager.slot_loaded.connect(func(_slot: String) -> void: sect_story_director.sync_world()) # 趁读档的墨幕还黑着
 
 	# #58 过夜过场：排在各面板后面加，过场里的按键由它先收走。门禁里节点照建，默认不接，免得每次过夜都等四秒
 	day_curtain = DayCurtain.new()
@@ -476,6 +489,8 @@ func _ready() -> void:
 		BattleUIVerify.run(self)
 	elif verify_wudang_play_mode:
 		WudangPlayVerify.run.call_deferred(self)
+	elif verify_wudang_story_mode:
+		WudangStoryVerify.run.call_deferred(self)
 	elif verify_ink_ui_mode:
 		InkUIVerify.run.call_deferred(self)
 	elif verify_cutscene_mode:
@@ -676,6 +691,10 @@ func _parse_cli_capture() -> void:
 			capture_mode = "battle_ui_" + (bkspec[1] if bkspec.size() > 1 else "turn")
 		elif a == "--verify-wudang-play":
 			verify_wudang_play_mode = true
+		elif a.begins_with("--capture-wudang-story="):
+			WudangStoryVerify.capture.call_deferred(self, a.substr("--capture-wudang-story=".length()))
+		elif a == "--verify-wudang-story":
+			verify_wudang_story_mode = true
 		elif a.begins_with("--capture-wudang-play="):
 			# --capture-wudang-play=<png>,<guide|duty|trial|spar|array|thief|grad|panel|night>
 			var wpspec := a.substr("--capture-wudang-play=".length()).split(",")
@@ -1872,7 +1891,7 @@ func request_sect_encounter(encounter_id: String, hp_scale: float = 1.0) -> bool
 	if battle_manager == null or not battle_manager.is_table_encounter(encounter_id):
 		return false
 	battle_manager.enemy_hp_scale = hp_scale
-	var ok := request_encounter_battle(encounter_id, _is_tool_run())
+	var ok := request_encounter_battle(encounter_id, _is_tool_run() and not real_battle_curtain)
 	if not ok:
 		battle_manager.enemy_hp_scale = 1.0
 	return ok

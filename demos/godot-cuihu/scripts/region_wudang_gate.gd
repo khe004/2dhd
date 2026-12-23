@@ -192,7 +192,8 @@ func _build_landmarks() -> void:
 	for s: float in [-1.0, 1.0]:
 		for i in range(6):
 			GlbLoader.instantiate_kit_part("wd_gate.glb", "WG_Wall", root, Vector3(s * (6.42 + 3.0 * float(i)), 0.0 + maxf(0.0, float(i) - 3.6) * 0.5, GATE_Z), Vector3.ZERO, Vector3.ONE, "WG_Wall_%s%d" % ["W" if s < 0.0 else "E", i])
-	GlbLoader.instantiate_kit_part("wd_gate.glb", "WG_Shelter", root, SHELTER_POS, Vector3(0.0, -8.0, 0.0), Vector3.ONE, "WG_Shelter")
+	var shelter := GlbLoader.instantiate_kit_part("wd_gate.glb", "WG_Shelter", root, SHELTER_POS, Vector3(0.0, -8.0, 0.0), Vector3.ONE, "WG_Shelter")
+	SceneSign.board(shelter, "sign_songfeng", Vector3(0.0, 1.90, 1.78)) # 松风亭，挂在前檐口，和亭子一起淡出
 	_lamp_mat = StandardMaterial3D.new()
 	_lamp_mat.albedo_color = Color(0.86, 0.80, 0.66)
 	_lamp_mat.emission_enabled = true
