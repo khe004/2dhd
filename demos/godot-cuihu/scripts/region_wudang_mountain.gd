@@ -172,6 +172,9 @@ func _build_stonework() -> void:
 			return true
 		return false
 	kit.bedding(-12.0, 12.0, -4.2, 10.4, PLAZA_Y)
+	for i in range(-43, 43): # 太极图圆盘按条登记成铺地
+		var half := sqrt(DISC_R * DISC_R - pow((float(i) + 0.5) * 0.1, 2.0))
+		kit.mark_paved(Rect2(DISC.x - half, DISC.z + float(i) * 0.1, half * 2.0, 0.1), PLAZA_Y)
 	kit.pave(-12.0, -2.6, -6.4, 10.2, PLAZA_Y, slabs, Vector2.ONE, plaza)
 	kit.pave(-2.6, 2.6, -6.4, 7.0, PLAZA_Y, slabs, Vector2.ONE, plaza)
 	kit.pave(2.6, 12.0, -6.4, 10.2, PLAZA_Y, slabs, Vector2.ONE, plaza)
@@ -268,7 +271,7 @@ static func plant_height(p: Vector2) -> float:
 	if p.y < WALL_Z:
 		if p.x > 10.5 and p.x < 17.0 and p.y > -14.2 and p.y < -11.8:
 			return NAN # 通月洞门的小路
-		if absf(p.x) < 10.9 or absf(p.x - MOON_POS.x) < 0.75 and p.y > -21.0:
+		if absf(p.x) < 11.0 or absf(p.x) > 8.3 and absf(p.x) < 11.5 and p.y > -7.7 or absf(p.x - MOON_POS.x) < 0.75 and p.y > -21.0:
 			return NAN
 	for r: Array in CLIFFS:
 		if String(r[0]).begins_with("WK_Boulder") and p.distance_to(Vector2(r[1], r[2])) < 1.05 * float(r[4]):

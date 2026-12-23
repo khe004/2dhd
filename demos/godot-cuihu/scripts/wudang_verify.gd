@@ -85,6 +85,18 @@ static func run(main_node: Node3D) -> void:
 			shelter_persists = false
 	check.call(shelter_persists, "winter_snow_preserves_yuxu_shelter_box")
 	var au := WudangGateVerify.season_audit(router.active_region_node, atmo, ["WT_Hall", "WT_Base", "WT_Dorm", "WT_Moon", "WT_Wall", "WT_Censer", "WT_WeaponRack", "WT_Stakes", "WT_TaijiDisc", "Kit_", "WT_Rock", "WT_Lamp"], RegionWudangMountain.SHELTER_MIN.x)
+	# 舞剑弟子：十二人都用新剑式，时间走了格子就换
+	var swords := router.active_region_node.find_children("WT_Drill_*", "MeshInstance3D", true, false)
+	var sword_ok := swords.size() == 12
+	var seen_cols := {}
+	for step in range(8):
+		(router.active_region_node as MountainRegion)._process(0.5)
+		for sw in swords:
+			var sm := (sw as MeshInstance3D).material_override as ShaderMaterial
+			var fc: Vector2 = sm.get_shader_parameter("frame_coords")
+			sword_ok = sword_ok and sm.get_shader_parameter("grid_size") == MountainRegion.SWORD_GRID and fc.y == (0.0 if (sw as Node3D).position.x < 0.0 else 1.0)
+			seen_cols[fc.x] = true
+	check.call(sword_ok and seen_cols.size() >= 5, "drill_disciples_play_sword_form", "%d disciples, frames=%s" % [swords.size(), seen_cols.keys()])
 	var paving := MountainKit.paving_audit(router.active_region_node)
 	check.call(int(paving["cells"]) > 60 and (paving["weeds"] as Array).is_empty() and (paving["holes"] as Array).is_empty(), "paving_clean_and_whole", "%d cells, weeds=%s holes=%s" % [paving["cells"], (paving["weeds"] as Array).slice(0, 6), (paving["holes"] as Array).slice(0, 6)])
 	check.call(int(au["checked"]) > 40 and (au["stale"] as Array).is_empty(), "all_stone_follows_season_on_first_visit", "%d surfaces, stale=%s" % [au["checked"], (au["stale"] as Array).slice(0, 8)])

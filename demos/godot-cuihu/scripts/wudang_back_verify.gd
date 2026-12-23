@@ -49,6 +49,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(density.size() >= 10 and coarse.is_empty() and linear == 0, "pixel_density_and_nearest", "mats=%d off=%s linear=%d" % [density.size(), coarse, linear])
 
 	# 换季：首次进图就登记齐
+	check.call(atmo.get_season_name() == "SUMMER" and atmo.get_weather_name() == "CLEAR", "default_summer_clear")
 	atmo.set_atmosphere_from_names("WINTER", "PRECIP", false, true)
 	await tree.process_frame
 	await tree.process_frame

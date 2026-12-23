@@ -304,9 +304,10 @@ func _process(delta: float) -> void:
 	var atmo: Variant = get_parent().get("atmosphere_system")
 	if atmo is AtmosphereSystem:
 		set_dusk((atmo as AtmosphereSystem).is_dusk)
+	var sword_col := sword_frame(_time)
 	for i in range(idle_mats.size()):
 		# 舞剑的弟子齐着走；其余两帧待机，各走各的
-		var col := sword_frame(_time) if _idle_sword[i] else int(_time / 0.55 + 0.37 * float(i)) % 2
+		var col := sword_col if _idle_sword[i] else int(_time / 0.55 + 0.37 * float(i)) % 2
 		idle_mats[i].set_shader_parameter("frame_coords", Vector2(float(col), float(_idle_rows[i])))
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or player == null:

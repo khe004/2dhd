@@ -316,7 +316,7 @@ static func ground_mesh_height(p: Vector2) -> float:
 ## 成簇的灌木和野花：墙根、石阶两侧、崖脚、树下、路边、石坪边
 func _build_beds(root: Node3D) -> void:
 	var h := func(p: Vector2) -> float:
-		if absf(p.x) < 3.35 and p.y < 9.3 or (absf(p.x) < 6.75 and p.y < 9.2 and p.y > -1.0):
+		if absf(p.x) < 3.35 and p.y < 9.3 or (absf(p.x) < 6.75 and p.y < 9.2 and p.y > -1.2):
 			return NAN # 石阶和石坪
 		if absf(p.y - GATE_Z) < 0.62 and absf(p.x) > 4.2 or GroundBlend.path_distance(p, PATHS) < 0.25:
 			return NAN # 院墙和土路

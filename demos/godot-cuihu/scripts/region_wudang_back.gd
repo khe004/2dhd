@@ -266,14 +266,14 @@ static func plant_height(p: Vector2) -> float:
 	if p.y > WALL_Z - 0.75 and p.y < WALL_Z + 0.12 or _off_edge(p, 13.9) > 0.1:
 		return NAN
 	if p.y < WALL_Z:
-		if p.x > -2.9 and p.x < 13.7 and p.y > -12.3 or absf(p.x - ALCHEMY_POS.x) < 5.7 and p.y > -20.2 and p.y < -11.0:
+		if p.x > -2.9 and p.x < 13.7 and p.y > -12.55 or absf(p.x - ALCHEMY_POS.x) < 5.7 and p.y > -20.2 and p.y < -11.0:
 			return NAN
 	else:
 		if p.x > UP_X.x - 0.7 and p.x < UP_X.y + 0.7 and p.y < UP_Z.x + 0.6 or absf(p.x - WING_POS.x) < 5.9 and p.y > WING_POS.z - 2.4 and p.y < WING_POS.z + 2.8:
 			return NAN
 		if absf(p.x - MOON_POS.x) < 0.75 or p.x > 13.2 and p.y > -1.3 and p.y < 2.7:
 			return NAN
-		if p.x > -15.4 and p.x < 13.2 and p.y > -3.0 and p.y < 5.2 and not (p.x > 4.6 and p.y > 3.2):
+		if p.x > -15.9 and p.x < 13.7 and p.y > -3.1 and p.y < 5.3 and not (p.x > 4.6 and p.y > 3.2):
 			return NAN
 		if p.x > 4.9 and p.x < 12.4 and p.y > 3.4 and p.y < 9.9:
 			return NAN # 药圃另外种

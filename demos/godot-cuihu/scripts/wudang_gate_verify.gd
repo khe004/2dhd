@@ -39,6 +39,7 @@ static func run(main_node: Node3D) -> void:
 
 	# 首次进图：石头、牌坊、院墙、草都登记过，换季积雪和风都跟得上；不带翠湖茶楼的防雪范围
 	var atmo0: AtmosphereSystem = main_node.atmosphere_system
+	check.call(atmo0.get_season_name() == "SUMMER" and atmo0.get_weather_name() == "CLEAR", "default_summer_clear")
 	atmo0.set_atmosphere_from_names("WINTER", "PRECIP", false, true)
 	await tree.process_frame
 	await tree.process_frame
