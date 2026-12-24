@@ -6,8 +6,12 @@ extends Node3D
 
 const INK := Color(0.05, 0.055, 0.075)
 const PAPER := Color(0.95, 0.96, 0.93)
-const DISC_SIZE := 4.0
+const DISC_SIZE := 7.2
+const HALF_RADIUS := 2.12 # 约三人高
+const HALF_QUAD := 7.0
 const DISC_SHADER := preload("res://shaders/taiji_disc.gdshader")
+const HALF_SHADER := preload("res://shaders/taiji_half.gdshader")
+const HALF_GLOW_SHADER := preload("res://shaders/taiji_half_glow.gdshader")
 const RING_SHADER := preload("res://shaders/ink_sword_ring.gdshader")
 
 var _tweens: Array[Tween] = []
@@ -52,8 +56,8 @@ func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, node_name: String) -> 
 	return mi
 
 
-## 太极图：在脚下沿圆周画开，rise 秒时立到人身后，life 秒时散去
-func spawn_taiji_disc(origin: Vector3, open_sec: float, rise_sec: float, life_sec: float) -> Node3D:
+## 太极图：在脚下沿圆周画开，铺满周身一圈，life 秒时散去
+func spawn_taiji_disc(origin: Vector3, open_sec: float, life_sec: float) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.name = "TaijiDisc"
 	pivot.position = Vector3(origin.x, BattleStage.GRID_Y + 0.06, origin.z)
@@ -74,15 +78,69 @@ func spawn_taiji_disc(origin: Vector3, open_sec: float, rise_sec: float, life_se
 	tw.set_parallel(true)
 	tw.tween_property(mat, "shader_parameter/reveal", 1.0, open_sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(mat, "shader_parameter/spin", -TAU * 0.9, life_sec)
-	tw.tween_property(disc, "rotation_degrees:x", 0.0, 0.42 * rise_sec).set_delay(rise_sec).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(pivot, "position", pivot.position + Vector3(0.0, 1.30, -1.00), 0.42 * rise_sec).set_delay(rise_sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, life_sec * 0.18).set_delay(life_sec * 0.82)
 	tw.chain().tween_callback(pivot.queue_free)
 	return pivot
 
 
+## 半边太极剑气，立在人身后。yang 是亮白的阳鱼，转着扫出来；阴鱼是墨色，从外面合上来。
+## enter 秒到位，life 秒时往外炸开散掉
+func spawn_taiji_half(origin: Vector3, yang: bool, enter_sec: float, life_sec: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "TaijiYang" if yang else "TaijiYin"
+	# 站到身后一格的敌人后面，不挡人
+	root.position = Vector3(origin.x, BattleStage.GRID_Y + HALF_RADIUS * 0.93, origin.z - BattleStage.CELL_SIZE - (0.45 if yang else 0.42))
+	add_child(root)
+	var q := QuadMesh.new()
+	q.size = Vector2(HALF_QUAD, HALF_QUAD)
+	var rest := 0.0 if yang else PI
+	var from := rest + (TAU * 0.80 if yang else PI)
+	var mat := ShaderMaterial.new()
+	mat.shader = HALF_SHADER
+	mat.render_priority = 1
+	for kv: Array in [["quad_size", HALF_QUAD], ["radius", HALF_RADIUS], ["spin", from], ["sweep", 0.0 if yang else 1.0], ["alpha_scale", 1.0],
+			["body_color", Color.WHITE if yang else INK], ["rim_color", Color(0.62, 0.74, 1.0) if yang else Color(0.30, 0.36, 0.52)],
+			["energy", 1.7 if yang else 1.0], ["strokes", 1.0 if yang else 0.8]]:
+		mat.set_shader_parameter(kv[0], kv[1])
+	_add_mesh(root, q, mat, "Half")
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	tw.tween_property(mat, "shader_parameter/spin", rest, enter_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	root.scale = Vector3.ONE * (0.55 if yang else 1.7)
+	tw.tween_property(root, "scale", Vector3.ONE, enter_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if yang else Tween.EASE_IN)
+	var burst := life_sec * 0.24 if yang else (life_sec - enter_sec) * 0.8
+	var t1 := life_sec - burst
+	tw.tween_property(root, "scale", Vector3.ONE * 1.55, burst).set_delay(t1).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "shader_parameter/spin", rest - 0.9, burst).set_delay(t1)
+	tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, burst).set_delay(t1)
+	if yang:
+		tw.tween_property(mat, "shader_parameter/sweep", 1.0, enter_sec * 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		var gm := ShaderMaterial.new()
+		gm.shader = HALF_GLOW_SHADER
+		gm.set_shader_parameter("quad_size", HALF_QUAD)
+		gm.set_shader_parameter("radius", HALF_RADIUS)
+		gm.set_shader_parameter("spin", from)
+		gm.set_shader_parameter("strength", 0.0)
+		var glow := _add_mesh(root, q, gm, "Glow")
+		glow.position.z = -0.03
+		tw.tween_property(gm, "shader_parameter/spin", rest, enter_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(gm, "shader_parameter/strength", 1.0, enter_sec)
+		tw.tween_property(gm, "shader_parameter/strength", 0.0, burst * 0.7).set_delay(t1)
+		# 剑气照亮人和地面
+		var light := OmniLight3D.new()
+		light.light_color = Color(0.78, 0.85, 1.0)
+		light.light_energy = 0.0
+		light.omni_range = 7.5
+		light.position = Vector3(0.0, -0.4, 0.9)
+		root.add_child(light)
+		tw.tween_property(light, "light_energy", 2.4, enter_sec)
+		tw.tween_property(light, "light_energy", 0.0, burst).set_delay(t1)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
 ## 剑圈：几笔黑白弧绕着人转，先往里收（inward）或往外放
-func spawn_sword_rings(origin: Vector3, sec: float, inward: bool) -> Node3D:
+func spawn_sword_rings(origin: Vector3, sec: float, inward: bool, size: float = 1.0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "TaijiSwordRings"
 	root.position = Vector3(origin.x, BattleStage.GRID_Y, origin.z)
@@ -110,8 +168,8 @@ func spawn_sword_rings(origin: Vector3, sec: float, inward: bool) -> Node3D:
 		ring.position.y = float(sp[1])
 		var tilt: Vector3 = sp[2]
 		ring.rotation_degrees = Vector3(tilt.x, float(sp[3]), tilt.z)
-		var s0 := 1.75 if inward else 0.75
-		var s1 := 0.70 if inward else 2.10
+		var s0 := (1.75 if inward else 0.75) * size
+		var s1 := 0.70 if inward else 2.10 * size
 		ring.scale = Vector3.ONE * s0
 		var d := float(i) * sec * 0.08
 		var span := sec - d
@@ -145,15 +203,15 @@ func spawn_release_burst(origin: Vector3, sec: float) -> Node3D:
 		wave.position.y = 0.20 + 0.16 * i
 		wave.rotation_degrees.y = 180.0 - 40.0 * i # 起笔的接缝藏到人背后
 		wave.scale = Vector3(0.5, 1.0, 0.5)
-		var r := 2.7 - 0.5 * i
+		var r := 5.2 - 0.9 * i
 		tw.tween_property(wave, "scale", Vector3(r, 0.55, r), sec).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, sec * 0.5).set_delay(sec * 0.5)
-	root.add_child(_drops(INK, 70, sec, BaseMaterial3D.BLEND_MODE_MIX))
-	root.add_child(_drops(PAPER, 46, sec, BaseMaterial3D.BLEND_MODE_ADD))
+	root.add_child(_drops(INK, 130, sec, BaseMaterial3D.BLEND_MODE_MIX))
+	root.add_child(_drops(PAPER, 110, sec, BaseMaterial3D.BLEND_MODE_ADD))
 	var light := OmniLight3D.new()
 	light.light_color = Color(0.90, 0.95, 1.0)
-	light.light_energy = 2.6
-	light.omni_range = 6.0
+	light.light_energy = 4.2
+	light.omni_range = 9.0
 	light.position.y = 1.0
 	root.add_child(light)
 	tw.tween_property(light, "light_energy", 0.0, sec * 0.7)
@@ -203,7 +261,7 @@ static func _drops(col: Color, amount: int, sec: float, blend: BaseMaterial3D.Bl
 	p.direction = Vector3(0, 0.45, 0)
 	p.spread = 85.0
 	p.initial_velocity_min = 2.4
-	p.initial_velocity_max = 6.0
+	p.initial_velocity_max = 9.0
 	p.gravity = Vector3(0, -6.5, 0)
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.7

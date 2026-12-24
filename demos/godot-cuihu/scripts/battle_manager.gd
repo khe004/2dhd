@@ -2067,7 +2067,8 @@ func _animate_snow_qinggong(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 
 
 # ------------------------------------------------------------------------------
-# 武当·太极剑：约 2.9 秒。俯视铺开太极图 → 平视剑圈往里收（带近）→ 一剑放开（震飞）
+# 武当·太极剑（绝式）：约 4.3 秒。俯视铺开太极图 → 平视、全场压暗，三人高的阳鱼剑气扫出来，
+# 剑圈往里收（带近）→ 阴鱼合上来成一个整太极 → 一剑震开，剑气铺满半个画面
 # ------------------------------------------------------------------------------
 func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
 	var plan: Array[Dictionary] = []
@@ -2084,52 +2085,64 @@ func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: D
 		last_skill_expected_damage_sum += int(res["damage"])
 		plan.append({"unit": u, "total": int(res["damage"]), "d1": clampi(int(round(int(res["damage"]) * 0.35)), 0, maxi(0, u.hp - 1)), "rel": rel, "crit": bool(res["crit"])})
 
-	# 起：还在俯视，脚下沿圆周画出太极图，人慢慢转身
+	# 起：还在俯视，脚下沿圆周画出太极图，罩住周身一圈
 	var face0 := hero.facing_dir
 	hero.set_sheet("combat")
 	hero.set_frame(0)
-	wudang_vfx.spawn_taiji_disc(hero.position, 0.50 / speed_mult, 0.62 / speed_mult, 2.45 / speed_mult)
+	wudang_vfx.spawn_taiji_disc(hero.position, 0.60 / speed_mult, 3.10 / speed_mult)
 	if atmosphere_system != null:
-		atmosphere_system.set_cinematic_dim(0.34, false, 2.4)
-	if not await _wait_scaled(0.30, gen): return
+		atmosphere_system.set_cinematic_dim(0.40, false, 1.5)
+	if not await _wait_scaled(0.38, gen): return
 	hero.set_frame(1)
-	if not await _wait_scaled(0.32, gen): return
+	if not await _wait_scaled(0.34, gen): return
 
-	# 收：镜头落到平视，太极图立到身后，剑圈往里收，人转一圈
+	# 收：镜头落到平视，全场压暗，半边太极从身后扫出来，剑圈往里收，人转一圈
 	last_skill_used_cinematic_cam = true
-	stage.enter_cinematic_camera(hero.position, 10.0, 9.8, 32.0, 0.35 / speed_mult, 0.0, 1.10, 0.20)
-	wudang_vfx.spawn_sword_rings(hero.position, 0.85 / speed_mult, true)
+	stage.enter_cinematic_camera(hero.position, 8.5, 11.9, 34.5, 0.35 / speed_mult, 0.0, 2.12, 0.18)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.74, false, 3.6)
+		atmosphere_system.trigger_qi_gust(1.40)
+	wudang_vfx.spawn_taiji_half(hero.position, true, 0.85 / speed_mult, 2.75 / speed_mult)
+	wudang_vfx.spawn_sword_rings(hero.position, 0.95 / speed_mult, true, 1.35)
 	hero.set_frame(2)
 	var turn: Array[Vector2i] = [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 0)]
 	for i in range(8):
 		hero.set_facing_dir(turn[i % 4])
-		if i == 5:
+		if i == 6:
 			for e in plan:
 				_apply_taiji_hit(e, true, summary)
-			stage.trigger_camera_shake(0.10, 0.20)
-		if not await _wait_scaled(0.10, gen): return
+			stage.trigger_camera_shake(0.14, 0.22)
+		if not await _wait_scaled(0.11, gen): return
+
+	# 定：亮相，半边太极立在身后
 	hero.set_facing_dir(face0)
 	hero.set_frame(1)
-	if not await _wait_scaled(0.16, gen): return
+	if not await _wait_scaled(0.45, gen): return
+
+	# 合：阴鱼从外面合上来，成一个整太极
+	wudang_vfx.spawn_taiji_half(hero.position, false, 0.32 / speed_mult, 1.42 / speed_mult)
+	if not await _wait_scaled(0.32, gen): return
+	stage.trigger_camera_shake(0.16, 0.18)
+	if not await _wait_scaled(0.20, gen): return
 
 	# 放：一剑震开
 	hero.set_frame(2)
-	wudang_vfx.spawn_sword_rings(hero.position, 0.60 / speed_mult, false)
-	wudang_vfx.spawn_release_burst(hero.position, 0.80 / speed_mult)
+	wudang_vfx.spawn_sword_rings(hero.position, 0.85 / speed_mult, false, 1.5)
+	wudang_vfx.spawn_release_burst(hero.position, 1.10 / speed_mult)
 	if atmosphere_system != null:
-		atmosphere_system.trigger_qi_gust(1.60)
-	stage.trigger_camera_shake(0.26, 0.36)
+		atmosphere_system.trigger_qi_gust(2.20)
+	stage.trigger_camera_shake(0.42, 0.50)
 	for e in plan:
 		_apply_taiji_hit(e, false, summary)
 	if not plan.is_empty():
-		if not await _do_hitstop(0.08, gen): return
+		if not await _do_hitstop(0.12, gen): return
 	grid.sync_unit_facing_markers(all_units)
-	if not await _wait_scaled(0.55, gen): return
+	if not await _wait_scaled(0.80, gen): return
 
 	hero.set_frame(3)
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.0, false, 3.2)
-	if not await _wait_scaled(0.20, gen): return
+	if not await _wait_scaled(0.25, gen): return
 	hero.set_sheet("walk")
 	hero.set_frame(0)
 	stage.exit_cinematic_camera(0.45 / speed_mult)
