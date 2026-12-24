@@ -752,6 +752,7 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	hero.setup_hero(HERO_START_CELL, hero_qi_style)
 	if martial_system != null and not use_prototype_hero_stats:
 		apply_hero_growth_stats()
+	_sync_loadout()
 	_reset_enemy_units()
 
 	grid.sync_unit_facing_markers(all_units)
@@ -2346,6 +2347,27 @@ func sync_atmosphere_hud() -> void:
 	var snow := 1.0 if atmosphere_system.current_season == AtmosphereSystem.Season.WINTER else 0.0
 	grid.sync_atmosphere(atmosphere_system.is_dusk, snow)
 	stage.sync_dusk_fill(atmosphere_system.is_dusk, atmosphere_system.current_season == AtmosphereSystem.Season.WINTER)
+
+
+## 开战时把武学页面里装的六招放进出招格；没学会的格子放回默认的，照样锁着
+func _sync_loadout() -> void:
+	if martial_system == null:
+		return
+	for i in range(skills.size()):
+		var sid := martial_system.equipped_in_slot(i)
+		var def := SKILLS[i] if sid == "" else skill_def(sid)
+		if skills[i]["id"] != def["id"]:
+			set_skill_slot(def)
+
+
+## 一招在战斗里的数据
+static func skill_def(skill_id: String) -> Dictionary:
+	if WUDANG_SKILLS.has(skill_id):
+		return WUDANG_SKILLS[skill_id]
+	for sk in SKILLS:
+		if str(sk["id"]) == skill_id:
+			return sk
+	return {}
 
 
 ## 换掉一个出招格里的招式，底部招式栏跟着换

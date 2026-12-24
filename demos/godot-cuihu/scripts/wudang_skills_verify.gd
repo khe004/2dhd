@@ -57,6 +57,7 @@ static func run(main_node: Node) -> void:
 	check.call(bm.hud.skill_slots[slot]._name.text == "太极剑", "hud_slot_renamed")
 	check.call(bm.compute_skill_aoe_cells(slot, Vector2i(7, 5), Vector2i(1, 0), Vector2i(7, 5)).size() == 8, "ring_has_8_cells")
 	check.call(bm.compute_skill_aoe_cells(slot, Vector2i.ZERO, Vector2i(1, 0), Vector2i.ZERO).size() == 3, "ring_clipped_at_corner")
+	ms.learned_skill_ranks.erase("taiji_sword")
 	check.call(not bm.is_skill_learned(slot), "locked_until_learned")
 	ms.learned_skill_ranks["taiji_sword"] = 1
 
@@ -183,6 +184,36 @@ static func run(main_node: Node) -> void:
 	await tree.process_frame
 	await tree.process_frame
 	check.call(had_fx and bm.wudang_vfx.get_child_count() == 0 and not bm.wudang_vfx.is_paused and not bm.hitstop_active and not bm.grid.is_cinematic_hidden() and bm.atmosphere_system.get_cinematic_dim() < 0.01 and not bm.stage.is_cinematic_active(), "mid_cast_exit_cleans_up")
+
+	# 11. 武学页面里装的招，开战就放进出招格；换回来再开战也跟着换；战斗中不能换
+	ms.reset_to_showcase_state(false)
+	var saved := ms.export_state()
+	ms.equip_skill("taiji_sword")
+	main_node.call("_enter_battle_immediate", true)
+	check.call(str(bm.skills[slot]["id"]) == "taiji_sword" and bm.hud.skill_slots[slot]._name.text == "太极剑" and bm.is_skill_learned(slot), "loadout_enters_battle")
+	check.call(not bool(ms.equip_skill("sword_array_ult", true)["ok"]) and ms.equipped_in_slot(slot) == "taiji_sword", "no_swap_in_battle")
+	bm.exit_battle_immediate()
+	main_node.set("in_battle_mode", false)
+	ms.equip_skill("sword_array_ult")
+	main_node.call("_enter_battle_immediate", true)
+	check.call(bm.skills == BattleManager.SKILLS and bm.hud.skill_slots[slot]._name.text == str(BattleManager.SKILLS[slot]["name"]), "loadout_swaps_back")
+	bm.exit_battle_immediate()
+	main_node.set("in_battle_mode", false)
+
+	# 12. 存档：装着的招读回来不变；没有装配、同一格装了两招、装了没学会的，都能补成每格一招
+	ms.equip_skill("taiji_sword")
+	ms.import_state(JSON.parse_string(JSON.stringify(ms.export_state())))
+	check.call(ms.equipped_in_slot(slot) == "taiji_sword" and ms.equipped_skill_ids.size() == 6, "loadout_survives_save")
+	var fixed := true
+	for bad: Array in [[], ["taiji_sword", "sword_array_ult"], ["basic_thrust", "basic_thrust", "nope"]]:
+		saved["equipped_skill_ids"] = bad
+		ms.import_state(JSON.parse_string(JSON.stringify(saved)))
+		var slots := ms.equipped_skill_ids.map(func(s: String) -> int: return ms.slot_of(s))
+		fixed = fixed and slots == [0, 1, 2, 3, 4, 5]
+	check.call(fixed, "odd_saves_get_one_move_per_slot", str(ms.equipped_skill_ids))
+	ms.reset_to_starter_state(false)
+	ms.learn_skill("taiji_sword")
+	check.call(ms.equipped_skill_ids == ["taiji_sword"] and not bool(ms.equip_skill("basic_thrust")["ok"]), "first_move_fills_its_slot_unlearned_refused")
 
 	if failures.is_empty():
 		print("[WUDANG_SKILLS_VERIFY_PASS] All %d wudang skill checks passed!" % int(stats["passed"]))

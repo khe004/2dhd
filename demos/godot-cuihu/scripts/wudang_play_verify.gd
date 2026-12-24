@@ -344,6 +344,8 @@ static func run(main_node: Node) -> void:
 	_sm.get_state(SID)["suspensions"] = {}
 	_sm.get_state(SID)["confined_until"] = 0
 	_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
+	var ms: MartialMeridianSystem = _dir.martial
+	ms.reset_to_starter_state(false)
 	var marked := _dir.provide_indicator(MASTER) == "！"
 	var mp1 := _gs.martial_points
 	for label in ["请掌教传功", "请掌教再传功"]:
@@ -351,6 +353,13 @@ static func run(main_node: Node) -> void:
 		_choose(label)
 		_dq.close_dialogue()
 	check.call(marked and _gs.martial_points == mp1 + 300 and _dir.provide_indicator(MASTER) != "！", "graduate_can_claim_from_master", "武学点 +%d" % (_gs.martial_points - mp1))
+	check.call(ms.equipped_in_slot(3) == "taiji_sword", "master_teaches_taiji_sword")
+	# 传功加上武功以前就领过的旧存档：能回来补学，不再给武学点
+	ms.reset_to_starter_state(false)
+	var again := _dir._claimable_gifts(SID, "master").size()
+	mp1 = _gs.martial_points
+	_dir.claim_gift(SID, "master", 80)
+	check.call(again == 1 and ms.get_skill_rank("taiji_sword") == 1 and _gs.martial_points == mp1 and _dir._claimable_gifts(SID, "master").is_empty(), "old_claim_can_still_learn")
 
 	# ---------- 9. 旧存档（门忠、支持度分开记）换算成声望
 	var old := {"schema_version": 1, "current_day": 9, "states": {SID: {"status": "member", "rank": "inner", "trial_passed": true,

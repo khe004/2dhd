@@ -1130,7 +1130,10 @@ func _claimable_gifts(sid: String, role: String) -> Array:
 	for g in content[sid].get("renown_gifts", []):
 		var gd: Dictionary = g
 		var at := int(gd.get("at", 0))
-		if str(gd.get("npc", "")) != role or sect_manager.get_renown(sid) < at or (get_story(sid).get("gifts_claimed", []) as Array).has(at):
+		if str(gd.get("npc", "")) != role or sect_manager.get_renown(sid) < at:
+			continue
+		# 传功加上武功以前就领过的旧存档，还能回来把武功补学了
+		if (get_story(sid).get("gifts_claimed", []) as Array).has(at) and not _gift_art_missing(gd):
 			continue
 		var priv := str(gd.get("privilege", ""))
 		if priv == "" or sect_manager.is_privilege_available(sid, priv):
@@ -1138,17 +1141,32 @@ func _claimable_gifts(sid: String, role: String) -> Array:
 	return out
 
 
+func _gift_art_missing(gd: Dictionary) -> bool:
+	var art := str(gd.get("learn", ""))
+	return art != "" and martial != null and not martial.is_learned(art)
+
+
 func claim_gift(sid: String, role: String, at: int) -> Dictionary:
 	for g in _claimable_gifts(sid, role):
 		var gd: Dictionary = g
 		if int(gd.get("at", 0)) == at:
-			(get_story(sid)["gifts_claimed"] as Array).append(at)
-			var mp := int(gd.get("martial_points", 0))
-			var silver := int(gd.get("silver", 0))
-			if game_state != null and game_state.has_method("grant_rewards"):
+			var claimed: Array = get_story(sid)["gifts_claimed"]
+			var again := claimed.has(at) # 只补武功，不再给东西
+			if not again:
+				claimed.append(at)
+			var mp := 0 if again else int(gd.get("martial_points", 0))
+			var silver := 0 if again else int(gd.get("silver", 0))
+			var learned := ""
+			if _gift_art_missing(gd) and martial.learn_skill(str(gd["learn"])):
+				learned = "学会了「%s」，可以在武学页面装上。" % martial.display_name_of(str(gd["learn"]))
+			if not again and game_state != null and game_state.has_method("grant_rewards"):
 				game_state.call("grant_rewards", mp, silver, 0, "sect_gift:%s:%d" % [sid, at])
 			_emit(sid, "gift_claimed", {"at": at})
-			return {"ok": true, "pages": [str(gd.get("line", "")), _gain_text(0, silver, mp)]}
+			var pages: Array[String] = [str(gd.get("line", ""))]
+			for t: String in [learned, _gain_text(0, silver, mp)]:
+				if t != "":
+					pages.append(t)
+			return {"ok": true, "pages": pages}
 	return {"ok": false, "pages": []}
 
 

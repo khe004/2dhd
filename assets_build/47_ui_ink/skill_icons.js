@@ -1,4 +1,4 @@
-// 战斗武学栏的六个招式图标（看板 #50）：白色 + 透明底，颜色由游戏里的着色器染。
+// 战斗武学栏的招式图标（看板 #50）：白色 + 透明底，颜色由游戏里的着色器染。
 // 用法：node skill_icons.js ../../demos/godot-cuihu/assets/ui
 const fs = require('fs'), { chromium } = require('playwright');
 const A = process.argv[2], sil = n => 'data:image/png;base64,' + fs.readFileSync(`${A}/silhouettes/${n}.png`).toString('base64');
@@ -12,6 +12,7 @@ const J = {
   sword_array_ult: [-62, 62].map(a => `<g opacity=".6">${sword(32 + 21 * Math.sin(a * Math.PI / 180), 48 - 21 * Math.cos(a * Math.PI / 180), a, .72)}</g>`).join('') + [-31, 31].map(a => sword(32 + 23 * Math.sin(a * Math.PI / 180), 50 - 23 * Math.cos(a * Math.PI / 180), a, .84)).join('') + sword(32, 28, 0, 1.040) + `<g fill="none" stroke="#fff" opacity=".7"><path stroke-width="2.200" d="M8 53c12 8 36 8 48 0"/><path stroke-width="1.400" d="M17 60c9 4 21 4 30 0"/></g>`,
   snow_qinggong: `<image href="${sil('dai')}" x="6" y="0" width="60" height="60"/><g opacity=".6"><path d="M2 22c8 0 14-1 20-4-5 5-12 7-20 4zM0 34c8 1 14 0 20-3-5 6-13 7-20 3zM2 47c7 1 12 0 17-3-4 6-11 7-17 3zM14 60c12-3 26-3 40 0-14 3-28 3-40 0z"/></g>`,
   qi_channel: `<image href="${sil('sit')}" x="8" y="10" width="48" height="48"/><g fill="none" stroke="#fff" stroke-linecap="round" opacity=".75"><path stroke-width="3" d="M13 47A25 25 0 0 1 20 11"/><path stroke-width="3" d="M51 47A25 25 0 0 0 44 11"/><path stroke-width="1.600" d="M6 40A29 29 0 0 1 12 12M58 40A29 29 0 0 0 52 12"/></g><path d="M32 1c4 5 4 8 0 11-4-3-4-6 0-11z"/>`,
+  taiji_sword: `<path opacity=".75" fill="none" stroke="#fff" stroke-width="2" d="M32 5a27 27 0 1 0 .01 0z"/><path d="M32 9a23 23 0 0 1 0 46 11.500 11.500 0 0 1 0-23 11.500 11.500 0 0 0 0-23zM32 40a3.500 3.500 0 1 0 .01 0z" fill-rule="evenodd"/><circle cx="32" cy="20.500" r="3.500"/>` + `<g opacity=".6">${sword(9, 9, -45, .5)}${sword(55, 55, 135, .5)}</g>`,
 };
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 256, height: 256 } });

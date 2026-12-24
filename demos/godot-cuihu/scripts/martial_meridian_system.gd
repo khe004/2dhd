@@ -14,6 +14,7 @@ signal preset_applied(slot_index: int, preset_name: String)
 
 const DATA_PATH := "res://data/martial_meridians.json"
 const MAX_SUB_INTERNALS := 3
+const LOADOUT_SLOTS := 6
 const PRESET_SLOT_COUNT := 3
 const MAX_RANK := 10
 const INTERNAL_RANK_STEP := 0.14 # 心法每升一重，加成多一成四
@@ -75,7 +76,7 @@ var learned_skill_ranks: Dictionary = {}    # skill_id -> int (1..10)
 # 心法 1 主修 + 3 副挂槽 & 6 招装备技能
 var primary_internal_id: String = "" # 空串 = 还没学过任何心法
 var sub_internal_ids: Array[String] = []
-var equipped_skill_ids: Array[String] = []
+var equipped_skill_ids: Array[String] = [] # 每格最多一招，按格子排
 
 # 六大经脉已打通穴位数（meridian_id -> unlocked node count 0..5）
 var meridian_unlocked_counts: Dictionary = {
@@ -190,6 +191,7 @@ func load_data() -> bool:
 			sres.mult_base = float(sd.get("mult_base", 1.0))
 			sres.rank_mult_step = float(sd.get("rank_mult_step", 0.03))
 			sres.description = str(sd.get("description", ""))
+			sres.learn_hint = str(sd.get("learn_hint", ""))
 			sres.source_note = str(sd.get("source_note", ""))
 			if sres.skill_id != "":
 				skills_by_id[sres.skill_id] = sres
@@ -280,7 +282,8 @@ func reset_to_showcase_state(emit_sig: bool = true) -> void:
 		learned_skill_ranks[sid] = 1
 	primary_internal_id = "art_wudang_chunyang"
 	sub_internal_ids = ["art_tuna_basic"]
-	equipped_skill_ids = skill_order.slice(0, mini(6, skill_order.size()))
+	equipped_skill_ids.clear()
+	_tidy_loadout()
 	_init_showcase_presets()
 	if emit_sig:
 		primary_vein_changed.emit(get_primary_vein_id(), primary_internal_id)
@@ -405,11 +408,62 @@ func learn_skill(skill_id: String) -> bool:
 	if not skills_by_id.has(skill_id) or learned_skill_ranks.has(skill_id):
 		return false
 	learned_skill_ranks[skill_id] = 1
-	if equipped_skill_ids.size() < 6:
-		equipped_skill_ids.append(skill_id)
+	_tidy_loadout()
 	has_player_modified_growth = true
 	growth_changed.emit()
 	return true
+
+
+## 这一招归哪一格：0 普攻、1 二式、2 三式、3 绝式、4 轻功、5 心法
+func slot_of(skill_id: String) -> int:
+	var sk := skills_by_id.get(skill_id) as SkillData
+	return sk.battle_skill_index if sk != null else -1
+
+
+## 这一格能装的全部招式，没学会的也算
+func skills_for_slot(slot: int) -> Array[String]:
+	return skill_order.filter(func(sid: String) -> bool: return slot_of(sid) == slot)
+
+
+## 这一格现在装着哪一招，没有就是空串
+func equipped_in_slot(slot: int) -> String:
+	for sid in equipped_skill_ids:
+		if slot_of(sid) == slot:
+			return sid
+	return ""
+
+
+## 装上一招，换下同一格原来的那招。战斗中不能换
+func equip_skill(skill_id: String, in_battle: bool = false) -> Dictionary:
+	if in_battle:
+		return {"ok": false, "reason": "in_battle_locked"}
+	if not learned_skill_ranks.has(skill_id):
+		return {"ok": false, "reason": "not_learned"}
+	var old := equipped_in_slot(slot_of(skill_id))
+	if old == skill_id:
+		return {"ok": true, "replaced": ""}
+	equipped_skill_ids.erase(old)
+	equipped_skill_ids.append(skill_id)
+	_tidy_loadout()
+	has_player_modified_growth = true
+	growth_changed.emit()
+	return {"ok": true, "replaced": old}
+
+
+## 每格只留一招，按格子排好；空着的格子装上学会的第一招
+func _tidy_loadout() -> void:
+	var out: Array[String] = []
+	for slot in range(LOADOUT_SLOTS):
+		var sid := equipped_in_slot(slot)
+		if not learned_skill_ranks.has(sid):
+			sid = ""
+			for cand in skills_for_slot(slot):
+				if learned_skill_ranks.has(cand):
+					sid = cand
+					break
+		if sid != "":
+			out.append(sid)
+	equipped_skill_ids = out
 
 
 ## 心法或招式，按 id 自动分流
@@ -911,6 +965,7 @@ func apply_preset(slot_index: int, in_battle: bool = false) -> Dictionary:
 				next_sks.append(kid)
 		if next_sks.size() > 0:
 			equipped_skill_ids = next_sks
+			_tidy_loadout()
 
 	# 3. 0 消耗清空六脉并严格在可用点数范围内回放预设穴位（守恒不超支）
 	for mid in MERIDIAN_ORDER:
@@ -1154,10 +1209,7 @@ func import_state(raw: Dictionary) -> bool:
 	for k in raw.get("equipped_skill_ids", []):
 		if learned_skill_ranks.has(str(k)):
 			equipped_skill_ids.append(str(k))
-	if equipped_skill_ids.is_empty():
-		for sid in skill_order:
-			if learned_skill_ranks.has(sid) and equipped_skill_ids.size() < 6:
-				equipped_skill_ids.append(sid)
+	_tidy_loadout()
 
 	for mid in MERIDIAN_ORDER:
 		meridian_unlocked_counts[mid] = 0

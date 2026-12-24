@@ -18,4 +18,5 @@ extends Resource
 @export var mult_base: float = 1.0
 @export var rank_mult_step: float = 0.03
 @export var description: String = ""
+@export var learn_hint: String = "" # 门派传授的写在这里，江湖人教的从对话数据里找
 @export var source_note: String = ""
