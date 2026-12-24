@@ -15,7 +15,9 @@ const HALF_GLOW_SHADER := preload("res://shaders/taiji_half_glow.gdshader")
 const RING_SHADER := preload("res://shaders/ink_sword_ring.gdshader")
 
 var _tweens: Array[Tween] = []
+var _halves: Array[Node3D] = []
 var is_paused: bool = false
+var speed: float = 1.0 # 战斗倍速；时长一律按一倍速写，中途切倍速也跟得上
 
 
 func clear_all() -> void:
@@ -24,6 +26,7 @@ func clear_all() -> void:
 		if tw != null and tw.is_valid():
 			tw.kill()
 	_tweens.clear()
+	_halves.clear()
 	for c in get_children():
 		c.queue_free()
 
@@ -31,16 +34,31 @@ func clear_all() -> void:
 ## 顿帧：特效跟着人一起停
 func set_paused(paused: bool) -> void:
 	is_paused = paused
+	_apply_speed()
+
+
+func set_speed(mult: float) -> void:
+	speed = mult
+	_apply_speed()
+
+
+func _apply_speed() -> void:
+	var k := _time_scale()
 	for tw in _tweens:
 		if tw != null and tw.is_valid():
-			tw.set_speed_scale(0.04 if paused else 1.0)
+			tw.set_speed_scale(k)
+	for p: CPUParticles3D in find_children("*", "CPUParticles3D", true, false):
+		p.speed_scale = k
+
+
+func _time_scale() -> float:
+	return speed * (0.04 if is_paused else 1.0)
 
 
 func _tween(n: Node) -> Tween:
 	_tweens = _tweens.filter(func(t: Tween) -> bool: return t != null and t.is_valid())
 	var tw := n.create_tween()
-	if is_paused:
-		tw.set_speed_scale(0.04)
+	tw.set_speed_scale(_time_scale())
 	_tweens.append(tw)
 	return tw
 
@@ -84,8 +102,8 @@ func spawn_taiji_disc(origin: Vector3, open_sec: float, life_sec: float) -> Node
 
 
 ## 半边太极剑气，立在人身后。yang 是亮白的阳鱼，转着扫出来；阴鱼是墨色，从外面合上来。
-## enter 秒到位，life 秒时往外炸开散掉
-func spawn_taiji_half(origin: Vector3, yang: bool, enter_sec: float, life_sec: float) -> Node3D:
+## enter 秒到位，然后一直立着，等 release_taiji_halves 一起炸开
+func spawn_taiji_half(origin: Vector3, yang: bool, enter_sec: float) -> Node3D:
 	var root := Node3D.new()
 	root.name = "TaijiYang" if yang else "TaijiYin"
 	# 站到身后一格的敌人后面，不挡人
@@ -108,11 +126,6 @@ func spawn_taiji_half(origin: Vector3, yang: bool, enter_sec: float, life_sec: f
 	tw.tween_property(mat, "shader_parameter/spin", rest, enter_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	root.scale = Vector3.ONE * (0.55 if yang else 1.7)
 	tw.tween_property(root, "scale", Vector3.ONE, enter_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if yang else Tween.EASE_IN)
-	var burst := life_sec * 0.24 if yang else (life_sec - enter_sec) * 0.8
-	var t1 := life_sec - burst
-	tw.tween_property(root, "scale", Vector3.ONE * 1.55, burst).set_delay(t1).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_property(mat, "shader_parameter/spin", rest - 0.9, burst).set_delay(t1)
-	tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, burst).set_delay(t1)
 	if yang:
 		tw.tween_property(mat, "shader_parameter/sweep", 1.0, enter_sec * 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		var gm := ShaderMaterial.new()
@@ -125,7 +138,6 @@ func spawn_taiji_half(origin: Vector3, yang: bool, enter_sec: float, life_sec: f
 		glow.position.z = -0.03
 		tw.tween_property(gm, "shader_parameter/spin", rest, enter_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_property(gm, "shader_parameter/strength", 1.0, enter_sec)
-		tw.tween_property(gm, "shader_parameter/strength", 0.0, burst * 0.7).set_delay(t1)
 		# 剑气照亮人和地面
 		var light := OmniLight3D.new()
 		light.light_color = Color(0.78, 0.85, 1.0)
@@ -134,9 +146,34 @@ func spawn_taiji_half(origin: Vector3, yang: bool, enter_sec: float, life_sec: f
 		light.position = Vector3(0.0, -0.4, 0.9)
 		root.add_child(light)
 		tw.tween_property(light, "light_energy", 2.4, enter_sec)
-		tw.tween_property(light, "light_energy", 0.0, burst).set_delay(t1)
-	tw.chain().tween_callback(root.queue_free)
+		root.set_meta("glow_mat", gm)
+		root.set_meta("light", light)
+	root.set_meta("mat", mat)
+	root.set_meta("rest", rest)
+	root.set_meta("enter_tween", tw)
+	_halves.append(root)
 	return root
+
+
+## 两半一起往外炸开散掉
+func release_taiji_halves(sec: float) -> void:
+	for root in _halves:
+		if not is_instance_valid(root) or root.is_queued_for_deletion():
+			continue
+		(root.get_meta("enter_tween") as Tween).kill()
+		var spin_to := float(root.get_meta("rest")) - 0.9
+		var mat: ShaderMaterial = root.get_meta("mat")
+		var tw := _tween(root)
+		tw.set_parallel(true)
+		tw.tween_property(root, "scale", Vector3.ONE * 1.55, sec).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mat, "shader_parameter/spin", spin_to, sec)
+		tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, sec)
+		if root.has_meta("glow_mat"):
+			tw.tween_property(root.get_meta("glow_mat"), "shader_parameter/spin", spin_to, sec)
+			tw.tween_property(root.get_meta("glow_mat"), "shader_parameter/strength", 0.0, sec * 0.6)
+			tw.tween_property(root.get_meta("light"), "light_energy", 0.0, sec)
+		tw.chain().tween_callback(root.queue_free)
+	_halves.clear()
 
 
 ## 剑圈：几笔黑白弧绕着人转，先往里收（inward）或往外放
@@ -208,6 +245,7 @@ func spawn_release_burst(origin: Vector3, sec: float) -> Node3D:
 		tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, sec * 0.5).set_delay(sec * 0.5)
 	root.add_child(_drops(INK, 130, sec, BaseMaterial3D.BLEND_MODE_MIX))
 	root.add_child(_drops(PAPER, 110, sec, BaseMaterial3D.BLEND_MODE_ADD))
+	_apply_speed()
 	var light := OmniLight3D.new()
 	light.light_color = Color(0.90, 0.95, 1.0)
 	light.light_energy = 4.2

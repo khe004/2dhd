@@ -290,7 +290,11 @@ var valid_range_cells: Array[Vector2i] = []
 var current_aoe_cells: Array[Vector2i] = []
 
 var auto_mode: bool = false
-var speed_mult: float = 1.0 # 1.0 or 2.0
+var speed_mult: float = 1.0: # 1.0 or 2.0
+	set(v):
+		speed_mult = v
+		if wudang_vfx != null:
+			wudang_vfx.set_speed(v)
 var dummy_counter_mode: bool = false # false = 站桩演武, true = 木人反击
 var hero_qi_style: int = QiAuraVFX.QiStyle.CYAN_LOTUS
 var dof_enabled: bool = true
@@ -364,6 +368,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	wudang_vfx = WudangSkillVFX.new()
 	wudang_vfx.name = "WudangSkillVFX"
 	fx_root.add_child(wudang_vfx)
+	wudang_vfx.set_speed(speed_mult)
 
 	# Build units once & reuse cleanly across resets
 	hero = BattleUnit.new()
@@ -1431,13 +1436,12 @@ func _do_hitstop(duration_sec: float, gen: int) -> bool:
 
 
 func _wait_scaled(sec: float, gen: int) -> bool:
-	var target := sec / speed_mult
 	var elapsed := 0.0
-	while elapsed < target:
+	while elapsed < sec: # 按当下的倍速累计，演到一半切倍速也对得上
 		await get_tree().process_frame
 		if not is_active or _cast_generation != gen:
 			return false
-		elapsed += get_process_delta_time()
+		elapsed += get_process_delta_time() * speed_mult
 	return true
 
 
@@ -2089,7 +2093,7 @@ func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: D
 	var face0 := hero.facing_dir
 	hero.set_sheet("combat")
 	hero.set_frame(0)
-	wudang_vfx.spawn_taiji_disc(hero.position, 0.60 / speed_mult, 3.10 / speed_mult)
+	wudang_vfx.spawn_taiji_disc(hero.position, 0.60, 3.10)
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.40, false, 1.5)
 	if not await _wait_scaled(0.38, gen): return
@@ -2102,8 +2106,8 @@ func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: D
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.74, false, 3.6)
 		atmosphere_system.trigger_qi_gust(1.40)
-	wudang_vfx.spawn_taiji_half(hero.position, true, 0.85 / speed_mult, 2.75 / speed_mult)
-	wudang_vfx.spawn_sword_rings(hero.position, 0.95 / speed_mult, true, 1.35)
+	wudang_vfx.spawn_taiji_half(hero.position, true, 0.85)
+	wudang_vfx.spawn_sword_rings(hero.position, 0.95, true, 1.35)
 	hero.set_frame(2)
 	var turn: Array[Vector2i] = [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 0)]
 	for i in range(8):
@@ -2120,15 +2124,16 @@ func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: D
 	if not await _wait_scaled(0.45, gen): return
 
 	# 合：阴鱼从外面合上来，成一个整太极
-	wudang_vfx.spawn_taiji_half(hero.position, false, 0.32 / speed_mult, 1.42 / speed_mult)
+	wudang_vfx.spawn_taiji_half(hero.position, false, 0.32)
 	if not await _wait_scaled(0.32, gen): return
 	stage.trigger_camera_shake(0.16, 0.18)
 	if not await _wait_scaled(0.20, gen): return
 
 	# 放：一剑震开
 	hero.set_frame(2)
-	wudang_vfx.spawn_sword_rings(hero.position, 0.85 / speed_mult, false, 1.5)
-	wudang_vfx.spawn_release_burst(hero.position, 1.10 / speed_mult)
+	wudang_vfx.spawn_sword_rings(hero.position, 0.85, false, 1.5)
+	wudang_vfx.release_taiji_halves(0.90)
+	wudang_vfx.spawn_release_burst(hero.position, 1.10)
 	if atmosphere_system != null:
 		atmosphere_system.trigger_qi_gust(2.20)
 	stage.trigger_camera_shake(0.42, 0.50)

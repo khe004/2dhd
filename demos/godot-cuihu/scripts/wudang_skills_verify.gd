@@ -145,7 +145,21 @@ static func run(main_node: Node) -> void:
 	bm._run_auto_ai_step(true)
 	check.call(bm.skill_cooldowns[slot] > 0, "auto_battle_uses_ring_skill")
 
-	# 9. 演到一半退出战斗：特效、顿帧、棋盘都复原
+	# 9. 演到一半切倍速：剑气不会留到下一回合
+	bm.dummies[0].hp = bm.dummies[0].max_hp
+	reset.call()
+	bm.speed_mult = 1.0
+	bm.execute_hero_skill(slot, bm.hero.grid_cell)
+	t0 = Time.get_ticks_msec()
+	while bm.wudang_vfx.find_child("TaijiYang", false, false) == null and Time.get_ticks_msec() - t0 < 5000:
+		await tree.process_frame
+	var saw_yang := bm.wudang_vfx.find_child("TaijiYang", false, false) != null
+	bm.speed_mult = 2.0
+	while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+		await tree.process_frame
+	check.call(saw_yang and bm.wudang_vfx.get_child_count() == 0, "speed_change_leaves_no_fx", str(bm.wudang_vfx.get_child_count()))
+
+	# 10. 演到一半退出战斗：特效、顿帧、棋盘都复原
 	bm.dummies[0].hp = bm.dummies[0].max_hp
 	bm.dummies[0].is_alive = true
 	bm.dummies[0].visible = true
@@ -158,7 +172,7 @@ static func run(main_node: Node) -> void:
 	bm.exit_battle_immediate()
 	await tree.process_frame
 	await tree.process_frame
-	check.call(had_fx and bm.wudang_vfx.get_child_count() == 0 and not bm.wudang_vfx.is_paused and not bm.hitstop_active and not bm.grid.is_cinematic_hidden(), "mid_cast_exit_cleans_up")
+	check.call(had_fx and bm.wudang_vfx.get_child_count() == 0 and not bm.wudang_vfx.is_paused and not bm.hitstop_active and not bm.grid.is_cinematic_hidden() and bm.atmosphere_system.get_cinematic_dim() < 0.01 and not bm.stage.is_cinematic_active(), "mid_cast_exit_cleans_up")
 
 	if failures.is_empty():
 		print("[WUDANG_SKILLS_VERIFY_PASS] All %d wudang skill checks passed!" % int(stats["passed"]))
