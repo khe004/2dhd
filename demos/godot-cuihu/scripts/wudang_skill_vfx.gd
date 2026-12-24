@@ -1,0 +1,216 @@
+class_name WudangSkillVFX
+extends Node3D
+
+## 武当武功的出招特效（任务 #89）。每门武功有自己的颜色，不跟心法走。
+## 只管画面，伤害和时序在 BattleManager 里。所有网格都在 Layer 1（可被水面倒映）。
+
+const INK := Color(0.05, 0.055, 0.075)
+const PAPER := Color(0.95, 0.96, 0.93)
+const DISC_SIZE := 4.0
+const DISC_SHADER := preload("res://shaders/taiji_disc.gdshader")
+const RING_SHADER := preload("res://shaders/ink_sword_ring.gdshader")
+
+var _tweens: Array[Tween] = []
+var is_paused: bool = false
+
+
+func clear_all() -> void:
+	is_paused = false
+	for tw in _tweens:
+		if tw != null and tw.is_valid():
+			tw.kill()
+	_tweens.clear()
+	for c in get_children():
+		c.queue_free()
+
+
+## 顿帧：特效跟着人一起停
+func set_paused(paused: bool) -> void:
+	is_paused = paused
+	for tw in _tweens:
+		if tw != null and tw.is_valid():
+			tw.set_speed_scale(0.04 if paused else 1.0)
+
+
+func _tween(n: Node) -> Tween:
+	_tweens = _tweens.filter(func(t: Tween) -> bool: return t != null and t.is_valid())
+	var tw := n.create_tween()
+	if is_paused:
+		tw.set_speed_scale(0.04)
+	_tweens.append(tw)
+	return tw
+
+
+func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, node_name: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.layers = WaterSystem.LAYER_ABOVE_WATER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+## 太极图：在脚下沿圆周画开，rise 秒时立到人身后，life 秒时散去
+func spawn_taiji_disc(origin: Vector3, open_sec: float, rise_sec: float, life_sec: float) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = "TaijiDisc"
+	pivot.position = Vector3(origin.x, BattleStage.GRID_Y + 0.06, origin.z)
+	add_child(pivot)
+	var mat := ShaderMaterial.new()
+	mat.shader = DISC_SHADER
+	mat.render_priority = 2
+	mat.set_shader_parameter("disc_size", DISC_SIZE)
+	mat.set_shader_parameter("reveal", 0.0)
+	mat.set_shader_parameter("spin", 0.0) # 没设过的参数补间动不了
+	mat.set_shader_parameter("alpha_scale", 1.0)
+	var q := QuadMesh.new()
+	q.size = Vector2(DISC_SIZE, DISC_SIZE)
+	var disc := _add_mesh(pivot, q, mat, "Disc")
+	disc.rotation_degrees.x = -90.0
+
+	var tw := _tween(pivot)
+	tw.set_parallel(true)
+	tw.tween_property(mat, "shader_parameter/reveal", 1.0, open_sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(mat, "shader_parameter/spin", -TAU * 0.9, life_sec)
+	tw.tween_property(disc, "rotation_degrees:x", 0.0, 0.42 * rise_sec).set_delay(rise_sec).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pivot, "position", pivot.position + Vector3(0.0, 1.30, -1.00), 0.42 * rise_sec).set_delay(rise_sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, life_sec * 0.18).set_delay(life_sec * 0.82)
+	tw.chain().tween_callback(pivot.queue_free)
+	return pivot
+
+
+## 剑圈：几笔黑白弧绕着人转，先往里收（inward）或往外放
+func spawn_sword_rings(origin: Vector3, sec: float, inward: bool) -> Node3D:
+	var root := Node3D.new()
+	root.name = "TaijiSwordRings"
+	root.position = Vector3(origin.x, BattleStage.GRID_Y, origin.z)
+	add_child(root)
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	var specs: Array[Array] = [ # 半径、高、倾斜、起始角、黑笔还是白笔
+		[1.30, 0.28, Vector3(5, 0, 4), 0.0, true],
+		[1.10, 0.52, Vector3(-6, 0, 5), 180.0, false],
+		[1.45, 0.70, Vector3(7, 0, -6), 90.0, true],
+		[0.85, 1.72, Vector3(-6, 0, -7), 270.0, false],
+	]
+	for i in range(specs.size()):
+		var sp: Array = specs[i]
+		var dark: bool = sp[4]
+		var mat := ShaderMaterial.new()
+		mat.shader = RING_SHADER
+		mat.render_priority = 5
+		mat.set_shader_parameter("stroke_color", INK if dark else PAPER)
+		mat.set_shader_parameter("edge_color", PAPER if dark else Color(0.66, 0.74, 0.80))
+		mat.set_shader_parameter("seed", float(i) * 5.3)
+		mat.set_shader_parameter("head", 0.0)
+		mat.set_shader_parameter("alpha_scale", 1.0)
+		var ring := _add_mesh(root, _band_mesh(float(sp[0]), 0.17), mat, "Ring%d" % i)
+		ring.position.y = float(sp[1])
+		var tilt: Vector3 = sp[2]
+		ring.rotation_degrees = Vector3(tilt.x, float(sp[3]), tilt.z)
+		var s0 := 1.75 if inward else 0.75
+		var s1 := 0.70 if inward else 2.10
+		ring.scale = Vector3.ONE * s0
+		var d := float(i) * sec * 0.08
+		var span := sec - d
+		tw.tween_property(ring, "scale", Vector3(s1, 1.0, s1), span).set_delay(d).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN if inward else Tween.EASE_OUT)
+		tw.tween_property(ring, "rotation_degrees:y", float(sp[3]) + (220.0 if dark else -220.0), span).set_delay(d)
+		tw.tween_property(mat, "shader_parameter/head", 1.35, span).set_delay(d)
+		tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, span * 0.25).set_delay(d + span * 0.75)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 一放：贴地的墨浪往外推，墨点和白光点溅开
+func spawn_release_burst(origin: Vector3, sec: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "TaijiRelease"
+	root.position = Vector3(origin.x, BattleStage.GRID_Y + 0.10, origin.z)
+	add_child(root)
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	for i in range(2):
+		var mat := ShaderMaterial.new()
+		mat.shader = RING_SHADER
+		mat.render_priority = 6
+		mat.set_shader_parameter("stroke_color", INK if i == 0 else PAPER)
+		mat.set_shader_parameter("edge_color", PAPER)
+		mat.set_shader_parameter("tail_len", 1.08)
+		mat.set_shader_parameter("head", 1.06)
+		mat.set_shader_parameter("alpha_scale", 1.0)
+		mat.set_shader_parameter("seed", 11.0 + i * 7.0)
+		var wave := _add_mesh(root, _band_mesh(1.0, 0.44 - 0.24 * i), mat, "Wave%d" % i)
+		wave.position.y = 0.20 + 0.16 * i
+		wave.rotation_degrees.y = 180.0 - 40.0 * i # 起笔的接缝藏到人背后
+		wave.scale = Vector3(0.5, 1.0, 0.5)
+		var r := 2.7 - 0.5 * i
+		tw.tween_property(wave, "scale", Vector3(r, 0.55, r), sec).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, sec * 0.5).set_delay(sec * 0.5)
+	root.add_child(_drops(INK, 70, sec, BaseMaterial3D.BLEND_MODE_MIX))
+	root.add_child(_drops(PAPER, 46, sec, BaseMaterial3D.BLEND_MODE_ADD))
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.90, 0.95, 1.0)
+	light.light_energy = 2.6
+	light.omni_range = 6.0
+	light.position.y = 1.0
+	root.add_child(light)
+	tw.tween_property(light, "light_energy", 0.0, sec * 0.7)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 竖着的一圈带子，UV.x 沿圆周
+static func _band_mesh(radius: float, width: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 72
+	for i in range(n):
+		var quad: Array[Vector3] = []
+		var uvs: Array[Vector2] = []
+		for k: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+			var u := float(i + k.x) / n
+			quad.append(Vector3(sin(u * TAU) * radius, (float(k.y) - 0.5) * width, cos(u * TAU) * radius))
+			uvs.append(Vector2(u, k.y))
+		for j: int in [0, 1, 2, 0, 2, 3]:
+			st.set_uv(uvs[j])
+			st.add_vertex(quad[j])
+	return st.commit()
+
+
+static func _drops(col: Color, amount: int, sec: float, blend: BaseMaterial3D.BlendMode) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = sec
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.layers = WaterSystem.LAYER_ABOVE_WATER
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = blend
+	m.vertex_color_use_as_albedo = true
+	var q := QuadMesh.new()
+	q.size = Vector2(0.07, 0.07)
+	q.material = m
+	p.mesh = q
+	p.position.y = 0.6
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.5
+	p.direction = Vector3(0, 0.45, 0)
+	p.spread = 85.0
+	p.initial_velocity_min = 2.4
+	p.initial_velocity_max = 6.0
+	p.gravity = Vector3(0, -6.5, 0)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.7
+	var g := Gradient.new()
+	g.set_color(0, col)
+	g.set_color(1, Color(col, 0.0))
+	g.add_point(0.6, col)
+	p.color_ramp = g
+	p.emitting = true
+	return p
