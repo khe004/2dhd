@@ -8,7 +8,7 @@ static func run(main_node: Node, spec: String) -> void:
 	var arg := spec.split(",")
 	var sid := arg[0]
 	var art := arg[1] if arg.size() > 1 and arg[1] != "" else "art_wudang_chunyang"
-	var enc := arg[2] if arg.size() > 2 else "wudang_spar_array"
+	var enc := arg[2] if arg.size() > 2 and arg[2] != "" else "wudang_spar_array"
 	var tree := main_node.get_tree()
 	var bm: BattleManager = main_node.get("battle_manager")
 	var ms: MartialMeridianSystem = main_node.get("martial_meridian_system")
@@ -23,7 +23,7 @@ static func run(main_node: Node, spec: String) -> void:
 	if BattleManager.WUDANG_SKILLS.has(sid):
 		var def: Dictionary = BattleManager.WUDANG_SKILLS[sid]
 		slot = int(def["index"])
-		bm.skills[slot] = def
+		bm.set_skill_slot(def)
 		ms.learned_skill_ranks[sid] = 1
 	else:
 		for i in range(bm.skills.size()):
@@ -32,7 +32,7 @@ static func run(main_node: Node, spec: String) -> void:
 		ms.learn_skill(sid)
 	bm.hero.set_grid_cell(Vector2i(7, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
-	var cells: Array[Vector2i] = [Vector2i(8, 5), Vector2i(6, 6), Vector2i(8, 6)]
+	var cells: Array[Vector2i] = [Vector2i(8, 5), Vector2i(6, 6), Vector2i(8, 6), Vector2i(6, 4), Vector2i(8, 4), Vector2i(6, 5)]
 	for i in range(bm.dummies.size()):
 		bm.dummies[i].set_grid_cell(cells[i % cells.size()], true)
 		bm.dummies[i].face_toward_cell(bm.hero.grid_cell)
@@ -44,7 +44,13 @@ static func run(main_node: Node, spec: String) -> void:
 	bm.select_skill(slot)
 	for i in range(20):
 		await tree.process_frame
-	bm.execute_hero_skill(slot, bm.hero.grid_cell + (Vector2i.ZERO if str(bm.skills[slot]["target_mode"]) == "SELF" else Vector2i(1, 0)))
+	var offset := Vector2i(1, 0)
+	match str(bm.skills[slot]["target_mode"]):
+		"SELF":
+			offset = Vector2i.ZERO
+		"EMPTY_CELL":
+			offset = Vector2i(0, -1)
+	bm.execute_hero_skill(slot, bm.hero.grid_cell + offset)
 	while bm.phase == BattleManager.Phase.ANIMATING:
 		await tree.process_frame
 	for i in range(20):

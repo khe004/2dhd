@@ -682,6 +682,7 @@ func exit_battle_immediate() -> void:
 		battle_sword_vfx.clear_all()
 	if battle_cinematic_vfx != null:
 		battle_cinematic_vfx.clear_all()
+	if wudang_vfx != null:
 		wudang_vfx.clear_all()
 	if hero != null and hero.qi_aura_vfx != null:
 		hero.qi_aura_vfx.deactivate(0.0, true)
@@ -717,6 +718,7 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 		battle_sword_vfx.clear_all()
 	if battle_cinematic_vfx != null:
 		battle_cinematic_vfx.clear_all()
+	if wudang_vfx != null:
 		wudang_vfx.clear_all()
 	if stage != null:
 		stage.exit_cinematic_camera(0.1, true)
@@ -1272,7 +1274,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary) -> void:
 	var sk := skills[skill_idx]
 	var skill_id := str(sk["id"])
-	var qi_ov := hero.qi_aura_vfx.get_sword_qi_override() if (hero.qi_buff_turns > 0 and hero.qi_aura_vfx != null) else {}
+	var qi_ov := _get_sword_qi_override()
 
 	if skill_id == "snow_qinggong":
 		# Vault instantly to empty destination with 3 frost-cyan afterimages & +2 move buff without ending turn!
@@ -1406,6 +1408,7 @@ func _set_hitstop_state(paused: bool) -> void:
 		battle_sword_vfx.set_paused(paused)
 	if battle_cinematic_vfx != null:
 		battle_cinematic_vfx.set_paused(paused)
+	if wudang_vfx != null:
 		wudang_vfx.set_paused(paused)
 
 
@@ -1436,6 +1439,13 @@ func _wait_scaled(sec: float, gen: int) -> bool:
 			return false
 		elapsed += get_process_delta_time()
 	return true
+
+
+## 运功后剑光染成斗气色；主修了心法就不染，和 _get_cinematic_palette 一致
+func _get_sword_qi_override() -> Dictionary:
+	if hero == null or hero.qi_buff_turns <= 0 or hero.qi_aura_vfx == null or hero.qi_aura_vfx.active_vein_id != "":
+		return {}
+	return hero.qi_aura_vfx.get_sword_qi_override()
 
 
 func _get_cinematic_palette(skill_id: String) -> Dictionary:
@@ -1578,7 +1588,7 @@ func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i
 # ------------------------------------------------------------------------------
 func _animate_basic_thrust(skill_idx: int, use_dir: Vector2i, _use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
 	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
-	var qi_ov := hero.qi_aura_vfx.get_sword_qi_override() if (hero.qi_buff_turns > 0 and hero.qi_aura_vfx != null) else {}
+	var qi_ov := _get_sword_qi_override()
 
 	hero.set_sheet("combat")
 	hero.set_frame(0)
@@ -1655,7 +1665,7 @@ func _animate_dragon_pierce(skill_idx: int, use_dir: Vector2i, _use_target: Vect
 	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
 	var mid_focus := hero.position + fwd * 1.65
 	var pal := _get_cinematic_palette("dragon_pierce")
-	var qi_ov := hero.qi_aura_vfx.get_sword_qi_override() if (hero.qi_buff_turns > 0 and hero.qi_aura_vfx != null) else {}
+	var qi_ov := _get_sword_qi_override()
 
 	last_skill_used_cinematic_cam = true
 	stage.enter_cinematic_camera(mid_focus, 10.0, 9.4, 31.0, 0.35 / speed_mult, 0.0, 1.08, 0.21)
@@ -1736,7 +1746,7 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
 	var mid_focus := hero.position + fwd * 1.35
 	var pal := _get_cinematic_palette("cuihu_sweep")
-	var qi_ov := hero.qi_aura_vfx.get_sword_qi_override() if (hero.qi_buff_turns > 0 and hero.qi_aura_vfx != null) else {}
+	var qi_ov := _get_sword_qi_override()
 
 	last_skill_used_cinematic_cam = true
 	stage.enter_cinematic_camera(mid_focus, 9.8, 9.6, 31.5, 0.35 / speed_mult, 0.0, 1.08, 0.22)
@@ -2046,7 +2056,7 @@ func _animate_snow_qinggong(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 
 
 # ------------------------------------------------------------------------------
-# 武当·太极剑：约 3.6 秒。俯视铺开太极图 → 平视剑圈往里收（带近）→ 一剑放开（震飞）
+# 武当·太极剑：约 2.9 秒。俯视铺开太极图 → 平视剑圈往里收（带近）→ 一剑放开（震飞）
 # ------------------------------------------------------------------------------
 func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
 	var plan: Array[Dictionary] = []
@@ -2061,7 +2071,7 @@ func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: D
 			hud.spawn_floating_text(u.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
 			continue
 		last_skill_expected_damage_sum += int(res["damage"])
-		plan.append({"unit": u, "total": int(res["damage"]), "d1": int(round(int(res["damage"]) * 0.35)), "rel": rel, "crit": bool(res["crit"])})
+		plan.append({"unit": u, "total": int(res["damage"]), "d1": clampi(int(round(int(res["damage"]) * 0.35)), 0, maxi(0, u.hp - 1)), "rel": rel, "crit": bool(res["crit"])})
 
 	# 起：还在俯视，脚下沿圆周画出太极图，人慢慢转身
 	var face0 := hero.facing_dir
@@ -2115,16 +2125,18 @@ func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: D
 	await _wait_scaled(0.45, gen)
 
 
-## 太极剑两段伤害：先往里带（35%），再往外震（余数，两段加起来等于预估）
+## 太极剑两段伤害：先往里带（35%，不会打死人），再往外震（余数，两段加起来等于预估）
 func _apply_taiji_hit(e: Dictionary, pull: bool, summary: Dictionary) -> void:
 	var u: BattleUnit = e["unit"]
 	var dmg: int = int(e["d1"]) if pull else int(e["total"]) - int(e["d1"])
+	if dmg <= 0:
+		return
 	var from := u.position * 2.0 - hero.position if pull else hero.position
 	if u.apply_damage(dmg, not pull, from, 0.22 if pull else 0.34):
 		e["defeated"] = true
 	last_skill_wave_damage_sum += dmg
 	var rel := str((e["rel"] as Dictionary)["type"])
-	var tag := "" if pull else ("暴击! " if bool(e["crit"]) else ("背击! " if rel == "BACK" else ("侧击 " if rel == "SIDE" else "")))
+	var tag := "" if pull else ("背击暴击! " if bool(e["crit"]) and rel == "BACK" else "暴击! " if bool(e["crit"]) else ("背击! " if rel == "BACK" else ("侧击 " if rel == "SIDE" else "")))
 	hud.spawn_floating_text(u.get_head_world_pos(), camera, "%s-%d" % [tag, dmg], Color(0.96, 0.96, 0.92) if pull else Color(1.00, 0.84, 0.28), true, false, 2 if pull else 3, Vector2(-16, 0) if pull else Vector2(18, -22))
 	if pull:
 		return
@@ -2304,6 +2316,15 @@ func sync_atmosphere_hud() -> void:
 	stage.sync_dusk_fill(atmosphere_system.is_dusk, atmosphere_system.current_season == AtmosphereSystem.Season.WINTER)
 
 
+## 换掉一个出招格里的招式，底部招式栏跟着换
+func set_skill_slot(def: Dictionary) -> void:
+	var i := int(def["index"])
+	skills[i] = def
+	if hud != null:
+		hud.skill_slots[i].set_skill(def)
+	_refresh_hud_all()
+
+
 ## instant 给门禁跑模拟战用：不播动画，当场结算
 func _run_auto_ai_step(instant: bool = false) -> void:
 	if phase != Phase.PLAYER_TURN:
@@ -2340,6 +2361,15 @@ func _run_auto_ai_step(instant: bool = false) -> void:
 						best_skill = s_idx
 						best_target = cand_pos + d
 						best_dir = d
+			elif mode == "SELF" and float(sk["mult"]) > 0.0:
+				var ring := compute_skill_aoe_cells(s_idx, cand_pos, Vector2i(1, 0), cand_pos)
+				var ring_sc := _score_aoe(s_idx, cand_pos, ring)
+				if ring_sc > best_score:
+					best_score = ring_sc
+					best_move_cell = cand_pos
+					best_skill = s_idx
+					best_target = cand_pos
+					best_dir = hero.facing_dir
 			elif mode == "GROUND_CELL":
 				for rc in get_skill_range_cells(s_idx, cand_pos):
 					var aoe := compute_skill_aoe_cells(s_idx, cand_pos, Vector2i(1, 0), rc)
@@ -2600,6 +2630,7 @@ func _clear_transient_fx() -> void:
 	_ult_vfx_nodes.clear()
 	if battle_cinematic_vfx != null:
 		battle_cinematic_vfx.clear_all()
+	if wudang_vfx != null:
 		wudang_vfx.clear_all()
 	if fx_root != null:
 		for c in fx_root.get_children():

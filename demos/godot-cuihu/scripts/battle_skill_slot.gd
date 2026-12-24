@@ -104,6 +104,14 @@ func _build(sk: Dictionary) -> void:
 	_hint = InkUI.label(_body, "", InkUI.rect(0, 144, W, 28), 21, Color("9fd0dc"), false, HORIZONTAL_ALIGNMENT_CENTER, 6)
 
 
+## 换招式：还没画图标的招式先沿用这一格原来的图标
+func set_skill(sk: Dictionary) -> void:
+	_name.text = str(sk["name"])
+	var path := "res://assets/ui/skills/%s.png" % str(sk["id"])
+	if ResourceLoader.exists(path):
+		_glyph.texture = load(path)
+
+
 func update_slot(p_cooldown: int, cost: int, afford: bool, selected: bool) -> void:
 	cooldown = p_cooldown
 	can_afford = afford

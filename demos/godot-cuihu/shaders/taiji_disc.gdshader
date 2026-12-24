@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_disabled, unshaded;
 // 写深度：景深按深度虚化，不写的话会跟着远景一起糊掉
 
-// 太极剑的墨色太极图：先按像素格取整再画，颗粒和场景像素密度一致（0.0175 m/px）
+// 太极剑的墨色太极图：先按像素格取整再画，一格是两个场景像素（0.035 m）
 uniform float disc_size = 4.4;      // 贴片边长（米），用来算像素格
 uniform float reveal : hint_range(0.0, 1.0) = 1.0; // 沿圆周画开
 uniform float alpha_scale : hint_range(0.0, 1.0) = 1.0;
