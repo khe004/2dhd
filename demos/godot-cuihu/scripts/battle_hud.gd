@@ -29,6 +29,7 @@ class VerticalCalligraphyBanner extends Control:
 	var accent_color: Color = Color(1.0, 0.84, 0.34)
 	var _font: Font = null
 	static var _shared_ink_tex: ImageTexture = null
+	const MAX_INK_FILL := 0.86 # 字列最多占墨迹高度的比例（两头是飞白，压不住字）
 
 	func _init(p_font: Font) -> void:
 		_font = p_font
@@ -157,8 +158,30 @@ class VerticalCalligraphyBanner extends Control:
 		visible = true
 		queue_redraw()
 
+	## 竖排排版：空格不占位，间隔号只占小半格；字多了整体缩小，首尾都压在墨迹里。
+	## 返回 chars（逐字）、ys（各字基线）、font_size
+	static func layout_text(text: String, h: float) -> Dictionary:
+		var chars := PackedStringArray()
+		for ch in text:
+			if ch.strip_edges() != "":
+				chars.append(ch)
+		var n := chars.size()
+		var fsize := 66.0 if n <= 4 else 54.0
+		var step := 88.0 if n <= 4 else 72.0
+		var offs := PackedFloat32Array()
+		var total := 0.0
+		for i in range(n):
+			if i > 0:
+				total += step * (0.62 if chars[i] == "·" or chars[i - 1] == "·" else 1.0)
+			offs.append(total)
+		var k := minf(1.0, h * MAX_INK_FILL / (total + fsize))
+		var ys := PackedFloat32Array()
+		for o in offs:
+			ys.append((h - total * k) * 0.5 + fsize * k * 0.30 + o * k)
+		return {"chars": chars, "ys": ys, "font_size": maxi(1, int(fsize * k))}
+
 	func _draw() -> void:
-		if skill_name == "":
+		if skill_name.strip_edges() == "":
 			return
 		var w := size.x
 		var h := size.y
@@ -169,20 +192,17 @@ class VerticalCalligraphyBanner extends Control:
 
 		# 2. Monumental vertical expressive white calligraphy with thick pure-black brush outline!
 		var f := _font if _font != null else ThemeDB.fallback_font
-		var n := skill_name.length()
-		var fsize := 66 if n <= 4 else 54
-		var step_y := 88.0 if n <= 4 else 72.0
-		var total_h := float(n - 1) * step_y
-		var start_y := (h - total_h) * 0.5 + float(fsize) * 0.30
+		var lay := layout_text(skill_name, h)
+		var chars: PackedStringArray = lay["chars"]
+		var ys: PackedFloat32Array = lay["ys"]
+		var fsize: int = lay["font_size"]
 		var jitter_x := [-4.0, 5.0, -3.0, 4.0, -2.0]
 
-		for i in range(n):
-			var ch := skill_name.substr(i, 1)
+		for i in range(chars.size()):
+			var ch := chars[i]
 			var csz := f.get_string_size(ch, HORIZONTAL_ALIGNMENT_CENTER, -1, fsize)
 			var jx: float = jitter_x[i % jitter_x.size()]
-			var cx := w * 0.54 - csz.x * 0.5 + jx
-			var cy := start_y + float(i) * step_y
-			var pos := Vector2(cx, cy)
+			var pos := Vector2(w * 0.54 - csz.x * 0.5 + jx, ys[i])
 
 			# Deep ink drop shadow + ultra-thick pure-black brush outline + stark white calligraphy
 			draw_string_outline(f, pos + Vector2(3.5, 4.5), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, 19, Color(0.0, 0.0, 0.0, 0.90))
@@ -257,6 +277,7 @@ var _calligraphy_font: Font
 # 左上角回合数、开战时闪一下的战斗名
 var round_label: Label
 var lbl_battle_title: Label
+var objective_label: Label # 这一场怎么算赢，挨着回合数一直挂着
 var _intro: Control
 var _intro_tween: Tween = null
 
@@ -391,6 +412,10 @@ func _build_top() -> void:
 	var tl := _corner("BattleTopLeftInfo", Vector2(0, 0), 0, 10, 320, 84)
 	InkUI.image(tl, "ink/title_stroke", InkUI.rect(-40, -6, 340, 96))
 	round_label = InkUI.label(tl, "", InkUI.rect(34, 6, 280, 70), 44, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 6)
+
+	objective_label = InkUI.label(tl, "", InkUI.rect(306, 8, 226, 66), 23, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_LEFT, 7)
+	objective_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	objective_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
 	turn_order_bar = TurnOrderBar.new()
 	turn_order_bar.name = "TurnOrderBar"
@@ -656,6 +681,11 @@ func set_encounter_info(stage_title: String, encounter_label: String, is_bandits
 	lbl_battle_title.text = stage_title
 	btn_encounter.text = encounter_label
 	btn_dummy_mode.visible = not is_bandits
+
+
+## 特殊胜负条件（撑几回合、点到为止），没有就空着
+func set_objective(text: String) -> void:
+	objective_label.text = "" if text == "" else "目标：" + text
 
 
 ## 开战时战斗名闪一下再退掉

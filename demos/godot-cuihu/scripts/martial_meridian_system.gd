@@ -16,6 +16,7 @@ const DATA_PATH := "res://data/martial_meridians.json"
 const MAX_SUB_INTERNALS := 3
 const PRESET_SLOT_COUNT := 3
 const MAX_RANK := 10
+const INTERNAL_RANK_STEP := 0.14 # 心法每升一重，加成多一成四
 
 const VEIN_ORDER: Array[String] = ["jingang", "jinglei", "xuanyin", "chunyang", "guiyuan"]
 const MERIDIAN_ORDER: Array[String] = ["ren", "du", "yang", "yin", "dai", "chong"]
@@ -992,7 +993,7 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 		var w := float(entry["weight"])
 		var art: InternalArtData = internal_arts_by_id[aid]
 		var rank := maxi(1, get_internal_rank(aid))
-		var scale := w * (1.0 + float(rank - 1) * 0.14)
+		var scale := w * (1.0 + float(rank - 1) * INTERNAL_RANK_STEP)
 		var b := art.passive_bonuses
 		max_hp += int(round(float(b.get("max_hp", 0)) * scale))
 		max_qi += int(round(float(b.get("max_qi", 0)) * scale))

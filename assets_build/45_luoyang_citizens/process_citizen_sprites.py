@@ -866,6 +866,8 @@ def apply_pixel_fixes(cid: str, sheet_q: np.ndarray) -> np.ndarray:
         b0 = get_cell(3, 0).copy()
         b1 = get_cell(3, 1)
         _replace_foot_half(b0, b1, side="right", y_start=80, dx_offset=0)
+        # 左脚原来露着鞋底，像踮在身后；换成 c3 放平的左靴（任务 #70 顺手补）
+        _replace_foot_half(b0, get_cell(3, 3).copy(), side="left", y_start=80, dx_offset=0)
         b0[b0[:, :, 3] == 0, :3] = 0
         set_cell(3, 0, b0)
         set_cell(3, 2, b0.copy())
@@ -903,6 +905,13 @@ def apply_pixel_fixes(cid: str, sheet_q: np.ndarray) -> np.ndarray:
         set_cell(0, 0, f0)
         set_cell(0, 2, f0.copy())
         set_cell(0, 3, f3)
+        # 2) BACK row (3)：立正帧左脚露着鞋底、顶起裙边，换成右半边的镜像（任务 #70 顺手补）
+        b0 = get_cell(3, 0).copy()
+        for x in range(16, 32):
+            b0[82:FOOT_Y + 1, x] = b0[82:FOOT_Y + 1, 64 - x]
+        b0[b0[:, :, 3] == 0, :3] = 0
+        set_cell(3, 0, b0)
+        set_cell(3, 2, b0.copy())
 
     # Guarantee clean binary alpha & zero RGB on transparent pixels
     out[:, :, 3] = np.where(out[:, :, 3] > 127, 255, 0).astype(np.uint8)
@@ -1213,7 +1222,7 @@ def update_catalog(results: list[dict]) -> None:
     if not CATALOG_JSON.exists():
         raise FileNotFoundError(f"Missing catalog JSON: {CATALOG_JSON}")
     catalog = json.loads(CATALOG_JSON.read_text(encoding="utf-8"))
-    assert "npcs" in catalog and len(catalog["npcs"]) == 9, "Existing catalog must retain all 9 named NPCs!"
+    assert "npcs" in catalog and len(catalog["npcs"]) >= 9, "Existing catalog must retain all 9 named NPCs!"
 
     existing_by_id = {c["id"]: c for c in catalog.get("citizens", [])}
     for item in results:

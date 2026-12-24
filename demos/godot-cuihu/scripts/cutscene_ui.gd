@@ -1,40 +1,29 @@
 class_name CutsceneUI
 extends CanvasLayer
 
-## 演出的界面层（看板 #39）：上下黑边、对白、选项、人物题名、闪白和黑幕。只管画，流程在 CutscenePlayer。
-## 坐标按 1280×720 画布写；零件和字体用 InkUI。头像现在是像素头像，正式立绘（#46）出来后换 portrait 字段即可。
+## 演出的界面层（看板 #39）：上下黑边、人物题名、闪白和黑幕，对白和选项用 SpeechView（#81）。只管画，流程在 CutscenePlayer。
+## 坐标按 1280×720 画布写；零件和字体用 InkUI。
 
 signal choice_clicked(idx: int)
 signal advance_clicked()
 signal skip_clicked()
+signal auto_clicked()
 
 const BAR_H := 62.0
-const CHARS_PER_SEC := 30.0
-const PORTRAIT := 128.0
-const CHOICE_ROW := 40.0
-const TEXT_ROW := 33.0
 
 var root: Control
 var bar_top: ColorRect
 var bar_bottom: ColorRect
+var low_shade: TextureRect
 var skip_btn: Button
-var box: Control
-var portrait_rect: TextureRect
-var portrait_frame: Panel
-var name_lbl: Label
-var title_lbl: Label
-var text_lbl: Label
-var more_lbl: Label
-var choice_box: Control
-var choice_rows: Array[Button] = []
+var auto_btn: Button
+var view: SpeechView
 var card: Control
 var fade_rect: ColorRect
 var flash_rect: ColorRect
 
-var choice_index: int = 0
 var _bars_t: float = 0.0
-var _typed: float = 0.0
-var _blink: float = 0.0
+var _shade: float = 0.0
 var _card_t: float = 0.0
 var _card_sec: float = 0.0
 var _flash_t: float = 0.0
@@ -60,19 +49,55 @@ func _ready() -> void:
 	bar_top = _bar(0.0)
 	bar_bottom = _bar(1.0)
 	fade_rect = _full_rect(Color(0.03, 0.035, 0.04, 0.0))
-	_build_box()
+	low_shade = _shade_rect()
+	view = SpeechView.new()
+	view.advance_clicked.connect(func() -> void: advance_clicked.emit())
+	view.choice_clicked.connect(func(idx: int) -> void: choice_clicked.emit(idx))
+	root.add_child(view)
 	_build_card()
-	choice_box = Control.new()
-	choice_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(choice_box) # 选项接在对白下面，整块往上抬，不盖人
 	flash_rect = _full_rect(Color(1.0, 1.0, 1.0, 0.0))
 
-	skip_btn = InkUI.text_button(root, "跳过  Esc", Rect2(), 24, InkUI.DIM, func() -> void: skip_clicked.emit())
-	skip_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	skip_btn.offset_left = -150.0
-	skip_btn.offset_right = -24.0
-	skip_btn.offset_top = 14.0
-	skip_btn.offset_bottom = 48.0
+	auto_btn = _corner_btn("自动", "A", -91.0, func() -> void: auto_clicked.emit())
+	skip_btn = _corner_btn("跳过", "Esc", -60.0, func() -> void: skip_clicked.emit())
+
+
+## 右下角的毛笔小字，后面跟着按键
+func _corner_btn(text: String, key: String, y: float, on_press: Callable) -> Button:
+	var b := InkUI.hit_area(root, Rect2(), on_press)
+	b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	b.offset_left = -126.0
+	b.offset_right = -28.0
+	b.offset_top = y
+	b.offset_bottom = y + 31.0
+	InkUI.label(b, text, Rect2(0, 0, 56, 31), 32, Color("e9e2cf"), true, HORIZONTAL_ALIGNMENT_LEFT, 6).name = "Text"
+	InkUI.label(b, key, Rect2(56, 1, 42, 31), 22, Color("c9ad6a"), false, HORIZONTAL_ALIGNMENT_LEFT, 5)
+	return b
+
+
+func set_auto(on: bool) -> void:
+	(auto_btn.get_node("Text") as Label).add_theme_color_override("font_color", InkUI.FRAME_ON if on else Color("e9e2cf"))
+
+
+## 说话时底部黑边往上晕开，和墨带接起来
+func _shade_rect() -> TextureRect:
+	var g := Gradient.new()
+	var ink := Color(0.03, 0.035, 0.04)
+	g.offsets = PackedFloat32Array([0.0, 0.65, 1.0])
+	g.colors = PackedColorArray([Color(ink, 0.0), ink, ink])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_to = Vector2(0, 1)
+	gt.width = 4
+	gt.height = 256
+	var t := TextureRect.new()
+	t.texture = gt
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	t.offset_top = -180.0
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.modulate.a = 0.0
+	root.add_child(t)
+	return t
 
 
 func _bar(anchor_y: float) -> ColorRect:
@@ -95,62 +120,6 @@ func _full_rect(c: Color) -> ColorRect:
 	return r
 
 
-## 横向两头淡出的墨底
-func _ink_band(parent: Control, r: Rect2, alpha: float, solid_left: bool = false) -> void:
-	var g := Gradient.new()
-	var ink := Color(0.03, 0.035, 0.04) # 和黑边同色，接缝看不出来
-	g.offsets = PackedFloat32Array([0.0, 0.14, 0.80, 1.0])
-	g.colors = PackedColorArray([Color(ink, alpha if solid_left else 0.0), Color(ink, alpha), Color(ink, alpha), Color(ink, 0.0)])
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.width = 256
-	gt.height = 4
-	var t := TextureRect.new()
-	t.texture = gt
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(t)
-	InkUI.place(t, r)
-
-
-func _build_box() -> void:
-	box = Control.new()
-	box.name = "SpeechBox"
-	box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(box)
-	# 以画面底边中点为原点
-	_ink_band(box, Rect2(-560, -196, 1120, 330), 0.90)
-	InkUI.rule(box, -560 / InkUI.U, -197 / InkUI.U, 1120 / InkUI.U)
-
-	portrait_frame = Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("232a2a")
-	sb.border_color = InkUI.FRAME
-	sb.set_border_width_all(2)
-	portrait_frame.add_theme_stylebox_override("panel", sb)
-	portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(portrait_frame)
-	InkUI.place(portrait_frame, Rect2(-442, -200, PORTRAIT + 8.0, PORTRAIT + 8.0))
-	portrait_rect = TextureRect.new()
-	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait_frame.add_child(portrait_rect)
-	InkUI.place(portrait_rect, Rect2(4, 4, PORTRAIT, PORTRAIT))
-
-	var u := InkUI.U
-	name_lbl = InkUI.label(box, "", Rect2(-280, -190, 200, 40), 44, InkUI.BRIGHT_GOLD, true)
-	title_lbl = InkUI.label(box, "", Rect2(-130, -184, 400, 32), 23, InkUI.DIM)
-	text_lbl = InkUI.label(box, "", Rect2(-280, -146, 660, 88), 22.0 / u, InkUI.PAPER)
-	text_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	text_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	text_lbl.add_theme_constant_override("line_spacing", 6)
-	more_lbl = InkUI.label(box, "继续  E", Rect2(290, -92, 110, 28), 23, InkUI.GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT)
-	box.visible = false
-
-
 func _build_card() -> void:
 	card = Control.new()
 	card.name = "TitleCard"
@@ -169,19 +138,15 @@ func reset() -> void:
 	_flash_t = 0.0
 	card.visible = false
 	hide_speech()
-	hide_choices()
+	_shade = 0.0
 	_apply_bars()
 
 
 func advance(delta: float) -> void:
 	_bars_t = minf(1.0, _bars_t + delta / 0.35)
+	_shade = move_toward(_shade, 1.0 if view.visible else 0.0, delta / 0.2)
+	view.tick(delta)
 	_apply_bars()
-	if box.visible and not is_text_complete():
-		_typed += delta * CHARS_PER_SEC
-		text_lbl.visible_characters = int(_typed)
-	_blink += delta
-	more_lbl.visible = is_text_complete() and choice_rows.is_empty()
-	more_lbl.modulate.a = 0.65 + 0.35 * sin(_blink * 4.0)
 	if card.visible:
 		_card_t += delta
 		card.modulate.a = clampf(_card_t / 0.18, 0.0, 1.0) * clampf((_card_sec - _card_t) / 0.30, 0.0, 1.0)
@@ -197,88 +162,28 @@ func _apply_bars() -> void:
 	var h := BAR_H * (1.0 - pow(1.0 - _bars_t, 2.0))
 	bar_top.offset_bottom = h
 	bar_bottom.offset_top = -h
+	low_shade.modulate.a = _shade
 	skip_btn.modulate.a = _bars_t
+	auto_btn.modulate.a = _bars_t
 
 
-# ------------------------------------------------------------------ 对白
-
-func show_speech(speaker: String, title: String, portrait: Texture2D, text: String) -> void:
-	name_lbl.text = speaker
-	title_lbl.text = title
-	title_lbl.position.x = name_lbl.position.x + InkUI.title_font().get_string_size(speaker, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(44 * InkUI.U)).x + 18.0
-	portrait_rect.texture = portrait
-	portrait_frame.visible = portrait != null
-	text_lbl.text = text
-	_typed = 0.0
-	text_lbl.visible_characters = 0
-	box.visible = true
-
-
-func hide_speech() -> void:
-	box.visible = false
-
-
-func is_text_complete() -> bool:
-	return text_lbl.visible_characters < 0 or text_lbl.visible_characters >= text_lbl.text.length()
-
-
-func complete_text() -> void:
-	text_lbl.visible_characters = -1
-
-
-# ------------------------------------------------------------------ 选项
+# ------------------------------------------------------------------ 对白、选项
 
 func show_choices(options: Array) -> void:
-	hide_choices()
-	choice_box.visible = true
-	var extra := TEXT_ROW * (text_lbl.get_line_count() - 1) # 对白不止一行时选项跟着往下让
-	_lift_box(CHOICE_ROW * options.size() - 22.0 + extra)
+	view.show_choices(options)
 	skip_btn.visible = false # 选项跳不过去
-	for i in range(options.size()):
-		var o: Dictionary = options[i]
-		var r := Rect2(-280, -112.0 + extra + CHOICE_ROW * i, 660, CHOICE_ROW - 4.0)
-		var b := InkUI.text_button(choice_box, "", r, 30, InkUI.PAPER, func() -> void: choice_clicked.emit(i))
-		b.mouse_entered.connect(select_choice.bind(i))
-		var h := r.size.y
-		var bg := Panel.new()
-		bg.name = "Back"
-		bg.show_behind_parent = true
-		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(bg)
-		InkUI.place(bg, Rect2(Vector2.ZERO, r.size))
-		InkUI.label(b, str(i + 1), Rect2(10, 0, 26, h), 30, InkUI.GOLD, true, HORIZONTAL_ALIGNMENT_CENTER)
-		var lb := InkUI.label(b, str(o.get("label", "")), Rect2(48, 0, 340, h), 30)
-		lb.name = "Text"
-		InkUI.label(b, str(o.get("hint", "")), Rect2(388, 0, 256, h), 23, InkUI.DIM, false, HORIZONTAL_ALIGNMENT_RIGHT)
-		choice_rows.append(b)
-	select_choice(0)
+	auto_btn.visible = false
 
 
 func hide_choices() -> void:
-	choice_rows.clear()
-	InkUI.clear(choice_box)
-	_lift_box(0.0)
-	choice_box.visible = false
+	view.hide_choices()
 	skip_btn.visible = true
+	auto_btn.visible = true
 
 
-func _lift_box(h: float) -> void:
-	box.offset_top = -h
-	box.offset_bottom = -h
-
-
-func select_choice(idx: int) -> void:
-	if choice_rows.is_empty():
-		return
-	choice_index = posmod(idx, choice_rows.size())
-	for i in range(choice_rows.size()):
-		var on := i == choice_index
-		(choice_rows[i].get_node("Text") as Label).add_theme_color_override("font_color", InkUI.FRAME_ON if on else InkUI.PAPER)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(InkUI.FRAME, 0.20 if on else 0.07)
-		sb.border_color = Color(InkUI.FRAME_ON if on else InkUI.FRAME, 0.9 if on else 0.25)
-		sb.border_width_left = 3
-		(choice_rows[i].get_node("Back") as Panel).add_theme_stylebox_override("panel", sb)
+func hide_speech() -> void:
+	hide_choices()
+	view.hide_speech()
 
 
 # ------------------------------------------------------------------ 题名、闪白、黑幕

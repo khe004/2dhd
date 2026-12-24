@@ -5,13 +5,14 @@
 
 ## 1. 项目目标与风格
 
-- **玩法方向**：做一款高自由度的国风武侠**开放沙盒 RPG**。没有固定主角身世，也没有线性主线：
+- **玩法方向**：做一款高自由度的国风武侠**开放沙盒 RPG**。没有固定主角身世，也没有强制线性主线：
   玩家自由出身，拜入门派或做散人，在门派日常、门规、门派兴衰剧情和公共江湖（武馆、镖局、悬赏等）里成长，
-  战斗是棋盘回合制。玩法参考《北大侠客行》的门派生态和《太吾绘卷》的门派兴衰；主线以后再挂接，现在不写死。
+  战斗是棋盘回合制。玩法参考《北大侠客行》的门派生态、《太吾绘卷》的门派兴衰与《八方旅人》的独立篇章结构；
+  另设一条**隐藏真主线**（详见 `docs/STORY_DESIGN.md`），**可整局不触发**——只玩门派线与公共江湖时仍为开放沙盒，触发后按善、恶、中立走向多结局。
 - **视觉标杆不变**：画面仍以《逸剑风云决》为标杆的 HD-2D：低多边形像素纹理 3D 场景 +
   2D 像素法线精灵 + 现代光影（平面倒影、移轴景深、泛光、暗角）。
-- 世界观、门派、地图和系统设计以 `docs/` 下的设计文档为准（`WORLDVIEW.md`、`WORLD_MAP.md`、
-  `STORY_OUTLINE.md`、`SYSTEMS_PLAN.md`，PR #2 已合入）。`demos/godot-cuihu/` 里的"翠湖"地名、人名、招式名
+- 世界观、门派、地图、剧情和系统设计以 `docs/` 下的设计文档为准（`WORLDVIEW.md`、`WORLD_MAP.md`、
+  `STORY_OUTLINE.md`、`STORY_DESIGN.md`、`SYSTEMS_PLAN.md`）。`demos/godot-cuihu/` 里的"翠湖"地名、人名、招式名
   只是技术原型的占位，不是正式设定。
 - 主力工程是 `demos/godot-cuihu/`（Godot 4.7.2，Forward+）。`demos/threejs-cuihu/` 冻结在 v3，
   除非人明确要求，否则不要动。
@@ -52,6 +53,7 @@
 5. **开 PR**：按 PR 模板填写，写清楚改了什么、怎么验证、附截图（画面相关的改动必须附 1280×720 实机截图）。
 6. **交叉 review**：PR 由**另一个 AI 或人**审，作者不能自己批准自己。审的人至少做到：
    本地跑一遍 `scripts/run_checks.sh`、看截图对照风格规则、读一遍 diff。意见写在 PR 评论里。
+   Claude 写的 PR 由 Claude 自己调用 agy（Gemini Neon）来审，不再由 Kai 转发，做法见第 7 节。
 7. **合并后**：在 `docs/PROGRESS.md` 把任务改成 `已完成`，写上 PR 链接；
    有长期价值的结论用 `proj memory` 写进 `memory/`。
 
@@ -101,3 +103,44 @@ GODOT=/path/to/godot scripts/run_checks.sh
 - `docs/PROGRESS.md` 是唯一的任务看板，开工、卡住、完成都要更新它。
 - 卡住超过一轮对话，在看板"备注"写清楚卡在哪，方便别人接手。
 - 开 PR 前先 `git fetch && git rebase origin/master`，冲突自己解决，不要覆盖别人的改动。
+
+## 7. 用 agy 审查和生图（Kai 2026-12-22 定）
+
+Kai 不再当搬运工：审 PR 和生图都由 Claude 在 Kai 的 Mac 上直接调用 `agy`。
+
+**谁说了算**
+
+- **程序、文档**：作者和 agy 都没有未解决的意见，门禁和 CI 通过，就可以合并，不用等 Kai。
+- **美术**：生成的图、模型和画面改动，先把 1280×720 实机截图发给 Kai，Kai 点头才能合并。agy 的意见不能代替。
+- **试玩**：做完一个阶段，更新 Kai Mac 上的游戏，请 Kai 试玩反馈。
+
+**审查怎么做**
+
+```bash
+tools/agy/review_pr.sh 46 "旧存档从版本 1 升到 2；输掉切磋之后能不能继续"
+```
+
+1. 脚本在临时目录里检出 PR，让 agy 只读审查，报告写到 `.check-logs/agy/pr<编号>.md`，不会自动发评论。
+2. 发评论之前逐条对照代码核实，写明哪些属实、哪些不成立、为什么。agy 会看错，不要原样转发。
+3. 评论里注明是 agy 审的、用的模型、审的是哪个提交。
+4. 作者修完后，对新提交再审一遍，直到双方都没有未解决的意见。认为 agy 看错了，就把理由写进第 2 个参数，
+   让它复审时确认，作者不能自己判定不成立就合并。复审后仍谈不拢的，交给 Kai 定。
+5. agy 不跑门禁，也看不了实机画面，这两样由发起审查的 Claude 另做；画面改动仍要 Kai 点头。
+
+**注意**
+
+- 模型用 Neon（`gemini-4-neon-high`），不要自己换别的。`agy models` 看模型，`agy usage` 看剩余额度。
+- 无头模式不会弹权限询问，用到没放行的命令会直接中止，但状态仍是 `SUCCESS`。脚本会接着原对话再审，最多三次。
+- 要放行命令就改 `tools/agy/settings.json`，只加只读的，并同步 `tools/agy/review_prompt.md` 最后一段。不要用 `--dangerously-skip-permissions`。
+
+**生图怎么做**
+
+```bash
+agy -p "Generate exactly one image with your built-in image generation tool. Do not run shell commands and do not copy files. Stay in this turn until the image is finished. Image description: <描述>" \
+  --model gemini-4-neon-high --new-project --print-timeout 5m --output-format json
+```
+
+- 不用放行任何权限。图是 1024×1024 的 JPG，落在 `~/.gemini/antigravity-cli/brain/<JSON 里的 conversation_id>/`，自己拷出来。
+- “Stay in this turn until the image is finished” 不能省，否则它会提前返回，图过一会儿才落盘。
+- 失败时状态也是 `SUCCESS`，要看有没有图片文件。偶尔报 503 没容量，重试即可。每张约 1 到 2 分钟，可以并行。
+- 出来的是原稿，还要按第 3 节的像素密度和调色处理。内容要守第 1.1 节的版权边界，合并前给 Kai 看。

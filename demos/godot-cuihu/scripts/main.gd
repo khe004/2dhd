@@ -27,12 +27,9 @@ var world_router: WorldRouter
 var dialogue_quest_manager: DialogueQuestManager
 var game_state: GameStateStore
 var martial_meridian_system: MartialMeridianSystem
-var growth_panel_ui: GrowthPanelUI
 var sect_manager: SectManager
 var sect_story_director: SectStoryDirector
-var sect_panel_ui: SectPanelUI
 var save_manager: SaveManager
-var save_menu_ui: SaveMenuUI
 var newbie_village: NewbieVillage
 var menu_pages: MenuPages
 var cutscene_player: CutscenePlayer
@@ -40,9 +37,11 @@ var cutscene_player: CutscenePlayer
 ## 一场遭遇战（世界 / 对话 / 门派内容发起的）结束：胜负都会发，撤出战斗算负
 signal encounter_finished(encounter_id: String, victory: bool)
 var active_encounter_id: String = ""
+var day_curtain: DayCurtain = null
 var _saved_encounter_before_world_enc: String = BattleManager.ENCOUNTER_TRAINING
 var in_battle_mode: bool = false
 var _battle_transition_pending: bool = false
+var real_battle_curtain: bool = false # 门禁用：门派的战斗照实走墨幕
 var _saved_explore_pos: Vector3 = Vector3(0.95, 0.72, 1.25)
 var _saved_explore_facing: int = 2
 var _saved_explore_cam_pos: Vector3 = Vector3.ZERO
@@ -145,9 +144,19 @@ var verify_sect_panel_mode: bool = false
 var verify_battle_stages_mode: bool = false
 var verify_save_mode: bool = false
 var verify_foliage_lib_mode: bool = false
+var verify_mountain_kit_mode: bool = false
+var verify_wudang_gate_mode: bool = false
+var verify_wudang_back_mode: bool = false
+var verify_wudang_wild_mode: bool = false
+var verify_wild_beasts_mode: bool = false
+var verify_wudang_alchemy_mode: bool = false
+var verify_wudang_rooms_mode: bool = false
+var mountain_kit_view: String = "stairs"
 var dump_foliage_density_path: String = ""
 var foliage_capture_view: String = "overview"
 var verify_newbie_mode: bool = false
+var verify_wudang_play_mode: bool = false
+var verify_wudang_story_mode: bool = false
 var verify_ink_ui_mode: bool = false
 var verify_battle_ui_mode: bool = false
 var verify_cutscene_mode: bool = false
@@ -305,6 +314,7 @@ func _ready() -> void:
 	dialogue_quest_manager.name = "DialogueQuestManager"
 	add_child(dialogue_quest_manager)
 	dialogue_quest_manager.setup(self, player, hud, world_router, game_state)
+	world_router.daily_usage = game_state.get_daily_usage_count
 	world_router.encounter_triggered.connect(_on_world_encounter_triggered)
 	world_router.region_changed.connect(_on_world_region_changed)
 	world_router.wuguan_spar_requested.connect(_on_wuguan_spar_requested)
@@ -318,11 +328,6 @@ func _ready() -> void:
 	martial_meridian_system.bind_game_state(game_state)
 	battle_manager.bind_growth_systems(game_state, martial_meridian_system)
 	martial_meridian_system.primary_vein_changed.connect(_on_primary_vein_changed)
-
-	growth_panel_ui = GrowthPanelUI.new()
-	growth_panel_ui.name = "GrowthPanelUI"
-	add_child(growth_panel_ui)
-	growth_panel_ui.setup(game_state, martial_meridian_system, player, battle_manager, dialogue_quest_manager, func() -> bool: return in_battle_mode)
 
 	# Initialize #11 SectManager (data-driven sect lifecycle; bound to /root/GameState + MartialMeridianSystem)
 	sect_manager = SectManager.new()
@@ -339,31 +344,22 @@ func _ready() -> void:
 	sect_story_director.bind(sect_manager, dialogue_quest_manager, game_state, world_router, martial_meridian_system)
 	sect_story_director.battle_requester = request_sect_encounter
 	encounter_finished.connect(sect_story_director.on_encounter_finished)
+	sect_story_director.day_guide_changed.connect(hud.set_day_guide)
+	sect_story_director.transition_busy = is_battle_transition_locked
+	battle_manager.curtain_finished.connect(sect_story_director.on_curtain_finished)
 
-	# #25 门派面板（G 键，只读）：身份、门忠、支持度、差事、特权、门规、门派大事与出师条件
-	sect_panel_ui = SectPanelUI.new()
-	sect_panel_ui.name = "SectPanelUI"
-	add_child(sect_panel_ui)
-	# 战斗中、进出战斗或切图的墨幕过渡中都不许开门派面板，免得关面板时误放开操作
-	sect_panel_ui.setup(sect_manager, sect_story_director, dialogue_quest_manager, player, growth_panel_ui,
-		func() -> bool: return in_battle_mode or is_battle_transition_locked() or (world_router != null and world_router.is_transition_busy()))
-
-	# #35 存档与读档：Esc 存档菜单、自动存档、启动时接着上次玩
+	# #35 存档与读档：自动存档、启动时接着上次玩
 	save_manager = SaveManager.new()
 	save_manager.name = "SaveManager"
 	add_child(save_manager)
 	save_manager.setup(self, player, world_router, atmosphere_system, game_state, martial_meridian_system,
 		dialogue_quest_manager, sect_manager, sect_story_director)
-	save_menu_ui = SaveMenuUI.new()
-	save_menu_ui.name = "SaveMenuUI"
-	add_child(save_menu_ui)
-	save_menu_ui.setup(save_manager, dialogue_quest_manager, player, growth_panel_ui, sect_panel_ui, hud)
 
-	# #47 水墨主界面：右上角图标栏、全屏人物页和经脉页
+	# #47、#82 右上角图标栏和六个全屏页面：人物、经脉、武学、门派、任务、系统（存读档）
 	menu_pages = MenuPages.new()
 	menu_pages.name = "MenuPages"
 	add_child(menu_pages)
-	menu_pages.setup(save_menu_ui, game_state, martial_meridian_system, sect_manager, audio_manager)
+	menu_pages.setup(save_manager, dialogue_quest_manager, player, hud, game_state, martial_meridian_system, sect_manager, sect_story_director, audio_manager)
 	dialogue_quest_manager.martial_system = martial_meridian_system
 
 	# #38 翠湖新手村：从零学心法、剑法，打过木桩和探子才出村
@@ -380,12 +376,33 @@ func _ready() -> void:
 		battle_manager.hud.set_demo_controls(true)
 
 	# #39 演出：走近劫镖现场自动开演，战前战后都由 data/cutscenes.json 编排
+	var conditions := StoryConditions.new(game_state)
+	conditions.register("sect", sect_story_director.check_cond)
+	conditions.register("sect?", sect_story_director.check_cond_syntax)
+	sect_story_director.conditions = conditions
 	cutscene_player = CutscenePlayer.new()
+	cutscene_player.conditions = conditions
 	cutscene_player.name = "CutscenePlayer"
 	add_child(cutscene_player)
 	cutscene_player.setup(self, player, world_router, dialogue_quest_manager, game_state, audio_manager, battle_manager)
 	cutscene_player.battle_requester = _on_cutscene_battle_requested
 	encounter_finished.connect(cutscene_player.on_encounter_finished)
+	sect_story_director.scene_player = cutscene_player.play_story
+	sect_story_director.scene_exists = func(id: String) -> bool: return cutscene_player.scenes.has(id)
+	sect_story_director.story_busy = func() -> bool: return cutscene_player.is_playing or in_battle_mode or is_battle_transition_locked() or world_router.is_transition_busy()
+	sect_story_director.world_moved.connect(cutscene_player.refresh_cast)
+	cutscene_player.world_sync = sect_story_director.sync_world
+	save_manager.slot_loaded.connect(func(_slot: String) -> void: sect_story_director.sync_world()) # 趁读档的墨幕还黑着
+
+	# #58 过夜过场：排在各面板后面加，过场里的按键由它先收走。门禁里节点照建，默认不接，免得每次过夜都等四秒
+	day_curtain = DayCurtain.new()
+	day_curtain.name = "DayCurtain"
+	add_child(day_curtain)
+	day_curtain.setup(player, game_state, func() -> bool: return in_battle_mode or dialogue_quest_manager.is_dialogue_open \
+		or is_battle_transition_locked() or world_router.is_transition_busy() or cutscene_player.is_playing \
+		or menu_pages.is_open)
+	if not _is_tool_run():
+		sect_story_director.day_curtain = day_curtain.play
 
 	# Parse CLI arguments (--verify-collision, --verify-actions, --verify-atmosphere, --verify-qi-aura, --verify-battle, --verify-audio, --verify-dialogue-world, --verify-meridian, --verify-sect-loop, --verify-wudang-sect, --capture=..., etc.)
 	var tool_run := _is_tool_run()
@@ -450,6 +467,22 @@ func _ready() -> void:
 		call_deferred("_run_verify_save")
 	elif verify_foliage_lib_mode:
 		call_deferred("_run_verify_foliage_lib")
+	elif verify_wudang_gate_mode:
+		call_deferred("_run_verify_wudang_gate")
+	elif verify_wudang_back_mode:
+		call_deferred("_run_verify_wudang_back")
+	elif verify_wild_beasts_mode:
+		call_deferred("_run_verify_wild_beasts")
+	elif verify_wudang_wild_mode:
+		call_deferred("_run_verify_wudang_wild")
+	elif verify_wudang_alchemy_mode:
+		call_deferred("_run_verify_wudang_alchemy")
+	elif verify_wudang_rooms_mode:
+		call_deferred("_run_verify_wudang_rooms")
+	elif verify_mountain_kit_mode:
+		call_deferred("_run_verify_mountain_kit")
+	elif capture_mode == "mountain_kit":
+		call_deferred("_run_capture_mountain_kit")
 	elif dump_foliage_density_path != "":
 		call_deferred("_run_dump_foliage_density")
 	elif capture_mode == "foliage_lib":
@@ -458,6 +491,10 @@ func _ready() -> void:
 		NewbieVerify.run.call_deferred(self)
 	elif verify_battle_ui_mode:
 		BattleUIVerify.run(self)
+	elif verify_wudang_play_mode:
+		WudangPlayVerify.run.call_deferred(self)
+	elif verify_wudang_story_mode:
+		WudangStoryVerify.run.call_deferred(self)
 	elif verify_ink_ui_mode:
 		InkUIVerify.run.call_deferred(self)
 	elif verify_cutscene_mode:
@@ -474,8 +511,8 @@ func _ready() -> void:
 
 ## 有存档先问要不要接着玩；--luoyang 只决定新的一局从哪里开始
 func _launch_game() -> void:
-	if save_menu_ui.open_on_launch():
-		save_menu_ui.new_game_chosen.connect(_begin_new_game, CONNECT_ONE_SHOT)
+	if menu_pages.open_on_launch():
+		menu_pages.new_game_chosen.connect(_begin_new_game, CONNECT_ONE_SHOT)
 	else:
 		_begin_new_game()
 
@@ -569,18 +606,9 @@ func _parse_cli_capture() -> void:
 			capture_mode = "wudang_enemies"
 			capture_out_path = wspec[0]
 			wudang_enemy_capture_view = wspec[1] if wspec.size() > 1 else "lineup"
-		elif a.begins_with("--capture-wudang-gate="):
-			capture_mode = "wudang_gate"
-			capture_out_path = a.substr("--capture-wudang-gate=".length())
 		elif a.begins_with("--capture-wudang-yuxu="):
 			capture_mode = "wudang_yuxu"
 			capture_out_path = a.substr("--capture-wudang-yuxu=".length())
-		elif a.begins_with("--capture-wudang-alchemy="):
-			capture_mode = "wudang_alchemy"
-			capture_out_path = a.substr("--capture-wudang-alchemy=".length())
-		elif a.begins_with("--capture-wudang-cliff="):
-			capture_mode = "wudang_cliff"
-			capture_out_path = a.substr("--capture-wudang-cliff=".length())
 		elif a == "--verify-npc-sprites":
 			verify_npc_sprites_mode = true
 		elif a == "--verify-citizen-sprites":
@@ -628,6 +656,25 @@ func _parse_cli_capture() -> void:
 			demo_cutscene_spec = a.substr("--demo-cutscene=".length())
 		elif a == "--verify-foliage-lib":
 			verify_foliage_lib_mode = true
+		elif a == "--verify-wudang-gate":
+			verify_wudang_gate_mode = true
+		elif a == "--verify-wudang-back":
+			verify_wudang_back_mode = true
+		elif a == "--verify-wild-beasts":
+			verify_wild_beasts_mode = true
+		elif a == "--verify-wudang-wild":
+			verify_wudang_wild_mode = true
+		elif a == "--verify-wudang-alchemy":
+			verify_wudang_alchemy_mode = true
+		elif a == "--verify-wudang-rooms":
+			verify_wudang_rooms_mode = true
+		elif a == "--verify-mountain-kit":
+			verify_mountain_kit_mode = true
+		elif a.begins_with("--capture-mountain-kit="):
+			var mkspec := a.substr("--capture-mountain-kit=".length()).split(",")
+			capture_mode = "mountain_kit"
+			capture_out_path = mkspec[0]
+			mountain_kit_view = mkspec[1] if mkspec.size() > 1 else "stairs"
 		elif a.begins_with("--dump-foliage-density="):
 			dump_foliage_density_path = a.substr("--dump-foliage-density=".length())
 		elif a.begins_with("--capture-foliage-lib="):
@@ -644,14 +691,30 @@ func _parse_cli_capture() -> void:
 		elif a == "--verify-battle-ui":
 			verify_battle_ui_mode = true
 		elif a.begins_with("--capture-battle-ui="):
-			# --capture-battle-ui=<png>,<turn|ready|s1..s6|enemy|intro|result>
+			# --capture-battle-ui=<png>,<turn|ready|s1..s6|enemy|intro|result|cast_心法id|say_招名>
 			var bkspec := a.substr("--capture-battle-ui=".length()).split(",")
 			capture_out_path = bkspec[0]
 			capture_mode = "battle_ui_" + (bkspec[1] if bkspec.size() > 1 else "turn")
+		elif a == "--verify-wudang-play":
+			verify_wudang_play_mode = true
+		elif a.begins_with("--capture-wudang-story="):
+			WudangStoryVerify.capture.call_deferred(self, a.substr("--capture-wudang-story=".length()))
+		elif a == "--verify-wudang-story":
+			verify_wudang_story_mode = true
+		elif a.begins_with("--capture-wudang-play="):
+			# --capture-wudang-play=<png>,<guide|duty|trial|spar|array|thief|grad|panel|night>
+			var wpspec := a.substr("--capture-wudang-play=".length()).split(",")
+			WudangPlayVerify.capture.call_deferred(self, wpspec[0], wpspec[1])
+		elif a == "--verify-dialogue-ui":
+			SpeechVerify.run.call_deferred(self)
+		elif a.begins_with("--capture-dialogue="):
+			# --capture-dialogue=<png>,<master|choices|pixel|facility|scout|envoy|zhao|leibiao|shen|shen_casual|shen_laugh|shen_stern|shen_fierce>
+			var dlspec := a.substr("--capture-dialogue=".length()).split(",")
+			SpeechVerify.capture.call_deferred(self, dlspec[0], dlspec[1])
 		elif a == "--verify-ink-ui":
 			verify_ink_ui_mode = true
 		elif a.begins_with("--capture-ink-ui="):
-			# --capture-ink-ui=<png>,<hud|character|meridian|ren|du|yang|yin|dai|chong>
+			# --capture-ink-ui=<png>,<hud|character|meridian|ren|du|yang|yin|dai|chong|martial|skills|quest|places|system|start>
 			var ikspec := a.substr("--capture-ink-ui=".length()).split(",")
 			capture_out_path = ikspec[0]
 			capture_mode = "ink_ui_" + (ikspec[1] if ikspec.size() > 1 else "hud")
@@ -668,7 +731,7 @@ func _parse_cli_capture() -> void:
 			capture_out_path = svspec[0]
 			capture_mode = "save_menu_" + (svspec[1] if svspec.size() > 1 else "menu")
 		elif a.begins_with("--capture-battle-stage="):
-			# --capture-battle-stage=<png>,<遭遇 id>[,default|wide|close|cine|dusk|winter]
+			# --capture-battle-stage=<png>,<遭遇 id>[,default|wide|close|cine|strike|down|dusk|winter]
 			var sspec := a.substr("--capture-battle-stage=".length()).split(",")
 			capture_out_path = sspec[0]
 			capture_mode = "battle_stage_" + ",".join(sspec.slice(1))
@@ -1165,7 +1228,7 @@ func _parse_cli_capture() -> void:
 		player.set_pose(Vector3(1.65, 0.75, 1.32), 2, 0)
 		dialogue_quest_manager.accept_quest("q_bounty_heifeng_road", false)
 		dialogue_quest_manager.world_sects_marked = true
-		dialogue_quest_manager.set_journal_visible(true)
+		menu_pages.open("quest")
 		_snap_camera_to_preset(0)
 	elif capture_mode == "t01_portal":
 		# T01 West Portal beside stone arch bridge & wooden milepost with [E] prompt & QuestTrackerCard
@@ -1209,53 +1272,17 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_near_distance = 3.0
 			attrs.dof_blur_far_distance = 24.0
 			attrs.dof_blur_amount = 0.09
-	elif capture_mode == "wudang_gate":
-		world_router.travel_to("S05_wudang_mountain", "from_mountain_gate", true)
-		player.set_pose(Vector3(0.0, 0.65, 10.2), 3, 0)
-		cam_cur_pos = Vector3(1.8, 5.0, 24.8)
-		cam_cur_target = Vector3(0.0, 2.2, 1.4)
-		cam_cur_fov = 29.5
-		_apply_camera_immediate()
-		var attrs := camera.attributes as CameraAttributesPractical
-		if attrs != null:
-			attrs.dof_blur_near_distance = 4.0
-			attrs.dof_blur_far_distance = 38.0
-			attrs.dof_blur_amount = 0.07
 	elif capture_mode == "wudang_yuxu":
 		world_router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
-		player.set_pose(Vector3(0.0, 2.00, -7.15), 3, 0)
-		cam_cur_pos = Vector3(2.2, 5.2, 2.4)
-		cam_cur_target = Vector3(0.0, 4.2, -11.5)
+		player.set_pose(Vector3(0.0, 1.82, -8.4), 3, 0)
+		cam_cur_pos = Vector3(2.4, 9.0, 21.0)
+		cam_cur_target = Vector3(0.0, 5.6, -13.0)
 		cam_cur_fov = 28.5
 		_apply_camera_immediate()
 		var attrs := camera.attributes as CameraAttributesPractical
 		if attrs != null:
 			attrs.dof_blur_near_distance = 3.0
 			attrs.dof_blur_far_distance = 30.0
-			attrs.dof_blur_amount = 0.07
-	elif capture_mode == "wudang_alchemy":
-		world_router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
-		player.set_pose(Vector3(8.55, 1.60, 1.35), 2, 0)
-		cam_cur_pos = Vector3(8.8, 4.3, 10.2)
-		cam_cur_target = Vector3(9.9, 2.5, 0.0)
-		cam_cur_fov = 28.5
-		_apply_camera_immediate()
-		var attrs := camera.attributes as CameraAttributesPractical
-		if attrs != null:
-			attrs.dof_blur_near_distance = 3.0
-			attrs.dof_blur_far_distance = 26.0
-			attrs.dof_blur_amount = 0.07
-	elif capture_mode == "wudang_cliff":
-		world_router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
-		player.set_pose(Vector3(-8.45, 1.56, 0.75), 1, 0)
-		cam_cur_pos = Vector3(-6.2, 4.4, 9.0)
-		cam_cur_target = Vector3(-11.4, 2.3, -3.4)
-		cam_cur_fov = 31.0
-		_apply_camera_immediate()
-		var attrs := camera.attributes as CameraAttributesPractical
-		if attrs != null:
-			attrs.dof_blur_near_distance = 3.5
-			attrs.dof_blur_far_distance = 34.0
 			attrs.dof_blur_amount = 0.07
 	elif capture_mode in ["npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait"]:
 		NpcSpritesVerify.setup_showcase_capture(self, capture_mode)
@@ -1278,7 +1305,7 @@ func _parse_cli_capture() -> void:
 	elif capture_mode.begins_with("sect_panel_"):
 		SectPanelVerify.setup_capture(self, capture_mode.substr("sect_panel_".length()))
 	elif capture_mode == "growth_hero":
-		# K 键武学面板 Tab 0（出身四维/守卫锁定态/善恶立场/1主3副心法与归元调和）
+		# K 键武学页（1 主 2 副心法与归元调和）
 		_on_preset_selected(0)
 		_apply_lighting_preset(false)
 		player.set_pose(Vector3(1.12, 0.72, 1.32), 2, 0)
@@ -1290,11 +1317,10 @@ func _parse_cli_capture() -> void:
 		martial_meridian_system.upgrade_internal_art("art_wudang_chunyang", game_state.knowledge_level)
 		martial_meridian_system.sync_qi_aura_vfx(qi_aura_vfx, true)
 		_sync_qi_hud()
-		growth_panel_ui.set_panel_visible(true)
-		growth_panel_ui.set_tab(0)
+		menu_pages.open("martial")
 		_snap_camera_to_preset(0)
 	elif capture_mode == "growth_meridians":
-		# K 键武学面板 Tab 1（六脉经脉加点 + 一键无损洗点 + 3 槽流派预设）
+		# N 键经脉页（六脉加点）
 		_on_preset_selected(0)
 		_apply_lighting_preset(false)
 		player.set_pose(Vector3(1.12, 0.72, 1.32), 2, 0)
@@ -1305,8 +1331,7 @@ func _parse_cli_capture() -> void:
 		martial_meridian_system.allocate_meridian_node("ren", false)
 		martial_meridian_system.allocate_meridian_node("du", false)
 		martial_meridian_system.allocate_meridian_node("yin", false)
-		growth_panel_ui.set_panel_visible(true)
-		growth_panel_ui.set_tab(1)
+		menu_pages.open("meridian")
 		_snap_camera_to_preset(0)
 	elif capture_mode == "growth_vein_jingang" or capture_mode == "growth_vein_guiyuan":
 		# 切换主修脉系触发五脉低饱和国风斗气实机截图（临湖栈桥无遮挡 + 实时倒影，金刚·暗铜金 / 归元·素白玉）
@@ -1381,7 +1406,7 @@ func _process(delta: float) -> void:
 			water_system.sync_camera(camera)
 
 	# Handle automated CLI screenshot capture after rendering settles
-	if capture_mode != "" and capture_mode != "foliage_lib":
+	if capture_mode != "" and capture_mode != "foliage_lib" and capture_mode != "mountain_kit":
 		capture_frames_waited += 1
 		var target_frame := 16
 		if capture_mode in ["action_sit", "qi_snow_cyan", "qi_snow_purple"]:
@@ -1396,7 +1421,7 @@ func _process(delta: float) -> void:
 			target_frame = 40
 		elif capture_mode.begins_with("ink_ui_") or capture_mode.begins_with("battle_ui_"):
 			target_frame = 40
-		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_gate", "wudang_yuxu", "wudang_alchemy", "wudang_cliff", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "citizen_showcase", "portraits", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
+		elif capture_mode in ["explore_dummy", "battle_move", "battle_aim_hover", "bandit_move", "bandit_aim", "bandit_attack", "bandit_blade", "wudang_enemies", "battle_zoom", "t01_dialogue", "quest_panel", "t01_portal", "t02_road", "wudang_yuxu", "npc_showcase_t01", "npc_showcase_t02", "npc_lineup", "npc_dialogue_portrait", "citizen_showcase", "portraits", "growth_hero", "growth_meridians", "growth_vein_jingang", "growth_vein_guiyuan"]:
 			target_frame = 24
 		if capture_frames_waited == target_frame:
 			_save_screenshot(capture_out_path)
@@ -1455,8 +1480,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				hud.set_hud_visible(hud.is_hud_hidden)
 				if dialogue_quest_manager != null:
 					dialogue_quest_manager.set_hud_visible(not hud.is_hud_hidden)
-				if growth_panel_ui != null:
-					growth_panel_ui.set_hud_visible(not hud.is_hud_hidden)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		is_dragging_cam = event.pressed
 	elif event is InputEventMouseMotion and is_dragging_cam:
@@ -1479,7 +1502,10 @@ func _on_preset_selected(idx: int) -> void:
 
 ## 返回预设机位 {pos, target, fov}；跟随预设按侠客当前位置实时计算（若当前区域提供 camera_follow 则使用内景近景参数）
 func get_preset_pose(idx: int) -> Dictionary:
-	return follow_pose_at(idx, player.position)
+	var pose := follow_pose_at(idx, player.position)
+	if idx == 0 and not in_battle_mode:
+		pose = DialogueFraming.for_dialogue(pose, dialogue_quest_manager, world_router, player)
+	return pose
 
 
 ## 侠客站在 hero_pos 时的机位，门禁用它扫全图的遮挡
@@ -1492,14 +1518,27 @@ func follow_pose_at(idx: int, hero_pos: Vector3) -> Dictionary:
 		var look: Vector3 = hero_pos + Vector3(0.0, look_h, 0.0)
 		if cf.has("target_clamp_x"):
 			var cx: Array = cf["target_clamp_x"]
+			for z: Dictionary in cf.get("clamp_zones", []): # 大图里某一段横向收得更紧
+				var zr: Array = z["rect"]
+				if hero_pos.x >= float(zr[0]) and hero_pos.z >= float(zr[1]) and hero_pos.x <= float(zr[2]) and hero_pos.z <= float(zr[3]):
+					cx = z["target_clamp_x"]
 			look.x = clampf(look.x, float(cx[0]), float(cx[1]))
 		if cf.has("target_clamp_z"):
 			var cz: Array = cf["target_clamp_z"]
 			look.z = clampf(look.z, float(cz[0]), float(cz[1]))
-		var pitch := deg_to_rad(float(cf.get("pitch", p["pitch"])))
+		var pitch_deg := float(cf.get("pitch", p["pitch"]))
 		var yaw := deg_to_rad(float(cf.get("yaw", p["yaw"])))
 		var dist := float(cf.get("dist", p["dist"]))
 		var fov_v := float(cf.get("fov", p["fov"]))
+		# 高楼前面镜头抬一点、退一点，看得到上层屋顶；rect 外 ease 米内渐变，走动时不会跳
+		for z: Dictionary in cf.get("tall_zones", []):
+			var rc: Array = z["rect"]
+			var off := Vector2(maxf(maxf(float(rc[0]) - hero_pos.x, hero_pos.x - float(rc[2])), 0.0), maxf(maxf(float(rc[1]) - hero_pos.z, hero_pos.z - float(rc[3])), 0.0))
+			var w := 1.0 - smoothstep(0.0, maxf(float(z["ease"]), 0.01), off.length())
+			look.y += float(z["rise"]) * w
+			dist += float(z["back"]) * w
+			pitch_deg += float(z.get("pitch", 0.0)) * w
+		var pitch := deg_to_rad(pitch_deg)
 		var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 		return {"pos": look + dir * dist, "target": look, "fov": fov_v}
 	return {"pos": p["pos"], "target": p["target"], "fov": float(p["fov"])}
@@ -1784,10 +1823,6 @@ func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 	_battle_transition_pending = false
 	if in_battle_mode or battle_manager == null:
 		return
-	if growth_panel_ui != null and growth_panel_ui.is_open:
-		growth_panel_ui.set_panel_visible(false)
-	if sect_panel_ui != null and sect_panel_ui.is_open:
-		sect_panel_ui.set_panel_visible(false)
 	if menu_pages != null:
 		menu_pages.close()
 	in_battle_mode = true
@@ -1796,6 +1831,12 @@ func _enter_battle_immediate(start_player_turn: bool = false) -> void:
 	_saved_explore_cam_pos = cam_cur_pos
 	_saved_explore_cam_target = cam_cur_target
 	_saved_explore_cam_fov = cam_cur_fov
+	if active_preset == 0 and DialogueFraming.is_interior(world_router):
+		# 说着话开战时镜头还压低着，记下的是平常的跟随机位，战后不会先低再滑回来
+		var calm := follow_pose_at(0, player.position)
+		_saved_explore_cam_pos = (calm["pos"] as Vector3) + Vector3(cam_orbit_offset.x, cam_orbit_offset.y, 0.0)
+		_saved_explore_cam_target = calm["target"]
+		_saved_explore_cam_fov = calm["fov"]
 	_saved_explore_hud_hidden = hud.is_hud_hidden
 
 	is_dragging_cam = false
@@ -1856,7 +1897,7 @@ func request_sect_encounter(encounter_id: String, hp_scale: float = 1.0) -> bool
 	if battle_manager == null or not battle_manager.is_table_encounter(encounter_id):
 		return false
 	battle_manager.enemy_hp_scale = hp_scale
-	var ok := request_encounter_battle(encounter_id, verify_wudang_sect_mode or verify_sect_panel_mode or capture_mode != "")
+	var ok := request_encounter_battle(encounter_id, _is_tool_run() and not real_battle_curtain)
 	if not ok:
 		battle_manager.enemy_hp_scale = 1.0
 	return ok
@@ -3239,6 +3280,38 @@ func _run_verify_save() -> void:
 
 func _run_verify_foliage_lib() -> void:
 	await FoliageLibVerify.run(self)
+
+
+func _run_verify_wudang_gate() -> void:
+	await WudangGateVerify.run(self)
+
+
+func _run_verify_wudang_back() -> void:
+	await WudangBackVerify.run(self)
+
+
+func _run_verify_wild_beasts() -> void:
+	await WildBeastsVerify.run(self)
+
+
+func _run_verify_wudang_wild() -> void:
+	await WudangWildVerify.run(self)
+
+
+func _run_verify_wudang_alchemy() -> void:
+	await WudangAlchemyVerify.run(self)
+
+
+func _run_verify_wudang_rooms() -> void:
+	await WudangRoomsVerify.run(self)
+
+
+func _run_verify_mountain_kit() -> void:
+	await MountainKitVerify.run(self)
+
+
+func _run_capture_mountain_kit() -> void:
+	await MountainKitVerify.capture(self, capture_out_path, mountain_kit_view)
 
 
 func _run_dump_foliage_density() -> void:

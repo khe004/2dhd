@@ -18,6 +18,7 @@ const STEP := 114.0
 
 var buttons: Dictionary = {} # id -> Button
 var _frames: Dictionary = {}
+var _reds: Dictionary = {} # 当前页的朱红底
 var _names: Dictionary = {}
 var _dots: Dictionary = {}
 
@@ -46,8 +47,12 @@ func _build_entry(i: int, e: Dictionary) -> void:
 	var b := InkUI.hit_area(self, InkUI.rect(i * STEP, 0, STEP, 150), func() -> void: requested.emit(id),
 		"%s（%s）" % [e["name"], e["key"]])
 	_frames[id] = InkUI.diamond(b, InkUI.rect(0, 0, 114, 114))
+	var red := InkUI.image(b, "ink/diamond_on", InkUI.rect(0, 0, 114, 114))
+	red.visible = false
+	b.move_child(red, 1) # 墨底之上、细框之下
+	_reds[id] = red
 	var is_figure := str(e["art"]).begins_with("silhouettes/")
-	InkUI.image(b, str(e["art"]), InkUI.rect(22, 16, 70, 70) if is_figure else InkUI.rect(29, 24, 56, 56))
+	InkUI.image(b, str(e["art"]), InkUI.rect(21, 11, 72, 72) if is_figure else InkUI.rect(33, 22, 48, 48), Color("f3eee0"))
 	InkUI.label(b, str(e["key"]), InkUI.rect(0, 83, STEP, 26), 22, Color.WHITE, false, HORIZONTAL_ALIGNMENT_CENTER, 7)
 	_names[id] = InkUI.label(b, str(e["name"]), InkUI.rect(0, 112, STEP, 30), 26, InkUI.PAPER, true, HORIZONTAL_ALIGNMENT_CENTER, 7)
 	var dot := Panel.new()
@@ -69,6 +74,7 @@ func _build_entry(i: int, e: Dictionary) -> void:
 
 func set_current(id: String) -> void:
 	for k: String in _frames:
+		(_reds[k] as TextureRect).visible = k == id
 		(_frames[k] as TextureRect).modulate = InkUI.FRAME_ON if k == id else InkUI.FRAME
 		(_names[k] as Label).add_theme_color_override("font_color", Color("ffe08a") if k == id else InkUI.PAPER)
 

@@ -22,6 +22,7 @@ var unit_kind: String = "dummy"
 # Core combat stats
 var max_hp: int = 600
 var hp: int = 600
+var min_hp: int = 0 # 同门切磋点到为止：气血打不到这个数以下（遭遇表 yield_hp_pct）
 var max_qi: int = 0
 var qi: int = 0
 var atk: int = 100
@@ -59,6 +60,10 @@ var front_dr_bonus: float = 0.0
 var crit_atb_bonus: float = 0.0    # 阳脉大穴：暴击额外 +120 ATB
 var kill_atb_refund: float = 0.0   # 冲脉大穴：击杀返 350 ATB（每回合限 1 次）
 var sprite_variant: String = ""
+var is_beast: bool = false # 四条腿的和蛇：格子比人宽，走路和出招同一种格子，出招表第 4 列是倒地
+var _beast_cell := Vector2.ZERO # 野兽精灵一格多大（像素），脚底离格底 3 像素，和人一样
+var _beast_head_px: float = 0.0 # 头顶离脚底多高（像素），血条和飘字按它摆
+var _npc_sheet: bool = false # 对手直接用场景 NPC 的精灵表：前两列待机、后两列抬手
 var _fall_tween: Tween = null
 
 # Grid placement & orientation
@@ -200,8 +205,14 @@ func setup_dummy(cfg: Dictionary) -> void:
 
 ## 解析敌人精灵与法线贴图文件名（通用化扩展，100% 向后兼容旧版 heifeng 劫匪命名）
 ## 优先匹配 enemy_%s_{walk,combat}_{sheet,normal}.png；缺失时回退 enemy_heifeng_%s_...（法线兜底主角法线）
+## "npc_" 开头的是场景里的 NPC（同门切磋用），走路和出招共用那一张 64×96 的四向表，等正式战斗精灵到位再换
 static func resolve_enemy_sprite_paths(variant: String) -> Dictionary:
 	var v := variant if variant != "" else "blade"
+	if v.begins_with("npc_"):
+		return {
+			"walk_sheet": v + "_sheet.png", "walk_normal": v + "_normal.png",
+			"combat_sheet": v + "_sheet.png", "combat_normal": v + "_normal.png",
+		}
 	var walk_sheet := "enemy_%s_walk_sheet.png" % v
 	if not ResourceLoader.exists("res://assets/textures/" + walk_sheet):
 		walk_sheet = "enemy_heifeng_%s_walk_sheet.png" % v
@@ -255,6 +266,12 @@ func setup_bandit(cfg: Dictionary) -> void:
 	_ambient_rim_color = Color(float(rc[0]), float(rc[1]), float(rc[2]))
 
 	sprite_variant = str(cfg.get("sprite", "blade"))
+	_npc_sheet = sprite_variant.begins_with("npc_")
+	var bc: Array = cfg.get("sheet_cell", [])
+	if bc.size() == 2:
+		is_beast = true
+		_beast_cell = Vector2(float(bc[0]), float(bc[1]))
+		_beast_head_px = float(cfg.get("head_px", 60))
 	var spaths := resolve_enemy_sprite_paths(sprite_variant)
 	_tex_walk = TextureLoader.load_tex(str(spaths["walk_sheet"]))
 	_norm_walk = TextureLoader.load_tex(str(spaths["walk_normal"]))
@@ -280,6 +297,9 @@ func setup_bandit(cfg: Dictionary) -> void:
 func _clear_enemy_state() -> void:
 	enemy_skill_ids.clear()
 	enemy_cooldowns.clear()
+	min_hp = 0
+	_npc_sheet = false
+	is_beast = false
 	ai_role = ""
 	guard_turns = 0
 	armor_shred_turns = 0
@@ -368,6 +388,12 @@ func play_defeat_fall(instant: bool = false) -> void:
 		return
 	var tw := create_tween()
 	_fall_tween = tw
+	if is_beast: # 野兽有画好的倒地帧，不把精灵整张转过去
+		set_sheet("combat")
+		set_frame(3)
+		tw.tween_interval(0.9)
+		tw.tween_callback(func(): visible = false)
+		return
 	var side := -1.0 if facing_dir.x >= 0 else 1.0
 	tw.tween_property(sprite_mesh, "rotation:z", side * deg_to_rad(78.0), 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_interval(0.45)
@@ -443,6 +469,11 @@ static func compute_attack_relation(attacker_cell: Vector2i, defender_cell: Vect
 	return {"type": "SIDE", "label": "侧击", "mult": 1.15, "bonus_pct": 15}
 
 
+## 精灵格中心离脚底多高（像素）
+func _feet_offset_px() -> float:
+	return _beast_cell.y * 0.5 - (CELL_H * 0.5 - FEET_OFFSET_PX) if is_beast else FEET_OFFSET_PX
+
+
 func set_sheet(sheet_name: String) -> void:
 	_apply_sheet(sheet_name, false)
 
@@ -462,7 +493,7 @@ func set_lunge_offset(off: Vector3) -> void:
 	if sprite_mesh != null:
 		sprite_mesh.position = Vector3(
 			off.x + _hit_current_offset.x,
-			FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + off.y + _hit_current_offset.y,
+			_feet_offset_px() * PIXEL_SIZE * _base_scale.y + off.y + _hit_current_offset.y,
 			off.z + _hit_current_offset.z
 		)
 
@@ -482,7 +513,7 @@ func reset_impact_state() -> void:
 	if sprite_mat != null:
 		sprite_mat.set_shader_parameter("hit_flash", 0.0)
 	if sprite_mesh != null:
-		sprite_mesh.position = Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y, 0.0)
+		sprite_mesh.position = Vector3(0.0, _feet_offset_px() * PIXEL_SIZE * _base_scale.y, 0.0)
 
 
 func get_hit_flash_value() -> float:
@@ -504,7 +535,7 @@ func set_deterministic_hit_state(flash_amt: float, knock_offset: Vector3, frame_
 	if sprite_mesh != null:
 		sprite_mesh.position = Vector3(
 			_lunge_offset.x + knock_offset.x,
-			FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + knock_offset.y,
+			_feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + knock_offset.y,
 			_lunge_offset.z + knock_offset.z
 		)
 	if splinter_particles != null:
@@ -538,7 +569,7 @@ func play_hit_reaction(heavy: bool, from_world: Vector3, freeze_broken: bool = f
 	if sprite_mesh != null:
 		sprite_mesh.position = Vector3(
 			_lunge_offset.x + _hit_current_offset.x,
-			FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
+			_feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
 			_lunge_offset.z + _hit_current_offset.z
 		)
 
@@ -568,7 +599,7 @@ func play_hit_reaction(heavy: bool, from_world: Vector3, freeze_broken: bool = f
 
 
 func apply_damage(amount: int, heavy: bool, from_world: Vector3, knock_dist_override: float = -1.0) -> bool:
-	hp = maxi(0, hp - maxi(1, amount))
+	hp = maxi(min_hp, hp - maxi(1, amount))
 	var just_defeated := false
 	if hp <= 0 and is_alive:
 		is_alive = false
@@ -620,10 +651,14 @@ func spawn_afterimage(parent_node: Node3D, world_pos: Vector3, tint: Color = Col
 
 
 func get_head_world_pos() -> Vector3:
+	if is_beast:
+		return position + Vector3(0.0, (_beast_head_px + 11.0) * PIXEL_SIZE, 0.0)
 	return position + Vector3(0.0, 1.48 * _base_scale.y, 0.0)
 
 
 func get_center_world_pos() -> Vector3:
+	if is_beast:
+		return position + Vector3(0.0, _beast_head_px * 0.55 * PIXEL_SIZE, 0.0)
 	return position + Vector3(0.0, 0.78 * _base_scale.y, 0.0)
 
 
@@ -637,7 +672,7 @@ func _process(delta: float) -> void:
 			var perp := Vector3(-_hit_knock_dir.z, 0.0, _hit_knock_dir.x)
 			sprite_mesh.position = Vector3(
 				_lunge_offset.x + _hit_current_offset.x + perp.x * j,
-				FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
+				_feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
 				_lunge_offset.z + _hit_current_offset.z + perp.z * j
 			)
 		return
@@ -680,7 +715,7 @@ func _process(delta: float) -> void:
 		if sprite_mesh != null:
 			sprite_mesh.position = Vector3(
 				_lunge_offset.x + _hit_current_offset.x,
-				FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
+				_feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
 				_lunge_offset.z + _hit_current_offset.z
 			)
 		var u := _hit_timer / maxf(_hit_duration, 0.001)
@@ -690,7 +725,7 @@ func _process(delta: float) -> void:
 		if _hit_timer <= 0.001:
 			_hit_current_offset = Vector3.ZERO
 			if sprite_mesh != null:
-				sprite_mesh.position = Vector3(_lunge_offset.x, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y, _lunge_offset.z)
+				sprite_mesh.position = Vector3(_lunge_offset.x, _feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y, _lunge_offset.z)
 			if unit_kind == "dummy":
 				if not is_alive:
 					set_frame(3)
@@ -723,7 +758,7 @@ func _restore_dummy_rim() -> void:
 func _ensure_sprite_nodes() -> void:
 	if sprite_mesh != null:
 		sprite_mesh.scale = _base_scale
-		sprite_mesh.position = Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y, 0.0)
+		sprite_mesh.position = Vector3(0.0, _feet_offset_px() * PIXEL_SIZE * _base_scale.y, 0.0)
 		return
 
 	sprite_mesh = MeshInstance3D.new()
@@ -732,7 +767,7 @@ func _ensure_sprite_nodes() -> void:
 	q.size = Vector2(64.0 * PIXEL_SIZE, CELL_H * PIXEL_SIZE)
 	sprite_mesh.mesh = q
 	sprite_mesh.scale = _base_scale
-	sprite_mesh.position = Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y, 0.0)
+	sprite_mesh.position = Vector3(0.0, _feet_offset_px() * PIXEL_SIZE * _base_scale.y, 0.0)
 	sprite_mesh.layers = WaterSystem.LAYER_ABOVE_WATER
 	sprite_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 
@@ -773,7 +808,7 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 		"combat":
 			alb = _tex_combat
 			nrm = _norm_combat
-			cell_w = 128.0
+			cell_w = 64.0 if _npc_sheet else 128.0
 		_:
 			alb = _tex_walk
 			nrm = _norm_walk
@@ -782,8 +817,8 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 	if sprite_mesh != null:
 		var q := sprite_mesh.mesh as QuadMesh
 		if q != null:
-			q.size = Vector2(cell_w * PIXEL_SIZE, CELL_H * PIXEL_SIZE)
-		sprite_mesh.position = Vector3(_lunge_offset.x, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y, _lunge_offset.z)
+			q.size = (_beast_cell if is_beast else Vector2(cell_w, CELL_H)) * PIXEL_SIZE
+		sprite_mesh.position = Vector3(_lunge_offset.x, _feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y, _lunge_offset.z)
 	if sprite_mat != null:
 		if alb != null:
 			sprite_mat.set_shader_parameter("albedo_tex", alb)
@@ -794,8 +829,11 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 
 
 func _apply_frame() -> void:
+	var col := clampi(anim_frame, 0, 3)
+	if _npc_sheet:
+		col = [0, 2, 3, 3][col] if active_sheet == "combat" else col % 2
 	if sprite_mat != null:
-		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(clampi(anim_frame, 0, 3)), float(clampi(facing_row, 0, 3))))
+		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(clampi(facing_row, 0, 3))))
 
 
 func _ensure_splinter_particles() -> void:

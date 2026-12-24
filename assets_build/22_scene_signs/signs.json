@@ -55,12 +55,20 @@
     "sign_heifeng_road": {"text": "黑风官道", "size": [1.68, 0.50], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
     "sign_cuihu_station": {"text": "翠湖驿站", "size": [1.68, 0.50], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
     "sign_wudang": {"text": "武当山", "size": [0.56, 1.40], "vertical": true, "bg": "#4A5250", "fg": "#E6E2D0", "border": "#6C7672"},
+    "sign_wudang_gate": {"text": "武当山", "size": [2.52, 0.77], "bg": "#26332F", "fg": "#E0C070", "border": "#6C7672"},
     "sign_luoyang": {"text": "洛阳城", "size": [0.56, 1.40], "vertical": true, "bg": "#4A5250", "fg": "#E6D9A8", "border": "#6C7672"},
     "sign_heifeng_flag": {"text": "黑风寨", "size": [1.12, 0.46], "bg": "#5E2622", "fg": "#E6D2A0", "border": "#3A1816"},
+    "sign_songfeng": {"text": "松风亭", "size": [1.26, 0.42], "bg": "#2A3236", "fg": "#E2C888", "border": "#6C7672"},
+    "sign_yuxu": {"text": "玉虚宫", "size": [2.10, 0.74], "bg": "#1C2A30", "fg": "#E2C070", "border": "#9A7A3C"},
     "sign_taiji": {"text": "太极广场", "size": [1.68, 0.50], "bg": "#2A3236", "fg": "#DCD8C4", "border": "#6C7672"},
-    "sign_wendao": {"text": "问道台", "size": [1.26, 0.46], "bg": "#2A3236", "fg": "#E2C888", "border": "#6C7672"},
+    "sign_houyuan": {"text": "后院", "size": [0.91, 0.46], "bg": "#2A3236", "fg": "#E2C888", "border": "#6C7672"},
     "sign_danfang": {"text": "丹房", "size": [0.91, 0.46], "bg": "#3A2620", "fg": "#E6BC78", "border": "#7A5238"},
     "sign_jingshi": {"text": "静室", "size": [0.91, 0.46], "bg": "#2A3236", "fg": "#D6E2DC", "border": "#6C7672"},
+    "sign_jiejian": {"text": "解剑池", "size": [0.56, 1.40], "vertical": true, "bg": "#4A5250", "fg": "#E6E2D0", "border": "#6C7672"},
+    "sign_houshan": {"text": "后山", "size": [0.91, 0.46], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
+    "sign_xianlin": {"text": "险林", "size": [0.91, 0.46], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
+    "sign_songling": {"text": "松岭", "size": [0.91, 0.46], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
+    "sign_yaocun": {"text": "药村", "size": [0.91, 0.46], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
     "sign_dummy": {"text": "木桩", "size": [0.84, 0.42], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"}
   }
 }

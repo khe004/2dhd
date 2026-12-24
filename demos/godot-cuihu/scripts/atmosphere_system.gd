@@ -35,6 +35,7 @@ var is_dusk: bool = false
 # Smoothly interpolated runtime state
 var _season_weights: Vector4 = Vector4(0.0, 1.0, 0.0, 0.0) # (spring, summer, autumn, winter)
 var _dusk_f: float = 0.0
+const WIND_SHADERS := [preload("res://shaders/crag_plants.gdshader"), preload("res://shaders/ground_tuft.gdshader")]
 var _weather_wind_mult: float = 1.0
 var _mist_f: float = 0.0
 var _precip_f: float = 0.0
@@ -437,6 +438,17 @@ func prewarm_active_particles() -> void:
 			p.emitting = true
 
 
+## 同一张图里换防雪范围（大图里几处屋檐，人到哪处用哪处），当帧生效
+func set_region_shelter(p_min: Vector3, p_max: Vector3) -> void:
+	if region_shelter_min == p_min and region_shelter_max == p_max:
+		return
+	region_shelter_min = p_min
+	region_shelter_max = p_max
+	for m in region_world_materials:
+		m.set_shader_parameter("shelter_min", p_min)
+		m.set_shader_parameter("shelter_max", p_max)
+
+
 func apply_immediate() -> void:
 	_season_weights = _target_season_weights()
 	_dusk_f = 1.0 if is_dusk else 0.0
@@ -693,6 +705,11 @@ func _apply_vegetation_and_world_shaders() -> void:
 		mat.set_shader_parameter("wetness", _wetness)
 		mat.set_shader_parameter("shelter_min", battle_shelter_min)
 		mat.set_shader_parameter("shelter_max", battle_shelter_max)
+		if mat.shader in WIND_SHADERS: # 后山棋盘的草
+			mat.set_shader_parameter("wind_dir", wind_dir)
+			mat.set_shader_parameter("wind_strength", cur_effective_wind)
+			mat.set_shader_parameter("wind_phase", wind_phase)
+			mat.set_shader_parameter("gust_amount", cur_gust)
 
 	for mat in region_veg_materials:
 		if mat == null:
@@ -711,8 +728,9 @@ func _apply_vegetation_and_world_shaders() -> void:
 		mat.set_shader_parameter("season_weights", _season_weights)
 		mat.set_shader_parameter("snow_amount", _snow_amount)
 		mat.set_shader_parameter("wetness", _wetness)
-		mat.set_shader_parameter("shelter_min", region_shelter_min)
-		mat.set_shader_parameter("shelter_max", region_shelter_max)
+		# 山石木作的材质（MountainKit）和后山棋盘共用，战斗中同样跟着棋盘走
+		mat.set_shader_parameter("shelter_min", battle_shelter_min if in_battle_mode else region_shelter_min)
+		mat.set_shader_parameter("shelter_max", battle_shelter_max if in_battle_mode else region_shelter_max)
 
 
 func _apply_foliage_shaders() -> void:

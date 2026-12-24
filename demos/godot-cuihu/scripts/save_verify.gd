@@ -29,7 +29,8 @@ static func run(main_node: Node) -> void:
 			failures.append(msg)
 
 	var sv: SaveManager = main_node.get("save_manager")
-	var menu: SaveMenuUI = main_node.get("save_menu_ui")
+	var pages: MenuPages = main_node.get("menu_pages")
+	var menu := pages.system_page
 	var gs: GameStateStore = main_node.get("game_state")
 	var ms: MartialMeridianSystem = main_node.get("martial_meridian_system")
 	var sm: SectManager = main_node.get("sect_manager")
@@ -39,14 +40,13 @@ static func run(main_node: Node) -> void:
 	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
 	var player: PlayerController = main_node.get("player")
 	var hud: CuihuHUD = main_node.get("hud")
-	var growth: GrowthPanelUI = main_node.get("growth_panel_ui")
 
 	# ---------- 1. 接入；门禁不碰玩家存档
-	check.call(sv != null and menu != null and not menu.is_open, "save_system_in_main_scene")
+	check.call(sv != null and not pages.is_open, "save_system_in_main_scene")
 	check.call(sv.save_dir == SAVE_DIR and not sv.autosave_enabled, "gate_never_touches_player_saves", sv.save_dir)
 	check.call(hud.icon_bar.buttons.has("system"), "hud_icon_bar_lists_system")
 	_wipe()
-	check.call(sv.latest_slot() == "" and not menu.open_on_launch(), "no_start_menu_without_saves")
+	check.call(sv.latest_slot() == "" and not pages.open_on_launch(), "no_start_menu_without_saves")
 
 	# ---------- 2. 造一局有进度的：清了劫匪、接了悬赏、拜入武当、剧情查案中、改了武学和昼夜
 	gs.apply_origin("poor_scholar", "测试书生", "female", {"comprehension": 4})
@@ -63,13 +63,13 @@ static func run(main_node: Node) -> void:
 	router.travel_to(WD, "from_mountain_gate", true)
 	sm.pass_trial(SID)
 	sm.join_sect(SID)
-	sm.add_loyalty(SID, 40)
-	sm.grant_support(SID, 60)
+	sm.grant_renown(SID, 60)
 	sm.try_promote(SID)
 	sm.dispatch_dailies(SID)
-	dir.start_arc(SID, "fight")
+	dir.start_arc(SID)
+	dir.open_arena(SID, "attack")
 	dir.find_clue(SID, "dregs")
-	player.set_pose(Vector3(1.4, 1.25, 3.1), 1, 0)
+	player.set_pose(Vector3(1.4, 0.04, 8.0), 1, 0)
 	atmo.set_season(AtmosphereSystem.Season.WINTER, true)
 	atmo.set_dusk(true, true)
 	var before := _snapshot(sv)
@@ -77,7 +77,7 @@ static func run(main_node: Node) -> void:
 	check.call(sv.save_slot("slot_1") and FileAccess.file_exists(sv.slot_path("slot_1")), "manual_save_writes_file")
 	check.call(not FileAccess.file_exists(sv.slot_path("slot_1") + ".tmp"), "no_temp_file_left")
 	var d := sv.describe_slot("slot_1")
-	check.call(d["character_name"] == "测试书生" and str(d["region_name"]).contains("武当") and str(d["sect"]).contains("在籍弟子") and str(d["saved_text"]) != "", "slot_summary", str(d))
+	check.call(d["character_name"] == "测试书生" and str(d["region_name"]) == "武当山·太极广场" and str(d["sect"]).contains("在籍弟子") and str(d["saved_text"]) != "", "slot_summary", str(d))
 
 	# ---------- 3. 当作关掉重开：全部回到新档，再读回来，整份存档逐字段一致
 	_new_game(gs, ms, sm, dir, dq, router)
@@ -88,7 +88,7 @@ static func run(main_node: Node) -> void:
 	check.call(router.current_region_id == WD and player.position.distance_to(pos_before) < 0.01 and player.facing_row == 1, "back_at_same_spot", str(player.position))
 	check.call(atmo.is_dusk and atmo.current_season == AtmosphereSystem.Season.WINTER and bool(main_node.get("is_dusk")), "season_and_dusk_restored")
 	check.call(dq.get_quest_status(QUEST) == DialogueQuestManager.QuestStatus.READY_TURNIN, "quest_ready_to_turn_in", dq.get_quest_status_name(QUEST))
-	check.call(sm.is_member(SID) and int(dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_INVESTIGATING and (dir.get_story(SID)["clues"] as Array).has("dregs"), "sect_and_story_restored")
+	check.call(sm.is_member(SID) and int(dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_ARENA and (dir.get_story(SID)["clues"] as Array).has("dregs"), "sect_and_story_restored")
 	check.call(int(ms.learned_internal_ranks["art_wudang_chunyang"]) == 2, "martial_rank_restored")
 	check.call(not player.controls_locked, "player_can_move_after_load")
 
@@ -109,6 +109,39 @@ static func run(main_node: Node) -> void:
 		router.travel_to("T01_watertown_proto" if rid != "T01_watertown_proto" else WD, "", true)
 		sv.load_slot("slot_3", true)
 		check.call(router.current_region_id == str(rid) and player.position.distance_to(p0) < 0.01, "region_roundtrip_" + str(rid))
+	# 武当山重做前的存档：老平台高 1.25 米，读到新地图里回出生点
+	router.travel_to(WD, "", true)
+	sv.save_slot("slot_3")
+	var old: Dictionary = sv.read_slot("slot_3")["slot"].system_states["world"].duplicate(true)
+	var wd_spawn := player.position
+	var landed := true
+	for op: Array in [[1.4, 1.25, 3.1], [-0.15, 0.65, 9.45], [0.0, 2.0, -7.25], [8.75, 1.25, 1.9]]:
+		old["pos"] = op
+		router.travel_to("T01_watertown_proto", "", true)
+		router.restore_region(old)
+		sv._apply_world(old)
+		var gy := RegionWudangMountain.sample_walkable_height(Vector2(player.position.x, player.position.z))
+		landed = landed and router.current_region_id == WD and (player.position.distance_to(wd_spawn) < 0.01 or absf(player.position.y - gy) < 0.5)
+	check.call(landed, "old_wudang_save_lands_on_ground", str(player.position))
+	# 山门、后院并进武当山之前的档：写成真的存档文件再读，落在新图里的同一处，去过的地方也跟着换
+	for op: Array in [["S05_wudang_gate", RegionWudangGate.AT, Vector3(0.4, 0.09, 7.2), "from_road"], ["S05_wudang_back", RegionWudangBack.AT, Vector3(8.0, 2.6, -13.1), "from_road"]]:
+		var o: Vector3 = op[2]
+		var file := sv.build_slot("slot_3").to_dict()
+		var fw: Dictionary = file["system_states"]["world"]
+		fw["region_id"] = op[0]
+		fw["spawn_id"] = op[3]
+		fw["pos"] = [o.x, o.y, o.z]
+		fw["visited_regions"] = ["T01_watertown_proto", "S05_wudang_gate", WD, "S05_wudang_back"]
+		_write(sv.slot_path("slot_3"), JSON.stringify(file))
+		var shown := str(sv.describe_slot("slot_3")["region_name"])
+		router.travel_to("T01_watertown_proto", "", true)
+		var res := sv.load_slot("slot_3", true)
+		var seen: Array = router.visited_regions.keys()
+		check.call(res == "ok" and shown == ("武当山·后院" if op[0] == "S05_wudang_back" else "武当山·山门") and router.current_region_id == WD and player.position.distance_to(o + op[1]) < 0.05 and seen.has(WD) and not seen.has(op[0]), "merged_map_save_" + String(op[0]), "%s %s %s" % [shown, player.position, seen])
+		var want: Vector3 = RegionWudangBack.SHELTER_MIN + RegionWudangBack.AT if op[0] == "S05_wudang_back" else RegionWudangMountain.SHELTER_MIN
+		# 存档的出生点在山门、人在后院：读完当帧，材质上的防雪范围和左上角地名都要跟着人
+		var shelter: Vector3 = (main_node.get("atmosphere_system") as AtmosphereSystem).region_world_materials[0].get_shader_parameter("shelter_min")
+		check.call(shelter.is_equal_approx(want) and router._shown_area == ("后院" if op[0] == "S05_wudang_back" else "山门"), "spot_synced_right_after_load_" + String(op[0]), "%s %s" % [shelter, router._shown_area])
 	# 坐着喝茶时存：读回来站在凳子旁边
 	router.travel_to("T01_watertown_proto", "default", true)
 	player._sit_down(PlayerController.SEAT_SPOTS[0])
@@ -195,7 +228,7 @@ static func run(main_node: Node) -> void:
 	check.call(bool(main_node.get("in_battle_mode")) and _file_silver(sv, "auto") == silver_a + 10 and sv.load_slot("auto", true) == "busy", "no_save_or_load_in_battle")
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
-	check.call(not menu.is_open, "menu_blocked_in_battle")
+	check.call(not pages.is_open, "menu_blocked_in_battle")
 	# 战斗中关窗口：记的是进战斗前站的地方
 	var explore_pos: Vector3 = main_node.get("_saved_explore_pos")
 	sv.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
@@ -246,49 +279,149 @@ static func run(main_node: Node) -> void:
 	# ---------- 9. 菜单
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
-	check.call(menu.is_open and menu.overlay_bg.visible and player.controls_locked, "esc_opens_menu_and_locks_player")
-	_press(main_node, KEY_K)
+	check.call(pages.current == "system" and menu.visible and player.controls_locked, "esc_opens_menu_and_locks_player")
 	_press(main_node, KEY_B)
+	_press(main_node, KEY_J)
 	await tree.process_frame
-	check.call(menu.is_open and not growth.is_open and not bool(main_node.call("is_battle_transition_locked")), "menu_swallows_other_keys")
+	check.call(pages.current == "system" and not bool(main_node.call("is_battle_transition_locked")), "menu_swallows_other_keys")
 	var vp := main_node.get_viewport().get_visible_rect()
-	check.call(vp.encloses(menu.main_panel.get_global_rect()) and menu.main_panel.size.y <= 560.0, "menu_fits_viewport", str(menu.main_panel.get_global_rect()))
+	check.call(InkUIVerify._outside(menu.stage, vp) == "" and InkUIVerify._overflow(menu.stage) == "", "menu_fits_viewport", InkUIVerify._outside(menu.stage, vp) + InkUIVerify._overflow(menu.stage))
 	(menu.save_btns["slot_1"] as Button).pressed.emit()
 	check.call(_file_silver(sv, "slot_1") == gs.silver, "save_button_writes_empty_slot_at_once")
 	gs.add_silver(50)
+	# 用真实鼠标双击：同一帧连点，和隔 8 帧再点，都不能覆盖
+	var btn_at := (menu.save_btns["slot_1"] as Button).get_global_rect().get_center()
+	_click(main_node, btn_at)
+	_click(main_node, btn_at)
+	var clicked_ms := Time.get_ticks_msec()
+	for _i in range(8):
+		await tree.process_frame
+	if Time.get_ticks_msec() - clicked_ms < InkPage.CONFIRM_QUIET_MS - 50: # 机器卡到这几帧就超过停手时间，那就不算双击了
+		_click(main_node, btn_at)
+	check.call(menu.armed == "save:slot_1" and _file_silver(sv, "slot_1") == gs.silver - 50, "double_click_never_overwrites", "%s %s" % [menu.armed, _file_silver(sv, "slot_1")])
+	menu.sound_btn.pressed.emit()
+	menu.sound_btn.pressed.emit()
+	check.call(menu.armed == "" and menu.message == "" and (menu.save_btns["slot_1"] as Button).text == "存", "sound_button_drops_first_click")
+	await tree.process_frame
+	_click(main_node, btn_at)
+	await _confirm_pause(tree)
+	_click(main_node, btn_at)
+	check.call(_file_silver(sv, "slot_1") == gs.silver, "mouse_overwrites_after_a_pause")
+	gs.add_silver(50)
 	(menu.save_btns["slot_1"] as Button).pressed.emit()
 	check.call(_file_silver(sv, "slot_1") == gs.silver - 50, "overwrite_needs_second_click")
+	await _confirm_pause(tree)
 	(menu.save_btns["slot_1"] as Button).pressed.emit()
 	check.call(_file_silver(sv, "slot_1") == gs.silver, "second_click_overwrites")
-	check.call((menu.load_btns["slot_2"] as Button).disabled and not (menu.load_btns["slot_1"] as Button).disabled, "empty_slot_cannot_be_loaded")
+	check.call(not menu.load_btns.has("slot_2") and not (menu.load_btns["slot_1"] as Button).disabled, "empty_slot_cannot_be_loaded")
 	var saved_silver := gs.silver
 	gs.add_silver(500)
 	(menu.load_btns["slot_1"] as Button).pressed.emit()
-	check.call(menu.is_open and gs.silver == saved_silver + 500, "load_needs_second_click")
+	check.call(pages.is_open and gs.silver == saved_silver + 500, "load_needs_second_click")
+	(menu.load_btns["slot_1"] as Button).pressed.emit()
+	check.call(pages.is_open and gs.silver == saved_silver + 500, "double_click_never_loads")
+	await _confirm_pause(tree)
 	(menu.load_btns["slot_1"] as Button).pressed.emit()
 	await _wait_curtain(tree, router)
-	check.call(not menu.is_open and gs.silver == saved_silver and not player.controls_locked, "load_button_restores_and_unlocks")
+	check.call(not pages.is_open and gs.silver == saved_silver and not player.controls_locked, "load_button_restores_and_unlocks")
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
+	menu.press_save("slot_1")
+	pages.toggle("character")
+	pages.toggle("system")
+	await _confirm_pause(tree)
+	menu.press_save("slot_1")
+	check.call(menu.armed == "save:slot_1", "leaving_page_forgets_first_click", menu.armed)
+	# 坏档、新版本档的说明要折在卡片里；自动存档写完，挂轴当场跟着变
+	var future_file := sv.build_slot("slot_3").to_dict()
+	future_file["schema_version"] = SaveSlotData.CURRENT_SCHEMA_VERSION + 1
+	_write(sv.slot_path("slot_3"), JSON.stringify(future_file))
+	menu.rebuild()
+	var note_lbl: Label = null
+	for l: Label in menu.stage.find_children("*", "Label", true, false):
+		if l.text == SystemPage.REASON_TEXT["newer_version"]:
+			note_lbl = l
+	check.call(note_lbl != null and note_lbl.size.x <= 280.0 * InkUI.U + 1.0 and note_lbl.get_line_count() >= 2, "newer_version_note_wraps_in_card", str(note_lbl.size) if note_lbl != null else "没有这行字")
+	router.travel_to("T01_watertown_proto", "", true)
+	pages.open("system")
+	sv.autosave()
+	await tree.process_frame
+	await tree.process_frame
+	check.call(InkUIVerify._text(menu.stage).contains("翠\n湖") and pages.current == "system", "autosave_refreshes_open_page")
+	menu.press_load("auto")
+	var was_armed := menu.armed
+	gs.add_silver(1)
+	sv.autosave()
+	await tree.process_frame
+	await tree.process_frame
+	check.call(was_armed == "load:auto" and menu.armed == "" and menu.message == "" and (menu.load_btns["auto"] as Button).text == "读", "autosave_cancels_pending_load", menu.armed)
+	# 坐标坏了的档照样列出来，也不拖累别的档
+	for junk: Variant in [null, {}, "x"]:
+		var broken := sv.build_slot("slot_3").to_dict()
+		broken["system_states"]["world"]["pos"] = [junk, 0, 0]
+		_write(sv.slot_path("slot_3"), JSON.stringify(broken))
+		menu.rebuild()
+		check.call(str(sv.describe_slot("slot_3")["region_name"]).begins_with("翠湖驿站") and menu.load_btns.has("slot_3") and sv.latest_slot() != "", "broken_position_still_listed_%s" % type_string(typeof(junk)), str(sv.describe_slot("slot_3")))
+	menu.old_btn.pressed.emit()
+	check.call(menu.load_btns.keys() == SystemPage.OLD_SLOTS and menu.save_btns.is_empty(), "older_autosaves_can_only_be_loaded", str(menu.load_btns.keys()))
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
-	check.call(not menu.is_open and not player.controls_locked, "esc_closes_menu")
-	growth.set_panel_visible(true)
-	_press(main_node, KEY_ESCAPE)
-	await tree.process_frame
-	check.call(not growth.is_open and not menu.is_open, "esc_in_other_panel_only_closes_that_panel")
+	check.call(not pages.is_open and not player.controls_locked, "esc_closes_menu")
 
 	# ---------- 10. 启动时接着上次玩
-	check.call(menu.open_on_launch() and menu.is_start_mode and menu.continue_btn.visible and not (menu.save_btns["slot_1"] as Button).visible, "start_menu_offers_continue")
+	check.call(pages.open_on_launch() and menu.start_mode and menu.continue_btn != null and menu.save_btns.is_empty() and not pages.icon_bar.visible, "start_menu_offers_continue")
 	_press(main_node, KEY_ENTER)
 	await _wait_curtain(tree, router)
-	check.call(not menu.is_open and not player.controls_locked, "enter_continues_last_save")
+	check.call(not pages.is_open and not player.controls_locked, "enter_continues_last_save")
 	var chose := [0]
-	menu.new_game_chosen.connect(func() -> void: chose[0] += 1)
-	menu.open_on_launch()
+	pages.new_game_chosen.connect(func() -> void: chose[0] += 1)
+	pages.open_on_launch()
+	_press(main_node, KEY_P)
+	check.call(pages.current == "system", "start_menu_has_no_other_pages")
 	_press(main_node, KEY_ESCAPE)
 	await tree.process_frame
 	check.call(chose[0] == 1 and not player.controls_locked, "start_menu_new_game_signals_once")
+
+	# ---------- 11. 地图重做后，读档不会嵌进碰撞体
+	# 每张武当地图逐点核对：存档肯放人的位置，物理上都没有嵌进栏杆、柱子（用引擎自己的碰撞查询对照）
+	for rid: String in WorldRouter.PLAYABLE_REGIONS:
+		if not rid.begins_with("S05"):
+			continue
+		router.travel_to(rid, "", true)
+		await tree.physics_frame
+		await tree.physics_frame
+		var probe := CapsuleShape3D.new()
+		var hull := player.get_node("CollisionShape3D") as CollisionShape3D
+		probe.radius = (hull.shape as CapsuleShape3D).radius - 0.08
+		probe.height = (hull.shape as CapsuleShape3D).height - 0.16
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = probe
+		query.collision_mask = CollisionBuilder.LAYER_LOWER
+		var space := player.get_world_3d().direct_space_state
+		var stood := 0
+		var refused := 0
+		var stuck: Array[String] = []
+		# 整张武当山从山路口到悬崖静室都要扫到，格子放粗一点；室内照旧
+		var box := Rect2i(-42, -64, 160, 190) if rid == WD else (Rect2i(-72, -60, 156, 96) if rid == "S05_wudang_wild" else Rect2i(-80, -60, 161, 141))
+		var step := 0.5 if rid in [WD, "S05_wudang_wild"] else 0.25
+		var reach := Rect2(Vector2.ZERO, Vector2.ZERO)
+		for ix in range(box.position.x, box.end.x):
+			for iz in range(box.position.y, box.end.y):
+				var at := Vector3(ix * step, 0.0, iz * step)
+				at.y = float(player.walkable_height_provider.call(Vector2(at.x, at.z)))
+				if at.y < -900.0:
+					continue
+				if not sv.can_stand_at(at):
+					refused += 1
+					continue
+				stood += 1
+				reach = reach.expand(Vector2(at.x, at.z))
+				query.transform = Transform3D(Basis.IDENTITY, at + hull.position)
+				if not space.intersect_shape(query, 1).is_empty():
+					stuck.append(str(at))
+		check.call(stood > 500 and refused > 20 and stuck.is_empty(), "loaded_pos_never_inside_colliders_" + rid, "stood=%d refused=%d stuck=%d %s" % [stood, refused, stuck.size(), stuck.slice(0, 5)])
+		if rid == WD:
+			check.call(reach.encloses(Rect2(-18.0, -28.5, 74.0, 87.0)), "collider_scan_covers_whole_mountain", str(reach))
 
 	_wipe()
 	_new_game(gs, ms, sm, dir, dq, router)
@@ -318,7 +451,11 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 	sm.join_sect(SID)
 	sv.save_slot("slot_2")
 	sv.autosave()
-	(main_node.get("save_menu_ui") as SaveMenuUI).open_menu(scene == "start")
+	var pages: MenuPages = main_node.get("menu_pages")
+	if scene == "start":
+		pages.open_on_launch()
+	else:
+		pages.open("system")
 
 
 # ------------------------------------------------------------------ 工具
@@ -388,6 +525,23 @@ static func _wait_curtain(tree: SceneTree, router: WorldRouter) -> void:
 		await tree.process_frame
 		if not router.is_transition_busy():
 			return
+
+
+## 等够确认按钮的停手时间。按真实时钟等：机器忙时一帧很长，SceneTreeTimer 会提前到点
+static func _confirm_pause(tree: SceneTree) -> void:
+	var until := Time.get_ticks_msec() + InkPage.CONFIRM_QUIET_MS + 20
+	while Time.get_ticks_msec() < until:
+		await tree.process_frame
+
+
+static func _click(main_node: Node, at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = at
+		ev.global_position = at
+		main_node.get_viewport().push_input(ev, true)
 
 
 static func _press(main_node: Node, key: Key) -> void:

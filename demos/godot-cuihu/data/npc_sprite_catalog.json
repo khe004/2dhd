@@ -380,6 +380,90 @@
       "height_px": 72,
       "foot_y": 92,
       "pixel_size_m": 0.0175
+    },
+    {
+      "id": "npc_wudang_shen",
+      "dialogue_npc_id": "npc_wudang_shen",
+      "name": "沈青鸢",
+      "title": "武当二师姐",
+      "faction": "wudang",
+      "faction_label": "武当派",
+      "region_hint": "wudang_mountain",
+      "replaces_placeholder": false,
+      "sheet": "npc_wudang_shen_sheet.png",
+      "normal": "npc_wudang_shen_normal.png",
+      "portrait": "portrait_npc_wudang_shen.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 74,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
+    },
+    {
+      "id": "npc_wudang_shen_casual",
+      "dialogue_npc_id": "npc_wudang_shen_casual",
+      "name": "沈青鸢",
+      "title": "摆摊的姑娘",
+      "faction": "wudang",
+      "faction_label": "武当派",
+      "region_hint": "wudang_mountain",
+      "replaces_placeholder": false,
+      "sheet": "npc_wudang_shen_casual_sheet.png",
+      "normal": "npc_wudang_shen_casual_normal.png",
+      "portrait": "portrait_npc_wudang_shen_casual.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 68,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
     }
   ],
   "citizens": [

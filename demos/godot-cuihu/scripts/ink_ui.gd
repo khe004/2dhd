@@ -98,10 +98,12 @@ static func image(parent: Node, art_name: String, r: Rect2, tint: Color = Color.
 	return t
 
 
-static func silhouette(parent: Node, art_name: String, r: Rect2) -> TextureRect:
-	var t := image(parent, art_name, r)
+## 人体图（assets/ui/figures/），glow 是身后柔光的颜色
+static func figure(parent: Node, fig_name: String, r: Rect2, glow: Color = Color(0.56, 0.78, 0.79)) -> TextureRect:
+	var t := image(parent, "figures/" + fig_name, r)
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ui_silhouette.gdshader")
+	m.set_shader_parameter("glow_color", glow)
 	t.material = m
 	return t
 
@@ -125,6 +127,15 @@ static func label(parent: Node, text: String, r: Rect2, size: float, color: Colo
 	return l
 
 
+## 在固定框里折行的字。先开折行再放字：反过来宽度会被整行撑开，收不回来
+static func wrapped_label(parent: Node, text: String, r: Rect2, size: float, color: Color = PAPER, brush: bool = false,
+		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := label(parent, "", r, size, color, brush, align)
+	l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	l.text = text
+	return l
+
+
 ## 竖排字：一字一行
 static func vertical_label(parent: Node, text: String, x: float, y: float, size: float, color: Color,
 		brush: bool = true, outline: float = 0.0) -> Label:
@@ -139,11 +150,11 @@ static func vertical_label(parent: Node, text: String, x: float, y: float, size:
 	return l
 
 
-## 朱红印章。vertical 时竖排
-static func seal(parent: Node, text: String, x: float, y: float, size: float, vertical: bool = false) -> Panel:
+## 朱红印章。vertical 时竖排，bright 为 false 时是灰印
+static func seal(parent: Node, text: String, x: float, y: float, size: float, vertical: bool = false, bright: bool = true) -> Panel:
 	var p := Panel.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("a5301f")
+	sb.bg_color = Color("a5301f") if bright else Color("4b5452")
 	sb.border_color = Color(0.97, 0.92, 0.84, 0.45)
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(3)
@@ -231,10 +242,67 @@ static func text_button(parent: Node, text: String, r: Rect2, size: float, color
 	return b
 
 
-## 图标 + 名称 + 右对齐的数值
+## 自动换行的一段字，返回下一段该从哪个 y 开始（都是效果图坐标）
+static func paragraph(parent: Node, text: String, x: float, y: float, w: float, size: float, color: Color = PAPER) -> float:
+	var l := label(parent, text, rect(x, y, w, size), size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	l.add_theme_constant_override("line_spacing", roundi(size * U * 0.2))
+	l.size = Vector2(w * U, 0)
+	l.size = Vector2(w * U, l.get_minimum_size().y)
+	return y + l.size.y / U
+
+
+## 列表里的一行：选中时左边一道金线、底上一层淡金
+static func list_row(parent: Node, r: Rect2, selected: bool, on_press: Callable) -> Button:
+	var b := hit_area(parent, r, on_press)
+	b.flat = false # flat 按钮不画 normal 底图
+	var on := StyleBoxFlat.new()
+	on.bg_color = Color(FRAME, 0.17)
+	on.border_color = Color("ecd083")
+	on.border_width_left = 3
+	var over := StyleBoxFlat.new()
+	over.bg_color = Color(FRAME, 0.12)
+	for s: String in ["normal", "hover", "pressed"]:
+		if selected:
+			b.add_theme_stylebox_override(s, on)
+		elif s != "normal":
+			b.add_theme_stylebox_override(s, over)
+	return b
+
+
+## 一团从中心往外淡出的光
+static func glow(parent: Node, r: Rect2, color: Color) -> TextureRect:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+	g.colors = PackedColorArray([color, Color(color, color.a * 0.45), Color(color, 0.0)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(0.5, 0.0)
+	var t := image(parent, "", r)
+	t.texture = gt
+	return t
+
+
+## 一小块发光的菱形色标，用来标心法的脉系
+static func gem(parent: Node, cx: float, cy: float, size: float, color: Color) -> void:
+	glow(parent, rect(cx - size, cy - size, size * 2, size * 2), Color(color, 0.55))
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(c)
+	place(c, rect(cx, cy, 0, 0))
+	var q := size * 0.5 * U
+	c.draw.connect(func() -> void: c.draw_colored_polygon(PackedVector2Array([Vector2(0, -q), Vector2(q, 0), Vector2(0, q), Vector2(-q, 0)]), color))
+
+
+## 图标（可以不给）+ 名称 + 右对齐的数值
 static func stat_row(parent: Node, icon: String, text: String, value: String, x: float, y: float, w: float) -> void:
-	image(parent, "icons/stat_" + icon, rect(x, y + 11, 40, 40), Color("e9dcb6"))
-	label(parent, text, rect(x + 58, y, w - 58, 62), 30)
+	if icon != "":
+		image(parent, "icons/stat_" + icon, rect(x, y + 11, 40, 40), Color("e9dcb6"))
+	var tx := x if icon == "" else x + 58
+	label(parent, text, rect(tx, y, w - 58, 62), 30)
 	label(parent, value, rect(x, y, w, 62), 38, BRIGHT_GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT)
 
 

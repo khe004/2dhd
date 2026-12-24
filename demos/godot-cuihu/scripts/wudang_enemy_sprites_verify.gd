@@ -2,17 +2,17 @@ class_name WudangEnemySpritesVerify
 extends RefCounted
 
 ## 看板 #28/#29 自动化无头门禁：--verify-wudang-enemy-sprites
-## 校验武当擂台 3 散修（铁臂散修/双刀散修/黑袍首领）+ 武当执法弟子的：
+## 校验武当擂台 3 散修（铁臂散修/双刀散修/黑袍首领）+ 武当执法弟子 + 清虚道长（#59）的，另查舞剑弟子（#70，#79 重画）：
 ##   1) data/wudang_enemy_sprites.json 清单完整性
-##   2) 24 张正式贴图尺寸、二值化透明、零品红残像素、foot_y=92、0 裁边、低饱和 sat<=0.62
-##   3) 8 张专属 OpenGL 切线法线（区分主角法线、背景 (128,128,255)、alpha 100% 对齐）
-##   4) 24 个 .png.import 无损 Nearest 无 mipmap（法线设 compress/normal_map=1）
+##   2) 每人 6 张正式贴图尺寸、二值化透明、零品红残像素、foot_y=92、0 裁边、低饱和 sat<=0.62
+##   3) 专属 OpenGL 切线法线（区分主角法线、背景 (128,128,255)、alpha 100% 对齐）
+##   4) 全部 .png.import 无损 Nearest 无 mipmap（法线设 compress/normal_map=1）
 ##   5) 身高层次（黑袍首领 > 双刀散修）与推荐 portrait_region 头部覆盖
-##   6) BattleUnit / BattleHUD 对 4 名新敌人 + 3 名旧版 heifeng 劫匪的向后兼容加载
+##   6) BattleUnit / BattleHUD 对全部武当敌人 + 3 名旧版 heifeng 劫匪的向后兼容加载
 
 const MANIFEST_PATH := "res://data/wudang_enemy_sprites.json"
 const TEX_DIR := "res://assets/textures/"
-const EXPECTED_KEYS := ["wudang_ironarm", "wudang_twinblade", "wudang_blackrobe", "wudang_enforcer"]
+const EXPECTED_KEYS := ["wudang_ironarm", "wudang_twinblade", "wudang_blackrobe", "wudang_enforcer", "wudang_qingxu", "wudang_shen"]
 const LEGACY_KEYS := ["leibiao", "blade", "spear"]
 const CELL_H := 96
 const FOOT_Y := 92
@@ -82,7 +82,7 @@ static func run(main_node: Node3D) -> void:
 		return
 
 	var entries: Array = (parsed as Dictionary).get("enemies", [])
-	check.call(entries.size() == EXPECTED_KEYS.size(), "manifest_has_4_enemies", "count=%d" % entries.size())
+	check.call(entries.size() == EXPECTED_KEYS.size(), "manifest_has_all_enemies", "count=%d" % entries.size())
 
 	var by_key := {}
 	for ev in entries:
@@ -245,8 +245,8 @@ static func run(main_node: Node3D) -> void:
 			pr_ok = rx >= 0 and ry >= 0 and rx + rw <= 64 and ry + rh <= 96 and ry <= r0.position.y and ry + rh >= r0.position.y + 28
 		check.call(pr_ok, "%s_portrait_region_covers_head" % key, "top=%d h=%d pr=%s" % [r0.position.y, r0.size.y, str(pr)])
 
-	check.call(total_frames_checked == 128, "checked_all_128_frames", "frames=%d" % total_frames_checked)
-	check.call(all_imports_ok, "all_24_imports_compliant")
+	check.call(total_frames_checked == 32 * EXPECTED_KEYS.size(), "checked_all_frames", "frames=%d" % total_frames_checked)
+	check.call(all_imports_ok, "all_imports_compliant")
 
 	# 5. Height hierarchy: blackrobe > twinblade, ironarm > twinblade
 	var h_bl := int(body_heights.get("wudang_blackrobe", 0))
@@ -254,6 +254,45 @@ static func run(main_node: Node3D) -> void:
 	var h_ir := int(body_heights.get("wudang_ironarm", 0))
 	var h_en := int(body_heights.get("wudang_enforcer", 0))
 	check.call(h_bl > h_tw and h_ir > h_tw, "height_hierarchy_boss_above_twinblade", "iron=%d twin=%d black=%d enf=%d" % [h_ir, h_tw, h_bl, h_en])
+
+	# 舞剑弟子（#70，#79 重画）：尺寸、法线、脚底和出格；身高和站岗弟子一致
+	var drill := TextureLoader.load_tex("npc_wudang_sword_sheet.png")
+	var drill_n := TextureLoader.load_tex("npc_wudang_sword_normal.png")
+	check.call(drill != null and drill.get_size() == Vector2(2240, 192) and drill_n != null and drill_n.get_size() == Vector2(2240, 192), "drill_textures")
+	check.call(_check_import("npc_wudang_sword_sheet.png.import", false) and _check_import("npc_wudang_sword_normal.png.import", true), "drill_imports")
+	if drill != null:
+		var dimg := drill.get_image()
+		var guard_h := _measure_cell_bbox(TextureLoader.load_tex("npc_wudang_disciple_sheet.png").get_image(), 0, 0, 64).size.y
+		var drill_bad: Array[String] = []
+		var standing: Array[int] = [0, 12, 13] # 起势、收势、垂剑：站直的几格和站岗弟子一样高
+		for r in range(2):
+			for c in range(14):
+				var b := _measure_cell_bbox(dimg, r, c, 160)
+				if b.end.y - 1 != FOOT_Y or b.position.x < 1 or b.end.x > 159 or b.position.y < 1 or (c in standing and absi(b.size.y - guard_h) > 4):
+					drill_bad.append("r%dc%d %s" % [r, c, b])
+		var dn := drill_n.get_image()
+		var px_bad := 0
+		for y in range(dimg.get_height()):
+			for x in range(dimg.get_width()):
+				var c := dimg.get_pixel(x, y)
+				var n := dn.get_pixel(x, y)
+				var hi := maxf(c.r, maxf(c.g, c.b))
+				var sat := (hi - minf(c.r, minf(c.g, c.b))) / maxf(hi, 0.001)
+				var solid := c.a >= 0.98
+				if (c.a > 0.02 and not solid) or solid != (n.a >= 0.98) or (solid and (n.b < 0.49 or sat > MAX_SAT + 0.005 or _is_bad_magenta(c))) or (solid and y % CELL_H == 0):
+					px_bad += 1
+		check.call(px_bad == 0, "drill_pixels_and_normals", "bad=%d" % px_bad)
+		check.call(drill_bad.is_empty(), "drill_feet_height_and_margins", "guard_h=%d %s" % [guard_h, str(drill_bad)])
+	# 一轮里十四格依次都走到，顺序不乱
+	var seen: Array[int] = []
+	var form_t := 0.0
+	for d: float in MountainRegion.SWORD_FORM:
+		form_t += d
+	for i in range(int(form_t / 0.02)):
+		var f := MountainRegion.sword_frame(float(i) * 0.02 + 0.001)
+		if seen.is_empty() or seen[-1] != f:
+			seen.append(f)
+	check.call(seen == range(14) and MountainRegion.sword_frame(form_t + 0.01) == 0, "sword_form_plays_in_order", str(seen))
 
 	# 6. BattleUnit & BattleHUD compatibility (4 new + 3 legacy heifeng + dummy fallback)
 	var bm: BattleManager = main_node.get("battle_manager") as BattleManager
@@ -281,7 +320,7 @@ static func run(main_node: Node3D) -> void:
 			if BattleHUD.resolve_enemy_portrait_file("bandit", key) != "portrait_%s.png" % key \
 				or not (BattleHUD.get_order_portrait(u)["tex"] as Texture2D).resource_path.ends_with("portrait_%s.png" % key):
 				new_unit_ok = false
-		check.call(new_unit_ok, "battle_unit_and_hud_load_all_4_wudang_enemies")
+		check.call(new_unit_ok, "battle_unit_and_hud_load_all_wudang_enemies")
 
 		var legacy_ok := true
 		for lkey in LEGACY_KEYS:
@@ -337,6 +376,8 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 		{"key": "wudang_blackrobe", "name": "黑袍首领", "sub": "玄阴掌魁首", "cell": Vector2i(10, 4), "pr": [12, 6, 40, 40], "facing": Vector2i(-1, 0), "hp": 960},
 		{"key": "wudang_enforcer", "name": "武当执法弟子", "sub": "戒律院", "cell": Vector2i(7, 7), "pr": [12, 12, 40, 40], "facing": Vector2i(-1, 0), "hp": 620},
 	]
+	if view == "shen":
+		specs[0].merge({"key": "wudang_shen", "name": "沈青鸢", "sub": "武当二师姐"}, true)
 	if FileAccess.file_exists(MANIFEST_PATH):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
 		if parsed is Dictionary:
@@ -401,6 +442,21 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 		var focus := (units[0].position + units[1].position + units[2].position + units[3].position) * 0.25
 		bstage.enter_cinematic_camera(focus, 11.2, 8.2, 28.0, 0.1, 0.0, 1.02, 0.12, true)
 		bstage.apply_camera(cam, ws, 0.0, true, dof_on)
+	elif view == "shen":
+		# 沈青鸢出剑近景，另外三人站到画外
+		for i in range(1, 4):
+			units[i].set_grid_cell(Vector2i(12, i), true)
+			units[i].visible = false
+		units[0].set_grid_cell(Vector2i(6, 5), true)
+		units[0].set_facing_dir(Vector2i(-1, 0))
+		units[0].set_sheet("combat")
+		units[0].set_frame(2)
+		units = [units[0]] as Array[BattleUnit]
+		bm.hud.update_turn_order([bm.hero, units[0]] as Array[BattleUnit], bm.hero)
+		bm.hud.update_enemy_card(units[0])
+		bm.hud.set_encounter_info("接师姐三招", "验收: 沈青鸢出剑", true)
+		bstage.enter_cinematic_camera((bm.hero.position + units[0].position) * 0.5, 10.5, 9.2, 28.0, 0.1, 0.0, 0.98, 0.12, true)
+		bstage.apply_camera(cam, ws, 0.0, true, dof_on)
 	elif view == "hud":
 		# HUD 头像展示：聚焦武当执法弟子，右侧铜金菱形头像框 + 底部信息 + 四人正面同台
 		units[0].set_grid_cell(Vector2i(7, 4), true)
@@ -427,7 +483,9 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 	bm.hud.update_battle_state(
 		bm.hero, [0, 0, 0, 0, 0, 0], 0, 1, false, 1.0, false, "V 碧海青莲"
 	)
-	bm.hud.update_unit_overlays([bm.hero, units[0], units[1], units[2], units[3]], bm.hero, cam)
+	var shown: Array[BattleUnit] = [bm.hero]
+	shown.append_array(units)
+	bm.hud.update_unit_overlays(shown, bm.hero, cam)
 	# Also swap bm.dummies so BattleManager._process projects the 4 capture units instead of hidden bandits
 	bm.dummies = units
-	bm.all_units = [bm.hero, units[0], units[1], units[2], units[3]]
+	bm.all_units = shown

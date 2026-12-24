@@ -1,0 +1,620 @@
+class_name WudangPlayVerify
+extends RefCounted
+
+## 看板 #55 到 #58 无头门禁：--verify-wudang-play
+## 武当的真打、日常、声望和过一天：拜师试剑（撑过三回合或逼对手认输）、切磋日常、出师和掌教过招；
+## 十种差事每种多个情景、接连几天不重样；声望能领到实在的赏赐、旧存档换算不丢进度；
+## 主界面一直说得出眼下该做什么。最后用自动出招模拟，保证每一场都打得过、又不是白送。
+
+const SID := "wudang"
+const REGION := "S05_wudang_mountain"
+const GATE := "npc_wudang_disciple"
+const MASTER := "npc_wudang_qingxu"
+const ENFORCER := "npc_wudang_song"
+const STEWARD := "npc_wudang_songhe"
+const TRIAL := "wudang_trial_shen"
+const SENIOR := "npc_wudang_shen"
+const GRAD := "wudang_grad_qingxu"
+const SIM_FIGHTS := 20
+## 遭遇 -> [走到这一步时的本事, 自动出招 20 场最少赢几场, 赢的平均最多还剩百分之几气血]
+const SIMS := {
+	"wudang_stair_thugs": ["newbie", 18, 88],
+	"wudang_trial_shen": ["newbie", 18, 88],
+	"wudang_spar_disciple": ["outer", 18, 88],
+	"wudang_gate_brawler": ["outer", 18, 88],
+	"wudang_night_thief": ["outer", 18, 88],
+	"wudang_spar_array": ["outer", 16, 80],
+	"wudang_ferry_thugs": ["inner", 16, 80],
+	"wudang_spar_song": ["inner", 14, 75],
+	"wudang_arena_tiebi": ["inner", 14, 90], # 铁布衫现在真会用，守住不能打不过
+	"wudang_grad_qingxu": ["graduate", 12, 80],
+}
+
+static var _main: Node
+static var _dir: SectStoryDirector
+static var _sm: SectManager
+static var _dq: DialogueQuestManager
+static var _bm: BattleManager
+static var _gs: GameStateStore
+static var _ms: MartialMeridianSystem
+
+
+static func run(main_node: Node) -> void:
+	var tree := main_node.get_tree()
+	await tree.process_frame
+	var failures: Array[String] = []
+	var stats := {"passed": 0}
+	var check := func(cond: bool, label: String, detail: String = "") -> void:
+		if cond:
+			stats["passed"] = int(stats["passed"]) + 1
+			print("[WDPLAY_OK] %s %s" % [label, detail])
+		else:
+			print("[WDPLAY_FAIL] %s FAILED %s" % [label, detail])
+			failures.append(label)
+	_bind(main_node)
+	var hud: CuihuHUD = main_node.get("hud")
+	var router: WorldRouter = main_node.get("world_router")
+	router.travel_to(REGION, "from_mountain_gate", true)
+	await tree.process_frame
+
+	# ---------- 1. 数据
+	var errs := _dir.validate_data()
+	check.call(errs.is_empty(), "content_valid", str(errs))
+	var s := _sm.get_sect(SID)
+	var scenes := 0
+	var thin := []
+	var fights := 0
+	for dd in s.dailies:
+		var list: Array = _dir.content[SID]["dailies"][dd.daily_id]["scenes"]
+		scenes += list.size()
+		if list.size() < 3:
+			thin.append(dd.daily_id)
+		for sc in list:
+			for o in sc["options"]:
+				fights += 1 if o["grade"] == "battle" else 0
+	check.call(s.dailies.size() >= 10 and thin.is_empty(), "ten_dailies_three_scenes_each", "%d 种 %d 个情景，%d 处能动手" % [s.dailies.size(), scenes, fights])
+
+	# ---------- 2. 拜师：过了上山暗考就接三招，输了能马上再来，过了才能拜师
+	_fresh()
+	check.call(hud.day_guide_label.text.contains("山门牌坊"), "guide_sends_visitor_to_gate", hud.day_guide_label.text)
+	_dir.pass_trial_steps(SID)
+	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
+	_dir.refresh_day_guide()
+	check.call(hud.day_guide_label.text.contains("沈青鸢"), "hidden_trial_survives_save", hud.day_guide_label.text)
+	_dq.open_dialogue_for_npc(SENIOR)
+	_choose("接她三招")
+	await _frames(2)
+	check.call(_in_battle(TRIAL) and _bm.dummies[0].sprite_variant == "wudang_shen" and _bm.hud.objective_label.text.contains("三回合"), "trial_fight_starts", _bm.hud.objective_label.text)
+	await _leave_battle(false)
+	check.call(not _passed() and _dq.is_dialogue_open and WudangSectVerify._find_choice(_dq, "再来") >= 0, "losing_trial_offers_retry_at_once")
+	_choose("再来")
+	await _frames(2)
+	_bm.set_simulation_frozen(true)
+	_bm._begin_hero_turn()
+	for i in range(3):
+		_bm.action_rest()
+		if i < 2:
+			_bm._begin_hero_turn()
+	var not_yet := _bm.phase != BattleManager.Phase.VICTORY and _bm.round_number > 3
+	_bm._begin_hero_turn()
+	check.call(not_yet and _bm.phase == BattleManager.Phase.VICTORY and _bm.dummies[0].is_alive, "surviving_three_rounds_passes", "round=%d" % _bm.round_number)
+	_main.call("_exit_battle_immediate")
+	await _frames(2)
+	check.call(_passed() and WudangSectVerify._all_pages(_dq).contains("玉虚宫"), "trial_passed_after_fight")
+	_dq.close_dialogue()
+	check.call(hud.day_guide_label.text.contains("玉虚宫"), "guide_sends_to_master", hud.day_guide_label.text)
+
+	# ---------- 3. 点到为止：打不死，打到认输线就停
+	_enter("wudang_spar_disciple")
+	var foe := _bm.dummies[0]
+	foe.apply_damage(99999, true, _bm.hero.position)
+	var standing := foe.is_alive and foe.hp == 1
+	_bm._check_battle_end()
+	check.call(standing and _bm.phase == BattleManager.Phase.VICTORY and foe.visible, "spar_foe_yields_and_stays_standing", "hp=%d" % foe.hp)
+	_leave()
+	_enter("wudang_spar_array")
+	_bm.dummies[0].apply_damage(99999, true, _bm.hero.position)
+	var over_early := _bm._check_battle_end()
+	check.call(not over_early and not _bm.dummies[0].visible and _bm.dummies[1].is_alive, "one_of_two_yields_other_fights_on")
+	_leave()
+	_enter("wudang_spar_song") # 宋明远没有战斗表，沿用场景 NPC 的
+	_bm.dummies[0].set_sheet("combat")
+	_bm.dummies[0].set_frame(2)
+	var fc: Vector2 = _bm.dummies[0].sprite_mat.get_shader_parameter("frame_coords")
+	var qw := (_bm.dummies[0].sprite_mesh.mesh as QuadMesh).size.x
+	check.call(int(fc.x) == 3 and is_equal_approx(qw, 64.0 * BattleUnit.PIXEL_SIZE), "npc_sheet_frames_reused_for_strikes", "col=%d w=%.2f" % [int(fc.x), qw])
+	_leave()
+	_enter(GRAD)
+	_bm.dummies[0].set_sheet("combat")
+	_bm.dummies[0].set_frame(2)
+	fc = _bm.dummies[0].sprite_mat.get_shader_parameter("frame_coords")
+	qw = (_bm.dummies[0].sprite_mesh.mesh as QuadMesh).size.x
+	check.call(int(fc.x) == 2 and is_equal_approx(qw, 128.0 * BattleUnit.PIXEL_SIZE), "master_uses_combat_sheet", "col=%d w=%.2f" % [int(fc.x), qw])
+	_bm.dummies[0].hp = int(_bm.dummies[0].max_hp * 0.6)
+	check.call(str(EnemyAI.plan_turn(_bm.dummies[0], _bm)["skill_id"]) == "wd_taiji_guard", "guard_skill_from_data_is_used")
+	_leave()
+
+	# ---------- 4. 拜师后的第一天：领差 → 指引一件件带路 → 做完提示去静室 → 静坐到明日辰时
+	_gs.set_morality(15)
+	_dir.try_join(SID)
+	_gs.world_calendar["shichen_index"] = 4
+	check.call(hud.day_guide_label.text.contains("宋明远") and _dir.provide_indicator(ENFORCER) == "！", "guide_says_claim_duties", hud.day_guide_label.text)
+	_dq.open_dialogue_for_npc(ENFORCER)
+	var brief := WudangSectVerify._all_pages(_dq)
+	_dq.close_dialogue()
+	var today := _sm.dispatch_dailies(SID)
+	var named := today.all(func(id: String) -> bool: return brief.contains(s.get_daily(id).label) and brief.contains(_dir.daily_place(SID, id)))
+	check.call(named and hud.day_guide_label.text.contains("0/2"), "duties_come_with_places", brief + hud.day_guide_label.text)
+	_dir.interact_facility("S05_wudang_mountain", "meditation_room")
+	check.call(_dq.is_dialogue_open and WudangSectVerify._all_pages(_dq).contains("2 件差事"), "resting_early_asks_first")
+	_choose("先去办")
+	_dq.close_dialogue()
+	var day0 := _sm.current_day
+	var ren0 := _sm.get_renown(SID)
+	var last := {}
+	for id in today:
+		last = _dir._finish_daily(SID, id, "best")
+	check.call(str(last["lines"]).contains("静室") and str(last["lines"]).contains("声望 +"), "last_duty_says_what_next", str(last["lines"]))
+	check.call(_sm.get_renown(SID) >= ren0 + 12 and _sm.current_day == day0 and int(_gs.world_calendar["shichen_index"]) == 8, "duties_pass_time_within_the_day", "声望 %d -> %d" % [ren0, _sm.get_renown(SID)])
+	check.call(hud.day_guide_label.text.contains("静坐到明日"), "guide_says_rest", hud.day_guide_label.text)
+	_dir.interact_facility("S05_wudang_mountain", "meditation_room")
+	check.call(not _dq.is_dialogue_open and _sm.current_day == day0 + 1 and int(_gs.world_calendar["shichen_index"]) == 4, "rest_wakes_next_morning")
+	# 弟子房的床铺：差事没办完先问，答应了才睡到第二天辰时；思过和外人睡不了
+	var bed_prompt := _dir.facility_prompt("S05_wudang_dorm", "disciple_dorm", "")
+	check.call(bed_prompt.contains("睡到明日"), "bed_prompt", bed_prompt)
+	_sm.dispatch_dailies(SID)
+	_gs.stamina = 5
+	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
+	check.call(_dq.is_dialogue_open and _dq.dlg_speaker_lbl.text == "弟子房通铺" and WudangSectVerify._all_pages(_dq).contains("现在睡下"), "sleeping_early_asks_first")
+	_choose("先去办")
+	_dq.close_dialogue()
+	check.call(_sm.current_day == day0 + 1, "declining_bed_keeps_the_day")
+	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
+	WudangSectVerify._all_pages(_dq)
+	_choose("睡到明日")
+	_dq.close_dialogue()
+	for _i in range(3):
+		await tree.process_frame
+	check.call(_sm.current_day == day0 + 2 and int(_gs.world_calendar["shichen_index"]) == 4 and _gs.stamina == _gs.max_stamina and _dq.toast_lbl.text.contains("通铺"), "bed_wakes_next_morning_rested", _dq.toast_lbl.text)
+	var sst := _sm.get_state(SID)
+	sst["confined_until"] = _sm.current_day + 2
+	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
+	check.call(_sm.current_day == day0 + 2 and not _dq.is_dialogue_open and _dq.toast_lbl.text.contains("静室面壁"), "no_bed_while_confined", _dq.toast_lbl.text)
+	sst["confined_until"] = 0
+	var kept_status := str(sst["status"])
+	sst["status"] = SectManager.STATUS_NONE
+	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
+	check.call(_sm.current_day == day0 + 2 and not _dq.is_dialogue_open and _dq.toast_lbl.text.contains("外人"), "no_bed_for_visitors", _dq.toast_lbl.text)
+	sst["status"] = kept_status
+	router.travel_to("C01_luoyang_city", "from_east_road", true)
+	check.call(hud.day_guide_label.text == "", "guide_silent_off_the_mountain")
+	router.travel_to(REGION, "from_mountain_gate", true)
+
+	# ---------- 5. 过场（用主场景里接好的那一份）：全黑时才换日，期间按键和存读档都不通
+	var curtain: DayCurtain = main_node.get("day_curtain")
+	var saves: SaveManager = main_node.get("save_manager")
+	var pages: MenuPages = main_node.get("menu_pages")
+	_dir.day_curtain = curtain.play
+	var d1 := _sm.current_day
+	_dir.rest_one_day(SID, true)
+	var player: PlayerController = main_node.get("player")
+	var held := _sm.current_day == d1 and player.controls_locked and curtain.is_playing()
+	_dir.rest_one_day(SID, true) # 过场里再按一次不会多过一天
+	var leaks := []
+	var keys: Array[Key] = [KEY_ESCAPE, KEY_O, KEY_O, KEY_G, KEY_K, KEY_P, KEY_N, KEY_E]
+	var pressed := 0
+	for i in range(3000):
+		if not curtain.is_playing():
+			break
+		if pressed < keys.size() * 3:
+			_press(keys[pressed % keys.size()])
+			pressed += 1
+		if not player.controls_locked or saves.can_save() or pages.is_open or _dq.is_dialogue_open:
+			leaks.append(pressed)
+		await tree.process_frame
+	check.call(pressed == keys.size() * 3 and leaks.is_empty(), "night_swallows_keys_and_blocks_saving", str(leaks))
+	check.call(saves.can_save(), "saves_open_again_after_night")
+	check.call(held and _sm.current_day == d1 + 1 and not player.controls_locked and not curtain.visible, "night_curtain_changes_day_once", curtain.date_text())
+	# 换日之前读了档：过场中止，读出来的那一天不会被推走
+	var d2 := _sm.current_day
+	_dir.rest_one_day(SID, true)
+	await tree.process_frame
+	curtain.abort()
+	for i in range(120):
+		await tree.process_frame
+	check.call(_sm.current_day == d2 and not player.controls_locked and not curtain.visible, "aborted_night_never_changes_day")
+	_dir.day_curtain = Callable()
+
+	# ---------- 6. 十天不重样：同一件隔两天以上才再来，每次换情景，三四天到得了大典
+	_fresh()
+	_join()
+	var last_day := {}
+	var min_gap := 99
+	var seen_scene := {}
+	var repeat_scene := []
+	var arc_day := 0
+	var kinds := {}
+	for day in range(1, 13):
+		for id in _sm.dispatch_dailies(SID):
+			kinds[id] = true
+			if last_day.has(id):
+				min_gap = mini(min_gap, day - int(last_day[id]))
+			last_day[id] = day
+			var prompt := str(_dir.daily_scene(SID, id)["prompt"])
+			if seen_scene.has(prompt):
+				repeat_scene.append(prompt)
+			seen_scene[prompt] = true
+			_dir._finish_daily(SID, id, "best" if day % 2 == 1 else "ok")
+		if arc_day == 0 and _sm.can_trigger_arc(SID)["ok"]:
+			arc_day = day
+		_dir.rest_one_day(SID)
+	check.call(min_gap >= 4 and kinds.size() == 10, "duties_do_not_repeat_day_after_day", "最短隔 %d 天，见到 %d 种" % [min_gap, kinds.size()])
+	check.call(repeat_scene.is_empty() and seen_scene.size() == 24, "every_scene_is_new_for_twelve_days", str(repeat_scene))
+	check.call(arc_day >= 3 and arc_day <= 4, "arc_opens_in_three_or_four_days", "第 %d 天" % arc_day)
+
+	# 一直留在外门（只有八种可派）也一样
+	_fresh()
+	_join()
+	last_day.clear()
+	min_gap = 99
+	seen_scene.clear()
+	repeat_scene.clear()
+	for day in range(1, 13):
+		for id in _sm.dispatch_dailies(SID):
+			if last_day.has(id):
+				min_gap = mini(min_gap, day - int(last_day[id]))
+			last_day[id] = day
+			var prompt := str(_dir.daily_scene(SID, id)["prompt"])
+			if seen_scene.has(prompt):
+				repeat_scene.append(prompt)
+			seen_scene[prompt] = true
+			_dir._finish_daily(SID, id, "ok")
+			_sm.get_state(SID)["renown"] = 20.0
+		_dir.rest_one_day(SID, true)
+	check.call(_sm.get_rank(SID) == "outer" and min_gap >= 4 and repeat_scene.is_empty(), "outer_disciple_duties_vary_too", "最短隔 %d 天，重复情景 %d 个" % [min_gap, repeat_scene.size()])
+
+	# ---------- 7. 每件差事在它该在的地方办得成（四位 NPC、两处设施）
+	var stuck := []
+	var hosts := {"gatekeeper": GATE, "master": MASTER, "enforcer": ENFORCER, "steward": STEWARD}
+	for dd in s.dailies:
+		_dir.rest_one_day(SID, true)
+		_sm.dispatch_dailies(SID)
+		_sm.get_state(SID)["dailies_today"] = [dd.daily_id]
+		var cfg: Dictionary = _dir.content[SID]["dailies"][dd.daily_id]
+		var opts: Array = _dir.daily_scene(SID, dd.daily_id)["options"]
+		var idx := -1
+		for i in range(opts.size()):
+			if ["best", "battle"].has(str(opts[i]["grade"])) and idx < 0:
+				idx = i
+		if str(cfg.get("facility", "")) != "":
+			_dir.interact_facility(REGION, str(cfg["facility"]))
+		else:
+			if _dir.provide_indicator(hosts[cfg["npc"]]) != "！":
+				stuck.append(dd.daily_id + " 没有叹号")
+			_dq.open_dialogue_for_npc(hosts[cfg["npc"]])
+			_choose(dd.label)
+		_choose(str(opts[idx]["label"]))
+		if opts[idx]["grade"] == "battle":
+			await _frames(2)
+			if not _in_battle(str(opts[idx]["encounter"])):
+				stuck.append(dd.daily_id + " 没开打")
+			await _leave_battle(true)
+			if not WudangSectVerify._all_pages(_dq).contains(str(opts[idx]["win_line"]).substr(0, 8)):
+				stuck.append(dd.daily_id + " 打完没话说")
+		_dq.close_dialogue()
+		if not (_sm.get_state(SID)["dailies_done"] as Array).has(dd.daily_id):
+			stuck.append(dd.daily_id)
+	check.call(stuck.is_empty(), "every_duty_can_be_done_in_place", str(stuck))
+	# 输了：切磋照算完成，办差打输算办砸
+	var spar_opt := {"win": "best", "lose": "ok", "lose_line": "输了。"}
+	for row: Array in [["wd_taiji_sparring", spar_opt, true], ["wd_night_patrol", {"win": "best", "lose": "fail"}, false]]:
+		_dir.rest_one_day(SID, true)
+		_sm.dispatch_dailies(SID)
+		_sm.get_state(SID)["dailies_today"] = [row[0]]
+		_dir.start_duel("daily", SID, "wudang_spar_disciple", "", {"daily_id": row[0], "option": row[1], "speaker": "场边"})
+		await _leave_battle(false)
+		_dq.close_dialogue()
+		check.call((_sm.get_state(SID)["dailies_done"] as Array).has(row[0]) == row[2] and _dir._daily_failed_today(SID, row[0]) != row[2], "losing_%s_counts_right" % row[0])
+
+	# ---------- 8. 声望赏赐：到档能领、只领一次、犯门规停用
+	_fresh()
+	_join()
+	check.call(_dir._claimable_gifts(SID, "steward").is_empty(), "no_gift_at_twenty")
+	_sm.grant_renown(SID, 60)
+	_sm.try_promote(SID)
+	_sm.try_promote(SID)
+	var mp0 := _gs.martial_points
+	_dq.open_dialogue_for_npc(STEWARD)
+	_choose("月例")
+	_dq.close_dialogue()
+	check.call(_gs.martial_points == mp0 + 60 and _dir._claimable_gifts(SID, "steward").is_empty(), "stipend_claimed_once")
+	check.call(_dir._claimable_gifts(SID, "master").size() == 2, "master_teaches_at_sixty_and_eighty")
+	var gsave := _dir.export_state()
+	_dir.reset_story()
+	_dir.import_state(JSON.parse_string(JSON.stringify(gsave)))
+	check.call(_dir._claimable_gifts(SID, "steward").is_empty() and _dir._claimable_gifts(SID, "master").size() == 2, "claimed_gifts_survive_save")
+	_sm.report_deed("bully_weak")
+	check.call(_dir._claimable_gifts(SID, "master").is_empty() and _sm.get_renown(SID) == 70, "rule_break_costs_renown_and_teaching", "声望 %d" % _sm.get_renown(SID))
+	check.call(hud.day_guide_label.text.contains("思过还剩 2 日"), "guide_counts_confinement", hud.day_guide_label.text)
+
+	# 出师以后也能回来领，头上的叹号领完就没
+	_dir.reset_story()
+	_dir.import_state(JSON.parse_string(JSON.stringify(gsave)))
+	_sm.get_state(SID)["renown"] = 80.0
+	_sm.get_state(SID)["suspensions"] = {}
+	_sm.get_state(SID)["confined_until"] = 0
+	_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
+	var marked := _dir.provide_indicator(MASTER) == "！"
+	var mp1 := _gs.martial_points
+	for label in ["请掌教传功", "请掌教再传功"]:
+		_dq.open_dialogue_for_npc(MASTER)
+		_choose(label)
+		_dq.close_dialogue()
+	check.call(marked and _gs.martial_points == mp1 + 300 and _dir.provide_indicator(MASTER) != "！", "graduate_can_claim_from_master", "武学点 +%d" % (_gs.martial_points - mp1))
+
+	# ---------- 9. 旧存档（门忠、支持度分开记）换算成声望
+	var old := {"schema_version": 1, "current_day": 9, "states": {SID: {"status": "member", "rank": "inner", "trial_passed": true,
+		"loyalty": 34, "support": 66.5, "fortune": "neutral", "dispatch_day": 9, "dailies_today": ["wd_alchemy_watch", "wd_taiji_sparring"], "dailies_done": ["wd_alchemy_watch"]},
+		"tangmen": {"status": "betrayed", "loyalty": 0, "support": 45.0, "hunted": true}}}
+	var ok_old := _sm.import_state(JSON.parse_string(JSON.stringify(old)))
+	check.call(ok_old and _sm.get_renown(SID) == 66 and _sm.get_rank(SID) == "inner" and _sm.can_trigger_arc(SID)["ok"], "old_save_keeps_unlocks", "声望 %d" % _sm.get_renown(SID))
+	check.call(_sm.get_renown("tangmen") == 0 and bool(_sm.get_state("tangmen")["hunted"]) and not _sm.get_state(SID).has("loyalty"), "old_traitor_has_no_renown")
+	_dir.import_state({"schema_version": 1, "story": {SID: {"trial_questions_passed": true, "arc_stage": 0, "daily_failed": {}}}})
+	check.call(int(_sm.export_state()["schema_version"]) == 2 and _sm.try_promote(SID) and _sm.get_rank(SID) == "true_disciple", "old_save_moves_on_with_renown_alone")
+	check.call((_sm.get_state(SID)["dailies_recent"] as Array) == ["wd_alchemy_watch", "wd_taiji_sparring"], "old_save_remembers_todays_duties")
+	check.call(_dir._claimable_gifts(SID, "steward").size() == 1, "old_save_can_collect_past_gifts")
+	var junk := _dir.import_state({"schema_version": 1, "story": {SID: {"gifts_claimed": [40, 40, "x", null, -5], "daily_seen": {"wd_gate_duty": -3, "wd_spring_water": "2"}, "trial_questions_passed": []}}})
+	var js := _dir.get_story(SID)
+	check.call(junk and js["gifts_claimed"] == [40] and js["daily_seen"] == {"wd_gate_duty": 0, "wd_spring_water": 2} and js["trial_questions_passed"] == false, "dirty_play_fields_sanitized", str(js["gifts_claimed"]))
+
+	# ---------- 10. 出师：三问 → 和掌教过招，输了隔天直接再打
+	_fresh()
+	_join()
+	_sm.grant_renown(SID, 60)
+	_sm.try_promote(SID)
+	_sm.try_promote(SID)
+	_sm.start_arc(SID)
+	_sm.resolve_arc(SID, SectManager.FORTUNE_PROSPER)
+	# 从大殿里开打，输赢都要回到殿里原处，灯光也要恢复
+	router.travel_to("S05_wudang_hall", "from_yard", true)
+	await _frames(3)
+	var duel_spot := Vector3(1.6, 0.0, -0.6)
+	player.set_pose(duel_spot, 3, 0)
+	var env: Environment = _main.get("world_env").environment
+	var hall_ambient := env.ambient_light_energy
+	_main.set("cam_orbit_offset", Vector2(1.2, 0.6)) # 右键拖开过的镜头，战后也要还在原处
+	_dq.open_dialogue_for_npc(MASTER)
+	_choose("出师")
+	for best in [0, 1, 0]:
+		WudangSectVerify._pick(_dq, best)
+	_choose("赐招")
+	await _frames(2)
+	check.call(_in_battle(GRAD) and _bm.dummies[0].unit_name == "清虚道长", "graduation_is_a_fight_with_master")
+	await _leave_battle(false)
+	check.call(_sm.is_member(SID) and WudangSectVerify._all_pages(_dq).contains("1 日再来"), "graduation_loss_waits_a_day", WudangSectVerify._all_pages(_dq))
+	var calm: Dictionary = _main.call("follow_pose_at", 0, duel_spot)
+	check.call((_main.get("_saved_explore_cam_pos") as Vector3).is_equal_approx((calm["pos"] as Vector3) + Vector3(1.2, 0.6, 0.0)), "duel_from_talk_saves_the_calm_camera", str(_main.get("_saved_explore_cam_pos")))
+	_main.set("cam_orbit_offset", Vector2.ZERO)
+	check.call(_back_in_hall(router, player, duel_spot, env, hall_ambient), "lost_duel_returns_to_the_hall", "%s %s %.2f/%.2f" % [router.current_region_id, player.position, env.ambient_light_energy, hall_ambient])
+	_dq.close_dialogue()
+	_dir.rest_one_day(SID, true)
+	_dq.open_dialogue_for_npc(MASTER)
+	_choose("出师")
+	check.call(WudangSectVerify._find_choice(_dq, "赐招") >= 0, "graduation_retry_skips_questions")
+	_choose("赐招")
+	await _frames(2)
+	await _leave_battle(true)
+	_dq.close_dialogue()
+	check.call(_sm.get_state(SID)["status"] == SectManager.STATUS_GRADUATED, "beating_master_graduates")
+	check.call(_back_in_hall(router, player, duel_spot, env, hall_ambient), "won_duel_returns_to_the_hall", "%s %s %.2f/%.2f" % [router.current_region_id, player.position, env.ambient_light_energy, hall_ambient])
+	router.travel_to(REGION, "from_mountain_gate", true)
+	await _frames(3)
+	# 真实的退场墨幕：战后的话等墨幕拉完才说，马上点「再来」一定能开打
+	_fresh()
+	_dir.get_story(SID)["trial_questions_passed"] = true
+	_dir.start_duel("trial", SID, TRIAL, SENIOR)
+	await _frames(2)
+	_main.call("_on_battle_exit_requested")
+	var early := false
+	for i in range(600):
+		await tree.process_frame
+		early = early or (_dq.is_dialogue_open and bool(_main.call("is_battle_transition_locked")))
+		_press(KEY_G) # 等的时候按键开不出面板
+		early = early or pages.is_open
+		if _dq.is_dialogue_open:
+			break
+	_choose("再来")
+	await _frames(2)
+	check.call(not early and _in_battle(TRIAL), "retry_right_after_curtain_works", "early=%s panel=%s in=%s dlg=%s" % [early, pages.is_open, _in_battle(TRIAL), _dq.is_dialogue_open])
+	# 第三回合被打倒算输，不算撑过
+	_bm.set_simulation_frozen(true)
+	_bm.round_number = 3
+	_bm.hero.apply_damage(99999, true, _bm.dummies[0].position)
+	_bm._check_battle_end()
+	check.call(_bm.phase == BattleManager.Phase.DEFEAT, "falling_in_round_three_is_a_loss")
+	await _leave_battle(false)
+	_dq.close_dialogue()
+	# 等墨幕时重置了进度：旧的战后对话作废，操作还给玩家
+	_dir.start_duel("trial", SID, TRIAL, SENIOR)
+	await _frames(2)
+	_main.call("_on_battle_exit_requested")
+	for i in range(600):
+		await tree.process_frame
+		if not bool(_main.get("in_battle_mode")):
+			break
+	var waiting := bool(_main.call("is_battle_transition_locked"))
+	_dir.reset_story()
+	for i in range(600):
+		await tree.process_frame
+		if not bool(_main.call("is_battle_transition_locked")):
+			break
+	await _frames(3)
+	check.call(waiting and not _dq.is_dialogue_open and not player.controls_locked, "reset_drops_waiting_dialogue")
+	# 打到一半读别的档，旧战果不能写进新档
+	_dir._pending_duel = {"kind": "trial", "sid": SID, "encounter": TRIAL, "npc": SENIOR}
+	_dir.import_state(gsave)
+	_fresh()
+	_dir.on_encounter_finished(TRIAL, true)
+	check.call(not _passed(), "loading_drops_pending_duel")
+
+	# ---------- 11. 数值：走到哪一步就用哪一步的本事，自动出招模拟
+	for enc in SIMS.keys():
+		var row: Array = SIMS[enc]
+		_kit(str(row[0]))
+		var wins := 0
+		var hp_left := 0
+		var rounds := 0
+		for i in range(SIM_FIGHTS):
+			_enter(enc)
+			NewbieVerify._shuffle_opening(2000 + i)
+			if NewbieVerify._simulate():
+				wins += 1
+				hp_left += _bm.hero.hp * 100 / _bm.hero.max_hp
+			rounds += _bm.round_number
+			_leave()
+		var left := hp_left / maxi(1, wins)
+		check.call(wins >= int(row[1]) and left <= int(row[2]), "balance_" + str(enc), "%s：%d/%d 胜，赢的平均剩 %d%% 气血，平均 %d 回合" % [row[0], wins, SIM_FIGHTS, left, rounds / SIM_FIGHTS])
+
+	_fresh()
+	var total := int(stats["passed"]) + failures.size()
+	if failures.is_empty():
+		print("[WDPLAY_VERIFY_PASS] All %d wudang play checks passed!" % total)
+		tree.quit(0)
+	else:
+		print("[WDPLAY_VERIFY_FAIL] %d/%d failed: %s" % [failures.size(), total, str(failures)])
+		tree.quit(1)
+
+
+## 各阶段大概有的本事：newbie 刚出新手村；outer 刚拜师；inner 花掉两三天的武学点；graduate 打完大典
+static func _kit(stage: String) -> void:
+	_ms.reset_to_starter_state()
+	(_main.get("newbie_village") as NewbieVillage).grant_basics()
+	if stage == "newbie":
+		return
+	_ms.learn_internal_art("art_wudang_chunyang")
+	_ms.set_primary_internal("art_wudang_chunyang")
+	var ups := {"outer": 0, "inner": 2, "graduate": 4}[stage] as int
+	for i in range(ups):
+		_gs.set_martial_points(2000)
+		_ms.upgrade_internal_art("art_wudang_chunyang")
+		_ms.upgrade_skill("basic_thrust")
+	_gs.set_martial_points(0)
+
+
+static func _bind(main_node: Node) -> void:
+	_main = main_node
+	_dir = main_node.get("sect_story_director")
+	_sm = main_node.get("sect_manager")
+	_dq = main_node.get("dialogue_quest_manager")
+	_bm = main_node.get("battle_manager")
+	_gs = main_node.get("game_state")
+	_ms = main_node.get("martial_meridian_system")
+	NewbieVerify._bind(main_node)
+
+
+static func _fresh() -> void:
+	WudangSectVerify._fresh_start(_gs, _sm, _dir, _ms)
+	_dir.refresh_day_guide()
+
+
+static func _join() -> void:
+	_gs.set_morality(15)
+	_sm.pass_trial(SID)
+	_sm.join_sect(SID)
+
+
+static func _press(key: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = key
+	ev.keycode = key
+	ev.pressed = true
+	_main.get_viewport().push_input(ev)
+
+
+static func _passed() -> bool:
+	return bool(_sm.get_state(SID)["trial_passed"])
+
+
+static func _choose(sub: String) -> void:
+	WudangSectVerify._pick(_dq, WudangSectVerify._find_choice(_dq, sub))
+
+
+static func _frames(n: int) -> void:
+	for i in range(n):
+		await _main.get_tree().process_frame
+
+
+static func _in_battle(enc: String) -> bool:
+	return bool(_main.get("in_battle_mode")) and _bm.current_encounter == enc
+
+
+static func _back_in_hall(router: WorldRouter, player: PlayerController, spot: Vector3, env: Environment, ambient: float) -> bool:
+	return router.current_region_id == "S05_wudang_hall" and router.active_region_node.visible and player.position.distance_to(spot) < 0.05 \
+			and absf(env.ambient_light_energy - ambient) < 0.05
+
+
+static func _leave_battle(win: bool) -> void:
+	await WudangSectVerify._finish_battle(_main, _bm, win)
+
+
+static func _enter(enc: String) -> void:
+	NewbieVerify._enter(enc)
+
+
+static func _leave() -> void:
+	NewbieVerify._leave()
+
+
+## 实机截图：--capture-wudang-play=<png>,<guide|duty|trial|spar|array|thief|grad|panel|night>
+static func capture(main_node: Node, out_path: String, view: String) -> void:
+	_bind(main_node)
+	var tree := main_node.get_tree()
+	var router: WorldRouter = main_node.get("world_router")
+	var player: PlayerController = main_node.get("player")
+	router.travel_to(REGION, "from_mountain_gate", true)
+	_fresh()
+	_kit("outer")
+	_join()
+	_gs.world_calendar["shichen_index"] = 4
+	_sm.dispatch_dailies(SID)
+	_sm.get_state(SID)["dailies_today"] = ["wd_gate_duty", "wd_taiji_sparring"]
+	_dir.refresh_day_guide()
+	player.set_pose(Vector3(-1.2, 0.05, 4.2), 3, 0)
+	var battles := {"trial": TRIAL, "spar": "wudang_spar_song", "array": "wudang_spar_array", "thief": "wudang_night_thief", "grad": GRAD}
+	if battles.has(view):
+		_main.call("request_encounter_battle", battles[view], true)
+		await _frames(4)
+		_bm.set_simulation_frozen(true)
+		if view == "grad":
+			_bm.dummies[0].set_grid_cell(_bm.hero.grid_cell + Vector2i(2, 0), true)
+		if view != "thief":
+			_bm.dummies[0].set_sheet("combat")
+			_bm.dummies[0].set_frame(2 if view == "grad" else 0)
+		if _bm.phase != BattleManager.Phase.PLAYER_TURN:
+			_bm._begin_hero_turn()
+		_bm.select_skill(0)
+	elif view == "duty":
+		router.travel_to("S05_wudang_mountain", "from_mountain", true)
+		await _frames(4)
+		player.set_pose(Vector3(2.2, -6.74, 43.4), 2, 0)
+		_dq.open_dialogue_for_npc(GATE)
+		_choose("山门知客")
+	elif view == "panel":
+		_dir._finish_daily(SID, "wd_gate_duty", "best")
+		(main_node.get("menu_pages") as MenuPages).open("sect")
+	elif view == "night":
+		var curtain := DayCurtain.new()
+		main_node.add_child(curtain)
+		curtain.setup(player, _gs, Callable())
+		_dir.day_curtain = curtain.play
+		_dir.rest_one_day(SID, true)
+		while curtain._text.modulate.a < 0.95:
+			await tree.process_frame
+		curtain._tween.pause()
+	if _dq.toast_panel != null:
+		_dq.toast_panel.visible = false
+	if not battles.has(view):
+		main_node.call("_snap_camera_to_preset", 0)
+	await _frames(30)
+	main_node.call("_save_screenshot", out_path)
+	tree.quit(0)
