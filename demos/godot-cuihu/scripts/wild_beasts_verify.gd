@@ -73,7 +73,6 @@ static func run(main_node: Node3D) -> void:
 		for d in bm.dummies:
 			d.min_hp = 0
 			d.apply_damage(99999, true, bm.hero.position)
-			d.play_defeat_fall(false)
 		await tree.create_timer(0.6).timeout # 等受击动作结束，倒地帧不能被它盖掉
 		check.call(fallen.active_sheet == "combat" and fallen.anim_frame == 3 and is_zero_approx(fallen.sprite_mesh.rotation.z), eid + "_falls_with_drawn_frame")
 		check.call(bm._check_battle_end() and bm.phase == BattleManager.Phase.VICTORY, eid + "_victory")
