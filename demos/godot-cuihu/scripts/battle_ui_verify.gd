@@ -197,6 +197,7 @@ static func run(main_node: Node) -> void:
 	_setup_scene(main_node)
 	var mm: MartialMeridianSystem = main_node.get("martial_meridian_system")
 	var primary_before := mm.primary_internal_id
+	var qi_style_before := bm.hero_qi_style
 	var wrong: Array[String] = []
 	var names: Array[String] = []
 	var cast_title := func() -> String:
@@ -220,7 +221,9 @@ static func run(main_node: Node) -> void:
 	var style_title: String = cast_title.call()
 	check.call(no_art_title == str(BattleManager.SKILLS[5]["name"]) and style_title == bm.hero.qi_aura_vfx.get_style_name() and not style_title.contains(" "), "qi_banner_without_art", "%s / %s" % [no_art_title, style_title])
 	mm.primary_internal_id = primary_before
+	bm.hero_qi_style = qi_style_before
 	bm.use_prototype_hero_stats = true
+	bm.restart_battle(true)
 	for sk: Dictionary in BattleManager.SKILLS:
 		names.append(str(sk["name"]))
 	for sk: Dictionary in (EnemyAI.load_data()["enemy_skills"] as Dictionary).values():
