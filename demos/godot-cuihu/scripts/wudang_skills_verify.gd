@@ -145,8 +145,10 @@ static func run(main_node: Node) -> void:
 	bm._run_auto_ai_step(true)
 	check.call(bm.skill_cooldowns[slot] > 0, "auto_battle_uses_ring_skill")
 
-	# 9. 演到一半切倍速：剑气不会留到下一回合
+	# 9. 演到一半切快又切慢：剑气不会留到下一回合
 	bm.dummies[0].hp = bm.dummies[0].max_hp
+	bm.dummies[0].is_alive = true
+	bm.dummies[0].visible = true
 	reset.call()
 	bm.speed_mult = 1.0
 	bm.execute_hero_skill(slot, bm.hero.grid_cell)
@@ -155,9 +157,17 @@ static func run(main_node: Node) -> void:
 		await tree.process_frame
 	var saw_yang := bm.wudang_vfx.find_child("TaijiYang", false, false) != null
 	bm.speed_mult = 2.0
+	while bm.wudang_vfx.find_child("TaijiRelease", false, false) == null and Time.get_ticks_msec() - t0 < 10000:
+		await tree.process_frame
+	while bm.hitstop_active:
+		await tree.process_frame
+	bm.speed_mult = 1.0
+	var drops := bm.wudang_vfx.find_children("*", "CPUParticles3D", true, false)
+	var drops_ok := drops.size() == 2 and drops.all(func(p: CPUParticles3D) -> bool: return is_equal_approx(p.speed_scale, 1.0))
 	while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
 		await tree.process_frame
-	check.call(saw_yang and bm.wudang_vfx.get_child_count() == 0, "speed_change_leaves_no_fx", str(bm.wudang_vfx.get_child_count()))
+	bm.speed_mult = 2.0
+	check.call(saw_yang and drops_ok and bm.phase != BattleManager.Phase.ANIMATING and bm.wudang_vfx.get_child_count() == 0, "speed_change_leaves_no_fx", str(bm.wudang_vfx.get_child_count()))
 
 	# 10. 演到一半退出战斗：特效、顿帧、棋盘都复原
 	bm.dummies[0].hp = bm.dummies[0].max_hp

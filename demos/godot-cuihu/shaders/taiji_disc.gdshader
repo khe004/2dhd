@@ -49,7 +49,7 @@ void fragment() {
 		// 外圈一笔墨环，带飞白
 		float dry = vn(vec2(atan(q.y, q.x) * 3.0, r * 60.0));
 		float ring = smoothstep(0.80, 0.83, r) * (1.0 - smoothstep(0.92, 0.97, r));
-				float brush = ring * step(0.34 + 0.30 * smoothstep(0.86, 0.95, r), dry + 0.18);
+		float brush = ring * step(0.34 + 0.30 * smoothstep(0.86, 0.95, r), dry + 0.18);
 		alpha = brush;
 		col = ink_color;
 	}

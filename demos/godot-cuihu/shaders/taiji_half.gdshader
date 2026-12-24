@@ -14,6 +14,7 @@ uniform float energy = 1.0;     // 大于 1 会泛光
 uniform float strokes = 1.0;    // 外缘飞白，0 不画
 
 void fragment() {
+	if (alpha_scale <= 0.004) discard;
 	float px = quad_size / 0.035;
 	vec2 g = floor(UV * px);
 	vec2 p = ((g + 0.5) / px - 0.5) * vec2(1.0, -1.0) * quad_size / radius;

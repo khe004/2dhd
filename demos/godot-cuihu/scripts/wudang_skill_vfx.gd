@@ -160,7 +160,9 @@ func release_taiji_halves(sec: float) -> void:
 	for root in _halves:
 		if not is_instance_valid(root) or root.is_queued_for_deletion():
 			continue
-		(root.get_meta("enter_tween") as Tween).kill()
+		var enter: Tween = root.get_meta("enter_tween")
+		if enter != null and enter.is_valid():
+			enter.kill()
 		var spin_to := float(root.get_meta("rest")) - 0.9
 		var mat: ShaderMaterial = root.get_meta("mat")
 		var tw := _tween(root)

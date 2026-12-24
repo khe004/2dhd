@@ -292,9 +292,9 @@ var current_aoe_cells: Array[Vector2i] = []
 var auto_mode: bool = false
 var speed_mult: float = 1.0: # 1.0 or 2.0
 	set(v):
-		speed_mult = v
+		speed_mult = maxf(0.1, v)
 		if wudang_vfx != null:
-			wudang_vfx.set_speed(v)
+			wudang_vfx.set_speed(speed_mult)
 var dummy_counter_mode: bool = false # false = 站桩演武, true = 木人反击
 var hero_qi_style: int = QiAuraVFX.QiStyle.CYAN_LOTUS
 var dof_enabled: bool = true
@@ -2076,6 +2076,7 @@ func _animate_snow_qinggong(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 # ------------------------------------------------------------------------------
 func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
 	var plan: Array[Dictionary] = []
+	var dodged: Array[BattleUnit] = []
 	for u in _collect_aoe_targets(aoe_cells, hero.grid_cell):
 		var res := _resolve_hero_hit_damage(skill_idx, u)
 		var rel: Dictionary = res["relation"]
@@ -2084,7 +2085,7 @@ func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: D
 				"unit_id": u.unit_id, "damage": 0, "relation": str(rel["type"]),
 				"mult": float(rel["mult"]), "crit": false, "dodged": true, "defeated": false,
 			})
-			hud.spawn_floating_text(u.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
+			dodged.append(u)
 			continue
 		last_skill_expected_damage_sum += int(res["damage"])
 		plan.append({"unit": u, "total": int(res["damage"]), "d1": clampi(int(round(int(res["damage"]) * 0.35)), 0, maxi(0, u.hp - 1)), "rel": rel, "crit": bool(res["crit"])})
@@ -2139,6 +2140,8 @@ func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: D
 	stage.trigger_camera_shake(0.42, 0.50)
 	for e in plan:
 		_apply_taiji_hit(e, false, summary)
+	for u in dodged: # 等剑气到了才躲
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
 	if not plan.is_empty():
 		if not await _do_hitstop(0.12, gen): return
 	grid.sync_unit_facing_markers(all_units)
