@@ -27,6 +27,7 @@ var _body: Control
 var _frame: TextureRect
 var _glyph_mat: ShaderMaterial
 var _glyph: TextureRect
+var _default_glyph: Texture2D
 var _halo: TextureRect
 var _wash: TextureRect
 var _key: Panel
@@ -82,6 +83,7 @@ func _build(sk: Dictionary) -> void:
 	wash.modulate.a = 0.4
 	_wash = wash
 	_glyph = InkUI.image(_body, "skills/" + str(sk["id"]), InkUI.rect(30, 22, 86, 86))
+	_default_glyph = _glyph.texture
 	_glyph_mat = ShaderMaterial.new()
 	_glyph_mat.shader = load("res://shaders/ui_skill_glyph.gdshader")
 	_glyph_mat.set_shader_parameter("tint", col)
@@ -102,6 +104,13 @@ func _build(sk: Dictionary) -> void:
 
 	_name = InkUI.label(_body, str(sk["name"]), InkUI.rect(0, 112, W, 34), 29, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_CENTER, 8)
 	_hint = InkUI.label(_body, "", InkUI.rect(0, 144, W, 28), 21, Color("9fd0dc"), false, HORIZONTAL_ALIGNMENT_CENTER, 6)
+
+
+## 换招式：还没画图标的招式先用这一格默认的图标
+func set_skill(sk: Dictionary) -> void:
+	_name.text = str(sk["name"])
+	var id := str(sk["id"])
+	_glyph.texture = InkUI.tex("skills/" + id) if ResourceLoader.exists("res://assets/ui/skills/%s.png" % id) else _default_glyph
 
 
 func update_slot(p_cooldown: int, cost: int, afford: bool, selected: bool) -> void:
