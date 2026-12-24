@@ -170,7 +170,7 @@ const WUDANG_SKILLS: Dictionary = {
 	"taiji_sword": {
 		"index": 3, "key": "4", "id": "taiji_sword", "name": "太极剑", "short_name": "太极剑",
 		"tag": "周身一圈 8 格", "icon": "icon_skill_4_ult.png",
-		"qi_cost": 80, "qi_gain": 0, "cd": 3, "range": 1,
+		"qi_cost": 80, "qi_gain": 0, "cd": 4, "range": 1,
 		"target_mode": "SELF", "aoe_type": "RING_1", "mult": 1.80, "ends_turn": true,
 		"desc": "剑走圆圈，先把周身一圈的敌人带近，再一剑震开。",
 		"mini_aoe": [[1, 1], [2, 1], [3, 1], [1, 2], [3, 2], [1, 3], [2, 3], [3, 3]],
