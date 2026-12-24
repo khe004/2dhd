@@ -2319,8 +2319,14 @@ func sync_atmosphere_hud() -> void:
 ## 换掉一个出招格里的招式，底部招式栏跟着换
 func set_skill_slot(def: Dictionary) -> void:
 	var i := int(def["index"])
+	if i < 0 or i >= skills.size():
+		return
+	if selected_skill_idx == i: # 正瞄着的是旧招式，先取消
+		cancel_skill_selection()
+		selected_skill_idx = -1
 	skills[i] = def
 	if hud != null:
+		hud.set_tooltip_skill(-1)
 		hud.skill_slots[i].set_skill(def)
 	_refresh_hud_all()
 

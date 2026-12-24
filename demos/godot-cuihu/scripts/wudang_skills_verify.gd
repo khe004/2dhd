@@ -48,6 +48,11 @@ static func run(main_node: Node) -> void:
 	# 4. 太极剑打周身 8 格，边角不越界，不打自己
 	var def: Dictionary = BattleManager.WUDANG_SKILLS["taiji_sword"]
 	var slot := int(def["index"])
+	bm._begin_hero_turn()
+	bm.select_skill(0)
+	var was_selected := bm.selected_skill_idx == 0
+	bm.set_skill_slot(BattleManager.SKILLS[0])
+	check.call(was_selected and bm.selected_skill_idx == -1, "swap_cancels_aiming")
 	bm.set_skill_slot(def)
 	check.call(bm.hud.skill_slots[slot]._name.text == "太极剑", "hud_slot_renamed")
 	check.call(bm.compute_skill_aoe_cells(slot, Vector2i(7, 5), Vector2i(1, 0), Vector2i(7, 5)).size() == 8, "ring_has_8_cells")
@@ -145,9 +150,9 @@ static func run(main_node: Node) -> void:
 	reset.call()
 	bm.execute_hero_skill(slot, bm.hero.grid_cell)
 	t0 = Time.get_ticks_msec()
-	while bm.wudang_vfx.get_child_count() == 0 and Time.get_ticks_msec() - t0 < 5000:
+	while not bm.hitstop_active and Time.get_ticks_msec() - t0 < 5000: # 等到顿帧那一下再退
 		await tree.process_frame
-	var had_fx := bm.wudang_vfx.get_child_count() > 0
+	var had_fx := bm.wudang_vfx.get_child_count() > 0 and bm.hitstop_active and bm.wudang_vfx.is_paused
 	bm.exit_battle_immediate()
 	await tree.process_frame
 	await tree.process_frame
