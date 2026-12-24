@@ -178,10 +178,10 @@ class VerticalCalligraphyBanner extends Control:
 		var ys := PackedFloat32Array()
 		for o in offs:
 			ys.append((h - total * k) * 0.5 + fsize * k * 0.30 + o * k)
-		return {"chars": chars, "ys": ys, "font_size": int(fsize * k)}
+		return {"chars": chars, "ys": ys, "font_size": maxi(1, int(fsize * k))}
 
 	func _draw() -> void:
-		if skill_name == "":
+		if skill_name.strip_edges() == "":
 			return
 		var w := size.x
 		var h := size.y

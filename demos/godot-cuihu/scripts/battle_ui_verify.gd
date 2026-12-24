@@ -199,17 +199,28 @@ static func run(main_node: Node) -> void:
 	var primary_before := mm.primary_internal_id
 	var wrong: Array[String] = []
 	var names: Array[String] = []
-	for id: String in mm.internal_arts_by_id:
-		mm.primary_internal_id = id
-		mm.sync_qi_aura_vfx(bm.hero.qi_aura_vfx, true)
+	var cast_title := func() -> String:
 		bm.phase = BattleManager.Phase.PLAYER_TURN
 		bm.skill_cooldowns[5] = 0
 		bm.execute_hero_skill(5, bm.hero.grid_cell, Vector2i.ZERO, true)
+		return hud.cast_banner.skill_name
+	bm.use_prototype_hero_stats = false # 走真实开战流程，由开战时同步脉系
+	for id: String in mm.internal_arts_by_id:
+		mm.primary_internal_id = id
+		bm.restart_battle(true)
 		names.append(mm.display_name_of(id))
-		if hud.cast_banner.skill_name != names[-1]:
-			wrong.append("%s -> %s" % [names[-1], hud.cast_banner.skill_name])
-	mm.primary_internal_id = primary_before
+		var got: String = cast_title.call()
+		if got != names[-1]:
+			wrong.append("%s -> %s" % [names[-1], got])
 	check.call(wrong.is_empty() and names.size() >= 7, "qi_banner_names_primary_art", str(wrong))
+	mm.primary_internal_id = ""
+	bm.restart_battle(true)
+	var no_art_title: String = cast_title.call()
+	bm.cycle_qi_style()
+	var style_title: String = cast_title.call()
+	check.call(no_art_title == str(BattleManager.SKILLS[5]["name"]) and style_title == bm.hero.qi_aura_vfx.get_style_name() and not style_title.contains(" "), "qi_banner_without_art", "%s / %s" % [no_art_title, style_title])
+	mm.primary_internal_id = primary_before
+	bm.use_prototype_hero_stats = true
 	for sk: Dictionary in BattleManager.SKILLS:
 		names.append(str(sk["name"]))
 	for sk: Dictionary in (EnemyAI.load_data()["enemy_skills"] as Dictionary).values():
@@ -316,7 +327,10 @@ static func setup_capture(main_node: Node, view: String) -> void:
 		bm._refresh_hud_all()
 	elif view.begins_with("cast_"): # 换上这门主修心法再运功，看右侧大字
 		var mm: MartialMeridianSystem = main_node.get("martial_meridian_system")
-		mm.set_primary_internal(view.substr("cast_".length()), false)
+		var art_id := view.substr("cast_".length())
+		mm.learn_internal_art(art_id)
+		if not bool(mm.set_primary_internal(art_id, false).get("ok", false)):
+			push_warning("cast_%s：换不上这门心法" % art_id)
 		mm.sync_qi_aura_vfx(bm.hero.qi_aura_vfx, true)
 		bm.skill_cooldowns[5] = 0
 		bm.execute_hero_skill(5, bm.hero.grid_cell, Vector2i.ZERO, false)

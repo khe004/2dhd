@@ -1396,15 +1396,15 @@ func _wait_scaled(sec: float, gen: int) -> bool:
 	return true
 
 
-## 运功时右侧大字：写主修心法的名字；没有心法数据的演示战斗写斗气名
+## 运功时右侧大字：写主修心法的名字，还没学心法就写招式名；
+## 演示战斗和按 V 换过的经典斗气（没有脉系）写斗气名
 func _qi_channel_title() -> String:
 	if hero.qi_aura_vfx == null:
 		return "碧海青莲"
-	if hero.qi_aura_vfx.active_vein_id != "" and martial_system != null:
-		var art := martial_system.get_primary_art()
-		if art != null:
-			return art.display_name
-	return hero.qi_aura_vfx.get_style_name()
+	if hero.qi_aura_vfx.active_vein_id == "":
+		return hero.qi_aura_vfx.get_style_name()
+	var art := martial_system.get_primary_art() if martial_system != null else null
+	return art.display_name if art != null else str(SKILLS[5]["name"])
 
 
 func _get_cinematic_palette(skill_id: String) -> Dictionary:
