@@ -752,8 +752,8 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	hero.setup_hero(HERO_START_CELL, hero_qi_style)
 	if martial_system != null and not use_prototype_hero_stats:
 		apply_hero_growth_stats()
-	_sync_loadout()
 	_reset_enemy_units()
+	_sync_loadout()
 
 	grid.sync_unit_facing_markers(all_units)
 	hud.hide_result_banner()
@@ -2355,7 +2355,9 @@ func _sync_loadout() -> void:
 		return
 	for i in range(skills.size()):
 		var sid := martial_system.equipped_in_slot(i)
-		var def := SKILLS[i] if sid == "" else skill_def(sid)
+		var def := skill_def(sid)
+		if def.is_empty():
+			def = SKILLS[i]
 		if skills[i]["id"] != def["id"]:
 			set_skill_slot(def)
 

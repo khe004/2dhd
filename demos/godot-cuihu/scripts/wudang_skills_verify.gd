@@ -188,10 +188,12 @@ static func run(main_node: Node) -> void:
 	# 11. 武学页面里装的招，开战就放进出招格；换回来再开战也跟着换；战斗中不能换
 	ms.reset_to_showcase_state(false)
 	var saved := ms.export_state()
+	main_node.set("in_battle_mode", false) # 第 10 项是半路退出的
+	bm.set_skill_slot(BattleManager.SKILLS[slot])
 	ms.equip_skill("taiji_sword")
 	main_node.call("_enter_battle_immediate", true)
-	check.call(str(bm.skills[slot]["id"]) == "taiji_sword" and bm.hud.skill_slots[slot]._name.text == "太极剑" and bm.is_skill_learned(slot), "loadout_enters_battle")
-	check.call(not bool(ms.equip_skill("sword_array_ult", true)["ok"]) and ms.equipped_in_slot(slot) == "taiji_sword", "no_swap_in_battle")
+	check.call(str(bm.skills[slot]["id"]) == "taiji_sword" and bm.hud.skill_slots[slot]._name.text == "太极剑" and bm.hud.skill_slots[slot]._glyph.texture == InkUI.tex("skills/taiji_sword") and bm.is_skill_learned(slot), "loadout_enters_battle")
+	check.call(not (main_node.get("menu_pages") as MenuPages).open("martial") and not bool(ms.equip_skill("sword_array_ult", true)["ok"]) and ms.equipped_in_slot(slot) == "taiji_sword", "no_swap_in_battle")
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 	ms.equip_skill("sword_array_ult")

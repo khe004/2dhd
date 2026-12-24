@@ -79,7 +79,6 @@ func pick_slot(slot: int) -> void:
 
 func equip() -> void:
 	martial.equip_skill(skill_id)
-	rebuild.call_deferred()
 
 
 func upgrade() -> void:
