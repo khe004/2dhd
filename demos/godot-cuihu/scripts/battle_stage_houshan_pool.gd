@@ -90,6 +90,8 @@ func _build_pool() -> void:
 func set_stage_active(active: bool) -> void:
 	super(active)
 	spray.emitting = active
+	if active:
+		spray.restart() # 一进场就有水花，不用等它慢慢攒
 
 
 ## 瀑布带自发光，水雾和水花是无光照材质，要自己跟着昼夜变色

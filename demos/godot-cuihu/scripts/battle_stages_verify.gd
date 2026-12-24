@@ -146,13 +146,24 @@ static func run(main_node: Node) -> void:
 			await tree.process_frame
 			var cold := hs.battle_world_mats.filter(func(m: ShaderMaterial) -> bool: return float(m.get_shader_parameter("snow_amount")) < 0.5)
 			check.call(cold.is_empty() and hs.battle_world_mats.size() > 6 and hs.night_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy > 1.0), str(row[1]) + "_winter_dusk", "no snow: %d" % cold.size())
+			var pool := hs as BattleStageHoushanPool
+			var fall_night: Color = pool.fall_mat.get_shader_parameter("foam_tint") if pool != null else Color.BLACK
 			atmo.set_atmosphere_from_names("summer", "clear", false, true)
 			await tree.process_frame
 			await tree.process_frame
+			var tuft: ShaderMaterial = hs.battle_world_mats[1]
+			var phase0 := float(tuft.get_shader_parameter("wind_phase"))
+			await tree.create_timer(0.1).timeout
+			check.call(float(tuft.get_shader_parameter("wind_phase")) > phase0, str(row[1]) + "_grass_sways")
+			if pool != null:
+				var fall_day: Color = pool.fall_mat.get_shader_parameter("foam_tint")
+				check.call(fall_night.get_luminance() < fall_day.get_luminance() * 0.7 and pool.spray.emitting, "waterfall_darker_at_night", "%.2f -> %.2f" % [fall_day.get_luminance(), fall_night.get_luminance()])
 			check.call(hs.night_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy <= 0.0), str(row[1]) + "_moon_off_by_day")
 		main_node.call("_exit_battle_immediate")
 		await tree.process_frame
 		check.call(bm.stage == cuihu and router.active_region_node.visible, str(row[1]) + "_exit_back_to_mountain")
+		if hs != null:
+			check.call(hs.night_lights.all(func(l: OmniLight3D) -> bool: return not l.visible) and (not hs is BattleStageHoushanPool or not (hs as BattleStageHoushanPool).spray.emitting), str(row[1]) + "_lights_off_after_exit")
 	# 夜捉药贼从太极广场（宋明远那儿）进场：山石材质和大地图共用，战斗中不能吃到玉虚宫的防雪盒，打完要还回去
 	router.travel_to(S05, "", true)
 	await tree.process_frame
