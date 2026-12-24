@@ -1190,7 +1190,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 		var banner_accent := _get_skill_accent_color(skill_id)
 		var hold_s := 1.15
 		if skill_id == "qi_channel":
-			banner_title = hero.qi_aura_vfx.get_style_name() if hero.qi_aura_vfx != null else "碧海青莲"
+			banner_title = _qi_channel_title()
 			banner_accent = hero.qi_aura_vfx.get_style_accent_color() if hero.qi_aura_vfx != null else banner_accent
 			hold_s = 1.48 / speed_mult
 		elif skill_id == "dragon_pierce":
@@ -1394,6 +1394,17 @@ func _wait_scaled(sec: float, gen: int) -> bool:
 			return false
 		elapsed += get_process_delta_time()
 	return true
+
+
+## 运功时右侧大字：写主修心法的名字；没有心法数据的演示战斗写斗气名
+func _qi_channel_title() -> String:
+	if hero.qi_aura_vfx == null:
+		return "碧海青莲"
+	if hero.qi_aura_vfx.active_vein_id != "" and martial_system != null:
+		var art := martial_system.get_primary_art()
+		if art != null:
+			return art.display_name
+	return hero.qi_aura_vfx.get_style_name()
 
 
 func _get_cinematic_palette(skill_id: String) -> Dictionary:
