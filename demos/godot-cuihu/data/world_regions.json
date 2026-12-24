@@ -645,7 +645,14 @@
         }
       ],
       "encounters": [],
-      "encounter_triggers": [],
+      "encounter_triggers": [
+        { "encounter_id": "houshan_tiger", "display_name": "险林·老虎", "pos": [-24.4, 2.9, -5.4], "trigger_radius": 3.0, "interact_prompt": "打虎", "daily_key": "houshan_tiger_daily",
+          "actors": [{ "unit": 0, "pos": [-24.4, -5.0], "row": 2 }] },
+        { "encounter_id": "houshan_python", "display_name": "寒潭·巨蟒", "pos": [4.2, 1.3, -18.6], "trigger_radius": 3.0, "interact_prompt": "斗巨蟒", "daily_key": "houshan_python_daily",
+          "actors": [{ "unit": 0, "pos": [4.4, -18.9], "row": 1 }] },
+        { "encounter_id": "houshan_wolves", "display_name": "松岭·狼群", "pos": [30.7, 3.6, -8.4], "trigger_radius": 4.4, "interact_prompt": "迎战狼群", "daily_key": "houshan_wolves_daily",
+          "actors": [{ "unit": 0, "pos": [30.2, -8.4], "row": 1 }, { "unit": 1, "pos": [31.8, -10.0], "row": 1 }, { "unit": 2, "pos": [32.0, -6.8], "row": 1 }, { "unit": 3, "pos": [29.4, -10.9], "row": 2 }, { "unit": 4, "pos": [30.4, -5.6], "row": 1 }] }
+      ],
       "areas": [
         { "name": "险林", "rect": [-46, -15, -9, 24] },
         { "name": "采参崖坡", "rect": [-46, -52, -11, -15] },
