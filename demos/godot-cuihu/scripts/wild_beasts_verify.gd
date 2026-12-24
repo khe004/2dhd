@@ -49,7 +49,20 @@ static func run(main_node: Node3D) -> void:
 		player.set_pose(lead.position + Vector3(-1.6, 0.0, 0.6), 2, 0)
 		var near := dqm.get_nearest_interactable()
 		check.call(str(near.get("type", "")) == "encounter" and str(near.get("id", "")) == eid and str(near.get("prompt", "")) == str(ed["interact_prompt"]), eid + "_prompt", str(near.get("prompt", "")))
-		main_node.request_encounter_battle(eid, true)
+		# 每一只的四面八方，只要站得住，贴着它都有提示
+		var silent: Array[String] = []
+		for b: StaticBody3D in pack.get_children():
+			for k in range(8):
+				var at := b.position + Vector3(0.85, 0.0, 0.0).rotated(Vector3.UP, k * PI / 4.0)
+				if WildGround.off_walk(Vector2(at.x, at.z)) <= 0.0 and str(router.get_nearby_encounter(at).get("encounter_id", "")) != eid:
+					silent.append("%s@%d" % [b.name, k])
+		check.call(silent.is_empty(), eid + "_prompt_beside_every_beast", str(silent))
+		check.call(dqm.try_interact_nearby(true), eid + "_interact_key")
+		for _i in range(240): # 按键开打有转场
+			if main_node.in_battle_mode:
+				break
+			await tree.process_frame
+		check.call(not beasts.is_visible_in_tree(), eid + "_map_beasts_hidden_in_battle")
 		check.call(main_node.in_battle_mode and bm.stage.get_stage_id() == want[0] and bm.dummies.size() == want[1], eid + "_battle", "%s x%d" % [bm.stage.get_stage_id(), bm.dummies.size()])
 		bm.set_simulation_frozen(true)
 		_check_units(check, bm, eid)
@@ -58,22 +71,41 @@ static func run(main_node: Node3D) -> void:
 		# 全部打倒 → 胜利 → 回到后山，野兽不在了，提示也没了
 		var fallen := bm.dummies[0]
 		for d in bm.dummies:
-			d.hp = 0
-			d.is_alive = false
-		fallen.play_defeat_fall(false)
+			d.min_hp = 0
+			d.apply_damage(99999, true, bm.hero.position)
+			d.play_defeat_fall(false)
+		await tree.create_timer(0.6).timeout # 等受击动作结束，倒地帧不能被它盖掉
 		check.call(fallen.active_sheet == "combat" and fallen.anim_frame == 3 and is_zero_approx(fallen.sprite_mesh.rotation.z), eid + "_falls_with_drawn_frame")
 		check.call(bm._check_battle_end() and bm.phase == BattleManager.Phase.VICTORY, eid + "_victory")
 		main_node.call("_exit_battle_immediate")
 		await tree.process_frame
 		await tree.physics_frame
-		check.call(not pack.visible and router.get_nearby_encounter(lead.position).is_empty(), eid + "_gone_today")
+		check.call(beasts.is_visible_in_tree() and not pack.visible and not router.trigger_encounter(eid) and router.get_nearby_encounter(lead.position).is_empty(), eid + "_gone_today")
 		check.call((lead.get_child(1) as CollisionShape3D).disabled, eid + "_no_ghost_collision")
+
+	# 存档读档：打赢以后站在老虎原位存的档，读回来还在原位；没打赢时位置落在老虎身上的旧档，要退回入口
+	var sv: SaveManager = main_node.save_manager
+	var spot := ((beasts.get_node("Beasts_houshan_tiger") as Node3D).get_child(0) as Node3D).position
+	player.set_pose(spot, 0, 0)
+	sv.save_slot("slot_1")
+	player.set_pose(spot + Vector3(3.0, 0.0, 0.0), 0, 0)
+	check.call(sv.load_slot("slot_1", true) == "ok" and player.position.distance_to(spot) < 0.1, "load_on_beaten_tiger_spot", str(player.position))
+	gs.advance_day(1)
+	await tree.process_frame
+	await tree.physics_frame
+	player.set_pose(spot, 0, 0)
+	sv.save_slot("slot_2")
+	check.call(sv.load_slot("slot_1", true) == "ok" and player.position.distance_to(spot) < 0.1, "load_beaten_save_from_unbeaten_run", str(player.position))
+	check.call(sv.load_slot("slot_2", true) == "ok" and player.position.distance_to(spot) > 2.0, "load_unbeaten_save_from_beaten_run", str(player.position))
+	sv.load_slot("slot_1", true)
+	await tree.process_frame
+	beasts = router.dynamic_trigger_root.get_node("WildBeasts") as WildBeasts
 
 	# 隔天都回来；人站在老虎待的地方过夜也不会卡住，走开以后才有碰撞
 	var tiger := (beasts.get_node("Beasts_houshan_tiger") as Node3D).get_child(0) as Node3D
 	var tiger_hull := tiger.get_child(1) as CollisionShape3D
 	player.set_pose(tiger.position, 0, 0)
-	gs.world_calendar["day"] = int(gs.world_calendar.get("day", 1)) + 1
+	gs.advance_day(1)
 	await tree.process_frame
 	await tree.physics_frame
 	check.call(beasts.get_children().all(func(p: Node3D) -> bool: return p.visible) and router.active_encounters.all(func(e: Dictionary) -> bool: return router.is_encounter_present(e)), "all_back_next_day")

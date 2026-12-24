@@ -356,6 +356,7 @@ func _apply_world(w: Dictionary) -> void:
 	var p: Variant = w.get("pos")
 	if router.restored_exact and p is Array and (p as Array).size() == 3:
 		var pos := Vector3(_num(p[0]), _num(p[1]), _num(p[2]))
+		router.refresh_beasts() # 切区域时用的还是旧进度，按读进来的进度重新看谁在
 		if can_stand_at(pos):
 			player.set_pose(pos, int(_num(w.get("facing_row", 0))), 0)
 			router.sync_to_player_spot()

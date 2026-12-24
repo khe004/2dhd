@@ -508,6 +508,8 @@ func trigger_encounter(encounter_id: String) -> bool:
 	var meta: Dictionary = {"encounter_id": encounter_id, "region_id": current_region_id}
 	for ed in active_encounters:
 		if str(ed.get("encounter_id", "")) == encounter_id:
+			if not is_encounter_present(ed): # 今天已经打赢过
+				return false
 			meta = ed.duplicate()
 			meta["region_id"] = current_region_id
 			break
@@ -894,7 +896,16 @@ func _set_t01_world_active(active: bool) -> void:
 						sb.collision_layer = int(_t01_saved_col_layers[sb.name])
 
 
+## 地图上的野兽按当前进度马上重摆一遍
+func refresh_beasts() -> void:
+	var beasts := dynamic_trigger_root.get_node_or_null("WildBeasts") as WildBeasts if is_instance_valid(dynamic_trigger_root) else null
+	if beasts != null:
+		beasts.refresh(true)
+
+
 func set_active_explore_visible(vis: bool) -> void:
+	if is_instance_valid(dynamic_trigger_root): # 野兽挂在这下面，不藏会站进战斗棋盘的背景里
+		dynamic_trigger_root.visible = vis
 	# Used by main.gd when entering/exiting BattleStage so EITHER T01 OR T02 hides & restores cleanly!
 	if current_region_id == "T01_watertown_proto":
 		var arch := main_root.get_node_or_null("Architecture") as Node3D

@@ -92,7 +92,8 @@ def save(name: str, sheet: Image.Image, cell: tuple[int, int]):
     a = np.asarray(sheet).copy(); a[a[:, :, 3] == 0] = 0
     assert wd.compute_strict_magenta_count(a) == 0, name
     old = pbs.CELL_H; pbs.CELL_H = cell[1]
-    n = pbs.generate_tangent_normal_sheet_rgba(a, cell_w=cell[0]); pbs.CELL_H = old
+    try: n = pbs.generate_tangent_normal_sheet_rgba(a, cell_w=cell[0])
+    finally: pbs.CELL_H = old
     for suffix, x in (("sheet", a), ("normal", n)):
         f = f"enemy_{name}_{suffix}.png"; Image.fromarray(x).save(wd.TEX_DIR / f, optimize=True); wd.write_import_file(f, suffix == "normal")
 

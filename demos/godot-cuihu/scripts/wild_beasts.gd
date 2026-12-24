@@ -26,11 +26,11 @@ func setup(router: WorldRouter, defs: Array[Dictionary], ground: Callable) -> vo
 			var y := float(ground.call(at)) if ground.is_valid() else float(ed["pos"][1])
 			pack.add_child(_make_beast(units[int(a["unit"])], Vector3(at.x, y, at.y), int(a["row"])))
 		_packs.append({"def": ed, "node": pack})
-	refresh()
+	refresh(true)
 
 
-## 打完、过夜之后重新看一遍谁还在
-func refresh() -> void:
+## 打完、过夜之后重新看一遍谁还在。now：碰撞当场改好（切地图、读档马上要判断人能不能站在这儿）
+func refresh(now: bool = false) -> void:
 	for p: Dictionary in _packs:
 		var here := _router.is_encounter_present(p["def"])
 		var node := p["node"] as Node3D
@@ -41,7 +41,9 @@ func refresh() -> void:
 			if here and cs.disabled: # 隔天回来时人正好站在这儿：等人走开再有碰撞，免得卡住
 				var gap := b.position - _router.player.position
 				off = Vector2(gap.x, gap.z).length() < BODY_RADIUS + 0.5
-			if cs.disabled != off:
+			if now:
+				cs.disabled = off
+			elif cs.disabled != off:
 				cs.set_deferred("disabled", off)
 
 
