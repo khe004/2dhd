@@ -147,6 +147,8 @@ static func run(main_node: Node) -> void:
 
 	# 9. 演到一半退出战斗：特效、顿帧、棋盘都复原
 	bm.dummies[0].hp = bm.dummies[0].max_hp
+	bm.dummies[0].is_alive = true
+	bm.dummies[0].visible = true
 	reset.call()
 	bm.execute_hero_skill(slot, bm.hero.grid_cell)
 	t0 = Time.get_ticks_msec()
