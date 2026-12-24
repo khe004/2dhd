@@ -33,6 +33,12 @@ func clear() -> void:
 
 func _make_actor(paths: Dictionary, row: int) -> Node3D:
 	var root := Node3D.new()
+	root.add_child(make_sprite(paths, row, Vector2(PlayerController.CELL_W_STD, PlayerController.CELL_H)))
+	return root
+
+
+## 一张站着不动的敌人精灵，脚底在原点。cell 是精灵表一格多大（像素），脚底都离格底 3 像素
+static func make_sprite(paths: Dictionary, row: int, cell: Vector2) -> MeshInstance3D:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
 	mat.set_shader_parameter("albedo_tex", TextureLoader.load_tex(str(paths["walk_sheet"])))
@@ -46,11 +52,10 @@ func _make_actor(paths: Dictionary, row: int) -> Node3D:
 	var mi := MeshInstance3D.new()
 	mi.name = "Sprite"
 	var quad := QuadMesh.new()
-	quad.size = Vector2(PlayerController.CELL_W_STD, PlayerController.CELL_H) * PlayerController.PIXEL_SIZE
+	quad.size = cell * PlayerController.PIXEL_SIZE
 	mi.mesh = quad
 	mi.material_override = mat
-	mi.position = Vector3(0.0, PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE, 0.0)
+	mi.position = Vector3(0.0, (cell.y * 0.5 - (PlayerController.CELL_H * 0.5 - PlayerController.FEET_OFFSET_PX)) * PlayerController.PIXEL_SIZE, 0.0)
 	mi.layers = WaterSystem.LAYER_ABOVE_WATER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-	root.add_child(mi)
-	return root
+	return mi

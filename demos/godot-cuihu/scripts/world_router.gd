@@ -81,6 +81,7 @@ var t01_wudang_portal_root: Node3D = null
 var dynamic_trigger_root: Node3D = null
 var active_portals: Array[Dictionary] = []
 var active_encounters: Array[Dictionary] = []
+var daily_usage: Callable # main.gd 接 GameState.get_daily_usage_count
 
 # Saved T01 StaticBody3D collision layers so T01 never blocks Player while exploring T02
 var _t01_saved_col_layers: Dictionary = {}
@@ -340,6 +341,10 @@ func _rebuild_active_region_triggers(region_id: String) -> void:
 			cs.shape = sph
 			area.add_child(cs)
 			dynamic_trigger_root.add_child(area)
+		if active_encounters.any(func(ed: Dictionary) -> bool: return ed.has("actors")):
+			var beasts := WildBeasts.new()
+			dynamic_trigger_root.add_child(beasts)
+			beasts.setup(self, active_encounters, player.walkable_height_provider if player != null else Callable())
 
 
 func _set_shared_water_visible(vis: bool) -> void:
@@ -458,12 +463,19 @@ func _physics_process(_delta: float) -> void:
 	interact_portal(pd)
 
 
+## 这处遭遇眼下还在不在：打过不再来的看 cleared_encounters；写了 daily_key 的（后山野兽）当天打赢就没了，隔天再来
+func is_encounter_present(ed: Dictionary) -> bool:
+	if cleared_encounters.get(str(ed.get("encounter_id", "")), false):
+		return false
+	var key := str(ed.get("daily_key", ""))
+	return key == "" or not daily_usage.is_valid() or int(daily_usage.call(key)) < 1
+
+
 func get_nearby_encounter(player_pos: Vector3) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := 999.0
 	for ed in active_encounters:
-		var eid := str(ed.get("encounter_id", ""))
-		if cleared_encounters.get(eid, false):
+		if not is_encounter_present(ed):
 			continue
 		var ep: Array = ed.get("pos", [0, 0, 0])
 		var rad := float(ed.get("trigger_radius", 3.2))

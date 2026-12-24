@@ -148,6 +148,7 @@ var verify_mountain_kit_mode: bool = false
 var verify_wudang_gate_mode: bool = false
 var verify_wudang_back_mode: bool = false
 var verify_wudang_wild_mode: bool = false
+var verify_wild_beasts_mode: bool = false
 var verify_wudang_alchemy_mode: bool = false
 var verify_wudang_rooms_mode: bool = false
 var mountain_kit_view: String = "stairs"
@@ -313,6 +314,7 @@ func _ready() -> void:
 	dialogue_quest_manager.name = "DialogueQuestManager"
 	add_child(dialogue_quest_manager)
 	dialogue_quest_manager.setup(self, player, hud, world_router, game_state)
+	world_router.daily_usage = game_state.get_daily_usage_count
 	world_router.encounter_triggered.connect(_on_world_encounter_triggered)
 	world_router.region_changed.connect(_on_world_region_changed)
 	world_router.wuguan_spar_requested.connect(_on_wuguan_spar_requested)
@@ -469,6 +471,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_wudang_gate")
 	elif verify_wudang_back_mode:
 		call_deferred("_run_verify_wudang_back")
+	elif verify_wild_beasts_mode:
+		call_deferred("_run_verify_wild_beasts")
 	elif verify_wudang_wild_mode:
 		call_deferred("_run_verify_wudang_wild")
 	elif verify_wudang_alchemy_mode:
@@ -656,6 +660,8 @@ func _parse_cli_capture() -> void:
 			verify_wudang_gate_mode = true
 		elif a == "--verify-wudang-back":
 			verify_wudang_back_mode = true
+		elif a == "--verify-wild-beasts":
+			verify_wild_beasts_mode = true
 		elif a == "--verify-wudang-wild":
 			verify_wudang_wild_mode = true
 		elif a == "--verify-wudang-alchemy":
@@ -3282,6 +3288,10 @@ func _run_verify_wudang_gate() -> void:
 
 func _run_verify_wudang_back() -> void:
 	await WudangBackVerify.run(self)
+
+
+func _run_verify_wild_beasts() -> void:
+	await WildBeastsVerify.run(self)
 
 
 func _run_verify_wudang_wild() -> void:
