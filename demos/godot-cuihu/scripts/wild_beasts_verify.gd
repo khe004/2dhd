@@ -69,11 +69,19 @@ static func run(main_node: Node3D) -> void:
 		check.call(not pack.visible and router.get_nearby_encounter(lead.position).is_empty(), eid + "_gone_today")
 		check.call((lead.get_child(1) as CollisionShape3D).disabled, eid + "_no_ghost_collision")
 
-	# 隔天都回来
+	# 隔天都回来；人站在老虎待的地方过夜也不会卡住，走开以后才有碰撞
+	var tiger := (beasts.get_node("Beasts_houshan_tiger") as Node3D).get_child(0) as Node3D
+	var tiger_hull := tiger.get_child(1) as CollisionShape3D
+	player.set_pose(tiger.position, 0, 0)
 	gs.world_calendar["day"] = int(gs.world_calendar.get("day", 1)) + 1
 	await tree.process_frame
 	await tree.physics_frame
 	check.call(beasts.get_children().all(func(p: Node3D) -> bool: return p.visible) and router.active_encounters.all(func(e: Dictionary) -> bool: return router.is_encounter_present(e)), "all_back_next_day")
+	check.call(tiger_hull.disabled, "beast_returns_without_trapping_player")
+	player.set_pose(tiger.position + Vector3(2.0, 0.0, 0.0), 0, 0)
+	await tree.process_frame
+	await tree.physics_frame
+	check.call(not tiger_hull.disabled and not (main_node.save_manager as SaveManager).can_stand_at(tiger.position), "beast_solid_again_and_saves_avoid_it")
 
 	# 输了不算打过
 	main_node.request_encounter_battle("houshan_wolves", true)

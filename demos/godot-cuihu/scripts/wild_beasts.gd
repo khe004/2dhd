@@ -34,12 +34,15 @@ func refresh() -> void:
 	for p: Dictionary in _packs:
 		var here := _router.is_encounter_present(p["def"])
 		var node := p["node"] as Node3D
-		if node.visible == here and node.has_meta("synced"):
-			continue
-		node.set_meta("synced", true)
 		node.visible = here
 		for b: StaticBody3D in node.get_children():
-			(b.get_child(1) as CollisionShape3D).set_deferred("disabled", not here)
+			var cs := b.get_child(1) as CollisionShape3D
+			var off := not here
+			if here and cs.disabled: # 隔天回来时人正好站在这儿：等人走开再有碰撞，免得卡住
+				var gap := b.position - _router.player.position
+				off = Vector2(gap.x, gap.z).length() < BODY_RADIUS + 0.5
+			if cs.disabled != off:
+				cs.set_deferred("disabled", off)
 
 
 func _process(_delta: float) -> void:
