@@ -48,6 +48,9 @@
         "facility_confined": "你正在静室思过，不得四处走动。",
         "facility_idle": "这里眼下没有派给你的差事。",
         "facility_done": "这份差事今日已经做完了。",
+        "lesson_ask": "请教武功",
+        "lesson_open": "想学哪一门？丑话说前头，我只示范三遍。",
+        "lesson_poor": "根基还浅，学了也使不出来。攒够 %d 点武学点再来。",
         "master_visitor": "贫道清虚。施主若有心向道，先过山门考核。",
         "master_join_ok": "从今日起你便是武当外门弟子，望你守心持正。",
         "master_teach_art": "入门先练武当纯阳功。心法已传你，早晚各行一遍，不可懈怠。",
@@ -596,6 +599,11 @@
         "80": "掌教传太极剑",
         "100": "掌教亲传，倾囊相授"
       },
+      "lessons": [
+        {"npc": "enforcer", "learn": "taiyi_sword", "at": 20, "cost": 40, "line": "太乙剑只点一下。点得准，胜过乱砍十下。"},
+        {"npc": "enforcer", "learn": "liuyun_sword", "at": 20, "cost": 40, "line": "流云剑，手要松。云过去了，剑才到。"},
+        {"npc": "enforcer", "learn": "liangyi_sword", "at": 40, "cost": 120, "beat": "wudang_spar_array", "line": "你破过剑阵，看得懂这一招。左手借阴，右手还阳。", "beat_line": "先去破一次两仪剑阵。没站在阵里挨过，讲了也白讲。"}
+      ],
       "renown_gifts": [
         {
           "at": 40,

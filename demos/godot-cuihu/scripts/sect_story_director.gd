@@ -160,6 +160,7 @@ func _new_story() -> Dictionary:
 		"grad_retry_day": 0,
 		"grad_questions_passed": false, # 出师三问已过：下次直接和掌门过招
 		"gifts_claimed": [], # 领过的声望赏赐档位
+		"beaten": [], # 在门里打赢过的遭遇，有的武功要先打赢才教
 		"daily_seen": {}, # daily_id -> 做过几回，决定下回换哪个情景
 		"daily_failed": {}, # daily_id -> 失手那天（当天不能再做）
 		"free_pill_day": -1,
@@ -231,6 +232,13 @@ func validate_data() -> Array[String]:
 			var art := str(gd.get("learn", ""))
 			if art != "" and martial != null and not martial.internal_arts_by_id.has(art) and not martial.skills_by_id.has(art):
 				errs.append("%s: renown gift teaches unknown art %s" % [pre, art])
+		for l: Dictionary in c.get("lessons", []):
+			var art := str(l.get("learn", ""))
+			var beat := str(l.get("beat", ""))
+			if str(roles.get(str(l.get("npc", "")), "")) == "" or int(l.get("at", 0)) <= 0 or int(l.get("cost", 0)) <= 0 or (martial != null and not martial.skills_by_id.has(art) and not martial.internal_arts_by_id.has(art)):
+				errs.append("%s: bad lesson %s" % [pre, str(l)])
+			if beat != "" and ((EnemyAI.get_encounter(beat).get("units", []) as Array).is_empty() or str(l.get("beat_line", "")) == ""):
+				errs.append("%s: lesson %s needs a real encounter and beat_line" % [pre, art])
 		var hunt_c: Dictionary = c.get("hunt", {})
 		if not hunt_c.is_empty():
 			var hunt_enc := str(hunt_c.get("encounter", ""))
@@ -749,6 +757,8 @@ func _member_dialogue(sid: String, npc: String, role: String, pages: Array, extr
 	var choices: Array = _daily_choices(sid, role)
 	for g in _claimable_gifts(sid, role):
 		choices.append(_choice(str((g as Dictionary).get("label", "")), "sect:gift:%s:%d" % [sid, int((g as Dictionary).get("at", 0))]))
+	if not _open_lessons(sid, role).is_empty():
+		choices.append(_choice(_line(sid, "lesson_ask"), "sect:lessons:" + sid))
 	choices.append_array(extra)
 	if choices.is_empty():
 		return _make_dialogue(npc, pages)
@@ -1147,6 +1157,38 @@ func _claimable_gifts(sid: String, role: String) -> Array:
 	return out
 
 
+## 声望够了、还没学会的武功；要先打赢谁的也列出来，点了再说条件
+func _open_lessons(sid: String, role: String) -> Array:
+	var status := _status(sid)
+	if martial == null or (status != SectManager.STATUS_MEMBER and status != SectManager.STATUS_GRADUATED):
+		return []
+	return (content[sid].get("lessons", []) as Array).filter(func(l: Dictionary) -> bool:
+		return str(l["npc"]) == role and sect_manager.get_renown(sid) >= int(l["at"]) and not martial.is_learned(str(l["learn"])))
+
+
+func _lesson_choices(sid: String, role: String) -> Array:
+	var out: Array = []
+	for l: Dictionary in _open_lessons(sid, role):
+		out.append(_choice("%s（%d 武学点）" % [martial.display_name_of(str(l["learn"])), int(l["cost"])], "sect:learn:%s:%s" % [sid, l["learn"]]))
+	out.append(_farewell())
+	return out
+
+
+## 花武学点跟门里人学一门武功
+func take_lesson(sid: String, role: String, art: String) -> Dictionary:
+	for l: Dictionary in _open_lessons(sid, role):
+		if str(l["learn"]) != art:
+			continue
+		if l.has("beat") and not (get_story(sid)["beaten"] as Array).has(str(l["beat"])):
+			return {"ok": false, "pages": [str(l["beat_line"])]}
+		if game_state == null or not bool(game_state.call("spend_martial_points", int(l["cost"]))):
+			return {"ok": false, "pages": [_line(sid, "lesson_poor") % int(l["cost"])]}
+		martial.learn(art)
+		_emit(sid, "lesson_learned", {"art": art})
+		return {"ok": true, "pages": [str(l["line"]), "学会了「%s」，可以在武学页面装上。" % martial.display_name_of(art)]}
+	return {"ok": false, "pages": []}
+
+
 func _gift_art_missing(gd: Dictionary) -> bool:
 	var art := str(gd.get("learn", ""))
 	return art != "" and martial != null and not martial.is_learned(art)
@@ -1328,6 +1370,9 @@ func _finish_duel(won: bool) -> void:
 	_pending_duel.clear()
 	var sid := str(d["sid"])
 	var npc := str(d["npc"])
+	var beaten: Array = get_story(sid)["beaten"]
+	if won and not beaten.has(str(d["encounter"])):
+		beaten.append(str(d["encounter"]))
 	match str(d["kind"]):
 		"trial":
 			var tr := finish_trial_duel(sid, won)
@@ -1974,6 +2019,12 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 			rest_one_day.call_deferred(sid, true, parts[2] if parts.size() > 2 else "")
 		"gift":
 			_redirect(npc, claim_gift(sid, str((npc_roles.get(npc, {}) as Dictionary).get("role", "")), int(parts[2]) if parts.size() > 2 else 0)["pages"])
+		"lessons", "learn":
+			var role := str((npc_roles.get(npc, {}) as Dictionary).get("role", ""))
+			var pages: Array = [_line(sid, "lesson_open")]
+			if verb == "learn":
+				pages = take_lesson(sid, role, parts[2] if parts.size() > 2 else "")["pages"]
+			_redirect(npc, pages, _lesson_choices(sid, role))
 		"join":
 			_redirect(npc, try_join(sid)["pages"])
 		"grad_start":
@@ -2165,6 +2216,12 @@ func import_state(d: Dictionary) -> bool:
 				if at > 0 and not gifts.has(at):
 					gifts.append(at)
 		st["gifts_claimed"] = gifts
+		var beaten: Array = []
+		if r.get("beaten") is Array:
+			for ev in r["beaten"]:
+				if ev is String and not beaten.has(ev):
+					beaten.append(ev)
+		st["beaten"] = beaten
 		var seen: Dictionary = {}
 		if r.get("daily_seen") is Dictionary:
 			for k in (r["daily_seen"] as Dictionary).keys():

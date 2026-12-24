@@ -13,6 +13,9 @@ const J = {
   snow_qinggong: `<image href="${sil('dai')}" x="6" y="0" width="60" height="60"/><g opacity=".6"><path d="M2 22c8 0 14-1 20-4-5 5-12 7-20 4zM0 34c8 1 14 0 20-3-5 6-13 7-20 3zM2 47c7 1 12 0 17-3-4 6-11 7-17 3zM14 60c12-3 26-3 40 0-14 3-28 3-40 0z"/></g>`,
   qi_channel: `<image href="${sil('sit')}" x="8" y="10" width="48" height="48"/><g fill="none" stroke="#fff" stroke-linecap="round" opacity=".75"><path stroke-width="3" d="M13 47A25 25 0 0 1 20 11"/><path stroke-width="3" d="M51 47A25 25 0 0 0 44 11"/><path stroke-width="1.600" d="M6 40A29 29 0 0 1 12 12M58 40A29 29 0 0 0 52 12"/></g><path d="M32 1c4 5 4 8 0 11-4-3-4-6 0-11z"/>`,
   taiji_sword: `<path opacity=".75" fill="none" stroke="#fff" stroke-width="2" d="M32 5a27 27 0 1 0 .01 0z"/><path d="M32 9a23 23 0 0 1 0 46 11.500 11.500 0 0 1 0-23 11.500 11.500 0 0 0 0-23zM32 40a3.500 3.500 0 1 0 .01 0z" fill-rule="evenodd"/><circle cx="32" cy="20.500" r="3.500"/>` + `<g opacity=".6">${sword(9, 9, -45, .5)}${sword(55, 55, 135, .5)}</g>`,
+  taiyi_sword: sword(25, 39, 45, .95) + `<g transform="translate(47 17)">${[0, 72, 144, 216, 288].map(a => `<path transform="rotate(${a})" d="M0-2c-5-4-4-10 0-14 4 4 5 10 0 14z"/>`).join('')}</g>`,
+  liuyun_sword: sword(33, 31, 62, 1.06) + `<g opacity=".72"><path d="M2 24c8-10 17-11 24-5 6 5 12 4 15-2 1 9-8 14-17 9-8-5-14-4-22-2zM18 49c9-9 18-9 25-4 7 4 13 2 17-5 1 11-9 17-19 12-8-4-15-5-23-3zM4 39c6-5 12-5 17-2-6 1-11 2-17 2z"/></g>`,
+  liangyi_sword: `<path d="M5 8c24 4 43 20 53 49C42 38 25 24 5 8z"/><g opacity=".6"><path d="M59 8C35 12 16 28 6 57 22 38 39 24 59 8z"/></g><path d="M32 22l2.500 7L42 32l-7.500 3L32 42l-2.500-7L22 32l7.500-3z"/>` + dots([[32, 9, 1.600], [32, 56, 1.600], [9, 32, 1.300], [55, 32, 1.300]]),
 };
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 256, height: 256 } });

@@ -368,6 +368,35 @@ static func run(main_node: Node) -> void:
 	_dq.close_dialogue()
 	check.call(again == 1 and ms.get_skill_rank("taiji_sword") == 1 and _gs.martial_points == mp1 and _dir._claimable_gifts(SID, "master").is_empty(), "old_claim_can_still_learn")
 
+	# ---------- 8b. 跟宋明远学剑：声望到了才教，点数不够不教，两仪剑要先破剑阵
+	_fresh()
+	_join()
+	ms.reset_to_starter_state(false)
+	_sm.get_state(SID)["renown"] = 10.0
+	check.call(_dir._open_lessons(SID, "enforcer").is_empty(), "no_lessons_below_twenty")
+	_sm.get_state(SID)["renown"] = 40.0
+	_gs.set_martial_points(30)
+	_dq.open_dialogue_for_npc(ENFORCER)
+	_choose("请教武功")
+	_choose("流云剑")
+	check.call(ms.get_skill_rank("liuyun_sword") == 0 and _gs.martial_points == 30, "lesson_needs_points")
+	_gs.set_martial_points(200)
+	_choose("流云剑")
+	_choose("两仪剑")
+	check.call(ms.equipped_in_slot(1) == "liuyun_sword" and ms.get_skill_rank("liangyi_sword") == 0 and _gs.martial_points == 160, "lesson_paid_and_array_first")
+	_dq.close_dialogue()
+	_dir.start_duel("daily", SID, "wudang_spar_array", "", {"daily_id": "wd_taiji_sparring", "option": {"win": "best", "lose": "ok"}, "speaker": "场边"})
+	await _leave_battle(true)
+	_dq.close_dialogue()
+	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
+	var got := _dir.take_lesson(SID, "enforcer", "liangyi_sword")
+	check.call(bool(got["ok"]) and ms.equipped_in_slot(2) == "liangyi_sword" and _gs.martial_points >= 40, "array_win_opens_liangyi_after_load", str(got["pages"]))
+	var hints_ok := true
+	for l: Dictionary in _dir.content[SID]["lessons"]:
+		var hint: String = (ms.skills_by_id[l["learn"]] as SkillData).learn_hint
+		hints_ok = hints_ok and hint.contains("声望到 %d" % int(l["at"])) and hint.contains("%d 武学点" % int(l["cost"]))
+	check.call(hints_ok, "lesson_hints_match_data")
+
 	# ---------- 9. 旧存档（门忠、支持度分开记）换算成声望
 	var old := {"schema_version": 1, "current_day": 9, "states": {SID: {"status": "member", "rank": "inner", "trial_passed": true,
 		"loyalty": 34, "support": 66.5, "fortune": "neutral", "dispatch_day": 9, "dailies_today": ["wd_alchemy_watch", "wd_taiji_sparring"], "dailies_done": ["wd_alchemy_watch"]},

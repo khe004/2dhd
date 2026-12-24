@@ -429,7 +429,9 @@ static func setup_capture(main_node: Node, view: String) -> void:
 	pages.open({"skills": "martial", "ult": "martial", "places": "quest"}.get(view, view if pages.pages.has(view) else "meridian"))
 	if view in ["skills", "ult", "places"]:
 		pages.page().set_tab(1)
-	if view == "ult": # 绝式那一格，正看着还没装的太极剑
+	if view == "ult": # 装着武当剑法，正看绝式那一格
+		for sid: String in ["taiyi_sword", "liuyun_sword", "liangyi_sword"]:
+			ms.equip_skill(sid)
 		pages.martial_page.pick_skill("taiji_sword")
 	if MartialMeridianSystem.MERIDIAN_ORDER.has(view):
 		pages.meridian_page.meridian_id = view
