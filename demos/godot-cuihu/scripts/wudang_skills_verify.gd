@@ -1,0 +1,192 @@
+class_name WudangSkillsVerify
+extends RefCounted
+
+## 武当武功门禁（任务 #89）：太极剑的范围、伤害、演出收尾，运功光柱跟着主修心法变色
+
+static func run(main_node: Node) -> void:
+	var tree := main_node.get_tree()
+	var bm: BattleManager = main_node.get("battle_manager")
+	var ms: MartialMeridianSystem = main_node.get("martial_meridian_system")
+	var failures: Array[String] = []
+	var stats := {"passed": 0}
+	var check := func(ok: bool, label: String, detail: String = "") -> void:
+		if ok:
+			stats["passed"] = int(stats["passed"]) + 1
+			print("[WUDANG_SKILLS_OK] %s %s" % [label, detail])
+		else:
+			failures.append(label)
+			push_error("[WUDANG_SKILLS_FAIL] %s %s" % [label, detail])
+
+	# 1. 平时的六个出招格不变
+	check.call(bm.skills == BattleManager.SKILLS, "default_slots_unchanged")
+
+	# 2. 主修哪一脉，运功光柱就是哪一脉的颜色；五脉互不相同
+	bm.use_prototype_hero_stats = false
+	bm.set_encounter("wudang_spar_array")
+	var arts := {"jingang": "art_luohan_jingang", "jinglei": "art_taihua_yangqi", "xuanyin": "art_emei_shierzhuang", "guiyuan": "art_tuna_basic", "chunyang": "art_wudang_chunyang"}
+	var mids: Array[Color] = []
+	for vein: String in arts:
+		ms.learn_internal_art(arts[vein])
+		ms.set_primary_internal(arts[vein], false)
+		main_node.call("_enter_battle_immediate", true)
+		var mid: Color = bm._get_cinematic_palette("qi_channel")["mid"]
+		if not mids.has(mid):
+			mids.append(mid)
+		if vein != "chunyang":
+			bm.exit_battle_immediate()
+			main_node.set("in_battle_mode", false)
+	var gold: Color = bm._get_cinematic_palette("qi_channel")["mid"]
+	check.call(mids.size() == 5, "five_vein_pillars_distinct", str(mids.size()))
+	check.call(gold.r > gold.g and gold.g > gold.b * 2.0, "chunyang_pillar_warm_gold", str(gold))
+
+	# 3. 有心法时，运功之后每一招仍是自己的颜色
+	var before := bm._get_cinematic_palette("dragon_pierce")
+	bm.hero.qi_buff_turns = 3
+	check.call(bm._get_cinematic_palette("dragon_pierce") == before and before != bm._get_cinematic_palette("cuihu_sweep"), "skills_keep_own_color_when_buffed")
+	bm.hero.qi_buff_turns = 0
+
+	# 4. 太极剑打周身 8 格，边角不越界，不打自己
+	var def: Dictionary = BattleManager.WUDANG_SKILLS["taiji_sword"]
+	var slot := int(def["index"])
+	bm._begin_hero_turn()
+	bm.select_skill(0)
+	var was_selected := bm.selected_skill_idx == 0
+	bm.set_skill_slot(BattleManager.SKILLS[0])
+	check.call(was_selected and bm.selected_skill_idx == -1, "swap_cancels_aiming")
+	bm.set_skill_slot(def)
+	check.call(bm.hud.skill_slots[slot]._name.text == "太极剑", "hud_slot_renamed")
+	check.call(bm.compute_skill_aoe_cells(slot, Vector2i(7, 5), Vector2i(1, 0), Vector2i(7, 5)).size() == 8, "ring_has_8_cells")
+	check.call(bm.compute_skill_aoe_cells(slot, Vector2i.ZERO, Vector2i(1, 0), Vector2i.ZERO).size() == 3, "ring_clipped_at_corner")
+	check.call(not bm.is_skill_learned(slot), "locked_until_learned")
+	ms.learned_skill_ranks["taiji_sword"] = 1
+
+	# 5. 真打一遍：圈里的都挨打，圈外的不挨，两段伤害合起来等于预估，演完全部复原
+	bm.set_simulation_frozen(true)
+	bm.set_combat_rng_override(0.99)
+	bm.hero.set_grid_cell(Vector2i(7, 5), true)
+	bm.dummies[0].set_grid_cell(Vector2i(8, 6), true)
+	bm.dummies[1].set_grid_cell(Vector2i(9, 5), true)
+	bm.hero.qi = bm.hero.max_qi
+	bm._begin_hero_turn()
+	bm.skill_cooldowns.fill(0)
+	bm.speed_mult = 2.0
+	var hp0 := bm.dummies[0].hp
+	var hp1 := bm.dummies[1].hp
+	var est := int(bm.estimate_damage(bm.hero, bm.dummies[0], slot, bm.hero.grid_cell)["damage"])
+	var dir0 := bm.hero.facing_dir
+	var summary := bm.execute_hero_skill(slot, bm.hero.grid_cell)
+	var layers_ok := true
+	var saw_fx := false
+	var t0 := Time.get_ticks_msec()
+	while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+		for n: VisualInstance3D in bm.wudang_vfx.find_children("*", "VisualInstance3D", true, false):
+			saw_fx = true
+			if not (n is Light3D) and n.layers != WaterSystem.LAYER_ABOVE_WATER:
+				layers_ok = false
+		await tree.process_frame
+	check.call(bool(summary["executed"]) and hp0 - bm.dummies[0].hp == est and int(summary["total_damage"]) == est, "ring_target_takes_estimated_damage", "%d / %d" % [hp0 - bm.dummies[0].hp, est])
+	check.call(bm.last_skill_wave_damage_sum == bm.last_skill_expected_damage_sum, "two_stage_damage_conserved")
+	check.call(bm.dummies[1].hp == hp1, "outside_ring_untouched")
+	check.call(saw_fx and layers_ok, "vfx_on_layer_1")
+	check.call(bm.last_skill_used_cinematic_cam and bm.last_skill_hitstop_count >= 1, "cinematic_cam_and_hitstop")
+	check.call(bm.phase != BattleManager.Phase.ANIMATING and bm.hero.facing_dir == dir0, "facing_restored_after_spin")
+	for i in range(240):
+		if bm.wudang_vfx.get_child_count() == 0:
+			break
+		await tree.process_frame
+	check.call(bm.wudang_vfx.get_child_count() == 0, "vfx_cleaned_up", str(bm.wudang_vfx.get_child_count()))
+
+	# 6. 真的运功之后再出剑：有心法剑光留本色，没心法照旧染斗气色
+	bm.hero.qi = bm.hero.max_qi
+	bm.hero.qi_buff_turns = 3
+	bm.hero.qi_aura_vfx.activate()
+	var vein := bm.hero.qi_aura_vfx.active_vein_id
+	for has_vein: bool in [true, false]:
+		bm.hero.qi_aura_vfx.active_vein_id = vein if has_vein else ""
+		bm._begin_hero_turn()
+		bm.skill_cooldowns.fill(0)
+		bm.hero.qi_buff_turns = 3
+		bm.dummies[0].hp = bm.dummies[0].max_hp
+		bm.execute_hero_skill(0, bm.hero.grid_cell + Vector2i(1, 0), Vector2i(1, 0))
+		t0 = Time.get_ticks_msec()
+		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+			await tree.process_frame
+		var tinted := bool(bm.battle_sword_vfx.get_last_slash_palette().get("qi_enhanced", false))
+		check.call(tinted != has_vein, "slash_keeps_own_color_with_art" if has_vein else "slash_tinted_without_art")
+	bm.hero.qi_aura_vfx.active_vein_id = vein
+
+	# 7. 血量低于第一段：留到震开那一下才倒，伤害仍等于预估
+	var reset := func() -> void:
+		bm.hero.qi = bm.hero.max_qi
+		bm._begin_hero_turn()
+		bm.skill_cooldowns.fill(0)
+		bm.hero.qi_buff_turns = 0
+	reset.call()
+	bm.dummies[0].min_hp = 0 # 切磋打不倒人，这里要真打倒
+	bm.dummies[0].hp = 5
+	var died_in_pull := false
+	bm.execute_hero_skill(slot, bm.hero.grid_cell)
+	t0 = Time.get_ticks_msec()
+	while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+		if not bm.dummies[0].is_alive and bm.last_skill_wave_damage_sum < bm.last_skill_expected_damage_sum:
+			died_in_pull = true
+		await tree.process_frame
+	check.call(not died_in_pull and not bm.dummies[0].is_alive and bm.last_skill_wave_damage_sum == bm.last_skill_expected_damage_sum, "low_hp_falls_on_release")
+
+	# 8. 自动战斗会用太极剑
+	bm.dummies[0].hp = bm.dummies[0].max_hp
+	bm.dummies[0].is_alive = true
+	bm.dummies[0].visible = true
+	reset.call()
+	for i in range(3):
+		bm.skill_cooldowns[i] = 9
+	bm.skill_cooldowns[5] = 9
+	bm.has_moved_this_turn = true
+	bm._run_auto_ai_step(true)
+	check.call(bm.skill_cooldowns[slot] > 0, "auto_battle_uses_ring_skill")
+
+	# 9. 演到一半切快又切慢：剑气不会留到下一回合
+	bm.dummies[0].hp = bm.dummies[0].max_hp
+	bm.dummies[0].is_alive = true
+	bm.dummies[0].visible = true
+	reset.call()
+	bm.speed_mult = 1.0
+	bm.execute_hero_skill(slot, bm.hero.grid_cell)
+	t0 = Time.get_ticks_msec()
+	while bm.wudang_vfx.find_child("TaijiYang", false, false) == null and Time.get_ticks_msec() - t0 < 5000:
+		await tree.process_frame
+	var saw_yang := bm.wudang_vfx.find_child("TaijiYang", false, false) != null
+	bm.speed_mult = 2.0
+	while bm.wudang_vfx.find_child("TaijiRelease", false, false) == null and Time.get_ticks_msec() - t0 < 10000:
+		await tree.process_frame
+	while bm.hitstop_active:
+		await tree.process_frame
+	bm.speed_mult = 1.0
+	var drops := bm.wudang_vfx.find_children("*", "CPUParticles3D", true, false)
+	var drops_ok := drops.size() == 2 and drops.all(func(p: CPUParticles3D) -> bool: return is_equal_approx(p.speed_scale, 1.0))
+	while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+		await tree.process_frame
+	bm.speed_mult = 2.0
+	check.call(saw_yang and drops_ok and bm.phase != BattleManager.Phase.ANIMATING and bm.wudang_vfx.get_child_count() == 0, "speed_change_leaves_no_fx", str(bm.wudang_vfx.get_child_count()))
+
+	# 10. 演到一半退出战斗：特效、顿帧、棋盘都复原
+	bm.dummies[0].hp = bm.dummies[0].max_hp
+	bm.dummies[0].is_alive = true
+	bm.dummies[0].visible = true
+	reset.call()
+	bm.execute_hero_skill(slot, bm.hero.grid_cell)
+	t0 = Time.get_ticks_msec()
+	while not bm.hitstop_active and Time.get_ticks_msec() - t0 < 5000: # 等到顿帧那一下再退
+		await tree.process_frame
+	var had_fx := bm.wudang_vfx.get_child_count() > 0 and bm.hitstop_active and bm.wudang_vfx.is_paused
+	bm.exit_battle_immediate()
+	await tree.process_frame
+	await tree.process_frame
+	check.call(had_fx and bm.wudang_vfx.get_child_count() == 0 and not bm.wudang_vfx.is_paused and not bm.hitstop_active and not bm.grid.is_cinematic_hidden() and bm.atmosphere_system.get_cinematic_dim() < 0.01 and not bm.stage.is_cinematic_active(), "mid_cast_exit_cleans_up")
+
+	if failures.is_empty():
+		print("[WUDANG_SKILLS_VERIFY_PASS] All %d wudang skill checks passed!" % int(stats["passed"]))
+		tree.quit(0)
+	else:
+		print("[WUDANG_SKILLS_VERIFY_FAIL] %s" % ", ".join(failures))
+		tree.quit(1)

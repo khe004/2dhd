@@ -165,6 +165,28 @@ const SKILLS: Array[Dictionary] = [
 ]
 
 # Triangle ("品字阵") Wooden Dummy Roster
+## 可以放进出招格的武当武功（任务 #89，太极剑是样板；数值先占位）
+const WUDANG_SKILLS: Dictionary = {
+	"taiji_sword": {
+		"index": 3, "key": "4", "id": "taiji_sword", "name": "太极剑", "short_name": "太极剑",
+		"tag": "周身一圈 8 格", "icon": "icon_skill_4_ult.png",
+		"qi_cost": 80, "qi_gain": 0, "cd": 4, "range": 1,
+		"target_mode": "SELF", "aoe_type": "RING_1", "mult": 1.80, "ends_turn": true,
+		"desc": "剑走圆圈，先把周身一圈的敌人带近，再一剑震开。",
+		"mini_aoe": [[1, 1], [2, 1], [3, 1], [1, 2], [3, 2], [1, 3], [2, 3], [3, 3]],
+		"mini_origin": [2, 2],
+	},
+}
+
+## 运功光柱按脉系上色（比护体斗气 VEIN_PRESETS 浓一些，压暗的场景里才看得清）
+const VEIN_PILLARS: Dictionary = {
+	"jingang": {"core": Color(1.00, 0.93, 0.72), "mid": Color(0.80, 0.52, 0.16), "outer": Color(0.40, 0.20, 0.05)},
+	"jinglei": {"core": Color(0.94, 0.92, 1.00), "mid": Color(0.50, 0.36, 0.92), "outer": Color(0.18, 0.12, 0.56)},
+	"xuanyin": {"core": Color(0.88, 0.98, 1.00), "mid": Color(0.16, 0.66, 0.82), "outer": Color(0.05, 0.26, 0.48)},
+	"chunyang": {"core": Color(1.00, 0.84, 0.46), "mid": Color(0.94, 0.52, 0.11), "outer": Color(0.70, 0.22, 0.03)},
+	"guiyuan": {"core": Color(1.00, 1.00, 0.97), "mid": Color(0.72, 0.88, 0.80), "outer": Color(0.32, 0.50, 0.46)},
+}
+
 const DUMMY_PRESETS: Array[Dictionary] = [
 	{
 		"id": "dummy_green",
@@ -228,6 +250,8 @@ var grid: BattleGrid
 var hud: BattleHUD
 var battle_sword_vfx: SwordVFX
 var battle_cinematic_vfx: BattleCinematicVFX
+var wudang_vfx: WudangSkillVFX
+var skills: Array[Dictionary] = SKILLS.duplicate() # 六个出招格里现在放着的招
 var units_root: Node3D
 var fx_root: Node3D
 
@@ -266,7 +290,11 @@ var valid_range_cells: Array[Vector2i] = []
 var current_aoe_cells: Array[Vector2i] = []
 
 var auto_mode: bool = false
-var speed_mult: float = 1.0 # 1.0 or 2.0
+var speed_mult: float = 1.0: # 1.0 or 2.0
+	set(v):
+		speed_mult = maxf(0.1, v)
+		if wudang_vfx != null:
+			wudang_vfx.set_speed(speed_mult)
 var dummy_counter_mode: bool = false # false = 站桩演武, true = 木人反击
 var hero_qi_style: int = QiAuraVFX.QiStyle.CYAN_LOTUS
 var dof_enabled: bool = true
@@ -337,6 +365,11 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	battle_cinematic_vfx.name = "BattleCinematicVFX"
 	fx_root.add_child(battle_cinematic_vfx)
 
+	wudang_vfx = WudangSkillVFX.new()
+	wudang_vfx.name = "WudangSkillVFX"
+	fx_root.add_child(wudang_vfx)
+	wudang_vfx.set_speed(speed_mult)
+
 	# Build units once & reuse cleanly across resets
 	hero = BattleUnit.new()
 	hero.name = "BattleHero"
@@ -354,7 +387,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	hud.name = "BattleHUD"
 	hud.layer = 10
 	add_child(hud)
-	hud.setup(SKILLS, get_effective_skill_qi_cost)
+	hud.setup(skills, get_effective_skill_qi_cost)
 	hud.set_battle_visible(false)
 
 	# Wire HUD interactive callbacks
@@ -482,7 +515,7 @@ func _try_award_kill_atb_refund(summary: Dictionary) -> void:
 func _try_resolve_single_combo_followup(skill_idx: int, target_u: BattleUnit, base_dmg: int, hit_entry: Dictionary, summary: Dictionary) -> void:
 	if hero == null or target_u == null or not target_u.is_alive:
 		return
-	var sk := SKILLS[skill_idx]
+	var sk := skills[skill_idx]
 	if str(sk.get("aoe_type", "")) != "SINGLE":
 		return
 	if not _roll_combat_chance("combo", hero.combo_rate, hero, target_u):
@@ -526,9 +559,9 @@ static func compute_vein_matchup(attacker_vein: String, defender_vein: String) -
 
 
 func get_effective_skill_qi_cost(skill_idx: int) -> int:
-	if skill_idx < 0 or skill_idx >= SKILLS.size():
+	if skill_idx < 0 or skill_idx >= skills.size():
 		return 0
-	var base_cost := int(SKILLS[skill_idx]["qi_cost"])
+	var base_cost := int(skills[skill_idx]["qi_cost"])
 	if base_cost <= 0 or hero == null:
 		return base_cost
 	return maxi(1, int(round(float(base_cost) * hero.qi_cost_mult)))
@@ -654,6 +687,8 @@ func exit_battle_immediate() -> void:
 		battle_sword_vfx.clear_all()
 	if battle_cinematic_vfx != null:
 		battle_cinematic_vfx.clear_all()
+	if wudang_vfx != null:
+		wudang_vfx.clear_all()
 	if hero != null and hero.qi_aura_vfx != null:
 		hero.qi_aura_vfx.deactivate(0.0, true)
 	if stage != null:
@@ -688,6 +723,8 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 		battle_sword_vfx.clear_all()
 	if battle_cinematic_vfx != null:
 		battle_cinematic_vfx.clear_all()
+	if wudang_vfx != null:
+		wudang_vfx.clear_all()
 	if stage != null:
 		stage.exit_cinematic_camera(0.1, true)
 	if grid != null:
@@ -808,20 +845,20 @@ func _enter_move_mode() -> void:
 
 ## 武学面板里学过才能在战斗里用；没接成长系统时（孤立测试）视为全会
 func is_skill_learned(skill_idx: int) -> bool:
-	if skill_idx < 0 or skill_idx >= SKILLS.size():
+	if skill_idx < 0 or skill_idx >= skills.size():
 		return false
-	return martial_system == null or martial_system.learned_skill_ranks.has(str(SKILLS[skill_idx]["id"]))
+	return martial_system == null or martial_system.learned_skill_ranks.has(str(skills[skill_idx]["id"]))
 
 
 func select_skill(skill_idx: int) -> bool:
 	if phase != Phase.PLAYER_TURN:
 		return false
-	if skill_idx < 0 or skill_idx >= SKILLS.size():
+	if skill_idx < 0 or skill_idx >= skills.size():
 		return false
 	if not is_skill_learned(skill_idx):
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "尚未学会", Color(0.82, 0.80, 0.74))
 		return false
-	var sk := SKILLS[skill_idx]
+	var sk := skills[skill_idx]
 	if skill_cooldowns[skill_idx] > 0:
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "冷却中(%d)" % skill_cooldowns[skill_idx], Color(0.95, 0.72, 0.35))
 		return false
@@ -858,7 +895,7 @@ func cancel_skill_selection() -> void:
 
 
 func get_skill_range_cells(skill_idx: int, caster_cell: Vector2i) -> Array[Vector2i]:
-	var sk := SKILLS[skill_idx]
+	var sk := skills[skill_idx]
 	var mode := str(sk["target_mode"])
 	var rng := int(sk["range"])
 	var cells: Array[Vector2i] = []
@@ -890,7 +927,7 @@ func get_skill_range_cells(skill_idx: int, caster_cell: Vector2i) -> Array[Vecto
 
 
 func compute_skill_aoe_cells(skill_idx: int, caster_cell: Vector2i, dir: Vector2i, target_cell: Vector2i) -> Array[Vector2i]:
-	var sk := SKILLS[skill_idx]
+	var sk := skills[skill_idx]
 	var aoe_type := str(sk["aoe_type"])
 	var out: Array[Vector2i] = []
 	var d := _dominant_cardinal(dir)
@@ -923,11 +960,17 @@ func compute_skill_aoe_cells(skill_idx: int, caster_cell: Vector2i, dir: Vector2
 				out.append(target_cell)
 		"SELF":
 			out.append(caster_cell)
+		"RING_1":
+			for dz: int in [-1, 0, 1]:
+				for dx: int in [-1, 0, 1]:
+					var c: Vector2i = caster_cell + Vector2i(dx, dz)
+					if c != caster_cell and BattleStage.is_in_bounds(c):
+						out.append(c)
 	return out
 
 
 func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int, from_cell: Vector2i) -> Dictionary:
-	var sk := SKILLS[skill_idx]
+	var sk := skills[skill_idx]
 	var mult := float(sk["mult"])
 	var rel := BattleUnit.compute_attack_relation(from_cell, defender.grid_cell, defender.facing_dir)
 	if mult <= 0.0:
@@ -962,7 +1005,7 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 func _recompute_skill_preview() -> void:
 	if selected_skill_idx < 0:
 		return
-	var sk := SKILLS[selected_skill_idx]
+	var sk := skills[selected_skill_idx]
 	var mode := str(sk["target_mode"])
 	valid_range_cells = get_skill_range_cells(selected_skill_idx, hero.grid_cell)
 
@@ -991,6 +1034,9 @@ func _recompute_skill_preview() -> void:
 		for ac in current_aoe_cells:
 			tmap[ac] = BattleGrid.TileState.AOE_CRIMSON
 	elif mode == "SELF":
+		if float(sk["mult"]) > 0.0:
+			for ac in current_aoe_cells:
+				tmap[ac] = BattleGrid.TileState.AOE_CRIMSON
 		tmap[hero.grid_cell] = BattleGrid.TileState.SELF_JADE
 
 	var focus_cell := hovered_cell if hovered_cell != BattleGrid.INVALID_CELL else aim_center_cell
@@ -1117,7 +1163,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	if not is_skill_learned(skill_idx):
 		return summary
 
-	var sk := SKILLS[skill_idx]
+	var sk := skills[skill_idx]
 	var cost := get_effective_skill_qi_cost(skill_idx)
 	if skill_cooldowns[skill_idx] > 0 or hero.qi < cost:
 		return summary
@@ -1181,7 +1227,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	# v8.1 Cinematic rules:
 	# - Skill 1 (basic_thrust): STRICTLY stays top-down, NO right ink banner, NO dimming!
 	# - Skills 2/3/4/6: Immediately hide ALL grid tiles/paths/chevrons, show splashed-ink banner!
-	var is_cinematic_skill := skill_id in ["dragon_pierce", "cuihu_sweep", "sword_array_ult", "qi_channel"]
+	var is_cinematic_skill := skill_id in ["dragon_pierce", "cuihu_sweep", "sword_array_ult", "qi_channel", "taiji_sword"]
 	if is_cinematic_skill:
 		grid.clear_all_tiles()
 		grid.set_cinematic_hidden(true)
@@ -1199,6 +1245,8 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 			hold_s = 1.42 / speed_mult
 		elif skill_id == "sword_array_ult":
 			hold_s = 2.55 / speed_mult
+		elif skill_id == "taiji_sword":
+			hold_s = 2.20 / speed_mult
 		hud.show_cast_banner(banner_title, banner_accent, false, hold_s)
 		last_skill_banner_shown = true
 	elif skill_id == "snow_qinggong":
@@ -1229,9 +1277,9 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 
 
 func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary) -> void:
-	var sk := SKILLS[skill_idx]
+	var sk := skills[skill_idx]
 	var skill_id := str(sk["id"])
-	var qi_ov := hero.qi_aura_vfx.get_sword_qi_override() if (hero.qi_buff_turns > 0 and hero.qi_aura_vfx != null) else {}
+	var qi_ov := _get_sword_qi_override()
 
 	if skill_id == "snow_qinggong":
 		# Vault instantly to empty destination with 3 frost-cyan afterimages & +2 move buff without ending turn!
@@ -1281,7 +1329,7 @@ func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 			atmosphere_system.trigger_qi_gust(1.50)
 
 	# Compute & apply directional + meridian damage (crit / dodge / combo / kill ATB) to every alive enemy inside AOE
-	var is_heavy := skill_id in ["cuihu_sweep", "sword_array_ult", "dragon_pierce"]
+	var is_heavy := skill_id in ["cuihu_sweep", "sword_array_ult", "dragon_pierce", "taiji_sword"]
 	for cell in aoe_cells:
 		var target_u := get_unit_at_cell(cell)
 		if target_u == null or target_u.is_player:
@@ -1365,6 +1413,8 @@ func _set_hitstop_state(paused: bool) -> void:
 		battle_sword_vfx.set_paused(paused)
 	if battle_cinematic_vfx != null:
 		battle_cinematic_vfx.set_paused(paused)
+	if wudang_vfx != null:
+		wudang_vfx.set_paused(paused)
 
 
 func _do_hitstop(duration_sec: float, gen: int) -> bool:
@@ -1386,14 +1436,20 @@ func _do_hitstop(duration_sec: float, gen: int) -> bool:
 
 
 func _wait_scaled(sec: float, gen: int) -> bool:
-	var target := sec / speed_mult
 	var elapsed := 0.0
-	while elapsed < target:
+	while elapsed < sec: # 按当下的倍速累计，演到一半切倍速也对得上
 		await get_tree().process_frame
 		if not is_active or _cast_generation != gen:
 			return false
-		elapsed += get_process_delta_time()
+		elapsed += get_process_delta_time() * speed_mult
 	return true
+
+
+## 运功后剑光染成斗气色；主修了心法就不染，和 _get_cinematic_palette 一致
+func _get_sword_qi_override() -> Dictionary:
+	if hero == null or hero.qi_buff_turns <= 0 or hero.qi_aura_vfx == null or hero.qi_aura_vfx.active_vein_id != "":
+		return {}
+	return hero.qi_aura_vfx.get_sword_qi_override()
 
 
 ## 运功时右侧大字：写主修心法的名字，还没学心法就写招式名；
@@ -1410,6 +1466,12 @@ func _qi_channel_title(skill_name: String) -> String:
 func _get_cinematic_palette(skill_id: String) -> Dictionary:
 	var use_qi_style := hero_qi_style
 	var qi_buffed := hero != null and hero.qi_buff_turns > 0
+	# 主修了心法就按心法的脉系上色；没有脉系（演示战斗、按 V 换过斗气）才用三套经典色
+	var vein_id := hero.qi_aura_vfx.active_vein_id if hero != null and hero.qi_aura_vfx != null else ""
+	if skill_id == "qi_channel" and VEIN_PILLARS.has(vein_id):
+		return VEIN_PILLARS[vein_id]
+	if vein_id != "":
+		qi_buffed = false # 每一招留着自己的颜色，运功后也不统一染色
 	if skill_id == "qi_channel":
 		match use_qi_style:
 			QiAuraVFX.QiStyle.SOLAR_YANG:
@@ -1493,7 +1555,7 @@ func _collect_aoe_targets(aoe_cells: Array[Vector2i], sort_by_dist_from: Vector2
 
 func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary) -> void:
 	var gen := _cast_generation
-	var sk := SKILLS[skill_idx]
+	var sk := skills[skill_idx]
 	var skill_id := str(sk["id"])
 	var t_start_ms := Time.get_ticks_msec()
 
@@ -1508,6 +1570,8 @@ func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i
 			await _animate_qi_channel(skill_idx, use_dir, use_target, aoe_cells, summary, gen)
 		"sword_array_ult":
 			await _animate_sword_array_ult(skill_idx, use_dir, use_target, aoe_cells, summary, gen)
+		"taiji_sword":
+			await _animate_taiji_sword(skill_idx, aoe_cells, summary, gen)
 		"snow_qinggong":
 			await _animate_snow_qinggong(skill_idx, use_dir, use_target, aoe_cells, summary, gen)
 
@@ -1539,7 +1603,7 @@ func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i
 # ------------------------------------------------------------------------------
 func _animate_basic_thrust(skill_idx: int, use_dir: Vector2i, _use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
 	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
-	var qi_ov := hero.qi_aura_vfx.get_sword_qi_override() if (hero.qi_buff_turns > 0 and hero.qi_aura_vfx != null) else {}
+	var qi_ov := _get_sword_qi_override()
 
 	hero.set_sheet("combat")
 	hero.set_frame(0)
@@ -1616,7 +1680,7 @@ func _animate_dragon_pierce(skill_idx: int, use_dir: Vector2i, _use_target: Vect
 	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
 	var mid_focus := hero.position + fwd * 1.65
 	var pal := _get_cinematic_palette("dragon_pierce")
-	var qi_ov := hero.qi_aura_vfx.get_sword_qi_override() if (hero.qi_buff_turns > 0 and hero.qi_aura_vfx != null) else {}
+	var qi_ov := _get_sword_qi_override()
 
 	last_skill_used_cinematic_cam = true
 	stage.enter_cinematic_camera(mid_focus, 10.0, 9.4, 31.0, 0.35 / speed_mult, 0.0, 1.08, 0.21)
@@ -1697,7 +1761,7 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
 	var mid_focus := hero.position + fwd * 1.35
 	var pal := _get_cinematic_palette("cuihu_sweep")
-	var qi_ov := hero.qi_aura_vfx.get_sword_qi_override() if (hero.qi_buff_turns > 0 and hero.qi_aura_vfx != null) else {}
+	var qi_ov := _get_sword_qi_override()
 
 	last_skill_used_cinematic_cam = true
 	stage.enter_cinematic_camera(mid_focus, 9.8, 9.6, 31.5, 0.35 / speed_mult, 0.0, 1.08, 0.22)
@@ -2006,6 +2070,121 @@ func _animate_snow_qinggong(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 	hero.set_frame(0)
 
 
+# ------------------------------------------------------------------------------
+# 武当·太极剑（绝式）：约 4.3 秒。俯视铺开太极图 → 平视、全场压暗，三人高的阳鱼剑气扫出来，
+# 剑圈往里收（带近）→ 阴鱼合上来成一个整太极 → 一剑震开，剑气铺满半个画面
+# ------------------------------------------------------------------------------
+func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
+	var plan: Array[Dictionary] = []
+	var dodged: Array[BattleUnit] = []
+	for u in _collect_aoe_targets(aoe_cells, hero.grid_cell):
+		var res := _resolve_hero_hit_damage(skill_idx, u)
+		var rel: Dictionary = res["relation"]
+		if bool(res["dodged"]):
+			(summary["hits"] as Array).append({
+				"unit_id": u.unit_id, "damage": 0, "relation": str(rel["type"]),
+				"mult": float(rel["mult"]), "crit": false, "dodged": true, "defeated": false,
+			})
+			dodged.append(u)
+			continue
+		last_skill_expected_damage_sum += int(res["damage"])
+		plan.append({"unit": u, "total": int(res["damage"]), "d1": clampi(int(round(int(res["damage"]) * 0.35)), 0, maxi(0, u.hp - 1)), "rel": rel, "crit": bool(res["crit"])})
+
+	# 起：还在俯视，脚下沿圆周画出太极图，罩住周身一圈
+	var face0 := hero.facing_dir
+	hero.set_sheet("combat")
+	hero.set_frame(0)
+	wudang_vfx.spawn_taiji_disc(hero.position, 0.60, 3.10)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.40, false, 1.5)
+	if not await _wait_scaled(0.38, gen): return
+	hero.set_frame(1)
+	if not await _wait_scaled(0.34, gen): return
+
+	# 收：镜头落到平视，全场压暗，半边太极从身后扫出来，剑圈往里收，人转一圈
+	last_skill_used_cinematic_cam = true
+	stage.enter_cinematic_camera(hero.position, 8.5, 11.9, 34.5, 0.35 / speed_mult, 0.0, 2.12, 0.18)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.74, false, 3.6)
+		atmosphere_system.trigger_qi_gust(1.40)
+	wudang_vfx.spawn_taiji_half(hero.position, true, 0.85)
+	wudang_vfx.spawn_sword_rings(hero.position, 0.95, true, 1.35)
+	hero.set_frame(2)
+	var turn: Array[Vector2i] = [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 0)]
+	for i in range(8):
+		hero.set_facing_dir(turn[i % 4])
+		if i == 6:
+			for e in plan:
+				_apply_taiji_hit(e, true, summary)
+			stage.trigger_camera_shake(0.14, 0.22)
+		if not await _wait_scaled(0.11, gen): return
+
+	# 定：亮相，半边太极立在身后
+	hero.set_facing_dir(face0)
+	hero.set_frame(1)
+	if not await _wait_scaled(0.45, gen): return
+
+	# 合：阴鱼从外面合上来，成一个整太极
+	wudang_vfx.spawn_taiji_half(hero.position, false, 0.32)
+	if not await _wait_scaled(0.32, gen): return
+	stage.trigger_camera_shake(0.16, 0.18)
+	if not await _wait_scaled(0.20, gen): return
+
+	# 放：一剑震开
+	hero.set_frame(2)
+	wudang_vfx.spawn_sword_rings(hero.position, 0.85, false, 1.5)
+	wudang_vfx.release_taiji_halves(0.90)
+	wudang_vfx.spawn_release_burst(hero.position, 1.10)
+	if atmosphere_system != null:
+		atmosphere_system.trigger_qi_gust(2.20)
+	stage.trigger_camera_shake(0.42, 0.50)
+	for e in plan:
+		_apply_taiji_hit(e, false, summary)
+	for u in dodged: # 等剑气到了才躲
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
+	if not plan.is_empty():
+		if not await _do_hitstop(0.12, gen): return
+	grid.sync_unit_facing_markers(all_units)
+	if not await _wait_scaled(0.80, gen): return
+
+	hero.set_frame(3)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.0, false, 3.2)
+	if not await _wait_scaled(0.25, gen): return
+	hero.set_sheet("walk")
+	hero.set_frame(0)
+	stage.exit_cinematic_camera(0.45 / speed_mult)
+	await _wait_scaled(0.45, gen)
+
+
+## 太极剑两段伤害：先往里带（35%，不会打死人），再往外震（余数，两段加起来等于预估）
+func _apply_taiji_hit(e: Dictionary, pull: bool, summary: Dictionary) -> void:
+	var u: BattleUnit = e["unit"]
+	var dmg: int = int(e["d1"]) if pull else int(e["total"]) - int(e["d1"])
+	if dmg <= 0:
+		return
+	var from := u.position * 2.0 - hero.position if pull else hero.position
+	if u.apply_damage(dmg, not pull, from, 0.22 if pull else 0.34):
+		e["defeated"] = true
+	last_skill_wave_damage_sum += dmg
+	var rel := str((e["rel"] as Dictionary)["type"])
+	var tag := "" if pull else ("背击暴击! " if bool(e["crit"]) and rel == "BACK" else "暴击! " if bool(e["crit"]) else ("背击! " if rel == "BACK" else ("侧击 " if rel == "SIDE" else "")))
+	hud.spawn_floating_text(u.get_head_world_pos(), camera, "%s-%d" % [tag, dmg], Color(0.96, 0.96, 0.92) if pull else Color(1.00, 0.84, 0.28), true, false, 2 if pull else 3, Vector2(-16, 0) if pull else Vector2(18, -22))
+	if pull:
+		return
+	if bool(e["crit"]):
+		_try_award_crit_atb_bonus(summary)
+	summary["total_damage"] = int(summary["total_damage"]) + int(e["total"])
+	(summary["hits"] as Array).append({
+		"unit_id": u.unit_id, "damage": int(e["total"]), "relation": rel,
+		"mult": float((e["rel"] as Dictionary)["mult"]), "crit": bool(e["crit"]), "dodged": false,
+		"defeated": bool(e.get("defeated", false)),
+	})
+	if bool(e.get("defeated", false)):
+		hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.44, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
+		_try_award_kill_atb_refund(summary)
+
+
 func action_rest() -> bool:
 	if phase != Phase.PLAYER_TURN:
 		return false
@@ -2169,6 +2348,21 @@ func sync_atmosphere_hud() -> void:
 	stage.sync_dusk_fill(atmosphere_system.is_dusk, atmosphere_system.current_season == AtmosphereSystem.Season.WINTER)
 
 
+## 换掉一个出招格里的招式，底部招式栏跟着换
+func set_skill_slot(def: Dictionary) -> void:
+	var i := int(def["index"])
+	if i < 0 or i >= skills.size():
+		return
+	if selected_skill_idx == i: # 正瞄着的是旧招式，先取消
+		cancel_skill_selection()
+		selected_skill_idx = -1
+	skills[i] = def
+	if hud != null:
+		hud.set_tooltip_skill(-1)
+		hud.skill_slots[i].set_skill(def)
+	_refresh_hud_all()
+
+
 ## instant 给门禁跑模拟战用：不播动画，当场结算
 func _run_auto_ai_step(instant: bool = false) -> void:
 	if phase != Phase.PLAYER_TURN:
@@ -2191,7 +2385,7 @@ func _run_auto_ai_step(instant: bool = false) -> void:
 
 	for cand_pos in candidate_cells:
 		for s_idx in [3, 2, 1, 0]:
-			var sk := SKILLS[s_idx]
+			var sk := skills[s_idx]
 			if not is_skill_learned(s_idx) or skill_cooldowns[s_idx] > 0 or hero.qi < get_effective_skill_qi_cost(s_idx):
 				continue
 			var mode := str(sk["target_mode"])
@@ -2205,6 +2399,15 @@ func _run_auto_ai_step(instant: bool = false) -> void:
 						best_skill = s_idx
 						best_target = cand_pos + d
 						best_dir = d
+			elif mode == "SELF" and float(sk["mult"]) > 0.0:
+				var ring := compute_skill_aoe_cells(s_idx, cand_pos, Vector2i(1, 0), cand_pos)
+				var ring_sc := _score_aoe(s_idx, cand_pos, ring)
+				if ring_sc > best_score:
+					best_score = ring_sc
+					best_move_cell = cand_pos
+					best_skill = s_idx
+					best_target = cand_pos
+					best_dir = hero.facing_dir
 			elif mode == "GROUND_CELL":
 				for rc in get_skill_range_cells(s_idx, cand_pos):
 					var aoe := compute_skill_aoe_cells(s_idx, cand_pos, Vector2i(1, 0), rc)
@@ -2405,7 +2608,7 @@ func _handle_board_left_click(screen_pos: Vector2) -> void:
 	hovered_cell = cell
 
 	if selected_skill_idx >= 0:
-		var sk := SKILLS[selected_skill_idx]
+		var sk := skills[selected_skill_idx]
 		var mode := str(sk["target_mode"])
 		if mode == "SELF":
 			execute_hero_skill(selected_skill_idx, hero.grid_cell)
@@ -2426,7 +2629,7 @@ func _on_hud_skill_clicked(idx: int) -> void:
 		return
 	if selected_skill_idx == idx:
 		# Second click on SELF skill immediately casts!
-		if str(SKILLS[idx]["target_mode"]) == "SELF":
+		if str(skills[idx]["target_mode"]) == "SELF":
 			execute_hero_skill(idx, hero.grid_cell)
 		else:
 			cancel_skill_selection()
@@ -2444,7 +2647,7 @@ func _refresh_hud_all() -> void:
 	var qi_label := hero.qi_aura_vfx.get_style_hud_label() if hero.qi_aura_vfx != null else "V 碧海青莲"
 	hud.set_encounter_info(_get_stage_title(), _get_encounter_label(), is_table_encounter())
 	hud.set_objective(str(EnemyAI.get_encounter(current_encounter).get("objective", "")) if is_table_encounter() else "")
-	for i in range(SKILLS.size()):
+	for i in range(skills.size()):
 		hud.set_skill_learned(i, is_skill_learned(i))
 	hud.update_battle_state(hero, skill_cooldowns, selected_skill_idx, round_number, auto_mode, speed_mult, dummy_counter_mode, qi_label)
 	hud.update_turn_order(compute_turn_order(TURN_ORDER_SLOTS), active_unit)
@@ -2465,9 +2668,11 @@ func _clear_transient_fx() -> void:
 	_ult_vfx_nodes.clear()
 	if battle_cinematic_vfx != null:
 		battle_cinematic_vfx.clear_all()
+	if wudang_vfx != null:
+		wudang_vfx.clear_all()
 	if fx_root != null:
 		for c in fx_root.get_children():
-			if c != battle_sword_vfx and c != battle_cinematic_vfx:
+			if c != battle_sword_vfx and c != battle_cinematic_vfx and c != wudang_vfx:
 				c.queue_free()
 
 
@@ -3055,6 +3260,7 @@ static func _get_skill_accent_color(skill_id: String) -> Color:
 		"cuihu_sweep": return Color(0.32, 0.94, 0.68)
 		"sword_array_ult": return Color(1.00, 0.84, 0.34)
 		"snow_qinggong": return Color(0.68, 0.96, 1.00)
+		"taiji_sword": return Color(0.90, 0.93, 0.95)
 		"qi_channel": return Color(1.00, 0.86, 0.42)
 	return Color(0.95, 0.92, 0.84)
 
