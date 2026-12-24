@@ -36,11 +36,11 @@ def poses(path: Path):
     return out
 
 
-def shrink(c: np.ndarray, m: np.ndarray, k: float) -> Image.Image:
+def shrink(c: np.ndarray, m: np.ndarray, k: float, colors: int = 28) -> Image.Image:
     size = (max(1, round(c.shape[1] * k)), max(1, round(c.shape[0] * k)))
     f = m.astype(np.float32); cov = np.asarray(Image.fromarray(f).resize(size, Image.BOX))
     ch = [np.asarray(Image.fromarray(c[:, :, i].astype(np.float32) * f).resize(size, Image.BOX)) / np.maximum(cov, .01) for i in range(3)]
-    im = Image.fromarray(np.dstack(ch).clip(0, 255).astype(np.uint8)).quantize(28, dither=Image.Dither.NONE).convert("RGB")
+    im = Image.fromarray(np.dstack(ch).clip(0, 255).astype(np.uint8)).quantize(colors, dither=Image.Dither.NONE).convert("RGB")
     im.putalpha(Image.fromarray(((cov > .5) * 255).astype(np.uint8))); return im
 
 

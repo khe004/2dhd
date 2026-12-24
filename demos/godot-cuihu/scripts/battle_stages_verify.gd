@@ -457,4 +457,11 @@ static func setup_capture(main_node: Node, spec: PackedStringArray) -> void:
 			bm.dummies[0].set_grid_cell(Vector2i(7, 5), true)
 			st.enter_cinematic_camera((bm.hero.position + bm.dummies[0].position) * 0.5, 8.8, 9.6, 31.5, 0.08, 0.0, 1.08, 0.22, true)
 			bm.grid.set_cinematic_hidden(true)
+		"strike", "down": # 贴到侠客跟前摆出招或倒地的姿势，看野兽的动作帧
+			for i in mini(bm.dummies.size(), 3):
+				var u: BattleUnit = bm.dummies[i]
+				u.set_grid_cell([Vector2i(7, 5), Vector2i(7, 3), Vector2i(4, 7)][i], true)
+				u.face_toward_cell(bm.hero.grid_cell)
+				u.set_sheet("combat")
+				u.set_frame(3 if view == "down" else [2, 1, 2][i])
 	st.apply_camera(main_node.get("camera"), main_node.get("water_system"), 0.0, true, bm.dof_enabled)

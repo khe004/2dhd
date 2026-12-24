@@ -731,7 +731,7 @@ func _parse_cli_capture() -> void:
 			capture_out_path = svspec[0]
 			capture_mode = "save_menu_" + (svspec[1] if svspec.size() > 1 else "menu")
 		elif a.begins_with("--capture-battle-stage="):
-			# --capture-battle-stage=<png>,<遭遇 id>[,default|wide|close|cine|dusk|winter]
+			# --capture-battle-stage=<png>,<遭遇 id>[,default|wide|close|cine|strike|down|dusk|winter]
 			var sspec := a.substr("--capture-battle-stage=".length()).split(",")
 			capture_out_path = sspec[0]
 			capture_mode = "battle_stage_" + ",".join(sspec.slice(1))
