@@ -356,7 +356,7 @@ static func run(main_node: Node) -> void:
 	check.call(ms.equipped_in_slot(3) == "taiji_sword", "master_teaches_taiji_sword")
 	# 传功加上武功以前就领过的旧存档：声望掉了也能回来补学，不再给武学点；传功停用时不行
 	ms.reset_to_starter_state(false)
-	_sm.get_state(SID)["renown"] = 60.0
+	_sm.get_state(SID)["renown"] = 40.0
 	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
 	_sm.get_state(SID)["suspensions"] = {"advanced_teach": _sm.current_day + 3}
 	check.call(_dir._claimable_gifts(SID, "master").is_empty(), "no_catch_up_while_suspended")

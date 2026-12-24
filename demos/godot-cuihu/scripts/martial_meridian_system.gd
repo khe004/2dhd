@@ -244,7 +244,7 @@ func validate_data() -> Array[String]:
 		var sk: SkillData = skills_by_id[sid]
 		if sk.source_note.strip_edges() == "":
 			errs.append("skill %s missing source_note" % sid)
-		if int(BattleManager.skill_def(sid).get("index", -1)) != sk.battle_skill_index:
+		if sk.battle_skill_index < 0 or sk.battle_skill_index >= LOADOUT_SLOTS or int(BattleManager.skill_def(sid).get("index", -1)) != sk.battle_skill_index:
 			errs.append("skill %s has no battle data for slot %d" % [sid, sk.battle_skill_index])
 
 	for mid in MERIDIAN_ORDER:

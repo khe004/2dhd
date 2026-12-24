@@ -1135,13 +1135,14 @@ func _claimable_gifts(sid: String, role: String) -> Array:
 		var at := int(gd.get("at", 0))
 		if str(gd.get("npc", "")) != role:
 			continue
-		if (get_story(sid).get("gifts_claimed", []) as Array).has(at):
+		var claimed := (get_story(sid).get("gifts_claimed", []) as Array).has(at)
+		if claimed:
 			if not _gift_art_missing(gd): # 传功加上武功以前就领过的旧存档，声望掉了也能回来补学
 				continue
 		elif sect_manager.get_renown(sid) < at:
 			continue
-		var priv := str(gd.get("privilege", ""))
-		if priv == "" or sect_manager.is_privilege_available(sid, priv):
+		var priv := str(gd.get("privilege", "")) # 补学只看传功有没有被停用，不再看声望
+		if priv == "" or (not sect_manager.is_suspended(sid, priv) if claimed else sect_manager.is_privilege_available(sid, priv)):
 			out.append(gd)
 	return out
 
