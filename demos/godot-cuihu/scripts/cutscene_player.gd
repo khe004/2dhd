@@ -28,7 +28,7 @@ const STEP_FIELDS := {
 }
 
 ## 对白可以换的立绘表情（bust_<名字>_<表情>.png）
-const MOODS := ["laugh", "stern", "fierce"]
+const MOODS := ["laugh", "stern", "fierce", "shock", "hurt"]
 
 const BATTLE_WAIT_SEC := 2.0
 var _battle_wait: float = 0.0
@@ -781,7 +781,7 @@ static func _mood_file(file: String, mood: String) -> String:
 
 
 func _portrait(file: String) -> Texture2D:
-	if file == "hero_face":
+	if file.begins_with("hero_face"):
 		return InkUI.tex("portraits/hero_face")
 	return TextureLoader.load_tex(file) if file != "" else null
 
