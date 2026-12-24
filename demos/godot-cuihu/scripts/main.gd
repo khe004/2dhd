@@ -696,7 +696,7 @@ func _parse_cli_capture() -> void:
 		elif a == "--verify-battle-ui":
 			verify_battle_ui_mode = true
 		elif a.begins_with("--capture-battle-ui="):
-			# --capture-battle-ui=<png>,<turn|ready|s1..s6|enemy|intro|result>
+			# --capture-battle-ui=<png>,<turn|ready|s1..s6|enemy|intro|result|cast_心法id|say_招名>
 			var bkspec := a.substr("--capture-battle-ui=".length()).split(",")
 			capture_out_path = bkspec[0]
 			capture_mode = "battle_ui_" + (bkspec[1] if bkspec.size() > 1 else "turn")
