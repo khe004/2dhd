@@ -344,6 +344,7 @@
         { "do": "emote", "who": ["leibiao", "blade"], "kind": "laugh" },
         { "do": "say", "who": "leibiao", "text": "就这点本事，也学人家行侠仗义？滚吧，今天懒得埋你。" },
         { "do": "say", "who": "zhao", "text": "少侠快走！留得性命，再想办法！" },
+        { "do": "say", "who": "hero", "mood": "hurt", "text": "咳……你撑住，我还会回来。" },
         { "do": "camera", "target": "hero", "dist": 18.0, "pitch": 17, "look_h": 1, "time": 1.4, "track": true, "async": true },
         { "do": "move", "who": "hero", "to": "hero_out", "speed": 1.9 },
         { "do": "end", "toast": "调息片刻，练好功夫再来。走近路障就能再战。" }
@@ -593,6 +594,7 @@
         { "do": "camera", "target": "ring", "dist": 7.4, "pitch": 10, "look_h": 0.6 },
         { "do": "wait", "time": 0.6 },
         { "do": "say", "who": "shen", "text": "三招都没接满！喘口气，师姐不走。", "mood": "stern" },
+        { "do": "say", "who": "hero", "mood": "hurt", "text": "嘶……说不收着，还真是一点都不收着。" },
         { "do": "choice", "options": [{ "label": "再来！", "goto": "again" }, { "label": "让我歇会儿", "goto": "later" }] },
         { "do": "label", "id": "again" },
         { "do": "pose", "who": ["hero", "shen"], "pose": "guard" },
