@@ -109,6 +109,7 @@
 | 59 | 清虚道长战斗精灵：走路、出招，加法线和战斗头像 | 29 | P1 | claude（agy 出图） | 已完成 | 无 | `claude/project-thread-yolnul` | `assets_build/59_qingxu_combat/`、`assets/textures/` 新文件 | 图齐了，[PR #52](https://github.com/khe004/2dhd/pull/52)，Kai 已同意（2026-12-22）。出师大考（`wudang_grad_qingxu`）已换成 `wudang_qingxu` |
 | 85 | 武当剧情第一批：上山行动暗考、沈青鸢登场（默认版）、改版真武大典接清虚五招出师 | 33、34、Kai 2026-12-23 | P1 | claude | 已完成 | #49（[PR #43](https://github.com/khe004/2dhd/pull/43) 的 6.3 节）、#55、#80、#86 | `claude/project-thread-ovs00s` | `sect_content.json`、`cutscenes.json`、`dialogues.json`、`encounter_tables.json` 新增两场、`sect_story_director.gd`、演出系统、武当门禁 | [PR #64](https://github.com/khe004/2dhd/pull/64)，报告 `files/2026-12-23-task85-wudang-story.md`。四季、野兽、完整红颜线、玉虚夜谈、洛阳都不在这一批 |
 | 86 | 沈青鸢美术：五张半身立绘、说话、走路、出剑和扮小贩的像素小人、战斗头像 | Kai 2026-12-23 | P1 | claude（立绘 Kai 提供，精灵 agy 出图） | 已完成 | 无 | `claude/project-thread-yolnul` | `assets_build/85_shen_qingyuan/`、`assets/textures/` 新文件、`npc_sprite_catalog.json`、`wudang_enemy_sprites.json`、相关门禁 | [PR #65](https://github.com/khe004/2dhd/pull/65)，Kai 已同意。写进剧情由 #85 做，报告 `files/2026-12-23-task86-shen-qingyuan-art.md` |
+| 88 | 修右侧出招大字：运功时中间空一大块，改写主修心法名，长招名不冲出墨迹 | Kai 2026-12-24 | P1 | claude | 已完成 | 无 | `claude/project-thread-jr3xfn` | `battle_hud.gd` 的 `VerticalCalligraphyBanner`、`battle_manager.gd` 运功标题、`battle_ui_verify.gd` | [PR #67](https://github.com/khe004/2dhd/pull/67)，截图 Kai 已同意（2026-12-24）。光柱颜色没跟心法走，留给武当武功的动画一起做 |
 
 **C. 洛阳**（武当场景做完后开工，沿用同样的做法）
 
