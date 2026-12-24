@@ -502,7 +502,7 @@ static func _build_dialogue_mock_board(main_node: Node3D, root: Control, font: F
 		h_tr.position = Vector2(900, 128)
 		h_tr.size = Vector2(330, 440)
 		h_tr.texture = h_tex
-		h_tr.flip_h = true
+		h_tr.flip_h = str(hero.get("facing", "")) == "three_quarter_right" # 站右边，脸要朝左
 		h_tr.modulate = Color(0.86, 0.86, 0.88, 0.94)
 		h_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		h_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

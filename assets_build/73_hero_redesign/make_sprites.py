@@ -53,6 +53,15 @@ def tint_scarf(a: np.ndarray) -> np.ndarray:
     return a
 
 
+def place(fr: list[list[np.ndarray]], cell_w: int, side: tuple[int, int]) -> tuple[np.ndarray, list[dict]]:
+    s, metas = np.zeros((4 * H, 4 * cell_w, 4), np.uint8), []
+    for r in range(4):
+        for c in range(4):
+            cell, m = pbs.place_in_cell_bandit(fr[r][c], cell_w, r in side); m.update(row=r, col=c, row_label=wd.ROW_LABELS[r])
+            s[r * H:r * H + H, c * cell_w:(c + 1) * cell_w] = cell; metas.append(m)
+    return s, metas
+
+
 def main():
     fr = {k: frames(k, v[2]) for k, v in SHEETS.items() if (HERE / f"raw/{k}_raw.jpg").exists()}
     k0 = STAND_H / fr["walk"][0][0].shape[0]; w0 = face_w(fr["walk"][0]) * k0
@@ -60,8 +69,9 @@ def main():
     for k, f in fr.items():
         s = k0 if k == "walk" else w0 / face_w(f[SHEETS[k][3]])
         small = [[pns.downsample_area_crisp(x, s) for x in row] for row in f]
-        if len(small) == 3: small.append(small[2])  # 公用函数只认四行，坐姿补一行，存盘时去掉
-        sheets[k], metas[k] = mq.sheet([[tint_scarf(x) for x in row] for row in small], SHEETS[k][1])
+        side = (0, 1) if k == "sit" else (1, 2)  # 哪几行是侧面，居中算法不同
+        if len(small) == 3: small.append([x.copy() for x in small[2]])  # 质检只认四行，坐姿补一行，存盘时去掉
+        sheets[k], metas[k] = place([[tint_scarf(x) for x in row] for row in small], SHEETS[k][1], side)
         print(k, "缩放 %.3f" % s, "高", [m["h"] for m in metas[k]][::4])
     # 走路和出招合起来定颜色，其余三张吸附过去
     wd.PALETTE_SIZE = 43  # 加上围巾三色，合计不超过 48
@@ -79,7 +89,7 @@ def main():
         Image.fromarray(n[:rows * H]).save(TEX / f"{stem}_normal.png", optimize=True)
         print(k, "余量", qa["min_margins_lrt"], "饱和度", qa["sat"]["max"], "颜色", len(np.unique(a[a[:, :, 3] > 0, :3], axis=0)))
     if len(sys.argv) > 1:
-        z = 3; b = Image.new("RGB", (512 * z, 384 * z * 3), (116, 128, 112))
+        z = 3; b = Image.new("RGB", (576 * z, 384 * z * 3), (116, 128, 112))
         for k, (x, y) in {"walk": (0, 0), "run": (256, 0), "combat": (0, 384), "channel": (0, 768), "sit": (320, 768)}.items():
             if k in sheets:
                 im = Image.fromarray(sheets[k][:SHEETS[k][2] * H]); im = im.resize((im.width * z, im.height * z), 0); b.paste(im, (x * z, y * z), im)

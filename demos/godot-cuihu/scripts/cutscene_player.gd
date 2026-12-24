@@ -781,7 +781,7 @@ static func _mood_file(file: String, mood: String) -> String:
 
 
 func _portrait(file: String) -> Texture2D:
-	if file.begins_with("hero_face"):
+	if file == "hero_face" or file.begins_with("hero_face_"):
 		return InkUI.tex("portraits/hero_face")
 	return TextureLoader.load_tex(file) if file != "" else null
 

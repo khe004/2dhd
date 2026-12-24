@@ -126,6 +126,7 @@ static func run(main_node: Node) -> void:
 		var hero_bust := SpeechView.bust_for(hero_file)
 		var hero_tex := load(SpeechView.BUST_DIR % hero_bust) as Texture2D if hero_bust != "" else null
 		check.call(hero_bust == "hero_swordsman_" + mood and hero_tex != null and hero_tex.get_size() == Vector2(768, 1024) and cs._portrait(hero_file) != null, "hero_mood_bust_" + mood, hero_bust)
+	check.call(CutscenePlayer._mood_file("hero_face", "fierce") == "hero_face", "undrawn_mood_keeps_usual_portrait")
 	check.call(cs.ui.view.portrait_frame.visible != cs.ui.view.bust_rect.visible, "speaker_shows_one_portrait")
 	check.call(not cs.ui.auto_btn.visible, "no_auto_on_choices")
 

@@ -165,7 +165,7 @@ static func region_uv(t: Texture2D) -> Vector4:
 
 static func bust_for(portrait_file: String) -> String:
 	var id := portrait_file.get_file().get_basename().trim_prefix("portrait_").trim_prefix("dlg_")
-	if id.begins_with("hero_face"): # 主角换表情是 hero_face_laugh 这样的名字
+	if id == "hero_face" or id.begins_with("hero_face_"): # 主角换表情是 hero_face_laugh 这样的名字
 		id = id.replace("hero_face", "hero_swordsman")
 	return id if id != "" and ResourceLoader.exists(BUST_DIR % id) else ""
 
