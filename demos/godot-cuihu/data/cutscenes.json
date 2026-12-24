@@ -594,7 +594,7 @@
         { "do": "camera", "target": "ring", "dist": 7.4, "pitch": 10, "look_h": 0.6 },
         { "do": "wait", "time": 0.6 },
         { "do": "say", "who": "shen", "text": "三招都没接满！喘口气，师姐不走。", "mood": "stern" },
-        { "do": "say", "who": "hero", "mood": "hurt", "text": "嘶……说不收着，还真是一点都不收着。" },
+        { "do": "say", "who": "hero", "mood": "hurt", "text": "嘶……看着轻飘飘的，接起来这么沉。" },
         { "do": "choice", "options": [{ "label": "再来！", "goto": "again" }, { "label": "让我歇会儿", "goto": "later" }] },
         { "do": "label", "id": "again" },
         { "do": "pose", "who": ["hero", "shen"], "pose": "guard" },
