@@ -76,6 +76,7 @@ var is_beast: bool = false # 四条腿的和蛇：格子比人宽，走路和出
 var _beast_cell := Vector2.ZERO # 野兽精灵一格多大（像素），脚底离格底 3 像素，和人一样
 var _beast_head_px: float = 0.0 # 头顶离脚底多高（像素），血条和飘字按它摆
 var _npc_sheet: bool = false # 对手直接用场景 NPC 的精灵表：前两列待机、后两列抬手
+var _npc_combat: bool = false # 这个 NPC 另有自己的出招表，不用抬手的两列凑合
 var _fall_tween: Tween = null
 
 # Grid placement & orientation
@@ -233,12 +234,17 @@ func setup_dummy(cfg: Dictionary) -> void:
 ## 解析敌人精灵与法线贴图文件名（通用化扩展，100% 向后兼容旧版 heifeng 劫匪命名）
 ## 优先匹配 enemy_%s_{walk,combat}_{sheet,normal}.png；缺失时回退 enemy_heifeng_%s_...（法线兜底主角法线）
 ## "npc_" 开头的是场景里的 NPC（同门切磋用），走路和出招共用那一张 64×96 的四向表，等正式战斗精灵到位再换
+static func has_own_combat_sheet(variant: String) -> bool:
+	return ResourceLoader.exists("res://assets/textures/%s_combat_sheet.png" % variant)
+
+
 static func resolve_enemy_sprite_paths(variant: String) -> Dictionary:
 	var v := variant if variant != "" else "blade"
 	if v.begins_with("npc_"):
 		return {
 			"walk_sheet": v + "_sheet.png", "walk_normal": v + "_normal.png",
-			"combat_sheet": v + "_sheet.png", "combat_normal": v + "_normal.png",
+			"combat_sheet": v + ("_combat_sheet.png" if has_own_combat_sheet(v) else "_sheet.png"),
+			"combat_normal": v + ("_combat_normal.png" if has_own_combat_sheet(v) else "_normal.png"),
 		}
 	var walk_sheet := "enemy_%s_walk_sheet.png" % v
 	if not ResourceLoader.exists("res://assets/textures/" + walk_sheet):
@@ -294,6 +300,7 @@ func setup_bandit(cfg: Dictionary) -> void:
 
 	sprite_variant = str(cfg.get("sprite", "blade"))
 	_npc_sheet = sprite_variant.begins_with("npc_")
+	_npc_combat = _npc_sheet and has_own_combat_sheet(sprite_variant)
 	var bc: Array = cfg.get("sheet_cell", [])
 	if bc.size() == 2:
 		is_beast = true
@@ -306,13 +313,17 @@ func setup_bandit(cfg: Dictionary) -> void:
 	_norm_combat = TextureLoader.load_tex(str(spaths["combat_normal"]))
 	_tex_run = _tex_walk
 	_norm_run = _norm_walk
+	# 会拳掌的另有一张空手的图，没有的照用出招表
+	var palm := (sprite_variant if _npc_sheet else "enemy_" + sprite_variant) + "_palm"
+	if ResourceLoader.exists("res://assets/textures/%s_sheet.png" % palm):
+		_bare_hands["palm"] = [TextureLoader.load_tex(palm + "_sheet.png"), TextureLoader.load_tex(palm + "_normal.png")]
 
 	_ensure_sprite_nodes()
 	if is_beast:
 		SpriteBreath.enable_beast(sprite_mat, cfg)
 	else:
 		SpriteBreath.enable(sprite_mat)
-		if not _npc_sheet:
+		if not _npc_sheet or _npc_combat:
 			set_stance("combat", int(STANCE_COL.get(sprite_variant, 1)))
 	_apply_sheet("walk", true)
 	_ensure_impact_spark_particles()
@@ -336,6 +347,8 @@ func _clear_enemy_state() -> void:
 	stun_turns = 0
 	min_hp = 0
 	_npc_sheet = false
+	_npc_combat = false
+	_bare_hands.erase("palm")
 	is_beast = false
 	ai_role = ""
 	stance = []
@@ -514,6 +527,8 @@ func _feet_offset_px() -> float:
 
 
 func set_sheet(sheet_name: String) -> void:
+	if sheet_name == "palm" and not _bare_hands.has("palm"):
+		sheet_name = "combat"
 	if sheet_name != active_sheet:
 		_leave_stance()
 	_apply_sheet(sheet_name, false)
@@ -522,8 +537,13 @@ func set_sheet(sheet_name: String) -> void:
 func set_frame(col_idx: int) -> void:
 	if col_idx != anim_frame:
 		_leave_stance()
-	anim_frame = clampi(col_idx, 0, 3)
+	anim_frame = clampi(col_idx, 0, _sheet_cols(active_sheet) - 1)
 	_apply_frame()
+
+
+## 主角的走和跑一轮 12 帧，其余的表都是 4 列
+func _sheet_cols(sheet_name: String) -> int:
+	return PlayerController.sheet_cols(sheet_name) if is_player else 4
 
 
 func set_dust_emitting(enabled: bool) -> void:
@@ -663,7 +683,7 @@ func spawn_afterimage(parent_node: Node3D, world_pos: Vector3, tint: Color = Col
 	var ghost := MeshInstance3D.new()
 	ghost.name = "QinggongGhost"
 	var q := QuadMesh.new()
-	var w := 80.0 if active_sheet == "run" else 64.0
+	var w := PlayerController.CELL_W_RUN if active_sheet == "run" else 64.0
 	q.size = Vector2(w * PIXEL_SIZE, CELL_H * PIXEL_SIZE)
 	ghost.mesh = q
 	ghost.position = world_pos + Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE, 0.0)
@@ -674,7 +694,7 @@ func spawn_afterimage(parent_node: Node3D, world_pos: Vector3, tint: Color = Col
 	gmat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
 	gmat.set_shader_parameter("albedo_tex", _tex_run if active_sheet == "run" else _tex_walk)
 	gmat.set_shader_parameter("normal_tex", _norm_run if active_sheet == "run" else _norm_walk)
-	gmat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+	gmat.set_shader_parameter("grid_size", Vector2(float(_sheet_cols("run" if active_sheet == "run" else "walk")), 4.0))
 	gmat.set_shader_parameter("frame_coords", Vector2(float(anim_frame), float(facing_row)))
 	gmat.set_shader_parameter("alpha_scissor_threshold", 0.5)
 	gmat.set_shader_parameter("qi_glow_strength", 1.85)
@@ -873,7 +893,7 @@ func _show_sheet(sheet_name: String) -> void:
 		"run":
 			alb = _tex_run
 			nrm = _norm_run
-			cell_w = 80.0
+			cell_w = PlayerController.CELL_W_RUN if is_player else 80.0
 		"channel":
 			alb = _tex_channel
 			nrm = _norm_channel
@@ -881,7 +901,7 @@ func _show_sheet(sheet_name: String) -> void:
 		"combat":
 			alb = _tex_combat
 			nrm = _norm_combat
-			cell_w = 64.0 if _npc_sheet else 128.0
+			cell_w = 64.0 if _npc_sheet and not _npc_combat else 128.0
 		"fist", "palm", "claw", "iron", "taiji_a", "taiji_b":
 			alb = _bare_hands[sheet_name][0]
 			nrm = _bare_hands[sheet_name][1]
@@ -901,14 +921,16 @@ func _show_sheet(sheet_name: String) -> void:
 			sprite_mat.set_shader_parameter("albedo_tex", alb)
 		if nrm != null:
 			sprite_mat.set_shader_parameter("normal_tex", nrm)
-		sprite_mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+		sprite_mat.set_shader_parameter("grid_size", Vector2(float(_sheet_cols(sheet_name)), 4.0))
 	_apply_frame()
 
 
 func _apply_frame() -> void:
-	var col := int(stance[1]) if _in_stance else clampi(anim_frame, 0, 3)
-	if _npc_sheet:
-		col = [0, 2, 3, 3][col] if active_sheet == "combat" else col % 2
+	var col := int(stance[1]) if _in_stance else clampi(anim_frame, 0, _sheet_cols(active_sheet) - 1)
+	if _npc_sheet and active_sheet == "walk" and not _in_stance:
+		col %= 2
+	elif _npc_sheet and not _npc_combat:
+		col = [0, 2, 3, 3][col]
 	if sprite_mat != null:
 		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(clampi(facing_row, 0, 3))))
 

@@ -2195,7 +2195,7 @@ func _run_verify_actions() -> void:
 	var base_mesh_y := player.sprite_mesh.position.y
 	check.call(player.dust_particles != null and player.dust_particles.emitting, "sprint_dust_emitting")
 	check.call(player.dust_particles != null and absf(player.dust_particles.position.y - 0.05) < 0.005, "sprint_dust_ground_low", "y=%.3f" % player.dust_particles.position.y)
-	check.call(player.get_quad_size().is_equal_approx(Vector2(1.40, 1.68)), "run_quad_80x96", str(player.get_quad_size()))
+	check.call(player.get_quad_size().is_equal_approx(Vector2(1.68, 1.68)), "run_quad_96x96", str(player.get_quad_size()))
 	check.call(absf(player.sprite_mesh.position.y - base_mesh_y) < 0.0005, "run_feet_lock_zero_jump", "y=%.4f base=%.4f" % [player.sprite_mesh.position.y, base_mesh_y])
 
 	player.use_forced_input = false

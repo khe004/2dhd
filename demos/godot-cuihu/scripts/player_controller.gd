@@ -19,7 +19,7 @@ enum State {
 }
 
 const CELL_W_STD := 64.0
-const CELL_W_RUN := 80.0
+const CELL_W_RUN := 96.0
 const CELL_W_CHANNEL := 80.0
 const CELL_W_COMBAT := 128.0
 const CELL_H := 96.0
@@ -29,8 +29,12 @@ const FEET_OFFSET_PX := 45.0
 const PIXEL_SIZE := 0.0175
 const UPPER_LAYER_Y_THRESHOLD := 1.06
 
-const WALK_FPS := 8.0
-const RUN_FPS := 10.5
+# 走路表第 0 列是站姿，后面 12 列是一轮步子；跑步表 12 列就是一轮（任务 #98，assets_build/98_hero_gait）
+const GAIT_FRAMES := 12
+const WALK_COLS := GAIT_FRAMES + 1
+const RUN_COLS := GAIT_FRAMES
+const WALK_FPS := 15.0
+const RUN_FPS := 22.0
 const CHANNEL_FPS := 7.0
 const SLASH_FRAME_DUR := [0.065, 0.070, 0.135, 0.115] # Col 0 -> 1 -> 2(burst) -> 3(follow-through)
 const DRAW_DURATION := 0.12
@@ -502,13 +506,13 @@ func _process_locomotion(input_vec: Vector2, sprint_held: bool, delta: float) ->
 		state = State.RUN
 		_apply_sheet("run")
 		anim_timer += delta * RUN_FPS
-		anim_frame = int(anim_timer) % 4
+		anim_frame = gait_col(anim_timer, true)
 		_set_dust_emitting(true)
 	else:
 		state = State.WALK
 		_apply_sheet("walk")
 		anim_timer += delta * WALK_FPS
-		anim_frame = int(anim_timer) % 4
+		anim_frame = gait_col(anim_timer, false)
 		_set_dust_emitting(false)
 
 
@@ -903,7 +907,7 @@ func set_pose(pos: Vector3, row: int = 0, frame_idx: int = 0) -> void:
 	_apply_sheet("walk")
 	_sync_collision_mask()
 	facing_row = clampi(row, 0, 3)
-	anim_frame = clampi(frame_idx, 0, 3)
+	anim_frame = clampi(frame_idx, 0, WALK_COLS - 1)
 	_set_dust_emitting(false)
 	_set_tea_steam_emitting(false)
 	_apply_frame()
@@ -942,7 +946,7 @@ func set_action_pose(sheet_name: String, pos: Vector3, row: int, frame_idx: int,
 	state = target_state
 	_apply_sheet(sheet_name)
 	facing_row = clampi(row, 0, 2 if sheet_name == "sit" else 3)
-	anim_frame = clampi(frame_idx, 0, 3)
+	anim_frame = clampi(frame_idx, 0, sheet_cols(sheet_name) - 1)
 	_set_dust_emitting(target_state == State.RUN)
 	if target_state == State.SIT:
 		collision_mask = 0
@@ -968,6 +972,20 @@ func set_action_pose(sheet_name: String, pos: Vector3, row: int, frame_idx: int,
 	_refresh_prompt()
 
 
+## 走或跑到第几帧该取哪一列
+static func gait_col(frame: float, running: bool) -> int:
+	return int(frame) % GAIT_FRAMES + (0 if running else 1)
+
+
+static func sheet_cols(sheet_name: String) -> int:
+	match sheet_name:
+		"walk":
+			return WALK_COLS
+		"run":
+			return RUN_COLS
+	return 4
+
+
 func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 	if not force and active_sheet == sheet_name:
 		return
@@ -975,14 +993,14 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 
 	var albedo_tex: Texture2D = _tex_walk
 	var normal_tex: Texture2D = _norm_walk
-	var grid := Vector2(4.0, 4.0)
+	var grid := Vector2(float(sheet_cols(sheet_name)), 4.0)
 	var cell_w := CELL_W_STD
 
 	match sheet_name:
 		"run":
 			albedo_tex = _tex_run
 			normal_tex = _norm_run
-			cell_w = float(_tex_run.get_width()) / 4.0 if _tex_run != null else CELL_W_RUN
+			cell_w = float(_tex_run.get_width()) / RUN_COLS if _tex_run != null else CELL_W_RUN
 		"channel":
 			albedo_tex = _tex_channel
 			normal_tex = _norm_channel
@@ -999,7 +1017,7 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 		_:
 			albedo_tex = _tex_walk
 			normal_tex = _norm_walk
-			cell_w = float(_tex_walk.get_width()) / 4.0 if _tex_walk != null else CELL_W_STD
+			cell_w = float(_tex_walk.get_width()) / WALK_COLS if _tex_walk != null else CELL_W_STD
 
 	if sprite_mesh != null:
 		var quad := sprite_mesh.mesh as QuadMesh
@@ -1019,7 +1037,7 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 func _apply_frame() -> void:
 	if sprite_mat != null:
 		var max_row := 2 if active_sheet == "sit" else 3
-		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(clampi(anim_frame, 0, 3)), float(clampi(facing_row, 0, max_row))))
+		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(clampi(anim_frame, 0, sheet_cols(active_sheet) - 1)), float(clampi(facing_row, 0, max_row))))
 
 
 func _update_facing(v: Vector2) -> void:

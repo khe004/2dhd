@@ -199,7 +199,10 @@ func apply() -> void:
 	var sheet := "walk"
 	var col := 0
 	if moving:
-		col = int(_anim_t * (RUN_FPS if running else WALK_FPS)) % 4
+		if player != null: # 主角一轮 12 帧，别人还是 4 帧
+			col = PlayerController.gait_col(_anim_t * (PlayerController.RUN_FPS if running else PlayerController.WALK_FPS), running)
+		else:
+			col = int(_anim_t * (RUN_FPS if running else WALK_FPS)) % 4
 		if _tex.has("step"):
 			sheet = "step"
 		elif _has_talk_cols:

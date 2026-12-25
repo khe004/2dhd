@@ -58,6 +58,24 @@ static func run(main_node: Node3D) -> void:
 		await tree.physics_frame
 		await tree.process_frame
 	check.call(not SpriteBreath.is_breathing(player.sprite_mat), "hero_stops_breathing_when_walking")
+	# 走和跑各 12 帧，一轮里每帧都轮得到，朝左朝右一直用侧身那两行
+	for c: Array in [["walk", false, 1.0, 2], ["walk", false, -1.0, 1], ["run", true, 1.0, 2], ["run", true, -1.0, 1]]:
+		router.travel_to("S05_wudang_mountain", "default", true)
+		player.forced_input = Vector2(float(c[2]), 0.0)
+		player.forced_sprint = bool(c[1])
+		var cols := {}
+		var rows := {}
+		for _i in range(75):
+			await tree.physics_frame
+			await tree.process_frame
+			if player.active_sheet == c[0]:
+				var shown: Vector2 = player.sprite_mat.get_shader_parameter("frame_coords")
+				cols[int(shown.x)] = true
+				rows[int(shown.y)] = true
+		var first := 0 if bool(c[1]) else 1
+		check.call(cols.size() == PlayerController.GAIT_FRAMES and cols.keys().min() == first and rows.keys() == [int(c[3])], "hero_%s_%s_full_cycle" % [c[0], "right" if float(c[2]) > 0.0 else "left"], "cols=%s rows=%s" % [cols.keys(), rows.keys()])
+	player.forced_sprint = false
+	player.forced_input = Vector2(1.0, 0.0)
 	player.forced_input = Vector2.ZERO
 	player.use_forced_input = false
 
@@ -68,7 +86,7 @@ static func run(main_node: Node3D) -> void:
 		var units: Array[BattleUnit] = [bm.hero]
 		units.append_array(bm.dummies)
 		check.call(units.all(func(u: BattleUnit) -> bool: return SpriteBreath.is_breathing(u.sprite_mat)), eid + "_all_breathe_while_waiting", "%d 人" % units.size())
-		check.call(units.all(func(u: BattleUnit) -> bool: return u.is_beast or u._npc_sheet or (u._in_stance and _shown_col(u) == int(u.stance[1]) and is_equal_approx((u.sprite_mesh.mesh as QuadMesh).size.x, 128.0 * BattleUnit.PIXEL_SIZE))), eid + "_everyone_holds_a_stance")
+		check.call(units.all(func(u: BattleUnit) -> bool: return u.is_beast or (u._in_stance and _shown_col(u) == int(u.stance[1]) and is_equal_approx((u.sprite_mesh.mesh as QuadMesh).size.x, 128.0 * BattleUnit.PIXEL_SIZE))), eid + "_everyone_holds_a_stance")
 		bm.dummies[0].set_sheet("combat")
 		bm.hero.set_frame(1)
 		await tree.process_frame
