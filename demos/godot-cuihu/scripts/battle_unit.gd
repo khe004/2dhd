@@ -10,6 +10,8 @@ const FEET_OFFSET_PX := 45.0
 const CELL_H := 96.0
 const ATB_MAX := 1000.0
 const MAX_FRONT_DR := 0.70
+## 等待时用出招表哪一列当架势，没写的用第 1 列（沉腰亮兵器）；这几位第 0 列更像在等人出手
+const STANCE_COL := {"wudang_shen": 0, "wudang_qingxu": 0, "wudang_blackrobe": 0, "leibiao": 0}
 
 var unit_id: String = ""
 var unit_name: String = ""
@@ -122,7 +124,10 @@ var _hitstop_frozen: bool = false
 var _deterministic_hit_frozen: bool = false
 var _flash_color: Color = Color(1.0, 0.85, 0.55)
 var _lunge_offset: Vector3 = Vector3.ZERO
-var _still_sec: float = 0.0 # 站着等了多久，呼吸用
+var _still_sec: float = 0.0 # 站着等了多久，呼吸和架势用
+## 等待时摆的架势：[哪张表, 第几列]，空的就是平常站姿。只换画面，active_sheet 仍是 "walk"
+var stance: Array = []
+var _in_stance: bool = false
 
 
 func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
@@ -307,6 +312,8 @@ func setup_bandit(cfg: Dictionary) -> void:
 		SpriteBreath.enable_beast(sprite_mat, cfg)
 	else:
 		SpriteBreath.enable(sprite_mat)
+		if not _npc_sheet:
+			set_stance("combat", int(STANCE_COL.get(sprite_variant, 1)))
 	_apply_sheet("walk", true)
 	_ensure_impact_spark_particles()
 	_ensure_dust_particles()
@@ -331,6 +338,8 @@ func _clear_enemy_state() -> void:
 	_npc_sheet = false
 	is_beast = false
 	ai_role = ""
+	stance = []
+	_in_stance = false
 	guard_turns = 0
 	armor_shred_turns = 0
 	armor_shred_pct = 0.0
@@ -506,13 +515,13 @@ func _feet_offset_px() -> float:
 
 func set_sheet(sheet_name: String) -> void:
 	if sheet_name != active_sheet:
-		_still_sec = 0.0
+		_leave_stance()
 	_apply_sheet(sheet_name, false)
 
 
 func set_frame(col_idx: int) -> void:
 	if col_idx != anim_frame:
-		_still_sec = 0.0
+		_leave_stance()
 	anim_frame = clampi(col_idx, 0, 3)
 	_apply_frame()
 
@@ -696,12 +705,27 @@ func get_center_world_pos() -> Vector3:
 	return position + Vector3(0.0, 0.78 * _base_scale.y, 0.0)
 
 
-## 等待时呼吸（任务 #98）：站姿、没挨打、没在出招走位才算；木桩不呼吸
+func set_stance(sheet_name: String, col: int) -> void:
+	_leave_stance()
+	stance = [sheet_name, col]
+
+
+func _leave_stance() -> void:
+	_still_sec = 0.0
+	if _in_stance:
+		_in_stance = false
+		_show_sheet(active_sheet)
+
+
+## 等待时摆好架势再呼吸（任务 #98）：没挨打、没在出招走位才算；木桩不动
 func _update_breath(delta: float) -> void:
 	if sprite_mat == null or unit_kind == "dummy":
 		return
 	var waiting := is_alive and active_sheet == "walk" and anim_frame == 0 and _hit_timer <= 0.0 and _lunge_offset == Vector3.ZERO and not _hitstop_frozen
 	_still_sec = _still_sec + delta if waiting else 0.0
+	if not _in_stance and not stance.is_empty() and _still_sec > SpriteBreath.SETTLE_DELAY:
+		_in_stance = true
+		_show_sheet(str(stance[0]))
 	SpriteBreath.set_amount(sprite_mat, SpriteBreath.settle(_still_sec))
 
 
@@ -831,7 +855,12 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 	if not force and active_sheet == sheet_name:
 		return
 	active_sheet = sheet_name
+	_in_stance = false
+	_show_sheet(sheet_name)
 
+
+## 只换画面上的贴图和格子大小
+func _show_sheet(sheet_name: String) -> void:
 	var alb: Texture2D = _tex_walk
 	var nrm: Texture2D = _norm_walk
 	var cell_w := 64.0
@@ -877,7 +906,7 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 
 
 func _apply_frame() -> void:
-	var col := clampi(anim_frame, 0, 3)
+	var col := int(stance[1]) if _in_stance else clampi(anim_frame, 0, 3)
 	if _npc_sheet:
 		col = [0, 2, 3, 3][col] if active_sheet == "combat" else col % 2
 	if sprite_mat != null:

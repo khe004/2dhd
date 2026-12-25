@@ -864,6 +864,8 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	last_enemy_hit_dodged = false
 
 	hero.setup_hero(HERO_START_CELL, hero_qi_style)
+	var gs := martial_system.get_game_state() if martial_system != null else null
+	hero.set_stance("fist" if gs != null and not gs.has_sword_equipped() else "combat", 1) # 佩剑持剑，没剑抱拳架
 	if martial_system != null and not use_prototype_hero_stats:
 		apply_hero_growth_stats()
 	_reset_enemy_units()

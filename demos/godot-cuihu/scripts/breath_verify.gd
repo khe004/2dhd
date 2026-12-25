@@ -68,13 +68,27 @@ static func run(main_node: Node3D) -> void:
 		var units: Array[BattleUnit] = [bm.hero]
 		units.append_array(bm.dummies)
 		check.call(units.all(func(u: BattleUnit) -> bool: return SpriteBreath.is_breathing(u.sprite_mat)), eid + "_all_breathe_while_waiting", "%d 人" % units.size())
+		check.call(units.all(func(u: BattleUnit) -> bool: return u.is_beast or u._npc_sheet or (u._in_stance and _shown_col(u) == int(u.stance[1]) and is_equal_approx((u.sprite_mesh.mesh as QuadMesh).size.x, 128.0 * BattleUnit.PIXEL_SIZE))), eid + "_everyone_holds_a_stance")
 		bm.dummies[0].set_sheet("combat")
 		bm.hero.set_frame(1)
 		await tree.process_frame
 		await tree.process_frame
 		check.call(not SpriteBreath.is_breathing(bm.dummies[0].sprite_mat) and not SpriteBreath.is_breathing(bm.hero.sprite_mat), eid + "_no_breath_while_acting")
+		check.call(_shown_col(bm.hero) == 1 and is_equal_approx((bm.hero.sprite_mesh.mesh as QuadMesh).size.x, 64.0 * BattleUnit.PIXEL_SIZE), eid + "_steps_out_of_stance")
 		main_node.call("_exit_battle_immediate")
 		await tree.process_frame
+
+	# 没佩剑就用空手的架势
+	var gs: GameStateStore = main_node.game_state
+	var worn: String = str(gs.equipment_slots["weapon"])
+	gs.equip_item("weapon", "")
+	main_node.request_encounter_battle(FIGHTS[0], true)
+	check.call(bm.hero.stance == ["fist", 1], "bare_hand_stance_without_sword", str(bm.hero.stance))
+	main_node.call("_exit_battle_immediate")
+	gs.equip_item("weapon", worn)
+	main_node.request_encounter_battle(FIGHTS[0], true)
+	check.call(bm.hero.stance == ["combat", 1], "sword_stance_with_sword", str(bm.hero.stance))
+	main_node.call("_exit_battle_immediate")
 
 	await _check_pacing(check, tree, router, player)
 
@@ -83,6 +97,10 @@ static func run(main_node: Node3D) -> void:
 	else:
 		print("[BREATH_VERIFY_FAIL] %d failed: %s" % [fails.size(), fails])
 	tree.quit(0 if fails.is_empty() else 1)
+
+
+static func _shown_col(u: BattleUnit) -> int:
+	return int((u.sprite_mat.get_shader_parameter("frame_coords") as Vector2).x)
 
 
 ## 踱步：快进一分钟，都挪过窝、没走远、脚下是能站的地、贴着还能开打；人靠近就停
@@ -125,6 +143,9 @@ static func demo(main_node: Node3D, spec: String) -> void:
 	var rest := arg[0].get_slice(":", 1) if arg[0].contains(":") else ""
 	if kind == "battle":
 		var bm: BattleManager = main_node.battle_manager
+		if rest.ends_with("@bare"): # 没佩剑
+			main_node.game_state.equip_item("weapon", "")
+			rest = rest.trim_suffix("@bare")
 		main_node.request_encounter_battle(rest, true)
 		bm.set_simulation_frozen(true)
 	else:
