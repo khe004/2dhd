@@ -168,6 +168,7 @@ func _build_pedestrians() -> void:
 		mat.set_shader_parameter("normal_depth", 1.05)
 		mat.set_shader_parameter("roughness_val", 0.85)
 		mat.set_shader_parameter("specular_val", 0.12)
+		SpriteBreath.enable(mat)
 		mi.material_override = mat
 		holder.add_child(mi)
 
@@ -289,6 +290,7 @@ func step_simulation(delta: float) -> void:
 			var row := _dir_to_row(to_p)
 			npc["row"] = row
 			mat.set_shader_parameter("frame_coords", Vector2(0.0, float(row)))
+			SpriteBreath.set_amount(mat, 1.0)
 			mi.position.y = base_y
 			_npcs[i] = npc
 			continue
@@ -319,6 +321,7 @@ func step_simulation(delta: float) -> void:
 			# 在 idle/talk 列间柔和切换并伴随轻微脚步起伏，形成自然四向巡游节奏
 			var frame_col := int(floor(anim_t)) % 2
 			mat.set_shader_parameter("frame_coords", Vector2(float(frame_col), float(row)))
+			SpriteBreath.set_amount(mat, 0.0)
 			mi.position.y = base_y + absf(sin(anim_t * PI)) * WALK_BOB_PX * PlayerController.PIXEL_SIZE
 		_npcs[i] = npc
 

@@ -37,7 +37,7 @@ func _make_actor(paths: Dictionary, row: int) -> Node3D:
 	return root
 
 
-## 一张站着不动的敌人精灵，脚底在原点。cell 是精灵表一格多大（像素），脚底都离格底 3 像素
+## 一张站着的敌人精灵，脚底在原点。cell 是精灵表一格多大（像素），脚底都离格底 3 像素
 static func make_sprite(paths: Dictionary, row: int, cell: Vector2) -> MeshInstance3D:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
@@ -49,6 +49,7 @@ static func make_sprite(paths: Dictionary, row: int, cell: Vector2) -> MeshInsta
 	mat.set_shader_parameter("normal_depth", 1.05)
 	mat.set_shader_parameter("roughness_val", 0.85)
 	mat.set_shader_parameter("specular_val", 0.12)
+	SpriteBreath.enable(mat)
 	var mi := MeshInstance3D.new()
 	mi.name = "Sprite"
 	var quad := QuadMesh.new()

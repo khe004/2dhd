@@ -360,6 +360,7 @@ func _build_guards() -> void:
 		mat.set_shader_parameter("normal_depth", 1.05)
 		mat.set_shader_parameter("roughness_val", 0.85)
 		mat.set_shader_parameter("specular_val", 0.12)
+		SpriteBreath.enable(mat)
 		var mi := MeshInstance3D.new()
 		mi.name = "WG_Guard_%d" % i
 		var q := QuadMesh.new()
@@ -434,8 +435,6 @@ func _process(delta: float) -> void:
 	var atmo: Variant = MountainRegion.host_of(self).get("atmosphere_system")
 	if atmo is AtmosphereSystem:
 		set_dusk((atmo as AtmosphereSystem).is_dusk)
-	for i in range(guard_mats.size()):
-		guard_mats[i].set_shader_parameter("frame_coords", Vector2(float(int(_time / 0.55 + 0.37 * float(i)) % 2), 0.0))
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or player == null:
 		return

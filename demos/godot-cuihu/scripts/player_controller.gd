@@ -126,6 +126,7 @@ var qi_style_index: int = QiAuraVFX.QiStyle.CYAN_LOTUS
 # Action timers & combo state
 var state_timer: float = 0.0
 var sword_idle_timer: float = 0.0
+var _still_sec: float = 0.0 # 站着不动多久了，呼吸用
 var slash_stage: int = 0
 var slash_vfx_fired: bool = false
 var slash_combo_queued: bool = false
@@ -189,6 +190,7 @@ func _ready() -> void:
 			sprite_mat.set_shader_parameter("roughness_val", roughness_val)
 			sprite_mat.set_shader_parameter("specular_val", specular_val)
 			sprite_mat.set_shader_parameter("invert_normal_y", invert_normal_y)
+			SpriteBreath.enable(sprite_mat)
 			_apply_sheet("walk", true)
 			_apply_frame()
 
@@ -339,6 +341,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Double guard: only trigger slash when not hovering/clicking any HUD Control
 		if get_viewport().gui_get_hovered_control() == null:
 			action_slash()
+
+
+## 站定（收剑、持剑都算）就呼吸，一动就停
+func _process(delta: float) -> void:
+	_still_sec = _still_sec + delta if state == State.IDLE or state == State.SWORD_IDLE else 0.0
+	if sprite_mat != null:
+		SpriteBreath.set_amount(sprite_mat, SpriteBreath.settle(_still_sec))
 
 
 func _physics_process(delta: float) -> void:

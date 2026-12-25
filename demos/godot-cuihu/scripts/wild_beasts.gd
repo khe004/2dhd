@@ -5,14 +5,23 @@ extends Node3D
 ## 走近按键开打；当天打赢就不见了，隔天再来。站着的野兽有一小圈碰撞，人不会从身上穿过去。
 
 const BODY_RADIUS := 0.55
+const PACE_M := 0.55 # 狼和老虎偶尔来回踱几步，离原地最远多少（米）
+const PACE_SPEED := 0.55
+const PACE_FPS := 5.0
+const PACE_KEEP_OFF := 1.5 # 人离这么近就站住盯着，不踱步
+const PACE_REST := Vector2(2.5, 7.0)
 
 var _router: WorldRouter
+var _ground: Callable
 var _packs: Array[Dictionary] = [] # {"def", "node"}
+var _pacers: Array[Dictionary] = [] # {"body", "mat", "home", "row", "to", "rest", "step"}
+var _rng := RandomNumberGenerator.new()
 
 
 func setup(router: WorldRouter, defs: Array[Dictionary], ground: Callable) -> void:
 	name = "WildBeasts"
 	_router = router
+	_ground = ground
 	for ed: Dictionary in defs:
 		var actors: Array = ed.get("actors", [])
 		if actors.is_empty():
@@ -47,8 +56,41 @@ func refresh(now: bool = false) -> void:
 				cs.set_deferred("disabled", off)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	refresh()
+	for p: Dictionary in _pacers:
+		_pace(p, delta)
+
+
+## 歇一阵，横着踱到原地附近另一处，再歇。碰撞跟着身子走；人靠近就停下
+func _pace(p: Dictionary, delta: float) -> void:
+	var body := p["body"] as StaticBody3D
+	if not body.is_visible_in_tree():
+		return
+	var mat := p["mat"] as ShaderMaterial
+	var gap := _router.player.position - body.position
+	var near := Vector2(gap.x, gap.z).length() < PACE_KEEP_OFF
+	p["rest"] = float(p["rest"]) - delta
+	if near or float(p["rest"]) > 0.0:
+		if float(p["step"]) > 0.0:
+			p["step"] = 0.0
+			mat.set_shader_parameter("frame_coords", Vector2(0.0, float(p["row"])))
+			SpriteBreath.set_amount(mat, 1.0)
+		return
+	if float(p["step"]) == 0.0:
+		var home := p["home"] as Vector3
+		# 往离得远的那头走，免得只挪一点点
+		var side := -signf(body.position.x - home.x) if absf(body.position.x - home.x) > 0.1 else (1.0 if _rng.randf() < 0.5 else -1.0)
+		p["to"] = home.x + side * _rng.randf_range(0.5, 1.0) * PACE_M
+		p["row"] = 2 if float(p["to"]) > body.position.x else 1
+		SpriteBreath.set_amount(mat, 0.0)
+	p["step"] = float(p["step"]) + delta
+	body.position.x = move_toward(body.position.x, float(p["to"]), PACE_SPEED * delta)
+	if _ground.is_valid():
+		body.position.y = float(_ground.call(Vector2(body.position.x, body.position.z)))
+	mat.set_shader_parameter("frame_coords", Vector2(float(int(float(p["step"]) * PACE_FPS) % 4), float(p["row"])))
+	if is_equal_approx(body.position.x, float(p["to"])):
+		p["rest"] = _rng.randf_range(PACE_REST.x, PACE_REST.y)
 
 
 func _make_beast(unit: Dictionary, pos: Vector3, row: int) -> StaticBody3D:
@@ -60,6 +102,10 @@ func _make_beast(unit: Dictionary, pos: Vector3, row: int) -> StaticBody3D:
 	var cell := Vector2(float(unit["sheet_cell"][0]), float(unit["sheet_cell"][1]))
 	var sprite := HuntAmbushActors.make_sprite(BattleUnit.resolve_enemy_sprite_paths(str(unit["sprite"])), row, cell)
 	body.add_child(sprite)
+	var mat := sprite.material_override as ShaderMaterial
+	SpriteBreath.enable_beast(mat, unit)
+	if not str(unit["sprite"]).ends_with("python"): # 蛇盘着不走，只晃脖子
+		_pacers.append({"body": body, "mat": mat, "home": pos, "row": row, "to": pos.x, "rest": _rng.randf_range(0.5, PACE_REST.y), "step": 0.0})
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
 	cyl.radius = BODY_RADIUS

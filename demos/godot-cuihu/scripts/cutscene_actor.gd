@@ -79,6 +79,7 @@ func _build_sprite() -> void:
 	_mat.set_shader_parameter("normal_depth", 1.05)
 	_mat.set_shader_parameter("roughness_val", 0.85)
 	_mat.set_shader_parameter("specular_val", 0.12)
+	SpriteBreath.enable(_mat)
 	_quad = QuadMesh.new()
 	var mi := MeshInstance3D.new()
 	mi.name = "Sprite"
@@ -209,7 +210,7 @@ func apply() -> void:
 		sheet = "combat"
 		col = int((POSE_COL_HERO if player != null else POSE_COL_ENEMY).get(pose, 0))
 	elif _has_talk_cols:
-		col = 2 + int(_anim_t * TALK_FPS) % 2 if talking else int(_anim_t * 1.35) % 2
+		col = 2 + int(_anim_t * TALK_FPS) % 2 if talking else 0
 
 	if player != null:
 		var st := PlayerController.State.IDLE
@@ -219,6 +220,7 @@ func apply() -> void:
 		return
 	if _quad == null:
 		return
+	SpriteBreath.set_amount(_mat, 1.0 if not moving and sheet != "combat" else 0.0)
 	if sheet != _sheet:
 		_sheet = sheet
 		var pair: Array = _tex[sheet]

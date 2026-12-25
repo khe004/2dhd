@@ -122,6 +122,7 @@ var _hitstop_frozen: bool = false
 var _deterministic_hit_frozen: bool = false
 var _flash_color: Color = Color(1.0, 0.85, 0.55)
 var _lunge_offset: Vector3 = Vector3.ZERO
+var _still_sec: float = 0.0 # 站着等了多久，呼吸用
 
 
 func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
@@ -172,6 +173,7 @@ func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
 		qi_aura_vfx.setup(sprite_mat)
 	qi_aura_vfx.set_style(initial_qi_style, true)
 	qi_aura_vfx.deactivate(0.0, true)
+	SpriteBreath.enable(sprite_mat)
 
 	_ensure_dust_particles()
 	set_grid_cell(start_cell, true)
@@ -211,6 +213,7 @@ func setup_dummy(cfg: Dictionary) -> void:
 	_norm_dummy = TextureLoader.load_tex("wood_dummy_normal.png")
 
 	_ensure_sprite_nodes()
+	SpriteBreath.set_amount(sprite_mat, 0.0)
 	_apply_sheet("dummy", true)
 	_ensure_splinter_particles()
 	_ensure_impact_spark_particles()
@@ -300,6 +303,10 @@ func setup_bandit(cfg: Dictionary) -> void:
 	_norm_run = _norm_walk
 
 	_ensure_sprite_nodes()
+	if is_beast:
+		SpriteBreath.enable_beast(sprite_mat, cfg)
+	else:
+		SpriteBreath.enable(sprite_mat)
 	_apply_sheet("walk", true)
 	_ensure_impact_spark_particles()
 	_ensure_dust_particles()
@@ -498,10 +505,14 @@ func _feet_offset_px() -> float:
 
 
 func set_sheet(sheet_name: String) -> void:
+	if sheet_name != active_sheet:
+		_still_sec = 0.0
 	_apply_sheet(sheet_name, false)
 
 
 func set_frame(col_idx: int) -> void:
+	if col_idx != anim_frame:
+		_still_sec = 0.0
 	anim_frame = clampi(col_idx, 0, 3)
 	_apply_frame()
 
@@ -685,7 +696,17 @@ func get_center_world_pos() -> Vector3:
 	return position + Vector3(0.0, 0.78 * _base_scale.y, 0.0)
 
 
+## 等待时呼吸（任务 #98）：站姿、没挨打、没在出招走位才算；木桩不呼吸
+func _update_breath(delta: float) -> void:
+	if sprite_mat == null or unit_kind == "dummy":
+		return
+	var waiting := is_alive and active_sheet == "walk" and anim_frame == 0 and _hit_timer <= 0.0 and _lunge_offset == Vector3.ZERO and not _hitstop_frozen
+	_still_sec = _still_sec + delta if waiting else 0.0
+	SpriteBreath.set_amount(sprite_mat, SpriteBreath.settle(_still_sec))
+
+
 func _process(delta: float) -> void:
+	_update_breath(delta)
 	if _deterministic_hit_frozen:
 		return
 	if _hitstop_frozen:

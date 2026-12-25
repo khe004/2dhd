@@ -536,6 +536,7 @@ func _respawn_npcs_for_region(region_id: String) -> void:
 		mat.set_shader_parameter("normal_depth", 1.05)
 		mat.set_shader_parameter("roughness_val", 0.85)
 		mat.set_shader_parameter("specular_val", 0.12)
+		SpriteBreath.enable(mat)
 		mi.material_override = mat
 		npc_node.add_child(mi)
 
@@ -676,8 +677,6 @@ func _process(delta: float) -> void:
 				var npc_n: Node3D = entry["node"]
 				var diff := Vector2(player.position.x - npc_n.position.x, player.position.z - npc_n.position.z)
 				row_use = WorldRouter._facing_vec_to_row(diff)
-		else:
-			col_use = int(float(entry["anim_t"]) * 1.35) % 2
 		if bool((entry["data"] as Dictionary).get("static_frame", false)):
 			col_use = 0 # 用走路表的 NPC（黑风寨探子）没有站立动画，停在第一帧
 		mat.set_shader_parameter("frame_coords", Vector2(float(col_use), float(row_use)))

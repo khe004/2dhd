@@ -202,7 +202,7 @@ static func sword_frame(t: float) -> int:
 	return SWORD_FORM.size() - 1
 
 
-## 只当布景的弟子：两帧待机，row 0 朝镜头 1 朝左 2 朝右 3 背面。*_sword 是舞剑，row 0 朝右 1 朝左
+## 只当布景的弟子：站着呼吸，row 0 朝镜头 1 朝左 2 朝右 3 背面。*_sword 是舞剑，row 0 朝右 1 朝左
 func add_idle_figure(node_name: String, sheet: String, pos: Vector3, row: int) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
@@ -225,6 +225,8 @@ func add_idle_figure(node_name: String, sheet: String, pos: Vector3, row: int) -
 	mi.layers = WaterSystem.LAYER_ABOVE_WATER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	add_child(mi)
+	if not sword:
+		SpriteBreath.enable(mat)
 	idle_mats.append(mat)
 	_idle_rows.append(row)
 	_idle_sword.append(sword)
@@ -364,8 +366,7 @@ func _process(delta: float) -> void:
 		set_dusk((atmo as AtmosphereSystem).is_dusk)
 	var sword_col := sword_frame(_time)
 	for i in range(idle_mats.size()):
-		# 舞剑的弟子齐着走；其余两帧待机，各走各的
-		var col := sword_col if _idle_sword[i] else int(_time / 0.55 + 0.37 * float(i)) % 2
+		var col := sword_col if _idle_sword[i] else 0 # 舞剑的弟子齐着走
 		idle_mats[i].set_shader_parameter("frame_coords", Vector2(float(col), float(_idle_rows[i])))
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or player == null:
