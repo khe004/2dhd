@@ -428,14 +428,14 @@ func spawn_dipper(center: Vector3, ground: bool, light_sec: float, life_sec: flo
 
 
 ## 一颗星：先猛地一亮，再收住，慢慢闪
-func _add_star(root: Node3D, tw: Tween, pos: Vector3, size: float, glow: float, delay: float, life_sec: float, ground: bool, col: Color = GOLD) -> void:
+func _add_star(root: Node3D, tw: Tween, pos: Vector3, size: float, glow: float, delay: float, life_sec: float, ground: bool) -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE * size
 	for shader: Shader in [STAR_HALO_SHADER, STAR_SHADER]:
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
 		mat.render_priority = 6
-		mat.set_shader_parameter("star_color", col)
+		mat.set_shader_parameter("star_color", GOLD)
 		mat.set_shader_parameter("glow", 0.0)
 		mat.set_shader_parameter("px_count", roundf(size / BattleUnit.PIXEL_SIZE))
 		mat.set_shader_parameter("phase", pos.x * 3.1 + pos.y * 7.7)
@@ -854,7 +854,7 @@ func spawn_taiji_wheel(origin: Vector3, target: Vector3, draw: float, fly: float
 	var mat := ShaderMaterial.new()
 	mat.shader = WHEEL_SHADER
 	mat.render_priority = 2
-	for kv: Array in [["size_m", WHEEL_QUAD], ["radius", WHEEL_R * 0.8], ["spin", 0.0], ["reveal", 0.0], ["splash", 0.0], ["dissolve", 0.0], ["glow", 1.05]]:
+	for kv: Array in [["size_m", WHEEL_QUAD], ["radius", WHEEL_R * 0.8], ["spin", 0.0], ["reveal", 0.0], ["splash", 0.0], ["vortex", 0.0], ["dissolve", 0.0], ["glow", 1.05]]:
 		mat.set_shader_parameter(kv[0], kv[1])
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE * WHEEL_QUAD
@@ -886,6 +886,7 @@ func spawn_taiji_wheel(origin: Vector3, target: Vector3, draw: float, fly: float
 	tw.tween_property(root, "position:y", ground.y, fly * 0.85).set_delay(draw).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(mat, "shader_parameter/radius", WHEEL_GROUND_R, fly).set_delay(draw).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(mat, "shader_parameter/splash", 1.0, whirl * 0.35).set_delay(land).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "shader_parameter/vortex", 1.0, fly + whirl * 0.30).set_delay(draw).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT) # 白边没了，圆也扯散成漩涡
 	tw.tween_property(mat, "shader_parameter/glow", 1.5, whirl).set_delay(land)
 	tw.tween_property(light, "light_energy", 4.0, whirl).set_delay(land)
 	# 散
@@ -930,7 +931,7 @@ func _spawn_ink_chips(ground: Vector3, sec: float, amount: int, all_at_once: boo
 		p.position = out * WHEEL_GROUND_R
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 		p.emission_sphere_radius = 0.45
-		p.direction = (out.cross(Vector3.UP) * -1.0 + out * 0.55 + Vector3.UP * 0.85).normalized()
+		p.direction = (out.cross(Vector3.UP) + out * 0.55 + Vector3.UP * 0.85).normalized()
 		p.spread = 26.0
 		p.initial_velocity_min = 3.0
 		p.initial_velocity_max = 10.0

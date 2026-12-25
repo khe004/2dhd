@@ -120,6 +120,8 @@ static func run(main_node: Node) -> void:
 		u.setup_bandit(_all_enemies()[eid])
 		for guard in [0, 2]:
 			u.guard_turns = guard
+			u.mianjin = 3 if guard > 0 else 0
+			u.stun_turns = 1 if guard > 0 else 0
 			hud.update_enemy_card(u)
 			_check_clear(main_node, bm, hud.enemy_panel, eid, bad)
 			_check_text_fits(hud.enemy_panel, eid, bad)

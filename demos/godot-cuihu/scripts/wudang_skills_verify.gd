@@ -464,6 +464,30 @@ static func run(main_node: Node) -> void:
 		bm._execute_dummy_turn(foe, true)
 		var idle := bm.hero.hp == hero_hp and foe.stun_turns == 0 and bm.active_unit == null and bm.phase == BattleManager.Phase.ATB_TICK
 		check.call(one and locked and idle, "two_pulse_locks_stop_a_turn_%s" % ("instant" if inst else "animated"))
+	# 真正的敌人回合也一样：扣死了停一下，演完接着走行动条
+	foe.stun_turns = 1
+	var stood_at := foe.grid_cell
+	var skipped: Dictionary = await bm._execute_bandit_turn(foe, false)
+	var skip_t := Time.get_ticks_msec()
+	while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - skip_t < 5000:
+		await tree.process_frame
+	check.call(bool(skipped.get("skipped", false)) and foe.stun_turns == 0 and foe.grid_cell == stood_at and bm.phase == BattleManager.Phase.ATB_TICK, "locked_enemy_skips_real_turn")
+	# 铁掌把人打死，绵劲照样引爆清掉
+	ms.learn("iron_palm")
+	bm.set_skill_slot(BattleManager.WUDANG_SKILLS["iron_palm"])
+	for inst: bool in [false, true]:
+		place.call()
+		foe.is_alive = true
+		foe.visible = true
+		foe.min_hp = 0
+		foe.hp = 1
+		foe.mianjin = 3
+		foe.mianjin_turns = 3
+		await cast.call(2, inst)
+		check.call(not foe.is_alive and foe.mianjin + foe.mianjin_turns == 0, "iron_palm_kill_still_bursts_%s" % ("instant" if inst else "animated"))
+	foe.is_alive = true
+	foe.visible = true
+	place.call()
 	foe.mianjin = 1
 	foe.mianjin_turns = 2
 	foe.hp = 1
@@ -473,6 +497,25 @@ static func run(main_node: Node) -> void:
 	main_node.set("in_battle_mode", false)
 	main_node.call("_enter_battle_immediate", true)
 	check.call(bm.dummies.all(func(u: BattleUnit) -> bool: return u.mianjin + u.pulse_locks + u.stun_turns == 0), "marks_gone_in_next_battle")
+	# 演到一半退出、再重开：姿势、位移、位置都要收回来
+	bm.set_simulation_frozen(true)
+	for spec: Array in [["taiji_fist", 700], ["tiger_claw", 450], ["iron_palm", 520], ["wudang_fist", 170]]:
+		ms.learn(spec[0])
+		bm.set_skill_slot(BattleManager.WUDANG_SKILLS[spec[0]])
+		place.call()
+		bm.hero.qi = bm.hero.max_qi
+		bm._begin_hero_turn()
+		bm.skill_cooldowns.fill(0)
+		bm.execute_hero_skill(int(BattleManager.WUDANG_SKILLS[spec[0]]["index"]), Vector2i(8, 5), Vector2i(1, 0))
+		await tree.create_timer(float(spec[1]) / 1000.0 / bm.speed_mult).timeout
+		var midway := bm.phase == BattleManager.Phase.ANIMATING
+		bm.exit_battle_immediate()
+		var tidy := bm.hero.active_sheet == "walk" and bm.hero._lunge_offset == Vector3.ZERO and bm.hero.facing_row == BattleUnit.facing_dir_to_row(bm.hero.facing_dir) and bm.dummies.all(func(u: BattleUnit) -> bool: return u._lunge_offset == Vector3.ZERO)
+		main_node.call("_enter_battle_immediate", true)
+		bm.set_simulation_frozen(true)
+		await tree.create_timer(0.3).timeout
+		var home := bm.dummies.all(func(u: BattleUnit) -> bool: return u.position.distance_to(BattleStage.grid_to_world(u.grid_cell)) < 0.02)
+		check.call(midway and tidy and home and bm.wudang_vfx.get_child_count() == 0, "mid_%s_exit_is_tidy" % spec[0], "演到一半 %s，收好 %s，归位 %s" % [midway, tidy, home])
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 	# 换回剑法，后面的检查照旧

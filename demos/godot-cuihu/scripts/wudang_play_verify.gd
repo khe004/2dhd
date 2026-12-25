@@ -480,7 +480,7 @@ static func run(main_node: Node) -> void:
 	check.call(bool(_dir.take_lesson(SID, "master", "taiji_fist")["ok"]) and ms.equipped_in_slot(3) == "taiji_fist" and _gs.martial_points == 840, "taiji_fist_is_free")
 	ms.learned_skill_ranks["taiji_fist"] = 5
 	ms.learned_skill_ranks["cotton_palm"] = 5
-	check.call(bool(_dir.take_lesson(SID, "master", "taiji_sword")["ok"]) and bool(_dir.take_lesson(SID, "master", "iron_palm")["ok"]) and _gs.martial_points == 440, "fist_ranks_open_sword_and_hunyuan")
+	check.call(bool(_dir.take_lesson(SID, "master", "taiji_sword")["ok"]) and bool(_dir.take_lesson(SID, "master", "iron_palm")["ok"]) and _gs.martial_points == 440, "fist_ranks_open_sword_and_iron_palm")
 	# 出师的人接不到差事，不再要他先做
 	ms.reset_to_starter_state(false)
 	_dir.get_story(SID)["daily_seen"] = {}
