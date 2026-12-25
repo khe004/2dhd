@@ -126,8 +126,10 @@ static func run(main_node: Node) -> void:
 		u.queue_free()
 	hud.update_enemy_card(null)
 	# 武当招式带剑气说明，冷却中和真气不够时最长
-	for sid: String in BattleManager.WUDANG_SKILLS:
-		var sk: Dictionary = BattleManager.WUDANG_SKILLS[sid]
+	var longest := BattleManager.WUDANG_SKILLS.duplicate()
+	longest["qi_guard"] = BattleManager.skill_def("qi_channel").merged(BattleManager.TAIJI_CHANNEL, true)
+	for sid: String in longest:
+		var sk: Dictionary = longest[sid]
 		for state: Array in [[2, 999], [0, 0]]:
 			hud.skill_panel.show_skill(sk, maxi(12, int(sk["qi_cost"])), maxf(float(sk["mult"]), 0.0), state[0], state[1])
 			await main_node.get_tree().process_frame

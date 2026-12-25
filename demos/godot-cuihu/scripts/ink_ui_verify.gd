@@ -300,10 +300,17 @@ static func _check_martial(check: Callable, main_node: Node, pages: MenuPages, g
 		await _settle(tree)
 		var mult := float(BattleManager.skill_def(sid)["mult"])
 		check.call(_overflow(m.stage) == "" and (mult <= 0.0 or _text(m.stage).contains("%d%%" % roundi(mult * 100.0))), "move_matches_battle_" + sid, _overflow(m.stage))
+	# 主修太极功时，运功这一页写的是加防御
+	var main_art := ms.primary_internal_id
+	ms.primary_internal_id = BattleManager.TAIJI_ART
+	m.pick_skill("qi_channel")
+	await _settle(tree)
+	check.call(_text(m.stage).contains("护体加防") and _text(m.stage).contains("防御加五成") and _text(m.stage).contains("3 回合") and _overflow(m.stage) == "", "taiji_art_changes_channel_page")
+	ms.primary_internal_id = main_art
 	# 换招：绝式那格换成太极剑，只动那一格；存进搭配、换回来再套用都对
 	m.pick_slot(3)
 	await _settle(tree)
-	check.call(m.skill_id == "sword_array_ult" and m.equip_btn.disabled and m.stage.find_children("Skill_*", "Button", true, false).size() == 3, "slot_lists_only_its_own_moves")
+	check.call(m.skill_id == "sword_array_ult" and m.equip_btn.disabled and m.stage.find_children("Skill_*", "Button", true, false).size() == 4, "slot_lists_only_its_own_moves")
 	m.pick_skill("taiji_sword")
 	await _settle(tree)
 	var others := ms.equipped_skill_ids.filter(func(s: String) -> bool: return ms.slot_of(s) != 3)

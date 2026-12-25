@@ -368,6 +368,125 @@ static func run(main_node: Node) -> void:
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 
+	# 11d. 拳掌：长拳打退、绵劲掉血、封穴停手、太极架势还劲、混元劲自己炸开
+	ms.reset_to_showcase_state(false)
+	for sid: String in ["wudang_fist", "cotton_palm", "taiji_fist", "hunyuan_palm"]:
+		ms.learn(sid)
+		ms.equip_skill(sid)
+	main_node.call("_enter_battle_immediate", true)
+	bm.set_simulation_frozen(true)
+	bm.set_combat_rng_override(0.99)
+	bm.speed_mult = 2.0
+	foe = bm.dummies[0]
+	for u: BattleUnit in bm.dummies:
+		u.max_hp = 99999
+		u.hp = 99999
+	var cast := func(idx: int, inst: bool) -> Dictionary:
+		bm.hero.qi = bm.hero.max_qi
+		bm._begin_hero_turn()
+		bm.skill_cooldowns.fill(0)
+		var res := bm.execute_hero_skill(idx, bm.hero.grid_cell if idx == 2 else Vector2i(8, 5), Vector2i(1, 0), inst)
+		var since := Time.get_ticks_msec()
+		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - since < 15000:
+			await tree.process_frame
+		return res
+	var place := func() -> void:
+		bm.hero.set_grid_cell(Vector2i(7, 5), true)
+		for i in range(bm.dummies.size()):
+			bm.dummies[i].set_grid_cell(Vector2i(8, 5) if i == 0 else Vector2i(12, 1 + i), true)
+		foe.hp = foe.max_hp
+		bm.hero.hunyuan = 0
+	for inst: bool in [false, true]:
+		var how := "instant" if inst else "animated"
+		place.call()
+		await cast.call(0, inst)
+		if not inst:
+			await tree.create_timer(0.3).timeout
+		check.call(foe.grid_cell == Vector2i(9, 5) and foe.position.distance_to(BattleStage.grid_to_world(Vector2i(9, 5))) < 0.02 and bm.hero.hunyuan == 1, "fist_shoves_one_cell_%s" % how, str(foe.grid_cell))
+		place.call()
+		bm.dummies[1].set_grid_cell(Vector2i(9, 5), true)
+		await cast.call(0, inst)
+		check.call(foe.grid_cell == Vector2i(8, 5), "fist_blocked_shove_stays_%s" % how)
+		# 绵劲：最多三层，自己回合开始掉血，三回合散掉
+		place.call()
+		foe.mianjin = 0
+		for i in range(4):
+			await cast.call(1, inst)
+		var layers := foe.mianjin
+		var ticks: Array[int] = []
+		bm.dummy_counter_mode = false
+		for i in range(4):
+			var tick_hp := foe.hp
+			bm._execute_dummy_turn(foe, true)
+			ticks.append(tick_hp - foe.hp)
+		var per := roundi(bm.hero.atk * BattleManager.MIANJIN_MULT * 3)
+		check.call(layers == 3 and ticks == [per, per, per, 0] and foe.mianjin == 0, "mianjin_ticks_three_turns_%s" % how, "%d 层 %s" % [layers, ticks])
+		# 太极拳：正面少挨、还一半；背后不管用；两回合散掉
+		place.call()
+		bm.hero.stance_turns = 0
+		bm.hero.set_facing_dir(Vector2i(1, 0))
+		var dr0 := bm.hero.get_effective_front_dr()
+		await cast.call(2, inst)
+		var dr1 := bm.hero.get_effective_front_dr()
+		var foe_hp := foe.hp
+		bm._reflect_hit(foe, 100, "FRONT")
+		bm._reflect_hit(foe, 100, "BACK")
+		var back := foe_hp - foe.hp
+		bm._begin_hero_turn()
+		var held := bm.hero.stance_turns
+		bm._begin_hero_turn()
+		check.call(is_equal_approx(dr1 - dr0, BattleUnit.STANCE_FRONT_DR) and back == 50 and held == 1 and bm.hero.stance_turns == 0, "taiji_fist_turns_force_back_%s" % how, "还 %d，减伤 %.2f → %.2f" % [back, dr0, dr1])
+		# 混元掌：点不动；第五下自己炸开，两格内都打到，层数清空
+		place.call()
+		bm.dummies[1].set_grid_cell(Vector2i(6, 7), true)
+		var near_hp := bm.dummies[1].hp
+		var clicked: Dictionary = await cast.call(3, inst)
+		bm._begin_hero_turn()
+		var refused := not bm.select_skill(3) and not bool(clicked.get("executed", false)) and bm.get_skill_range_cells(3, bm.hero.grid_cell).is_empty()
+		bm.hero.hunyuan = 3
+		await cast.call(1, inst)
+		var four := bm.hero.hunyuan == 4 and bm.dummies[1].hp == near_hp
+		foe.hp = foe.max_hp
+		await cast.call(1, inst)
+		check.call(refused and four and bm.hero.hunyuan == 0 and bm.dummies[1].hp < near_hp and bm.phase != BattleManager.Phase.ANIMATING, "hunyuan_bursts_by_itself_%s" % how, "旁边的人 %d → %d" % [near_hp, bm.dummies[1].hp])
+		bm.dummies[1].hp = bm.dummies[1].max_hp
+	bm.exit_battle_immediate()
+	main_node.set("in_battle_mode", false)
+	# 点穴手：两下封住，停一回合；绵劲掉血掉死了，战斗照样往下走
+	ms.learn("acupoint_hand")
+	ms.equip_skill("acupoint_hand")
+	main_node.call("_enter_battle_immediate", true)
+	bm.set_simulation_frozen(true)
+	bm.set_combat_rng_override(0.99)
+	bm.speed_mult = 2.0
+	foe = bm.dummies[0]
+	foe.max_hp = 99999
+	bm.dummy_counter_mode = true
+	for inst: bool in [false, true]:
+		place.call()
+		foe.acupoints = 0
+		await cast.call(1, inst)
+		var one := foe.acupoints == 1 and foe.stun_turns == 0
+		await cast.call(1, inst)
+		var locked := foe.acupoints == 0 and foe.stun_turns == 1
+		var hero_hp := bm.hero.hp
+		bm._execute_dummy_turn(foe, true)
+		var idle := bm.hero.hp == hero_hp and foe.stun_turns == 0 and bm.active_unit == null and bm.phase == BattleManager.Phase.ATB_TICK
+		check.call(one and locked and idle, "two_acupoints_stop_a_turn_%s" % ("instant" if inst else "animated"))
+	foe.mianjin = 1
+	foe.mianjin_turns = 2
+	foe.hp = 1
+	bm._execute_dummy_turn(foe, true)
+	check.call(not foe.is_alive and bm.active_unit == null and bm.phase == BattleManager.Phase.ATB_TICK, "mianjin_kill_keeps_battle_going")
+	bm.exit_battle_immediate()
+	main_node.set("in_battle_mode", false)
+	main_node.call("_enter_battle_immediate", true)
+	check.call(bm.dummies.all(func(u: BattleUnit) -> bool: return u.mianjin + u.acupoints + u.stun_turns == 0) and bm.hero.hunyuan + bm.hero.stance_turns == 0, "marks_gone_in_next_battle")
+	bm.exit_battle_immediate()
+	main_node.set("in_battle_mode", false)
+	# 换回剑法，后面的检查照旧
+	ms.reset_to_showcase_state(false)
+
 	# 12. 存档：装着的招读回来不变；没有装配、同一格装了两招、装了没学会的，都能补成每格一招
 	ms.equip_skill("taiji_sword")
 	ms.import_state(JSON.parse_string(JSON.stringify(ms.export_state())))

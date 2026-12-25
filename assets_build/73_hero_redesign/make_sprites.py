@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""主角像素精灵：走路、跑、出招、运功、坐姿五张表。用法：python3 make_sprites.py [预览图路径]
-原稿由 agy 照 Kai 的立绘画（见 PROMPTS.md）。格子、帧数、文件名和旧主角一样；五张按脸宽对齐大小，共用一套颜色。"""
+"""主角像素精灵：走路、跑、出招、运功、坐姿，加空手的拳、掌，共七张表。用法：python3 make_sprites.py [预览图路径]
+原稿由 agy 照 Kai 的立绘画（见 PROMPTS.md）。格子、帧数、文件名和旧主角一样；七张按脸宽对齐大小，共用一套颜色。"""
 import sys
 from pathlib import Path
 import numpy as np
@@ -17,7 +17,8 @@ H, FOOT, STAND_H = 96, 92, 74
 SCARF = np.array([(78, 104, 102), (108, 138, 134), (142, 168, 162)], np.uint8)  # 围巾的青绿，自动取色会并进灰色里
 # 动作: (文件名, 格宽, 行数, 正面是第几行)
 SHEETS = {"walk": ("swordsman", 64, 4, 0), "run": ("swordsman_run", 80, 4, 0), "combat": ("swordsman_combat", 128, 4, 0),
-          "channel": ("swordsman_channel", 80, 4, 0), "sit": ("swordsman_sit", 64, 3, 2)}
+          "channel": ("swordsman_channel", 80, 4, 0), "sit": ("swordsman_sit", 64, 3, 2),
+          "fist": ("swordsman_fist", 128, 4, 0), "palm": ("swordsman_palm", 128, 4, 0)}
 
 
 def frames(name: str, rows: int) -> list[list[np.ndarray]]:
@@ -73,7 +74,7 @@ def main():
         if len(small) == 3: small.append([x.copy() for x in small[2]])  # 质检只认四行，坐姿补一行，存盘时去掉
         sheets[k], metas[k] = place([[tint_scarf(x) for x in row] for row in small], SHEETS[k][1], side)
         print(k, "缩放 %.3f" % s, "高", [m["h"] for m in metas[k]][::4])
-    # 走路和出招合起来定颜色，其余三张吸附过去
+    # 走路和出招合起来定颜色，其余吸附过去
     wd.PALETTE_SIZE = 43  # 加上围巾三色，合计不超过 48
     first = [k for k in ("walk", "combat") if k in sheets]
     done, pal = mq.quantize([sheets[k] for k in first] if len(first) > 1 else [sheets["walk"], sheets["channel"]])
@@ -89,8 +90,8 @@ def main():
         Image.fromarray(n[:rows * H]).save(TEX / f"{stem}_normal.png", optimize=True)
         print(k, "余量", qa["min_margins_lrt"], "饱和度", qa["sat"]["max"], "颜色", len(np.unique(a[a[:, :, 3] > 0, :3], axis=0)))
     if len(sys.argv) > 1:
-        z = 3; b = Image.new("RGB", (576 * z, 384 * z * 3), (116, 128, 112))
-        for k, (x, y) in {"walk": (0, 0), "run": (256, 0), "combat": (0, 384), "channel": (0, 768), "sit": (320, 768)}.items():
+        z = 3; b = Image.new("RGB", (1024 * z, 384 * z * 3), (116, 128, 112))
+        for k, (x, y) in {"walk": (0, 0), "run": (256, 0), "combat": (0, 384), "channel": (0, 768), "sit": (320, 768), "fist": (512, 384), "palm": (512, 768)}.items():
             if k in sheets:
                 im = Image.fromarray(sheets[k][:SHEETS[k][2] * H]); im = im.resize((im.width * z, im.height * z), 0); b.paste(im, (x * z, y * z), im)
         b.save(sys.argv[1])

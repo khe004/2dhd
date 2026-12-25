@@ -12,6 +12,11 @@ const NOTES := {
 	"snow_qinggong": ["移动 +2，两回合"],
 	"heyun_step": ["能越过敌人", "下一招增伤 25%"],
 	"tiyun_zong": ["能越过敌人"],
+	"wudang_fist": ["打退 1 格"],
+	"cotton_palm": ["绵劲 1 层，掉血三回合"],
+	"acupoint_hand": ["封穴满两层停一回合"],
+	"taiji_fist": ["正面少挨四成", "一半劲道还回去"],
+	"hunyuan_palm": ["拳掌打中攒 1 层", "满五层自己炸开"],
 	"qi_guard": ["气血 +220", "防御 +50%，三回合"],
 	"qi_channel": ["气血 +220", "出招增伤 25%", "增伤持续三回合"],
 }
@@ -102,6 +107,15 @@ func show_enemy(u: BattleUnit) -> void:
 	for i in range(3):
 		InkUI.label(self, stats[i], InkUI.rect(26 + [0, 88, 166][i], _y, 70, 32), 21)
 	_y += 34.0
+	var marks := PackedStringArray()
+	if u.mianjin > 0:
+		marks.append("绵劲 %d" % u.mianjin)
+	if u.stun_turns > 0:
+		marks.append("穴道已封")
+	elif u.acupoints > 0:
+		marks.append("封穴 %d" % u.acupoints)
+	if not marks.is_empty():
+		_line(" · ".join(marks), BAD)
 	if u.guard_turns > 0:
 		_rule()
 		_line("架招 · %d 回合" % u.guard_turns, InkUI.BRIGHT_GOLD)
