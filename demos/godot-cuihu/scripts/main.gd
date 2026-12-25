@@ -164,6 +164,7 @@ var verify_cutscene_mode: bool = false
 var demo_cutscene_spec: String = ""
 var demo_skill_spec: String = ""
 var demo_motion_spec: String = ""
+var demo_lesson_spec: String = ""
 var verify_wudang_skills_mode: bool = false
 var verify_equipment_mode: bool = false
 var equipment_shot_dir: String = ""
@@ -394,6 +395,9 @@ func _ready() -> void:
 	cutscene_player.battle_requester = _on_cutscene_battle_requested
 	encounter_finished.connect(cutscene_player.on_encounter_finished)
 	sect_story_director.scene_player = cutscene_player.play_story
+	sect_story_director.lesson_ready = func() -> bool: return cutscene_player.auto_trigger
+	sect_story_director.lesson_player = func(npc_id: String, art: String, toast: String, on_done: Callable) -> bool:
+		return ArtLesson.play(cutscene_player, player, dialogue_quest_manager, npc_id, art, toast, on_done)
 	sect_story_director.scene_exists = func(id: String) -> bool: return cutscene_player.scenes.has(id)
 	sect_story_director.story_busy = func() -> bool: return cutscene_player.is_playing or in_battle_mode or is_battle_transition_locked() or world_router.is_transition_busy()
 	sect_story_director.world_moved.connect(cutscene_player.refresh_cast)
@@ -515,6 +519,8 @@ func _ready() -> void:
 		EquipmentVerify.run.call_deferred(self)
 	elif equipment_shot_dir != "":
 		EquipmentVerify.capture.call_deferred(self, equipment_shot_dir)
+	elif demo_lesson_spec != "":
+		ArtLesson.demo.call_deferred(self, demo_lesson_spec)
 	elif demo_motion_spec != "":
 		BreathVerify.demo.call_deferred(self, demo_motion_spec)
 	elif demo_skill_spec != "":
@@ -547,7 +553,7 @@ func _begin_new_game() -> void:
 ## 门禁、截图、导出数据这类跑完就退出的命令行模式
 func _is_tool_run() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--verify-") or a.begins_with("--capture") or a.begins_with("--dump-") or a.begins_with("--demo-cutscene") or a.begins_with("--demo-skill") or a.begins_with("--demo-motion") or a.begins_with("--equipment-shots"):
+		if a.begins_with("--verify-") or a.begins_with("--capture") or a.begins_with("--dump-") or a.begins_with("--demo-cutscene") or a.begins_with("--demo-skill") or a.begins_with("--demo-motion") or a.begins_with("--demo-lesson") or a.begins_with("--equipment-shots"):
 			return true
 	return false
 
@@ -675,6 +681,8 @@ func _parse_cli_capture() -> void:
 			verify_equipment_mode = true
 		elif a.begins_with("--equipment-shots="): # 没佩剑时的人物页、武学页、战斗各截一张
 			equipment_shot_dir = a.substr("--equipment-shots=".length())
+		elif a.begins_with("--demo-lesson="):
+			demo_lesson_spec = a.substr("--demo-lesson=".length()) # 学武功演出录像：<npc 或空>,<武功>，见 art_lesson.gd
 		elif a.begins_with("--demo-motion="):
 			demo_motion_spec = a.substr("--demo-motion=".length()) # 走跑和呼吸录像，见 breath_verify.gd
 		elif a.begins_with("--demo-skill="):

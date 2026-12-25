@@ -7,3 +7,5 @@ agy（gemini-4-neon-high），每张给两张参考图：`person.png`（这个�
 - 共同要求：和参考图同一张脸、同样的头身比，方正像素、深色描边、低饱和，纯品红 #FF00FF 底，行列间距宽，不要影子、拖尾、剑光和文字。
 
 `song_combat` 正面第三帧漏画了剑，`make_sprites.py` 用第四帧代替。
+
+`raw/songhe_palm_raw.jpg`（松鹤）用同一段空手提示词，人物换成 `npc_wudang_songhe` 的站姿图。

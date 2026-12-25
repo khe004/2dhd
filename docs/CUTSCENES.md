@@ -48,6 +48,7 @@
 | `face` `place` `show` `hide` | `who` `at` | 转身、直接摆过去、显示、隐藏 |
 | `pose` | `who` `pose` | `idle` `guard` `windup` `slash` `recover` |
 | `swing` `hit` | `who` | 比划一刀（`then` 是收势，默认 `guard`；`sfx` 换音效）；挨打闪白 |
+| `art` | `who` `art` | 把一门武功打一遍，动作和特效同战斗，缩到长拳的体量，不算伤害，朝人面对的方向打。时间表在 `art_show.gd` 的 `SHOWS`。NPC 要在演员里写 `"arts": true`，才会用自己的掌法和剑法表 |
 | `emote` | `who` `kind` | `alert` `ask` `dots` `anger` `sweat` `laugh` |
 | `title` | `text` `sub` | 人物登场的毛笔题名 |
 | `shake` `flash` `fade` `sfx` `wait` | | 震屏、闪白、黑幕、音效、停顿 |
@@ -67,6 +68,13 @@
 - 对白框占画面底部约四分之一，近景把 `look_h` 压低一点，人才不会被挡住。
 - 头像写 `portrait: portrait_<名字>.png`（像素头像）。`assets/textures/portraits/bust_<名字>.png` 画好后自动换成半身立绘，裁切参数在 `data/ui_busts.json`。
 - 台词和情节要原创，规则见 `AGENTS.md` 1.1。
+
+## 学武功的小演出（#99）
+
+师父教会一门武功、或者照谱子悟出一门，`SectStoryDirector` 会叫 `ArtLesson.play()` 现编一段演出：师父打一手，两人换位，主角跟一手，再报「学会了」。
+点数在开演前就扣好、武功已经学会，所以按 `Esc` 跳过或者演不成都不影响结果。站位现算，会避开旁边的人。
+新武功要在 `ArtShow.SHOWS` 加一行，`size` 是特效缩到战斗里的几成，`reach` 是落点离人多远。没加的照旧只弹提示。
+录像用 `--demo-lesson=<npc>,<武功>`。
 
 ## 武当剧情（#85）
 

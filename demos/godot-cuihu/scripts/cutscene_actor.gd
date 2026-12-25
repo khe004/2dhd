@@ -29,6 +29,8 @@ var talking: bool = false
 var moving: bool = false
 var running: bool = false
 
+var _art_sheet: String = ""
+var _art_col: int = 0
 var _anim_t: float = 0.0
 var _flash_t: float = 0.0
 var _emote_t: float = 0.0
@@ -60,6 +62,7 @@ func add_moves(variant: String) -> void:
 	var p := BattleUnit.resolve_enemy_sprite_paths(variant)
 	_tex["step"] = [TextureLoader.load_tex(str(p["walk_sheet"])), TextureLoader.load_tex(str(p["walk_normal"]))]
 	_tex["combat"] = [TextureLoader.load_tex(str(p["combat_sheet"])), TextureLoader.load_tex(str(p["combat_normal"]))]
+	_tex.merge(BattleUnit.gait_sheets(variant)) # 有 12 帧走跑的人另加 gait 和 run
 
 
 func setup_player(p: PlayerController) -> void:
@@ -134,6 +137,35 @@ func set_pose(p: String) -> void:
 	apply()
 
 
+## 打一套武功时由 ArtShow 一拍一拍指定画哪张
+func show_art(sheet: String, col: int) -> void:
+	pose = "art"
+	moving = false
+	_art_sheet = sheet
+	_art_col = col
+	apply()
+
+
+func visible_sprite(on: bool) -> void:
+	if player != null:
+		player.sprite_mesh.visible = on
+	else:
+		(get_node("Sprite") as Node3D).visible = on
+
+
+## 有自己出招图的 NPC：stem 是精灵名去掉后缀，例如 npc_wudang_song；师姐和清虚的出招图记在 enemy_ 名下
+func add_art_sheets(stem: String) -> void:
+	var walk := stem.replace("npc_", "enemy_") + "_walk"
+	if ResourceLoader.exists("res://assets/textures/%s_sheet.png" % walk):
+		_tex["step"] = [TextureLoader.load_tex(walk + "_sheet.png"), TextureLoader.load_tex(walk + "_normal.png")]
+	_tex.merge(BattleUnit.gait_sheets(stem.trim_prefix("npc_")))
+	for k: String in ["combat", "palm"]:
+		for s: String in [stem, stem.replace("npc_", "enemy_")]:
+			var file := "%s_%s_sheet.png" % [s, k]
+			if not _tex.has("art_" + k) and ResourceLoader.exists("res://assets/textures/" + file):
+				_tex["art_" + k] = [TextureLoader.load_tex(file), TextureLoader.load_tex("%s_%s_normal.png" % [s, k])]
+
+
 func flash() -> void:
 	_flash_t = FLASH_SEC
 	_mat.set_shader_parameter("hit_flash", 1.0)
@@ -199,16 +231,29 @@ func apply() -> void:
 	var sheet := "walk"
 	var col := 0
 	if moving:
-		if player != null: # 主角一轮 12 帧，别人还是 4 帧
-			col = PlayerController.gait_col(_anim_t * (PlayerController.RUN_FPS if running else PlayerController.WALK_FPS), running)
+		if player != null or _tex.has("gait"): # 主角和师姐一轮 12 帧，别人还是 4 帧
+			col = PlayerController.gait_col(_anim_t * (PlayerController.RUN_FPS if running else PlayerController.WALK_FPS), running or player == null)
 		else:
 			col = int(_anim_t * (RUN_FPS if running else WALK_FPS)) % 4
-		if _tex.has("step"):
+		if _tex.has("gait"):
+			sheet = "run" if running else "gait"
+		elif _tex.has("step"):
 			sheet = "step"
 		elif _has_talk_cols:
 			col %= 2 # 这类 NPC 的后两列是说话动作，不是迈步
 		elif running and player != null:
 			sheet = "run"
+	elif pose == "art":
+		sheet = _art_sheet
+		col = _art_col
+		if player == null and not (sheet == "run" and _tex.has("run")): # 师姐的轻功用自己的跑步图；别人只有掌法和剑法两张，借最接近的
+			if ArtShow.PALM_COLS.has(sheet):
+				col = ArtShow.PALM_COLS[sheet][col]
+			col = col % 4
+			sheet = "art_combat" if sheet == "combat" and _tex.has("art_combat") else "art_palm"
+			if _art_sheet == "walk" or not _tex.has(sheet):
+				sheet = "walk"
+				col = 3 if _has_talk_cols and _art_sheet != "walk" and _art_col in [1, 2] else 0
 	elif pose != "idle" and has_combat_pose():
 		sheet = "combat"
 		col = int((POSE_COL_HERO if player != null else POSE_COL_ENEMY).get(pose, 0))
@@ -219,17 +264,19 @@ func apply() -> void:
 		var st := PlayerController.State.IDLE
 		if moving:
 			st = PlayerController.State.RUN if running else PlayerController.State.WALK
-		elif sheet == "combat" and pose != "guard": # 出招时不呼吸
+		elif pose == "art" or sheet == "combat" and pose != "guard": # 出招时不呼吸
 			st = PlayerController.State.SKILL_SLASH
 		player.set_action_pose(sheet, player.position, row, col, st, false)
 		return
 	if _quad == null:
 		return
-	SpriteBreath.set_amount(_mat, 1.0 if not moving and sheet != "combat" else 0.0)
+	SpriteBreath.set_amount(_mat, 1.0 if not moving and pose != "art" and (sheet != "combat" or pose == "guard") else 0.0)
 	if sheet != _sheet:
 		_sheet = sheet
 		var pair: Array = _tex[sheet]
 		_mat.set_shader_parameter("albedo_tex", pair[0])
 		_mat.set_shader_parameter("normal_tex", pair[1])
-		_quad.size = Vector2((pair[0] as Texture2D).get_width() / 4.0, PlayerController.CELL_H) * PlayerController.PIXEL_SIZE
+		var cols := PlayerController.GAIT_FRAMES if sheet in ["gait", "run"] else 4
+		_mat.set_shader_parameter("grid_size", Vector2(float(cols), 4.0))
+		_quad.size = Vector2((pair[0] as Texture2D).get_width() / float(cols), PlayerController.CELL_H) * PlayerController.PIXEL_SIZE
 	_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(row)))

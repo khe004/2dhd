@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""沈青鸢像素精灵：说话、走路、出剑、扮小贩四张表，加像素头像和登记。用法：python3 make_sprites.py
+"""沈青鸢像素精灵：说话、走路、出剑、扮小贩四张表，加像素头像和登记。
+已经被 `100_shen_redraw` 取代，直接跑会盖掉新图，所以只留给它借用函数。
 原稿由 agy 照 Kai 的立绘画（见 PROMPTS.md）。站立高统一 74 像素，前三张共用一套颜色。"""
 import json, sys
 from pathlib import Path
@@ -127,4 +128,4 @@ def main():
     CATALOG.write_text(json.dumps(c, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": sys.exit("师姐的图改用 assets_build/100_shen_redraw/make_sprites.py 和 gait.py")
