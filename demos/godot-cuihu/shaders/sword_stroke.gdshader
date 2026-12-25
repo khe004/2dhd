@@ -27,7 +27,7 @@ void fragment() {
 	float v = abs(uv.y - 0.5) * 2.0;
 	float n = vn(vec2(uv.x * 11.0 + seed - TIME * 0.6 * cloud, uv.y * 3.0 + seed * 3.0)) * 0.65
 		+ vn(vec2(uv.x * 27.0 + seed, uv.y * 7.0 - TIME * cloud)) * 0.35;
-	float ends = smoothstep(0.0, 0.10, uv.x) * smoothstep(1.0, 0.86, uv.x); // 两头收尖
+	float ends = smoothstep(0.0, 0.10, uv.x) * (1.0 - smoothstep(0.86, 1.0, uv.x)); // 两头收尖
 	float width = smoothstep(0.0, 0.10, t) * mix(1.0, 0.25, t * (1.0 - cloud)) * ends;
 	width *= 1.0 - cloud * n * 0.75;
 	if (v > width) discard;

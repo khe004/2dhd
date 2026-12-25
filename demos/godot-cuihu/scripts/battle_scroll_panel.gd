@@ -68,8 +68,9 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int) 
 			g.hit_color = Color("5a93b5")
 		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(g)
-		InkUI.place(g, InkUI.rect((W - 100.0) * 0.5, _y + 6.0, 100, 100))
-		_y += 110.0
+		var side := 76.0 if sk.has("sword_qi") or sk.has("detonate") else 100.0 # 多一行剑气说明，小图让出位置，免得竖幅伸到棋盘上
+		InkUI.place(g, InkUI.rect((W - side) * 0.5, _y + 4.0, side, side))
+		_y += side + 5.0
 	if int(sk["qi_gain"]) > 0:
 		_line("出招后回真气 %d" % int(sk["qi_gain"]))
 	if int(sk.get("sword_qi", 0)) > 0:

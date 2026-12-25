@@ -232,7 +232,7 @@ static func run(main_node: Node) -> void:
 	check.call(trail == [1, 3, 5, 5, 1, 3, 5], "sword_qi_builds_to_five", str(trail))
 	# 打空、全被闪开：不叠，也不引爆
 	var kept: Array[int] = []
-	for miss: Array in [[0, false, false], [0, true, false], [0, false, true], [0, true, true], [3, false, false], [3, true, false], [3, false, true], [3, true, true]]: # [招, 瞬间, 是不是被闪开]
+	for miss: Array in [[0, false, false], [0, true, false], [0, false, true], [0, true, true], [1, false, false], [1, true, true], [2, false, false], [2, true, true], [3, false, false], [3, true, false], [3, false, true], [3, true, true]]: # [招, 瞬间, 是不是被闪开]
 		bm.hero.sword_qi = 2
 		foe.hp = foe.max_hp
 		bm.hero.qi = bm.hero.max_qi
@@ -242,12 +242,12 @@ static func run(main_node: Node) -> void:
 		for u: BattleUnit in bm.dummies:
 			u.dodge_rate = 1.0 if miss[2] else 0.0
 		bm.set_combat_rng_override(0.0 if miss[2] else 0.99)
-		bm.execute_hero_skill(miss[0], bm.hero.grid_cell + (Vector2i(1, 0) if miss[0] == 0 else Vector2i.ZERO), Vector2i(1, 0), miss[1])
+		bm.execute_hero_skill(miss[0], bm.hero.grid_cell + (Vector2i(1, 0) if miss[0] != 3 else Vector2i.ZERO), Vector2i(1, 0), miss[1])
 		t0 = Time.get_ticks_msec()
 		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
 			await tree.process_frame
 		kept.append(bm.hero.sword_qi if foe.hp == foe.max_hp else -1)
-	check.call(kept == [2, 2, 2, 2, 2, 2, 2, 2], "miss_or_dodge_keeps_sword_qi", str(kept))
+	check.call(kept.size() == 12 and kept.all(func(n: int) -> bool: return n == 2), "miss_or_dodge_keeps_sword_qi", str(kept))
 	for u: BattleUnit in bm.dummies:
 		u.dodge_rate = 0.0
 	bm.set_combat_rng_override(0.99)
