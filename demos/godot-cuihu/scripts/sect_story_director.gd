@@ -53,6 +53,10 @@ var battle_requester: Callable = Callable()
 ## 接一段演出：main 注入 (演出 id) -> bool，没接上（门禁、没配演出）就用对话说完
 var scene_player: Callable = Callable()
 var scene_exists: Callable = Callable()
+## 学会一门武功后演师徒各打一手：main 注入 (npc, 武功, 提示, 演完) -> bool
+var lesson_player: Callable = Callable()
+var lesson_ready: Callable = Callable() # 现在能不能演：门禁关着自动开演时照旧只用文字
+var _lesson_show: Dictionary = {} # 师父的话说完就开演
 var story_busy: Callable = Callable() # 正在演出、战斗或切图，这时不动地图上的人
 var conditions: StoryConditions = null
 var _world_dirty := true
@@ -771,6 +775,31 @@ func _on_dialogue_closed(_npc_id: String) -> void:
 	_forfeit_open_quiz()
 	_quiz.clear()
 	_speaker_override = ""
+	if not _lesson_show.is_empty():
+		_fight_when_ready(_play_lesson.bind(_lesson_show))
+		_lesson_show = {}
+
+
+func _can_show_lesson(art: String) -> bool:
+	return ArtShow.has_show(art) and lesson_player.is_valid() and lesson_ready.is_valid() and bool(lesson_ready.call())
+
+
+## 学武功的小演出（任务 #99）：演不成就照旧弹提示。演完还有能学的，师父接着问
+func _play_lesson(show: Dictionary) -> void:
+	var npc := str(show["npc"])
+	var after := func() -> void:
+		var role := str((npc_roles.get(npc, {}) as Dictionary).get("role", ""))
+		if npc != "" and dq != null and not dq.is_dialogue_open and _can_learn_any(str(show["sid"]), role):
+			dq.open_dialogue(npc, _make_dialogue(npc, [_lesson_open_line(str(show["sid"]), role)], _lesson_choices(str(show["sid"]), role)))
+	if not bool(lesson_player.call(npc, str(show["art"]), str(show["gain"]), func() -> void: after.call_deferred())):
+		_queue_toast(str(show["gain"]))
+		after.call()
+
+
+## 各人有各人的口气
+func _lesson_open_line(sid: String, role: String) -> String:
+	var own := "lesson_open_" + role
+	return _line(sid, own if (content[sid]["lines"] as Dictionary).has(own) else "lesson_open")
 
 
 ## 考核 / 擂台答到一半关掉对话：已经作答过就按失败结算（计冷却、计场次），堵住 Esc 重来
@@ -1540,7 +1569,13 @@ func _open_chest(sid: String, fid: String) -> bool:
 	var pages: Array = [str(ch["line"]), "得到「%s」。" % item]
 	var m: Dictionary = (content[sid].get("manuals", {}) as Dictionary).get(item, {})
 	if not m.is_empty() and not martial.is_learned(str(m["art"])):
-		pages.append_array([str(m["line"]), _learned_text(str(m["art"]))] if _read_manual(sid, item) else [str(m["wait_line"])])
+		if not _read_manual(sid, item):
+			pages.append(str(m["wait_line"]))
+		elif _can_show_lesson(str(m["art"])): # 没有师父，自己照着谱打一遍
+			pages.append(str(m["line"]))
+			_lesson_show = {"npc": "", "sid": sid, "art": str(m["art"]), "gain": _learned_text(str(m["art"]))}
+		else:
+			pages.append_array([str(m["line"]), _learned_text(str(m["art"]))])
 	return _open_facility_dialogue(str(ch["label"]), {"pages": pages})
 
 
@@ -2442,10 +2477,13 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 			_queue_toast(str(gift.get("gain", "")))
 		"lessons", "learn":
 			var role := str((npc_roles.get(npc, {}) as Dictionary).get("role", ""))
-			var own := "lesson_open_" + role # 各人有各人的口气
-			var pages: Array = [_line(sid, own if (content[sid]["lines"] as Dictionary).has(own) else "lesson_open")]
+			var pages: Array = [_lesson_open_line(sid, role)]
 			if verb == "learn":
 				var got := take_lesson(sid, role, parts[2] if parts.size() > 2 else "")
+				if bool(got["ok"]) and _can_show_lesson(parts[2]):
+					_redirect(npc, got["pages"])
+					_lesson_show = {"npc": npc, "sid": sid, "art": parts[2], "gain": str(got.get("gain", ""))}
+					return
 				# 还有能学的才接着问，不然说完就散，不绕回只剩「告辞」的菜单
 				_redirect(npc, got["pages"], _lesson_choices(sid, role) if bool(got["ok"]) and _can_learn_any(sid, role) else [])
 				_queue_toast(str(got.get("gain", "")))

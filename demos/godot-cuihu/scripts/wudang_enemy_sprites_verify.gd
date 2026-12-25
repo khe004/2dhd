@@ -563,4 +563,40 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 	check.call(began and bm.wudang_vfx.get_child_count() == 0 and not bm.is_active, "leaving_mid_show_clears_vfx")
 	main_node.call("request_encounter_battle", "wudang_trial_shen", true)
 	check.call(bm.is_active and bm.dummies[0].active_sheet == "walk" and bm.dummies[0]._lunge_offset == Vector3.ZERO, "next_fight_starts_clean")
+	# 师姐走位用 12 帧的跑，停下回到站姿；别人照旧四帧
+	var shen := bm.dummies[0]
+	shen.set_grid_cell(bm.hero.grid_cell + Vector2i(4, 0), true)
+	var path: Array[Vector2i] = [shen.grid_cell + Vector2i(0, 1), shen.grid_cell + Vector2i(0, 2), shen.grid_cell + Vector2i(0, 3)]
+	var walked := [false]
+	var cols := {}
+	(func() -> void:
+		await bm._animate_unit_path(shen, path, bm._cast_generation)
+		walked[0] = true).call()
+	var t2 := Time.get_ticks_msec()
+	while not walked[0] and Time.get_ticks_msec() - t2 < 5000:
+		if shen.active_sheet == "run":
+			cols[shen.anim_frame] = true
+		await main_node.get_tree().process_frame
+	check.call(shen.has_gait() and cols.size() >= 9 and (cols.keys().max() as int) > 3, "shen_runs_with_twelve_frames", str(cols.keys()))
+	check.call(walked[0] and shen.active_sheet == "walk" and shen.anim_frame == 0 and shen.grid_cell == path[2], "shen_stops_standing")
 	main_node.call("_exit_battle_immediate")
+	# 走和跑的图：四向各 12 帧，跑和走画法不同，剧情里也用得上
+	var g := BattleUnit.gait_sheets("wudang_shen")
+	check.call(g["gait"][0].get_size() == Vector2(768, 384) and g["run"][0].get_size() == Vector2(1152, 384) and g["gait"][1].get_size() == Vector2(768, 384) and g["run"][1].get_size() == Vector2(1152, 384) and BattleUnit.gait_sheets("wudang_qingxu").is_empty(), "shen_gait_sheets")
+	var actor := CutsceneActor.new()
+	main_node.add_child(actor)
+	actor.setup_npc("npc_wudang_shen_sheet.png", "npc_wudang_shen_normal.png")
+	actor.add_moves("wudang_shen")
+	var seen := {}
+	for mode: bool in [false, true]:
+		actor.moving = true
+		actor.running = mode
+		for i in range(12):
+			actor._anim_t = (float(i) + 0.5) / (PlayerController.RUN_FPS if mode else PlayerController.WALK_FPS)
+			actor.apply()
+			seen["%s%d" % [actor._sheet, int((actor._mat.get_shader_parameter("frame_coords") as Vector2).x)]] = true
+	check.call(seen.size() == 24 and is_equal_approx(actor._quad.size.x, 96.0 * PlayerController.PIXEL_SIZE), "shen_walks_and_runs_in_scenes", str(seen.size()))
+	actor.moving = false
+	actor.apply()
+	check.call((actor._mat.get_shader_parameter("grid_size") as Vector2).x == 4.0 and is_equal_approx(actor._quad.size.x, 64.0 * PlayerController.PIXEL_SIZE), "shen_scene_stand_restores_sheet")
+	actor.free()

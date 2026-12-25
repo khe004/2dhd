@@ -107,6 +107,7 @@ var _norm_dummy: Texture2D
 
 var active_sheet: String = "walk"
 var anim_frame: int = 0
+var _has_gait: bool = false # 有自己的 12 帧走跑
 var _base_scale: Vector3 = Vector3.ONE
 var _ambient_rim_strength: float = 0.0
 var _ambient_rim_color: Color = Color.WHITE
@@ -312,8 +313,10 @@ func setup_bandit(cfg: Dictionary) -> void:
 	_norm_walk = TextureLoader.load_tex(str(spaths["walk_normal"]))
 	_tex_combat = TextureLoader.load_tex(str(spaths["combat_sheet"]))
 	_norm_combat = TextureLoader.load_tex(str(spaths["combat_normal"]))
-	_tex_run = _tex_walk
-	_norm_run = _norm_walk
+	var gait := gait_sheets(sprite_variant)
+	_has_gait = not gait.is_empty()
+	_tex_run = gait["run"][0] if _has_gait else _tex_walk
+	_norm_run = gait["run"][1] if _has_gait else _norm_walk
 	# 会拳掌的另有一张空手的图，没有的照用出招表
 	var palm := (sprite_variant if _npc_sheet else "enemy_" + sprite_variant) + "_palm"
 	if ResourceLoader.exists("res://assets/textures/%s_sheet.png" % palm):
@@ -541,9 +544,26 @@ func set_frame(col_idx: int) -> void:
 	_apply_frame()
 
 
-## 主角的走和跑一轮 12 帧，其余的表都是 4 列
+## 主角的走和跑一轮 12 帧，师姐的跑也是，其余的表都是 4 列
 func _sheet_cols(sheet_name: String) -> int:
+	if _has_gait and sheet_name == "run":
+		return PlayerController.RUN_COLS
 	return PlayerController.sheet_cols(sheet_name) if is_player else 4
+
+
+## 重要的人另有一轮 12 帧的走和跑（gait 每格 64 宽，run 每格 96 宽），没有的返回空
+static func gait_sheets(variant: String) -> Dictionary:
+	var out := {}
+	for k: String in ["gait", "run"]:
+		var stem := "enemy_%s_%s" % [variant, k]
+		if not ResourceLoader.exists("res://assets/textures/%s_sheet.png" % stem):
+			return {}
+		out[k] = [TextureLoader.load_tex(stem + "_sheet.png"), TextureLoader.load_tex(stem + "_normal.png")]
+	return out
+
+
+func has_gait() -> bool:
+	return _has_gait
 
 
 func set_dust_emitting(enabled: bool) -> void:
@@ -897,7 +917,7 @@ func _show_sheet(sheet_name: String) -> void:
 		"run":
 			alb = _tex_run
 			nrm = _norm_run
-			cell_w = PlayerController.CELL_W_RUN if is_player else 80.0
+			cell_w = PlayerController.CELL_W_RUN if is_player or _has_gait else 80.0
 		"channel":
 			alb = _tex_channel
 			nrm = _norm_channel

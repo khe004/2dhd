@@ -16,12 +16,13 @@ const DATA_PATH := "res://data/cutscenes.json"
 const LINE_MAX := 45 # 一句对白最多几个字，和 DialogueQuestManager 的约定一致
 const AUTO_BASE_SEC := 0.9 # 自动播放：一句显示完后停多久，再按字数加
 const AUTO_CHAR_SEC := 0.06
+const ONCE_ID := "_once" # 临时演出占用的名字
 const STEP_BUDGET := 400 # 单帧最多走多少步，写出死循环时不至于卡死
 const FACINGS := {"down": 0, "left": 1, "right": 2, "up": 3}
 ## 每种步骤的必填字段
 const STEP_FIELDS := {
 	"say": ["who", "text"], "emote": ["who", "kind"], "move": ["who", "to"], "face": ["who", "at"],
-	"pose": ["who", "pose"], "swing": ["who"], "hit": ["who"], "place": ["who", "at"], "show": ["who"], "hide": ["who"],
+	"pose": ["who", "pose"], "swing": ["who"], "art": ["who", "art"], "hit": ["who"], "place": ["who", "at"], "show": ["who"], "hide": ["who"],
 	"camera": ["target"], "shake": [], "flash": [], "fade": ["to"], "title": ["text"], "sfx": ["id"], "wait": ["time"],
 	"choice": ["options"], "label": ["id"], "goto": ["id"], "if": ["goto"], "flag": ["key"], "action": ["action"],
 	"battle": ["encounter"], "travel": ["scene"], "end": [],
@@ -41,6 +42,9 @@ var auto_trigger: bool = true
 var battle_requester: Callable = Callable()
 ## 触发器、演员组、分支和选项里的 "cond"，由 main.gd 接上
 var conditions: StoryConditions = null
+
+var _art_vfx: WudangSkillVFX
+var _once_done: Callable = Callable()
 
 var is_playing: bool = false
 var auto_play: bool = false # 对白自动往下翻，选项照样等玩家
@@ -311,6 +315,8 @@ func _add_actor(id: String, d: Dictionary) -> CutsceneActor:
 		a.setup_enemy(str(d["enemy"]))
 	if d.has("moves"):
 		a.add_moves(str(d["moves"]))
+	if bool(d.get("arts", false)):
+		a.add_art_sheets(str(_dq.npcs_by_id[str(d["npc"])]["sprite_sheet"]).trim_suffix("_sheet.png"))
 	_actor_root.add_child(a)
 	if a.player == null:
 		if d.has("npc") and not d.has("pos"):
@@ -401,6 +407,9 @@ func _set_world_ui(vis: bool) -> void:
 func _teardown() -> void:
 	is_playing = false
 	_waiting = ""
+	for t: Dictionary in _tasks: # 招式打到一半被打断：人放回原处，压暗和特效都收掉
+		if t.has("art"):
+			(t["finish"] as Callable).call()
 	_tasks.clear()
 	camera_active = false
 	camera_dof = {}
@@ -428,7 +437,8 @@ func is_cast_standing(cid: String) -> bool:
 func _finish(toast: String = "") -> void:
 	var id := scene_id
 	var to_battle := _waiting == "battle"
-	_gs.set_flag(seen_flag(id), true)
+	if id != ONCE_ID:
+		_gs.set_flag(seen_flag(id), true)
 	_teardown()
 	if not to_battle:
 		_player.controls_locked = false
@@ -437,6 +447,11 @@ func _finish(toast: String = "") -> void:
 		sync_cast() # 放在 on_finish 后面：它可能改了演员组的开关
 		if toast != "":
 			_dq.show_toast(toast)
+	if id == ONCE_ID:
+		var done := _once_done
+		_forget_once()
+		if done.is_valid():
+			done.call()
 	finished.emit(id)
 
 
@@ -448,6 +463,8 @@ func abort() -> void:
 	_teardown()
 	_player.controls_locked = false
 	sync_cast()
+	if id == ONCE_ID:
+		_forget_once()
 	finished.emit(id)
 
 
@@ -642,6 +659,10 @@ func _run_step(s: Dictionary) -> void:
 					a.set_pose(str(s.get("then", "guard")))
 				else:
 					_swing(a, s)
+		"art":
+			if not _instant:
+				for a in _who(s):
+					_perform_art(a, str(s["art"]), bool(s.get("async", false)))
 		"hit":
 			if not _instant:
 				for a in _who(s):
@@ -885,6 +906,53 @@ func _swing(a: CutsceneActor, s: Dictionary) -> void:
 			stop.call()
 			return true,
 	})
+
+
+## 把一门武功打一遍，动作和特效同战斗（ArtShow）
+func _perform_art(a: CutsceneActor, art: String, is_async: bool) -> void:
+	if not ArtShow.has_show(art):
+		return
+	if _art_vfx == null:
+		_art_vfx = WudangSkillVFX.new()
+		_art_vfx.name = "ArtShowVFX"
+		_main.add_child(_art_vfx)
+	var show := ArtShow.new()
+	show.vfx = _art_vfx
+	show.on_shake = func(amp: float) -> void:
+		_shake_sec = 0.3
+		_shake_t = _shake_sec
+		_shake_amp = amp
+	show.on_sfx = func(id: String) -> void:
+		if id != "":
+			_sfx(id, -3.0)
+	show.start(a, art)
+	_tasks.append({"art": true, "blocking": not is_async, "finish": func() -> void:
+		show.finish()
+		_art_vfx.clear_all(), "tick": show.tick})
+
+
+## 临时编的一段演出（学武功时师徒各打一手）：不记旗标，演完就丢
+func play_once(scene: Dictionary, cast: Dictionary, on_done: Callable) -> bool:
+	if not auto_trigger or not can_start():
+		return false
+	scenes[ONCE_ID] = scene
+	casts[ONCE_ID] = cast
+	scene["cast"] = ONCE_ID
+	_once_done = on_done
+	if play(ONCE_ID):
+		return true
+	_forget_once()
+	return false
+
+
+func _forget_once() -> void:
+	scenes.erase(ONCE_ID)
+	casts.erase(ONCE_ID)
+	groups.erase(ONCE_ID)
+	if not groups.has(cast_id):
+		cast_id = "" if groups.is_empty() else str(groups.keys()[0])
+		actors = groups.get(cast_id, {})
+	_once_done = Callable()
 
 
 func _fade(s: Dictionary, sec: float) -> void:
