@@ -297,6 +297,8 @@ static func run(main_node: Node3D) -> void:
 	# 6. BattleUnit & BattleHUD compatibility (4 new + 3 legacy heifeng + dummy fallback)
 	var bm: BattleManager = main_node.get("battle_manager") as BattleManager
 	check.call(bm != null and bm.hud != null, "battle_manager_and_hud_ready")
+	if bm != null:
+		await _check_skill_shows(check, main_node, bm)
 	if bm != null and bm.hud != null:
 		var holder := Node3D.new()
 		main_node.add_child(holder)
@@ -489,3 +491,54 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 	# Also swap bm.dummies so BattleManager._process projects the 4 capture units instead of hidden bandits
 	bm.dummies = units
 	bm.all_units = shown
+
+
+## 对手使武当武功（任务 #99）：每一招都有演出，拳掌空手、剑法持剑，演完站好，伤害和瞬时结算一样
+static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleManager) -> void:
+	var enemy_skills: Dictionary = EnemyAI.load_data()["enemy_skills"]
+	var want: Array = enemy_skills.keys().filter(func(k: String) -> bool: return k.begins_with("wd_") or k.begins_with("hunt_"))
+	var missing := want.filter(func(k: String) -> bool: return not EnemySkillShow.has_show(k))
+	check.call(want.size() >= 10 and missing.is_empty(), "every_wudang_foe_skill_has_a_show", str(missing))
+	for v: String in ["npc_wudang_song", "npc_wudang_disciple", "enemy_wudang_shen", "enemy_wudang_qingxu"]:
+		var ok := true
+		for t: String in ["combat", "palm"]:
+			for n: String in ["sheet", "normal"]:
+				var tex := load(TEX_DIR + "%s_%s_%s.png" % [v, t, n]) as Texture2D
+				ok = ok and tex != null and tex.get_size() == Vector2(512, 384) and _check_import("%s_%s_%s.png.import" % [v, t, n], n == "normal")
+		check.call(ok, v + "_has_combat_and_palm_sheets")
+	for c: Array in [["wudang_trial_shen", "wd_yunshou", "palm"], ["wudang_spar_song", "wd_liangyi_sweep", "combat"], ["wudang_grad_qingxu", "wd_taiji_guard", "palm"]]:
+		var dmg: Array[int] = []
+		var sheets := {}
+		var fx := 0
+		for instant: bool in [true, false]:
+			main_node.call("request_encounter_battle", c[0], true)
+			bm.set_simulation_frozen(true)
+			bm.set_combat_rng_override(0.99)
+			var foe := bm.dummies[0]
+			foe.set_grid_cell(bm.hero.grid_cell + Vector2i(2, 0), true)
+			foe.base_move = 1
+			foe.enemy_skill_ids.assign([c[1]])
+			foe.enemy_cooldowns = {c[1]: 0}
+			foe.qi = foe.max_qi
+			foe.hp = int(foe.max_hp * 0.65)
+			var hp := bm.hero.hp
+			if instant:
+				bm._execute_bandit_turn(foe, true)
+			else:
+				var done := [false]
+				var act := func() -> void:
+					await bm._execute_bandit_turn(foe, false)
+					done[0] = true
+				act.call()
+				var t0 := Time.get_ticks_msec()
+				while not done[0] and Time.get_ticks_msec() - t0 < 12000:
+					sheets[foe.active_sheet] = true
+					fx = maxi(fx, bm.wudang_vfx.get_child_count())
+					await main_node.get_tree().process_frame
+				check.call(done[0] and foe.active_sheet == "walk" and foe.anim_frame == 0 and foe._lunge_offset == Vector3.ZERO, "%s_ends_standing" % c[1])
+			dmg.append(hp - bm.hero.hp)
+			check.call(str(bm.last_enemy_plan.get("skill_id", "")) == c[1], "%s_was_cast" % c[1])
+			bm.set_combat_rng_override(-1.0)
+			main_node.call("_exit_battle_immediate")
+		check.call(sheets.has(c[2]) and fx > 0, "%s_uses_%s_and_vfx" % [c[1], c[2]], "%s fx=%d" % [sheets.keys(), fx])
+		check.call(dmg[0] == dmg[1], "%s_same_damage_as_instant" % c[1], str(dmg))
