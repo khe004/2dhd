@@ -34,13 +34,18 @@ static func run(main_node: Node, spec: String) -> void:
 	bm.hero.set_grid_cell(Vector2i(7, 5) if mode in ["SELF", "CARDINAL_DIR"] else Vector2i(6, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
 	var cells: Array[Vector2i] = [Vector2i(8, 5), Vector2i(6, 6), Vector2i(8, 6), Vector2i(6, 4), Vector2i(8, 4), Vector2i(6, 5)]
-	if mode == "GROUND_CELL":
+	if sid == "iron_palm":
+		cells = [Vector2i(8, 5), Vector2i(9, 6), Vector2i(9, 4), Vector2i(8, 4), Vector2i(5, 3), Vector2i(5, 7)]
+	elif mode == "GROUND_CELL":
 		cells = [Vector2i(8, 5), Vector2i(10, 6), Vector2i(9, 4)]
 	elif mode == "EMPTY_CELL":
 		cells = [Vector2i(8, 5), Vector2i(10, 7), Vector2i(4, 3)]
 	for i in range(bm.dummies.size()):
 		bm.dummies[i].set_grid_cell(cells[i % cells.size()], true)
 		bm.dummies[i].face_toward_cell(bm.hero.grid_cell)
+	if sid == "iron_palm": # 演一下引爆绵劲
+		bm.dummies[0].mianjin = 3
+		bm.dummies[0].mianjin_turns = 3
 	bm.hero.qi = bm.hero.max_qi
 	bm._begin_hero_turn()
 	bm.skill_cooldowns.fill(0)

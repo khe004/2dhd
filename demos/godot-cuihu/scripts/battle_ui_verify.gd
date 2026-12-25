@@ -118,16 +118,20 @@ static func run(main_node: Node) -> void:
 		var u := BattleUnit.new()
 		bm.units_root.add_child(u)
 		u.setup_bandit(_all_enemies()[eid])
-		for guard in [0, 2]:
-			u.guard_turns = guard
+		for state: Array in [[0, 0], [2, 0], [0, 3], [2, 3]]: # 架招、绵劲加扣死，两两都试
+			u.guard_turns = state[0]
+			u.mianjin = state[1]
+			u.stun_turns = mini(state[1], 1)
 			hud.update_enemy_card(u)
 			_check_clear(main_node, bm, hud.enemy_panel, eid, bad)
 			_check_text_fits(hud.enemy_panel, eid, bad)
 		u.queue_free()
 	hud.update_enemy_card(null)
 	# 武当招式带剑气说明，冷却中和真气不够时最长
-	for sid: String in BattleManager.WUDANG_SKILLS:
-		var sk: Dictionary = BattleManager.WUDANG_SKILLS[sid]
+	var longest := BattleManager.WUDANG_SKILLS.duplicate()
+	longest["qi_guard"] = BattleManager.skill_def("qi_channel").merged(BattleManager.TAIJI_CHANNEL, true)
+	for sid: String in longest:
+		var sk: Dictionary = longest[sid]
 		for state: Array in [[2, 999], [0, 0]]:
 			hud.skill_panel.show_skill(sk, maxi(12, int(sk["qi_cost"])), maxf(float(sk["mult"]), 0.0), state[0], state[1])
 			await main_node.get_tree().process_frame

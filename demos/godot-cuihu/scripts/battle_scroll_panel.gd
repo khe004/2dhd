@@ -12,6 +12,11 @@ const NOTES := {
 	"snow_qinggong": ["移动 +2，两回合"],
 	"heyun_step": ["能越过敌人", "下一招增伤 25%"],
 	"tiyun_zong": ["能越过敌人"],
+	"wudang_fist": ["打退 1 格"],
+	"cotton_palm": ["绵劲 1 层，掉血三回合"],
+	"tiger_claw": ["扣脉满两层停一回合"],
+	"taiji_fist": ["磨三下，再甩一下"],
+	"iron_palm": ["打退 2 格，引爆绵劲"],
 	"qi_guard": ["气血 +220", "防御 +50%，三回合"],
 	"qi_channel": ["气血 +220", "出招增伤 25%", "增伤持续三回合"],
 }
@@ -94,7 +99,15 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int) 
 
 func show_enemy(u: BattleUnit) -> void:
 	_begin()
-	_head(u.unit_name, u.subtitle, InkUI.CREAM, 32)
+	var marks := PackedStringArray()
+	if u.mianjin > 0:
+		marks.append("绵劲 %d" % u.mianjin)
+	if u.stun_turns > 0:
+		marks.append("筋脉扣死")
+	elif u.pulse_locks > 0:
+		marks.append("扣脉 %d" % u.pulse_locks)
+	# 身上有状态就写在名号那一行，不另占一行，免得竖幅压到棋盘
+	_head(u.unit_name, u.subtitle if marks.is_empty() else " · ".join(marks), InkUI.CREAM, 32, InkUI.GOLD if marks.is_empty() else BAD)
 	_bar("气血", "hp", u.hp, u.max_hp)
 	if u.max_qi > 0:
 		_bar("真气", "qi", u.qi, u.max_qi)
@@ -134,9 +147,9 @@ func _end() -> void:
 	visible = true
 
 
-func _head(title: String, sub: String, color: Color, title_size: float) -> void:
+func _head(title: String, sub: String, color: Color, title_size: float, sub_color: Color = InkUI.GOLD) -> void:
 	InkUI.label(self, title, InkUI.rect(26, _y, W - 40, 44), title_size, color, true)
-	InkUI.label(self, sub, InkUI.rect(26, _y + 43, W - 40, 30), 21, InkUI.GOLD)
+	InkUI.label(self, sub, InkUI.rect(26, _y + 43, W - 40, 30), 21, sub_color)
 	_y += 74.0
 	_rule()
 

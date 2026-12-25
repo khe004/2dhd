@@ -229,9 +229,6 @@ func validate_data() -> Array[String]:
 			var gd: Dictionary = gift
 			if str(roles.get(str(gd.get("npc", "")), "")) == "" or int(gd.get("at", 0)) <= 0:
 				errs.append("%s: bad renown gift %s" % [pre, str(gd)])
-			var art := str(gd.get("learn", ""))
-			if art != "" and martial != null and not martial.internal_arts_by_id.has(art) and not martial.skills_by_id.has(art):
-				errs.append("%s: renown gift teaches unknown art %s" % [pre, art])
 		for l: Dictionary in c.get("lessons", []):
 			var art := str(l.get("learn", ""))
 			var beat := str(l.get("beat", ""))
@@ -241,6 +238,10 @@ func validate_data() -> Array[String]:
 				errs.append("%s: lesson %s needs a real encounter and beat_line" % [pre, art])
 			if l.has("cond") and (str(l.get("cond_line", "")) == "" or conditions != null and conditions.check_syntax(l["cond"]) != ""):
 				errs.append("%s: lesson %s needs a valid cond and cond_line" % [pre, art])
+			if l.has("chore"):
+				var chore: Array = l["chore"]
+				if chore.size() != 2 or int(chore[1]) <= 0 or str(l.get("chore_line", "")) == "" or not (c.get("dailies", {}) as Dictionary).has(str(chore[0])):
+					errs.append("%s: lesson %s needs [daily, times] and chore_line" % [pre, art])
 			if l.has("need"):
 				var need: Array = l["need"]
 				if need.size() != 2 or str(l.get("need_line", "")) == "" or (martial != null and not martial.skills_by_id.has(str(need[0])) and not martial.internal_arts_by_id.has(str(need[0]))):
@@ -1155,14 +1156,10 @@ func _claimable_gifts(sid: String, role: String) -> Array:
 		var at := int(gd.get("at", 0))
 		if str(gd.get("npc", "")) != role:
 			continue
-		var claimed := (get_story(sid).get("gifts_claimed", []) as Array).has(at)
-		if claimed:
-			if not _gift_art_missing(gd): # 传功加上武功以前就领过的旧存档，声望掉了也能回来补学
-				continue
-		elif sect_manager.get_renown(sid) < at:
+		if (get_story(sid).get("gifts_claimed", []) as Array).has(at) or sect_manager.get_renown(sid) < at:
 			continue
-		var priv := str(gd.get("privilege", "")) # 补学只看传功有没有被停用，不再看声望
-		if priv == "" or (not sect_manager.is_suspended(sid, priv) if claimed else sect_manager.is_privilege_available(sid, priv)):
+		var priv := str(gd.get("privilege", ""))
+		if priv == "" or sect_manager.is_privilege_available(sid, priv):
 			out.append(gd)
 	return out
 
@@ -1197,6 +1194,9 @@ func take_lesson(sid: String, role: String, art: String) -> Dictionary:
 		# 出师的人接不到门里的切磋了，不再要他先打赢
 		if l.has("beat") and _status(sid) != SectManager.STATUS_GRADUATED and not (get_story(sid)["beaten"] as Array).has(str(l["beat"])):
 			return {"ok": false, "pages": [str(l["beat_line"])]}
+		# 差事也一样，出师以后接不到了
+		if l.has("chore") and _status(sid) != SectManager.STATUS_GRADUATED and int((get_story(sid)["daily_seen"] as Dictionary).get(str(l["chore"][0]), 0)) < int(l["chore"][1]):
+			return {"ok": false, "pages": [str(l["chore_line"])]}
 		# grad_free：条件是在籍时才有的剧情，出师的人不用再满足
 		if l.has("cond") and not (bool(l.get("grad_free", false)) and _status(sid) == SectManager.STATUS_GRADUATED) and (conditions == null or not conditions.test(l["cond"])):
 			return {"ok": false, "pages": [str(l["cond_line"])]}
@@ -1212,31 +1212,20 @@ func take_lesson(sid: String, role: String, art: String) -> Dictionary:
 	return {"ok": false, "pages": []}
 
 
-func _gift_art_missing(gd: Dictionary) -> bool:
-	var art := str(gd.get("learn", ""))
-	return art != "" and martial != null and not martial.is_learned(art)
-
-
 func claim_gift(sid: String, role: String, at: int) -> Dictionary:
 	for g in _claimable_gifts(sid, role):
 		var gd: Dictionary = g
 		if int(gd.get("at", 0)) == at:
-			var claimed: Array = get_story(sid)["gifts_claimed"]
-			var again := claimed.has(at) # 只补武功，不再给东西
-			if not again:
-				claimed.append(at)
-			var mp := 0 if again else int(gd.get("martial_points", 0))
-			var silver := 0 if again else int(gd.get("silver", 0))
-			var learned := ""
-			if _gift_art_missing(gd) and martial.learn(str(gd["learn"])):
-				learned = "学会了「%s」，可以在武学页面装上。" % martial.display_name_of(str(gd["learn"]))
-			if not again and game_state != null and game_state.has_method("grant_rewards"):
+			(get_story(sid)["gifts_claimed"] as Array).append(at)
+			var mp := int(gd.get("martial_points", 0))
+			var silver := int(gd.get("silver", 0))
+			if game_state != null and game_state.has_method("grant_rewards"):
 				game_state.call("grant_rewards", mp, silver, 0, "sect_gift:%s:%d" % [sid, at])
 			_emit(sid, "gift_claimed", {"at": at})
 			var pages: Array[String] = [str(gd.get("line", ""))]
-			for t: String in [learned, _gain_text(0, silver, mp)]:
-				if t != "":
-					pages.append(t)
+			var gain := _gain_text(0, silver, mp)
+			if gain != "":
+				pages.append(gain)
 			return {"ok": true, "pages": pages}
 	return {"ok": false, "pages": []}
 

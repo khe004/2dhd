@@ -353,27 +353,14 @@ static func run(main_node: Node) -> void:
 		_choose(label)
 		_dq.close_dialogue()
 	check.call(marked and _gs.martial_points == mp1 + 300 and _dir.provide_indicator(MASTER) != "！", "graduate_can_claim_from_master", "武学点 +%d" % (_gs.martial_points - mp1))
-	check.call(ms.equipped_in_slot(3) == "taiji_sword", "master_teaches_taiji_sword")
-	# 传功加上武功以前就领过的旧存档：声望掉了也能回来补学，不再给武学点；传功停用时不行
-	ms.reset_to_starter_state(false)
-	_sm.get_state(SID)["renown"] = 40.0
-	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
-	_sm.get_state(SID)["suspensions"] = {"advanced_teach": _sm.current_day + 3}
-	check.call(_dir._claimable_gifts(SID, "master").is_empty(), "no_catch_up_while_suspended")
-	_sm.get_state(SID)["suspensions"] = {}
-	var again := _dir._claimable_gifts(SID, "master").size()
-	mp1 = _gs.martial_points
-	_dq.open_dialogue_for_npc(MASTER)
-	_choose("请掌教再传功")
-	_dq.close_dialogue()
-	check.call(again == 1 and ms.get_skill_rank("taiji_sword") == 1 and _gs.martial_points == mp1 and _dir._claimable_gifts(SID, "master").is_empty(), "old_claim_can_still_learn")
+	check.call(_dir._claimable_gifts(SID, "master").is_empty(), "gifts_claimed_once")
 
 	# ---------- 8b. 跟宋明远学剑：声望到了才教，点数不够不教，两仪剑要先破剑阵
 	_fresh()
 	_join()
 	ms.reset_to_starter_state(false)
 	_sm.get_state(SID)["renown"] = 10.0
-	check.call(_dir._open_lessons(SID, "enforcer").is_empty(), "no_lessons_below_twenty")
+	check.call(_dir._open_lessons(SID, "enforcer").map(func(l: Dictionary) -> String: return l["learn"]) == ["wudang_fist"], "only_fist_below_twenty")
 	_sm.get_state(SID)["renown"] = 40.0
 	_gs.set_martial_points(30)
 	_dq.open_dialogue_for_npc(ENFORCER)
@@ -467,6 +454,38 @@ static func run(main_node: Node) -> void:
 	_gs.set_flag("cs_seen_wd_footprints", true)
 	check.call(not bool(_dir.take_lesson(SID, "senior", "tiyun_zong")["ok"]) and _gs.martial_points == 119, "tiyun_zong_needs_points")
 	_sm.get_state(SID)["status"] = SectManager.STATUS_MEMBER
+
+	# ---------- 8d. 拳掌：长拳一进门就教；绵掌、虎爪手先做差事；太极剑、震山铁掌先练拳掌
+	_fresh()
+	_join()
+	ms.reset_to_starter_state(false)
+	_gs.set_martial_points(1000)
+	_sm.get_state(SID)["renown"] = 5.0
+	_dq.open_dialogue_for_npc(ENFORCER)
+	_choose("请教武功")
+	_choose("武当长拳")
+	_dq.close_dialogue()
+	check.call(ms.equipped_in_slot(0) == "wudang_fist" and _gs.martial_points == 1000, "enforcer_teaches_fist_first")
+	_sm.get_state(SID)["renown"] = 80.0
+	var shut := true
+	for l: Array in [["steward", "cotton_palm"], ["master", "tiger_claw"], ["master", "taiji_sword"], ["master", "iron_palm"]]:
+		var no := _dir.take_lesson(SID, l[0], l[1])
+		shut = shut and not bool(no["ok"]) and str(no["pages"]) != "[]" and not ms.is_learned(l[1])
+	check.call(shut and _gs.martial_points == 1000, "palm_lessons_say_why_and_cost_nothing")
+	for did: String in ["wd_herb_sorting", "wd_scripture_copy"]:
+		for i in range(3):
+			_dir._after_daily(SID, did)
+	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
+	check.call(bool(_dir.take_lesson(SID, "steward", "cotton_palm")["ok"]) and bool(_dir.take_lesson(SID, "master", "tiger_claw")["ok"]) and _gs.martial_points == 840, "chores_open_palm_lessons_after_load")
+	check.call(bool(_dir.take_lesson(SID, "master", "taiji_fist")["ok"]) and ms.equipped_in_slot(3) == "taiji_fist" and _gs.martial_points == 840, "taiji_fist_is_free")
+	ms.learned_skill_ranks["taiji_fist"] = 5
+	ms.learned_skill_ranks["cotton_palm"] = 5
+	check.call(bool(_dir.take_lesson(SID, "master", "taiji_sword")["ok"]) and bool(_dir.take_lesson(SID, "master", "iron_palm")["ok"]) and _gs.martial_points == 440, "fist_ranks_open_sword_and_iron_palm")
+	# 出师的人接不到差事，不再要他先做
+	ms.reset_to_starter_state(false)
+	_dir.get_story(SID)["daily_seen"] = {}
+	_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
+	check.call(bool(_dir.take_lesson(SID, "steward", "cotton_palm")["ok"]), "graduate_learns_palm_without_chores")
 
 	# ---------- 9. 旧存档（门忠、支持度分开记）换算成声望
 	var old := {"schema_version": 1, "current_day": 9, "states": {SID: {"status": "member", "rank": "inner", "trial_passed": true,

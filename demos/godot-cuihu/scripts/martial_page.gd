@@ -345,6 +345,10 @@ func _fill_skills(root: Control) -> void:
 
 	var r := right_panel(root)
 	var info := BattleManager.skill_def(skill_id)
+	var words := sk.description
+	if skill_id == "qi_channel" and martial.primary_internal_id == BattleManager.TAIJI_ART: # 主修太极功，运功换成守势
+		info = info.merged(BattleManager.TAIJI_CHANNEL, true)
+		words = str(info["desc"])
 	_title(r, sk.display_name, "已学会" if known else "未学会", known)
 	InkUI.label(r, str(info["tag"]), InkUI.rect(118, 84, 340, 44), 28, InkUI.GOLD)
 	InkUI.rule(r, 0, 144, 460)
@@ -362,7 +366,7 @@ func _fill_skills(root: Control) -> void:
 		InkUI.stat_row(r, "", str(row[0]), str(row[1]), 0, y, 456)
 		y += 58.0
 	InkUI.rule(r, 0, y + 8, 460)
-	InkUI.paragraph(r, sk.description, 0, y + 20, 456, 28, Color("d5cfbf"))
+	InkUI.paragraph(r, words, 0, y + 20, 456, 28, Color("d5cfbf"))
 	if not known:
 		InkUI.paragraph(r, learn_hint(skill_id), 0, 640, 456, 29, Color("f3dfa6"))
 		return

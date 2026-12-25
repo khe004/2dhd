@@ -595,13 +595,19 @@
         "verdict": "擂台打完了，去玉虚宫前对质"
       },
       "renown_perks": {
-        "20": "入门：学纯阳功，跟宋明远学剑",
-        "40": "内门：领内门月例，可学两仪剑",
-        "60": "真传：办真武大典，掌教传功",
-        "80": "掌教传太极剑",
+        "20": "入门：学纯阳功、剑法和绵掌",
+        "40": "内门：领内门月例，学两仪剑、虎爪手",
+        "60": "真传：办真武大典，掌教教太极拳",
+        "80": "掌教教太极剑、震山铁掌",
         "100": "掌教亲传，倾囊相授"
       },
       "lessons": [
+        {"npc": "enforcer", "learn": "wudang_fist", "at": 5, "cost": 0, "line": "长拳是根基，一拳一拳打实。花样往后再说。"},
+        {"npc": "steward", "learn": "cotton_palm", "at": 20, "cost": 40, "chore": ["wd_herb_sorting", 3], "line": "搓药搓久了，手上自然有绵劲。师兄你按这儿，对，慢慢送。", "chore_line": "师兄先帮我理三回药材嘛。手底下没有轻重，绵掌使不出来。"},
+        {"npc": "master", "learn": "tiger_claw", "at": 40, "cost": 120, "chore": ["wd_scripture_copy", 3], "line": "抄了几日经，手稳了。扣人筋脉，要的就是稳。", "chore_line": "先去抄三回经。手还抖着，抓上去就是伤人。"},
+        {"npc": "master", "learn": "taiji_fist", "at": 60, "cost": 0, "line": "他来一分，你收一分，转过身再还他。不急。"},
+        {"npc": "master", "learn": "taiji_sword", "at": 80, "cost": 200, "need": ["taiji_fist", 5], "line": "拳会了，手里添把剑，还是那个圆。看仔细了。", "need_line": "太极拳先练到第五重。拳里没有圆，剑上也不会有。"},
+        {"npc": "master", "learn": "iron_palm", "at": 80, "cost": 200, "need": ["cotton_palm", 5], "line": "绵劲打进去，铁掌震出来。一软一硬，是一家功夫。", "need_line": "绵掌先练到第五重。不懂软的，硬的只会伤着自己。"},
         {"npc": "enforcer", "learn": "taiyi_sword", "at": 20, "cost": 40, "line": "太乙剑只点一下。点得准，胜过乱砍十下。"},
         {"npc": "enforcer", "learn": "liuyun_sword", "at": 20, "cost": 40, "line": "流云剑，手要松。云过去了，剑才到。"},
         {"npc": "enforcer", "learn": "liangyi_sword", "at": 40, "cost": 120, "beat": "wudang_spar_array", "line": "你破过剑阵，看得懂这一招。左手借阴，右手还阳。", "beat_line": "先去破一次两仪剑阵。没站在阵里挨过，讲了也白讲。"},
@@ -633,7 +639,6 @@
           "privilege": "advanced_teach",
           "label": "请掌教再传功",
           "line": "上回教你收，这回教你放。看仔细了。",
-          "learn": "taiji_sword",
           "martial_points": 180
         },
         {
