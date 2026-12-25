@@ -118,7 +118,12 @@ func _fill_quests(root: Control) -> void:
 			y += 30.0
 		InkUI.label(list, g, InkUI.rect(16, y, 420, 56), 46 if g == "手上的事" else 38, InkUI.CREAM if g == "手上的事" else MUTED_HEAD, true)
 		y += 70.0
-		if (groups[g] as Array).is_empty():
+		var side := dq.side_tasks() if g == "手上的事" else []
+		for t: Dictionary in side: # 门派里零散的事，只写做到哪、去哪做
+			InkUI.label(list, str(t["title"]), InkUI.rect(16, y, 420, 48), 32)
+			InkUI.label(list, str(t["step"]), InkUI.rect(16, y + 44, 420, 36), 23, InkUI.GOLD)
+			y += 94.0
+		if (groups[g] as Array).is_empty() and side.is_empty():
 			InkUI.label(list, "眼下没有要办的事", InkUI.rect(16, y, 420, 50), 28, InkUI.DIM)
 			y += 60.0
 		for qid: String in groups[g]:
