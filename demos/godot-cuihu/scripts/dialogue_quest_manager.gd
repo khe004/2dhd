@@ -191,6 +191,7 @@ func export_state() -> Dictionary:
 ## 读档：先回到初始，再逐个任务恢复；旧存档没有这一项（空字典）就停在初始，未知任务和步骤丢弃
 func import_state(d: Dictionary) -> void:
 	_init_quest_states()
+	clear_toast() # 上一局没播完的提示不带过来
 	world_sects_marked = d.get("world_sects_marked") == true
 	if world_router != null:
 		world_router.refresh_wudang_road()
@@ -1536,8 +1537,9 @@ func clear_toast() -> void:
 
 
 func show_toast(msg: String, duration: float = 2.8) -> void:
-	if toast_panel == null or toast_lbl == null:
+	if toast_panel == null or toast_lbl == null or msg == "":
 		return
+	_toast_queue.erase(msg)
 	# 一行放得下就按字宽，太长才折行；折行前先定好宽度，不然高度会按一字一行去算
 	var fs := toast_lbl.get_theme_font_size("font_size")
 	var max_w := TOAST_MAX_W * InkUI.U

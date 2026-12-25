@@ -451,6 +451,12 @@ static func run(main_node: Node) -> void:
 			var bad: Array = _dir.daily_scene(SID, "wd_herb_sorting")["options"]
 			var worst := bad.find_custom(func(o: Dictionary) -> bool: return str(o["grade"]) == "fail")
 			check.call(worst >= 0 and bool(_dir.resolve_chore(SID, "cotton_palm", worst)["ok"]) and int(_dir.get_story(SID)["daily_seen"]["wd_herb_sorting"]) == 1, "botched_help_does_not_count")
+			_sm.get_state(SID)["dailies_today"] = ["wd_herb_sorting"]
+			_sm.get_state(SID)["dailies_done"] = []
+			_sm.get_state(SID)["dispatch_day"] = _sm.current_day
+			var retry := _dir._finish_daily(SID, "wd_herb_sorting", "ok")
+			check.call(bool(retry["ok"]) and int(_dir.get_story(SID)["daily_seen"]["wd_herb_sorting"]) == 2, "duty_after_botched_help_counts", str(retry))
+			_dir.get_story(SID)["daily_seen"]["wd_herb_sorting"] = 1
 		_dir._to_next_morning()
 	check.call(_dq.side_tasks().any(func(t: Dictionary) -> bool: return str(t["title"]).contains("学绵掌")), "tracker_says_go_learn", str(_dq.side_tasks()))
 	_dq.open_dialogue_for_npc(STEWARD)
@@ -679,6 +685,10 @@ static func run(main_node: Node) -> void:
 	ms.reset_to_starter_state(false)
 	check.call(_sm.get_renown(SID) == 60 and not bool(_dir.take_lesson(SID, "master", "zhenwu_sword")["ok"]), "decline_caps_renown_and_last_art", str(_sm.get_renown(SID)))
 	cs.auto_trigger = was_auto
+
+	_dir.import_state({"schema_version": 1, "story": {SID: {"asked": ["cotton_palm", "cotton_palm", 3, "没有这门"], "chore_day": {"wd_herb_sorting": 4.0, "x": []}, "chore_ok_day": "坏的"}}})
+	var ds := _dir.get_story(SID)
+	check.call(ds["asked"] == ["cotton_palm"] and int(ds["chore_day"]["wd_herb_sorting"]) == 4 and int(ds["chore_day"]["x"]) == -1 and ds["chore_ok_day"] == {}, "dirty_chore_fields_sanitized", str(ds["chore_day"]))
 
 	# ---------- 9. 旧存档（门忠、支持度分开记）换算成声望
 	var old := {"schema_version": 1, "current_day": 9, "states": {SID: {"status": "member", "rank": "inner", "trial_passed": true,

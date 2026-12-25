@@ -166,6 +166,7 @@ func _new_story() -> Dictionary:
 		"beaten": [], # 在门里打赢过的遭遇，有的武功要先打赢才教
 		"daily_seen": {}, # daily_id -> 做过几回，决定下回换哪个情景
 		"asked": [], # 教武功的人提过要求的武功：理几回药材、陪一次早课，之后随时能去找他办
+		"chore_ok_day": {}, # daily_id -> 最近一次帮成了、计过数的那天（同一天再办派差不多算）
 		"chore_day": {}, # daily_id -> 最近一次为学武功去帮忙的那天（一天一回）
 		"daily_failed": {}, # daily_id -> 失手那天（当天不能再做）
 		"free_pill_day": -1,
@@ -509,6 +510,12 @@ func _line(sid: String, key: String) -> String:
 func _toast(msg: String) -> void:
 	if dq != null and msg != "":
 		dq.show_toast(msg)
+
+
+## 收获、升重这类不急着看的，排在前一条后面
+func _queue_toast(msg: String) -> void:
+	if dq != null:
+		dq.queue_toast(msg)
 
 
 func _emit(sid: String, ev: String, data: Dictionary = {}) -> void:
@@ -1420,6 +1427,8 @@ func resolve_chore(sid: String, art: String, option_idx: int) -> Dictionary:
 	var good := str((opts[option_idx] as Dictionary).get("grade", "")) != "fail"
 	_after_daily(sid, did, good)
 	(get_story(sid)["chore_day"] as Dictionary)[did] = _today()
+	if good:
+		(get_story(sid)["chore_ok_day"] as Dictionary)[did] = _today()
 	var done := _chore_count(sid, l) >= int(l["chore"][1])
 	if done:
 		pages.append(str(l["chore_done_line"]))
@@ -1547,7 +1556,7 @@ func _check_manuals() -> void:
 	for sid: String in content_order:
 		for item: String in content[sid].get("manuals", {}):
 			if (_game_get("inventory_items", []) as Array).has(item) and _read_manual(sid, item):
-				dq.queue_toast("%s学会了「%s」" % [str(content[sid]["manuals"][item]["line"]), martial.display_name_of(str(content[sid]["manuals"][item]["art"]))])
+				_queue_toast("%s学会了「%s」" % [str(content[sid]["manuals"][item]["line"]), martial.display_name_of(str(content[sid]["manuals"][item]["art"]))])
 
 
 ## 开过的箱子换成敞着盖的样子
@@ -1697,7 +1706,7 @@ func _mark_daily_failed(sid: String, did: String) -> void:
 func _after_daily(sid: String, did: String, good: bool = true) -> void:
 	var st := get_story(sid)
 	var is_chore: bool = (content[sid].get("lessons", []) as Array).any(func(l: Dictionary) -> bool: return l.has("chore") and str(l["chore"][0]) == did)
-	if not is_chore or (good and int((st["chore_day"] as Dictionary).get(did, -1)) != _today()):
+	if not is_chore or (good and int((st["chore_ok_day"] as Dictionary).get(did, -1)) != _today()):
 		st["daily_seen"][did] = int((st["daily_seen"] as Dictionary).get(did, 0)) + 1
 	if game_state != null and game_state.has_method("advance_shichen"):
 		var cur := int((_game_get("world_calendar", {}) as Dictionary).get("shichen_index", 0))
@@ -1826,7 +1835,7 @@ func _release_controls() -> void:
 
 
 func _say_after_battle(npc: String, pages: Array, choices: Array, speaker: String, gain: String = "") -> bool:
-	dq.queue_toast(gain)
+	_queue_toast(gain)
 	if npc == "":
 		return _open_facility_dialogue(speaker, {"pages": pages, "choices": choices})
 	var did := _make_dialogue(npc, pages, choices)
@@ -2430,7 +2439,7 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 		"gift":
 			var gift := claim_gift(sid, str((npc_roles.get(npc, {}) as Dictionary).get("role", "")), int(parts[2]) if parts.size() > 2 else 0)
 			_redirect(npc, gift["pages"])
-			dq.queue_toast(str(gift.get("gain", "")))
+			_queue_toast(str(gift.get("gain", "")))
 		"lessons", "learn":
 			var role := str((npc_roles.get(npc, {}) as Dictionary).get("role", ""))
 			var own := "lesson_open_" + role # 各人有各人的口气
@@ -2439,7 +2448,7 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 				var got := take_lesson(sid, role, parts[2] if parts.size() > 2 else "")
 				# 还有能学的才接着问，不然说完就散，不绕回只剩「告辞」的菜单
 				_redirect(npc, got["pages"], _lesson_choices(sid, role) if bool(got["ok"]) and _can_learn_any(sid, role) else [])
-				dq.queue_toast(str(got.get("gain", "")))
+				_queue_toast(str(got.get("gain", "")))
 				return
 			pages.append_array(_ask_for_help(sid, role))
 			_redirect(npc, pages, _lesson_choices(sid, role))
@@ -2452,16 +2461,18 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 				var helped := resolve_chore(sid, parts[2], int(parts[3]))
 				var teacher := str((npc_roles.get(npc, {}) as Dictionary).get("role", ""))
 				_redirect(npc, helped["pages"], _lesson_choices(sid, teacher) if bool(helped.get("done", false)) and _can_learn_any(sid, teacher) else [])
-				dq.queue_toast(str(helped.get("gain", "")))
+				_queue_toast(str(helped.get("gain", "")))
 		"practice": # 不等第二天清早，当场去陪练
 			var pl := _lesson_of(sid, parts[2] if parts.size() > 2 else "")
 			if pl.has("practice") and _open_chores(sid).has(pl):
-				game_state.call("set_flag", PRACTICE_FLAG, true)
-				_fight_when_ready(_play_scene.bind(pl["practice"], "scene"))
+				_fight_when_ready(func() -> void:
+					game_state.call("set_flag", PRACTICE_FLAG, true)
+					if not _play_scene(pl["practice"], "scene"): # 没演成就当没说过，明早照常来叫
+						game_state.call("set_flag", PRACTICE_FLAG, false))
 		"join":
 			var joined := try_join(sid)
 			_redirect(npc, joined["pages"])
-			dq.queue_toast(str(joined.get("gain", "")))
+			_queue_toast(str(joined.get("gain", "")))
 		"grad_start":
 			var block := graduation_block_pages(sid)
 			if block.is_empty() and bool(get_story(sid).get("grad_questions_passed", false)):
@@ -2494,7 +2505,7 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 					pages = ["差事没办成：" + _reason_text(sid, str(res.get("reason", "")))]
 				if not pages.is_empty():
 					_redirect(npc, pages)
-					dq.queue_toast(str(res.get("gain", "")))
+					_queue_toast(str(res.get("gain", "")))
 		"arc_start":
 			var arc: Dictionary = content[sid].get("arc", {})
 			_redirect(npc, arc.get("hook", []), [
@@ -2683,11 +2694,12 @@ func import_state(d: Dictionary) -> bool:
 				if art is String and not asked.has(art) and not _lesson_of(str(sid), art).is_empty():
 					asked.append(art)
 		st["asked"] = asked
-		var chore_day: Dictionary = {}
-		if r.get("chore_day") is Dictionary:
-			for k in (r["chore_day"] as Dictionary).keys():
-				chore_day[str(k)] = SectManager.to_int(r["chore_day"][k], -1)
-		st["chore_day"] = chore_day
+		for key: String in ["chore_day", "chore_ok_day"]:
+			var days: Dictionary = {}
+			if r.get(key) is Dictionary:
+				for k in (r[key] as Dictionary).keys():
+					days[str(k)] = SectManager.to_int(r[key][k], -1)
+			st[key] = days
 		st["arc_stage"] = clampi(SectManager.to_int(r.get("arc_stage", 0), 0), ARC_NONE, ARC_VERDICT)
 		st["arc_day"] = SectManager.to_int(r.get("arc_day", 0), 0)
 		st["arc_stance"] = str(r.get("arc_stance", ""))

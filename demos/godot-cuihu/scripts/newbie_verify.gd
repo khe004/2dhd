@@ -194,6 +194,12 @@ static func run(main_node: Node) -> void:
 	check.call(gs.silver == 60, "no_double_charge")
 	gs.martial_points = 380
 	gs.knowledge_level = 2
+	_dq.open_dialogue("npc_zhou", "dlg_zhou_done")
+	_dq.active_dialogue_node_id = "n_teach"
+	_dq._render_current_dialogue_node()
+	var greyed := _dq.active_dialogue_choices.filter(func(c: Dictionary) -> bool: return bool(c.get("disabled", false))).map(func(c: Dictionary) -> String: return str(c["hint"]))
+	check.call(greyed == ["学识要到 3"], "zhou_greys_what_you_cannot_learn", str(greyed))
+	_dq.close_dialogue()
 	_dq._execute_dialogue_action(_learn_action("dlg_zhou_done", "cuihu_sweep"))
 	check.call(not _dq._execute_dialogue_action(_learn_action("dlg_zhou_done", "sword_array_ult")) and gs.martial_points == 300, "sword_array_needs_knowledge")
 	gs.knowledge_level = 3
