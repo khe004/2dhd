@@ -35,6 +35,8 @@ var atb: float = 0.0
 const MAX_SWORD_QI := 5
 var sword_qi: int = 0 # 剑气：武当剑法打中就叠，绝式打中时全部引爆
 var qi_buff_turns: int = 0       # +25% damage + 3-color Qi aura inheritance
+var qi_guard_turns: int = 0 # 太极功护体：防御加五成
+var next_hit_bonus: float = 0.0 # 鹤云步：下一招加伤
 var qinggong_buff_turns: int = 0 # +2 movement range
 
 # 敌方（任务 #3）：招式、冷却、AI 职业与架招 / 减益
@@ -134,6 +136,8 @@ func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
 	base_move = 4
 	atb = 920.0
 	qi_buff_turns = 0
+	qi_guard_turns = 0
+	next_hit_bonus = 0.0
 	sword_qi = 0
 	qinggong_buff_turns = 0
 	_base_scale = Vector3.ONE
@@ -185,6 +189,8 @@ func setup_dummy(cfg: Dictionary) -> void:
 	base_move = 0
 	atb = float(cfg.get("init_atb", 320.0))
 	qi_buff_turns = 0
+	qi_guard_turns = 0
+	next_hit_bonus = 0.0
 	sword_qi = 0
 	qinggong_buff_turns = 0
 	var scl := float(cfg.get("scale", 1.0))
@@ -356,7 +362,7 @@ static func compute_effective_def(base_def: float, shred_pct: float = 0.0, flat_
 func get_effective_def(extra_shred_pct: float = 0.0, extra_flat_shred: float = 0.0) -> float:
 	var pct := (armor_shred_pct if armor_shred_turns > 0 else 0.0) + maxf(0.0, extra_shred_pct)
 	var flat := (flat_armor_shred if armor_shred_turns > 0 else 0.0) + maxf(0.0, extra_flat_shred)
-	return compute_effective_def(float(def_stat), pct, flat)
+	return compute_effective_def(float(def_stat) * (1.5 if qi_guard_turns > 0 else 1.0), pct, flat)
 
 
 ## 回合顺序条用的头像：取走路表正面第 0 帧的头部（按贴图缓存，不每帧新建）

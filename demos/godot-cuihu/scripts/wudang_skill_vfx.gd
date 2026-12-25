@@ -18,6 +18,20 @@ const TAIYI := Color(0.30, 0.84, 0.80) # 浅青
 const LIUYUN := Color(0.20, 0.56, 0.96) # 天青
 const LIANGYI_RED := Color(0.92, 0.10, 0.05)
 const LIANGYI_BLUE := Color(0.06, 0.28, 0.98)
+const GOLD := Color(1.0, 0.72, 0.22) # 真武荡魔剑
+const FEATHER := Color(0.97, 0.98, 1.0) # 鹤云步
+const DAWN := Color(1.0, 0.58, 0.30) # 梯云纵，霞橙
+const STAR_SHADER := preload("res://shaders/zhenwu_star.gdshader")
+const BEAST_SHADER := preload("res://shaders/zhenwu_beast.gdshader")
+const BIG_SWORD_SHADER := preload("res://shaders/zhenwu_sword.gdshader")
+const STAR_HALO_SHADER := preload("res://shaders/zhenwu_star_halo.gdshader")
+const QI_STRAND_SHADER := preload("res://shaders/qi_strand.gdshader")
+const STAR_LINE_SHADER := preload("res://shaders/zhenwu_star_line.gdshader")
+const CLOUD_SHADER := preload("res://shaders/cloud_puff.gdshader")
+const BEAST_TEX := preload("res://assets/textures/fx_xuanwu.png")
+const BIG_SWORD_TEX := preload("res://assets/textures/fx_zhenwu_sword.png")
+const DIPPER: Array[Vector2] = [Vector2(-1.0, 0.02), Vector2(-0.62, 0.30), Vector2(-0.30, 0.24), Vector2(0.04, 0.14), Vector2(0.10, -0.26), Vector2(0.60, -0.32), Vector2(0.68, 0.12)]
+const DIPPER_SIZE: Array[float] = [1.25, 1.05, 1.0, 0.8, 1.1, 1.0, 1.2] # 亮暗不一样大
 const RING_SHADER := preload("res://shaders/ink_sword_ring.gdshader")
 
 var _tweens: Array[Tween] = []
@@ -81,7 +95,7 @@ func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, node_name: String) -> 
 
 
 ## 太极图：在脚下沿圆周画开，铺满周身一圈，life 秒时散去
-func spawn_taiji_disc(origin: Vector3, open_sec: float, life_sec: float) -> Node3D:
+func spawn_taiji_disc(origin: Vector3, open_sec: float, life_sec: float, size: float = DISC_SIZE, strength: float = 1.0) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.name = "TaijiDisc"
 	pivot.position = Vector3(origin.x, BattleStage.GRID_Y + 0.06, origin.z)
@@ -89,12 +103,13 @@ func spawn_taiji_disc(origin: Vector3, open_sec: float, life_sec: float) -> Node
 	var mat := ShaderMaterial.new()
 	mat.shader = DISC_SHADER
 	mat.render_priority = 2
-	mat.set_shader_parameter("disc_size", DISC_SIZE)
+	mat.set_shader_parameter("disc_size", size)
+	mat.set_shader_parameter("strength", strength)
 	mat.set_shader_parameter("reveal", 0.0)
 	mat.set_shader_parameter("spin", 0.0) # 没设过的参数补间动不了
 	mat.set_shader_parameter("alpha_scale", 1.0)
 	var q := QuadMesh.new()
-	q.size = Vector2(DISC_SIZE, DISC_SIZE)
+	q.size = Vector2(size, size)
 	var disc := _add_mesh(pivot, q, mat, "Disc")
 	disc.rotation_degrees.x = -90.0
 
@@ -369,6 +384,354 @@ func spawn_liangyi_slash(center: Vector3, red: bool, sec: float) -> Node3D:
 	tw.tween_property(light, "light_energy", 0.0, sec * 0.8)
 	tw.chain().tween_callback(root.queue_free)
 	return root
+
+
+# ------------------------------------------------------------------ 真武荡魔剑
+
+## 北斗七星，一颗接一颗亮，再用金线连起来。ground 时铺在地上，否则挂在天上
+func spawn_dipper(center: Vector3, ground: bool, light_sec: float, life_sec: float) -> Node3D:
+	var pos := Vector3(center.x, BattleStage.GRID_Y + 0.08, center.z) if ground else Vector3(center.x, 4.55, center.z - 1.9)
+	var root := _fx_root("ZhenwuDipperGround" if ground else "ZhenwuDipperSky", pos)
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	var span := 2.5 if ground else 3.6
+	var pts := PackedVector3Array()
+	for p in DIPPER:
+		pts.append(Vector3(p.x * span, 0.0, -p.y * span) if ground else Vector3(p.x * span, p.y * span * 0.62, 0.0))
+	for i in range(pts.size()):
+		var at := light_sec * i / pts.size()
+		_add_star(root, tw, pts[i], DIPPER_SIZE[i] * (1.7 if ground else 1.5), 1.9 if ground else 1.35, at, life_sec, ground)
+		if i > 0:
+			_add_line(root, tw, pts[i - 1], pts[i], 0.14, at, life_sec, ground)
+	if not ground: # 四周撒些小星，天幕不空
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		for i in range(26):
+			var p := Vector3(rng.randf_range(-5.2, 5.2), rng.randf_range(-1.5, 2.0), rng.randf_range(-0.6, -0.1))
+			_add_star(root, tw, p, rng.randf_range(0.28, 0.62), rng.randf_range(0.5, 1.0), rng.randf_range(0.0, light_sec), life_sec, false)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 一颗星：先猛地一亮，再收住，慢慢闪
+func _add_star(root: Node3D, tw: Tween, pos: Vector3, size: float, glow: float, delay: float, life_sec: float, ground: bool) -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * size
+	for shader: Shader in [STAR_HALO_SHADER, STAR_SHADER]:
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.render_priority = 6
+		mat.set_shader_parameter("star_color", GOLD)
+		mat.set_shader_parameter("glow", 0.0)
+		mat.set_shader_parameter("px_count", roundf(size / BattleUnit.PIXEL_SIZE))
+		mat.set_shader_parameter("phase", pos.x * 3.1 + pos.y * 7.7)
+		var star := _add_mesh(root, q, mat, "Star%d" % root.get_child_count())
+		star.position = pos
+		if ground:
+			star.rotation_degrees.x = -90.0
+		tw.tween_property(mat, "shader_parameter/glow", glow * 1.8, 0.10).set_delay(delay)
+		tw.tween_property(mat, "shader_parameter/glow", glow, 0.25).set_delay(delay + 0.10)
+		tw.tween_property(mat, "shader_parameter/glow", 0.0, 0.30).set_delay(life_sec - 0.30)
+
+
+## 两颗星之间的细金线：从上一颗画到下一颗，线上有光点往前走
+func _add_line(root: Node3D, tw: Tween, a: Vector3, b: Vector3, width: float, delay: float, life_sec: float, ground: bool) -> void:
+	var gap := (b - a).normalized() * 0.16 # 两头让开星芯
+	a += gap
+	b -= gap
+	var mat := ShaderMaterial.new()
+	mat.shader = STAR_LINE_SHADER
+	mat.render_priority = 5
+	mat.set_shader_parameter("line_color", GOLD)
+	mat.set_shader_parameter("draw", 0.0)
+	mat.set_shader_parameter("alpha_scale", 1.0)
+	mat.set_shader_parameter("px_count", Vector2(roundf(a.distance_to(b) / BattleUnit.PIXEL_SIZE), roundf(width / BattleUnit.PIXEL_SIZE)))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var side := (b - a).cross(Vector3.UP if ground else Vector3.BACK).normalized() * width * 0.5
+	for v: Array in [[a + side, Vector2(0, 0)], [a - side, Vector2(0, 1)], [b + side, Vector2(1, 0)], [b - side, Vector2(1, 1)]]:
+		st.set_uv(v[1])
+		st.add_vertex(v[0])
+	_add_mesh(root, st.commit(), mat, "Line")
+	tw.tween_property(mat, "shader_parameter/draw", 1.0, 0.16).set_delay(maxf(0.0, delay - 0.10))
+	tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, 0.25).set_delay(life_sec - 0.30)
+
+
+## 龟蛇巨影：从目标身后的地里升起来，剑落的时候往前一压再散
+func spawn_xuanwu(center: Vector3, rise_sec: float, hold_sec: float) -> Node3D:
+	var tex_size := BEAST_TEX.get_size()
+	var h := 5.0 # 约三人高
+	var root := _fx_root("ZhenwuXuanwu", Vector3(center.x, BattleStage.GRID_Y + h * 0.5 - 0.25, center.z - 2.4))
+	var mat := ShaderMaterial.new()
+	mat.shader = BEAST_SHADER
+	mat.render_priority = 1
+	for kv: Array in [["tex", BEAST_TEX], ["reveal", 0.0], ["energy", 0.9], ["dissolve", 0.0], ["gold", GOLD], ["px_count", tex_size]]:
+		mat.set_shader_parameter(kv[0], kv[1])
+	var q := QuadMesh.new()
+	q.size = Vector2(h * tex_size.x / tex_size.y, h)
+	_add_mesh(root, q, mat, "Beast")
+	var light := OmniLight3D.new()
+	light.light_color = GOLD
+	light.light_energy = 0.0
+	light.omni_range = 8.0
+	light.position = Vector3(0.0, -0.6, 1.6)
+	root.add_child(light)
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	tw.tween_property(mat, "shader_parameter/reveal", 1.2, rise_sec)
+	tw.tween_property(light, "light_energy", 2.0, rise_sec)
+	var t := rise_sec + hold_sec
+	tw.tween_property(mat, "shader_parameter/energy", 1.7, 0.18).set_delay(t)
+	tw.tween_property(root, "scale", Vector3.ONE * 1.14, 0.55).set_delay(t).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "shader_parameter/dissolve", 1.0, 0.75).set_delay(t + 0.30)
+	tw.tween_property(light, "light_energy", 0.0, 0.8).set_delay(t + 0.25)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 七道星光从天上的北斗打下来
+func spawn_star_fall(center: Vector3, sec: float) -> Node3D:
+	var root := _fx_root("ZhenwuStarFall", center)
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	for i in range(DIPPER.size()):
+		var from := Vector3(DIPPER[i].x * 3.6, 4.5 + DIPPER[i].y * 2.2, -1.8)
+		var a := TAU * i / DIPPER.size()
+		var to := Vector3(cos(a) * 1.5, 0.15, sin(a) * 1.0) if i > 0 else Vector3(0.0, 0.15, 0.2)
+		_add_stroke(root, tw, PackedVector3Array([from, from.lerp(to, 0.35), from.lerp(to, 0.7), to]), 0.24, GOLD, 0.0, i * 0.05, sec - 0.30, i * 2.3)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 巨剑从天上落下，插在正中间。drop 秒落地，插 hold 秒再散
+func spawn_zhenwu_sword(center: Vector3, drop: float, hold: float) -> Node3D:
+	var h := BIG_SWORD_TEX.get_height() * BattleUnit.PIXEL_SIZE
+	var root := _fx_root("ZhenwuSword", Vector3(center.x, h * 0.5 + 6.5, center.z + 0.25))
+	var mat := ShaderMaterial.new()
+	mat.shader = BIG_SWORD_SHADER
+	mat.render_priority = 4
+	mat.set_shader_parameter("albedo_tex", BIG_SWORD_TEX)
+	mat.set_shader_parameter("gold", GOLD)
+	mat.set_shader_parameter("dissolve", 0.0)
+	mat.set_shader_parameter("energy", 1.0)
+	var q := QuadMesh.new()
+	q.size = Vector2(BIG_SWORD_TEX.get_width() * BattleUnit.PIXEL_SIZE, h)
+	_add_mesh(root, q, mat, "Sword")
+	# 落下来拖的光
+	var beam := ShaderMaterial.new()
+	beam.shader = STROKE_SHADER
+	beam.render_priority = 3
+	for kv: Array in [["mid_color", GOLD], ["core_color", Color(1.0, 0.95, 0.78)], ["energy", 1.3], ["cloud", 0.35], ["seed", 3.0], ["head", 1.0], ["tail_len", 1.0], ["alpha_scale", 0.85]]:
+		beam.set_shader_parameter(kv[0], kv[1])
+	var trail := _add_mesh(root, _ribbon_mesh(PackedVector3Array([Vector3(0, 9, 0), Vector3(0, 5, 0), Vector3(0, 1, 0), Vector3(0, -h * 0.5, 0)]), 2.3), beam, "Trail")
+	trail.position.z = -0.12
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	tw.tween_property(root, "position:y", BattleStage.GRID_Y + h * 0.5 - 0.55, drop).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
+	tw.tween_property(beam, "shader_parameter/alpha_scale", 0.0, 0.45).set_delay(drop)
+	tw.tween_property(mat, "shader_parameter/energy", 2.6, 0.05).set_delay(drop)
+	tw.tween_property(mat, "shader_parameter/energy", 1.0, 0.40).set_delay(drop + 0.05)
+	tw.tween_property(mat, "shader_parameter/dissolve", 1.0, 0.40).set_delay(drop + hold)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 落地：金浪贴地推开，黑金碎点溅起来
+func spawn_zhenwu_impact(center: Vector3, sec: float) -> Node3D:
+	var root := _fx_root("ZhenwuImpact", Vector3(center.x, BattleStage.GRID_Y + 0.10, center.z))
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	for i in range(3):
+		var mat := ShaderMaterial.new()
+		mat.shader = RING_SHADER
+		mat.render_priority = 6
+		for kv: Array in [["stroke_color", GOLD if i != 1 else INK], ["edge_color", Color(1.0, 0.93, 0.70)], ["tail_len", 1.08], ["head", 1.06], ["alpha_scale", 1.0], ["seed", 5.0 + i * 6.0]]:
+			mat.set_shader_parameter(kv[0], kv[1])
+		var wave := _add_mesh(root, _band_mesh(1.0, 0.62 - 0.16 * i), mat, "Wave%d" % i)
+		wave.position.y = 0.22 + 0.14 * i
+		wave.rotation_degrees.y = 180.0 - 50.0 * i
+		wave.scale = Vector3(0.4, 1.0, 0.4)
+		var r := 4.4 - 0.9 * i
+		tw.tween_property(wave, "scale", Vector3(r, 0.7, r), sec).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, sec * 0.5).set_delay(sec * 0.5)
+	root.add_child(_drops(INK, 120, sec, BaseMaterial3D.BLEND_MODE_MIX))
+	root.add_child(_drops(GOLD, 170, sec, BaseMaterial3D.BLEND_MODE_ADD))
+	_apply_speed()
+	var light := OmniLight3D.new()
+	light.light_color = GOLD
+	light.light_energy = 6.0
+	light.omni_range = 10.0
+	light.position.y = 1.2
+	root.add_child(light)
+	tw.tween_property(light, "light_energy", 0.0, sec * 0.8)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+# ------------------------------------------------------------------ 轻功
+
+## 鹤云步：一把白羽散开，慢慢飘下来。起步和落地各一次
+func spawn_feathers(pos: Vector3, sec: float, amount: int) -> Node3D:
+	var root := _fx_root("HeyunFeathers", pos + Vector3.UP * 0.85)
+	var p := CPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = sec
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.layers = WaterSystem.LAYER_ABOVE_WATER
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.albedo_texture = _feather_tex()
+	m.vertex_color_use_as_albedo = true
+	var q := QuadMesh.new()
+	q.size = Vector2(16, 7) * BattleUnit.PIXEL_SIZE * 1.2
+	q.material = m
+	p.mesh = q
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.38
+	p.direction = Vector3.UP
+	p.spread = 80.0
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 2.8
+	p.damping_min = 2.2
+	p.damping_max = 3.4
+	p.gravity = Vector3(0.25, -1.3, 0.0)
+	p.angle_min = -180.0
+	p.angle_max = 180.0
+	p.angular_velocity_min = -150.0
+	p.angular_velocity_max = 150.0
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.25
+	p.color = FEATHER
+	root.add_child(p)
+	p.emitting = true
+	_apply_speed()
+	var tw := _tween(root)
+	tw.tween_interval(sec * 0.94) # 粒子跑完一轮前就收，不然会回到起点闪一下
+	tw.tween_callback(root.queue_free)
+	return root
+
+
+## 鹤影：一道白羽似的长痕从起点掠到落点
+func spawn_crane_streak(from: Vector3, to: Vector3, sec: float) -> Node3D:
+	var root := _fx_root("HeyunStreak", from)
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	for i in range(3):
+		var pts := PackedVector3Array()
+		for k in range(17):
+			var u := k / 16.0
+			pts.append((to - from) * u + Vector3.UP * (0.75 + 0.14 * (i - 1) + sin(u * PI) * (0.55 + 0.16 * i)))
+		_add_stroke(root, tw, pts, [0.42, 0.16, 0.12][i], Color(0.74, 0.86, 0.98), 0.55 if i == 0 else 0.0, i * 0.04 * sec, sec * 0.9, i * 3.7)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 梯云纵：脚下踩出一朵霞云，踩过就散
+func spawn_step_cloud(pos: Vector3, sec: float, size: float) -> Node3D:
+	var root := _fx_root("TiyunCloud", pos)
+	var mat := ShaderMaterial.new()
+	mat.shader = CLOUD_SHADER
+	mat.render_priority = 3
+	for kv: Array in [["grow", 0.0], ["dissolve", 0.0], ["seed", pos.y * 7.0], ["bottom_color", DAWN]]:
+		mat.set_shader_parameter(kv[0], kv[1])
+	var q := QuadMesh.new()
+	q.size = Vector2(1.5, 0.75) * size
+	var puff := _add_mesh(root, q, mat, "Puff")
+	puff.rotation_degrees.x = -25.0
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	tw.tween_property(mat, "shader_parameter/grow", 1.0, sec * 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "position:y", pos.y - 0.18, sec)
+	tw.tween_property(mat, "shader_parameter/dissolve", 1.0, sec * 0.55).set_delay(sec * 0.45)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 太极功：一黑一白两股气从脚边盘上来，绕身走一圈半，最后收进丹田；脚下淡淡一圈太极
+func spawn_two_breaths(origin: Vector3, sec: float) -> Node3D:
+	var root := _fx_root("TwoBreaths", Vector3(origin.x, BattleStage.GRID_Y, origin.z))
+	spawn_taiji_disc(origin, sec * 0.30, sec, 3.0, 0.38)
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in range(14): # 每股七缕，粗细、远近、快慢都差一点，看着才是气，不是带子
+		var dark := i % 2 == 0
+		var lead := i < 4
+		var width := rng.randf_range(0.12, 0.16) if lead else rng.randf_range(0.04, 0.09)
+		var radius := rng.randf_range(0.70, 0.98)
+		var mat := ShaderMaterial.new()
+		mat.shader = QI_STRAND_SHADER
+		mat.render_priority = 5
+		for kv: Array in [["body_color", INK if dark else PAPER], ["edge_color", Color(0.24, 0.28, 0.33) if dark else Color(0.70, 0.80, 0.86)], ["tail_len", rng.randf_range(0.42, 0.62)], ["head", 0.0], ["alpha_scale", 1.0], ["seed", 3.0 + i * 4.7], ["px_count", Vector2(460.0, roundf(width / BattleUnit.PIXEL_SIZE))]]:
+			mat.set_shader_parameter(kv[0], kv[1])
+		var coil := _add_mesh(root, _coil_mesh(radius, width, 1.6, rng.randf_range(0.36, 0.60)), mat, "Breath%d" % i)
+		var from := 180.0 * i + rng.randf_range(-24.0, 24.0)
+		coil.rotation_degrees = Vector3(rng.randf_range(-6.0, 6.0), from, rng.randf_range(-6.0, 6.0))
+		coil.position.y = rng.randf_range(0.10, 0.24)
+		var d := sec * rng.randf_range(0.0, 0.08)
+		tw.tween_property(mat, "shader_parameter/head", 1.12, sec * 0.80).set_delay(d).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(coil, "rotation_degrees:y", from + 260.0, sec * 0.95 - d).set_delay(d)
+		# 收进丹田
+		tw.tween_property(coil, "scale", Vector3(0.12, 0.12, 0.12), sec * 0.26).set_delay(sec * 0.68).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(coil, "position:y", 0.48, sec * 0.26).set_delay(sec * 0.68)
+		tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, sec * 0.05).set_delay(sec * 0.93)
+	var sm := ShaderMaterial.new()
+	sm.shader = STAR_SHADER
+	sm.render_priority = 6
+	sm.set_shader_parameter("star_color", Color(0.80, 0.90, 1.0))
+	sm.set_shader_parameter("glow", 0.0)
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 0.9
+	var core := _add_mesh(root, q, sm, "Dantian")
+	core.position = Vector3(0.0, 0.55, 0.22)
+	tw.tween_property(sm, "shader_parameter/glow", 1.3, sec * 0.10).set_delay(sec * 0.88)
+	tw.tween_property(sm, "shader_parameter/glow", 0.0, 0.30).set_delay(sec * 0.98)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 盘旋上升的一条带子，UV.x 从脚边到肩头
+static func _coil_mesh(radius: float, width: float, turns: float, rise: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var n := 96
+	for i in range(n + 1):
+		var u := float(i) / n
+		var r := radius * (1.0 - 0.28 * u)
+		for k: int in [0, 1]:
+			st.set_uv(Vector2(u, k))
+			st.add_vertex(Vector3(sin(u * turns * TAU) * r, u * rise + (0.5 - k) * width, cos(u * turns * TAU) * r))
+	return st.commit()
+
+
+static var _feather_cache: ImageTexture
+
+## 一片羽毛，16×7 像素
+static func _feather_tex() -> ImageTexture:
+	if _feather_cache != null:
+		return _feather_cache
+	var rows := [
+		"......####......",
+		"....########....",
+		"..###########...",
+		"ooooooooooooo###",
+		"..###########...",
+		"...########.....",
+		".....###........"]
+	var img := Image.create_empty(16, 7, false, Image.FORMAT_RGBA8)
+	for y in range(7):
+		for x in range(16):
+			var ch: String = rows[y][x]
+			if ch != ".":
+				img.set_pixel(x, y, Color(0.72, 0.78, 0.86) if ch == "o" else Color.WHITE)
+	_feather_cache = ImageTexture.create_from_image(img)
+	return _feather_cache
 
 
 ## 沿剑路铺一条正对镜头的带子，UV.x 沿路、UV.y 横跨

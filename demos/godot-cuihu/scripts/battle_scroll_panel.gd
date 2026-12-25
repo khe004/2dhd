@@ -10,6 +10,9 @@ const BAD := Color("f09a7c")
 ## 数值表里没有单独字段的效果，按招式写一句
 const NOTES := {
 	"snow_qinggong": ["移动 +2，两回合"],
+	"heyun_step": ["下一招增伤 25%"],
+	"tiyun_zong": ["能越过敌人"],
+	"qi_guard": ["气血 +220", "防御 +50%，三回合"],
 	"qi_channel": ["气血 +220", "出招增伤 25%", "增伤持续三回合"],
 }
 
@@ -68,7 +71,7 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int) 
 			g.hit_color = Color("5a93b5")
 		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(g)
-		var side := 76.0 if sk.has("sword_qi") or sk.has("detonate") else 100.0 # 多一行剑气说明，小图让出位置，免得竖幅伸到棋盘上
+		var side := 76.0 if int(sk.get("sword_qi", 0)) > 0 or bool(sk.get("detonate", false)) else 100.0 # 多一行剑气说明，小图让出位置，免得竖幅伸到棋盘上
 		InkUI.place(g, InkUI.rect((W - side) * 0.5, _y + 4.0, side, side))
 		_y += side + 5.0
 	if int(sk["qi_gain"]) > 0:
@@ -77,7 +80,7 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int) 
 		_line("打中叠剑气 %d 层" % int(sk["sword_qi"]))
 	if bool(sk.get("detonate", false)):
 		_line("引爆剑气，每层 +%d%%" % roundi(BattleManager.SWORD_QI_MULT * 100.0))
-	for note: String in NOTES.get(str(sk["id"]), []):
+	for note: String in NOTES.get("qi_guard" if sk.has("guard") else str(sk["id"]), []):
 		_line(note)
 	if cooldown > 0:
 		_line("还要等 %d 回合" % cooldown, BAD)

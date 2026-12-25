@@ -569,6 +569,10 @@ func update_battle_state(
 		buffs.append("剑气 %d" % hero.sword_qi)
 	if hero.qi_buff_turns > 0:
 		buffs.append("增伤 %d" % hero.qi_buff_turns)
+	if hero.qi_guard_turns > 0:
+		buffs.append("护体 %d" % hero.qi_guard_turns)
+	if hero.next_hit_bonus > 0.0:
+		buffs.append("下招 +%d%%" % roundi(hero.next_hit_bonus * 100.0))
 	if hero.qinggong_buff_turns > 0:
 		buffs.append("轻身 %d" % hero.qinggong_buff_turns)
 	if hero.armor_shred_turns > 0:

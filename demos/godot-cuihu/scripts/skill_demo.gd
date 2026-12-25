@@ -30,9 +30,14 @@ static func run(main_node: Node, spec: String) -> void:
 			if str(bm.skills[i]["id"]) == sid:
 				slot = i
 		ms.learn_skill(sid)
-	bm.hero.set_grid_cell(Vector2i(7, 5), true)
+	var mode := str(bm.skills[slot]["target_mode"])
+	bm.hero.set_grid_cell(Vector2i(7, 5) if mode in ["SELF", "CARDINAL_DIR"] else Vector2i(6, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
 	var cells: Array[Vector2i] = [Vector2i(8, 5), Vector2i(6, 6), Vector2i(8, 6), Vector2i(6, 4), Vector2i(8, 4), Vector2i(6, 5)]
+	if mode == "GROUND_CELL":
+		cells = [Vector2i(8, 5), Vector2i(10, 6), Vector2i(9, 4)]
+	elif mode == "EMPTY_CELL":
+		cells = [Vector2i(8, 5), Vector2i(10, 7), Vector2i(4, 3)]
 	for i in range(bm.dummies.size()):
 		bm.dummies[i].set_grid_cell(cells[i % cells.size()], true)
 		bm.dummies[i].face_toward_cell(bm.hero.grid_cell)
@@ -45,11 +50,13 @@ static func run(main_node: Node, spec: String) -> void:
 	for i in range(20):
 		await tree.process_frame
 	var offset := Vector2i(1, 0)
-	match str(bm.skills[slot]["target_mode"]):
+	match mode:
 		"SELF":
 			offset = Vector2i.ZERO
 		"EMPTY_CELL":
-			offset = Vector2i(0, -1)
+			offset = Vector2i(int(bm.skills[slot]["range"]), 0)
+		"GROUND_CELL":
+			offset = Vector2i(3, 0)
 	bm.execute_hero_skill(slot, bm.hero.grid_cell + offset)
 	while bm.phase == BattleManager.Phase.ANIMATING:
 		await tree.process_frame

@@ -30,6 +30,7 @@ const SPOTS := {
 	"wdwild_pool": ["S05_wudang_wild", "from_yard", Vector3(1.5, 1.3, -15.4), 3],
 	"wdwild_log": ["S05_wudang_wild", "from_yard", Vector3(14.8, 1.95, -18.0), 2],
 	"wdwild_pines": ["S05_wudang_wild", "from_yard", Vector3(27.6, 3.6, -7.2), 2],
+	"wdwild_prints": ["S05_wudang_wild", "from_yard", Vector3(26.4, 3.4, -13.6), 3],
 	"wdwild_slab": ["S05_wudang_wild", "from_yard", Vector3(16.0, 2.0, 3.0), 2],
 	"wdwild_block": ["S05_wudang_wild", "from_yard", Vector3(31.0, 2.5, 6.6), 0],
 	"wdback_wild": ["S05_wudang_mountain", "from_wild", Vector3(30.6, 3.96, -27.6), 3],

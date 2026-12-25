@@ -50,6 +50,8 @@
         "facility_done": "这份差事今日已经做完了。",
         "lesson_ask": "请教武功",
         "lesson_open": "想学哪一门？丑话说前头，我只示范三遍。",
+        "lesson_open_senior": "想跟师姐学两手？先说好，摔了不许哭。",
+        "lesson_open_master": "武学无捷径。你想问哪一门？",
         "lesson_poor": "根基还浅，学了也使不出来。攒够 %d 点武学点再来。",
         "master_visitor": "贫道清虚。施主若有心向道，先过山门考核。",
         "master_join_ok": "从今日起你便是武当外门弟子，望你守心持正。",
@@ -602,7 +604,11 @@
       "lessons": [
         {"npc": "enforcer", "learn": "taiyi_sword", "at": 20, "cost": 40, "line": "太乙剑只点一下。点得准，胜过乱砍十下。"},
         {"npc": "enforcer", "learn": "liuyun_sword", "at": 20, "cost": 40, "line": "流云剑，手要松。云过去了，剑才到。"},
-        {"npc": "enforcer", "learn": "liangyi_sword", "at": 40, "cost": 120, "beat": "wudang_spar_array", "line": "你破过剑阵，看得懂这一招。左手借阴，右手还阳。", "beat_line": "先去破一次两仪剑阵。没站在阵里挨过，讲了也白讲。"}
+        {"npc": "enforcer", "learn": "liangyi_sword", "at": 40, "cost": 120, "beat": "wudang_spar_array", "line": "你破过剑阵，看得懂这一招。左手借阴，右手还阳。", "beat_line": "先去破一次两仪剑阵。没站在阵里挨过，讲了也白讲。"},
+        {"npc": "senior", "learn": "heyun_step", "at": 20, "cost": 0, "cond": "flag:wudang_morning_sparring_habit", "line": "看仙鹤起飞，先沉一沉，再走。落地那一下最好使剑。", "cond_line": "先陪我练一回早课，松风亭见。腿脚没活动开，学不来。"},
+        {"npc": "senior", "learn": "tiyun_zong", "at": 40, "cost": 120, "cond": "flag:cs_seen_wd_footprints", "line": "你找着那面石壁啦？记住，踩的是那口气，不是石头。", "cond_line": "后山松岭有面石壁，前人练这门功夫，踩了一溜脚印。你先去看看。"},
+        {"npc": "master", "learn": "art_wudang_taiji", "at": 80, "cost": 300, "need": ["art_wudang_chunyang", 8], "line": "纯阳养气，太极用气。气不必多，圆了就够。", "need_line": "纯阳功先练到第八重。根基不满，圆不起来。"},
+        {"npc": "master", "learn": "zhenwu_sword", "at": 100, "cost": 0, "need": ["taiji_sword", 8], "line": "这一剑借北斗之势，荡的是邪，不是人。你要记得。", "need_line": "太极剑先练到第八重，再来看这一剑。"}
       ],
       "renown_gifts": [
         {

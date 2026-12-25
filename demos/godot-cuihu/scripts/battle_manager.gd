@@ -200,9 +200,41 @@ const WUDANG_SKILLS: Dictionary = {
 		"mini_aoe": [[1, 1], [2, 1], [3, 1], [1, 2], [3, 2], [1, 3], [2, 3], [3, 3]],
 		"mini_origin": [2, 2],
 	},
+	"zhenwu_sword": {
+		"index": 3, "key": "4", "id": "zhenwu_sword", "name": "真武荡魔剑", "short_name": "荡魔剑",
+		"tag": "3 格外 3×3", "icon": "icon_skill_4_ult.png",
+		"qi_cost": 100, "qi_gain": 0, "cd": 6, "range": 3,
+		"target_mode": "GROUND_CELL", "aoe_type": "SQUARE_3X3", "mult": 2.30, "ends_turn": true, "detonate": true,
+		"desc": "北斗亮起，一剑从天而落，打远处 3×3 格，引爆攒下的剑气。",
+		"mini_aoe": [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3]], "mini_origin": [2, 2],
+	},
+	"heyun_step": {
+		"index": 4, "key": "5", "id": "heyun_step", "name": "鹤云步", "short_name": "鹤云步",
+		"tag": "轻功 · 不耗行动", "icon": "icon_skill_5_qinggong.png",
+		"qi_cost": 20, "qi_gain": 0, "cd": 2, "range": 3,
+		"target_mode": "EMPTY_CELL", "aoe_type": "QINGGONG", "mult": 0.0, "ends_turn": false,
+		"desc": "掠出 3 格，落地后的下一招加伤 25%。",
+		"mini_aoe": [[2, 0], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [2, 4]], "mini_origin": [2, 2],
+	},
+	"tiyun_zong": {
+		"index": 4, "key": "5", "id": "tiyun_zong", "name": "梯云纵", "short_name": "梯云纵",
+		"tag": "轻功 · 不耗行动", "icon": "icon_skill_5_qinggong.png",
+		"qi_cost": 35, "qi_gain": 0, "cd": 3, "range": 5,
+		"target_mode": "EMPTY_CELL", "aoe_type": "QINGGONG", "mult": 0.0, "ends_turn": false,
+		"desc": "半空连踏三朵云，越过敌人，落到 5 格内的空地。",
+		"mini_aoe": [[2, 0], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [2, 4]], "mini_origin": [2, 2],
+	},
 }
 
+## 主修太极功时，运功换成守势：不加伤，加防御，冷却也长一回合
+const TAIJI_ART := "art_wudang_taiji"
+const TAIJI_CHANNEL: Dictionary = {
+	"cd": 3, "guard": true, "tag": "心法 · 护体加防",
+	"desc": "阴阳二气护体，回血 220、回气 80，防御加五成(3回合)。",
+}
 const SWORD_QI_MULT := 0.15 # 绝式引爆时每层剑气多加的威力
+
+const TAIJI_PILLAR := {"core": Color(0.96, 0.98, 1.00), "mid": Color(0.60, 0.72, 0.96), "outer": Color(0.22, 0.30, 0.58)} # 太极功，银白
 
 ## 运功光柱按脉系上色（比护体斗气 VEIN_PRESETS 浓一些，压暗的场景里才看得清）
 const VEIN_PILLARS: Dictionary = {
@@ -839,6 +871,10 @@ func _begin_hero_turn() -> void:
 		hero.qi_buff_turns -= 1
 		if hero.qi_buff_turns == 0 and hero.qi_aura_vfx != null:
 			hero.qi_aura_vfx.deactivate(0.35, false)
+	if hero.qi_guard_turns > 0:
+		hero.qi_guard_turns -= 1
+		if hero.qi_guard_turns == 0 and hero.qi_aura_vfx != null:
+			hero.qi_aura_vfx.deactivate(0.35, false)
 	if hero.qinggong_buff_turns > 0:
 		hero.qinggong_buff_turns -= 1
 
@@ -1010,7 +1046,7 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 	if attacker.is_player and bool(sk.get("detonate", false)):
 		eff_mult += SWORD_QI_MULT * attacker.sword_qi
 	var base := maxf(28.0, float(attacker.atk) * eff_mult - def_eff)
-	var qi_mult := attacker.get_damage_boost_mult()
+	var qi_mult := attacker.get_damage_boost_mult() * (1.0 + attacker.next_hit_bonus)
 	var vein_info := compute_vein_matchup(attacker.qi_vein, defender.qi_vein)
 	var vein_mult := float(vein_info["total_mult"])
 	# 铁臂架招与督脉正面减伤协调叠加（上限 <= 0.70）：正面 ×(1 - front_dr)，侧/背照常 1.15 / 1.30
@@ -1256,7 +1292,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	# v8.1 Cinematic rules:
 	# - Skill 1 (basic_thrust): STRICTLY stays top-down, NO right ink banner, NO dimming!
 	# - Skills 2/3/4/6: Immediately hide ALL grid tiles/paths/chevrons, show splashed-ink banner!
-	var is_cinematic_skill := skill_id in ["dragon_pierce", "cuihu_sweep", "sword_array_ult", "qi_channel", "taiji_sword", "liangyi_sword"]
+	var is_cinematic_skill := skill_id in ["dragon_pierce", "cuihu_sweep", "sword_array_ult", "qi_channel", "taiji_sword", "zhenwu_sword", "liangyi_sword"]
 	if is_cinematic_skill:
 		grid.clear_all_tiles()
 		grid.set_cinematic_hidden(true)
@@ -1276,11 +1312,13 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 			hold_s = 2.55 / speed_mult
 		elif skill_id == "taiji_sword":
 			hold_s = 2.20 / speed_mult
+		elif skill_id == "zhenwu_sword":
+			hold_s = 2.70 / speed_mult
 		elif skill_id == "liangyi_sword":
 			hold_s = 1.60 / speed_mult
 		hud.show_cast_banner(banner_title, banner_accent, false, hold_s)
 		last_skill_banner_shown = true
-	elif skill_id in ["snow_qinggong", "liuyun_sword"]:
+	elif skill_id in ["snow_qinggong", "heyun_step", "tiyun_zong", "liuyun_sword"]:
 		grid.clear_all_tiles()
 		hud.show_cast_banner(str(sk["name"]), _get_skill_accent_color(skill_id), false, 0.72 / speed_mult)
 		last_skill_banner_shown = true
@@ -1294,6 +1332,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 		_resolve_skill_effects(skill_idx, use_dir, use_target, aoe_cells, summary)
 		if is_cinematic_skill:
 			grid.set_cinematic_hidden(false)
+		_spend_next_hit_bonus(sk)
 		if bool(sk["ends_turn"]):
 			_finish_hero_turn()
 		else:
@@ -1330,9 +1369,13 @@ func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 		grid.sync_unit_facing_markers(all_units)
 		return
 
+	if skill_id in ["heyun_step", "tiyun_zong"]:
+		_land_qinggong(use_target)
+		return
+
 	if skill_id == "qi_channel":
 		hero.apply_heal(220, 0) # Qi gain (+80) already added above
-		hero.qi_buff_turns = 3
+		_apply_channel_buff()
 		if hero.qi_aura_vfx != null:
 			hero.qi_aura_vfx.activate(hero_qi_style, true)
 			hero.qi_aura_vfx.set_guard_mode(true)
@@ -1340,7 +1383,7 @@ func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 			atmosphere_system.trigger_qi_gust(1.30)
 		stage.trigger_camera_shake(0.08, 0.25)
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+220 气血", Color(0.36, 0.95, 0.56))
-		hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.34, 0.0), camera, "+80 真气 · 增伤25%", Color(0.42, 0.90, 1.00))
+		hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.34, 0.0), camera, _channel_buff_text(), Color(0.42, 0.90, 1.00))
 		return
 
 	# Offensive martial skills: spawn appropriate 3D VFX
@@ -1360,7 +1403,7 @@ func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 			atmosphere_system.trigger_qi_gust(1.50)
 
 	# Compute & apply directional + meridian damage (crit / dodge / combo / kill ATB) to every alive enemy inside AOE
-	var is_heavy := skill_id in ["cuihu_sweep", "sword_array_ult", "dragon_pierce", "taiji_sword", "liangyi_sword"]
+	var is_heavy := skill_id in ["cuihu_sweep", "sword_array_ult", "dragon_pierce", "taiji_sword", "zhenwu_sword", "liangyi_sword"]
 	for cell in aoe_cells:
 		var target_u := get_unit_at_cell(cell)
 		if target_u == null or target_u.is_player:
@@ -1501,6 +1544,8 @@ func _get_cinematic_palette(skill_id: String) -> Dictionary:
 	var qi_buffed := hero != null and hero.qi_buff_turns > 0
 	# 主修了心法就按心法的脉系上色；没有脉系（演示战斗、按 V 换过斗气）才用三套经典色
 	var vein_id := hero.qi_aura_vfx.active_vein_id if hero != null and hero.qi_aura_vfx != null else ""
+	if skill_id == "qi_channel" and bool(skills[5].get("guard", false)):
+		return TAIJI_PILLAR
 	if skill_id == "qi_channel" and VEIN_PILLARS.has(vein_id):
 		return VEIN_PILLARS[vein_id]
 	if vein_id != "":
@@ -1611,6 +1656,12 @@ func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i
 			await _animate_liangyi_sword(skill_idx, use_dir, aoe_cells, summary, gen)
 		"taiji_sword":
 			await _animate_taiji_sword(skill_idx, aoe_cells, summary, gen)
+		"zhenwu_sword":
+			await _animate_zhenwu_sword(skill_idx, use_target, aoe_cells, summary, gen)
+		"heyun_step":
+			await _animate_heyun_step(use_target, gen)
+		"tiyun_zong":
+			await _animate_tiyun_zong(use_target, gen)
 		"snow_qinggong":
 			await _animate_snow_qinggong(skill_idx, use_dir, use_target, aoe_cells, summary, gen)
 
@@ -1624,6 +1675,7 @@ func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i
 	if grid != null:
 		grid.set_cinematic_hidden(false)
 	last_skill_duration_sec = float(Time.get_ticks_msec() - t_start_ms) / 1000.0
+	_spend_next_hit_bonus(sk)
 
 	if _check_battle_end():
 		return
@@ -1906,11 +1958,12 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 # ------------------------------------------------------------------------------
 func _animate_qi_channel(_skill_idx: int, _use_dir: Vector2i, _use_target: Vector2i, _aoe_cells: Array[Vector2i], _summary: Dictionary, gen: int) -> void:
 	var pal := _get_cinematic_palette("qi_channel")
+	var taiji := bool(skills[5].get("guard", false))
 	last_skill_used_cinematic_cam = true
 	# Dramatic low eye-level framing ~9° showing hero + sky pillar bursting past top edge + Teahouse backdrop!
 	stage.enter_cinematic_camera(hero.position + Vector3(0.45, 0.0, 0.0), 9.0, 9.6, 32.0, 0.35 / speed_mult, 0.0, 1.05, 0.22)
 	if atmosphere_system != null:
-		atmosphere_system.set_cinematic_dim(0.44, false, 3.2)
+		atmosphere_system.set_cinematic_dim(0.36 if taiji else 0.44, false, 3.2)
 
 	hero.set_sheet("channel")
 	hero.set_frame(0)
@@ -1921,20 +1974,23 @@ func _animate_qi_channel(_skill_idx: int, _use_dir: Vector2i, _use_target: Vecto
 	# Erupt 7.8m+ sky-piercing swirling pillar + 5.8m ground storm ring + flying embers + v7 5-layer Qi aura!
 	hero.set_frame(2)
 	hero.apply_heal(220, 0)
-	hero.qi_buff_turns = 3
+	_apply_channel_buff()
 	if hero.qi_aura_vfx != null:
 		hero.qi_aura_vfx.activate(hero_qi_style, true)
-	battle_cinematic_vfx.spawn_qi_sky_pillar(hero.position, pal, 1.32 / speed_mult, false)
+	if taiji: # 太极功不冲光柱，只有黑白两股气绕身
+		wudang_vfx.spawn_two_breaths(hero.position, 1.90)
+	else:
+		battle_cinematic_vfx.spawn_qi_sky_pillar(hero.position, pal, 1.32 / speed_mult, false)
 	if atmosphere_system != null:
 		atmosphere_system.trigger_qi_gust(1.75)
 	stage.trigger_camera_shake(0.15, 0.55, Vector3.UP)
 
 	hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+220 气血", Color(0.32, 0.98, 0.54), true, false, 2, Vector2(-14.0, -8.0))
-	hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.42, 0.0), camera, "+80 真气 · 增伤25%", Color(0.42, 0.94, 1.00), false, false, 1, Vector2(18.0, -28.0))
+	hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.42, 0.0), camera, _channel_buff_text(), Color(0.42, 0.94, 1.00), false, false, 1, Vector2(18.0, -28.0))
 
 	if not await _wait_scaled(0.44, gen): return
 	hero.set_frame(3)
-	if not await _wait_scaled(0.46, gen): return
+	if not await _wait_scaled(1.45 if taiji else 0.46, gen): return
 
 	# Settle into 5-layer guard aura & lift smoothly back to tactical top-down
 	if hero.qi_aura_vfx != null:
@@ -2267,6 +2323,159 @@ func _settle_sword_qi(sk: Dictionary, gain: int) -> void:
 	_refresh_hud_all()
 
 
+## 下一招加伤（鹤云步）：打出一招就用掉
+func _spend_next_hit_bonus(sk: Dictionary) -> void:
+	if float(sk["mult"]) > 0.0:
+		hero.next_hit_bonus = 0.0
+
+
+## 运功的增益：平时加伤，主修太极功时改成加防御
+func _apply_channel_buff() -> void:
+	if bool(skills[5].get("guard", false)):
+		hero.qi_guard_turns = 3
+	else:
+		hero.qi_buff_turns = 3
+
+
+func _channel_buff_text() -> String:
+	return "+80 真气 · 防御+50%" if bool(skills[5].get("guard", false)) else "+80 真气 · 增伤25%"
+
+
+## 轻功落地：换格子，转向最近的敌人，结算这门轻功的好处
+func _land_qinggong(cell: Vector2i) -> void:
+	hero.set_grid_cell(cell, true)
+	var near := _find_nearest_alive_dummy(cell)
+	if near != null:
+		hero.face_toward_cell(near.grid_cell)
+	if str(skills[4]["id"]) == "heyun_step":
+		hero.next_hit_bonus = 0.25
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "下一招 +25%", Color(0.70, 0.88, 1.00))
+	grid.sync_unit_facing_markers(all_units)
+
+
+# ------------------------------------------------------------------------------
+# 武当·真武荡魔剑（绝式）：约 4.8 秒。俯视，地上亮起北斗 → 平视压黑，天上七星逐颗亮、
+# 龟蛇巨影升起 → 七道星光先打下来 → 巨剑从天而落，金浪铺开
+# ------------------------------------------------------------------------------
+func _animate_zhenwu_sword(skill_idx: int, use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
+	var center := BattleStage.grid_to_world(use_target)
+	var dodged: Array[BattleUnit] = []
+	var plan := _plan_hits(skill_idx, aoe_cells, summary, dodged, 0.30)
+
+	hero.face_toward_cell(use_target)
+	hero.set_sheet("combat")
+	hero.set_frame(0)
+	wudang_vfx.spawn_dipper(center, true, 0.62, 1.30)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.50, false, 1.6)
+	if not await _wait_scaled(0.42, gen): return
+	hero.set_frame(1)
+	if not await _wait_scaled(0.42, gen): return
+
+	last_skill_used_cinematic_cam = true
+	stage.enter_cinematic_camera(center.lerp(hero.position, 0.30), 8.5, 12.6, 35.5, 0.38 / speed_mult, 0.0, 2.35, 0.18)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.80, false, 3.4)
+		atmosphere_system.trigger_qi_gust(1.50)
+	wudang_vfx.spawn_dipper(center, false, 0.85, 2.35)
+	if not await _wait_scaled(0.30, gen): return
+	wudang_vfx.spawn_xuanwu(center, 0.85, 0.72)
+	stage.trigger_camera_shake(0.10, 0.80)
+	if not await _wait_scaled(0.80, gen): return
+
+	# 星光先落
+	hero.set_frame(2)
+	wudang_vfx.spawn_star_fall(center, 0.62)
+	if not await _wait_scaled(0.26, gen): return
+	for e in plan:
+		_apply_part(e["unit"], int(e["d1"]), hero.position, 0.12, Vector2(-16, 0))
+	stage.trigger_camera_shake(0.16, 0.22)
+	if not await _wait_scaled(0.18, gen): return
+
+	# 一剑落下
+	wudang_vfx.spawn_zhenwu_sword(center, 0.30, 0.75)
+	if not await _wait_scaled(0.30, gen): return
+	wudang_vfx.spawn_zhenwu_impact(center, 1.10)
+	if atmosphere_system != null:
+		atmosphere_system.trigger_qi_gust(2.40)
+	stage.trigger_camera_shake(0.50, 0.60, Vector3.DOWN)
+	for e in plan:
+		_apply_last_part(e, int(e["total"]) - int(e["d1"]), 0.32, 3, summary)
+	_show_dodges(dodged)
+	if not plan.is_empty():
+		_settle_sword_qi(skills[skill_idx], 0)
+		if not await _do_hitstop(0.14, gen): return
+	grid.sync_unit_facing_markers(all_units)
+	if not await _wait_scaled(1.05, gen): return
+
+	hero.set_frame(3)
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.0, false, 3.0)
+	if not await _wait_scaled(0.22, gen): return
+	hero.set_sheet("walk")
+	hero.set_frame(0)
+	stage.exit_cinematic_camera(0.45 / speed_mult)
+	await _wait_scaled(0.45, gen)
+
+
+# ------------------------------------------------------------------------------
+# 武当·鹤云步（轻功）：约 0.8 秒，白羽散落，人已到了另一处
+# ------------------------------------------------------------------------------
+func _animate_heyun_step(use_target: Vector2i, gen: int) -> void:
+	var from := hero.position
+	var to := BattleStage.grid_to_world(use_target)
+	hero.face_toward_cell(use_target)
+	hero.set_sheet("run")
+	hero.set_frame(1)
+	if not await _wait_scaled(0.10, gen): return
+	wudang_vfx.spawn_feathers(from, 1.0, 22)
+	wudang_vfx.spawn_crane_streak(from, to, 0.42)
+	hero.visible = false
+	var alive := await _wait_scaled(0.24, gen)
+	hero.visible = true # 中途退出战斗也要把人放出来
+	if not alive: return
+	_land_qinggong(use_target)
+	wudang_vfx.spawn_feathers(to, 0.9, 16)
+	if not await _wait_scaled(0.30, gen): return
+	hero.set_sheet("walk")
+	hero.set_frame(0)
+	await _wait_scaled(0.12, gen)
+
+
+# ------------------------------------------------------------------------------
+# 武当·梯云纵（轻功）：约 1 秒，半空连踏三朵霞云，一步比一步高，再落下来
+# ------------------------------------------------------------------------------
+func _animate_tiyun_zong(use_target: Vector2i, gen: int) -> void:
+	var from := hero.position
+	var to := BattleStage.grid_to_world(use_target)
+	hero.face_toward_cell(use_target)
+	hero.set_sheet("run")
+	var heights: Array[float] = [0.0, 0.65, 1.25, 1.85, 0.0]
+	var spans: Array[float] = [0.17, 0.17, 0.17, 0.27]
+	for i in range(4):
+		hero.set_frame(1 if i % 2 == 0 else 3)
+		var t := 0.0
+		while t < spans[i]:
+			await get_tree().process_frame
+			if not is_active or _cast_generation != gen: return
+			t += get_process_delta_time() * speed_mult
+			var u := clampf(t / spans[i], 0.0, 1.0)
+			var p := from.lerp(to, (i + u) / 4.0)
+			p.y += lerpf(heights[i], heights[i + 1], u * u if i == 3 else u) + sin(u * PI) * (0.22 if i < 3 else 0.0)
+			hero.position = p
+		if i < 3:
+			wudang_vfx.spawn_step_cloud(hero.position + Vector3(0.0, 0.0, -0.05), 0.75, 0.85 + 0.15 * i)
+	_land_qinggong(use_target)
+	hero.set_dust_emitting(true)
+	stage.trigger_camera_shake(0.07, 0.14, Vector3.DOWN)
+	var ok := await _wait_scaled(0.14, gen)
+	hero.set_dust_emitting(false)
+	if not ok: return
+	hero.set_sheet("walk")
+	hero.set_frame(0)
+	await _wait_scaled(0.08, gen)
+
+
 # ------------------------------------------------------------------------------
 # 武当·太乙剑（普攻）：约 0.6 秒，不切镜，剑尖绽开一朵小剑花
 # ------------------------------------------------------------------------------
@@ -2577,7 +2786,11 @@ func _sync_loadout() -> void:
 		var def := skill_def(sid)
 		if def.is_empty():
 			def = SKILLS[i]
-		if skills[i]["id"] != def["id"]:
+		if i == 5:
+			def = def.duplicate()
+			if martial_system.primary_internal_id == TAIJI_ART:
+				def.merge(TAIJI_CHANNEL, true)
+		if skills[i] != def:
 			set_skill_slot(def)
 
 
@@ -2611,7 +2824,7 @@ func _run_auto_ai_step(instant: bool = false) -> void:
 	if phase != Phase.PLAYER_TURN:
 		return
 	# 1. If unbuffed & Qi Channel off cooldown, awaken 5-layer Qi aura!
-	if is_skill_learned(5) and hero.qi_buff_turns == 0 and skill_cooldowns[5] == 0:
+	if is_skill_learned(5) and hero.qi_buff_turns == 0 and hero.qi_guard_turns == 0 and skill_cooldowns[5] == 0:
 		execute_hero_skill(5, hero.grid_cell, Vector2i.ZERO, instant)
 		return
 	# 2. Evaluate best move + skill combo prioritizing Backstab/Side & multi-target hits
@@ -3506,6 +3719,9 @@ static func _get_skill_accent_color(skill_id: String) -> Color:
 		"taiji_sword": return Color(0.90, 0.93, 0.95)
 		"taiyi_sword": return Color(0.60, 0.94, 0.92)
 		"liuyun_sword": return Color(0.52, 0.80, 1.00)
+		"zhenwu_sword": return Color(1.00, 0.80, 0.34)
+		"heyun_step": return Color(0.94, 0.97, 1.00)
+		"tiyun_zong": return Color(1.00, 0.72, 0.46)
 		"liangyi_sword": return Color(1.00, 0.46, 0.36)
 		"qi_channel": return Color(1.00, 0.86, 0.42)
 	return Color(0.95, 0.92, 0.84)
