@@ -15,6 +15,7 @@
     { "id": "wd_hurt_boy", "region": "S05_wudang_mountain", "scene": "wd_hurt_boy", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps=ignored"], "x": [-3, 3], "z": [30.6, 35.6] },
     { "id": "wd_reveal_fail", "region": "S05_wudang_mountain", "scene": "wd_reveal_fail", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps=ignored"], "once": true, "x": [-7, 7], "z": [17.2, 25.4] },
     { "id": "wd_reveal", "region": "S05_wudang_mountain", "scene": "wd_reveal", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps", "!flag:wudang_hidden_trial_steps=ignored"], "x": [-7, 7], "z": [17.2, 25.4] },
+    { "id": "wd_footprints", "region": "S05_wudang_wild", "scene": "wd_footprints", "cond": "sect:wudang:disciple", "once": true, "x": [24.6, 28.4], "z": [-15.2, -11.6] },
     { "id": "wd_knock", "region": "S05_wudang_dorm", "scene": "wd_knock", "cond": ["sect:wudang:rested", "!flag:wudang_morning_sparring_habit"], "x": [-60, 60], "z": [-60, 70] },
     { "id": "wd_pavilion", "region": "S05_wudang_mountain", "scene": "wd_pavilion", "cond": ["sect:wudang:rested", "!flag:wudang_morning_sparring_habit"], "x": [-60, 60], "z": [-60, 70] },
     { "id": "wd_dadian_wake", "region": "S05_wudang_dorm", "scene": "wd_dadian_wake", "cond": "sect:wudang:arc_day", "x": [-60, 60], "z": [-60, 70] },
@@ -151,6 +152,11 @@
         "guest_b": { "sheet": "npc_civ_04", "name": "观礼宾客", "pos": [-0.4, 9.2], "facing": "up" }
       },
       "marks": { "ring_hero": [-1.4, 3.2], "ring_foe": [1.5, 3.2], "ring": [0.0, 3.2], "shield": [-0.2, 3.2] }
+    },
+    "wd_footprints": {
+      "region": "S05_wudang_wild",
+      "actors": { "hero": { "player": true } },
+      "marks": { "look": [26.5, -12.9], "wall": [26.5, -15.2] }
     },
     "wd_verdict": {
       "region": "S05_wudang_mountain",
@@ -971,6 +977,21 @@
         { "do": "say", "who": "shen", "text": "走，殿前还有个下毒的等着问话！" },
         { "do": "fade", "to": 1, "time": 0.5 },
         { "do": "travel", "scene": "wd_verdict" }
+      ]
+    },
+    "wd_footprints": {
+      "cast": "wd_footprints",
+      "steps": [
+        { "do": "move", "who": "hero", "to": "look", "face": "up", "async": true },
+        { "do": "camera", "target": "look", "dist": 7.0, "pitch": 9, "look_h": 0.9, "time": 0.9 },
+        { "do": "face", "who": "hero", "at": "up" },
+        { "do": "emote", "who": "hero", "kind": "ask" },
+        { "do": "say", "who": "hero", "text": "石壁上有脚印？踩进去半寸深。" },
+        { "do": "camera", "target": "wall", "dist": 9.5, "pitch": 4, "look_h": 3.0, "time": 1.8 },
+        { "do": "say", "who": "hero", "text": "一步比一步高，步子也越来越大。这不是爬上去的，是踏上去的。" },
+        { "do": "camera", "target": "look", "dist": 8.5, "pitch": 10, "look_h": 1.0, "time": 0.9, "async": true },
+        { "do": "say", "who": "hero", "text": "沈师姐轻功最好，回去问问她。" },
+        { "do": "end", "toast": "找到了前人练轻功的脚印" }
       ]
     },
     "wd_verdict": {

@@ -7,6 +7,7 @@ uniform float disc_size = 4.4;      // 贴片边长（米），用来算像素�
 uniform float reveal : hint_range(0.0, 1.0) = 1.0; // 沿圆周画开
 uniform float alpha_scale : hint_range(0.0, 1.0) = 1.0;
 uniform float spin = 0.0;
+uniform float strength : hint_range(0.0, 1.0) = 1.0; // 太极功脚下只要淡淡一圈
 uniform vec3 ink_color : source_color = vec3(0.05, 0.055, 0.075);
 uniform vec3 paper_color : source_color = vec3(0.95, 0.96, 0.93);
 
@@ -57,5 +58,5 @@ void fragment() {
 	if (vn(q * 13.0 + 7.0) * 0.8 + h21(floor(UV * px)) * 0.2 > alpha_scale * 1.02) discard;
 	if (alpha < 0.10) discard;
 	ALBEDO = col;
-	ALPHA = alpha;
+	ALPHA = alpha * strength;
 }

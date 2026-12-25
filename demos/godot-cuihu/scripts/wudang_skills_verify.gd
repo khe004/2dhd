@@ -242,11 +242,11 @@ static func run(main_node: Node) -> void:
 		for u: BattleUnit in bm.dummies:
 			u.dodge_rate = 1.0 if miss[2] else 0.0
 		bm.set_combat_rng_override(0.0 if miss[2] else 0.99)
-		bm.execute_hero_skill(miss[0], bm.hero.grid_cell + (Vector2i(1, 0) if miss[0] != 3 else Vector2i.ZERO), Vector2i(1, 0), miss[1])
+		var res := bm.execute_hero_skill(miss[0], bm.hero.grid_cell + (Vector2i(1, 0) if miss[0] != 3 else Vector2i.ZERO), Vector2i(1, 0), miss[1])
 		t0 = Time.get_ticks_msec()
 		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
 			await tree.process_frame
-		kept.append(bm.hero.sword_qi if foe.hp == foe.max_hp else -1)
+		kept.append(bm.hero.sword_qi if bool(res.get("executed", false)) and foe.hp == foe.max_hp else -1)
 	check.call(kept.size() == 12 and kept.all(func(n: int) -> bool: return n == 2), "miss_or_dodge_keeps_sword_qi", str(kept))
 	for u: BattleUnit in bm.dummies:
 		u.dodge_rate = 0.0
@@ -276,6 +276,95 @@ static func run(main_node: Node) -> void:
 			await tree.process_frame
 		check.call(boosted > plain and foe.max_hp - foe.hp == boosted and bm.hero.sword_qi == 0, "taiji_detonates_sword_qi", "%d / 不带剑气 %d" % [boosted, plain])
 	check.call(bm.compute_skill_aoe_cells(1, Vector2i(7, 5), Vector2i(1, 0), Vector2i(8, 5)) == [Vector2i(8, 5), Vector2i(9, 5)], "liuyun_hits_two_cells")
+	bm.exit_battle_immediate()
+	main_node.set("in_battle_mode", false)
+
+	# 11c. 荡魔剑打远处 3×3 并引爆；鹤云步的加伤只管下一招；梯云纵越过敌人；太极功运功加防御
+	for sid: String in ["zhenwu_sword", "heyun_step"]:
+		ms.learn(sid)
+		ms.equip_skill(sid)
+	main_node.call("_enter_battle_immediate", true)
+	bm.set_simulation_frozen(true)
+	bm.set_combat_rng_override(0.99)
+	bm.speed_mult = 2.0
+	foe = bm.dummies[0]
+	foe.max_hp = 99999
+	for inst: bool in [false, true]:
+		bm.hero.set_grid_cell(Vector2i(4, 5), true)
+		for i in range(bm.dummies.size()):
+			bm.dummies[i].set_grid_cell(Vector2i(8, 5 + i), true)
+		foe.hp = foe.max_hp
+		bm.hero.qi = bm.hero.max_qi
+		bm.hero.sword_qi = 5
+		bm._begin_hero_turn()
+		bm.skill_cooldowns.fill(0)
+		var far := int(bm.estimate_damage(bm.hero, foe, 3, bm.hero.grid_cell)["damage"])
+		bm.execute_hero_skill(3, Vector2i(7, 5), Vector2i(1, 0), inst)
+		t0 = Time.get_ticks_msec()
+		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+			await tree.process_frame
+		check.call(foe.max_hp - foe.hp == far and bm.hero.sword_qi == 0 and bm.skill_cooldowns[3] > 0, "zhenwu_hits_far_square_%s" % ("instant" if inst else "animated"), "%d / 预估 %d" % [foe.max_hp - foe.hp, far])
+
+		bm.hero.set_grid_cell(Vector2i(6, 5), true)
+		foe.hp = foe.max_hp
+		bm.hero.qi = bm.hero.max_qi
+		bm._begin_hero_turn()
+		bm.skill_cooldowns.fill(0)
+		bm.execute_hero_skill(4, Vector2i(7, 5), Vector2i(1, 0), inst)
+		t0 = Time.get_ticks_msec()
+		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+			await tree.process_frame
+		var landed := bm.hero.grid_cell == Vector2i(7, 5) and bm.hero.visible and bm.hero.position.distance_to(BattleStage.grid_to_world(Vector2i(7, 5))) < 0.02
+		var eager := int(bm.estimate_damage(bm.hero, foe, 0, bm.hero.grid_cell)["damage"])
+		bm.execute_hero_skill(0, Vector2i(8, 5), Vector2i(1, 0), inst)
+		t0 = Time.get_ticks_msec()
+		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+			await tree.process_frame
+		var calm := int(bm.estimate_damage(bm.hero, foe, 0, bm.hero.grid_cell)["damage"])
+		check.call(landed and eager > calm and foe.max_hp - foe.hp == eager and is_zero_approx(bm.hero.next_hit_bonus), "heyun_step_boosts_one_hit_%s" % ("instant" if inst else "animated"), "%d / 平时 %d" % [eager, calm])
+	bm.exit_battle_immediate()
+	main_node.set("in_battle_mode", false)
+
+	ms.learn("tiyun_zong")
+	ms.equip_skill("tiyun_zong")
+	ms.learn("art_wudang_taiji")
+	ms.learned_internal_ranks["art_wudang_taiji"] = maxi(1, ms.get_internal_rank("art_wudang_taiji"))
+	var had := ms.primary_internal_id
+	ms.primary_internal_id = "art_wudang_taiji"
+	main_node.call("_enter_battle_immediate", true)
+	bm.set_simulation_frozen(true)
+	bm.speed_mult = 2.0
+	for inst: bool in [false, true]:
+		bm.hero.set_grid_cell(Vector2i(4, 5), true)
+		for i in range(bm.dummies.size()):
+			bm.dummies[i].set_grid_cell(Vector2i(6, 4 + i), true)
+		bm.hero.qi = bm.hero.max_qi
+		bm._begin_hero_turn()
+		bm.skill_cooldowns.fill(0)
+		bm.hero.qi_guard_turns = 0
+		var def0 := bm.hero.get_effective_def()
+		bm.execute_hero_skill(4, Vector2i(9, 5), Vector2i(1, 0), inst)
+		t0 = Time.get_ticks_msec()
+		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+			await tree.process_frame
+		check.call(bm.hero.grid_cell == Vector2i(9, 5) and absf(bm.hero.position.y - BattleStage.grid_to_world(Vector2i(9, 5)).y) < 0.02, "tiyun_zong_leaps_over_foes_%s" % ("instant" if inst else "animated"), str(bm.hero.grid_cell))
+		bm.execute_hero_skill(5, bm.hero.grid_cell, Vector2i.ZERO, inst)
+		t0 = Time.get_ticks_msec()
+		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+			await tree.process_frame
+		check.call(bm.hero.qi_guard_turns >= 2 and bm.hero.qi_buff_turns == 0 and is_equal_approx(bm.hero.get_effective_def(), def0 * 1.5) and int(bm.skills[5]["cd"]) == 3, "taiji_art_guards_%s" % ("instant" if inst else "animated"), "防御 %.0f → %.0f" % [def0, bm.hero.get_effective_def()])
+		for i in range(3):
+			bm._begin_hero_turn()
+		check.call(bm.hero.qi_guard_turns == 0 and is_equal_approx(bm.hero.get_effective_def(), def0), "taiji_guard_wears_off_%s" % ("instant" if inst else "animated"))
+		bm.skill_cooldowns.fill(0)
+		bm.hero.qi = bm.hero.max_qi
+		var stood := bm.hero.grid_cell
+		check.call(not bool(bm.execute_hero_skill(4, bm.dummies[0].grid_cell, Vector2i(1, 0), inst).get("executed", false)) and bm.hero.grid_cell == stood, "tiyun_zong_needs_empty_cell_%s" % ("instant" if inst else "animated"))
+	bm.exit_battle_immediate()
+	main_node.set("in_battle_mode", false)
+	ms.primary_internal_id = had
+	main_node.call("_enter_battle_immediate", true)
+	check.call(int(bm.skills[5]["cd"]) == int(BattleManager.SKILLS[5]["cd"]) and not bm.skills[5].has("guard"), "other_arts_keep_normal_channel")
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 

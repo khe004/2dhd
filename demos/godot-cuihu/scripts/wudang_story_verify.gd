@@ -173,6 +173,18 @@ static func run(main_node: Node) -> void:
 		check.call(_said.any(func(t: String) -> bool: return t.begins_with("石小满，快起来")), "sister_calls_hero_by_name_%s" % indoors)
 		check.call(_dir.check_cond(SID + ":member") and not _player.controls_locked and _player.position.distance_to(Vector3(0.0, 0.04, 6.0)) < 0.3, "back_in_the_plaza_%s" % indoors, str(_player.position))
 
+	# ---------- 4b. 后山松岭的脚印石壁：门里的人走近才看出门道
+	for member: bool in [false, true]:
+		await fresh()
+		if member:
+			join()
+		await go("S05_wudang_wild", "from_yard")
+		var wall := Vector2(26.0, -13.0)
+		_played.clear()
+		_player.set_pose(Vector3(wall.x, WildGround.walk_height(wall), wall.y), 3, 0)
+		await settle()
+		check.call(_played == (["wd_footprints"] if member else []) and not _player.controls_locked, "footprints_wall_%s" % ("member" if member else "stranger"), str(_played))
+
 	# ---------- 5. 大典：登册 → 次日 → 三场 → 对质的四种处置
 	var ends := {}
 	for row: Array in [["catch", ["借力打力"], [true, true, true], ["是香客", "拿下"]], ["trace", ["抢先出手"], [false, true, true], ["是香客", "假意放他"]],
@@ -465,7 +477,7 @@ static func capture(main_node: Node, spec: String) -> void:
 		await fresh()
 		var cast: Dictionary = _cs.casts[_cs.scenes[id]["cast"]]
 		var region := str(cast["region"])
-		var hero: Array = {"wd_fake_manual": [0.0, 46.0], "wd_stairs": [0.0, 37.4], "wd_hurt_boy": [0.0, 35.0], "wd_reveal": [0.0, 25.0], "wd_reveal_fail": [0.0, 25.0]}.get(id, [0.0, 6.0])
+		var hero: Array = {"wd_fake_manual": [0.0, 46.0], "wd_stairs": [0.0, 37.4], "wd_hurt_boy": [0.0, 35.0], "wd_reveal": [0.0, 25.0], "wd_reveal_fail": [0.0, 25.0], "wd_footprints": [25.4, -12.4]}.get(id, [0.0, 6.0])
 		if id == "wd_farewell_hall" or id == "wd_farewell_road" or id == "wd_verdict" or id.begins_with("wd_bout"):
 			join()
 			_gs.set_flag("wudang_morning_sparring_habit", true)
@@ -477,9 +489,11 @@ static func capture(main_node: Node, spec: String) -> void:
 			_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_VERDICT
 		if id == "wd_hurt_boy" or id == "wd_reveal_fail":
 			_gs.set_flag("wudang_hidden_trial_steps", "ignored")
-		await go(region, {HALL: "from_yard", DORM: "from_yard"}.get(region, "from_mountain_gate"))
+		await go(region, {HALL: "from_yard", DORM: "from_yard", "S05_wudang_wild": "from_yard"}.get(region, "from_mountain_gate"))
 		if region == MT:
 			_player.set_pose(Vector3(float(hero[0]), RegionWudangMountain.sample_walkable_height(Vector2(float(hero[0]), float(hero[1]))), float(hero[1])), 1, 0)
+		elif id == "wd_footprints":
+			_player.set_pose(Vector3(float(hero[0]), WildGround.walk_height(Vector2(float(hero[0]), float(hero[1]))), float(hero[1])), 3, 0)
 		_main.call("_snap_camera_to_preset", 0)
 		await _main.get_tree().process_frame
 		await CutsceneDemo._shot(_main, arg[0], id + "_00")

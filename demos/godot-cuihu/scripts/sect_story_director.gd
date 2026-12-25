@@ -235,10 +235,16 @@ func validate_data() -> Array[String]:
 		for l: Dictionary in c.get("lessons", []):
 			var art := str(l.get("learn", ""))
 			var beat := str(l.get("beat", ""))
-			if str(roles.get(str(l.get("npc", "")), "")) == "" or int(l.get("at", 0)) <= 0 or int(l.get("cost", 0)) <= 0 or art == "" or str(l.get("line", "")) == "" or (martial != null and not martial.skills_by_id.has(art) and not martial.internal_arts_by_id.has(art)):
+			if str(roles.get(str(l.get("npc", "")), "")) == "" or int(l.get("at", 0)) <= 0 or int(l.get("cost", -1)) < 0 or art == "" or str(l.get("line", "")) == "" or (martial != null and not martial.skills_by_id.has(art) and not martial.internal_arts_by_id.has(art)):
 				errs.append("%s: bad lesson %s" % [pre, str(l)])
 			if beat != "" and ((EnemyAI.get_encounter(beat).get("units", []) as Array).is_empty() or str(l.get("beat_line", "")) == ""):
 				errs.append("%s: lesson %s needs a real encounter and beat_line" % [pre, art])
+			if l.has("cond") and (str(l.get("cond_line", "")) == "" or conditions != null and conditions.check_syntax(l["cond"]) != ""):
+				errs.append("%s: lesson %s needs a valid cond and cond_line" % [pre, art])
+			if l.has("need"):
+				var need: Array = l["need"]
+				if need.size() != 2 or str(l.get("need_line", "")) == "" or (martial != null and not martial.skills_by_id.has(str(need[0])) and not martial.internal_arts_by_id.has(str(need[0]))):
+					errs.append("%s: lesson %s needs [art, rank] and need_line" % [pre, art])
 		var hunt_c: Dictionary = c.get("hunt", {})
 		if not hunt_c.is_empty():
 			var hunt_enc := str(hunt_c.get("encounter", ""))
@@ -543,6 +549,8 @@ func check_cond(rest: String) -> bool:
 			return sect_manager.is_member(sid)
 		"graduated":
 			return _status(sid) == SectManager.STATUS_GRADUATED
+		"disciple": # 在籍或已经出师
+			return _status(sid) in [SectManager.STATUS_MEMBER, SectManager.STATUS_GRADUATED]
 		"foe":
 			return _status(sid) in [SectManager.STATUS_BETRAYED, SectManager.STATUS_EXPELLED]
 		"rested": # 入门后至少过了一夜
@@ -562,7 +570,7 @@ func check_cond(rest: String) -> bool:
 	return false
 
 
-const COND_WORDS := ["trial_open", "trial_duel", "trial_passed", "visitor", "member", "graduated", "foe", "rested", "arc_day", "arena", "verdict", "dadian", "bribed", "prosper"]
+const COND_WORDS := ["trial_open", "trial_duel", "trial_passed", "visitor", "member", "graduated", "disciple", "foe", "rested", "arc_day", "arena", "verdict", "dadian", "bribed", "prosper"]
 
 ## 门禁用：条件写得对不对，对就返回空串
 func check_cond_syntax(rest: String) -> String:
@@ -812,6 +820,8 @@ func _senior_dialogue(sid: String, npc: String) -> String:
 			var choices: Array = []
 			for c: Dictionary in talk.get("choices", []):
 				choices.append(_choice(str(c["label"]), str(c.get("action", ""))))
+			if choices.is_empty() and not _open_lessons(sid, "senior").is_empty(): # 话里已经有选项的是剧情，不插进去
+				choices = [_choice(_line(sid, "lesson_ask"), "sect:lessons:" + sid), _farewell()]
 			return _make_dialogue(npc, talk["pages"], choices)
 	return ""
 
@@ -1169,9 +1179,14 @@ func _open_lessons(sid: String, role: String) -> Array:
 func _lesson_choices(sid: String, role: String) -> Array:
 	var out: Array = []
 	for l: Dictionary in _open_lessons(sid, role):
-		out.append(_choice("%s（%d 武学点）" % [martial.display_name_of(str(l["learn"])), int(l["cost"])], "sect:learn:%s:%s" % [sid, l["learn"]]))
+		var price := "%d 武学点" % int(l["cost"]) if int(l["cost"]) > 0 else "不用武学点"
+		out.append(_choice("%s（%s）" % [martial.display_name_of(str(l["learn"])), price], "sect:learn:%s:%s" % [sid, l["learn"]]))
 	out.append(_farewell())
 	return out
+
+
+func _art_rank(art: String) -> int:
+	return maxi(martial.get_skill_rank(art), martial.get_internal_rank(art))
 
 
 ## 花武学点跟门里人学一门武功
@@ -1182,6 +1197,11 @@ func take_lesson(sid: String, role: String, art: String) -> Dictionary:
 		# 出师的人接不到门里的切磋了，不再要他先打赢
 		if l.has("beat") and _status(sid) != SectManager.STATUS_GRADUATED and not (get_story(sid)["beaten"] as Array).has(str(l["beat"])):
 			return {"ok": false, "pages": [str(l["beat_line"])]}
+		# grad_free：条件是在籍时才有的剧情，出师的人不用再满足
+		if l.has("cond") and not (bool(l.get("grad_free", false)) and _status(sid) == SectManager.STATUS_GRADUATED) and (conditions == null or not conditions.test(l["cond"])):
+			return {"ok": false, "pages": [str(l["cond_line"])]}
+		if l.has("need") and _art_rank(str(l["need"][0])) < int(l["need"][1]):
+			return {"ok": false, "pages": [str(l["need_line"])]}
 		if game_state == null or int(game_state.get("martial_points")) < int(l["cost"]):
 			return {"ok": false, "pages": [_line(sid, "lesson_poor") % int(l["cost"])]}
 		if not martial.learn(art): # 没学成就不扣点
@@ -2024,7 +2044,8 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 			_redirect(npc, claim_gift(sid, str((npc_roles.get(npc, {}) as Dictionary).get("role", "")), int(parts[2]) if parts.size() > 2 else 0)["pages"])
 		"lessons", "learn":
 			var role := str((npc_roles.get(npc, {}) as Dictionary).get("role", ""))
-			var pages: Array = [_line(sid, "lesson_open")]
+			var own := "lesson_open_" + role # 各人有各人的口气
+			var pages: Array = [_line(sid, own if (content[sid]["lines"] as Dictionary).has(own) else "lesson_open")]
 			if verb == "learn":
 				pages = take_lesson(sid, role, parts[2] if parts.size() > 2 else "")["pages"]
 			_redirect(npc, pages, _lesson_choices(sid, role))

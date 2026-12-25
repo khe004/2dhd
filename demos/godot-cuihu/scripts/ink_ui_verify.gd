@@ -303,7 +303,7 @@ static func _check_martial(check: Callable, main_node: Node, pages: MenuPages, g
 	# 换招：绝式那格换成太极剑，只动那一格；存进搭配、换回来再套用都对
 	m.pick_slot(3)
 	await _settle(tree)
-	check.call(m.skill_id == "sword_array_ult" and m.equip_btn.disabled and m.stage.find_children("Skill_*", "Button", true, false).size() == 2, "slot_lists_only_its_own_moves")
+	check.call(m.skill_id == "sword_array_ult" and m.equip_btn.disabled and m.stage.find_children("Skill_*", "Button", true, false).size() == 3, "slot_lists_only_its_own_moves")
 	m.pick_skill("taiji_sword")
 	await _settle(tree)
 	var others := ms.equipped_skill_ids.filter(func(s: String) -> bool: return ms.slot_of(s) != 3)

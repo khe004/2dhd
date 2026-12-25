@@ -138,6 +138,22 @@
       "source_note": "公版《道藏》纯阳内丹意象（WORLDVIEW.md 5.2）"
     },
     {
+      "art_id": "art_wudang_taiji",
+      "display_name": "太极功",
+      "vein_id": "guiyuan",
+      "tier": "jue",
+      "max_rank": 10,
+      "knowledge_req": 7,
+      "base_mp_cost": 85,
+      "passive_summary": "圆转不息，不受克制，气血和防御都长；运功时加防御",
+      "passive_bonuses": {
+        "max_hp": 120,
+        "max_qi": 50,
+        "def": 16
+      },
+      "source_note": "公版太极内功通用名"
+    },
+    {
       "art_id": "art_quanzhen_danding",
       "display_name": "全真丹鼎功",
       "vein_id": "guiyuan",
@@ -326,6 +342,57 @@
       "description": "绝式。剑走圆圈，先把周身一圈的敌人带近，再一剑震开，引爆攒下的剑气。",
       "learn_hint": "武当声望到 80，清虚道长会传授。",
       "source_note": "公版太极拳剑通用名，招式效果为本项目原创"
+    },
+    {
+      "skill_id": "zhenwu_sword",
+      "display_name": "真武荡魔剑",
+      "weapon_type": "sword",
+      "vein_id": "guiyuan",
+      "tier": "zongshi",
+      "max_rank": 10,
+      "knowledge_req": 9,
+      "base_mp_cost": 110,
+      "battle_skill_index": 3,
+      "qi_cost": 100,
+      "mult_base": 2.3,
+      "rank_mult_step": 0.05,
+      "description": "绝式。北斗亮起，一剑从天而落，打 3 格内的 3×3 一片，引爆攒下的剑气。",
+      "learn_hint": "武当声望到 100，太极剑练到第八重，清虚道长亲传，不用武学点。",
+      "source_note": "公版武功通用名，招式效果为本项目原创"
+    },
+    {
+      "skill_id": "heyun_step",
+      "display_name": "鹤云步",
+      "weapon_type": "qinggong",
+      "vein_id": "guiyuan",
+      "tier": "liang",
+      "max_rank": 10,
+      "knowledge_req": 2,
+      "base_mp_cost": 40,
+      "battle_skill_index": 4,
+      "qi_cost": 20,
+      "mult_base": 0.0,
+      "rank_mult_step": 0.0,
+      "description": "掠出 3 格，落地还能出招，下一招加伤 25%。",
+      "learn_hint": "武当声望到 20，跟沈青鸢在松风亭练过早课，她会教，不用武学点。",
+      "source_note": "公版武功通用名，招式效果为本项目原创"
+    },
+    {
+      "skill_id": "tiyun_zong",
+      "display_name": "梯云纵",
+      "weapon_type": "qinggong",
+      "vein_id": "guiyuan",
+      "tier": "shang",
+      "max_rank": 10,
+      "knowledge_req": 4,
+      "base_mp_cost": 65,
+      "battle_skill_index": 4,
+      "qi_cost": 35,
+      "mult_base": 0.0,
+      "rank_mult_step": 0.0,
+      "description": "半空连踏三朵云，越过敌人，落到 5 格内的空地，落地还能出招。",
+      "learn_hint": "武当声望到 40，在后山松岭找到前人留下的脚印，再问沈青鸢，要 120 武学点。",
+      "source_note": "公版武功通用名，招式效果为本项目原创"
     }
   ],
   "meridians": [

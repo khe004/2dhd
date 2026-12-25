@@ -10,6 +10,9 @@ const BAD := Color("f09a7c")
 ## 数值表里没有单独字段的效果，按招式写一句
 const NOTES := {
 	"snow_qinggong": ["移动 +2，两回合"],
+	"heyun_step": ["能越过敌人", "下一招增伤 25%"],
+	"tiyun_zong": ["能越过敌人"],
+	"qi_guard": ["气血 +220", "防御 +50%，三回合"],
 	"qi_channel": ["气血 +220", "出招增伤 25%", "增伤持续三回合"],
 }
 
@@ -59,6 +62,15 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int) 
 		_row("射程", "%d 格" % int(sk["range"]))
 	if int(sk["cd"]) > 0:
 		_row("冷却", "%d 回合" % int(sk["cd"]))
+	var lines: Array[String] = []
+	if int(sk["qi_gain"]) > 0:
+		lines.append("出招后回真气 %d" % int(sk["qi_gain"]))
+	if int(sk.get("sword_qi", 0)) > 0:
+		lines.append("打中叠剑气 %d 层" % int(sk["sword_qi"]))
+	if bool(sk.get("detonate", false)):
+		lines.append("引爆剑气，每层 +%d%%" % roundi(BattleManager.SWORD_QI_MULT * 100.0))
+	lines.append_array(NOTES.get("qi_guard" if bool(sk.get("guard", false)) else str(sk["id"]), []))
+	var rows := 1 + int(mult > 0.0) + int(int(sk["range"]) > 0) + int(int(sk["cd"]) > 0)
 	aoe_cells = sk["mini_aoe"]
 	if aoe_type != "SELF":
 		var g := RangeGrid.new()
@@ -68,17 +80,11 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int) 
 			g.hit_color = Color("5a93b5")
 		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(g)
-		var side := 76.0 if sk.has("sword_qi") or sk.has("detonate") else 100.0 # 多一行剑气说明，小图让出位置，免得竖幅伸到棋盘上
+		var side := 76.0 if rows + lines.size() >= 5 else 100.0 # 字多了小图让出位置，免得竖幅伸到棋盘上
 		InkUI.place(g, InkUI.rect((W - side) * 0.5, _y + 4.0, side, side))
 		_y += side + 5.0
-	if int(sk["qi_gain"]) > 0:
-		_line("出招后回真气 %d" % int(sk["qi_gain"]))
-	if int(sk.get("sword_qi", 0)) > 0:
-		_line("打中叠剑气 %d 层" % int(sk["sword_qi"]))
-	if bool(sk.get("detonate", false)):
-		_line("引爆剑气，每层 +%d%%" % roundi(BattleManager.SWORD_QI_MULT * 100.0))
-	for note: String in NOTES.get(str(sk["id"]), []):
-		_line(note)
+	for l in lines:
+		_line(l)
 	if cooldown > 0:
 		_line("还要等 %d 回合" % cooldown, BAD)
 	elif cost > qi:

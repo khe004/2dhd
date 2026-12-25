@@ -11,18 +11,22 @@ const FALL_SIZE := Vector2(2.6, 7.4)
 const BARRIER_POS := Vector3(31.0, 2.5, 8.9)
 
 ## 岩壁和大石头：x、z、宽、深、顶面高度、转角。宽到 7 米以上用高崖，3 米以上用矮崖，其余是散石
+const PRINTS_ROCK := 27 # ROCKS 里脚印石壁是第几块
 const ROCKS := [
 	[-30.0, -28.8, 9.0, 4.4, 11.5, 8.0], [-21.0, -29.6, 11.0, 4.6, 12.0, -6.0], [-11.6, -30.6, 8.5, 5.0, 10.6, 10.0], [-5.2, -32.4, 8.4, 4.6, 9.6, -8.0], [9.0, -32.4, 8.4, 4.6, 9.2, 6.0], [2.0, -33.4, 8.4, 5.2, 8.6, 0.0],
 	[16.4, -30.6, 8.0, 5.0, 8.6, -12.0], [25.0, -22.4, 7.4, 4.0, 7.0, 6.0], [35.4, -18.6, 7.0, 4.2, 7.4, -10.0],
 	[-35.6, -8.0, 4.4, 7.0, 6.8, 80.0], [-32.6, -20.6, 4.2, 5.6, 7.6, 95.0], [-10.0, -26.6, 3.4, 2.6, 5.4, 20.0],
 	[-14.6, -11.9, 2.6, 1.8, 3.8, 15.0], [9.9, -11.6, 2.4, 1.6, 2.2, -20.0], [19.0, -13.4, 2.4, 1.7, 3.6, 30.0], [-3.9, 5.6, 1.7, 1.3, 2.8, 0.0], [-7.0, -21.4, 2.2, 1.6, 2.2, 40.0], [9.6, -21.6, 2.0, 1.5, 1.7, 10.0],
 	[-1.4, -20.9, 1.5, 1.1, 1.15, 60.0], [4.6, -21.2, 1.8, 1.2, 1.2, -30.0], [13.0, -14.2, 1.6, 1.1, 1.6, 0.0], [17.5, -15.0, 2.6, 1.9, 2.5, 25.0], [17.3, -12.2, 2.8, 2.0, 2.9, -35.0], [17.6, -9.4, 2.2, 1.7, 2.6, 50.0], [18.4, -1.2, 1.7, 1.2, 2.3, 45.0], [38.0, -7.0, 2.4, 1.8, 4.6, 70.0], [-24.6, 0.4, 2.2, 1.5, 3.6, -15.0],
+	[26.8, -16.8, 5.2, 3.0, 8.4, 0.0], # 松岭的脚印石壁
 ]
+## 前人练梯云纵踩出来的脚印：一步比一步高，步子越来越大
+const FOOTPRINTS := [Vector2(26.1, 0.85), Vector2(26.7, 1.6), Vector2(26.2, 2.5), Vector2(26.9, 3.6), Vector2(26.4, 4.9)]
 ## 近处要让开镜头的单棵树，成片的林子在 _build_forest 里
 const LONE_TREES := [
 	["fol_pine_gnarled", 19.4, -11.0], ["fol_pine_gnarled", 36.6, -2.6], ["fol_maple_lean", -30.2, -3.0], ["fol_fir_spire", -13.0, -9.6], ["fol_willow_bank", 10.6, -22.6], ["fol_maple_full", -5.4, -1.6], ["fol_pine_young", 6.6, 0.2],
 ]
-const LOGS := [[Vector2(-28.6, -2.2), 24.0], [Vector2(-14.6, 1.6), -12.0], [Vector2(6.0, 7.0), 8.0], [Vector2(25.6, -16.8), 14.0]]
+const LOGS := [[Vector2(-28.6, -2.2), 24.0], [Vector2(-14.6, 1.6), -12.0], [Vector2(6.0, 7.0), 8.0]]
 const STUMPS := [Vector2(-16.0, -9.6), Vector2(-26.4, -11.6), Vector2(36.0, -10.2), Vector2(24.6, -14.0)]
 ## 药材：图集第几格、位置。0 雪莲参，1 蛇胆草，2 松茸。先当布景，采药以后再做
 const HERBS := [
@@ -135,7 +139,17 @@ func _build_rocks() -> void:
 		var k := Vector3((float(r[3]) if turned else w) / box.size.x, tall / box.size.y, (w if turned else float(r[3])) / box.size.z)
 		var rock := kit.cliff(part, Vector3(r[0], base - box.position.y * k.y, r[1]), r[5], k)
 		rock.name = "WW_Rock_%d" % i
-		CragFlora.grow(rock, 8300 + i, 0.9)
+		CragFlora.grow(rock, 8300 + i, 0.2 if i == PRINTS_ROCK else 0.9) # 脚印石壁少长草，免得盖住脚印
+	var foot_y := WildGround.height(Vector2(26.4, -14.8))
+	for i in range(FOOTPRINTS.size()):
+		var d := Decal.new()
+		d.name = "WW_Footprint_%d" % i
+		d.texture_albedo = TextureLoader.load_tex("fx_footprint.png")
+		d.size = Vector3(0.385, 2.2, 0.665) # 投影盒只到石壁前沿，不伸进能走的空地
+		d.normal_fade = 0.0
+		root.add_child(d)
+		# 投影朝石壁里打，脚尖朝上
+		d.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5).rotated(Vector3.BACK, 0.14 if i % 2 == 0 else -0.14), Vector3(FOOTPRINTS[i].x, foot_y + FOOTPRINTS[i].y, -16.0))
 
 
 func _part(root: Node3D, part: String, pos: Vector3, yaw: float = 0.0, node_name: String = "", glb: String = "wd_wild.glb") -> void:

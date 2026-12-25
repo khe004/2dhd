@@ -406,9 +406,67 @@ static func run(main_node: Node) -> void:
 	_sm.get_state(SID)["confined_until"] = 0
 	var hints_ok := true
 	for l: Dictionary in _dir.content[SID]["lessons"]:
+		if not ms.skills_by_id.has(l["learn"]): # 心法页不写去哪学
+			continue
 		var hint: String = (ms.skills_by_id[l["learn"]] as SkillData).learn_hint
-		hints_ok = hints_ok and hint.contains("声望到 %d" % int(l["at"])) and hint.contains("%d 武学点" % int(l["cost"]))
+		hints_ok = hints_ok and hint.contains("声望到 %d" % int(l["at"])) and hint.contains("%d 武学点" % int(l["cost"]) if int(l["cost"]) > 0 else "不用武学点")
 	check.call(hints_ok, "lesson_hints_match_data")
+
+	# ---------- 8c. 沈青鸢教轻功、掌教教太极功和荡魔剑：条件一条条试
+	_fresh()
+	_join()
+	ms.reset_to_starter_state(false)
+	_gs.set_martial_points(1000)
+	_gs.set_flag("wudang_morning_sparring_habit", false)
+	_gs.set_flag("cs_seen_wd_footprints", false)
+	_sm.get_state(SID)["renown"] = 100.0
+	var refused := true
+	for l: Array in [["senior", "heyun_step"], ["senior", "tiyun_zong"], ["master", "art_wudang_taiji"], ["master", "zhenwu_sword"]]:
+		var no := _dir.take_lesson(SID, l[0], l[1])
+		refused = refused and not bool(no["ok"]) and str(no["pages"]) != "[]" and not ms.is_learned(l[1])
+	check.call(refused and _gs.martial_points == 1000, "locked_lessons_say_why_and_cost_nothing")
+	_gs.set_flag("wudang_morning_sparring_habit", true)
+	_dq.open_dialogue_for_npc(SENIOR)
+	_choose("请教武功")
+	_choose("鹤云步")
+	_dq.close_dialogue()
+	check.call(ms.equipped_in_slot(4) == "heyun_step" and _gs.martial_points == 1000, "senior_teaches_heyun_step_for_free")
+	# 走到松岭石壁前，自己看出门道；只演一次
+	var cs: CutscenePlayer = _main.get("cutscene_player")
+	var was_auto := cs.auto_trigger
+	cs.auto_trigger = false
+	router.travel_to("S05_wudang_wild", "from_yard", true)
+	await _frames(3)
+	var wall := Vector2(26.5, -13.5)
+	_main.player.set_pose(Vector3(wall.x, WildGround.walk_height(wall), wall.y), 3, 0)
+	check.call(WildGround.off_walk(wall) <= 0.5 and cs.check_triggers() and cs.scene_id == "wd_footprints", "footprints_scene_starts_at_wall", cs.scene_id)
+	cs.skip()
+	await _frames(3)
+	check.call(not cs.is_playing and _gs.has_flag("cs_seen_wd_footprints") and not cs.check_triggers(), "footprints_seen_once")
+	cs.auto_trigger = was_auto
+	check.call(bool(_dir.take_lesson(SID, "senior", "tiyun_zong")["ok"]) and _gs.martial_points == 880, "footprints_open_tiyun_zong")
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 7
+	var too_soon := bool(_dir.take_lesson(SID, "master", "art_wudang_taiji")["ok"])
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 8
+	check.call(not too_soon and bool(_dir.take_lesson(SID, "master", "art_wudang_taiji")["ok"]) and ms.is_learned("art_wudang_taiji") and _gs.martial_points == 580, "taiji_art_needs_chunyang_eight")
+	ms.learn("taiji_sword")
+	ms.learned_skill_ranks["taiji_sword"] = 8
+	check.call(bool(_dir.take_lesson(SID, "master", "zhenwu_sword")["ok"]) and _gs.martial_points == 580, "zhenwu_sword_needs_taiji_eight")
+	# 早课以前就出师的旧存档：鹤云步直接教；石壁还是要自己去看。点数不够照样不教
+	ms.reset_to_starter_state(false)
+	_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
+	_gs.set_flag("wudang_morning_sparring_habit", false)
+	_gs.set_flag("cs_seen_wd_footprints", false)
+	_gs.set_martial_points(119)
+	_dq.open_dialogue_for_npc(SENIOR)
+	_choose("请教武功")
+	_choose("鹤云步")
+	_dq.close_dialogue()
+	var wall_first := bool(_dir.take_lesson(SID, "senior", "tiyun_zong")["ok"])
+	check.call(ms.is_learned("heyun_step") and not wall_first and cs.conditions.test("sect:wudang:disciple"), "graduate_learns_heyun_step_and_sees_wall")
+	_gs.set_flag("cs_seen_wd_footprints", true)
+	check.call(not bool(_dir.take_lesson(SID, "senior", "tiyun_zong")["ok"]) and _gs.martial_points == 119, "tiyun_zong_needs_points")
+	_sm.get_state(SID)["status"] = SectManager.STATUS_MEMBER
 
 	# ---------- 9. 旧存档（门忠、支持度分开记）换算成声望
 	var old := {"schema_version": 1, "current_day": 9, "states": {SID: {"status": "member", "rank": "inner", "trial_passed": true,
