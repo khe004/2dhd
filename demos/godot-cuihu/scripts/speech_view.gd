@@ -39,6 +39,7 @@ var _typed: float = 0.0
 var _time: float = 0.0
 var _confirm_wait: float = 0.0
 var _pending: Array = []
+var _disabled: Array[bool] = []
 static var _bust_cfg: Dictionary = {}
 
 
@@ -253,7 +254,7 @@ func point_bubble(cam: Camera3D, at: Vector3, top: float = 0.0) -> void:
 
 # ------------------------------------------------------------------ 选项
 
-## options：[{label, hint}]。对白还在逐字出时先记着，字出完再摆
+## options：[{label, hint, disabled}]。disabled 的灰着、选不中，hint 里写还差什么。对白还在逐字出时先记着，字出完再摆
 func show_choices(options: Array) -> void:
 	hide_choices()
 	if options.is_empty():
@@ -267,6 +268,7 @@ func show_choices(options: Array) -> void:
 func hide_choices() -> void:
 	_pending = []
 	choice_rows.clear()
+	_disabled.clear()
 	choice_index = 0
 	InkUI.clear(choice_box)
 
@@ -283,14 +285,19 @@ func _build_choices(options: Array) -> void:
 	for i in range(options.size()):
 		var o: Dictionary = options[i]
 		var y := CHOICE_BOTTOM - pitch * (options.size() - i)
-		var b := InkUI.hit_area(choice_box, InkUI.rect(1824.0 - widest, y, widest, h), func() -> void: choice_clicked.emit(i))
+		var b := InkUI.hit_area(choice_box, InkUI.rect(1824.0 - widest, y, widest, h), func() -> void: _on_row_pressed(i))
 		b.name = "Choice_%d" % i
-		b.mouse_entered.connect(select_choice.bind(i))
-		InkUI.image(b, "ink/title_stroke", InkUI.rect(0, 0, widest, h), Color(1, 1, 1, 0.94)).name = "Idle"
-		InkUI.image(b, "ink/button_red", InkUI.rect(0, 0, widest, h)).name = "On"
+		var off := bool(o.get("disabled", false))
+		_disabled.append(off)
+		if not off:
+			b.mouse_entered.connect(select_choice.bind(i))
+		InkUI.image(b, "ink/title_stroke", InkUI.rect(0, 0, widest, h), Color(1, 1, 1, 0.62 if off else 0.94)).name = "Idle"
+		var red := InkUI.image(b, "ink/button_red", InkUI.rect(0, 0, widest, h))
+		red.name = "On"
+		red.visible = false
 		InkUI.label(b, ORDINALS[i] if i < ORDINALS.size() else "", InkUI.rect(30, 0, 44, h - 4), 36, Color("d8bd78"), true).name = "No"
 		InkUI.label(b, str(o.get("label", "")), InkUI.rect(74, 0, widest - 134, h - 4), 36, Color("f3eee0"), false, HORIZONTAL_ALIGNMENT_LEFT, 5).name = "Text"
-		InkUI.label(b, str(o.get("hint", "")), InkUI.rect(74, 0, widest - 122, h - 4), 25, Color("d2c8b2"), false, HORIZONTAL_ALIGNMENT_RIGHT, 5).name = "Hint"
+		InkUI.label(b, str(o.get("hint", "")), InkUI.rect(74, 0, widest - 122, h - 4), 25, Color("e6ab8c") if off else Color("d2c8b2"), false, HORIZONTAL_ALIGNMENT_RIGHT, 5).name = "Hint"
 		choice_rows.append(b)
 	_confirm_wait = CONFIRM_QUIET_SEC
 	select_choice(0)
@@ -300,17 +307,30 @@ static func _text_w(t: String, size: float) -> float:
 	return InkUI.body_font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size * InkUI.U)).x / InkUI.U
 
 
+## 选不了的跳过去，顺着按键的方向找下一个能选的
 func select_choice(idx: int) -> void:
-	if choice_rows.is_empty():
+	if choice_rows.is_empty() or not _disabled.has(false):
 		return
+	var step := -1 if idx < choice_index else 1
 	choice_index = posmod(idx, choice_rows.size())
+	while _disabled[choice_index]:
+		choice_index = posmod(choice_index + step, choice_rows.size())
 	for i in range(choice_rows.size()):
 		var on := i == choice_index
 		var b := choice_rows[i]
 		(b.get_node("On") as Control).visible = on
 		(b.get_node("Idle") as Control).visible = not on
-		(b.get_node("No") as Label).add_theme_color_override("font_color", Color("ffe3a6") if on else Color("d8bd78"))
-		(b.get_node("Text") as Label).add_theme_color_override("font_color", Color("fff6dc") if on else Color("f3eee0"))
+		(b.get_node("No") as Label).add_theme_color_override("font_color", Color("ffe3a6") if on else (Color("7d776a") if _disabled[i] else Color("d8bd78")))
+		(b.get_node("Text") as Label).add_theme_color_override("font_color", Color("fff6dc") if on else (Color("969187") if _disabled[i] else Color("f3eee0")))
+
+
+func is_choice_disabled(idx: int) -> bool:
+	return idx >= 0 and idx < _disabled.size() and _disabled[idx]
+
+
+func _on_row_pressed(idx: int) -> void:
+	if not is_choice_disabled(idx):
+		choice_clicked.emit(idx)
 
 
 ## 确认键、数字键、点选项都先问这里。选项还没摆出来，或刚弹出还在连按时不收；停手够久才算数

@@ -198,7 +198,7 @@ static func run(main_node: Node) -> void:
 	main_node.set("in_battle_mode", false)
 	ms.equip_skill("sword_array_ult")
 	main_node.call("_enter_battle_immediate", true)
-	check.call(bm.skills == BattleManager.SKILLS and bm.hud.skill_slots[slot]._name.text == str(BattleManager.SKILLS[slot]["name"]), "loadout_swaps_back")
+	check.call(range(5).all(func(i: int) -> bool: return bm.skills[i] == BattleManager.SKILLS[i]) and bm.skills[5]["id"] == "qi_channel" and bm.hud.skill_slots[slot]._name.text == str(BattleManager.SKILLS[slot]["name"]), "loadout_swaps_back")
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 

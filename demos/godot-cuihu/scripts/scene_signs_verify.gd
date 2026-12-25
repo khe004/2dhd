@@ -37,6 +37,7 @@ static func run(main_node: Node) -> void:
 			failures.append(label)
 
 	var router: WorldRouter = main_node.get("world_router")
+	(main_node.get("dialogue_quest_manager") as DialogueQuestManager).run_action("mark_world_sects") # 问过清风使才有武当的石碑
 	for region: String in EXPECTED:
 		if router.current_region_id != region:
 			router.travel_to(region, "", true)

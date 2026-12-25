@@ -56,6 +56,21 @@ static func run(main_node: Node3D) -> void:
 	player.set_pose(Vector3(-7.80, 0.67, 2.38), 1, 0)
 	await tree.physics_frame
 	await tree.process_frame
+	# 没问过清风使，路口没有武当的碑也走不进去；旧存档已经上过武当的照常能走
+	var stele := router.t01_wudang_portal_root
+	var marked := dq.world_sects_marked
+	dq.world_sects_marked = false
+	var been := router.visited_regions.duplicate()
+	router.visited_regions.erase("S05_wudang_mountain")
+	router.refresh_wudang_road()
+	check.call(str(dq.get_nearest_interactable().get("id", "")) != "portal_to_wudang" and not stele.visible, "wudang_road_hidden_before_asking")
+	router.visited_regions["S05_wudang_mountain"] = true
+	router.refresh_wudang_road()
+	check.call(str(dq.get_nearest_interactable().get("id", "")) == "portal_to_wudang" and stele.visible, "old_save_keeps_wudang_road")
+	router.visited_regions.erase("S05_wudang_mountain")
+	dq.run_action("mark_world_sects")
+	check.call(stele.visible, "wudang_road_opens_after_asking", str(marked))
+	router.visited_regions = been
 	var near_p := dq.get_nearest_interactable()
 	check.call(str(near_p.get("type", "")) == "portal" and str(near_p.get("id", "")) == "portal_to_wudang", "t01_wudang_portal_detected", str(near_p.get("prompt", "")))
 

@@ -277,6 +277,8 @@ const BARE_FIST: Dictionary = {
 }
 
 ## 主修太极功时，运功换成守势：不加伤，加防御，冷却也长一回合
+const GENTLE_AURA := 0.38 # 护体气的浓淡，1 是平常
+const GENTLE_ART := "art_tuna_basic"
 const TAIJI_ART := "art_wudang_taiji"
 const TAIJI_CHANNEL: Dictionary = {
 	"cd": 3, "guard": true, "tag": "心法 · 护体加防",
@@ -1455,11 +1457,13 @@ func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 		hero.apply_heal(220, 0) # Qi gain (+80) already added above
 		_apply_channel_buff()
 		if hero.qi_aura_vfx != null:
-			hero.qi_aura_vfx.activate(hero_qi_style, true)
+			hero.qi_aura_vfx.power = GENTLE_AURA if _is_gentle_channel() else 1.0
+			hero.qi_aura_vfx.activate(hero_qi_style, not _is_gentle_channel())
 			hero.qi_aura_vfx.set_guard_mode(true)
-		if atmosphere_system != null:
-			atmosphere_system.trigger_qi_gust(1.30)
-		stage.trigger_camera_shake(0.08, 0.25)
+		if not _is_gentle_channel():
+			if atmosphere_system != null:
+				atmosphere_system.trigger_qi_gust(1.30)
+			stage.trigger_camera_shake(0.08, 0.25)
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+220 气血", Color(0.36, 0.95, 0.56))
 		hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.34, 0.0), camera, _channel_buff_text(), Color(0.42, 0.90, 1.00))
 		return
@@ -2046,10 +2050,11 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 func _animate_qi_channel(_skill_idx: int, _use_dir: Vector2i, _use_target: Vector2i, _aoe_cells: Array[Vector2i], _summary: Dictionary, gen: int) -> void:
 	var pal := _get_cinematic_palette("qi_channel")
 	var taiji := bool(skills[5].get("guard", false))
+	var gentle := _is_gentle_channel()
 	last_skill_used_cinematic_cam = true
 	# Dramatic low eye-level framing ~9° showing hero + sky pillar bursting past top edge + Teahouse backdrop!
 	stage.enter_cinematic_camera(hero.position + Vector3(0.45, 0.0, 0.0), 9.0, 9.6, 32.0, 0.35 / speed_mult, 0.0, 1.05, 0.22)
-	if atmosphere_system != null:
+	if atmosphere_system != null and not gentle:
 		atmosphere_system.set_cinematic_dim(0.36 if taiji else 0.44, false, 3.2)
 
 	hero.set_sheet("channel")
@@ -2063,14 +2068,18 @@ func _animate_qi_channel(_skill_idx: int, _use_dir: Vector2i, _use_target: Vecto
 	hero.apply_heal(220, 0)
 	_apply_channel_buff()
 	if hero.qi_aura_vfx != null:
-		hero.qi_aura_vfx.activate(hero_qi_style, true)
-	if taiji: # 太极功不冲光柱，只有黑白两股气绕身
+		hero.qi_aura_vfx.power = GENTLE_AURA if gentle else 1.0
+		hero.qi_aura_vfx.activate(hero_qi_style, not gentle)
+	if gentle:
+		pass
+	elif taiji: # 太极功不冲光柱，只有黑白两股气绕身
 		wudang_vfx.spawn_two_breaths(hero.position, 1.90)
 	else:
 		battle_cinematic_vfx.spawn_qi_sky_pillar(hero.position, pal, 1.32 / speed_mult, false)
-	if atmosphere_system != null:
-		atmosphere_system.trigger_qi_gust(1.75)
-	stage.trigger_camera_shake(0.15, 0.55, Vector3.UP)
+	if not gentle:
+		if atmosphere_system != null:
+			atmosphere_system.trigger_qi_gust(1.75)
+		stage.trigger_camera_shake(0.15, 0.55, Vector3.UP)
 
 	hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+220 气血", Color(0.32, 0.98, 0.54), true, false, 2, Vector2(-14.0, -8.0))
 	hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.42, 0.0), camera, _channel_buff_text(), Color(0.42, 0.94, 1.00), false, false, 1, Vector2(18.0, -28.0))
@@ -2415,6 +2424,11 @@ func _settle_sword_qi(sk: Dictionary, gain: int) -> void:
 func _spend_next_hit_bonus(sk: Dictionary) -> void:
 	if float(sk["mult"]) > 0.0:
 		hero.next_hit_bonus = 0.0
+
+
+## 基础吐纳诀是入门功夫，运功时只有一层淡淡的气，不冲光柱、不压暗、不震屏
+func _is_gentle_channel() -> bool:
+	return martial_system != null and not use_prototype_hero_stats and martial_system.primary_internal_id == GENTLE_ART
 
 
 ## 运功的增益：平时加伤，主修太极功时改成加防御
@@ -3182,6 +3196,9 @@ func _sync_loadout() -> void:
 			def = def.duplicate()
 			if martial_system.primary_internal_id == TAIJI_ART:
 				def.merge(TAIJI_CHANNEL, true)
+			var art := martial_system.get_primary_art() # 这一格写主修心法的名字
+			if art != null:
+				def["name"] = art.display_name
 		if skills[i] != def:
 			set_skill_slot(def)
 

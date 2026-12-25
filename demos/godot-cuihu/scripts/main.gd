@@ -723,7 +723,7 @@ func _parse_cli_capture() -> void:
 		elif a == "--verify-wudang-story":
 			verify_wudang_story_mode = true
 		elif a.begins_with("--capture-wudang-play="):
-			# --capture-wudang-play=<png>,<guide|duty|trial|spar|array|thief|grad|panel|night>
+			# --capture-wudang-play=<png>,<guide|duty|trial|spar|array|thief|grad|panel|night|lesson|chore|tracker|toast|names|moves|breath>
 			var wpspec := a.substr("--capture-wudang-play=".length()).split(",")
 			WudangPlayVerify.capture.call_deferred(self, wpspec[0], wpspec[1])
 		elif a == "--verify-dialogue-ui":

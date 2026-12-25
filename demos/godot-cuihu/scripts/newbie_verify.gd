@@ -87,6 +87,10 @@ static func run(main_node: Node) -> void:
 	_dq.close_dialogue()
 	_talk(NewbieVillage.NPC_ENVOY)
 	check.call(ms.learned_internal_ranks.keys() == ["art_tuna_basic"] and ms.primary_internal_id == "art_tuna_basic" and ms.learned_skill_ranks.keys() == ["qi_channel"], "learned_breath")
+	_dq.close_dialogue()
+	_enter(BattleManager.ENCOUNTER_TRAINING)
+	check.call(_bm._is_gentle_channel() and str(_bm.skills[5]["name"]) == "基础吐纳诀", "starter_breath_is_gentle_and_named", str(_bm.skills[5]["name"]))
+	_leave()
 
 	# ---------- 4. 周铁拳教剑，中途存档读档
 	var facing_zhou: Array[String] = []
@@ -190,6 +194,12 @@ static func run(main_node: Node) -> void:
 	check.call(gs.silver == 60, "no_double_charge")
 	gs.martial_points = 380
 	gs.knowledge_level = 2
+	_dq.open_dialogue("npc_zhou", "dlg_zhou_done")
+	_dq.active_dialogue_node_id = "n_teach"
+	_dq._render_current_dialogue_node()
+	var greyed := _dq.active_dialogue_choices.filter(func(c: Dictionary) -> bool: return bool(c.get("disabled", false))).map(func(c: Dictionary) -> String: return str(c["hint"]))
+	check.call(greyed == ["学识要到 3"], "zhou_greys_what_you_cannot_learn", str(greyed))
+	_dq.close_dialogue()
 	_dq._execute_dialogue_action(_learn_action("dlg_zhou_done", "cuihu_sweep"))
 	check.call(not _dq._execute_dialogue_action(_learn_action("dlg_zhou_done", "sword_array_ult")) and gs.martial_points == 300, "sword_array_needs_knowledge")
 	gs.knowledge_level = 3

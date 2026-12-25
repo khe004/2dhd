@@ -174,7 +174,7 @@ static func run(main_node: Node) -> void:
 	dq.open_dialogue_for_npc(MASTER)
 	_pick(dq, _find_choice(dq, "拜师"))
 	var refuse := _all_pages(dq)
-	check.call(not sm.is_member(SID) and refuse.contains("善恶"), "join_refused_on_morality", refuse)
+	check.call(not sm.is_member(SID) and refuse.contains("善行") and dq.toast_lbl.text.contains("善恶 10 以上"), "join_refused_on_morality", refuse)
 	dq.close_dialogue()
 	gs.set_morality(12)
 	dq.open_dialogue_for_npc(MASTER)
@@ -343,7 +343,7 @@ static func run(main_node: Node) -> void:
 	dq.open_dialogue_for_npc(ENFORCER)
 	var enf_txt := _all_pages(dq)
 	dq.close_dialogue()
-	check.call(stw_txt.contains("师兄回山") and not stw_txt.contains("施主") and enf_txt.contains("已出师"), "graduate_treated_as_alumnus_not_outsider", stw_txt + enf_txt)
+	check.call(stw_txt.contains("师弟回山") and not stw_txt.contains("施主") and enf_txt.contains("已出师"), "graduate_treated_as_alumnus_not_outsider", stw_txt + enf_txt)
 
 	# ---------- 11. 读档：回到剧情开始前（在籍内门、剧情未开）
 	var ok_load := gs.import_save_slot(SaveSlotData.from_dict(snap), ms)

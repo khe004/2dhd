@@ -181,6 +181,7 @@ var is_winter_snow: bool = false
 var deterministic_frozen: bool = false
 
 var aura_strength: float = 0.0
+var power: float = 1.0 # 整体浓淡，入门心法调低
 var _target_strength: float = 0.0
 var _fade_rate: float = 5.5
 var qi_phase: float = 0.0
@@ -578,7 +579,7 @@ func activate(p_style: int = -1, trigger_burst: bool = true) -> void:
 		_refresh_particle_ramps()
 	is_active = true
 	is_guard_mode = false
-	_target_strength = CHANNEL_STRENGTH
+	_target_strength = CHANNEL_STRENGTH * power
 	_fade_rate = 6.2
 	if trigger_burst:
 		burst_progress = 0.0
@@ -594,7 +595,7 @@ func set_guard_mode(guard: bool) -> void:
 	if not is_active:
 		return
 	is_guard_mode = guard
-	_target_strength = GUARD_STRENGTH if guard else CHANNEL_STRENGTH
+	_target_strength = (GUARD_STRENGTH if guard else CHANNEL_STRENGTH) * power
 	_fade_rate = 4.6
 
 
