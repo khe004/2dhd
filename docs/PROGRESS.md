@@ -125,6 +125,12 @@
 | 100 | 师姐沈青鸢照 Kai 选的 A 重做像素小人和头像，走和跑从 Flow 视频取 12 帧 | Kai 2026-12-25 | P1 | claude | 已完成 | #98 | `claude/project-thread-bphigf` | `battle_unit.gd`、`battle_manager.gd`（走位一处）、`cutscene_actor.gd`、`assets_build/100_shen_redraw/`、`npc_wudang_shen*` / `enemy_wudang_shen*` 贴图和头像 | [PR #79](https://github.com/khe004/2dhd/pull/79)，站立、出招、头像、走跑 Kai 都已同意（2026-12-25） |
 | 101 | 武当拉长时间：年历改成一季九十天，静坐一次过一旬，差事、声望、门规按旬算，每旬一件山上小事，山上跟着换季，旧存档换算；巡山和打水改成实地去走 | Kai 2026-12-25 试玩 17、25 | P1 | claude | 已完成 | #97 | `claude/project-thread-cwnv82` | `game_state.gd`（年历）、`sect_manager.gd`、`sect_story_director.gd`、`sects.json`、`sect_content.json`、`day_curtain.gd`、`hud.gd`（日期）、`world_router.gd`（季节、标记点）、`world_regions.json`、新增实地差事脚本、`cutscenes.json`（只改时间说法）、相关门禁 | [PR #78](https://github.com/khe004/2dhd/pull/78)，截图、半年节奏和差事声望下调 Kai 已同意（2026-12-25），报告 `files/2026-12-25-task101-wudang-time.md` |
 
+**新手村**
+
+| # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |
+| :- | :--- | :- | :- | :- | :- | :- | :- | :--- | :--- |
+| 102 | 翠湖新手村扩建：约 24×12 米扩到约 90×48 米，加渡口、车马场、听水石、北坡小路，边缘用湖岸、山和竹林收。先出粗模，Kai 点头后细做 | Kai 2026-12-24、12-25 | P1 | claude | 进行中 | 无 | `claude/project-thread-upoqca` | `assets_build/102_cuihu_village/`；细做时动 `environment_builder.gd`、`architecture_builder.gd`、`collision_builder.gd`、`world_regions.json`（翠湖） | 剧情稿和布局 Kai 已同意（2026-12-25）；开场剧情接在布局之后做 |
+
 **C. 洛阳**（武当场景做完后开工，沿用同样的做法）
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |
