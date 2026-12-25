@@ -205,7 +205,7 @@ const WUDANG_SKILLS: Dictionary = {
 		"tag": "3 格内 3×3", "icon": "icon_skill_4_ult.png",
 		"qi_cost": 100, "qi_gain": 0, "cd": 6, "range": 3,
 		"target_mode": "GROUND_CELL", "aoe_type": "SQUARE_3X3", "mult": 2.30, "ends_turn": true, "detonate": true,
-		"desc": "北斗亮起，一剑从天而落，打远处 3×3 格，引爆攒下的剑气。",
+		"desc": "北斗亮起，一剑从天而落，打 3 格内的 3×3 一片，引爆攒下的剑气。",
 		"mini_aoe": [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3]], "mini_origin": [2, 2],
 	},
 	"heyun_step": {
