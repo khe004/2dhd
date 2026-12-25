@@ -159,7 +159,10 @@ var total_martial_points_spent: int = 0
 var total_rewards_granted_count: int = 0
 var has_progressed_quest: bool = false
 
-# 5 槽装备（仅数值/词条占位，严格不改 2D 纸娃娃外观）
+const PRACTICE_SWORD := "练功木剑"
+static var _item_table: Dictionary = {}
+
+# 5 槽装备（占位：只有兵器格起作用，决定能不能用剑法；都不加数值，不改 2D 纸娃娃外观）
 var equipment_slots: Dictionary = {
 	"weapon": "良品长剑",
 	"robe": "青衫布袍",
@@ -245,6 +248,7 @@ func reset_to_new_game(emit_signals: bool = true) -> void:
 		"shichen_index": 4,
 	}
 	global_flags.clear()
+	inventory_items.clear()
 	equipment_slots = {
 		"weapon": "良品长剑",
 		"robe": "青衫布袍",
@@ -424,12 +428,18 @@ func apply_origin(
 	max_stamina = 100
 	stamina = max_stamina
 
+	var keep_practice_sword := inventory_items.has(PRACTICE_SWORD) # 学完剑再改出身，剑不能没了
 	inventory_items.clear()
 	for it in od.starting_items:
 		inventory_items.append(str(it))
 
 	# 按出身更新基础装备槽标签（不改变 2D 角色精灵外观）
-	equipment_slots["weapon"] = str(od.starting_items[0]) if od.starting_items.size() > 0 else "青锋长剑"
+	if keep_practice_sword:
+		inventory_items.append(PRACTICE_SWORD)
+	equipment_slots["weapon"] = ""
+	for it in inventory_items:
+		if gear_slot_of(it) == "weapon" and (equipment_slots["weapon"] == "" or (gear_kind_of(it) == "sword" and not has_sword_equipped())):
+			equipment_slots["weapon"] = it
 	equipment_slots["robe"] = "青衫布袍"
 	equipment_slots["boots"] = "轻便布履" if od.origin_id == "market_peddler" else "粗布快靴"
 
@@ -497,13 +507,71 @@ func allocate_free_attr(attr_key: String, amount: int = 1) -> bool:
 	return true
 
 
-## 装备 5 槽接口：严格不改变 2D 纸娃娃外观（WORLDVIEW.md 3.2）
+## 装备 5 槽接口：严格不改变 2D 纸娃娃外观（WORLDVIEW.md 3.2）。换下来的回背包；传空名字就是卸下
 func equip_item(slot_key: String, item_name: String) -> bool:
 	if not EQUIPMENT_SLOT_KEYS.has(slot_key):
 		return false
+	var old := str(equipment_slots[slot_key])
+	if item_name != "" and (gear_slot_of(item_name) != slot_key or (old != item_name and not inventory_items.has(item_name))):
+		return false
+	if old != "" and not inventory_items.has(old):
+		inventory_items.append(old)
 	equipment_slots[slot_key] = item_name
 	state_changed.emit()
 	return true
+
+
+## 这件东西穿戴在哪一格，不能装备就是空（data/ui_items.json 的 slot）
+static func gear_slot_of(item_name: String) -> String:
+	return str(_item_info(item_name).get("slot", ""))
+
+
+static func gear_kind_of(item_name: String) -> String:
+	return str(_item_info(item_name).get("kind", ""))
+
+
+static func _item_info(item_name: String) -> Dictionary:
+	if _item_table.is_empty():
+		_item_table = (JSON.parse_string(FileAccess.get_file_as_string("res://data/ui_items.json")) as Dictionary)["items"]
+	return _item_table.get(item_name, {})
+
+
+## 剑法要佩着剑才能用
+func has_sword_equipped() -> bool:
+	return gear_kind_of(str(equipment_slots["weapon"])) == "sword"
+
+
+func _owns_sword() -> bool:
+	return has_sword_equipped() or inventory_items.any(func(it: String) -> bool: return gear_kind_of(it) == "sword")
+
+
+## 拿到练功木剑；身上没有别的剑就直接佩上
+func receive_practice_sword() -> void:
+	_add_practice_sword()
+	state_changed.emit()
+
+
+func _add_practice_sword() -> void:
+	var first := not _owns_sword()
+	if not inventory_items.has(PRACTICE_SWORD):
+		inventory_items.append(PRACTICE_SWORD)
+	if first:
+		var old := str(equipment_slots["weapon"])
+		if old != "" and not inventory_items.has(old):
+			inventory_items.append(old)
+		equipment_slots["weapon"] = PRACTICE_SWORD
+
+
+## 装备还只是名字的旧存档：兵器格里的书、布鞋、药镰挪回背包；会剑法却没有剑的，补一把木剑
+func _tidy_old_gear(martial_system: Node) -> void:
+	for sk in EQUIPMENT_SLOT_KEYS:
+		var it := str(equipment_slots[sk])
+		if it != "" and gear_slot_of(it) != sk:
+			equipment_slots[sk] = ""
+			if not inventory_items.has(it):
+				inventory_items.append(it)
+	if martial_system is MartialMeridianSystem and (martial_system as MartialMeridianSystem).knows_sword_art() and not _owns_sword():
+		_add_practice_sword() # 读档读完会统一发一次变化信号
 
 
 # ------------------------------------------------------------------ 权威奖励分发 / 武学点 / 银两 / 精力 / 学识
@@ -1105,6 +1173,7 @@ func import_save_slot(slot: SaveSlotData, martial_system: Node = null) -> bool:
 
 	if martial_system != null and not slot.martial_meridian.is_empty() and martial_system.has_method("import_state"):
 		martial_system.call("import_state", slot.martial_meridian)
+	_tidy_old_gear(null if slot.martial_meridian.is_empty() else martial_system) # 存档里没有武学，就不知道会不会剑法
 
 	for key in _save_providers.keys():
 		var imp_cb: Callable = (_save_providers[key] as Dictionary)["import"]

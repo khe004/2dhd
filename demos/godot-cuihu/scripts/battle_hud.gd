@@ -628,7 +628,7 @@ func _refresh_skill_panel() -> void:
 		mult += _hero.skill_mult_bonus
 		if bool(sk.get("detonate", false)): # 和头顶的预估一样，把要引爆的剑气算进去
 			mult += BattleManager.SWORD_QI_MULT * _hero.sword_qi
-	skill_panel.show_skill(sk, int(_cost_of.call(idx)), mult, _cooldowns[idx], _hero.qi)
+	skill_panel.show_skill(sk, int(_cost_of.call(idx)), mult, _cooldowns[idx], _hero.qi, skill_slots[idx].blocked_text != "")
 
 
 ## 剧情遭遇（门派擂台、追杀）：藏起重开按钮、停用遭遇切换，只能打完或撤离

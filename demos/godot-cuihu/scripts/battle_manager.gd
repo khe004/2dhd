@@ -266,6 +266,16 @@ const WUDANG_SKILLS: Dictionary = {
 	},
 }
 
+## 没佩剑时顶替剑法普攻：会武当长拳就用长拳，不会就空手打
+const BARE_FIST: Dictionary = {
+	"index": 0, "key": "1", "id": "bare_fist", "name": "空拳", "short_name": "空拳", "glyph": "wudang_fist",
+	"tag": "单体 · 回气", "icon": "icon_skill_1_basic.png",
+	"qi_cost": 0, "qi_gain": 25, "cd": 0, "range": 1, "fist": true,
+	"target_mode": "CARDINAL_DIR", "aoe_type": "SINGLE", "mult": 0.80, "ends_turn": true,
+	"desc": "没带剑，赤手一拳，回真气 25。",
+	"mini_aoe": [[2, 1]], "mini_origin": [2, 2],
+}
+
 ## 主修太极功时，运功换成守势：不加伤，加防御，冷却也长一回合
 const TAIJI_ART := "art_wudang_taiji"
 const TAIJI_CHANNEL: Dictionary = {
@@ -953,7 +963,13 @@ func _enter_move_mode() -> void:
 func is_skill_learned(skill_idx: int) -> bool:
 	if skill_idx < 0 or skill_idx >= skills.size():
 		return false
-	return martial_system == null or martial_system.learned_skill_ranks.has(str(skills[skill_idx]["id"]))
+	var sid := str(skills[skill_idx]["id"])
+	return martial_system == null or sid == "bare_fist" or martial_system.learned_skill_ranks.has(sid)
+
+
+## 会这一招但没佩剑
+func is_sword_missing(skill_idx: int) -> bool:
+	return martial_system != null and is_skill_learned(skill_idx) and martial_system.is_sword_missing(str(skills[skill_idx]["id"]))
 
 
 func select_skill(skill_idx: int) -> bool:
@@ -963,6 +979,9 @@ func select_skill(skill_idx: int) -> bool:
 		return false
 	if not is_skill_learned(skill_idx):
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "尚未学会", Color(0.82, 0.80, 0.74))
+		return false
+	if is_sword_missing(skill_idx):
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "没佩剑，用不了", Color(0.94, 0.60, 0.49))
 		return false
 	var sk := skills[skill_idx]
 	if skill_cooldowns[skill_idx] > 0:
@@ -1282,7 +1301,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	var summary := {"executed": false, "hits": [], "total_damage": 0}
 	if phase != Phase.PLAYER_TURN:
 		return summary
-	if not is_skill_learned(skill_idx):
+	if not is_skill_learned(skill_idx) or is_sword_missing(skill_idx):
 		return summary
 
 	var sk := skills[skill_idx]
@@ -1529,7 +1548,7 @@ func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 			_try_resolve_single_combo_followup(skill_idx, target_u, base_dmg, hit_entry, summary)
 		_apply_hit_effects(sk, target_u, true)
 
-	if skill_id in ["basic_thrust", "taiyi_sword", "wudang_fist"]:
+	if skill_id in ["basic_thrust", "taiyi_sword", "wudang_fist", "bare_fist"]:
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+25 真气", Color(0.40, 0.90, 1.00), false, false, 0)
 	if (summary["hits"] as Array).any(func(h: Dictionary) -> bool: return not bool(h["dodged"])):
 		_settle_sword_qi(sk, int(sk.get("sword_qi", 0)))
@@ -1720,7 +1739,7 @@ func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i
 			await _animate_heyun_step(use_target, gen)
 		"tiyun_zong":
 			await _animate_tiyun_zong(use_target, gen)
-		"wudang_fist":
+		"wudang_fist", "bare_fist":
 			await _animate_wudang_fist(skill_idx, use_dir, aoe_cells, summary, gen)
 		"cotton_palm":
 			await _animate_cotton_palm(skill_idx, use_dir, aoe_cells, summary, gen)
@@ -3157,6 +3176,8 @@ func _sync_loadout() -> void:
 		var def := skill_def(sid)
 		if def.is_empty():
 			def = SKILLS[i]
+		if i == 0 and martial_system.is_sword_missing(sid):
+			def = skill_def("wudang_fist") if martial_system.learned_skill_ranks.has("wudang_fist") else BARE_FIST
 		if i == 5:
 			def = def.duplicate()
 			if martial_system.primary_internal_id == TAIJI_ART:
@@ -3213,7 +3234,7 @@ func _run_auto_ai_step(instant: bool = false) -> void:
 	for cand_pos in candidate_cells:
 		for s_idx in [3, 2, 1, 0]:
 			var sk := skills[s_idx]
-			if not is_skill_learned(s_idx) or skill_cooldowns[s_idx] > 0 or hero.qi < get_effective_skill_qi_cost(s_idx):
+			if not is_skill_learned(s_idx) or is_sword_missing(s_idx) or skill_cooldowns[s_idx] > 0 or hero.qi < get_effective_skill_qi_cost(s_idx):
 				continue
 			var mode := str(sk["target_mode"])
 			if mode == "CARDINAL_DIR":
@@ -3476,6 +3497,7 @@ func _refresh_hud_all() -> void:
 	hud.set_objective(str(EnemyAI.get_encounter(current_encounter).get("objective", "")) if is_table_encounter() else "")
 	for i in range(skills.size()):
 		hud.set_skill_learned(i, is_skill_learned(i))
+		hud.skill_slots[i].blocked_text = "缺剑" if is_sword_missing(i) else ""
 	hud.update_battle_state(hero, skill_cooldowns, selected_skill_idx, round_number, auto_mode, speed_mult, dummy_counter_mode, qi_label)
 	hud.update_turn_order(compute_turn_order(TURN_ORDER_SLOTS), active_unit)
 	hud.update_unit_overlays(all_units, active_unit, camera)
@@ -4094,7 +4116,7 @@ static func _get_skill_accent_color(skill_id: String) -> Color:
 		"heyun_step": return Color(0.94, 0.97, 1.00)
 		"tiyun_zong": return Color(1.00, 0.72, 0.46)
 		"liangyi_sword": return Color(1.00, 0.46, 0.36)
-		"wudang_fist": return Color(0.86, 0.68, 0.42)
+		"wudang_fist", "bare_fist": return Color(0.86, 0.68, 0.42)
 		"cotton_palm": return Color(0.74, 0.92, 0.96)
 		"tiger_claw": return Color(1.00, 0.62, 0.26)
 		"taiji_fist": return Color(0.84, 0.82, 1.00)

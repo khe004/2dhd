@@ -163,6 +163,8 @@ var verify_cutscene_mode: bool = false
 var demo_cutscene_spec: String = ""
 var demo_skill_spec: String = ""
 var verify_wudang_skills_mode: bool = false
+var verify_equipment_mode: bool = false
+var equipment_shot_dir: String = ""
 var verify_scene_signs_mode: bool = false
 var verify_plants_mode: bool = false
 var capture_preset_idx: int = 0
@@ -505,6 +507,10 @@ func _ready() -> void:
 		CutsceneDemo.run.call_deferred(self, demo_cutscene_spec)
 	elif verify_wudang_skills_mode:
 		WudangSkillsVerify.run.call_deferred(self)
+	elif verify_equipment_mode:
+		EquipmentVerify.run.call_deferred(self)
+	elif equipment_shot_dir != "":
+		EquipmentVerify.capture.call_deferred(self, equipment_shot_dir)
 	elif demo_skill_spec != "":
 		SkillDemo.run.call_deferred(self, demo_skill_spec)
 	elif verify_plants_mode:
@@ -535,7 +541,7 @@ func _begin_new_game() -> void:
 ## 门禁、截图、导出数据这类跑完就退出的命令行模式
 func _is_tool_run() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--verify-") or a.begins_with("--capture") or a.begins_with("--dump-") or a.begins_with("--demo-cutscene") or a.begins_with("--demo-skill"):
+		if a.begins_with("--verify-") or a.begins_with("--capture") or a.begins_with("--dump-") or a.begins_with("--demo-cutscene") or a.begins_with("--demo-skill") or a.begins_with("--equipment-shots"):
 			return true
 	return false
 
@@ -659,6 +665,10 @@ func _parse_cli_capture() -> void:
 			verify_cutscene_mode = true
 		elif a == "--verify-wudang-skills":
 			verify_wudang_skills_mode = true
+		elif a == "--verify-equipment":
+			verify_equipment_mode = true
+		elif a.begins_with("--equipment-shots="): # 没佩剑时的人物页、武学页、战斗各截一张
+			equipment_shot_dir = a.substr("--equipment-shots=".length())
 		elif a.begins_with("--demo-skill="):
 			# --demo-skill=<招式 id 或 qi_channel>[,心法 id][,遭遇 id]，自动出一招然后退出，录像用，见 skill_demo.gd
 			demo_skill_spec = a.substr("--demo-skill=".length())

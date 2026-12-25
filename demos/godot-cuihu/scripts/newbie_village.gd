@@ -184,7 +184,7 @@ func _on_action(action: String) -> void:
 			if current_step() == "learn_sword":
 				_learn_sword()
 				dq.advance_quest(QUEST_ID, "learn_sword")
-				dq.show_toast("学会招式「基础剑法」")
+				dq.show_toast("学会招式「基础剑法」，得到练功木剑")
 		"hear_noise":
 			if dq.advance_quest(QUEST_ID, "report_zhou"):
 				_scout_armed = true
@@ -210,6 +210,7 @@ func _learn_breath() -> void:
 
 func _learn_sword() -> void:
 	martial.learn_skill("basic_thrust")
+	game_state.receive_practice_sword()
 
 
 ## 问完话，探子往西边官道跑，跑远后移除
