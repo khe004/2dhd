@@ -464,12 +464,14 @@ func abort() -> void:
 	var id := scene_id
 	_teardown()
 	_player.controls_locked = false
-	sync_cast()
+	var told := ""
 	if id == ONCE_ID: # 武功在开演前就学会了，打断也要告诉玩家
-		var told := str((scenes[id]["steps"] as Array).back().get("toast", ""))
+		for st: Dictionary in scenes[id]["steps"]:
+			told = str(st.get("toast", told))
 		_forget_once()
-		if told != "":
-			_dq.show_toast(told)
+	sync_cast()
+	if told != "":
+		_dq.show_toast(told)
 	finished.emit(id)
 
 
@@ -594,6 +596,8 @@ func skip() -> void:
 	for t: Dictionary in _tasks:
 		(t["finish"] as Callable).call()
 	_tasks.clear()
+	if _art_vfx != null:
+		_art_vfx.clear_all()
 	_waiting = ""
 	ui.hide_speech()
 	ui.hide_card()

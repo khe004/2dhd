@@ -521,7 +521,7 @@ func spawn_star_fall(center: Vector3, sec: float) -> Node3D:
 ## 巨剑从天上落下，插在正中间。drop 秒落地，插 hold 秒再散
 func spawn_zhenwu_sword(center: Vector3, drop: float, hold: float) -> Node3D:
 	var h := BIG_SWORD_TEX.get_height() * BattleUnit.PIXEL_SIZE
-	var root := _fx_root("ZhenwuSword", Vector3(center.x, h * 0.5 + 6.5, center.z + 0.25))
+	var root := _fx_root("ZhenwuSword", Vector3(center.x, ground_y + h * 0.5 + 5.78, center.z + 0.25))
 	var mat := ShaderMaterial.new()
 	mat.shader = BIG_SWORD_SHADER
 	mat.render_priority = 4

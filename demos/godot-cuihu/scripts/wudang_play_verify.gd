@@ -698,9 +698,9 @@ static func run(main_node: Node) -> void:
 	check.call(not cs.is_playing and not _main.player.controls_locked, "manual_show_ends")
 	# 室内：清虚身边有香炉，演完主角不能卡在里面；点数只扣一次
 	var room_ok := []
-	for room: Array in [["S05_wudang_hall", MASTER, "taiji_fist"], ["", ENFORCER, "wudang_fist"], ["", STEWARD, "cotton_palm"]]:
+	for room: Array in [[MASTER, "taiji_fist"], [ENFORCER, "wudang_fist"], [STEWARD, "cotton_palm"]]:
 		cs.auto_trigger = false
-		var home: Dictionary = _dq.npcs_by_id[room[1]]
+		var home: Dictionary = _dq.npcs_by_id[room[0]]
 		router.travel_to(str(home["region_id"]), "default", true)
 		await _frames(3)
 		_dir.sync_world()
@@ -709,20 +709,20 @@ static func run(main_node: Node) -> void:
 		cs.auto_trigger = true
 		var npc_at := Vector3.INF
 		for e: Dictionary in _dq.active_npc_entries:
-			if e["npc_id"] == room[1]:
+			if e["npc_id"] == room[0]:
 				npc_at = (e["node"] as Node3D).position
 		_main.player.set_pose(npc_at + Vector3(0.0, 0.0, 1.2), 3, 0)
-		var began := ArtLesson.play(cs, _main.player, _dq, room[1], room[2], "")
+		var began := ArtLesson.play(cs, _main.player, _dq, room[0], room[1], "")
 		var spots := [_main.player.position]
 		if began:
-			for m: String in ["stage", "hero_at"]:
+			for m: String in ["stage", "hero_at", "master_at"]:
 				var xz: Array = cs.casts[CutscenePlayer.ONCE_ID]["marks"][m]
 				spots.append(Vector3(xz[0], npc_at.y, xz[1]))
 			cs.skip()
 		await _frames(3)
 		spots.append(_main.player.position)
-		if not began or spots.slice(2).any(func(q: Vector3) -> bool: return not saves.can_stand_at(q)):
-			room_ok.append([room[1], began, npc_at, spots])
+		if not began or spots.slice(1).any(func(q: Vector3) -> bool: return not saves.can_stand_at(q)):
+			room_ok.append([room[0], began, npc_at, spots])
 	check.call(room_ok.is_empty(), "lesson_spots_stay_clear_of_furniture", str(room_ok))
 	# 演不成：照旧弹提示；正忙着别的，师父不抢话
 	ms.reset_to_starter_state(false)
