@@ -102,6 +102,9 @@ func toggle_sub() -> void:
 func apply_preset(i: int) -> void:
 	if bool(martial.apply_preset(i)["ok"]):
 		art_id = martial.primary_internal_id
+		var weapon := str(martial.presets[i].equipment_snapshot.get("weapon", ""))
+		if weapon != "" and game_state.inventory_items.has(weapon): # 存过兵器、东西还在，就一起换上
+			game_state.equip_item("weapon", weapon)
 	rebuild.call_deferred()
 
 
@@ -394,7 +397,8 @@ func _fill_slot_list(l: Control, slot: int) -> void:
 	scroll.add_child(list)
 	for i in range(ids.size()):
 		_skill_row(list, ids[i], slot, i * 98.0)
-	InkUI.label(l, "每格带一招，开战以后不能换", InkUI.rect(0, 742, 420, 40), 24, InkUI.DIM)
+	var no_sword := martial.is_sword_missing(martial.equipped_in_slot(slot))
+	InkUI.label(l, "没佩剑，剑法用不了。去人物页佩剑" if no_sword else "每格带一招，开战以后不能换", InkUI.rect(0, 742, 420, 40), 24, Color("f09a7c") if no_sword else InkUI.DIM)
 
 
 func _skill_row(list: Control, sid: String, slot: int, y: float) -> void:
@@ -407,7 +411,7 @@ func _skill_row(list: Control, sid: String, slot: int, y: float) -> void:
 	InkUI.label(b, sk.display_name, InkUI.rect(84, 8, 250, 46), 32, InkUI.CREAM if known else Color("a19d92"))
 	InkUI.label(b, "%s · %s" % [sk.tier_label, "第%s重" % TIER_CN[martial.get_skill_rank(sid)] if known else "未学会"], InkUI.rect(84, 50, 260, 36), 23, Color("a9a496"))
 	if martial.equipped_in_slot(slot) == sid:
-		InkUI.seal(b, "已装", 366, 30, 23)
+		InkUI.seal(b, "缺剑" if martial.is_sword_missing(sid) else "已装", 366, 30, 23)
 
 
 ## 环上的一格：装着什么招，空着就只写格子名

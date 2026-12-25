@@ -50,6 +50,7 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 2. 造一局有进度的：清了劫匪、接了悬赏、拜入武当、剧情查案中、改了武学和昼夜
 	gs.apply_origin("poor_scholar", "测试书生", "female", {"comprehension": 4})
+	gs.receive_practice_sword() # 带着剑法的角色身上有剑，读档不用再补
 	dq.accept_quest(QUEST, false)
 	router.travel_to(T02, "from_east", true)
 	dq.on_encounter_victory(BANDITS)
