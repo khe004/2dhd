@@ -17,21 +17,21 @@
     {
       "id": "hero_swordsman",
       "dialogue_npc_id": "player",
-      "name": "白衣少侠",
+      "name": "少侠",
       "title": "主角",
       "faction": "jianghu_wanderer",
       "faction_label": "江湖散人",
-      "facing": "three_quarter_right",
+      "facing": "three_quarter_left",
       "file": "bust_hero_swordsman.png",
       "path": "res://assets/textures/portraits/bust_hero_swordsman.png",
       "size": [
         768,
         1024
       ],
-      "file_bytes": 775792,
-      "sha256": "1b48e858584fee2f1d6d66356cbf68e7bbf762ebf5ad0043a9f3f5e008a83e6d",
-      "head_top_y": 0.0674,
-      "head_top_px": 69,
+      "file_bytes": 610140,
+      "sha256": "36d1b558e08cc37a754ccd0d1b0feb2b09a28946ef06e815b2f9cc189b3fd34b",
+      "head_top_y": 0.0957,
+      "head_top_px": 98,
       "eye_y": 0.2803,
       "eye_px": [
         384,
@@ -90,10 +90,10 @@
       "qa": {
         "magenta_fringe_px": 0,
         "transparent_nonzero_rgb_px": 0,
-        "semi_transparent_aa_px": 106816,
-        "opaque_ratio": 0.3981,
+        "semi_transparent_aa_px": 88420,
+        "opaque_ratio": 0.3342,
         "bottom_2rows_max_alpha": 0,
-        "file_kb": 757.6
+        "file_kb": 595.8
       }
     },
     {

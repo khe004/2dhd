@@ -41,7 +41,7 @@
 
 | `do` | 字段 | 说明 |
 | :- | :- | :- |
-| `say` | `who` `text` | 对白，一句最多 45 字，等玩家按 `E`；玩家按 `A` 可以自动往下翻。`mood` 写 `laugh`、`stern`、`fierce` 换表情，立绘 `bust_<名字>_<表情>.png` 还没有时用平时那张 |
+| `say` | `who` `text` | 对白，一句最多 45 字，等玩家按 `E`；玩家按 `A` 可以自动往下翻。`mood` 写 `laugh`、`stern`、`fierce`、`shock`、`hurt` 换表情（主角没有 `fierce`，沈青鸢没有后两种），立绘 `bust_<名字>_<表情>.png` 还没有时用平时那张 |
 | `choice` | `options` | 每项写 `label`、`hint`、`goto`，可加 `unless_flag` 或 `cond` 隐藏，但至少留一项不带的。连按 `E` 不会误选，停手 0.4 秒后才收确认键 |
 | `camera` | `target` `dist` `pitch` `yaw` `look_h` `time` | 写法同默认镜头；`track` 跟着目标走；`time` 为 0 是硬切；`dof` 可以改景深参数 |
 | `move` | `who` `to` `run` `speed` `face` | `to` 可以是一串路点 |
