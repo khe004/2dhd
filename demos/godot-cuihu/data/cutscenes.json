@@ -15,7 +15,7 @@
     { "id": "wd_hurt_boy", "region": "S05_wudang_mountain", "scene": "wd_hurt_boy", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps=ignored"], "x": [-3, 3], "z": [30.6, 35.6] },
     { "id": "wd_reveal_fail", "region": "S05_wudang_mountain", "scene": "wd_reveal_fail", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps=ignored"], "once": true, "x": [-7, 7], "z": [17.2, 25.4] },
     { "id": "wd_reveal", "region": "S05_wudang_mountain", "scene": "wd_reveal", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps", "!flag:wudang_hidden_trial_steps=ignored"], "x": [-7, 7], "z": [17.2, 25.4] },
-    { "id": "wd_farewell_road", "region": "S05_wudang_mountain", "scene": "wd_farewell_road", "cond": "flag:wudang_farewell_road", "x": [-60, 60], "z": [-80, 80] },
+    { "id": "wd_farewell_road", "region": "S05_wudang_mountain", "scene": "wd_farewell_road", "cond": ["flag:wudang_farewell_road", "sect:wudang:insighted"], "x": [-60, 60], "z": [-80, 80] },
     { "id": "wd_footprints", "region": "S05_wudang_wild", "scene": "wd_footprints", "cond": "sect:wudang:disciple", "once": true, "x": [24.6, 28.4], "z": [-15.2, -11.6] },
     { "id": "wd_knock", "region": "S05_wudang_dorm", "scene": "wd_knock", "cond": ["sect:wudang:rested", "!flag:wudang_morning_sparring_habit"], "x": [-60, 60], "z": [-60, 70] },
     { "id": "wd_pavilion", "region": "S05_wudang_mountain", "scene": "wd_pavilion", "cond": ["sect:wudang:rested", "!flag:wudang_morning_sparring_habit"], "x": [-60, 60], "z": [-60, 70] },
@@ -1198,6 +1198,7 @@
     "wd_farewell_hall": {
       "cast": "wd_hall",
       "steps": [
+        { "do": "flag", "key": "wudang_farewell_road", "value": true },
         { "do": "place", "who": "qingxu", "at": "master" },
         { "do": "place", "who": "hero", "at": "hero_in" },
         { "do": "face", "who": "hero", "at": "qingxu" },
@@ -1209,7 +1210,6 @@
         { "do": "say", "who": "qingxu", "text": "走之前还有一桩老规矩：出师的弟子，准在祖师像前独坐一夜。" },
         { "do": "say", "who": "qingxu", "text": "平日练什么，夜里就看见什么。悟出什么，全靠你自己。" },
         { "do": "fade", "to": 1, "time": 0.7 },
-        { "do": "flag", "key": "wudang_farewell_road", "value": true },
         { "do": "travel", "scene": "wd_vigil" }
       ]
     },

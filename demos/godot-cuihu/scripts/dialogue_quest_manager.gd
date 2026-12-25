@@ -1478,6 +1478,12 @@ func _on_portal_blocked(_portal_id: String, msg: String) -> void:
 	show_toast(msg)
 
 
+func clear_toast() -> void:
+	_toast_timer = 0.0
+	if toast_panel != null:
+		toast_panel.visible = false
+
+
 func show_toast(msg: String, duration: float = 2.8) -> void:
 	if toast_panel == null or toast_lbl == null:
 		return

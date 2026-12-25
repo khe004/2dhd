@@ -488,6 +488,7 @@ static func run(main_node: Node) -> void:
 	_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
 	_dir.on_encounter_finished("houshan_tiger", true)
 	check.call(_sm.get_renown(SID) == before + 2, "graduate_earns_renown_from_beasts", "%d → %d" % [before, _sm.get_renown(SID)])
+	check.call(_dq.toast_lbl.text.contains("声望"), "beast_renown_is_told", _dq.toast_lbl.text)
 
 	# ---------- 8f. 潭边木箱：外人不好动，巨蟒在就近不了身；绵掌五重才读得懂，读不懂先揣着
 	_fresh()
@@ -525,6 +526,11 @@ static func run(main_node: Node) -> void:
 	await _frames(2)
 	check.call(not read_early and ms.equipped_in_slot(2) == "iron_palm", "cotton_five_unlocks_manual")
 	check.call(_dq.toast_panel.visible and _dq.toast_lbl.text.contains("震山铁掌") and _dq.toast_panel.get_canvas_layer_node().layer > (_main.get("menu_pages") as MenuPages).ui_layer.layer, "manual_toast_shows_over_martial_page", _dq.toast_lbl.text)
+	pages.open("martial")
+	var stale := _dq.toast_panel.visible
+	_dq.show_toast("页面里新弹的")
+	check.call(pages.is_open and not stale and _dq.toast_panel.is_visible_in_tree(), "page_drops_old_toast_keeps_new")
+	pages.close()
 	# 开箱时绵掌已经五重：当场读懂
 	(_dir.get_story(SID)["chests"] as Array).clear()
 	_gs.inventory_items.erase("半本铁掌谱")

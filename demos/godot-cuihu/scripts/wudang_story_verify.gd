@@ -252,6 +252,15 @@ static func run(main_node: Node) -> void:
 			# 悟完就关了窗口：东西还没送。读档出了大殿，送行接着演，只演一次
 			_gs.set_flag("wudang_farewell_road", true)
 			_gs.inventory_items.erase("桂花糕")
+			# 还没坐那一夜就出殿，不能先送行
+			var kept := str(_dir.get_story(SID)["insight"])
+			_dir.get_story(SID)["insight"] = ""
+			await go(HALL, "from_yard")
+			_played.clear()
+			await go(MT, "from_hall")
+			await settle()
+			check.call(_played.is_empty() and bool(_gs.get_flag("wudang_farewell_road", false)), "no_farewell_before_vigil", str(_played))
+			_dir.get_story(SID)["insight"] = kept
 			await go(HALL, "from_yard")
 			await settle()
 			_played.clear()

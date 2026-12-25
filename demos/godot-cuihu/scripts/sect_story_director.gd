@@ -1297,7 +1297,7 @@ func _is_disciple(sid: String) -> bool:
 
 
 func _learned_text(art: String) -> String:
-	return "学会了「%s」，可以在武学页面装上。" % martial.display_name_of(art)
+	return "学会了「%s」，可以在武学页面装上。%s" % [martial.display_name_of(art), "剑法要佩剑才能用。" if martial.is_sword_missing(art) else ""]
 
 
 ## 剧情里直接学会一门。已经会了、或者不是门里人就返回 false
@@ -1320,6 +1320,8 @@ func _on_beast_beaten(encounter: String) -> bool:
 		var gain := int((content[sid].get("graduate_renown", {}) as Dictionary).get(encounter, 0))
 		if gain > 0 and _status(sid) == SectManager.STATUS_GRADUATED and sect_manager.grant_renown(sid, gain, "beast:" + encounter) > 0.0:
 			_emit(sid, "renown_gained", {"encounter": encounter})
+			var shown := dq.toast_lbl.text + " · " if dq != null and dq.toast_panel.visible else ""
+			_toast("%s%s声望涨了" % [shown, sect_manager.get_sect(sid).display_name])
 		var w := _learn_from_win(sid, encounter)
 		if w.is_empty():
 			continue
