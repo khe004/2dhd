@@ -48,7 +48,7 @@ static func run(main_node: Node) -> void:
 	var bw: Dictionary = bad["sects"][0]
 	bw["gates"]["allowed_genders"] = []
 	bw["gates"]["entry_max_morality"] = -50
-	bw["dailies"]["slots_per_day"] = 0
+	bw["dailies"]["slots_per_xun"] = 0
 	bw["arc"]["min_renown"] = 95
 	bw["rules"][0]["penalty"]["suspend"] = ["no_such_privilege"]
 	bw["dailies"]["pool"][1]["id"] = bw["dailies"]["pool"][0]["id"]
@@ -56,7 +56,7 @@ static func run(main_node: Node) -> void:
 	sm_bad.load_from_dict(bad)
 	var bad_errs := sm_bad.validate_data()
 	sm_bad.free()
-	var expect_keys := ["上下限颠倒", "allowed_genders", "daily_slots_per_day", "剧情触发", "未定义的特权", "重复"]
+	var expect_keys := ["上下限颠倒", "allowed_genders", "daily_slots_per_xun", "剧情触发", "未定义的特权", "重复"]
 	var missing := []
 	for k in expect_keys:
 		if not str(bad_errs).contains(k):
@@ -108,16 +108,19 @@ static func run(main_node: Node) -> void:
 	var today := sm.dispatch_dailies("wudang")
 	check.call(today.size() == 2, "dispatch_two_slots", str(today))
 	check.call(sm.dispatch_dailies("wudang") == today, "dispatch_deterministic_same_day")
+	sm.set_day(10)
+	check.call(sm.dispatch_dailies("wudang") == today, "one_dispatch_covers_the_whole_xun")
 	var outer_never_inner := true
 	var combos := {}
-	for day in range(1, 31):
-		sm.set_day(day)
+	for xun in range(30):
+		sm.set_day(xun * 10 + 1)
 		var ids := sm.dispatch_dailies("wudang")
 		combos[",".join(ids)] = true
 		if ids.has("wd_jingxiang_errand"):
 			outer_never_inner = false
 	check.call(outer_never_inner, "rank_gated_daily_not_dispatched_to_outer")
-	sm.set_day(31)
+	sm.set_day(301)
+	sm.get_state("wudang")["joined_day"] = 301
 	today = sm.dispatch_dailies("wudang")
 	var r1 := sm.complete_daily("wudang", today[0])
 	check.call(r1["ok"] and sm.get_renown("wudang") > 20, "daily_raises_renown", str(r1))
@@ -133,7 +136,9 @@ static func run(main_node: Node) -> void:
 	check.call(not sm.is_privilege_available("wudang", "alchemy_room"), "suspended_privilege_unavailable")
 	check.call(sm.complete_daily("wudang", today[1])["reason"] == "confined", "confined_blocks_dailies")
 	check.call(sm.is_member("wudang") and sm.report_deed("unrelated_deed").is_empty(), "unrelated_deed_no_penalty")
-	sm.advance_day(8)
+	sm.advance_day(10)
+	check.call(not sm.is_confined("wudang") and sm.is_suspended("wudang", "alchemy_room"), "confinement_ends_before_suspension")
+	sm.advance_day(10)
 	check.call(not sm.is_suspended("wudang", "alchemy_room") and not sm.is_confined("wudang"), "suspension_expires")
 	if sm.get_renown("wudang") < 20:
 		sm.grant_renown("wudang", 20 - sm.get_renown("wudang"))
@@ -145,7 +150,7 @@ static func run(main_node: Node) -> void:
 	check.call(sm.try_promote("wudang") and sm.get_rank("wudang") == "inner", "promote_to_inner")
 	var saw_inner_daily := false
 	for i in 20:
-		sm.advance_day(1)
+		sm.advance_day(10)
 		if sm.dispatch_dailies("wudang").has("wd_jingxiang_errand"):
 			saw_inner_daily = true
 	check.call(saw_inner_daily, "inner_rank_unlocks_inner_daily")
@@ -258,7 +263,9 @@ static func run(main_node: Node) -> void:
 	check.call(ok_join and bool(gs.get_flag("sect_wudang_member", false)), "gamestate_gate_and_flags")
 	var silver_due := 0
 	var mp_due := 0
-	for id in sm_g.dispatch_dailies("wudang"):
+	sm_g.dispatch_dailies("wudang")
+	sm_g.get_state("wudang")["dailies_today"] = ["wd_alchemy_watch", "wd_morning_drill"] # 一件给钱、一件不给
+	for id: String in ["wd_alchemy_watch", "wd_morning_drill"]:
 		var rw: Dictionary = sm_g.complete_daily("wudang", id).get("rewards", {})
 		silver_due += int(rw.get("silver", 0))
 		mp_due += int(rw.get("martial_points", 0))
@@ -266,8 +273,8 @@ static func run(main_node: Node) -> void:
 	check.call(mp_due > 0 and gs.martial_points == mp0 + mp_due, "gamestate_receives_martial_points_once", "%d -> %d (+%d)" % [mp0, gs.martial_points, mp_due])
 	sm_g.report_deed("bully_weak")
 	var day0 := sm_g.current_day
-	gs.advance_day(8)
-	check.call(sm_g.current_day == day0 + 8 and not sm_g.is_suspended("wudang", "alchemy_room"), "calendar_advance_expires_suspension", "%d -> %d" % [day0, sm_g.current_day])
+	gs.advance_day(20)
+	check.call(sm_g.current_day == day0 + 20 and not sm_g.is_suspended("wudang", "alchemy_room"), "calendar_advance_expires_suspension", "%d -> %d" % [day0, sm_g.current_day])
 	sm_g.betray("wudang", "test")
 	check.call(sm_g.atone("wudang", "forfeit_art", "no_such_art")["reason"] == "art_not_learned" and sm_g.get_state("wudang")["hunted"], "forfeit_requires_learned_art")
 	sm_g.free()
@@ -304,9 +311,9 @@ static func _fresh() -> SectManager:
 	return m
 
 
-## 每天把派到的日常全部做完，连做 days 天
-static func _grind(m: SectManager, sect_id: String, days: int) -> void:
-	for i in days:
-		m.advance_day(1)
+## 每旬把派到的日常全部做完，连做 xuns 旬
+static func _grind(m: SectManager, sect_id: String, xuns: int) -> void:
+	for i in xuns:
+		m.advance_day(10)
 		for id in m.dispatch_dailies(sect_id):
 			m.complete_daily(sect_id, id)

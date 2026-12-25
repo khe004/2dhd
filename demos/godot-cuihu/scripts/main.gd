@@ -348,6 +348,7 @@ func _ready() -> void:
 	sect_story_director.bind(sect_manager, dialogue_quest_manager, game_state, world_router, martial_meridian_system)
 	sect_story_director.battle_requester = request_sect_encounter
 	encounter_finished.connect(sect_story_director.on_encounter_finished)
+	hud.is_late_night = func() -> bool: return sect_story_director.field.is_night(sect_story_director._sect_for_region(world_router.current_region_id))
 	sect_story_director.day_guide_changed.connect(hud.set_day_guide)
 	sect_story_director.transition_busy = is_battle_transition_locked
 	battle_manager.curtain_finished.connect(sect_story_director.on_curtain_finished)
@@ -720,6 +721,11 @@ func _parse_cli_capture() -> void:
 			verify_wudang_play_mode = true
 		elif a.begins_with("--capture-wudang-story="):
 			WudangStoryVerify.capture.call_deferred(self, a.substr("--capture-wudang-story=".length()))
+		elif a == "--verify-wudang-time":
+			WudangTimeVerify.run.call_deferred(self)
+		elif a.begins_with("--capture-wudang-time="):
+			var wtspec := a.substr("--capture-wudang-time=".length()).split(",")
+			WudangTimeVerify.capture.call_deferred(self, wtspec[0], wtspec[1])
 		elif a == "--verify-wudang-story":
 			verify_wudang_story_mode = true
 		elif a.begins_with("--capture-wudang-play="):

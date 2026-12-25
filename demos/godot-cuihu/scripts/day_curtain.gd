@@ -1,7 +1,7 @@
 class_name DayCurtain
 extends CanvasLayer
 
-## 过一夜的过场（任务 #58）：天色压到夜里 → 换日 → 写上新的一天 → 天亮。
+## 过一夜、一旬或一月的过场（任务 #58、#101）：天色压到夜里 → 换日 → 写上新的一天 → 天亮。
 ## 只管画面和锁操作；换日由调用方传进来，在全黑时执行。
 
 const DUSK := Color(0.16, 0.10, 0.16)
@@ -60,7 +60,7 @@ func is_playing() -> bool:
 	return _tween != null and _tween.is_running()
 
 
-func play(pass_night: Callable) -> void:
+func play(pass_night: Callable, days: int = 1) -> void:
 	if is_playing():
 		return
 	visible = true
@@ -73,7 +73,7 @@ func play(pass_night: Callable) -> void:
 	_tween.tween_property(_sky, "color", Color(NIGHT, 1.0), 0.6)
 	_tween.tween_callback(func() -> void:
 		pass_night.call()
-		_text.text = date_text())
+		_text.text = date_text() if days <= 1 else "%s\n%s" % ["弹指一旬" if days < 30 else "忽焉一月", date_text()])
 	_tween.tween_property(_text, "modulate:a", 1.0, 0.4)
 	_tween.tween_interval(0.9)
 	_tween.tween_property(_text, "modulate:a", 0.0, 0.3)
@@ -84,7 +84,7 @@ func play(pass_night: Callable) -> void:
 
 func date_text() -> String:
 	var cal := game_state.world_calendar
-	return "%s季第%s日 · %s" % [GameStateStore.SEASON_NAMES[int(cal["season_index"])], CuihuHUD._cn_day(int(cal["day"])), GameStateStore.SHICHEN_NAMES[int(cal["shichen_index"])]]
+	return "%s · %s · %s" % [GameStateStore.SEASON_NAMES[int(cal["season_index"])], GameStateStore.date_text(cal), GameStateStore.SHICHEN_NAMES[int(cal["shichen_index"])]]
 
 
 func _done() -> void:

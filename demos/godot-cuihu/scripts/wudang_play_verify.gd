@@ -145,46 +145,47 @@ static func run(main_node: Node) -> void:
 	var today := _sm.dispatch_dailies(SID)
 	var named := today.all(func(id: String) -> bool: return brief.contains(s.get_daily(id).label) and brief.contains("就在我这儿办" if _dir._daily_npc_role(SID, id) == "enforcer" else _dir.daily_place(SID, id)))
 	check.call(named and hud.day_guide_label.text.contains("0/2"), "duties_come_with_places", brief + hud.day_guide_label.text)
-	_dir.interact_facility("S05_wudang_mountain", "meditation_room")
-	check.call(_dq.is_dialogue_open and WudangSectVerify._all_pages(_dq).contains("2 件差事"), "resting_early_asks_first")
-	_choose("先去办")
-	_dq.close_dialogue()
+	check.call(_dir.facility_prompt(REGION, "meditation_room", "").contains("静坐到明日"), "first_night_prompt")
 	var day0 := _sm.current_day
 	var ren0 := _sm.get_renown(SID)
 	var last := {}
 	for id in today:
 		last = _dir._finish_daily(SID, id, "best")
 	check.call(str(last["lines"]).contains("静室") and str(last["gain"]).contains("声望 +") and not str(last["lines"]).contains("声望 +"), "last_duty_says_what_next", str(last["lines"]))
-	check.call(_sm.get_renown(SID) >= ren0 + 12 and _sm.current_day == day0 and int(_gs.world_calendar["shichen_index"]) == 8, "duties_pass_time_within_the_day", "声望 %d -> %d" % [ren0, _sm.get_renown(SID)])
+	check.call(_sm.get_renown(SID) >= ren0 + 6 and _sm.current_day == day0 and int(_gs.world_calendar["shichen_index"]) == 8, "duties_pass_time_within_the_day", "声望 %d -> %d" % [ren0, _sm.get_renown(SID)])
 	check.call(hud.day_guide_label.text.contains("静坐到明日"), "guide_says_rest", hud.day_guide_label.text)
 	_dir.interact_facility("S05_wudang_mountain", "meditation_room")
 	check.call(not _dq.is_dialogue_open and _sm.current_day == day0 + 1 and int(_gs.world_calendar["shichen_index"]) == 4, "rest_wakes_next_morning")
 	# 弟子房的床铺：差事没办完先问，答应了才睡到第二天辰时；思过和外人睡不了
 	var bed_prompt := _dir.facility_prompt("S05_wudang_dorm", "disciple_dorm", "")
-	check.call(bed_prompt.contains("睡到明日"), "bed_prompt", bed_prompt)
-	_sm.dispatch_dailies(SID)
+	check.call(bed_prompt.contains("歇过这一旬") and _dir.facility_prompt(REGION, "meditation_room", "").contains("静坐一旬"), "bed_prompt", bed_prompt)
+	_sm.get_state(SID)["dailies_done"] = []
+	_dir.interact_facility(REGION, "meditation_room")
+	check.call(_dq.is_dialogue_open and WudangSectVerify._all_pages(_dq).contains("2 件差事"), "resting_early_asks_first")
+	_choose("先去办")
+	_dq.close_dialogue()
 	_gs.stamina = 5
 	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
-	check.call(_dq.is_dialogue_open and _dq.dlg_speaker_lbl.text == "弟子房通铺" and WudangSectVerify._all_pages(_dq).contains("现在睡下"), "sleeping_early_asks_first")
+	check.call(_dq.is_dialogue_open and _dq.dlg_speaker_lbl.text == "弟子房通铺" and WudangSectVerify._all_pages(_dq).contains("现在歇下"), "sleeping_early_asks_first")
 	_choose("先去办")
 	_dq.close_dialogue()
 	check.call(_sm.current_day == day0 + 1, "declining_bed_keeps_the_day")
 	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
 	WudangSectVerify._all_pages(_dq)
-	_choose("睡到明日")
+	_choose("歇过这一旬")
 	_dq.close_dialogue()
 	for _i in range(3):
 		await tree.process_frame
-	check.call(_sm.current_day == day0 + 2 and int(_gs.world_calendar["shichen_index"]) == 4 and _gs.stamina == _gs.max_stamina and _dq.toast_lbl.text.contains("通铺"), "bed_wakes_next_morning_rested", _dq.toast_lbl.text)
+	check.call(_sm.current_day == day0 + 11 and int(_gs.world_calendar["shichen_index"]) == 4 and _gs.stamina == _gs.max_stamina and _dq.toast_lbl.text.contains("又过了一旬"), "bed_wakes_next_xun_rested", _dq.toast_lbl.text)
 	var sst := _sm.get_state(SID)
 	sst["confined_until"] = _sm.current_day + 2
 	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
-	check.call(_sm.current_day == day0 + 2 and not _dq.is_dialogue_open and _dq.toast_lbl.text.contains("静室面壁"), "no_bed_while_confined", _dq.toast_lbl.text)
+	check.call(_sm.current_day == day0 + 11 and not _dq.is_dialogue_open and _dq.toast_lbl.text.contains("静室面壁"), "no_bed_while_confined", _dq.toast_lbl.text)
 	sst["confined_until"] = 0
 	var kept_status := str(sst["status"])
 	sst["status"] = SectManager.STATUS_NONE
 	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
-	check.call(_sm.current_day == day0 + 2 and not _dq.is_dialogue_open and _dq.toast_lbl.text.contains("外人"), "no_bed_for_visitors", _dq.toast_lbl.text)
+	check.call(_sm.current_day == day0 + 11 and not _dq.is_dialogue_open and _dq.toast_lbl.text.contains("外人"), "no_bed_for_visitors", _dq.toast_lbl.text)
 	sst["status"] = kept_status
 	router.travel_to("C01_luoyang_city", "from_east_road", true)
 	check.call(hud.day_guide_label.text == "", "guide_silent_off_the_mountain")
@@ -214,7 +215,7 @@ static func run(main_node: Node) -> void:
 		await tree.process_frame
 	check.call(pressed == keys.size() * 3 and leaks.is_empty(), "night_swallows_keys_and_blocks_saving", str(leaks))
 	check.call(saves.can_save(), "saves_open_again_after_night")
-	check.call(held and _sm.current_day == d1 + 1 and not player.controls_locked and not curtain.visible, "night_curtain_changes_day_once", curtain.date_text())
+	check.call(held and _sm.current_day == d1 + 10 and curtain._text.text.begins_with("弹指一旬") and not player.controls_locked and not curtain.visible, "night_curtain_changes_day_once", curtain.date_text())
 	# 换日之前读了档：过场中止，读出来的那一天不会被推走
 	var d2 := _sm.current_day
 	_dir.rest_one_day(SID, true)
@@ -225,45 +226,47 @@ static func run(main_node: Node) -> void:
 	check.call(_sm.current_day == d2 and not player.controls_locked and not curtain.visible, "aborted_night_never_changes_day")
 	_dir.day_curtain = Callable()
 
-	# ---------- 6. 十天不重样：同一件隔两天以上才再来，每次换情景，三四天到得了大典
+	# ---------- 6. 十二旬不重样：同一件隔三旬以上才再来，每次换情景；两个多月到得了大典
 	_fresh()
 	_join()
-	var last_day := {}
+	_sm.get_state(SID)["joined_day"] -= 1 # 入门头一夜已经过了，往后歇一回就是一旬
+	var last_xun := {}
 	var min_gap := 99
 	var seen_scene := {}
 	var repeat_scene := []
 	var arc_day := 0
 	var kinds := {}
-	for day in range(1, 13):
+	for xun in range(1, 13):
 		for id in _sm.dispatch_dailies(SID):
 			kinds[id] = true
-			if last_day.has(id):
-				min_gap = mini(min_gap, day - int(last_day[id]))
-			last_day[id] = day
+			if last_xun.has(id):
+				min_gap = mini(min_gap, xun - int(last_xun[id]))
+			last_xun[id] = xun
 			var prompt := str(_dir.daily_scene(SID, id)["prompt"])
 			if seen_scene.has(prompt):
 				repeat_scene.append(prompt)
 			seen_scene[prompt] = true
-			_dir._finish_daily(SID, id, "best" if day % 2 == 1 else "ok")
+			_dir._finish_daily(SID, id, "best" if xun % 2 == 1 else "ok")
 		if arc_day == 0 and _sm.can_trigger_arc(SID)["ok"]:
-			arc_day = day
+			arc_day = xun
 		_dir.rest_one_day(SID)
-	check.call(min_gap >= 4 and kinds.size() == 10, "duties_do_not_repeat_day_after_day", "最短隔 %d 天，见到 %d 种" % [min_gap, kinds.size()])
-	check.call(repeat_scene.is_empty() and seen_scene.size() == 24, "every_scene_is_new_for_twelve_days", str(repeat_scene))
-	check.call(arc_day >= 3 and arc_day <= 4, "arc_opens_in_three_or_four_days", "第 %d 天" % arc_day)
+	check.call(min_gap >= 4 and kinds.size() == 10, "duties_do_not_repeat_xun_after_xun", "最短隔 %d 旬，见到 %d 种" % [min_gap, kinds.size()])
+	check.call(repeat_scene.is_empty() and seen_scene.size() == 24, "every_scene_is_new_for_twelve_xun", str(repeat_scene))
+	check.call(arc_day >= 8 and arc_day <= 10, "arc_opens_after_two_or_three_months", "第 %d 旬" % arc_day)
 
 	# 一直留在外门（只有八种可派）也一样
 	_fresh()
 	_join()
-	last_day.clear()
+	_sm.get_state(SID)["joined_day"] -= 1
+	last_xun.clear()
 	min_gap = 99
 	seen_scene.clear()
 	repeat_scene.clear()
-	for day in range(1, 13):
+	for xun in range(1, 13):
 		for id in _sm.dispatch_dailies(SID):
-			if last_day.has(id):
-				min_gap = mini(min_gap, day - int(last_day[id]))
-			last_day[id] = day
+			if last_xun.has(id):
+				min_gap = mini(min_gap, xun - int(last_xun[id]))
+			last_xun[id] = xun
 			var prompt := str(_dir.daily_scene(SID, id)["prompt"])
 			if seen_scene.has(prompt):
 				repeat_scene.append(prompt)
@@ -271,7 +274,7 @@ static func run(main_node: Node) -> void:
 			_dir._finish_daily(SID, id, "ok")
 			_sm.get_state(SID)["renown"] = 20.0
 		_dir.rest_one_day(SID, true)
-	check.call(_sm.get_rank(SID) == "outer" and min_gap >= 4 and repeat_scene.is_empty(), "outer_disciple_duties_vary_too", "最短隔 %d 天，重复情景 %d 个" % [min_gap, repeat_scene.size()])
+	check.call(_sm.get_rank(SID) == "outer" and min_gap >= 4 and repeat_scene.is_empty(), "outer_disciple_duties_vary_too", "最短隔 %d 旬，重复情景 %d 个" % [min_gap, repeat_scene.size()])
 
 	# ---------- 7. 每件差事在它该在的地方办得成（四位 NPC、两处设施）
 	var stuck := []
@@ -293,6 +296,9 @@ static func run(main_node: Node) -> void:
 				stuck.append(dd.daily_id + " 没有叹号")
 			_dq.open_dialogue_for_npc(hosts[cfg["npc"]])
 			_choose(dd.label)
+		if cfg.has("field"): # 要实地走的由 --verify-wudang-time 管
+			_dq.close_dialogue()
+			continue
 		_choose(str(opts[idx]["label"]))
 		if opts[idx]["grade"] == "battle":
 			await _frames(2)
@@ -335,7 +341,7 @@ static func run(main_node: Node) -> void:
 	check.call(_dir._claimable_gifts(SID, "steward").is_empty() and _dir._claimable_gifts(SID, "master").size() == 2, "claimed_gifts_survive_save")
 	_sm.report_deed("bully_weak")
 	check.call(_dir._claimable_gifts(SID, "master").is_empty() and _sm.get_renown(SID) == 70, "rule_break_costs_renown_and_teaching", "声望 %d" % _sm.get_renown(SID))
-	check.call(hud.day_guide_label.text.contains("思过还剩 2 日"), "guide_counts_confinement", hud.day_guide_label.text)
+	check.call(hud.day_guide_label.text.contains("思过还剩一旬"), "guide_counts_confinement", hud.day_guide_label.text)
 
 	# 出师以后也能回来领，头上的叹号领完就没
 	_dir.reset_story()
@@ -446,7 +452,7 @@ static func run(main_node: Node) -> void:
 			_sm.get_state(SID)["dailies_today"] = ["wd_herb_sorting"]
 			var dup := _dir._finish_daily(SID, "wd_herb_sorting", "best")
 			check.call(bool(dup["ok"]) and int(_dir.get_story(SID)["daily_seen"]["wd_herb_sorting"]) == 1, "duty_after_help_counts_once", str(dup))
-			_dir._to_next_morning()
+			_dir._to_morning_after(10)
 			_sm.get_state(SID)["dailies_today"] = []
 			var bad: Array = _dir.daily_scene(SID, "wd_herb_sorting")["options"]
 			var worst := bad.find_custom(func(o: Dictionary) -> bool: return str(o["grade"]) == "fail")
@@ -457,7 +463,7 @@ static func run(main_node: Node) -> void:
 			var retry := _dir._finish_daily(SID, "wd_herb_sorting", "ok")
 			check.call(bool(retry["ok"]) and int(_dir.get_story(SID)["daily_seen"]["wd_herb_sorting"]) == 2, "duty_after_botched_help_counts", str(retry))
 			_dir.get_story(SID)["daily_seen"]["wd_herb_sorting"] = 1
-		_dir._to_next_morning()
+		_dir._to_morning_after(10)
 	check.call(_dq.side_tasks().any(func(t: Dictionary) -> bool: return str(t["title"]).contains("学绵掌")), "tracker_says_go_learn", str(_dq.side_tasks()))
 	_dq.open_dialogue_for_npc(STEWARD)
 	_choose("请教武功")
@@ -636,6 +642,7 @@ static func run(main_node: Node) -> void:
 	ms.reset_to_starter_state(false)
 	_gs.set_flag("wudang_morning_sparring_habit", true)
 	_sm.grant_renown(SID, 60)
+	WudangSectVerify._old_hand(_sm)
 	_sm.try_promote(SID)
 	_dir.start_arc(SID)
 	check.call(ms.equipped_in_slot(3) == "taiji_fist" and not ms.is_learned("taiji_sword"), "signing_up_brings_taiji_fist")
@@ -686,7 +693,7 @@ static func run(main_node: Node) -> void:
 	check.call(_sm.get_renown(SID) == 60 and not bool(_dir.take_lesson(SID, "master", "zhenwu_sword")["ok"]), "decline_caps_renown_and_last_art", str(_sm.get_renown(SID)))
 	cs.auto_trigger = was_auto
 
-	_dir.import_state({"schema_version": 1, "story": {SID: {"asked": ["cotton_palm", "cotton_palm", 3, "没有这门"], "chore_day": {"wd_herb_sorting": 4.0, "x": []}, "chore_ok_day": "坏的"}}})
+	_dir.import_state({"schema_version": 1, "clock": SectStoryDirector.STORY_CLOCK, "story": {SID: {"asked": ["cotton_palm", "cotton_palm", 3, "没有这门"], "chore_day": {"wd_herb_sorting": 4.0, "x": []}, "chore_ok_day": "坏的"}}})
 	var ds := _dir.get_story(SID)
 	check.call(ds["asked"] == ["cotton_palm"] and int(ds["chore_day"]["wd_herb_sorting"]) == 4 and int(ds["chore_day"]["x"]) == -1 and ds["chore_ok_day"] == {}, "dirty_chore_fields_sanitized", str(ds["chore_day"]))
 
@@ -698,7 +705,7 @@ static func run(main_node: Node) -> void:
 	check.call(ok_old and _sm.get_renown(SID) == 66 and _sm.get_rank(SID) == "inner" and _sm.can_trigger_arc(SID)["ok"], "old_save_keeps_unlocks", "声望 %d" % _sm.get_renown(SID))
 	check.call(_sm.get_renown("tangmen") == 0 and bool(_sm.get_state("tangmen")["hunted"]) and not _sm.get_state(SID).has("loyalty"), "old_traitor_has_no_renown")
 	_dir.import_state({"schema_version": 1, "story": {SID: {"trial_questions_passed": true, "arc_stage": 0, "daily_failed": {}}}})
-	check.call(int(_sm.export_state()["schema_version"]) == 2 and _sm.try_promote(SID) and _sm.get_rank(SID) == "true_disciple", "old_save_moves_on_with_renown_alone")
+	check.call(int(_sm.export_state()["schema_version"]) == SectManager.SAVE_SCHEMA and _sm.try_promote(SID) and _sm.get_rank(SID) == "true_disciple", "old_save_moves_on_with_renown_alone")
 	check.call((_sm.get_state(SID)["dailies_recent"] as Array) == ["wd_alchemy_watch", "wd_taiji_sparring"], "old_save_remembers_todays_duties")
 	check.call(_dir._claimable_gifts(SID, "steward").size() == 1, "old_save_can_collect_past_gifts")
 	var junk := _dir.import_state({"schema_version": 1, "story": {SID: {"gifts_claimed": [40, 40, "x", null, -5], "daily_seen": {"wd_gate_duty": -3, "wd_spring_water": "2"}, "trial_questions_passed": [], "beaten": ["wudang_spar_array", "wudang_spar_array", 3, null], "chests": ["cold_pool_chest", "cold_pool_chest", "没有的箱子", 7], "insight": "both"}}})
@@ -711,6 +718,7 @@ static func run(main_node: Node) -> void:
 	_sm.grant_renown(SID, 60)
 	_sm.try_promote(SID)
 	_sm.try_promote(SID)
+	WudangSectVerify._old_hand(_sm)
 	_sm.start_arc(SID)
 	_sm.resolve_arc(SID, SectManager.FORTUNE_PROSPER)
 	# 从大殿里开打，输赢都要回到殿里原处，灯光也要恢复
@@ -729,7 +737,7 @@ static func run(main_node: Node) -> void:
 	await _frames(2)
 	check.call(_in_battle(GRAD) and _bm.dummies[0].unit_name == "清虚道长", "graduation_is_a_fight_with_master")
 	await _leave_battle(false)
-	check.call(_sm.is_member(SID) and WudangSectVerify._all_pages(_dq).contains("1 日再来"), "graduation_loss_waits_a_day", WudangSectVerify._all_pages(_dq))
+	check.call(_sm.is_member(SID) and WudangSectVerify._all_pages(_dq).contains("歇一旬再来"), "graduation_loss_waits_a_day", WudangSectVerify._all_pages(_dq))
 	var calm: Dictionary = _main.call("follow_pose_at", 0, duel_spot)
 	check.call((_main.get("_saved_explore_cam_pos") as Vector3).is_equal_approx((calm["pos"] as Vector3) + Vector3(1.2, 0.6, 0.0)), "duel_from_talk_saves_the_calm_camera", str(_main.get("_saved_explore_cam_pos")))
 	_main.set("cam_orbit_offset", Vector2.ZERO)

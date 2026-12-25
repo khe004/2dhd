@@ -90,7 +90,7 @@ static func run(main_node: Node) -> void:
 	check.call(climbs, "runner_climbs_with_every_point")
 
 	# ---------- 4. 差事与特权（开着时随信号刷新）
-	check.call(t.contains("去找执法弟子领今天的差事"), "undispatched_day_says_where_to_go")
+	check.call(t.contains("去找执法弟子领这一旬的差事"), "undispatched_day_says_where_to_go")
 	var today := sm.dispatch_dailies(SID)
 	t = await _read(tree, panel)
 	var labels_ok := not today.is_empty()
@@ -107,14 +107,19 @@ static func run(main_node: Node) -> void:
 	sm.report_deed("bully_weak")
 	t = await _read(tree, panel)
 	check.call(t.contains("禁恃强凌弱") and t.contains("已犯 1 次，满 3 次逐出"), "rule_offense_count_shown", t)
-	check.call(t.contains("正在悬崖静室思过，还剩 2 日") and t.contains("停到第") and not t.contains("去找执法弟子领"), "confined_hides_dailies_and_shows_suspension")
+	check.call(t.contains("正在悬崖静室思过，还剩一旬") and t.contains("还停两旬") and not t.contains("去找执法弟子领"), "confined_hides_dailies_and_shows_suspension")
 	check.call(_fits(panel), "confined_fits", InkUIVerify._overflow(panel.stage))
 	pages.close()
-	gs.advance_day(2)
+	gs.advance_day(10)
 
 	# ---------- 6. 门派大事：可开启 → 查案 → 擂台 → 落定；出师条件
 	sm.grant_renown(SID, 60 - sm.get_renown(SID))
 	sm.try_promote(SID)
+	pages.open("sect")
+	t = await _read(tree, panel)
+	check.call(t.contains("入门满八旬才办") and t.contains("入门满六个月"), "arc_and_graduation_say_how_long", t)
+	pages.close()
+	WudangSectVerify._old_hand(sm)
 	pages.open("sect")
 	t = await _read(tree, panel)
 	check.call(t.contains("可以开启"), "arc_ready_hint", t)
@@ -216,6 +221,7 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 		"graduated":
 			sm.grant_renown(SID, 60)
 			sm.try_promote(SID)
+			WudangSectVerify._old_hand(sm)
 			sm.start_arc(SID)
 			sm.resolve_arc(SID, SectManager.FORTUNE_PROSPER)
 			sm.try_promote(SID)
@@ -227,6 +233,7 @@ static func setup_capture(main_node: Node3D, scene: String) -> void:
 		"member":
 			sm.grant_renown(SID, 20)
 			sm.try_promote(SID)
+			WudangSectVerify._old_hand(sm)
 			dir.start_arc(SID)
 	main_node.get_viewport().disable_3d = true
 	(main_node.get("menu_pages") as MenuPages).open("sect")
