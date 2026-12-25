@@ -329,6 +329,20 @@ static func run(main_node: Node) -> void:
 		check.call(_dir._daily_failed_today(SID, WATER) and _dir.field.state(SID).is_empty(), "water_%d_botched_counts_as_failed" % n, str(ev["id"]))
 		_dir.rest_one_day(SID, true)
 	check.call(enc_seen.size() == 4, "four_trips_four_stories", str(enc_seen.keys()))
+	# 真的存读档：巡山的夜和平常的白天来回读，天色、灯笼、季节都跟着存档走
+	_start()
+	saves.save_dir = "user://saves_wudang_time"
+	_router.travel_to(WILD, "from_yard", true)
+	var day_ok := saves.save_slot("slot_1")
+	_gs.advance_day(90)
+	_give(PATROL)
+	_dir.field.start(SID, PATROL)
+	var night_ok := saves.save_slot("slot_2")
+	var looks := []
+	for slot_id: String in ["slot_1", "slot_2", "slot_1"]:
+		var got := saves.load_slot(slot_id, true)
+		looks.append([got, _atmo.is_dusk, _player.has_node("PatrolLantern"), _atmo.current_season])
+	check.call(day_ok and night_ok and looks == [["ok", false, false, S.SUMMER], ["ok", true, true, S.AUTUMN], ["ok", false, false, S.SUMMER]], "loading_brings_back_the_right_sky", str(looks))
 	# 过了这一旬没办完就作废，天也亮回来
 	_give(PATROL)
 	_router.travel_to(MT, "from_mountain_gate", true)
@@ -421,7 +435,7 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 				_dq.try_interact_nearby(true)
 				_dq.speech.complete_text()
 		"season", "wild":
-			_gs.advance_day((int(arg[1]) - 1) * 90)
+			_gs.advance_day(posmod(int(arg[1]) - 1, 4) * 90)
 			_router.travel_to(MT if arg[0] == "season" else WILD, "from_mountain_gate" if arg[0] == "season" else "from_yard", true)
 			if arg[0] == "season":
 				_player.set_pose(Vector3(0.0, 0.05, 4.2), 3, 0)

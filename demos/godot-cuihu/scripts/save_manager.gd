@@ -364,7 +364,7 @@ func _apply_world(w: Dictionary) -> void:
 		atmosphere.set_season(int(_num(w.get("season"))), true)
 		atmosphere.set_weather(int(_num(w.get("weather"))), true)
 		atmosphere.set_dusk(bool(w.get("is_dusk") == true), true)
-		router.refresh_atmosphere() # 旧存档换了年历，山上的季节按新日子来
+	router.refresh_atmosphere() # 旧存档换了年历，山上的季节按新日子来
 	# 主修心法已经按脉象定好护体颜色；只有玩家自己换过功法颜色时才改回去
 	var style := int(_num(w.get("qi_style", player.qi_style_index)))
 	if style != player.qi_style_index and player.qi_aura_vfx != null:
