@@ -499,18 +499,26 @@ static func run(main_node: Node) -> void:
 	check.call(bm.dummies.all(func(u: BattleUnit) -> bool: return u.mianjin + u.pulse_locks + u.stun_turns == 0), "marks_gone_in_next_battle")
 	# 演到一半退出、再重开：姿势、位移、位置都要收回来
 	bm.set_simulation_frozen(true)
-	for spec: Array in [["taiji_fist", 700], ["tiger_claw", 450], ["iron_palm", 520], ["wudang_fist", 170]]:
+	var turned := func() -> bool: return bm.hero.active_sheet == "taiji_b"
+	var pulled := func() -> bool: return bm.dummies[0]._lunge_offset != Vector3.ZERO
+	var sliding := func() -> bool: return bm.dummies[0].grid_cell != Vector2i(8, 5) and bm.dummies[0].position.distance_to(BattleStage.grid_to_world(bm.dummies[0].grid_cell)) > 0.05
+	for spec: Array in [["taiji_fist", turned], ["tiger_claw", pulled], ["iron_palm", sliding], ["wudang_fist", sliding]]:
 		ms.learn(spec[0])
 		bm.set_skill_slot(BattleManager.WUDANG_SKILLS[spec[0]])
 		place.call()
+		bm.dummies[0].max_hp = 99999
+		bm.dummies[0].hp = 99999
 		bm.hero.qi = bm.hero.max_qi
 		bm._begin_hero_turn()
 		bm.skill_cooldowns.fill(0)
 		bm.execute_hero_skill(int(BattleManager.WUDANG_SKILLS[spec[0]]["index"]), Vector2i(8, 5), Vector2i(1, 0))
-		await tree.create_timer(float(spec[1]) / 1000.0 / bm.speed_mult).timeout
-		var midway := bm.phase == BattleManager.Phase.ANIMATING
+		var cast_t := Time.get_ticks_msec()
+		while not (spec[1] as Callable).call() and Time.get_ticks_msec() - cast_t < 5000: # 等到正扭着、正拽着、正往后滑的时候再退
+			await tree.process_frame
+		var midway: bool = bm.phase == BattleManager.Phase.ANIMATING and (spec[1] as Callable).call()
 		bm.exit_battle_immediate()
 		var tidy := bm.hero.active_sheet == "walk" and bm.hero._lunge_offset == Vector3.ZERO and bm.hero.facing_row == BattleUnit.facing_dir_to_row(bm.hero.facing_dir) and bm.dummies.all(func(u: BattleUnit) -> bool: return u._lunge_offset == Vector3.ZERO)
+		main_node.set("in_battle_mode", false)
 		main_node.call("_enter_battle_immediate", true)
 		bm.set_simulation_frozen(true)
 		await tree.create_timer(0.3).timeout

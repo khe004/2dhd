@@ -4319,7 +4319,7 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 		if unit.guard_turns == 0:
 			_restore_unit_rim(unit)
 	if _tick_ailments(unit, instant):
-		_end_skipped_turn(unit, instant)
+		await _end_skipped_turn(unit, instant)
 		return {"plan": {}, "damage": 0, "relation": "", "knockback": false, "blocked": false, "skipped": true}
 
 	var plan := EnemyAI.plan_turn(unit, self)
