@@ -56,7 +56,7 @@ static func create(parent: Node, art: String, x: float, y: float) -> BattleScrol
 	return p
 
 
-func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int) -> void:
+func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, no_sword: bool = false) -> void:
 	_begin()
 	var aoe_type := str(sk["aoe_type"])
 	_head(str(sk["name"]), str(sk["tag"]), BattleSkillSlot.color_of(int(sk["index"])).lerp(Color.WHITE, 0.35), 40)
@@ -90,7 +90,9 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int) 
 		_y += side + 5.0
 	for l in lines:
 		_line(l)
-	if cooldown > 0:
+	if no_sword:
+		_line("没佩剑，用不了", BAD)
+	elif cooldown > 0:
 		_line("还要等 %d 回合" % cooldown, BAD)
 	elif cost > qi:
 		_line("真气还差 %d" % (cost - qi), BAD)

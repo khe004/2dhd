@@ -21,6 +21,7 @@ var can_afford: bool = true
 var is_selected: bool = false
 var hint_text: String = ""
 var is_learned: bool = true
+var blocked_text: String = "" # 不空就是用不了，底下写这几个字
 
 var _qi_text: String = ""
 var _body: Control
@@ -109,7 +110,7 @@ func _build(sk: Dictionary) -> void:
 ## 换招式：还没画图标的招式先用这一格默认的图标
 func set_skill(sk: Dictionary) -> void:
 	_name.text = str(sk["name"])
-	var id := str(sk["id"])
+	var id := str(sk.get("glyph", sk["id"]))
 	_glyph.texture = InkUI.tex("skills/" + id) if ResourceLoader.exists("res://assets/ui/skills/%s.png" % id) else _default_glyph
 
 
@@ -138,13 +139,13 @@ func set_learned(on: bool) -> void:
 
 
 func is_usable() -> bool:
-	return is_learned and cooldown == 0 and can_afford
+	return is_learned and blocked_text == "" and cooldown == 0 and can_afford
 
 
 func _refresh() -> void:
 	var ok := is_usable()
 	var col := color_of(skill_index)
-	hint_text = _qi_text if ok else (("冷却 %d 回合" % cooldown) if cooldown > 0 else "真气不足")
+	hint_text = _qi_text if ok else blocked_text if blocked_text != "" else (("冷却 %d 回合" % cooldown) if cooldown > 0 else "真气不足")
 	_hint.text = hint_text
 	_hint.add_theme_color_override("font_color", Color("9fd0dc") if ok else Color("f09a7c"))
 	_name.add_theme_color_override("font_color", (col.lerp(Color.WHITE, 0.35) if is_selected else InkUI.CREAM) if ok else Color("a19d92"))

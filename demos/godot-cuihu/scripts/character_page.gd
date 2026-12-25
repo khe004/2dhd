@@ -24,6 +24,7 @@ var bag_items: Array[String] = []
 var selected: String = "" # 选中的物品名
 var detail_name_lbl: Label
 var detail_desc_lbl: Label
+var gear_btn: Button # 佩戴 / 卸下选中的东西，不能装备的没有
 var origin_btn: Button
 var stance_btns: Dictionary = {} # stance_id -> Button
 var _items: Dictionary = {}
@@ -46,6 +47,12 @@ func _page_title() -> String:
 func select(item_name: String) -> void:
 	selected = item_name
 	rebuild.call_deferred()
+
+
+func toggle_gear() -> void:
+	var slot := GameStateStore.gear_slot_of(selected)
+	var worn := str(game_state.equipment_slots.get(slot, "")) == selected
+	game_state.equip_item(slot, "" if worn else selected)
 
 
 func item_icon(item_name: String) -> String:
@@ -207,6 +214,11 @@ func _fill_gear(root: Control) -> void:
 
 	InkUI.rule(root, x, 788, 476)
 	detail_name_lbl = InkUI.label(root, selected, InkUI.rect(x, 806, 476, 46), 32, Color("f3dfa6"))
+	var slot := GameStateStore.gear_slot_of(selected)
+	gear_btn = null
+	if slot != "":
+		var worn := str(game_state.equipment_slots.get(slot, "")) == selected
+		gear_btn = InkUI.text_button(root, "卸下" if worn else "佩戴", InkUI.rect(x + 366, 804, 110, 48), 28, InkUI.GOLD, toggle_gear)
 	detail_desc_lbl = InkUI.wrapped_label(root, str((_items.get(selected, {}) as Dictionary).get("desc", "")), InkUI.rect(x, 852, 476, 70), 24, Color("d5cfbf"))
 	detail_desc_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 

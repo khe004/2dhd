@@ -435,6 +435,20 @@ func equipped_in_slot(slot: int) -> String:
 	return ""
 
 
+func needs_sword(skill_id: String) -> bool:
+	return skills_by_id.has(skill_id) and (skills_by_id[skill_id] as SkillData).weapon_type == "sword"
+
+
+func knows_sword_art() -> bool:
+	return learned_skill_ranks.keys().any(func(sid: String) -> bool: return needs_sword(sid))
+
+
+## 会这一招，但没佩剑，用不出来
+func is_sword_missing(skill_id: String) -> bool:
+	var gs := get_game_state()
+	return needs_sword(skill_id) and gs != null and not gs.has_sword_equipped()
+
+
 ## 装上一招，换下同一格原来的那招。战斗中不能换
 func equip_skill(skill_id: String, in_battle: bool = false) -> Dictionary:
 	if in_battle:
