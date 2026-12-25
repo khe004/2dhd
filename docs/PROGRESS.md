@@ -129,7 +129,7 @@
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :- | :--- | :--- |
-| 102 | 翠湖新手村扩建：约 24×12 米扩到约 90×48 米，加渡口、车马场、听水石、北坡小路，边缘用湖岸、山和竹林收。先出粗模，Kai 点头后细做 | Kai 2026-12-24、12-25 | P1 | claude | 进行中 | 无 | `claude/project-thread-upoqca` | `assets_build/102_cuihu_village/`；细做时动 `environment_builder.gd`、`architecture_builder.gd`、`collision_builder.gd`、`world_regions.json`（翠湖） | 剧情稿和布局 Kai 已同意（2026-12-25）；开场剧情接在布局之后做 |
+| 102 | 翠湖新手村扩建：约 24×12 米扩到约 90×48 米，加渡口、车马场、听水石、北坡小路，边缘用湖岸、山和竹林收。粗模已出（`files/2026-12-25-cuihu-graybox.jpg`），等 Kai 点头后细做 | Kai 2026-12-24、12-25 | P1 | claude | 进行中 | 无 | `claude/project-thread-upoqca` | `assets_build/102_cuihu_village/`；细做时动 `environment_builder.gd`、`architecture_builder.gd`、`collision_builder.gd`、`world_regions.json`（翠湖） | [PR #80](https://github.com/khe004/2dhd/pull/80)，剧情稿和布局 Kai 已同意（2026-12-25）；开场剧情接在布局之后做 |
 
 **C. 洛阳**（武当场景做完后开工，沿用同样的做法）
 
