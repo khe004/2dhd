@@ -377,10 +377,13 @@ static func run(main_node: Node) -> void:
 		await _leave_battle(win)
 		_dq.close_dialogue()
 		check.call(_dir.get_story(SID)["beaten"] == (["wudang_spar_array"] if win else []), "array_%s_recorded" % ("win" if win else "loss"))
+		check.call(ms.is_learned("liangyi_sword") == win, "array_teaches_liangyi_%s" % ("win" if win else "loss"))
+	check.call(ms.equipped_in_slot(2) == "liangyi_sword", "liangyi_goes_straight_to_its_slot")
+	# 早先破过阵、没花点学的旧存档：找宋明远白学
+	ms.reset_to_starter_state(false)
+	_gs.set_martial_points(0)
 	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
-	_gs.set_martial_points(200)
-	var got := _dir.take_lesson(SID, "enforcer", "liangyi_sword")
-	check.call(bool(got["ok"]) and ms.equipped_in_slot(2) == "liangyi_sword" and _gs.martial_points == 80, "array_win_opens_liangyi_after_load", str(got["pages"]))
+	check.call(bool(_dir.take_lesson(SID, "enforcer", "liangyi_sword")["ok"]) and _gs.martial_points == 0, "old_array_win_still_counts")
 	# 出师前没破过阵的旧存档：不用再打；思过时不教
 	ms.reset_to_starter_state(false)
 	_dir.get_story(SID)["beaten"] = []
@@ -393,13 +396,13 @@ static func run(main_node: Node) -> void:
 	_sm.get_state(SID)["confined_until"] = 0
 	var hints_ok := true
 	for l: Dictionary in _dir.content[SID]["lessons"]:
-		if not ms.skills_by_id.has(l["learn"]): # 心法页不写去哪学
+		if not ms.skills_by_id.has(l["learn"]) or bool(l.get("quiet", false)) or l.has("beat"): # 心法页不写去哪学；补学的和破阵的另有来路
 			continue
 		var hint: String = (ms.skills_by_id[l["learn"]] as SkillData).learn_hint
 		hints_ok = hints_ok and hint.contains("声望到 %d" % int(l["at"])) and hint.contains("%d 武学点" % int(l["cost"]) if int(l["cost"]) > 0 else "不用武学点")
 	check.call(hints_ok, "lesson_hints_match_data")
 
-	# ---------- 8c. 沈青鸢教轻功、掌教教太极功和荡魔剑：条件一条条试
+	# ---------- 8c. 沈青鸢教轻功：条件一条条试
 	_fresh()
 	_join()
 	ms.reset_to_starter_state(false)
@@ -408,10 +411,11 @@ static func run(main_node: Node) -> void:
 	_gs.set_flag("cs_seen_wd_footprints", false)
 	_sm.get_state(SID)["renown"] = 100.0
 	var refused := true
-	for l: Array in [["senior", "heyun_step"], ["senior", "tiyun_zong"], ["master", "art_wudang_taiji"], ["master", "zhenwu_sword"]]:
+	for l: Array in [["senior", "heyun_step"], ["senior", "tiyun_zong"], ["steward", "cotton_palm"], ["enforcer", "liangyi_sword"]]:
 		var no := _dir.take_lesson(SID, l[0], l[1])
 		refused = refused and not bool(no["ok"]) and str(no["pages"]) != "[]" and not ms.is_learned(l[1])
 	check.call(refused and _gs.martial_points == 1000, "locked_lessons_say_why_and_cost_nothing")
+	check.call(_dir._open_lessons(SID, "master").is_empty(), "master_keeps_story_arts_to_himself", str(_dir._open_lessons(SID, "master")))
 	_gs.set_flag("wudang_morning_sparring_habit", true)
 	_dq.open_dialogue_for_npc(SENIOR)
 	_choose("请教武功")
@@ -430,15 +434,7 @@ static func run(main_node: Node) -> void:
 	cs.skip()
 	await _frames(3)
 	check.call(not cs.is_playing and _gs.has_flag("cs_seen_wd_footprints") and not cs.check_triggers(), "footprints_seen_once")
-	cs.auto_trigger = was_auto
 	check.call(bool(_dir.take_lesson(SID, "senior", "tiyun_zong")["ok"]) and _gs.martial_points == 880, "footprints_open_tiyun_zong")
-	ms.learned_internal_ranks["art_wudang_chunyang"] = 7
-	var too_soon := bool(_dir.take_lesson(SID, "master", "art_wudang_taiji")["ok"])
-	ms.learned_internal_ranks["art_wudang_chunyang"] = 8
-	check.call(not too_soon and bool(_dir.take_lesson(SID, "master", "art_wudang_taiji")["ok"]) and ms.is_learned("art_wudang_taiji") and _gs.martial_points == 580, "taiji_art_needs_chunyang_eight")
-	ms.learn("taiji_sword")
-	ms.learned_skill_ranks["taiji_sword"] = 8
-	check.call(bool(_dir.take_lesson(SID, "master", "zhenwu_sword")["ok"]) and _gs.martial_points == 580, "zhenwu_sword_needs_taiji_eight")
 	# 早课以前就出师的旧存档：鹤云步直接教；石壁还是要自己去看。点数不够照样不教
 	ms.reset_to_starter_state(false)
 	_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
@@ -453,9 +449,8 @@ static func run(main_node: Node) -> void:
 	check.call(ms.is_learned("heyun_step") and not wall_first and cs.conditions.test("sect:wudang:disciple"), "graduate_learns_heyun_step_and_sees_wall")
 	_gs.set_flag("cs_seen_wd_footprints", true)
 	check.call(not bool(_dir.take_lesson(SID, "senior", "tiyun_zong")["ok"]) and _gs.martial_points == 119, "tiyun_zong_needs_points")
-	_sm.get_state(SID)["status"] = SectManager.STATUS_MEMBER
 
-	# ---------- 8d. 拳掌：长拳一进门就教；绵掌、虎爪手先做差事；太极剑、震山铁掌先练拳掌
+	# ---------- 8d. 长拳一进门就教；绵掌先理药材
 	_fresh()
 	_join()
 	ms.reset_to_starter_state(false)
@@ -466,26 +461,107 @@ static func run(main_node: Node) -> void:
 	_choose("武当长拳")
 	_dq.close_dialogue()
 	check.call(ms.equipped_in_slot(0) == "wudang_fist" and _gs.martial_points == 1000, "enforcer_teaches_fist_first")
-	_sm.get_state(SID)["renown"] = 80.0
-	var shut := true
-	for l: Array in [["steward", "cotton_palm"], ["master", "tiger_claw"], ["master", "taiji_sword"], ["master", "iron_palm"]]:
-		var no := _dir.take_lesson(SID, l[0], l[1])
-		shut = shut and not bool(no["ok"]) and str(no["pages"]) != "[]" and not ms.is_learned(l[1])
-	check.call(shut and _gs.martial_points == 1000, "palm_lessons_say_why_and_cost_nothing")
-	for did: String in ["wd_herb_sorting", "wd_scripture_copy"]:
-		for i in range(3):
-			_dir._after_daily(SID, did)
+	_sm.get_state(SID)["renown"] = 20.0
+	for i in range(3):
+		_dir._after_daily(SID, "wd_herb_sorting")
 	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
-	check.call(bool(_dir.take_lesson(SID, "steward", "cotton_palm")["ok"]) and bool(_dir.take_lesson(SID, "master", "tiger_claw")["ok"]) and _gs.martial_points == 840, "chores_open_palm_lessons_after_load")
-	check.call(bool(_dir.take_lesson(SID, "master", "taiji_fist")["ok"]) and ms.equipped_in_slot(3) == "taiji_fist" and _gs.martial_points == 840, "taiji_fist_is_free")
-	ms.learned_skill_ranks["taiji_fist"] = 5
-	ms.learned_skill_ranks["cotton_palm"] = 5
-	check.call(bool(_dir.take_lesson(SID, "master", "taiji_sword")["ok"]) and bool(_dir.take_lesson(SID, "master", "iron_palm")["ok"]) and _gs.martial_points == 440, "fist_ranks_open_sword_and_iron_palm")
-	# 出师的人接不到差事，不再要他先做
+	check.call(bool(_dir.take_lesson(SID, "steward", "cotton_palm")["ok"]) and _gs.martial_points == 1000, "chores_open_cotton_palm_after_load")
 	ms.reset_to_starter_state(false)
 	_dir.get_story(SID)["daily_seen"] = {}
 	_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
 	check.call(bool(_dir.take_lesson(SID, "steward", "cotton_palm")["ok"]), "graduate_learns_palm_without_chores")
+
+	# ---------- 8e. 老虎：外人打赢没用，门里人打赢悟出虎爪手；出师的人还能涨声望
+	_fresh()
+	ms.reset_to_starter_state(false)
+	_dir.on_encounter_finished("houshan_tiger", true)
+	var stranger := ms.is_learned("tiger_claw")
+	_join()
+	_dir.on_encounter_finished("houshan_tiger", false)
+	check.call(not stranger and not ms.is_learned("tiger_claw"), "tiger_teaches_only_disciples_who_win")
+	var before := _sm.get_renown(SID)
+	_dir.on_encounter_finished("houshan_tiger", true)
+	await _frames(3)
+	check.call(ms.is_learned("tiger_claw") and _sm.get_renown(SID) == before and _dq.is_dialogue_open, "tiger_win_teaches_tiger_claw")
+	_dq.close_dialogue()
+	_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
+	_dir.on_encounter_finished("houshan_tiger", true)
+	check.call(_sm.get_renown(SID) == before + 2, "graduate_earns_renown_from_beasts", "%d → %d" % [before, _sm.get_renown(SID)])
+
+	# ---------- 8f. 潭边木箱：外人不好动，巨蟒在就近不了身；绵掌五重才读得懂，读不懂先揣着
+	_fresh()
+	ms.reset_to_starter_state(false)
+	_gs.global_flags.erase("daily_houshan_python_daily")
+	router.travel_to("S05_wudang_wild", "from_yard", true)
+	await _frames(3)
+	var chest := router.active_region_node.find_child("WW_Chest", true, false) as Node3D
+	var chest_open := router.active_region_node.find_child("WW_Chest_Open", true, false) as Node3D
+	var by_chest := Vector2(1.0, -18.7)
+	_main.player.set_pose(Vector3(by_chest.x, WildGround.walk_height(by_chest), by_chest.y), 3, 0)
+	var near := _dq.get_nearest_interactable()
+	check.call(WildGround.off_walk(by_chest) <= 0.0 and str(near.get("id", "")) == "cold_pool_chest" and str(near.get("prompt", "")) == "打开旧木箱" and chest.visible and not chest_open.visible, "chest_in_reach", str(near))
+	_dir.interact_facility("S05_wudang_wild", "cold_pool_chest")
+	_join()
+	_dir.interact_facility("S05_wudang_wild", "cold_pool_chest")
+	check.call((_dir.get_story(SID)["chests"] as Array).is_empty() and not _gs.inventory_items.has("半本铁掌谱"), "python_and_strangers_keep_chest_shut")
+	_gs.record_daily_usage("houshan_python_daily")
+	_dq.try_interact_nearby(true)
+	_dq.close_dialogue()
+	check.call(_gs.inventory_items.has("半本铁掌谱") and not ms.is_learned("iron_palm") and chest_open.visible and not chest.visible and _dq.get_nearest_interactable().get("id", "") != "cold_pool_chest", "chest_opens_once")
+	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
+	router.travel_to("S05_wudang_mountain", "from_wild", true)
+	await _frames(2)
+	router.travel_to("S05_wudang_wild", "from_yard", true)
+	await _frames(3)
+	check.call((router.active_region_node.find_child("WW_Chest_Open", true, false) as Node3D).visible, "chest_stays_open_after_load")
+	ms.learn("cotton_palm")
+	ms.learned_skill_ranks["cotton_palm"] = 4
+	ms.growth_changed.emit()
+	await _frames(2)
+	var read_early := ms.is_learned("iron_palm")
+	ms.learned_skill_ranks["cotton_palm"] = 5
+	ms.growth_changed.emit()
+	await _frames(2)
+	check.call(not read_early and ms.equipped_in_slot(2) == "iron_palm", "cotton_five_unlocks_manual")
+
+	# ---------- 8g. 主线送：登册传太极拳，大典了结传太极剑；旧存档大典办过了的，找掌教补学
+	_fresh()
+	_join()
+	ms.reset_to_starter_state(false)
+	_gs.set_flag("wudang_morning_sparring_habit", true)
+	_sm.grant_renown(SID, 60)
+	_sm.try_promote(SID)
+	_dir.start_arc(SID)
+	check.call(ms.equipped_in_slot(3) == "taiji_fist" and not ms.is_learned("taiji_sword"), "signing_up_brings_taiji_fist")
+	_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_VERDICT
+	_dir.resolve_verdict(SID, "wrong")
+	check.call(ms.is_learned("taiji_sword"), "ceremony_brings_taiji_sword_even_if_lost")
+	ms.reset_to_starter_state(false)
+	check.call(bool(_dir.take_lesson(SID, "master", "taiji_fist")["ok"]) and bool(_dir.take_lesson(SID, "master", "taiji_sword")["ok"]), "old_save_catches_up_with_master")
+
+	# ---------- 8h. 出师后观摩一夜：练剑多悟剑，练拳掌内功多悟太极功，只有一次；没悟到的声望 100 再请教
+	check.call(_dir.keep_vigil(SID) == "", "no_vigil_before_graduation")
+	for row: Array in [["taiyi_sword", 6, "sword", "zhenwu_sword", "art_wudang_taiji"], ["cotton_palm", 6, "fist", "art_wudang_taiji", "zhenwu_sword"]]:
+		ms.reset_to_starter_state(false)
+		ms.learn(row[0])
+		ms.learned_skill_ranks[row[0]] = row[1]
+		_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
+		_sm.get_state(SID)["renown"] = 99.0
+		_dir.get_story(SID)["insight"] = ""
+		_dq.open_dialogue_for_npc("npc_wudang_qingxu")
+		var offered := WudangSectVerify._find_choice(_dq, "观摩一夜") >= 0
+		_dq.close_dialogue()
+		var day := _sm.current_day
+		var side := _dir.keep_vigil(SID)
+		check.call(offered and side == row[2] and ms.is_learned(row[3]) and not ms.is_learned(row[4]) and _sm.current_day == day + 1, "vigil_%s" % row[2], side)
+		_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
+		check.call(_dir.keep_vigil(SID) == "" and _dir._open_lessons(SID, "master").all(func(l: Dictionary) -> bool: return l["learn"] != row[4]), "vigil_%s_once_and_waits_for_renown" % row[2])
+		_sm.get_state(SID)["renown"] = 100.0
+		check.call(bool(_dir.take_lesson(SID, "master", row[4])["ok"]) and ms.is_learned(row[4]), "vigil_%s_other_art_at_100" % row[2])
+	ms.learn("taiyi_sword")
+	_dir.get_story(SID)["insight"] = ""
+	check.call(_dir.keep_vigil(SID) == "none", "vigil_with_both_known")
+	cs.auto_trigger = was_auto
 
 	# ---------- 9. 旧存档（门忠、支持度分开记）换算成声望
 	var old := {"schema_version": 1, "current_day": 9, "states": {SID: {"status": "member", "rank": "inner", "trial_passed": true,

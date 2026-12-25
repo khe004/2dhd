@@ -601,9 +601,11 @@
       "province": "jingxiang",
       "region_type": "wild",
       "sect_id": "wudang",
-      "facilities": [],
+      "facilities": ["cold_pool_chest"],
       "npcs": [],
-      "facility_anchors": [],
+      "facility_anchors": [
+        { "facility_id": "cold_pool_chest", "label": "潭边旧木箱", "pos": [1.0, 1.3, -18.9], "radius": 1.3 }
+      ],
       "is_safe_zone": true,
       "uses_shared_water": false,
       "scene_path": "res://scripts/region_wudang_wild.gd",

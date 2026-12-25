@@ -504,7 +504,8 @@ func get_gain_mult(sect_id: String) -> float:
 
 ## 推升声望（师门日常、门派大比、地区助人任务都走这里），返回实际增加量
 func grant_renown(sect_id: String, amount: int, _source: String = "") -> float:
-	if not is_member(sect_id) or amount == 0:
+	# 出师的人还算半个门里人，替山里出力照样涨声望
+	if not is_member(sect_id) and get_state(sect_id).get("status", "") != STATUS_GRADUATED or amount == 0:
 		return 0.0
 	var st: Dictionary = states[sect_id]
 	var before: float = st["renown"]
