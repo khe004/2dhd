@@ -32,7 +32,9 @@ func cfg(sid: String, did: String) -> Dictionary:
 ## 手上正办着的那一件，没有就是空的
 func state(sid: String) -> Dictionary:
 	var f: Dictionary = dir.get_story(sid).get("field", {})
-	return f if not f.is_empty() and dir._undone_dailies(sid).has(str(f["did"])) else {}
+	if f.is_empty() or dir.check_cond(sid + ":arc_day"): # 大典开场那天早上，没巡完的山不巡了
+		return {}
+	return f if dir._undone_dailies(sid).has(str(f["did"])) else {}
 
 
 func is_ready(f: Dictionary) -> bool:
@@ -42,7 +44,7 @@ func is_ready(f: Dictionary) -> bool:
 ## 接差事：每组抽一处，同一旬里重接也还是这几处
 func start(sid: String, did: String) -> bool:
 	var c := cfg(sid, did)
-	if c.is_empty() or not state(sid).is_empty() or not dir._undone_dailies(sid).has(did):
+	if c.is_empty() or not state(sid).is_empty() or dir.check_cond(sid + ":arc_day") or not dir._undone_dailies(sid).has(did):
 		return false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s#%s#%d" % [sid, did, SectManager.xun_of(dir._today())])
@@ -60,7 +62,15 @@ func clear(sid: String) -> void:
 
 
 func _changed(sid: String, ev: String, data: Dictionary) -> void:
-	dir._emit(sid, ev, data)
+	dir._emit(sid, ev, data) # 里头会刷新今日指引，顺带 sync()
+
+
+## 跟着今日指引一起刷新：过了旬、思过、被逐、叛门、大典开场，手上这件都算作废（留着的话下回派到同一件会接着算）；
+## 牌子、灯笼、天色照眼下的样子来
+func sync() -> void:
+	for sid: String in dir.story:
+		if not (dir.get_story(sid).get("field", {}) as Dictionary).is_empty() and state(sid).is_empty():
+			dir.get_story(sid)["field"] = {}
 	refresh_props()
 	if dir.router != null:
 		dir.router.refresh_atmosphere()
@@ -118,7 +128,8 @@ func report(sid: String, did: String) -> Dictionary:
 	if f.is_empty() or str(f["did"]) != did or not is_ready(f):
 		return {"ok": false, "lines": []}
 	var res := dir._finish_daily(sid, did, str(f["grade"]))
-	clear(sid)
+	if bool(res["ok"]):
+		clear(sid)
 	return res
 
 

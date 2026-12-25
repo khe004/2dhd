@@ -272,7 +272,10 @@ static func run(main_node: Node) -> void:
 			check.call(f.get("seen", []) == [pt] and _dir.field.is_night(SID) and not _stand(pt), "patrol_survives_a_save", str(f))
 		for id: String in f["points"]:
 			if not (f["seen"] as Array).has(id):
-				check.call(_stand(id) and _dq.try_interact_nearby(true), "patrol_%d_%s" % [n, id])
+				var there := _stand(id)
+				await tree.physics_frame
+				there = there and saves.can_stand_at(_player.position) # 牌子和人都立起来了，还站得下
+				check.call(there and _dq.try_interact_nearby(true), "patrol_%d_%s" % [n, id])
 				_dq.close_dialogue()
 		var ev := _dir.field.open_event(SID)
 		enc_seen[ev["id"]] = true
@@ -329,6 +332,65 @@ static func run(main_node: Node) -> void:
 		check.call(_dir._daily_failed_today(SID, WATER) and _dir.field.state(SID).is_empty(), "water_%d_botched_counts_as_failed" % n, str(ev["id"]))
 		_dir.rest_one_day(SID, true)
 	check.call(enc_seen.size() == 4, "four_trips_four_stories", str(enc_seen.keys()))
+	# 走到一半出了别的事：这一趟作废，天亮、灯笼收起来，下回派到同一件从头走
+	for how: String in ["过了旬", "思过", "叛门", "登册"]:
+		_start()
+		_router.travel_to(WILD, "from_yard", true)
+		_give(PATROL)
+		_dir.field.start(SID, PATROL)
+		var half := _dir.field.state(SID)
+		half["seen"] = (half["points"] as Array).duplicate()
+		half["grade"] = "best"
+		_dir._emit(SID, "test", {})
+		var ready := _atmo.is_dusk and _player.has_node("PatrolLantern")
+		match how:
+			"过了旬":
+				_dir.rest_one_day(SID, true)
+			"思过":
+				_sm.report_deed("bully_weak")
+			"叛门":
+				_sm.betray(SID, "renounce")
+			"登册":
+				_sm.grant_renown(SID, 60)
+				_sm.try_promote(SID)
+				WudangSectVerify._old_hand(_sm)
+				_dir.start_arc(SID)
+				ready = ready and _atmo.is_dusk # 登册当晚还能接着巡完
+				_dir.rest_one_day(SID, true)
+		var over: bool = not _atmo.is_dusk and not _player.has_node("PatrolLantern") and _dir.field.points_in(WILD).is_empty() and (_dir.get_story(SID)["field"] as Dictionary).is_empty()
+		if how == "过了旬":
+			_gs.advance_day(30)
+			_give(PATROL)
+			over = over and _dir.field.state(SID).is_empty() and not _atmo.is_dusk and _dir.field.start(SID, PATROL) and (_dir.field.state(SID)["seen"] as Array).is_empty()
+		check.call(ready and over, "patrol_dropped_by_%s" % how)
+	# 毛贼打输了：照样能回话，算办砸
+	_start()
+	_give(PATROL)
+	_dir.get_story(SID)["daily_seen"][PATROL] = posmod(-int(_sm.get_state(SID)["scene_seed"]), 5)
+	_dir.field.start(SID, PATROL)
+	_router.travel_to(WILD, "from_yard", true)
+	_stand(SectFieldDuty.EVENT_ID)
+	_dq.try_interact_nearby(true)
+	WudangPlayVerify._choose("拔剑拿人")
+	_dq.close_dialogue()
+	await WudangPlayVerify._frames(3)
+	var fought := WudangPlayVerify._in_battle("wudang_night_thief")
+	await WudangPlayVerify._leave_battle(false)
+	_dq.close_dialogue()
+	check.call(fought and str(_dir.field.state(SID).get("grade", "")) == "fail" and _atmo.is_dusk and _player.has_node("PatrolLantern") and _router.current_region_id == WILD, "lost_fight_still_goes_on", str(_dir.field.state(SID)))
+	# 拜师当天的旧档：头一夜还在；大典中途的旧档：歇一夜就能接上
+	for row: Array in [["刚拜师", {"arc_stage": 0}, 0], ["改版前查案", {"arc_stage": 1, "arc_day": 48}, 5], ["打到第二场", {"arc_stage": 2, "arc_rev": SectStoryDirector.ARC_REV, "arc_stance": "attack", "arena_bout": 1, "arena_wins": 1, "arc_day": 48, "arena_last_day": 50}, 5]]:
+		WudangPlayVerify._fresh()
+		_gs.world_calendar = {"year": 1, "season_index": 1, "day": 20, "shichen_index": 4}
+		var stage := int(row[1]["arc_stage"])
+		_sm.import_state(JSON.parse_string(JSON.stringify({"schema_version": 2, "current_day": 50, "states": {SID: {"status": "member", "rank": "inner" if stage > 0 else "outer", "trial_passed": true,
+			"renown": 60.0 if stage > 0 else 32.0, "joined_day": 50 - int(row[2]), "arc_started": stage > 0}}})))
+		_dir.import_state(JSON.parse_string(JSON.stringify({"schema_version": 1, "story": {SID: row[1]}})))
+		var before := [_dir.check_cond(SID + ":rested"), _dir.check_cond(SID + ":arc_day"), _dir.can_fight_today(SID), _dir._rest_days(SID)]
+		_dir.rest_one_day(SID, true)
+		var after := [_dir.check_cond(SID + ":rested"), _dir.check_cond(SID + ":arc_day"), _dir.can_fight_today(SID)]
+		var want: Array = {"刚拜师": [[false, false, false, 1], [true, false, false]], "改版前查案": [[true, false, false, 1], [true, true, false]], "打到第二场": [[true, false, false, 1], [true, false, true]]}[row[0]]
+		check.call([before, after] == want, "old_save_picks_up_%s" % row[0], str([before, after]))
 	# 真的存读档：巡山的夜和平常的白天来回读，天色、灯笼、季节都跟着存档走
 	_start()
 	saves.save_dir = "user://saves_wudang_time"

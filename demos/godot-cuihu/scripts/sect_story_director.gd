@@ -529,9 +529,6 @@ func _this_xun(day: int) -> bool:
 
 func _on_calendar_advanced() -> void:
 	refresh_day_guide()
-	field.refresh_props()
-	if router != null:
-		router.refresh_atmosphere()
 	if dq != null: # 换了旬，领差事、同门找人的「！」要重新算
 		dq.refresh_npc_indicators()
 
@@ -885,7 +882,7 @@ func provide_indicator(npc_id: String) -> String:
 				return "！"
 			if status == SectManager.STATUS_GRADUATED and str(get_story(sid)["insight"]) == "" and content[sid].has("vigil"):
 				return "！" # 出了师，还欠着祖师像前那一夜
-			if sect_manager.is_member(sid) and (sect_manager.check_graduation(sid)["ok"] or sect_manager.get_promotion_target(sid) != ""):
+			if sect_manager.is_member(sid) and (sect_manager.check_graduation(sid)["ok"] and int(st.get("grad_retry_day", 0)) <= _today() or sect_manager.get_promotion_target(sid) != ""):
 				return "！"
 		"enforcer":
 			if status == SectManager.STATUS_BETRAYED and bool(sect_manager.get_state(sid).get("hunted", false)):
@@ -1342,6 +1339,8 @@ func _on_flag_changed() -> void:
 
 
 func refresh_day_guide() -> void:
+	if sect_manager != null:
+		field.sync()
 	var text := day_hint(router.current_region_id) if router != null else ""
 	if text != _day_guide:
 		_day_guide = text
@@ -1731,7 +1730,7 @@ func _gain_text(renown: int, silver: int, mp: int) -> String:
 
 func _undone_dailies(sid: String) -> Array[String]:
 	var out: Array[String] = []
-	if not sect_manager.is_member(sid) or _arc_running(sid):
+	if not sect_manager.is_member(sid) or sect_manager.is_confined(sid) or _arc_running(sid):
 		return out
 	var sst := sect_manager.get_state(sid)
 	if not _this_xun(int(sst.get("dispatch_day", -1))):
@@ -2327,7 +2326,6 @@ func _on_region_changed(region_id: String, _spawn_id: String) -> void:
 	_queued_ambush_sid = roll_hunt(region_id)
 	_refresh_chests()
 	refresh_day_guide()
-	field.refresh_props()
 
 
 func _on_transition_finished(region_id: String) -> void:
@@ -2560,6 +2558,8 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 			if bool(rep.get("ok", false)):
 				_redirect(npc, rep["lines"])
 				_queue_toast(str(rep.get("gain", "")))
+			elif rep.has("reason"):
+				_toast(_reason_text(sid, str(rep["reason"])))
 		"xun_open":
 			var small := xun_events.current(sid, str((npc_roles.get(npc, {}) as Dictionary).get("role", "")))
 			if not small.is_empty():
@@ -2872,7 +2872,6 @@ func import_state(d: Dictionary) -> bool:
 	story = fresh
 	_clear_runtime()
 	refresh_day_guide()
-	field.refresh_props()
 	if dq != null:
 		dq.refresh_npc_indicators()
 	return true

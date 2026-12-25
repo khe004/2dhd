@@ -972,12 +972,13 @@ func legacy_today() -> int:
 ## 旧存档：日子逐个换算。入门的旬数按已经走到的地步补足，免得声望早够了还要重等几个月
 func _upgrade_clock(sect_id: String, old_today: int) -> void:
 	var st: Dictionary = states[sect_id]
+	var joined_today := int(st["joined_day"]) == old_today # 头一夜还没过，次日清晨的事还等着他
 	for key in ["dispatch_day", "confined_until", "joined_day"]:
 		st[key] = upgrade_day(int(st[key]), old_today, current_day)
 	st["dispatch_day"] = maxi(-1, int(st["dispatch_day"]))
 	for k in (st["suspensions"] as Dictionary).keys():
 		st["suspensions"][k] = upgrade_day(int(st["suspensions"][k]), old_today, current_day)
-	if st["status"] != STATUS_MEMBER:
+	if st["status"] != STATUS_MEMBER or joined_today and not st["arc_started"] and not st["arc_resolved"]:
 		return
 	var s := get_sect(sect_id)
 	var earned := 0
