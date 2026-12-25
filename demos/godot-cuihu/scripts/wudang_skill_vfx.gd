@@ -12,6 +12,12 @@ const HALF_QUAD := 7.0
 const DISC_SHADER := preload("res://shaders/taiji_disc.gdshader")
 const HALF_SHADER := preload("res://shaders/taiji_half.gdshader")
 const HALF_GLOW_SHADER := preload("res://shaders/taiji_half_glow.gdshader")
+const STROKE_SHADER := preload("res://shaders/sword_stroke.gdshader")
+const FLOWER_SHADER := preload("res://shaders/sword_flower.gdshader")
+const TAIYI := Color(0.30, 0.84, 0.80) # 浅青
+const LIUYUN := Color(0.20, 0.56, 0.96) # 天青
+const LIANGYI_RED := Color(0.92, 0.10, 0.05)
+const LIANGYI_BLUE := Color(0.06, 0.28, 0.98)
 const RING_SHADER := preload("res://shaders/ink_sword_ring.gdshader")
 
 var _tweens: Array[Tween] = []
@@ -257,6 +263,127 @@ func spawn_release_burst(origin: Vector3, sec: float) -> Node3D:
 	tw.tween_property(light, "light_energy", 0.0, sec * 0.7)
 	tw.chain().tween_callback(root.queue_free)
 	return root
+
+
+## 一笔剑光。points 是剑路（相对 parent），笔头从头走到尾，尾巴跟着散掉
+func _add_stroke(parent: Node3D, tw: Tween, points: PackedVector3Array, width: float, col: Color, cloud: float, delay: float, sec: float, seed_v: float) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = STROKE_SHADER
+	mat.render_priority = 5
+	for kv: Array in [["mid_color", col], ["core_color", col.lerp(Color.WHITE, 0.55)], ["energy", 1.35], ["cloud", cloud], ["seed", seed_v], ["head", 0.0], ["alpha_scale", 1.0], ["tail_len", 1.0]]:
+		mat.set_shader_parameter(kv[0], kv[1])
+	_add_mesh(parent, _ribbon_mesh(points, width), mat, "Stroke")
+	tw.tween_property(mat, "shader_parameter/head", 1.0, sec * 0.4).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "shader_parameter/head", 2.0, sec * 0.6).set_delay(delay + sec * 0.4)
+	tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, sec * 0.35).set_delay(delay + sec * 0.65)
+
+
+func _fx_root(node_name: String, pos: Vector3) -> Node3D:
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = pos
+	add_child(root)
+	return root
+
+
+## 太乙剑（普攻）：剑尖一点，绽开一朵小剑花
+func spawn_taiyi_flower(origin: Vector3, fwd: Vector3, sec: float) -> Node3D:
+	var root := _fx_root("TaiyiFlower", origin)
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	_add_stroke(root, tw, PackedVector3Array([fwd * 0.25 + Vector3.UP * 0.80, fwd * 0.75 + Vector3.UP * 0.86, fwd * 1.35 + Vector3.UP * 0.92]), 0.16, TAIYI, 0.0, 0.0, sec * 0.7, 1.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = FLOWER_SHADER
+	mat.render_priority = 6
+	for kv: Array in [["mid_color", TAIYI], ["bloom", 0.0], ["spin", 0.3], ["alpha_scale", 1.0]]:
+		mat.set_shader_parameter(kv[0], kv[1])
+	var q := QuadMesh.new()
+	q.size = Vector2(1.25, 1.25)
+	var flower := _add_mesh(root, q, mat, "Flower")
+	flower.position = fwd * 1.15 + Vector3(0.0, 0.95, 0.30)
+	flower.rotation_degrees.x = -30.0
+	tw.tween_property(mat, "shader_parameter/bloom", 1.0, sec * 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "shader_parameter/spin", 1.3, sec)
+	tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, sec * 0.35).set_delay(sec * 0.65)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 流云剑（二式）：几缕流云拧着往前穿过两格，过了敌人再散开
+func spawn_liuyun_cloud(origin: Vector3, fwd: Vector3, sec: float) -> Node3D:
+	var root := _fx_root("LiuyunCloud", origin)
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	var side := Vector3(-fwd.z, 0.0, fwd.x)
+	var reach := BattleStage.CELL_SIZE * 2.0 + 0.7
+	for i in range(4):
+		var pts := PackedVector3Array()
+		for k in range(25):
+			var u := k / 24.0
+			var a: float = u * TAU * [0.62, 0.95, 0.74][i % 3] + [0.4, 2.6, 4.4][i % 3] # 三缕云各走各的，不拧成麻花
+			var amp: float = (0.08 + [0.50, 0.34, 0.42][i % 3] * sin(u * PI * 0.80)) if i < 3 else 0.0 # 第四笔是中间直穿的剑光
+			pts.append(fwd * (0.2 + reach * u) + Vector3.UP * (0.92 + sin(a) * amp) + side * cos(a) * amp * 0.8)
+		_add_stroke(root, tw, pts, [0.72, 0.46, 0.58][i] if i < 3 else 0.14, LIUYUN if i != 1 else LIUYUN.lerp(Color.WHITE, 0.45), 0.85 if i < 3 else 0.0, i * 0.05 * sec, sec * 0.85, i * 4.7)
+	var mist := _drops(LIUYUN.lerp(Color.WHITE, 0.5), 46, sec, BaseMaterial3D.BLEND_MODE_MIX)
+	mist.position = fwd * (reach * 0.72) + Vector3.UP * 0.9
+	mist.direction = fwd + Vector3.UP * 0.35
+	mist.spread = 38.0
+	mist.initial_velocity_min = 0.6
+	mist.initial_velocity_max = 3.0
+	mist.gravity = Vector3(0, 0.7, 0)
+	mist.scale_amount_max = 2.0
+	root.add_child(mist)
+	_apply_speed()
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 两仪剑（三式）：一人半高的一道剑光斜劈下来。red 是第一剑，蓝的第二剑反着来，两剑交叉
+func spawn_liangyi_slash(center: Vector3, red: bool, sec: float) -> Node3D:
+	var root := _fx_root("LiangyiRed" if red else "LiangyiBlue", center)
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	var col := LIANGYI_RED if red else LIANGYI_BLUE
+	var m := -1.0 if red else 1.0
+	for i in range(3):
+		var pts := PackedVector3Array()
+		var r := 2.75 - 0.36 * i
+		for k in range(33):
+			var a := lerpf(deg_to_rad(158.0), deg_to_rad(12.0), k / 32.0) # 从高处一侧弯着劈到低处另一侧
+			# 弧的正中间压在敌人身上，两剑正好在那里交叉
+			var p := Vector2(cos(a) * r, (sin(a) - 1.0) * r * 0.42).rotated(deg_to_rad(-38.0))
+			pts.append(Vector3(p.x * m, p.y + 1.25 - 0.26 * i, 0.35 + 0.12 * i + (0.0 if red else 0.10)))
+		_add_stroke(root, tw, pts, [0.95, 0.42, 0.20][i], col if i != 1 else col.lerp(Color.WHITE, 0.25), 0.25, i * 0.05 * sec, sec * 0.85, i * 3.1 + (0.0 if red else 9.0))
+	var sparks := _drops(col.lerp(Color.WHITE, 0.25), 70, sec, BaseMaterial3D.BLEND_MODE_ADD)
+	sparks.emission_sphere_radius = 1.0
+	sparks.direction = Vector3(m, 0.4, 0.0)
+	sparks.spread = 50.0
+	root.add_child(sparks)
+	_apply_speed()
+	var light := OmniLight3D.new()
+	light.light_color = col
+	light.light_energy = 3.2
+	light.omni_range = 6.5
+	light.position = Vector3(0.0, 1.2, 1.0)
+	root.add_child(light)
+	tw.tween_property(light, "light_energy", 0.0, sec * 0.8)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 沿剑路铺一条正对镜头的带子，UV.x 沿路、UV.y 横跨
+static func _ribbon_mesh(points: PackedVector3Array, width: float) -> ArrayMesh:
+	var view := Vector3(0.0, 0.45, 0.89) # 镜头一直在南边偏上
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var n := points.size()
+	for i in range(n):
+		var side := (points[mini(i + 1, n - 1)] - points[maxi(i - 1, 0)]).cross(view)
+		side = side.normalized() * width * 0.5 if side.length() > 0.001 else Vector3.RIGHT * width * 0.5
+		for k: int in [0, 1]:
+			st.set_uv(Vector2(float(i) / (n - 1), k))
+			st.add_vertex(points[i] + side * (1.0 if k == 0 else -1.0))
+	return st.commit()
 
 
 ## 竖着的一圈带子，UV.x 沿圆周

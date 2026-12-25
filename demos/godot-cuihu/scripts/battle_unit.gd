@@ -32,6 +32,8 @@ var base_move: int = 4
 var atb: float = 0.0
 
 # Buff durations (remaining turns)
+const MAX_SWORD_QI := 5
+var sword_qi: int = 0 # 剑气：武当剑法打中就叠，绝式打中时全部引爆
 var qi_buff_turns: int = 0       # +25% damage + 3-color Qi aura inheritance
 var qinggong_buff_turns: int = 0 # +2 movement range
 
@@ -132,6 +134,7 @@ func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
 	base_move = 4
 	atb = 920.0
 	qi_buff_turns = 0
+	sword_qi = 0
 	qinggong_buff_turns = 0
 	_base_scale = Vector3.ONE
 	_ambient_rim_strength = 0.0
@@ -182,6 +185,7 @@ func setup_dummy(cfg: Dictionary) -> void:
 	base_move = 0
 	atb = float(cfg.get("init_atb", 320.0))
 	qi_buff_turns = 0
+	sword_qi = 0
 	qinggong_buff_turns = 0
 	var scl := float(cfg.get("scale", 1.0))
 	_base_scale = Vector3(scl, scl, scl)

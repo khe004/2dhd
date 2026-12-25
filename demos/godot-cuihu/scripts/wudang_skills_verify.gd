@@ -202,6 +202,83 @@ static func run(main_node: Node) -> void:
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 
+	# 11b. 剑气：打中就叠、最多 5 层、没打中不叠；太极剑引爆后清空，预估里算上
+	ms.reset_to_showcase_state(false)
+	for sid: String in ["taiyi_sword", "liuyun_sword", "liangyi_sword", "taiji_sword"]:
+		ms.equip_skill(sid)
+	main_node.call("_enter_battle_immediate", true)
+	bm.set_simulation_frozen(true)
+	bm.set_combat_rng_override(0.99)
+	bm.speed_mult = 2.0
+	bm.hero.set_grid_cell(Vector2i(7, 5), true)
+	for i in range(bm.dummies.size()):
+		bm.dummies[i].set_grid_cell(Vector2i(8, 5 + i), true)
+	var foe := bm.dummies[0]
+	foe.max_hp = 99999
+	var trail: Array[int] = []
+	for cast: Array in [[0, false, 0], [1, false, 1], [2, false, 3], [0, false, 5], [0, true, 0], [1, true, 1], [2, true, 3]]: # [招, 瞬间, 出招前的层数]
+		bm.hero.sword_qi = cast[2]
+		foe.hp = foe.max_hp
+		bm.hero.qi = bm.hero.max_qi
+		bm._begin_hero_turn()
+		bm.skill_cooldowns.fill(0)
+		bm.last_skill_wave_damage_sum = 0
+		var want := int(bm.estimate_damage(bm.hero, foe, cast[0], bm.hero.grid_cell)["damage"])
+		bm.execute_hero_skill(cast[0], Vector2i(8, 5), Vector2i(1, 0), cast[1])
+		t0 = Time.get_ticks_msec()
+		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+			await tree.process_frame
+		trail.append(bm.hero.sword_qi if foe.max_hp - foe.hp == want else -1)
+	check.call(trail == [1, 3, 5, 5, 1, 3, 5], "sword_qi_builds_to_five", str(trail))
+	# 打空、全被闪开：不叠，也不引爆
+	var kept: Array[int] = []
+	for miss: Array in [[0, false, false], [0, true, false], [0, false, true], [0, true, true], [1, false, false], [1, true, true], [2, false, false], [2, true, true], [3, false, false], [3, true, false], [3, false, true], [3, true, true]]: # [招, 瞬间, 是不是被闪开]
+		bm.hero.sword_qi = 2
+		foe.hp = foe.max_hp
+		bm.hero.qi = bm.hero.max_qi
+		bm.hero.set_grid_cell(Vector2i(7, 5) if miss[2] else Vector2i(2, 5), true)
+		bm._begin_hero_turn()
+		bm.skill_cooldowns.fill(0)
+		for u: BattleUnit in bm.dummies:
+			u.dodge_rate = 1.0 if miss[2] else 0.0
+		bm.set_combat_rng_override(0.0 if miss[2] else 0.99)
+		bm.execute_hero_skill(miss[0], bm.hero.grid_cell + (Vector2i(1, 0) if miss[0] != 3 else Vector2i.ZERO), Vector2i(1, 0), miss[1])
+		t0 = Time.get_ticks_msec()
+		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+			await tree.process_frame
+		kept.append(bm.hero.sword_qi if foe.hp == foe.max_hp else -1)
+	check.call(kept.size() == 12 and kept.all(func(n: int) -> bool: return n == 2), "miss_or_dodge_keeps_sword_qi", str(kept))
+	for u: BattleUnit in bm.dummies:
+		u.dodge_rate = 0.0
+	bm.set_combat_rng_override(0.99)
+	bm.hero.set_grid_cell(Vector2i(7, 5), true)
+	bm.hero.sword_qi = 5
+	bm._refresh_hud_all()
+	bm.hud.set_tooltip_skill(3)
+	var panel_text := ""
+	for l: Label in bm.hud.skill_panel.find_children("*", "Label", true, false):
+		panel_text += l.text
+	check.call(panel_text.contains("255%") and panel_text.contains("引爆剑气"), "panel_counts_sword_qi", panel_text)
+	bm.hud.set_tooltip_skill(99)
+	var boosted := int(bm.estimate_damage(bm.hero, foe, 3, bm.hero.grid_cell)["damage"])
+	bm.hero.sword_qi = 0
+	var plain := int(bm.estimate_damage(bm.hero, foe, 3, bm.hero.grid_cell)["damage"])
+	bm.hero.sword_qi = 5
+	for inst: bool in [false, true]:
+		bm.hero.sword_qi = 5
+		foe.hp = foe.max_hp
+		bm.hero.qi = bm.hero.max_qi
+		bm._begin_hero_turn()
+		bm.skill_cooldowns.fill(0)
+		bm.execute_hero_skill(3, bm.hero.grid_cell, Vector2i.ZERO, inst)
+		t0 = Time.get_ticks_msec()
+		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+			await tree.process_frame
+		check.call(boosted > plain and foe.max_hp - foe.hp == boosted and bm.hero.sword_qi == 0, "taiji_detonates_sword_qi", "%d / 不带剑气 %d" % [boosted, plain])
+	check.call(bm.compute_skill_aoe_cells(1, Vector2i(7, 5), Vector2i(1, 0), Vector2i(8, 5)) == [Vector2i(8, 5), Vector2i(9, 5)], "liuyun_hits_two_cells")
+	bm.exit_battle_immediate()
+	main_node.set("in_battle_mode", false)
+
 	# 12. 存档：装着的招读回来不变；没有装配、同一格装了两招、装了没学会的，都能补成每格一招
 	ms.equip_skill("taiji_sword")
 	ms.import_state(JSON.parse_string(JSON.stringify(ms.export_state())))

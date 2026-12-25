@@ -368,6 +368,48 @@ static func run(main_node: Node) -> void:
 	_dq.close_dialogue()
 	check.call(again == 1 and ms.get_skill_rank("taiji_sword") == 1 and _gs.martial_points == mp1 and _dir._claimable_gifts(SID, "master").is_empty(), "old_claim_can_still_learn")
 
+	# ---------- 8b. 跟宋明远学剑：声望到了才教，点数不够不教，两仪剑要先破剑阵
+	_fresh()
+	_join()
+	ms.reset_to_starter_state(false)
+	_sm.get_state(SID)["renown"] = 10.0
+	check.call(_dir._open_lessons(SID, "enforcer").is_empty(), "no_lessons_below_twenty")
+	_sm.get_state(SID)["renown"] = 40.0
+	_gs.set_martial_points(30)
+	_dq.open_dialogue_for_npc(ENFORCER)
+	_choose("请教武功")
+	_choose("流云剑")
+	check.call(ms.get_skill_rank("liuyun_sword") == 0 and _gs.martial_points == 30, "lesson_needs_points")
+	_gs.set_martial_points(200)
+	_choose("流云剑")
+	_choose("两仪剑")
+	check.call(ms.equipped_in_slot(1) == "liuyun_sword" and ms.get_skill_rank("liangyi_sword") == 0 and _gs.martial_points == 160, "lesson_paid_and_array_first")
+	_dq.close_dialogue()
+	for win: bool in [false, true]: # 打输不算破阵
+		_dir.start_duel("daily", SID, "wudang_spar_array", "", {"daily_id": "wd_taiji_sparring", "option": {"win": "best", "lose": "ok"}, "speaker": "场边"})
+		await _leave_battle(win)
+		_dq.close_dialogue()
+		check.call(_dir.get_story(SID)["beaten"] == (["wudang_spar_array"] if win else []), "array_%s_recorded" % ("win" if win else "loss"))
+	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
+	_gs.set_martial_points(200)
+	var got := _dir.take_lesson(SID, "enforcer", "liangyi_sword")
+	check.call(bool(got["ok"]) and ms.equipped_in_slot(2) == "liangyi_sword" and _gs.martial_points == 80, "array_win_opens_liangyi_after_load", str(got["pages"]))
+	# 出师前没破过阵的旧存档：不用再打；思过时不教
+	ms.reset_to_starter_state(false)
+	_dir.get_story(SID)["beaten"] = []
+	_gs.set_martial_points(200)
+	_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
+	check.call(bool(_dir.take_lesson(SID, "enforcer", "liangyi_sword")["ok"]), "graduate_learns_without_array")
+	_sm.get_state(SID)["status"] = SectManager.STATUS_MEMBER
+	_sm.get_state(SID)["confined_until"] = _sm.current_day + 3
+	check.call(_sm.is_confined(SID) and _dir._open_lessons(SID, "enforcer").is_empty(), "no_lessons_while_confined")
+	_sm.get_state(SID)["confined_until"] = 0
+	var hints_ok := true
+	for l: Dictionary in _dir.content[SID]["lessons"]:
+		var hint: String = (ms.skills_by_id[l["learn"]] as SkillData).learn_hint
+		hints_ok = hints_ok and hint.contains("声望到 %d" % int(l["at"])) and hint.contains("%d 武学点" % int(l["cost"]))
+	check.call(hints_ok, "lesson_hints_match_data")
+
 	# ---------- 9. 旧存档（门忠、支持度分开记）换算成声望
 	var old := {"schema_version": 1, "current_day": 9, "states": {SID: {"status": "member", "rank": "inner", "trial_passed": true,
 		"loyalty": 34, "support": 66.5, "fortune": "neutral", "dispatch_day": 9, "dailies_today": ["wd_alchemy_watch", "wd_taiji_sparring"], "dailies_done": ["wd_alchemy_watch"]},
@@ -379,9 +421,9 @@ static func run(main_node: Node) -> void:
 	check.call(int(_sm.export_state()["schema_version"]) == 2 and _sm.try_promote(SID) and _sm.get_rank(SID) == "true_disciple", "old_save_moves_on_with_renown_alone")
 	check.call((_sm.get_state(SID)["dailies_recent"] as Array) == ["wd_alchemy_watch", "wd_taiji_sparring"], "old_save_remembers_todays_duties")
 	check.call(_dir._claimable_gifts(SID, "steward").size() == 1, "old_save_can_collect_past_gifts")
-	var junk := _dir.import_state({"schema_version": 1, "story": {SID: {"gifts_claimed": [40, 40, "x", null, -5], "daily_seen": {"wd_gate_duty": -3, "wd_spring_water": "2"}, "trial_questions_passed": []}}})
+	var junk := _dir.import_state({"schema_version": 1, "story": {SID: {"gifts_claimed": [40, 40, "x", null, -5], "daily_seen": {"wd_gate_duty": -3, "wd_spring_water": "2"}, "trial_questions_passed": [], "beaten": ["wudang_spar_array", "wudang_spar_array", 3, null]}}})
 	var js := _dir.get_story(SID)
-	check.call(junk and js["gifts_claimed"] == [40] and js["daily_seen"] == {"wd_gate_duty": 0, "wd_spring_water": 2} and js["trial_questions_passed"] == false, "dirty_play_fields_sanitized", str(js["gifts_claimed"]))
+	check.call(junk and js["gifts_claimed"] == [40] and js["daily_seen"] == {"wd_gate_duty": 0, "wd_spring_water": 2} and js["trial_questions_passed"] == false and js["beaten"] == ["wudang_spar_array"], "dirty_play_fields_sanitized", str(js["gifts_claimed"]))
 
 	# ---------- 10. 出师：三问 → 和掌教过招，输了隔天直接再打
 	_fresh()
