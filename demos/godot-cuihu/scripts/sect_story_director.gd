@@ -160,6 +160,8 @@ func _new_story() -> Dictionary:
 		"grad_retry_day": 0,
 		"grad_questions_passed": false, # 出师三问已过：下次直接和掌门过招
 		"gifts_claimed": [], # 领过的声望赏赐档位
+		"chests": [], # 打开过的箱子
+		"insight": "", # 出师后真武像前那一夜悟出了什么：sword / fist / none，空着是还没去坐
 		"beaten": [], # 在门里打赢过的遭遇，有的武功要先打赢才教
 		"daily_seen": {}, # daily_id -> 做过几回，决定下回换哪个情景
 		"daily_failed": {}, # daily_id -> 失手那天（当天不能再做）
@@ -236,6 +238,8 @@ func validate_data() -> Array[String]:
 				errs.append("%s: bad lesson %s" % [pre, str(l)])
 			if beat != "" and ((EnemyAI.get_encounter(beat).get("units", []) as Array).is_empty() or str(l.get("beat_line", "")) == ""):
 				errs.append("%s: lesson %s needs a real encounter and beat_line" % [pre, art])
+			if bool(l.get("quiet", false)) and not l.has("cond"):
+				errs.append("%s: quiet lesson %s needs a cond" % [pre, art])
 			if l.has("cond") and (str(l.get("cond_line", "")) == "" or conditions != null and conditions.check_syntax(l["cond"]) != ""):
 				errs.append("%s: lesson %s needs a valid cond and cond_line" % [pre, art])
 			if l.has("chore"):
@@ -246,6 +250,7 @@ func validate_data() -> Array[String]:
 				var need: Array = l["need"]
 				if need.size() != 2 or str(l.get("need_line", "")) == "" or (martial != null and not martial.skills_by_id.has(str(need[0])) and not martial.internal_arts_by_id.has(str(need[0]))):
 					errs.append("%s: lesson %s needs [art, rank] and need_line" % [pre, art])
+		errs.append_array(_validate_finds(c, pre))
 		var hunt_c: Dictionary = c.get("hunt", {})
 		if not hunt_c.is_empty():
 			var hunt_enc := str(hunt_c.get("encounter", ""))
@@ -261,6 +266,7 @@ func validate_data() -> Array[String]:
 				errs.append("%s: hunt lose_silver_pct must be 0-100" % pre)
 		var arena: Dictionary = (c.get("arc", {}) as Dictionary).get("arena", {})
 		used_facilities.append(str(arena.get("facility", "")))
+		used_facilities.append_array((c.get("chests", {}) as Dictionary).keys())
 		if not anchors.is_empty():
 			for f in used_facilities:
 				if f != "" and not anchors.has(f):
@@ -295,6 +301,44 @@ func validate_data() -> Array[String]:
 	return errs
 
 
+## 不经人教的武功：打赢悟的、箱子里翻的、剧情里送的、出师后领悟的，引用都要对得上
+func _validate_finds(c: Dictionary, pre: String) -> Array[String]:
+	var errs: Array[String] = []
+	var known := func(art: String) -> bool: return martial == null or martial.skills_by_id.has(art) or martial.internal_arts_by_id.has(art)
+	var arts: Array = []
+	for enc: String in c.get("win_arts", {}):
+		var w: Dictionary = c["win_arts"][enc]
+		arts.append(w.get("art", ""))
+		if (EnemyAI.get_encounter(enc).get("units", []) as Array).is_empty() or str(w.get("line", "")) == "":
+			errs.append("%s: win_arts %s needs a real encounter and line" % [pre, enc])
+		if w.has("scene") and scene_exists.is_valid() and not bool(scene_exists.call(str(w["scene"]))):
+			errs.append("%s: win_arts %s unknown scene" % [pre, enc])
+	for fid: String in c.get("chests", {}):
+		var ch: Dictionary = c["chests"][fid]
+		for key in ["label", "prompt", "guard", "guard_line", "locked_line", "item", "line", "node"]:
+			if str(ch.get(key, "")) == "":
+				errs.append("%s: chest %s needs %s" % [pre, fid, key])
+	for item: String in c.get("manuals", {}):
+		var m: Dictionary = c["manuals"][item]
+		arts.append(m.get("art", ""))
+		if (m.get("need", []) as Array).size() != 2 or str(m.get("wait_line", "")) == "" or str(m.get("line", "")) == "":
+			errs.append("%s: manual %s needs [art, rank], wait_line and line" % [pre, item])
+		else:
+			arts.append(m["need"][0])
+	for key in ["signed_art", "resolved_art"]:
+		if (c.get("arc", {}) as Dictionary).has(key):
+			arts.append(c["arc"][key])
+	var v: Dictionary = c.get("vigil", {})
+	for side: String in ["sword", "fist"]:
+		if not v.is_empty():
+			arts.append(v.get(side, ""))
+			arts.append_array((v.get("roots", {}) as Dictionary).get(side, []))
+	for art in arts:
+		if not known.call(str(art)):
+			errs.append("%s: unknown art %s" % [pre, str(art)])
+	return errs
+
+
 ## 剧情里引用的条件、演出、NPC 站位都要对得上
 func _validate_story_refs(c: Dictionary, pre: String) -> Array[String]:
 	var errs: Array[String] = []
@@ -303,8 +347,9 @@ func _validate_story_refs(c: Dictionary, pre: String) -> Array[String]:
 		errs.append("%s: trial has no steps" % pre)
 	var arc: Dictionary = c.get("arc", {})
 	var scenes: Array = [trial.get("battle", {}), (c.get("graduation", {}) as Dictionary).get("battle", {})] + ((arc.get("arena", {}) as Dictionary).get("bouts", []) as Array)
+	scenes.append_array([arc, c.get("vigil", {})])
 	for d: Dictionary in scenes:
-		for key in ["intro_scene", "win_scene", "lose_scene"]:
+		for key in ["intro_scene", "win_scene", "lose_scene", "signed_scene", "scene"]:
 			if d.has(key) and scene_exists.is_valid() and not bool(scene_exists.call(str(d[key]))):
 				errs.append("%s: unknown scene %s" % [pre, str(d[key])])
 	for spot: Dictionary in c.get("npc_spots", []):
@@ -429,9 +474,16 @@ func bind(p_sect_manager: SectManager, p_dq: DialogueQuestManager, p_game_state:
 			game_state.connect("flag_changed", refresh_day_guide.unbind(2))
 		if router != null:
 			router.region_changing.connect(func(_from: String, _to: String) -> void: _apply_npc_spots())
+	if martial != null and not martial.growth_changed.is_connected(_on_growth_changed):
+		martial.growth_changed.connect(_on_growth_changed)
 	if game_state != null and game_state.has_method("register_save_provider"):
 		game_state.call("register_save_provider", SAVE_KEY_SECT, _export_sect_manager, _import_sect_manager)
 		game_state.call("register_save_provider", SAVE_KEY_STORY, export_state, import_state)
+
+
+## 读档时各系统是一个个恢复的，等全恢复完再看
+func _on_growth_changed() -> void:
+	_check_manuals.call_deferred()
 
 
 func _today() -> int:
@@ -497,6 +549,7 @@ func sync_world() -> void:
 	_world_dirty = false
 	if _apply_npc_spots():
 		dq.respawn_npcs()
+	_refresh_chests()
 	world_moved.emit()
 
 
@@ -562,6 +615,14 @@ func check_cond(rest: String) -> bool:
 			return stage == ARC_ARENA
 		"verdict":
 			return stage == ARC_VERDICT
+		"arc_signed": # 登过册，或者早已出师
+			return stage > ARC_NONE or _status(sid) == SectManager.STATUS_GRADUATED
+		"arc_done":
+			return stage == ARC_DONE or _status(sid) == SectManager.STATUS_GRADUATED
+		"insighted": # 出师后在真武像前坐过一夜
+			return _status(sid) == SectManager.STATUS_GRADUATED and str(st["insight"]) != ""
+		"insight_sword", "insight_fist":
+			return str(st["insight"]) == what.trim_prefix("insight_")
 		"dadian":
 			return stage == ARC_ARENA or stage == ARC_VERDICT
 		"bribed": # 收过黑钱：再收一次会被逐出师门
@@ -571,7 +632,7 @@ func check_cond(rest: String) -> bool:
 	return false
 
 
-const COND_WORDS := ["trial_open", "trial_duel", "trial_passed", "visitor", "member", "graduated", "disciple", "foe", "rested", "arc_day", "arena", "verdict", "dadian", "bribed", "prosper"]
+const COND_WORDS := ["trial_open", "trial_duel", "trial_passed", "visitor", "member", "graduated", "disciple", "foe", "rested", "arc_day", "arena", "verdict", "dadian", "bribed", "prosper", "arc_signed", "arc_done", "insighted", "insight_sword", "insight_fist"]
 
 ## 门禁用：条件写得对不对，对就返回空串
 func check_cond_syntax(rest: String) -> String:
@@ -748,6 +809,8 @@ func provide_indicator(npc_id: String) -> String:
 		"master":
 			if status == SectManager.STATUS_NONE and bool(sect_manager.get_state(sid).get("trial_passed", false)):
 				return "！"
+			if status == SectManager.STATUS_GRADUATED and str(get_story(sid)["insight"]) == "" and content[sid].has("vigil"):
+				return "！" # 出了师，还欠着祖师像前那一夜
 			if sect_manager.is_member(sid) and (sect_manager.check_graduation(sid)["ok"] or sect_manager.get_promotion_target(sid) != ""):
 				return "！"
 		"enforcer":
@@ -830,7 +893,9 @@ func _senior_dialogue(sid: String, npc: String) -> String:
 func _master_dialogue(sid: String, npc: String) -> String:
 	var status := _status(sid)
 	if status == SectManager.STATUS_GRADUATED:
-		return _member_dialogue(sid, npc, "master", [_line(sid, "master_graduated")])
+		var vigil: Dictionary = content[sid].get("vigil", {})
+		var ask: Array = [] if vigil.is_empty() or str(get_story(sid)["insight"]) != "" else [_choice(str(vigil["ask"]), "cutscene:" + str(vigil["scene"]))]
+		return _member_dialogue(sid, npc, "master", [str(vigil["offer_line"]) if not ask.is_empty() else _line(sid, "master_graduated")], ask)
 	if status == SectManager.STATUS_BETRAYED or status == SectManager.STATUS_EXPELLED:
 		return _make_dialogue(npc, [_line(sid, "master_betrayed")])
 	if status == SectManager.STATUS_MEMBER:
@@ -945,6 +1010,8 @@ func facility_prompt(region_id: String, facility_id: String, default_label: Stri
 		return str(rest.get("prompt", default_label))
 	if (rest.get("beds", {}) as Dictionary).has(facility_id):
 		return str(_rest_cfg(sid, facility_id).get("prompt", default_label))
+	if (c.get("chests", {}) as Dictionary).has(facility_id):
+		return _chest_prompt(sid, facility_id)
 	var fac_labels: Dictionary = c.get("facilities", {})
 	if not fac_labels.has(facility_id):
 		return ""
@@ -989,6 +1056,8 @@ func interact_facility(region_id: String, facility_id: String) -> bool:
 			_toast(str(_rest_cfg(sid, facility_id).get("confined_refuse", _line(sid, "facility_confined"))))
 			return true
 		return rest_one_day(sid, false, facility_id)
+	if (c.get("chests", {}) as Dictionary).has(facility_id):
+		return _open_chest(sid, facility_id)
 	var fac_labels: Dictionary = c.get("facilities", {})
 	if not fac_labels.has(facility_id):
 		return false
@@ -1067,6 +1136,16 @@ func rest_one_day(sid: String, confirmed: bool = false, bed: String = "") -> boo
 func _pass_night(sid: String, bed: String = "") -> void:
 	var rest := _rest_cfg(sid, bed)
 	var confined := sect_manager.is_confined(sid)
+	_to_next_morning()
+	if game_state.has_method("modify_stamina"):
+		game_state.call("modify_stamina", int(_game_get("max_stamina", 100)))
+	_toast(str(rest.get("confined_line" if confined else "line", "")))
+	_emit(sid, "rested", {"day": _today()})
+
+
+func _to_next_morning() -> void:
+	if game_state == null:
+		return
 	if game_state.has_method("advance_shichen"):
 		var cal: Dictionary = _game_get("world_calendar", {})
 		game_state.call("advance_shichen", 12 - int(cal.get("shichen_index", MORNING_SHICHEN)) + MORNING_SHICHEN)
@@ -1074,10 +1153,6 @@ func _pass_night(sid: String, bed: String = "") -> void:
 		game_state.call("advance_day", 1)
 	else:
 		sect_manager.advance_day(1)
-	if game_state.has_method("modify_stamina"):
-		game_state.call("modify_stamina", int(_game_get("max_stamina", 100)))
-	_toast(str(rest.get("confined_line" if confined else "line", "")))
-	_emit(sid, "rested", {"day": _today()})
 
 
 # ------------------------------------------------------------------ 今日指引（任务 #58）
@@ -1170,6 +1245,9 @@ func _open_lessons(sid: String, role: String) -> Array:
 	if martial == null or sect_manager.is_confined(sid) or (status != SectManager.STATUS_MEMBER and status != SectManager.STATUS_GRADUATED):
 		return []
 	return (content[sid].get("lessons", []) as Array).filter(func(l: Dictionary) -> bool:
+		# quiet：条件没到不列出来，免得还没演到就露了底
+		if bool(l.get("quiet", false)) and (conditions == null or not conditions.test(l["cond"])):
+			return false
 		return str(l["npc"]) == role and sect_manager.get_renown(sid) >= int(l["at"]) and not martial.is_learned(str(l["learn"])))
 
 
@@ -1208,8 +1286,134 @@ func take_lesson(sid: String, role: String, art: String) -> Dictionary:
 			return {"ok": false, "pages": []}
 		game_state.call("spend_martial_points", int(l["cost"]))
 		_emit(sid, "lesson_learned", {"art": art})
-		return {"ok": true, "pages": [str(l["line"]), "学会了「%s」，可以在武学页面装上。" % martial.display_name_of(art)]}
+		return {"ok": true, "pages": [str(l["line"]), _learned_text(art)]}
 	return {"ok": false, "pages": []}
+
+
+# ------------------------------------------------------------------ 不经人教的武功（任务 #95）
+
+func _is_disciple(sid: String) -> bool:
+	return _status(sid) in [SectManager.STATUS_MEMBER, SectManager.STATUS_GRADUATED]
+
+
+func _learned_text(art: String) -> String:
+	return "学会了「%s」，可以在武学页面装上。%s" % [martial.display_name_of(art), "剑法要佩剑才能用。" if martial.is_sword_missing(art) else ""]
+
+
+## 剧情里直接学会一门。已经会了、或者不是门里人就返回 false
+func _grant_art(sid: String, art: String) -> bool:
+	if art == "" or martial == null or not _is_disciple(sid) or martial.is_learned(art) or not martial.learn(art):
+		return false
+	_emit(sid, "lesson_learned", {"art": art})
+	return true
+
+
+## 打赢了从中悟出来的武功，返回新学会的那一条配置
+func _learn_from_win(sid: String, encounter: String) -> Dictionary:
+	var w: Dictionary = (content[sid].get("win_arts", {}) as Dictionary).get(encounter, {})
+	return w if not w.is_empty() and _grant_art(sid, str(w["art"])) else {}
+
+
+## 打赢后山的野兽：门里人可能悟出武功；出师的人接不到差事，靠这个还能涨声望。返回接没接着演
+func _on_beast_beaten(encounter: String) -> bool:
+	for sid: String in content_order:
+		var gain := int((content[sid].get("graduate_renown", {}) as Dictionary).get(encounter, 0))
+		if gain > 0 and _status(sid) == SectManager.STATUS_GRADUATED and sect_manager.grant_renown(sid, gain, "beast:" + encounter) > 0.0:
+			_emit(sid, "renown_gained", {"encounter": encounter})
+			var shown := dq.toast_lbl.text + " · " if dq != null and dq.toast_panel.visible else ""
+			_toast("%s%s声望涨了" % [shown, sect_manager.get_sect(sid).display_name])
+		var w := _learn_from_win(sid, encounter)
+		if w.is_empty():
+			continue
+		if not _play_scene(w, "scene"):
+			_open_after_battle(sid, "", [str(w["line"]), _learned_text(str(w["art"]))], [], str(w.get("speaker", "")))
+		return true
+	return false
+
+
+func _chest_prompt(sid: String, fid: String) -> String:
+	return "" if (get_story(sid)["chests"] as Array).has(fid) else str(content[sid]["chests"][fid]["prompt"])
+
+
+## 箱子：守着的野兽还在就近不了身；里头是一本武功谱，读不读得懂看 manuals
+func _open_chest(sid: String, fid: String) -> bool:
+	var ch: Dictionary = content[sid]["chests"][fid]
+	var st := get_story(sid)
+	if (st["chests"] as Array).has(fid):
+		return false
+	if not _is_disciple(sid):
+		_toast(str(ch["locked_line"]))
+		return true
+	for ed in router.active_encounters if router != null else []:
+		if str(ed.get("encounter_id", "")) == str(ch["guard"]) and router.is_encounter_present(ed):
+			_toast(str(ch["guard_line"]))
+			return true
+	(st["chests"] as Array).append(fid)
+	var item := str(ch["item"])
+	if game_state != null and game_state.has_method("add_item"):
+		game_state.call("add_item", item)
+	_refresh_chests()
+	_emit(sid, "chest_opened", {"id": fid})
+	var pages: Array = [str(ch["line"]), "得到「%s」。" % item]
+	var m: Dictionary = (content[sid].get("manuals", {}) as Dictionary).get(item, {})
+	if not m.is_empty() and not martial.is_learned(str(m["art"])):
+		pages.append_array([str(m["line"]), _learned_text(str(m["art"]))] if _read_manual(sid, item) else [str(m["wait_line"])])
+	return _open_facility_dialogue(str(ch["label"]), {"pages": pages})
+
+
+func _read_manual(sid: String, item: String) -> bool:
+	var m: Dictionary = content[sid]["manuals"][item]
+	return _art_rank(str(m["need"][0])) >= int(m["need"][1]) and _grant_art(sid, str(m["art"]))
+
+
+## 武功练上去以后，背包里原先读不懂的谱子可能就懂了
+func _check_manuals() -> void:
+	if martial == null or game_state == null:
+		return
+	for sid: String in content_order:
+		for item: String in content[sid].get("manuals", {}):
+			if (_game_get("inventory_items", []) as Array).has(item) and _read_manual(sid, item):
+				_toast("%s学会了「%s」" % [str(content[sid]["manuals"][item]["line"]), martial.display_name_of(str(content[sid]["manuals"][item]["art"]))])
+
+
+## 开过的箱子换成敞着盖的样子
+func _refresh_chests() -> void:
+	if router == null or not is_instance_valid(router.active_region_node):
+		return
+	var sid := _sect_for_region(router.current_region_id)
+	if sid == "":
+		return
+	for fid: String in content[sid].get("chests", {}):
+		var opened := (get_story(sid)["chests"] as Array).has(fid)
+		var base := str(content[sid]["chests"][fid]["node"])
+		for row: Array in [[base, not opened], [base + "_Open", opened]]:
+			var n := router.active_region_node.find_child(str(row[0]), true, false) as Node3D
+			if n != null:
+				n.visible = bool(row[1])
+
+
+## 平日练剑多还是练拳掌内功多：各门超出第一重的重数加起来比，一样多算剑
+func insight_side(sid: String) -> String:
+	var roots: Dictionary = content[sid]["vigil"]["roots"]
+	var sum := {"sword": 0, "fist": 0}
+	for side: String in sum:
+		for art: String in roots[side]:
+			sum[side] += maxi(0, _art_rank(art) - 1)
+	return "fist" if int(sum["fist"]) > int(sum["sword"]) else "sword"
+
+
+## 出师后在祖师像前独坐一夜，悟出一门。已经会了就悟另一门，都会就只是静坐；每人只有一次
+func keep_vigil(sid: String) -> String:
+	var st := get_story(sid)
+	if _status(sid) != SectManager.STATUS_GRADUATED or str(st["insight"]) != "" or (content[sid].get("vigil", {}) as Dictionary).is_empty():
+		return ""
+	var side := insight_side(sid)
+	if martial.is_learned(str(content[sid]["vigil"][side])):
+		side = "fist" if side == "sword" else "sword"
+	st["insight"] = side if _grant_art(sid, str(content[sid]["vigil"][side])) else "none"
+	_to_next_morning()
+	_emit(sid, "vigil_kept", {"insight": st["insight"]})
+	return str(st["insight"])
 
 
 func claim_gift(sid: String, role: String, at: int) -> Dictionary:
@@ -1385,6 +1589,7 @@ func _finish_duel(won: bool) -> void:
 	var beaten: Array = get_story(sid)["beaten"]
 	if won and not beaten.has(str(d["encounter"])):
 		beaten.append(str(d["encounter"]))
+	var insight := _learn_from_win(sid, str(d["encounter"])) if won else {}
 	match str(d["kind"]):
 		"trial":
 			var tr := finish_trial_duel(sid, won)
@@ -1402,6 +1607,8 @@ func _finish_duel(won: bool) -> void:
 			var pages: Array = res.get("lines", [])
 			if not bool(res.get("ok", false)):
 				pages = ["差事没办成：" + _reason_text(sid, str(res.get("reason", "")))]
+			if not insight.is_empty():
+				pages = pages + [str(insight["line"]), _learned_text(str(insight["art"]))]
 			_open_after_battle(sid, npc, pages, [], str(d.get("speaker", "")))
 
 
@@ -1556,6 +1763,7 @@ func start_arc(sid: String) -> Dictionary:
 		return {"ok": false, "reason": "arc_locked"}
 	st["arc_stage"] = ARC_PREP
 	st["arc_day"] = _today()
+	_grant_art(sid, str((content[sid].get("arc", {}) as Dictionary).get("signed_art", "")))
 	_emit(sid, "arc_started", {})
 	return {"ok": true, "line": str((content[sid].get("arc", {}) as Dictionary).get("signed_line", ""))}
 
@@ -1662,6 +1870,8 @@ func on_encounter_finished(encounter_id: String, victory: bool) -> void:
 	if not _pending_duel.is_empty() and str(_pending_duel.get("encounter", "")) == encounter_id:
 		_finish_duel(victory)
 		return
+	if victory and _on_beast_beaten(encounter_id):
+		return
 	if _pending_arena.is_empty() or str(_pending_arena.get("encounter", "")) != encounter_id:
 		return
 	var sid := str(_pending_arena["sid"])
@@ -1735,6 +1945,7 @@ func _resolve_arc(sid: String) -> Dictionary:
 	var ok := sect_manager.resolve_arc(sid, outcome)
 	if ok:
 		st["arc_stage"] = ARC_DONE
+		_grant_art(sid, str(arc.get("resolved_art", "")))
 	var rew: Dictionary = arc.get("prosper_rewards" if prosper else "decline_rewards", {})
 	if ok and game_state != null and game_state.has_method("grant_rewards"):
 		game_state.call("grant_rewards", int(rew.get("martial_points", 0)), int(rew.get("silver", 0)), 0, "sect_arc:" + sid, str(rew.get("item", "")))
@@ -1813,6 +2024,7 @@ func _on_region_changed(region_id: String, _spawn_id: String) -> void:
 	_hunt_ambush_sid = ""
 	_queued_fight = Callable()
 	_queued_ambush_sid = roll_hunt(region_id)
+	_refresh_chests()
 	refresh_day_guide()
 
 
@@ -2081,7 +2293,14 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 		"arc_sign":
 			var r := start_arc(sid)
 			if bool(r.get("ok", false)):
-				_redirect(npc, [str(r["line"])])
+				_redirect(npc, [str(r["line"])], [], "sect:arc_teach:" + sid)
+		"arc_teach": # 登完册，掌教叫去大殿传一套备战的拳；武功登册时已经学会，这里只演
+			var arc_c: Dictionary = content[sid].get("arc", {})
+			_fight_when_ready(func() -> void:
+				if not _play_scene(arc_c, "signed_scene"):
+					_toast(str(arc_c.get("signed_toast", ""))))
+		"vigil":
+			keep_vigil(sid)
 		"arc_stance":
 			open_arena(sid, parts[2] if parts.size() > 2 else "")
 		"verdict":
@@ -2235,6 +2454,13 @@ func import_state(d: Dictionary) -> bool:
 				if ev is String and not beaten.has(ev):
 					beaten.append(ev)
 		st["beaten"] = beaten
+		var chests: Array = []
+		if r.get("chests") is Array:
+			for fid in r["chests"]:
+				if (content[str(sid)].get("chests", {}) as Dictionary).has(str(fid)) and not chests.has(str(fid)):
+					chests.append(str(fid))
+		st["chests"] = chests
+		st["insight"] = str(r.get("insight", "")) if str(r.get("insight", "")) in ["sword", "fist", "none"] else ""
 		var seen: Dictionary = {}
 		if r.get("daily_seen") is Dictionary:
 			for k in (r["daily_seen"] as Dictionary).keys():

@@ -124,6 +124,8 @@ func open_on_launch() -> bool:
 
 func _show(entry_id: String) -> void:
 	current = entry_id
+	if not is_open:
+		dq.clear_toast() # 走路时留下的提示不带进页面，页面里新弹的照常显示
 	is_open = true
 	player.controls_locked = true
 	for id: String in pages:

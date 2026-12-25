@@ -15,6 +15,7 @@
     { "id": "wd_hurt_boy", "region": "S05_wudang_mountain", "scene": "wd_hurt_boy", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps=ignored"], "x": [-3, 3], "z": [30.6, 35.6] },
     { "id": "wd_reveal_fail", "region": "S05_wudang_mountain", "scene": "wd_reveal_fail", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps=ignored"], "once": true, "x": [-7, 7], "z": [17.2, 25.4] },
     { "id": "wd_reveal", "region": "S05_wudang_mountain", "scene": "wd_reveal", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps", "!flag:wudang_hidden_trial_steps=ignored"], "x": [-7, 7], "z": [17.2, 25.4] },
+    { "id": "wd_farewell_road", "region": "S05_wudang_mountain", "scene": "wd_farewell_road", "cond": ["flag:wudang_farewell_road", "sect:wudang:insighted"], "x": [-60, 60], "z": [-80, 80] },
     { "id": "wd_footprints", "region": "S05_wudang_wild", "scene": "wd_footprints", "cond": "sect:wudang:disciple", "once": true, "x": [24.6, 28.4], "z": [-15.2, -11.6] },
     { "id": "wd_knock", "region": "S05_wudang_dorm", "scene": "wd_knock", "cond": ["sect:wudang:rested", "!flag:wudang_morning_sparring_habit"], "x": [-60, 60], "z": [-60, 70] },
     { "id": "wd_pavilion", "region": "S05_wudang_mountain", "scene": "wd_pavilion", "cond": ["sect:wudang:rested", "!flag:wudang_morning_sparring_habit"], "x": [-60, 60], "z": [-60, 70] },
@@ -152,6 +153,21 @@
         "guest_b": { "sheet": "npc_civ_04", "name": "观礼宾客", "pos": [-0.4, 9.2], "facing": "up" }
       },
       "marks": { "ring_hero": [-1.4, 3.2], "ring_foe": [1.5, 3.2], "ring": [0.0, 3.2], "shield": [-0.2, 3.2] }
+    },
+    "wd_called": {
+      "region": "S05_wudang_mountain",
+      "actors": { "hero": { "player": true } },
+      "marks": {}
+    },
+    "wd_vigil": {
+      "region": "S05_wudang_hall",
+      "actors": { "hero": { "player": true }, "qingxu": { "npc": "npc_wudang_qingxu" } },
+      "marks": { "seat": [0.0, 1.05], "statue": [0.0, -5.0] }
+    },
+    "wd_tiger_claw": {
+      "region": "S05_wudang_wild",
+      "actors": { "hero": { "player": true } },
+      "marks": { "spot": [-24.4, -4.0] }
     },
     "wd_footprints": {
       "region": "S05_wudang_wild",
@@ -979,6 +995,89 @@
         { "do": "travel", "scene": "wd_verdict" }
       ]
     },
+    "wd_called": {
+      "cast": "wd_called",
+      "steps": [
+        { "do": "fade", "to": 1, "time": 0.5 },
+        { "do": "travel", "region": "S05_wudang_hall", "spawn": "from_yard", "scene": "wd_teach_fist" }
+      ]
+    },
+    "wd_teach_fist": {
+      "cast": "wd_hall",
+      "steps": [
+        { "do": "fade", "to": 1 },
+        { "do": "place", "who": "qingxu", "at": "master" },
+        { "do": "place", "who": "hero", "at": "hero_in" },
+        { "do": "face", "who": "hero", "at": "qingxu" },
+        { "do": "face", "who": "qingxu", "at": "hero" },
+        { "do": "camera", "target": { "mid": ["hero", "qingxu"] }, "dist": 7.6, "pitch": 10, "look_h": 0.65 },
+        { "do": "fade", "to": 0, "time": 0.7 },
+        { "do": "say", "who": "qingxu", "text": "明日上台的，个个比你力气大。硬碰硬，你吃亏。" },
+        { "do": "say", "who": "qingxu", "text": "贫道教你一套拳。他来一分，你收一分，转过身再还他。" },
+        { "do": "fade", "to": 1, "time": 0.6 },
+        { "do": "wait", "time": 0.5 },
+        { "do": "fade", "to": 0, "time": 0.7 },
+        { "do": "say", "who": "hero", "text": "慢是慢了些，可我一推，倒把自己推出去了。" },
+        { "do": "say", "who": "qingxu", "text": "明白这一层，就够你站到最后。早些歇着去吧。" },
+        { "do": "end", "toast": "清虚道长传了你太极拳" }
+      ]
+    },
+    "wd_vigil": {
+      "cast": "wd_vigil",
+      "steps": [
+        { "do": "fade", "to": 1 },
+        { "do": "hide", "who": "qingxu" },
+        { "do": "place", "who": "hero", "at": "seat" },
+        { "do": "face", "who": "hero", "at": "up" },
+        { "do": "camera", "target": [0.0, -2.6], "dist": 13.0, "pitch": 7, "look_h": 2.5 },
+        { "do": "fade", "to": 0, "time": 1.0 },
+        { "do": "title", "text": "观摩一夜", "sub": "祖师像前 独自一人", "time": 2.4 },
+        { "do": "camera", "target": "statue", "dist": 9.5, "pitch": 4, "look_h": 3.4, "time": 2.4 },
+        { "do": "say", "who": "hero", "text": "祖师的手搁在膝上，像刚放下剑，又像正要去拿。" },
+        { "do": "action", "action": "sect:vigil:wudang" },
+        { "do": "if", "cond": "sect:wudang:insight_sword", "goto": "sword" },
+        { "do": "if", "cond": "sect:wudang:insight_fist", "goto": "fist" },
+        { "do": "say", "who": "hero", "text": "该看的，早就看过了。这一夜，只把心坐静了。" },
+        { "do": "goto", "id": "dawn" },
+        { "do": "label", "id": "sword" },
+        { "do": "say", "who": "hero", "text": "看到后半夜，两边的烛火一盏连着一盏，像天上的北斗。" },
+        { "do": "say", "who": "hero", "text": "一颗连一颗，正是我平日练的剑路。" },
+        { "do": "camera", "target": "seat", "dist": 7.6, "pitch": 9, "look_h": 0.7, "time": 0.8 },
+        { "do": "flash", "color": "#dfeaff", "time": 0.4 },
+        { "do": "swing", "who": "hero", "then": "guard" },
+        { "do": "title", "text": "真武荡魔剑", "sub": "悟自祖师像", "time": 2.4 },
+        { "do": "goto", "id": "dawn" },
+        { "do": "label", "id": "fist" },
+        { "do": "say", "who": "hero", "text": "看到后半夜，炉里的烟绕着祖师的手，一圈又一圈。" },
+        { "do": "say", "who": "hero", "text": "我的气也跟着它转，转着转着，就圆了。" },
+        { "do": "camera", "target": "seat", "dist": 7.6, "pitch": 9, "look_h": 0.7, "time": 0.8 },
+        { "do": "flash", "color": "#eef3e4", "time": 0.4 },
+        { "do": "title", "text": "太极功", "sub": "悟自祖师像", "time": 2.4 },
+        { "do": "label", "id": "dawn" },
+        { "do": "fade", "to": 1, "time": 0.7 },
+        { "do": "if", "flag": "wudang_farewell_road", "goto": "road" },
+        { "do": "wait", "time": 0.4 },
+        { "do": "fade", "to": 0, "time": 0.7 },
+        { "do": "end", "toast": "天亮了，香也烧尽了" },
+        { "do": "label", "id": "road" },
+        { "do": "travel", "region": "S05_wudang_mountain", "spawn": "from_hall", "scene": "wd_farewell_road" }
+      ]
+    },
+    "wd_tiger_claw": {
+      "cast": "wd_tiger_claw",
+      "steps": [
+        { "do": "place", "who": "hero", "at": "spot" },
+        { "do": "face", "who": "hero", "at": "up" },
+        { "do": "camera", "target": "spot", "dist": 7.6, "pitch": 10, "look_h": 0.7 },
+        { "do": "wait", "time": 0.6 },
+        { "do": "say", "who": "hero", "text": "好险……它每回扑过来，都是爪子先扣住地，再发力。" },
+        { "do": "emote", "who": "hero", "kind": "alert" },
+        { "do": "say", "who": "hero", "text": "扣得住，才扑得出。换成手指，也是一个道理。" },
+        { "do": "face", "who": "hero", "at": "right" },
+        { "do": "swing", "who": "hero", "then": "idle" },
+        { "do": "end", "toast": "从老虎的扑食里悟出了虎爪手" }
+      ]
+    },
     "wd_footprints": {
       "cast": "wd_footprints",
       "steps": [
@@ -1081,7 +1180,8 @@
         { "do": "face", "who": "song", "at": "hero" },
         { "do": "say", "who": "song", "text": "终究没护住大典清誉……罢了，山中多事，先守好山门吧。" },
         { "do": "say", "who": "shen", "text": "大师兄，毒解了，人都在，就不算输。" },
-        { "do": "end", "toast": "真武大典就此蒙尘" },
+        { "do": "say", "who": "qingxu", "text": "输一阵不要紧。拳里添把剑，还是那个圆，你拿去慢慢练。" },
+        { "do": "end", "toast": "大典就此蒙尘。清虚道长传了你太极剑" },
         { "do": "label", "id": "prosper" },
         { "do": "say", "who": "qingxu", "text": "丹泉浊去，新秀威立。今日赐你真传玉牌，上品纯阳丹方为你敞开。" },
         { "do": "face", "who": "song", "at": "qingxu" },
@@ -1091,12 +1191,14 @@
         { "do": "emote", "who": "song", "kind": "dots" },
         { "do": "say", "who": "song", "text": "……弟子领罚。" },
         { "do": "emote", "who": "shen", "kind": "laugh" },
-        { "do": "end", "toast": "武当声望日隆，执法腰牌回到宋明远手上" }
+        { "do": "say", "who": "qingxu", "text": "至于你，拳已经会了。手里添把剑，还是那个圆，慢慢练。" },
+        { "do": "end", "toast": "武当声望日隆。清虚道长传了你太极剑" }
       ]
     },
     "wd_farewell_hall": {
       "cast": "wd_hall",
       "steps": [
+        { "do": "flag", "key": "wudang_farewell_road", "value": true },
         { "do": "place", "who": "qingxu", "at": "master" },
         { "do": "place", "who": "hero", "at": "hero_in" },
         { "do": "face", "who": "hero", "at": "qingxu" },
@@ -1105,8 +1207,10 @@
         { "do": "wait", "time": 0.6 },
         { "do": "say", "who": "qingxu", "text": "五招不乱，可以了。这份出师文牒，还有这枚纯阳佩，你收好。" },
         { "do": "say", "who": "qingxu", "text": "武当功夫你尽可带走，往后兼修他派亦无妨，莫忘本心即可。" },
+        { "do": "say", "who": "qingxu", "text": "走之前还有一桩老规矩：出师的弟子，准在祖师像前独坐一夜。" },
+        { "do": "say", "who": "qingxu", "text": "平日练什么，夜里就看见什么。悟出什么，全靠你自己。" },
         { "do": "fade", "to": 1, "time": 0.7 },
-        { "do": "travel", "region": "S05_wudang_mountain", "spawn": "from_hall", "scene": "wd_farewell_road" }
+        { "do": "travel", "scene": "wd_vigil" }
       ]
     },
     "wd_farewell_road": {
@@ -1140,6 +1244,7 @@
         { "do": "emote", "who": "shen", "kind": "laugh", "async": true },
         { "do": "say", "who": "shen", "text": "小师弟别在山下丢武当脸面！哪天打不过了，写信回来师姐撑腰！", "mood": "laugh" },
         { "do": "action", "action": { "grant": { "item": "青露跌打膏" } } },
+        { "do": "flag", "key": "wudang_farewell_road", "value": false },
         { "do": "say", "who": "hero", "text": "师姐保重。" },
         { "do": "fade", "to": 1, "time": 0.6 },
         { "do": "place", "who": "hero", "at": "road" },

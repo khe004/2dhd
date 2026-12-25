@@ -10,6 +10,7 @@ const SID := "wudang"
 const MT := "S05_wudang_mountain"
 const HALL := "S05_wudang_hall"
 const DORM := "S05_wudang_dorm"
+const WILD := "S05_wudang_wild"
 const DT := 1.0 / 30.0
 const BODY_R := 0.2
 
@@ -198,7 +199,21 @@ static func run(main_node: Node) -> void:
 		_sm.try_promote(SID)
 		var indoors := id == "catch" or id == "bribe"
 		await go(DORM if indoors else MT, "from_yard" if indoors else "from_mountain_gate")
-		_dir.start_arc(SID)
+		_main.martial_meridian_system.reset_to_starter_state(false)
+		if id == "catch": # 从宋明远那儿登册，掌教叫去大殿传拳
+			await go(MT, "from_mountain_gate")
+			_dq.open_dialogue_for_npc("npc_wudang_song")
+			WudangSectVerify._pick(_dq, WudangSectVerify._find_choice(_dq, "登册"))
+			WudangSectVerify._pick(_dq, WudangSectVerify._find_choice(_dq, "登册应战"))
+			for i in range(20):
+				if not _dq.is_dialogue_open:
+					break
+				_dq.advance_dialogue()
+			await settle()
+			check.call(_played.slice(-2) == ["wd_called", "wd_teach_fist"] and _router.current_region_id == HALL and _main.martial_meridian_system.is_learned("taiji_fist") and not _player.controls_locked, "master_teaches_fist_before_ceremony", str(_played.slice(-3)))
+			await go(DORM, "from_yard")
+		else:
+			_dir.start_arc(SID)
 		await settle()
 		check.call(not _played.has("wd_dadian"), "%s_nothing_before_tomorrow" % id)
 		_gs.advance_day(1)
@@ -232,7 +247,44 @@ static func run(main_node: Node) -> void:
 			await settle()
 			check.call(_in("wudang_grad_qingxu"), "graduation_fight_starts")
 			await end_battle(true)
-			check.call(_played.slice(-2) == ["wd_farewell_hall", "wd_farewell_road"] and str(_sm.get_state(SID)["status"]) == SectManager.STATUS_GRADUATED and _gs.inventory_items.has("纯阳佩") and _gs.inventory_items.has("桂花糕") and _router.current_region_id == MT and not _player.controls_locked, "graduated_and_seen_off", str(_played.slice(-3)))
+			check.call(_dir.get_story(SID)["insight"] in ["sword", "fist"] and not bool(_gs.get_flag("wudang_farewell_road", false)), "vigil_on_the_way_out", str(_dir.get_story(SID)["insight"]))
+			check.call(_played.slice(-3) == ["wd_farewell_hall", "wd_vigil", "wd_farewell_road"] and str(_sm.get_state(SID)["status"]) == SectManager.STATUS_GRADUATED and _gs.inventory_items.has("纯阳佩") and _gs.inventory_items.has("桂花糕") and _router.current_region_id == MT and not _player.controls_locked, "graduated_and_seen_off", str(_played.slice(-3)))
+			# 悟完就关了窗口：东西还没送。读档出了大殿，送行接着演，只演一次
+			_gs.set_flag("wudang_farewell_road", true)
+			_gs.inventory_items.erase("桂花糕")
+			# 还没坐那一夜就出殿，不能先送行
+			var kept := str(_dir.get_story(SID)["insight"])
+			_dir.get_story(SID)["insight"] = ""
+			await go(HALL, "from_yard")
+			_played.clear()
+			await go(MT, "from_hall")
+			await settle()
+			check.call(_played.is_empty() and bool(_gs.get_flag("wudang_farewell_road", false)), "no_farewell_before_vigil", str(_played))
+			_dir.get_story(SID)["insight"] = kept
+			await go(HALL, "from_yard")
+			await settle()
+			_played.clear()
+			await go(MT, "from_hall")
+			await settle()
+			await go(HALL, "from_yard")
+			await go(MT, "from_hall")
+			await settle()
+			check.call(_played == ["wd_farewell_road"] and _gs.inventory_items.has("桂花糕") and not bool(_gs.get_flag("wudang_farewell_road", false)), "farewell_road_resumes_after_quit", str(_played))
+			# 早先出师、没坐过这一夜的旧存档：回大殿跟掌教说一声就能补，坐完还在殿里
+			_dir.get_story(SID)["insight"] = ""
+			await go(HALL, "from_yard")
+			_dq.open_dialogue_for_npc("npc_wudang_qingxu")
+			WudangSectVerify._pick(_dq, WudangSectVerify._find_choice(_dq, "观摩一夜"))
+			await settle()
+			check.call(_played.back() == "wd_vigil" and str(_dir.get_story(SID)["insight"]) != "" and _router.current_region_id == HALL and not _player.controls_locked, "old_graduate_keeps_vigil", str(_played.slice(-2)))
+			# 打赢老虎接着演悟出虎爪手；隔天再打赢就不演了
+			await go(WILD, "from_yard")
+			_player.set_pose(Vector3(-24.4, WildGround.walk_height(Vector2(-24.4, -3.6)), -3.6), 3, 0)
+			for again: bool in [false, true]:
+				_played.clear()
+				_main.call("request_encounter_battle", "houshan_tiger", true)
+				await end_battle(true)
+				check.call(_played == ([] if again else ["wd_tiger_claw"]) and _main.martial_meridian_system.is_learned("tiger_claw") and not _player.controls_locked, "tiger_scene_%s" % ("not_twice" if again else "plays"), str(_played))
 	check.call(ends["catch"][0] == SectManager.FORTUNE_PROSPER and ends["trace"][0] == SectManager.FORTUNE_PROSPER and ends["wrong"][0] == SectManager.FORTUNE_DECLINE, "endings_follow_the_choices", str(ends))
 	_skip = false
 	check.call(ends["catch"][3] and (ends["bribe"][0] == SectManager.FORTUNE_PROSPER) == ends["bribe"][3], "last_words_match_the_ending", str(ends))
@@ -477,7 +529,14 @@ static func capture(main_node: Node, spec: String) -> void:
 		await fresh()
 		var cast: Dictionary = _cs.casts[_cs.scenes[id]["cast"]]
 		var region := str(cast["region"])
-		var hero: Array = {"wd_fake_manual": [0.0, 46.0], "wd_stairs": [0.0, 37.4], "wd_hurt_boy": [0.0, 35.0], "wd_reveal": [0.0, 25.0], "wd_reveal_fail": [0.0, 25.0], "wd_footprints": [25.4, -12.4]}.get(id, [0.0, 6.0])
+		var hero: Array = {"wd_fake_manual": [0.0, 46.0], "wd_stairs": [0.0, 37.4], "wd_hurt_boy": [0.0, 35.0], "wd_reveal": [0.0, 25.0], "wd_reveal_fail": [0.0, 25.0], "wd_footprints": [25.4, -12.4], "wd_tiger_claw": [-24.4, -3.6]}.get(id, [0.0, 6.0])
+		if id == "wd_vigil":
+			join()
+			_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
+			_main.martial_meridian_system.reset_to_starter_state(false)
+			if pick == 1: # 第二种：练拳掌的
+				_main.martial_meridian_system.learn("cotton_palm")
+				_main.martial_meridian_system.learned_skill_ranks["cotton_palm"] = 5
 		if id == "wd_farewell_hall" or id == "wd_farewell_road" or id == "wd_verdict" or id.begins_with("wd_bout"):
 			join()
 			_gs.set_flag("wudang_morning_sparring_habit", true)
@@ -492,7 +551,7 @@ static func capture(main_node: Node, spec: String) -> void:
 		await go(region, {HALL: "from_yard", DORM: "from_yard", "S05_wudang_wild": "from_yard"}.get(region, "from_mountain_gate"))
 		if region == MT:
 			_player.set_pose(Vector3(float(hero[0]), RegionWudangMountain.sample_walkable_height(Vector2(float(hero[0]), float(hero[1]))), float(hero[1])), 1, 0)
-		elif id == "wd_footprints":
+		elif region == "S05_wudang_wild":
 			_player.set_pose(Vector3(float(hero[0]), WildGround.walk_height(Vector2(float(hero[0]), float(hero[1]))), float(hero[1])), 3, 0)
 		_main.call("_snap_camera_to_preset", 0)
 		await _main.get_tree().process_frame

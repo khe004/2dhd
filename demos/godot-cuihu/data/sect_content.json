@@ -458,7 +458,11 @@
         "hook": ["十年一度新秀问剑，限入门未满三年的弟子登台。你正合适。", "晨钟一响名册就封，三日里不许换人。要登册吗？"],
         "sign_label": "登册应战",
         "later_label": "再练几日",
-        "signed_line": "名字记下了。今晚早些歇着，明早太极广场见。",
+        "signed_line": "名字记下了，明早太极广场见。师父叫你先去大殿一趟。",
+        "signed_art": "taiji_fist",
+        "signed_scene": "wd_called",
+        "signed_toast": "清虚道长传了你太极拳",
+        "resolved_art": "taiji_sword",
         "in_progress_line": "你已在册上。今晚好好歇着，明早开擂。",
         "almost_line": "你够格了。先歇一夜，跟青鸢去松风亭走两趟剑，再来登册。",
         "locked_line": "大典之事，等你入了内门、声望到六十再说。",
@@ -595,27 +599,45 @@
         "verdict": "擂台打完了，去玉虚宫前对质"
       },
       "renown_perks": {
-        "20": "入门：学纯阳功、剑法和绵掌",
-        "40": "内门：领内门月例，学两仪剑、虎爪手",
-        "60": "真传：办真武大典，掌教教太极拳",
-        "80": "掌教教太极剑、震山铁掌",
-        "100": "掌教亲传，倾囊相授"
+        "20": "入门：学剑法、绵掌和鹤云步",
+        "40": "内门：领内门月例，学梯云纵",
+        "60": "真传：办真武大典，学太极拳、太极剑",
+        "80": "掌教再传功一次",
+        "100": "掌教亲传：出师后，教你没悟到的那门"
       },
       "lessons": [
         {"npc": "enforcer", "learn": "wudang_fist", "at": 5, "cost": 0, "line": "长拳是根基，一拳一拳打实。花样往后再说。"},
-        {"npc": "steward", "learn": "cotton_palm", "at": 20, "cost": 40, "chore": ["wd_herb_sorting", 3], "line": "搓药搓久了，手上自然有绵劲。师兄你按这儿，对，慢慢送。", "chore_line": "师兄先帮我理三回药材嘛。手底下没有轻重，绵掌使不出来。"},
-        {"npc": "master", "learn": "tiger_claw", "at": 40, "cost": 120, "chore": ["wd_scripture_copy", 3], "line": "抄了几日经，手稳了。扣人筋脉，要的就是稳。", "chore_line": "先去抄三回经。手还抖着，抓上去就是伤人。"},
-        {"npc": "master", "learn": "taiji_fist", "at": 60, "cost": 0, "line": "他来一分，你收一分，转过身再还他。不急。"},
-        {"npc": "master", "learn": "taiji_sword", "at": 80, "cost": 200, "need": ["taiji_fist", 5], "line": "拳会了，手里添把剑，还是那个圆。看仔细了。", "need_line": "太极拳先练到第五重。拳里没有圆，剑上也不会有。"},
-        {"npc": "master", "learn": "iron_palm", "at": 80, "cost": 200, "need": ["cotton_palm", 5], "line": "绵劲打进去，铁掌震出来。一软一硬，是一家功夫。", "need_line": "绵掌先练到第五重。不懂软的，硬的只会伤着自己。"},
         {"npc": "enforcer", "learn": "taiyi_sword", "at": 20, "cost": 40, "line": "太乙剑只点一下。点得准，胜过乱砍十下。"},
         {"npc": "enforcer", "learn": "liuyun_sword", "at": 20, "cost": 40, "line": "流云剑，手要松。云过去了，剑才到。"},
-        {"npc": "enforcer", "learn": "liangyi_sword", "at": 40, "cost": 120, "beat": "wudang_spar_array", "line": "你破过剑阵，看得懂这一招。左手借阴，右手还阳。", "beat_line": "先去破一次两仪剑阵。没站在阵里挨过，讲了也白讲。"},
+        {"npc": "enforcer", "learn": "liangyi_sword", "at": 20, "cost": 0, "beat": "wudang_spar_array", "line": "你破过剑阵，看得懂这一招。左手借阴，右手还阳。", "beat_line": "这门没法讲。去破一次两仪剑阵，破了自然就会。"},
+        {"npc": "steward", "learn": "cotton_palm", "at": 20, "cost": 0, "chore": ["wd_herb_sorting", 3], "line": "搓药搓久了，手上自然有绵劲。师兄你按这儿，对，慢慢送。", "chore_line": "师兄先帮我理三回药材嘛。手底下没有轻重，绵掌使不出来。"},
         {"npc": "senior", "learn": "heyun_step", "at": 20, "cost": 0, "cond": "flag:wudang_morning_sparring_habit", "grad_free": true, "line": "看仙鹤起飞，先沉一沉，再走。落地那一下最好使剑。", "cond_line": "先陪我练一回早课，松风亭见。腿脚没活动开，学不来。"},
         {"npc": "senior", "learn": "tiyun_zong", "at": 40, "cost": 120, "cond": "flag:cs_seen_wd_footprints", "line": "你找着那面石壁啦？记住，踩的是那口气，不是石头。", "cond_line": "后山松岭有面石壁，前人练这门功夫，踩了一溜脚印。你先去看看。"},
-        {"npc": "master", "learn": "art_wudang_taiji", "at": 80, "cost": 300, "need": ["art_wudang_chunyang", 8], "line": "纯阳养气，太极用气。气不必多，圆了就够。", "need_line": "纯阳功先练到第八重。根基不满，圆不起来。"},
-        {"npc": "master", "learn": "zhenwu_sword", "at": 100, "cost": 0, "need": ["taiji_sword", 8], "line": "这一剑借北斗之势，荡的是邪，不是人。你要记得。", "need_line": "太极剑先练到第八重，再来看这一剑。"}
+        {"npc": "master", "learn": "taiji_fist", "at": 5, "cost": 0, "quiet": true, "cond": "sect:wudang:arc_signed", "line": "他来一分，你收一分，转过身再还他。不急。", "cond_line": "等大典登了册，再来学这一套。"},
+        {"npc": "master", "learn": "taiji_sword", "at": 5, "cost": 0, "quiet": true, "cond": "sect:wudang:arc_done", "line": "拳会了，手里添把剑，还是那个圆。看仔细了。", "cond_line": "等大典了结，再来学这一剑。"},
+        {"npc": "master", "learn": "zhenwu_sword", "at": 100, "cost": 0, "quiet": true, "cond": "sect:wudang:insighted", "line": "那一夜你没看见这一剑，今日贫道使给你看。它荡的是邪，不是人。", "cond_line": "先去祖师像前坐一夜。"},
+        {"npc": "master", "learn": "art_wudang_taiji", "at": 100, "cost": 0, "quiet": true, "cond": "sect:wudang:insighted", "line": "那一夜你没坐出来的，今日贫道讲给你听。气不必多，圆了就够。", "cond_line": "先去祖师像前坐一夜。"}
       ],
+      "win_arts": {
+        "wudang_spar_array": {"art": "liangyi_sword", "line": "阵一破，两把剑怎么一阴一阳地转，你全看明白了。"},
+        "houshan_tiger": {"art": "tiger_claw", "scene": "wd_tiger_claw", "speaker": "险林", "line": "老虎扑过来，总是爪子先扣住，再发力。你照着比划了几下。"}
+      },
+      "chests": {
+        "cold_pool_chest": {"label": "潭边旧木箱", "prompt": "打开旧木箱", "node": "WW_Chest", "guard": "houshan_python", "guard_line": "巨蟒就守在箱子旁边，不先打退它，近不了身。", "locked_line": "箱盖上贴着武当的旧封条，外人不好动。", "item": "半本铁掌谱", "line": "箱里垫着干草，压着半本铁掌谱，后半本早烂没了。"}
+      },
+      "manuals": {
+        "半本铁掌谱": {"art": "iron_palm", "need": ["cotton_palm", 5], "wait_line": "谱上说先懂绵劲，才发得出刚劲。等绵掌练到第五重再看。", "line": "绵掌的柔劲你有了，铁掌谱上那股刚劲也就通了。"}
+      },
+      "graduate_renown": {"houshan_tiger": 2, "houshan_python": 2, "houshan_wolves": 2},
+      "vigil": {
+        "sword": "zhenwu_sword", "fist": "art_wudang_taiji", "scene": "wd_vigil",
+        "roots": {
+          "sword": ["taiyi_sword", "liuyun_sword", "liangyi_sword", "taiji_sword"],
+          "fist": ["art_wudang_chunyang", "wudang_fist", "cotton_palm", "tiger_claw", "taiji_fist", "iron_palm"]
+        },
+        "ask": "请师父准弟子观摩一夜",
+        "offer_line": "出师的弟子，都要在祖师像前独坐一夜。你那一夜还欠着。"
+      },
       "renown_gifts": [
         {
           "at": 40,

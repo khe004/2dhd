@@ -499,7 +499,7 @@ static func run(main_node: Node) -> void:
 	check.call(bm.dummies.all(func(u: BattleUnit) -> bool: return u.mianjin + u.pulse_locks + u.stun_turns == 0), "marks_gone_in_next_battle")
 	# 演到一半退出、再重开：姿势、位移、位置都要收回来
 	bm.set_simulation_frozen(true)
-	var turned := func() -> bool: return bm.hero.active_sheet == "taiji_b"
+	var turned := func() -> bool: return bm.hero.active_sheet == "taiji_b" and bm.hero.facing_row != BattleUnit.facing_dir_to_row(bm.hero.facing_dir)
 	var pulled := func() -> bool: return bm.dummies[0]._lunge_offset != Vector3.ZERO
 	var sliding := func() -> bool: return bm.dummies[0].grid_cell != Vector2i(8, 5) and bm.dummies[0].position.distance_to(BattleStage.grid_to_world(bm.dummies[0].grid_cell)) > 0.05
 	for spec: Array in [["taiji_fist", turned], ["tiger_claw", pulled], ["iron_palm", sliding], ["wudang_fist", sliding]]:
@@ -511,7 +511,8 @@ static func run(main_node: Node) -> void:
 		bm.hero.qi = bm.hero.max_qi
 		bm._begin_hero_turn()
 		bm.skill_cooldowns.fill(0)
-		bm.execute_hero_skill(int(BattleManager.WUDANG_SKILLS[spec[0]]["index"]), Vector2i(8, 5), Vector2i(1, 0))
+		var aim := Vector2i(7, 3) if spec[0] == "taiji_fist" else Vector2i(8, 5) # 太极拳朝北打，起手侧身和朝向才不一样
+		bm.execute_hero_skill(int(BattleManager.WUDANG_SKILLS[spec[0]]["index"]), aim, Vector2i(1, 0))
 		var cast_t := Time.get_ticks_msec()
 		while not (spec[1] as Callable).call() and Time.get_ticks_msec() - cast_t < 5000: # 等到正扭着、正拽着、正往后滑的时候再退
 			await tree.process_frame

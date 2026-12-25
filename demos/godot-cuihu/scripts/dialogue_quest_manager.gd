@@ -118,6 +118,7 @@ var dialogue_panel: Control # 底部墨带，室内取景按它的上沿让位
 var dlg_speaker_lbl: Label
 var dlg_portrait_rect: TextureRect
 var dlg_body_lbl: Label
+const TOAST_LAYER := 30
 var toast_panel: PanelContainer
 var toast_lbl: Label
 var _toast_timer: float = 0.0
@@ -1477,6 +1478,12 @@ func _on_portal_blocked(_portal_id: String, msg: String) -> void:
 	show_toast(msg)
 
 
+func clear_toast() -> void:
+	_toast_timer = 0.0
+	if toast_panel != null:
+		toast_panel.visible = false
+
+
 func show_toast(msg: String, duration: float = 2.8) -> void:
 	if toast_panel == null or toast_lbl == null:
 		return
@@ -1565,7 +1572,18 @@ func _build_toast_banner() -> void:
 	st.content_margin_top = 6
 	st.content_margin_bottom = 6
 	toast_panel.add_theme_stylebox_override("panel", st)
-	ui_root.add_child(toast_panel)
+	# 提示条自己一层，压在全屏页面（26）上面：在武学页里悟出武功，也看得到提示
+	var toast_layer := CanvasLayer.new()
+	toast_layer.name = "ToastLayer"
+	toast_layer.layer = TOAST_LAYER
+	add_child(toast_layer)
+	var toast_root := Control.new()
+	toast_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	toast_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_root.theme = ui_root.theme
+	toast_layer.add_child(toast_root)
+	toast_root.add_child(toast_panel)
+	ui_layer.visibility_changed.connect(func() -> void: toast_layer.visible = ui_layer.visible) # 演出时跟着一起藏
 
 	toast_lbl = Label.new()
 	toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

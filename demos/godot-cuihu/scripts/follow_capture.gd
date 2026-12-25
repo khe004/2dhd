@@ -28,6 +28,7 @@ const SPOTS := {
 	"wdwild_climb": ["S05_wudang_wild", "from_yard", Vector3(-28.6, 4.0, -14.6), 3],
 	"wdwild_herbs": ["S05_wudang_wild", "from_yard", Vector3(-19.0, 5.6, -23.0), 3],
 	"wdwild_pool": ["S05_wudang_wild", "from_yard", Vector3(1.5, 1.3, -15.4), 3],
+	"wdwild_chest": ["S05_wudang_wild", "from_yard", Vector3(-0.1, 1.3, -18.4), 2],
 	"wdwild_log": ["S05_wudang_wild", "from_yard", Vector3(14.8, 1.95, -18.0), 2],
 	"wdwild_pines": ["S05_wudang_wild", "from_yard", Vector3(27.6, 3.6, -7.2), 2],
 	"wdwild_prints": ["S05_wudang_wild", "from_yard", Vector3(26.4, 3.4, -13.6), 3],

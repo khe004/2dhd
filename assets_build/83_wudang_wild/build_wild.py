@@ -108,11 +108,27 @@ for i in range(9): a = i * math.tau / 9; m.lathe([(.13, -.05), (.14, .07), (.09,
 for i in range(4): a = i * math.tau / 4 + .4; pole(m, (math.cos(a) * .32, .03, math.sin(a) * .32), (-math.cos(a) * .05, .24, -math.sin(a) * .05), .05, .045, n=6)
 m.done("WW_FirePit")
 
+# ---------------- 潭边旧木箱：铜皮包角，合着、敞着各一件。宽 0.96，深 0.60
+def chest_box(m):
+    m.box(-.46, .46, .05, .46, -.28, .28, "wood", .02); m.box(-.48, .48, 0, .08, -.30, .30, "bark", .02)
+    for x in (-.40, .40): m.box(x - .05, x + .05, .04, .47, -.295, .295, "bronze", .01)
+def lid(m, at):
+    """弧顶箱盖；at 把（高，前后）换成盖子转过以后的位置。"""
+    prof = [(math.sin(math.pi * i / 6) * .20, -math.cos(math.pi * i / 6) * .30) for i in range(7)]
+    for x0, x1, k, mat in ((-.48, .48, 1., "wood"), (-.45, -.35, 1.07, "bronze"), (.35, .45, 1.07, "bronze")):
+        q = [at(y * k + .02, z * k) for y, z in prof]
+        for (y0, z0), (y1, z1) in zip(q, q[1:]): m.face([(x0, y0, z0), (x1, y0, z0), (x1, y1, z1), (x0, y1, z1)], mat)
+        for x in (x0, x1): m.face([(x, y, z) for y, z in q], mat)
+        m.face([(x0, *q[0]), (x1, *q[0]), (x1, *q[-1]), (x0, *q[-1])], "bark")
+m = Mesh(); chest_box(m); lid(m, lambda y, z: (.45 + y, z)); m.box(-.07, .07, .34, .54, .27, .33, "bronze", .01); m.done("WW_Chest")
+m = Mesh(); chest_box(m); m.box(-.40, .40, .455, .47, -.23, .23, "bark")
+lid(m, lambda y, z: (.41 + (z + .30) * .97 - y * .26, -.30 - (z + .30) * .26 - y * .97)); m.box(-.17, .13, .47, .51, -.12, .12, "thatch", .01); m.done("WW_Chest_Open")
+
 for o in bpy.context.scene.objects: print("[PART]", o.name, len(o.data.polygons), [round(v, 2) for v in o.dimensions])
 for p in ("/assets_build/exports/wd_wild.glb", "/demos/godot-cuihu/assets/models/wd_wild.glb"): hb.export_glb(R + p)
 if "--preview" in sys.argv:
     sc = bpy.context.scene; sc.render.engine = "BLENDER_EEVEE"; sc.render.resolution_x, sc.render.resolution_y = 1280, 720
-    for n, p in {"WW_Gate": (-4.5, 0, 0), "WW_Fence": (-1.8, 0, 0), "WW_Hut": (2, 0, 0), "WW_HideRack": (6, 0, 0), "WW_LogBridge": (-3.6, .6, 4), "WW_SlabBridge": (3.4, .9, 4), "WW_Log": (-5, 0, 7), "WW_Stump": (-1.4, 0, 7), "WW_Barrier": (1.6, 0, 7), "WW_FirePit": (4.6, 0, 7)}.items(): bpy.data.objects[n].location = hb.v_eng(*p)
+    for n, p in {"WW_Gate": (-4.5, 0, 0), "WW_Fence": (-1.8, 0, 0), "WW_Hut": (2, 0, 0), "WW_HideRack": (6, 0, 0), "WW_LogBridge": (-3.6, .6, 4), "WW_SlabBridge": (3.4, .9, 4), "WW_Log": (-5, 0, 7), "WW_Stump": (-1.4, 0, 7), "WW_Barrier": (1.6, 0, 7), "WW_FirePit": (4.6, 0, 7), "WW_Chest": (-2.6, 0, 9), "WW_Chest_Open": (1.2, 0, 9)}.items(): bpy.data.objects[n].location = hb.v_eng(*p)
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.55, .62, .66, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .7
     sun = bpy.data.objects.new("s", bpy.data.lights.new("s", "SUN")); sun.data.energy = 3.2; sun.rotation_euler = (.75, .35, .3); sc.collection.objects.link(sun)
     cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 45

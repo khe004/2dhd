@@ -8,6 +8,7 @@ const GATE_POS := Vector3(0.0, 2.0, 12.6)
 const HUT_POS := Vector3(33.4, 3.6, -13.7)
 const FALL_POS := Vector3(2.0, 0.6, -30.5)
 const FALL_SIZE := Vector2(2.6, 7.4)
+const CHEST_POS := Vector2(1.0, -19.45) # 寒潭边的旧木箱，巨蟒守着；开没开由门派剧情换成敞盖的那件
 const BARRIER_POS := Vector3(31.0, 2.5, 8.9)
 
 ## 岩壁和大石头：x、z、宽、深、顶面高度、转角。宽到 7 米以上用高崖，3 米以上用矮崖，其余是散石
@@ -176,6 +177,9 @@ func _build_props() -> void:
 	_part(root, "WW_FirePit", on_ground(Vector2(33.0, -10.8)))
 	_part(root, "WB_Firewood", on_ground(Vector2(36.6, -13.0)), -18.0, "WW_Firewood", "wd_back.glb")
 	_part(root, "WW_Barrier", BARRIER_POS, 4.0)
+	_part(root, "WW_Chest", on_ground(CHEST_POS), 10.0)
+	_part(root, "WW_Chest_Open", on_ground(CHEST_POS), 10.0)
+	(root.get_node("WW_Chest_Open") as Node3D).visible = false
 	for i in range(LOGS.size()):
 		_part(root, "WW_Log", on_ground(LOGS[i][0]), LOGS[i][1], "WW_Log_%d" % i)
 	for i in range(STUMPS.size()):
@@ -469,6 +473,7 @@ func _build_collisions() -> void:
 	box_col(HUT_POS + Vector3(0.0, 1.0, -0.2), Vector3(3.9, 2.4, 2.8))
 	cyl_col(on_ground(Vector2(33.0, -10.8)), 0.55, 0.8)
 	cyl_col(on_ground(Vector2(36.6, -13.0)), 0.9, 1.4)
+	box_col(on_ground(CHEST_POS) + Vector3(0.0, 0.4, 0.0), Vector3(1.0, 1.4, 0.7), 10.0)
 	box_col(on_ground(Vector2(29.9, -14.6)) + Vector3(0.0, 0.9, 0.0), Vector3(2.4, 2.4, 0.5), 8.0)
 	box_col(BARRIER_POS + Vector3(0.0, 0.8, 0.0), Vector3(3.6, 2.4, 0.5))
 	for i in range(LOGS.size()):
