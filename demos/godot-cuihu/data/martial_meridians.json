@@ -258,6 +258,23 @@
       "rank_mult_step": 0.0,
       "description": "催动主修心法护体，回气血和真气，出手重两成五。",
       "source_note": "公版武侠运功通用词"
+    },
+    {
+      "skill_id": "taiji_sword",
+      "display_name": "太极剑",
+      "weapon_type": "sword",
+      "vein_id": "guiyuan",
+      "tier": "jue",
+      "max_rank": 10,
+      "knowledge_req": 7,
+      "base_mp_cost": 85,
+      "battle_skill_index": 3,
+      "qi_cost": 80,
+      "mult_base": 1.8,
+      "rank_mult_step": 0.04,
+      "description": "绝式。剑走圆圈，先把周身一圈的敌人带近，再一剑震开。",
+      "learn_hint": "武当声望到 80，清虚道长会传授。",
+      "source_note": "公版太极拳剑通用名，招式效果为本项目原创"
     }
   ],
   "meridians": [

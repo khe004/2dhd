@@ -24,7 +24,7 @@ static func run(main_node: Node, spec: String) -> void:
 		var def: Dictionary = BattleManager.WUDANG_SKILLS[sid]
 		slot = int(def["index"])
 		bm.set_skill_slot(def)
-		ms.learned_skill_ranks[sid] = 1
+		ms.learn_skill(sid)
 	else:
 		for i in range(bm.skills.size()):
 			if str(bm.skills[i]["id"]) == sid:

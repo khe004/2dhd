@@ -288,12 +288,32 @@ static func _check_martial(check: Callable, main_node: Node, pages: MenuPages, g
 
 	_press(main_node, KEY_TAB)
 	await _settle(tree)
-	check.call(m.tab == 1 and m.stage.find_children("Skill_*", "Button", true, false).size() == ms.skill_order.size(), "tab_key_shows_moves")
+	check.call(m.tab == 1 and m.stage.find_children("Slot_*", "Button", true, false).size() == 6, "tab_key_shows_six_slots")
+	var reach := {}
+	for i in range(ms.skill_order.size()):
+		_press(main_node, KEY_DOWN)
+		await _settle(tree)
+		reach[m.skill_id] = true
+	check.call(reach.size() == ms.skill_order.size(), "arrow_keys_reach_every_move", str(reach.keys()))
 	for sid in ms.skill_order:
 		m.pick_skill(sid)
 		await _settle(tree)
-		var mult := float(BattleManager.SKILLS[(ms.skills_by_id[sid] as SkillData).battle_skill_index]["mult"])
+		var mult := float(BattleManager.skill_def(sid)["mult"])
 		check.call(_overflow(m.stage) == "" and (mult <= 0.0 or _text(m.stage).contains("%d%%" % roundi(mult * 100.0))), "move_matches_battle_" + sid, _overflow(m.stage))
+	# 换招：绝式那格换成太极剑，只动那一格；存进搭配、换回来再套用都对
+	m.pick_slot(3)
+	await _settle(tree)
+	check.call(m.skill_id == "sword_array_ult" and m.equip_btn.disabled and m.stage.find_children("Skill_*", "Button", true, false).size() == 2, "slot_lists_only_its_own_moves")
+	m.pick_skill("taiji_sword")
+	await _settle(tree)
+	var others := ms.equipped_skill_ids.filter(func(s: String) -> bool: return ms.slot_of(s) != 3)
+	m.equip_btn.pressed.emit()
+	await _settle(tree)
+	check.call(ms.equipped_in_slot(3) == "taiji_sword" and ms.equipped_skill_ids.filter(func(s: String) -> bool: return ms.slot_of(s) != 3) == others and m.equip_btn.disabled and _overflow(m.stage) == "", "equip_swaps_one_slot", str(ms.equipped_skill_ids))
+	ms.save_preset(2)
+	ms.equip_skill("sword_array_ult")
+	ms.apply_preset(2)
+	check.call(ms.equipped_in_slot(3) == "taiji_sword" and ms.equipped_skill_ids.size() == 6, "preset_keeps_moves")
 	ms.learned_skill_ranks.erase("dragon_pierce")
 	m.pick_skill("dragon_pierce")
 	await _settle(tree)
@@ -383,7 +403,7 @@ static func _check_system(check: Callable, main_node: Node, pages: MenuPages, au
 	await main_node.get_tree().process_frame
 
 
-## 实机截图：--capture-ink-ui=<png>,<hud|character|meridian|ren|du|yang|yin|dai|chong|martial|skills|quest|places|system|start>
+## 实机截图：--capture-ink-ui=<png>,<hud|character|meridian|ren|du|yang|yin|dai|chong|martial|skills|quest|places|ult|system|start>
 static func setup_capture(main_node: Node, view: String) -> void:
 	var ms: MartialMeridianSystem = main_node.get("martial_meridian_system")
 	var dq: DialogueQuestManager = main_node.get("dialogue_quest_manager")
@@ -406,9 +426,11 @@ static func setup_capture(main_node: Node, view: String) -> void:
 	if view == "hud":
 		return
 	main_node.get_viewport().disable_3d = true # 页面盖满全屏，截图时不必渲染后面的场景
-	pages.open({"skills": "martial", "places": "quest"}.get(view, view if pages.pages.has(view) else "meridian"))
-	if view == "skills" or view == "places":
+	pages.open({"skills": "martial", "ult": "martial", "places": "quest"}.get(view, view if pages.pages.has(view) else "meridian"))
+	if view in ["skills", "ult", "places"]:
 		pages.page().set_tab(1)
+	if view == "ult": # 绝式那一格，正看着还没装的太极剑
+		pages.martial_page.pick_skill("taiji_sword")
 	if MartialMeridianSystem.MERIDIAN_ORDER.has(view):
 		pages.meridian_page.meridian_id = view
 		pages.meridian_page.enter()
