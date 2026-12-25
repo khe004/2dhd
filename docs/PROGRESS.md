@@ -112,7 +112,7 @@
 | 86 | 沈青鸢美术：五张半身立绘、说话、走路、出剑和扮小贩的像素小人、战斗头像 | Kai 2026-12-23 | P1 | claude（立绘 Kai 提供，精灵 agy 出图） | 已完成 | 无 | `claude/project-thread-yolnul` | `assets_build/85_shen_qingyuan/`、`assets/textures/` 新文件、`npc_sprite_catalog.json`、`wudang_enemy_sprites.json`、相关门禁 | [PR #65](https://github.com/khe004/2dhd/pull/65)，Kai 已同意。写进剧情由 #85 做，报告 `files/2026-12-23-task86-shen-qingyuan-art.md` |
 | 88 | 修右侧出招大字：运功时中间空一大块，改写主修心法名，长招名不冲出墨迹 | Kai 2026-12-24 | P1 | claude | 已完成 | 无 | `claude/project-thread-jr3xfn` | `battle_hud.gd` 的 `VerticalCalligraphyBanner`、`battle_manager.gd` 运功标题、`battle_ui_verify.gd` | [PR #67](https://github.com/khe004/2dhd/pull/67)，截图 Kai 已同意（2026-12-24）。光柱颜色没跟心法走，留给武当武功的动画一起做 |
 | 89 | 武当武功样板：太极剑动画（绝式大小）、运功光柱跟着主修心法变色、出招格可换；武功表定六格定位 | Kai 2026-12-24 | P1 | claude | 已完成 | 无 | `claude/project-thread-3ubywd` | `battle_manager.gd`（运功配色、出招演出）、新的 `wudang_skill_vfx.gd`、`shaders/` 新文件、`--verify-wudang-skills` | [PR #68](https://github.com/khe004/2dhd/pull/68)，动图 Kai 已同意（2026-12-24），报告 `files/2026-12-24-task89-wudang-skills.md`。自己挑武功装进六格、学法、其余武功的动画另开任务 |
-| 91 | 主角定名石小满：五种出身都用，旧存档的默认名读进来跟着换，师姐敲门改叫名字 | Kai 2026-12-24 | P1 | claude | 进行中 | 73 | `claude/project-thread-a1y7ey` | `game_state.gd`、`save_manager.gd`、`battle_unit.gd`、`cutscene_player.gd`、`cutscenes.json` | 生人仍叫“少侠”，沈青鸢送行那句“小师弟”是昵称，不改 |
+| 91 | 主角定名石小满：五种出身都用，旧存档的默认名读进来跟着换，师姐敲门改叫名字 | Kai 2026-12-24 | P1 | claude | 已完成 | 73 | `claude/project-thread-a1y7ey` | `game_state.gd`、`save_manager.gd`、`battle_unit.gd`、`cutscene_player.gd`、`cutscenes.json` | [PR #70](https://github.com/khe004/2dhd/pull/70)，名字 Kai 选定（2026-12-24），报告 `files/2026-12-24-task91-hero-name.md`。生人仍叫“少侠”，沈青鸢送行那句“小师弟”是昵称，不改 |
 
 **C. 洛阳**（武当场景做完后开工，沿用同样的做法）
 
