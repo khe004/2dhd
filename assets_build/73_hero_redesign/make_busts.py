@@ -46,7 +46,7 @@ def faces(im: Image.Image):
 def register(im: Image.Image):
     d = json.loads(CATALOG.read_text(encoding="utf-8")); e = next(x for x in d["portraits"] if x["id"] == "hero_swordsman")
     raw = (TEX / "portraits/bust_hero_swordsman.png").read_bytes(); a = np.asarray(im)[:, :, 3]; top = int(np.where(a.max(1) > 40)[0][0])
-    e.update(name="少侠", facing="three_quarter_left", file_bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest(), head_top_px=top, head_top_y=round(top / 1024, 4))
+    e.update(name="石小满", facing="three_quarter_left", file_bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest(), head_top_px=top, head_top_y=round(top / 1024, 4))
     e["qa"].update(semi_transparent_aa_px=int(((a > 0) & (a < 255)).sum()), opaque_ratio=round(float((a >= 128).mean()), 4), file_kb=round(len(raw) / 1024, 1))
     CATALOG.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 

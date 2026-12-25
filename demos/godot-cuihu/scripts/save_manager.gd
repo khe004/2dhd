@@ -284,7 +284,7 @@ func describe_slot(slot_id: String) -> Dictionary:
 	var slot: SaveSlotData = res["slot"]
 	var world: Dictionary = WorldRouter.upgrade_world(_dict(slot.system_states.get(WORLD_KEY)))
 	var region := router.get_region_data(str(world.get("region_id", "")))
-	out["character_name"] = str(slot.character_data.get("character_name", ""))
+	out["character_name"] = GameStateStore.saved_name(slot.character_data)
 	out["region_name"] = str(region.get("display_name", "未知之地"))
 	var p: Variant = world.get("pos")
 	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(v: Variant) -> bool: return v is float or v is int): # 大图写清楚在哪一处，例如「武当山·后院」
