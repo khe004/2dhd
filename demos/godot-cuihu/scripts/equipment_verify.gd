@@ -43,6 +43,12 @@ static func run(main_node: Node) -> void:
 	gs.apply_origin(gs.origin_order[1])
 	check.call(gs.has_sword_equipped() and gs.inventory_items.has("练功木剑"), "sword_kept_when_origin_changes", str(gs.equipment_slots["weapon"]))
 
+	gs.apply_origin("wulin_heir")
+	check.call(gs.equipment_slots["weapon"] == "良品长剑" and gs.inventory_items.has("练功木剑"), "heir_sword_not_replaced_by_wood", str(gs.equipment_slots["weapon"]))
+	gs.apply_origin("border_orphan")
+	check.call(gs.equip_item("weapon", "粗铁朴刀") and not gs.has_sword_equipped() and gs.equip_item("weapon", "练功木剑") and gs.inventory_items.count("粗铁朴刀") == 1 and gs.inventory_items.count("练功木剑") == 1, "swap_two_weapons")
+	check.call(not gs.equip_item("weapon", "良品长剑") and gs.equipment_slots["weapon"] == "练功木剑", "cannot_wear_what_you_do_not_own")
+
 	# 3. 换装：放错格子不行，卸下和换下的都回背包
 	check.call(not gs.equip_item("robe", "练功木剑") and not gs.equip_item("weapon", "行军干粮"), "wrong_slot_refused")
 	var robe := str(gs.equipment_slots["robe"])
@@ -60,6 +66,9 @@ static func run(main_node: Node) -> void:
 	check.call(bm.skills[0]["id"] == "bare_fist" and not bm.is_sword_missing(0), "bare_fist_replaces_sword_attack")
 	for i in [1, 2, 3]:
 		check.call(bm.is_sword_missing(i) and not bm.select_skill(i) and not bool(bm.execute_hero_skill(i, Vector2i(8, 5), Vector2i(1, 0), true)["executed"]) and bm.hud.skill_slots[i].hint_text == "缺剑", "sword_slot_%d_blocked" % (i + 1), bm.hud.skill_slots[i].hint_text)
+	bm._on_hud_skill_hovered(1)
+	check.call(_text(bm.hud.skill_panel).contains("没佩剑"), "hover_says_why")
+	bm._on_hud_skill_hovered(-1)
 	check.call(not bm.is_sword_missing(4) and not bm.is_sword_missing(5) and bm.hud.skill_slots[4].is_usable(), "qinggong_and_channel_still_work")
 	for inst: bool in [true, false]:
 		var foe := bm.dummies[0]
@@ -78,7 +87,13 @@ static func run(main_node: Node) -> void:
 	bm._begin_hero_turn()
 	bm.skill_cooldowns.fill(0)
 	bm.hero.qi_buff_turns = 3
-	bm._run_auto_ai_step(true)
+	bm.hero.set_grid_cell(Vector2i(7, 5), true)
+	bm.dummies[0].set_grid_cell(Vector2i(8, 5), true)
+	var hp0 := bm.dummies.reduce(func(s: int, u: BattleUnit) -> int: return s + u.hp, 0) as int
+	for i in range(3): # 先走位再出招，最多三步
+		if bm.phase == BattleManager.Phase.PLAYER_TURN:
+			bm._run_auto_ai_step(true)
+	check.call((bm.dummies.reduce(func(s: int, u: BattleUnit) -> int: return s + u.hp, 0) as int) < hp0, "auto_mode_punches")
 	check.call([1, 2, 3].all(func(i: int) -> bool: return bm.skill_cooldowns[i] == 0), "auto_mode_skips_sword_moves")
 	_leave(main_node, bm)
 	ms.learn_skill("wudang_fist")
@@ -132,6 +147,14 @@ static func run(main_node: Node) -> void:
 	slot = gs.export_save_slot("slot_1", ms)
 	gs.import_save_slot(slot, ms)
 	check.call(gs.equipment_slots["weapon"] == "练功木剑" and gs.inventory_items.has("采药镰"), "old_save_gets_practice_sword", str(gs.inventory_items))
+	# 走一遍真的存档文件：再读一次不会又补，卸下的还是卸下的
+	gs.equip_item("weapon", "")
+	var path := "user://equipment_verify.json"
+	gs.save_to_json(path, ms)
+	for i in range(2):
+		gs.load_from_json(path, ms)
+	check.call(gs.equipment_slots["weapon"] == "" and gs.inventory_items.count("练功木剑") == 1, "second_load_adds_nothing", str(gs.inventory_items))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	ms.reset_to_starter_state(false)
 	gs.inventory_items.erase("练功木剑")
 	gs.equipment_slots["weapon"] = "采药镰"

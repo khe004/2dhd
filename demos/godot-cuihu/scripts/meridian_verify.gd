@@ -173,10 +173,13 @@ static func run(main_node: Node3D) -> void:
 	# Verify gender identity & 5-slot equipment NEVER swap 2D sprite texture
 	var sprite_tex_before: Variant = player.sprite_mat.get_shader_parameter("albedo_tex")
 	gs.set_character_identity("沈青霜", "female")
-	for sk in GameStateStore.EQUIPMENT_SLOT_KEYS:
-		gs.equip_item(sk, "玄铁测试装_" + sk)
+	var gear := {"weapon": "练功木剑", "robe": "青衫布袍", "boots": "轻便布履"} # 护腕、玉佩还没有东西可戴
+	var worn_ok := true
+	for sk: String in gear:
+		gs.add_item(gear[sk])
+		worn_ok = gs.equip_item(sk, gear[sk]) and gs.equipment_slots[sk] == gear[sk] and worn_ok
 	var sprite_tex_after: Variant = player.sprite_mat.get_shader_parameter("albedo_tex")
-	check.call(gs.character_name == "沈青霜" and gs.gender == "female" and gs.get_honorific() == "女侠" and sprite_tex_before == sprite_tex_after, "custom_name_gender_and_5slot_equip_keep_single_sprite")
+	check.call(gs.character_name == "沈青霜" and gs.gender == "female" and gs.get_honorific() == "女侠" and worn_ok and sprite_tex_before == sprite_tex_after, "custom_name_gender_and_5slot_equip_keep_single_sprite")
 
 	# ------------------------------------------------------------------ 3. Morality 5 Tiers, Dual Gates, 5 Stances, Calendar, Flags
 	var tier_cases := [
