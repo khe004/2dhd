@@ -115,8 +115,8 @@ var _lunge_offset: Vector3 = Vector3.ZERO
 
 func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
 	unit_id = "hero"
-	unit_name = "清风剑客"
-	subtitle = "青衫侠士"
+	unit_name = GameStateStore.HERO_NAME
+	subtitle = "江湖散人"
 	is_player = true
 	is_alive = true
 	unit_kind = "hero"
