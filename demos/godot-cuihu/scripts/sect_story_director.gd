@@ -228,6 +228,9 @@ func validate_data() -> Array[String]:
 			var gd: Dictionary = gift
 			if str(roles.get(str(gd.get("npc", "")), "")) == "" or int(gd.get("at", 0)) <= 0:
 				errs.append("%s: bad renown gift %s" % [pre, str(gd)])
+			var art := str(gd.get("learn", ""))
+			if art != "" and martial != null and not martial.internal_arts_by_id.has(art) and not martial.skills_by_id.has(art):
+				errs.append("%s: renown gift teaches unknown art %s" % [pre, art])
 		var hunt_c: Dictionary = c.get("hunt", {})
 		if not hunt_c.is_empty():
 			var hunt_enc := str(hunt_c.get("encounter", ""))
@@ -1130,25 +1133,46 @@ func _claimable_gifts(sid: String, role: String) -> Array:
 	for g in content[sid].get("renown_gifts", []):
 		var gd: Dictionary = g
 		var at := int(gd.get("at", 0))
-		if str(gd.get("npc", "")) != role or sect_manager.get_renown(sid) < at or (get_story(sid).get("gifts_claimed", []) as Array).has(at):
+		if str(gd.get("npc", "")) != role:
 			continue
-		var priv := str(gd.get("privilege", ""))
-		if priv == "" or sect_manager.is_privilege_available(sid, priv):
+		var claimed := (get_story(sid).get("gifts_claimed", []) as Array).has(at)
+		if claimed:
+			if not _gift_art_missing(gd): # 传功加上武功以前就领过的旧存档，声望掉了也能回来补学
+				continue
+		elif sect_manager.get_renown(sid) < at:
+			continue
+		var priv := str(gd.get("privilege", "")) # 补学只看传功有没有被停用，不再看声望
+		if priv == "" or (not sect_manager.is_suspended(sid, priv) if claimed else sect_manager.is_privilege_available(sid, priv)):
 			out.append(gd)
 	return out
+
+
+func _gift_art_missing(gd: Dictionary) -> bool:
+	var art := str(gd.get("learn", ""))
+	return art != "" and martial != null and not martial.is_learned(art)
 
 
 func claim_gift(sid: String, role: String, at: int) -> Dictionary:
 	for g in _claimable_gifts(sid, role):
 		var gd: Dictionary = g
 		if int(gd.get("at", 0)) == at:
-			(get_story(sid)["gifts_claimed"] as Array).append(at)
-			var mp := int(gd.get("martial_points", 0))
-			var silver := int(gd.get("silver", 0))
-			if game_state != null and game_state.has_method("grant_rewards"):
+			var claimed: Array = get_story(sid)["gifts_claimed"]
+			var again := claimed.has(at) # 只补武功，不再给东西
+			if not again:
+				claimed.append(at)
+			var mp := 0 if again else int(gd.get("martial_points", 0))
+			var silver := 0 if again else int(gd.get("silver", 0))
+			var learned := ""
+			if _gift_art_missing(gd) and martial.learn(str(gd["learn"])):
+				learned = "学会了「%s」，可以在武学页面装上。" % martial.display_name_of(str(gd["learn"]))
+			if not again and game_state != null and game_state.has_method("grant_rewards"):
 				game_state.call("grant_rewards", mp, silver, 0, "sect_gift:%s:%d" % [sid, at])
 			_emit(sid, "gift_claimed", {"at": at})
-			return {"ok": true, "pages": [str(gd.get("line", "")), _gain_text(0, silver, mp)]}
+			var pages: Array[String] = [str(gd.get("line", ""))]
+			for t: String in [learned, _gain_text(0, silver, mp)]:
+				if t != "":
+					pages.append(t)
+			return {"ok": true, "pages": pages}
 	return {"ok": false, "pages": []}
 
 

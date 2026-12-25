@@ -52,7 +52,7 @@ static func run(main_node: Node) -> void:
 	ms.import_state(blank)
 	check.call(ms.primary_internal_id == "" and ms.learned_skill_ranks.is_empty() and ms.equipped_skill_ids.is_empty(), "blank_hero_survives_save_load")
 	ms.import_state(old_save)
-	check.call(ms.learned_internal_ranks.size() == 5 and ms.learned_skill_ranks.size() == 6 and ms.primary_internal_id == "art_wudang_chunyang", "old_save_keeps_its_arts")
+	check.call(ms.learned_internal_ranks.size() == 5 and ms.learned_skill_ranks.size() == ms.skill_order.size() and ms.primary_internal_id == "art_wudang_chunyang", "old_save_keeps_its_arts")
 	for kit in ["blank", "showcase"]:
 		_fresh(gs, ms)
 		if kit == "showcase":
