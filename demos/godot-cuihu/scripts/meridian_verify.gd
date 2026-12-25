@@ -228,7 +228,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(stances_ok and GameStateStore.STANCE_ORDER.size() == 5, "all_5_stances_supported")
 	gs.set_stance("renshan")
 	gs.advance_shichen(14) # +1 day +2 shichen
-	gs.advance_day(30)     # +1 season
+	gs.advance_day(90)     # +1 season
 	check.call(int(gs.world_calendar["day"]) == 2 and int(gs.world_calendar["season_index"]) == 2 and gs.get_calendar_text().contains("秋"), "world_calendar_advances_shichen_day_season", gs.get_calendar_text())
 	gs.set_flag("wudang_trial_passed", true)
 	gs.set_flag("luoyang_reputation", 42)

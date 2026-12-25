@@ -364,6 +364,7 @@ func _apply_world(w: Dictionary) -> void:
 		atmosphere.set_season(int(_num(w.get("season"))), true)
 		atmosphere.set_weather(int(_num(w.get("weather"))), true)
 		atmosphere.set_dusk(bool(w.get("is_dusk") == true), true)
+	router.refresh_atmosphere() # 旧存档换了年历，山上的季节按新日子来
 	# 主修心法已经按脉象定好护体颜色；只有玩家自己换过功法颜色时才改回去
 	var style := int(_num(w.get("qi_style", player.qi_style_index)))
 	if style != player.qi_style_index and player.qi_aura_vfx != null:
@@ -430,9 +431,8 @@ static func _num(v: Variant) -> float:
 
 
 func _calendar_text(c: Dictionary) -> String:
-	var s := clampi(int(_num(c.get("season_index", 0))), 0, 3)
 	var yr := maxi(1, int(_num(c.get("year", 1))))
-	return "%s%s季第%d日" % ["元年" if yr == 1 else "第%d年" % yr, GameStateStore.SEASON_NAMES[s], int(_num(c.get("day", 1)))]
+	return "%s · %s" % ["元年" if yr == 1 else "第%d年" % yr, GameStateStore.date_text({"season_index": int(_num(c.get("season_index", 0))), "day": int(_num(c.get("day", 1)))})]
 
 
 func _sect_text(d: Dictionary) -> String:

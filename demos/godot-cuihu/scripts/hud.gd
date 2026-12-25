@@ -37,6 +37,7 @@ var demo_root: Control # 只在 --demo-controls 时显示：机位、天气、�
 var demo_controls: bool = false
 var region_label: Label
 var date_label: Label
+var is_late_night: Callable # () -> bool：夜里巡山的时候，时辰牌写亥时
 var day_guide_label: Label # 眼下该做什么（门派地界里才有）
 var day_guide_bg: TextureRect # 墨条衬底，亮处也看得清
 var shichen_label: Label
@@ -251,8 +252,8 @@ func refresh_status() -> void:
 	(bars["qi"] as InkStatBar).set_values(int(d["max_qi"]), int(d["max_qi"]))
 	(bars["stamina"] as InkStatBar).set_values(_game_state.stamina, _game_state.max_stamina)
 	var cal := _game_state.world_calendar
-	shichen_label.text = GameStateStore.SHICHEN_NAMES[clampi(int(cal["shichen_index"]), 0, 11)]
-	date_label.text = "%s季第%s日" % [GameStateStore.SEASON_NAMES[clampi(int(cal["season_index"]), 0, 3)], _cn_day(int(cal["day"]))]
+	shichen_label.text = GameStateStore.SHICHEN_NAMES[11 if is_late_night.is_valid() and is_late_night.call() else clampi(int(cal["shichen_index"]), 0, 11)]
+	date_label.text = "%s · %s" % [GameStateStore.SEASON_NAMES[clampi(int(cal["season_index"]), 0, 3)], GameStateStore.date_text(cal)]
 	icon_bar.set_dot("meridian", MeridianPage.any_affordable(_martial))
 
 
@@ -276,6 +277,7 @@ func set_region_header(main_title: String, _subtitle: String) -> void:
 func set_day_guide(text: String) -> void:
 	day_guide_label.text = "" if text == "" else "◆ " + text
 	day_guide_bg.visible = text != ""
+	refresh_status()
 
 
 func set_interact_prompt(show_prompt: bool, text: String = "") -> void:

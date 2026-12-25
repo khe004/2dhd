@@ -93,6 +93,7 @@ var _curtain_top: ColorRect
 var _curtain_bottom: ColorRect
 var _curtain_vignette: ColorRect
 var _transition_busy: bool = false
+var _night_forced: bool = false # 天是因为夜里的差事才黑的
 
 
 func setup(p_main: Node3D, p_player: PlayerController, p_atmo: AtmosphereSystem, p_hud: CuihuHUD, p_snap_cam: Callable) -> void:
@@ -387,11 +388,18 @@ func interact_region_point(point_id: String) -> bool:
 		if str((fa as Dictionary).get("facility_id", "")) == point_id:
 			region_point_triggered.emit(current_region_id, point_id)
 			return true
+	if _extra_points().any(func(ep: Dictionary) -> bool: return str(ep["facility_id"]) == point_id):
+		region_point_triggered.emit(current_region_id, point_id)
+		return true
 	return false
 
 
 ## 内容系统改写设施提示：Callable(region_id, facility_id, default_label) -> String，返回空串表示此处不可交互
 var facility_prompt_provider: Callable = Callable()
+## 差事临时摆在图上的交互点：Callable(region_id) -> Array[Dictionary]，格式同 facility_anchors，提示文字原样用
+var extra_points_provider: Callable = Callable()
+## 这张图的季节跟谁走：Callable(region_id) -> {"season", "night"}，返回空字典就用 world_regions.json 里写的
+var atmosphere_provider: Callable = Callable()
 
 
 func _nearby_facility_anchor(player_pos: Vector3) -> Dictionary:
@@ -414,7 +422,33 @@ func _nearby_facility_anchor(player_pos: Vector3) -> Dictionary:
 			continue
 		best_d = d
 		best = {"id": fid, "pos": p, "prompt": prompt}
+	for ep: Dictionary in _extra_points():
+		var at := Vector3(float(ep["pos"][0]), float(ep["pos"][1]), float(ep["pos"][2]))
+		var near := Vector2(player_pos.x - at.x, player_pos.z - at.z).length()
+		if near <= float(ep["radius"]) and near < best_d:
+			best_d = near
+			best = {"id": str(ep["facility_id"]), "pos": at, "prompt": str(ep["label"])}
 	return best
+
+
+func _extra_points() -> Array:
+	return extra_points_provider.call(current_region_id) if extra_points_provider.is_valid() else []
+
+
+## 换季、入夜之后把当前这张图的天色重算一遍（没人管的图不动）
+func refresh_atmosphere() -> void:
+	if atmosphere_system == null or not atmosphere_provider.is_valid():
+		return
+	var over: Dictionary = atmosphere_provider.call(current_region_id)
+	if over.is_empty():
+		return
+	var season := int(AtmosphereSystem.Season.get(str(over["season"])))
+	if atmosphere_system.current_season != season:
+		atmosphere_system.set_season(season, true)
+	var night := bool(over["night"])
+	if night != _night_forced:
+		_night_forced = night
+		atmosphere_system.set_dusk(night or bool((get_region_data(current_region_id).get("default_atmosphere", {}) as Dictionary).get("is_dusk", false)), true)
 
 
 ## 区域级镜头景深覆盖（world_regions.json 的 camera_dof），没有就返回空
@@ -841,7 +875,12 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		player.set_pose(target_pos, facing_row, 0)
 
 	# 5. Apply target region's default atmosphere cleanly (+ region env override if applicable)
-	var atmo: Dictionary = r.get("default_atmosphere", {})
+	var atmo: Dictionary = (r.get("default_atmosphere", {}) as Dictionary).duplicate()
+	var over: Dictionary = atmosphere_provider.call(target_region_id) if atmosphere_provider.is_valid() else {}
+	_night_forced = bool(over.get("night", false))
+	if not over.is_empty():
+		atmo["season"] = over["season"]
+		atmo["is_dusk"] = _night_forced or bool(atmo.get("is_dusk", false))
 	if atmosphere_system != null and not atmo.is_empty():
 		atmosphere_system.set_atmosphere_from_names(
 			str(atmo.get("season", "SUMMER")),

@@ -702,7 +702,7 @@
         { "do": "fade", "to": 1, "time": 0.6 },
         { "do": "place", "who": "hero", "at": "plaza" },
         { "do": "face", "who": "hero", "at": "up" },
-        { "do": "end", "toast": "往后每日清晨，沈青鸢都来叫你练剑" }
+        { "do": "end", "toast": "往后清晨，沈青鸢常来叫你练剑" }
       ]
     },
     "wd_dadian_wake": {
