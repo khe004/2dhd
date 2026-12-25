@@ -411,6 +411,8 @@ func _teardown() -> void:
 		if t.has("art"):
 			(t["finish"] as Callable).call()
 	_tasks.clear()
+	if _art_vfx != null: # 招式打完了，拖尾可能还没散
+		_art_vfx.clear_all()
 	camera_active = false
 	camera_dof = {}
 	ui.reset()
@@ -463,8 +465,11 @@ func abort() -> void:
 	_teardown()
 	_player.controls_locked = false
 	sync_cast()
-	if id == ONCE_ID:
+	if id == ONCE_ID: # 武功在开演前就学会了，打断也要告诉玩家
+		var told := str((scenes[id]["steps"] as Array).back().get("toast", ""))
 		_forget_once()
+		if told != "":
+			_dq.show_toast(told)
 	finished.emit(id)
 
 
@@ -1108,6 +1113,8 @@ func validate_data() -> Array[String]:
 			var npc := str(casts[cid]["actors"][aid].get("npc", ""))
 			if npc != "" and not _dq.npcs_by_id.has(npc):
 				errs.append("演员组 %s：没有 NPC %s" % [cid, npc])
+			if npc == "" and casts[cid]["actors"][aid].has("arts"):
+				errs.append("演员组 %s：%s 写了 arts，要配 npc" % [cid, aid])
 	for id: String in scenes:
 		_validate_scene(id, errs)
 	return errs
@@ -1163,6 +1170,8 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 				errs.append("%s：没有表情 %s" % [at, st["mood"]])
 		if kind == "emote" and not CutsceneActor.EMOTES.has(str(st["kind"])):
 			errs.append("%s：没有表情 %s" % [at, st["kind"]])
+		if kind == "art" and not ArtShow.has_show(str(st["art"])):
+			errs.append("%s：没有武功演示 %s" % [at, st["art"]])
 		if kind == "goto" and not labels.has(str(st["id"])) or kind == "if" and not labels.has(str(st["goto"])):
 			errs.append(at + "：跳转标签不存在")
 		if kind == "if" and not st.has("flag") and not st.has("side") and not st.has("cond"):

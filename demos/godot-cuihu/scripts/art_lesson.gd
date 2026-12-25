@@ -7,17 +7,24 @@ extends RefCounted
 
 const ROOM := 3.0 # 招式往前打，前面最好空出这么多米
 
+static var _master_bodies: Array[RID] = [] # 师父自己会走开，不算挡路
+
 
 ## 开演了返回 true；没开成（门禁关了自动开演、正在忙）由调用方照旧弹提示
 static func play(cs: CutscenePlayer, player: PlayerController, dq: DialogueQuestManager, npc_id: String, art: String, toast: String, on_done: Callable = Callable()) -> bool:
 	if cs == null or not ArtShow.has_show(art):
 		return false
-	var has_master := npc_id != "" and dq.npcs_by_id.has(npc_id)
+	var has_master := false
 	var at := player.position
-	if has_master:
-		for e: Dictionary in dq.active_npc_entries:
-			if str(e["npc_id"]) == npc_id:
-				at = (e["node"] as Node3D).position
+	_master_bodies.clear()
+	for e: Dictionary in dq.active_npc_entries:
+		if npc_id != "" and str(e["npc_id"]) == npc_id:
+			has_master = true
+			var node := e["node"] as Node3D
+			at = node.position
+			for b: Node in node.find_children("*", "CollisionObject3D", true, false) + [node]:
+				if b is CollisionObject3D:
+					_master_bodies.append((b as CollisionObject3D).get_rid())
 	var others := _people(cs, player, at)
 	var side := 1.0 if _room(player, others, at, 1.0) >= _room(player, others, at, -1.0) else -1.0
 	var look := "right" if side > 0.0 else "left"
@@ -35,7 +42,7 @@ static func play(cs: CutscenePlayer, player: PlayerController, dq: DialogueQuest
 		var hero_at := _watch_spot(player, others, stage, side, 1.0)
 		var master_at := _watch_spot(player, others, stage, side, -1.0)
 		if hero_at == Vector3.INF:
-			hero_at = stage + Vector3(-1.0 * side, 0.0, 0.3)
+			hero_at = player.position # 挤得没处站，就回他说话时站的地方
 		if master_at == Vector3.INF:
 			master_at = stage + Vector3(-1.0 * side, 0.0, -0.3)
 		marks["stage"] = [stage.x, stage.z]
@@ -84,7 +91,21 @@ static func _people(cs: CutscenePlayer, player: PlayerController, at: Vector3) -
 
 static func _open(player: PlayerController, others: Array[Vector3], p: Vector3, y: float) -> bool:
 	var h := player._sample_current_walkable_height(Vector2(p.x, p.z), false)
-	return h > -900.0 and absf(h - y) < 0.30 and not others.any(func(o: Vector3) -> bool: return Vector2(o.x - p.x, o.z - p.z).length() < 0.75)
+	return h > -900.0 and absf(h - y) < 0.30 and not _blocked(player, Vector3(p.x, h, p.z)) and not others.any(func(o: Vector3) -> bool: return Vector2(o.x - p.x, o.z - p.z).length() < 0.75)
+
+
+## 香炉、桌子、柱子占着的地方不能站：拿主角的身子去试
+static func _blocked(player: PlayerController, feet: Vector3) -> bool:
+	var hull := player.get_node("CollisionShape3D") as CollisionShape3D
+	var cap := (hull.shape as CapsuleShape3D).duplicate() as CapsuleShape3D
+	cap.height -= 0.10
+	cap.radius -= 0.05
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cap
+	q.transform = Transform3D(Basis.IDENTITY, feet + hull.position)
+	q.collision_mask = player.collision_mask
+	q.exclude = _master_bodies + [player.get_rid()]
+	return not player.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 static func _room(player: PlayerController, others: Array[Vector3], at: Vector3, side: float) -> float:
@@ -126,6 +147,10 @@ static func demo(main_node: Node, spec: String) -> void:
 	var nd: Dictionary = dq.npcs_by_id[arg[0] if arg[0] != "" else "npc_wudang_song"]
 	(main_node.get("world_router") as WorldRouter).travel_to(str(nd["region_id"]), "default", true)
 	player.set_pose(Vector3(float(nd["pos"][0]) + 0.9, float(nd["pos"][1]), float(nd["pos"][2]) + 0.9), 3, 0)
+	var sects: SectManager = main_node.get("sect_manager") # 入了门，师姐才在场上
+	sects.pass_trial("wudang")
+	sects.join_sect("wudang")
+	(main_node.get("sect_story_director") as SectStoryDirector).sync_world()
 	cs.auto_trigger = true
 	await main_node.get_tree().create_timer(1.0).timeout
 	var name_of := (main_node.get("martial_meridian_system") as MartialMeridianSystem).display_name_of(arg[1])

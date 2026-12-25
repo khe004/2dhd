@@ -246,7 +246,7 @@ func apply() -> void:
 	elif pose == "art":
 		sheet = _art_sheet
 		col = _art_col
-		if player == null: # 别人只有掌法和剑法两张，借最接近的
+		if player == null and not (sheet == "run" and _tex.has("run")): # 师姐的轻功用自己的跑步图；别人只有掌法和剑法两张，借最接近的
 			if ArtShow.PALM_COLS.has(sheet):
 				col = ArtShow.PALM_COLS[sheet][col]
 			col = col % 4

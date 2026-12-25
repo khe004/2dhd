@@ -50,6 +50,7 @@ const RING_SHADER := preload("res://shaders/ink_sword_ring.gdshader")
 
 var _tweens: Array[Tween] = []
 var _halves: Array[Node3D] = []
+var ground_y: float = BattleStage.GRID_Y # 贴地特效的地面高度；大地图上演示时换成脚下的高度
 var is_paused: bool = false
 var speed: float = 1.0 # 战斗倍速；时长一律按一倍速写，中途切倍速也跟得上
 
@@ -112,7 +113,7 @@ func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, node_name: String) -> 
 func spawn_taiji_disc(origin: Vector3, open_sec: float, life_sec: float, size: float = DISC_SIZE, strength: float = 1.0) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.name = "TaijiDisc"
-	pivot.position = Vector3(origin.x, BattleStage.GRID_Y + 0.06, origin.z)
+	pivot.position = Vector3(origin.x, ground_y + 0.06, origin.z)
 	add_child(pivot)
 	var mat := ShaderMaterial.new()
 	mat.shader = DISC_SHADER
@@ -142,7 +143,7 @@ func spawn_taiji_half(origin: Vector3, yang: bool, enter_sec: float) -> Node3D:
 	var root := Node3D.new()
 	root.name = "TaijiYang" if yang else "TaijiYin"
 	# 站到身后一格的敌人后面，不挡人
-	root.position = Vector3(origin.x, BattleStage.GRID_Y + HALF_RADIUS * 0.93, origin.z - BattleStage.CELL_SIZE - (0.45 if yang else 0.42))
+	root.position = Vector3(origin.x, ground_y + HALF_RADIUS * 0.93, origin.z - BattleStage.CELL_SIZE - (0.45 if yang else 0.42))
 	add_child(root)
 	var q := QuadMesh.new()
 	q.size = Vector2(HALF_QUAD, HALF_QUAD)
@@ -217,7 +218,7 @@ func release_taiji_halves(sec: float) -> void:
 func spawn_sword_rings(origin: Vector3, sec: float, inward: bool, size: float = 1.0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "TaijiSwordRings"
-	root.position = Vector3(origin.x, BattleStage.GRID_Y, origin.z)
+	root.position = Vector3(origin.x, ground_y, origin.z)
 	add_child(root)
 	var tw := _tween(root)
 	tw.set_parallel(true)
@@ -259,7 +260,7 @@ func spawn_sword_rings(origin: Vector3, sec: float, inward: bool, size: float = 
 func spawn_release_burst(origin: Vector3, sec: float) -> Node3D:
 	var root := Node3D.new()
 	root.name = "TaijiRelease"
-	root.position = Vector3(origin.x, BattleStage.GRID_Y + 0.10, origin.z)
+	root.position = Vector3(origin.x, ground_y + 0.10, origin.z)
 	add_child(root)
 	var tw := _tween(root)
 	tw.set_parallel(true)
@@ -404,7 +405,7 @@ func spawn_liangyi_slash(center: Vector3, red: bool, sec: float) -> Node3D:
 
 ## 北斗七星，一颗接一颗亮，再用金线连起来。ground 时铺在地上，否则挂在天上
 func spawn_dipper(center: Vector3, ground: bool, light_sec: float, life_sec: float) -> Node3D:
-	var pos := Vector3(center.x, BattleStage.GRID_Y + 0.08, center.z) if ground else Vector3(center.x, 4.55, center.z - 1.9)
+	var pos := Vector3(center.x, ground_y + 0.08, center.z) if ground else Vector3(center.x, ground_y + 3.83, center.z - 1.9)
 	var root := _fx_root("ZhenwuDipperGround" if ground else "ZhenwuDipperSky", pos)
 	var tw := _tween(root)
 	tw.set_parallel(true)
@@ -475,7 +476,7 @@ func _add_line(root: Node3D, tw: Tween, a: Vector3, b: Vector3, width: float, de
 func spawn_xuanwu(center: Vector3, rise_sec: float, hold_sec: float) -> Node3D:
 	var tex_size := BEAST_TEX.get_size()
 	var h := 5.0 # 约三人高
-	var root := _fx_root("ZhenwuXuanwu", Vector3(center.x, BattleStage.GRID_Y + h * 0.5 - 0.25, center.z - 2.4))
+	var root := _fx_root("ZhenwuXuanwu", Vector3(center.x, ground_y + h * 0.5 - 0.25, center.z - 2.4))
 	var mat := ShaderMaterial.new()
 	mat.shader = BEAST_SHADER
 	mat.render_priority = 1
@@ -541,7 +542,7 @@ func spawn_zhenwu_sword(center: Vector3, drop: float, hold: float) -> Node3D:
 	trail.position.z = -0.12
 	var tw := _tween(root)
 	tw.set_parallel(true)
-	tw.tween_property(root, "position:y", BattleStage.GRID_Y + h * 0.5 - 0.55, drop).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
+	tw.tween_property(root, "position:y", ground_y + h * 0.5 - 0.55, drop).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
 	tw.tween_property(beam, "shader_parameter/alpha_scale", 0.0, 0.45).set_delay(drop)
 	tw.tween_property(mat, "shader_parameter/energy", 2.6, 0.05).set_delay(drop)
 	tw.tween_property(mat, "shader_parameter/energy", 1.0, 0.40).set_delay(drop + 0.05)
@@ -552,7 +553,7 @@ func spawn_zhenwu_sword(center: Vector3, drop: float, hold: float) -> Node3D:
 
 ## 落地：金浪贴地推开，黑金碎点溅起来
 func spawn_zhenwu_impact(center: Vector3, sec: float) -> Node3D:
-	var root := _fx_root("ZhenwuImpact", Vector3(center.x, BattleStage.GRID_Y + 0.10, center.z))
+	var root := _fx_root("ZhenwuImpact", Vector3(center.x, ground_y + 0.10, center.z))
 	var tw := _tween(root)
 	tw.set_parallel(true)
 	for i in range(3):
@@ -668,7 +669,7 @@ func spawn_step_cloud(pos: Vector3, sec: float, size: float) -> Node3D:
 
 ## 太极功：一黑一白两股气从脚边盘上来，绕身走一圈半，最后收进丹田；脚下淡淡一圈太极
 func spawn_two_breaths(origin: Vector3, sec: float) -> Node3D:
-	var root := _fx_root("TwoBreaths", Vector3(origin.x, BattleStage.GRID_Y, origin.z))
+	var root := _fx_root("TwoBreaths", Vector3(origin.x, ground_y, origin.z))
 	spawn_taiji_disc(origin, sec * 0.30, sec, 3.0, 0.38)
 	var tw := _tween(root)
 	tw.set_parallel(true)
@@ -791,7 +792,7 @@ func spawn_cotton_palms(origin: Vector3, fwd: Vector3, sec: float) -> Node3D:
 
 ## 绵劲在身上炸开：一圈软软的月白气浪
 func spawn_cotton_burst(pos: Vector3, sec: float, size: float) -> Node3D:
-	var root := _fx_root("CottonBurst", Vector3(pos.x, BattleStage.GRID_Y, pos.z))
+	var root := _fx_root("CottonBurst", Vector3(pos.x, ground_y, pos.z))
 	var tw := _tween(root)
 	tw.set_parallel(true)
 	for i in range(2):
@@ -849,8 +850,8 @@ func spawn_claw_grip(pos: Vector3, close: float, sec: float) -> Node3D:
 ## 太极拳：身后竖着一轮太极，draw 秒慢慢绕出来；draw 秒到了放平，fly 秒贴地飞到 target，
 ## 边飞边铺大；在那儿越转越快转 whirl 秒，外圈的墨甩出去；最后 burst 秒散开
 func spawn_taiji_wheel(origin: Vector3, target: Vector3, draw: float, fly: float, whirl: float, burst: float) -> Node3D:
-	var root := _fx_root("TaijiWheel", Vector3(origin.x, BattleStage.GRID_Y + WHEEL_R + 0.12, origin.z - 0.85))
-	var ground := Vector3(target.x, BattleStage.GRID_Y + 0.09, target.z)
+	var root := _fx_root("TaijiWheel", Vector3(origin.x, ground_y + WHEEL_R + 0.12, origin.z - 0.85))
+	var ground := Vector3(target.x, ground_y + 0.09, target.z)
 	var mat := ShaderMaterial.new()
 	mat.shader = WHEEL_SHADER
 	mat.render_priority = 2
@@ -955,7 +956,7 @@ func _spawn_ink_chips(ground: Vector3, sec: float, amount: int, all_at_once: boo
 
 ## 震山铁掌蓄劲：脚下的石屑和火星往上浮，气往掌心收
 func spawn_iron_gather(origin: Vector3, sec: float) -> Node3D:
-	var root := _fx_root("IronGather", Vector3(origin.x, BattleStage.GRID_Y, origin.z))
+	var root := _fx_root("IronGather", Vector3(origin.x, ground_y, origin.z))
 	var tw := _tween(root)
 	tw.set_parallel(true)
 	for i in range(2):
@@ -990,7 +991,7 @@ func spawn_iron_gather(origin: Vector3, sec: float) -> Node3D:
 
 ## 天上一只铁手：先在半空现出来停住，再整个拍到地上，过一会儿碎掉
 func spawn_iron_hand(center: Vector3, fwd: Vector3, hang: float, drop: float, hold: float) -> Node3D:
-	var root := _fx_root("IronHand", Vector3(center.x, BattleStage.GRID_Y + 2.5, center.z))
+	var root := _fx_root("IronHand", Vector3(center.x, ground_y + 2.5, center.z))
 	var flat := Basis(fwd.cross(Vector3.UP), fwd, Vector3.UP) # 指尖朝前，手背朝天
 	var face := Vector3(0.0, 0.45, 0.89).normalized() # 悬着的时候手背冲着镜头
 	var point := (fwd * 0.7 + Vector3.UP).slide(face).normalized()
@@ -1015,14 +1016,14 @@ func spawn_iron_hand(center: Vector3, fwd: Vector3, hang: float, drop: float, ho
 	var q0 := raised.get_rotation_quaternion()
 	var q1 := flat.get_rotation_quaternion()
 	tw.tween_method(func(t: float) -> void: root.quaternion = q0.slerp(q1, t), 0.0, 1.0, drop).set_delay(hang).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(root, "position:y", BattleStage.GRID_Y + 0.46, drop).set_delay(hang).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
+	tw.tween_property(root, "position:y", ground_y + 0.46, drop).set_delay(hang).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(root.queue_free)
 	return root
 
 
 ## 拍到地上：掌印、裂缝、两道土浪，碎石和火星崩起来
 func spawn_iron_impact(center: Vector3, fwd: Vector3, sec: float) -> Node3D:
-	var root := _fx_root("IronImpact", Vector3(center.x, BattleStage.GRID_Y + 0.05, center.z))
+	var root := _fx_root("IronImpact", Vector3(center.x, ground_y + 0.05, center.z))
 	var tw := _tween(root)
 	tw.set_parallel(true)
 	var mat := ShaderMaterial.new()

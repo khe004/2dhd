@@ -580,6 +580,25 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 	check.call(shen.has_gait() and cols.size() >= 9 and (cols.keys().max() as int) > 3, "shen_runs_with_twelve_frames", str(cols.keys()))
 	check.call(walked[0] and shen.active_sheet == "walk" and shen.anim_frame == 0 and shen.grid_cell == path[2], "shen_stops_standing")
 	main_node.call("_exit_battle_immediate")
+	# 走到一半退出战斗，再开一场照样站好；没有 12 帧的人走完也回到站姿
+	main_node.call("request_encounter_battle", "wudang_trial_shen", true)
+	bm.set_simulation_frozen(true)
+	shen = bm.dummies[0]
+	var far: Array[Vector2i] = [shen.grid_cell + Vector2i(0, 1), shen.grid_cell + Vector2i(0, 2)]
+	bm._animate_unit_path(shen, far, bm._cast_generation)
+	await main_node.get_tree().process_frame
+	main_node.call("_exit_battle_immediate")
+	await main_node.get_tree().process_frame
+	main_node.call("request_encounter_battle", "wudang_trial_shen", true)
+	check.call(bm.dummies[0].active_sheet == "walk" and bm.dummies[0].anim_frame == 0, "shen_stands_after_quitting_mid_run")
+	main_node.call("_exit_battle_immediate")
+	main_node.call("request_encounter_battle", "wudang_stair_thugs", true)
+	bm.set_simulation_frozen(true)
+	var thug := bm.dummies[0]
+	var near: Array[Vector2i] = [thug.grid_cell + Vector2i(0, 1)]
+	await bm._animate_unit_path(thug, near, bm._cast_generation)
+	check.call(not thug.has_gait() and thug.active_sheet == "walk" and thug.anim_frame == 0 and thug.grid_cell == near[0], "four_frame_foe_walks_as_before")
+	main_node.call("_exit_battle_immediate")
 	# 走和跑的图：四向各 12 帧，跑和走画法不同，剧情里也用得上
 	var g := BattleUnit.gait_sheets("wudang_shen")
 	check.call(g["gait"][0].get_size() == Vector2(768, 384) and g["run"][0].get_size() == Vector2(1152, 384) and g["gait"][1].get_size() == Vector2(768, 384) and g["run"][1].get_size() == Vector2(1152, 384) and BattleUnit.gait_sheets("wudang_qingxu").is_empty(), "shen_gait_sheets")

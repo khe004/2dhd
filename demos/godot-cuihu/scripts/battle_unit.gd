@@ -352,6 +352,7 @@ func _clear_enemy_state() -> void:
 	min_hp = 0
 	_npc_sheet = false
 	_npc_combat = false
+	_has_gait = false
 	_bare_hands.erase("palm")
 	is_beast = false
 	ai_role = ""

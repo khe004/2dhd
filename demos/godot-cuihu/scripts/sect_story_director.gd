@@ -141,6 +141,7 @@ func _clear_runtime() -> void:
 	_queued_fight = Callable()
 	_world_dirty = true
 	_quiz.clear()
+	_lesson_show = {}
 	_pending_arena.clear()
 	_pending_duel.clear()
 	_pending_hunt.clear()
@@ -788,8 +789,11 @@ func _can_show_lesson(art: String) -> bool:
 func _play_lesson(show: Dictionary) -> void:
 	var npc := str(show["npc"])
 	var after := func() -> void:
+		# 这会儿玩家可能已经在打架、看别的演出、开着菜单，或者走到别的地图了
+		if dq == null or not dq.is_npc_spawned(npc) or story_busy.is_valid() and bool(story_busy.call()) or dq.player != null and dq.player.controls_locked:
+			return
 		var role := str((npc_roles.get(npc, {}) as Dictionary).get("role", ""))
-		if npc != "" and dq != null and not dq.is_dialogue_open and _can_learn_any(str(show["sid"]), role):
+		if not dq.is_dialogue_open and _can_learn_any(str(show["sid"]), role):
 			dq.open_dialogue(npc, _make_dialogue(npc, [_lesson_open_line(str(show["sid"]), role)], _lesson_choices(str(show["sid"]), role)))
 	if not bool(lesson_player.call(npc, str(show["art"]), str(show["gain"]), func() -> void: after.call_deferred())):
 		_queue_toast(str(show["gain"]))
@@ -2253,6 +2257,9 @@ func _on_region_changed(region_id: String, _spawn_id: String) -> void:
 	_clear_ambush_actors()
 	_hunt_ambush_sid = ""
 	_queued_fight = Callable()
+	if not _lesson_show.is_empty(): # 话没说完就换了地方，不演了，学会了还是要说一声
+		_queue_toast(str(_lesson_show["gain"]))
+		_lesson_show = {}
 	_queued_ambush_sid = roll_hunt(region_id)
 	_refresh_chests()
 	refresh_day_guide()

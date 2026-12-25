@@ -53,6 +53,7 @@ func start(p_actor: CutsceneActor, art: String) -> void:
 	vfx.set_speed(float(_show.get("pace", 1.0)))
 	vfx.scale = Vector3.ONE * _size # 绕着脚下缩
 	vfx.position = _base * (1.0 - _size)
+	vfx.ground_y = _base.y
 
 
 func tick(delta: float) -> bool:
