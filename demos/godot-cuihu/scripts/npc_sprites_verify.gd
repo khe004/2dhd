@@ -393,7 +393,7 @@ static func setup_showcase_capture(main_node: Node3D, capture_mode: String) -> v
 			"npc_zhao": true,
 			"npc_wudang_qingxu": true,
 		}
-		spawn_actor.call("swordsman_sheet.png", "swordsman_normal.png", Vector3(-3.00, BattleStage.GRID_Y, 1.35), Vector2(0.0, 0.0), "白衣侠客", false)
+		spawn_actor.call("swordsman_sheet.png", "swordsman_normal.png", Vector3(-3.00, BattleStage.GRID_Y, 1.35), Vector2(0.0, 0.0), "少侠", false)
 		for i in range(npcs.size()):
 			var e: Dictionary = npcs[i]
 			var nid := str(e.get("id", ""))
@@ -423,7 +423,7 @@ static func setup_showcase_capture(main_node: Node3D, capture_mode: String) -> v
 			lbl2d.text = txt
 			lbl2d.add_theme_font_override("font", sys_font)
 			lbl2d.add_theme_font_size_override("font_size", 16)
-			lbl2d.add_theme_color_override("font_color", Color(0.97, 0.93, 0.82) if txt != "白衣侠客" else Color(0.70, 0.96, 1.0))
+			lbl2d.add_theme_color_override("font_color", Color(0.97, 0.93, 0.82) if txt != "少侠" else Color(0.70, 0.96, 1.0))
 			lbl2d.add_theme_color_override("font_outline_color", Color(0.07, 0.06, 0.05, 0.96))
 			lbl2d.add_theme_constant_override("outline_size", 5)
 			lbl2d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

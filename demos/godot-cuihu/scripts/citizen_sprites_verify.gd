@@ -14,7 +14,7 @@ extends RefCounted
 ##   9) 第 1、3 列交替迈不同脚且第 2 列不重复抬脚（拦截“立正-左-右-右”瘸腿循环）
 ##
 ## 同时提供 1280x720 实机抓拍模式（--capture-citizens=<out.png>,<view>）：
-##   - lineup: 10 名路人/摊主 + 白衣侠客错落列队全景
+##   - lineup: 10 名路人/摊主 + 少侠错落列队全景
 ##   - walk_strip_walkers: 6 名路人 4 帧真实迈步分解图（步1~步4，侧面）
 ##   - walk_strip_vendors: 4 位东市摊主 4 帧真实迈步分解图（步1~步4，正面+侧面）
 
@@ -680,7 +680,7 @@ static func setup_capture(main_node: Node3D, capture_view: String = "lineup") ->
 			label_specs.append({"text": label_txt, "color": label_col, "world_pos": pos + Vector3(0.0, ly, 0.0)})
 
 	if capture_view == "lineup":
-		# 6 walkers front row + 4 vendors + white-robed hero back row (11 total unobstructed)
+		# 6 walkers front row + 4 vendors + hero back row (11 total unobstructed)
 		var back_xs := [-3.40, -1.70, 0.00, 1.70, 3.40]
 		var front_xs := [-3.75, -2.25, -0.75, 0.75, 2.25, 3.75]
 		var walkers: Array[Dictionary] = []
@@ -693,7 +693,7 @@ static func setup_capture(main_node: Node3D, capture_view: String = "lineup") ->
 				else:
 					walkers.append(d)
 
-		spawn_actor.call("swordsman_sheet.png", "swordsman_normal.png", Vector3(back_xs[0], BattleStage.GRID_Y, -0.85), Vector2(0.0, 0.0), "白衣侠客", Color(0.70, 0.96, 1.0), 1.66)
+		spawn_actor.call("swordsman_sheet.png", "swordsman_normal.png", Vector3(back_xs[0], BattleStage.GRID_Y, -0.85), Vector2(0.0, 0.0), "少侠", Color(0.70, 0.96, 1.0), 1.66)
 		for i in range(mini(vendors.size(), 4)):
 			var v := vendors[i]
 			spawn_actor.call(str(v["sheet"]), str(v["normal"]), Vector3(back_xs[i + 1], BattleStage.GRID_Y, -0.85), Vector2(float(i % 4), 0.0), str(v["name"]), Color(0.98, 0.86, 0.62), 1.66)

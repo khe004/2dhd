@@ -121,6 +121,12 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 4c. 立绘：有半身像的换成立绘，没有的用菱形像素头像；自动播放只翻对白
 	check.call(SpeechView.bust_for("portrait_npc_wudang_qingxu.png") == "npc_wudang_qingxu" and SpeechView.bust_for("hero_face") == "hero_swordsman" and SpeechView.bust_for("portrait_nobody.png") == "", "bust_found_by_portrait_name")
+	for mood: String in ["laugh", "stern", "shock", "hurt"]:
+		var hero_file := CutscenePlayer._mood_file("hero_face", mood)
+		var hero_bust := SpeechView.bust_for(hero_file)
+		var hero_tex := load(SpeechView.BUST_DIR % hero_bust) as Texture2D if hero_bust != "" else null
+		check.call(hero_bust == "hero_swordsman_" + mood and hero_tex != null and hero_tex.get_size() == Vector2(768, 1024) and cs._portrait(hero_file) != null, "hero_mood_bust_" + mood, hero_bust)
+	check.call(CutscenePlayer._mood_file("hero_face", "fierce") == "hero_face", "undrawn_mood_keeps_usual_portrait")
 	check.call(cs.ui.view.portrait_frame.visible != cs.ui.view.bust_rect.visible, "speaker_shows_one_portrait")
 	check.call(not cs.ui.auto_btn.visible, "no_auto_on_choices")
 

@@ -194,7 +194,7 @@ static func _press(main_node: Node, key: Key) -> void:
 	SaveVerify._press(main_node, key)
 
 
-## 实机截图：--capture-dialogue=<png>,<master|choices|pixel|facility|scout|envoy|zhao|leibiao|shen|shen_casual|shen_laugh|shen_stern|shen_fierce>
+## 实机截图：--capture-dialogue=<png>,<master|choices|pixel|facility|scout|envoy|zhao|leibiao|shen|shen_casual|shen_laugh|shen_stern|shen_fierce|hero|hero_laugh|hero_stern|hero_shock|hero_hurt>
 static func capture(main_node: Node, out_path: String, view: String) -> void:
 	var tree := main_node.get_tree()
 	var dq: DialogueQuestManager = main_node.get("dialogue_quest_manager")
@@ -234,6 +234,8 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 		"shen", "shen_casual", "shen_laugh", "shen_stern", "shen_fierce":
 			var casual := view == "shen_casual"
 			dq.speech.show_speech("小贩" if casual else "沈青鸢", "山道摆摊" if casual else "武当二师姐", TextureLoader.load_tex("portrait_npc_wudang_%s.png" % view), "portrait_npc_wudang_%s.png" % view, "立绘摆位截图用的一句话。")
+		"hero", "hero_laugh", "hero_stern", "hero_shock", "hero_hurt":
+			dq.speech.show_speech("少侠", "", InkUI.tex("portraits/hero_face"), view.replace("hero", "hero_face") + ".png", "立绘摆位截图用的一句话。")
 		_:
 			for e in dq.active_npc_entries:
 				if str(e["npc_id"]) == "npc_master_zhou":
