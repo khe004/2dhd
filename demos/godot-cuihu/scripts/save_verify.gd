@@ -193,6 +193,14 @@ static func run(main_node: Node) -> void:
 	odd["system_states"]["world"]["pos"] = [900.0, 0.0, 900.0]
 	_write(sv.slot_path("slot_3"), JSON.stringify(odd))
 	check.call(sv.load_slot("slot_3", true) == "ok" and router.current_region_id == T02 and absf(player.position.x) < 50.0, "bad_position_uses_spawn", str(player.position))
+	# 定名之前的旧存档叫「清风侠客」，读进来和存档列表里都换成现在的名字；自己起的名字不动
+	var kept := sv.build_slot("slot_3").to_dict()
+	var named := kept.duplicate(true)
+	named["character_data"]["character_name"] = "清风侠客"
+	_write(sv.slot_path("slot_3"), JSON.stringify(named))
+	check.call(sv.describe_slot("slot_3")["character_name"] == "石小满" and sv.load_slot("slot_3", true) == "ok" and gs.character_name == "石小满", "old_default_name_becomes_new_name", gs.character_name)
+	_write(sv.slot_path("slot_3"), JSON.stringify(kept))
+	check.call(sv.load_slot("slot_3", true) == "ok" and gs.character_name == str(kept["character_data"]["character_name"]) and gs.character_name != "石小满", "own_name_is_kept", gs.character_name)
 	# 没有任务和所在地的旧存档
 	odd["system_states"] = {}
 	_write(sv.slot_path("slot_3"), JSON.stringify(odd))

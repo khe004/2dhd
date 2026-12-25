@@ -136,7 +136,9 @@ var origins_by_id: Dictionary = {} # origin_id -> CharacterOriginData
 var origin_order: Array[String] = []
 
 # 角色核心档案
-var character_name: String = "清风侠客"
+const HERO_NAME := "石小满" # Kai 2026-12-24 定，五种出身都用
+const OLD_HERO_NAMES: Array[String] = ["", "清风侠客"] # 定名之前的默认名，读旧存档时换掉
+var character_name: String = HERO_NAME
 var gender: String = "male" # "male" | "female"（仅影响称谓/对话/门派分流，不换精灵）
 var origin_id: String = "wulin_heir"
 var start_region_id: String = "suzhou"
@@ -222,7 +224,7 @@ func _init() -> void:
 
 ## 重置为洁净新档初始态（供新开存档与无头门禁隔离测试调用，普通场景切换不会调用）
 func reset_to_new_game(emit_signals: bool = true) -> void:
-	character_name = "清风侠客"
+	character_name = HERO_NAME
 	gender = "male"
 	pill_attr_bonuses = {"strength": 0, "comprehension": 0, "constitution": 0, "agility": 0}
 	pill_eaten_counts.clear()
@@ -253,7 +255,7 @@ func reset_to_new_game(emit_signals: bool = true) -> void:
 	total_martial_points_spent = 0
 	total_rewards_granted_count = 0
 	has_progressed_quest = false
-	apply_origin("wulin_heir", "清风侠客", "male", {}, emit_signals)
+	apply_origin("wulin_heir", HERO_NAME, "male", {}, emit_signals)
 
 
 func _build_origin_catalog() -> void:
@@ -1026,6 +1028,12 @@ func has_save_provider(key: String) -> bool:
 	return _save_providers.has(key)
 
 
+## 存档里的名字；定名之前的默认名换成现在的，自己起的名字不动
+static func saved_name(cd: Dictionary) -> String:
+	var n := str(cd.get("character_name", ""))
+	return HERO_NAME if n in OLD_HERO_NAMES else n
+
+
 func import_save_slot(slot: SaveSlotData, martial_system: Node = null) -> bool:
 	if slot == null:
 		return false
@@ -1033,7 +1041,7 @@ func import_save_slot(slot: SaveSlotData, martial_system: Node = null) -> bool:
 	if cd.is_empty():
 		return false
 
-	character_name = str(cd.get("character_name", "清风侠客"))
+	character_name = saved_name(cd)
 	gender = str(cd.get("gender", "male"))
 	origin_id = str(cd.get("origin_id", "wulin_heir"))
 	if not origins_by_id.has(origin_id):

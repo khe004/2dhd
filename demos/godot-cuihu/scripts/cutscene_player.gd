@@ -763,7 +763,7 @@ func _show_say(s: Dictionary) -> void:
 	if tex == null: # 没有头像就从精灵表里裁出脸
 		tex = _sprite_face(str(d["sheet"]) + "_sheet.png" if d.has("sheet") else str(npc.get("sprite_sheet", "")))
 	ui.view.show_speech(str(s.get("name", d.get("name", npc.get("name", "")))), str(d.get("title", npc.get("title", ""))),
-		tex, file, str(_sided(s["text"])))
+		tex, file, str(_sided(s["text"])).replace("{name}", _gs.character_name))
 	_auto_left = AUTO_BASE_SEC + ui.view.text_lbl.text.length() * AUTO_CHAR_SEC
 
 

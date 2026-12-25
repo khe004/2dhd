@@ -17,7 +17,7 @@
     {
       "id": "hero_swordsman",
       "dialogue_npc_id": "player",
-      "name": "少侠",
+      "name": "石小满",
       "title": "主角",
       "faction": "jianghu_wanderer",
       "faction_label": "江湖散人",

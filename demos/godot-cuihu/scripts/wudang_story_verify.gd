@@ -170,6 +170,7 @@ static func run(main_node: Node) -> void:
 		_dir.rest_one_day(SID, true)
 		await settle()
 		check.call(_played == (["wd_knock", "wd_pavilion"] if indoors else ["wd_pavilion"]) and _gs.has_flag("wudang_morning_sparring_habit") and _router.current_region_id == MT, "pavilion_practice_%s" % indoors, str(_played))
+		check.call(_said.any(func(t: String) -> bool: return t.begins_with("石小满，快起来")), "sister_calls_hero_by_name_%s" % indoors)
 		check.call(_dir.check_cond(SID + ":member") and not _player.controls_locked and _player.position.distance_to(Vector3(0.0, 0.04, 6.0)) < 0.3, "back_in_the_plaza_%s" % indoors, str(_player.position))
 
 	# ---------- 5. 大典：登册 → 次日 → 三场 → 对质的四种处置
@@ -330,7 +331,7 @@ static func settle(wants: Array = []) -> void:
 			_cs.tick(DT)
 			_look()
 			if _cs._waiting == "say":
-				var t := str(_cs._last_say.get("text", ""))
+				var t := _cs.ui.view.text_lbl.text # 玩家看到的字，名字已经换好
 				if not _said.has(t):
 					_said.append(t)
 				if not _skip:
