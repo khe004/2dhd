@@ -508,6 +508,7 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 		check.call(ok, v + "_has_combat_and_palm_sheets")
 	for c: Array in [["wudang_trial_shen", "wd_yunshou", "palm"], ["wudang_spar_song", "wd_liangyi_sweep", "combat"], ["wudang_grad_qingxu", "wd_taiji_guard", "palm"]]:
 		var dmg: Array[int] = []
+		var after: Array = []
 		var sheets := {}
 		var fx := 0
 		for instant: bool in [true, false]:
@@ -523,7 +524,7 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 			foe.hp = int(foe.max_hp * 0.65)
 			var hp := bm.hero.hp
 			if instant:
-				bm._execute_bandit_turn(foe, true)
+				await bm._execute_bandit_turn(foe, true)
 			else:
 				var done := [false]
 				var act := func() -> void:
@@ -537,8 +538,29 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 					await main_node.get_tree().process_frame
 				check.call(done[0] and foe.active_sheet == "walk" and foe.anim_frame == 0 and foe._lunge_offset == Vector3.ZERO, "%s_ends_standing" % c[1])
 			dmg.append(hp - bm.hero.hp)
+			after.append([foe.hp, foe.guard_turns])
 			check.call(str(bm.last_enemy_plan.get("skill_id", "")) == c[1], "%s_was_cast" % c[1])
 			bm.set_combat_rng_override(-1.0)
 			main_node.call("_exit_battle_immediate")
 		check.call(sheets.has(c[2]) and fx > 0, "%s_uses_%s_and_vfx" % [c[1], c[2]], "%s fx=%d" % [sheets.keys(), fx])
 		check.call(dmg[0] == dmg[1], "%s_same_damage_as_instant" % c[1], str(dmg))
+		check.call(after[0] == after[1], "%s_same_self_effect_as_instant" % c[1], str(after))
+	# 演到一半退出战斗：特效清掉，人不卡在半路，下一场照常打
+	main_node.call("request_encounter_battle", "wudang_trial_shen", true)
+	bm.set_simulation_frozen(true)
+	var caster := bm.dummies[0]
+	caster.set_grid_cell(bm.hero.grid_cell + Vector2i(2, 0), true)
+	caster.enemy_skill_ids.assign(["wd_yunshou"])
+	caster.enemy_cooldowns = {"wd_yunshou": 0}
+	caster.qi = caster.max_qi
+	bm._execute_bandit_turn(caster, false)
+	var t1 := Time.get_ticks_msec()
+	while bm.wudang_vfx.get_child_count() == 0 and Time.get_ticks_msec() - t1 < 6000:
+		await main_node.get_tree().process_frame
+	var began := bm.wudang_vfx.get_child_count() > 0
+	main_node.call("_exit_battle_immediate")
+	await main_node.get_tree().create_timer(0.3).timeout
+	check.call(began and bm.wudang_vfx.get_child_count() == 0 and not bm.is_active, "leaving_mid_show_clears_vfx")
+	main_node.call("request_encounter_battle", "wudang_trial_shen", true)
+	check.call(bm.is_active and bm.dummies[0].active_sheet == "walk" and bm.dummies[0]._lunge_offset == Vector3.ZERO, "next_fight_starts_clean")
+	main_node.call("_exit_battle_immediate")

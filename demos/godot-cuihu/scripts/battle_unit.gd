@@ -122,6 +122,7 @@ var _hit_flash_timer: float = 0.0
 var _hit_flash_duration: float = 0.11
 var _hit_flash_value: float = 0.0
 var _hitstop_frozen: bool = false
+var _last_pos := Vector3.INF
 var _deterministic_hit_frozen: bool = false
 var _flash_color: Color = Color(1.0, 0.85, 0.55)
 var _lunge_offset: Vector3 = Vector3.ZERO
@@ -529,8 +530,7 @@ func _feet_offset_px() -> float:
 func set_sheet(sheet_name: String) -> void:
 	if sheet_name == "palm" and not _bare_hands.has("palm"):
 		sheet_name = "combat"
-	if sheet_name != active_sheet:
-		_leave_stance()
+	_leave_stance() # 走位也用 walk 表，表名没变也要先收架势
 	_apply_sheet(sheet_name, false)
 
 
@@ -741,7 +741,11 @@ func _leave_stance() -> void:
 func _update_breath(delta: float) -> void:
 	if sprite_mat == null or unit_kind == "dummy":
 		return
-	var waiting := is_alive and active_sheet == "walk" and anim_frame == 0 and _hit_timer <= 0.0 and _lunge_offset == Vector3.ZERO and not _hitstop_frozen
+	var stays := position.is_equal_approx(_last_pos) # 走位、跳斩时人在动，不算等待
+	_last_pos = position
+	if _in_stance and not stays:
+		_leave_stance()
+	var waiting := stays and not _deterministic_hit_frozen and is_alive and active_sheet == "walk" and anim_frame == 0 and _hit_timer <= 0.0 and _lunge_offset == Vector3.ZERO and not _hitstop_frozen
 	_still_sec = _still_sec + delta if waiting else 0.0
 	if not _in_stance and not stance.is_empty() and _still_sec > SpriteBreath.SETTLE_DELAY:
 		_in_stance = true

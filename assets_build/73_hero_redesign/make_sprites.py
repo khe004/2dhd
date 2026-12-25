@@ -84,6 +84,7 @@ def main():
         a = pns.quantize_sheet(wd.scrub_residual_magenta_gentle(pns.quantize_sheet(sheets[k], pal)), pal)
         a[a[:, :, 3] == 0, :3] = 0; sheets[k] = a
     for k, a in sheets.items():
+        if k in ("walk", "run"): continue  # 走和跑改由 98_hero_gait/gait.py 出（12 帧），这里只借它们定大小和颜色
         stem, w, rows, _ = SHEETS[k]
         n = pbs.generate_tangent_normal_sheet_rgba(a, cell_w=w); qa = pbs.verify_sheet_invariants(stem, a, n, w, metas[k])
         assert wd.compute_strict_magenta_count(a) == 0 and all(m["y_max"] == FOOT for m in metas[k]), k

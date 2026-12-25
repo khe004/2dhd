@@ -75,7 +75,6 @@ static func run(main_node: Node3D) -> void:
 		var first := 0 if bool(c[1]) else 1
 		check.call(cols.size() == PlayerController.GAIT_FRAMES and cols.keys().min() == first and rows.keys() == [int(c[3])], "hero_%s_%s_full_cycle" % [c[0], "right" if float(c[2]) > 0.0 else "left"], "cols=%s rows=%s" % [cols.keys(), rows.keys()])
 	player.forced_sprint = false
-	player.forced_input = Vector2(1.0, 0.0)
 	player.forced_input = Vector2.ZERO
 	player.use_forced_input = false
 
@@ -96,6 +95,8 @@ static func run(main_node: Node3D) -> void:
 		main_node.call("_exit_battle_immediate")
 		await tree.process_frame
 
+	await _check_moving_foe(check, tree, main_node, bm)
+
 	# 没佩剑就用空手的架势
 	var gs: GameStateStore = main_node.game_state
 	var worn: String = str(gs.equipment_slots["weapon"])
@@ -115,6 +116,41 @@ static func run(main_node: Node3D) -> void:
 	else:
 		print("[BREATH_VERIFY_FAIL] %d failed: %s" % [fails.size(), fails])
 	tree.quit(0 if fails.is_empty() else 1)
+
+
+## 真走位、真跳斩、真挨打：一动就收架势，半空不呼吸，倒地不再摆回去
+static func _check_moving_foe(check: Callable, tree: SceneTree, main_node: Node3D, bm: BattleManager) -> void:
+	main_node.request_encounter_battle(FIGHTS[0], true)
+	bm.set_simulation_frozen(true)
+	await tree.create_timer(0.9).timeout
+	var foe := bm.dummies[0]
+	var was := foe._in_stance
+	for leap: bool in [false, true]:
+		var done := [false]
+		var go := func() -> void:
+			if leap:
+				await bm._animate_unit_leap(foe, foe.grid_cell + Vector2i(0, 1), bm._cast_generation)
+			else:
+				await bm._animate_unit_path(foe, [foe.grid_cell + Vector2i(0, -1)] as Array[Vector2i], bm._cast_generation)
+			done[0] = true
+		go.call()
+		await tree.process_frame
+		var bad := 0
+		var n := 0
+		while not done[0]:
+			n += 1
+			if n > 1 and (foe._in_stance or SpriteBreath.is_breathing(foe.sprite_mat)):
+				bad += 1
+			await tree.process_frame
+		check.call(was and n > 1 and bad == 0, "no_stance_while_%s" % ("leaping" if leap else "walking"), "bad=%d/%d" % [bad, n])
+		await tree.create_timer(0.9).timeout
+		check.call(foe._in_stance and SpriteBreath.is_breathing(foe.sprite_mat), "stance_back_after_%s" % ("leap" if leap else "walk"))
+	foe.is_alive = false
+	foe.play_defeat_fall()
+	await tree.create_timer(0.9).timeout
+	check.call(not SpriteBreath.is_breathing(foe.sprite_mat), "no_breath_after_defeat")
+	main_node.call("_exit_battle_immediate")
+	await tree.process_frame
 
 
 static func _shown_col(u: BattleUnit) -> int:

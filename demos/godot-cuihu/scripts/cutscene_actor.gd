@@ -219,6 +219,8 @@ func apply() -> void:
 		var st := PlayerController.State.IDLE
 		if moving:
 			st = PlayerController.State.RUN if running else PlayerController.State.WALK
+		elif sheet == "combat" and pose != "guard": # 出招时不呼吸
+			st = PlayerController.State.SKILL_SLASH
 		player.set_action_pose(sheet, player.position, row, col, st, false)
 		return
 	if _quad == null:

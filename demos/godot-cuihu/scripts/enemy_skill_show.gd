@@ -83,5 +83,5 @@ static func finish(bm: BattleManager, unit: BattleUnit, skill_id: String, dir: V
 	return true
 
 
-static func _wait(bm: BattleManager, unit: BattleUnit, sec: float, gen: int) -> bool:
+static func _wait(bm: BattleManager, unit: Variant, sec: float, gen: int) -> bool:
 	return await bm._wait_scaled(sec, gen) and bm._bandit_turn_valid(gen, unit)
