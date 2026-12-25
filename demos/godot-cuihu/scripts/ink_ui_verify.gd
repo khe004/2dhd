@@ -43,7 +43,11 @@ static func run(main_node: Node) -> void:
 	dq.queue_toast("排队的下一条")
 	await _settle(tree)
 	check.call(short_h < 80.0 and dq.toast_panel.size.y > short_h and dq.toast_panel.size.y < 130.0 and absf(dq.toast_panel.get_global_rect().get_center().x - vp.get_center().x) < 2.0 and dq.toast_lbl.text.begins_with("学会了「两仪剑」"), "toast_fits_its_text", "%.0f / %.0f" % [short_h, dq.toast_panel.size.y])
+	dq._toast_timer = 0.001
+	await _settle(tree)
+	check.call(dq.toast_lbl.text == "排队的下一条" and dq.toast_panel.visible and dq.toast_panel.size.y < 80.0, "queued_toast_follows", dq.toast_lbl.text)
 	dq.clear_toast()
+	check.call(is_equal_approx(dq.tracker_panel.size.x, 302.0) and absf(dq.tracker_panel.get_global_rect().end.x - (vp.end.x - 28.0)) < 2.0, "tracker_keeps_right_edge", str(dq.tracker_panel.get_global_rect()))
 	var bar_rect := hud.icon_bar.get_global_rect()
 	check.call(vp.encloses(bar_rect) and not bar_rect.intersects(dq.tracker_panel.get_global_rect()), "icon_bar_on_screen_clear_of_tracker", "%s %s" % [bar_rect, dq.tracker_panel.get_global_rect()])
 	var d := ms.compute_derived_stats(gs)

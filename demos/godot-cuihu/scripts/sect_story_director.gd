@@ -483,7 +483,7 @@ func bind(p_sect_manager: SectManager, p_dq: DialogueQuestManager, p_game_state:
 		if game_state.has_signal("state_changed"):
 			game_state.connect("state_changed", mark_world_dirty)
 		if game_state.has_signal("flag_changed"):
-			game_state.connect("flag_changed", refresh_day_guide.unbind(2))
+			game_state.connect("flag_changed", _on_flag_changed.unbind(2))
 		if router != null:
 			router.region_changing.connect(func(_from: String, _to: String) -> void: _apply_npc_spots())
 	if martial != null and not martial.growth_changed.is_connected(_on_growth_changed):
@@ -1226,6 +1226,12 @@ func day_hint(region_id: String) -> String:
 	return str(g.get("rest", ""))
 
 
+func _on_flag_changed() -> void:
+	refresh_day_guide()
+	if dq != null: # 陪师姐练完早课，头顶的 ！ 要跟着收
+		dq.refresh_npc_indicators()
+
+
 func refresh_day_guide() -> void:
 	var text := day_hint(router.current_region_id) if router != null else ""
 	if text != _day_guide:
@@ -1411,13 +1417,14 @@ func resolve_chore(sid: String, art: String, option_idx: int) -> Dictionary:
 	if _chore_done_today(sid, did) or option_idx < 0 or option_idx >= opts.size():
 		return {"ok": false, "pages": []}
 	var pages: Array = [str((opts[option_idx] as Dictionary).get("line", ""))]
+	var good := str((opts[option_idx] as Dictionary).get("grade", "")) != "fail"
+	_after_daily(sid, did, good)
 	(get_story(sid)["chore_day"] as Dictionary)[did] = _today()
-	_after_daily(sid, did)
 	var done := _chore_count(sid, l) >= int(l["chore"][1])
 	if done:
 		pages.append(str(l["chore_done_line"]))
 	_emit(sid, "chore_done", {"art": art, "done": done})
-	return {"ok": true, "done": done, "pages": pages, "gain": _chore_text(sid, l)}
+	return {"ok": true, "done": done, "pages": pages, "gain": ("" if good else "今日没帮上忙 · ") + _chore_text(sid, l)}
 
 
 ## 打开学武功的菜单时，师父先开口说缺什么：要人帮忙的记下来，往后任务栏里有它。
@@ -1540,7 +1547,7 @@ func _check_manuals() -> void:
 	for sid: String in content_order:
 		for item: String in content[sid].get("manuals", {}):
 			if (_game_get("inventory_items", []) as Array).has(item) and _read_manual(sid, item):
-				_toast("%s学会了「%s」" % [str(content[sid]["manuals"][item]["line"]), martial.display_name_of(str(content[sid]["manuals"][item]["art"]))])
+				dq.queue_toast("%s学会了「%s」" % [str(content[sid]["manuals"][item]["line"]), martial.display_name_of(str(content[sid]["manuals"][item]["art"]))])
 
 
 ## 开过的箱子换成敞着盖的样子
@@ -1681,13 +1688,17 @@ func resolve_daily_choice(sid: String, did: String, option_idx: int) -> Dictiona
 
 func _mark_daily_failed(sid: String, did: String) -> void:
 	(get_story(sid)["daily_failed"] as Dictionary)[did] = _today()
-	_after_daily(sid, did)
+	_after_daily(sid, did, false)
 
 
 ## 一件差事了结（成或败）：下回换情景，时辰往后走（留在当天）
-func _after_daily(sid: String, did: String) -> void:
-	var seen: Dictionary = get_story(sid)["daily_seen"]
-	seen[did] = int(seen.get(did, 0)) + 1
+## good 为假是办砸了：学武功要帮的忙不算数，别的差事只管换下一个情景。
+## 今天已经专门帮过一回，再办同一件派差也不多算
+func _after_daily(sid: String, did: String, good: bool = true) -> void:
+	var st := get_story(sid)
+	var is_chore: bool = (content[sid].get("lessons", []) as Array).any(func(l: Dictionary) -> bool: return l.has("chore") and str(l["chore"][0]) == did)
+	if not is_chore or (good and int((st["chore_day"] as Dictionary).get(did, -1)) != _today()):
+		st["daily_seen"][did] = int((st["daily_seen"] as Dictionary).get(did, 0)) + 1
 	if game_state != null and game_state.has_method("advance_shichen"):
 		var cur := int((_game_get("world_calendar", {}) as Dictionary).get("shichen_index", 0))
 		game_state.call("advance_shichen", clampi(11 - cur, 0, DAILY_SHICHEN))
@@ -2440,7 +2451,7 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 			if parts.size() > 3:
 				var helped := resolve_chore(sid, parts[2], int(parts[3]))
 				var teacher := str((npc_roles.get(npc, {}) as Dictionary).get("role", ""))
-				_redirect(npc, helped["pages"], _lesson_choices(sid, teacher) if bool(helped.get("done", false)) else [])
+				_redirect(npc, helped["pages"], _lesson_choices(sid, teacher) if bool(helped.get("done", false)) and _can_learn_any(sid, teacher) else [])
 				dq.queue_toast(str(helped.get("gain", "")))
 		"practice": # 不等第二天清早，当场去陪练
 			var pl := _lesson_of(sid, parts[2] if parts.size() > 2 else "")

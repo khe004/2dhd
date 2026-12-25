@@ -1562,7 +1562,8 @@ func queue_toast(msg: String) -> void:
 	if msg == "":
 		return
 	if _toast_timer > 0.0 and toast_panel.visible:
-		_toast_queue.append(msg)
+		if toast_lbl.text != msg and not _toast_queue.has(msg):
+			_toast_queue.append(msg)
 	else:
 		show_toast(msg)
 
@@ -1599,6 +1600,7 @@ func _build_tracker_card() -> void:
 	tracker_panel.anchor_right = 1.0
 	tracker_panel.offset_left = -330
 	tracker_panel.offset_right = -28
+	tracker_panel.custom_minimum_size.x = 302.0 # 只有高度跟着内容收放
 	tracker_panel.offset_top = 134
 	tracker_panel.offset_bottom = 204
 	tracker_panel.mouse_filter = Control.MOUSE_FILTER_STOP

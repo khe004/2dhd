@@ -442,6 +442,15 @@ static func run(main_node: Node) -> void:
 		_dir.import_state(kept)
 		check.call(int(_dir.get_story(SID)["daily_seen"]["wd_herb_sorting"]) == n + 1 and _gs.silver == silver0 and not bool(_dir.resolve_chore(SID, "cotton_palm", 0)["ok"]), "herbs_once_a_day_%d" % (n + 1))
 		_dq.close_dialogue()
+		if n == 0: # 当天又正好派到理药材：赏钱照给，次数不多算
+			_sm.get_state(SID)["dailies_today"] = ["wd_herb_sorting"]
+			var dup := _dir._finish_daily(SID, "wd_herb_sorting", "best")
+			check.call(bool(dup["ok"]) and int(_dir.get_story(SID)["daily_seen"]["wd_herb_sorting"]) == 1, "duty_after_help_counts_once", str(dup))
+			_dir._to_next_morning()
+			_sm.get_state(SID)["dailies_today"] = []
+			var bad: Array = _dir.daily_scene(SID, "wd_herb_sorting")["options"]
+			var worst := bad.find_custom(func(o: Dictionary) -> bool: return str(o["grade"]) == "fail")
+			check.call(worst >= 0 and bool(_dir.resolve_chore(SID, "cotton_palm", worst)["ok"]) and int(_dir.get_story(SID)["daily_seen"]["wd_herb_sorting"]) == 1, "botched_help_does_not_count")
 		_dir._to_next_morning()
 	check.call(_dq.side_tasks().any(func(t: Dictionary) -> bool: return str(t["title"]).contains("学绵掌")), "tracker_says_go_learn", str(_dq.side_tasks()))
 	_dq.open_dialogue_for_npc(STEWARD)
@@ -594,6 +603,7 @@ static func run(main_node: Node) -> void:
 	ms.growth_changed.emit()
 	await _frames(2)
 	var read_early := ms.is_learned("iron_palm")
+	_dq.clear_toast() # 前一条「巨蟒守着」还亮着，新的会排在后面
 	ms.learned_skill_ranks["cotton_palm"] = 5
 	ms.growth_changed.emit()
 	await _frames(2)

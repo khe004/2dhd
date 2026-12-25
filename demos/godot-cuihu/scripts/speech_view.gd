@@ -292,7 +292,9 @@ func _build_choices(options: Array) -> void:
 		if not off:
 			b.mouse_entered.connect(select_choice.bind(i))
 		InkUI.image(b, "ink/title_stroke", InkUI.rect(0, 0, widest, h), Color(1, 1, 1, 0.62 if off else 0.94)).name = "Idle"
-		InkUI.image(b, "ink/button_red", InkUI.rect(0, 0, widest, h)).name = "On"
+		var red := InkUI.image(b, "ink/button_red", InkUI.rect(0, 0, widest, h))
+		red.name = "On"
+		red.visible = false
 		InkUI.label(b, ORDINALS[i] if i < ORDINALS.size() else "", InkUI.rect(30, 0, 44, h - 4), 36, Color("d8bd78"), true).name = "No"
 		InkUI.label(b, str(o.get("label", "")), InkUI.rect(74, 0, widest - 134, h - 4), 36, Color("f3eee0"), false, HORIZONTAL_ALIGNMENT_LEFT, 5).name = "Text"
 		InkUI.label(b, str(o.get("hint", "")), InkUI.rect(74, 0, widest - 122, h - 4), 25, Color("e6ab8c") if off else Color("d2c8b2"), false, HORIZONTAL_ALIGNMENT_RIGHT, 5).name = "Hint"

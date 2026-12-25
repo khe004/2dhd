@@ -455,7 +455,7 @@ func is_portal_shown(pd: Dictionary) -> bool:
 
 
 func _wudang_road_shown() -> bool:
-	return (get_region_data("T01_watertown_proto").get("portals", []) as Array).all(func(pd: Dictionary) -> bool: return is_portal_shown(pd))
+	return (get_region_data("T01_watertown_proto").get("portals", []) as Array).any(func(pd: Dictionary) -> bool: return str(pd["portal_id"]) == "portal_to_wudang" and is_portal_shown(pd))
 
 
 ## 问完清风使、读完档之后，路口的石碑跟着出现或收起

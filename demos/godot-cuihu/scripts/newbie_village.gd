@@ -179,7 +179,7 @@ func _on_action(action: String) -> void:
 			if current_step() == "learn_breath":
 				_learn_breath()
 				dq.advance_quest(QUEST_ID, "learn_breath")
-				dq.show_toast("学会心法「基础吐纳诀」，招式「运功聚气」")
+				dq.show_toast("学会心法「基础吐纳诀」，战斗里可以运功")
 		"learn_sword":
 			if current_step() == "learn_sword":
 				_learn_sword()

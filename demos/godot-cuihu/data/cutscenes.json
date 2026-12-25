@@ -696,6 +696,7 @@
         { "do": "say", "who": "hero", "mood": "laugh", "text": "只是这个时辰，斋堂的早饭怕是赶不上了。" },
         { "do": "label", "id": "habit" },
         { "do": "say", "who": "shen", "text": "以后早课前我都叫你开小灶，那淡早泉茶不喝也罢！" },
+        { "do": "flag", "key": "wudang_practice_direct", "value": false },
         { "do": "flag", "key": "wudang_morning_sparring_habit", "value": true },
         { "do": "flag", "key": "wudang_shen_affection", "add": 3 },
         { "do": "fade", "to": 1, "time": 0.6 },
