@@ -13,7 +13,6 @@ const CLOUD_DAY := Color(0.84, 0.88, 0.87)
 const CLOUD_DUSK := Color(0.30, 0.38, 0.54)
 const CLOUD_FLOOR_DAY := Color(0.40, 0.51, 0.53)
 const CLOUD_FLOOR_DUSK := Color(0.10, 0.14, 0.23)
-const SPECTATOR_FRAME_SEC := 0.72
 ## 台外草坡与崖壁的底色。冬天积雪只落在朝上的面，竖直的坡壁会显得又绿又暗，所以冬天换一档带霜的亮色（任务 #32）
 const GRASS_TINT := Color(0.76, 0.84, 0.78)
 const GRASS_TINT_WINTER := Color(1.90, 2.00, 2.10)
@@ -26,7 +25,6 @@ var spectator_mats: Array[ShaderMaterial] = []
 var side_grass_mat: ShaderMaterial
 var side_cliff_mat: ShaderMaterial
 var _spectator_rows: Array[int] = []
-var _spectator_time: float = 0.0
 
 
 func get_stage_id() -> String:
@@ -306,7 +304,8 @@ func _build_spectators() -> void:
 		mat.set_shader_parameter("albedo_tex", TextureLoader.load_tex(str(c[0]) + "_sheet.png"))
 		mat.set_shader_parameter("normal_tex", TextureLoader.load_tex(str(c[0]) + "_normal.png"))
 		mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
-		mat.set_shader_parameter("frame_coords", Vector2(float(i % 2), float(c[2])))
+		mat.set_shader_parameter("frame_coords", Vector2(0.0, float(c[2])))
+		SpriteBreath.enable(mat)
 		mat.set_shader_parameter("alpha_scissor_threshold", 0.5)
 		mat.set_shader_parameter("normal_depth", 1.05)
 		mat.set_shader_parameter("roughness_val", 0.85)
@@ -323,15 +322,6 @@ func _build_spectators() -> void:
 		root.add_child(mi)
 		spectator_mats.append(mat)
 		_spectator_rows.append(int(c[2]))
-
-
-func _process(delta: float) -> void:
-	if not stage_active:
-		return
-	_spectator_time += delta
-	for i in range(spectator_mats.size()):
-		var col := int(_spectator_time / SPECTATOR_FRAME_SEC + float(i) * 0.37) % 2
-		spectator_mats[i].set_shader_parameter("frame_coords", Vector2(float(col), float(_spectator_rows[i])))
 
 
 ## BattleManager 每帧调用；云海是无光照材质，要自己跟着昼夜变色

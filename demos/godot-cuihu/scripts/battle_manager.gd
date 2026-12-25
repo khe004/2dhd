@@ -866,6 +866,8 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	last_enemy_hit_dodged = false
 
 	hero.setup_hero(HERO_START_CELL, hero_qi_style)
+	var gs := martial_system.get_game_state() if martial_system != null else null
+	hero.set_stance("fist" if gs != null and not gs.has_sword_equipped() else "combat", 1) # 佩剑持剑，没剑抱拳架
 	if martial_system != null and not use_prototype_hero_stats:
 		apply_hero_growth_stats()
 	_reset_enemy_units()
@@ -1271,7 +1273,7 @@ func _animate_hero_path(path: Array[Vector2i]) -> void:
 	hero.set_sheet("run")
 	hero.set_dust_emitting(true)
 	var step_dur := 0.16 / speed_mult
-	var run_idx := 0
+	var steps := 0.0
 
 	for step_cell in path:
 		var d := step_cell - hero.grid_cell
@@ -1285,9 +1287,9 @@ func _animate_hero_path(path: Array[Vector2i]) -> void:
 			t += get_process_delta_time()
 			var frac := clampf(t / step_dur, 0.0, 1.0)
 			hero.position = start_w.lerp(end_w, frac)
-			run_idx = int(floor(frac * 4.0)) % 4
-			hero.set_frame(run_idx)
+			hero.set_frame(PlayerController.gait_col((steps + frac) * 5.0, true)) # 一格五帧，两格半跑完一轮
 			await get_tree().process_frame
+		steps += 1.0
 		hero.set_grid_cell(step_cell, true)
 		grid.sync_unit_facing_markers(all_units)
 
@@ -2253,7 +2255,7 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 # ------------------------------------------------------------------------------
 func _animate_snow_qinggong(skill_idx: int, use_dir: Vector2i, use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
 	hero.set_sheet("run")
-	hero.set_frame(1)
+	hero.set_frame(6)
 	if not await _wait_scaled(0.08, gen): return
 	_resolve_skill_effects(skill_idx, use_dir, use_target, aoe_cells, summary)
 	if not await _wait_scaled(0.22, gen): return
@@ -2527,7 +2529,7 @@ func _animate_heyun_step(use_target: Vector2i, gen: int) -> void:
 	var to := BattleStage.grid_to_world(use_target)
 	hero.face_toward_cell(use_target)
 	hero.set_sheet("run")
-	hero.set_frame(1)
+	hero.set_frame(6)
 	if not await _wait_scaled(0.10, gen): return
 	wudang_vfx.spawn_feathers(from, 1.0, 22)
 	wudang_vfx.spawn_crane_streak(from, to, 0.42)
@@ -2554,7 +2556,7 @@ func _animate_tiyun_zong(use_target: Vector2i, gen: int) -> void:
 	var heights: Array[float] = [0.0, 0.65, 1.25, 1.85, 0.0]
 	var spans: Array[float] = [0.17, 0.17, 0.17, 0.27]
 	for i in range(4):
-		hero.set_frame(1 if i % 2 == 0 else 3)
+		hero.set_frame(0 if i % 2 == 0 else 6) # 左右腿轮流跨到最大
 		var t := 0.0
 		while t < spans[i]:
 			await get_tree().process_frame
@@ -4399,8 +4401,13 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 		hud.show_cast_banner(str(sk.get("name", sid)), Color(0.92, 0.36, 0.26), false, 0.9 / speed_mult)
 		var shape := str(sk.get("shape", ""))
 		if shape == "SELF":
+			var shown := not instant and EnemySkillShow.has_show(sid)
+			if shown:
+				if not await EnemySkillShow.play_until_hit(self, unit, sid, tgt_dir, gen): return result
 			_apply_guard_stance(unit, sk)
-			if not instant:
+			if shown:
+				if not await EnemySkillShow.finish(self, unit, sid, tgt_dir, false, gen): return result
+			elif not instant:
 				await get_tree().create_timer(0.55 / speed_mult).timeout
 				if not _bandit_turn_valid(gen, unit): return result
 		else:
@@ -4413,7 +4420,10 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 					if not _bandit_turn_valid(gen, unit): return result
 				unit.set_facing_dir(tgt_dir)
 				grid.sync_unit_facing_markers(all_units)
-			if not instant:
+			var shown := not instant and EnemySkillShow.has_show(sid)
+			if shown:
+				if not await EnemySkillShow.play_until_hit(self, unit, sid, tgt_dir, gen): return result
+			elif not instant:
 				unit.set_sheet("combat")
 				unit.set_frame(1)
 				var lunge := (hero.position - unit.position).normalized() * 0.26
@@ -4424,7 +4434,9 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 			var aoe := EnemyAI.compute_shape_cells(shape, unit.grid_cell, tgt_dir)
 			if aoe.has(hero.grid_cell) and hero.is_alive:
 				_resolve_bandit_hit(unit, sid, sk, tgt_dir, result)
-			if not instant:
+			if shown:
+				if not await EnemySkillShow.finish(self, unit, sid, tgt_dir, int(result["damage"]) > 0, gen): return result
+			elif not instant:
 				await get_tree().create_timer(0.26 / speed_mult).timeout
 				if not _bandit_turn_valid(gen, unit): return result
 				unit.set_lunge_offset(Vector3.ZERO)

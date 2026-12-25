@@ -668,7 +668,7 @@ static func setup_capture(main_node: Node3D, capture_view: String = "lineup") ->
 		mat.shader = shader
 		mat.set_shader_parameter("albedo_tex", TextureLoader.load_tex(sheet_fn))
 		mat.set_shader_parameter("normal_tex", TextureLoader.load_tex(norm_fn))
-		mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+		mat.set_shader_parameter("grid_size", Vector2(float(PlayerController.WALK_COLS) if sheet_fn == "swordsman_sheet.png" else 4.0, 4.0))
 		mat.set_shader_parameter("frame_coords", frame_xy)
 		mat.set_shader_parameter("alpha_scissor_threshold", 0.5)
 		mat.set_shader_parameter("normal_depth", 1.05)

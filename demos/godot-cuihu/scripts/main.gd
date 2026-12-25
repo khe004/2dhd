@@ -149,6 +149,7 @@ var verify_wudang_gate_mode: bool = false
 var verify_wudang_back_mode: bool = false
 var verify_wudang_wild_mode: bool = false
 var verify_wild_beasts_mode: bool = false
+var verify_breath_mode: bool = false
 var verify_wudang_alchemy_mode: bool = false
 var verify_wudang_rooms_mode: bool = false
 var mountain_kit_view: String = "stairs"
@@ -162,6 +163,7 @@ var verify_battle_ui_mode: bool = false
 var verify_cutscene_mode: bool = false
 var demo_cutscene_spec: String = ""
 var demo_skill_spec: String = ""
+var demo_motion_spec: String = ""
 var verify_wudang_skills_mode: bool = false
 var verify_equipment_mode: bool = false
 var equipment_shot_dir: String = ""
@@ -476,6 +478,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_wudang_gate")
 	elif verify_wudang_back_mode:
 		call_deferred("_run_verify_wudang_back")
+	elif verify_breath_mode:
+		BreathVerify.run.call_deferred(self)
 	elif verify_wild_beasts_mode:
 		call_deferred("_run_verify_wild_beasts")
 	elif verify_wudang_wild_mode:
@@ -512,6 +516,8 @@ func _ready() -> void:
 		EquipmentVerify.run.call_deferred(self)
 	elif equipment_shot_dir != "":
 		EquipmentVerify.capture.call_deferred(self, equipment_shot_dir)
+	elif demo_motion_spec != "":
+		BreathVerify.demo.call_deferred(self, demo_motion_spec)
 	elif demo_skill_spec != "":
 		SkillDemo.run.call_deferred(self, demo_skill_spec)
 	elif verify_plants_mode:
@@ -542,7 +548,7 @@ func _begin_new_game() -> void:
 ## 门禁、截图、导出数据这类跑完就退出的命令行模式
 func _is_tool_run() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--verify-") or a.begins_with("--capture") or a.begins_with("--dump-") or a.begins_with("--demo-cutscene") or a.begins_with("--demo-skill") or a.begins_with("--equipment-shots"):
+		if a.begins_with("--verify-") or a.begins_with("--capture") or a.begins_with("--dump-") or a.begins_with("--demo-cutscene") or a.begins_with("--demo-skill") or a.begins_with("--demo-motion") or a.begins_with("--equipment-shots"):
 			return true
 	return false
 
@@ -670,6 +676,8 @@ func _parse_cli_capture() -> void:
 			verify_equipment_mode = true
 		elif a.begins_with("--equipment-shots="): # 没佩剑时的人物页、武学页、战斗各截一张
 			equipment_shot_dir = a.substr("--equipment-shots=".length())
+		elif a.begins_with("--demo-motion="):
+			demo_motion_spec = a.substr("--demo-motion=".length()) # 走跑和呼吸录像，见 breath_verify.gd
 		elif a.begins_with("--demo-skill="):
 			# --demo-skill=<招式 id 或 qi_channel>[,心法 id][,遭遇 id]，自动出一招然后退出，录像用，见 skill_demo.gd
 			demo_skill_spec = a.substr("--demo-skill=".length())
@@ -682,6 +690,8 @@ func _parse_cli_capture() -> void:
 			verify_wudang_gate_mode = true
 		elif a == "--verify-wudang-back":
 			verify_wudang_back_mode = true
+		elif a == "--verify-breath":
+			verify_breath_mode = true
 		elif a == "--verify-wild-beasts":
 			verify_wild_beasts_mode = true
 		elif a == "--verify-wudang-wild":
@@ -2191,7 +2201,7 @@ func _run_verify_actions() -> void:
 	var base_mesh_y := player.sprite_mesh.position.y
 	check.call(player.dust_particles != null and player.dust_particles.emitting, "sprint_dust_emitting")
 	check.call(player.dust_particles != null and absf(player.dust_particles.position.y - 0.05) < 0.005, "sprint_dust_ground_low", "y=%.3f" % player.dust_particles.position.y)
-	check.call(player.get_quad_size().is_equal_approx(Vector2(1.40, 1.68)), "run_quad_80x96", str(player.get_quad_size()))
+	check.call(player.get_quad_size().is_equal_approx(Vector2(1.68, 1.68)), "run_quad_96x96", str(player.get_quad_size()))
 	check.call(absf(player.sprite_mesh.position.y - base_mesh_y) < 0.0005, "run_feet_lock_zero_jump", "y=%.4f base=%.4f" % [player.sprite_mesh.position.y, base_mesh_y])
 
 	player.use_forced_input = false

@@ -51,5 +51,5 @@ func sync_now() -> void:
 		return
 	if source_mat.next_pass == null:
 		source_mat.next_pass = silhouette_mat
-	for p: String in SYNC_PARAMS:
+	for p: String in SYNC_PARAMS + SpriteBreath.PARAMS:
 		silhouette_mat.set_shader_parameter(p, source_mat.get_shader_parameter(p))
