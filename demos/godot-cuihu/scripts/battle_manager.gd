@@ -202,7 +202,7 @@ const WUDANG_SKILLS: Dictionary = {
 	},
 	"zhenwu_sword": {
 		"index": 3, "key": "4", "id": "zhenwu_sword", "name": "真武荡魔剑", "short_name": "荡魔剑",
-		"tag": "3 格外 3×3", "icon": "icon_skill_4_ult.png",
+		"tag": "3 格内 3×3", "icon": "icon_skill_4_ult.png",
 		"qi_cost": 100, "qi_gain": 0, "cd": 6, "range": 3,
 		"target_mode": "GROUND_CELL", "aoe_type": "SQUARE_3X3", "mult": 2.30, "ends_turn": true, "detonate": true,
 		"desc": "北斗亮起，一剑从天而落，打远处 3×3 格，引爆攒下的剑气。",
@@ -233,8 +233,6 @@ const TAIJI_CHANNEL: Dictionary = {
 	"desc": "阴阳二气护体，回血 220、回气 80，防御加五成(3回合)。",
 }
 const SWORD_QI_MULT := 0.15 # 绝式引爆时每层剑气多加的威力
-
-const TAIJI_PILLAR := {"core": Color(0.96, 0.98, 1.00), "mid": Color(0.60, 0.72, 0.96), "outer": Color(0.22, 0.30, 0.58)} # 太极功，银白
 
 ## 运功光柱按脉系上色（比护体斗气 VEIN_PRESETS 浓一些，压暗的场景里才看得清）
 const VEIN_PILLARS: Dictionary = {
@@ -867,13 +865,10 @@ func _begin_hero_turn() -> void:
 	for i in range(skill_cooldowns.size()):
 		if skill_cooldowns[i] > 0:
 			skill_cooldowns[i] -= 1
-	if hero.qi_buff_turns > 0:
-		hero.qi_buff_turns -= 1
-		if hero.qi_buff_turns == 0 and hero.qi_aura_vfx != null:
-			hero.qi_aura_vfx.deactivate(0.35, false)
-	if hero.qi_guard_turns > 0:
-		hero.qi_guard_turns -= 1
-		if hero.qi_guard_turns == 0 and hero.qi_aura_vfx != null:
+	if hero.qi_buff_turns > 0 or hero.qi_guard_turns > 0: # 增伤和护体同一时间只有一种
+		hero.qi_buff_turns = maxi(0, hero.qi_buff_turns - 1)
+		hero.qi_guard_turns = maxi(0, hero.qi_guard_turns - 1)
+		if hero.qi_buff_turns + hero.qi_guard_turns == 0 and hero.qi_aura_vfx != null:
 			hero.qi_aura_vfx.deactivate(0.35, false)
 	if hero.qinggong_buff_turns > 0:
 		hero.qinggong_buff_turns -= 1
@@ -1544,8 +1539,6 @@ func _get_cinematic_palette(skill_id: String) -> Dictionary:
 	var qi_buffed := hero != null and hero.qi_buff_turns > 0
 	# 主修了心法就按心法的脉系上色；没有脉系（演示战斗、按 V 换过斗气）才用三套经典色
 	var vein_id := hero.qi_aura_vfx.active_vein_id if hero != null and hero.qi_aura_vfx != null else ""
-	if skill_id == "qi_channel" and bool(skills[5].get("guard", false)):
-		return TAIJI_PILLAR
 	if skill_id == "qi_channel" and VEIN_PILLARS.has(vein_id):
 		return VEIN_PILLARS[vein_id]
 	if vein_id != "":
@@ -2331,10 +2324,9 @@ func _spend_next_hit_bonus(sk: Dictionary) -> void:
 
 ## 运功的增益：平时加伤，主修太极功时改成加防御
 func _apply_channel_buff() -> void:
-	if bool(skills[5].get("guard", false)):
-		hero.qi_guard_turns = 3
-	else:
-		hero.qi_buff_turns = 3
+	var guard := bool(skills[5].get("guard", false))
+	hero.qi_guard_turns = 3 if guard else 0
+	hero.qi_buff_turns = 0 if guard else 3
 
 
 func _channel_buff_text() -> String:

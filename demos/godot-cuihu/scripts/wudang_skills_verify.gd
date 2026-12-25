@@ -353,6 +353,13 @@ static func run(main_node: Node) -> void:
 		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
 			await tree.process_frame
 		check.call(bm.hero.qi_guard_turns >= 2 and bm.hero.qi_buff_turns == 0 and is_equal_approx(bm.hero.get_effective_def(), def0 * 1.5) and int(bm.skills[5]["cd"]) == 3, "taiji_art_guards_%s" % ("instant" if inst else "animated"), "防御 %.0f → %.0f" % [def0, bm.hero.get_effective_def()])
+		for i in range(3):
+			bm._begin_hero_turn()
+		check.call(bm.hero.qi_guard_turns == 0 and is_equal_approx(bm.hero.get_effective_def(), def0), "taiji_guard_wears_off_%s" % ("instant" if inst else "animated"))
+		bm.skill_cooldowns.fill(0)
+		bm.hero.qi = bm.hero.max_qi
+		var stood := bm.hero.grid_cell
+		check.call(not bool(bm.execute_hero_skill(4, bm.dummies[0].grid_cell, Vector2i(1, 0), inst).get("executed", false)) and bm.hero.grid_cell == stood, "tiyun_zong_needs_empty_cell_%s" % ("instant" if inst else "animated"))
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 	ms.primary_internal_id = had

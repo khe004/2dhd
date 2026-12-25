@@ -1197,7 +1197,8 @@ func take_lesson(sid: String, role: String, art: String) -> Dictionary:
 		# 出师的人接不到门里的切磋了，不再要他先打赢
 		if l.has("beat") and _status(sid) != SectManager.STATUS_GRADUATED and not (get_story(sid)["beaten"] as Array).has(str(l["beat"])):
 			return {"ok": false, "pages": [str(l["beat_line"])]}
-		if l.has("cond") and (conditions == null or not conditions.test(l["cond"])):
+		# grad_free：条件是在籍时才有的剧情，出师的人不用再满足
+		if l.has("cond") and not (bool(l.get("grad_free", false)) and _status(sid) == SectManager.STATUS_GRADUATED) and (conditions == null or not conditions.test(l["cond"])):
 			return {"ok": false, "pages": [str(l["cond_line"])]}
 		if l.has("need") and _art_rank(str(l["need"][0])) < int(l["need"][1]):
 			return {"ok": false, "pages": [str(l["need_line"])]}

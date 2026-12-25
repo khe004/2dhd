@@ -10,7 +10,7 @@ const BAD := Color("f09a7c")
 ## 数值表里没有单独字段的效果，按招式写一句
 const NOTES := {
 	"snow_qinggong": ["移动 +2，两回合"],
-	"heyun_step": ["下一招增伤 25%"],
+	"heyun_step": ["能越过敌人", "下一招增伤 25%"],
 	"tiyun_zong": ["能越过敌人"],
 	"qi_guard": ["气血 +220", "防御 +50%，三回合"],
 	"qi_channel": ["气血 +220", "出招增伤 25%", "增伤持续三回合"],

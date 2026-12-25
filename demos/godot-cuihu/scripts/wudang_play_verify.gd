@@ -452,6 +452,21 @@ static func run(main_node: Node) -> void:
 	ms.learn("taiji_sword")
 	ms.learned_skill_ranks["taiji_sword"] = 8
 	check.call(bool(_dir.take_lesson(SID, "master", "zhenwu_sword")["ok"]) and _gs.martial_points == 580, "zhenwu_sword_needs_taiji_eight")
+	# 早课以前就出师的旧存档：鹤云步直接教；石壁还是要自己去看。点数不够照样不教
+	ms.reset_to_starter_state(false)
+	_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
+	_gs.set_flag("wudang_morning_sparring_habit", false)
+	_gs.set_flag("cs_seen_wd_footprints", false)
+	_gs.set_martial_points(119)
+	_dq.open_dialogue_for_npc(SENIOR)
+	_choose("请教武功")
+	_choose("鹤云步")
+	_dq.close_dialogue()
+	var wall_first := bool(_dir.take_lesson(SID, "senior", "tiyun_zong")["ok"])
+	check.call(ms.is_learned("heyun_step") and not wall_first and cs.conditions.test("sect:wudang:disciple"), "graduate_learns_heyun_step_and_sees_wall")
+	_gs.set_flag("cs_seen_wd_footprints", true)
+	check.call(not bool(_dir.take_lesson(SID, "senior", "tiyun_zong")["ok"]) and _gs.martial_points == 119, "tiyun_zong_needs_points")
+	_sm.get_state(SID)["status"] = SectManager.STATUS_MEMBER
 
 	# ---------- 9. 旧存档（门忠、支持度分开记）换算成声望
 	var old := {"schema_version": 1, "current_day": 9, "states": {SID: {"status": "member", "rank": "inner", "trial_passed": true,

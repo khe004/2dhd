@@ -11,6 +11,7 @@ const FALL_SIZE := Vector2(2.6, 7.4)
 const BARRIER_POS := Vector3(31.0, 2.5, 8.9)
 
 ## 岩壁和大石头：x、z、宽、深、顶面高度、转角。宽到 7 米以上用高崖，3 米以上用矮崖，其余是散石
+const PRINTS_ROCK := 27 # ROCKS 里脚印石壁是第几块
 const ROCKS := [
 	[-30.0, -28.8, 9.0, 4.4, 11.5, 8.0], [-21.0, -29.6, 11.0, 4.6, 12.0, -6.0], [-11.6, -30.6, 8.5, 5.0, 10.6, 10.0], [-5.2, -32.4, 8.4, 4.6, 9.6, -8.0], [9.0, -32.4, 8.4, 4.6, 9.2, 6.0], [2.0, -33.4, 8.4, 5.2, 8.6, 0.0],
 	[16.4, -30.6, 8.0, 5.0, 8.6, -12.0], [25.0, -22.4, 7.4, 4.0, 7.0, 6.0], [35.4, -18.6, 7.0, 4.2, 7.4, -10.0],
@@ -138,17 +139,17 @@ func _build_rocks() -> void:
 		var k := Vector3((float(r[3]) if turned else w) / box.size.x, tall / box.size.y, (w if turned else float(r[3])) / box.size.z)
 		var rock := kit.cliff(part, Vector3(r[0], base - box.position.y * k.y, r[1]), r[5], k)
 		rock.name = "WW_Rock_%d" % i
-		CragFlora.grow(rock, 8300 + i, 0.9 if i < ROCKS.size() - 1 else 0.2) # 脚印石壁少长草，免得盖住脚印
+		CragFlora.grow(rock, 8300 + i, 0.2 if i == PRINTS_ROCK else 0.9) # 脚印石壁少长草，免得盖住脚印
 	var foot_y := WildGround.height(Vector2(26.4, -14.8))
 	for i in range(FOOTPRINTS.size()):
 		var d := Decal.new()
 		d.name = "WW_Footprint_%d" % i
 		d.texture_albedo = TextureLoader.load_tex("fx_footprint.png")
-		d.size = Vector3(0.385, 3.6, 0.665)
+		d.size = Vector3(0.385, 2.2, 0.665) # 投影盒只到石壁前沿，不伸进能走的空地
 		d.normal_fade = 0.0
 		root.add_child(d)
 		# 投影朝石壁里打，脚尖朝上
-		d.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5).rotated(Vector3.BACK, 0.14 if i % 2 == 0 else -0.14), Vector3(FOOTPRINTS[i].x, foot_y + FOOTPRINTS[i].y, -15.4))
+		d.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5).rotated(Vector3.BACK, 0.14 if i % 2 == 0 else -0.14), Vector3(FOOTPRINTS[i].x, foot_y + FOOTPRINTS[i].y, -16.0))
 
 
 func _part(root: Node3D, part: String, pos: Vector3, yaw: float = 0.0, node_name: String = "", glb: String = "wd_wild.glb") -> void:
