@@ -42,7 +42,8 @@ static func run(main_node: Node) -> void:
 	dq.show_toast("学会了「两仪剑」，可以在武学页面装上。剑法要佩剑才能用。声望 +5 · 银两 +20 · 武学点 +10 · 理药材 1/3，明日再去丹房找松鹤")
 	dq.queue_toast("排队的下一条")
 	await _settle(tree)
-	check.call(short_h < 80.0 and dq.toast_panel.size.y > short_h and dq.toast_panel.size.y < 130.0 and absf(dq.toast_panel.get_global_rect().get_center().x - vp.get_center().x) < 2.0 and dq.toast_lbl.text.begins_with("学会了「两仪剑」"), "toast_fits_its_text", "%.0f / %.0f" % [short_h, dq.toast_panel.size.y])
+	var rows := dq.toast_lbl.get_line_count() # 行高跟着各系统的备用字体变，按行数算，不写死像素
+	check.call(short_h < 80.0 and rows <= 3 and dq.toast_panel.size.y > short_h and dq.toast_panel.size.y < rows * (dq.toast_lbl.get_line_height() + 4.0) + 34.0 and absf(dq.toast_panel.get_global_rect().get_center().x - vp.get_center().x) < 2.0 and dq.toast_lbl.text.begins_with("学会了「两仪剑」"), "toast_fits_its_text", "%.0f / %.0f，%d 行，行高 %d" % [short_h, dq.toast_panel.size.y, rows, dq.toast_lbl.get_line_height()])
 	dq._toast_timer = 0.001
 	await _settle(tree)
 	check.call(dq.toast_lbl.text == "排队的下一条" and dq.toast_panel.visible and dq.toast_panel.size.y < 80.0, "queued_toast_follows", dq.toast_lbl.text)
