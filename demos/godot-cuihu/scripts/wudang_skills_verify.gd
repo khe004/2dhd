@@ -368,7 +368,7 @@ static func run(main_node: Node) -> void:
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 
-	# 11d. 拳掌：长拳打退、绵劲掉血、扣脉停手、太极架势还劲、震山铁掌引爆绵劲
+	# 11d. 拳掌：长拳打退、绵劲掉血、扣脉停手、太极拳一大圈、震山铁掌引爆绵劲
 	ms.reset_to_showcase_state(false)
 	for sid: String in ["wudang_fist", "cotton_palm", "taiji_fist", "iron_palm"]:
 		ms.learn(sid)
@@ -385,7 +385,7 @@ static func run(main_node: Node) -> void:
 		bm.hero.qi = bm.hero.max_qi
 		bm._begin_hero_turn()
 		bm.skill_cooldowns.fill(0)
-		var res := bm.execute_hero_skill(idx, bm.hero.grid_cell if idx == 2 else Vector2i(8, 5), Vector2i(1, 0), inst)
+		var res := bm.execute_hero_skill(idx, Vector2i(8, 5), Vector2i(1, 0), inst)
 		var since := Time.get_ticks_msec()
 		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - since < 15000:
 			await tree.process_frame
@@ -420,33 +420,27 @@ static func run(main_node: Node) -> void:
 			ticks.append(tick_hp - foe.hp)
 		var per := roundi(bm.hero.atk * BattleManager.MIANJIN_MULT * 3)
 		check.call(layers == 3 and ticks == [per, per, per, 0] and foe.mianjin == 0, "mianjin_ticks_three_turns_%s" % how, "%d 层 %s" % [layers, ticks])
-		# 太极拳：正面少挨、还一半；背后不管用；两回合散掉
+		# 太极拳：3 格内一大圈 21 格，连磨带甩；自己站在圈里不挨打
 		place.call()
-		bm.hero.stance_turns = 0
-		bm.hero.set_facing_dir(Vector2i(1, 0))
-		var dr0 := bm.hero.get_effective_front_dr()
-		await cast.call(2, inst)
-		var dr1 := bm.hero.get_effective_front_dr()
-		var foe_hp := foe.hp
-		bm._reflect_hit(foe, 100, "FRONT")
-		bm._reflect_hit(foe, 100, "BACK")
-		var back := foe_hp - foe.hp
-		bm._begin_hero_turn()
-		var held := bm.hero.stance_turns
-		bm._begin_hero_turn()
-		check.call(is_equal_approx(dr1 - dr0, BattleUnit.STANCE_FRONT_DR) and back == 50 and held == 1 and bm.hero.stance_turns == 0, "taiji_fist_turns_force_back_%s" % how, "还 %d，减伤 %.2f → %.2f" % [back, dr0, dr1])
-		# 震山铁掌：打身前九格，绵劲引爆后清空、伤害更高，前后两人都退两格
+		bm.dummies[1].set_grid_cell(Vector2i(10, 5), true)
+		var disc := bm.compute_skill_aoe_cells(3, Vector2i(2, 2), Vector2i(1, 0), Vector2i(5, 5))
+		var own := bm.compute_skill_aoe_cells(3, bm.hero.grid_cell, Vector2i(1, 0), Vector2i(8, 5))
+		var hp_was: Array[int] = [foe.hp, bm.dummies[1].hp]
+		var spun: Dictionary = await cast.call(3, inst)
+		var lost := hp_was[0] - foe.hp + hp_was[1] - bm.dummies[1].hp
+		check.call(disc.size() == 21 and not disc.has(Vector2i(3, 3)) and not own.has(bm.hero.grid_cell) and foe.hp < hp_was[0] and bm.dummies[1].hp < hp_was[1] and lost == int(spun["total_damage"]) and bm.phase != BattleManager.Phase.ANIMATING, "taiji_fist_grinds_a_wide_ring_%s" % how, "%d 格，掉血 %d / 记账 %d" % [disc.size(), lost, int(spun["total_damage"])])
+		# 震山铁掌：打身前六格，绵劲引爆后清空、伤害更高，前后两人都退两格
 		place.call()
 		bm.dummies[1].set_grid_cell(Vector2i(9, 5), true)
 		foe.mianjin = 0
-		var iron_plain := int(bm.estimate_damage(bm.hero, foe, 3, bm.hero.grid_cell)["damage"])
+		var iron_plain := int(bm.estimate_damage(bm.hero, foe, 2, bm.hero.grid_cell)["damage"])
 		foe.mianjin = 3
 		foe.mianjin_turns = 3
-		var soft := int(bm.estimate_damage(bm.hero, foe, 3, bm.hero.grid_cell)["damage"])
-		var reach := bm.compute_skill_aoe_cells(3, bm.hero.grid_cell, Vector2i(1, 0), Vector2i(8, 5))
-		await cast.call(3, inst)
+		var soft := int(bm.estimate_damage(bm.hero, foe, 2, bm.hero.grid_cell)["damage"])
+		var reach := bm.compute_skill_aoe_cells(2, bm.hero.grid_cell, Vector2i(1, 0), Vector2i(8, 5))
+		await cast.call(2, inst)
 		var shoved := [foe.grid_cell, bm.dummies[1].grid_cell]
-		check.call(shoved == [Vector2i(10, 5), Vector2i(11, 5)] and soft > iron_plain and foe.mianjin + foe.mianjin_turns == 0 and reach.size() == 9 and reach.has(Vector2i(10, 6)) and bm.phase != BattleManager.Phase.ANIMATING, "iron_palm_bursts_mianjin_%s" % how, "%s，%d → %d" % [shoved, iron_plain, soft])
+		check.call(shoved == [Vector2i(10, 5), Vector2i(11, 5)] and soft > iron_plain and foe.mianjin + foe.mianjin_turns == 0 and reach.size() == 6 and reach.has(Vector2i(9, 6)) and bm.phase != BattleManager.Phase.ANIMATING, "iron_palm_bursts_mianjin_%s" % how, "%s，%d → %d" % [shoved, iron_plain, soft])
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 	# 虎爪手：两下扣死，停一回合；绵劲掉血掉死了，战斗照样往下走
@@ -478,7 +472,7 @@ static func run(main_node: Node) -> void:
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 	main_node.call("_enter_battle_immediate", true)
-	check.call(bm.dummies.all(func(u: BattleUnit) -> bool: return u.mianjin + u.pulse_locks + u.stun_turns == 0) and bm.hero.stance_turns == 0, "marks_gone_in_next_battle")
+	check.call(bm.dummies.all(func(u: BattleUnit) -> bool: return u.mianjin + u.pulse_locks + u.stun_turns == 0), "marks_gone_in_next_battle")
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 	# 换回剑法，后面的检查照旧

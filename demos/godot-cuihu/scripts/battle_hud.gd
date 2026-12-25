@@ -567,8 +567,6 @@ func update_battle_state(
 	var buffs := PackedStringArray()
 	if hero.sword_qi > 0:
 		buffs.append("剑气 %d" % hero.sword_qi)
-	if hero.stance_turns > 0:
-		buffs.append("架势 %d" % hero.stance_turns)
 	if hero.qi_buff_turns > 0:
 		buffs.append("增伤 %d" % hero.qi_buff_turns)
 	if hero.qi_guard_turns > 0:

@@ -31,7 +31,10 @@ const CLOUD_SHADER := preload("res://shaders/cloud_puff.gdshader")
 const EARTH := Color(0.80, 0.58, 0.32) # 武当长拳，土黄
 const MOON := Color(0.70, 0.88, 0.92) # 绵掌，月白带淡青
 const TIGER := Color(1.0, 0.50, 0.12) # 虎爪手，虎斑橙
-const JADE := Color(0.36, 0.82, 0.58) # 太极拳，玉绿
+const WHEEL_SHADER := preload("res://shaders/taiji_ink.gdshader") # 太极拳，墨和白里透紫的光
+const WHEEL_QUAD := 10.0
+const WHEEL_R := 1.55 # 竖在身后的时候
+const WHEEL_GROUND_R := 2.75 # 铺在地上，正好五格宽
 const EMBER := Color(1.0, 0.42, 0.10) # 震山铁掌，铁里烧着的火
 const PALM_SHADER := preload("res://shaders/palm_print.gdshader")
 const CLAW_SHADER := preload("res://shaders/claw_mark.gdshader")
@@ -843,90 +846,110 @@ func spawn_claw_grip(pos: Vector3, close: float, sec: float) -> Node3D:
 	return root
 
 
-## 太极拳：气跟着手走的一道弧，粗细几缕并着
-func spawn_jade_sweep(origin: Vector3, path: PackedVector3Array, sec: float, seed_v: int) -> Node3D:
-	var root := _fx_root("JadeSweep", origin)
+## 太极拳：身后竖着一轮太极，draw 秒慢慢绕出来；draw 秒到了放平，fly 秒贴地飞到 target，
+## 边飞边铺大；在那儿越转越快转 whirl 秒，外圈的墨甩出去；最后 burst 秒散开
+func spawn_taiji_wheel(origin: Vector3, target: Vector3, draw: float, fly: float, whirl: float, burst: float) -> Node3D:
+	var root := _fx_root("TaijiWheel", Vector3(origin.x, BattleStage.GRID_Y + WHEEL_R + 0.12, origin.z - 0.85))
+	var ground := Vector3(target.x, BattleStage.GRID_Y + 0.09, target.z)
+	var mat := ShaderMaterial.new()
+	mat.shader = WHEEL_SHADER
+	mat.render_priority = 2
+	for kv: Array in [["size_m", WHEEL_QUAD], ["radius", WHEEL_R * 0.8], ["spin", 0.0], ["reveal", 0.0], ["splash", 0.0], ["dissolve", 0.0], ["glow", 1.05]]:
+		mat.set_shader_parameter(kv[0], kv[1])
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * WHEEL_QUAD
+	_add_mesh(root, q, mat, "Wheel")
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.84, 0.82, 1.0)
+	light.light_energy = 0.0
+	light.omni_range = 8.0
+	light.position = Vector3(0.0, 0.0, 1.0) # 竖着的时候在前面，放平了就在上面
+	root.add_child(light)
+
+	var land := draw + fly
+	var end := land + whirl
 	var tw := _tween(root)
 	tw.set_parallel(true)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_v
-	for i in range(6):
-		var width := rng.randf_range(0.15, 0.21) if i < 2 else rng.randf_range(0.05, 0.09)
-		var off := Vector3(rng.randf_range(-0.08, 0.08), rng.randf_range(-0.10, 0.10), 0.02 * i) * (0.4 if i < 2 else 1.6)
-		var pts := PackedVector3Array()
-		for v in path:
-			pts.append(v + off)
-		var mat := ShaderMaterial.new()
-		mat.shader = QI_STRAND_SHADER
-		mat.render_priority = 5
-		var body := JADE if i == 0 else (JADE.darkened(0.45) if i == 1 else JADE.lerp(Color.WHITE, rng.randf_range(0.1, 0.5)))
-		for kv: Array in [["body_color", body], ["edge_color", JADE.lerp(Color.WHITE, 0.7)], ["tail_len", rng.randf_range(0.65, 0.95)], ["head", 0.0], ["alpha_scale", 1.0], ["seed", seed_v + i * 3.3], ["px_count", Vector2(220.0, roundf(width / BattleUnit.PIXEL_SIZE))]]:
-			mat.set_shader_parameter(kv[0], kv[1])
-		_add_mesh(root, _ribbon_mesh(pts, width), mat, "Strand%d" % i)
-		var d := sec * rng.randf_range(0.0, 0.10)
-		tw.tween_property(mat, "shader_parameter/head", 1.0, sec * 0.50).set_delay(d).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tw.tween_property(mat, "shader_parameter/head", 1.95, sec * 0.40).set_delay(d + sec * 0.50)
+	tw.tween_property(mat, "shader_parameter/reveal", 1.0, draw * 0.80).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(mat, "shader_parameter/radius", WHEEL_R, draw).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "shader_parameter/splash", 0.30, draw)
+	tw.tween_property(light, "light_energy", 1.8, draw)
+	# 慢慢转 → 飞的时候带起来 → 落地飞旋 → 散开时收住
+	tw.tween_property(mat, "shader_parameter/spin", -PI * 0.9, draw)
+	tw.tween_property(mat, "shader_parameter/spin", -PI * 2.1, fly).set_delay(draw).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(mat, "shader_parameter/spin", -PI * 11.0, whirl).set_delay(land)
+	tw.tween_property(mat, "shader_parameter/spin", -PI * 12.6, burst).set_delay(end).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# 放平、飞过去、铺大
+	tw.tween_property(root, "rotation_degrees:x", -90.0, fly * 0.72).set_delay(draw).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(root, "position:x", ground.x, fly).set_delay(draw).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(root, "position:z", ground.z, fly).set_delay(draw).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(root, "position:y", ground.y, fly * 0.85).set_delay(draw).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(mat, "shader_parameter/radius", WHEEL_GROUND_R, fly).set_delay(draw).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(mat, "shader_parameter/splash", 1.0, whirl * 0.35).set_delay(land).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "shader_parameter/glow", 1.5, whirl).set_delay(land)
+	tw.tween_property(light, "light_energy", 4.0, whirl).set_delay(land)
+	# 散
+	tw.tween_property(mat, "shader_parameter/radius", WHEEL_GROUND_R * 1.22, burst).set_delay(end).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "shader_parameter/dissolve", 1.0, burst).set_delay(end)
+	tw.tween_property(light, "light_energy", 0.0, burst).set_delay(end)
+	for spec: Array in [[land - fly * 0.15, whirl, 260, false], [end, burst, 240, true]]:
+		tw.tween_callback(_spawn_ink_chips.bind(ground, float(spec[1]), int(spec[2]), bool(spec[3]))).set_delay(float(spec[0]))
 	tw.chain().tween_callback(root.queue_free)
 	return root
 
 
-## 太极拳发劲：双掌前面一重重玉绿的圈推出去，地上一道浪
-func spawn_jade_push(origin: Vector3, fwd: Vector3, sec: float) -> Node3D:
-	var root := _fx_root("JadePush", origin)
-	var tw := _tween(root)
-	tw.set_parallel(true)
-	for i in range(4):
-		var mat := ShaderMaterial.new()
-		mat.shader = RING_SHADER
-		mat.render_priority = 5
-		for kv: Array in [["stroke_color", JADE.lerp(Color.WHITE, 0.16 * i)], ["edge_color", Color(0.90, 1.0, 0.94)], ["tail_len", 1.08], ["head", 1.06], ["alpha_scale", 1.0], ["seed", 3.0 + i * 5.0]]:
-			mat.set_shader_parameter(kv[0], kv[1])
-		var pivot := Node3D.new()
-		root.add_child(pivot)
-		pivot.position = fwd * (0.70 + 0.20 * i) + Vector3.UP * 0.86
-		pivot.basis = Basis(Quaternion(Vector3.UP, (fwd + Vector3(0.0, 0.25, 0.62)).normalized()))
-		pivot.scale = Vector3.ONE * 0.12
-		_add_mesh(pivot, _band_mesh(1.0, 0.22), mat, "Ring")
-		var d := i * 0.07 * sec
-		tw.tween_property(pivot, "scale", Vector3(1, 0.8, 1) * [1.05, 0.86, 0.66, 0.44][i], sec * 0.6).set_delay(d).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		tw.tween_property(pivot, "position", pivot.position + fwd * 1.1, sec * 0.75).set_delay(d).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, sec * 0.35).set_delay(d + sec * 0.42)
-	_add_wave(root, tw, JADE, Color(0.90, 1.0, 0.94), 0.30, 2.3, 0.20, sec, 4.0)
-	var mist := _drops(JADE.lerp(Color.WHITE, 0.4), 60, sec, BaseMaterial3D.BLEND_MODE_MIX)
-	mist.position = fwd * 0.9 + Vector3.UP * 0.8
-	mist.direction = fwd
-	mist.spread = 30.0
-	root.add_child(mist)
+## 甩出去的墨：一片片细长的墨，顺着转向从外圈飞起来，飞满半个场子
+func _spawn_ink_chips(ground: Vector3, sec: float, amount: int, all_at_once: bool) -> void:
+	var root := _fx_root("InkChips", ground)
+	var sliver := SphereMesh.new() # 两头尖的一小片
+	sliver.radius = 0.06
+	sliver.height = 0.44
+	sliver.radial_segments = 4
+	sliver.rings = 1
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = INK
+	sliver.material = m
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0.0, 1.0))
+	shrink.add_point(Vector2(0.65, 0.9))
+	shrink.add_point(Vector2(1.0, 0.0))
+	const SIDES := 10 # 绕外圈摆十个口，每个口顺着切线往外甩
+	var life := 0.85
+	for i in range(SIDES):
+		var out := Vector3(cos(TAU * i / SIDES), 0.0, sin(TAU * i / SIDES))
+		var p := CPUParticles3D.new()
+		p.amount = maxi(1, amount / SIDES)
+		p.lifetime = life
+		p.one_shot = all_at_once
+		p.explosiveness = 0.92 if all_at_once else 0.0
+		p.randomness = 0.6
+		p.layers = WaterSystem.LAYER_ABOVE_WATER
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.mesh = sliver
+		p.position = out * WHEEL_GROUND_R
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.emission_sphere_radius = 0.45
+		p.direction = (out.cross(Vector3.UP) * -1.0 + out * 0.55 + Vector3.UP * 0.85).normalized()
+		p.spread = 26.0
+		p.initial_velocity_min = 3.0
+		p.initial_velocity_max = 10.0
+		p.gravity = Vector3(0, -6.5, 0)
+		p.particle_flag_align_y = true
+		p.scale_amount_min = 0.35
+		p.scale_amount_max = 1.3
+		p.scale_amount_curve = shrink
+		p.emitting = true
+		root.add_child(p)
 	_apply_speed()
-	tw.chain().tween_callback(root.queue_free)
-	return root
-
-
-## 太极拳收势：散在外面的气往丹田收，脚边留一圈
-func spawn_jade_close(origin: Vector3, sec: float) -> Node3D:
-	var root := _fx_root("JadeClose", Vector3(origin.x, BattleStage.GRID_Y, origin.z))
 	var tw := _tween(root)
-	tw.set_parallel(true)
-	_add_wave(root, tw, JADE, Color(0.90, 1.0, 0.94), 0.26, 1.5, 0.22, sec, 4.0)
-	_add_star(root, tw, Vector3(0.0, 0.60, 0.36), 0.80, 1.2, 0.0, sec, false, JADE.lerp(Color.WHITE, 0.45))
-	tw.chain().tween_callback(root.queue_free)
-	return root
-
-
-## 架势里挨了一下：身前一道玉绿的圆弧把劲道拨回去
-func spawn_jade_flash(origin: Vector3, fwd: Vector3, sec: float) -> Node3D:
-	var root := _fx_root("JadeFlash", origin)
-	var tw := _tween(root)
-	tw.set_parallel(true)
-	var side := Vector3(-fwd.z, 0.0, fwd.x)
-	for i in range(2):
-		var pts := PackedVector3Array()
-		for k in range(17):
-			var a := lerpf(-1.3, 1.3, k / 16.0) * (1.0 if i == 0 else -1.0)
-			pts.append(fwd * (0.45 + cos(a) * 0.30) + Vector3.UP * (0.90 + sin(a) * 0.62) + side * sin(a) * 0.25 * (1.0 - 2.0 * i))
-		_add_stroke(root, tw, pts, 0.24 - 0.10 * i, JADE, 0.2, i * 0.08, sec - 0.08, 5.0 + i * 4.0)
-	tw.chain().tween_callback(root.queue_free)
-	return root
+	tw.tween_interval(sec if not all_at_once else 0.05)
+	if not all_at_once:
+		tw.tween_callback(func() -> void:
+			for p: CPUParticles3D in root.get_children():
+				p.emitting = false)
+	tw.tween_interval(life / 0.92)
+	tw.tween_callback(root.queue_free)
 
 
 ## 震山铁掌蓄劲：脚下的石屑和火星往上浮，气往掌心收
@@ -966,7 +989,7 @@ func spawn_iron_gather(origin: Vector3, sec: float) -> Node3D:
 
 ## 天上一只铁手：先在半空现出来停住，再整个拍到地上，过一会儿碎掉
 func spawn_iron_hand(center: Vector3, fwd: Vector3, hang: float, drop: float, hold: float) -> Node3D:
-	var root := _fx_root("IronHand", Vector3(center.x, BattleStage.GRID_Y + 3.3, center.z))
+	var root := _fx_root("IronHand", Vector3(center.x, BattleStage.GRID_Y + 2.5, center.z))
 	var flat := Basis(fwd.cross(Vector3.UP), fwd, Vector3.UP) # 指尖朝前，手背朝天
 	var face := Vector3(0.0, 0.45, 0.89).normalized() # 悬着的时候手背冲着镜头
 	var point := (fwd * 0.7 + Vector3.UP).slide(face).normalized()
@@ -1004,16 +1027,16 @@ func spawn_iron_impact(center: Vector3, fwd: Vector3, sec: float) -> Node3D:
 	var mat := ShaderMaterial.new()
 	mat.shader = CRACK_SHADER
 	mat.render_priority = 2
-	for kv: Array in [["hand_tex", IRON_TEX], ["hand_m", IRON_TEX.get_size() * BattleUnit.PIXEL_SIZE], ["size_m", 7.0], ["ember", EMBER], ["show", 0.0], ["heat", 1.0], ["fade", 0.0]]:
+	for kv: Array in [["hand_tex", IRON_TEX], ["hand_m", IRON_TEX.get_size() * BattleUnit.PIXEL_SIZE], ["size_m", 5.2], ["ember", EMBER], ["show", 0.0], ["heat", 1.0], ["fade", 0.0]]:
 		mat.set_shader_parameter(kv[0], kv[1])
 	var q := QuadMesh.new()
-	q.size = Vector2.ONE * 7.0
+	q.size = Vector2.ONE * 5.2
 	_add_mesh(root, q, mat, "Crack").basis = Basis(fwd.cross(Vector3.UP), fwd, Vector3.UP)
 	tw.tween_property(mat, "shader_parameter/show", 1.0, 0.22).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mat, "shader_parameter/heat", 0.0, sec * 0.75).set_delay(sec * 0.20)
 	tw.tween_property(mat, "shader_parameter/fade", 1.0, sec * 0.25).set_delay(sec * 0.75)
 	for i in range(2):
-		_add_wave(root, tw, [EARTH.darkened(0.45), INK][i], [EARTH, EMBER][i], 0.62 - 0.20 * i, 4.4 - 1.2 * i, 0.26 + 0.12 * i, sec * 0.6, 5.0 + i * 6.0)
+		_add_wave(root, tw, [EARTH.darkened(0.45), INK][i], [EARTH, EMBER][i], 0.62 - 0.20 * i, 3.3 - 0.9 * i, 0.26 + 0.12 * i, sec * 0.6, 5.0 + i * 6.0)
 	for spec: Array in [[INK, 90, 2.6, BaseMaterial3D.BLEND_MODE_MIX], [EARTH.darkened(0.35), 80, 2.0, BaseMaterial3D.BLEND_MODE_MIX], [EMBER, 110, 0.9, BaseMaterial3D.BLEND_MODE_ADD]]:
 		var rock := _drops(spec[0], int(spec[1]), sec * 0.7, spec[3])
 		rock.scale_amount_max = float(spec[2])

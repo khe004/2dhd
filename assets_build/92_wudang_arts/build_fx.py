@@ -6,7 +6,7 @@ from PIL import Image
 
 HERE = Path(__file__).parent
 OUT = HERE.parents[1] / "demos/godot-cuihu/assets/textures"
-for raw, name, h in [("xuanwu", "fx_xuanwu", 286), ("zhenwu_sword", "fx_zhenwu_sword", 309), ("palm", "fx_palm", 50), ("iron_hand", "fx_iron_hand", 240)]:  # 高 5 米、5.4 米、0.9 米、4.2 米
+for raw, name, h in [("xuanwu", "fx_xuanwu", 286), ("zhenwu_sword", "fx_zhenwu_sword", 309), ("palm", "fx_palm", 50), ("iron_hand", "fx_iron_hand", 180)]:  # 高 5 米、5.4 米、0.9 米、3.15 米
     a = np.asarray(Image.open(HERE / f"raw/{raw}.jpg").convert("RGB")).astype(float)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     solid = ~((np.minimum(r, b) - g > 50) & (np.abs(r - b) < 90))  # 品红和它染过的边都去掉

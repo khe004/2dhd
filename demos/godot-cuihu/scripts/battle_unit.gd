@@ -36,12 +36,10 @@ const MAX_SWORD_QI := 5
 var sword_qi: int = 0 # 剑气：武当剑法打中就叠，绝式打中时全部引爆
 const MAX_MIANJIN := 3
 const PULSE_LOCK := 2 # 扣脉几层就动不了
-const STANCE_FRONT_DR := 0.40 # 太极拳架势：正面少挨四成
 var mianjin: int = 0 # 绵劲：自己回合开始时每层掉一次血
 var mianjin_turns: int = 0
 var pulse_locks: int = 0 # 虎爪手的扣脉层数，满了换成 stun_turns
 var stun_turns: int = 0
-var stance_turns: int = 0 # 太极拳架势
 var qi_buff_turns: int = 0       # +25% damage + 3-color Qi aura inheritance
 var qi_guard_turns: int = 0 # 太极功护体：防御加五成
 var next_hit_bonus: float = 0.0 # 鹤云步：下一招加伤
@@ -322,7 +320,6 @@ func _clear_enemy_state() -> void:
 	mianjin_turns = 0
 	pulse_locks = 0
 	stun_turns = 0
-	stance_turns = 0
 	min_hp = 0
 	_npc_sheet = false
 	is_beast = false
@@ -365,8 +362,6 @@ func get_effective_front_dr() -> float:
 	var dr := clampf(front_dr_bonus, 0.0, MAX_FRONT_DR)
 	if guard_turns > 0:
 		dr += maxf(0.0, guard_front_dr)
-	if stance_turns > 0:
-		dr += STANCE_FRONT_DR
 	return clampf(dr, 0.0, MAX_FRONT_DR)
 
 

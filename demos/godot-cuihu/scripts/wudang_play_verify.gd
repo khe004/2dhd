@@ -477,7 +477,7 @@ static func run(main_node: Node) -> void:
 			_dir._after_daily(SID, did)
 	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
 	check.call(bool(_dir.take_lesson(SID, "steward", "cotton_palm")["ok"]) and bool(_dir.take_lesson(SID, "master", "tiger_claw")["ok"]) and _gs.martial_points == 840, "chores_open_palm_lessons_after_load")
-	check.call(bool(_dir.take_lesson(SID, "master", "taiji_fist")["ok"]) and ms.equipped_in_slot(2) == "taiji_fist" and _gs.martial_points == 840, "taiji_fist_is_free")
+	check.call(bool(_dir.take_lesson(SID, "master", "taiji_fist")["ok"]) and ms.equipped_in_slot(3) == "taiji_fist" and _gs.martial_points == 840, "taiji_fist_is_free")
 	ms.learned_skill_ranks["taiji_fist"] = 5
 	ms.learned_skill_ranks["cotton_palm"] = 5
 	check.call(bool(_dir.take_lesson(SID, "master", "taiji_sword")["ok"]) and bool(_dir.take_lesson(SID, "master", "iron_palm")["ok"]) and _gs.martial_points == 440, "fist_ranks_open_sword_and_hunyuan")

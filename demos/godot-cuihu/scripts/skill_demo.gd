@@ -35,7 +35,7 @@ static func run(main_node: Node, spec: String) -> void:
 	bm.hero.set_facing_dir(Vector2i(1, 0))
 	var cells: Array[Vector2i] = [Vector2i(8, 5), Vector2i(6, 6), Vector2i(8, 6), Vector2i(6, 4), Vector2i(8, 4), Vector2i(6, 5)]
 	if sid == "iron_palm":
-		cells = [Vector2i(8, 5), Vector2i(9, 6), Vector2i(9, 4), Vector2i(10, 5), Vector2i(5, 3), Vector2i(5, 7)]
+		cells = [Vector2i(8, 5), Vector2i(9, 6), Vector2i(9, 4), Vector2i(8, 4), Vector2i(5, 3), Vector2i(5, 7)]
 	elif mode == "GROUND_CELL":
 		cells = [Vector2i(8, 5), Vector2i(10, 6), Vector2i(9, 4)]
 	elif mode == "EMPTY_CELL":
