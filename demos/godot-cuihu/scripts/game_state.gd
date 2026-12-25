@@ -817,6 +817,29 @@ func get_stance_label(p_stance_id: String = "") -> String:
 
 
 # ------------------------------------------------------------------ 江湖年历（WorldCalendar）
+## 一年四季，一季三个月九十天，一个月分上中下三旬（任务 #101；以前一季只有三十天，旧存档的日子落在当季头一个月）
+const DAYS_PER_SEASON := 90
+const DAYS_PER_XUN := 10
+const MONTH_NAMES: Array[String] = ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月"]
+
+
+## 第几个月（1 到 12，正月是春天头一个月）
+static func month_of(cal: Dictionary) -> int:
+	return clampi(int(cal.get("season_index", 0)), 0, 3) * 3 + floori((clampi(int(cal.get("day", 1)), 1, DAYS_PER_SEASON) - 1) / 30.0) + 1
+
+
+static func day_of_month(cal: Dictionary) -> int:
+	return (clampi(int(cal.get("day", 1)), 1, DAYS_PER_SEASON) - 1) % 30 + 1
+
+
+## 「四月初一」「六月廿一」
+static func date_text(cal: Dictionary) -> String:
+	const D := ["十", "一", "二", "三", "四", "五", "六", "七", "八", "九"]
+	var d := day_of_month(cal)
+	var name: String = "二十" if d == 20 else ("三十" if d == 30 else ["初", "十", "廿"][floori((d - 1) / 10.0) if d % 10 == 0 else floori(d / 10.0)] + D[d % 10])
+	return MONTH_NAMES[month_of(cal) - 1] + name
+
+
 func advance_shichen(steps: int = 1) -> Dictionary:
 	if steps <= 0:
 		return world_calendar
@@ -834,8 +857,8 @@ func advance_day(days: int = 1, emit_sig: bool = true) -> Dictionary:
 	if days <= 0:
 		return world_calendar
 	var d := int(world_calendar["day"]) - 1 + days
-	var extra_seasons := int(floor(float(d) / 30.0))
-	world_calendar["day"] = posmod(d, 30) + 1
+	var extra_seasons := int(floor(float(d) / float(DAYS_PER_SEASON)))
+	world_calendar["day"] = posmod(d, DAYS_PER_SEASON) + 1
 	if extra_seasons > 0:
 		var s := int(world_calendar["season_index"]) + extra_seasons
 		var extra_years := int(floor(float(s) / 4.0))
@@ -850,10 +873,9 @@ func advance_day(days: int = 1, emit_sig: bool = true) -> Dictionary:
 func get_calendar_text() -> String:
 	var yr := int(world_calendar["year"])
 	var s_idx := clampi(int(world_calendar["season_index"]), 0, 3)
-	var day := int(world_calendar["day"])
 	var sh_idx := clampi(int(world_calendar["shichen_index"]), 0, 11)
 	var yr_str := "元年" if yr == 1 else "第%d年" % yr
-	return "江湖%s · %s季第%d日 · %s" % [yr_str, SEASON_NAMES[s_idx], day, SHICHEN_NAMES[sh_idx]]
+	return "江湖%s · %s · %s · %s" % [yr_str, SEASON_NAMES[s_idx], date_text(world_calendar), SHICHEN_NAMES[sh_idx]]
 
 
 func get_calendar_day_stamp() -> String:
@@ -1155,7 +1177,7 @@ func import_save_slot(slot: SaveSlotData, martial_system: Node = null) -> bool:
 		world_calendar = {
 			"year": maxi(1, int(slot.world_calendar.get("year", 1))),
 			"season_index": clampi(int(slot.world_calendar.get("season_index", 1)), 0, 3),
-			"day": clampi(int(slot.world_calendar.get("day", 1)), 1, 30),
+			"day": clampi(int(slot.world_calendar.get("day", 1)), 1, DAYS_PER_SEASON),
 			"shichen_index": clampi(int(slot.world_calendar.get("shichen_index", 4)), 0, 11),
 		}
 

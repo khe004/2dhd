@@ -87,7 +87,7 @@ func _fill_unaffiliated(root: Control) -> void:
 	y = InkUI.paragraph(r, "你还没有拜入任何门派。去山门走一趟，过了考核就能拜师。", 0, 68, 456, 29, Color("d5cfbf"))
 	InkUI.rule(r, 0, y + 24, 460)
 	heading(r, "拜师以后", y + 46)
-	InkUI.paragraph(r, "每天有两件差事可做，攒够声望就能升位阶、学本门武功。散人不受门规约束，江湖自有公道。", 0, y + 114, 456, 29, Color("d5cfbf"))
+	InkUI.paragraph(r, "每旬有两件差事可做，攒够声望就能升位阶、学本门武功。散人不受门规约束，江湖自有公道。", 0, y + 114, 456, 29, Color("d5cfbf"))
 
 
 # ------------------------------------------------------------------ 山路：声望
@@ -192,7 +192,7 @@ func _fill_left(l: Control, sid: String, s: SectData, st: Dictionary, status: St
 		y += 46.0
 	InkUI.rule(l, 0, y + 18, 420)
 	y += 38.0
-	heading(l, "今日差事", y)
+	heading(l, "本旬差事", y)
 	y = _duties(l, sid, s, st, status, y + 68)
 	InkUI.rule(l, 0, y + 14, 420)
 	y += 34.0
@@ -206,7 +206,7 @@ func _fill_left(l: Control, sid: String, s: SectData, st: Dictionary, status: St
 		if status == SectManager.STATUS_BETRAYED or status == SectManager.STATUS_EXPELLED:
 			text = "已失资格"
 		elif sects.is_suspended(sid, priv):
-			text = "停到第 %d 日" % int((st.get("suspensions", {}) as Dictionary).get(priv, 0))
+			text = "还停%s" % SectManager.xun_text(int((st.get("suspensions", {}) as Dictionary).get(priv, 0)) - sects.current_day)
 			col = BAD
 		elif sects.is_privilege_available(sid, priv):
 			text = "可用"
@@ -223,10 +223,10 @@ func _duties(l: Control, sid: String, s: SectData, st: Dictionary, status: Strin
 		return InkUI.paragraph(l, "不在籍，没有差事。", 0, y, 420, 28, MUTED)
 	if sects.is_confined(sid):
 		var left := int(st.get("confined_until", 0)) - sects.current_day
-		return InkUI.paragraph(l, "正在%s思过，还剩 %d 日，不派差事。" % [_confine_place(s), left], 0, y, 420, 28, WARN)
+		return InkUI.paragraph(l, "正在%s思过，还剩%s，不派差事。" % [_confine_place(s), SectManager.xun_text(left)], 0, y, 420, 28, WARN)
 	var today: Array = st.get("dailies_today", [])
-	if int(st.get("dispatch_day", -1)) != sects.current_day or today.is_empty():
-		return InkUI.paragraph(l, "去找执法弟子领今天的差事。", 0, y, 420, 28, WARN)
+	if not sects.in_this_xun(int(st.get("dispatch_day", -1))) or today.is_empty():
+		return InkUI.paragraph(l, "去找执法弟子领这一旬的差事。", 0, y, 420, 28, WARN)
 	var done: Array = st.get("dailies_done", [])
 	for did: String in today:
 		var dd := s.get_daily(did)
@@ -235,7 +235,7 @@ func _duties(l: Control, sid: String, s: SectData, st: Dictionary, status: Strin
 		var art := "icons/node_open"
 		if not done.has(did):
 			if director._daily_failed_today(sid, did):
-				note = "今天已办砸"
+				note = "这一旬办砸了"
 				col = BAD
 				art = "icons/node_locked"
 			else:
@@ -268,6 +268,8 @@ func _fill_right(r: Control, sid: String, s: SectData, st: Dictionary, status: S
 			["升为" + _rank_label(s, s.graduation_min_rank), s.rank_index(str(st.get("rank", ""))) >= s.rank_index(s.graduation_min_rank)],
 			["声望到 %d" % s.graduation_min_renown, sects.get_renown(sid) >= s.graduation_min_renown],
 		]
+		if s.graduation_min_xun > 0:
+			checks.append(["入门满%s" % _span_text(s.graduation_min_xun), sects.xuns_since_join(sid) >= s.graduation_min_xun])
 		if s.graduation_requires_arc:
 			checks.append(["办完门派大事", bool(st.get("arc_resolved", false))])
 		for c in checks:
@@ -312,10 +314,18 @@ func _arc_progress(sid: String, s: SectData, st: Dictionary) -> Array:
 		return ["可以开启，去找执法弟子", OK]
 	if sects.can_trigger_arc(sid)["ok"]:
 		return ["声望已够，歇一夜再去登册", WARN]
+	if sects.can_trigger_arc(sid)["reason"] == "too_soon":
+		return ["声望已够，入门满%s才办" % _span_text(s.arc_min_xun), MUTED]
 	return ["%s、声望 %d 才能开启" % [_rank_label(s, s.arc_min_rank), s.arc_min_renown], MUTED]
 
 
 # ------------------------------------------------------------------ 文字小工具
+
+## 旬数写成好读的：三的倍数写几个月，18 旬是「六个月」
+static func _span_text(xuns: int) -> String:
+	const N := ["", "一", "两", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"]
+	return N[floori(xuns / 3.0)] + "个月" if xuns % 3 == 0 and xuns <= 36 else SectManager.xun_text(xuns * SectManager.DAYS_PER_XUN)
+
 
 func _rank_label(s: SectData, rank_id: String) -> String:
 	for rk: Dictionary in s.ranks:
@@ -352,9 +362,9 @@ func _penalty_text(r: SectRuleData) -> String:
 	if r.renown_delta != 0:
 		parts.append("声望 %d" % r.renown_delta)
 	if r.suspend_days > 0 and not r.suspend_privileges.is_empty():
-		parts.append("停特权 %d 日" % r.suspend_days)
+		parts.append("停特权%s" % SectManager.xun_text(r.suspend_days))
 	if r.confine_days > 0:
-		parts.append("思过 %d 日" % r.confine_days)
+		parts.append("思过%s" % SectManager.xun_text(r.confine_days))
 	if r.severity == SectRuleData.SEVERITY_DEATH:
 		parts.append("视同叛门")
 	return "，".join(parts)

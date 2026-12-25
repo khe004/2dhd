@@ -196,6 +196,7 @@ static func run(main_node: Node) -> void:
 		_skip = id in ["trace", "wrong"] # 两条线一路按跳过，结果要和看完一样
 		_gs.set_flag("wudang_morning_sparring_habit", true)
 		_sm.grant_renown(SID, 60 - _sm.get_renown(SID))
+		WudangSectVerify._old_hand(_sm)
 		_sm.try_promote(SID)
 		var indoors := id == "catch" or id == "bribe"
 		await go(DORM if indoors else MT, "from_yard" if indoors else "from_mountain_gate")
@@ -294,6 +295,7 @@ static func run(main_node: Node) -> void:
 	join()
 	_gs.set_flag("wudang_morning_sparring_habit", true)
 	_sm.grant_renown(SID, 60 - _sm.get_renown(SID))
+	WudangSectVerify._old_hand(_sm)
 	_sm.try_promote(SID)
 	_dir.start_arc(SID)
 	_dir.import_state({"schema_version": 1, "story": {SID: {"arc_stage": 2, "contract_taken": true}}})
@@ -539,6 +541,7 @@ static func capture(main_node: Node, spec: String) -> void:
 				_main.martial_meridian_system.learned_skill_ranks["cotton_palm"] = 5
 		if id == "wd_farewell_hall" or id == "wd_farewell_road" or id == "wd_verdict" or id.begins_with("wd_bout"):
 			join()
+			WudangSectVerify._old_hand(_sm)
 			_gs.set_flag("wudang_morning_sparring_habit", true)
 			_dir.start_arc(SID)
 			_dir.open_arena(SID, "yield")
