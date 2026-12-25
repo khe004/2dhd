@@ -249,6 +249,18 @@ static func run(main_node: Node) -> void:
 			await end_battle(true)
 			check.call(_dir.get_story(SID)["insight"] in ["sword", "fist"] and not bool(_gs.get_flag("wudang_farewell_road", false)), "vigil_on_the_way_out", str(_dir.get_story(SID)["insight"]))
 			check.call(_played.slice(-3) == ["wd_farewell_hall", "wd_vigil", "wd_farewell_road"] and str(_sm.get_state(SID)["status"]) == SectManager.STATUS_GRADUATED and _gs.inventory_items.has("纯阳佩") and _gs.inventory_items.has("桂花糕") and _router.current_region_id == MT and not _player.controls_locked, "graduated_and_seen_off", str(_played.slice(-3)))
+			# 悟完就关了窗口：东西还没送。读档出了大殿，送行接着演，只演一次
+			_gs.set_flag("wudang_farewell_road", true)
+			_gs.inventory_items.erase("桂花糕")
+			await go(HALL, "from_yard")
+			await settle()
+			_played.clear()
+			await go(MT, "from_hall")
+			await settle()
+			await go(HALL, "from_yard")
+			await go(MT, "from_hall")
+			await settle()
+			check.call(_played == ["wd_farewell_road"] and _gs.inventory_items.has("桂花糕") and not bool(_gs.get_flag("wudang_farewell_road", false)), "farewell_road_resumes_after_quit", str(_played))
 			# 早先出师、没坐过这一夜的旧存档：回大殿跟掌教说一声就能补，坐完还在殿里
 			_dir.get_story(SID)["insight"] = ""
 			await go(HALL, "from_yard")

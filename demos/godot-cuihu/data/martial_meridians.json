@@ -469,7 +469,7 @@
       "vein_id": "guiyuan",
       "tier": "shang",
       "max_rank": 10,
-      "knowledge_req": 5,
+      "knowledge_req": 4,
       "base_mp_cost": 65,
       "battle_skill_index": 2,
       "qi_cost": 60,

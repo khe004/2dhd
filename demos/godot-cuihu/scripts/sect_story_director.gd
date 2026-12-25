@@ -809,6 +809,8 @@ func provide_indicator(npc_id: String) -> String:
 		"master":
 			if status == SectManager.STATUS_NONE and bool(sect_manager.get_state(sid).get("trial_passed", false)):
 				return "！"
+			if status == SectManager.STATUS_GRADUATED and str(get_story(sid)["insight"]) == "" and content[sid].has("vigil"):
+				return "！" # 出了师，还欠着祖师像前那一夜
 			if sect_manager.is_member(sid) and (sect_manager.check_graduation(sid)["ok"] or sect_manager.get_promotion_target(sid) != ""):
 				return "！"
 		"enforcer":
