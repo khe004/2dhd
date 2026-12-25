@@ -216,7 +216,8 @@ static func run(main_node: Node) -> void:
 	var foe := bm.dummies[0]
 	foe.max_hp = 99999
 	var trail: Array[int] = []
-	for cast: Array in [[0, false, 1], [1, false, 3], [2, false, 5], [1, true, 5], [0, true, 5]]:
+	for cast: Array in [[0, false, 0], [1, false, 1], [2, false, 3], [0, false, 5], [0, true, 0], [1, true, 1], [2, true, 3]]: # [招, 瞬间, 出招前的层数]
+		bm.hero.sword_qi = cast[2]
 		foe.hp = foe.max_hp
 		bm.hero.qi = bm.hero.max_qi
 		bm._begin_hero_turn()
@@ -228,12 +229,37 @@ static func run(main_node: Node) -> void:
 		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
 			await tree.process_frame
 		trail.append(bm.hero.sword_qi if foe.max_hp - foe.hp == want else -1)
-	check.call(trail == [1, 3, 5, 5, 5], "sword_qi_builds_to_five", str(trail))
-	bm._begin_hero_turn()
-	bm.skill_cooldowns.fill(0)
-	bm.hero.qi = bm.hero.max_qi
-	bm.execute_hero_skill(0, Vector2i(6, 5), Vector2i(-1, 0), true) # 打空
-	check.call(bm.hero.sword_qi == 5, "miss_adds_nothing")
+	check.call(trail == [1, 3, 5, 5, 1, 3, 5], "sword_qi_builds_to_five", str(trail))
+	# 打空、全被闪开：不叠，也不引爆
+	var kept: Array[int] = []
+	for miss: Array in [[0, false, false], [0, true, false], [0, false, true], [0, true, true], [3, false, false], [3, true, false], [3, false, true], [3, true, true]]: # [招, 瞬间, 是不是被闪开]
+		bm.hero.sword_qi = 2
+		foe.hp = foe.max_hp
+		bm.hero.qi = bm.hero.max_qi
+		bm.hero.set_grid_cell(Vector2i(7, 5) if miss[2] else Vector2i(2, 5), true)
+		bm._begin_hero_turn()
+		bm.skill_cooldowns.fill(0)
+		for u: BattleUnit in bm.dummies:
+			u.dodge_rate = 1.0 if miss[2] else 0.0
+		bm.set_combat_rng_override(0.0 if miss[2] else 0.99)
+		bm.execute_hero_skill(miss[0], bm.hero.grid_cell + (Vector2i(1, 0) if miss[0] == 0 else Vector2i.ZERO), Vector2i(1, 0), miss[1])
+		t0 = Time.get_ticks_msec()
+		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+			await tree.process_frame
+		kept.append(bm.hero.sword_qi if foe.hp == foe.max_hp else -1)
+	check.call(kept == [2, 2, 2, 2, 2, 2, 2, 2], "miss_or_dodge_keeps_sword_qi", str(kept))
+	for u: BattleUnit in bm.dummies:
+		u.dodge_rate = 0.0
+	bm.set_combat_rng_override(0.99)
+	bm.hero.set_grid_cell(Vector2i(7, 5), true)
+	bm.hero.sword_qi = 5
+	bm._refresh_hud_all()
+	bm.hud.set_tooltip_skill(3)
+	var panel_text := ""
+	for l: Label in bm.hud.skill_panel.find_children("*", "Label", true, false):
+		panel_text += l.text
+	check.call(panel_text.contains("255%") and panel_text.contains("引爆剑气"), "panel_counts_sword_qi", panel_text)
+	bm.hud.set_tooltip_skill(99)
 	var boosted := int(bm.estimate_damage(bm.hero, foe, 3, bm.hero.grid_cell)["damage"])
 	bm.hero.sword_qi = 0
 	var plain := int(bm.estimate_damage(bm.hero, foe, 3, bm.hero.grid_cell)["damage"])

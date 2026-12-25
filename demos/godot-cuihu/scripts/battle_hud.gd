@@ -467,6 +467,7 @@ func _build_bottom() -> void:
 	InkUI.image(hero, "ink/diamond_frame", InkUI.rect(0, 0, 172, 172), InkUI.GOLD)
 	hero_name_label = InkUI.label(hero, "", InkUI.rect(182, 14, 170, 46), 36, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 6)
 	hero_buff_label = InkUI.label(hero, "", InkUI.rect(334, 6, 166, 60), 20, InkUI.BRIGHT_GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT, 6)
+	hero_buff_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	hero_hp_bar = InkStatBar.create(hero, "气血", "hp", InkUI.rect(182, 68, 318, 44))
 	hero_qi_bar = InkStatBar.create(hero, "真气", "qi", InkUI.rect(182, 112, 318, 44))
 
@@ -574,8 +575,11 @@ func update_battle_state(
 		buffs.append("破甲 %d" % hero.armor_shred_turns)
 	if hero.slow_turns > 0:
 		buffs.append("锁步 %d" % hero.slow_turns)
-	# 一行放两个，三四个状态同时在时换行，不往左压住名字
-	hero_buff_label.text = " ".join(buffs.slice(0, 2)) + ("\n" + " ".join(buffs.slice(2)) if buffs.size() > 2 else "")
+	# 一行放两个，多了换行往上长，不往左压住名字
+	var lines := PackedStringArray()
+	for i in range(0, buffs.size(), 2):
+		lines.append(" ".join(buffs.slice(i, i + 2)))
+	hero_buff_label.text = "\n".join(lines)
 
 	for i in range(skill_slots.size()):
 		var cost := int(_cost_of.call(i))
@@ -618,6 +622,8 @@ func _refresh_skill_panel() -> void:
 	var mult := float(sk["mult"])
 	if mult > 0.0:
 		mult += _hero.skill_mult_bonus
+		if bool(sk.get("detonate", false)): # 和头顶的预估一样，把要引爆的剑气算进去
+			mult += BattleManager.SWORD_QI_MULT * _hero.sword_qi
 	skill_panel.show_skill(sk, int(_cost_of.call(idx)), mult, _cooldowns[idx], _hero.qi)
 
 

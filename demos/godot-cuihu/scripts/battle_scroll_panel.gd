@@ -72,6 +72,10 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int) 
 		_y += 110.0
 	if int(sk["qi_gain"]) > 0:
 		_line("出招后回真气 %d" % int(sk["qi_gain"]))
+	if int(sk.get("sword_qi", 0)) > 0:
+		_line("打中叠剑气 %d 层" % int(sk["sword_qi"]))
+	if bool(sk.get("detonate", false)):
+		_line("引爆剑气，每层 +%d%%" % roundi(BattleManager.SWORD_QI_MULT * 100.0))
 	for note: String in NOTES.get(str(sk["id"]), []):
 		_line(note)
 	if cooldown > 0:

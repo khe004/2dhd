@@ -235,7 +235,7 @@ func validate_data() -> Array[String]:
 		for l: Dictionary in c.get("lessons", []):
 			var art := str(l.get("learn", ""))
 			var beat := str(l.get("beat", ""))
-			if str(roles.get(str(l.get("npc", "")), "")) == "" or int(l.get("at", 0)) <= 0 or int(l.get("cost", 0)) <= 0 or (martial != null and not martial.skills_by_id.has(art) and not martial.internal_arts_by_id.has(art)):
+			if str(roles.get(str(l.get("npc", "")), "")) == "" or int(l.get("at", 0)) <= 0 or int(l.get("cost", 0)) <= 0 or art == "" or str(l.get("line", "")) == "" or (martial != null and not martial.skills_by_id.has(art) and not martial.internal_arts_by_id.has(art)):
 				errs.append("%s: bad lesson %s" % [pre, str(l)])
 			if beat != "" and ((EnemyAI.get_encounter(beat).get("units", []) as Array).is_empty() or str(l.get("beat_line", "")) == ""):
 				errs.append("%s: lesson %s needs a real encounter and beat_line" % [pre, art])
@@ -1160,7 +1160,7 @@ func _claimable_gifts(sid: String, role: String) -> Array:
 ## 声望够了、还没学会的武功；要先打赢谁的也列出来，点了再说条件
 func _open_lessons(sid: String, role: String) -> Array:
 	var status := _status(sid)
-	if martial == null or (status != SectManager.STATUS_MEMBER and status != SectManager.STATUS_GRADUATED):
+	if martial == null or sect_manager.is_confined(sid) or (status != SectManager.STATUS_MEMBER and status != SectManager.STATUS_GRADUATED):
 		return []
 	return (content[sid].get("lessons", []) as Array).filter(func(l: Dictionary) -> bool:
 		return str(l["npc"]) == role and sect_manager.get_renown(sid) >= int(l["at"]) and not martial.is_learned(str(l["learn"])))
@@ -1179,11 +1179,14 @@ func take_lesson(sid: String, role: String, art: String) -> Dictionary:
 	for l: Dictionary in _open_lessons(sid, role):
 		if str(l["learn"]) != art:
 			continue
-		if l.has("beat") and not (get_story(sid)["beaten"] as Array).has(str(l["beat"])):
+		# 出师的人接不到门里的切磋了，不再要他先打赢
+		if l.has("beat") and _status(sid) != SectManager.STATUS_GRADUATED and not (get_story(sid)["beaten"] as Array).has(str(l["beat"])):
 			return {"ok": false, "pages": [str(l["beat_line"])]}
-		if game_state == null or not bool(game_state.call("spend_martial_points", int(l["cost"]))):
+		if game_state == null or int(game_state.get("martial_points")) < int(l["cost"]):
 			return {"ok": false, "pages": [_line(sid, "lesson_poor") % int(l["cost"])]}
-		martial.learn(art)
+		if not martial.learn(art): # 没学成就不扣点
+			return {"ok": false, "pages": []}
+		game_state.call("spend_martial_points", int(l["cost"]))
 		_emit(sid, "lesson_learned", {"art": art})
 		return {"ok": true, "pages": [str(l["line"]), "学会了「%s」，可以在武学页面装上。" % martial.display_name_of(art)]}
 	return {"ok": false, "pages": []}
