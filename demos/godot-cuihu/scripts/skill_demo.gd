@@ -2,6 +2,7 @@ class_name SkillDemo
 extends RefCounted
 
 ## 出招录像：--demo-skill=<招式 id>[,心法 id][,遭遇 id]
+## 录对手的招写 foe:<敌人招式 id>,,<遭遇 id>，由第一个对手出招
 ## godot --path <工程> --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --demo-skill=taiji_sword
 
 static func run(main_node: Node, spec: String) -> void:
@@ -19,6 +20,10 @@ static func run(main_node: Node, spec: String) -> void:
 	main_node.call("_enter_battle_immediate", true)
 	bm.set_simulation_frozen(true)
 	bm.set_combat_rng_override(0.99) # 不闪避、不暴击
+	if sid.begins_with("foe:"):
+		await _run_foe(bm, sid.trim_prefix("foe:"))
+		tree.quit(0)
+		return
 	var slot := 5
 	if BattleManager.WUDANG_SKILLS.has(sid):
 		var def: Dictionary = BattleManager.WUDANG_SKILLS[sid]
@@ -69,3 +74,25 @@ static func run(main_node: Node, spec: String) -> void:
 		await tree.process_frame
 	print("[SKILL_DEMO] %s 伤害合计 %d / 预估 %d，切镜 %s，%.2f 秒" % [sid, bm.last_skill_wave_damage_sum, bm.last_skill_expected_damage_sum, bm.last_skill_used_cinematic_cam, bm.last_skill_duration_sec])
 	tree.quit(0)
+
+
+static func _run_foe(bm: BattleManager, sid: String) -> void:
+	var foe := bm.dummies[0]
+	bm.hero.set_grid_cell(Vector2i(6, 5), true)
+	foe.set_grid_cell(Vector2i(8, 5), true) # 隔一格、只让走一步，正好停在面前
+	foe.set_facing_dir(Vector2i(-1, 0))
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	for i in range(1, bm.dummies.size()):
+		bm.dummies[i].set_grid_cell(Vector2i(11, 3 + i * 2), true)
+	foe.base_move = 1
+	foe.enemy_skill_ids.assign([sid])
+	foe.enemy_cooldowns = {sid: 0}
+	foe.qi = foe.max_qi
+	if str(EnemyAI.get_skill(sid).get("shape", "")) == "SELF":
+		foe.hp = int(foe.max_hp * 0.65)
+	for i in range(30):
+		await bm.get_tree().process_frame
+	await bm._execute_bandit_turn(foe, false)
+	print("[SKILL_DEMO] foe %s 实际出招 %s，伤害 %d" % [sid, bm.last_enemy_plan.get("skill_id", ""), bm.hero.max_hp - bm.hero.hp])
+	for i in range(30):
+		await bm.get_tree().process_frame

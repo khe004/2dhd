@@ -22,9 +22,9 @@ SHEETS = {"walk": ("swordsman", 64, 4, 0), "run": ("swordsman_run", 80, 4, 0), "
           "claw": ("swordsman_claw", 128, 4, 0), "iron": ("swordsman_iron", 128, 4, 0), "taiji_a": ("swordsman_taiji_a", 128, 4, 0), "taiji_b": ("swordsman_taiji_b", 128, 4, 0)}
 
 
-def frames(name: str, rows: int) -> list[list[np.ndarray]]:
+def frames(name: str, rows: int, raw: Path | None = None) -> list[list[np.ndarray]]:
     """抠品红后按连通块找人，再按行列排好。"""
-    rgb = np.asarray(Image.open(HERE / f"raw/{name}_raw.jpg").convert("RGB")); fg = pbs.extract_fg_mask_crimson_safe(rgb)
+    rgb = np.asarray(Image.open(raw or HERE / f"raw/{name}_raw.jpg").convert("RGB")); fg = pbs.extract_fg_mask_crimson_safe(rgb)
     lab, n = ndimage.label(ndimage.binary_dilation(fg, iterations=4))
     size = np.bincount(lab[fg], minlength=n + 1); ids = [i for i in np.argsort(-size)[:rows * 4]]
     assert size[ids[-1]] > size[ids[0]] * .4, f"{name} 没有切出 {rows * 4} 个人"
@@ -84,6 +84,7 @@ def main():
         a = pns.quantize_sheet(wd.scrub_residual_magenta_gentle(pns.quantize_sheet(sheets[k], pal)), pal)
         a[a[:, :, 3] == 0, :3] = 0; sheets[k] = a
     for k, a in sheets.items():
+        if k in ("walk", "run"): continue  # 走和跑改由 98_hero_gait/gait.py 出（12 帧），这里只借它们定大小和颜色
         stem, w, rows, _ = SHEETS[k]
         n = pbs.generate_tangent_normal_sheet_rgba(a, cell_w=w); qa = pbs.verify_sheet_invariants(stem, a, n, w, metas[k])
         assert wd.compute_strict_magenta_count(a) == 0 and all(m["y_max"] == FOOT for m in metas[k]), k

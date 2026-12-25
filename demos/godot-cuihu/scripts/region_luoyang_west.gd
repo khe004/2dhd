@@ -523,6 +523,7 @@ func _build_guide_sprite() -> void:
 	mat.set_shader_parameter("normal_depth", 1.15)
 	mat.set_shader_parameter("roughness_val", 0.88)
 	mat.set_shader_parameter("specular_val", 0.14)
+	SpriteBreath.enable(mat)
 	mi.material_override = mat
 	guide_node.add_child(mi)
 	guide_sprite_mesh = mi
@@ -598,11 +599,6 @@ func apply_dusk_state(dusk_f: float, is_night: bool, elapsed: float) -> void:
 		guide_node.visible = guide_alpha > 0.01
 		if guide_sprite_mesh != null:
 			guide_sprite_mesh.transparency = 1.0 - guide_alpha
-			if guide_node.visible:
-				var mat := guide_sprite_mesh.material_override as ShaderMaterial
-				if mat != null:
-					var frame_x := float(int(elapsed * 1.1) % 2)
-					mat.set_shader_parameter("frame_coords", Vector2(frame_x, 0.0))
 
 
 func find_interaction_at(p: Vector3) -> String:

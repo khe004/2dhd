@@ -79,6 +79,7 @@ func _build_sprite() -> void:
 	_mat.set_shader_parameter("normal_depth", 1.05)
 	_mat.set_shader_parameter("roughness_val", 0.85)
 	_mat.set_shader_parameter("specular_val", 0.12)
+	SpriteBreath.enable(_mat)
 	_quad = QuadMesh.new()
 	var mi := MeshInstance3D.new()
 	mi.name = "Sprite"
@@ -198,7 +199,10 @@ func apply() -> void:
 	var sheet := "walk"
 	var col := 0
 	if moving:
-		col = int(_anim_t * (RUN_FPS if running else WALK_FPS)) % 4
+		if player != null: # 主角一轮 12 帧，别人还是 4 帧
+			col = PlayerController.gait_col(_anim_t * (PlayerController.RUN_FPS if running else PlayerController.WALK_FPS), running)
+		else:
+			col = int(_anim_t * (RUN_FPS if running else WALK_FPS)) % 4
 		if _tex.has("step"):
 			sheet = "step"
 		elif _has_talk_cols:
@@ -209,16 +213,19 @@ func apply() -> void:
 		sheet = "combat"
 		col = int((POSE_COL_HERO if player != null else POSE_COL_ENEMY).get(pose, 0))
 	elif _has_talk_cols:
-		col = 2 + int(_anim_t * TALK_FPS) % 2 if talking else int(_anim_t * 1.35) % 2
+		col = 2 + int(_anim_t * TALK_FPS) % 2 if talking else 0
 
 	if player != null:
 		var st := PlayerController.State.IDLE
 		if moving:
 			st = PlayerController.State.RUN if running else PlayerController.State.WALK
+		elif sheet == "combat" and pose != "guard": # 出招时不呼吸
+			st = PlayerController.State.SKILL_SLASH
 		player.set_action_pose(sheet, player.position, row, col, st, false)
 		return
 	if _quad == null:
 		return
+	SpriteBreath.set_amount(_mat, 1.0 if not moving and sheet != "combat" else 0.0)
 	if sheet != _sheet:
 		_sheet = sheet
 		var pair: Array = _tex[sheet]

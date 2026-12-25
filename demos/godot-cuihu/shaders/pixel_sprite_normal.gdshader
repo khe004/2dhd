@@ -21,6 +21,8 @@ uniform float qi_pulse_phase = 0.0;
 uniform float hit_flash : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 hit_flash_color : source_color = vec3(1.00, 0.99, 0.96);
 
+#include "res://shaders/sprite_breath.gdshaderinc"
+
 void vertex() {
 	// Y-axis fixed billboard facing active view (camera or shadow-caster light)
 	vec2 xz = vec2(INV_VIEW_MATRIX[2].x, INV_VIEW_MATRIX[2].z);
@@ -62,7 +64,7 @@ float sample_cell_alpha(vec2 uv_probe, vec2 cell_orig, vec2 cell_end, vec2 cell_
 }
 
 void fragment() {
-	vec2 cell_uv = clamp(UV, vec2(0.0005), vec2(0.9995));
+	vec2 cell_uv = breathe(clamp(UV, vec2(0.0005), vec2(0.9995)), vec2(textureSize(albedo_tex, 0)) / grid_size);
 	vec2 sheet_uv = (frame_coords + cell_uv) / grid_size;
 
 	vec4 albedo = texture(albedo_tex, sheet_uv);

@@ -221,6 +221,7 @@ func _on_dialogue_closed(npc_id: String) -> void:
 	if node == null:
 		return
 	var mat := (node.get_node("NPCSprite") as MeshInstance3D).material_override as ShaderMaterial
+	SpriteBreath.set_amount(mat, 0.0)
 	var tw := node.create_tween().set_parallel(true)
 	tw.tween_property(node, "position:x", node.position.x - SCOUT_EXIT_DISTANCE, SCOUT_EXIT_SEC)
 	tw.tween_method(func(t: float) -> void:
