@@ -1014,6 +1014,10 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 			normal_tex = _norm_sit
 			grid = Vector2(4.0, 3.0)
 			cell_w = float(_tex_sit.get_width()) / 4.0 if _tex_sit != null else CELL_W_STD
+		"fist", "palm", "claw", "iron", "taiji_a", "taiji_b": # 战斗里的空手招式，演出时借来用
+			albedo_tex = TextureLoader.load_tex("swordsman_%s_sheet.png" % sheet_name)
+			normal_tex = TextureLoader.load_tex("swordsman_%s_normal.png" % sheet_name)
+			cell_w = CELL_W_COMBAT
 		_:
 			albedo_tex = _tex_walk
 			normal_tex = _norm_walk

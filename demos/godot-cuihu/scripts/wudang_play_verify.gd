@@ -636,7 +636,136 @@ static func run(main_node: Node) -> void:
 	_dq.close_dialogue()
 	check.call(ms.is_learned("iron_palm") and _gs.inventory_items.has("半本铁掌谱"), "ready_reader_learns_at_chest")
 
-	# ---------- 8g. 主线送：登册传太极拳，大典了结传太极剑；旧存档大典办过了的，找掌教补学
+	# ---------- 8g. 学武功的小演出：师父打一手、主角跟一手；能跳过，跳过也学会；没师父的自己打
+	_dq.clear_toast()
+	var arts: Array = (_dir.content[SID]["lessons"] as Array).map(func(l: Dictionary) -> String: return str(l["learn"])) + ["tiger_claw", "iron_palm"]
+	check.call(arts.all(ArtShow.has_show), "every_taught_art_has_a_show", str(arts))
+	_fresh()
+	_join()
+	ms.reset_to_starter_state(false)
+	_gs.set_martial_points(1000)
+	_gs.set_flag("wudang_morning_sparring_habit", true)
+	_gs.set_flag("cs_seen_wd_footprints", true)
+	_sm.get_state(SID)["renown"] = 100.0
+	router.travel_to(REGION, "from_mountain_gate", true)
+	await _frames(3)
+	_dir.sync_world()
+	cs.auto_trigger = true
+	for skipped: bool in [false, true]:
+		var art := "heyun_step" if not skipped else "tiyun_zong"
+		if not skipped:
+			_dq.open_dialogue_for_npc(SENIOR)
+			_choose("请教武功")
+		var points := _gs.martial_points
+		_choose("鹤云步" if not skipped else "梯云纵")
+		var paid := points - _gs.martial_points
+		var learned_first := ms.is_learned(art) and not cs.is_playing
+		_dq.close_dialogue()
+		await _frames(3)
+		var staged := cs.is_playing and cs.actors.has("master") and cs.actors.has("hero")
+		var performers := {}
+		if skipped:
+			cs.skip()
+		else:
+			Engine.time_scale = 4.0
+			var t0 := Time.get_ticks_msec()
+			while cs.is_playing and Time.get_ticks_msec() - t0 < 15000:
+				for id: String in cs.actors:
+					if (cs.actors[id] as CutsceneActor).pose == "art":
+						performers[id] = true
+				await tree.process_frame
+			Engine.time_scale = 1.0
+		await _frames(4)
+		check.call(learned_first and staged and not cs.is_playing and (skipped or performers.size() == 2), "lesson_show_%s" % ("skipped" if skipped else "plays_master_then_hero"), "%s %s" % [art, performers.keys()])
+		check.call(paid == (120 if skipped else 0) and points - _gs.martial_points == paid, "lesson_show_charges_once_%s" % art, str(paid))
+		check.call(_dq.toast_lbl.text.contains(ms.display_name_of(art)), "lesson_show_toast_%s" % art, _dq.toast_lbl.text)
+		if not skipped:
+			check.call(_dq.is_dialogue_open, "master_asks_again_after_show")
+	_dq.close_dialogue()
+	await _frames(3)
+	check.call(not _main.player.controls_locked and not cs.is_playing and not cs.scenes.has(CutscenePlayer.ONCE_ID), "controls_back_after_lesson")
+	# 木箱里的谱子：只有主角一个人打
+	(_dir.get_story(SID)["chests"] as Array).clear()
+	_gs.inventory_items.erase("半本铁掌谱")
+	_gs.record_daily_usage("houshan_python_daily")
+	ms.learn("cotton_palm")
+	ms.learned_skill_ranks["cotton_palm"] = 5
+	cs.auto_trigger = false
+	router.travel_to("S05_wudang_wild", "from_yard", true)
+	await _frames(3)
+	_main.player.set_pose(Vector3(by_chest.x, WildGround.walk_height(by_chest), by_chest.y), 3, 0)
+	cs.auto_trigger = true
+	_dir.interact_facility("S05_wudang_wild", "cold_pool_chest")
+	_dq.close_dialogue()
+	await _frames(3)
+	check.call(ms.is_learned("iron_palm") and cs.is_playing and cs.actors.keys() == ["hero"], "manual_show_is_solo", str(cs.actors.keys()))
+	cs.skip()
+	await _frames(3)
+	check.call(not cs.is_playing and not _main.player.controls_locked, "manual_show_ends")
+	# 室内：清虚身边有香炉，演完主角不能卡在里面；点数只扣一次
+	var room_ok := []
+	for room: Array in [[MASTER, "taiji_fist"], [ENFORCER, "wudang_fist"], [STEWARD, "cotton_palm"]]:
+		cs.auto_trigger = false
+		var home: Dictionary = _dq.npcs_by_id[room[0]]
+		router.travel_to(str(home["region_id"]), "default", true)
+		await _frames(3)
+		_dir.sync_world()
+		await tree.physics_frame
+		await tree.physics_frame
+		cs.auto_trigger = true
+		var npc_at := Vector3.INF
+		for e: Dictionary in _dq.active_npc_entries:
+			if e["npc_id"] == room[0]:
+				npc_at = (e["node"] as Node3D).position
+		_main.player.set_pose(npc_at + Vector3(0.0, 0.0, 1.2), 3, 0)
+		var began := ArtLesson.play(cs, _main.player, _dq, room[0], room[1], "")
+		var spots := [_main.player.position]
+		if began:
+			for m: String in ["stage", "hero_at", "master_at"]:
+				var xz: Array = cs.casts[CutscenePlayer.ONCE_ID]["marks"][m]
+				spots.append(Vector3(xz[0], npc_at.y, xz[1]))
+			cs.skip()
+		await _frames(3)
+		spots.append(_main.player.position)
+		if not began or spots.slice(1).any(func(q: Vector3) -> bool: return not saves.can_stand_at(q)):
+			room_ok.append([room[0], began, npc_at, spots])
+	check.call(room_ok.is_empty(), "lesson_spots_stay_clear_of_furniture", str(room_ok))
+	# 演不成：照旧弹提示；正忙着别的，师父不抢话
+	ms.reset_to_starter_state(false)
+	router.travel_to(REGION, "from_mountain_gate", true)
+	await _frames(3)
+	_dir.sync_world()
+	var gain := {"npc": SENIOR, "sid": SID, "art": "heyun_step", "gain": "学会了「鹤云步」"}
+	_gs.set_flag("wudang_morning_sparring_habit", true)
+	_dq.clear_toast()
+	cs.auto_trigger = false
+	_main.player.controls_locked = true
+	_dir._play_lesson(gain)
+	await _frames(2)
+	var quiet := not _dq.is_dialogue_open
+	_main.player.controls_locked = false
+	check.call(quiet and _dq.toast_lbl.text.contains("鹤云步"), "busy_lesson_falls_back_to_toast_only", _dq.toast_lbl.text)
+	_dir._play_lesson(gain)
+	await _frames(2)
+	check.call(_dq.is_dialogue_open, "failed_show_still_asks_again")
+	_dq.close_dialogue()
+	# 演到一半换地图：收干净，学会了还是要说
+	cs.auto_trigger = true
+	_dq.clear_toast()
+	_dir._play_lesson(gain)
+	await _frames(3)
+	var mid := cs.is_playing
+	cs.abort()
+	await _frames(2)
+	check.call(mid and not cs.is_playing and not _main.player.controls_locked and not cs.scenes.has(CutscenePlayer.ONCE_ID) and _dq.toast_lbl.text.contains("鹤云步"), "aborted_lesson_cleans_up_and_tells")
+	# 话没说完就读档：旧的演出不留
+	_dir._lesson_show = gain
+	_dir._clear_runtime()
+	check.call(_dir._lesson_show.is_empty(), "load_drops_pending_lesson")
+	cs.auto_trigger = was_auto
+	_dq.close_dialogue()
+
+	# ---------- 8h. 主线送：登册传太极拳，大典了结传太极剑；旧存档大典办过了的，找掌教补学
 	_fresh()
 	_join()
 	ms.reset_to_starter_state(false)

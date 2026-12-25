@@ -4540,9 +4540,10 @@ func _bandit_turn_valid(gen: int, unit: Variant) -> bool:
 
 
 func _animate_unit_path(unit: BattleUnit, path: Array[Vector2i], gen: int) -> void:
-	unit.set_sheet("walk")
+	unit.set_sheet("run" if unit.has_gait() else "walk")
 	unit.set_dust_emitting(true)
 	var step_dur := 0.20 / speed_mult
+	var steps := 0.0
 	for step_cell in path:
 		unit.set_facing_dir(step_cell - unit.grid_cell)
 		var start_w := unit.position
@@ -4554,11 +4555,13 @@ func _animate_unit_path(unit: BattleUnit, path: Array[Vector2i], gen: int) -> vo
 			t += get_process_delta_time()
 			var frac := clampf(t / step_dur, 0.0, 1.0)
 			unit.position = start_w.lerp(end_w, frac)
-			unit.set_frame(int(floor(frac * 4.0)) % 4)
+			unit.set_frame(PlayerController.gait_col((steps + frac) * 5.0, true) if unit.has_gait() else int(floor(frac * 4.0)) % 4)
 			await get_tree().process_frame
+		steps += 1.0
 		unit.set_grid_cell(step_cell, true)
 		grid.sync_unit_facing_markers(all_units)
 	unit.set_dust_emitting(false)
+	unit.set_sheet("walk")
 	unit.set_frame(0)
 
 

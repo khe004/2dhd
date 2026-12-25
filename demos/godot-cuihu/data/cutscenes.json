@@ -100,7 +100,7 @@
       "region": "S05_wudang_hall",
       "actors": {
         "hero": { "player": true },
-        "qingxu": { "npc": "npc_wudang_qingxu" }
+        "qingxu": { "npc": "npc_wudang_qingxu", "arts": true }
       },
       "marks": { "hero_in": [3.5, 0.0], "master": [2.0, 0.0] }
     },
@@ -1018,9 +1018,15 @@
         { "do": "fade", "to": 0, "time": 0.7 },
         { "do": "say", "who": "qingxu", "text": "明日上台的，个个比你力气大。硬碰硬，你吃亏。" },
         { "do": "say", "who": "qingxu", "text": "贫道教你一套拳。他来一分，你收一分，转过身再还他。" },
-        { "do": "fade", "to": 1, "time": 0.6 },
-        { "do": "wait", "time": 0.5 },
-        { "do": "fade", "to": 0, "time": 0.7 },
+        { "do": "camera", "target": { "mid": ["hero", "qingxu"] }, "dist": 9.6, "pitch": 11, "look_h": 0.8, "time": 0.7 },
+        { "do": "face", "who": "qingxu", "at": "left" },
+        { "do": "art", "who": "qingxu", "art": "taiji_fist" },
+        { "do": "face", "who": "qingxu", "at": "hero" },
+        { "do": "wait", "time": 0.3 },
+        { "do": "face", "who": "hero", "at": "right" },
+        { "do": "art", "who": "hero", "art": "taiji_fist" },
+        { "do": "face", "who": "hero", "at": "qingxu" },
+        { "do": "camera", "target": { "mid": ["hero", "qingxu"] }, "dist": 7.6, "pitch": 10, "look_h": 0.65, "time": 0.7 },
         { "do": "say", "who": "hero", "text": "慢是慢了些，可我一推，倒把自己推出去了。" },
         { "do": "say", "who": "qingxu", "text": "明白这一层，就够你站到最后。早些歇着去吧。" },
         { "do": "end", "toast": "清虚道长传了你太极拳" }
@@ -1078,7 +1084,8 @@
         { "do": "emote", "who": "hero", "kind": "alert" },
         { "do": "say", "who": "hero", "text": "扣得住，才扑得出。换成手指，也是一个道理。" },
         { "do": "face", "who": "hero", "at": "right" },
-        { "do": "swing", "who": "hero", "then": "idle" },
+        { "do": "art", "who": "hero", "art": "tiger_claw" },
+        { "do": "wait", "time": 0.3 },
         { "do": "end", "toast": "从老虎的扑食里悟出了虎爪手" }
       ]
     },

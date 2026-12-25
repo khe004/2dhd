@@ -17,6 +17,7 @@ mq, wd, pns, H = hero.mq, hero.wd, hero.pns, hero.H
 JOBS = {"shen_palm": ("enemy_wudang_shen_palm", ["enemy_wudang_shen_walk", "enemy_wudang_shen_combat"]),
         "qingxu_palm": ("enemy_wudang_qingxu_palm", ["enemy_wudang_qingxu_walk", "enemy_wudang_qingxu_combat"]),
         "song_palm": ("npc_wudang_song_palm", ["npc_wudang_song"]), "song_combat": ("npc_wudang_song_combat", ["npc_wudang_song"]),
+        "songhe_palm": ("npc_wudang_songhe_palm", ["npc_wudang_songhe"]),
         "disciple_palm": ("npc_wudang_disciple_palm", ["npc_wudang_disciple"]), "disciple_combat": ("npc_wudang_disciple_combat", ["npc_wudang_disciple"])}
 STEEL = np.array([(236, 242, 246), (196, 208, 218), (140, 152, 166), (88, 98, 114)], np.uint8)
 
@@ -34,7 +35,7 @@ def main():
         if raw == "shen_palm": shen.touch_up(a, 128, (0, 1, 2, 3))
         mq.export(stem, a, 128, metas); done.append(a)
     if len(sys.argv) > 1:
-        b = Image.new("RGBA", (1536, 768), (110, 130, 120, 255))
+        b = Image.new("RGBA", (1536, 1152), (110, 130, 120, 255))
         for i, a in enumerate(done): b.alpha_composite(Image.fromarray(a), (i % 3 * 512, i // 3 * 384))
         b.convert("RGB").save(sys.argv[1])
 
