@@ -147,6 +147,15 @@ static func run(main_node: Node) -> void:
 	slot = gs.export_save_slot("slot_1", ms)
 	gs.import_save_slot(slot, ms)
 	check.call(gs.equipment_slots["weapon"] == "练功木剑" and gs.inventory_items.has("采药镰"), "old_save_gets_practice_sword", str(gs.inventory_items))
+	# 存档里没有武学数据，就不拿内存里会的剑法当依据去补剑
+	var full := gs.export_save_slot("slot_1", ms)
+	var bare := gs.export_save_slot("slot_1", ms)
+	bare.martial_meridian = {}
+	bare.equipment_slots["weapon"] = ""
+	bare.character_data["inventory_items"] = []
+	gs.import_save_slot(bare, ms)
+	check.call(ms.knows_sword_art() and gs.equipment_slots["weapon"] == "" and not gs.inventory_items.has("练功木剑"), "no_gift_without_arts_in_save")
+	gs.import_save_slot(full, ms)
 	# 走一遍真的存档文件：再读一次不会又补，卸下的还是卸下的
 	gs.equip_item("weapon", "")
 	var path := "user://equipment_verify.json"

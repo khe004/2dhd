@@ -118,8 +118,10 @@ static func run(main_node: Node) -> void:
 		var u := BattleUnit.new()
 		bm.units_root.add_child(u)
 		u.setup_bandit(_all_enemies()[eid])
-		for guard in [0, 2]:
-			u.guard_turns = guard
+		for state: Array in [[0, 0], [2, 0], [0, 3], [2, 3]]: # 架招、绵劲加扣死，两两都试
+			u.guard_turns = state[0]
+			u.mianjin = state[1]
+			u.stun_turns = mini(state[1], 1)
 			hud.update_enemy_card(u)
 			_check_clear(main_node, bm, hud.enemy_panel, eid, bad)
 			_check_text_fits(hud.enemy_panel, eid, bad)
