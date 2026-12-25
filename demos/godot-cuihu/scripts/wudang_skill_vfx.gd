@@ -29,13 +29,16 @@ const QI_STRAND_SHADER := preload("res://shaders/qi_strand.gdshader")
 const STAR_LINE_SHADER := preload("res://shaders/zhenwu_star_line.gdshader")
 const CLOUD_SHADER := preload("res://shaders/cloud_puff.gdshader")
 const EARTH := Color(0.80, 0.58, 0.32) # 武当长拳，土黄
-const LOTUS := Color(0.93, 0.58, 0.64) # 绵掌，藕粉
-const VERMILION := Color(1.0, 0.24, 0.14) # 点穴手，朱红
+const MOON := Color(0.70, 0.88, 0.92) # 绵掌，月白带淡青
+const TIGER := Color(1.0, 0.50, 0.12) # 虎爪手，虎斑橙
 const JADE := Color(0.36, 0.82, 0.58) # 太极拳，玉绿
-const HUNYUAN := Color(0.60, 0.50, 0.80) # 混元掌，紫灰
+const EMBER := Color(1.0, 0.42, 0.10) # 震山铁掌，铁里烧着的火
 const PALM_SHADER := preload("res://shaders/palm_print.gdshader")
-const ACUPOINT_SHADER := preload("res://shaders/acupoint.gdshader")
+const CLAW_SHADER := preload("res://shaders/claw_mark.gdshader")
+const IRON_SHADER := preload("res://shaders/iron_hand.gdshader")
+const CRACK_SHADER := preload("res://shaders/ground_crack.gdshader")
 const PALM_TEX := preload("res://assets/textures/fx_palm.png")
+const IRON_TEX := preload("res://assets/textures/fx_iron_hand.png")
 const BEAST_TEX := preload("res://assets/textures/fx_xuanwu.png")
 const BIG_SWORD_TEX := preload("res://assets/textures/fx_zhenwu_sword.png")
 const DIPPER: Array[Vector2] = [Vector2(-1.0, 0.02), Vector2(-0.62, 0.30), Vector2(-0.30, 0.24), Vector2(0.04, 0.14), Vector2(0.10, -0.26), Vector2(0.60, -0.32), Vector2(0.68, 0.12)]
@@ -778,19 +781,19 @@ func spawn_cotton_palms(origin: Vector3, fwd: Vector3, sec: float) -> Node3D:
 	var to := fwd * BattleStage.CELL_SIZE + Vector3(0.0, 0.88, 0.36)
 	for i in range(3): # 先在对手头顶和两边一道道亮出来，停一下，再一起合上去
 		var off: Vector3 = [Vector3(-0.85, 0.62, 0.0), Vector3(0.85, 0.62, 0.0), Vector3(0.0, 1.30, 0.0)][i]
-		_add_palm(root, tw, to + off + Vector3(0.0, 0.0, 0.03 * i), to + Vector3(0.0, 0.0, 0.03 * i), LOTUS.lerp(Color.WHITE, 0.14 * i), i * sec * 0.20, sec * (1.0 - 0.20 * i), 0.20, [24.0, -24.0, 0.0][i], Tween.EASE_IN)
+		_add_palm(root, tw, to + off + Vector3(0.0, 0.0, 0.03 * i), to + Vector3(0.0, 0.0, 0.03 * i), MOON.lerp(Color.WHITE, 0.14 * i), i * sec * 0.20, sec * (1.0 - 0.20 * i), 0.20, [24.0, -24.0, 0.0][i], Tween.EASE_IN)
 	tw.chain().tween_callback(root.queue_free)
 	return root
 
 
-## 绵劲在身上炸开：一圈软软的藕粉气浪
+## 绵劲在身上炸开：一圈软软的月白气浪
 func spawn_cotton_burst(pos: Vector3, sec: float, size: float) -> Node3D:
 	var root := _fx_root("CottonBurst", Vector3(pos.x, BattleStage.GRID_Y, pos.z))
 	var tw := _tween(root)
 	tw.set_parallel(true)
 	for i in range(2):
-		_add_wave(root, tw, LOTUS.lerp(Color.WHITE, 0.25 * i), Color(1.0, 0.92, 0.92), 0.24 * size, (1.15 - 0.35 * i) * size, 0.75 + 0.20 * i, sec, 3.0 + i * 6.0)
-	var puff := _drops(LOTUS.lerp(Color.WHITE, 0.3), int(44 * size), sec, BaseMaterial3D.BLEND_MODE_MIX)
+		_add_wave(root, tw, MOON.lerp(Color.WHITE, 0.25 * i), Color(0.95, 1.0, 1.0), 0.24 * size, (1.15 - 0.35 * i) * size, 0.75 + 0.20 * i, sec, 3.0 + i * 6.0)
+	var puff := _drops(MOON.lerp(Color.WHITE, 0.3), int(44 * size), sec, BaseMaterial3D.BLEND_MODE_MIX)
 	puff.gravity = Vector3(0, 0.8, 0)
 	puff.initial_velocity_max = 3.2 * size
 	puff.position.y = 0.85
@@ -800,84 +803,113 @@ func spawn_cotton_burst(pos: Vector3, sec: float, size: float) -> Node3D:
 	return root
 
 
-## 点穴手：指尖一道细细的朱红劲
-func spawn_poke(origin: Vector3, fwd: Vector3, height: float, sec: float) -> Node3D:
-	var root := _fx_root("AcupointPoke", origin)
-	var tw := _tween(root)
-	tw.set_parallel(true)
-	var up := Vector3(0.0, height, 0.30)
-	_add_stroke(root, tw, PackedVector3Array([fwd * 0.45 + up, fwd * 0.85 + up, fwd * 1.30 + up]), 0.18, VERMILION.darkened(0.15), 0.0, 0.0, sec, height * 9.0)
-	tw.chain().tween_callback(root.queue_free)
-	return root
-
-
-func _add_acupoint(root: Node3D, tw: Tween, mesh: Mesh, size: Vector2, is_line: bool, at: float, life: float) -> MeshInstance3D:
+func _add_claw(root: Node3D, tw: Tween, size: float, grip: bool, flip: float, draw: float, life: float) -> void:
 	var mat := ShaderMaterial.new()
-	mat.shader = ACUPOINT_SHADER
-	mat.render_priority = 5 if is_line else 6
-	for kv: Array in [["tint", VERMILION], ["px_count", (size / BattleUnit.PIXEL_SIZE).round()], ["is_line", is_line], ["show", 0.0], ["fade", 0.0]]:
+	mat.shader = CLAW_SHADER
+	mat.render_priority = 6
+	for kv: Array in [["tint", TIGER], ["px_count", Vector2.ONE * roundf(size / BattleUnit.PIXEL_SIZE)], ["grip", grip], ["flip", flip], ["show", 0.0], ["fade", 0.0]]:
 		mat.set_shader_parameter(kv[0], kv[1])
-	tw.tween_property(mat, "shader_parameter/show", 1.0, 0.08 if is_line else 0.30).set_delay(at)
-	tw.tween_property(mat, "shader_parameter/fade", 1.0, 0.25).set_delay(life - 0.25)
-	return _add_mesh(root, mesh, mat, "Point%d" % root.get_child_count())
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * size
+	_add_mesh(root, q, mat, "Claw").position = Vector3(0.0, 0.82, 0.38)
+	tw.tween_property(mat, "shader_parameter/show", 1.0, draw).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN if grip else Tween.EASE_OUT)
+	tw.tween_property(mat, "shader_parameter/fade", 1.0, 0.24).set_delay(life - 0.24)
 
 
-## 身上的大穴一颗颗亮起，连成一线
-func spawn_acupoints(pos: Vector3, sec: float) -> Node3D:
-	var root := _fx_root("Acupoints", pos + Vector3(0.0, 0.0, 0.34))
+## 虎爪手：斜着撕下三道爪痕
+func spawn_claw_slash(pos: Vector3, flip: float, sec: float) -> Node3D:
+	var root := _fx_root("ClawSlash", pos)
 	var tw := _tween(root)
 	tw.set_parallel(true)
-	var pts: Array[Vector3] = [Vector3(-0.20, 0.42, 0), Vector3(0.10, 0.60, 0), Vector3(-0.10, 0.78, 0), Vector3(0.20, 0.92, 0), Vector3(0.0, 1.16, 0)]
-	var life := maxf(sec, 0.9)
-	for i in range(pts.size()):
-		var at := sec * 0.09 * i
-		var size := 0.42 if i < 4 else 0.52
-		var q := QuadMesh.new()
-		q.size = Vector2.ONE * size
-		_add_acupoint(root, tw, q, Vector2.ONE * size, false, at, life).position = pts[i] + Vector3(0.0, 0.0, 0.02)
-		if i > 0:
-			var a := pts[i - 1]
-			var along := QuadMesh.new()
-			along.size = Vector2(a.distance_to(pts[i]), 0.07)
-			var link := _add_acupoint(root, tw, along, along.size, true, at, life)
-			link.position = (a + pts[i]) * 0.5
-			link.rotation.z = atan2(pts[i].y - a.y, pts[i].x - a.x)
+	_add_claw(root, tw, 1.75, false, flip, sec * 0.28, sec)
+	var chips := _drops(TIGER, 22, sec, BaseMaterial3D.BLEND_MODE_MIX)
+	chips.position = Vector3(0.0, 0.85, 0.3)
+	chips.direction = Vector3(-flip, -0.3, 0.2)
+	chips.spread = 35.0
+	chips.initial_velocity_max = 5.0
+	root.add_child(chips)
+	_apply_speed()
 	tw.chain().tween_callback(root.queue_free)
 	return root
 
 
-## 太极拳：两个玉绿的圆在身前身后慢慢划开，最后收成脚边一圈
-func spawn_jade_circles(origin: Vector3, sec: float) -> Node3D:
-	var root := _fx_root("JadeCircles", Vector3(origin.x, BattleStage.GRID_Y, origin.z))
+## 五根爪尖往中间一扣。被扣住动不了的回合也放一次
+func spawn_claw_grip(pos: Vector3, close: float, sec: float) -> Node3D:
+	var root := _fx_root("ClawGrip", pos)
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	_add_claw(root, tw, 2.10, true, 1.0, close, maxf(sec, close + 0.3))
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 太极拳：气跟着手走的一道弧，粗细几缕并着
+func spawn_jade_sweep(origin: Vector3, path: PackedVector3Array, sec: float, seed_v: int) -> Node3D:
+	var root := _fx_root("JadeSweep", origin)
 	var tw := _tween(root)
 	tw.set_parallel(true)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 23
-	for i in range(12):
-		var left := i % 2 == 0
-		var r := rng.randf_range(0.66, 1.02)
-		var width := rng.randf_range(0.10, 0.15) if i < 4 else rng.randf_range(0.04, 0.08)
+	rng.seed = seed_v
+	for i in range(6):
+		var width := rng.randf_range(0.15, 0.21) if i < 2 else rng.randf_range(0.05, 0.09)
+		var off := Vector3(rng.randf_range(-0.08, 0.08), rng.randf_range(-0.10, 0.10), 0.02 * i) * (0.4 if i < 2 else 1.6)
 		var pts := PackedVector3Array()
-		var a0 := (PI if left else 0.0) + rng.randf_range(-0.3, 0.3)
-		for k in range(49): # 两只手各划一个大圆，一前一后
-			var a := a0 + TAU * 1.15 * k / 48.0
-			pts.append(Vector3(cos(a) * r, 0.92 + sin(a) * r * 0.82, sin(a + 0.8) * 0.45 + (0.30 if left else 0.10)))
+		for v in path:
+			pts.append(v + off)
 		var mat := ShaderMaterial.new()
 		mat.shader = QI_STRAND_SHADER
 		mat.render_priority = 5
-		var body := JADE.lerp(Color.WHITE, rng.randf_range(0.0, 0.45)) if i % 3 > 0 else JADE.darkened(0.45)
-		for kv: Array in [["body_color", body], ["edge_color", JADE.lerp(Color.WHITE, 0.7)], ["tail_len", rng.randf_range(0.50, 0.75)], ["head", 0.0], ["alpha_scale", 1.0], ["seed", 2.0 + i * 3.3], ["px_count", Vector2(360.0, roundf(width / BattleUnit.PIXEL_SIZE))]]:
+		var body := JADE if i == 0 else (JADE.darkened(0.45) if i == 1 else JADE.lerp(Color.WHITE, rng.randf_range(0.1, 0.5)))
+		for kv: Array in [["body_color", body], ["edge_color", JADE.lerp(Color.WHITE, 0.7)], ["tail_len", rng.randf_range(0.65, 0.95)], ["head", 0.0], ["alpha_scale", 1.0], ["seed", seed_v + i * 3.3], ["px_count", Vector2(220.0, roundf(width / BattleUnit.PIXEL_SIZE))]]:
 			mat.set_shader_parameter(kv[0], kv[1])
-		_add_mesh(root, _ribbon_mesh(pts, width), mat, "Arc%d" % i)
+		_add_mesh(root, _ribbon_mesh(pts, width), mat, "Strand%d" % i)
 		var d := sec * rng.randf_range(0.0, 0.10)
-		tw.tween_property(mat, "shader_parameter/head", 1.6, sec * 0.90).set_delay(d).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	var ring := _tween(root)
-	ring.tween_interval(sec * 0.84)
-	ring.tween_callback(func() -> void:
-		var last := _tween(root)
-		last.set_parallel(true)
-		_add_wave(root, last, JADE, Color(0.90, 1.0, 0.94), 0.26, 1.5, 0.22, 0.60, 4.0)
-		last.chain().tween_callback(root.queue_free))
+		tw.tween_property(mat, "shader_parameter/head", 1.0, sec * 0.50).set_delay(d).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(mat, "shader_parameter/head", 1.95, sec * 0.40).set_delay(d + sec * 0.50)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 太极拳发劲：双掌前面一重重玉绿的圈推出去，地上一道浪
+func spawn_jade_push(origin: Vector3, fwd: Vector3, sec: float) -> Node3D:
+	var root := _fx_root("JadePush", origin)
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	for i in range(4):
+		var mat := ShaderMaterial.new()
+		mat.shader = RING_SHADER
+		mat.render_priority = 5
+		for kv: Array in [["stroke_color", JADE.lerp(Color.WHITE, 0.16 * i)], ["edge_color", Color(0.90, 1.0, 0.94)], ["tail_len", 1.08], ["head", 1.06], ["alpha_scale", 1.0], ["seed", 3.0 + i * 5.0]]:
+			mat.set_shader_parameter(kv[0], kv[1])
+		var pivot := Node3D.new()
+		root.add_child(pivot)
+		pivot.position = fwd * (0.70 + 0.20 * i) + Vector3.UP * 0.86
+		pivot.basis = Basis(Quaternion(Vector3.UP, (fwd + Vector3(0.0, 0.25, 0.62)).normalized()))
+		pivot.scale = Vector3.ONE * 0.12
+		_add_mesh(pivot, _band_mesh(1.0, 0.22), mat, "Ring")
+		var d := i * 0.07 * sec
+		tw.tween_property(pivot, "scale", Vector3(1, 0.8, 1) * [1.05, 0.86, 0.66, 0.44][i], sec * 0.6).set_delay(d).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_property(pivot, "position", pivot.position + fwd * 1.1, sec * 0.75).set_delay(d).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mat, "shader_parameter/alpha_scale", 0.0, sec * 0.35).set_delay(d + sec * 0.42)
+	_add_wave(root, tw, JADE, Color(0.90, 1.0, 0.94), 0.30, 2.3, 0.20, sec, 4.0)
+	var mist := _drops(JADE.lerp(Color.WHITE, 0.4), 60, sec, BaseMaterial3D.BLEND_MODE_MIX)
+	mist.position = fwd * 0.9 + Vector3.UP * 0.8
+	mist.direction = fwd
+	mist.spread = 30.0
+	root.add_child(mist)
+	_apply_speed()
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 太极拳收势：散在外面的气往丹田收，脚边留一圈
+func spawn_jade_close(origin: Vector3, sec: float) -> Node3D:
+	var root := _fx_root("JadeClose", Vector3(origin.x, BattleStage.GRID_Y, origin.z))
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	_add_wave(root, tw, JADE, Color(0.90, 1.0, 0.94), 0.26, 1.5, 0.22, sec, 4.0)
+	_add_star(root, tw, Vector3(0.0, 0.60, 0.36), 0.80, 1.2, 0.0, sec, false, JADE.lerp(Color.WHITE, 0.45))
+	tw.chain().tween_callback(root.queue_free)
 	return root
 
 
@@ -897,67 +929,107 @@ func spawn_jade_flash(origin: Vector3, fwd: Vector3, sec: float) -> Node3D:
 	return root
 
 
-## 混元掌聚气：紫灰的气从四周旋进来，在掌心攒成一团
-func spawn_hunyuan_gather(origin: Vector3, sec: float) -> Node3D:
-	var root := _fx_root("HunyuanGather", Vector3(origin.x, BattleStage.GRID_Y, origin.z))
+## 震山铁掌蓄劲：脚下的石屑和火星往上浮，气往掌心收
+func spawn_iron_gather(origin: Vector3, sec: float) -> Node3D:
+	var root := _fx_root("IronGather", Vector3(origin.x, BattleStage.GRID_Y, origin.z))
 	var tw := _tween(root)
 	tw.set_parallel(true)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 31
-	for i in range(18):
-		var width := rng.randf_range(0.12, 0.20) if i < 5 else rng.randf_range(0.05, 0.10)
-		var mat := ShaderMaterial.new()
-		mat.shader = QI_STRAND_SHADER
-		mat.render_priority = 5
-		var body := [HUNYUAN, HUNYUAN.darkened(0.55), HUNYUAN.lerp(Color.WHITE, 0.6)][i % 3] as Color
-		for kv: Array in [["body_color", body], ["edge_color", HUNYUAN.lerp(Color.WHITE, 0.5)], ["tail_len", rng.randf_range(0.35, 0.60)], ["head", 0.0], ["alpha_scale", 1.0], ["seed", 1.0 + i * 5.1], ["px_count", Vector2(460.0, roundf(width / BattleUnit.PIXEL_SIZE))]]:
-			mat.set_shader_parameter(kv[0], kv[1])
-		var pts := PackedVector3Array()
-		var a0 := rng.randf_range(0.0, TAU)
-		var y0 := rng.randf_range(0.1, 2.2)
-		for k in range(41): # 从三米外旋进掌心
-			var u := k / 40.0
-			var a := a0 + u * 4.2
-			var r := lerpf(3.0, 0.10, 1.0 - pow(1.0 - u, 1.6))
-			pts.append(Vector3(cos(a) * r, lerpf(y0, 0.80, u), sin(a) * r + 0.25 * u))
-		_add_mesh(root, _ribbon_mesh(pts, width), mat, "Strand%d" % i)
-		tw.tween_property(mat, "shader_parameter/head", 1.6, sec * rng.randf_range(0.62, 0.80)).set_delay(sec * rng.randf_range(0.0, 0.20))
-	_add_star(root, tw, Vector3(0.0, 0.66, 0.36), 0.95, 1.4, sec * 0.45, sec + 0.10, false, HUNYUAN.lerp(Color.WHITE, 0.35))
+	for i in range(2):
+		var up := _drops(EMBER if i == 0 else INK, 46, sec, BaseMaterial3D.BLEND_MODE_ADD if i == 0 else BaseMaterial3D.BLEND_MODE_MIX)
+		up.explosiveness = 0.0
+		up.one_shot = false
+		up.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		up.emission_ring_axis = Vector3.UP
+		up.emission_ring_radius = 1.5
+		up.emission_ring_inner_radius = 0.5
+		up.emission_ring_height = 0.1
+		up.position.y = 0.1
+		up.direction = Vector3.UP
+		up.spread = 8.0
+		up.initial_velocity_min = 0.8
+		up.initial_velocity_max = 2.4
+		up.gravity = Vector3(0, 0.8, 0)
+		root.add_child(up)
+		tw.tween_callback(up.set.bind("emitting", false)).set_delay(sec * 0.7)
+	_apply_speed()
 	var light := OmniLight3D.new()
-	light.light_color = HUNYUAN
+	light.light_color = EMBER
 	light.light_energy = 0.0
-	light.omni_range = 6.0
-	light.position = Vector3(0.0, 0.9, 0.9)
+	light.omni_range = 5.0
+	light.position = Vector3(0.0, 0.8, 0.8)
 	root.add_child(light)
-	tw.tween_property(light, "light_energy", 3.0, sec)
+	tw.tween_property(light, "light_energy", 2.6, sec * 0.8)
+	tw.tween_property(light, "light_energy", 0.0, sec * 0.5).set_delay(sec)
 	tw.chain().tween_callback(root.queue_free)
 	return root
 
 
-## 混元掌炸开：一圈掌影朝四面推出去，地上三道气浪
-func spawn_hunyuan_burst(origin: Vector3, sec: float) -> Node3D:
-	var root := _fx_root("HunyuanBurst", Vector3(origin.x, BattleStage.GRID_Y + 0.10, origin.z))
+## 天上一只铁手：先在半空现出来停住，再整个拍到地上，过一会儿碎掉
+func spawn_iron_hand(center: Vector3, fwd: Vector3, hang: float, drop: float, hold: float) -> Node3D:
+	var root := _fx_root("IronHand", Vector3(center.x, BattleStage.GRID_Y + 3.3, center.z))
+	var flat := Basis(fwd.cross(Vector3.UP), fwd, Vector3.UP) # 指尖朝前，手背朝天
+	var face := Vector3(0.0, 0.45, 0.89).normalized() # 悬着的时候手背冲着镜头
+	var point := (fwd * 0.7 + Vector3.UP).slide(face).normalized()
+	var raised := Basis(point.cross(face), point, face).orthonormalized()
+	root.basis = raised
 	var tw := _tween(root)
 	tw.set_parallel(true)
-	for row in range(2): # 里外两圈，外圈晚一点、高一点
-		var n := 8 if row == 0 else 10
-		for i in range(n):
-			var a := TAU * (i + 0.5 * row) / n
-			var dir := Vector3(cos(a), 0.0, sin(a))
-			var up := Vector3.UP * (0.80 + 0.75 * row)
-			_add_palm(root, tw, dir * 0.45 + up, dir * (2.6 + 0.7 * row) + up * 1.05, HUNYUAN.lerp(Color.WHITE, 0.10 + 0.20 * row), 0.10 * row, sec * 0.45, sec * 0.35, -cos(a) * 24.0)
-	for i in range(3):
-		_add_wave(root, tw, [HUNYUAN, INK, HUNYUAN.lerp(Color.WHITE, 0.4)][i], Color(0.93, 0.88, 1.0), 0.60 - 0.14 * i, 4.6 - 0.9 * i, 0.22 + 0.16 * i, sec, 4.0 + i * 6.0)
-	root.add_child(_drops(INK, 100, sec, BaseMaterial3D.BLEND_MODE_MIX))
-	root.add_child(_drops(HUNYUAN.lerp(Color.WHITE, 0.3), 150, sec, BaseMaterial3D.BLEND_MODE_ADD))
+	var q := QuadMesh.new()
+	q.size = IRON_TEX.get_size() * BattleUnit.PIXEL_SIZE
+	for i in range(5): # 叠五层，手才有厚度
+		var mat := ShaderMaterial.new()
+		mat.shader = IRON_SHADER
+		mat.render_priority = 4
+		for kv: Array in [["albedo_tex", IRON_TEX], ["ember", EMBER], ["shade", 1.0 if i == 4 else 0.22 + 0.05 * i], ["energy", 0.7], ["dissolve", 1.0]]:
+			mat.set_shader_parameter(kv[0], kv[1])
+		_add_mesh(root, q, mat, "Layer%d" % i).position.z = 0.09 * (i - 4)
+		tw.tween_property(mat, "shader_parameter/dissolve", 0.0, hang * 0.55)
+		tw.tween_property(mat, "shader_parameter/energy", 2.4, 0.05).set_delay(hang + drop)
+		tw.tween_property(mat, "shader_parameter/energy", 0.8, hold).set_delay(hang + drop + 0.05)
+		tw.tween_property(mat, "shader_parameter/dissolve", 1.0, 0.45).set_delay(hang + drop + hold)
+	tw.tween_property(root, "position:y", root.position.y + 0.35, hang).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	var q0 := raised.get_rotation_quaternion()
+	var q1 := flat.get_rotation_quaternion()
+	tw.tween_method(func(t: float) -> void: root.quaternion = q0.slerp(q1, t), 0.0, 1.0, drop).set_delay(hang).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(root, "position:y", BattleStage.GRID_Y + 0.46, drop).set_delay(hang).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(root.queue_free)
+	return root
+
+
+## 拍到地上：掌印、裂缝、两道土浪，碎石和火星崩起来
+func spawn_iron_impact(center: Vector3, fwd: Vector3, sec: float) -> Node3D:
+	var root := _fx_root("IronImpact", Vector3(center.x, BattleStage.GRID_Y + 0.05, center.z))
+	var tw := _tween(root)
+	tw.set_parallel(true)
+	var mat := ShaderMaterial.new()
+	mat.shader = CRACK_SHADER
+	mat.render_priority = 2
+	for kv: Array in [["hand_tex", IRON_TEX], ["hand_m", IRON_TEX.get_size() * BattleUnit.PIXEL_SIZE], ["size_m", 7.0], ["ember", EMBER], ["show", 0.0], ["heat", 1.0], ["fade", 0.0]]:
+		mat.set_shader_parameter(kv[0], kv[1])
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 7.0
+	_add_mesh(root, q, mat, "Crack").basis = Basis(fwd.cross(Vector3.UP), fwd, Vector3.UP)
+	tw.tween_property(mat, "shader_parameter/show", 1.0, 0.22).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "shader_parameter/heat", 0.0, sec * 0.75).set_delay(sec * 0.20)
+	tw.tween_property(mat, "shader_parameter/fade", 1.0, sec * 0.25).set_delay(sec * 0.75)
+	for i in range(2):
+		_add_wave(root, tw, [EARTH.darkened(0.45), INK][i], [EARTH, EMBER][i], 0.62 - 0.20 * i, 4.4 - 1.2 * i, 0.26 + 0.12 * i, sec * 0.6, 5.0 + i * 6.0)
+	for spec: Array in [[INK, 90, 2.6, BaseMaterial3D.BLEND_MODE_MIX], [EARTH.darkened(0.35), 80, 2.0, BaseMaterial3D.BLEND_MODE_MIX], [EMBER, 110, 0.9, BaseMaterial3D.BLEND_MODE_ADD]]:
+		var rock := _drops(spec[0], int(spec[1]), sec * 0.7, spec[3])
+		rock.scale_amount_max = float(spec[2])
+		rock.emission_sphere_radius = 1.4
+		rock.direction = Vector3.UP
+		rock.spread = 55.0
+		rock.gravity = Vector3(0, -13.0, 0)
+		root.add_child(rock)
 	_apply_speed()
 	var light := OmniLight3D.new()
-	light.light_color = HUNYUAN.lerp(Color.WHITE, 0.3)
-	light.light_energy = 5.0
+	light.light_color = EMBER
+	light.light_energy = 6.0
 	light.omni_range = 9.0
 	light.position.y = 1.2
 	root.add_child(light)
-	tw.tween_property(light, "light_energy", 0.0, sec * 0.8)
+	tw.tween_property(light, "light_energy", 0.0, sec * 0.6)
 	tw.chain().tween_callback(root.queue_free)
 	return root
 

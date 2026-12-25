@@ -455,7 +455,7 @@ static func run(main_node: Node) -> void:
 	check.call(not bool(_dir.take_lesson(SID, "senior", "tiyun_zong")["ok"]) and _gs.martial_points == 119, "tiyun_zong_needs_points")
 	_sm.get_state(SID)["status"] = SectManager.STATUS_MEMBER
 
-	# ---------- 8d. 拳掌：长拳一进门就教；绵掌、点穴手先做差事；太极剑、混元掌先练拳掌
+	# ---------- 8d. 拳掌：长拳一进门就教；绵掌、虎爪手先做差事；太极剑、震山铁掌先练拳掌
 	_fresh()
 	_join()
 	ms.reset_to_starter_state(false)
@@ -468,7 +468,7 @@ static func run(main_node: Node) -> void:
 	check.call(ms.equipped_in_slot(0) == "wudang_fist" and _gs.martial_points == 1000, "enforcer_teaches_fist_first")
 	_sm.get_state(SID)["renown"] = 80.0
 	var shut := true
-	for l: Array in [["steward", "cotton_palm"], ["master", "acupoint_hand"], ["master", "taiji_sword"], ["master", "hunyuan_palm"]]:
+	for l: Array in [["steward", "cotton_palm"], ["master", "tiger_claw"], ["master", "taiji_sword"], ["master", "iron_palm"]]:
 		var no := _dir.take_lesson(SID, l[0], l[1])
 		shut = shut and not bool(no["ok"]) and str(no["pages"]) != "[]" and not ms.is_learned(l[1])
 	check.call(shut and _gs.martial_points == 1000, "palm_lessons_say_why_and_cost_nothing")
@@ -476,11 +476,11 @@ static func run(main_node: Node) -> void:
 		for i in range(3):
 			_dir._after_daily(SID, did)
 	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
-	check.call(bool(_dir.take_lesson(SID, "steward", "cotton_palm")["ok"]) and bool(_dir.take_lesson(SID, "master", "acupoint_hand")["ok"]) and _gs.martial_points == 840, "chores_open_palm_lessons_after_load")
+	check.call(bool(_dir.take_lesson(SID, "steward", "cotton_palm")["ok"]) and bool(_dir.take_lesson(SID, "master", "tiger_claw")["ok"]) and _gs.martial_points == 840, "chores_open_palm_lessons_after_load")
 	check.call(bool(_dir.take_lesson(SID, "master", "taiji_fist")["ok"]) and ms.equipped_in_slot(2) == "taiji_fist" and _gs.martial_points == 840, "taiji_fist_is_free")
 	ms.learned_skill_ranks["taiji_fist"] = 5
 	ms.learned_skill_ranks["cotton_palm"] = 5
-	check.call(bool(_dir.take_lesson(SID, "master", "taiji_sword")["ok"]) and bool(_dir.take_lesson(SID, "master", "hunyuan_palm")["ok"]) and _gs.martial_points == 440, "fist_ranks_open_sword_and_hunyuan")
+	check.call(bool(_dir.take_lesson(SID, "master", "taiji_sword")["ok"]) and bool(_dir.take_lesson(SID, "master", "iron_palm")["ok"]) and _gs.martial_points == 440, "fist_ranks_open_sword_and_hunyuan")
 	# 出师的人接不到差事，不再要他先做
 	ms.reset_to_starter_state(false)
 	_dir.get_story(SID)["daily_seen"] = {}

@@ -14,9 +14,9 @@ const NOTES := {
 	"tiyun_zong": ["能越过敌人"],
 	"wudang_fist": ["打退 1 格"],
 	"cotton_palm": ["绵劲 1 层，掉血三回合"],
-	"acupoint_hand": ["封穴满两层停一回合"],
+	"tiger_claw": ["扣脉满两层停一回合"],
 	"taiji_fist": ["正面少挨四成", "一半劲道还回去"],
-	"hunyuan_palm": ["拳掌打中攒 1 层", "满五层自己炸开"],
+	"iron_palm": ["打退 2 格，引爆绵劲"],
 	"qi_guard": ["气血 +220", "防御 +50%，三回合"],
 	"qi_channel": ["气血 +220", "出招增伤 25%", "增伤持续三回合"],
 }
@@ -111,9 +111,9 @@ func show_enemy(u: BattleUnit) -> void:
 	if u.mianjin > 0:
 		marks.append("绵劲 %d" % u.mianjin)
 	if u.stun_turns > 0:
-		marks.append("穴道已封")
-	elif u.acupoints > 0:
-		marks.append("封穴 %d" % u.acupoints)
+		marks.append("筋脉扣死")
+	elif u.pulse_locks > 0:
+		marks.append("扣脉 %d" % u.pulse_locks)
 	if not marks.is_empty():
 		_line(" · ".join(marks), BAD)
 	if u.guard_turns > 0:

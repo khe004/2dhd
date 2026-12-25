@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://42miiymh0tqr"
-path="res://.godot/imported/acupoint_hand.png-17b496f6741e5c93834ffdbdc21a1d3e.ctex"
+uid="uid://c3k0p8a0332oi"
+path="res://.godot/imported/swordsman_claw_sheet.png-8357c1c4daa593befb956887e9b37baa.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/skills/acupoint_hand.png"
-dest_files=["res://.godot/imported/acupoint_hand.png-17b496f6741e5c93834ffdbdc21a1d3e.ctex"]
+source_file="res://assets/textures/swordsman_claw_sheet.png"
+dest_files=["res://.godot/imported/swordsman_claw_sheet.png-8357c1c4daa593befb956887e9b37baa.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

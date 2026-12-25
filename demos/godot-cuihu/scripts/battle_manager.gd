@@ -240,29 +240,29 @@ const WUDANG_SKILLS: Dictionary = {
 		"desc": "三掌叠成一掌，打进 1 层绵劲，对手每回合掉血。",
 		"mini_aoe": [[2, 1]], "mini_origin": [2, 2],
 	},
-	"acupoint_hand": {
-		"index": 1, "key": "2", "id": "acupoint_hand", "name": "点穴手", "short_name": "点穴手",
-		"tag": "单体 · 封穴", "icon": "icon_skill_2_pierce.png",
-		"qi_cost": 35, "qi_gain": 0, "cd": 2, "range": 1, "fist": true, "acupoint": 1,
+	"tiger_claw": {
+		"index": 1, "key": "2", "id": "tiger_claw", "name": "虎爪手", "short_name": "虎爪手",
+		"tag": "单体 · 扣脉", "icon": "icon_skill_2_pierce.png",
+		"qi_cost": 35, "qi_gain": 0, "cd": 2, "range": 1, "fist": true, "pulse": 1,
 		"target_mode": "CARDINAL_DIR", "aoe_type": "SINGLE", "mult": 0.80, "ends_turn": true,
-		"desc": "连点大穴，封穴 1 层；满 2 层，对手停一回合。",
+		"desc": "两爪撕开，再扣住筋脉，扣脉 1 层；满 2 层，对手停一回合。",
 		"mini_aoe": [[2, 1]], "mini_origin": [2, 2],
 	},
 	"taiji_fist": {
 		"index": 2, "key": "3", "id": "taiji_fist", "name": "太极拳", "short_name": "太极拳",
 		"tag": "架势 · 借力打力", "icon": "icon_skill_3_sweep.png",
 		"qi_cost": 50, "qi_gain": 0, "cd": 3, "range": 0, "fist": true, "stance": 2,
-		"target_mode": "SELF", "aoe_type": "SELF", "mult": 0.0, "ends_turn": true, "cinematic": 1.55,
+		"target_mode": "SELF", "aoe_type": "SELF", "mult": 0.0, "ends_turn": true, "cinematic": 2.60,
 		"desc": "摆开架势两回合，正面少挨四成，并把一半劲道还回去。",
 		"mini_aoe": [[2, 2]], "mini_origin": [2, 2],
 	},
-	"hunyuan_palm": {
-		"index": 3, "key": "4", "id": "hunyuan_palm", "name": "混元掌", "short_name": "混元掌",
-		"tag": "常驻 · 自己发动", "icon": "icon_skill_4_ult.png",
-		"qi_cost": 0, "qi_gain": 0, "cd": 0, "range": 0, "fist": true, "mianjin": 1,
-		"target_mode": "PASSIVE", "aoe_type": "SQUARE_5X5", "mult": 2.00, "ends_turn": false,
-		"desc": "拳掌打中攒 1 层混元劲，满 5 层自己炸开，震周身两格。",
-		"mini_aoe": [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [0, 2], [1, 2], [3, 2], [4, 2], [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4]], "mini_origin": [2, 2],
+	"iron_palm": {
+		"index": 3, "key": "4", "id": "iron_palm", "name": "震山铁掌", "short_name": "震山铁掌",
+		"tag": "身前 3×3 · 引爆绵劲", "icon": "icon_skill_4_ult.png",
+		"qi_cost": 90, "qi_gain": 0, "cd": 5, "range": 3, "fist": true, "knockback": 2, "burst_mianjin": true,
+		"target_mode": "CARDINAL_DIR", "aoe_type": "BLOCK_3X3", "mult": 2.20, "ends_turn": true, "cinematic": 2.50,
+		"desc": "一掌拍在身前 9 格，打退两格；对手身上的绵劲全部引爆，一层多三成劲。",
+		"mini_aoe": [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3]], "mini_origin": [2, 4],
 	},
 }
 
@@ -275,7 +275,7 @@ const TAIJI_CHANNEL: Dictionary = {
 const MIANJIN_MULT := 0.20 # 绵劲每层每回合掉血，按主角攻击算
 const MIANJIN_TURNS := 3
 const REFLECT_PCT := 0.50 # 太极拳架势还回去的劲道
-const HUNYUAN_FULL := 5
+const IRON_MIANJIN_MULT := 0.30 # 震山铁掌引爆绵劲，每层多加的倍率
 const SWORD_QI_MULT := 0.15 # 绝式引爆时每层剑气多加的威力
 
 ## 运功光柱按脉系上色（比护体斗气 VEIN_PRESETS 浓一些，压暗的场景里才看得清）
@@ -963,9 +963,6 @@ func select_skill(skill_idx: int) -> bool:
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "尚未学会", Color(0.82, 0.80, 0.74))
 		return false
 	var sk := skills[skill_idx]
-	if str(sk["target_mode"]) == "PASSIVE":
-		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "混元劲满 %d 层，自己会发动" % HUNYUAN_FULL, Color(0.80, 0.74, 0.90))
-		return false
 	if skill_cooldowns[skill_idx] > 0:
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "冷却中(%d)" % skill_cooldowns[skill_idx], Color(0.95, 0.72, 0.35))
 		return false
@@ -1007,8 +1004,6 @@ func get_skill_range_cells(skill_idx: int, caster_cell: Vector2i) -> Array[Vecto
 	var rng := int(sk["range"])
 	var cells: Array[Vector2i] = []
 
-	if mode == "PASSIVE":
-		return cells
 	if mode == "SELF":
 		cells.append(caster_cell)
 		return cells
@@ -1058,6 +1053,12 @@ func compute_skill_aoe_cells(skill_idx: int, caster_cell: Vector2i, dir: Vector2
 					var c: Vector2i = caster_cell + d * depth + perp * lat
 					if BattleStage.is_in_bounds(c):
 						out.append(c)
+		"BLOCK_3X3": # 从远到近，打退的时候前面的人先让开
+			for depth: int in [3, 2, 1]:
+				for lat: int in [-1, 0, 1]:
+					var c: Vector2i = caster_cell + d * depth + perp * lat
+					if BattleStage.is_in_bounds(c):
+						out.append(c)
 		"SQUARE_3X3":
 			for dz: int in [-1, 0, 1]:
 				for dx: int in [-1, 0, 1]:
@@ -1092,6 +1093,8 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 	var eff_mult := mult + (attacker.skill_mult_bonus if attacker.is_player else 0.0)
 	if attacker.is_player and bool(sk.get("detonate", false)):
 		eff_mult += SWORD_QI_MULT * attacker.sword_qi
+	if bool(sk.get("burst_mianjin", false)):
+		eff_mult += IRON_MIANJIN_MULT * defender.mianjin
 	var base := maxf(28.0, float(attacker.atk) * eff_mult - def_eff)
 	var qi_mult := attacker.get_damage_boost_mult() * (1.0 + attacker.next_hit_bonus)
 	var vein_info := compute_vein_matchup(attacker.qi_vein, defender.qi_vein)
@@ -1281,8 +1284,6 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 		return summary
 
 	var mode := str(sk["target_mode"])
-	if mode == "PASSIVE":
-		return summary
 	var range_cells := get_skill_range_cells(skill_idx, hero.grid_cell)
 	var use_dir := dir_override if dir_override != Vector2i.ZERO else (
 		_dominant_cardinal(target_cell - hero.grid_cell) if target_cell != hero.grid_cell else aim_dir
@@ -1369,7 +1370,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 			hold_s = float(sk["cinematic"]) / speed_mult
 		hud.show_cast_banner(banner_title, banner_accent, false, hold_s)
 		last_skill_banner_shown = true
-	elif skill_id in ["snow_qinggong", "heyun_step", "tiyun_zong", "liuyun_sword", "cotton_palm", "acupoint_hand"]:
+	elif skill_id in ["snow_qinggong", "heyun_step", "tiyun_zong", "liuyun_sword", "cotton_palm", "tiger_claw"]:
 		grid.clear_all_tiles()
 		hud.show_cast_banner(str(sk["name"]), _get_skill_accent_color(skill_id), false, 0.72 / speed_mult)
 		last_skill_banner_shown = true
@@ -1384,8 +1385,6 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 		if is_cinematic_skill:
 			grid.set_cinematic_hidden(false)
 		_spend_next_hit_bonus(sk)
-		if _charge_hunyuan(sk, summary):
-			_resolve_skill_effects(3, use_dir, hero.grid_cell, _hunyuan_cells(), {"executed": true, "hits": [], "total_damage": 0})
 		if bool(sk["ends_turn"]):
 			_finish_hero_turn()
 		else:
@@ -1460,7 +1459,7 @@ func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 			atmosphere_system.trigger_qi_gust(1.50)
 
 	# Compute & apply directional + meridian damage (crit / dodge / combo / kill ATB) to every alive enemy inside AOE
-	var is_heavy := skill_id in ["cuihu_sweep", "sword_array_ult", "dragon_pierce", "taiji_sword", "zhenwu_sword", "liangyi_sword", "hunyuan_palm"]
+	var is_heavy := skill_id in ["cuihu_sweep", "sword_array_ult", "dragon_pierce", "taiji_sword", "zhenwu_sword", "liangyi_sword", "iron_palm"]
 	for cell in aoe_cells:
 		var target_u := get_unit_at_cell(cell)
 		if target_u == null or target_u.is_player:
@@ -1722,20 +1721,18 @@ func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i
 			await _animate_wudang_fist(skill_idx, use_dir, aoe_cells, summary, gen)
 		"cotton_palm":
 			await _animate_cotton_palm(skill_idx, use_dir, aoe_cells, summary, gen)
-		"acupoint_hand":
-			await _animate_acupoint_hand(skill_idx, use_dir, aoe_cells, summary, gen)
+		"tiger_claw":
+			await _animate_tiger_claw(skill_idx, use_dir, aoe_cells, summary, gen)
+		"iron_palm":
+			await _animate_iron_palm(skill_idx, use_dir, aoe_cells, summary, gen)
 		"taiji_fist":
-			await _animate_taiji_fist(sk, gen)
+			await _animate_taiji_fist(sk, use_dir, gen)
 		"snow_qinggong":
 			await _animate_snow_qinggong(skill_idx, use_dir, use_target, aoe_cells, summary, gen)
 
 	if not is_active or _cast_generation != gen:
 		return
 	_spend_next_hit_bonus(sk)
-	if _charge_hunyuan(sk, summary):
-		await _animate_hunyuan_burst(gen)
-		if not is_active or _cast_generation != gen:
-			return
 
 	# Ensure clean restoration of ambient dim, grid visibility, hero lunge & camera!
 	hero.set_lunge_offset(Vector3.ZERO)
@@ -2683,7 +2680,7 @@ func _animate_liangyi_sword(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[
 
 
 # ------------------------------------------------------------------------------
-# 武当拳掌（任务 #94）：绵劲、封穴、击退、架势和混元劲
+# 武当拳掌（任务 #94）：绵劲、扣脉、击退和架势
 # ------------------------------------------------------------------------------
 
 ## 打中以后留在对手身上的东西
@@ -2694,25 +2691,37 @@ func _apply_hit_effects(sk: Dictionary, u: BattleUnit, instant: bool) -> void:
 	if int(sk.get("mianjin", 0)) > 0:
 		u.mianjin = mini(BattleUnit.MAX_MIANJIN, u.mianjin + int(sk["mianjin"]))
 		u.mianjin_turns = MIANJIN_TURNS
-		hud.spawn_floating_text(head, camera, "绵劲 %d 层" % u.mianjin, Color(0.98, 0.74, 0.78), false, false, 1)
-	if int(sk.get("acupoint", 0)) > 0:
-		u.acupoints += int(sk["acupoint"])
-		if u.acupoints >= BattleUnit.ACUPOINT_LOCK:
-			u.acupoints = 0
+		hud.spawn_floating_text(head, camera, "绵劲 %d 层" % u.mianjin, Color(0.78, 0.96, 1.00), false, false, 1)
+	if bool(sk.get("burst_mianjin", false)) and u.mianjin > 0:
+		hud.spawn_floating_text(head, camera, "引爆 %d 层绵劲" % u.mianjin, Color(0.78, 0.96, 1.00), true, false, 2)
+		if not instant:
+			wudang_vfx.spawn_cotton_burst(u.position, 0.70, 0.45 + 0.12 * u.mianjin)
+		u.mianjin = 0
+		u.mianjin_turns = 0
+	if int(sk.get("pulse", 0)) > 0:
+		u.pulse_locks += int(sk["pulse"])
+		if u.pulse_locks >= BattleUnit.PULSE_LOCK:
+			u.pulse_locks = 0
 			u.stun_turns = 1
-			hud.spawn_floating_text(head, camera, "穴道封住了！", Color(1.00, 0.46, 0.34), true, false, 2)
+			hud.spawn_floating_text(head, camera, "筋脉扣死了！", Color(1.00, 0.66, 0.30), true, false, 2)
 		else:
-			hud.spawn_floating_text(head, camera, "封穴 %d 层" % u.acupoints, Color(1.00, 0.56, 0.44), false, false, 1)
+			hud.spawn_floating_text(head, camera, "扣脉 %d 层" % u.pulse_locks, Color(1.00, 0.72, 0.40), false, false, 1)
 	if int(sk.get("knockback", 0)) > 0:
-		var dest := u.grid_cell + _dominant_cardinal(u.grid_cell - hero.grid_cell) * int(sk["knockback"])
-		if BattleStage.is_in_bounds(dest) and not get_occupied_cells(u).has(dest):
+		var occ := get_occupied_cells(u)
+		var dest := u.grid_cell
+		for i in range(int(sk["knockback"])): # 一格一格退，撞到人或墙就停
+			var next := dest + hero.facing_dir
+			if not BattleStage.is_in_bounds(next) or occ.has(next):
+				break
+			dest = next
+		if dest != u.grid_cell:
 			u.set_grid_cell(dest, instant)
 			if not instant:
 				var tw := u.create_tween()
 				tw.tween_property(u, "position", BattleStage.grid_to_world(dest), 0.20 / speed_mult).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 
 
-## 敌人回合开始：绵劲掉血、封穴停手。返回 true 就是这一回合没了
+## 敌人回合开始：绵劲掉血、扣死的停手。返回 true 就是这一回合没了
 func _tick_ailments(u: BattleUnit) -> bool:
 	if u.mianjin_turns > 0:
 		var dmg := maxi(1, roundi(hero.atk * MIANJIN_MULT * u.mianjin))
@@ -2720,7 +2729,7 @@ func _tick_ailments(u: BattleUnit) -> bool:
 		if u.mianjin_turns == 0:
 			u.mianjin = 0
 		var dead := u.apply_damage(dmg, false, hero.position, 0.06)
-		hud.spawn_floating_text(u.get_head_world_pos(), camera, "绵劲 -%d" % dmg, Color(0.98, 0.70, 0.76), false, false, 1)
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, "绵劲 -%d" % dmg, Color(0.74, 0.94, 1.00), false, false, 1)
 		wudang_vfx.spawn_cotton_burst(u.position, 0.55, 0.6)
 		if dead:
 			hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.44, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
@@ -2729,8 +2738,8 @@ func _tick_ailments(u: BattleUnit) -> bool:
 			return true # 已经该认输了，不再出手
 	if u.stun_turns > 0:
 		u.stun_turns -= 1
-		hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.30, 0.0), camera, "动弹不得", Color(1.00, 0.56, 0.44), true, false, 1)
-		wudang_vfx.spawn_acupoints(u.position, 0.70)
+		hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.30, 0.0), camera, "动弹不得", Color(1.00, 0.72, 0.40), true, false, 1)
+		wudang_vfx.spawn_claw_grip(u.position, 0.22, 0.75)
 		return true
 	return false
 
@@ -2763,25 +2772,6 @@ func _reflect_hit(attacker: BattleUnit, dmg: int, rel_type: String) -> void:
 	wudang_vfx.spawn_jade_flash(hero.position, (attacker.position - hero.position).normalized(), 0.55)
 	attacker.apply_damage(back, false, hero.position, 0.20)
 	hud.spawn_floating_text(attacker.get_head_world_pos(), camera, "借力 -%d" % back, Color(0.60, 0.94, 0.74), true, false, 1)
-
-
-func _hunyuan_cells() -> Array[Vector2i]:
-	return compute_skill_aoe_cells(3, hero.grid_cell, hero.facing_dir, hero.grid_cell)
-
-
-## 装着混元掌时，拳掌打中就攒一层；满了而且够得着人，返回 true 并清空
-func _charge_hunyuan(sk: Dictionary, summary: Dictionary) -> bool:
-	if str(skills[3]["id"]) != "hunyuan_palm" or not is_skill_learned(3) or not bool(sk.get("fist", false)):
-		return false
-	if not (summary["hits"] as Array).any(func(h: Dictionary) -> bool: return not bool(h["dodged"])):
-		return false
-	hero.hunyuan = mini(HUNYUAN_FULL, hero.hunyuan + 1)
-	_refresh_hud_all()
-	if hero.hunyuan < HUNYUAN_FULL or _collect_aoe_targets(_hunyuan_cells(), hero.grid_cell).is_empty():
-		return false
-	hero.hunyuan = 0
-	_refresh_hud_all()
-	return true
 
 
 # 武当长拳（普攻）：约 0.6 秒，不切镜，一拳带起一圈土黄拳风
@@ -2821,7 +2811,7 @@ func _stand_up() -> void:
 	hero.set_frame(0)
 
 
-# 绵掌（二式）：约 1.3 秒，三道藕粉掌影先后印上去，叠到一处才炸开
+# 绵掌（二式）：约 1.3 秒，三道月白掌影先后印上去，叠到一处才炸开
 func _animate_cotton_palm(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
 	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
 	hero.set_sheet("palm")
@@ -2851,103 +2841,166 @@ func _animate_cotton_palm(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[Ve
 	await _wait_scaled(0.08, gen)
 
 
-# 点穴手（二式）：约 1.2 秒，连点三下，身上的穴位一颗颗亮起、连成一线再一闪
-func _animate_acupoint_hand(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
+# 虎爪手（二式）：约 1.6 秒，左右两爪撕开，再扑上去扣住筋脉往回一拽
+func _animate_tiger_claw(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
 	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
-	hero.set_sheet("fist")
-	hero.set_frame(1)
+	hero.set_sheet("claw")
+	hero.set_frame(0)
 	if not await _wait_scaled(0.14, gen): return
 	var dodged: Array[BattleUnit] = []
-	var plan := _plan_hits(skill_idx, aoe_cells, summary, dodged)
-	for e in plan:
-		wudang_vfx.spawn_acupoints((e["unit"] as BattleUnit).position, 0.95)
-	for i in range(3):
-		hero.set_frame(2)
-		hero.set_lunge_offset(fwd * (0.24 + 0.05 * i))
-		wudang_vfx.spawn_poke(hero.position, fwd, 0.62 + 0.18 * i, 0.22)
-		if not await _wait_scaled(0.09, gen): return
+	var plan := _plan_hits(skill_idx, aoe_cells, summary, dodged, 0.45)
+	var spot := hero.position + fwd * BattleStage.CELL_SIZE
+	for i in range(2):
 		hero.set_frame(1)
-		if not await _wait_scaled(0.06, gen): return
-	hero.set_frame(2)
-	hero.set_lunge_offset(fwd * 0.40)
+		hero.set_lunge_offset(fwd * (0.02 + 0.10 * i))
+		if not await _wait_scaled(0.13, gen): return
+		hero.set_frame(2)
+		hero.set_lunge_offset(fwd * (0.30 + 0.06 * i))
+		wudang_vfx.spawn_claw_slash(spot, 1.0 if i == 0 else -1.0, 0.50)
+		if not await _wait_scaled(0.05, gen): return
+		for e in plan:
+			_apply_part(e["unit"], int(e["d1"]) / 2, hero.position, 0.06, Vector2(-20 + 40 * i, 0))
+		stage.trigger_camera_shake(0.07, 0.12, fwd)
+		if not await _wait_scaled(0.13, gen): return
+	hero.set_frame(3)
+	hero.set_lunge_offset(fwd * 0.44)
+	wudang_vfx.spawn_claw_grip(spot, 0.16, 0.85)
+	if not await _wait_scaled(0.16, gen): return
 	for e in plan:
-		_apply_last_part(e, int(e["total"]), 0.12, 2, summary)
+		_apply_last_part(e, int(e["total"]) - int(e["d1"]) / 2 * 2, 0.10, 2, summary)
 	_show_dodges(dodged)
 	if not plan.is_empty():
-		stage.trigger_camera_shake(0.10, 0.18, fwd)
-		if not await _do_hitstop(0.08, gen): return
-	if not await _wait_scaled(0.32, gen): return
-	hero.set_frame(3)
+		stage.trigger_camera_shake(0.14, 0.22, fwd)
+		if not await _do_hitstop(0.09, gen): return
+	hero.set_lunge_offset(fwd * 0.26) # 扣住往回拽
+	for e in plan:
+		(e["unit"] as BattleUnit).set_lunge_offset(fwd * -0.20)
+	if not await _wait_scaled(0.34, gen): return
+	for e in plan:
+		(e["unit"] as BattleUnit).set_lunge_offset(Vector3.ZERO)
+	hero.set_frame(0)
 	hero.set_lunge_offset(fwd * 0.08)
-	if not await _wait_scaled(0.18, gen): return
+	if not await _wait_scaled(0.14, gen): return
 	_stand_up()
 	await _wait_scaled(0.08, gen)
 
 
-# 太极拳（三式）：约 2.2 秒，切到平视，慢慢划圆，玉绿的气跟着手走，最后合成一圈
-func _animate_taiji_fist(sk: Dictionary, gen: int) -> void:
+## 太极拳换势：身子慢慢移过去，不是一下跳过去
+func _taiji_pose(sheet: String, frame: int, row: int, shift: Vector3, sec: float, gen: int) -> bool:
+	var from := hero._lunge_offset
+	hero.facing_row = row
+	hero.set_sheet(sheet)
+	hero.set_frame(frame)
+	var tw := hero.create_tween()
+	tw.tween_method(hero.set_lunge_offset, from, shift, sec * 0.7 / speed_mult).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	return await _wait_scaled(sec, gen)
+
+
+# 太极拳（三式）：约 3.6 秒，打完整一套：起势、左右云手、揽雀尾（掤、捋、按）、单鞭、收势。
+# 起势、云手和收势面朝镜头，中间朝着出招的方向打
+func _animate_taiji_fist(sk: Dictionary, use_dir: Vector2i, gen: int) -> void:
+	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
+	var row := hero.facing_row
+	var at := hero.position
 	last_skill_used_cinematic_cam = true
 	stage.enter_cinematic_camera(hero.position, 9.5, 8.6, 32.0, 0.35 / speed_mult, 0.0, 1.10, 0.20)
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.40, false, 3.6)
-	hero.set_sheet("palm")
-	hero.set_frame(0)
-	if not await _wait_scaled(0.30, gen): return
-	wudang_vfx.spawn_jade_circles(hero.position, 1.60)
-	for step: Array in [[1, 0.36], [3, 0.36], [1, 0.26], [2, 0.42]]:
-		hero.set_frame(int(step[0]))
-		if not await _wait_scaled(float(step[1]), gen): return
+	# 起势：两手从胯边浮到肩前
+	hero.set_lunge_offset(Vector3.ZERO)
+	for s: float in [-1.0, 1.0]:
+		wudang_vfx.spawn_jade_sweep(at, _arc(Vector3(0.30 * s, 0.75, 0.32), Vector3(0.30 * s, 0.0, 0.0), Vector3(0.0, 0.62, 0.0), -PI * 0.5, PI * 0.5), 0.70, 11 + int(s))
+	if not await _taiji_pose("taiji_a", 0, 0, Vector3.ZERO, 0.46, gen): return
+	# 云手：左一手、右一手，从脸前抹过去
+	for s: float in [-1.0, 1.0]:
+		wudang_vfx.spawn_jade_sweep(at, _arc(Vector3(0.0, 0.62, 0.34), Vector3(1.12 * s, 0.0, 0.0), Vector3(0.0, 0.92, 0.0), PI * 1.05, -PI * 0.12), 0.80, 23 + int(s) * 4)
+		if not await _taiji_pose("taiji_a", 1 if s < 0.0 else 2, 0, Vector3(0.14 * s, 0.0, 0.0), 0.42, gen): return
+	# 揽雀尾：掤出去，捋回来，再按出去
+	var side := Vector3(-fwd.z, 0.0, fwd.x)
+	wudang_vfx.spawn_jade_sweep(at, _arc(Vector3(0.0, 0.86, 0.20), fwd * 0.92, side * 0.45 + Vector3.UP * 0.30, -PI * 0.75, PI * 0.45), 0.70, 37)
+	if not await _taiji_pose("taiji_a", 3, row, fwd * 0.18, 0.36, gen): return
+	wudang_vfx.spawn_jade_sweep(at, _arc(Vector3(0.0, 0.72, 0.30), fwd * 1.05, Vector3.UP * 0.55, 0.15, PI * 1.05), 0.66, 41)
+	if not await _taiji_pose("taiji_b", 0, row, fwd * -0.16, 0.40, gen): return
+	hero.set_frame(1)
+	hero.set_lunge_offset(fwd * 0.36)
+	wudang_vfx.spawn_jade_push(at + fwd * 0.30, fwd, 0.85)
+	stage.trigger_camera_shake(0.20, 0.28, fwd)
+	if atmosphere_system != null:
+		atmosphere_system.trigger_qi_gust(1.40)
+	if not await _wait_scaled(0.50, gen): return
+	# 单鞭：两臂左右打开
+	for s: float in [-1.0, 1.0]:
+		wudang_vfx.spawn_jade_sweep(at, _arc(Vector3(0.0, 0.70, 0.30), Vector3(1.15 * s, 0.0, 0.0), Vector3(0.0, 0.42, 0.0), PI * 0.5, -PI * 0.08), 0.62, 53 + int(s))
+	if not await _taiji_pose("taiji_b", 2, row, fwd * 0.12, 0.42, gen): return
+	# 收势：两手落回小腹，气归丹田，架势就摆成了
+	for s: float in [-1.0, 1.0]:
+		wudang_vfx.spawn_jade_sweep(at, _arc(Vector3(0.0, 0.62, 0.32), Vector3(0.95 * s, 0.0, 0.0), Vector3(0.0, 0.70, 0.0), PI * 0.30, -PI * 0.50), 0.56, 61 + int(s))
+	if not await _taiji_pose("taiji_b", 3, 0, Vector3.ZERO, 0.42, gen): return
+	wudang_vfx.spawn_jade_close(at, 0.75)
 	_enter_stance(sk)
-	stage.trigger_camera_shake(0.08, 0.20)
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.0, false, 3.6)
+	if not await _wait_scaled(0.34, gen): return
 	stage.exit_cinematic_camera(0.40 / speed_mult)
-	if not await _wait_scaled(0.40, gen): return
+	if not await _wait_scaled(0.30, gen): return
+	hero.facing_row = row
 	_stand_up()
 	await _wait_scaled(0.08, gen)
 
 
-# 混元掌（绝式）：约 3.4 秒。攒满的混元劲往掌心收成一团，再朝四面八方推出一圈掌影
-func _animate_hunyuan_burst(gen: int) -> void:
+## 椭圆上的一段弧，给掌风当路
+static func _arc(center: Vector3, x_axis: Vector3, y_axis: Vector3, from: float, to: float) -> PackedVector3Array:
+	var pts := PackedVector3Array()
+	for k in range(33):
+		var a := lerpf(from, to, k / 32.0)
+		pts.append(center + x_axis * cos(a) + y_axis * sin(a))
+	return pts
+
+
+# 震山铁掌（绝式）：约 3.6 秒。平视看他举掌，天上现出一只铁手；镜头抬起来，一掌拍下，地上留一个掌印
+func _animate_iron_palm(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
+	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
+	var center := hero.position + fwd * BattleStage.CELL_SIZE * 2.0
 	var dodged: Array[BattleUnit] = []
-	var burst := {"executed": true, "hits": [], "total_damage": 0}
-	var plan := _plan_hits(3, _hunyuan_cells(), burst, dodged)
-	grid.clear_all_tiles()
-	grid.set_cinematic_hidden(true)
-	last_skill_grid_was_hidden = true
-	last_skill_banner_shown = true
+	var plan := _plan_hits(skill_idx, aoe_cells, summary, dodged)
+	plan.reverse() # 远的先退，近的才有地方退
 	last_skill_used_cinematic_cam = true
-	hud.show_cast_banner(str(skills[3]["name"]), _get_skill_accent_color("hunyuan_palm"), false, 2.5 / speed_mult)
-	stage.enter_cinematic_camera(hero.position, 9.0, 11.6, 34.5, 0.35 / speed_mult, 0.0, 1.90, 0.18)
+	stage.enter_cinematic_camera(center.lerp(hero.position, 0.35), 8.5, 11.8, 35.0, 0.38 / speed_mult, 0.0, 1.80, 0.18)
 	if atmosphere_system != null:
-		atmosphere_system.set_cinematic_dim(0.72, false, 3.6)
-	hero.set_sheet("palm")
+		atmosphere_system.set_cinematic_dim(0.72, false, 3.4)
+	hero.set_sheet("iron")
 	hero.set_frame(0)
-	wudang_vfx.spawn_hunyuan_gather(hero.position, 1.35)
-	if not await _wait_scaled(0.75, gen): return
+	wudang_vfx.spawn_iron_gather(hero.position, 0.95)
+	stage.trigger_camera_shake(0.06, 0.80)
+	if not await _wait_scaled(0.55, gen): return
 	hero.set_frame(1)
+	hero.set_lunge_offset(Vector3.UP * 0.10 - fwd * 0.08)
+	wudang_vfx.spawn_iron_hand(center, fwd, 0.75, 0.20, 0.60)
 	if not await _wait_scaled(0.60, gen): return
+	stage.exit_cinematic_camera(0.34 / speed_mult) # 镜头跟着往上抬，从高处看这一掌拍下去，掌印才看得全
+	if not await _wait_scaled(0.15, gen): return
 
 	hero.set_frame(2)
-	wudang_vfx.spawn_hunyuan_burst(hero.position, 1.30)
+	hero.set_lunge_offset(fwd * 0.36)
+	if not await _wait_scaled(0.20, gen): return
+	wudang_vfx.spawn_iron_impact(center, fwd, 1.90)
 	if atmosphere_system != null:
 		atmosphere_system.trigger_qi_gust(2.20)
-	stage.trigger_camera_shake(0.42, 0.50)
-	if not await _wait_scaled(0.12, gen): return
+	stage.trigger_camera_shake(0.55, 0.60, Vector3.DOWN)
 	for e in plan:
-		_apply_last_part(e, int(e["total"]), 0.34, 3, burst)
+		_apply_last_part(e, int(e["total"]), 0.34, 3, summary)
 	_show_dodges(dodged)
 	if not plan.is_empty():
-		if not await _do_hitstop(0.12, gen): return
+		if not await _do_hitstop(0.15, gen): return
 	grid.sync_unit_facing_markers(all_units)
 	if not await _wait_scaled(0.95, gen): return
 	hero.set_frame(3)
+	hero.set_lunge_offset(fwd * 0.10)
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.0, false, 3.2)
-	if not await _wait_scaled(0.25, gen): return
+	if not await _wait_scaled(0.35, gen): return
 	_stand_up()
-	stage.exit_cinematic_camera(0.45 / speed_mult)
-	await _wait_scaled(0.45, gen)
+	await _wait_scaled(0.25, gen)
 
 
 func action_rest() -> bool:
@@ -4072,10 +4125,10 @@ static func _get_skill_accent_color(skill_id: String) -> Color:
 		"tiyun_zong": return Color(1.00, 0.72, 0.46)
 		"liangyi_sword": return Color(1.00, 0.46, 0.36)
 		"wudang_fist": return Color(0.86, 0.68, 0.42)
-		"cotton_palm": return Color(0.95, 0.68, 0.72)
-		"acupoint_hand": return Color(1.00, 0.36, 0.26)
+		"cotton_palm": return Color(0.74, 0.92, 0.96)
+		"tiger_claw": return Color(1.00, 0.62, 0.26)
 		"taiji_fist": return Color(0.52, 0.90, 0.68)
-		"hunyuan_palm": return Color(0.76, 0.68, 0.92)
+		"iron_palm": return Color(1.00, 0.52, 0.24)
 		"qi_channel": return Color(1.00, 0.86, 0.42)
 	return Color(0.95, 0.92, 0.84)
 

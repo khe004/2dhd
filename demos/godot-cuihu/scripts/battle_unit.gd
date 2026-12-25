@@ -35,14 +35,13 @@ var atb: float = 0.0
 const MAX_SWORD_QI := 5
 var sword_qi: int = 0 # 剑气：武当剑法打中就叠，绝式打中时全部引爆
 const MAX_MIANJIN := 3
-const ACUPOINT_LOCK := 2 # 点中几层封穴就动不了
+const PULSE_LOCK := 2 # 扣脉几层就动不了
 const STANCE_FRONT_DR := 0.40 # 太极拳架势：正面少挨四成
 var mianjin: int = 0 # 绵劲：自己回合开始时每层掉一次血
 var mianjin_turns: int = 0
-var acupoints: int = 0 # 封穴层数，满了换成 stun_turns
+var pulse_locks: int = 0 # 虎爪手的扣脉层数，满了换成 stun_turns
 var stun_turns: int = 0
 var stance_turns: int = 0 # 太极拳架势
-var hunyuan: int = 0 # 混元劲：拳掌打中就攒，满五层自己炸开
 var qi_buff_turns: int = 0       # +25% damage + 3-color Qi aura inheritance
 var qi_guard_turns: int = 0 # 太极功护体：防御加五成
 var next_hit_bonus: float = 0.0 # 鹤云步：下一招加伤
@@ -100,7 +99,7 @@ var _norm_run: Texture2D
 var _tex_combat: Texture2D
 var _norm_combat: Texture2D
 var _tex_channel: Texture2D
-var _bare_hands: Dictionary = {} # 空手的拳、掌："fist" / "palm" -> [贴图, 法线]
+var _bare_hands: Dictionary = {} # 空手的拳掌："fist"、"palm"、"claw"…… -> [贴图, 法线]
 var _norm_channel: Texture2D
 var _tex_dummy: Texture2D
 var _norm_dummy: Texture2D
@@ -161,7 +160,7 @@ func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
 	_norm_combat = TextureLoader.load_tex("swordsman_combat_normal.png")
 	_tex_channel = TextureLoader.load_tex("swordsman_channel_sheet.png")
 	_norm_channel = TextureLoader.load_tex("swordsman_channel_normal.png")
-	for k: String in ["fist", "palm"]:
+	for k: String in ["fist", "palm", "claw", "iron", "taiji_a", "taiji_b"]:
 		_bare_hands[k] = [TextureLoader.load_tex("swordsman_%s_sheet.png" % k), TextureLoader.load_tex("swordsman_%s_normal.png" % k)]
 
 	_ensure_sprite_nodes()
@@ -321,10 +320,9 @@ func _clear_enemy_state() -> void:
 	enemy_cooldowns.clear()
 	mianjin = 0
 	mianjin_turns = 0
-	acupoints = 0
+	pulse_locks = 0
 	stun_turns = 0
 	stance_turns = 0
-	hunyuan = 0
 	min_hp = 0
 	_npc_sheet = false
 	is_beast = false
@@ -839,7 +837,7 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 			alb = _tex_combat
 			nrm = _norm_combat
 			cell_w = 64.0 if _npc_sheet else 128.0
-		"fist", "palm":
+		"fist", "palm", "claw", "iron", "taiji_a", "taiji_b":
 			alb = _bare_hands[sheet_name][0]
 			nrm = _bare_hands[sheet_name][1]
 			cell_w = 128.0

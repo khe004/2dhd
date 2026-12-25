@@ -368,9 +368,9 @@ static func run(main_node: Node) -> void:
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 
-	# 11d. 拳掌：长拳打退、绵劲掉血、封穴停手、太极架势还劲、混元劲自己炸开
+	# 11d. 拳掌：长拳打退、绵劲掉血、扣脉停手、太极架势还劲、震山铁掌引爆绵劲
 	ms.reset_to_showcase_state(false)
-	for sid: String in ["wudang_fist", "cotton_palm", "taiji_fist", "hunyuan_palm"]:
+	for sid: String in ["wudang_fist", "cotton_palm", "taiji_fist", "iron_palm"]:
 		ms.learn(sid)
 		ms.equip_skill(sid)
 	main_node.call("_enter_battle_immediate", true)
@@ -395,14 +395,13 @@ static func run(main_node: Node) -> void:
 		for i in range(bm.dummies.size()):
 			bm.dummies[i].set_grid_cell(Vector2i(8, 5) if i == 0 else Vector2i(12, 1 + i), true)
 		foe.hp = foe.max_hp
-		bm.hero.hunyuan = 0
 	for inst: bool in [false, true]:
 		var how := "instant" if inst else "animated"
 		place.call()
 		await cast.call(0, inst)
 		if not inst:
 			await tree.create_timer(0.3).timeout
-		check.call(foe.grid_cell == Vector2i(9, 5) and foe.position.distance_to(BattleStage.grid_to_world(Vector2i(9, 5))) < 0.02 and bm.hero.hunyuan == 1, "fist_shoves_one_cell_%s" % how, str(foe.grid_cell))
+		check.call(foe.grid_cell == Vector2i(9, 5) and foe.position.distance_to(BattleStage.grid_to_world(Vector2i(9, 5))) < 0.02, "fist_shoves_one_cell_%s" % how, str(foe.grid_cell))
 		place.call()
 		bm.dummies[1].set_grid_cell(Vector2i(9, 5), true)
 		await cast.call(0, inst)
@@ -436,25 +435,23 @@ static func run(main_node: Node) -> void:
 		var held := bm.hero.stance_turns
 		bm._begin_hero_turn()
 		check.call(is_equal_approx(dr1 - dr0, BattleUnit.STANCE_FRONT_DR) and back == 50 and held == 1 and bm.hero.stance_turns == 0, "taiji_fist_turns_force_back_%s" % how, "还 %d，减伤 %.2f → %.2f" % [back, dr0, dr1])
-		# 混元掌：点不动；第五下自己炸开，两格内都打到，层数清空
+		# 震山铁掌：打身前九格，绵劲引爆后清空、伤害更高，前后两人都退两格
 		place.call()
-		bm.dummies[1].set_grid_cell(Vector2i(6, 7), true)
-		var near_hp := bm.dummies[1].hp
-		var clicked: Dictionary = await cast.call(3, inst)
-		bm._begin_hero_turn()
-		var refused := not bm.select_skill(3) and not bool(clicked.get("executed", false)) and bm.get_skill_range_cells(3, bm.hero.grid_cell).is_empty()
-		bm.hero.hunyuan = 3
-		await cast.call(1, inst)
-		var four := bm.hero.hunyuan == 4 and bm.dummies[1].hp == near_hp
-		foe.hp = foe.max_hp
-		await cast.call(1, inst)
-		check.call(refused and four and bm.hero.hunyuan == 0 and bm.dummies[1].hp < near_hp and bm.phase != BattleManager.Phase.ANIMATING, "hunyuan_bursts_by_itself_%s" % how, "旁边的人 %d → %d" % [near_hp, bm.dummies[1].hp])
-		bm.dummies[1].hp = bm.dummies[1].max_hp
+		bm.dummies[1].set_grid_cell(Vector2i(9, 5), true)
+		foe.mianjin = 0
+		var iron_plain := int(bm.estimate_damage(bm.hero, foe, 3, bm.hero.grid_cell)["damage"])
+		foe.mianjin = 3
+		foe.mianjin_turns = 3
+		var soft := int(bm.estimate_damage(bm.hero, foe, 3, bm.hero.grid_cell)["damage"])
+		var reach := bm.compute_skill_aoe_cells(3, bm.hero.grid_cell, Vector2i(1, 0), Vector2i(8, 5))
+		await cast.call(3, inst)
+		var shoved := [foe.grid_cell, bm.dummies[1].grid_cell]
+		check.call(shoved == [Vector2i(10, 5), Vector2i(11, 5)] and soft > iron_plain and foe.mianjin + foe.mianjin_turns == 0 and reach.size() == 9 and reach.has(Vector2i(10, 6)) and bm.phase != BattleManager.Phase.ANIMATING, "iron_palm_bursts_mianjin_%s" % how, "%s，%d → %d" % [shoved, iron_plain, soft])
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
-	# 点穴手：两下封住，停一回合；绵劲掉血掉死了，战斗照样往下走
-	ms.learn("acupoint_hand")
-	ms.equip_skill("acupoint_hand")
+	# 虎爪手：两下扣死，停一回合；绵劲掉血掉死了，战斗照样往下走
+	ms.learn("tiger_claw")
+	ms.equip_skill("tiger_claw")
 	main_node.call("_enter_battle_immediate", true)
 	bm.set_simulation_frozen(true)
 	bm.set_combat_rng_override(0.99)
@@ -464,15 +461,15 @@ static func run(main_node: Node) -> void:
 	bm.dummy_counter_mode = true
 	for inst: bool in [false, true]:
 		place.call()
-		foe.acupoints = 0
+		foe.pulse_locks = 0
 		await cast.call(1, inst)
-		var one := foe.acupoints == 1 and foe.stun_turns == 0
+		var one := foe.pulse_locks == 1 and foe.stun_turns == 0
 		await cast.call(1, inst)
-		var locked := foe.acupoints == 0 and foe.stun_turns == 1
+		var locked := foe.pulse_locks == 0 and foe.stun_turns == 1
 		var hero_hp := bm.hero.hp
 		bm._execute_dummy_turn(foe, true)
 		var idle := bm.hero.hp == hero_hp and foe.stun_turns == 0 and bm.active_unit == null and bm.phase == BattleManager.Phase.ATB_TICK
-		check.call(one and locked and idle, "two_acupoints_stop_a_turn_%s" % ("instant" if inst else "animated"))
+		check.call(one and locked and idle, "two_pulse_locks_stop_a_turn_%s" % ("instant" if inst else "animated"))
 	foe.mianjin = 1
 	foe.mianjin_turns = 2
 	foe.hp = 1
@@ -481,7 +478,7 @@ static func run(main_node: Node) -> void:
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 	main_node.call("_enter_battle_immediate", true)
-	check.call(bm.dummies.all(func(u: BattleUnit) -> bool: return u.mianjin + u.acupoints + u.stun_turns == 0) and bm.hero.hunyuan + bm.hero.stance_turns == 0, "marks_gone_in_next_battle")
+	check.call(bm.dummies.all(func(u: BattleUnit) -> bool: return u.mianjin + u.pulse_locks + u.stun_turns == 0) and bm.hero.stance_turns == 0, "marks_gone_in_next_battle")
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 	# 换回剑法，后面的检查照旧

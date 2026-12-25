@@ -429,8 +429,8 @@
       "source_note": "公版武功通用名，招式效果为本项目原创"
     },
     {
-      "skill_id": "acupoint_hand",
-      "display_name": "点穴手",
+      "skill_id": "tiger_claw",
+      "display_name": "虎爪手",
       "weapon_type": "fist",
       "vein_id": "guiyuan",
       "tier": "shang",
@@ -441,7 +441,7 @@
       "qi_cost": 35,
       "mult_base": 0.8,
       "rank_mult_step": 0.03,
-      "description": "连点大穴，封穴 1 层；满两层，对手停一回合。",
+      "description": "左右两爪撕开，再扣住筋脉，扣脉 1 层；满两层，对手停一回合。",
       "learn_hint": "武当声望到 40，抄三次经，再问清虚道长，要 120 武学点。",
       "source_note": "公版武功通用名，招式效果为本项目原创"
     },
@@ -463,8 +463,8 @@
       "source_note": "公版武功通用名，招式效果为本项目原创"
     },
     {
-      "skill_id": "hunyuan_palm",
-      "display_name": "混元掌",
+      "skill_id": "iron_palm",
+      "display_name": "震山铁掌",
       "weapon_type": "fist",
       "vein_id": "guiyuan",
       "tier": "jue",
@@ -472,10 +472,10 @@
       "knowledge_req": 7,
       "base_mp_cost": 85,
       "battle_skill_index": 3,
-      "qi_cost": 0,
-      "mult_base": 2.0,
+      "qi_cost": 90,
+      "mult_base": 2.2,
       "rank_mult_step": 0.04,
-      "description": "绝式，常驻。拳掌打中攒 1 层混元劲，满五层自己炸开，震周身两格的人。",
+      "description": "绝式。一掌拍在身前九格，打退两格；对手身上的绵劲全部引爆，一层多三成劲。",
       "learn_hint": "武当声望到 80，绵掌练到第五重，清虚道长会教，要 200 武学点。",
       "source_note": "公版武功通用名，招式效果为本项目原创"
     }

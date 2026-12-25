@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""主角像素精灵：走路、跑、出招、运功、坐姿，加空手的拳、掌，共七张表。用法：python3 make_sprites.py [预览图路径]
-原稿由 agy 照 Kai 的立绘画（见 PROMPTS.md）。格子、帧数、文件名和旧主角一样；七张按脸宽对齐大小，共用一套颜色。"""
+"""主角像素精灵：走路、跑、出招、运功、坐姿，加空手的拳、掌、虎爪、铁掌和两张太极拳，共十一张表。用法：python3 make_sprites.py [预览图路径]
+原稿由 agy 照 Kai 的立绘画（见 PROMPTS.md）。格子、帧数、文件名和旧主角一样；各张按脸宽对齐大小，共用一套颜色。"""
 import sys
 from pathlib import Path
 import numpy as np
@@ -18,7 +18,8 @@ SCARF = np.array([(78, 104, 102), (108, 138, 134), (142, 168, 162)], np.uint8)  
 # 动作: (文件名, 格宽, 行数, 正面是第几行)
 SHEETS = {"walk": ("swordsman", 64, 4, 0), "run": ("swordsman_run", 80, 4, 0), "combat": ("swordsman_combat", 128, 4, 0),
           "channel": ("swordsman_channel", 80, 4, 0), "sit": ("swordsman_sit", 64, 3, 2),
-          "fist": ("swordsman_fist", 128, 4, 0), "palm": ("swordsman_palm", 128, 4, 0)}
+          "fist": ("swordsman_fist", 128, 4, 0), "palm": ("swordsman_palm", 128, 4, 0),
+          "claw": ("swordsman_claw", 128, 4, 0), "iron": ("swordsman_iron", 128, 4, 0), "taiji_a": ("swordsman_taiji_a", 128, 4, 0), "taiji_b": ("swordsman_taiji_b", 128, 4, 0)}
 
 
 def frames(name: str, rows: int) -> list[list[np.ndarray]]:
@@ -90,8 +91,8 @@ def main():
         Image.fromarray(n[:rows * H]).save(TEX / f"{stem}_normal.png", optimize=True)
         print(k, "余量", qa["min_margins_lrt"], "饱和度", qa["sat"]["max"], "颜色", len(np.unique(a[a[:, :, 3] > 0, :3], axis=0)))
     if len(sys.argv) > 1:
-        z = 3; b = Image.new("RGB", (1024 * z, 384 * z * 3), (116, 128, 112))
-        for k, (x, y) in {"walk": (0, 0), "run": (256, 0), "combat": (0, 384), "channel": (0, 768), "sit": (320, 768), "fist": (512, 384), "palm": (512, 768)}.items():
+        z = 3; b = Image.new("RGB", (1536 * z, 384 * z * 4), (116, 128, 112))
+        for k, (x, y) in {"walk": (0, 0), "run": (256, 0), "combat": (0, 384), "channel": (0, 768), "sit": (320, 768), "fist": (512, 384), "palm": (512, 768), "claw": (1024, 0), "iron": (1024, 384), "taiji_a": (1024, 768), "taiji_b": (512, 1152)}.items():
             if k in sheets:
                 im = Image.fromarray(sheets[k][:SHEETS[k][2] * H]); im = im.resize((im.width * z, im.height * z), 0); b.paste(im, (x * z, y * z), im)
         b.save(sys.argv[1])
