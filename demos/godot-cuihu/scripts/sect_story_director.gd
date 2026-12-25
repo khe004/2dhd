@@ -1272,6 +1272,9 @@ func _worked_this_xun(sid: String) -> bool:
 func _to_morning_after(days: int) -> void:
 	if game_state == null:
 		return
+	for sid: String in story: # 夜里的差事睡过去就断了，差事还在，得重新领命
+		if field.is_night(sid):
+			get_story(sid)["field"] = {}
 	if game_state.has_method("advance_shichen"):
 		var cal: Dictionary = _game_get("world_calendar", {})
 		game_state.call("advance_shichen", 12 * days - int(cal.get("shichen_index", MORNING_SHICHEN)) + MORNING_SHICHEN)
@@ -2769,7 +2772,7 @@ func _import_sect_manager(d: Dictionary) -> void:
 	if d.is_empty() or not sect_manager.import_state(d):
 		sect_manager.reset_states()
 	sect_manager.sync_day_to_calendar()
-	refresh_day_guide()
+	# 指引等紧跟着的剧情导入（import_state）再刷新：这会儿剧情还是旧的
 
 
 func export_state() -> Dictionary:

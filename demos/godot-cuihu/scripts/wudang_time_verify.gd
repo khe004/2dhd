@@ -363,6 +363,17 @@ static func run(main_node: Node) -> void:
 			_give(PATROL)
 			over = over and _dir.field.state(SID).is_empty() and not _atmo.is_dusk and _dir.field.start(SID, PATROL) and (_dir.field.state(SID)["seen"] as Array).is_empty()
 		check.call(ready and over, "patrol_dropped_by_%s" % how)
+	# 拜师当晚领了巡山却去睡了：醒来是白天，差事还在，能重新领命
+	WudangPlayVerify._fresh()
+	_gs.world_calendar = {"year": 1, "season_index": 1, "day": 1, "shichen_index": 4}
+	_sm.sync_day_to_calendar()
+	WudangPlayVerify._join()
+	_router.travel_to(MT, "from_mountain_gate", true)
+	_give(PATROL)
+	_dir.field.start(SID, PATROL)
+	var was_dark := _atmo.is_dusk
+	_dir.rest_one_day(SID, true)
+	check.call(was_dark and _gs.world_calendar["day"] == 2 and not _atmo.is_dusk and not _player.has_node("PatrolLantern") and hud.shichen_label.text == "辰时" and _dir._undone_dailies(SID).has(PATROL) and _dir.field.start(SID, PATROL), "first_night_ends_the_patrol")
 	# 毛贼打输了：照样能回话，算办砸
 	_start()
 	_give(PATROL)
