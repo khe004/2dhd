@@ -122,6 +122,20 @@ const TOAST_LAYER := 30
 var toast_panel: PanelContainer
 var toast_lbl: Label
 var _toast_timer: float = 0.0
+var _toast_queue: Array[String] = [] # 上一条还没收，后面的排队
+const TOAST_MAX_W := 800.0 # 提示条里的字最宽多少，再长就折行（效果图坐标）
+
+## 门派里零散的事（理药材 1/3），挂在右上角任务下面：返回 [{title, step}]
+var side_task_provider: Callable = Callable()
+var tracker_side: VBoxContainer
+var _tracker_empty: bool = false
+
+const NAME_Y := 1.62 # 头顶名字的高度
+const NAME_FONT := 40
+const NAME_PIXEL := 0.0078
+const INDICATOR_Y := 1.92
+const TALK_GESTURE_SEC := 1.4 # 说每一页时比划这么久，然后站好
+var _talk_t: float = 0.0
 
 
 func setup(p_main: Node3D, p_player: PlayerController, p_hud: CuihuHUD, p_router: WorldRouter, p_game_state: GameStateStore = null) -> void:
@@ -129,6 +143,8 @@ func setup(p_main: Node3D, p_player: PlayerController, p_hud: CuihuHUD, p_router
 	player = p_player
 	hud = p_hud
 	world_router = p_router
+	world_router.sects_marked = func() -> bool: return world_sects_marked
+	world_router.refresh_wudang_road()
 	game_state = p_game_state if p_game_state != null else GameStateStore.get_singleton(self)
 
 	player.npc_in_talk_range = func() -> bool: return not _get_nearest_npc().is_empty()
@@ -176,6 +192,8 @@ func export_state() -> Dictionary:
 func import_state(d: Dictionary) -> void:
 	_init_quest_states()
 	world_sects_marked = d.get("world_sects_marked") == true
+	if world_router != null:
+		world_router.refresh_wudang_road()
 	var sel := str(d.get("selected_quest_id", ""))
 	selected_quest_id = sel if quests_by_id.has(sel) else DEFAULT_TRACKED # 别留着读档前那一局选的
 	var quests: Dictionary = d["quests"] if d.get("quests") is Dictionary else {}
@@ -543,13 +561,14 @@ func _respawn_npcs_for_region(region_id: String) -> void:
 		var name_lbl := Label3D.new()
 		name_lbl.name = "Nameplate"
 		name_lbl.text = str(nd.get("name", npc_id))
-		name_lbl.position = Vector3(0.0, 1.48, 0.0)
+		name_lbl.position = Vector3(0.0, NAME_Y, 0.0)
 		name_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		name_lbl.font_size = 20
-		name_lbl.pixel_size = 0.0052
+		name_lbl.font = InkUI.body_font() # 不指定就用系统字体，「远」这类简体字会缺，宋明远只剩宋明
+		name_lbl.font_size = NAME_FONT
+		name_lbl.pixel_size = NAME_PIXEL
 		name_lbl.modulate = Color(0.96, 0.92, 0.78, 0.96)
 		name_lbl.outline_modulate = Color(0.07, 0.09, 0.09, 0.95)
-		name_lbl.outline_size = 7
+		name_lbl.outline_size = 12
 		name_lbl.layers = WaterSystem.LAYER_MAIN_ONLY
 		npc_node.add_child(name_lbl)
 
@@ -557,12 +576,13 @@ func _respawn_npcs_for_region(region_id: String) -> void:
 		var ind_lbl := Label3D.new()
 		ind_lbl.name = "QuestIndicator"
 		ind_lbl.text = ""
-		ind_lbl.position = Vector3(0.0, 1.68, 0.0)
+		ind_lbl.position = Vector3(0.0, INDICATOR_Y, 0.0)
 		ind_lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		ind_lbl.font_size = 24
-		ind_lbl.pixel_size = 0.0062
+		ind_lbl.font = InkUI.body_font()
+		ind_lbl.font_size = 40
+		ind_lbl.pixel_size = NAME_PIXEL
 		ind_lbl.outline_modulate = Color(0.10, 0.06, 0.04, 0.96)
-		ind_lbl.outline_size = 8
+		ind_lbl.outline_size = 12
 		ind_lbl.layers = WaterSystem.LAYER_MAIN_ONLY
 		npc_node.add_child(ind_lbl)
 
@@ -636,11 +656,11 @@ func set_hud_visible(vis: bool) -> void:
 func _sync_ui_visibility() -> void:
 	var allow_hud := (not _in_battle_hidden) and (not _hud_hidden_external)
 	if tracker_panel != null:
-		tracker_panel.visible = allow_hud and (not is_dialogue_open)
+		tracker_panel.visible = allow_hud and (not is_dialogue_open) and not _tracker_empty
 	if hud != null:
 		hud.set_talking(is_dialogue_open) # 说话时收起血条和图标
 	if toast_panel != null and not allow_hud:
-		toast_panel.visible = false
+		clear_toast()
 	# Hide overhead 3D nameplates while conversing so close-up dialogue shots stay crisp and unobstructed
 	for entry in active_npc_entries:
 		var nl: Label3D = entry.get("name_label")
@@ -655,11 +675,14 @@ func _sync_ui_visibility() -> void:
 func _process(delta: float) -> void:
 	if is_dialogue_open:
 		speech.tick(delta)
+		_talk_t += delta
 		_point_bubble()
 	if _toast_timer > 0.0:
 		_toast_timer = maxf(0.0, _toast_timer - delta)
 		if _toast_timer <= 0.0 and toast_panel != null:
 			toast_panel.visible = false
+			if not _toast_queue.is_empty():
+				show_toast(_toast_queue.pop_front())
 
 	# Gentle idle breathing / talking animation for spawned NPCs
 	for entry in active_npc_entries:
@@ -671,7 +694,9 @@ func _process(delta: float) -> void:
 		var row_use: int = int(entry["base_row"])
 		var col_use: int = 0
 		if talking:
-			col_use = 2 + (int(float(entry["anim_t"]) * 3.0) % 2)
+			# 每页开口时抬手比划一下就放下，不来回挥
+			if _talk_t < TALK_GESTURE_SEC:
+				col_use = 2 if _talk_t < TALK_GESTURE_SEC * 0.35 else 3
 			if player != null:
 				var npc_n: Node3D = entry["node"]
 				var diff := Vector2(player.position.x - npc_n.position.x, player.position.z - npc_n.position.z)
@@ -683,7 +708,7 @@ func _process(delta: float) -> void:
 		mat.set_shader_parameter("frame_coords", Vector2(float(col_use), float(row_use)))
 		var ind: Label3D = entry["indicator_label"]
 		if ind != null and ind.visible:
-			ind.position.y = 1.68 + sin(float(entry["anim_t"]) * 3.2) * 0.035
+			ind.position.y = INDICATOR_Y + sin(float(entry["anim_t"]) * 3.2) * 0.035
 
 	if _in_battle_hidden or player == null or world_router == null:
 		return
@@ -953,6 +978,7 @@ func _render_current_dialogue_node() -> void:
 		close_dialogue()
 		return
 
+	_talk_t = 0.0
 	var node: Dictionary = nodes[active_dialogue_node_id]
 	var speaker_id := str(dlg.get("speaker_id", active_dialogue_npc_id))
 	var spk: Dictionary = npcs_by_id.get(speaker_id, {})
@@ -962,7 +988,8 @@ func _render_current_dialogue_node() -> void:
 	speech.show_speech(str(spk.get("name", speaker_id)), str(spk.get("title", "")), portrait, active_portrait_file, str(node.get("text", "")))
 	active_dialogue_choices.clear()
 	for c: Dictionary in node.get("choices", []):
-		active_dialogue_choices.append(c)
+		var why := _choice_block(c)
+		active_dialogue_choices.append(c if why == "" else c.merged({"disabled": true, "hint": why}, true))
 	if not active_dialogue_choices.is_empty():
 		speech.show_choices(active_dialogue_choices)
 
@@ -979,10 +1006,32 @@ func _resolve_fail_next(entry: Dictionary) -> String:
 	return str(entry.get("next", ""))
 
 
+## 学武功的选项：会了的、还学不了的灰着，写明差什么。能选就返回空串
+func _choice_block(c: Dictionary) -> String:
+	if bool(c.get("disabled", false)):
+		return str(c.get("hint", ""))
+	var act: Variant = c.get("action")
+	if not (act is Dictionary) or not (act as Dictionary).has("learn") or martial_system == null:
+		return ""
+	var gs := get_game_state()
+	var cost: Dictionary = act.get("cost", {})
+	if martial_system.is_learned(str(act["learn"])):
+		return "已学会"
+	if gs.knowledge_level < int(act.get("require_knowledge", 0)):
+		return "学识要到 %d" % int(act["require_knowledge"])
+	if gs.martial_points < int(cost.get("martial_points", 0)):
+		return "武学点还差 %d" % (int(cost["martial_points"]) - gs.martial_points)
+	if gs.silver < int(cost.get("silver", 0)):
+		return "银两还差 %d" % (int(cost["silver"]) - gs.silver)
+	return ""
+
+
 func select_choice(choice_idx: int) -> bool:
 	if not is_dialogue_open or choice_idx < 0 or choice_idx >= active_dialogue_choices.size():
 		return false
 	var cd: Dictionary = active_dialogue_choices[choice_idx]
+	if bool(cd.get("disabled", false)):
+		return false
 	var act_ok := true
 	_last_action_fail_reason = ""
 	if cd.has("action"):
@@ -1123,6 +1172,7 @@ func _execute_dialogue_action(action_val: Variant) -> bool:
 		guide_dummy_requested.emit()
 	elif action_str == "mark_world_sects":
 		world_sects_marked = true
+		world_router.refresh_wudang_road()
 		if quests_by_id.has("q_sect_waypoints") and get_quest_status("q_sect_waypoints") != QuestStatus.COMPLETED:
 			accept_quest("q_sect_waypoints", false)
 			complete_quest("q_sect_waypoints", false)
@@ -1480,6 +1530,7 @@ func _on_portal_blocked(_portal_id: String, msg: String) -> void:
 
 func clear_toast() -> void:
 	_toast_timer = 0.0
+	_toast_queue.clear()
 	if toast_panel != null:
 		toast_panel.visible = false
 
@@ -1487,9 +1538,33 @@ func clear_toast() -> void:
 func show_toast(msg: String, duration: float = 2.8) -> void:
 	if toast_panel == null or toast_lbl == null:
 		return
+	# 一行放得下就按字宽，太长才折行；折行前先定好宽度，不然高度会按一字一行去算
+	var fs := toast_lbl.get_theme_font_size("font_size")
+	var max_w := TOAST_MAX_W * InkUI.U
+	var long := InkUI.body_font().get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > max_w
+	toast_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	toast_lbl.text = ""
+	toast_lbl.custom_minimum_size.x = max_w if long else 0.0
+	toast_lbl.size = toast_lbl.custom_minimum_size
+	if long:
+		toast_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	toast_lbl.text = msg
+	toast_panel.reset_size()
+	var half := toast_panel.get_combined_minimum_size().x / 2.0 # 居中，左右不碰状态栏和任务栏
+	toast_panel.offset_left = -half
+	toast_panel.offset_right = half
 	toast_panel.visible = (not _in_battle_hidden) and (not _hud_hidden_external)
 	_toast_timer = duration
+
+
+## 前一条还亮着就排在它后面，不顶掉
+func queue_toast(msg: String) -> void:
+	if msg == "":
+		return
+	if _toast_timer > 0.0 and toast_panel.visible:
+		_toast_queue.append(msg)
+	else:
+		show_toast(msg)
 
 
 # ------------------------------------------------------------------ Xuan-Paper Ink-Gold UI Construction
@@ -1553,6 +1628,10 @@ func _build_tracker_card() -> void:
 	tracker_title_lbl = InkUI.label(vb, "", Rect2(), 36, InkUI.BRIGHT_GOLD, true, HORIZONTAL_ALIGNMENT_RIGHT, 9)
 	tracker_step_lbl = InkUI.label(vb, "", Rect2(), 25, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_RIGHT, 8)
 	tracker_step_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	tracker_side = VBoxContainer.new()
+	tracker_side.add_theme_constant_override("separation", 2)
+	tracker_side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(tracker_side)
 
 
 func _build_toast_banner() -> void:
@@ -1560,17 +1639,18 @@ func _build_toast_banner() -> void:
 	toast_panel.name = "ToastBanner"
 	toast_panel.anchor_left = 0.5
 	toast_panel.anchor_right = 0.5
-	toast_panel.offset_left = -260
-	toast_panel.offset_right = 260
-	toast_panel.offset_top = 150
-	toast_panel.offset_bottom = 186
+	toast_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toast_panel.offset_top = 128
+	toast_panel.offset_bottom = 128
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_panel.visible = false
-	var st := _make_style(Color(0.11, 0.14, 0.14, 0.88), Color(0.86, 0.70, 0.36, 0.92), 1, 6)
-	st.content_margin_left = 16
-	st.content_margin_right = 16
-	st.content_margin_top = 6
-	st.content_margin_bottom = 6
+	# 和对话选项同一条墨迹
+	var st := StyleBoxTexture.new()
+	st.texture = InkUI.tex("ink/title_stroke")
+	st.content_margin_left = 54
+	st.content_margin_right = 54
+	st.content_margin_top = 14
+	st.content_margin_bottom = 16
 	toast_panel.add_theme_stylebox_override("panel", st)
 	# 提示条自己一层，压在全屏页面（26）上面：在武学页里悟出武功，也看得到提示
 	var toast_layer := CanvasLayer.new()
@@ -1585,12 +1665,7 @@ func _build_toast_banner() -> void:
 	toast_root.add_child(toast_panel)
 	ui_layer.visibility_changed.connect(func() -> void: toast_layer.visible = ui_layer.visible) # 演出时跟着一起藏
 
-	toast_lbl = Label.new()
-	toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	toast_lbl.add_theme_font_size_override("font_size", 13)
-	toast_lbl.add_theme_color_override("font_color", Color(0.98, 0.90, 0.62))
-	toast_panel.add_child(toast_lbl)
+	toast_lbl = InkUI.label(toast_panel, "", Rect2(), 36, InkUI.BRIGHT_GOLD, false, HORIZONTAL_ALIGNMENT_CENTER, 6)
 
 
 func _build_dialogue_panel() -> void:
@@ -1641,18 +1716,30 @@ func _refresh_tracker_ui() -> void:
 			tracker_step_lbl.text = "可交付：" + str((steps[sidx] as Dictionary).get("text", ""))
 		else:
 			tracker_step_lbl.text = str((steps[sidx] as Dictionary).get("text", ""))
-	elif get_quest_status("q_bounty_heifeng_road") == QuestStatus.COMPLETED:
-		tracker_title_lbl.text = "[悬赏] 黑风官道已肃清 ✓"
-		tracker_step_lbl.text = "银两 %d · 武学点 %d · 善恶 %+d" % [silver, martial_points, morality]
-	else:
-		tracker_title_lbl.text = "初入江湖 · 驿站寻访"
-		tracker_step_lbl.text = "室内寻周铁拳接悬赏，阶前问清风使"
+	else: # 手上没有任务：只提还没问过的人，都问过了就收起来
+		var visit: Array[String] = []
+		if get_quest_status("q_bounty_heifeng_road") == QuestStatus.NOT_STARTED:
+			visit.append("室内寻周铁拳接悬赏")
+		if not world_sects_marked:
+			visit.append("阶前问清风使")
+		tracker_title_lbl.text = "" if visit.is_empty() else "初入江湖 · 驿站寻访"
+		tracker_step_lbl.text = "，".join(visit)
+	tracker_title_lbl.visible = tracker_title_lbl.text != ""
+	tracker_step_lbl.visible = tracker_title_lbl.visible
+	InkUI.clear(tracker_side)
+	var side := side_tasks()
+	for t: Dictionary in side:
+		InkUI.label(tracker_side, str(t["title"]), Rect2(), 36, InkUI.BRIGHT_GOLD, true, HORIZONTAL_ALIGNMENT_RIGHT, 9)
+		var step := InkUI.label(tracker_side, str(t["step"]), Rect2(), 25, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_RIGHT, 8)
+		step.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_tracker_empty = side.is_empty() and not tracker_title_lbl.visible
+	tracker_panel.reset_size()
+	_sync_ui_visibility()
 
 
-func _make_style(bg: Color, border: Color, bw: int = 1, radius: int = 4) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(bw)
-	sb.set_corner_radius_all(radius)
-	return sb
+func side_tasks() -> Array:
+	return side_task_provider.call() if side_task_provider.is_valid() else []
+
+
+func refresh_tracker() -> void:
+	_refresh_tracker_ui()

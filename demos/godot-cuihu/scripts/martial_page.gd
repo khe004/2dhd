@@ -1,7 +1,7 @@
 class_name MartialPage
 extends InkPage
 
-## 武学页（K）。两个分页：心法（主修、副修、升重、三组常用搭配）和招式（六格各装一招、升重、没学会的去哪学）。
+## 武学页（K）。两个分页：心法（主修、副修、升重、三组常用搭配）和招式（六格各装一招、升重、只列学会的）。
 ## 规则全在 MartialMeridianSystem，这里只显示和转发。
 
 const TIER_CN := ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
@@ -23,7 +23,8 @@ var martial: MartialMeridianSystem
 var dq: DialogueQuestManager
 
 var art_id: String = ""
-var skill_id: String = "basic_thrust"
+var skill_id: String = "basic_thrust" # 选中的格子里一招都没学会时是空串
+var slot_idx: int = 0
 var upgrade_btn: Button
 var equip_btn: Button
 var primary_btn: Button
@@ -49,6 +50,27 @@ func _tabs() -> Array[String]:
 func on_open() -> void:
 	if martial.primary_internal_id != "":
 		art_id = martial.primary_internal_id
+	_keep_known_skill()
+
+
+## 这一格里学会了的招；没学会的不列
+func learned_in_slot(slot: int) -> Array[String]:
+	return martial.skills_for_slot(slot).filter(func(sid: String) -> bool: return martial.get_skill_rank(sid) > 0)
+
+
+## 选中的招没学会，就换成这一格学会的
+func _keep_known_skill() -> void:
+	if skill_id != "" and martial.get_skill_rank(skill_id) > 0:
+		slot_idx = martial.slot_of(skill_id)
+		return
+	var ids := learned_in_slot(slot_idx)
+	skill_id = "" if ids.is_empty() else ids[0]
+
+
+## 招式显示的名字。心法那一格写主修心法的名字
+func move_name(sid: String) -> String:
+	var art := martial.get_primary_art() if sid == "qi_channel" else null
+	return art.display_name if art != null else (martial.skills_by_id[sid] as SkillData).display_name
 
 
 func learned_arts() -> Array[String]:
@@ -68,13 +90,17 @@ func pick_art(aid: String) -> void:
 
 func pick_skill(sid: String) -> void:
 	skill_id = sid
+	if sid != "":
+		slot_idx = martial.slot_of(sid)
 	rebuild.call_deferred()
 
 
-## 点环上的格子：看这一格装着的招，空着就看能装的第一招
+## 点环上的格子：看这一格装着的招，空着就看学会的第一招
 func pick_slot(slot: int) -> void:
 	var sid := martial.equipped_in_slot(slot)
-	pick_skill(sid if sid != "" else martial.skills_for_slot(slot)[0])
+	var ids := learned_in_slot(slot)
+	slot_idx = slot
+	pick_skill(sid if sid != "" else ("" if ids.is_empty() else ids[0]))
 
 
 func equip() -> void:
@@ -138,7 +164,9 @@ func _step(dir: int) -> void:
 	if tab == 1:
 		var order: Array[String] = []
 		for i in range(MartialMeridianSystem.LOADOUT_SLOTS):
-			order.append_array(martial.skills_for_slot(i))
+			order.append_array(learned_in_slot(i))
+		if order.is_empty():
+			return
 		pick_skill(order[posmod(order.find(skill_id) + dir, order.size())])
 		return
 	var arts := learned_arts()
@@ -333,9 +361,9 @@ func _upgrade_block(r: Control, cost: int, knowledge: int, gain: String, y: floa
 # ------------------------------------------------------------------ 招式
 
 func _fill_skills(root: Control) -> void:
-	var sk: SkillData = martial.skills_by_id[skill_id]
-	var slot := martial.slot_of(skill_id)
-	var known := martial.get_skill_rank(skill_id) > 0
+	_keep_known_skill()
+	var slot := slot_idx
+	var known := skill_id != ""
 	var col := BattleSkillSlot.color_of(slot)
 	_fill_slot_list(left_panel(root), slot)
 
@@ -347,15 +375,20 @@ func _fill_skills(root: Control) -> void:
 		_slot_diamond(root, i, RING + Vector2(350 * cos(ang), 340 * sin(ang)), i == slot)
 
 	var r := right_panel(root)
+	if not known:
+		heading(r, "这一格还空着", 0)
+		InkUI.paragraph(r, learn_hint(martial.skills_for_slot(slot)[0]), 0, 80, 456, 29, InkUI.DIM)
+		return
+	var sk: SkillData = martial.skills_by_id[skill_id]
 	var info := BattleManager.skill_def(skill_id)
 	var words := sk.description
 	if skill_id == "qi_channel" and martial.primary_internal_id == BattleManager.TAIJI_ART: # 主修太极功，运功换成守势
 		info = info.merged(BattleManager.TAIJI_CHANNEL, true)
 		words = str(info["desc"])
-	_title(r, sk.display_name, "已学会" if known else "未学会", known)
+	_title(r, move_name(skill_id), "已学会", true)
 	InkUI.label(r, str(info["tag"]), InkUI.rect(118, 84, 340, 44), 28, InkUI.GOLD)
 	InkUI.rule(r, 0, 144, 460)
-	var rank := maxi(1, martial.get_skill_rank(skill_id))
+	var rank := martial.get_skill_rank(skill_id)
 	var rows: Array[Array] = []
 	if float(info["mult"]) > 0.0:
 		rows.append(["威力", "%d%%" % roundi(float(info["mult"]) * 100.0)])
@@ -370,9 +403,6 @@ func _fill_skills(root: Control) -> void:
 		y += 58.0
 	InkUI.rule(r, 0, y + 8, 460)
 	InkUI.paragraph(r, words, 0, y + 20, 456, 28, Color("d5cfbf"))
-	if not known:
-		InkUI.paragraph(r, learn_hint(skill_id), 0, 640, 456, 29, Color("f3dfa6"))
-		return
 	InkUI.label(r, "第%s重，现有武学点 %d" % [TIER_CN[rank], martial.martial_points], InkUI.rect(-10, 552, 480, 44), 27, InkUI.GOLD, false, HORIZONTAL_ALIGNMENT_CENTER)
 	_upgrade_block(r, martial.get_upgrade_cost_skill(skill_id), sk.knowledge_req, "，得 %d 经脉点" % sk.meridian_pts_per_rank, 596)
 	var on := martial.equipped_in_slot(slot) == skill_id
@@ -386,7 +416,9 @@ func _fill_slot_list(l: Control, slot: int) -> void:
 	var y := InkUI.paragraph(l, SLOT_NOTES[slot], 0, 62, 420, 25, InkUI.GOLD) + 14
 	InkUI.rule(l, 0, y, 420)
 	y += 14
-	var ids := martial.skills_for_slot(slot)
+	var ids := learned_in_slot(slot)
+	if ids.is_empty():
+		InkUI.label(l, "还没学会这一格的招式", InkUI.rect(0, y, 420, 50), 28, InkUI.DIM)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	l.add_child(scroll)
@@ -403,13 +435,12 @@ func _fill_slot_list(l: Control, slot: int) -> void:
 
 func _skill_row(list: Control, sid: String, slot: int, y: float) -> void:
 	var sk: SkillData = martial.skills_by_id[sid]
-	var known := martial.get_skill_rank(sid) > 0
 	var b := InkUI.list_row(list, InkUI.rect(0, y, 450, 94), sid == skill_id, pick_skill.bind(sid))
 	b.name = "Skill_" + sid
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
-	_glyph(b, sid, slot, known, InkUI.rect(8, 15, 64, 64))
-	InkUI.label(b, sk.display_name, InkUI.rect(84, 8, 250, 46), 32, InkUI.CREAM if known else Color("a19d92"))
-	InkUI.label(b, "%s · %s" % [sk.tier_label, "第%s重" % TIER_CN[martial.get_skill_rank(sid)] if known else "未学会"], InkUI.rect(84, 50, 260, 36), 23, Color("a9a496"))
+	_glyph(b, sid, slot, true, InkUI.rect(8, 15, 64, 64))
+	InkUI.label(b, move_name(sid), InkUI.rect(84, 8, 250, 46), 32, InkUI.CREAM)
+	InkUI.label(b, "%s · 第%s重" % [sk.tier_label, TIER_CN[martial.get_skill_rank(sid)]], InkUI.rect(84, 50, 260, 36), 23, Color("a9a496"))
 	if martial.equipped_in_slot(slot) == sid:
 		InkUI.seal(b, "缺剑" if martial.is_sword_missing(sid) else "已装", 366, 30, 23)
 
@@ -427,7 +458,7 @@ func _slot_diamond(root: Control, slot: int, p: Vector2, on: bool) -> void:
 		_glyph(b, sid, slot, true, InkUI.rect(36, 36, 88, 88))
 	else:
 		InkUI.label(b, "空", InkUI.rect(0, 50, 160, 56), 40, Color("77746a"), true, HORIZONTAL_ALIGNMENT_CENTER)
-	var text := str((martial.skills_by_id[sid] as SkillData).display_name) if sid != "" else SLOT_NAMES[slot]
+	var text := move_name(sid) if sid != "" else SLOT_NAMES[slot]
 	InkUI.label(b, text, InkUI.rect(-20, 140, 200, 46), 31, Color("ffe08a") if on else (Color("f3ead2") if sid != "" else Color("b3aea0")), true, HORIZONTAL_ALIGNMENT_CENTER, 9)
 
 

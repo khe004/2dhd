@@ -55,6 +55,7 @@
           "enabled": true,
           "debug": true,
           "debug_note": "临时测试直达入口，待大地图/洛阳襄阳路线开放后迁移",
+          "requires": "sects_marked",
           "interact_prompt": "上山 · 前往武当山门"
         },
         {

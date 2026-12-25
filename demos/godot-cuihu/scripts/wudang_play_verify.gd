@@ -143,7 +143,7 @@ static func run(main_node: Node) -> void:
 	var brief := WudangSectVerify._all_pages(_dq)
 	_dq.close_dialogue()
 	var today := _sm.dispatch_dailies(SID)
-	var named := today.all(func(id: String) -> bool: return brief.contains(s.get_daily(id).label) and brief.contains(_dir.daily_place(SID, id)))
+	var named := today.all(func(id: String) -> bool: return brief.contains(s.get_daily(id).label) and brief.contains("就在我这儿办" if _dir._daily_npc_role(SID, id) == "enforcer" else _dir.daily_place(SID, id)))
 	check.call(named and hud.day_guide_label.text.contains("0/2"), "duties_come_with_places", brief + hud.day_guide_label.text)
 	_dir.interact_facility("S05_wudang_mountain", "meditation_room")
 	check.call(_dq.is_dialogue_open and WudangSectVerify._all_pages(_dq).contains("2 件差事"), "resting_early_asks_first")
@@ -154,7 +154,7 @@ static func run(main_node: Node) -> void:
 	var last := {}
 	for id in today:
 		last = _dir._finish_daily(SID, id, "best")
-	check.call(str(last["lines"]).contains("静室") and str(last["lines"]).contains("声望 +"), "last_duty_says_what_next", str(last["lines"]))
+	check.call(str(last["lines"]).contains("静室") and str(last["gain"]).contains("声望 +") and not str(last["lines"]).contains("声望 +"), "last_duty_says_what_next", str(last["lines"]))
 	check.call(_sm.get_renown(SID) >= ren0 + 12 and _sm.current_day == day0 and int(_gs.world_calendar["shichen_index"]) == 8, "duties_pass_time_within_the_day", "声望 %d -> %d" % [ren0, _sm.get_renown(SID)])
 	check.call(hud.day_guide_label.text.contains("静坐到明日"), "guide_says_rest", hud.day_guide_label.text)
 	_dir.interact_facility("S05_wudang_mountain", "meditation_room")
@@ -366,10 +366,16 @@ static func run(main_node: Node) -> void:
 	_gs.set_martial_points(30)
 	_dq.open_dialogue_for_npc(ENFORCER)
 	_choose("请教武功")
+	var greyed := _dq.active_dialogue_choices.filter(func(c: Dictionary) -> bool: return bool(c.get("disabled", false)))
+	check.call(greyed.any(func(c: Dictionary) -> bool: return str(c["label"]).contains("流云剑") and str(c["hint"]) == "武学点还差 10"), "greyed_lesson_says_what_is_missing", str(greyed))
 	_choose("流云剑")
 	check.call(ms.get_skill_rank("liuyun_sword") == 0 and _gs.martial_points == 30, "lesson_needs_points")
+	_dq.close_dialogue()
 	_gs.set_martial_points(200)
+	_dq.open_dialogue_for_npc(ENFORCER)
+	_choose("请教武功")
 	_choose("流云剑")
+	WudangSectVerify._advance_to_choices(_dq)
 	_choose("两仪剑")
 	check.call(ms.equipped_in_slot(1) == "liuyun_sword" and ms.get_skill_rank("liangyi_sword") == 0 and _gs.martial_points == 160, "lesson_paid_and_array_first")
 	_dq.close_dialogue()
@@ -402,6 +408,73 @@ static func run(main_node: Node) -> void:
 		var hint: String = (ms.skills_by_id[l["learn"]] as SkillData).learn_hint
 		hints_ok = hints_ok and hint.contains("声望到 %d" % int(l["at"])) and hint.contains("%d 武学点" % int(l["cost"]) if int(l["cost"]) > 0 else "不用武学点")
 	check.call(hints_ok, "lesson_hints_match_data")
+
+	# ---------- 8b2. 松鹤要人先理三回药材：提过要求之后天天能去找他理，任务栏写着第几回
+	_fresh()
+	_join()
+	ms.reset_to_starter_state(false)
+	_gs.set_flag("wudang_morning_sparring_habit", false)
+	_sm.get_state(SID)["renown"] = 40.0
+	_gs.set_martial_points(500)
+	check.call(_dq.side_tasks().is_empty() and _dir._chore_choices(SID, "steward").is_empty(), "no_help_before_he_asks")
+	_dq.open_dialogue_for_npc(STEWARD)
+	_choose("请教武功")
+	var asked_txt := WudangSectVerify._all_pages(_dq)
+	var palm := _dir._lesson_choices(SID, "steward")
+	check.call(asked_txt.contains("理三回药材") and palm.any(func(c: Dictionary) -> bool: return bool(c.get("disabled", false)) and str(c["hint"]) == "先理药材 0/3"), "steward_asks_for_help", str(palm))
+	WudangSectVerify._advance_to_choices(_dq)
+	_dq.speech.complete_text()
+	var off := _dq.active_dialogue_choices.find_custom(func(c: Dictionary) -> bool: return bool(c.get("disabled", false)))
+	check.call(off >= 0 and _dq.speech.is_choice_disabled(off) and not _dq.speech.is_choice_disabled(_dq.speech.choice_index) and not _dq.select_choice(off) and _dq.is_dialogue_open, "greyed_choice_cannot_be_picked")
+	_dq.close_dialogue()
+	check.call(_dq.side_tasks().any(func(t: Dictionary) -> bool: return str(t["title"]) == "理药材 0/3" and str(t["step"]).contains("松鹤")), "tracker_shows_herb_count", str(_dq.side_tasks()))
+	for n in range(3):
+		_sm.get_state(SID)["dailies_today"] = ["wd_spring_water"] # 今天没派到药材也能理
+		_sm.get_state(SID)["dailies_done"] = []
+		_sm.get_state(SID)["dispatch_day"] = _sm.current_day
+		var silver0 := _gs.silver
+		_dq.open_dialogue_for_npc(STEWARD)
+		WudangSectVerify._advance_to_choices(_dq)
+		_choose("理药材")
+		WudangSectVerify._advance_to_choices(_dq)
+		_dq.select_choice(0)
+		var kept: Dictionary = JSON.parse_string(JSON.stringify(_dir.export_state()))
+		_dir.import_state(kept)
+		check.call(int(_dir.get_story(SID)["daily_seen"]["wd_herb_sorting"]) == n + 1 and _gs.silver == silver0 and not bool(_dir.resolve_chore(SID, "cotton_palm", 0)["ok"]), "herbs_once_a_day_%d" % (n + 1))
+		_dq.close_dialogue()
+		_dir._to_next_morning()
+	check.call(_dq.side_tasks().any(func(t: Dictionary) -> bool: return str(t["title"]).contains("学绵掌")), "tracker_says_go_learn", str(_dq.side_tasks()))
+	_dq.open_dialogue_for_npc(STEWARD)
+	_choose("请教武功")
+	WudangSectVerify._advance_to_choices(_dq)
+	_choose("绵掌")
+	check.call(ms.is_learned("cotton_palm") and WudangSectVerify._find_choice(_dq, "绵掌") < 0, "palm_learned_after_three_days")
+	_dq.close_dialogue()
+	check.call(_dq.side_tasks().is_empty(), "herb_task_goes_away", str(_dq.side_tasks()))
+	# 师姐：先陪一次早课，当天就能去
+	_dq.open_dialogue_for_npc(SENIOR)
+	_choose("请教武功")
+	WudangSectVerify._advance_to_choices(_dq)
+	check.call(WudangSectVerify._find_choice(_dq, "陪师姐练早课") >= 0 and _dq.side_tasks().any(func(t: Dictionary) -> bool: return str(t["title"]) == "陪师姐练早课 0/1"), "senior_practice_offered", str(_dq.side_tasks()))
+	(_main.get("world_router") as WorldRouter).travel_to("S05_wudang_mountain", "from_mountain", true)
+	_dq.open_dialogue_for_npc(SENIOR)
+	WudangSectVerify._advance_to_choices(_dq)
+	var pav: CutscenePlayer = _main.get("cutscene_player")
+	pav.auto_trigger = true
+	_choose("陪师姐练早课")
+	await _frames(3)
+	var playing := pav.is_playing and pav.scene_id == "wd_pavilion" and not _dq.is_dialogue_open
+	for i in range(400):
+		if not pav.is_playing:
+			break
+		if pav._waiting == "choice":
+			pav.choose(0)
+		else:
+			pav.skip()
+		await _frames(1)
+	pav.auto_trigger = false
+	check.call(playing and not pav.is_playing and bool(_gs.get_flag("wudang_morning_sparring_habit", false)), "practice_plays_right_away")
+	check.call(_dq.side_tasks().any(func(t: Dictionary) -> bool: return str(t["title"]).contains("学鹤云步")), "senior_practice_done", str(_dq.side_tasks()))
 
 	# ---------- 8c. 沈青鸢教轻功：条件一条条试
 	_fresh()
@@ -844,6 +917,47 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 		player.set_pose(Vector3(2.2, -6.74, 43.4), 2, 0)
 		_dq.open_dialogue_for_npc(GATE)
 		_choose("山门知客")
+	elif view in ["lesson", "tracker", "toast", "names", "chore"]:
+		_sm.get_state(SID)["renown"] = 40.0
+		_ms.reset_to_starter_state(false)
+		_gs.set_martial_points(90)
+		_gs.set_flag("wudang_morning_sparring_habit", false)
+		_dq.world_sects_marked = true
+		if view == "names":
+			player.set_pose(Vector3(1.2, 0.05, 5.4), 3, 0)
+		else:
+			router.travel_to("S05_wudang_alchemy", "default", true)
+			await _frames(4)
+			_dq.open_dialogue_for_npc(STEWARD)
+			_choose("请教武功")
+			WudangSectVerify._advance_to_choices(_dq)
+			if view != "lesson":
+				_dq.close_dialogue()
+			if view == "chore":
+				_dq.open_dialogue_for_npc(STEWARD)
+			_dq.speech.complete_text()
+	elif view == "moves":
+		_ms.reset_to_starter_state(false)
+		_ms.learn("art_tuna_basic")
+		_ms.learn("qi_channel")
+		_ms.learn("basic_thrust")
+		var mp := main_node.get("menu_pages") as MenuPages
+		mp.open("martial")
+		mp.martial_page.set_tab(1)
+		mp.martial_page.pick_slot(5)
+	elif view == "breath":
+		_ms.reset_to_starter_state(false)
+		_ms.learn("art_tuna_basic")
+		_ms.learn("qi_channel")
+		_main.call("request_encounter_battle", "wudang_spar_disciple", true)
+		await _frames(4)
+		if _bm.phase != BattleManager.Phase.PLAYER_TURN:
+			_bm._begin_hero_turn()
+		_bm.execute_hero_skill(5, _bm.hero.grid_cell, Vector2i.ZERO)
+		await tree.create_timer(0.75).timeout
+		main_node.call("_save_screenshot", out_path)
+		tree.quit(0)
+		return
 	elif view == "panel":
 		_dir._finish_daily(SID, "wd_gate_duty", "best")
 		(main_node.get("menu_pages") as MenuPages).open("sect")
@@ -858,6 +972,8 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 		curtain._tween.pause()
 	if _dq.toast_panel != null:
 		_dq.toast_panel.visible = false
+	if view == "toast":
+		_dq.show_toast(_dir._learned_text("cotton_palm"))
 	if not battles.has(view):
 		main_node.call("_snap_camera_to_preset", 0)
 	await _frames(30)

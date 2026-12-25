@@ -87,6 +87,10 @@ static func run(main_node: Node) -> void:
 	_dq.close_dialogue()
 	_talk(NewbieVillage.NPC_ENVOY)
 	check.call(ms.learned_internal_ranks.keys() == ["art_tuna_basic"] and ms.primary_internal_id == "art_tuna_basic" and ms.learned_skill_ranks.keys() == ["qi_channel"], "learned_breath")
+	_dq.close_dialogue()
+	_enter(BattleManager.ENCOUNTER_TRAINING)
+	check.call(_bm._is_gentle_channel() and str(_bm.skills[5]["name"]) == "基础吐纳诀", "starter_breath_is_gentle_and_named", str(_bm.skills[5]["name"]))
+	_leave()
 
 	# ---------- 4. 周铁拳教剑，中途存档读档
 	var facing_zhou: Array[String] = []

@@ -78,6 +78,7 @@ var active_region_node: Node3D = null
 var active_region_script_ref: Variant = null
 var t01_portal_root: Node3D = null
 var t01_wudang_portal_root: Node3D = null
+var sects_marked: Callable = Callable() # 问过清风使没有
 var dynamic_trigger_root: Node3D = null
 var active_portals: Array[Dictionary] = []
 var active_encounters: Array[Dictionary] = []
@@ -433,6 +434,8 @@ func get_nearby_portal(player_pos: Vector3) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := 999.0
 	for pd in active_portals:
+		if not is_portal_shown(pd):
+			continue
 		var tp: Array = pd.get("trigger_pos", [0, 0, 0])
 		var rad := float(pd.get("trigger_radius", 1.45))
 		# trigger_half_x：横着一条的触发带（路口、石阶），整条路宽都算
@@ -442,6 +445,26 @@ func get_nearby_portal(player_pos: Vector3) -> Dictionary:
 			best_d = d
 			best = pd
 	return best
+
+
+## 世界地图数据里写了 "requires": "sects_marked" 的路，问过清风使才有；已经去过那里的旧存档照常能走
+func is_portal_shown(pd: Dictionary) -> bool:
+	if str(pd.get("requires", "")) != "sects_marked":
+		return true
+	return visited_regions.has(str(pd.get("target_region", ""))) or (sects_marked.is_valid() and bool(sects_marked.call()))
+
+
+func _wudang_road_shown() -> bool:
+	return (get_region_data("T01_watertown_proto").get("portals", []) as Array).all(func(pd: Dictionary) -> bool: return is_portal_shown(pd))
+
+
+## 问完清风使、读完档之后，路口的石碑跟着出现或收起
+func refresh_wudang_road() -> void:
+	if t01_wudang_portal_root == null or current_region_id != "T01_watertown_proto":
+		return
+	var on := _wudang_road_shown() and (t01_portal_root == null or t01_portal_root.visible)
+	t01_wudang_portal_root.visible = on
+	SceneSign.set_solid(t01_wudang_portal_root, on)
 
 
 ## 走进去就切图的出入口（world_regions.json 里 "auto": true）。刚到这张图时先不生效，离开触发范围后才算，免得来回弹
@@ -869,8 +892,8 @@ func _set_t01_world_active(active: bool) -> void:
 		t01_portal_root.visible = active
 		SceneSign.set_solid(t01_portal_root, active)
 	if t01_wudang_portal_root != null:
-		t01_wudang_portal_root.visible = active
-		SceneSign.set_solid(t01_wudang_portal_root, active)
+		t01_wudang_portal_root.visible = active and _wudang_road_shown()
+		SceneSign.set_solid(t01_wudang_portal_root, t01_wudang_portal_root.visible)
 
 	# Toggle T01 lights
 	if main_root.get("lantern_lights") != null:
@@ -923,7 +946,7 @@ func set_active_explore_visible(vis: bool) -> void:
 		if t01_portal_root != null:
 			t01_portal_root.visible = vis
 		if t01_wudang_portal_root != null:
-			t01_wudang_portal_root.visible = vis
+			t01_wudang_portal_root.visible = vis and _wudang_road_shown()
 		if main_root.get("lantern_lights") != null:
 			for l in main_root.get("lantern_lights"):
 				if l != null:
