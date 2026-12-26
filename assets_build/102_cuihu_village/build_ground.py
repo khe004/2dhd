@@ -147,6 +147,8 @@ for n in range(5000):                          # 水里的芦苇：成片，让�
     if -9.5 < x < 9.5 and z < 6 or 18.4 < x < 34.5 and z < 13: continue
     put("bed", "fol_tallgrass_reed", x, z, U(.85, 1.2), .62, max(at(H, x, z), -.35) - .05)
 
+for t in plants["bed"]:                        # 桥头西边是演戏的地方，镜头前不留高草，换成矮的
+    if -15.8 < t[1] < -6.5 and 3.6 < t[2] < 8.6 and t[0] in ("fol_tallgrass_reed", "fol_tallgrass_clump", "fol_bush_round"): t[0] = "fol_fern_small"
 # ---------------------------------------------------------------- 岸边散石、坡上石板
 stones = []                                    # 件名、x、y、z、转角、三个方向的缩放
 for n in range(16000):

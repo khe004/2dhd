@@ -168,7 +168,7 @@ func check_triggers() -> bool:
 			continue
 		var xr: Array = t["x"]
 		var zr: Array = t["z"]
-		if p.x >= float(xr[0]) and p.x <= float(xr[1]) and p.z >= float(zr[0]) and p.z <= float(zr[1]):
+		if p.y >= float(t.get("min_y", -99.0)) and p.x >= float(xr[0]) and p.x <= float(xr[1]) and p.z >= float(zr[0]) and p.z <= float(zr[1]):
 			return play(str(t["scene"]), _side_of(t))
 	return false
 
@@ -402,6 +402,9 @@ func play(id: String, from_side: String = "") -> bool:
 func _set_world_ui(vis: bool) -> void:
 	(_main.get("hud") as CanvasLayer).visible = vis
 	_dq.ui_layer.visible = vis
+	for entry in _dq.active_npc_entries: # 旁边站着的人不挂名牌
+		(entry["name_label"] as Label3D).visible = vis
+		(entry["indicator_label"] as Label3D).visible = vis
 
 
 func _teardown() -> void:
@@ -1025,7 +1028,7 @@ func _point(ref: Variant, me: CutsceneActor = null) -> Vector3:
 
 func _ground(xz: Array) -> Vector3:
 	var p := Vector2(float(xz[0]), float(xz[1]))
-	var h := _player._sample_current_walkable_height(p, false)
+	var h := _player._sample_current_walkable_height(p, casts[cast_id].get("upper", false) == true) # 茶楼上的戏写 "upper": true
 	return Vector3(p.x, h if h > -900.0 else _player.position.y, p.y)
 
 

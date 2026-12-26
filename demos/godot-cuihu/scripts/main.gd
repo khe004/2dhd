@@ -393,6 +393,8 @@ func _ready() -> void:
 	var conditions := StoryConditions.new(game_state)
 	conditions.register("sect", sect_story_director.check_cond)
 	conditions.register("sect?", sect_story_director.check_cond_syntax)
+	conditions.register("newbie", newbie_village.check_cond)
+	conditions.register("newbie?", newbie_village.check_cond_syntax)
 	sect_story_director.conditions = conditions
 	cutscene_player = CutscenePlayer.new()
 	cutscene_player.conditions = conditions
@@ -400,6 +402,11 @@ func _ready() -> void:
 	add_child(cutscene_player)
 	cutscene_player.setup(self, player, world_router, dialogue_quest_manager, game_state, audio_manager, battle_manager)
 	cutscene_player.battle_requester = _on_cutscene_battle_requested
+	newbie_village.cutscene = cutscene_player
+	var sect_atmosphere := world_router.atmosphere_provider
+	world_router.atmosphere_provider = func(region_id: String) -> Dictionary:
+		var over := newbie_village.region_atmosphere(region_id)
+		return over if not over.is_empty() or not sect_atmosphere.is_valid() else sect_atmosphere.call(region_id)
 	encounter_finished.connect(cutscene_player.on_encounter_finished)
 	sect_story_director.scene_player = cutscene_player.play_story
 	sect_story_director.lesson_ready = func() -> bool: return cutscene_player.auto_trigger
@@ -735,9 +742,9 @@ func _parse_cli_capture() -> void:
 		elif a == "--verify-newbie":
 			verify_newbie_mode = true
 		elif a.begins_with("--capture-newbie="):
-			# --capture-newbie=<png>,<opening|sword|dummy|scout|battle|beaten>
+			# --capture-newbie=<png>,<演出 id>,<台词里的几个字>[,选第几项]
 			var nvspec := a.substr("--capture-newbie=".length()).split(",")
-			NewbieVerify.capture.call_deferred(self, nvspec[0], nvspec[1])
+			NewbieVerify.capture.call_deferred(self, nvspec[0], nvspec[1], nvspec[2] if nvspec.size() > 2 else "", int(nvspec[3]) if nvspec.size() > 3 else 0)
 		elif a == "--verify-battle-ui":
 			verify_battle_ui_mode = true
 		elif a.begins_with("--capture-battle-ui="):

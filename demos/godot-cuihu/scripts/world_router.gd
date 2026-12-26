@@ -257,12 +257,12 @@ func _build_t01_west_portal_visual_and_area() -> void:
 
 
 func _build_t01_wudang_portal_visual_and_area() -> void:
-	# Placed safely along T01 left bank stone path at (-7.80, 0.67, 2.38), clear of the west portal
+	# 渡口跳板边，坐客船去；位置和 world_regions.json 里的 portal_to_wudang 一致
 	t01_wudang_portal_root = Node3D.new()
 	t01_wudang_portal_root.name = "T01WudangPortalRoot"
 	main_root.add_child(t01_wudang_portal_root)
 
-	var p_pos := Vector3(-7.80, 0.67, 2.38)
+	var p_pos := Vector3(25.3, 0.74, 10.9)
 	var area := Area3D.new()
 	area.name = "PortalArea3D_ToWudang"
 	area.position = p_pos
@@ -277,8 +277,8 @@ func _build_t01_wudang_portal_visual_and_area() -> void:
 	area.add_child(cs)
 	t01_wudang_portal_root.add_child(area)
 
-	# 石板路北侧的竖石碑
-	SceneSign.stele(t01_wudang_portal_root, "sign_wudang", Vector3(-7.80, 0.67, 1.48))
+	# 岸边立一块去处的牌子
+	SceneSign.post(t01_wudang_portal_root, "sign_wudang", VillageLand.on_ground(Vector2(23.9, 5.0)), 0.7)
 
 
 func _rebuild_active_region_triggers(region_id: String) -> void:

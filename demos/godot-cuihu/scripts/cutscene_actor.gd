@@ -13,6 +13,7 @@ const WALK_FPS := 8.0
 const RUN_FPS := 10.5
 const TALK_FPS := 3.0
 const FLASH_SEC := 0.12
+const DOWN_Y := 0.24 # 躺着时身子中线离地多高
 
 ## 出招表的列号：敌人是 架势 / 蓄力 / 劈出 / 收招；主角第 0 列是拔剑，第 1 列才是架势
 const POSE_COL_ENEMY := {"guard": 0, "windup": 1, "slash": 2, "recover": 3}
@@ -40,6 +41,7 @@ var _tex: Dictionary = {} # walk / combat -> [albedo, normal]
 var _quad: QuadMesh
 var _mat: ShaderMaterial
 var _emote: Sprite3D
+var _upright: Vector3 = Vector3.INF # 倒地前精灵片的位置
 
 
 func setup_enemy(variant: String) -> void:
@@ -221,13 +223,30 @@ func advance(delta: float) -> void:
 	apply()
 
 
+## 倒在地上：站着的那张图整片转 90 度，像素还是正的；朝左的人头往右倒，脸朝上
+func _lay(on: bool) -> void:
+	var mesh: Node3D = player.sprite_mesh if player != null else get_node("Sprite") as Node3D
+	if on:
+		if _upright == Vector3.INF:
+			_upright = mesh.position
+		_mat.set_shader_parameter("lie", -1.0 if row == 2 else 1.0)
+		mesh.position = Vector3(0.0, DOWN_Y, _upright.z)
+	elif _upright != Vector3.INF:
+		_mat.set_shader_parameter("lie", 0.0)
+		mesh.position = _upright
+		_upright = Vector3.INF
+
+
+## 演出收场：主角身上临时改过的都还回去
 func clear_flash() -> void:
+	_lay(false)
 	_flash_t = 0.0
 	if _mat != null:
 		_mat.set_shader_parameter("hit_flash", 0.0)
 
 
 func apply() -> void:
+	var lying_row := 1 if row != 2 else 2
 	var sheet := "walk"
 	var col := 0
 	if moving:
@@ -254,23 +273,29 @@ func apply() -> void:
 			if _art_sheet == "walk" or not _tex.has(sheet):
 				sheet = "walk"
 				col = 3 if _has_talk_cols and _art_sheet != "walk" and _art_col in [1, 2] else 0
-	elif pose != "idle" and has_combat_pose():
+	elif pose == "sit" and player != null: # 盘腿吐纳
+		sheet = "channel"
+		col = int(_anim_t * 4.0) % 4
+	elif not pose in ["idle", "down", "sit"] and has_combat_pose():
 		sheet = "combat"
 		col = int((POSE_COL_HERO if player != null else POSE_COL_ENEMY).get(pose, 0))
 	elif _has_talk_cols:
 		col = 2 + int(_anim_t * TALK_FPS) % 2 if talking else 0
 
+	if player == null and _quad == null:
+		return
+	_lay(pose == "down" and not moving)
 	if player != null:
 		var st := PlayerController.State.IDLE
 		if moving:
 			st = PlayerController.State.RUN if running else PlayerController.State.WALK
 		elif pose == "art" or sheet == "combat" and pose != "guard": # 出招时不呼吸
 			st = PlayerController.State.SKILL_SLASH
-		player.set_action_pose(sheet, player.position, row, col, st, false)
+		player.set_action_pose(sheet, player.position, lying_row if pose == "down" and not moving else row, col, st, false)
+		if pose == "down" and not moving:
+			SpriteBreath.set_amount(_mat, 0.0)
 		return
-	if _quad == null:
-		return
-	SpriteBreath.set_amount(_mat, 1.0 if not moving and pose != "art" and (sheet != "combat" or pose == "guard") else 0.0)
+	SpriteBreath.set_amount(_mat, 1.0 if not moving and not pose in ["art", "down"] and (sheet != "combat" or pose == "guard") else 0.0)
 	if sheet != _sheet:
 		_sheet = sheet
 		var pair: Array = _tex[sheet]
@@ -279,4 +304,4 @@ func apply() -> void:
 		var cols := PlayerController.GAIT_FRAMES if sheet in ["gait", "run"] else 4
 		_mat.set_shader_parameter("grid_size", Vector2(float(cols), 4.0))
 		_quad.size = Vector2((pair[0] as Texture2D).get_width() / float(cols), PlayerController.CELL_H) * PlayerController.PIXEL_SIZE
-	_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(row)))
+	_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(lying_row if pose == "down" and not moving else row)))

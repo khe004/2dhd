@@ -126,6 +126,12 @@ var facing_row: int = 0 # 0=down, 1=left, 2=right, 3=up
 var is_moving: bool = false
 var qi_aura_active: bool = false
 var qi_style_index: int = QiAuraVFX.QiStyle.CYAN_LOTUS
+## 背着药箱（翠湖开场）：换一张走路图，也跑不起来
+var carrying: bool = false:
+	set(v):
+		if v != carrying:
+			carrying = v
+			_apply_sheet(active_sheet, true)
 
 # Action timers & combo state
 var state_timer: float = 0.0
@@ -472,6 +478,8 @@ func _read_move_input() -> Vector2:
 
 
 func _is_sprint_held() -> bool:
+	if carrying:
+		return false
 	if use_forced_input:
 		return forced_sprint
 	return Input.is_action_pressed("sprint") or Input.is_key_pressed(KEY_SHIFT)
@@ -1019,7 +1027,7 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 			normal_tex = TextureLoader.load_tex("swordsman_%s_normal.png" % sheet_name)
 			cell_w = CELL_W_COMBAT
 		_:
-			albedo_tex = _tex_walk
+			albedo_tex = TextureLoader.load_tex("swordsman_carry_sheet.png") if carrying else _tex_walk
 			normal_tex = _norm_walk
 			cell_w = float(_tex_walk.get_width()) / WALK_COLS if _tex_walk != null else CELL_W_STD
 

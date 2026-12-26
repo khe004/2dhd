@@ -27,9 +27,9 @@ static func run(main_node: Node3D) -> void:
 	check.call(router.validate_data().is_empty(), "regions_json_valid", str(router.validate_data()))
 	var children := main_node.get_child_count()
 
-	# 1. 翠湖石碑 [E] 进山门
+	# 1. 翠湖渡口 [E] 上船，到山门
 	main_node.dialogue_quest_manager.run_action("mark_world_sects") # 问过清风使才有这条路
-	player.set_pose(Vector3(-7.80, 0.67, 2.38), 1, 0)
+	player.set_pose(NewbieVillage.DOCK, 1, 0)
 	await tree.physics_frame
 	check.call(main_node.dialogue_quest_manager.try_interact_nearby(true) and router.current_region_id == REGION, "enter_from_cuihu", router.current_region_id)
 	var whole := router.active_region_node as RegionWudangMountain

@@ -1,53 +1,79 @@
 class_name NewbieVillage
 extends Node
 
-## 翠湖新手村（任务 #38）：新的一局从零学起，学会吐纳和剑法、打过木桩和探子才放行出村。
-## 进度全在任务 q_newbie_village 里（data/quests.json），这里只负责把剧情、教学和战斗接起来：
-## - 任务没接取 = 不在教学中：旧存档、门禁截图、--luoyang 直达都走这条，翠湖和以前一样
-## - 对话文本在 data/dialogues.json 的 dlg_newbie_*，遭遇在 data/encounter_tables.json 的 cuihu_*
+## 翠湖新手村（任务 #38，开场剧情 #102）：下船登记、背药箱、挨一跤、学吐纳、学剑、桥头再碰上那个黑衣人。
+## 进度全在任务 q_newbie_village 里（data/quests.json），演出在 data/cutscenes.json 的 cv_*，这里把两边接起来：
+## - 每一步谁站在哪、天色、镖车和小船在不在，都从进度算出来（_sync_world），读档不用另存
+## - 任务没接取 = 不在教学中：旧存档、门禁截图、--luoyang 直达都走这条
+## - 平时说的话在 data/dialogues.json 的 dlg_newbie_*、dlg_luobo_*，遭遇在 data/encounter_tables.json 的 cuihu_*
 
 const TEACHERS := {"qi_channel": "npc_sect_envoy", "basic_thrust": "npc_master_zhou"} # 招式 -> 谁教，武学页要用
 const QUEST_ID := "q_newbie_village"
 const BOUNTY_ID := "q_bounty_heifeng_road"
 const REGION_ID := "T01_watertown_proto"
 const PROVIDER := "newbie_village"
+const OPENING := "cv_landing"
 const ENC_DUMMY := "cuihu_lesson_dummy"
 const ENC_SCOUT := "cuihu_scout"
 const NPC_ENVOY := "npc_sect_envoy"
 const NPC_ZHOU := "npc_master_zhou"
+const NPC_ZHOU_LUOYANG := "npc_zhou"
+const NPC_PUPIL := "npc_ly_wuguan_pupil"
+const NPC_ZHAO := "npc_escort_zhao"
 const NPC_SCOUT := "npc_heifeng_scout"
-const SCOUT_TALK_RADIUS := 1.9 # 走近自动搭话
-const SCOUT_REARM_RADIUS := 2.8 # 退开这么远后再走近才会重新搭话
-const SCOUT_EXIT_DISTANCE := 4.0
-const SCOUT_EXIT_SEC := 1.8
+const NPC_LUOBO := "npc_luobo"
+const DOCK := Vector3(25.3, 0.74, 10.9) # 下船的地方，跳板口
+const FLAG_ZHOU_BACK := "zhou_back_in_luoyang" # 周铁拳伤好回了洛阳武馆
+const FLAG_DONE_DAY := "newbie_done_day"
+const LEG_HEALS_DAYS := 10 # 没去救镖车，他养这么些天也自己回去了
+const SHICHEN_LANDING := 7 # 未时
+const SHICHEN_DUSK := 9 # 酉时
+const SHICHEN_MORNING := 4 # 辰时
 
+const STEPS := ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy", "stop_scout", "question_scout"]
 ## 每一步该找谁：头顶 ！ 只给这一个人
 const GUIDE_BY_STEP := {
+	"land": NPC_LUOBO,
+	"carry_crates": NPC_ZHAO,
 	"learn_breath": NPC_ENVOY,
 	"learn_sword": NPC_ZHOU,
-	"report_zhou": NPC_ZHOU,
 	"stop_scout": NPC_SCOUT,
 	"question_scout": NPC_SCOUT,
 }
 const DIALOGUES := {
 	NPC_ENVOY: {
-		"learn_breath": "dlg_newbie_breath",
+		"carry_crates": "dlg_newbie_envoy_seasick",
 		"learn_sword": "dlg_newbie_envoy_to_zhou",
-		"stop_scout": "dlg_newbie_envoy_scout",
-		"question_scout": "dlg_newbie_envoy_scout",
-		"": "dlg_newbie_envoy_practice",
+		"hit_dummy": "dlg_newbie_envoy_practice",
+		"": "dlg_newbie_envoy_scout",
 	},
 	NPC_ZHOU: {
 		"learn_breath": "dlg_newbie_zhou_early",
-		"learn_sword": "dlg_newbie_zhou_teach",
 		"hit_dummy": "dlg_newbie_zhou_dummy",
-		"report_zhou": "dlg_newbie_zhou_report",
 		"": "dlg_newbie_zhou_scout",
 	},
-	NPC_SCOUT: {
-		"stop_scout": "dlg_newbie_scout_meet",
-		"question_scout": "dlg_newbie_scout_beaten",
+	NPC_ZHAO: {"": "dlg_newbie_zhao_yard"},
+	NPC_LUOBO: {
+		"carry_crates": "dlg_newbie_luobo_carry",
+		"learn_breath": "dlg_newbie_luobo_dusk",
+		"": "dlg_newbie_luobo_morning",
 	},
+}
+## 剧情里临时换的站位；没写的人在 dialogues.json 里的老地方
+const YARD_ZHAO := {"region_id": REGION_ID, "pos": [-11.0, 0.67, 1.7], "facing_row": 1}
+const SPOTS := {
+	"land": {NPC_ZHAO: YARD_ZHAO, NPC_ZHOU: {"pos": [-17.2, 0.67, 1.7], "facing_row": 2}, NPC_ENVOY: {"hidden": true}},
+	"carry_crates": {NPC_ZHAO: YARD_ZHAO, NPC_ZHOU: {"pos": [-17.2, 0.67, 1.7], "facing_row": 2}, NPC_ENVOY: {"pos": [22.6, 0.67, 2.3], "facing_row": 0}},
+	"learn_breath": {NPC_ZHAO: YARD_ZHAO, NPC_ZHOU: {"pos": [-17.2, 0.67, 1.7], "facing_row": 2}, NPC_ENVOY: {"pos": [-7.7, 0.8, -6.1], "facing_row": 1}},
+}
+const BLOCKED := {
+	"land": "先把名字登了，船家还等着。",
+	"carry_crates": "药箱还背在身上，先送到车马场。",
+	"learn_breath": "天要黑了，夜里的官道走不得。先去听水石。",
+	"learn_sword": "空着手去追，追上了也是白送。先上茶楼找周铁拳。",
+	"hit_dummy": "剑还没练熟。先把院里那根木桩打倒。",
+	"stop_scout": "石拱桥头有人拦路，先把他打发了。",
+	"question_scout": "桥头那个黑衣人还没交代清楚。",
 }
 
 var dq: DialogueQuestManager
@@ -57,8 +83,9 @@ var martial: MartialMeridianSystem
 var game_state: GameStateStore
 var battle_requester: Callable # (encounter_id: String) -> bool
 var is_busy: Callable # 战斗中、切场中返回 true
+var cutscene: CutscenePlayer
 
-var _scout_armed: bool = true
+var _synced: String = "?"
 
 
 func setup(p_dq: DialogueQuestManager, p_player: PlayerController, p_router: WorldRouter, p_martial: MartialMeridianSystem,
@@ -74,8 +101,8 @@ func setup(p_dq: DialogueQuestManager, p_player: PlayerController, p_router: Wor
 	dq.register_indicator_provider(PROVIDER, _indicator_for)
 	dq.register_presence_provider(PROVIDER, _is_npc_present)
 	dq.register_action_handler("newbie:", _on_action)
-	dq.dialogue_closed.connect(_on_dialogue_closed)
 	world_router.portal_guard = _portal_block_message
+	dq.respawn_npcs() # 谁在场要问过这里才算
 
 
 func is_active() -> bool:
@@ -86,11 +113,18 @@ func current_step() -> String:
 	return dq.get_active_step_id(QUEST_ID)
 
 
-## 新的一局：接下引导任务，清风使先开口
+func _bounty_done() -> bool:
+	return dq.get_quest_status(BOUNTY_ID) == DialogueQuestManager.QuestStatus.COMPLETED
+
+
+## 新的一局：人在跳板口，船刚靠岸
 func start_new_game() -> void:
 	if not dq.accept_quest(QUEST_ID, false):
 		return
-	dq.open_dialogue(NPC_ENVOY, "dlg_newbie_opening")
+	_set_clock(SHICHEN_LANDING)
+	player.set_pose(DOCK, 3, 0)
+	sync_world()
+	cutscene.play(OPENING)
 
 
 ## 跳过新手村（--luoyang 直达）：该会的基本功还是会
@@ -99,9 +133,23 @@ func grant_basics() -> void:
 	_learn_sword()
 
 
+## 演出条件 "newbie:<步骤>"
+func check_cond(rest: String) -> bool:
+	return current_step() == rest
+
+
+func check_cond_syntax(rest: String) -> String:
+	return "" if rest in STEPS else "翠湖没有这一步 %s" % rest
+
+
 ## 院里的木桩按 E：教学中由这里接管，返回 true 表示已处理
 func intercept_dummy() -> bool:
 	match current_step():
+		"":
+			return false
+		"land", "carry_crates":
+			dq.show_toast("背着药箱呢，先送到车马场。")
+			return true
 		"learn_breath", "learn_sword":
 			dq.show_toast("还没学过剑法，对着木桩也不知从何下手。")
 			return true
@@ -114,45 +162,83 @@ func intercept_dummy() -> bool:
 func on_encounter_finished(encounter_id: String, victory: bool) -> void:
 	if encounter_id == ENC_DUMMY and victory:
 		if dq.advance_quest(QUEST_ID, "hit_dummy"):
-			dq.show_toast("木桩倒了。回茶楼找周铁拳。")
-	elif encounter_id == ENC_SCOUT:
-		_scout_armed = false # 还站在他跟前，退开再来才重新搭话
-		if victory and dq.advance_quest(QUEST_ID, "stop_scout"):
-			dq.open_dialogue_for_npc(NPC_SCOUT)
-		elif not victory:
-			dq.show_toast("你退到桥边缓过气来。探子还没走，歇好了再上。")
+			dq.show_toast("木桩倒了。石拱桥那头有人在吆喝，像是昨天那个黑衣人。", 4.5)
+	elif encounter_id == ENC_SCOUT and victory:
+		dq.advance_quest(QUEST_ID, "stop_scout") # 接着由 after_battle 演 cv_scout_beaten
 
+
+# ------------------------------------------------------------------ 村里的人和东西跟着进度走
 
 func _process(_delta: float) -> void:
-	if dq == null or not is_active() or world_router.current_region_id != REGION_ID:
+	if dq == null or cutscene == null or cutscene.is_playing or dq.is_dialogue_open or bool(is_busy.call()):
 		return
-	if dq.is_dialogue_open or player.controls_locked or bool(is_busy.call()):
-		return
-	# 读档、推进都会改变探子该不该在场
-	if _is_npc_present(NPC_SCOUT) != dq.is_npc_spawned(NPC_SCOUT):
-		dq.respawn_npcs()
-	if not _is_npc_present(NPC_SCOUT):
-		return
-	var d := _distance_to_scout()
-	if d > SCOUT_REARM_RADIUS:
-		_scout_armed = true
-	elif d <= SCOUT_TALK_RADIUS and _scout_armed:
-		_scout_armed = false
-		dq.open_dialogue_for_npc(NPC_SCOUT)
+	if _world_key() != _synced:
+		sync_world()
 
 
-func _distance_to_scout() -> float:
-	var p: Array = (dq.npcs_by_id[NPC_SCOUT] as Dictionary)["pos"]
-	return Vector2(player.position.x - float(p[0]), player.position.z - float(p[2])).length()
+func _world_key() -> String:
+	return "%s/%s/%s/%s/%s" % [world_router.current_region_id, dq.get_quest_status(QUEST_ID), current_step(), dq.get_quest_status(BOUNTY_ID), game_state.get_flag(FLAG_ZHOU_BACK, false)]
+
+
+func sync_world() -> void:
+	_maybe_send_zhou_back()
+	_synced = _world_key()
+	var spots: Dictionary = SPOTS.get(current_step(), {})
+	for id: String in [NPC_ZHAO, NPC_ZHOU, NPC_ENVOY]:
+		dq.set_npc_spot(id, spots.get(id, {}))
+	dq.respawn_npcs()
+	_sync_props()
+	world_router.refresh_atmosphere()
+
+
+## 镖车赵镖头半夜赶走了；路通之后泊在渡口的小船也开走
+func _sync_props() -> void:
+	var step := current_step()
+	player.carrying = step == "carry_crates"
+	var land := world_router.main_root.get("village_land") as VillageLand
+	if land != null:
+		land.set_cart(not is_active() and not _done() or step in ["land", "carry_crates", "learn_breath"])
+		land.set_boats_waiting(not _bounty_done())
+
+
+func _done() -> bool:
+	return dq.get_quest_status(QUEST_ID) == DialogueQuestManager.QuestStatus.COMPLETED
+
+
+## 周铁拳不能同时在两处：救下镖车之后（或者养够了日子），主角头一回进洛阳时他已经回武馆了
+func _maybe_send_zhou_back() -> void:
+	if not _done() or bool(game_state.get_flag(FLAG_ZHOU_BACK, false)) or not world_router.current_region_id.begins_with("C01"):
+		return
+	if _bounty_done() or _today() - int(game_state.get_flag(FLAG_DONE_DAY, 0)) >= LEG_HEALS_DAYS:
+		game_state.set_flag(FLAG_ZHOU_BACK, true)
+
+
+func _today() -> int:
+	var c := game_state.world_calendar
+	return (int(c["year"]) * 4 + int(c["season_index"])) * GameStateStore.DAYS_PER_SEASON + int(c["day"])
+
+
+## 教学那两天翠湖的天色由剧情定：学吐纳是黄昏
+func region_atmosphere(region_id: String) -> Dictionary:
+	if region_id != REGION_ID or not is_active():
+		return {}
+	return {"season": "SUMMER", "night": current_step() == "learn_breath"}
+
+
+## 把时辰拨到 to；已经过了就算第二天
+func _set_clock(to: int) -> void:
+	game_state.advance_shichen(posmod(to - int(game_state.world_calendar["shichen_index"]), 12))
 
 
 # ------------------------------------------------------------------ 接到对话系统上的回调
 
 func _dialogue_for(npc_id: String) -> String:
-	if not is_active():
-		return ""
-	var table: Dictionary = DIALOGUES.get(npc_id, {})
-	return str(table.get(current_step(), table.get("", "")))
+	if is_active():
+		var table: Dictionary = DIALOGUES.get(npc_id, {})
+		return str(table.get(current_step(), table.get("", "")))
+	if npc_id == NPC_LUOBO:
+		return "dlg_luobo_%s%s" % ["sail" if dq.world_sects_marked else "wait", "_open" if _bounty_done() else ""]
+	return ""
 
 
 func _indicator_for(npc_id: String) -> String:
@@ -162,44 +248,67 @@ func _indicator_for(npc_id: String) -> String:
 
 
 func _is_npc_present(npc_id: String) -> bool:
-	return npc_id == NPC_SCOUT and current_step() in ["stop_scout", "question_scout"]
+	var back := bool(game_state.get_flag(FLAG_ZHOU_BACK, false))
+	match npc_id:
+		NPC_SCOUT:
+			return current_step() in ["stop_scout", "question_scout"]
+		NPC_ZHOU:
+			return not back
+		NPC_ZHOU_LUOYANG:
+			return back or dq.get_quest_status(QUEST_ID) == DialogueQuestManager.QuestStatus.NOT_STARTED
+		NPC_PUPIL:
+			return not _is_npc_present(NPC_ZHOU_LUOYANG)
+	return true
 
 
 func _portal_block_message(_portal: Dictionary) -> String:
 	if not is_active() or world_router.current_region_id != REGION_ID:
 		return ""
-	if current_step() in ["stop_scout", "question_scout"]:
-		return "先把桥头那个黑衣人问清楚，再上路不迟。"
-	return "路上不太平。先跟清风使和周铁拳学些本事，再出村。"
+	return str(BLOCKED[current_step()])
 
 
 func _on_action(action: String) -> void:
-	match action.trim_prefix("newbie:"):
+	var what := action.trim_prefix("newbie:")
+	if what.begins_with("origin="):
+		if current_step() == "land":
+			game_state.apply_origin(what.trim_prefix("origin="), game_state.character_name, game_state.gender)
+		return
+	match what:
+		"landed":
+			if dq.advance_quest(QUEST_ID, "land"):
+				game_state.mark_quest_progressed(QUEST_ID) # 名册上落了笔，出身就定了
+				player.carrying = true
+		"put_down":
+			player.carrying = false
+		"delivered":
+			if dq.advance_quest(QUEST_ID, "carry_crates"):
+				_set_clock(SHICHEN_DUSK)
+				world_router.refresh_atmosphere()
 		"learn_breath":
 			if current_step() == "learn_breath":
 				_learn_breath()
 				dq.advance_quest(QUEST_ID, "learn_breath")
-				dq.show_toast("学会心法「基础吐纳诀」，战斗里可以运功")
+				_set_clock(SHICHEN_MORNING)
+				_sync_props()
+				world_router.refresh_atmosphere()
 		"learn_sword":
 			if current_step() == "learn_sword":
 				_learn_sword()
 				dq.advance_quest(QUEST_ID, "learn_sword")
-				dq.show_toast("学会招式「基础剑法」，得到练功木剑")
-		"hear_noise":
-			if dq.advance_quest(QUEST_ID, "report_zhou"):
-				_scout_armed = true
-		"fight_scout":
-			if current_step() == "stop_scout":
-				battle_requester.call(ENC_SCOUT)
 		"finish":
 			_finish()
 		"finish_and_accept":
 			_finish()
 			dq.accept_quest(BOUNTY_ID, false) # 不弹接取提示，留着学艺奖励那条
+		"sail_wudang":
+			for pd: Dictionary in world_router.active_portals:
+				if str(pd["portal_id"]) == "portal_to_wudang":
+					world_router.interact_portal(pd)
 
 
 func _finish() -> void:
 	if current_step() == "question_scout":
+		game_state.set_flag(FLAG_DONE_DAY, _today())
 		dq.complete_quest(QUEST_ID)
 
 
@@ -211,19 +320,3 @@ func _learn_breath() -> void:
 func _learn_sword() -> void:
 	martial.learn_skill("basic_thrust")
 	game_state.receive_practice_sword()
-
-
-## 问完话，探子往西边官道跑，跑远后移除
-func _on_dialogue_closed(npc_id: String) -> void:
-	if npc_id != NPC_SCOUT or is_active():
-		return
-	var node := dq.release_npc_node(NPC_SCOUT)
-	if node == null:
-		return
-	var mat := (node.get_node("NPCSprite") as MeshInstance3D).material_override as ShaderMaterial
-	SpriteBreath.set_amount(mat, 0.0)
-	var tw := node.create_tween().set_parallel(true)
-	tw.tween_property(node, "position:x", node.position.x - SCOUT_EXIT_DISTANCE, SCOUT_EXIT_SEC)
-	tw.tween_method(func(t: float) -> void:
-		mat.set_shader_parameter("frame_coords", Vector2(float(int(t * 8.0) % 4), 1.0)), 0.0, SCOUT_EXIT_SEC, SCOUT_EXIT_SEC)
-	tw.chain().tween_callback(node.queue_free)

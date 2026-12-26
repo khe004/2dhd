@@ -14,7 +14,7 @@
 
 ## 数据分四块
 
-- `triggers`：玩家走进某个区域的 `x`、`z` 范围就开演 `scene`。什么时候不再触发见下面的开关，至少写一个。`pivot_x` 用来分玩家从东边还是西边来。
+- `triggers`：玩家走进某个区域的 `x`、`z` 范围就开演 `scene`。什么时候不再触发见下面的开关，至少写一个。`pivot_x` 用来分玩家从东边还是西边来。`min_y` 限定楼上（茶楼）。
 - `casts`：一组演员（`actors`）和地点（`marks`）。写了 `enemy` 的演员会一直站在地图上，玩家远远就能看见，直到开关关掉。同一张地图可以有几组。
 - `after_battle`：某场遭遇打赢、打输各接哪段演出。
 - `scenes`：一段演出的 `steps`。`on_finish` 是演完才执行的对话动作（发奖励等），跳过也会执行。
@@ -34,7 +34,7 @@
 有走路和出招图的 NPC 再写 `"moves": "<战斗精灵名>"`（如沈青鸢的 `wudang_shen`），迈步、`pose` 和 `swing` 就用那两张。
 不是敌人的演员平时不在地图上，写 `"stand": true` 就和敌人一样一直站着等玩家。
 
-地点可以写 `[x, z]`、`marks` 里的名字、演员 id、`"home"`（演员自己的原位）、`{"mid": [甲, 乙]}`。高度自动贴地。
+地点可以写 `[x, z]`、`marks` 里的名字、演员 id、`"home"`（演员自己的原位）、`{"mid": [甲, 乙]}`。高度自动贴地；茶楼上的戏在演员组里写 `"upper": true`。
 地点、台词、说话的人都可以写成 `{"east": …, "west": …}`，按玩家来的方向取一份。
 
 ## 步骤
@@ -46,7 +46,7 @@
 | `camera` | `target` `dist` `pitch` `yaw` `look_h` `time` | 写法同默认镜头；`track` 跟着目标走；`time` 为 0 是硬切；`dof` 可以改景深参数 |
 | `move` | `who` `to` `run` `speed` `face` | `to` 可以是一串路点 |
 | `face` `place` `show` `hide` | `who` `at` | 转身、直接摆过去、显示、隐藏 |
-| `pose` | `who` `pose` | `idle` `guard` `windup` `slash` `recover` |
+| `pose` | `who` `pose` | `idle` `guard` `windup` `slash` `recover`，`down` 倒在地上（谁都能用），`sit` 坐下调息（只有主角） |
 | `swing` `hit` | `who` | 比划一刀（`then` 是收势，默认 `guard`；`sfx` 换音效）；挨打闪白 |
 | `art` | `who` `art` | 把一门武功打一遍，动作和特效同战斗，缩到长拳的体量，不算伤害，朝人面对的方向打。时间表在 `art_show.gd` 的 `SHOWS`。NPC 要在演员里写 `"arts": true`，才会用自己的掌法和剑法表 |
 | `emote` | `who` `kind` | `alert` `ask` `dots` `anger` `sweat` `laugh` |

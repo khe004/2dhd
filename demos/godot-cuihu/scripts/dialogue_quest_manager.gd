@@ -212,6 +212,11 @@ func import_state(d: Dictionary) -> void:
 				var sid := str((s as Dictionary).get("step_id", ""))
 				if (raw["completed_steps"] as Array).has(sid):
 					(st["completed_steps"] as Array).append(sid)
+		if qid == NewbieVillage.QUEST_ID: # 步骤改过，旧档记的第几步对不上，照做完了哪一步重算
+			st["step_index"] = 0
+			for i in range(steps.size()):
+				if (st["completed_steps"] as Array).has(str((steps[i] as Dictionary)["step_id"])):
+					st["step_index"] = mini(i + 1, steps.size() - 1)
 	respawn_npcs() # 区域先于任务恢复，谁在场要按读进来的进度重算
 	_refresh_tracker_ui()
 	_refresh_npc_indicators()
@@ -571,6 +576,7 @@ func _respawn_npcs_for_region(region_id: String) -> void:
 		name_lbl.modulate = Color(0.96, 0.92, 0.78, 0.96)
 		name_lbl.outline_modulate = Color(0.07, 0.09, 0.09, 0.95)
 		name_lbl.outline_size = 12
+		name_lbl.visible = ui_layer.visible # 演出当中换人，名牌先不亮
 		name_lbl.layers = WaterSystem.LAYER_MAIN_ONLY
 		npc_node.add_child(name_lbl)
 
@@ -667,10 +673,10 @@ func _sync_ui_visibility() -> void:
 	for entry in active_npc_entries:
 		var nl: Label3D = entry.get("name_label")
 		if nl != null:
-			nl.visible = not is_dialogue_open
+			nl.visible = not is_dialogue_open and ui_layer.visible
 		var ind: Label3D = entry.get("indicator_label")
 		if ind != null:
-			ind.visible = (not is_dialogue_open) and (ind.text != "")
+			ind.visible = (not is_dialogue_open) and ui_layer.visible and (ind.text != "")
 
 
 # ------------------------------------------------------------------ Process & Proximity Arbitration

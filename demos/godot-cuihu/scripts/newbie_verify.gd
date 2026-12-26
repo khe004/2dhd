@@ -2,7 +2,7 @@ class_name NewbieVerify
 extends RefCounted
 
 ## 看板 #38 无头门禁：--verify-newbie
-## 从零开始把翠湖新手村完整走一遍；开局什么都不会、面板和战斗的数一致、中途存读档、旧存档不受影响；
+## 从下船开始把开场剧情（#102）完整走一遍；开局什么都不会、面板和战斗的数一致、中途存读档、旧存档不受影响；
 ## 再用自动出招模拟，保证只会基础功夫的新手打得过探子和雷彪。
 
 const BASICS := ["qi_channel", "basic_thrust"]
@@ -13,6 +13,7 @@ const LEIBIAO_MIN_WINS := 18
 static var _main: Node
 static var _dq: DialogueQuestManager
 static var _bm: BattleManager
+static var _cut: CutscenePlayer
 
 
 static func run(main_node: Node) -> void:
@@ -33,11 +34,12 @@ static func run(main_node: Node) -> void:
 	var gs: GameStateStore = main_node.get("game_state")
 	var ms: MartialMeridianSystem = main_node.get("martial_meridian_system")
 	var router: WorldRouter = main_node.get("world_router")
+	_cut = nv.cutscene
 	var player: PlayerController = main_node.get("player")
 	var ch := (main_node.get("menu_pages") as MenuPages).character_page
 
 	# ---------- 1. 旧存档、工具模式：没接新手任务，翠湖照旧
-	check.call(not nv.is_active() and _dq.active_npc_entries.size() == 2 and _dq.resolve_dialogue_id_for_npc(NewbieVillage.NPC_ZHOU) == "dlg_zhou_intro", "tutorial_off_keeps_old_village")
+	check.call(not nv.is_active() and _dq.is_npc_spawned(NewbieVillage.NPC_ENVOY) and not _dq.is_npc_spawned(NewbieVillage.NPC_SCOUT) and _dq.resolve_dialogue_id_for_npc(NewbieVillage.NPC_ZHOU) == "dlg_zhou_intro", "tutorial_off_keeps_old_village")
 	var old_save := ms.export_state()
 	_dq.import_state({})
 	nv.set_process(false)
@@ -66,51 +68,86 @@ static func run(main_node: Node) -> void:
 		_leave()
 	await tree.process_frame
 
-	# ---------- 3. 开场：清风使先开口，学吐纳
+	# ---------- 3. 下船登记，选出身，背上药箱
 	_fresh(gs, ms)
 	nv.set_process(true)
 	var sv: SaveManager = main_node.get("save_manager")
 	main_node.call("_begin_new_game")
 	check.call(not sv._touched and not sv._dirty and sv._progress_of_current_run() == sv._run_baseline, "fresh_start_does_not_count_as_progress")
-	check.call(_dq.is_dialogue_open and _dq.active_dialogue_npc_id == NewbieVillage.NPC_ENVOY and nv.current_step() == "learn_breath", "envoy_opens_the_game")
-	check.call(ch.can_switch_origin(), "origin_still_switchable_during_tutorial")
-	_dq.close_dialogue()
-	check.call(_indicator(NewbieVillage.NPC_ENVOY) == "！" and _indicator(NewbieVillage.NPC_ZHOU) == "", "only_current_guide_marked")
+	check.call(_cut.is_playing and _cut.scene_id == NewbieVillage.OPENING and nv.current_step() == "land" and _clock(gs) == NewbieVillage.SHICHEN_LANDING, "opens_on_the_jetty")
+	check.call(ch.can_switch_origin(), "origin_open_until_you_sign")
+	_cut.skip()
+	check.call(_cut._waiting == "choice" and _cut._options.size() == gs.origin_order.size(), "five_origins_offered")
+	_cut.choose(3)
+	_cut.skip()
+	check.call(not _cut.is_playing and gs.origin_id == "market_peddler" and not ch.can_switch_origin(), "origin_from_the_register", gs.origin_id)
+	check.call(nv.current_step() == "carry_crates" and player.carrying, "crate_on_the_back")
+	await _settle(tree)
+	check.call(_indicator(NewbieVillage.NPC_ZHAO) == "！" and _indicator(NewbieVillage.NPC_LUOBO) == "" and _dq.is_npc_spawned(NewbieVillage.NPC_ZHAO), "only_current_guide_marked")
 	for pid in ["portal_to_heifeng", "portal_to_wudang"]:
-		var portal: Dictionary = router.active_portals.filter(func(p: Dictionary) -> bool: return str(p["portal_id"]) == pid)[0]
-		router.interact_portal(portal, true)
-		check.call(router.current_region_id == NewbieVillage.REGION_ID and _dq.toast_lbl.text.contains("出村"), "blocked_" + pid)
+		router.interact_portal(_portal(router, pid), true)
+		check.call(router.current_region_id == NewbieVillage.REGION_ID and _dq.toast_lbl.text.contains("药箱"), "blocked_" + pid)
 	main_node.call("_on_battle_enter_requested")
 	check.call(not bool(main_node.call("is_battle_transition_locked")), "dummy_waits_for_sword")
+	_dq.open_dialogue_for_npc(NewbieVillage.NPC_LUOBO)
+	check.call(_dq.active_dialogue_id == "dlg_newbie_luobo_carry", "luobo_points_the_way")
+	_dq.close_dialogue()
+
+	# ---------- 4. 车马场挨打：三种选法都会挨这一下，都走得完
+	var at_yard := _dq.export_state()
+	var gs_yard := gs.export_save_slot("newbie_verify")
+	for pick in range(3):
+		_dq.import_state(at_yard)
+		gs.import_save_slot(gs_yard)
+		check.call(_dq.is_npc_spawned(NewbieVillage.NPC_LUOBO), "luobo_there_%d" % pick)
+		_cut.play("cv_yard", "east")
+		_cut.skip()
+		_cut.choose(pick)
+		var fell := false
+		for s: Dictionary in _cut._steps.slice(_cut.step_index):
+			if str(s.get("do", "")) == "pose" and str(s.get("who", "")) == "hero" and str(s.get("pose", "")) == "down":
+				fell = true
+				break
+		_cut.skip()
+		check.call(fell and not _cut.is_playing and gs.get_flag("cuihu_stand", "") == ["shield", "receipt", "silent"][pick], "knocked_down_%d" % pick)
+		check.call(nv.current_step() == "learn_breath" and not player.carrying and _clock(gs) == NewbieVillage.SHICHEN_DUSK and not player.controls_locked, "sent_to_the_stone_%d" % pick)
+	await _settle(tree)
+	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
+	check.call(bool(nv.region_atmosphere(NewbieVillage.REGION_ID)["night"]) and atmo.get_season_name() == "SUMMER", "dusk_falls")
+	var envoy := _entry(NewbieVillage.NPC_ENVOY)
+	check.call(not envoy.is_empty() and (envoy["node"] as Node3D).position.x < -7.0, "envoy_waits_on_the_stone")
 	_dq.open_dialogue_for_npc(NewbieVillage.NPC_ZHOU)
 	check.call(_dq.active_dialogue_id == "dlg_newbie_zhou_early", "zhou_sends_you_to_envoy")
 	_dq.close_dialogue()
-	_talk(NewbieVillage.NPC_ENVOY)
+
+	# ---------- 5. 听水石学吐纳，第二天茶楼学剑；中途存档读档
+	_play("cv_listen")
 	check.call(ms.learned_internal_ranks.keys() == ["art_tuna_basic"] and ms.primary_internal_id == "art_tuna_basic" and ms.learned_skill_ranks.keys() == ["qi_channel"], "learned_breath")
-	_dq.close_dialogue()
+	check.call(nv.current_step() == "learn_sword" and _clock(gs) == NewbieVillage.SHICHEN_MORNING and player.position.x < -20.0, "wakes_up_at_zhou_house", str(player.position))
+	await _settle(tree)
+	var land := main_node.get("village_land") as VillageLand
+	check.call(not (land.get_node("VillageWest/CV_Cart") as Node3D).visible and land._cart_col.disabled and not _dq.is_npc_spawned(NewbieVillage.NPC_ZHAO), "zhao_left_in_the_night")
 	_enter(BattleManager.ENCOUNTER_TRAINING)
 	check.call(_bm._is_gentle_channel() and str(_bm.skills[5]["name"]) == "基础吐纳诀", "starter_breath_is_gentle_and_named", str(_bm.skills[5]["name"]))
 	_leave()
-
-	# ---------- 4. 周铁拳教剑，中途存档读档
+	_play("cv_teahouse")
+	check.call(ms.learned_skill_ranks.keys() == BASICS and nv.current_step() == "hit_dummy", "learned_sword")
+	await _settle(tree)
 	var facing_zhou: Array[String] = []
 	for spot: Vector3 in [Vector3(4.2, 1.4, -1.0), Vector3(3.9, 1.4, -1.0), Vector3(4.5, 1.4, -1.0)]:
 		player.set_pose(spot, 3, 0)
 		await tree.physics_frame
-		await tree.process_frame
-		await tree.process_frame
+		await _settle(tree)
 		_press(main_node, KEY_E)
 		await tree.process_frame
 		facing_zhou.append(_dq.active_dialogue_id if _dq.is_dialogue_open else player.get_state_name())
 		_dq.close_dialogue()
-	check.call(facing_zhou.all(func(s: String) -> bool: return s == "dlg_newbie_zhou_teach"), "e_in_front_of_zhou_talks_not_sits", str(facing_zhou))
+	check.call(facing_zhou.all(func(s: String) -> bool: return s == "dlg_newbie_zhou_dummy"), "e_in_front_of_zhou_talks_not_sits", str(facing_zhou))
 	player.set_pose(Vector3(2.9, 1.4, -1.2), 2, 0)
 	await tree.physics_frame
 	await tree.process_frame
 	check.call(player.has_native_prompt() and player.action_interact() and player.get_state_name() == "SIT", "stool_still_usable_from_outside")
 	player.action_interact()
-	_talk(NewbieVillage.NPC_ZHOU)
-	check.call(ms.learned_skill_ranks.keys() == BASICS and nv.current_step() == "hit_dummy", "learned_sword")
 	var mid_quest := _dq.export_state()
 	var mid_arts := ms.export_state()
 	_dq.import_state({})
@@ -118,8 +155,14 @@ static func run(main_node: Node) -> void:
 	_dq.import_state(mid_quest)
 	ms.import_state(mid_arts)
 	check.call(nv.current_step() == "hit_dummy" and ms.learned_skill_ranks.keys().size() == 2 and ms.primary_internal_id == "art_tuna_basic", "resume_mid_tutorial")
+	# 改版前的旧档：那时的步骤少，按做完了哪一步接上
+	var old_mid: Dictionary = mid_quest.duplicate(true)
+	old_mid["quests"][NewbieVillage.QUEST_ID] = {"status": "ACTIVE", "step_index": 3, "completed_steps": ["learn_breath", "learn_sword", "hit_dummy"]}
+	_dq.import_state(old_mid)
+	check.call(nv.current_step() == "stop_scout", "old_mid_tutorial_save_continues", nv.current_step())
+	_dq.import_state(mid_quest)
 
-	# ---------- 5. 木桩
+	# ---------- 6. 木桩，然后桥头的黑衣人
 	main_node.call("_on_battle_enter_requested")
 	await _wait_battle(tree)
 	_bm.set_simulation_frozen(true)
@@ -127,59 +170,78 @@ static func run(main_node: Node) -> void:
 	check.call(not _bm._get_encounter_label().begins_with("N "), "lesson_label_hides_switch_key")
 	check.call(_simulate(), "lesson_dummy_falls")
 	check.call(_bm.hud.result_overlay.visible, "lesson_result_shown")
-	_leave()
-	check.call(nv.current_step() == "report_zhou", "dummy_win_advances")
-	await tree.process_frame
-
-	# ---------- 6. 探子
 	check.call(not _dq.is_npc_spawned(NewbieVillage.NPC_SCOUT), "scout_not_here_yet")
-	_talk(NewbieVillage.NPC_ZHOU)
-	await tree.process_frame
-	await tree.process_frame
+	_leave()
+	await _settle(tree)
 	check.call(nv.current_step() == "stop_scout" and _dq.is_npc_spawned(NewbieVillage.NPC_SCOUT) and _indicator(NewbieVillage.NPC_SCOUT) == "！", "scout_appears")
-	player.set_pose(Vector3(-7.3, 0.67, 2.6), 1, 0)
-	check.call(str(_dq.get_nearest_interactable().get("id", "")) == NewbieVillage.NPC_SCOUT, "scout_comes_before_wudang_exit")
-	_near_scout(player)
-	await tree.process_frame
-	await tree.process_frame
-	check.call(_dq.active_dialogue_id == "dlg_newbie_scout_meet", "scout_talks_when_you_come_near")
-	_dq.select_choice(0) if not _dq.active_dialogue_choices.is_empty() else _dq.advance_dialogue()
-	_dq.select_choice(0)
+	_cut.play("cv_bridge", "east")
+	_cut.skip()
+	_cut.choose(1)
+	_cut.skip()
+	check.call(not _cut.is_playing and player.position.x > -7.0 and nv.current_step() == "stop_scout", "can_step_back_from_scout")
+	_cut.play("cv_bridge", "west")
+	_cut.skip()
+	_cut.choose(0)
+	_cut.skip()
 	await _wait_battle(tree)
 	_bm.set_simulation_frozen(true)
 	check.call(_bm.current_encounter == NewbieVillage.ENC_SCOUT and _bm.dummies.size() == 1, "scout_battle_starts")
 	_bm.phase = BattleManager.Phase.DEFEAT
+	_cut.auto_trigger = true
 	_leave()
-	await tree.process_frame
-	await tree.process_frame
-	check.call(nv.current_step() == "stop_scout" and not _dq.is_dialogue_open and not player.controls_locked, "defeat_lets_you_retry")
-	_dq.open_dialogue_for_npc(NewbieVillage.NPC_SCOUT)
-	_dq.advance_dialogue()
-	_dq.select_choice(0)
+	_cut.auto_trigger = false
+	await _settle(tree)
+	check.call(_cut.scene_id == "cv_scout_lost" and _cut.is_playing, "defeat_scene_plays")
+	_cut.skip()
+	check.call(nv.current_step() == "stop_scout" and not player.controls_locked, "defeat_lets_you_retry")
+	_cut.play("cv_bridge", "east")
+	_cut.skip()
+	_cut.choose(0)
+	_cut.skip()
 	await _wait_battle(tree)
 	_bm.phase = BattleManager.Phase.VICTORY
+	_cut.auto_trigger = true
 	_leave()
-	check.call(_dq.active_dialogue_id == "dlg_newbie_scout_beaten", "beaten_scout_talks")
-	# 探子在场时读一个已经不在教学中的档，他不能留在桥头
-	var beaten := _dq.export_state()
-	_dq.import_state({})
-	check.call(not _dq.is_npc_spawned(NewbieVillage.NPC_SCOUT), "loading_old_save_removes_scout")
-	_dq.import_state(beaten)
-	check.call(_dq.is_npc_spawned(NewbieVillage.NPC_SCOUT), "loading_mid_save_brings_scout_back")
-	_dq.close_dialogue()
-	_dq.open_dialogue_for_npc(NewbieVillage.NPC_SCOUT)
+	_cut.auto_trigger = false
+	await _settle(tree)
+	check.call(_cut.is_playing and _cut.scene_id == "cv_scout_beaten" and nv.current_step() == "question_scout", "beaten_scout_talks")
+	_cut.skip()
 	var mp0 := gs.martial_points
 	var ag0 := gs.silver
-	_dq.advance_dialogue()
-	_dq.select_choice(0)
+	_cut.choose(0)
+	_cut.skip()
 	check.call(_dq.toast_lbl.text.contains("武学点+60"), "reward_toast_stays", _dq.toast_lbl.text)
-	_dq.advance_dialogue()
 	check.call(_dq.get_quest_status_name(NewbieVillage.QUEST_ID) == "COMPLETED" and gs.martial_points == mp0 + 60 and gs.silver == ag0 + 40, "tutorial_pays_out")
-	check.call(_dq.get_quest_status_name(NewbieVillage.BOUNTY_ID) == "ACTIVE" and not ch.can_switch_origin(), "bounty_accepted_and_origin_locked")
+	check.call(_dq.get_quest_status_name(NewbieVillage.BOUNTY_ID) == "ACTIVE", "bounty_accepted")
+	await _settle(tree)
 	check.call(not _dq.is_npc_spawned(NewbieVillage.NPC_SCOUT) and not player.controls_locked, "scout_leaves")
 	check.call(_dq.resolve_dialogue_id_for_npc(NewbieVillage.NPC_ZHOU) == "dlg_zhou_active", "zhou_back_to_normal")
-	var west: Dictionary = router.active_portals.filter(func(p: Dictionary) -> bool: return str(p["portal_id"]) == "portal_to_heifeng")[0]
-	router.interact_portal(west, true)
+
+	# ---------- 6b. 去武当要先问清风使，再坐罗伯的船；周铁拳不会同时在两处
+	check.call(_dq.resolve_dialogue_id_for_npc(NewbieVillage.NPC_LUOBO) == "dlg_luobo_wait" and not router.is_portal_shown(_portal(router, "portal_to_wudang")), "no_boat_before_asking")
+	_dq.run_action("mark_world_sects")
+	_dq.open_dialogue_for_npc(NewbieVillage.NPC_LUOBO)
+	check.call(_dq.active_dialogue_id == "dlg_luobo_sail", "luobo_offers_the_boat")
+	_dq.speech.complete_text()
+	_dq.select_choice(0)
+	for i in range(600):
+		if router.current_region_id == "S05_wudang_mountain" and not router.is_transition_busy():
+			break
+		await tree.process_frame
+	check.call(router.current_region_id == "S05_wudang_mountain", "boat_reaches_wudang", router.current_region_id)
+	router.travel_to(NewbieVillage.REGION_ID, "from_wudang", true)
+	check.call(player.position.distance_to(NewbieVillage.DOCK) < 3.0, "boat_lands_at_the_ferry", str(player.position))
+	await _settle(tree)
+	router.travel_to("C01_ly_wuguan_yard", "", true)
+	await _settle(tree)
+	check.call(_dq.is_npc_spawned(NewbieVillage.NPC_PUPIL) and not _dq.is_npc_spawned(NewbieVillage.NPC_ZHOU_LUOYANG), "pupil_minds_the_school")
+	gs.advance_shichen(12 * NewbieVillage.LEG_HEALS_DAYS)
+	nv.sync_world()
+	check.call(_dq.is_npc_spawned(NewbieVillage.NPC_ZHOU_LUOYANG) and not _dq.is_npc_spawned(NewbieVillage.NPC_PUPIL), "zhou_comes_back_to_luoyang")
+	router.travel_to(NewbieVillage.REGION_ID, "default", true)
+	await _settle(tree)
+	check.call(not _dq.is_npc_spawned(NewbieVillage.NPC_ZHOU), "zhou_no_longer_in_cuihu")
+	router.interact_portal(_portal(router, "portal_to_heifeng"), true)
 	check.call(router.current_region_id == "T02_heifeng_road_proto", "road_opens")
 	router.travel_to(NewbieVillage.REGION_ID, "default", true)
 
@@ -260,13 +322,36 @@ static func _indicator(npc_id: String) -> String:
 	return "?"
 
 
-## 从头聊到尾，有选项就选第一个
-static func _talk(npc_id: String) -> void:
-	_dq.open_dialogue_for_npc(npc_id)
-	for i in range(12):
-		if not _dq.is_dialogue_open:
+static func _entry(npc_id: String) -> Dictionary:
+	for e in _dq.active_npc_entries:
+		if str(e["npc_id"]) == npc_id:
+			return e
+	return {}
+
+
+static func _portal(router: WorldRouter, pid: String) -> Dictionary:
+	return router.active_portals.filter(func(p: Dictionary) -> bool: return str(p["portal_id"]) == pid)[0]
+
+
+static func _clock(gs: GameStateStore) -> int:
+	return int(gs.world_calendar["shichen_index"])
+
+
+## 等 NewbieVillage 看见进度变了，把人和东西摆好
+static func _settle(tree: SceneTree) -> void:
+	for i in range(3):
+		await tree.process_frame
+
+
+## 一场戏从头跳到尾，有选项就选第一个
+static func _play(id: String) -> void:
+	_cut.play(id)
+	for i in range(6):
+		if not _cut.is_playing:
 			return
-		_dq.advance_dialogue()
+		_cut.skip()
+		if _cut._waiting == "choice":
+			_cut.choose(0)
 
 
 ## 走真实的按键分发，玩家控制器和对话系统谁接到都行
@@ -284,10 +369,6 @@ static func _learn_action(dialogue_id: String, move_id: String) -> Dictionary:
 		if ch.get("action") is Dictionary and str(ch["action"].get("learn", "")) == move_id:
 			return ch["action"]
 	return {}
-
-
-static func _near_scout(player: PlayerController) -> void:
-	player.set_pose(Vector3(-7.7, 0.67, 3.2), 1, 0)
 
 
 static func _wait_battle(tree: SceneTree) -> void:
@@ -356,51 +437,40 @@ static func _simulate() -> bool:
 	return false
 
 
-## 实机截图：--capture-newbie=<png>,<opening|sword|dummy|scout|battle|beaten>
-static func capture(main_node: Node, out_path: String, view: String) -> void:
+## 实机截图：--capture-newbie=<png>,<演出 id>,<台词里的几个字>[,选第几项]
+## 演出按真实速度往下走（台词自动翻页），说到那句就截。空着台词就截第一个选项。
+static func capture(main_node: Node, out_path: String, scene: String, words: String, pick: int) -> void:
 	_bind(main_node)
 	var tree := main_node.get_tree()
 	var nv: NewbieVillage = main_node.get("newbie_village")
-	var player: PlayerController = main_node.get("player")
+	_cut = nv.cutscene
 	_fresh(main_node.get("game_state"), main_node.get("martial_meridian_system"))
 	nv.start_new_game()
-	if view != "opening":
-		_dq.close_dialogue()
-		_talk(NewbieVillage.NPC_ENVOY)
-		player.set_pose(Vector3(3.2, 1.4, -1.6), 2, 0)
-		if view != "sword":
-			_talk(NewbieVillage.NPC_ZHOU)
-	match view:
-		"sword":
-			_dq.open_dialogue_for_npc(NewbieVillage.NPC_ZHOU)
-			_dq.advance_dialogue()
-			_dq.advance_dialogue()
-		"dummy":
-			main_node.call("_on_battle_enter_requested")
-			await _wait_battle(tree)
-			while _bm.phase != BattleManager.Phase.PLAYER_TURN:
-				await tree.process_frame
-		"scout", "battle", "beaten":
-			_dq.advance_quest(NewbieVillage.QUEST_ID, "hit_dummy")
-			_talk(NewbieVillage.NPC_ZHOU)
-			_near_scout(player)
-			for i in range(4):
-				await tree.process_frame
-			if view == "battle":
-				_dq.advance_dialogue()
-				_dq.select_choice(0)
-				await _wait_battle(tree)
-				while _bm.phase != BattleManager.Phase.PLAYER_TURN:
+	var before: Array = {"cv_landing": [], "cv_yard": ["land"], "cv_listen": ["land", "carry_crates"], "cv_teahouse": ["land", "carry_crates", "learn_breath"],
+		"cv_bridge": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy"], "cv_scout_beaten": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy", "stop_scout"]}[scene]
+	if not before.is_empty():
+		_cut.skip()
+		_cut.choose(0)
+		_cut.skip()
+		for step: String in before:
+			_dq.advance_quest(NewbieVillage.QUEST_ID, step)
+		nv.sync_world()
+		_cut.play(scene, "east")
+	for i in range(6000):
+		await tree.process_frame
+		if _cut._waiting == "choice":
+			if words == "":
+				break
+			_cut.choose(pick)
+		elif _cut._waiting == "say":
+			var said := words != "" and str(_cut._last_say.get("text", "")).contains(words)
+			if said:
+				for j in range(50):
 					await tree.process_frame
-				_bm.select_skill(0)
-			elif view == "beaten":
-				_dq.close_dialogue()
-				_dq.advance_quest(NewbieVillage.QUEST_ID, "stop_scout")
-				_dq.open_dialogue_for_npc(NewbieVillage.NPC_SCOUT)
-				_dq.advance_dialogue()
-	if view in ["opening", "sword", "scout", "beaten"]:
-		main_node.call("_snap_camera_to_preset", 0)
-	for i in range(30): # 等镜头和界面落定
+				_cut.ui.view.complete_text()
+				break
+			_cut.advance()
+	for i in range(30):
 		await tree.process_frame
 	main_node.call("_save_screenshot", out_path)
 	tree.quit(0)

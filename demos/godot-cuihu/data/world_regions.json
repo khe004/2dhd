@@ -32,8 +32,8 @@
           "facing": [1, 0]
         },
         "from_wudang": {
-          "pos": [-7.45, 0.67, 2.35],
-          "facing": [1, 0]
+          "pos": [26.0, 0.74, 9.4],
+          "facing": [0, -1]
         }
       },
       "portals": [
@@ -50,13 +50,11 @@
           "portal_id": "portal_to_wudang",
           "target_region": "S05_wudang_mountain",
           "target_spawn": "from_road",
-          "trigger_pos": [-7.8, 0.67, 2.38],
+          "trigger_pos": [25.3, 0.74, 10.9],
           "trigger_radius": 1.15,
           "enabled": true,
-          "debug": true,
-          "debug_note": "临时测试直达入口，待大地图/洛阳襄阳路线开放后迁移",
           "requires": "sects_marked",
-          "interact_prompt": "上山 · 前往武当山门"
+          "interact_prompt": "上船 · 前往武当山"
         },
         {
           "portal_id": "portal_pier_fasttravel",
@@ -70,7 +68,7 @@
       ],
       "encounters": [],
       "encounter_triggers": [],
-      "npcs": ["npc_master_zhou", "npc_sect_envoy"]
+      "npcs": ["npc_master_zhou", "npc_sect_envoy", "npc_luobo"]
     },
     {
       "region_id": "T02_heifeng_road_proto",

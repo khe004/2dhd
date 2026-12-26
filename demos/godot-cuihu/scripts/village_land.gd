@@ -12,6 +12,7 @@ const MUD := Color(0.98, 0.80, 0.56)
 const MOONLIT := [Vector2(-8.4, -5.6), Vector2(-4.2, -9.6), Vector2(-3.6, -16.0), Vector2(-12.0, 2.6), Vector2(-24.0, 3.4), Vector2(-34.0, 1.6), Vector2(-43.0, 1.0), Vector2(12.4, 1.6), Vector2(11.0, -7.4), Vector2(-15.6, -14.0), Vector2(-20.6, -8.0), Vector2(20.0, 2.6)]
 const CART := Vector2(-12.2, -1.2)
 const HITCH := Vector2(-16.2, -1.4)
+const LAMP := Vector2(-12.1, -4.5) # 听水石边一盏石灯，夜里照着坐着的人
 const TROUGH := Vector2(-23.0, 5.0)
 const TRAINING := Vector2(-28.6, 0.3)
 const GATE := Vector2(-41.0, 1.7)
@@ -24,6 +25,7 @@ const LILIES := [Vector2(-11.8, 9.4), Vector2(16.0, 7.6), Vector2(32.6, 14.4), V
 var fall_mat: ShaderMaterial
 var lily_pads: Node3D # 翠湖原来那片荷塘的两组，新的荷叶荷花加进去，跟着一起换季
 var lily_flowers: Node3D
+var _cart_col: CollisionShape3D
 
 
 func build() -> Dictionary:
@@ -276,10 +278,23 @@ func _build_west() -> void:
 # ---------------------------------------------------------------- 碰撞：路边和岸边查高度表就走不出去，这里只挡摆在路上的东西
 
 func _build_collisions() -> void:
-	for c: Array in [[24.3, 4.1, 1.5, 0.7], [28.7, 10.5, 0.55, 0.55], [28.9, 11.5, 0.5, 0.5], [28.8, 2.4, 1.6, 1.2], [CART.x - 0.3, CART.y, 3.0, 1.3], [HITCH.x, HITCH.y, 2.6, 0.3], [TROUGH.x, TROUGH.y, 1.6, 0.6], [TRAINING.x, TRAINING.y, 3.2, 1.0], [20.1, 0.0, 2.6, 0.4], [21.8, 1.2, 0.9, 0.9], [27.9, 4.9, 0.4, 0.3]]:
+	for c: Array in [[24.3, 4.1, 1.5, 0.7], [28.7, 10.5, 0.55, 0.55], [28.9, 11.5, 0.5, 0.5], [28.8, 2.4, 1.6, 1.2], [HITCH.x, HITCH.y, 2.6, 0.3], [TROUGH.x, TROUGH.y, 1.6, 0.6], [TRAINING.x, TRAINING.y, 3.2, 1.0], [20.1, 0.0, 2.6, 0.4], [21.8, 1.2, 0.9, 0.9], [27.9, 4.9, 0.4, 0.3]]:
 		box_col(on_ground(Vector2(c[0], c[1])) + Vector3(0.0, 0.7, 0.0), Vector3(c[2], 2.4, c[3]))
+	box_col(on_ground(CART) + Vector3(-0.3, 0.7, 0.0), Vector3(3.0, 2.4, 1.3))
+	_cart_col = collision_root.get_child(-1) as CollisionShape3D
 	for s: float in [-1.0, 1.0]:
 		cyl_col(on_ground(GATE) + Vector3(2.35 * s, 0.0, 0.0).rotated(Vector3.UP, deg_to_rad(GATE_YAW)), 0.36, 2.4)
+
+
+## 赵镖头的镖车在不在场
+func set_cart(on: bool) -> void:
+	(get_node("VillageWest/CV_Cart") as Node3D).visible = on
+	_cart_col.disabled = not on
+
+
+## 官道封着，渡口多泊一条走不了的船
+func set_boats_waiting(on: bool) -> void:
+	(get_node("VillageFerry/CV_Skiff") as Node3D).visible = on
 
 
 func _part_from(glb: String, part: String, root: Node3D, pos: Vector3, yaw: float) -> void:
@@ -324,6 +339,7 @@ func _build_listen_stone() -> void:
 	var root := group("VillageListenStone")
 	var s: Array = VillageGround.STONE
 	_part(root, "CV_ListenStone", Vector3(s[0], s[4], s[1]))
+	add_lamps(root, [on_ground(LAMP)], "CV_Lamp")
 	SceneSign.stele(root, "sign_tingshui", on_ground(Vector2(-10.9, -5.0)) - Vector3(0.0, 0.05, 0.0), 14.0)
 
 

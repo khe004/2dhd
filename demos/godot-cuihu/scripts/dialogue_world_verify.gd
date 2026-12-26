@@ -45,7 +45,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(sprites_ok, "three_npc_sprites_and_normals_256x384")
 
 	# 2. T01 NPC spawning, Layer 1 compliance, west road portal
-	check.call(dq.active_npc_entries.size() == 2, "t01_spawns_2_npcs", "count=%d" % dq.active_npc_entries.size())
+	check.call(dq.active_npc_entries.size() == 7, "t01_spawns_all_npcs", str(dq.active_npc_entries.map(func(e: Dictionary) -> String: return str(e["npc_id"]))))
 	var npc_visuals_ok := true
 	for entry in dq.active_npc_entries:
 		var nd: Node3D = entry["node"]
@@ -81,7 +81,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(dq.try_interact_nearby(true) and dq.is_dialogue_open and dq.active_dialogue_id == "dlg_envoy_intro", "envoy_dialogue_opens")
 	check.call(dq.select_choice(0) and dq.active_dialogue_node_id == "n_wudang", "envoy_branch_views_wudang_info")
 	dq.advance_dialogue() # -> n_luoyang
-	check.call(dq.active_dialogue_node_id == "n_luoyang", "envoy_linear_advances_to_luoyang")
+	check.call(dq.active_dialogue_node_id == "n_luoyang", "envoy_linear_advances_to_how_they_choose")
 	dq.advance_dialogue() # -> n_others
 	check.call(dq.select_choice(0) and dq.world_sects_marked, "envoy_marks_world_sect_coords")
 	dq.advance_dialogue() # close
