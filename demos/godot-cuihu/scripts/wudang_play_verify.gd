@@ -2,7 +2,7 @@ class_name WudangPlayVerify
 extends RefCounted
 
 ## 看板 #55 到 #58 无头门禁：--verify-wudang-play
-## 武当的真打、日常、声望和过一天：拜师试剑（撑过三回合或逼对手认输）、切磋日常、出师和掌教过招；
+## 武当的真打、日常、声望和过一天：拜师试剑（接满流云剑、两仪剑、太极剑三招，或逼对手认输）、切磋日常、出师和掌教过招；
 ## 十种差事每种多个情景、接连几天不重样；声望能领到实在的赏赐、旧存档换算不丢进度；
 ## 主界面一直说得出眼下该做什么。最后用自动出招模拟，保证每一场都打得过、又不是白送。
 
@@ -84,20 +84,45 @@ static func run(main_node: Node) -> void:
 	_dq.open_dialogue_for_npc(SENIOR)
 	_choose("接她三招")
 	await _frames(2)
-	check.call(_in_battle(TRIAL) and _bm.dummies[0].sprite_variant == "wudang_shen" and _bm.hud.objective_label.text.contains("三回合"), "trial_fight_starts", _bm.hud.objective_label.text)
+	check.call(_in_battle(TRIAL) and _bm.dummies[0].sprite_variant == "wudang_shen" and _bm.hud.objective_label.text.contains("接满三招"), "trial_fight_starts", _bm.hud.objective_label.text)
 	await _leave_battle(false)
 	check.call(not _passed() and _dq.is_dialogue_open and WudangSectVerify._find_choice(_dq, "再来") >= 0, "losing_trial_offers_retry_at_once")
 	_choose("再来")
 	await _frames(2)
 	_bm.set_simulation_frozen(true)
-	_bm._begin_hero_turn()
-	for i in range(3):
-		_bm.action_rest()
-		if i < 2:
-			_bm._begin_hero_turn()
-	var not_yet := _bm.phase != BattleManager.Phase.VICTORY and _bm.round_number > 3
-	_bm._begin_hero_turn()
-	check.call(not_yet and _bm.phase == BattleManager.Phase.VICTORY and _bm.dummies[0].is_alive, "surviving_three_rounds_passes", "round=%d" % _bm.round_number)
+	_bm.set_combat_rng_override(0.99)
+	var shen := _bm.dummies[0]
+	var cast: Array[String] = []
+	var not_yet := true
+	for c: Vector2i in [Vector2i(0, 0), Vector2i(14, 10), Vector2i(7, 5)]: # 躲到哪个角落她都到得了
+		not_yet = not_yet and _bm.phase != BattleManager.Phase.VICTORY
+		_bm.hero.set_grid_cell(c, true)
+		_bm.hero.set_facing_dir(Vector2i(1, 0))
+		_bm.hero.hp = _bm.hero.max_hp if cast.size() < 2 else 3 # 第三招之前只剩一口气
+		if cast.size() == 2: # 血还多一点的时候，正好留到一成半
+			var floor_hp := ceili(_bm.hero.max_hp * 0.15)
+			_bm.hero.hp = floor_hp + 10
+			var ward := _bm.hero.ward
+			_bm._resolve_bandit_hit(shen, "wd_shen_taiji", EnemyAI.get_skill("wd_shen_taiji"), Vector2i(1, 0), {"damage": 0})
+			check.call(_bm.hero.hp == floor_hp, "last_move_leaves_fifteen_percent", "hp=%d floor=%d" % [_bm.hero.hp, floor_hp])
+			_bm.hero.set_grid_cell(c, true)
+			_bm.hero.set_facing_dir(Vector2i(1, 0))
+			_bm.hero.hp = 3
+			_bm.hero.ward = ward
+			var was := shen.grid_cell # 已经站在背后了：不起跳，转个身就出招
+			shen.set_grid_cell(c - Vector2i(1, 0), true)
+			shen.set_facing_dir(Vector2i(-1, 0))
+			var stay := EnemyAI.plan_turn(shen, _bm)
+			check.call(stay["leap_to"] == BattleGrid.INVALID_CELL and stay["dir"] == Vector2i(1, 0) and (stay["aoe"] as Array).has(c), "already_behind_just_turns", str(stay))
+			shen.set_grid_cell(was, true)
+		var r: Dictionary = await _bm._execute_bandit_turn(shen, true)
+		cast.append(str(r["plan"]["skill_id"]))
+		check.call((r["plan"]["aoe"] as Array).has(c), "move_%d_reaches_the_hero" % cast.size(), "%s 伤害 %d" % [cast.back(), r["damage"]])
+	check.call(cast == ["wd_shen_liuyun", "wd_shen_liangyi", "wd_shen_taiji"], "three_moves_in_order", str(cast))
+	check.call(shen.grid_cell == Vector2i(6, 5) and shen.facing_dir == Vector2i(1, 0), "last_move_lands_behind", str(shen.grid_cell))
+	check.call(_bm.hero.is_alive and _bm.hero.hp == 3 and _bm.hero.min_hp == 0, "last_move_is_held_back", "hp=%d" % _bm.hero.hp)
+	check.call(not_yet and _bm.phase == BattleManager.Phase.VICTORY and shen.is_alive, "taking_three_moves_passes")
+	_bm.set_combat_rng_override(-1.0)
 	_main.call("_exit_battle_immediate")
 	await _frames(2)
 	check.call(_passed() and WudangSectVerify._all_pages(_dq).contains("玉虚宫"), "trial_passed_after_fight")
@@ -901,12 +926,13 @@ static func run(main_node: Node) -> void:
 	_choose("再来")
 	await _frames(2)
 	check.call(not early and _in_battle(TRIAL), "retry_right_after_curtain_works", "early=%s panel=%s in=%s dlg=%s" % [early, pages.is_open, _in_battle(TRIAL), _dq.is_dialogue_open])
-	# 第三回合被打倒算输，不算撑过
+	# 前两招不留手，倒下就算输
 	_bm.set_simulation_frozen(true)
-	_bm.round_number = 3
-	_bm.hero.apply_damage(99999, true, _bm.dummies[0].position)
-	_bm._check_battle_end()
-	check.call(_bm.phase == BattleManager.Phase.DEFEAT, "falling_in_round_three_is_a_loss")
+	_bm.set_combat_rng_override(0.99)
+	_bm.hero.hp = 1
+	await _bm._execute_bandit_turn(_bm.dummies[0], true)
+	_bm.set_combat_rng_override(-1.0)
+	check.call(_bm.phase == BattleManager.Phase.DEFEAT, "falling_to_the_first_move_is_a_loss")
 	await _leave_battle(false)
 	_dq.close_dialogue()
 	# 等墨幕时重置了进度：旧的战后对话作废，操作还给玩家
@@ -939,6 +965,7 @@ static func run(main_node: Node) -> void:
 		var wins := 0
 		var hp_left := 0
 		var rounds := 0
+		var saw_all := 0
 		for i in range(SIM_FIGHTS):
 			_enter(enc)
 			NewbieVerify._shuffle_opening(2000 + i)
@@ -946,8 +973,11 @@ static func run(main_node: Node) -> void:
 				wins += 1
 				hp_left += _bm.hero.hp * 100 / _bm.hero.max_hp
 			rounds += _bm.round_number
+			saw_all += 1 if _bm.dummies[0].script_done() else 0
 			_leave()
 		var left := hp_left / maxi(1, wins)
+		if enc == TRIAL: # 师姐提前认输，就看不到梯云纵和太极剑了
+			check.call(saw_all >= 18, "newbie_sees_the_last_move", "%d/%d" % [saw_all, SIM_FIGHTS])
 		check.call(wins >= int(row[1]) and left <= int(row[2]), "balance_" + str(enc), "%s：%d/%d 胜，赢的平均剩 %d%% 气血，平均 %d 回合" % [row[0], wins, SIM_FIGHTS, left, rounds / SIM_FIGHTS])
 
 	_fresh()

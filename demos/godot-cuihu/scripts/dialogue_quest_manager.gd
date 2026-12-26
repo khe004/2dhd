@@ -88,7 +88,7 @@ var martial_system: MartialMeridianSystem = null # 对话里传功授招用，ma
 # Spawned 3D NPCs for current active region
 var npcs_root: Node3D
 var _released_npc_nodes: Array = [] # 交给剧情脚本退场的 NPC，可能已被对方释放
-var active_npc_entries: Array[Dictionary] = [] # [{npc_id, data, node, mat, indicator_label, anim_t}]
+var active_npc_entries: Array[Dictionary] = [] # [{npc_id, data, node, body, mat, indicator_label, anim_t}]
 
 # Active dialogue runtime state
 var is_dialogue_open: bool = false
@@ -152,6 +152,7 @@ func setup(p_main: Node3D, p_player: PlayerController, p_hud: CuihuHUD, p_router
 	_load_json_data()
 	_init_quest_states()
 
+	process_physics_priority = -1 # 人挡不挡路，要赶在主角迈步之前算好
 	npcs_root = Node3D.new()
 	npcs_root.name = "RegionNPCs"
 	main_root.add_child(npcs_root)
@@ -463,6 +464,7 @@ func release_npc_node(npc_id: String) -> Node3D:
 		if str(active_npc_entries[i]["npc_id"]) == npc_id:
 			var node: Node3D = active_npc_entries[i]["node"]
 			(active_npc_entries[i]["indicator_label"] as Label3D).visible = false
+			(active_npc_entries[i]["body"] as StaticBody3D).collision_layer = 0 # 要走开的人不挡路
 			active_npc_entries.remove_at(i)
 			_released_npc_nodes.append(node)
 			return node
@@ -598,6 +600,7 @@ func _respawn_npcs_for_region(region_id: String) -> void:
 		npc_node.add_child(ind_lbl)
 
 		active_npc_entries.append({
+			"body": SolidPerson.add_to(npc_node),
 			"npc_id": npc_id,
 			"data": nd,
 			"node": npc_node,
@@ -609,6 +612,16 @@ func _respawn_npcs_for_region(region_id: String) -> void:
 		})
 
 	_refresh_npc_indicators()
+
+
+## 茶楼上的人挡楼上那层，其余都挡楼下
+func _sync_npc_bodies() -> void:
+	if player == null:
+		return
+	var village := world_router != null and world_router.current_region_id == "T01_watertown_proto"
+	for entry in active_npc_entries:
+		var upstairs := village and bool((entry["data"] as Dictionary).get("require_upper", false))
+		SolidPerson.sync(entry["body"], entry["node"], player, CollisionBuilder.LAYER_UPPER if upstairs else CollisionBuilder.LAYER_LOWER)
 
 
 func _refresh_npc_indicators() -> void:
@@ -683,6 +696,10 @@ func _sync_ui_visibility() -> void:
 
 
 # ------------------------------------------------------------------ Process & Proximity Arbitration
+func _physics_process(_delta: float) -> void:
+	_sync_npc_bodies()
+
+
 func _process(delta: float) -> void:
 	if is_dialogue_open:
 		speech.tick(delta)
