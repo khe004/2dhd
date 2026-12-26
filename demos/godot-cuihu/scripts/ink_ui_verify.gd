@@ -175,6 +175,11 @@ static func run(main_node: Node) -> void:
 		for i in range(mp.nodes().size()):
 			var hit := mp.stage.find_child("Node_%d" % i, true, false) as Control
 			ok = ok and hit != null and vp.encloses(hit.get_global_rect()) and web != null
+		for i in [3, 4]:
+			mp.node_index = i
+			mp.rebuild()
+			await _settle(tree)
+			ok = ok and mp.gate_bottom > 0.0 and mp.gate_bottom <= 526.0
 		check.call(ok and _overflow(mp.stage) == "", "detail_%s_nodes_and_text_fit" % mid, _overflow(mp.stage))
 	mp.meridian_id = "ren"
 	mp.enter()
@@ -312,7 +317,7 @@ static func _check_martial(check: Callable, main_node: Node, pages: MenuPages, g
 		m.pick_skill(sid)
 		await _settle(tree)
 		var mult := float(BattleManager.skill_def(sid)["mult"])
-		check.call(_overflow(m.stage) == "" and (mult <= 0.0 or _text(m.stage).contains("%d%%" % roundi(mult * 100.0))), "move_matches_battle_" + sid, _overflow(m.stage))
+		check.call(_overflow(m.stage) == "" and (not ms.is_learned(sid) or m.words_bottom <= 556.0) and (mult <= 0.0 or _text(m.stage).contains("%d%%" % roundi(mult * 100.0))), "move_matches_battle_" + sid, _overflow(m.stage))
 	# 主修太极功时，运功这一页写的是加防御
 	var main_art := ms.primary_internal_id
 	ms.primary_internal_id = BattleManager.TAIJI_ART

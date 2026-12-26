@@ -582,7 +582,7 @@ func _begin_new_game() -> void:
 ## 门禁、截图、导出数据这类跑完就退出的命令行模式
 func _is_tool_run() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--verify-") or a.begins_with("--capture") or a.begins_with("--dump-") or a.begins_with("--demo-cutscene") or a.begins_with("--demo-skill") or a.begins_with("--demo-motion") or a.begins_with("--demo-lesson") or a.begins_with("--equipment-shots"):
+		if a.begins_with("--verify-") or a.begins_with("--capture") or a.begins_with("--dump-") or a.begins_with("--demo-cutscene") or a.begins_with("--demo-skill") or a.begins_with("--demo-motion") or a.begins_with("--demo-lesson") or a.contains("-shots="):
 			return true
 	return false
 

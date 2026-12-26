@@ -393,7 +393,8 @@ var active_unit: BattleUnit = null
 
 var has_moved_this_turn: bool = false
 var has_cast_this_turn: bool = false # 用过轻功，这一回合还没完
-var _front_to_restore: String = "" # 战斗里换过前台内功：记着原来那门，打完换回来
+var _front_to_restore: String = "" # 战斗里换过前台内功：记着原来那门和后台的顺序，打完换回来
+var _backs_to_restore: Array[String] = []
 var selected_skill_idx: int = -1 # -1 = Move Mode, 0..5 = Skill Aiming Mode
 var skill_cooldowns: Array[int] = [0, 0, 0, 0, 0, 0]
 var hovered_cell: Vector2i = BattleGrid.INVALID_CELL
@@ -850,6 +851,7 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 
 	round_number = 1
 	has_moved_this_turn = false
+	has_cast_this_turn = false
 	selected_skill_idx = -1
 	skill_cooldowns = [0, 0, 0, 0, 0, 0]
 	hovered_cell = BattleGrid.INVALID_CELL
@@ -1169,7 +1171,7 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 		"guarded": defender.guard_turns > 0 and rel_type == "FRONT",
 		"front_dr": front_dr,
 		"effective_def": eff_def,
-		"matchup": Wuxing.matchup(Wuxing.skill_vein(attacker, str(sk["id"])), defender.vein) if defender.max_ward > 0 else 1.0,
+		"matchup": Wuxing.matchup(Wuxing.skill_vein(attacker, str(sk["id"])), defender.vein) if defender.ward > 0 else 1.0,
 		"crit_rate": attacker.crit_rate,
 		"crit_damage_mult": attacker.crit_damage_mult,
 		"dodge_rate": defender.dodge_rate,
@@ -3069,6 +3071,7 @@ func switch_front_art(art_id: String) -> bool:
 	cancel_skill_selection()
 	if _front_to_restore == "":
 		_front_to_restore = martial_system.primary_internal_id
+		_backs_to_restore = martial_system.sub_internal_ids.duplicate()
 	martial_system.set_primary_internal(art_id)
 	# 属性跟着换，气血、真气、护体按原来的百分比换算，集气和破体照旧
 	var hp := float(hero.hp) / hero.max_hp
@@ -3090,9 +3093,11 @@ func switch_front_art(art_id: String) -> bool:
 	return true
 
 
+## 打完、重开、战斗中关窗口存档前都要走这里，临时换的内功不进存档
 func _restore_front_art() -> void:
 	if _front_to_restore != "":
 		martial_system.set_primary_internal(_front_to_restore)
+		martial_system.sub_internal_ids = _backs_to_restore.duplicate()
 	_front_to_restore = ""
 
 

@@ -1043,7 +1043,7 @@ func apply_preset(slot_index: int, in_battle: bool = false) -> Dictionary:
 			if nxt.is_empty():
 				break
 			var cost := int(nxt.get("cost", 1))
-			if get_available_meridian_points() < cost:
+			if get_available_meridian_points() < cost or not bool(node_gate(mid, get_meridian_unlocked_count(mid)).get("met", true)):
 				break
 			meridian_unlocked_counts[mid] = int(meridian_unlocked_counts[mid]) + 1
 			applied_nodes += 1

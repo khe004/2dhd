@@ -94,6 +94,21 @@ static func run(main_node: Node) -> void:
 	check.call(dq.get_quest_status(QUEST) == DialogueQuestManager.QuestStatus.READY_TURNIN, "quest_ready_to_turn_in", dq.get_quest_status_name(QUEST))
 	check.call(sm.is_member(SID) and int(dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_ARENA and (dir.get_story(SID)["clues"] as Array).has("dregs"), "sect_and_story_restored")
 	check.call(int(ms.learned_internal_ranks["art_wudang_chunyang"]) == 2, "martial_rank_restored")
+	# 改版前的旧存档：穴位全退，门派大事的经脉点当场补上；读进来没动过，不能去顶自动存档
+	var path := sv.slot_path("slot_1")
+	var raw_old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var grown: Dictionary = raw_old["martial_meridian"]
+	grown.erase("growth_version")
+	grown["bonus_meridian_points"] = 0
+	var f := FileAccess.open(sv.slot_path("slot_3"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(raw_old))
+	f.close()
+	_new_game(gs, ms, sm, dir, dq, router)
+	var loaded_old := sv.load_slot("slot_3", true)
+	await main_node.get_tree().process_frame
+	await main_node.get_tree().process_frame
+	check.call(loaded_old == "ok" and ms.get_meridian_spent_points() == 0 and ms.bonus_meridian_points == 1 and not sv._dirty and not sv._touched, "old_save_gets_gifts_without_touching_autosave", "%s 赠点 %d 花掉 %d" % [loaded_old, ms.bonus_meridian_points, ms.get_meridian_spent_points()])
+	sv.load_slot("slot_1", true)
 	check.call(not player.controls_locked, "player_can_move_after_load")
 
 	# ---------- 4. 清过的劫匪不会复活，读档后仍能交任务

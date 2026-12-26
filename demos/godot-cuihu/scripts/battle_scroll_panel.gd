@@ -87,7 +87,7 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 	var short := "" # 五行真气不够：有几点 / 要几点
 	if hero != null and Wuxing.fulfil(hero, str(sk["id"])) < 1.0:
 		short = "%s真气 %d / %d" % [Wuxing.NAMES[rule[0]], roundi(Wuxing.line(hero.neili_by_vein, str(rule[0]))), int(rule[1])]
-	var rows := int(short != "") + 1 + int(mult > 0.0) + int(int(sk["range"]) > 0) + int(int(sk["cd"]) > 0)
+	var rows := int(short != "" or no_sword or cooldown > 0 or cost > qi) + 1 + int(mult > 0.0) + int(int(sk["range"]) > 0) + int(int(sk["cd"]) > 0)
 	aoe_cells = sk["mini_aoe"]
 	if aoe_type != "SELF":
 		var g := RangeGrid.new()
@@ -102,14 +102,15 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 		_y += side + 5.0
 	for l in lines:
 		_line(l)
-	if short != "":
-		_line(short, BAD)
+	# 只写最要紧的一条：先说为什么用不了，能用才说五行真气不够（圆印也没涂满）
 	if no_sword:
 		_line("没佩剑，用不了", BAD)
 	elif cooldown > 0:
 		_line("还要等 %d 回合" % cooldown, BAD)
 	elif cost > qi:
 		_line("真气还差 %d" % (cost - qi), BAD)
+	elif short != "":
+		_line(short, BAD)
 	_end()
 
 

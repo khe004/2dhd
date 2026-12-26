@@ -22,6 +22,7 @@ var martial: MartialMeridianSystem
 var in_detail: bool = false
 var meridian_id: String = "ren"
 var node_index: int = 0
+var gate_bottom: float = 0.0 # “要运转”写到哪，不能压到下面的提示（门禁会量）
 var action_btn: Button # 总览里是「行功」，单脉里是「冲穴」
 var wash_btn: Button
 var wash_all_btn: Button
@@ -297,7 +298,7 @@ func _fill_detail(root: Control) -> void:
 	if not gate.is_empty():
 		InkUI.rule(s, 0, y + 10, 440)
 		InkUI.label(s, "要运转", InkUI.rect(0, y + 24, 130, 40), 27, InkUI.DIM)
-		InkUI.paragraph(s, gate_text(gate), 130, y + 24, 310, 27, InkUI.PAPER if bool(gate["met"]) else Color("e58a6c"))
+		gate_bottom = InkUI.paragraph(s, gate_text(gate), 130, y + 24, 310, 27, InkUI.PAPER if bool(gate["met"]) else Color("e58a6c"))
 	var avail := martial.get_available_meridian_points()
 	var done := node_index < opened()
 	var msg := ""
@@ -322,7 +323,7 @@ func _bonus_rows(parent: Control, bonuses: Dictionary, y: float) -> float:
 	for k: String in bonuses:
 		var info: Array = BONUS_INFO.get(k, [k, "burst"])
 		InkUI.stat_row(parent, str(info[1]), str(info[0]), format_bonus(k, float(bonuses[k])), 0, y, 440)
-		y += 62.0
+		y += 62.0 if bonuses.size() < 4 else 50.0
 	return y
 
 

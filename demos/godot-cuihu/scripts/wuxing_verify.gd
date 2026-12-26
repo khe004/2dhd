@@ -131,6 +131,35 @@ static func run(main_node: Node) -> void:
 	check.call(_bm.phase == BattleManager.Phase.PLAYER_TURN and not _bm.can_switch_front(), "cannot_switch_after_qinggong")
 	_leave()
 	check.call(ms.primary_internal_id == "art_wudang_chunyang" and ms.sub_internal_ids == ["art_tuna_basic", "art_wudang_taiji"], "front_restored_after_battle", str(ms.sub_internal_ids))
+	# 连换两门，后台的顺序也要还原；战斗中关窗口，存进去的是原来那门
+	_enter("wudang_spar_song")
+	for id: String in ["art_tuna_basic", "art_wudang_taiji"]:
+		_bm.phase = BattleManager.Phase.PLAYER_TURN
+		_bm._begin_hero_turn()
+		_bm.switch_front_art(id)
+	check.call(ms.primary_internal_id == "art_wudang_taiji", "switched_twice")
+	var sv: SaveManager = main_node.get("save_manager")
+	sv.autosave_enabled = true
+	sv._touched = true
+	sv._rotate_auto = false
+	sv.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	sv.autosave_enabled = false
+	var saved := JSON.stringify((sv.read_slot("auto")["slot"] as SaveSlotData).martial_meridian)
+	check.call(saved.contains('"primary_internal_id":"art_wudang_chunyang"') and ms.sub_internal_ids == ["art_tuna_basic", "art_wudang_taiji"], "quit_in_battle_saves_the_real_front", str(ms.sub_internal_ids))
+	# 停在后台印上离开战斗、又卸了一门，再进来不能出错；选了招就看招
+	hud._press_back_seal(1)
+	_leave()
+	ms.sub_internal_ids = ["art_tuna_basic"]
+	_enter("wudang_spar_song")
+	_bm._refresh_hud_all()
+	check.call(hud._art_hover == -1 and not hud._art_armed, "hover_cleared_between_battles")
+	_bm.phase = BattleManager.Phase.PLAYER_TURN
+	_bm._begin_hero_turn()
+	_bm._refresh_hud_all()
+	hud._press_back_seal(0)
+	_bm.select_skill(0)
+	check.call(hud._art_hover == -1 and hud.skill_panel.get_text().contains(str(_bm.skills[0]["name"])), "picking_a_move_leaves_the_art_page")
+	_leave()
 
 	# 7. 界面：格子上的印、真气不够的印、选招写有几点要几点；不再写解释规则的字
 	ms.reset_to_starter_state(false)
