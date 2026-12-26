@@ -55,7 +55,7 @@ def build(name: str) -> Image.Image:
     straw[-9:, :int(body.shape[1] * 0.88)] = False  # 帽檐底下是手
     body[m, :3] = nearest_palette_redmean(body[m, :3].astype(np.float32), pal)
     if straw.any():  # 斗笠：站着那张最常见的几个草色，按明暗排开，不然会混进肤色和木色
-        hat = ref[CH * 2 + 18:CH * 2 + 33, 8:56]
+        hat = ref[96 + 18:96 + 33, 8:56]  # 行走图一格高 96
         cols, n = np.unique(hat[hat[..., 3] > 127][:, :3], axis=0, return_counts=True)
         cols = cols[(cols[:, 0].astype(int) - cols[:, 2] > 30) & (n >= 12)]
         body[straw, :3] = nearest_palette_redmean(raw[straw].astype(np.float32) * 0.94, cols)
