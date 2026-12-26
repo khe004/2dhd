@@ -130,7 +130,7 @@
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :- | :--- | :--- |
-| 102 | 翠湖新手村扩建：约 24×12 米扩到约 90×48 米，加渡口、车马场、听水石、北坡小路，边缘用湖岸、山和竹林收。粗模 Kai 已同意（2026-12-26）。细做样板已出：渡口、听水石（`files/2026-12-26-cuihu-*.jpg`）；Kai 已同意（2026-12-26，茅草减到一户）。全村已铺满，门禁 `--verify-village`。开场剧情七场已接上（`cv_*`，门禁 `--verify-newbie` 重写），门楼摆正、独木桥补扶手，倒地改成平趴、头朝着对手（Kai 2026-12-26 提并已同意）。下一步等 Kai 试玩 | Kai 2026-12-24、12-25 | P1 | claude | 已完成 | 无 | `claude/project-thread-upoqca` | `assets_build/102_cuihu_village/`；`scripts/village_land.gd`、`village_ground.gd`、`wooded_region.gd`、`environment_builder.gd`、`architecture_builder.gd`、`collision_builder.gd`、`world_router.gd`、`world_regions.json`（翠湖）；`newbie_village.gd`、`newbie_verify.gd`、`cutscenes.json`（`cv_*`）、`dialogues.json`、`quests.json`（翠湖） | [PR #80](https://github.com/khe004/2dhd/pull/80) 已合并（2026-12-26），剧情稿和布局 Kai 已同意（2026-12-25）；开场剧情接在布局之后做 |
+| 102 | 翠湖新手村扩建：约 24×12 米扩到约 90×48 米，加渡口、车马场、听水石、北坡小路，边缘用湖岸、山和竹林收。粗模 Kai 已同意（2026-12-26）。细做样板已出：渡口、听水石（`files/2026-12-26-cuihu-*.jpg`）；Kai 已同意（2026-12-26，茅草减到一户）。全村已铺满，门禁 `--verify-village`。开场剧情七场已接上（`cv_*`，门禁 `--verify-newbie` 重写），门楼摆正、独木桥补扶手，倒地改成平趴、头朝着对手（Kai 2026-12-26 提并已同意）。Kai 试玩中：能对话的人原来都没有碰撞、能穿过去，已改成实心（2026-12-26） | Kai 2026-12-24、12-25 | P1 | claude | 已完成 | 无 | `claude/project-thread-upoqca` | `assets_build/102_cuihu_village/`；`scripts/village_land.gd`、`village_ground.gd`、`wooded_region.gd`、`environment_builder.gd`、`architecture_builder.gd`、`collision_builder.gd`、`world_router.gd`、`world_regions.json`（翠湖）；`newbie_village.gd`、`newbie_verify.gd`、`cutscenes.json`（`cv_*`）、`dialogues.json`、`quests.json`（翠湖） | [PR #80](https://github.com/khe004/2dhd/pull/80) 已合并（2026-12-26），剧情稿和布局 Kai 已同意（2026-12-25）；开场剧情接在布局之后做 |
 
 **C. 洛阳**（武当场景做完后开工，沿用同样的做法）
 
