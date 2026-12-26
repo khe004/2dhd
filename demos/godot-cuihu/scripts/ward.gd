@@ -16,8 +16,6 @@ const REGEN_PER_CON := 0.005 # 根骨超过 10 的每一点多回多少
 ## 内力：心法品级给的底子，每升一重线性长，十重正好翻倍
 const TIER_NEILI := {"fan": 20.0, "liang": 30.0, "shang": 40.0, "jue": 55.0, "zongshi": 70.0}
 const SUB_WEIGHT := 0.60 # 副修只算六成
-const MIXED_VEIN := "guiyuan"
-const MIXED_WEIGHT := 0.80 # 归元脉给最高的那一脉添八成
 const MIN_NEILI := 10
 
 ## 摧破系数：巧招低、重招高
@@ -31,10 +29,6 @@ const ENEMY_BREAK := 0.50
 const ENEMY_BREAK_HEAVY := 0.80
 
 const DEFAULT_COLOR := Color("a9cfd6")
-const VEIN_COLORS := {
-	"jingang": Color("dcb25e"), "jinglei": Color("a794ec"), "xuanyin": Color("68c6dc"),
-	"chunyang": Color("f2a04e"), "guiyuan": Color("d3e6da"),
-}
 
 
 ## 一门心法给多少内力（weight：主修 1，副修 0.6）
@@ -42,34 +36,42 @@ static func art_neili(tier: String, rank: int, weight: float) -> float:
 	return float(TIER_NEILI.get(tier, 20.0)) * weight * (1.0 + float(maxi(1, rank) - 1) / 9.0)
 
 
-## 各脉内力合成一个数：最高的那一脉 + 归元的八成。返回 {"value": int, "vein": String}
+## 各行真气合成一个数：最高的那一行 + 混元的八成。返回 {"value": int, "vein": String}，vein 是护体的五行
 static func total_neili(by_vein: Dictionary) -> Dictionary:
 	var best := 0.0
-	var vein := MIXED_VEIN
 	for v: String in by_vein:
-		if v != MIXED_VEIN and float(by_vein[v]) > best:
-			best = float(by_vein[v])
-			vein = v
-	return {"value": maxi(MIN_NEILI, roundi(best + MIXED_WEIGHT * float(by_vein.get(MIXED_VEIN, 0.0)))), "vein": vein}
+		if v != Wuxing.MIXED:
+			best = maxf(best, float(by_vein[v]))
+	var mixed := float(by_vein.get(Wuxing.MIXED, 0.0))
+	return {"value": maxi(MIN_NEILI, roundi(best + Wuxing.MIXED_AS_OTHER * mixed)), "vein": Wuxing.top_vein(by_vein)}
 
 
-static func setup(u: BattleUnit, neili: int, max_ward: int, vein: String = "", regen: float = REGEN) -> void:
+## by_vein 不给，就当全部内力都在 vein 这一行（敌人）
+static func setup(u: BattleUnit, neili: int, max_ward: int, vein: String = "", regen: float = REGEN, by_vein: Dictionary = {}) -> void:
 	u.neili = neili
+	u.neili_by_vein = by_vein if not by_vein.is_empty() else {vein: float(neili)}
+	u.vein = vein
 	u.max_ward = max_ward
 	u.ward = max_ward
 	u.ward_shown = max_ward
 	u.ward_broken = 0
 	u.ward_event = ""
 	u.ward_regen = regen
-	u.ward_color = VEIN_COLORS.get(vein, DEFAULT_COLOR)
 
 
-static func skill_power(attacker: BattleUnit, skill_id: String) -> int:
-	return roundi(float(attacker.neili) * float(BREAK_COEFF.get(skill_id, 0.0)))
+## 这一招能打掉多少护体：系数 × 这一行的真气 × 生克
+static func skill_power(attacker: BattleUnit, skill_id: String, target: BattleUnit = null) -> int:
+	var vein := Wuxing.skill_vein(attacker, skill_id)
+	var qi := float(attacker.neili)
+	if Wuxing.skill_rule(skill_id)[0] != "" and attacker.neili > 0:
+		qi = maxf(MIN_NEILI, Wuxing.line(attacker.neili_by_vein, vein))
+	return roundi(qi * float(BREAK_COEFF.get(skill_id, 0.0)) * (Wuxing.matchup(vein, target.vein) if target != null else 1.0))
 
 
-static func enemy_power(attacker: BattleUnit, sk: Dictionary) -> int:
-	return roundi(float(attacker.neili) * float(sk.get("break", ENEMY_BREAK_HEAVY if bool(sk.get("heavy", false)) else ENEMY_BREAK)))
+## 敌人的招式都随他自己的五行
+static func enemy_power(attacker: BattleUnit, sk: Dictionary, target: BattleUnit = null) -> int:
+	var coeff := float(sk.get("break", ENEMY_BREAK_HEAVY if bool(sk.get("heavy", false)) else ENEMY_BREAK))
+	return roundi(float(attacker.neili) * coeff * (Wuxing.matchup(attacker.vein, target.vein) if target != null else 1.0))
 
 
 ## 这一下打上去会怎样，不改任何东西。state："none" 没有护体、"broken" 已在破体、"break" 这一下打破、"held" 打不破

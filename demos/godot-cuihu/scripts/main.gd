@@ -173,6 +173,8 @@ var verify_equipment_mode: bool = false
 var equipment_shot_dir: String = ""
 var verify_ward_mode: bool = false
 var ward_shot_dir: String = ""
+var verify_wuxing_mode: bool = false
+var wuxing_shot_dir: String = ""
 var verify_scene_signs_mode: bool = false
 var verify_plants_mode: bool = false
 var capture_preset_idx: int = 0
@@ -542,6 +544,10 @@ func _ready() -> void:
 		WardVerify.run.call_deferred(self)
 	elif ward_shot_dir != "":
 		WardVerify.capture.call_deferred(self, ward_shot_dir)
+	elif verify_wuxing_mode:
+		WuxingVerify.run.call_deferred(self)
+	elif wuxing_shot_dir != "":
+		WuxingVerify.capture.call_deferred(self, wuxing_shot_dir)
 	elif demo_lesson_spec != "":
 		ArtLesson.demo.call_deferred(self, demo_lesson_spec)
 	elif demo_motion_spec != "":
@@ -708,6 +714,10 @@ func _parse_cli_capture() -> void:
 			verify_ward_mode = true
 		elif a.begins_with("--ward-shots="): # 护体条、选招预告、打破护体各截一张
 			ward_shot_dir = a.substr("--ward-shots=".length())
+		elif a == "--verify-wuxing":
+			verify_wuxing_mode = true
+		elif a.begins_with("--wuxing-shots="): # 五行印：平时、选招、后台内功、武学页
+			wuxing_shot_dir = a.substr("--wuxing-shots=".length())
 		elif a.begins_with("--demo-lesson="):
 			demo_lesson_spec = a.substr("--demo-lesson=".length()) # 学武功演出录像：<npc 或空>,<武功>，见 art_lesson.gd
 		elif a.begins_with("--demo-motion="):

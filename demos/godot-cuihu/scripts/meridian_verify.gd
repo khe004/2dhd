@@ -8,7 +8,7 @@ extends RefCounted
 ##  3. 善恶 5 档边界称号与双门槛校验（entry_min_morality / join_min_morality）、5 处世立场、年历、全局 Flag
 ##  4. JSON + Resource (SaveSlotData) 存档读写往返一致性与清理
 ##  5. 武学点升重（1-10重）→ 按品阶（凡1/良2/上3/绝5/宗师8）转经脉点与严格守恒
-##  6. 五脉四象环克（+12%伤 / -8%受击）、对角中立与归元免疫 + QiAuraVFX 五脉斗气映射
+##  6. 五行相克的环、混元中立 + QiAuraVFX 各脉斗气映射
 ##  7. 1 主 3 副心法槽防重复/上限与跨脉互克耗气增加 + 副挂归元调和消除惩罚
 ##  8. 六脉穴位加点、BattleUnit 派生属性同步与非战斗 0 消耗无损洗点守恒
 ##  9. 3 槽一键流派预设保存与完整切换（心法 + 6招 + 六脉 + 斗气脉系）
@@ -267,34 +267,15 @@ static func run(main_node: Node3D) -> void:
 	var sk_up := ms.upgrade_skill("dragon_pierce", gs.knowledge_level) # liang (+2)
 	check.call(bool(sk_up["ok"]) and ms.get_skill_rank("dragon_pierce") == 2 and (ms.get_total_meridian_points_earned() - sk_pts_before) == 2, "skill_upgrade_grants_tier_meridian_points", str(sk_up))
 
-	# ------------------------------------------------------------------ 5. Five-Vein Ring Counter (+12% / -8%) & Guiyuan Immunity + QiAuraVFX
-	var ring_pairs := [
-		["jingang", "jinglei"],
-		["jinglei", "xuanyin"],
-		["xuanyin", "chunyang"],
-		["chunyang", "jingang"],
-	]
+	# ------------------------------------------------------------------ 5. 五行相克（倍数在 wuxing_verify 里细查）与各脉斗气
+	var ring := ["jingang", "jinglei", "houtu", "xuanyin", "chunyang"] # 每一个克后一个，最后一个克第一个
 	var ring_ok := true
-	for rp in ring_pairs:
-		var fwd := MartialMeridianSystem.get_vein_matchup(rp[0], rp[1])
-		var rev := MartialMeridianSystem.get_vein_matchup(rp[1], rp[0])
-		if str(fwd["relation"]) != "advantage" or absf(float(fwd["dmg_mult"]) - 1.12) > 0.001 or absf(float(fwd["total_mult"]) - 1.12) > 0.001:
-			ring_ok = false
-		if str(rev["relation"]) != "disadvantage" or absf(float(rev["taken_mult"]) - 0.92) > 0.001 or absf(float(rev["total_mult"]) - 0.92) > 0.001:
-			ring_ok = false
-	check.call(ring_ok, "five_vein_four_element_ring_plus12_minus8")
-
-	var diag1 := MartialMeridianSystem.get_vein_matchup("jingang", "xuanyin")
-	var diag2 := MartialMeridianSystem.get_vein_matchup("jinglei", "chunyang")
-	var gy_atk := MartialMeridianSystem.get_vein_matchup("guiyuan", "chunyang")
-	var gy_def := MartialMeridianSystem.get_vein_matchup("jingang", "guiyuan")
-	check.call(
-		str(diag1["relation"]) == "neutral" and absf(float(diag1["total_mult"]) - 1.0) < 0.001
-		and str(diag2["relation"]) == "neutral" and absf(float(diag2["total_mult"]) - 1.0) < 0.001
-		and str(gy_atk["relation"]) == "immune" and absf(float(gy_atk["total_mult"]) - 1.0) < 0.001
-		and str(gy_def["relation"]) == "immune" and absf(float(gy_def["total_mult"]) - 1.0) < 0.001,
-		"diagonal_neutral_and_guiyuan_immune"
-	)
+	for i in range(5):
+		for j in range(5):
+			var want := Wuxing.ADVANTAGE if j == (i + 1) % 5 else (Wuxing.DISADVANTAGE if i == (j + 1) % 5 else 1.0)
+			ring_ok = ring_ok and is_equal_approx(Wuxing.matchup(ring[i], ring[j]), want)
+		ring_ok = ring_ok and is_equal_approx(Wuxing.matchup("guiyuan", ring[i]), 1.0) and is_equal_approx(Wuxing.matchup(ring[i], "guiyuan"), 1.0)
+	check.call(ring_ok, "five_element_ring_and_mixed_neutral")
 
 	# Five-vein QiAuraVFX mapping & Layer 1 check across all 5 veins
 	var vein_arts := {
@@ -302,8 +283,10 @@ static func run(main_node: Node3D) -> void:
 		"jinglei": "art_taihua_yangqi",
 		"xuanyin": "art_emei_shierzhuang",
 		"chunyang": "art_wudang_chunyang",
+		"houtu": "art_houtu",
 		"guiyuan": "art_tuna_basic",
 	}
+	ms.learned_internal_ranks["art_houtu"] = 1
 	var vfx_all_ok := true
 	var seen_rims: Array[Color] = []
 	for vid in MartialMeridianSystem.VEIN_ORDER:
@@ -316,7 +299,8 @@ static func run(main_node: Node3D) -> void:
 	for vn in vnodes:
 		if vn.layers != WaterSystem.LAYER_ABOVE_WATER:
 			vfx_all_ok = false
-	check.call(vfx_all_ok and seen_rims.size() == 5 and seen_rims[0] != seen_rims[1] and seen_rims[2] != seen_rims[3] and seen_rims[3] != seen_rims[4], "five_vein_qi_aura_vfx_distinct_palettes_and_layer1")
+	check.call(vfx_all_ok and seen_rims.size() == 6 and seen_rims[0] != seen_rims[1] and seen_rims[2] != seen_rims[3] and seen_rims[3] != seen_rims[4], "five_vein_qi_aura_vfx_distinct_palettes_and_layer1")
+	ms.learned_internal_ranks.erase("art_houtu")
 
 	# ------------------------------------------------------------------ 6. 1 Primary + 3 Sub Internals & Cross-Vein Conflict vs Guiyuan Harmonization
 	ms.sub_internal_ids.clear()
@@ -530,7 +514,7 @@ static func run(main_node: Node3D) -> void:
 		"norm=%.1f mix=%.1f pct=%.1f flat=%.1f both=%.1f" % [d_norm, d_mix, d_pct_floor, d_flat_floor, d_both_floor]
 	)
 
-	# Verify live BattleUnit & estimate_damage integration with 25% floor & 5-vein multipliers
+	# Verify live BattleUnit & estimate_damage integration with 25% floor
 	main_node._enter_battle_immediate(true)
 	await tree.process_frame
 	bm.apply_hero_growth_stats()
@@ -545,22 +529,11 @@ static func run(main_node: Node3D) -> void:
 	tgt.armor_shred_pct = 0.0
 	tgt.flat_armor_shred = 0.0
 	bm.hero.qi_buff_turns = 0
-	bm.hero.qi_vein = "jingang"
-	tgt.qi_vein = "jinglei"
-	var est_adv := bm.estimate_damage(bm.hero, tgt, 0, Vector2i(7, 5))
-	tgt.qi_vein = "chunyang"
-	var est_dis := bm.estimate_damage(bm.hero, tgt, 0, Vector2i(7, 5))
-	tgt.qi_vein = "guiyuan"
-	var est_gy := bm.estimate_damage(bm.hero, tgt, 0, Vector2i(7, 5))
-	check.call(
-		int(est_adv["damage"]) > int(est_gy["damage"])
-		and int(est_gy["damage"]) > int(est_dis["damage"])
-		and str((est_adv["vein"] as Dictionary)["relation"]) == "advantage"
-		and str((est_dis["vein"] as Dictionary)["relation"]) == "disadvantage"
-		and str((est_gy["vein"] as Dictionary)["relation"]) == "immune",
-		"battle_estimate_damage_applies_five_vein_matchup",
-		"adv=%d gy=%d dis=%d" % [int(est_adv["damage"]), int(est_gy["damage"]), int(est_dis["damage"])]
-	)
+	bm.hero.vein = "jingang"
+	var by_element: Array = ["jinglei", "chunyang", "guiyuan"].map(func(v: String) -> int:
+		tgt.vein = v
+		return int(bm.estimate_damage(bm.hero, tgt, 0, Vector2i(7, 5))["raw"]))
+	check.call(by_element[0] == by_element[1] and by_element[1] == by_element[2], "element_matchup_leaves_damage_alone", str(by_element))
 
 	# ------------------------------------------------------------------ 11b. All 4 Meridian Combat Fields Live Settlement (Before vs After Investing)
 	# Ensure plenty of meridian points for testing each meridian cleanly

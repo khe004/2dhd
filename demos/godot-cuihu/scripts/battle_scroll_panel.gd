@@ -56,10 +56,12 @@ static func create(parent: Node, art: String, x: float, y: float) -> BattleScrol
 	return p
 
 
-func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, no_sword: bool = false, break_power: int = 0) -> void:
+func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, no_sword: bool = false, break_power: int = 0, hero: BattleUnit = null) -> void:
 	_begin()
 	var aoe_type := str(sk["aoe_type"])
 	_head(str(sk["name"]), str(sk["tag"]), BattleSkillSlot.color_of(int(sk["index"])).lerp(Color.WHITE, 0.35), 40)
+	if hero != null and hero.neili > 0 and mult > 0.0:
+		_element(Wuxing.skill_vein(hero, str(sk["id"])), Wuxing.fulfil(hero, str(sk["id"])))
 	if mult > 0.0:
 		if break_power > 0: # 和威力并排，不另占一行
 			InkUI.label(self, "摧破", InkUI.rect(152, _y + 1.0, 50, 34), 22)
@@ -81,7 +83,11 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 	if bool(sk.get("detonate", false)):
 		lines.append("引爆剑气，每层 +%d%%" % roundi(BattleManager.SWORD_QI_MULT * 100.0))
 	lines.append_array(NOTES.get("qi_guard" if bool(sk.get("guard", false)) else str(sk["id"]), []))
-	var rows := 1 + int(mult > 0.0) + int(int(sk["range"]) > 0) + int(int(sk["cd"]) > 0)
+	var rule := Wuxing.skill_rule(str(sk["id"]))
+	var short := "" # 五行真气不够：有几点 / 要几点
+	if hero != null and Wuxing.fulfil(hero, str(sk["id"])) < 1.0:
+		short = "%s真气 %d / %d" % [Wuxing.NAMES[rule[0]], roundi(Wuxing.line(hero.neili_by_vein, str(rule[0]))), int(rule[1])]
+	var rows := int(short != "") + 1 + int(mult > 0.0) + int(int(sk["range"]) > 0) + int(int(sk["cd"]) > 0)
 	aoe_cells = sk["mini_aoe"]
 	if aoe_type != "SELF":
 		var g := RangeGrid.new()
@@ -96,12 +102,27 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 		_y += side + 5.0
 	for l in lines:
 		_line(l)
+	if short != "":
+		_line(short, BAD)
 	if no_sword:
 		_line("没佩剑，用不了", BAD)
 	elif cooldown > 0:
 		_line("还要等 %d 回合" % cooldown, BAD)
 	elif cost > qi:
 		_line("真气还差 %d" % (cost - qi), BAD)
+	_end()
+
+
+## 后台内功：点两下换到前台
+func show_art(art: InternalArtData, can_switch: bool, armed: bool) -> void:
+	_begin()
+	_head(art.display_name, art.tier_label, Wuxing.COLORS[art.vein_id].lerp(Color.WHITE, 0.35), 40)
+	_element(art.vein_id)
+	if not can_switch:
+		_line("这一回合换不了", BAD)
+	else:
+		_line("再点一下就换" if armed else "换到前台")
+		_line("这一回合不能再动", BAD)
 	_end()
 
 
@@ -116,6 +137,7 @@ func show_enemy(u: BattleUnit) -> void:
 		marks.append("扣脉 %d" % u.pulse_locks)
 	# 身上有状态就写在名号那一行，不另占一行，免得竖幅压到棋盘
 	_head(u.unit_name, u.subtitle if marks.is_empty() else " · ".join(marks), InkUI.CREAM, 32, InkUI.GOLD if marks.is_empty() else BAD)
+	_element(u.vein)
 	if u.max_ward > 0:
 		if u.ward_broken > 0:
 			_row("护体", "破体 %d" % u.ward_broken, BAD)
@@ -180,6 +202,11 @@ func _head(title: String, sub: String, color: Color, title_size: float, sub_colo
 	InkUI.label(self, sub, InkUI.rect(26, _y + 43, W - 40, 30), 21, sub_color)
 	_y += 74.0
 	_rule()
+
+
+## 五行印，放在名号那一行的右头
+func _element(vein: String, fill: float = 1.0) -> void:
+	WuxingSeal.create(self, vein, W - 40, 76, 36).fill = fill
 
 
 func _rule() -> void:

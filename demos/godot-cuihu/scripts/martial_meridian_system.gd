@@ -4,7 +4,7 @@ extends Node
 ## 武学点、五脉内力、1 主 3 副心法槽、六大经脉无损洗点与 3 槽流派预设（看板 #10）
 ## 规格见 WORLDVIEW.md 4.1 & SYSTEMS_PLAN.md 2.4 / 3 / 5.1：
 ## - 无传统人物经验升级：武学点 -> 招式/心法重数 (1-10重) -> 按品阶 (凡1/良2/上3/绝5/宗师8) 转化经脉点
-## - 五脉内力：金刚→惊雷→玄阴→纯阳→金刚 四象环克 (+12%伤 / -8%受击) + 归元免疫克制并调和跨脉混挂
+## - 五行内力：金刚金、惊雷木、玄阴水、纯阳火、厚土土、归元混元（生克规则在 wuxing.gd，看板 #105）
 ## - 六大经脉（任/督/阳/阴/带/冲）非战斗随时 0 消耗无损洗点，经脉点严格守恒
 ## - 3 槽一键流派预设（心法 + 6 招技能 + 六脉加点），非战斗一键切换
 
@@ -19,7 +19,7 @@ const PRESET_SLOT_COUNT := 3
 const MAX_RANK := 10
 const INTERNAL_RANK_STEP := 0.14 # 心法每升一重，加成多一成四
 
-const VEIN_ORDER: Array[String] = ["jingang", "jinglei", "xuanyin", "chunyang", "guiyuan"]
+const VEIN_ORDER: Array[String] = ["jingang", "jinglei", "xuanyin", "chunyang", "houtu", "guiyuan"]
 const MERIDIAN_ORDER: Array[String] = ["ren", "du", "yang", "yin", "dai", "chong"]
 
 # 默认战斗基准白值（对齐 BattleUnit.setup_hero，确保未成长前基线清晰透明）
@@ -30,18 +30,8 @@ const BASE_HERO_DEF := 58
 const BASE_HERO_SPD := 135
 const BASE_HERO_MOVE := 4
 
-# 静态可查四象环克系数（默认值，加载 JSON 后同步）
-static var counter_damage_mult: float = 1.12
-static var countered_taken_mult: float = 0.92
+# 相克的两门内功一起运转，每一对多耗的真气
 static var conflict_qi_cost_step: float = 0.08
-
-static var _static_vein_counters := {
-	"jingang": "jinglei",
-	"jinglei": "xuanyin",
-	"xuanyin": "chunyang",
-	"chunyang": "jingang",
-	"guiyuan": "",
-}
 
 # 已加载的配置与强类型 Resource 字典
 var schema_version: int = 0
@@ -136,10 +126,7 @@ func load_data() -> bool:
 	for tk in tmap.keys():
 		tier_meridian_points[str(tk)] = (tmap[tk] as Dictionary).duplicate(true)
 
-	var vcfg: Dictionary = raw.get("vein_counter_config", {})
-	counter_damage_mult = float(vcfg.get("counter_damage_mult", 1.12))
-	countered_taken_mult = float(vcfg.get("countered_taken_mult", 0.92))
-	conflict_qi_cost_step = float(vcfg.get("conflict_qi_cost_step", 0.08))
+	conflict_qi_cost_step = float(raw.get("conflict_qi_cost_step", 0.08))
 
 	for v in raw.get("veins", []):
 		if v is Dictionary:
@@ -147,7 +134,6 @@ func load_data() -> bool:
 			var vid := str(vd.get("vein_id", ""))
 			if vid != "":
 				veins_by_id[vid] = vd
-				_static_vein_counters[vid] = str(vd.get("counters", ""))
 
 	for a in raw.get("internal_arts", []):
 		if a is Dictionary:
@@ -178,7 +164,8 @@ func load_data() -> bool:
 			sres.skill_id = str(sd.get("skill_id", ""))
 			sres.display_name = str(sd.get("display_name", sres.skill_id))
 			sres.weapon_type = str(sd.get("weapon_type", "sword"))
-			sres.vein_id = str(sd.get("vein_id", "guiyuan"))
+			sres.vein_id = str(sd.get("vein_id", ""))
+			sres.neili_req = int(sd.get("neili_req", 0))
 			sres.tier = str(sd.get("tier", "fan"))
 			var stinfo: Dictionary = tier_meridian_points.get(sres.tier, {"label": "凡品", "points_per_rank": 1})
 			sres.tier_label = str(stinfo.get("label", "凡品"))
@@ -233,8 +220,8 @@ func validate_data() -> Array[String]:
 			errs.append("art %s references unknown vein %s" % [aid, art.vein_id])
 		if art.source_note.strip_edges() == "":
 			errs.append("art %s missing source_note for copyright audit" % aid)
-	if seen_veins.size() < 5:
-		errs.append("internal_arts do not cover all 5 veins")
+	if seen_veins.size() < VEIN_ORDER.size():
+		errs.append("internal_arts do not cover all veins")
 	if seen_tiers.size() < 5:
 		errs.append("internal_arts do not cover all 5 tiers")
 
@@ -244,6 +231,8 @@ func validate_data() -> Array[String]:
 		var sk: SkillData = skills_by_id[sid]
 		if sk.source_note.strip_edges() == "":
 			errs.append("skill %s missing source_note" % sid)
+		if (sk.vein_id == "") != (sk.neili_req == 0) or (sk.vein_id != "" and not veins_by_id.has(sk.vein_id)):
+			errs.append("skill %s has a bad element: %s %d" % [sid, sk.vein_id, sk.neili_req])
 		if sk.battle_skill_index < 0 or sk.battle_skill_index >= LOADOUT_SLOTS or int(BattleManager.skill_def(sid).get("index", -1)) != sk.battle_skill_index:
 			errs.append("skill %s has no battle data for slot %d" % [sid, sk.battle_skill_index])
 
@@ -332,39 +321,11 @@ func _init_showcase_presets() -> void:
 	active_preset_index = 0
 
 
-# ------------------------------------------------------------------ 五脉四象环克与归元免疫
-## 静态五脉对抗结算（供 BattleManager 与 UI 共同调用）：
-## - 克制方攻击：dmg_mult = 1.12 (+12% 伤)
-## - 克制方受击（即被克制方攻击克制方）：taken_mult = 0.92 (-8% 受击)
-## - 任一方为归元脉或空脉系：immune/neutral，攻守皆 1.00×
-static func get_vein_matchup(attacker_vein: String, defender_vein: String) -> Dictionary:
-	if attacker_vein == "" or defender_vein == "":
-		return {"relation": "neutral", "label": "无脉系", "dmg_mult": 1.0, "taken_mult": 1.0, "total_mult": 1.0}
-	if attacker_vein == "guiyuan" or defender_vein == "guiyuan":
-		return {"relation": "immune", "label": "归元无相", "dmg_mult": 1.0, "taken_mult": 1.0, "total_mult": 1.0}
-	if str(_static_vein_counters.get(attacker_vein, "")) == defender_vein:
-		return {
-			"relation": "advantage",
-			"label": "四象克制 +12%",
-			"dmg_mult": counter_damage_mult,
-			"taken_mult": 1.0,
-			"total_mult": counter_damage_mult,
-		}
-	if str(_static_vein_counters.get(defender_vein, "")) == attacker_vein:
-		return {
-			"relation": "disadvantage",
-			"label": "受克减伤 -8%",
-			"dmg_mult": 1.0,
-			"taken_mult": countered_taken_mult,
-			"total_mult": countered_taken_mult,
-		}
-	return {"relation": "neutral", "label": "气脉相平", "dmg_mult": 1.0, "taken_mult": 1.0, "total_mult": 1.0}
-
-
+# ------------------------------------------------------------------ 五行相冲
 static func are_veins_conflicting(vein_a: String, vein_b: String) -> bool:
 	if vein_a == "" or vein_b == "" or vein_a == "guiyuan" or vein_b == "guiyuan":
 		return false
-	return str(_static_vein_counters.get(vein_a, "")) == vein_b or str(_static_vein_counters.get(vein_b, "")) == vein_a
+	return Wuxing.COUNTERS.get(vein_a, "") == vein_b or Wuxing.COUNTERS.get(vein_b, "") == vein_a
 
 
 func get_vein_info(vein_id: String) -> Dictionary:
@@ -724,9 +685,10 @@ func set_primary_internal(art_id: String, in_battle: bool = false) -> Dictionary
 	# 若目标心法原本在副挂槽，自动移出副挂避免重复
 	var old_primary := primary_internal_id
 	if sub_internal_ids.has(art_id):
-		sub_internal_ids.erase(art_id)
-		if old_primary != "" and sub_internal_ids.size() < MAX_SUB_INTERNALS and not sub_internal_ids.has(old_primary):
-			sub_internal_ids.append(old_primary)
+		if old_primary != "": # 两门对换，别的副修位置不动
+			sub_internal_ids[sub_internal_ids.find(art_id)] = old_primary
+		else:
+			sub_internal_ids.erase(art_id)
 
 	primary_internal_id = art_id
 	has_player_modified_growth = true
@@ -787,7 +749,7 @@ func remove_sub_internal(art_id: String, in_battle: bool = false) -> Dictionary:
 
 
 ## 校验 1 主 + 3 副跨脉冲突与归元调和：
-## - 若任意副挂脉系与主修脉系（或副挂之间）呈四象互克关系，产生冲突数；
+## - 若任意副挂脉系与主修脉系（或副挂之间）五行相克，产生冲突数；
 ## - 若已装备归元脉心法（主修或副挂皆可），归元调和完全化解耗气惩罚！
 func compute_internal_harmony() -> Dictionary:
 	var p_art := get_primary_art()
@@ -1060,6 +1022,7 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 			art_entries.append({"id": sid, "weight": 0.60})
 
 	var neili_by_vein := {}
+	var ward_pct := 0.0
 	for entry in art_entries:
 		var aid := str(entry["id"])
 		var w := float(entry["weight"])
@@ -1076,6 +1039,7 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 		crit_rate += float(b.get("crit_rate", 0.0)) * scale
 		front_dr_bonus += float(b.get("front_dr_bonus", 0.0)) * scale
 		qi_cost_reduction += float(b.get("qi_cost_reduction", 0.0)) * scale
+		ward_pct += float(b.get("ward_pct", 0.0)) * scale
 
 	# 3. 六大经脉已打通穴位汇总
 	for mid in MERIDIAN_ORDER:
@@ -1111,7 +1075,9 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 
 	return {
 		"neili": int(neili["value"]),
-		"neili_vein": str(neili["vein"]),
+		"neili_by_vein": neili_by_vein,
+		"max_ward": roundi(float(neili["value"]) * (1.0 + ward_pct)),
+		"vein": str(neili["vein"]),
 		"ward_regen": Ward.REGEN + Ward.REGEN_PER_CON * float(con),
 		"max_hp": max_hp,
 		"max_qi": max_qi,
@@ -1130,7 +1096,6 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 		"crit_atb_bonus": crit_atb_bonus,
 		"kill_atb_refund": kill_atb_refund,
 		"mp_efficiency_mult": mp_efficiency_mult,
-		"qi_vein": get_primary_vein_id(),
 		"harmony": harmony,
 	}
 
@@ -1142,7 +1107,7 @@ func apply_to_battle_unit(unit: BattleUnit, p_game_state: GameStateStore = null)
 		return stats
 	if gs != null and gs.character_name != "":
 		unit.unit_name = gs.character_name
-	Ward.setup(unit, int(stats["neili"]), int(stats["neili"]), str(stats["neili_vein"]), float(stats["ward_regen"]))
+	Ward.setup(unit, int(stats["neili"]), int(stats["max_ward"]), str(stats["vein"]), float(stats["ward_regen"]), stats["neili_by_vein"])
 	unit.max_hp = int(stats["max_hp"])
 	unit.hp = unit.max_hp
 	unit.max_qi = int(stats["max_qi"])
@@ -1152,7 +1117,6 @@ func apply_to_battle_unit(unit: BattleUnit, p_game_state: GameStateStore = null)
 	unit.spd = int(stats["spd"])
 	unit.base_move = int(stats["base_move"])
 	unit.atb = minf(BattleUnit.ATB_MAX, float(stats["init_atb"]))
-	unit.qi_vein = str(stats["qi_vein"])
 	unit.crit_rate = float(stats["crit_rate"])
 	unit.crit_damage_mult = float(stats["crit_damage_mult"])
 	unit.dodge_rate = float(stats["dodge_rate"])
