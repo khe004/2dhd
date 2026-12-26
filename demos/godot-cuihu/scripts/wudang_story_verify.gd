@@ -604,3 +604,57 @@ static func capture(main_node: Node, spec: String) -> void:
 				break
 		_cs.abort()
 	_main.get_tree().quit(0)
+
+
+## 录像（--capture-wudang-film=<演出 id>[,<依次选第几项>…]）：大典从这一段一路演到底，对白自动翻，战斗里对手出一招再判主角胜
+## godot --path <工程> --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --capture-wudang-film=wd_bout1,1,1,1,3
+static func film(main_node: Node, spec: String) -> void:
+	var arg := spec.split(",")
+	var picks := Array(arg.slice(1)).map(func(s: String) -> int: return int(s) - 1)
+	var tree := main_node.get_tree()
+	bind(main_node)
+	_cs.auto_trigger = true
+	await fresh()
+	join()
+	WudangSectVerify._old_hand(_sm)
+	_gs.set_flag("wudang_morning_sparring_habit", true)
+	_sm.grant_renown(SID, 60)
+	_sm.try_promote(SID)
+	_dir.start_arc(SID)
+	_gs.advance_day(1)
+	_dir.open_arena(SID, "yield")
+	var region := str(_cs.casts[_cs.scenes[arg[0]]["cast"]]["region"])
+	_router.travel_to(region, "from_yard" if region != MT else "from_mountain_gate", true)
+	if region == MT:
+		_player.set_pose(Vector3(0.0, RegionWudangMountain.sample_walkable_height(Vector2(0.0, 6.0)), 6.0), 1, 0)
+	_main.call("_snap_camera_to_preset", 0)
+	for p: CPUParticles3D in [_main.get("atmosphere_system").spring_petals, _main.get("atmosphere_system").spring_catkins, _main.get("atmosphere_system").autumn_maple_leaves]:
+		p.visible = p.emitting
+	_cs.play(arg[0], "east")
+	_cs.auto_play = true
+	var quiet := 0
+	while quiet < 60:
+		await tree.process_frame
+		quiet = 0 if _cs.is_playing or bool(_main.get("in_battle_mode")) else quiet + 1
+		_cs.auto_play = true
+		if _cs._waiting == "choice":
+			await tree.create_timer(1.6).timeout
+			_cs.choose(mini(picks.pop_front() if not picks.is_empty() else 0, _cs._options.size() - 1))
+		elif bool(_main.get("in_battle_mode")) and not _cs.is_playing:
+			_bm.set_simulation_frozen(true)
+			_bm.set_combat_rng_override(0.99)
+			await tree.create_timer(1.6).timeout
+			var foe := _bm.dummies[0]
+			foe.set_grid_cell(_bm.hero.grid_cell + Vector2i(2, 0), true)
+			foe.face_toward_cell(_bm.hero.grid_cell)
+			foe.base_move = 1
+			foe.enemy_skill_ids.assign([foe.enemy_skill_ids.filter(func(s: String) -> bool: return s.contains("sweep") or s.contains("rush"))[0] if _bm.current_encounter.contains("heipao") else foe.enemy_skill_ids[0]])
+			foe.enemy_cooldowns = {foe.enemy_skill_ids[0]: 0}
+			foe.qi = foe.max_qi
+			await _bm._execute_bandit_turn(foe, false)
+			await tree.create_timer(0.6).timeout
+			foe.apply_damage(99999, true, _bm.hero.position)
+			_bm._check_battle_end()
+			await tree.create_timer(1.6).timeout
+			_main.call("_exit_battle_immediate")
+	tree.quit(0)

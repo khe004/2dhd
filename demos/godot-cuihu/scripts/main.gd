@@ -765,6 +765,8 @@ func _parse_cli_capture() -> void:
 			capture_mode = "battle_ui_" + (bkspec[1] if bkspec.size() > 1 else "turn")
 		elif a == "--verify-wudang-play":
 			verify_wudang_play_mode = true
+		elif a.begins_with("--capture-wudang-film="):
+			WudangStoryVerify.film.call_deferred(self, a.substr("--capture-wudang-film=".length()))
 		elif a.begins_with("--capture-wudang-story="):
 			WudangStoryVerify.capture.call_deferred(self, a.substr("--capture-wudang-story=".length()))
 		elif a == "--verify-wudang-time":
