@@ -354,10 +354,12 @@ func _set_shared_water_visible(vis: bool) -> void:
 	var env := main_root.get_node_or_null("Environment") as Node3D
 	if env == null:
 		return
+	var land := main_root.get("village_land") as VillageLand
+	var village := land != null and land.visible
 	for n in SHARED_WATER_NODES:
 		var sub := env.get_node_or_null(n) as Node3D
 		if sub != null:
-			sub.visible = vis
+			sub.visible = vis and (n == "CuihuWater" or not village) # 翠湖有自己的湖底和远山
 
 
 func region_uses_shared_water(region_id: String) -> bool:
@@ -442,6 +444,9 @@ func refresh_atmosphere() -> void:
 		return
 	var over: Dictionary = atmosphere_provider.call(current_region_id)
 	if over.is_empty():
+		if _night_forced: # 没人再要求天黑，回到这张图平时的天色
+			_night_forced = false
+			atmosphere_system.set_dusk(bool((get_region_data(current_region_id).get("default_atmosphere", {}) as Dictionary).get("is_dusk", false)), true)
 		return
 	var season := int(AtmosphereSystem.Season.get(str(over["season"])))
 	if atmosphere_system.current_season != season:
@@ -489,7 +494,7 @@ func is_portal_shown(pd: Dictionary) -> bool:
 	return visited_regions.has(str(pd.get("target_region", ""))) or (sects_marked.is_valid() and bool(sects_marked.call()))
 
 
-func _wudang_road_shown() -> bool:
+func wudang_road_shown() -> bool:
 	return (get_region_data("T01_watertown_proto").get("portals", []) as Array).any(func(pd: Dictionary) -> bool: return str(pd["portal_id"]) == "portal_to_wudang" and is_portal_shown(pd))
 
 
@@ -497,7 +502,7 @@ func _wudang_road_shown() -> bool:
 func refresh_wudang_road() -> void:
 	if t01_wudang_portal_root == null or current_region_id != "T01_watertown_proto":
 		return
-	var on := _wudang_road_shown() and (t01_portal_root == null or t01_portal_root.visible)
+	var on := wudang_road_shown() and (t01_portal_root == null or t01_portal_root.visible)
 	t01_wudang_portal_root.visible = on
 	SceneSign.set_solid(t01_wudang_portal_root, on)
 
@@ -955,7 +960,7 @@ func _set_t01_world_active(active: bool) -> void:
 		t01_portal_root.visible = active
 		SceneSign.set_solid(t01_portal_root, active)
 	if t01_wudang_portal_root != null:
-		t01_wudang_portal_root.visible = active and _wudang_road_shown()
+		t01_wudang_portal_root.visible = active and wudang_road_shown()
 		SceneSign.set_solid(t01_wudang_portal_root, t01_wudang_portal_root.visible)
 
 	# Toggle T01 lights
@@ -1010,7 +1015,7 @@ func set_active_explore_visible(vis: bool) -> void:
 		if t01_portal_root != null:
 			t01_portal_root.visible = vis
 		if t01_wudang_portal_root != null:
-			t01_wudang_portal_root.visible = vis and _wudang_road_shown()
+			t01_wudang_portal_root.visible = vis and wudang_road_shown()
 		if main_root.get("lantern_lights") != null:
 			for l in main_root.get("lantern_lights"):
 				if l != null:

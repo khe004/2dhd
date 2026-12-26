@@ -1028,7 +1028,7 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 			cell_w = CELL_W_COMBAT
 		_:
 			albedo_tex = TextureLoader.load_tex("swordsman_carry_sheet.png") if carrying else _tex_walk
-			normal_tex = _norm_walk
+			normal_tex = TextureLoader.load_tex("swordsman_carry_normal.png") if carrying else _norm_walk
 			cell_w = float(_tex_walk.get_width()) / WALK_COLS if _tex_walk != null else CELL_W_STD
 
 	if sprite_mesh != null:

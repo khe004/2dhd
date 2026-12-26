@@ -114,10 +114,13 @@ static func run(main_node: Node) -> void:
 	await _settle(tree)
 	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
 	check.call(bool(nv.region_atmosphere(NewbieVillage.REGION_ID)["night"]) and atmo.get_season_name() == "SUMMER", "dusk_falls")
+	var at_dusk := _dq.export_state()
 	var envoy := _entry(NewbieVillage.NPC_ENVOY)
 	check.call(not envoy.is_empty() and (envoy["node"] as Node3D).position.x < -7.0, "envoy_waits_on_the_stone")
-	_dq.open_dialogue_for_npc(NewbieVillage.NPC_ZHOU)
-	check.call(_dq.active_dialogue_id == "dlg_newbie_zhou_early", "zhou_sends_you_to_envoy")
+	player.set_pose(Vector3(-16.3, 0.67, 1.7), 1, 0)
+	await tree.physics_frame
+	_dq.try_interact_nearby(true)
+	check.call(_dq.active_dialogue_id == "dlg_newbie_zhou_early", "zhou_downstairs_answers_e")
 	_dq.close_dialogue()
 
 	# ---------- 5. 听水石学吐纳，第二天茶楼学剑；中途存档读档
@@ -160,7 +163,30 @@ static func run(main_node: Node) -> void:
 	old_mid["quests"][NewbieVillage.QUEST_ID] = {"status": "ACTIVE", "step_index": 3, "completed_steps": ["learn_breath", "learn_sword", "hit_dummy"]}
 	_dq.import_state(old_mid)
 	check.call(nv.current_step() == "stop_scout", "old_mid_tutorial_save_continues", nv.current_step())
+	check.call((_dq.quest_states[NewbieVillage.QUEST_ID]["completed_steps"] as Array).size() == 5, "old_save_shows_earlier_steps_done")
 	_dq.import_state(mid_quest)
+
+	# 真的存读一遍档：背着药箱时读一个镖车已经走了、人站在原来车位上的档，再读回来
+	sv.save_dir = "user://verify_newbie"
+	nv.sync_world()
+	var by_cart := Vector2(-13.2, -0.7) # 镖车占着的地方
+	player.set_pose(VillageLand.on_ground(by_cart), 0, 0)
+	sv.save_slot("slot_1")
+	_dq.import_state(at_yard)
+	nv.sync_world()
+	player.set_pose(NewbieVillage.DOCK, 3, 0)
+	sv.save_slot("slot_2")
+	check.call(player.carrying and not land._cart_col.disabled, "cart_and_crate_before_load")
+	sv.load_slot("slot_1", true)
+	check.call(not player.carrying and land._cart_col.disabled and Vector2(player.position.x, player.position.z).distance_to(by_cart) < 0.1, "load_stands_where_the_cart_was", str(player.position))
+	sv.load_slot("slot_2", true)
+	check.call(player.carrying and not land._cart_col.disabled, "load_puts_crate_back")
+	_dq.import_state(at_dusk)
+	nv.sync_world()
+	sv.save_slot("slot_3")
+	check.call(atmo.is_dusk, "dusk_before_load")
+	sv.load_slot("slot_1", true)
+	check.call(not atmo.is_dusk and nv.current_step() == "hit_dummy", "load_brings_daylight_back")
 
 	# ---------- 6. 木桩，然后桥头的黑衣人
 	main_node.call("_on_battle_enter_requested")
@@ -238,6 +264,21 @@ static func run(main_node: Node) -> void:
 	gs.advance_shichen(12 * NewbieVillage.LEG_HEALS_DAYS)
 	nv.sync_world()
 	check.call(_dq.is_npc_spawned(NewbieVillage.NPC_ZHOU_LUOYANG) and not _dq.is_npc_spawned(NewbieVillage.NPC_PUPIL), "zhou_comes_back_to_luoyang")
+	var kept := _dq.export_state()
+	for row: Array in [["NOT_STARTED", "dlg_ly_zhou_worry"], ["ACTIVE", "dlg_ly_zhou_wuguan"], ["COMPLETED", "dlg_ly_zhou_done"]]:
+		var with_bounty := kept.duplicate(true)
+		with_bounty["quests"][NewbieVillage.BOUNTY_ID] = {"status": row[0], "step_index": 0, "completed_steps": []}
+		_dq.import_state(with_bounty)
+		check.call(_dq.resolve_dialogue_id_for_npc(NewbieVillage.NPC_ZHOU_LUOYANG) == row[1], "luoyang_zhou_" + str(row[0]).to_lower())
+	# 没做过教学的旧档：进过洛阳，翠湖就没有他了
+	_dq.import_state({})
+	gs.set_flag(NewbieVillage.FLAG_ZHOU_BACK, false)
+	nv.sync_world()
+	router.travel_to(NewbieVillage.REGION_ID, "default", true)
+	nv.sync_world()
+	check.call(not _dq.is_npc_spawned(NewbieVillage.NPC_ZHOU), "old_save_has_one_zhou")
+	_dq.import_state(kept)
+	gs.set_flag(NewbieVillage.FLAG_ZHOU_BACK, true)
 	router.travel_to(NewbieVillage.REGION_ID, "default", true)
 	await _settle(tree)
 	check.call(not _dq.is_npc_spawned(NewbieVillage.NPC_ZHOU), "zhou_no_longer_in_cuihu")

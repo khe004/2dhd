@@ -284,7 +284,8 @@ func apply() -> void:
 
 	if player == null and _quad == null:
 		return
-	_lay(pose == "down" and not moving)
+	if player == null:
+		_lay(pose == "down" and not moving)
 	if player != null:
 		var st := PlayerController.State.IDLE
 		if moving:
@@ -292,6 +293,7 @@ func apply() -> void:
 		elif pose == "art" or sheet == "combat" and pose != "guard": # 出招时不呼吸
 			st = PlayerController.State.SKILL_SLASH
 		player.set_action_pose(sheet, player.position, lying_row if pose == "down" and not moving else row, col, st, false)
+		_lay(pose == "down" and not moving) # 换精灵表会把高度摆回站着的位置，所以放在后面
 		if pose == "down" and not moving:
 			SpriteBreath.set_amount(_mat, 0.0)
 		return

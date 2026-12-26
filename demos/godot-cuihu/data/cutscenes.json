@@ -2,7 +2,7 @@
   "_comment": "演出数据（看板 #39），写法见 docs/CUTSCENES.md。地点写 [x, z]，高度自动贴地；{\"east\": 甲, \"west\": 乙} 按玩家从哪边来取一份。",
   "triggers": [
     {"id": "cv_landing", "region": "T01_watertown_proto", "scene": "cv_landing", "cond": "newbie:land", "x": [-60, 60], "z": [-60, 60]},
-    {"id": "cv_yard", "region": "T01_watertown_proto", "scene": "cv_yard", "cond": "newbie:carry_crates", "x": [-14.5, -7.4], "z": [-3, 5.5]},
+    {"id": "cv_yard", "region": "T01_watertown_proto", "scene": "cv_yard", "cond": "newbie:carry_crates", "x": [-21, -7.4], "z": [-3, 5.5]},
     {"id": "cv_listen", "region": "T01_watertown_proto", "scene": "cv_listen", "cond": "newbie:learn_breath", "x": [-10.8, -6.4], "z": [-7.6, -4.4]},
     {"id": "cv_teahouse", "region": "T01_watertown_proto", "scene": "cv_teahouse", "cond": "newbie:learn_sword", "x": [2.3, 6.4], "z": [-3.4, -0.4], "min_y": 1.2},
     {"id": "cv_bridge", "region": "T01_watertown_proto", "scene": "cv_bridge", "cond": "newbie:stop_scout", "x": [-10.7, -7.2], "z": [0.4, 5.4], "pivot_x": -9.0},
@@ -72,10 +72,10 @@
       "upper": true,
       "actors": {
         "hero": {"player": true},
-        "zhou": {"npc": "npc_master_zhou", "pos": [4.72, -0.95], "facing": "right"},
+        "zhou": {"npc": "npc_master_zhou", "pos": [4.72, -0.75], "facing": "right"},
         "envoy": {"npc": "npc_sect_envoy", "pos": [2.55, 1.06], "facing": "left"}
       },
-      "marks": {"hero_in": [3.75, -0.95], "table": [4.23, -0.95]}
+      "marks": {"hero_in": [3.75, -0.75], "table": [4.23, -0.75]}
     },
     "cv_bridge": {
       "region": "T01_watertown_proto",
@@ -84,7 +84,7 @@
         "hero": {"player": true},
         "scout": {"npc": "npc_heifeng_scout", "moves": "blade", "title": "黑风寨", "portrait": "portrait_heifeng_blade.png", "name": "黑衣人", "pos": [-9.0, 2.7], "facing": "right"}
       },
-      "marks": {"hero_in": {"east": [-7.4, 2.7], "west": [-10.6, 2.7]}, "hero_out": {"east": [-6.4, 2.6], "west": [-12.4, 2.4]}, "scout_at": [-9.0, 2.7]}
+      "marks": {"hero_in": {"east": [-7.4, 2.7], "west": [-10.6, 2.7]}, "hero_out": {"east": [-6.4, 2.2], "west": [-12.4, 2.4]}, "scout_at": [-9.0, 2.7]}
     },
     "heifeng_robbery": {
       "region": "T02_heifeng_road_proto",

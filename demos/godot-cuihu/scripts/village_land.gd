@@ -277,8 +277,11 @@ func _build_west() -> void:
 # ---------------------------------------------------------------- 碰撞：路边和岸边查高度表就走不出去，这里只挡摆在路上的东西
 
 func _build_collisions() -> void:
-	for c: Array in [[24.3, 4.1, 1.5, 0.7], [28.7, 10.5, 0.55, 0.55], [28.9, 11.5, 0.5, 0.5], [28.8, 2.4, 1.6, 1.2], [HITCH.x, HITCH.y, 2.6, 0.3], [TROUGH.x, TROUGH.y, 1.6, 0.6], [TRAINING.x, TRAINING.y, 3.2, 1.0], [20.1, 0.0, 2.6, 0.4], [21.8, 1.2, 0.9, 0.9], [27.9, 4.9, 0.4, 0.3]]:
-		box_col(on_ground(Vector2(c[0], c[1])) + Vector3(0.0, 0.7, 0.0), Vector3(c[2], 2.4, c[3]))
+	for c: Array in [[23.62, 4.08, 1.5, 0.7], [28.7, 10.5, 0.55, 0.55], [28.9, 11.5, 0.5, 0.5], [28.8, 2.4, 1.6, 1.2], [HITCH.x, HITCH.y, 2.6, 0.3], [TROUGH.x, TROUGH.y, 1.6, 0.6], [TRAINING.x, TRAINING.y, 3.2, 1.0], [20.1, 0.0, 2.6, 0.4], [21.8, 1.2, 0.9, 0.9], [27.9, 4.9, 0.4, 0.3]]:
+		var at := on_ground(Vector2(c[0], c[1]))
+		if float(c[1]) > 6.0: # 栈桥上的，地面在水底
+			at.y = VillageGround.JETTY_Y
+		box_col(at + Vector3(0.0, 0.7, 0.0), Vector3(c[2], 2.4, c[3]))
 	box_col(on_ground(CART) + Vector3(-0.3, 0.7, 0.0), Vector3(3.0, 2.4, 1.3))
 	_cart_col = collision_root.get_child(-1) as CollisionShape3D
 	for s: float in [-1.0, 1.0]:

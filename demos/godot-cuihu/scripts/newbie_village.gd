@@ -48,6 +48,7 @@ const DIALOGUES := {
 		"": "dlg_newbie_envoy_scout",
 	},
 	NPC_ZHOU: {
+		"carry_crates": "dlg_newbie_zhou_yard",
 		"learn_breath": "dlg_newbie_zhou_early",
 		"hit_dummy": "dlg_newbie_zhou_dummy",
 		"": "dlg_newbie_zhou_scout",
@@ -60,11 +61,12 @@ const DIALOGUES := {
 	},
 }
 ## 剧情里临时换的站位；没写的人在 dialogues.json 里的老地方
+const YARD_ZHOU := {"pos": [-17.2, 0.67, 1.7], "facing_row": 2, "require_upper": false}
 const YARD_ZHAO := {"region_id": REGION_ID, "pos": [-11.0, 0.67, 1.7], "facing_row": 1}
 const SPOTS := {
-	"land": {NPC_ZHAO: YARD_ZHAO, NPC_ZHOU: {"pos": [-17.2, 0.67, 1.7], "facing_row": 2}, NPC_ENVOY: {"hidden": true}},
-	"carry_crates": {NPC_ZHAO: YARD_ZHAO, NPC_ZHOU: {"pos": [-17.2, 0.67, 1.7], "facing_row": 2}, NPC_ENVOY: {"pos": [22.6, 0.67, 2.3], "facing_row": 0}},
-	"learn_breath": {NPC_ZHAO: YARD_ZHAO, NPC_ZHOU: {"pos": [-17.2, 0.67, 1.7], "facing_row": 2}, NPC_ENVOY: {"pos": [-7.7, 0.8, -6.1], "facing_row": 1}},
+	"land": {NPC_ZHAO: YARD_ZHAO, NPC_ZHOU: YARD_ZHOU, NPC_ENVOY: {"hidden": true}},
+	"carry_crates": {NPC_ZHAO: YARD_ZHAO, NPC_ZHOU: YARD_ZHOU, NPC_ENVOY: {"pos": [22.6, 0.67, 2.3], "facing_row": 0}},
+	"learn_breath": {NPC_ZHAO: YARD_ZHAO, NPC_ZHOU: YARD_ZHOU, NPC_ENVOY: {"pos": [-7.7, 0.8, -6.1], "facing_row": 1}},
 }
 const BLOCKED := {
 	"land": "先把名字登了，船家还等着。",
@@ -177,11 +179,14 @@ func _process(_delta: float) -> void:
 
 
 func _world_key() -> String:
-	return "%s/%s/%s/%s/%s" % [world_router.current_region_id, dq.get_quest_status(QUEST_ID), current_step(), dq.get_quest_status(BOUNTY_ID), game_state.get_flag(FLAG_ZHOU_BACK, false)]
+	return "%s/%s/%s/%s/%s/%s" % [world_router.current_region_id, dq.get_quest_status(QUEST_ID), current_step(), dq.get_quest_status(BOUNTY_ID), _zhou_is_back(), _zhou_should_leave()]
 
 
 func sync_world() -> void:
-	_maybe_send_zhou_back()
+	if _done() and not game_state.has_flag(FLAG_DONE_DAY): # 改版前就做完教学的旧档，从今天开始养
+		game_state.set_flag(FLAG_DONE_DAY, _today(), false)
+	if _zhou_should_leave():
+		game_state.set_flag(FLAG_ZHOU_BACK, true)
 	_synced = _world_key()
 	var spots: Dictionary = SPOTS.get(current_step(), {})
 	for id: String in [NPC_ZHAO, NPC_ZHOU, NPC_ENVOY]:
@@ -197,7 +202,7 @@ func _sync_props() -> void:
 	player.carrying = step == "carry_crates"
 	var land := world_router.main_root.get("village_land") as VillageLand
 	if land != null:
-		land.set_cart(not is_active() and not _done() or step in ["land", "carry_crates", "learn_breath"])
+		land.set_cart(dq.get_quest_status(QUEST_ID) == DialogueQuestManager.QuestStatus.NOT_STARTED and dq.get_quest_status(BOUNTY_ID) == DialogueQuestManager.QuestStatus.NOT_STARTED or step in ["land", "carry_crates", "learn_breath"])
 		land.set_boats_waiting(not _bounty_done())
 
 
@@ -206,11 +211,17 @@ func _done() -> bool:
 
 
 ## 周铁拳不能同时在两处：救下镖车之后（或者养够了日子），主角头一回进洛阳时他已经回武馆了
-func _maybe_send_zhou_back() -> void:
+func _zhou_should_leave() -> bool:
 	if not _done() or bool(game_state.get_flag(FLAG_ZHOU_BACK, false)) or not world_router.current_region_id.begins_with("C01"):
-		return
-	if _bounty_done() or _today() - int(game_state.get_flag(FLAG_DONE_DAY, 0)) >= LEG_HEALS_DAYS:
-		game_state.set_flag(FLAG_ZHOU_BACK, true)
+		return false
+	return _bounty_done() or _today() - int(game_state.get_flag(FLAG_DONE_DAY, _today())) >= LEG_HEALS_DAYS
+
+
+## 没做过教学的旧档、--luoyang 直达：进过洛阳就算他已经回去了，不另记旗标（新开一局逛一趟城不算有进度）
+func _zhou_is_back() -> bool:
+	if dq.get_quest_status(QUEST_ID) == DialogueQuestManager.QuestStatus.NOT_STARTED:
+		return world_router.visited_regions.keys().any(func(r: Variant) -> bool: return str(r).begins_with("C01"))
+	return bool(game_state.get_flag(FLAG_ZHOU_BACK, false))
 
 
 func _today() -> int:
@@ -237,7 +248,7 @@ func _dialogue_for(npc_id: String) -> String:
 		var table: Dictionary = DIALOGUES.get(npc_id, {})
 		return str(table.get(current_step(), table.get("", "")))
 	if npc_id == NPC_LUOBO:
-		return "dlg_luobo_%s%s" % ["sail" if dq.world_sects_marked else "wait", "_open" if _bounty_done() else ""]
+		return "dlg_luobo_%s%s" % ["sail" if world_router.wudang_road_shown() else "wait", "_open" if _bounty_done() else ""]
 	return ""
 
 
@@ -248,14 +259,13 @@ func _indicator_for(npc_id: String) -> String:
 
 
 func _is_npc_present(npc_id: String) -> bool:
-	var back := bool(game_state.get_flag(FLAG_ZHOU_BACK, false))
 	match npc_id:
 		NPC_SCOUT:
 			return current_step() in ["stop_scout", "question_scout"]
 		NPC_ZHOU:
-			return not back
+			return not _zhou_is_back()
 		NPC_ZHOU_LUOYANG:
-			return back or dq.get_quest_status(QUEST_ID) == DialogueQuestManager.QuestStatus.NOT_STARTED
+			return _zhou_is_back()
 		NPC_PUPIL:
 			return not _is_npc_present(NPC_ZHOU_LUOYANG)
 	return true

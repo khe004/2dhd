@@ -107,7 +107,7 @@
     {
       "npc_id": "npc_master_zhou",
       "name": "周铁拳",
-      "title": "洛阳武馆教头",
+      "title": "中州武馆教头",
       "region_id": "T01_watertown_proto",
       "pos": [4.2, 1.4, -2.05],
       "facing_row": 0,
@@ -200,6 +200,8 @@
       "quest_indicator_quest": "",
       "presence_provider": "newbie_village",
       "dialogue_routes": [
+        { "when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_ly_zhou_done" },
+        { "when_quest": "q_bounty_heifeng_road", "status": "NOT_STARTED", "dialogue_id": "dlg_ly_zhou_worry" },
         { "default": true, "dialogue_id": "dlg_ly_zhou_wuguan" }
       ]
     },
@@ -324,6 +326,13 @@
       "nodes": {
         "n1": {"text": "地在晃。……不对，是我在晃。", "next": "n2"},
         "n2": {"text": "你先忙你的。容我缓缓，去找块不晃的石头坐着。", "next": ""}
+      }
+    },
+    "dlg_newbie_zhou_yard": {
+      "speaker_id": "npc_master_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "货搁车边上就行。我跟老赵有话说，他今晚就想走，不要命了。", "next": ""}
       }
     },
     "dlg_newbie_zhao_yard": {
@@ -814,8 +823,160 @@
                 "success_text": "学会招式「踏雪无痕」"
               }
             },
+            {
+              "label": "先不学了",
+              "next": ""
+            }
+          ]
+        },
+        "n_taught": {
+          "text": "要领都给你了。回去对着木桩多练，别急着使。",
+          "next": ""
+        },
+        "n_tip": {
+          "text": "扎稳下盘、借势抢侧背击；多对着木桩练招，筋骨自会沉实。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_ly_zhou_done": {
+      "speaker_id": "npc_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "是你！老赵的事，我记着呢。木桩备着，要练手，还是想学点什么？",
+          "choices": [
+            {
+              "label": "木桩试手演武（切入战棋）",
+              "next": "",
+              "action": {
+                "trigger_encounter": "enc_wuguan_dummy_spar",
+                "toast": "周铁拳挥手示意：切入木桩演武试手！"
+              }
+            },
+            {
+              "label": "请教基础拳脚要诀",
+              "next": "n_tip",
+              "action": {
+                "once_flag": "ly_wuguan_tip_claimed",
+                "grant": { "martial_points": 10 },
+                "reward_source": "ly_wuguan_tip",
+                "success_text": "受周铁拳点拨拳脚要诀，武学点 +10！",
+                "already_claimed_text": "周铁拳：「拳脚要诀贵在勤练，去院中木桩多试几趟！」"
+              }
+            },
+            { "label": "花银两学招", "next": "n_teach" },
+            { "label": "暂且告辞", "next": "" }
+          ]
+        },
+        "n_teach": {
+          "text": "武馆开门授艺，明码标价。想学哪一样？",
+          "choices": [
+            {
+              "label": "游龙穿云（60 两）",
+              "next": "n_taught",
+              "fail_next": "n_teach",
+              "action": {
+                "learn": "dragon_pierce",
+                "cost": {
+                  "silver": 60
+                },
+                "insufficient_text": "银两不够 60 两。",
+                "success_text": "学会招式「游龙穿云」"
+              }
+            },
+            {
+              "label": "踏雪无痕（80 两）",
+              "next": "n_taught",
+              "fail_next": "n_teach",
+              "action": {
+                "learn": "snow_qinggong",
+                "cost": {
+                  "silver": 80
+                },
+                "insufficient_text": "银两不够 80 两。",
+                "success_text": "学会招式「踏雪无痕」"
+              }
+            },
             {"label": "翠湖横扫（80 武学点）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "cuihu_sweep", "cost": {"martial_points": 80}, "insufficient_text": "武学点不够 80，先去历练历练。", "success_text": "学会招式「翠湖横扫」"}},
             {"label": "翠湖剑阵（300 武学点，学识 Lv.3）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "sword_array_ult", "cost": {"martial_points": 300}, "insufficient_text": "武学点不够 300，这招急不得。", "success_text": "学会招式「翠湖剑阵」", "require_knowledge": 3}},
+            {
+              "label": "先不学了",
+              "next": ""
+            }
+          ]
+        },
+        "n_taught": {
+          "text": "要领都给你了。回去对着木桩多练，别急着使。",
+          "next": ""
+        },
+        "n_tip": {
+          "text": "扎稳下盘、借势抢侧背击；多对着木桩练招，筋骨自会沉实。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_ly_zhou_worry": {
+      "speaker_id": "npc_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n_road": { "text": "他多半还困在黑风官道上。人要紧，车不要紧。你当心。", "next": "" },
+        "n1": {
+          "text": "腿好利索了，我也回馆里了。就是老赵押的那车药，到现在没进城。",
+          "choices": [
+            {
+              "label": "木桩试手演武（切入战棋）",
+              "next": "",
+              "action": {
+                "trigger_encounter": "enc_wuguan_dummy_spar",
+                "toast": "周铁拳挥手示意：切入木桩演武试手！"
+              }
+            },
+            {
+              "label": "请教基础拳脚要诀",
+              "next": "n_tip",
+              "action": {
+                "once_flag": "ly_wuguan_tip_claimed",
+                "grant": { "martial_points": 10 },
+                "reward_source": "ly_wuguan_tip",
+                "success_text": "受周铁拳点拨拳脚要诀，武学点 +10！",
+                "already_claimed_text": "周铁拳：「拳脚要诀贵在勤练，去院中木桩多试几趟！」"
+              }
+            },
+            { "label": "花银两学招", "next": "n_teach" },
+            {"label": "我回官道上找老赵", "next": "n_road", "action": "accept_quest:q_bounty_heifeng_road"},
+            { "label": "暂且告辞", "next": "" }
+          ]
+        },
+        "n_teach": {
+          "text": "武馆开门授艺，明码标价。想学哪一样？",
+          "choices": [
+            {
+              "label": "游龙穿云（60 两）",
+              "next": "n_taught",
+              "fail_next": "n_teach",
+              "action": {
+                "learn": "dragon_pierce",
+                "cost": {
+                  "silver": 60
+                },
+                "insufficient_text": "银两不够 60 两。",
+                "success_text": "学会招式「游龙穿云」"
+              }
+            },
+            {
+              "label": "踏雪无痕（80 两）",
+              "next": "n_taught",
+              "fail_next": "n_teach",
+              "action": {
+                "learn": "snow_qinggong",
+                "cost": {
+                  "silver": 80
+                },
+                "insufficient_text": "银两不够 80 两。",
+                "success_text": "学会招式「踏雪无痕」"
+              }
+            },
             {
               "label": "先不学了",
               "next": ""

@@ -141,7 +141,6 @@ static func _build_lower_layer(body: StaticBody3D) -> void:
 	_add_wall_seg_col(body, Vector2(-0.55, 0.86), Vector2(-0.45, 0.14), 0.50, 2.00, 0.14, "IslandShoreNW")
 	_add_wall_seg_col(body, Vector2(1.03, 0.08), Vector2(1.32, 0.62), 0.50, 2.00, 0.14, "IslandShoreNE")
 	_add_wall_seg_col(body, Vector2(-7.00, 0.96), Vector2(-5.85, 0.84), 0.50, 2.00, 0.14, "BankShoreN")
-	_add_wall_seg_col(body, Vector2(-7.86, 3.72), Vector2(-5.85, 2.36), 0.50, 2.00, 0.14, "BankShoreS")
 
 
 static func _build_shared_steps(body: StaticBody3D) -> void:

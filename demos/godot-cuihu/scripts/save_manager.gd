@@ -336,6 +336,7 @@ func _apply_slot(slot: SaveSlotData, slot_id: String) -> void:
 		dc.abort()
 	router.restore_region(w)
 	var imported := game_state.import_save_slot(slot, martial)
+	(main_root.get("newbie_village") as NewbieVillage).sync_world() # 翠湖的镖车、天色先按读进来的进度摆好，再看人能不能站
 	_apply_world(w)
 	_loading = false
 	_dirty = false
@@ -379,7 +380,7 @@ func _apply_world(w: Dictionary) -> void:
 func can_stand_at(pos: Vector3) -> bool:
 	if not player.is_walkable_at(pos):
 		return false
-	var ground: float = player.walkable_height_provider.call(Vector2(pos.x, pos.z)) if player.walkable_height_provider.is_valid() else pos.y
+	var ground: float = player._sample_current_walkable_height(Vector2(pos.x, pos.z), player.t01_native_interacts_enabled and PlayerController.on_teahouse_floor(pos))
 	if absf(ground - pos.y) >= 0.5:
 		return false
 	var place := router.active_region_node

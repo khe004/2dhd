@@ -69,10 +69,10 @@ static func run(main_node: Node3D) -> void:
 	check.call(float(walked[1]) < 0.16, "hill_loop_has_no_jumps", "max step %.3f" % walked[1])
 
 	# 水边、崖边、村外都走不下去
-	for e: Array in [["jetty_end", _at(26.0, 11.0), Vector2(0.0, 1.0)], ["jetty_side", _at(26.0, 7.0), Vector2(1.0, 0.0)], ["ferry_shore", _at(22.0, 3.6), Vector2(0.0, 1.0)], ["yard_shore", _at(-16.0, 4.6), Vector2(0.0, 1.0)], ["pool", _at(-8.0, -6.1), Vector2(1.0, 0.0)], ["log_bridge_side", _at(-3.65, -16.4), Vector2(0.0, 1.0)], ["zhou_house", _at(-25.0, 0.4), Vector2(0.0, -1.0)], ["west_road_end", _at(-43.0, -4.2), Vector2(0.0, -1.0)]]:
+	for e: Array in [["jetty_end", _at(26.0, 11.0), Vector2(0.0, 1.0)], ["jetty_side", _at(26.0, 7.0), Vector2(1.0, 0.0)], ["ferry_shore", _at(22.0, 3.6), Vector2(0.0, 1.0)], ["yard_shore", _at(-16.0, 4.6), Vector2(0.0, 1.0)], ["pool", _at(-8.0, -6.1), Vector2(1.0, 0.0)], ["log_bridge_side", _at(-3.65, -16.4), Vector2(0.0, 1.0)], ["zhou_house", _at(-25.0, 0.4), Vector2(0.0, -1.0)], ["jetty_crate", _at(27.6, 10.5), Vector2(1.0, 0.0)], ["west_road_end", _at(-43.0, -4.2), Vector2(0.0, -1.0)]]:
 		var end: Vector3 = await main_node._push_direction(e[1], e[2], 70)
 		var q := Vector2(end.x, end.z)
-		check.call(PlayerController.sample_walkable_height(q) > -900.0 and end.distance_to(e[1]) < 3.4, "blocked_" + String(e[0]), str(end))
+		check.call(PlayerController.sample_walkable_height(q) > -900.0 and end.distance_to(e[1]) < (0.9 if e[0] == "jetty_crate" else 3.4), "blocked_" + String(e[0]), str(end))
 
 	# 出生点站得住
 	for sp: Dictionary in router.get_region_data(HOME)["spawns"].values():
@@ -124,6 +124,11 @@ static func run(main_node: Node3D) -> void:
 	var lit := land.lamp_lights.filter(func(l: OmniLight3D) -> bool: return l.light_energy > 1.0).size()
 	land.set_dusk(false)
 	check.call(lit >= VillageLand.MOONLIT.size() + 6 and land.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy <= 0.0), "lamps_and_moonlight_only_at_night", "%d lit" % lit)
+
+	# 打完一仗回来，共用的湖底和远山不能压到新村子上
+	main_node.call("_enter_battle_immediate", false)
+	main_node.call("_exit_battle_immediate")
+	check.call(land.visible and ["PondBed", "DistantInkMountains"].all(func(n: String) -> bool: return not (main_node.get_node("Environment").get_node(n) as Node3D).visible), "old_backdrop_stays_away_after_battle")
 
 	# 去官道：整村藏起来，碰撞跟着关，共用的湖面换回小的；回来都恢复
 	var env := main_node.get_node("Environment")

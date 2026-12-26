@@ -68,7 +68,7 @@
       ],
       "encounters": [],
       "encounter_triggers": [],
-      "npcs": ["npc_master_zhou", "npc_sect_envoy", "npc_luobo"]
+      "npcs": ["npc_master_zhou", "npc_sect_envoy", "npc_luobo", "npc_cv_liusao", "npc_cv_qin", "npc_cv_afu", "npc_cv_cook"]
     },
     {
       "region_id": "T02_heifeng_road_proto",

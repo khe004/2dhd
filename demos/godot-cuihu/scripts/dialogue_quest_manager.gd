@@ -217,6 +217,8 @@ func import_state(d: Dictionary) -> void:
 			for i in range(steps.size()):
 				if (st["completed_steps"] as Array).has(str((steps[i] as Dictionary)["step_id"])):
 					st["step_index"] = mini(i + 1, steps.size() - 1)
+			var done: int = steps.size() if int(st["status"]) == QuestStatus.COMPLETED else int(st["step_index"])
+			st["completed_steps"] = steps.slice(0, done).map(func(x: Dictionary) -> String: return str(x["step_id"]))
 	respawn_npcs() # 区域先于任务恢复，谁在场要按读进来的进度重算
 	_refresh_tracker_ui()
 	_refresh_npc_indicators()
@@ -432,11 +434,12 @@ func respawn_npcs() -> void:
 	_respawn_npcs_for_region(world_router.current_region_id)
 
 
-## 剧情给 NPC 换地方：spot 写 region_id、pos、facing_row，或 hidden；空字典回原位。返回有没有变
+## 剧情给 NPC 换地方：spot 写 region_id、pos、facing_row、require_upper（茶楼上），或 hidden；空字典回原位。返回有没有变
 func set_npc_spot(npc_id: String, spot: Dictionary) -> bool:
 	var nd: Dictionary = npcs_by_id[npc_id]
 	if not _npc_home.has(npc_id):
-		_npc_home[npc_id] = {"region_id": nd["region_id"], "pos": nd["pos"], "facing_row": nd.get("facing_row", 0), "hidden": nd.get("hidden", false)}
+		_npc_home[npc_id] = {"region_id": nd["region_id"], "pos": nd["pos"], "facing_row": nd.get("facing_row", 0), "hidden": nd.get("hidden", false), "require_upper": nd.get("require_upper", false)}
+		nd.merge(_npc_home[npc_id])
 	var changed := false
 	for key: String in _npc_home[npc_id]:
 		var v: Variant = spot.get(key, _npc_home[npc_id][key] if key != "hidden" or spot.is_empty() else false)
