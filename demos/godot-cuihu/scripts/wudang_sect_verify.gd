@@ -188,7 +188,7 @@ static func run(main_node: Node) -> void:
 	dq.open_dialogue_for_npc(ENFORCER)
 	var duty := _all_pages(dq)
 	var today := sm.dispatch_dailies(SID)
-	check.call(duty.contains("这一旬派你两件差事") and today.size() == 2 and not today.has("wd_jingxiang_errand"), "enforcer_dispatches_outer_dailies", str(today))
+	check.call(duty.contains("这个月派你两件差事") and today.size() == 2 and not today.has("wd_jingxiang_errand"), "enforcer_dispatches_outer_dailies", str(today))
 	dq.close_dialogue()
 	sm.get_state(SID)["dailies_today"] = ["wd_alchemy_watch", "wd_taiji_sparring"] # 固定两件，下面好核对（派差轮换由 --verify-wudang-play 管）
 	await _travel(main_node, router, ALCHEMY, "from_yard")
@@ -201,7 +201,7 @@ static func run(main_node: Node) -> void:
 	check.call(dq.dlg_speaker_lbl.text == "丹房炼丹炉", "facility_dialogue_speaker_label", dq.dlg_speaker_lbl.text)
 	_pick(dq, _find_choice(dq, "撤柴"))
 	dq.close_dialogue()
-	check.call(sm.get_renown(SID) == sup0 + 3 and gs.silver == silver0 + 20, "best_choice_completes_with_bonus", "renown %d->%d silver %d->%d" % [sup0, sm.get_renown(SID), silver0, gs.silver])
+	check.call(sm.get_renown(SID) == sup0 + 4 and gs.silver == silver0 + 20, "best_choice_completes_with_bonus", "renown %d->%d silver %d->%d" % [sup0, sm.get_renown(SID), silver0, gs.silver])
 	dir.interact_facility(REGION, "taiji_courtyard")
 	_pick(dq, _find_choice(dq, "让他一招"))
 	dq.close_dialogue()
@@ -211,7 +211,7 @@ static func run(main_node: Node) -> void:
 	dir.rest_one_day(SID)
 	check.call(sm.current_day == day0 + 1, "first_night_is_one_night")
 	dir.rest_one_day(SID)
-	check.call(sm.current_day == day0 + 11 and gs.stamina == gs.max_stamina, "meditation_rest_advances_day_and_restores")
+	check.call(sm.current_day == day0 + 30 and GameStateStore.day_of_month(gs.world_calendar) == 1 and gs.stamina == gs.max_stamina, "meditation_rest_advances_day_and_restores")
 
 	# ---------- 6. 晋升内门 + 门规：打翻村民 → 受罚、思过、停丹房
 	sm.grant_renown(SID, 40 - sm.get_renown(SID))
@@ -223,7 +223,7 @@ static func run(main_node: Node) -> void:
 		if sm.dispatch_dailies(SID).has("wd_jingxiang_errand"):
 			found_errand = true
 			break
-		gs.advance_day(10)
+		gs.advance_day(30)
 	check.call(found_errand, "inner_rank_unlocks_errand_daily")
 	var ren0 := sm.get_renown(SID)
 	dq.open_dialogue_for_npc(ENFORCER)
@@ -245,8 +245,8 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 8. 剧情（昌盛线）：登册 → 次日开场选打法 → 两胜一负 → 查到线索 → 拿下真凶
 	sm.grant_renown(SID, 60 - sm.get_renown(SID))
-	sm.get_state(SID)["joined_day"] = sm.current_day - 60
-	check.call(sm.can_trigger_arc(SID)["reason"] == "too_soon" and _lines_of(dq, ENFORCER).contains("大典还早"), "arc_waits_for_the_season")
+	sm.get_state(SID)["joined_day"] = sm.current_day - 180
+	check.call(sm.can_trigger_arc(SID)["reason"] == "too_soon" and _lines_of(dq, ENFORCER).contains("入冬"), "arc_waits_for_the_season")
 	_old_hand(sm)
 	gs.set_flag("wudang_morning_sparring_habit", false)
 	check.call(not dir.can_sign_up(SID), "arc_waits_for_the_pavilion_scene")
@@ -312,25 +312,28 @@ static func run(main_node: Node) -> void:
 	dq.open_dialogue_for_npc(STEWARD)
 	check.call(sm.is_suspended(SID, "alchemy_room") and _find_choice(dq, "纯阳丹") < 0, "no_gift_while_alchemy_suspended")
 	dq.close_dialogue()
-	gs.advance_day(20)
+	gs.advance_day(60)
 	dq.open_dialogue_for_npc(STEWARD)
 	var gift := _find_choice(dq, "纯阳丹")
 	check.call(gift >= 0, "steward_offers_prosper_gift")
 	_pick(dq, gift)
 	dq.close_dialogue()
 	dq.open_dialogue_for_npc(STEWARD)
-	check.call(gs.inventory_items.has("上品纯阳丹") and _find_choice(dq, "纯阳丹") < 0, "gift_once_per_xun")
+	check.call(gs.inventory_items.has("上品纯阳丹") and _find_choice(dq, "纯阳丹") < 0, "gift_once_per_month")
 	dq.close_dialogue()
 
 	# ---------- 10. 出师大考：失败冷却 → 重考通过
 	dq.open_dialogue_for_npc(MASTER)
 	check.call(sm.get_rank(SID) == "true_disciple", "promoted_to_true_disciple")
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 3
+	check.call(sm.check_graduation(SID)["reason"] == "art_too_low" and str(dir.graduation_block_pages(SID)).contains("四重"), "graduation_needs_the_heart_art")
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 4
 	_pick(dq, _find_choice(dq, "出师"))
 	for worst in [1, 0, 2]:
 		_pick(dq, worst)
-	check.call(_current_text(dq).contains("过一旬再来") and sm.is_member(SID), "graduation_fail_cooldown")
+	check.call(_current_text(dq).contains("下个月再来") and sm.is_member(SID), "graduation_fail_cooldown")
 	dq.close_dialogue()
-	gs.advance_day(10)
+	gs.advance_day(30)
 	dq.open_dialogue_for_npc(MASTER)
 	_pick(dq, _find_choice(dq, "出师"))
 	for best in [0, 1, 0]:
@@ -740,8 +743,9 @@ static func _quick_join_inner(sm: SectManager, gs: GameStateStore) -> void:
 	_old_hand(sm)
 
 
-## 入门早就满一年了：大典、出师的日子都不用等
+## 入门早就满一年、纯阳功也有四重：大典不用等，办完就能出师
 static func _old_hand(sm: SectManager) -> void:
+	(sm.martial_sink as MartialMeridianSystem).learned_internal_ranks["art_wudang_chunyang"] = 4
 	sm.get_state(SID)["joined_day"] = sm.current_day - 360
 
 
