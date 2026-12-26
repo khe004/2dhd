@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""倒地的人（看板 #102）：趴着，脸朝下。原稿由 agy（Gemini Neon）生成，在 raw/prone_*_raw.jpg。
+"""倒地的人（看板 #102）：斜着趴，脸朝下，头离镜头近、脚在远处。原稿由 agy（Gemini Neon）生成，在 raw/prone_*_raw.jpg。
 抠品红 -> 按站着的身高缩到同一像素密度 -> 只用这个人行走图里的颜色 -> 法线。
 每张两格：上面头朝右，下面头朝左（法线分别算，不能直接翻）。
 用法：python3 make_prone.py [预览图]"""
@@ -14,12 +14,12 @@ from sprite_tool import key_magenta, nearest_palette_redmean, normal_for_cell  #
 
 RAW = Path(__file__).resolve().parent / "raw"
 TEX = ROOT / "demos/godot-cuihu/assets/textures"
-CW, CH, FOOT = 96, 48, 44
+CW, CH, FOOT = 112, 64, 56
 # 原稿名: (行走图, 输出名, 从头到脚多长)
 WHO = {
-    "hero": ("swordsman_sheet.png", "swordsman_prone", 78),
-    "scout": ("enemy_heifeng_blade_walk_sheet.png", "enemy_heifeng_blade_prone", 74),
-    "luobo": ("npc_luobo_sheet.png", "npc_luobo_prone", 78),
+    "hero": ("swordsman_sheet.png", "swordsman_prone", 90),
+    "scout": ("enemy_heifeng_blade_walk_sheet.png", "enemy_heifeng_blade_prone", 90),
+    "luobo": ("npc_luobo_sheet.png", "npc_luobo_prone", 90),
 }
 
 
@@ -51,11 +51,11 @@ def build(name: str) -> Image.Image:
     if name == "hero":  # 腰带和剑穗的红，别拿来画坎肩
         pal = pal[pal[:, 0].astype(int) - pal[:, 1] <= 42]
     m = body[..., 3] > 0
-    straw = m & (body[..., 0].astype(int) - body[..., 2] > 60) & (np.arange(body.shape[1]) > body.shape[1] * 0.62) & (name == "luobo")
-    straw[-9:, :int(body.shape[1] * 0.88)] = False  # 帽檐底下是手
+    yy, xx = np.mgrid[0:body.shape[0], 0:body.shape[1]]
+    straw = m & (body[..., 0].astype(int) - body[..., 2] > 60) & (xx > 11) & (xx < 47) & (yy < 33) & (name == "luobo")
     body[m, :3] = nearest_palette_redmean(body[m, :3].astype(np.float32), pal)
     if straw.any():  # 斗笠：站着那张最常见的几个草色，按明暗排开，不然会混进肤色和木色
-        hat = ref[CH * 2 + 18:CH * 2 + 33, 8:56]
+        hat = ref[96 * 2 + 18:96 * 2 + 33, 8:56]
         cols, n = np.unique(hat[hat[..., 3] > 127][:, :3], axis=0, return_counts=True)
         cols = cols[(cols[:, 0].astype(int) - cols[:, 2] > 30) & (n >= 12)]
         body[straw, :3] = nearest_palette_redmean(raw[straw].astype(np.float32) * 0.94, cols)
@@ -63,7 +63,7 @@ def build(name: str) -> Image.Image:
     assert h <= FOOT, (name, h)
     sheet = np.zeros((CH * 2, CW, 4), np.uint8)
     norm = np.zeros((CH * 2, CW, 4), np.uint8)
-    for r, b in enumerate((body, body[:, ::-1])):
+    for r, b in enumerate((body[:, ::-1], body)):
         cell = np.zeros((CH, CW, 4), np.uint8)
         x = (CW - w) // 2
         cell[FOOT - h:FOOT, x:x + w] = b
