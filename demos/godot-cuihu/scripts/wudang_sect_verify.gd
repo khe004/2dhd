@@ -188,7 +188,7 @@ static func run(main_node: Node) -> void:
 	dq.open_dialogue_for_npc(ENFORCER)
 	var duty := _all_pages(dq)
 	var today := sm.dispatch_dailies(SID)
-	check.call(duty.contains("这个月派你两件差事") and today.size() == 2 and not today.has("wd_jingxiang_errand"), "enforcer_dispatches_outer_dailies", str(today))
+	check.call(duty.contains("挑两件办妥") and today.size() == 3 and not today.has("wd_jingxiang_errand"), "enforcer_dispatches_outer_dailies", str(today))
 	dq.close_dialogue()
 	sm.get_state(SID)["dailies_today"] = ["wd_alchemy_watch", "wd_taiji_sparring"] # 固定两件，下面好核对（派差轮换由 --verify-wudang-play 管）
 	await _travel(main_node, router, ALCHEMY, "from_yard")
@@ -407,10 +407,11 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 13. 叛师 → 追杀 → 自废心法赎罪（#24）
 	dq.open_dialogue_for_npc(MASTER)
-	_pick(dq, _find_choice(dq, "叛出"))
-	_pick(dq, _find_choice(dq, "心意已决"))
+	_advance_to_choices(dq)
+	check.call(_find_choice(dq, "叛") < 0 and _find_choice(dq, "出师") >= 0, "no_betrayal_choice_at_the_master")
 	dq.close_dialogue()
-	check.call(sm.get_state(SID)["status"] == SectManager.STATUS_BETRAYED and bool(sm.get_state(SID)["hunted"]), "betrayal_via_master_dialogue")
+	sm.betray(SID, "renounce") # 旧存档和犯死律还会走到这一步
+	check.call(sm.get_state(SID)["status"] == SectManager.STATUS_BETRAYED and bool(sm.get_state(SID)["hunted"]), "traitor_is_still_hunted")
 	dq.open_dialogue_for_npc(GATE)
 	check.call(_all_pages(dq).contains("叛门"), "gatekeeper_recognises_traitor")
 	dq.close_dialogue()

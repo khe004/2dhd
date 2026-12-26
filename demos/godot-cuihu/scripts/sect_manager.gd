@@ -644,7 +644,7 @@ func dispatch_dailies(sect_id: String) -> Array[String]:
 		if _rank_at_least(sect_id, dd.min_rank):
 			eligible.append(dd.daily_id)
 	var recent: Array = st["dailies_recent"]
-	var avoid := clampi(eligible.size() - s.daily_slots_per_month, 0, s.daily_slots_per_month * 3)
+	var avoid := clampi(eligible.size() - s.daily_offers_per_month, 0, s.daily_offers_per_month * 3)
 	for i in range(maxi(0, recent.size() - avoid), recent.size()):
 		eligible.erase(str(recent[i]))
 	var rng := RandomNumberGenerator.new()
@@ -654,7 +654,14 @@ func dispatch_dailies(sect_id: String) -> Array[String]:
 		var tmp := eligible[i]
 		eligible[i] = eligible[j]
 		eligible[j] = tmp
-	for i in mini(s.daily_slots_per_month, eligible.size()):
+	var n := mini(s.daily_offers_per_month, eligible.size())
+	if not eligible.slice(0, n).any(func(id: String) -> bool: return s.get_daily(id).walk):
+		# 抽到的全是坐着办的，换一件要出门走的进来：先从还没轮到的里头找，没有就挑隔得最久的那件
+		var walks := (eligible.slice(n) as Array) + recent.filter(func(id: Variant) -> bool: return s.get_daily(str(id)) != null and _rank_at_least(sect_id, s.get_daily(str(id)).min_rank))
+		var at := walks.find_custom(func(id: Variant) -> bool: return s.get_daily(str(id)).walk)
+		if at >= 0 and n > 0:
+			eligible[n - 1] = str(walks[at])
+	for i in n:
 		out.append(eligible[i])
 	st["dispatch_day"] = current_day
 	st["dailies_today"] = out.duplicate()
@@ -678,6 +685,8 @@ func complete_daily(sect_id: String, daily_id: String) -> Dictionary:
 		return {"ok": false, "reason": "not_dispatched_today"}
 	if (st["dailies_done"] as Array).has(daily_id):
 		return {"ok": false, "reason": "already_done"}
+	if (st["dailies_done"] as Array).size() >= get_sect(sect_id).daily_slots_per_month:
+		return {"ok": false, "reason": "month_full"}
 	var dd := get_sect(sect_id).get_daily(daily_id)
 	if dd == null:
 		return {"ok": false, "reason": "unknown_daily"}

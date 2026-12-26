@@ -303,6 +303,126 @@
       ]
     },
     {
+      "npc_id": "npc_wd_lushi",
+      "name": "陆石",
+      "title": "守山弟子",
+      "region_id": "S05_wudang_mountain",
+      "pos": [-3.3, -6.74, 43.0],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.25,
+      "sprite_sheet": "npc_wudang_disciple_sheet.png",
+      "normal_sheet": "npc_wudang_disciple_normal.png",
+      "dialogue_routes": [
+        { "provider": "sect_story", "dialogue_id": "dlg_wudang_disciple_fallback" }
+      ]
+    },
+    {
+      "npc_id": "npc_wd_atan",
+      "name": "阿炭",
+      "title": "丹房道童",
+      "region_id": "S05_wudang_alchemy",
+      "pos": [-4.3, 0.0, -0.95],
+      "facing_row": 3,
+      "require_upper": false,
+      "interact_radius": 1.25,
+      "sprite_sheet": "npc_wudang_disciple_sheet.png",
+      "normal_sheet": "npc_wudang_disciple_normal.png",
+      "dialogue_routes": [
+        { "provider": "sect_story", "dialogue_id": "dlg_wudang_disciple_fallback" }
+      ]
+    },
+    {
+      "npc_id": "npc_wd_zhouping",
+      "name": "周平",
+      "title": "扫院弟子",
+      "region_id": "S05_wudang_mountain",
+      "pos": [24.6, 1.8, -17.6],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.25,
+      "sprite_sheet": "npc_wudang_disciple_sheet.png",
+      "normal_sheet": "npc_wudang_disciple_normal.png",
+      "dialogue_routes": [
+        { "provider": "sect_story", "dialogue_id": "dlg_wudang_disciple_fallback" }
+      ]
+    },
+    {
+      "npc_id": "npc_wd_fangqing",
+      "name": "方青",
+      "title": "晾药弟子",
+      "region_id": "S05_wudang_mountain",
+      "pos": [35.8, 1.8, -11.2],
+      "facing_row": 2,
+      "require_upper": false,
+      "interact_radius": 1.25,
+      "sprite_sheet": "npc_wudang_disciple_sheet.png",
+      "normal_sheet": "npc_wudang_disciple_normal.png",
+      "dialogue_routes": [
+        { "provider": "sect_story", "dialogue_id": "dlg_wudang_disciple_fallback" }
+      ]
+    },
+    {
+      "npc_id": "npc_wd_xuyan",
+      "name": "许言",
+      "title": "抄经弟子",
+      "region_id": "S05_wudang_dorm",
+      "pos": [4.6, 0.0, 0.6],
+      "facing_row": 3,
+      "require_upper": false,
+      "interact_radius": 1.25,
+      "sprite_sheet": "npc_wudang_disciple_sheet.png",
+      "normal_sheet": "npc_wudang_disciple_normal.png",
+      "dialogue_routes": [
+        { "provider": "sect_story", "dialogue_id": "dlg_wudang_disciple_fallback" }
+      ]
+    },
+    {
+      "npc_id": "npc_wd_chenmo",
+      "name": "陈默",
+      "title": "守殿弟子",
+      "region_id": "S05_wudang_hall",
+      "pos": [-3.9, 0.0, 0.4],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.25,
+      "sprite_sheet": "npc_wudang_disciple_sheet.png",
+      "normal_sheet": "npc_wudang_disciple_normal.png",
+      "dialogue_routes": [
+        { "provider": "sect_story", "dialogue_id": "dlg_wudang_disciple_fallback" }
+      ]
+    },
+    {
+      "npc_id": "npc_wd_dujia",
+      "name": "杜大娘",
+      "title": "进香的大娘",
+      "region_id": "S05_wudang_mountain",
+      "pos": [4.5, -2.0, 24.4],
+      "facing_row": 1,
+      "require_upper": false,
+      "interact_radius": 1.25,
+      "sprite_sheet": "npc_ly_elder_woman_sheet.png",
+      "normal_sheet": "npc_ly_elder_woman_normal.png",
+      "dialogue_routes": [
+        { "provider": "sect_story", "dialogue_id": "dlg_wudang_disciple_fallback" }
+      ]
+    },
+    {
+      "npc_id": "npc_wd_laotian",
+      "name": "老田",
+      "title": "新来的弟子",
+      "region_id": "S05_wudang_mountain",
+      "pos": [-10.6, 1.8, -9.6],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.25,
+      "sprite_sheet": "npc_civ_05_sheet.png",
+      "normal_sheet": "npc_civ_05_normal.png",
+      "dialogue_routes": [
+        { "provider": "sect_story", "dialogue_id": "dlg_wudang_disciple_fallback" }
+      ]
+    },
+    {
       "npc_id": "npc_wudang_songhe",
       "name": "松鹤",
       "title": "武当丹房道童",

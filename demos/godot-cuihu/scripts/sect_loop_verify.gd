@@ -106,7 +106,7 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 4. 日常派发
 	var today := sm.dispatch_dailies("wudang")
-	check.call(today.size() == 2, "dispatch_two_slots", str(today))
+	check.call(today.size() == 3, "dispatch_three_offers", str(today))
 	check.call(sm.dispatch_dailies("wudang") == today, "dispatch_deterministic_same_day")
 	sm.set_day(30)
 	check.call(sm.dispatch_dailies("wudang") == today, "one_dispatch_covers_the_whole_month")
