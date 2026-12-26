@@ -14,6 +14,7 @@ const RUN_FPS := 10.5
 const TALK_FPS := 3.0
 const FLASH_SEC := 0.12
 const PRONE_CELL := Vector2(96.0, 48.0) # 趴着的图：上面一格头朝右，下面一格头朝左，脚底线 y=44
+const PRONE_GRID := Vector2(1.0, 2.0)
 const PRONE_Y := 20.0 * PlayerController.PIXEL_SIZE
 
 ## 出招表的列号：敌人是 架势 / 蓄力 / 劈出 / 收招；主角第 0 列是拔剑，第 1 列才是架势
@@ -42,13 +43,13 @@ var _tex: Dictionary = {} # walk / combat -> [albedo, normal]
 var _quad: QuadMesh
 var _mat: ShaderMaterial
 var _emote: Sprite3D
-var _prone: String = "swordsman_prone" # 趴着的图，见 assets_build/102_cuihu_village/story/make_prone.py
+var _prone: String = "" # 趴着的图，见 assets_build/102_cuihu_village/story/make_prone.py
 var _lying: bool = false
 
 
 func setup_enemy(variant: String) -> void:
 	var p := BattleUnit.resolve_enemy_sprite_paths(variant)
-	_prone = str(p["walk_sheet"]).get_file().replace("_walk_sheet.png", "_prone")
+	_prone = prone_stem("", variant)
 	_tex = {
 		"walk": [TextureLoader.load_tex(str(p["walk_sheet"])), TextureLoader.load_tex(str(p["walk_normal"]))],
 		"combat": [TextureLoader.load_tex(str(p["combat_sheet"])), TextureLoader.load_tex(str(p["combat_normal"]))],
@@ -58,7 +59,7 @@ func setup_enemy(variant: String) -> void:
 
 func setup_npc(sheet: String, normal: String) -> void:
 	_tex = {"walk": [TextureLoader.load_tex(sheet), TextureLoader.load_tex(normal)]}
-	_prone = sheet.get_file().replace("_sheet.png", "_prone")
+	_prone = prone_stem(sheet)
 	_has_talk_cols = true
 	_build_sprite()
 
@@ -66,8 +67,8 @@ func setup_npc(sheet: String, normal: String) -> void:
 ## 有走路和出招图的人（data 里写 "moves"）：站着说话用 NPC 表，迈步和动手换成战斗那两张
 func add_moves(variant: String) -> void:
 	var p := BattleUnit.resolve_enemy_sprite_paths(variant)
-	if not has_prone_art():
-		_prone = str(p["walk_sheet"]).get_file().replace("_walk_sheet.png", "_prone")
+	if _prone == "":
+		_prone = prone_stem("", variant)
 	_tex["step"] = [TextureLoader.load_tex(str(p["walk_sheet"])), TextureLoader.load_tex(str(p["walk_normal"]))]
 	_tex["combat"] = [TextureLoader.load_tex(str(p["combat_sheet"])), TextureLoader.load_tex(str(p["combat_normal"]))]
 	_tex.merge(BattleUnit.gait_sheets(variant)) # 有 12 帧走跑的人另加 gait 和 run
@@ -75,6 +76,7 @@ func add_moves(variant: String) -> void:
 
 func setup_player(p: PlayerController) -> void:
 	player = p
+	_prone = prone_stem("swordsman_sheet.png")
 	_mat = p.sprite_mat
 
 
@@ -236,14 +238,27 @@ func advance(delta: float) -> void:
 	apply()
 
 
-## 这个人有没有趴着的图；没有的话不能演倒地
+## 趴着的图叫什么：先按精灵表找，再按战斗精灵找；都没有就是空的，这个人不能演倒地
+static func prone_stem(sheet: String, variant: String = "") -> String:
+	var stems: Array[String] = [sheet.get_file().trim_suffix("_sheet.png")]
+	if variant != "":
+		stems.append(str(BattleUnit.resolve_enemy_sprite_paths(variant)["walk_sheet"]).get_file().trim_suffix("_sheet.png").trim_suffix("_walk"))
+	for s in stems:
+		if s != "" and ResourceLoader.exists("res://assets/textures/%s_prone_sheet.png" % s):
+			return s + "_prone"
+	return ""
+
+
 func has_prone_art() -> bool:
-	return ResourceLoader.exists("res://assets/textures/%s_sheet.png" % _prone)
+	return _prone != ""
 
 
 ## 趴在地上，脸朝下：换成专门画的那张，不是把站着的图转过来。挨了打往后倒，所以头在背对的那边
 func _lay(on: bool) -> void:
 	if on == _lying:
+		return
+	if on and _prone == "":
+		push_error("%s 没有趴着的图，不能演倒地" % actor_id)
 		return
 	_lying = on
 	if not on:
@@ -257,7 +272,7 @@ func _lay(on: bool) -> void:
 	var mesh: MeshInstance3D = player.sprite_mesh if player != null else get_node("Sprite") as MeshInstance3D
 	_mat.set_shader_parameter("albedo_tex", TextureLoader.load_tex(_prone + "_sheet.png"))
 	_mat.set_shader_parameter("normal_tex", TextureLoader.load_tex(_prone + "_normal.png"))
-	_mat.set_shader_parameter("grid_size", Vector2(1.0, 2.0))
+	_mat.set_shader_parameter("grid_size", PRONE_GRID)
 	(mesh.mesh as QuadMesh).size = PRONE_CELL * PlayerController.PIXEL_SIZE
 	mesh.position.y = PRONE_Y
 
@@ -315,14 +330,14 @@ func apply() -> void:
 		var st := PlayerController.State.IDLE
 		if moving:
 			st = PlayerController.State.RUN if running else PlayerController.State.WALK
-		elif pose == "art" or sheet == "combat" and pose != "guard": # 出招时不呼吸
+		elif down or pose == "art" or sheet == "combat" and pose != "guard": # 出招时不呼吸
 			st = PlayerController.State.SKILL_SLASH
 		if not down:
 			_lay(false)
 		player.set_action_pose(sheet, player.position, row, col, st, false)
 		if down:
+			_lying = _lying and _mat.get_shader_parameter("grid_size") == PRONE_GRID # 趴着时放下药箱会换回站着的图
 			_lay(true)
-			SpriteBreath.set_amount(_mat, 0.0)
 			_mat.set_shader_parameter("frame_coords", Vector2(0.0, 1.0 if row == 2 else 0.0))
 		return
 	SpriteBreath.set_amount(_mat, 1.0 if not moving and not pose in ["art", "down"] and (sheet != "combat" or pose == "guard") else 0.0)

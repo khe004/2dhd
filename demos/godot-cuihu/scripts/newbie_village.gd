@@ -178,6 +178,12 @@ func _process(_delta: float) -> void:
 		sync_world()
 
 
+## 演出刚收场、这一帧还没画出来就重摆，跑掉的人不会在原地闪一下
+func on_scene_finished(_scene_id: String) -> void:
+	if world_router.current_region_id == REGION_ID and _world_key() != _synced:
+		sync_world()
+
+
 func _world_key() -> String:
 	return "%s/%s/%s/%s/%s/%s" % [world_router.current_region_id, dq.get_quest_status(QUEST_ID), current_step(), dq.get_quest_status(BOUNTY_ID), _zhou_is_back(), _zhou_should_leave()]
 

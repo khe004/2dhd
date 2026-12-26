@@ -1180,6 +1180,11 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 					errs.append("%s：对白超过 %d 字" % [at, LINE_MAX])
 			if st.has("mood") and not str(st["mood"]) in MOODS:
 				errs.append("%s：没有表情 %s" % [at, st["mood"]])
+		if kind == "pose" and str(st["pose"]) == "down" and cast_defs.has(str(st["who"])):
+			var d: Dictionary = cast_defs[str(st["who"])]
+			var sheet := "swordsman_sheet.png" if bool(d.get("player", false)) else str(d["sheet"]) + "_sheet.png" if d.has("sheet") else str((_dq.npcs_by_id.get(str(d.get("npc", "")), {}) as Dictionary).get("sprite_sheet", ""))
+			if CutsceneActor.prone_stem(sheet, str(d.get("moves", d.get("enemy", "")))) == "":
+				errs.append("%s：%s 没有趴着的图" % [at, st["who"]])
 		if kind == "emote" and not CutsceneActor.EMOTES.has(str(st["kind"])):
 			errs.append("%s：没有表情 %s" % [at, st["kind"]])
 		if kind == "art" and not ArtShow.has_show(str(st["art"])):

@@ -405,6 +405,7 @@ func _ready() -> void:
 	cutscene_player.setup(self, player, world_router, dialogue_quest_manager, game_state, audio_manager, battle_manager)
 	cutscene_player.battle_requester = _on_cutscene_battle_requested
 	newbie_village.cutscene = cutscene_player
+	cutscene_player.finished.connect(newbie_village.on_scene_finished)
 	var sect_atmosphere := world_router.atmosphere_provider
 	world_router.atmosphere_provider = func(region_id: String) -> Dictionary:
 		var over := newbie_village.region_atmosphere(region_id)

@@ -579,7 +579,7 @@ func _respawn_npcs_for_region(region_id: String) -> void:
 		name_lbl.modulate = Color(0.96, 0.92, 0.78, 0.96)
 		name_lbl.outline_modulate = Color(0.07, 0.09, 0.09, 0.95)
 		name_lbl.outline_size = 12
-		name_lbl.visible = ui_layer.visible # 演出当中换人，名牌先不亮
+		name_lbl.visible = ui_layer.visible and not is_dialogue_open # 演出当中换人，名牌先不亮
 		name_lbl.layers = WaterSystem.LAYER_MAIN_ONLY
 		npc_node.add_child(name_lbl)
 

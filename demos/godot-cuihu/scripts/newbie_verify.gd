@@ -247,6 +247,7 @@ static func run(main_node: Node) -> void:
 	_cut._process(0.01)
 	_dq._process(5.0) # 后面几句话慢慢看完
 	_cut.skip()
+	check.call(not _dq.is_npc_spawned(NewbieVillage.NPC_SCOUT), "scout_gone_the_moment_scene_ends")
 	check.call(_dq.toast_panel.visible and _dq.toast_lbl.text.contains("武学点+60"), "reward_toast_stays", _dq.toast_lbl.text)
 	check.call(_dq.get_quest_status_name(NewbieVillage.QUEST_ID) == "COMPLETED" and gs.martial_points == mp0 + 60 and gs.silver == ag0 + 40, "tutorial_pays_out")
 	check.call(_dq.get_quest_status_name(NewbieVillage.BOUNTY_ID) == "ACTIVE", "bounty_accepted")
