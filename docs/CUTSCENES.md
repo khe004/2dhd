@@ -46,7 +46,7 @@
 | `camera` | `target` `dist` `pitch` `yaw` `look_h` `time` | 写法同默认镜头；`track` 跟着目标走；`time` 为 0 是硬切；`dof` 可以改景深参数 |
 | `move` | `who` `to` `run` `speed` `face` | `to` 可以是一串路点 |
 | `face` `place` `show` `hide` | `who` `at` | 转身、直接摆过去、显示、隐藏 |
-| `pose` | `who` `pose` | `idle` `guard` `windup` `slash` `recover`，`down` 脸朝下斜趴在地上，头冲着面朝的那边（要有 `<精灵名>_prone_sheet.png`，用 `make_prone.py` 做；没有的人不能用），`sit` 坐下调息（只有主角） |
+| `pose` | `who` `pose` | `idle` `guard` `windup` `slash` `recover`，`down` 脸朝下平趴在地上，头冲着面朝的那边（要有 `<精灵名>_prone_sheet.png`，用 `make_prone.py` 做；没有的人不能用），`sit` 坐下调息（只有主角） |
 | `swing` `hit` | `who` | 比划一刀（`then` 是收势，默认 `guard`；`sfx` 换音效）；挨打闪白 |
 | `art` | `who` `art` | 把一门武功打一遍，动作和特效同战斗，缩到长拳的体量，不算伤害，朝人面对的方向打。时间表在 `art_show.gd` 的 `SHOWS`。NPC 要在演员里写 `"arts": true`，才会用自己的掌法和剑法表 |
 | `emote` | `who` `kind` | `alert` `ask` `dots` `anger` `sweat` `laugh` |

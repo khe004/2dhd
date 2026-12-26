@@ -13,9 +13,9 @@ const WALK_FPS := 8.0
 const RUN_FPS := 10.5
 const TALK_FPS := 3.0
 const FLASH_SEC := 0.12
-const PRONE_CELL := Vector2(112.0, 64.0) # 趴着的图：上面一格头朝右，下面一格头朝左，脚底线 y=56
+const PRONE_CELL := Vector2(96.0, 48.0) # 趴着的图：上面一格头朝右，下面一格头朝左，脚底线 y=44
 const PRONE_GRID := Vector2(1.0, 2.0)
-const PRONE_Y := 24.0 * PlayerController.PIXEL_SIZE
+const PRONE_Y := 20.0 * PlayerController.PIXEL_SIZE
 
 ## 出招表的列号：敌人是 架势 / 蓄力 / 劈出 / 收招；主角第 0 列是拔剑，第 1 列才是架势
 const POSE_COL_ENEMY := {"guard": 0, "windup": 1, "slash": 2, "recover": 3}
@@ -184,7 +184,7 @@ func flash() -> void:
 ## 头顶在哪（气泡指着这里）；趴着的人头在一侧、离地很近
 func head_top() -> Vector3:
 	if _lying:
-		return Vector3(0.45 if row == 2 else -0.45, 0.72, 0.0)
+		return Vector3(0.45 if row == 2 else -0.45, 0.62, 0.0)
 	return Vector3(0.0, float(def.get("height", DEFAULT_HEIGHT)), 0.0)
 
 
@@ -253,7 +253,7 @@ func has_prone_art() -> bool:
 	return _prone != ""
 
 
-## 趴在地上，脸朝下：换成专门画的那张，不是把站着的图转过来。往前扑倒，头冲着对面那个人
+## 趴在地上，脸朝下：换成专门画的那张，不是把站着的图转过来。往前扑倒，头朝着对面那个人
 func _lay(on: bool) -> void:
 	if on == _lying:
 		return
