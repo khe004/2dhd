@@ -917,7 +917,8 @@ func get_pressed_cells(mover: BattleUnit) -> Dictionary:
 
 ## 护体挨了一下：打破和没打破都要让人看出来
 func _on_ward_struck(u: BattleUnit, event: String) -> void:
-	hud.play_ward_hit(u.unit_id, event)
+	if not hud.play_ward_hit(u.unit_id, event):
+		return
 	var head := u.get_head_world_pos() + Vector3(0.0, 0.72, 0.0)
 	if event == "break":
 		hud.spawn_floating_text(head, camera, "破体!", Color(1.00, 0.90, 0.62), true, false, 2, Vector2(-46.0, 0.0))
@@ -4533,7 +4534,7 @@ func _resolve_bandit_hit(unit: BattleUnit, sid: String, sk: Dictionary, dir: Vec
 			var extra := int(round(float(est.get("base", 0.0)) * float(sk.get("blocked_bonus", 0.15))))
 			dmg += extra
 			result["blocked"] = true
-			hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.36, 0.0), camera, "撞击 -%d" % extra, Color(1.0, 0.56, 0.30))
+			hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.36, 0.0), camera, "撞击!", Color(1.0, 0.56, 0.30))
 
 	dmg = Ward.strike(hero, Ward.enemy_power(unit, sk), dmg)
 	hero.apply_damage(dmg, heavy, unit.position, 0.30 if kb > 0 else -1.0)

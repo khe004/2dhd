@@ -88,6 +88,17 @@ static func run(main_node: Node) -> void:
 	foe.stun_turns = 1
 	await _bm._execute_bandit_turn(foe, true)
 	check.call(foe.ward_broken == 1, "skipped_turn_still_counts")
+	foe.ward_broken = 2
+	foe.stun_turns = 0
+	await _bm._execute_bandit_turn(foe, true)
+	check.call(foe.ward_broken == 1, "full_turn_counts_once")
+	Ward.setup(foe, 48, 48)
+	foe.mianjin = 2
+	foe.mianjin_turns = 1
+	hp = foe.hp
+	_bm._tick_ailments(foe, true)
+	check.call(hp - foe.hp == roundi(hero.atk * BattleManager.MIANJIN_MULT * 2) and foe.ward == 48, "mianjin_ignores_ward")
+	Ward.setup(hero, 50, 50)
 	hero.ward = 10
 	_bm._begin_hero_turn()
 	_bm.action_rest()
@@ -166,6 +177,18 @@ static func run(main_node: Node) -> void:
 	check.call(_bm.dummies.all(func(u: BattleUnit) -> bool: return u.max_ward == 0) and _bm.estimate_damage(hero, _bm.dummies[0], 0, hero.grid_cell)["ward"] == "none" and _bm.get_pressed_cells(hero).is_empty(), "wooden_dummies_have_no_ward_and_do_not_block")
 	_leave()
 
+	_bm.use_prototype_hero_stats = true
+	_enter(BattleManager.ENCOUNTER_BANDITS)
+	_face(_bm.dummies[0])
+	check.call(_bm.all_units.all(func(u: BattleUnit) -> bool: return u.max_ward == 0) and _bm.get_pressed_cells(hero).is_empty() and _bm.get_pressed_cells(_bm.dummies[0]).is_empty(), "prototype_stats_have_no_ward_and_do_not_block")
+	_leave()
+	_bm.use_prototype_hero_stats = false
+	var regen := float(ms.compute_derived_stats(gs)["ward_regen"])
+	gs.free_attr_alloc["constitution"] = int(gs.free_attr_alloc.get("constitution", 0)) + 10
+	check.call(is_equal_approx(float(ms.compute_derived_stats(gs)["ward_regen"]) - regen, 0.05), "constitution_speeds_regen", "%.3f" % regen)
+	gs.reset_to_new_game(false)
+	ms.reset_to_showcase_state(false)
+
 	# 10. 走位：正面绕不到背后，轻功和破体才行；敌人绕主角也一样
 	_enter("wudang_spar_song")
 	foe = _bm.dummies[0]
@@ -218,6 +241,8 @@ static func run(main_node: Node) -> void:
 	foe.apply_damage(1, false, hero.position)
 	_bm._refresh_hover_feedback()
 	check.call(ov.ward_fx[foe.unit_id]["event"] == "break" and _bm.hud.enemy_panel.get_text().contains("破体 2"), "break_shows_on_both")
+	_bm.restart_battle(true)
+	check.call(ov.ward_fx.is_empty(), "restart_clears_ward_fx")
 	_leave()
 
 	# 12. 模拟对战：每场都打得赢，也不会没完没了（暴击、闪避放开）

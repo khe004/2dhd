@@ -112,6 +112,6 @@ static func end_turn(u: BattleUnit) -> void:
 	u.ward_shown = u.ward
 
 
-## 能不能拦住从身边走开的人：木桩不会拦，破体的拦不住
+## 能不能拦住从身边走开的人：木桩和没有护体的不会拦，破体的拦不住
 static func can_block(u: BattleUnit) -> bool:
-	return u.is_alive and u.unit_kind != "dummy" and u.ward_broken == 0
+	return u.is_alive and u.unit_kind != "dummy" and u.max_ward > 0 and u.ward_broken == 0

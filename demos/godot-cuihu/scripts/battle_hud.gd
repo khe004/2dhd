@@ -750,8 +750,12 @@ func update_unit_overlays(units: Array[BattleUnit], active: BattleUnit, cam: Cam
 
 
 ## 头顶护体条的反应：打破时碎开，没破时闪一下
-func play_ward_hit(unit_id: String, event: String) -> void:
+## 返回 false 是刚演过（追击紧跟着第一下），不用再写一遍字
+func play_ward_hit(unit_id: String, event: String) -> bool:
+	var last: Dictionary = overhead_layer.ward_fx.get(unit_id, {})
+	var fresh := last.is_empty() or str(last["event"]) != event or overhead_layer.anim_t - float(last["t"]) > 0.3
 	overhead_layer.ward_fx[unit_id] = {"event": event, "t": overhead_layer.anim_t}
+	return fresh
 
 
 func show_cast_banner(skill_name: String, accent: Color, stay_frozen: bool = false, hold_sec: float = 1.15) -> void:
@@ -870,6 +874,8 @@ func spawn_floating_text(
 
 
 func clear_floating_texts() -> void:
+	if overhead_layer != null:
+		overhead_layer.ward_fx.clear() # 重开时别把上一局的碎片带过来
 	for tw in _float_tweens:
 		if tw != null and tw.is_valid():
 			tw.kill()
