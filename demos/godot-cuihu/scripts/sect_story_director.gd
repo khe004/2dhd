@@ -1269,8 +1269,7 @@ func interact_facility(region_id: String, facility_id: String) -> bool:
 		_toast(_line(sid, "facility_unclaimed"))
 		return true
 	var undone := _undone_dailies(sid)
-	var busted := false
-	var done_here := false
+	var said := ""
 	for did in sect_manager.get_state(sid).get("dailies_today", []):
 		if str((dailies.get(did, {}) as Dictionary).get("facility", "")) != facility_id:
 			continue
@@ -1279,12 +1278,13 @@ func interact_facility(region_id: String, facility_id: String) -> bool:
 			var did_dlg := _daily_dialogue("", sid, did)
 			_speaker_override = ""
 			return dq != null and did_dlg != "" and dq.open_dialogue("", did_dlg)
-		done_here = true
-		busted = busted or _daily_failed_today(sid, did)
-	if done_here:
-		_toast(_grade_line(sid, "fail") if busted else _line(sid, "facility_done"))
-		return true
-	_toast(_line(sid, "facility_idle"))
+		if _daily_failed_today(sid, did):
+			said = _grade_line(sid, "fail")
+		elif (sect_manager.get_state(sid)["dailies_done"] as Array).has(did):
+			said = _line(sid, "facility_done")
+		else: # 没挑它：要么已经办够了，要么最后一件正走着
+			said = _line(sid, "field_busy" if _dailies_left(sid) > 0 else "month_full")
+	_toast(said if said != "" else _line(sid, "facility_idle"))
 	return true
 
 
@@ -1396,7 +1396,7 @@ func _pass_night(sid: String, bed: String = "", days: int = 1, art: String = "")
 	elif art != "":
 		line = str(rest["seclude"]["line"])
 	# 这个月办过差事，静坐时把手上的功夫理一遍；什么都没干，光坐着不长进
-	var mp := int(rest.get("martial_points", 0)) if bed == "" and days > 1 and art == "" and _worked_this_month(sid) else 0
+	var mp := int(rest.get("martial_points", 0)) if bed == "" and not _this_month(_today() + days) and art == "" and _worked_this_month(sid) else 0
 	_to_morning_after(days)
 	if game_state.has_method("modify_stamina"):
 		game_state.call("modify_stamina", int(_game_get("max_stamina", 100)))
@@ -2825,7 +2825,7 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 		"match":
 			var ml := _lesson_of(sid, parts[2] if parts.size() > 2 else "")
 			if _can_call_match(sid, ml):
-				start_duel.call_deferred("match", sid, str(ml["beat"]), npc, {"art": ml["learn"]})
+				_fight_when_ready(start_duel.bind("match", sid, str(ml["beat"]), npc, {"art": ml["learn"]}))
 		"practice": # 不等第二天清早，当场去陪练
 			var pl := _lesson_of(sid, parts[2] if parts.size() > 2 else "")
 			if pl.has("practice") and _open_chores(sid).has(pl):

@@ -32,7 +32,7 @@ func cfg(sid: String, did: String) -> Dictionary:
 ## 手上正办着的那一件，没有就是空的
 func state(sid: String) -> Dictionary:
 	var f: Dictionary = dir.get_story(sid).get("field", {})
-	if f.is_empty() or dir.check_cond(sid + ":arc_day"): # 大典开场那天早上，没巡完的山不巡了
+	if f.is_empty() or dir._dailies_left(sid) <= 0 or dir.check_cond(sid + ":arc_day"): # 大典开场那天早上，没巡完的山不巡了
 		return {}
 	return f if dir._open_dailies(sid).has(str(f["did"])) else {}
 

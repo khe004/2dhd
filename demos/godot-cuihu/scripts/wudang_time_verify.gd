@@ -260,6 +260,31 @@ static func run(main_node: Node) -> void:
 		_dir.import_state(JSON.parse_string(JSON.stringify(kept[1])))
 		check.call(JSON.stringify(_sm.export_state()) == JSON.stringify(kept[0]) and JSON.stringify(_dir.export_state()) == JSON.stringify(kept[1]) and GameStateStore.date_text(_gs.world_calendar) == date, "converted_once_%s" % tag)
 
+	# 6b. 按旬的存档，拜师那一旬里已经睡过一夜：不能又当成刚拜师。已出师、已叛师的照样读得进来
+	for status: String in ["member", "graduated", "betrayed"]:
+		WudangPlayVerify._fresh()
+		_gs.world_calendar = {"year": 1, "season_index": 1, "day": 5, "shichen_index": 4}
+		_sm.sync_day_to_calendar()
+		var read_ok := _sm.import_state(JSON.parse_string(JSON.stringify({"schema_version": 3, "current_day": 95, "states": {SID: {
+			"status": status, "rank": "outer" if status == "member" else "true_disciple", "trial_passed": true, "renown": 10.0 if status == "member" else 70.0, "joined_day": 91, "dispatch_day": -1,
+			"arc_started": status != "member", "arc_resolved": status != "member"}}})))
+		read_ok = read_ok and _dir.import_state({"schema_version": 1, "clock": 2, "story": {SID: {"arc_rev": SectStoryDirector.ARC_REV}}})
+		_router.travel_to(MT, "from_mountain_gate", true)
+		_dir.refresh_day_guide()
+		var fits: bool = _sm.get_state(SID)["status"] == status
+		if status == "member":
+			fits = fits and int(_sm.get_state(SID)["joined_day"]) < _sm.current_day and _sm.months_since_join(SID) == 0 and _dir.check_cond(SID + ":rested") and _dir._rest_days(SID) == _sm.month_start() - _sm.current_day
+		check.call(read_ok and fits, "old_save_%s_after_first_night" % status, str(_sm.get_state(SID)["joined_day"]))
+
+	# 6c. 月底最后一天去静坐，过的也是一个月，理功的武学点照给
+	_start()
+	_dir._finish_daily(SID, _sm.dispatch_dailies(SID)[0], "ok")
+	_gs.advance_day(_sm.month_start() - _sm.current_day - 1)
+	var mp_was := _gs.martial_points
+	var eve := _sm.month_start() - _sm.current_day
+	_dir.rest_one_day(SID, true)
+	check.call(eve == 1 and _gs.martial_points > mp_was, "last_day_of_month_still_counts", "%d -> %d" % [mp_was, _gs.martial_points])
+
 	# ---------- 7. 要走动的差事，去的每一处都站得住人，人不站在水里，也不挨着野兽、出口和会搭话的人
 	_start()
 	var saves: SaveManager = main_node.get("save_manager")
@@ -364,6 +389,8 @@ static func run(main_node: Node) -> void:
 			var turn := int((story["daily_seen"] as Dictionary).get(did, 0))
 			_dir._finish_daily(SID, did, "best")
 			_gs.advance_day(30)
+			_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state()))) # 演过的，读档回来也不再演
+			story = _dir.get_story(SID)
 			var next := _dir.daily_scene(SID, did)
 			var normal: Array = _dir.content[SID]["dailies"][did]["scenes"]
 			check.call(plain and came and next == normal[posmod(turn + int(_sm.get_state(SID)["scene_seed"]), normal.size())], "followup_%s" % fu["id"], "%s %s" % [plain, came])
@@ -389,6 +416,19 @@ static func run(main_node: Node) -> void:
 	_dir.field.start(SID, WATER)
 	_dir._finish_daily(SID, "wd_gate_duty", "ok")
 	check.call(_dir._undone_dailies(SID) == [WATER] and _dir.field.state(SID)["did"] == WATER and _sm.complete_daily(SID, "wd_nothing")["reason"] == "not_dispatched_today", "walking_duty_keeps_its_place", str(_dir._undone_dailies(SID)))
+
+	# 没挑的那件，不能说成已经做完了；残留的走动差事，办够了就收起来
+	_start()
+	_sm.dispatch_dailies(SID)
+	_sm.get_state(SID)["dailies_today"] = [WATER, "wd_alchemy_watch", "wd_gate_duty"]
+	_dir.field.start(SID, WATER)
+	_dir._finish_daily(SID, "wd_gate_duty", "ok")
+	var spot := str(_dir.content[SID]["dailies"]["wd_alchemy_watch"]["facility"])
+	_dir.interact_facility(MT, spot)
+	var busy_said := _dq.toast_lbl.text
+	_sm.complete_daily(SID, WATER)
+	_dir.interact_facility(MT, spot)
+	check.call(busy_said == _dir._line(SID, "field_busy") and _dq.toast_lbl.text == _dir._line(SID, "month_full") and _dir.field.state(SID).is_empty(), "unpicked_duty_is_not_called_done", "%s / %s" % [busy_said, _dq.toast_lbl.text])
 
 	# ---------- 7e. 没领差事，走到地方也不会自己冒出来（试玩 13）
 	_start()

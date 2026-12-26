@@ -1011,7 +1011,8 @@ func _upgrade_clock(turn: int) -> void:
 		for k in (st["suspensions"] as Dictionary).keys():
 			st["suspensions"][k] = upgrade_day(int(st["suspensions"][k]), turn)
 		if earned.has(sid):
-			st["joined_day"] = mini(int(st["joined_day"]), current_day - int(earned[sid]) * DAYS_PER_MONTH)
+			# 至少算昨天入门的：头一夜早过完了，别又当成刚拜师
+			st["joined_day"] = mini(int(st["joined_day"]), current_day - maxi(1, int(earned[sid]) * DAYS_PER_MONTH))
 
 
 func _earned_months(sect_id: String, turn: int) -> int:
