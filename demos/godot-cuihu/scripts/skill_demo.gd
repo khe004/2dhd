@@ -86,6 +86,9 @@ static func _run_foe(bm: BattleManager, sid: String) -> void:
 		bm.dummies[i].set_grid_cell(Vector2i(11, 3 + i * 2), true)
 	foe.base_move = 1
 	if sid == "all":
+		if not foe.scripted:
+			push_error("foe:all 只给按顺序出招的对手用，例如 wudang_trial_shen")
+			return
 		while not foe.script_done() and bm.hero.is_alive:
 			await bm.get_tree().create_timer(0.8).timeout
 			await bm._execute_bandit_turn(foe, false)

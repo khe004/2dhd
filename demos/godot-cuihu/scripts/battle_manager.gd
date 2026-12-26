@@ -4560,7 +4560,8 @@ func _resolve_bandit_hit(unit: BattleUnit, sid: String, sk: Dictionary, dir: Vec
 		txt = "背击! -%d" % dmg
 	elif rel_t == "SIDE":
 		txt = "侧击 -%d" % dmg
-	hud.spawn_floating_text(hero.get_head_world_pos(), camera, txt, col, true, false, 2 if heavy else 1)
+	if dmg > 0 or spare <= 0.0: # 留手留到一点血都不掉，就只写"点到为止"
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, txt, col, true, false, 2 if heavy else 1)
 
 	# 破甲语义：挨下一刀时生效一次就消耗；没人砍也会在主角再行动两回合后过期（不会因出手顺序空转）
 	if shred_was_active:
