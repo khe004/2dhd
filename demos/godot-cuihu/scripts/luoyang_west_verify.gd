@@ -224,6 +224,7 @@ static func run(main_node: Node3D) -> void:
 		"size_ok=%s foot_ok=%s bin=%s sat=%.3f nrm_ok=%s" % [str(gs_ok), str(foot_ok), str(alpha_bin_ok), sat_max, str(nrm_ok)])
 
 	# 6. 碰撞与广场↔西大街无缝连通
+	SolidPersonVerify.set_street_people(city, false)
 	var walk_in: Vector3 = await main_node._push_direction(Vector3(-12.5, 0.0, 1.8), Vector2(-1.0, 0.0), 120)
 	check.call(walk_in.x < -16.5, "plaza_to_west_street_seamless", "x=%.2f" % walk_in.x)
 	var stop_w: Vector3 = await main_node._push_direction(Vector3(-42.0, 0.0, 1.0), Vector2(-1.0, 0.0), 180)
@@ -235,6 +236,7 @@ static func run(main_node: Node3D) -> void:
 	var stop_dm: Vector3 = await main_node._push_direction(Vector3(RegionLuoyangWest.LANE_CENTER_X, 0.0, -21.0), Vector2(0.0, -1.0), 180)
 	check.call(stop_dm.z > RegionLuoyangWest.LANE_MIN_Z - 0.1 and stop_dm.z < -24.5, "collision_dark_market_north", "z=%.2f" % stop_dm.z)
 	var stop_lw: Vector3 = await main_node._push_direction(Vector3(RegionLuoyangWest.LANE_CENTER_X, 0.0, -15.0), Vector2(-1.0, 0.0), 120)
+	SolidPersonVerify.set_street_people(city, true)
 	check.call(stop_lw.x > RegionLuoyangWest.LANE_MIN_X - 0.1, "collision_lane_west_wall", "x=%.2f" % stop_lw.x)
 
 	# 7. 全西坊 0.6m × 3 高度可见三角面求交：0% 全遮挡 + 让位后回广场 100% 恢复
@@ -331,6 +333,9 @@ static func run(main_node: Node3D) -> void:
 	check.call(night_ok, "night_state_lit_and_dark_market_open",
 		"sky=%s sun=%.2f lat=%.2f plaza_l=%.2f west_l=%.2f ghost_l=%.2f ghost_m=%.2f plaque=%.2f door=%.1f" % [
 			str(night_sky), night_sun_e, night_lat_e, night_plaza_l, night_west_l, night_ghost_l, night_ghost_m, night_dark_p, west.left_door_pivot.rotation_degrees.y])
+
+	var ghosts := await SolidPersonVerify.ghosts(main_node, [west.guide_node] as Array[Node3D])
+	check.call(ghosts.is_empty(), "dark_market_guide_is_solid", str(ghosts))
 
 	# 8b. 偏巷夜间补光门禁断言：沿偏巷中线每隔 2m 均落在有效夜间灯光照射范围内，且暗市门前有南侧正面补光
 	var all_west_lights: Array[OmniLight3D] = []

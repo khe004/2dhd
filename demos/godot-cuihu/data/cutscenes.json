@@ -1010,7 +1010,7 @@
         { "do": "camera", "target": "ring", "dist": 7.4, "pitch": 10, "look_h": 0.6 },
         { "do": "wait", "time": 0.6 },
         { "do": "emote", "who": "shen", "kind": "alert" },
-        { "do": "say", "who": "shen", "text": "三招都接下来了？不错嘛！" },
+        { "do": "say", "who": "shen", "text": "三招都接下来了？不错嘛！最后那剑我收着劲呢，不然你得躺着去见掌教。" },
         { "do": "move", "who": "shen", "to": [0.2, 3.4], "face": "hero" },
         { "do": "say", "who": "shen", "text": "下盘晃得跟刚下船似的！拿好这盒青露跌打膏，可别说是我给的。", "mood": "stern" },
         { "do": "action", "action": { "grant": { "item": "青露跌打膏" } } },

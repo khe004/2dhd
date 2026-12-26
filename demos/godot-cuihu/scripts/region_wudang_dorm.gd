@@ -43,7 +43,6 @@ func build() -> Dictionary:
 	_omni(root, BRAZIER + Vector3(0.0, 0.9, 0.2), Color(1.0, 0.56, 0.28), 2.2, 5.0, true)
 	root.add_child(puff("BrazierSparks", BRAZIER + Vector3(0.0, 0.4, 0.0), 10, 2.0, 0.03, Color(1.0, 0.55, 0.18), 0.4, Vector3(0.18, 0.02, 0.18)))
 	_lamp_stands(root, "WD_LampStand", LAMPS)
-	cyl_col(DESK + Vector3(0.0, 0.0, 1.0), 0.28, 1.6) # 抄经的许言
 	var kit := MountainKit.new(root, collision_root, 76)
 	kit.pave_brick(-5.98, 5.98, -4.18, 3.9, 0.0)
 	_forecourt(kit, 6.0, 3.9, [-3.6, 3.6])

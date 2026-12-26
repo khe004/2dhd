@@ -154,8 +154,6 @@ func build() -> Dictionary:
 	_build_landmarks()
 	_build_waterfall()
 	_build_nature()
-	cyl_col(Vector3(-6.4, YARD_Y, -1.4), 0.28, 1.6) # 扫院子的周平
-	cyl_col(Vector3(4.8, YARD_Y, 5.0), 0.28, 1.6) # 晾药的方青
 	_build_collisions()
 	var out := result()
 	out["shelter_min"] = SHELTER_MIN
