@@ -26,6 +26,9 @@ enum QuestStatus {
 	COMPLETED,
 }
 
+const NPC_RADIUS := 0.24 # 和主角一样粗，贴住时两人相距 0.48
+const NPC_CLEAR := 0.52
+const NPC_OVERLAP := 0.40
 const DIALOGUES_PATH := "res://data/dialogues.json"
 const QUESTS_PATH := "res://data/quests.json"
 const NPC_CATALOG_PATH := "res://data/npc_sprite_catalog.json"
@@ -463,6 +466,7 @@ func release_npc_node(npc_id: String) -> Node3D:
 		if str(active_npc_entries[i]["npc_id"]) == npc_id:
 			var node: Node3D = active_npc_entries[i]["node"]
 			(active_npc_entries[i]["indicator_label"] as Label3D).visible = false
+			(active_npc_entries[i]["body"] as StaticBody3D).collision_layer = 0 # 要走开的人不挡路
 			active_npc_entries.remove_at(i)
 			_released_npc_nodes.append(node)
 			return node
@@ -598,6 +602,7 @@ func _respawn_npcs_for_region(region_id: String) -> void:
 		npc_node.add_child(ind_lbl)
 
 		active_npc_entries.append({
+			"body": _make_npc_body(npc_node),
 			"npc_id": npc_id,
 			"data": nd,
 			"node": npc_node,
@@ -609,6 +614,39 @@ func _respawn_npcs_for_region(region_id: String) -> void:
 		})
 
 	_refresh_npc_indicators()
+
+
+## 人是实心的，走不过去。先不挡，等 _sync_npc_bodies 看过主角在不在身上再开
+func _make_npc_body(npc_node: Node3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = "Body"
+	body.collision_layer = 0
+	body.collision_mask = 0
+	var cyl := CylinderShape3D.new()
+	cyl.radius = NPC_RADIUS
+	cyl.height = 1.6
+	var cs := CollisionShape3D.new()
+	cs.shape = cyl
+	cs.position.y = 0.8
+	body.add_child(cs)
+	npc_node.add_child(body)
+	npc_node.visibility_changed.connect(func() -> void: # 演出一藏人就让路，不等下一帧
+		if not npc_node.is_visible_in_tree():
+			body.collision_layer = 0)
+	return body
+
+
+## 演出里藏起来的人不挡路。刚出现就和主角叠在一起的（读档、收场、巡山走过来），等主角让开再挡，免得卡住
+func _sync_npc_bodies() -> void:
+	if player == null:
+		return
+	for entry in active_npc_entries:
+		var body: StaticBody3D = entry["body"]
+		var node: Node3D = entry["node"]
+		var gap := Vector2(player.position.x - node.position.x, player.position.z - node.position.z).length()
+		var solid := node.is_visible_in_tree() and gap > (NPC_OVERLAP if body.collision_layer != 0 else NPC_CLEAR)
+		var layer := CollisionBuilder.LAYER_UPPER if bool((entry["data"] as Dictionary).get("require_upper", false)) else CollisionBuilder.LAYER_LOWER
+		body.collision_layer = layer if solid else 0
 
 
 func _refresh_npc_indicators() -> void:
@@ -683,6 +721,10 @@ func _sync_ui_visibility() -> void:
 
 
 # ------------------------------------------------------------------ Process & Proximity Arbitration
+func _physics_process(_delta: float) -> void:
+	_sync_npc_bodies()
+
+
 func _process(delta: float) -> void:
 	if is_dialogue_open:
 		speech.tick(delta)

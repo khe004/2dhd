@@ -409,6 +409,8 @@ static func run(main_node: Node) -> void:
 		var query := PhysicsShapeQueryParameters3D.new()
 		query.shape = probe
 		query.collision_mask = CollisionBuilder.LAYER_LOWER
+		for e: Dictionary in dq.active_npc_entries: # 人和主角叠着时不挡路，走得开，不算嵌住
+			query.exclude += [(e["body"] as StaticBody3D).get_rid()]
 		var space := player.get_world_3d().direct_space_state
 		var stood := 0
 		var refused := 0
