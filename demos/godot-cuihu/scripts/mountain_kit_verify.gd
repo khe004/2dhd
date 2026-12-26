@@ -100,11 +100,12 @@ static func run(main_node: Node3D) -> void:
 	kit.batches.clear()
 	check.call(widest <= MountainKit.RAIL_PITCH * 1.011, "rail_no_gap", "widest pitch %.2f" % widest)
 	# 材质：全局只有一份、不进 GLB 全局表、不带翠湖的防雪范围
+	var shared := kit.world_materials().size() # 翠湖也用这套石料，开局就登记了自己的几种颜色
 	var again := MountainKit.new(stage)
 	var own := true
 	for m in kit.world_materials():
 		own = own and not GlbLoader.get_world_materials().has(m) and (m.get_shader_parameter("shelter_min") as Vector3).x > 900.0
-	check.call(own and again.wall_mat == kit.wall_mat and kit.world_materials().size() == 4, "materials_shared_and_region_owned", "%d materials" % kit.world_materials().size())
+	check.call(own and again.wall_mat == kit.wall_mat and shared >= 4 and kit.world_materials().size() == shared, "materials_shared_and_region_owned", "%d materials" % kit.world_materials().size())
 	# 山地草木：每块石头都长了草，根都在石头上，路上不长草
 	var bare: Array[String] = []
 	var stray := 0

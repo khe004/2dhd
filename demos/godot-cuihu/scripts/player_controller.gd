@@ -126,6 +126,12 @@ var facing_row: int = 0 # 0=down, 1=left, 2=right, 3=up
 var is_moving: bool = false
 var qi_aura_active: bool = false
 var qi_style_index: int = QiAuraVFX.QiStyle.CYAN_LOTUS
+## 背着药箱（翠湖开场）：换一张走路图，也跑不起来
+var carrying: bool = false:
+	set(v):
+		if v != carrying:
+			carrying = v
+			_apply_sheet(active_sheet, true)
 
 # Action timers & combo state
 var state_timer: float = 0.0
@@ -203,7 +209,7 @@ func _ready() -> void:
 	_build_tea_steam_particles()
 
 	# Snap initial Y to walkable surface
-	var h := sample_walkable_height(Vector2(position.x, position.z), position.y >= UPPER_LAYER_Y_THRESHOLD)
+	var h := sample_walkable_height(Vector2(position.x, position.z), on_teahouse_floor(position))
 	if h > -900.0:
 		position.y = h
 	_sync_collision_mask()
@@ -472,6 +478,8 @@ func _read_move_input() -> Vector2:
 
 
 func _is_sprint_held() -> bool:
+	if carrying:
+		return false
 	if use_forced_input:
 		return forced_sprint
 	return Input.is_action_pressed("sprint") or Input.is_key_pressed(KEY_SHIFT)
@@ -483,7 +491,7 @@ func _process_locomotion(input_vec: Vector2, sprint_held: bool, delta: float) ->
 	_update_facing(dir)
 
 	var prev_pos := position
-	var prev_upper := prev_pos.x >= 1.40 and prev_pos.z <= 1.25 and prev_pos.y >= UPPER_LAYER_Y_THRESHOLD
+	var prev_upper := on_teahouse_floor(prev_pos)
 	var speed := run_speed if sprint_held else move_speed
 	velocity = Vector3(dir.x * speed, 0.0, dir.y * speed)
 	move_and_slide()
@@ -619,7 +627,7 @@ func action_interact() -> bool:
 func is_near_explore_dummy() -> bool:
 	if not t01_native_interacts_enabled:
 		return false
-	var on_upper := position.x >= 1.40 and position.z <= 1.25 and position.y >= UPPER_LAYER_Y_THRESHOLD
+	var on_upper := on_teahouse_floor(position)
 	if on_upper:
 		return false
 	var d := Vector2(position.x - CollisionBuilder.EXPLORE_DUMMY_POS.x, position.z - CollisionBuilder.EXPLORE_DUMMY_POS.z).length()
@@ -824,7 +832,7 @@ func get_nearby_seat_info() -> Dictionary:
 		return {}
 	var best: Dictionary = {}
 	var best_d := INTERACT_RADIUS
-	var on_upper := position.x >= 1.40 and position.z <= 1.25 and position.y >= UPPER_LAYER_Y_THRESHOLD
+	var on_upper := on_teahouse_floor(position)
 	for seat: Dictionary in SEAT_SPOTS:
 		if bool(seat["require_upper"]) != on_upper:
 			continue
@@ -855,7 +863,7 @@ func _sample_current_walkable_height(p: Vector2, is_upper_layer: bool = false) -
 
 ## 读档用：存档里的位置现在还能不能站人（地图改过就可能不能）
 func is_walkable_at(pos: Vector3) -> bool:
-	var upper := t01_native_interacts_enabled and pos.x >= 1.40 and pos.z <= 1.25 and pos.y >= UPPER_LAYER_Y_THRESHOLD
+	var upper := t01_native_interacts_enabled and on_teahouse_floor(pos)
 	return _sample_current_walkable_height(Vector2(pos.x, pos.z), upper) > -900.0
 
 
@@ -888,12 +896,12 @@ func _refresh_prompt() -> void:
 
 
 func _sync_collision_mask() -> void:
-	var in_teahouse_zone := t01_native_interacts_enabled and position.x >= 1.40 and position.z <= 1.25 and position.y >= UPPER_LAYER_Y_THRESHOLD
+	var in_teahouse_zone := t01_native_interacts_enabled and on_teahouse_floor(position)
 	collision_mask = CollisionBuilder.LAYER_UPPER if in_teahouse_zone else CollisionBuilder.LAYER_LOWER
 
 
 func set_pose(pos: Vector3, row: int = 0, frame_idx: int = 0) -> void:
-	var in_teahouse_zone := t01_native_interacts_enabled and pos.x >= 1.40 and pos.z <= 1.25 and pos.y >= UPPER_LAYER_Y_THRESHOLD
+	var in_teahouse_zone := t01_native_interacts_enabled and on_teahouse_floor(pos)
 	var h := _sample_current_walkable_height(Vector2(pos.x, pos.z), in_teahouse_zone)
 	position = Vector3(pos.x, h if h > -900.0 else pos.y, pos.z)
 	velocity = Vector3.ZERO
@@ -937,7 +945,7 @@ func set_qi_capture_pose(
 # Direct pose helper for deterministic screenshot captures
 func set_action_pose(sheet_name: String, pos: Vector3, row: int, frame_idx: int, target_state: State = State.IDLE, snap_ground: bool = true) -> void:
 	if snap_ground:
-		var in_teahouse_zone := pos.x >= 1.40 and pos.z <= 1.25 and pos.y >= UPPER_LAYER_Y_THRESHOLD
+		var in_teahouse_zone := on_teahouse_floor(pos)
 		var h := sample_walkable_height(Vector2(pos.x, pos.z), in_teahouse_zone)
 		position = Vector3(pos.x, h if h > -900.0 else pos.y, pos.z)
 	else:
@@ -1019,8 +1027,8 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 			normal_tex = TextureLoader.load_tex("swordsman_%s_normal.png" % sheet_name)
 			cell_w = CELL_W_COMBAT
 		_:
-			albedo_tex = _tex_walk
-			normal_tex = _norm_walk
+			albedo_tex = TextureLoader.load_tex("swordsman_carry_sheet.png") if carrying else _tex_walk
+			normal_tex = TextureLoader.load_tex("swordsman_carry_normal.png") if carrying else _norm_walk
 			cell_w = float(_tex_walk.get_width()) / WALK_COLS if _tex_walk != null else CELL_W_STD
 
 	if sprite_mesh != null:
@@ -1065,13 +1073,18 @@ func get_quad_size() -> Vector2:
 	return Vector2.ZERO
 
 
+## 站在茶楼的台基、廊下或屋里。北坡也比这高，所以要连同茶楼占的地方一起看
+static func on_teahouse_floor(pos: Vector3) -> bool:
+	return pos.y >= UPPER_LAYER_Y_THRESHOLD and pos.x >= 1.40 and pos.x <= 7.10 and pos.z >= -3.60 and pos.z <= 1.25
+
+
 # Returns exact walkable Y at world (x, z), or -999.0 if outside walkable zones
 static func sample_walkable_height(p: Vector2, is_upper_layer: bool = false) -> float:
 	var x := p.x
 	var z := p.y
 
 	# 1. Left bank cobblestone path & meadow
-	if x >= -13.0 and x <= -5.80 and z >= 0.0 and z <= 5.6:
+	if x >= -7.0 and x <= -5.80 and z >= 0.9 and z <= 2.4:
 		return 0.67
 
 	# 2. Curved Stone Arch Bridge (X: -5.80 .. -0.60, Z: 0.70 .. 2.50)
@@ -1119,4 +1132,5 @@ static func sample_walkable_height(p: Vector2, is_upper_layer: bool = false) -> 
 		var pfrac := clampf((z - 2.45) / 0.14, 0.0, 1.0)
 		return lerpf(0.75, 0.72, pfrac)
 
-	return -999.0
+	# 8. 其余的路、空地、渡口栈桥、北坡
+	return VillageGround.walk_height(p)

@@ -126,6 +126,12 @@
 | 101 | 武当拉长时间：年历改成一季九十天，静坐一次过一旬，差事、声望、门规按旬算，每旬一件山上小事，山上跟着换季，旧存档换算；巡山和打水改成实地去走 | Kai 2026-12-25 试玩 17、25 | P1 | claude | 已完成 | #97 | `claude/project-thread-cwnv82` | `game_state.gd`（年历）、`sect_manager.gd`、`sect_story_director.gd`、`sects.json`、`sect_content.json`、`day_curtain.gd`、`hud.gd`（日期）、`world_router.gd`（季节、标记点）、`world_regions.json`、新增实地差事脚本、`cutscenes.json`（只改时间说法）、相关门禁 | [PR #78](https://github.com/khe004/2dhd/pull/78)，截图、半年节奏和差事声望下调 Kai 已同意（2026-12-25），报告 `files/2026-12-25-task101-wudang-time.md` |
 | 103 | 战斗体系第一批：护体真气要先摧破、没破时伤害三成、破体；贴身格离开要 3 点行动力，绕后靠轻功 | Kai 2026-12-25 | P1 | claude | 进行中 | #96 | `claude/combat-guard-break` | `battle_manager.gd`、`battle_unit.gd`、`battle_grid.gd`、`enemy_ai.gd`、`battle_hud.gd`、`battle_overhead_layer.gd`、`battle_scroll_panel.gd`、`martial_meridian_system.gd`（只加内力合计）、`encounter_tables.json`（只加护体字段）、新增 `ward_verify.gd` | 设计文档 Kai 已同意（2026-12-25）。五行、内伤是后两批，这里不做 |
 
+**新手村**
+
+| # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |
+| :- | :--- | :- | :- | :- | :- | :- | :- | :--- | :--- |
+| 102 | 翠湖新手村扩建：约 24×12 米扩到约 90×48 米，加渡口、车马场、听水石、北坡小路，边缘用湖岸、山和竹林收。粗模 Kai 已同意（2026-12-26）。细做样板已出：渡口、听水石（`files/2026-12-26-cuihu-*.jpg`）；Kai 已同意（2026-12-26，茅草减到一户）。全村已铺满，门禁 `--verify-village`。开场剧情七场已接上（`cv_*`，门禁 `--verify-newbie` 重写），门楼摆正、独木桥补扶手（Kai 2026-12-26 提），等 Kai 看截图 | Kai 2026-12-24、12-25 | P1 | claude | 进行中 | 无 | `claude/project-thread-upoqca` | `assets_build/102_cuihu_village/`；`scripts/village_land.gd`、`village_ground.gd`、`wooded_region.gd`、`environment_builder.gd`、`architecture_builder.gd`、`collision_builder.gd`、`world_router.gd`、`world_regions.json`（翠湖）；`newbie_village.gd`、`newbie_verify.gd`、`cutscenes.json`（`cv_*`）、`dialogues.json`、`quests.json`（翠湖） | [PR #80](https://github.com/khe004/2dhd/pull/80)，剧情稿和布局 Kai 已同意（2026-12-25）；开场剧情接在布局之后做 |
+
 **C. 洛阳**（武当场景做完后开工，沿用同样的做法）
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |

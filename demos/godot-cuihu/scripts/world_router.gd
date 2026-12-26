@@ -3,7 +3,7 @@ extends Node3D
 
 ## 通用跨区路由器（对齐 docs/WORLD_MAP.md v3 Schema 与 docs/SYSTEMS_PLAN.md 第 5 节）：
 ## - 负责 T01 ↔ T02 切图与 0.40s 墨幕淡入淡出转场、出生点与朝向定位
-## - 保留 T01 西端 BankWestCap 外侧碰撞体不变，在其内侧安全点挂接通用 PortalArea3D
+## - T01 西村口外的官道上挂接通用 PortalArea3D
 ## - 在 T02 挂接东返回门、西洛阳路牌与解耦的 encounter_triggered(encounter_id, meta) 遭遇接口
 
 signal region_changing(from_region: String, to_region: String)
@@ -109,6 +109,7 @@ func setup(p_main: Node3D, p_player: PlayerController, p_atmo: AtmosphereSystem,
 	_build_t01_wudang_portal_visual_and_area()
 
 	visited_regions[current_region_id] = true
+	_show_village(true)
 	_rebuild_active_region_triggers(current_region_id)
 	_sync_region_hud_header(current_region_id)
 
@@ -209,12 +210,12 @@ func _build_ink_curtain() -> void:
 
 
 func _build_t01_west_portal_visual_and_area() -> void:
-	# Placed safely INSIDE BankWestCap (-11.39,1.65 -> -12.16,5.19) at (-11.0, 0.67, 3.40), zero collision edits!
+	# 西村口外的官道，位置和 world_regions.json 里的 portal_to_heifeng 一致
 	t01_portal_root = Node3D.new()
 	t01_portal_root.name = "T01WestPortalRoot"
 	main_root.add_child(t01_portal_root)
 
-	var p_pos := Vector3(-10.80, 0.67, 3.15)
+	var p_pos := Vector3(-43.0, 0.67, -3.3)
 
 	# Genuine Area3D portal node (zero physics blocking, collision_layer=0, collision_mask=4 Player)
 	var area := Area3D.new()
@@ -231,8 +232,8 @@ func _build_t01_west_portal_visual_and_area() -> void:
 	area.add_child(cs)
 	t01_portal_root.add_child(area)
 
-	# 官道北侧的木柱路牌，让开走道和 BankWestCap
-	SceneSign.post(t01_portal_root, "sign_heifeng_road", Vector3(-10.85, 0.67, 2.02))
+	# 官道北侧的木柱路牌
+	SceneSign.post(t01_portal_root, "sign_heifeng_road", VillageLand.on_ground(Vector2(-46.6, -0.4)))
 
 	# Subtle jade-gold ground beacon ring on cobblestone path at (-11.0, 0.685, 3.40) (untextured -> 0 pixel-audit issues)
 	var ring_mi := MeshInstance3D.new()
@@ -256,12 +257,12 @@ func _build_t01_west_portal_visual_and_area() -> void:
 
 
 func _build_t01_wudang_portal_visual_and_area() -> void:
-	# Placed safely along T01 left bank stone path at (-7.80, 0.67, 2.38), clear of West portal (-10.80, 3.15) & BankWestCap!
+	# 渡口跳板边，坐客船去；位置和 world_regions.json 里的 portal_to_wudang 一致
 	t01_wudang_portal_root = Node3D.new()
 	t01_wudang_portal_root.name = "T01WudangPortalRoot"
 	main_root.add_child(t01_wudang_portal_root)
 
-	var p_pos := Vector3(-7.80, 0.67, 2.38)
+	var p_pos := Vector3(25.3, 0.74, 10.9)
 	var area := Area3D.new()
 	area.name = "PortalArea3D_ToWudang"
 	area.position = p_pos
@@ -276,8 +277,8 @@ func _build_t01_wudang_portal_visual_and_area() -> void:
 	area.add_child(cs)
 	t01_wudang_portal_root.add_child(area)
 
-	# 石板路北侧的竖石碑
-	SceneSign.stele(t01_wudang_portal_root, "sign_wudang", Vector3(-7.80, 0.67, 1.48))
+	# 岸边立一块去处的牌子
+	SceneSign.post(t01_wudang_portal_root, "sign_wudang", VillageLand.on_ground(Vector2(23.9, 5.0)), 0.7)
 
 
 func _rebuild_active_region_triggers(region_id: String) -> void:
@@ -353,10 +354,12 @@ func _set_shared_water_visible(vis: bool) -> void:
 	var env := main_root.get_node_or_null("Environment") as Node3D
 	if env == null:
 		return
+	var land := main_root.get("village_land") as VillageLand
+	var village := land != null and land.visible
 	for n in SHARED_WATER_NODES:
 		var sub := env.get_node_or_null(n) as Node3D
 		if sub != null:
-			sub.visible = vis
+			sub.visible = vis and (n == "CuihuWater" or not village) # 翠湖有自己的湖底和远山
 
 
 func region_uses_shared_water(region_id: String) -> bool:
@@ -441,6 +444,9 @@ func refresh_atmosphere() -> void:
 		return
 	var over: Dictionary = atmosphere_provider.call(current_region_id)
 	if over.is_empty():
+		if _night_forced: # 没人再要求天黑，回到这张图平时的天色
+			_night_forced = false
+			atmosphere_system.set_dusk(bool((get_region_data(current_region_id).get("default_atmosphere", {}) as Dictionary).get("is_dusk", false)), true)
 		return
 	var season := int(AtmosphereSystem.Season.get(str(over["season"])))
 	if atmosphere_system.current_season != season:
@@ -488,7 +494,7 @@ func is_portal_shown(pd: Dictionary) -> bool:
 	return visited_regions.has(str(pd.get("target_region", ""))) or (sects_marked.is_valid() and bool(sects_marked.call()))
 
 
-func _wudang_road_shown() -> bool:
+func wudang_road_shown() -> bool:
 	return (get_region_data("T01_watertown_proto").get("portals", []) as Array).any(func(pd: Dictionary) -> bool: return str(pd["portal_id"]) == "portal_to_wudang" and is_portal_shown(pd))
 
 
@@ -496,7 +502,7 @@ func _wudang_road_shown() -> bool:
 func refresh_wudang_road() -> void:
 	if t01_wudang_portal_root == null or current_region_id != "T01_watertown_proto":
 		return
-	var on := _wudang_road_shown() and (t01_portal_root == null or t01_portal_root.visible)
+	var on := wudang_road_shown() and (t01_portal_root == null or t01_portal_root.visible)
 	t01_wudang_portal_root.visible = on
 	SceneSign.set_solid(t01_wudang_portal_root, on)
 
@@ -913,7 +919,30 @@ func _unload_active_dynamic_region() -> void:
 	active_region_script_ref = null
 
 
+## 翠湖自己的地面和湖底，和官道、战斗棋盘共用的那套湖底、远山两者只显示一个；湖面在翠湖要铺得更大
+func _show_village(vis: bool) -> void:
+	var land := main_root.get("village_land") as VillageLand
+	if land == null:
+		return
+	land.visible = vis
+	land.set_process(vis)
+	land.collision_root.collision_layer = CollisionBuilder.LAYER_LOWER if vis else 0
+	SceneSign.set_solid(land, vis)
+	var env := main_root.get_node("Environment")
+	var shared := region_uses_shared_water(current_region_id)
+	(env.get_node("PondBed") as Node3D).visible = shared and not vis
+	(env.get_node("DistantInkMountains") as Node3D).visible = shared and not vis
+	var water := env.get_node("CuihuWater") as MeshInstance3D
+	var area := VillageLand.LAKE if vis else Rect2(-26.0, -21.0, 52.0, 40.0)
+	(water.mesh as PlaneMesh).size = area.size
+	water.position = Vector3(area.get_center().x, 0.0, area.get_center().y)
+	if vis and atmosphere_system != null:
+		var mats: Dictionary = main_root.get("village_mats")
+		atmosphere_system.register_region_materials(mats["world_materials"], mats["veg_materials"])
+
+
 func _set_t01_world_active(active: bool) -> void:
+	_show_village(active)
 	# Toggle T01 visuals (leaving shared CuihuWater, PondBed, DistantInkMountains & AtmosphereFX alive for T02 river!)
 	var arch := main_root.get_node_or_null("Architecture") as Node3D
 	if arch != null:
@@ -931,7 +960,7 @@ func _set_t01_world_active(active: bool) -> void:
 		t01_portal_root.visible = active
 		SceneSign.set_solid(t01_portal_root, active)
 	if t01_wudang_portal_root != null:
-		t01_wudang_portal_root.visible = active and _wudang_road_shown()
+		t01_wudang_portal_root.visible = active and wudang_road_shown()
 		SceneSign.set_solid(t01_wudang_portal_root, t01_wudang_portal_root.visible)
 
 	# Toggle T01 lights
@@ -970,6 +999,7 @@ func set_active_explore_visible(vis: bool) -> void:
 		dynamic_trigger_root.visible = vis
 	# Used by main.gd when entering/exiting BattleStage so EITHER T01 OR T02 hides & restores cleanly!
 	if current_region_id == "T01_watertown_proto":
+		_show_village(vis)
 		var arch := main_root.get_node_or_null("Architecture") as Node3D
 		if arch != null:
 			arch.visible = vis
@@ -985,7 +1015,7 @@ func set_active_explore_visible(vis: bool) -> void:
 		if t01_portal_root != null:
 			t01_portal_root.visible = vis
 		if t01_wudang_portal_root != null:
-			t01_wudang_portal_root.visible = vis and _wudang_road_shown()
+			t01_wudang_portal_root.visible = vis and wudang_road_shown()
 		if main_root.get("lantern_lights") != null:
 			for l in main_root.get("lantern_lights"):
 				if l != null:

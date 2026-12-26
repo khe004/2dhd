@@ -8,10 +8,10 @@ if "--compose-only" not in sys.argv:
     import bpy
     from mathutils import Euler, Vector
 
-EXPORTS_DIR = "/Users/kaihe/projects/2dhd/assets_build/exports"
+EXPORTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "exports")
 HERE = os.path.dirname(os.path.abspath(__file__))
 TMP_DIR = os.path.join(HERE, "_preview_tmp")
-FINAL_JPG = "/Users/kaihe/projects/2dhd/assets_build/previews/03_dock_boat_preview.jpg"
+FINAL_JPG = os.path.join(EXPORTS_DIR, "..", "previews", "03_dock_boat_preview.jpg")
 os.makedirs(TMP_DIR, exist_ok=True)
 os.makedirs(os.path.dirname(FINAL_JPG), exist_ok=True)
 

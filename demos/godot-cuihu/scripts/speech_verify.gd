@@ -225,7 +225,7 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 				dq.dialogues_by_id["dlg_cap"] = {"speaker_id": "玉虚宫大殿", "start_node": "a", "nodes": {"a": {"text": "此乃武当门内重地，外人不得擅动。"}}}
 				dq.open_dialogue("", "dlg_cap")
 		"scout":
-			dq.open_dialogue("npc_heifeng_scout", "dlg_newbie_scout_meet")
+			dq.speech.show_speech("黑衣人", "黑风寨", TextureLoader.load_tex("portrait_heifeng_blade.png"), "portrait_heifeng_blade.png", "立绘摆位截图用的一句话。")
 		"envoy":
 			dq.open_dialogue_for_npc("npc_sect_envoy")
 		"zhao", "leibiao":

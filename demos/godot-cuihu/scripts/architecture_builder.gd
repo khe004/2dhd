@@ -158,14 +158,8 @@ static func _build_props(arch_root: Node3D, result: Dictionary) -> void:
 	props.name = "PropsAndFences"
 	arch_root.add_child(props)
 
-	# Left bank wooden fences along cobblestone path (grounded at y=0.65)
+	# Wooden fences
 	var fence_configs := [
-		[Vector3(-11.45, 0.65, 4.95), Vector3(0, -19, 0), "FenceBankFL_0"],
-		[Vector3(-10.00, 0.65, 4.45), Vector3(0, -19, 0), "FenceBankFL_1"],
-		[Vector3(-8.55, 0.65, 3.95), Vector3(0, -19, 0), "FenceBankFL_2"],
-		[Vector3(-10.65, 0.65, 1.53), Vector3(0, -9, 0), "FenceBankBL_0"],
-		[Vector3(-9.18, 0.65, 1.30), Vector3(0, -9, 0), "FenceBankBL_1"],
-		[Vector3(-7.72, 0.65, 1.07), Vector3(0, -9, 0), "FenceBankBL_2"],
 		# Island back-left fence behind swordsman
 		[Vector3(0.30, 0.71, 0.12), Vector3(0, 4, 0), "FenceIsland_0"],
 	]

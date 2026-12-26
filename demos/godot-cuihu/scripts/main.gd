@@ -15,6 +15,8 @@ var lantern_mats: Array[StandardMaterial3D] = []
 var plaque_mats: Array[StandardMaterial3D] = []
 var god_rays_node: Node3D
 var water_mat: ShaderMaterial
+var village_land: VillageLand
+var village_mats: Dictionary = {}
 var water_mist_mats: Array[ShaderMaterial] = []
 var water_system: WaterSystem
 var atmosphere_system: AtmosphereSystem
@@ -148,6 +150,7 @@ var verify_mountain_kit_mode: bool = false
 var verify_wudang_gate_mode: bool = false
 var verify_wudang_back_mode: bool = false
 var verify_wudang_wild_mode: bool = false
+var verify_village_mode: bool = false
 var verify_wild_beasts_mode: bool = false
 var verify_breath_mode: bool = false
 var verify_wudang_alchemy_mode: bool = false
@@ -193,6 +196,12 @@ func _ready() -> void:
 	god_rays_node = env_info["god_rays"]
 	water_mat = env_info["water_mat"]
 	water_mist_mats = env_info["mist_mats"]
+	village_land = VillageLand.new()
+	village_land.player = player
+	village_land.lily_pads = env_info["lotus_pads_group"]
+	village_land.lily_flowers = env_info["lotus_flowers_group"]
+	add_child(village_land)
+	village_mats = village_land.build()
 
 	# Initialize real-time planar reflection & HD-2D water controller
 	water_system = WaterSystem.new()
@@ -230,9 +239,7 @@ func _ready() -> void:
 		"water_system": water_system,
 		"water_mat": water_mat,
 		"mist_mats": water_mist_mats,
-		"waterfall_mat": env_info["waterfall_mat"],
-		"waterfall_mist": env_info["waterfall_mist"],
-		"waterfall_mist_mat": env_info["waterfall_mist_mat"],
+		"waterfall_mat": village_land.fall_mat,
 		"god_rays_node": god_rays_node,
 		"god_ray_mat": env_info["god_ray_mat"],
 		"golden_motes": env_info["golden_motes"],
@@ -255,7 +262,6 @@ func _ready() -> void:
 		"lotus_pad_mat": env_info["lotus_pad_mat"],
 		"lotus_flower_mat": env_info["lotus_flower_mat"],
 		"lotus_bud_mat": env_info["lotus_bud_mat"],
-		"fg_bush_mat": env_info["fg_bush_mat"],
 		"veg_materials": GlbLoader.get_vegetation_materials(),
 		"world_materials": GlbLoader.get_world_materials(),
 	})
@@ -389,6 +395,8 @@ func _ready() -> void:
 	var conditions := StoryConditions.new(game_state)
 	conditions.register("sect", sect_story_director.check_cond)
 	conditions.register("sect?", sect_story_director.check_cond_syntax)
+	conditions.register("newbie", newbie_village.check_cond)
+	conditions.register("newbie?", newbie_village.check_cond_syntax)
 	sect_story_director.conditions = conditions
 	cutscene_player = CutscenePlayer.new()
 	cutscene_player.conditions = conditions
@@ -396,6 +404,12 @@ func _ready() -> void:
 	add_child(cutscene_player)
 	cutscene_player.setup(self, player, world_router, dialogue_quest_manager, game_state, audio_manager, battle_manager)
 	cutscene_player.battle_requester = _on_cutscene_battle_requested
+	newbie_village.cutscene = cutscene_player
+	cutscene_player.finished.connect(newbie_village.on_scene_finished)
+	var sect_atmosphere := world_router.atmosphere_provider
+	world_router.atmosphere_provider = func(region_id: String) -> Dictionary:
+		var over := newbie_village.region_atmosphere(region_id)
+		return over if not over.is_empty() or not sect_atmosphere.is_valid() else sect_atmosphere.call(region_id)
 	encounter_finished.connect(cutscene_player.on_encounter_finished)
 	sect_story_director.scene_player = cutscene_player.play_story
 	sect_story_director.lesson_ready = func() -> bool: return cutscene_player.auto_trigger
@@ -488,6 +502,8 @@ func _ready() -> void:
 		BreathVerify.run.call_deferred(self)
 	elif verify_wild_beasts_mode:
 		call_deferred("_run_verify_wild_beasts")
+	elif verify_village_mode:
+		call_deferred("_run_verify_village")
 	elif verify_wudang_wild_mode:
 		call_deferred("_run_verify_wudang_wild")
 	elif verify_wudang_alchemy_mode:
@@ -712,6 +728,8 @@ func _parse_cli_capture() -> void:
 			verify_breath_mode = true
 		elif a == "--verify-wild-beasts":
 			verify_wild_beasts_mode = true
+		elif a == "--verify-village":
+			verify_village_mode = true
 		elif a == "--verify-wudang-wild":
 			verify_wudang_wild_mode = true
 		elif a == "--verify-wudang-alchemy":
@@ -735,9 +753,9 @@ func _parse_cli_capture() -> void:
 		elif a == "--verify-newbie":
 			verify_newbie_mode = true
 		elif a.begins_with("--capture-newbie="):
-			# --capture-newbie=<png>,<opening|sword|dummy|scout|battle|beaten>
+			# --capture-newbie=<png>,<演出 id>,<台词里的几个字>[,选第几项]
 			var nvspec := a.substr("--capture-newbie=".length()).split(",")
-			NewbieVerify.capture.call_deferred(self, nvspec[0], nvspec[1])
+			NewbieVerify.capture.call_deferred(self, nvspec[0], nvspec[1], nvspec[2] if nvspec.size() > 2 else "", int(nvspec[3]) if nvspec.size() > 3 else 0)
 		elif a == "--verify-battle-ui":
 			verify_battle_ui_mode = true
 		elif a.begins_with("--capture-battle-ui="):
@@ -2388,16 +2406,18 @@ func _run_verify_atmosphere() -> void:
 
 	# 3. Verify 100% of Bamboo, Willows, Shrubs upgraded to nature_wind_season.gdshader (zero static StandardMaterial3D)
 	var veg_meshes: Array[MeshInstance3D] = []
-	_collect_meshes(get_node_or_null("Environment/BambooForest"), veg_meshes)
-	_collect_meshes(get_node_or_null("Environment/WeepingWillows"), veg_meshes)
-	var banks := get_node_or_null("Environment/TerrainBanks")
-	if banks != null:
-		for c in banks.get_children():
-			if c.name.begins_with("Shrub_"):
-				_collect_meshes(c, veg_meshes)
+	_collect_meshes(village_land.get_node("VillagePlants"), veg_meshes)
+	var beds: Array[MeshInstance3D] = []
+	# 成林和矮丛是合批的，取每批的网格来查；草皮和雾是别的着色器，不算
+	for n in village_land.find_children("Bed_*", "MultiMeshInstance3D", true, false):
+		var bed := MeshInstance3D.new()
+		bed.mesh = (n as MultiMeshInstance3D).multimesh.mesh
+		veg_meshes.append(bed)
+		beds.append(bed)
 
 	var veg_total_surfs := 0
 	var veg_upgraded_surfs := 0
+	var veg_static: Array[String] = []
 	var veg_leaf_shadow_ok := true
 	var seen_veg_types := {}
 	for mi in veg_meshes:
@@ -2412,11 +2432,15 @@ func _run_verify_atmosphere() -> void:
 				seen_veg_types[vt] = true
 				if vt in [1, 3, 4]:
 					var sc_thr := float(m.get_shader_parameter("alpha_scissor_threshold"))
-					if absf(sc_thr - 0.45) > 0.01 or mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED:
+					if absf(sc_thr - 0.45) > 0.01 or (not beds.has(mi) and mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED): # 合批的影子在 village_land.gd 里按高矮定
 						veg_leaf_shadow_ok = false
+			else:
+				veg_static.append("%s:%s" % [mi.name, m.resource_name if m != null else ""])
 
-	check.call(veg_total_surfs > 40 and veg_upgraded_surfs == veg_total_surfs, "all_vegetation_wind_shader", "%d/%d surfaces" % [veg_upgraded_surfs, veg_total_surfs])
-	check.call(seen_veg_types.size() == 5, "all_5_veg_types_registered", "types=%s" % str(seen_veg_types.keys()))
+	for bed in beds:
+		bed.free()
+	check.call(veg_total_surfs > 40 and veg_upgraded_surfs == veg_total_surfs, "all_vegetation_wind_shader", "%d/%d surfaces %s" % [veg_upgraded_surfs, veg_total_surfs, veg_static])
+	check.call(seen_veg_types.has_all([0, 1, 2, 3, 4]), "all_5_veg_types_registered", "types=%s" % str(seen_veg_types.keys()))
 	check.call(veg_leaf_shadow_ok, "leaf_alpha_scissor_and_double_sided_shadow")
 
 	# 4. World season PBR shader + emissive preservation + shelter box check
@@ -3347,6 +3371,10 @@ func _run_verify_wudang_back() -> void:
 
 func _run_verify_wild_beasts() -> void:
 	await WildBeastsVerify.run(self)
+
+
+func _run_verify_village() -> void:
+	await VillageVerify.run(self)
 
 
 func _run_verify_wudang_wild() -> void:

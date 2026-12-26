@@ -47,6 +47,10 @@ static func run(main_node: Node) -> void:
 		var bad := cs.validate_data()
 		cs.scenes[sid]["steps"].pop_back()
 		check.call(bad.size() == 2, "validator_catches_bad_step_" + sid, str(bad))
+	cs.scenes["cv_yard"]["steps"].append({"do": "pose", "who": ["hero", "zhao"], "pose": "down"}) # 赵镖头没有趴着的图
+	var no_art := cs.validate_data()
+	cs.scenes["cv_yard"]["steps"].pop_back()
+	check.call(no_art.size() == 1 and no_art[0].contains("zhao"), "validator_wants_prone_art", str(no_art))
 	check.call(not cs.auto_trigger, "auto_trigger_off_in_tool_runs")
 	check.call(FileAccess.get_file_as_string("res://assets/textures/emote_bubbles.png.import").contains("detect_3d/compress_to=0"), "emote_texture_stays_lossless")
 

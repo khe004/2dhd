@@ -2,9 +2,112 @@
   "schema_version": 1,
   "npcs": [
     {
+      "npc_id": "npc_luobo",
+      "name": "罗伯",
+      "title": "翠湖船家",
+      "region_id": "T01_watertown_proto",
+      "pos": [26.7, 0.74, 8.5],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.5,
+      "sprite_sheet": "npc_luobo_sheet.png",
+      "normal_sheet": "npc_luobo_normal.png",
+      "quest_indicator_quest": "",
+      "indicator_provider": "newbie_village",
+      "portrait": "portrait_npc_luobo.png",
+      "dialogue_routes": [
+        {"provider": "newbie_village"},
+        {"default": true, "dialogue_id": "dlg_luobo_wait"}
+      ]
+    },
+    {
+      "npc_id": "npc_cv_liusao",
+      "name": "柳嫂",
+      "title": "渔家",
+      "region_id": "T01_watertown_proto",
+      "pos": [22.4, 0.67, -0.2],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.4,
+      "sprite_sheet": "npc_ly_townswoman_sheet.png",
+      "normal_sheet": "npc_ly_townswoman_normal.png",
+      "quest_indicator_quest": "",
+      "dialogue_routes": [
+        {"when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_cv_liusao_open"},
+        {"default": true, "dialogue_id": "dlg_cv_liusao_before"}
+      ]
+    },
+    {
+      "npc_id": "npc_cv_qin",
+      "name": "老秦头",
+      "title": "渔家",
+      "region_id": "T01_watertown_proto",
+      "pos": [15.9, 0.67, 1.3],
+      "facing_row": 2,
+      "require_upper": false,
+      "interact_radius": 1.4,
+      "sprite_sheet": "npc_ly_elder_man_sheet.png",
+      "normal_sheet": "npc_ly_elder_man_normal.png",
+      "quest_indicator_quest": "",
+      "dialogue_routes": [
+        {"when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_cv_qin_open"},
+        {"default": true, "dialogue_id": "dlg_cv_qin"}
+      ]
+    },
+    {
+      "npc_id": "npc_cv_afu",
+      "name": "阿福",
+      "title": "渔家孩子",
+      "region_id": "T01_watertown_proto",
+      "pos": [-7.6, 0.67, -1.6],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.4,
+      "sprite_sheet": "npc_civ_05_sheet.png",
+      "normal_sheet": "npc_civ_05_normal.png",
+      "quest_indicator_quest": "",
+      "dialogue_routes": [
+        {"default": true, "dialogue_id": "dlg_cv_afu"}
+      ]
+    },
+    {
+      "npc_id": "npc_cv_cook",
+      "name": "茶伙计",
+      "title": "茶楼",
+      "region_id": "T01_watertown_proto",
+      "pos": [7.9, 0.67, 1.7],
+      "facing_row": 1,
+      "require_upper": false,
+      "interact_radius": 1.4,
+      "sprite_sheet": "npc_civ_04_sheet.png",
+      "normal_sheet": "npc_civ_04_normal.png",
+      "quest_indicator_quest": "",
+      "dialogue_routes": [
+        {"when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_cv_cook_open"},
+        {"default": true, "dialogue_id": "dlg_cv_cook"}
+      ]
+    },
+    {
+      "npc_id": "npc_ly_wuguan_pupil",
+      "name": "武馆弟子",
+      "title": "中州武馆",
+      "region_id": "C01_ly_wuguan_yard",
+      "pos": [-1.55, 0.24, -2.35],
+      "facing_row": 0,
+      "require_upper": false,
+      "interact_radius": 1.65,
+      "sprite_sheet": "npc_civ_02_sheet.png",
+      "normal_sheet": "npc_civ_02_normal.png",
+      "quest_indicator_quest": "",
+      "presence_provider": "newbie_village",
+      "dialogue_routes": [
+        {"default": true, "dialogue_id": "dlg_ly_pupil"}
+      ]
+    },
+    {
       "npc_id": "npc_master_zhou",
       "name": "周铁拳",
-      "title": "江湖武馆教头",
+      "title": "中州武馆教头",
       "region_id": "T01_watertown_proto",
       "pos": [4.2, 1.4, -2.05],
       "facing_row": 0,
@@ -14,6 +117,7 @@
       "normal_sheet": "npc_zhou_normal.png",
       "quest_indicator_quest": "q_bounty_heifeng_road",
       "indicator_provider": "newbie_village",
+      "presence_provider": "newbie_village",
       "dialogue_routes": [
         { "provider": "newbie_village" },
         { "when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_zhou_done" },
@@ -38,6 +142,7 @@
       "dialogue_routes": [
         { "provider": "newbie_village" },
         { "when_quest": "q_sect_waypoints", "status": "COMPLETED", "dialogue_id": "dlg_envoy_revisit" },
+        { "when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_envoy_intro_known" },
         { "default": true, "dialogue_id": "dlg_envoy_intro" }
       ]
     },
@@ -46,11 +151,11 @@
       "name": "黑衣探子",
       "title": "黑风寨",
       "region_id": "T01_watertown_proto",
-      "pos": [-9.3, 0.67, 3.2],
+      "pos": [-9.0, 0.67, 2.7],
       "facing_row": 2,
       "static_frame": true,
       "require_upper": false,
-      "interact_radius": 2.40,
+      "interact_radius": 1.50,
       "interact_first": true,
       "sprite_sheet": "enemy_heifeng_blade_walk_sheet.png",
       "normal_sheet": "enemy_heifeng_blade_walk_normal.png",
@@ -64,7 +169,7 @@
     {
       "npc_id": "npc_escort_zhao",
       "name": "赵镖头",
-      "title": "威远镖局遇险镖师",
+      "title": "威远镖局镖师",
       "region_id": "T02_heifeng_road_proto",
       "pos": [-2.8, 0.65, 0.35],
       "facing_row": 0,
@@ -73,7 +178,9 @@
       "sprite_sheet": "npc_zhao_sheet.png",
       "normal_sheet": "npc_zhao_normal.png",
       "quest_indicator_quest": "q_bounty_heifeng_road",
+      "indicator_provider": "newbie_village",
       "dialogue_routes": [
+        { "provider": "newbie_village" },
         { "when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_zhao_done" },
         { "when_quest": "q_bounty_heifeng_road", "status": "READY_TURNIN", "dialogue_id": "dlg_zhao_victory" },
         { "default": true, "dialogue_id": "dlg_zhao_distress" }
@@ -91,7 +198,10 @@
       "sprite_sheet": "npc_zhou_sheet.png",
       "normal_sheet": "npc_zhou_normal.png",
       "quest_indicator_quest": "",
+      "presence_provider": "newbie_village",
       "dialogue_routes": [
+        { "when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_ly_zhou_done" },
+        { "when_quest": "q_bounty_heifeng_road", "status": "NOT_STARTED", "dialogue_id": "dlg_ly_zhou_worry" },
         { "default": true, "dialogue_id": "dlg_ly_zhou_wuguan" }
       ]
     },
@@ -210,6 +320,183 @@
     }
   ],
   "dialogues": {
+    "dlg_newbie_envoy_seasick": {
+      "speaker_id": "npc_sect_envoy",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "地在晃。……不对，是我在晃。", "next": "n2"},
+        "n2": {"text": "你先忙你的。容我缓缓，去找块不晃的石头坐着。", "next": ""}
+      }
+    },
+    "dlg_newbie_zhou_yard": {
+      "speaker_id": "npc_master_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "货搁车边上就行。我跟老赵有话说，他今晚就想走，不要命了。", "next": ""}
+      }
+    },
+    "dlg_newbie_zhao_yard": {
+      "speaker_id": "npc_escort_zhao",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "药都装好了。周大哥劝我等，我心里有数。", "next": "n2"},
+        "n2": {"text": "小兄弟早些歇着。今天的事，多谢你。", "next": ""}
+      }
+    },
+    "dlg_newbie_luobo_carry": {
+      "speaker_id": "npc_luobo",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "沿湖边往西，过了茶楼和石拱桥就是车马场。慢慢走，别磕着。", "next": ""}
+      }
+    },
+    "dlg_newbie_luobo_dusk": {
+      "speaker_id": "npc_luobo",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "我没事，老骨头结实着呢。你快去听水石歇歇。", "next": ""}
+      }
+    },
+    "dlg_newbie_luobo_morning": {
+      "speaker_id": "npc_luobo",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "赵镖头连夜走的，船钱还多压了一吊在我桌上。", "next": "n2"},
+        "n2": {"text": "这一路怕是不太平。你问问周师傅，他准知道。", "next": ""}
+      }
+    },
+    "dlg_luobo_wait": {
+      "speaker_id": "npc_luobo",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "船还挤着。官道一天不通，上游就一天没人来。", "next": "n2"},
+        "n2": {"text": "想去哪儿，先问问清风使。他见的地方多，问好了我载你。", "next": ""}
+      }
+    },
+    "dlg_luobo_wait_open": {
+      "speaker_id": "npc_luobo",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "路通了，船也空了。你呢，往哪儿去？", "next": "n2"},
+        "n2": {"text": "没想好就问问清风使。他说得出地名，我就摇得到。", "next": ""}
+      }
+    },
+    "dlg_luobo_sail": {
+      "speaker_id": "npc_luobo",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "唉，官道还堵着。你要去武当？走水路，我载你。",
+          "choices": [
+            {"label": "上船，去武当", "next": "", "action": "newbie:sail_wudang"},
+            {"label": "再等等", "next": ""}
+          ]
+        }
+      }
+    },
+    "dlg_luobo_sail_open": {
+      "speaker_id": "npc_luobo",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "路通了，船也空了。你呢，往哪儿去？",
+          "choices": [
+            {"label": "上船，去武当", "next": "", "action": "newbie:sail_wudang"},
+            {"label": "再等等", "next": "n_bye"}
+          ]
+        },
+        "n_bye": {"text": "行。我天天都在，想走了来喊一声。", "next": ""}
+      }
+    },
+    "dlg_envoy_intro_known": {
+      "speaker_id": "npc_sect_envoy",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "黑风官道的事，我听说了。你想去哪家？我替你写荐帖。",
+          "choices": [
+            {"label": "武当是个什么地方？", "next": "n_wudang"},
+            {"label": "武当在哪儿？我想去看看", "next": "n_mark", "action": "mark_world_sects"},
+            {"label": "我自己走走看", "next": "n_free"}
+          ]
+        },
+        "n_wudang": {"text": "武当今年开山收徒。荐帖我写，进不进得去，看你自己。", "next": "n_others"},
+        "n_others": {
+          "text": "山上先看人，再看功夫。官道这一桩传过去，他们会高看你一眼。",
+          "choices": [
+            {"label": "武当怎么走？", "next": "n_mark", "action": "mark_world_sects"},
+            {"label": "多谢，我记下了", "next": "n_mark", "action": "mark_world_sects"}
+          ]
+        },
+        "n_mark": {"text": "武当走水路，我跟罗伯打过招呼了，他载你去。洛阳出了村口往西。", "next": ""},
+        "n_free": {"text": "不想拜师也行。江湖上没门没派的人，多着呢。", "next": ""}
+      }
+    },
+    "dlg_ly_pupil": {
+      "speaker_id": "npc_ly_wuguan_pupil",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "周师傅回翠湖老家养伤了，馆里的功夫暂时没人教。",
+          "choices": [
+            {"label": "借木桩练练手", "next": "", "action": {"trigger_encounter": "enc_wuguan_dummy_spar", "toast": "武馆弟子搬来木桩，退到一旁。"}},
+            {"label": "他伤得重吗？", "next": "n2"},
+            {"label": "告辞", "next": ""}
+          ]
+        },
+        "n2": {"text": "上月在黑风官道伤的腿。他说养好了就回来，让我们别耽误练功。", "next": ""}
+      }
+    },
+    "dlg_cv_liusao_before": {
+      "speaker_id": "npc_cv_liusao",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "又一条船停下了。官道不通，鱼都卖不出去，全晒成了干。", "next": ""}
+      }
+    },
+    "dlg_cv_liusao_open": {
+      "speaker_id": "npc_cv_liusao",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "听说官道通了！明儿我就挑两担鱼干去洛阳，给你留一条大的。", "next": ""}
+      }
+    },
+    "dlg_cv_qin": {
+      "speaker_id": "npc_cv_qin",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "那帮人天天来收钱。我说我只有一网烂虾，他连虾都拿走了。", "next": ""}
+      }
+    },
+    "dlg_cv_qin_open": {
+      "speaker_id": "npc_cv_qin",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "好几天没见着黑衣裳的了。夜里睡得踏实，网也补得快。", "next": ""}
+      }
+    },
+    "dlg_cv_afu": {
+      "speaker_id": "npc_cv_afu",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "桥北边有条小路上山，走独木桥能看见瀑布顶！", "next": "n2"},
+        "n2": {"text": "我娘说土地公公住在上头，不许我在那儿撒尿。", "next": ""}
+      }
+    },
+    "dlg_cv_cook": {
+      "speaker_id": "npc_cv_cook",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "楼上坐。茶是今年的新茶，周师傅一个人能喝我三壶。", "next": ""}
+      }
+    },
+    "dlg_cv_cook_open": {
+      "speaker_id": "npc_cv_cook",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {"text": "药车平安那天，周师傅连要了三碟花生。官道的事，是你办的吧？", "next": ""}
+      }
+    },
     "dlg_wudang_disciple_fallback": {
       "speaker_id": "npc_wudang_disciple",
       "start_node": "n1",
@@ -245,244 +532,47 @@
         "n1": { "text": "丹炉烫手，施主当心些。", "next": "" }
       }
     },
-    "dlg_newbie_opening": {
-      "speaker_id": "npc_sect_envoy",
-      "start_node": "n1",
-      "nodes": {
-        "n1": {
-          "text": "少侠是刚下船的吧？背着剑，脚步却虚浮，可曾正经学过武？",
-          "next": "n2"
-        },
-        "n2": {
-          "text": "翠湖虽小，却有两样值得学：一口吐纳，一套剑法。",
-          "choices": [
-            {
-              "label": "请先生指点吐纳",
-              "next": "n_teach",
-              "action": "newbie:learn_breath"
-            },
-            {
-              "label": "先四处看看",
-              "next": "n_later"
-            }
-          ]
-        },
-        "n_teach": {
-          "text": "气沉丹田，三长一短，随湖水起落。对，就是这样，记住这口气。",
-          "next": "n_use"
-        },
-        "n_use": {
-          "text": "这叫基础吐纳诀。与人交手时按 6 运功，能回气血，也能回真气。",
-          "next": "n_go"
-        },
-        "n_go": {
-          "text": "剑法我教不了你。上茶楼找周铁拳，他当过镖师，剑走得最稳。",
-          "next": ""
-        },
-        "n_later": {
-          "text": "不急。出身来历想改的话按 K，想好了再来找我。",
-          "next": ""
-        }
-      }
-    },
-    "dlg_newbie_breath": {
-      "speaker_id": "npc_sect_envoy",
-      "start_node": "n1",
-      "nodes": {
-        "n1": {
-          "text": "想好了？这口吐纳不难，难在日日都练。",
-          "choices": [
-            {
-              "label": "请先生指点吐纳",
-              "next": "n_teach",
-              "action": "newbie:learn_breath"
-            },
-            {
-              "label": "先四处看看",
-              "next": "n_later"
-            }
-          ]
-        },
-        "n_teach": {
-          "text": "气沉丹田，三长一短，随湖水起落。对，就是这样，记住这口气。",
-          "next": "n_use"
-        },
-        "n_use": {
-          "text": "这叫基础吐纳诀。与人交手时按 6 运功，能回气血，也能回真气。",
-          "next": "n_go"
-        },
-        "n_go": {
-          "text": "剑法我教不了你。上茶楼找周铁拳，他当过镖师，剑走得最稳。",
-          "next": ""
-        },
-        "n_later": {
-          "text": "不急。出身来历想改的话按 K，想好了再来找我。",
-          "next": ""
-        }
-      }
-    },
     "dlg_newbie_envoy_to_zhou": {
       "speaker_id": "npc_sect_envoy",
       "start_node": "n1",
       "nodes": {
-        "n1": {
-          "text": "茶楼就在湖边，沿石阶上去便是。周铁拳多半在喝茶。",
-          "next": ""
-        }
+        "n1": {"text": "后半夜有车轱辘响，往西去了。赶车的没点灯。", "next": "n2"},
+        "n2": {"text": "你要追？那先上茶楼。周铁拳这会儿心里比你还急。", "next": ""}
       }
     },
     "dlg_newbie_envoy_practice": {
       "speaker_id": "npc_sect_envoy",
       "start_node": "n1",
       "nodes": {
-        "n1": {
-          "text": "听见木桩响了。先练扎实，再想着出门。",
-          "next": ""
-        }
+        "n1": {"text": "听见木桩响了。脚下再稳些，比昨晚强。", "next": ""}
       }
     },
     "dlg_newbie_envoy_scout": {
       "speaker_id": "npc_sect_envoy",
       "start_node": "n1",
       "nodes": {
-        "n1": {
-          "text": "西石桥头来了个生面孔。你若要过去，剑别离手。",
-          "next": ""
-        }
+        "n1": {"text": "昨天那个黑衣人又来了，守着石拱桥。这回，你总看得清他出手了吧？", "next": ""}
       }
     },
     "dlg_newbie_zhou_early": {
       "speaker_id": "npc_master_zhou",
       "start_node": "n1",
       "nodes": {
-        "n1": {
-          "text": "剑先放下。气都没调顺，练什么都是花架子，去找清风使。",
-          "next": ""
-        }
-      }
-    },
-    "dlg_newbie_zhou_teach": {
-      "speaker_id": "npc_master_zhou",
-      "start_node": "n1",
-      "nodes": {
-        "n1": {
-          "text": "清风使让你来的？呼吸稳了不少。我这趟回乡，正好闲着。",
-          "next": "n2"
-        },
-        "n2": {
-          "text": "教你一套基础剑法。这把木剑拿去使，头一式青锋直刺：脚到、腰到、剑才到。",
-          "choices": [
-            {
-              "label": "请教头指点",
-              "next": "n3",
-              "action": "newbie:learn_sword"
-            },
-            {
-              "label": "稍后再来",
-              "next": ""
-            }
-          ]
-        },
-        "n3": {
-          "text": "剑尖别抖。从侧面出剑更吃劲，绕到背后最狠，记牢了。",
-          "next": "n4"
-        },
-        "n4": {
-          "text": "院中那根木桩是我立的。去把它打倒，再回来见我。",
-          "next": ""
-        }
+        "n1": {"text": "愣着做什么？桥头往北，听水石。洗把脸再回来睡觉。", "next": ""}
       }
     },
     "dlg_newbie_zhou_dummy": {
       "speaker_id": "npc_master_zhou",
       "start_node": "n1",
       "nodes": {
-        "n1": {
-          "text": "木桩就在楼下石坪上，走近按 E 动手。绕到侧面再刺，省力。",
-          "next": ""
-        }
-      }
-    },
-    "dlg_newbie_zhou_report": {
-      "speaker_id": "npc_master_zhou",
-      "start_node": "n1",
-      "nodes": {
-        "n1": {
-          "text": "木桩都叫你刺裂了，底子不差。往后按 K 练招式，按 N 冲经脉。",
-          "next": "n2"
-        },
-        "n2": {
-          "text": "等等，你听。西石桥那头，是不是有人在翻货担？",
-          "next": "n3"
-        },
-        "n3": {
-          "text": "黑衣挎刀，是黑风寨的路数。你去拦下他，我守着茶楼。",
-          "next": "",
-          "action": "newbie:hear_noise"
-        }
+        "n1": {"text": "木桩就在楼下石坪上，走近按 E 动手。绕到侧面再刺，省力。", "next": ""}
       }
     },
     "dlg_newbie_zhou_scout": {
       "speaker_id": "npc_master_zhou",
       "start_node": "n1",
       "nodes": {
-        "n1": {
-          "text": "人还在石桥西头。打不过就退回来，歇口气再去，不丢人。",
-          "next": ""
-        }
-      }
-    },
-    "dlg_newbie_scout_meet": {
-      "speaker_id": "npc_heifeng_scout",
-      "start_node": "n1",
-      "nodes": {
-        "n1": {
-          "text": "看什么看？爷替寨里踩个点，数数你们这儿有几条船。",
-          "next": "n2"
-        },
-        "n2": {
-          "text": "哟，还背着剑？让开，不然连你一起捆了。",
-          "choices": [
-            {
-              "label": "拔剑",
-              "next": "",
-              "action": "newbie:fight_scout"
-            },
-            {
-              "label": "先退开",
-              "next": ""
-            }
-          ]
-        }
-      }
-    },
-    "dlg_newbie_scout_beaten": {
-      "speaker_id": "npc_heifeng_scout",
-      "start_node": "n1",
-      "nodes": {
-        "n1": {
-          "text": "别打了，别打了！我就是个探路的，正主在西边官道上。",
-          "next": "n2"
-        },
-        "n2": {
-          "text": "二当家雷彪带人在黑风官道截威远镖局的镖，今日就动手。",
-          "choices": [
-            {
-              "label": "这桩事我管了",
-              "next": "n3",
-              "action": "newbie:finish_and_accept"
-            },
-            {
-              "label": "先放他走，容我想想",
-              "next": "n3",
-              "action": "newbie:finish"
-            }
-          ]
-        },
-        "n3": {
-          "text": "多谢不杀之恩！小的这就滚，这就滚。",
-          "next": ""
-        }
+        "n1": {"text": "人在石拱桥那头。打不过就退回来，歇口气再去，不丢人。", "next": ""}
       }
     },
     "dlg_zhou_intro": {
@@ -490,21 +580,16 @@
       "start_node": "n1",
       "nodes": {
         "n1": {
-          "text": "少侠筋骨初成，可先在院中木桩热身，再去西面官道替威远镖局探查匪情。",
+          "text": "老赵走了，一点信儿没有。我天天往村口看，腿不争气。",
           "choices": [
-            { "label": "先练木桩", "next": "n_dummy", "action": "guide_dummy" },
-            { "label": "承接官道悬赏", "next": "n_accept", "action": "accept_quest:q_bounty_heifeng_road" },
-            { "label": "暂且告辞", "next": "" }
+            {"label": "先练练木桩", "next": "n_dummy", "action": "guide_dummy"},
+            {"label": "我去官道上看看", "next": "n_accept", "action": "accept_quest:q_bounty_heifeng_road"},
+            {"label": "我再想想", "next": "n_bye"}
           ]
         },
-        "n_dummy": {
-          "text": "院中木桩正可试剑，靠近按 E 即可演武。练熟再来领悬赏。",
-          "next": ""
-        },
-        "n_accept": {
-          "text": "好胆色！过西石桥沿官道直行便达黑风官道，务必助赵镖头脱险。",
-          "next": ""
-        }
+        "n_dummy": {"text": "院里那根木桩你尽管打，走近按 E。练熟了心里才有底。", "next": ""},
+        "n_accept": {"text": "好。过石拱桥往西，出了村口就是黑风官道。人要紧，车不要紧。", "next": ""},
+        "n_bye": {"text": "不怪你。这事本来就该我去。", "next": ""}
       }
     },
     "dlg_zhou_active": {
@@ -512,26 +597,20 @@
       "start_node": "n1",
       "nodes": {
         "n1": {
-          "text": "黑风寨恶徒盘踞西面官道，过西石桥直行即可前往，切记留神侧翼。",
+          "text": "出村口往西就是黑风官道。老赵脾气硬，你快些。",
           "choices": [
-            { "label": "即刻前往黑风官道", "next": "" },
-            { "label": "再听一遍实战要领", "next": "n_tip" }
+            {"label": "这就去", "next": ""},
+            {"label": "再讲一遍怎么打", "next": "n_tip"}
           ]
         },
-        "n_tip": {
-          "text": "侧面比正面好打，背后比侧面好打。先移步绕到身后，再出剑。",
-          "next": ""
-        }
+        "n_tip": {"text": "侧面比正面好打，背后比侧面好打。先绕过去，再出剑。", "next": ""}
       }
     },
     "dlg_zhou_turnin_hint": {
       "speaker_id": "npc_master_zhou",
       "start_node": "n1",
       "nodes": {
-        "n1": {
-          "text": "听闻官道劫匪已退，快回黑风官道向赵镖头复命，领取酬谢吧！",
-          "next": ""
-        }
+        "n1": {"text": "听说劫匪退了？老赵还在官道上，你回去看看他。", "next": ""}
       }
     },
     "dlg_zhou_done": {
@@ -539,7 +618,7 @@
       "start_node": "n1",
       "nodes": {
         "n1": {
-          "text": "官道匪患已清，少侠身手不凡！我还有两式压箱底的剑招，想学吗？",
+          "text": "老赵捎信来了，人和药都平安。我欠你一回。压箱底的两式剑招，想学吗？",
           "choices": [
             {
               "label": "请教剑招",
@@ -592,7 +671,7 @@
           "next": ""
         },
         "n_bye": {
-          "text": "日后西赴洛阳城或武当山，大可展翅。",
+          "text": "腿快好了，过几天我就回洛阳武馆。你要来洛阳，上那儿找我。",
           "next": ""
         }
       }
@@ -602,32 +681,24 @@
       "start_node": "n1",
       "nodes": {
         "n1": {
-          "text": "武当重道法、少林重戒律、华山重剑势、唐门重机括，少侠欲入何门？",
+          "text": "歇过来了？往后想去哪儿，心里有数没有？",
           "choices": [
-            { "label": "查看门派入门条件", "next": "n_wudang", "action": { "toast": "武当：入山善恶 -20 以上，拜师 +10 以上" } },
-            { "label": "改日登门拜师", "next": "n_mark", "action": "mark_world_sects" },
-            { "label": "暂且告辞", "next": "" }
+            {"label": "武当是个什么地方？", "next": "n_wudang"},
+            {"label": "武当在哪儿？我想去看看", "next": "n_mark", "action": "mark_world_sects"},
+            {"label": "我自己走走看", "next": "n_free"}
           ]
         },
-        "n_wudang": {
-          "text": "武当在荆襄，内功走纯阳一路，兼修归元。掌教看重品性，多行善事才收。",
-          "next": "n_luoyang"
-        },
-        "n_luoyang": {
-          "text": "洛阳城（中原枢纽）：设武馆、书院、镖局与布告栏，散人亦可立足。",
-          "next": "n_others"
-        },
+        "n_wudang": {"text": "武当今年开山收徒。荐帖我写，进不进得去，看你自己。", "next": "n_luoyang"},
+        "n_luoyang": {"text": "他们先看人，再看功夫。平日肯搭把手的，山上喜欢；手上不干净的，连山门都难进。", "next": "n_others"},
         "n_others": {
-          "text": "少林不收作恶的人，华山只看剑，唐门不问来历，只看手巧不巧。",
+          "text": "别家也有：少林规矩严，华山只看剑，唐门不问来历，只看手巧不巧。",
           "choices": [
-            { "label": "标记大地图门派坐标", "next": "n_mark", "action": "mark_world_sects" },
-            { "label": "多谢指点", "next": "n_mark", "action": "mark_world_sects" }
+            {"label": "武当怎么走？", "next": "n_mark", "action": "mark_world_sects"},
+            {"label": "多谢，我记下了", "next": "n_mark", "action": "mark_world_sects"}
           ]
         },
-        "n_mark": {
-          "text": "已为少侠在行卷中标出洛阳城与武当山方位，按 O 随时可查。",
-          "next": ""
-        }
+        "n_mark": {"text": "武当走水路，我跟罗伯打过招呼了，他载你去。洛阳出了村口往西。", "next": ""},
+        "n_free": {"text": "不想拜师也行。江湖上没门没派的人，多着呢。", "next": ""}
       }
     },
     "dlg_envoy_revisit": {
@@ -635,16 +706,13 @@
       "start_node": "n1",
       "nodes": {
         "n1": {
-          "text": "洛阳城与武当山的方位，都记在行卷里了。少侠想先去哪一处？",
+          "text": "荐帖我已经托人捎去了。路线都在你行卷里，按 O 就能看。",
           "choices": [
-            { "label": "重温门派入门条件", "next": "n_wudang", "action": { "toast": "武当：入山善恶 -20 以上，拜师 +10 以上" } },
-            { "label": "多谢", "next": "" }
+            {"label": "武当收徒看重什么？", "next": "n_wudang"},
+            {"label": "多谢", "next": ""}
           ]
         },
-        "n_wudang": {
-          "text": "武当看品性，多行善事才好拜师。洛阳百业俱全，散人也能修行。",
-          "next": ""
-        }
+        "n_wudang": {"text": "看品性。路上遇见能帮的忙，就帮一把，比什么荐帖都管用。", "next": ""}
       }
     },
     "dlg_zhao_distress": {
@@ -691,7 +759,7 @@
       "start_node": "n1",
       "nodes": {
         "n1": {
-          "text": "官道已安，待我整好货箱便启程西赴洛阳城。少侠一路保重！",
+          "text": "官道已安，待我整好货箱便启程西赴洛阳城。小兄弟一路保重！",
           "next": ""
         }
       }
@@ -701,7 +769,7 @@
       "start_node": "n1",
       "nodes": {
         "n1": {
-          "text": "来得正好！院中木桩已备妥，要试手演武还是听几句拳脚要诀？",
+          "text": "是你！腿好利索了，我也回馆里了。木桩备着，要练手还是想学点什么？",
           "choices": [
             {
               "label": "木桩试手演武（切入战棋）",
@@ -723,6 +791,160 @@
               }
             },
             { "label": "花银两学招", "next": "n_teach" },
+            { "label": "暂且告辞", "next": "" }
+          ]
+        },
+        "n_teach": {
+          "text": "武馆开门授艺，明码标价。想学哪一样？",
+          "choices": [
+            {
+              "label": "游龙穿云（60 两）",
+              "next": "n_taught",
+              "fail_next": "n_teach",
+              "action": {
+                "learn": "dragon_pierce",
+                "cost": {
+                  "silver": 60
+                },
+                "insufficient_text": "银两不够 60 两。",
+                "success_text": "学会招式「游龙穿云」"
+              }
+            },
+            {
+              "label": "踏雪无痕（80 两）",
+              "next": "n_taught",
+              "fail_next": "n_teach",
+              "action": {
+                "learn": "snow_qinggong",
+                "cost": {
+                  "silver": 80
+                },
+                "insufficient_text": "银两不够 80 两。",
+                "success_text": "学会招式「踏雪无痕」"
+              }
+            },
+            {
+              "label": "先不学了",
+              "next": ""
+            }
+          ]
+        },
+        "n_taught": {
+          "text": "要领都给你了。回去对着木桩多练，别急着使。",
+          "next": ""
+        },
+        "n_tip": {
+          "text": "扎稳下盘、借势抢侧背击；多对着木桩练招，筋骨自会沉实。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_ly_zhou_done": {
+      "speaker_id": "npc_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n1": {
+          "text": "是你！老赵的事，我记着呢。木桩备着，要练手，还是想学点什么？",
+          "choices": [
+            {
+              "label": "木桩试手演武（切入战棋）",
+              "next": "",
+              "action": {
+                "trigger_encounter": "enc_wuguan_dummy_spar",
+                "toast": "周铁拳挥手示意：切入木桩演武试手！"
+              }
+            },
+            {
+              "label": "请教基础拳脚要诀",
+              "next": "n_tip",
+              "action": {
+                "once_flag": "ly_wuguan_tip_claimed",
+                "grant": { "martial_points": 10 },
+                "reward_source": "ly_wuguan_tip",
+                "success_text": "受周铁拳点拨拳脚要诀，武学点 +10！",
+                "already_claimed_text": "周铁拳：「拳脚要诀贵在勤练，去院中木桩多试几趟！」"
+              }
+            },
+            { "label": "花银两学招", "next": "n_teach" },
+            { "label": "暂且告辞", "next": "" }
+          ]
+        },
+        "n_teach": {
+          "text": "武馆开门授艺，明码标价。想学哪一样？",
+          "choices": [
+            {
+              "label": "游龙穿云（60 两）",
+              "next": "n_taught",
+              "fail_next": "n_teach",
+              "action": {
+                "learn": "dragon_pierce",
+                "cost": {
+                  "silver": 60
+                },
+                "insufficient_text": "银两不够 60 两。",
+                "success_text": "学会招式「游龙穿云」"
+              }
+            },
+            {
+              "label": "踏雪无痕（80 两）",
+              "next": "n_taught",
+              "fail_next": "n_teach",
+              "action": {
+                "learn": "snow_qinggong",
+                "cost": {
+                  "silver": 80
+                },
+                "insufficient_text": "银两不够 80 两。",
+                "success_text": "学会招式「踏雪无痕」"
+              }
+            },
+            {"label": "翠湖横扫（80 武学点）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "cuihu_sweep", "cost": {"martial_points": 80}, "insufficient_text": "武学点不够 80，先去历练历练。", "success_text": "学会招式「翠湖横扫」"}},
+            {"label": "翠湖剑阵（300 武学点，学识 Lv.3）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "sword_array_ult", "cost": {"martial_points": 300}, "insufficient_text": "武学点不够 300，这招急不得。", "success_text": "学会招式「翠湖剑阵」", "require_knowledge": 3}},
+            {
+              "label": "先不学了",
+              "next": ""
+            }
+          ]
+        },
+        "n_taught": {
+          "text": "要领都给你了。回去对着木桩多练，别急着使。",
+          "next": ""
+        },
+        "n_tip": {
+          "text": "扎稳下盘、借势抢侧背击；多对着木桩练招，筋骨自会沉实。",
+          "next": ""
+        }
+      }
+    },
+    "dlg_ly_zhou_worry": {
+      "speaker_id": "npc_zhou",
+      "start_node": "n1",
+      "nodes": {
+        "n_road": { "text": "他多半还困在黑风官道上。人要紧，车不要紧。你当心。", "next": "" },
+        "n1": {
+          "text": "腿好利索了，我也回馆里了。就是老赵押的那车药，到现在没进城。",
+          "choices": [
+            {
+              "label": "木桩试手演武（切入战棋）",
+              "next": "",
+              "action": {
+                "trigger_encounter": "enc_wuguan_dummy_spar",
+                "toast": "周铁拳挥手示意：切入木桩演武试手！"
+              }
+            },
+            {
+              "label": "请教基础拳脚要诀",
+              "next": "n_tip",
+              "action": {
+                "once_flag": "ly_wuguan_tip_claimed",
+                "grant": { "martial_points": 10 },
+                "reward_source": "ly_wuguan_tip",
+                "success_text": "受周铁拳点拨拳脚要诀，武学点 +10！",
+                "already_claimed_text": "周铁拳：「拳脚要诀贵在勤练，去院中木桩多试几趟！」"
+              }
+            },
+            { "label": "花银两学招", "next": "n_teach" },
+            {"label": "我回官道上找老赵", "next": "n_road", "action": "accept_quest:q_bounty_heifeng_road"},
             { "label": "暂且告辞", "next": "" }
           ]
         },
