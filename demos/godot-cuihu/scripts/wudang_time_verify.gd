@@ -1,8 +1,8 @@
 class_name WudangTimeVerify
 extends RefCounted
 
-## 看板 #101 无头门禁：--verify-wudang-time
-## 武当按旬过日子：年历写法、静坐过几天、大典和出师的日子、山上换季、旧存档换算、每旬一桩的同门小事，
+## 看板 #101、#109 无头门禁：--verify-wudang-time
+## 武当按月过日子：年历写法、静坐到下月、闭关、大典和出师的日子、山上换季、旧存档换算、每月一桩的同门小事，
 ## 还有巡山和打水真要走一趟：接差事 → 去后山把几处看完 → 路上的事 → 回来回话。
 
 const SID := WudangPlayVerify.SID
@@ -87,77 +87,117 @@ static func run(main_node: Node) -> void:
 	_gs.advance_day(360)
 	check.call(int(_gs.world_calendar["year"]) == 2 and GameStateStore.date_text(_gs.world_calendar) == "四月初二", "year_has_360_days", _gs.get_calendar_text())
 
-	# ---------- 2. 一旬一回：差事、静坐、理功
+	# ---------- 2. 一月一回：差事、静坐、理功；静室总是坐到下个月初一，床铺总是一夜
 	_start()
 	var first := _sm.dispatch_dailies(SID).duplicate()
 	_gs.advance_day(5)
-	check.call(_sm.dispatch_dailies(SID) == first and _dir._undone_dailies(SID).size() == 2, "duties_wait_through_the_xun")
+	check.call(_sm.dispatch_dailies(SID) == first and _dir._undone_dailies(SID).size() == 2, "duties_wait_through_the_month")
 	var mp0 := _gs.martial_points
-	var d0 := _sm.current_day
 	_dir.rest_one_day(SID, true)
-	check.call(_sm.current_day == d0 + 10 and _gs.martial_points == mp0, "idle_rest_teaches_nothing")
-	check.call(_dir._undone_dailies(SID).is_empty() and _dir.provide_indicator(ENFORCER) == "！", "new_xun_new_duties")
+	check.call(GameStateStore.date_text(_gs.world_calendar) == "五月初一" and _gs.martial_points == mp0, "idle_rest_teaches_nothing")
+	check.call(_dir._undone_dailies(SID).is_empty() and _dir.provide_indicator(ENFORCER) == "！", "new_month_new_duties")
 	_sm.dispatch_dailies(SID)
 	_dir._finish_daily(SID, _sm.get_state(SID)["dailies_today"][0], "ok")
 	mp0 = _gs.martial_points
+	_dir.rest_one_day(SID, true, "disciple_dorm")
+	check.call(GameStateStore.date_text(_gs.world_calendar) == "五月初二" and _gs.martial_points == mp0 and _dir._undone_dailies(SID).size() == 1, "bed_is_one_night")
 	_dir.rest_one_day(SID, true)
-	check.call(_gs.martial_points == mp0 + 10, "working_xun_rest_brings_points", "+%d" % (_gs.martial_points - mp0))
+	check.call(GameStateStore.date_text(_gs.world_calendar) == "六月初一" and _gs.martial_points == mp0 + 10, "working_month_rest_brings_points", "+%d" % (_gs.martial_points - mp0))
+	_sm.dispatch_dailies(SID)
+	_gs.advance_day(29)
+	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
+	check.call(_dq.is_dialogue_open and WudangSectVerify._all_pages(_dq).contains("明天就是下个月") and GameStateStore.date_text(_gs.world_calendar) == "六月三十", "last_night_asks_first")
+	_dq.close_dialogue()
 
-	# ---------- 3. 从拜师到出师：一旬两件，每件照常办完，大典在两三个月后，出师满半年
+	# ---------- 3. 从拜师到出师：四月入门，每月两件差事都办完，冬月登册，大典下雪，办完就能出师
 	_start()
 	_gs.set_flag("wudang_morning_sparring_habit", true)
-	var arc_xun := 0
+	(_dir.martial as MartialMeridianSystem).learned_internal_ranks["art_wudang_chunyang"] = 4
 	var arc_date := ""
-	var grad_xun := 0
-	var grad_date := ""
 	var duties := 0
 	var dates := []
-	for xun in range(1, 40):
-		if arc_xun == 0 and _dir.can_sign_up(SID):
-			arc_xun = xun
+	for month in range(1, 13):
+		if _dir.can_sign_up(SID):
 			arc_date = GameStateStore.date_text(_gs.world_calendar)
-			_dir.start_arc(SID)
-			check.call(_dir._rest_days(SID) == 1 and _dir.facility_prompt(MT, "meditation_room", "").contains("明日"), "ceremony_nights_are_single")
-			_dir.rest_one_day(SID, true)
-			check.call(_dir.check_cond(SID + ":arc_day"), "ceremony_opens_after_one_night")
-			_dir.open_arena(SID, "attack")
-			for bout in range(3):
-				_dir.record_bout(SID, true)
-				check.call(not _dir.can_fight_today(SID), "one_bout_a_day_%d" % bout)
-				_dir.rest_one_day(SID, true)
-			_dir.resolve_verdict(SID, "catch")
-		if arc_xun > 0:
-			_sm.try_promote(SID)
-			if _sm.check_graduation(SID)["ok"]:
-				grad_xun = xun
-				grad_date = GameStateStore.date_text(_gs.world_calendar)
-				break
+			break
 		for id in _sm.dispatch_dailies(SID):
-			if arc_xun == 0:
-				duties += 1
-			_dir._finish_daily(SID, id, "best" if xun % 2 == 1 else "ok")
+			duties += 1
+			_dir._finish_daily(SID, id, "best" if month % 2 == 1 else "ok")
 		dates.append("%s 声望%d" % [GameStateStore.date_text(_gs.world_calendar), _sm.get_renown(SID)])
 		_dir.rest_one_day(SID, true)
 	print("[WDTIME] ", " / ".join(dates))
-	check.call(arc_xun >= 8 and arc_xun <= 11 and duties >= 14 and duties <= 22, "ceremony_after_about_three_months", "第 %d 旬 %s，办了 %d 件差事" % [arc_xun, arc_date, duties])
-	check.call(grad_xun >= 18 and grad_xun <= 20 and int(_gs.world_calendar["season_index"]) == 3 and grad_date.begins_with("十月"), "graduation_after_half_a_year", "第 %d 旬 %s" % [grad_xun, grad_date])
+	check.call(arc_date == "冬月初一" and duties == 14, "ceremony_opens_in_the_eleventh_month", "%s，办了 %d 件差事" % [arc_date, duties])
+	_dir.start_arc(SID)
+	check.call(_dir._rest_days(SID) == 1 and not _dir._can_seclude(SID) and _dir.facility_prompt(MT, "meditation_room", "").contains("明日"), "ceremony_nights_are_single")
+	_dir.rest_one_day(SID, true)
+	check.call(_dir.check_cond(SID + ":arc_day"), "ceremony_opens_after_one_night")
+	_dir.open_arena(SID, "attack")
+	for bout in range(3):
+		_dir.record_bout(SID, true)
+		_dir.rest_one_day(SID, true)
+	_dir.resolve_verdict(SID, "catch")
+	_sm.try_promote(SID)
+	check.call(_sm.check_graduation(SID)["ok"] and GameStateStore.month_of(_gs.world_calendar) == 11, "graduation_right_after_the_ceremony", str(_sm.check_graduation(SID)))
+	(_dir.martial as MartialMeridianSystem).learned_internal_ranks["art_wudang_chunyang"] = 3
+	_router.travel_to(MT, "from_mountain_gate", true)
+	_dir._emit(SID, "test", {})
+	check.call(_sm.check_graduation(SID)["reason"] == "art_too_low", "graduation_waits_for_the_heart_art")
+	# 来晚了，夏天才登册：大典那几日照样下雪，办完雪就停
+	_start()
+	_router.travel_to(MT, "from_mountain_gate", true)
+	_sm.grant_renown(SID, 60)
+	_sm.try_promote(SID)
+	WudangSectVerify._old_hand(_sm)
+	var sky := [_atmo.current_season]
+	_dir.start_arc(SID)
+	sky.append(_atmo.current_season)
+	_dir.open_arena(SID, "attack")
+	for bout in range(3):
+		_dir.get_story(SID)["arena_last_day"] = -1
+		_dir.record_bout(SID, true)
+	sky.append(_atmo.current_season)
+	_dir.resolve_verdict(SID, "catch")
+	sky.append(_atmo.current_season)
+	check.call(sky == [AtmosphereSystem.Season.SUMMER, AtmosphereSystem.Season.WINTER, AtmosphereSystem.Season.WINTER, AtmosphereSystem.Season.SUMMER], "ceremony_always_snows", str(sky))
 
-	# ---------- 4. 大典之后才能闭关，一回一个月，理功不多算
-	_dir._finish_daily(SID, _sm.dispatch_dailies(SID)[0], "ok")
-	d0 = _sm.current_day
+	# ---------- 4. 闭关：这个月没办差才行，挑一门升一重，不花武学点；办过差、办砸过、在床上都不行，到六重为止
+	_start()
+	var ms: MartialMeridianSystem = _dir.martial
+	ms.reset_to_starter_state(false)
+	ms.learn("art_wudang_chunyang")
 	mp0 = _gs.martial_points
 	_dir.interact_facility(MT, "meditation_room")
 	WudangSectVerify._advance_to_choices(_dq)
-	WudangPlayVerify._choose("闭关一月")
+	WudangPlayVerify._choose("闭关参悟")
 	_dq.close_dialogue()
-	for _i in range(3):
-		await tree.process_frame
-	check.call(_sm.current_day == d0 + 30 and _gs.martial_points == mp0 + 10, "seclusion_takes_a_month", "%d 天" % (_sm.current_day - d0))
-	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
-	check.call(not _dq.is_dialogue_open and _sm.current_day == d0 + 40, "no_seclusion_in_the_dorm")
-	_start()
-	_dir.interact_facility(MT, "meditation_room")
-	check.call(not _dq.is_dialogue_open, "no_seclusion_before_ceremony")
+	await WudangPlayVerify._frames(3)
+	WudangSectVerify._advance_to_choices(_dq)
+	var listed := WudangSectVerify._find_choice(_dq, "武当纯阳功（一重升二重）") >= 0
+	WudangPlayVerify._choose("武当纯阳功")
+	_dq.close_dialogue()
+	await WudangPlayVerify._frames(3)
+	check.call(listed and ms.get_internal_rank("art_wudang_chunyang") == 2 and _gs.martial_points == mp0 and GameStateStore.date_text(_gs.world_calendar) == "五月初一", "seclusion_raises_one_art", "%d 重 %s" % [ms.get_internal_rank("art_wudang_chunyang"), GameStateStore.date_text(_gs.world_calendar)])
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 6
+	check.call(not _dir._seclude_arts(SID).has("art_wudang_chunyang") and not _dir.rest_one_day(SID, true, "", "art_wudang_chunyang") and not _dir._can_seclude(SID, "disciple_dorm"), "seclusion_stops_at_six")
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 1
+	var open_before := _dir._can_seclude(SID)
+	_dir._finish_daily(SID, _sm.dispatch_dailies(SID)[0], "ok")
+	var after_duty := _dir._can_seclude(SID)
+	_dir.rest_one_day(SID, true)
+	_dir._finish_daily(SID, _sm.dispatch_dailies(SID)[0], "fail")
+	check.call(open_before and not after_duty and not _dir._can_seclude(SID), "duty_or_seclusion_not_both")
+	for art: String in ["wudang_fist", "taiyi_sword", "liuyun_sword", "liangyi_sword", "cotton_palm", "heyun_step"]:
+		ms.learn(art)
+	_dir.rest_one_day(SID, true)
+	_dir._seclude_menu(SID, 0)
+	WudangSectVerify._advance_to_choices(_dq)
+	var page_one := _dq.active_dialogue_choices.map(func(c: Dictionary) -> String: return str(c["label"]))
+	_dq.close_dialogue()
+	_dir._seclude_menu(SID, 1)
+	WudangSectVerify._advance_to_choices(_dq)
+	var page_two := _dq.active_dialogue_choices.map(func(c: Dictionary) -> String: return str(c["label"]))
+	_dq.close_dialogue()
+	check.call(page_one.size() == 7 and page_two.size() >= 3 and page_one[0] != page_two[0], "many_arts_turn_pages", str(page_two))
 
 	# ---------- 5. 山上换季：进图、过日子都跟着年历；别处和屋里不动
 	_start()
@@ -176,40 +216,50 @@ static func run(main_node: Node) -> void:
 	_gs.world_calendar["day"] = 85
 	_sm.sync_day_to_calendar()
 	_dir.rest_one_day(SID, true)
-	check.call(_atmo.current_season == S.AUTUMN and hud.date_label.text == "秋 · 七月初五", "season_turns_while_standing_there", hud.date_label.text)
+	check.call(_atmo.current_season == S.AUTUMN and hud.date_label.text == "秋 · 七月初一", "season_turns_while_standing_there", hud.date_label.text)
 	_router.travel_to("S05_wudang_dorm", "from_yard", true)
 	check.call(_atmo.current_season == S.SUMMER, "rooms_keep_their_own_light")
 
-	# ---------- 6. 旧存档（一季三十天、一天一轮差事）
-	for row: Array in [["刚入门两天", 2, 32.0, false, 2], ["声望够了大典没办", 6, 60.0, false, 8], ["大典办完了", 12, 70.0, true, 18]]:
+	# ---------- 6. 旧存档：版本 2 一天一轮差事，版本 3 一旬一轮。过了几轮就算几个月，年历往后拨到对得上的月份
+	for row: Array in [
+		[2, "刚入门两天", 2, 32.0, 0, "六月"], [2, "声望够了大典没办", 6, 60.0, 0, "冬月"], [2, "大典办完了", 12, 70.0, 2, "腊月"],
+		[3, "刚过一旬", 1, 24.0, 0, "五月"], [3, "过了五旬", 5, 45.0, 0, "九月"], [3, "过了八旬", 8, 60.0, 0, "冬月"], [3, "大典打到一半", 9, 62.0, 1, "冬月"], [3, "大典办完了", 10, 70.0, 2, "腊月"]]:
+		var ver: int = row[0]
+		var turn := 1 if ver == 2 else 10
+		var tag := "%d_%s" % [ver, row[1]]
 		WudangPlayVerify._fresh()
-		_gs.world_calendar = {"year": 1, "season_index": 1, "day": 20, "shichen_index": 4}
+		# 版本 2 的夏天第 20 天是第 50 天；版本 3 从四月初一起
+		var joined := 50 - int(row[2]) if ver == 2 else 91
+		var was := 50 if ver == 2 else 91 + int(row[2]) * 10
+		_gs.world_calendar = {"year": 1, "season_index": 1 + (was - 91) / 90 if ver == 3 else 1, "day": 20 if ver == 2 else (was - 1) % 90 + 1, "shichen_index": 4}
 		_sm.sync_day_to_calendar()
-		var was := 50 # 旧年历：夏天第二十天
-		var ok_sm := _sm.import_state(JSON.parse_string(JSON.stringify({"schema_version": 2, "current_day": was, "states": {SID: {
-			"status": "member", "rank": "inner", "trial_passed": true, "renown": row[2], "joined_day": was - int(row[1]), "dispatch_day": was,
-			"dailies_today": [PATROL, WATER], "dailies_done": [PATROL], "arc_started": row[3], "arc_resolved": row[3], "fortune": "prosper" if row[3] else "neutral",
-			"confined_until": was + 2, "suspensions": {"alchemy_room": was + 7}}}})))
-		var ok_dir := _dir.import_state(JSON.parse_string(JSON.stringify({"schema_version": 1, "story": {SID: {"arc_rev": SectStoryDirector.ARC_REV, "arc_stage": 0,
-			"arc_day": was - 1, "arena_last_day": was, "chore_day": {"wd_herb_sorting": was}, "daily_failed": {"wd_gate_duty": was - 1}, "grad_retry_day": was + 3, "free_pill_day": was}}})))
+		var ok_sm := _sm.import_state(JSON.parse_string(JSON.stringify({"schema_version": ver, "current_day": was, "states": {SID: {
+			"status": "member", "rank": "true_disciple" if row[4] == 2 else "inner", "trial_passed": true, "renown": row[3], "joined_day": joined, "dispatch_day": was,
+			"dailies_today": [PATROL, WATER], "dailies_done": [PATROL], "arc_started": row[4] > 0, "arc_resolved": row[4] == 2, "fortune": "prosper" if row[4] == 2 else "neutral",
+			"confined_until": was + 2, "suspensions": {"alchemy_room": was + 17}}}})))
+		var ok_dir := _dir.import_state(JSON.parse_string(JSON.stringify({"schema_version": 1, "clock": ver - 1, "story": {SID: {"arc_rev": SectStoryDirector.ARC_REV, "arc_stage": 2 if row[4] == 1 else 0,
+			"arc_day": was - 1, "arena_last_day": was, "chore_day": {"wd_herb_sorting": was}, "daily_failed": {"wd_gate_duty": was - turn}, "grad_retry_day": was + 3, "free_pill_day": was, "xun_event_day": was, "xun_seen": ["letter"]}}})))
 		var st := _sm.get_state(SID)
 		var story := _dir.get_story(SID)
 		var today := _sm.current_day
-		check.call(ok_sm and ok_dir and today == SectManager.calendar_to_day(_gs.world_calendar) and GameStateStore.date_text(_gs.world_calendar) == "四月二十", "old_save_date_%s" % row[0], str(today))
-		check.call(_sm.xuns_since_join(SID) >= int(row[4]) and _sm.in_this_xun(int(st["dispatch_day"])) and (st["dailies_done"] as Array) == [PATROL], "old_save_progress_kept_%s" % row[0], "入门 %d 旬" % _sm.xuns_since_join(SID))
-		check.call(int(st["confined_until"]) == today + 10 and int(st["suspensions"]["alchemy_room"]) == today + 10, "old_save_penalties_%s" % row[0], str(st["suspensions"]))
-		check.call(int(story["arc_day"]) == today - 1 and int(story["arena_last_day"]) == today and _dir._chore_done_today(SID, "wd_herb_sorting") and not _dir._daily_failed_today(SID, "wd_gate_duty") and int(story["grad_retry_day"]) == today + 10 and _dir._this_xun(int(story["free_pill_day"])), "old_story_stamps_%s" % row[0], str(story["daily_failed"]))
+		var date := GameStateStore.date_text(_gs.world_calendar)
+		check.call(ok_sm and ok_dir and today == SectManager.calendar_to_day(_gs.world_calendar) and date.begins_with(row[5]), "old_save_date_%s" % tag, date)
+		check.call(_sm.in_this_month(int(st["dispatch_day"])) and (st["dailies_done"] as Array) == [PATROL], "old_save_progress_kept_%s" % tag, "入门 %d 个月" % _sm.months_since_join(SID))
+		check.call(int(st["confined_until"]) == _sm.month_start(1) and int(st["suspensions"]["alchemy_room"]) == _sm.month_start(2), "old_save_penalties_%s" % tag, str(st["suspensions"]))
+		check.call(int(story["arc_day"]) == today - 1 and int(story["arena_last_day"]) == today and _dir._chore_done_today(SID, "wd_herb_sorting") and not _dir._daily_failed_today(SID, "wd_gate_duty") and int(story["grad_retry_day"]) == _sm.month_start() and _dir._this_month(int(story["free_pill_day"])) and _dir._this_month(int(story["month_event_day"])) and story["events_seen"] == ["letter"], "old_story_stamps_%s" % tag, str(story["daily_failed"]))
 		st["confined_until"] = 0
 		_sm.try_promote(SID)
-		if row[3]:
-			check.call(_sm.check_graduation(SID)["ok"], "old_save_can_graduate_at_once", str(_sm.check_graduation(SID)))
-		elif float(row[2]) >= 60.0:
-			check.call(_sm.can_trigger_arc(SID)["ok"], "old_save_can_sign_up_at_once", str(_sm.can_trigger_arc(SID)))
+		if row[4] == 2:
+			ms.learn("art_wudang_chunyang")
+			ms.learned_internal_ranks["art_wudang_chunyang"] = 4
+			check.call(_sm.check_graduation(SID)["ok"], "old_save_can_graduate_at_once_%s" % tag, str(_sm.check_graduation(SID)))
+		elif float(row[3]) >= 60.0:
+			check.call(_sm.can_trigger_arc(SID)["ok"], "old_save_can_sign_up_at_once_%s" % tag, str(_sm.can_trigger_arc(SID)))
 		# 换算只做一次：再存再读，日子不动
 		var kept := [_sm.export_state().duplicate(true), _dir.export_state().duplicate(true)]
 		_sm.import_state(JSON.parse_string(JSON.stringify(kept[0])))
 		_dir.import_state(JSON.parse_string(JSON.stringify(kept[1])))
-		check.call(JSON.stringify(_sm.export_state()) == JSON.stringify(kept[0]) and JSON.stringify(_dir.export_state()) == JSON.stringify(kept[1]), "converted_once_%s" % row[0])
+		check.call(JSON.stringify(_sm.export_state()) == JSON.stringify(kept[0]) and JSON.stringify(_dir.export_state()) == JSON.stringify(kept[1]) and GameStateStore.date_text(_gs.world_calendar) == date, "converted_once_%s" % tag)
 
 	# ---------- 7. 后山的每一处都站得住人、看得见提示，牌子和人不会把路堵死
 	_start()
@@ -333,7 +383,7 @@ static func run(main_node: Node) -> void:
 		_dir.rest_one_day(SID, true)
 	check.call(enc_seen.size() == 4, "four_trips_four_stories", str(enc_seen.keys()))
 	# 走到一半出了别的事：这一趟作废，天亮、灯笼收起来，下回派到同一件从头走
-	for how: String in ["过了旬", "思过", "叛门", "登册"]:
+	for how: String in ["过了月", "思过", "叛门", "登册"]:
 		_start()
 		_router.travel_to(WILD, "from_yard", true)
 		_give(PATROL)
@@ -344,7 +394,7 @@ static func run(main_node: Node) -> void:
 		_dir._emit(SID, "test", {})
 		var ready := _atmo.is_dusk and _player.has_node("PatrolLantern")
 		match how:
-			"过了旬":
+			"过了月":
 				_dir.rest_one_day(SID, true)
 			"思过":
 				_sm.report_deed("bully_weak")
@@ -358,7 +408,7 @@ static func run(main_node: Node) -> void:
 				ready = ready and _atmo.is_dusk # 登册当晚还能接着巡完
 				_dir.rest_one_day(SID, true)
 		var over: bool = not _atmo.is_dusk and not _player.has_node("PatrolLantern") and _dir.field.points_in(WILD).is_empty() and (_dir.get_story(SID)["field"] as Dictionary).is_empty()
-		if how == "过了旬":
+		if how == "过了月":
 			_gs.advance_day(30)
 			_give(PATROL)
 			over = over and _dir.field.state(SID).is_empty() and not _atmo.is_dusk and _dir.field.start(SID, PATROL) and (_dir.field.state(SID)["seen"] as Array).is_empty()
@@ -416,7 +466,7 @@ static func run(main_node: Node) -> void:
 		var got := saves.load_slot(slot_id, true)
 		looks.append([got, _atmo.is_dusk, _player.has_node("PatrolLantern"), _atmo.current_season])
 	check.call(day_ok and night_ok and looks == [["ok", false, false, S.SUMMER], ["ok", true, true, S.AUTUMN], ["ok", false, false, S.SUMMER]], "loading_brings_back_the_right_sky", str(looks))
-	# 过了这一旬没办完就作废，天也亮回来
+	# 过了这个月没办完就作废，天也亮回来
 	_give(PATROL)
 	_router.travel_to(MT, "from_mountain_gate", true)
 	_dir.field.start(SID, PATROL)
@@ -424,16 +474,16 @@ static func run(main_node: Node) -> void:
 	_dir.rest_one_day(SID, true)
 	check.call(dark and _dir.field.state(SID).is_empty() and not _atmo.is_dusk, "unfinished_patrol_lapses")
 
-	# ---------- 10. 同门小事：一旬一桩，节令对得上，见过不再来
+	# ---------- 10. 同门小事：一月一桩，节令对得上，见过不再来
 	_start()
-	check.call(_dir.xun_events.current(SID).is_empty(), "first_xun_is_quiet")
+	check.call(_dir.month_events.current(SID).is_empty(), "first_month_is_quiet")
 	var seen := []
 	var when := {}
 	var empty := 0
 	var silent := []
-	for i in range(38):
-		_gs.advance_day(10)
-		var ev := _dir.xun_events.current(SID)
+	for i in range(36):
+		_gs.advance_day(30)
+		var ev := _dir.month_events.current(SID)
 		if ev.is_empty():
 			empty += 1
 			continue
@@ -449,22 +499,22 @@ static func run(main_node: Node) -> void:
 		_dq.close_dialogue()
 		if i == 0:
 			_sm.dispatch_dailies(SID)
-			check.call(_dir.provide_indicator(npc) != "", "xun_event_has_a_mark")
+			check.call(_dir.provide_indicator(npc) != "", "month_event_has_a_mark")
 			_dq.open_dialogue_for_npc(npc)
 			WudangPlayVerify._choose(str(ev["label"]))
 			WudangPlayVerify._choose(str(ev["options"][0]["label"]))
-			check.call(WudangSectVerify._all_pages(_dq).contains(str(ev["options"][0]["line"]).substr(0, 6)), "xun_event_plays_out", str(ev["id"]))
+			check.call(WudangSectVerify._all_pages(_dq).contains(str(ev["options"][0]["line"]).substr(0, 6)), "month_event_plays_out", str(ev["id"]))
 			_dq.close_dialogue()
 		else:
-			_dir.xun_events.pick(SID, 1)
-		check.call(_dir.xun_events.current(SID).is_empty(), "xun_event_done_%s" % ev["id"])
+			_dir.month_events.pick(SID, 1)
+		check.call(_dir.month_events.current(SID).is_empty(), "month_event_done_%s" % ev["id"])
 	check.call(silent.is_empty(), "everyone_brings_it_up", str(silent))
-	check.call(seen.size() == (_dir.content[SID]["xun_events"] as Array).size(), "every_xun_event_comes_up_in_a_year", "%d 桩，空 %d 旬" % [seen.size(), empty])
-	check.call(str(when.get("duanwu", "")).begins_with("五月初") and str(when.get("zhongqiu", "")).begins_with("八月十") and str(when.get("chongyang", "")).begins_with("九月初") and str(when.get("laba", "")).begins_with("腊月初"), "festivals_on_time", str(when))
+	check.call(seen.size() == (_dir.content[SID]["month_events"] as Array).size(), "every_event_comes_up_in_time", "%d 桩，空 %d 个月" % [seen.size(), empty])
+	check.call(str(when.get("duanwu", "")).begins_with("五月") and str(when.get("zhongqiu", "")).begins_with("八月") and str(when.get("chongyang", "")).begins_with("九月") and str(when.get("laba", "")).begins_with("腊月"), "festivals_on_time", str(when))
 	var saved := _dir.export_state()
 	_dir.reset_story()
 	_dir.import_state(JSON.parse_string(JSON.stringify(saved)))
-	check.call((_dir.get_story(SID)["xun_seen"] as Array).size() == seen.size(), "xun_events_saved")
+	check.call((_dir.get_story(SID)["events_seen"] as Array).size() == seen.size(), "month_events_saved")
 
 	WudangPlayVerify._fresh()
 	var total := int(stats["passed"]) + failures.size()
@@ -477,7 +527,7 @@ static func run(main_node: Node) -> void:
 
 
 ## 实机截图：--capture-wudang-time=<png>,<view>
-## point:<差事>:<地点>、event:<第几桩>、water:<第几桩>、season:<0-3>、wild:<0-3>、curtain、xun:<小事 id>、page、brief
+## point:<差事>:<地点>、event:<第几桩>、water:<第几桩>、season:<0-3>、wild:<0-3>、curtain、month:<小事 id>、page、brief
 static func capture(main_node: Node, out_path: String, view: String) -> void:
 	_bind(main_node)
 	var tree := main_node.get_tree()
@@ -522,10 +572,10 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 			WudangPlayVerify._choose("巡山")
 			WudangSectVerify._advance_to_choices(_dq)
 			_dq.speech.complete_text()
-		"xun":
-			for ev: Dictionary in _dir.content[SID]["xun_events"]:
+		"month":
+			for ev: Dictionary in _dir.content[SID]["month_events"]:
 				if ev["id"] != arg[1]:
-					(_dir.get_story(SID)["xun_seen"] as Array).append(ev["id"])
+					(_dir.get_story(SID)["events_seen"] as Array).append(ev["id"])
 				elif ev.has("when"):
 					_gs.world_calendar["season_index"] = floori(int(ev["when"]) / 9.0)
 					_gs.world_calendar["day"] = int(ev["when"]) % 9 * 10 + 5
@@ -533,7 +583,7 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 					_gs.world_calendar["season_index"] = int(ev["season"])
 			_gs.advance_day(1)
 			_sm.get_state(SID)["joined_day"] = _sm.current_day - 40
-			var got := _dir.xun_events.current(SID)
+			var got := _dir.month_events.current(SID)
 			var npc := _dir._npc_of(SID, str(got["npc"]))
 			_router.travel_to(_dq.npc_region(npc), "from_yard" if got["npc"] == "steward" else "from_mountain_gate", true)
 			await WudangPlayVerify._frames(4)

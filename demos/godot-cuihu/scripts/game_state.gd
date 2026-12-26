@@ -817,19 +817,19 @@ func get_stance_label(p_stance_id: String = "") -> String:
 
 
 # ------------------------------------------------------------------ 江湖年历（WorldCalendar）
-## 一年四季，一季三个月九十天，一个月分上中下三旬（任务 #101；以前一季只有三十天，旧存档的日子落在当季头一个月）
+## 一年四季，一季三个月，一个月三十天（任务 #101；以前一季只有三十天，旧存档的日子落在当季头一个月）
 const DAYS_PER_SEASON := 90
-const DAYS_PER_XUN := 10
+const DAYS_PER_MONTH := 30
 const MONTH_NAMES: Array[String] = ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月"]
 
 
 ## 第几个月（1 到 12，正月是春天头一个月）
 static func month_of(cal: Dictionary) -> int:
-	return clampi(int(cal.get("season_index", 0)), 0, 3) * 3 + floori((clampi(int(cal.get("day", 1)), 1, DAYS_PER_SEASON) - 1) / 30.0) + 1
+	return clampi(int(cal.get("season_index", 0)), 0, 3) * 3 + floori((clampi(int(cal.get("day", 1)), 1, DAYS_PER_SEASON) - 1) / float(DAYS_PER_MONTH)) + 1
 
 
 static func day_of_month(cal: Dictionary) -> int:
-	return (clampi(int(cal.get("day", 1)), 1, DAYS_PER_SEASON) - 1) % 30 + 1
+	return (clampi(int(cal.get("day", 1)), 1, DAYS_PER_SEASON) - 1) % DAYS_PER_MONTH + 1
 
 
 ## 「四月初一」「六月廿一」

@@ -17,29 +17,26 @@
       },
       "rest": {
         "facility": "meditation_room",
-        "prompt": "悬崖静室 · 静坐一旬",
+        "prompt": "悬崖静室 · 静坐到下月",
         "prompt_night": "悬崖静室 · 静坐到明日",
         "confined_prompt": "悬崖静室 · 面壁思过",
-        "line": "你在云崖静室吐纳了一旬，气力尽复。",
+        "line": "你在云崖静室静坐到月底，气力尽复。",
         "line_night": "你在云崖静室坐了一夜，气力尽复。",
-        "confined_line": "你面壁思过了一旬，心绪渐平。",
+        "confined_line": "你面壁思过到月底，心绪渐平。",
         "label": "悬崖静室",
-        "undone_line": "这一旬还有 %d 件差事没办，现在静坐，它们就算过去了。",
-        "rest_label": "静坐一旬",
+        "undone_line": "这个月还有 %d 件差事没办，现在静坐，它们就算过去了。",
+        "rest_label": "静坐到下月",
         "rest_label_night": "静坐到明日",
         "leave_label": "先不坐了",
         "martial_points": 10,
-        "seclude": {"label": "闭关一月", "ask": "静坐一旬，还是闭关一月？", "line": "你在云崖闭关一月，出来时山色已换了一层。"},
+        "seclude": {"label": "闭关参悟一门武功", "ask": "这个月还没办差。静坐到下月，还是闭关参悟一门武功？", "pick": "闭关一月，这个月就不办差事了。参悟哪一门？", "more_label": "再看看别的", "back_label": "先不闭关", "max_rank": 6, "line": "你在云崖闭关一月，出来时山色已换了一层。"},
         "stay_label": "先去办差事",
         "beds": {
           "disciple_dorm": {
-            "prompt": "弟子房通铺 · 歇过这一旬",
             "prompt_night": "弟子房通铺 · 睡到明日",
             "label": "弟子房通铺",
-            "line": "你在山上又过了一旬，夜夜睡得踏实，气力尽复。",
             "line_night": "你在通铺上睡了一夜，醒来气力尽复。",
-            "undone_line": "这一旬还有 %d 件差事没办，现在歇下，它们就算过去了。",
-            "rest_label": "歇过这一旬",
+            "undone_line": "明天就是下个月了。还有 %d 件差事没办，睡下就算过去了。",
             "rest_label_night": "睡到明日",
             "confined_refuse": "你正在思过，不得回房，去悬崖静室面壁。"
           }
@@ -57,7 +54,7 @@
         "facility_locked": "此乃武当门内重地，外人不得擅动。",
         "facility_confined": "你正在静室思过，不得四处走动。",
         "facility_idle": "这里眼下没有派给你的差事。",
-        "facility_done": "这份差事这一旬已经做完了。",
+        "facility_done": "这份差事这个月已经做完了。",
         "lesson_ask": "请教武功",
         "lesson_open": "想学哪一门？丑话说前头，我只示范三遍。",
         "lesson_open_senior": "想跟师姐学两手？先说好，摔了不许哭。",
@@ -82,10 +79,10 @@
         "master_promote": "你近来勤勉，晋为%s。",
         "enforcer_visitor": "我是执法弟子宋明远。外人请勿在广场滋事。",
         "enforcer_graduated": "师弟已出师，执法堂的差事不必再领了。",
-        "enforcer_member": "这一旬派你两件差事，不急，办妥了再歇。下旬再来领。",
+        "enforcer_member": "这个月派你两件差事，不急，办妥了再歇。下月再来领。",
         "field_busy": "先把手上那件办完，再来领这件。",
         "enforcer_confined": "你犯了门规，先去悬崖静室思过，期满再说。",
-        "enforcer_no_dailies": "这一旬没有别的差事了。去静室坐坐，下旬再来找我。",
+        "enforcer_no_dailies": "这个月没有别的差事了。去静室坐坐，下月再来找我。",
         "enforcer_hunt": "叛徒！要么赎罪，要么随我回执法堂。",
         "enforcer_atone_ok": "罪已赎清。往后武当与你两不相欠。",
         "enforcer_atone_fail": "赎罪不成：",
@@ -98,7 +95,7 @@
         "deed_confined": "罚你去%s思过%s。",
         "deed_expelled": "屡犯门规，你被逐出武当！",
         "deed_betrayed": "你触犯死律，被武当视为叛徒！",
-        "dailies_all_done": "这一旬的差事都办完了。剩下的日子，去静室好好坐坐。"
+        "dailies_all_done": "这个月的差事都办完了。剩下的日子，去静室好好坐坐。"
       },
       "reason_lines": {
         "not_enough_silver": "银两不够",
@@ -111,9 +108,9 @@
         "unknown_method": "没有这种赎罪之法",
         "not_member": "你已不是本门弟子",
         "confined": "你正在思过，不得领差",
-        "not_dispatched_today": "这一旬没派这件差事",
+        "not_dispatched_today": "这个月没派这件差事",
         "already_done": "这件差事已经做完了",
-        "failed_today": "这一旬已经办砸，下旬再来",
+        "failed_today": "这个月已经办砸，下月再来",
         "bad_option": "没有这个选项",
         "_default": "时机未到"
       },
@@ -564,7 +561,7 @@
           ]
         }
       },
-      "xun_events": [
+      "month_events": [
         {
           "id": "songhe_nap",
           "npc": "steward",
@@ -598,9 +595,9 @@
         {
           "id": "duanwu",
           "npc": "steward",
-          "when": 12,
+          "when": 5,
           "label": "一股粽叶香",
-          "pages": ["师弟快来！端午包粽子，我把糯米全糊在手上了。"],
+          "pages": ["师弟快来！端午要包粽子，我把糯米全糊在手上了。"],
           "options": [
             {"label": "洗手帮他包", "line": "你包的有棱有角，他包的像个石头。两样都下了锅。", "renown": 1},
             {"label": "帮他尝馅", "line": "尝着尝着少了一半，松鹤追了你半个院子。", "martial_points": 4}
@@ -663,7 +660,7 @@
         {
           "id": "zhongqiu",
           "npc": "senior",
-          "when": 22,
+          "when": 8,
           "label": "师姐藏了什么？",
           "pages": ["中秋的月饼，我从斋堂顺的。桂花的，就这一块！"],
           "options": [
@@ -674,9 +671,9 @@
         {
           "id": "chongyang",
           "npc": "enforcer",
-          "when": 24,
+          "when": 9,
           "label": "宋师兄背着酒葫芦",
-          "pages": ["重阳登高，是门里的老规矩。师弟，跟我上崖走走。"],
+          "pages": ["重阳前后登高，是门里的老规矩。师弟，跟我上崖走走。"],
           "options": [
             {"label": "跟他上到崖顶", "line": "他指给你看山下的灯火，说守的就是这些。", "martial_points": 6},
             {"label": "抢先一步爬上去", "line": "他追得气喘，难得笑了一声：腿脚倒是快。", "renown": 1}
@@ -707,7 +704,7 @@
         {
           "id": "laba",
           "npc": "steward",
-          "when": 33,
+          "when": 12,
           "label": "好大一锅粥",
           "pages": ["腊八粥！八样东西我数了三遍，好像还是少一样。"],
           "options": [
@@ -768,7 +765,7 @@
           "line": "差事算是办完了，下回再用心些。"
         },
         "fail": {
-          "line": "这件算办砸了，下旬再说吧。"
+          "line": "这件算办砸了，下月再说吧。"
         }
       },
       "arc": {
@@ -785,7 +782,7 @@
         "resolved_art": "taiji_sword",
         "in_progress_line": "你已在册上。今晚好好歇着，明早开擂。",
         "almost_line": "你够格了。先歇一夜，跟青鸢去松风亭走两趟剑，再来登册。",
-        "early_line": "大典还早，各家的帖子都没发出去。你先把差事办踏实。",
+        "early_line": "大典要到入冬才办，帖子都没发出去。你先把差事办踏实。",
         "locked_line": "大典之事，不急。你先多办差事，等山上的人都服你了再说。",
         "enforcer_away_line": "我摘了腰牌，这三日守着他们。擂台交给你了。",
         "chores_line": "大典这几日，差事都停了。",
@@ -865,19 +862,17 @@
         ],
         "pass_score": 5,
         "pass_line": "贫道收剑了。去吧，所学武当功夫，尽可带走。",
-        "fail_line": "火候未到，过%s再来。",
-        "retry_days": 10,
+        "fail_line": "火候未到，下个月再来。",
         "retry_wait_line": "上回考校未过，过些日子再来吧。",
         "rewards": {"martial_points": 150, "silver": 200, "item": "武当出师文牒", "extra_items": ["纯阳佩"]},
         "not_ready_line": "你还未到出师的时候：",
         "not_ready_reasons": {"arc_unresolved": "大典之事未了", "rank_too_low": "还不是真传弟子", "renown_too_low": "门中服你的人还不够多",
-          "too_soon": "入门的日子还浅，再在山上待些时候", "confined": "正在思过"},
+          "art_too_low": "纯阳功还没练到四重，去静室闭关参悟", "confined": "正在思过"},
         "battle": {
           "encounter": "wudang_grad_qingxu",
           "offer": ["嘴上悟道易，剑下守心难。", "接贫道五招，不失章法便可满载下山！"],
           "label": "请师父赐招",
-          "retry_days": 10,
-          "lose_line": "还差一口气。歇%s再来，三问不必重答。",
+            "lose_line": "还差一口气。下个月再来，三问不必重答。",
           "win_scene": "wd_farewell_hall"
         }
       },
@@ -908,16 +903,16 @@
       "role_places": {"gatekeeper": "山门找守山弟子", "master": "玉虚宫大殿找掌教", "enforcer": "太极广场找宋明远", "steward": "丹房找松鹤", "senior": "太极广场找沈青鸢"},
       "guide": {
         "join": "考核已过，去玉虚宫大殿拜见掌教",
-        "claim": "新的一旬，找宋明远领差事",
+        "claim": "新的一月，找宋明远领差事",
         "confined": "思过还剩%s，去悬崖静室面壁",
         "arc": "真武大典在即，找宋明远登册",
         "investigate": "今日擂台已打完，可去丹房问松鹤投毒的事",
         "arena": "擂台等着你，去太极演武场",
         "gift": "有赏赐可领，去%s",
-        "graduate": "可以出师了，去玉虚宫大殿找掌教",
-        "rest": "这一旬事毕，去悬崖静室静坐，或回弟子房歇下",
+        "graduate": "可以出师了，去玉虚宫大殿找掌教", "grad_art": "出师还差纯阳功到四重，去静室闭关，或在武学页升",
+        "rest": "这个月事毕，去悬崖静室静坐到下月",
         "rest_night": "今日事毕，回弟子房睡一觉，或静坐到明日",
-        "xun_event": "有同门找你，去%s",
+        "month_event": "有同门找你，去%s",
         "arc_day": "大典开场，去太极广场",
         "arena_wait": "今日擂台已打完，歇一夜明日再战",
         "verdict": "擂台打完了，去玉虚宫前对质"

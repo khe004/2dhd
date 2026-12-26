@@ -239,6 +239,7 @@ static func run(main_node: Node) -> void:
 		if id == "catch":
 			# ---------- 6. 出师：大殿里五招 → 文牒和纯阳佩 → 同门送行
 			_sm.try_promote(SID)
+			_main.martial_meridian_system.learned_internal_ranks["art_wudang_chunyang"] = 4
 			await go(HALL, "from_yard")
 			_dq.open_dialogue_for_npc("npc_wudang_qingxu")
 			WudangSectVerify._pick(_dq, WudangSectVerify._find_choice(_dq, "出师"))
