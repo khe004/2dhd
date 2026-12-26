@@ -38,25 +38,18 @@ static func run(main_node: Node3D) -> void:
 			print("[WD_FAIL] missing GLB: " + gn)
 	check.call(glbs_ok, "wudang_glbs_loadable")
 
-	# 2. T01 Wudang portal exists safely clear of BankWestCap & West Heifeng portal, and carries debug metadata
+	# 2. T01 Wudang portal exists clear of the west road portal
 	var wd_area := main_node.get_node_or_null("T01WudangPortalRoot/PortalArea3D_ToWudang") as Area3D
 	var hf_area := main_node.get_node_or_null("T01WestPortalRoot/PortalArea3D_ToHeifeng") as Area3D
 	var sep_ok := wd_area != null and hf_area != null and wd_area.position.distance_to(hf_area.position) > 2.8
 	check.call(sep_ok and wd_area.collision_layer == 0, "t01_wudang_portal_safe_and_separated", str(wd_area.position if wd_area else Vector3.ZERO))
-	var t01_data := router.get_region_data("T01_watertown_proto")
-	var wd_portal_debug := false
-	for pd: Dictionary in t01_data.get("portals", []):
-		if str(pd.get("portal_id", "")) == "portal_to_wudang":
-			wd_portal_debug = bool(pd.get("debug", false)) and str(pd.get("debug_note", "")) != ""
-	check.call(wd_portal_debug, "t01_wudang_portal_marked_debug")
-
 	var baseline_children := main_node.get_child_count()
 
 	# 3. Enter S05_wudang_mountain via T01 portal proximity
-	player.set_pose(Vector3(-7.80, 0.67, 2.38), 1, 0)
+	player.set_pose(NewbieVillage.DOCK, 1, 0)
 	await tree.physics_frame
 	await tree.process_frame
-	# 没问过清风使，路口没有武当的碑也走不进去；旧存档已经上过武当的照常能走
+	# 没问过清风使，渡口没有武当的牌子也走不进去；旧存档已经上过武当的照常能走
 	var stele := router.t01_wudang_portal_root
 	var marked := dq.world_sects_marked
 	dq.world_sects_marked = false
@@ -285,7 +278,7 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 
 	check.call(router.current_region_id == "T01_watertown_proto" and router.active_region_node == null, "returned_to_t01_and_freed_wudang_node")
-	check.call(main_node.get_node_or_null("Region_S05_WudangMountain") == null and atmo.region_world_materials.is_empty(), "wudang_cleanup_zero_node_and_mat_leak")
+	check.call(main_node.get_node_or_null("Region_S05_WudangMountain") == null and atmo.region_world_materials == main_node.village_mats["world_materials"], "wudang_cleanup_zero_node_and_mat_leak")
 	check.call(main_node.get_child_count() == baseline_children, "roundtrip_zero_child_count_leak", "before=%d after=%d" % [baseline_children, main_node.get_child_count()])
 	check.call(atmo.get_season_name() == "SUMMER" and atmo.get_weather_name() == "CLEAR", "t01_atmosphere_restored_after_wudang")
 

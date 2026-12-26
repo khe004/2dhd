@@ -465,7 +465,9 @@ def build_waterside_dock_pier():
     add_railing_run(bm_rail, bm_dark, (1.32, 0.75, 1.82), (1.32, 0.75, 2.40), bay_posts=2, skip_posts=(1,))
     add_carved_post(bm_rail, bm_dark, (1.32, 0.75, 0.63), height=0.64)
     add_west_entry_threshold(bm_planks, bm_rail, bm_dark)
-    add_railing_run(bm_rail, bm_dark, (7.58, 0.75, -0.80), (7.58, 0.75, 2.40), bay_posts=5)
+    # East side opens onto the village road (Z 0.68..1.82), same width as the west entry
+    add_railing_run(bm_rail, bm_dark, (7.58, 0.75, -0.80), (7.58, 0.75, 0.63), bay_posts=3)
+    add_railing_run(bm_rail, bm_dark, (7.58, 0.75, 1.88), (7.58, 0.75, 2.40), bay_posts=2, skip_posts=(1,))
 
     finalize_bmesh_object("DockPierPlanks", bm_planks, [mat_plank])
     finalize_bmesh_object("DockSubstructure", bm_dark, [mat_dark], smooth_angle_deg=42)

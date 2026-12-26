@@ -1,5 +1,5 @@
 class_name RegionWudangWild
-extends MountainRegion
+extends WoodedRegion
 
 ## 武当后山（看板 #83），单独一张图：丹房旁的柴门进来 → 三岔路口 → 西边险林 → 爬石阶上采参崖坡 → 下到寒潭 → 过独木桥上松岭 → 石板桥回路口。
 ## 松岭南边下山去药村的路先用木栅封着。地形、路和高度在 wild_ground.gd。这里没有砌好的石墙和铺地，全是土路、碎石和密林。
@@ -38,8 +38,6 @@ const HERBS := [
 const MOONLIT := [Vector2(0.0, 4.0), Vector2(-10.0, 0.0), Vector2(-22.0, -6.5), Vector2(-28.0, -15.5), Vector2(-18.5, -23.0), Vector2(-7.0, -18.5), Vector2(1.5, -16.0), Vector2(0.4, -6.0), Vector2(15.0, -18.0), Vector2(26.0, -7.6), Vector2(17.0, 3.0), Vector2(31.4, 5.0)]
 const OCCLUDERS := ["WW_Gate", "WW_Hut", "WW_HideRack", "WWTree_*", "WWEdge_*", "SceneSign_*"]
 
-var _edge_trees: Array[Dictionary] = [] # {"id", "node", "aabb"}，"entry" 用到才补
-
 
 static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) -> float:
 	return WildGround.walk_height(p)
@@ -47,6 +45,8 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 
 func build() -> Dictionary:
 	begin("Region_S05_WudangWild", "RegionS05WildCollisions", OCCLUDERS)
+	tree_prefixes = ["WWEdge", "WWTree"]
+	faint = {"WW_Gate": 0.35} # 从门底下走过，留一层影子
 	_build_ground()
 	_build_rocks()
 	_build_props()
@@ -279,69 +279,6 @@ static func tree_blocks(p: Vector2) -> int:
 						return 2
 			out = 1
 	return out
-
-
-## 主角南边 dz 米处，画面中间要让开多宽（半宽）：越靠近镜头，同一棵树占的画面越大
-static func view_half(dz: float, cam_dist: float = 21.5) -> float:
-	return 1.6 + 0.24 * maxf(0.0, cam_dist - dz)
-
-
-## 除了正好挡住人的，镜头前面正中的高树也淡掉，不然虚化的一大团占掉半个画面
-func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool = true) -> Array[String]:
-	if _entries.is_empty() and _edge_trees.is_empty():
-		_register_occluders()
-	var blocked: Dictionary = {}
-	# 镜头可能拉远、被夹偏或被玩家转开，前景按镜头到人的真实方向和距离算
-	var back := Vector2(cam_pos.x - hero_pos.x, cam_pos.z - hero_pos.z)
-	var reach := back.length()
-	var axis := back / maxf(reach, 0.01)
-	for t: Dictionary in _edge_trees:
-		var node := t["node"] as Node3D
-		var d := Vector2(node.global_position.x - hero_pos.x, node.global_position.z - hero_pos.z)
-		var along := d.dot(axis)
-		if along > 1.0 and along < reach and absf(d.cross(axis)) < view_half(along, reach):
-			blocked[t["id"]] = true
-			continue
-		for h: float in [0.5, 0.85, 1.0, 1.2]:
-			var aim := hero_pos + Vector3(0.0, h, 0.0)
-			if not (t["aabb"] as AABB).intersects_segment(cam_pos, aim):
-				continue
-			if not t.has("entry"): # 三角面用到了才算，两百棵一起算太慢
-				t["entry"] = OccluderFader.build_entry(t["id"], node)
-			var v := aim - cam_pos
-			if not (t["entry"] as Dictionary).is_empty() and OccluderFader.ray_hits_entry(cam_pos, v.normalized(), v.length(), t["entry"]):
-				blocked[t["id"]] = true
-				break
-	for e: Dictionary in _entries:
-		for h: float in [0.5, 0.85, 1.2]:
-			var v := hero_pos + Vector3(0.0, h, 0.0) - cam_pos
-			if OccluderFader.ray_hits_entry(cam_pos, v.normalized(), v.length(), e):
-				blocked[e["id"]] = true
-				break
-	_fader.set_blocked(blocked, immediate)
-	var out: Array[String] = []
-	out.assign(blocked.keys())
-	return out
-
-
-func _register_occluders() -> void:
-	for pattern: String in OCCLUDERS:
-		for n: Node3D in find_children(pattern, "Node3D", true, false):
-			var id := String(n.name)
-			if id.begins_with("WWEdge") or id.begins_with("WWTree"):
-				var box := AABB()
-				for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false) + ([n] if n is MeshInstance3D else []):
-					if mi.mesh == null:
-						continue
-					var part := mi.global_transform * mi.get_aabb()
-					box = part if box.size == Vector3.ZERO else box.merge(part)
-				_edge_trees.append({"id": id, "node": n, "aabb": box})
-				_fader.register(id, n)
-				continue
-			var e := OccluderFader.build_entry(id, n)
-			if not e.is_empty():
-				_fader.register(id, n, 0.35 if id == "WW_Gate" else 0.0) # 从门底下走过，留一层影子
-				_entries.append(e)
 
 
 func _build_forest() -> void:

@@ -271,7 +271,6 @@ var root: Control
 var overhead_layer: BattleOverheadLayer
 var float_text_layer: Control
 
-var _serif_font: Font
 var _calligraphy_font: Font
 
 # 左上角回合数、开战时闪一下的战斗名
@@ -330,13 +329,8 @@ func setup(skills: Array[Dictionary], cost_of: Callable) -> void:
 	_build_ui()
 
 
-## 飘字和出招大字的字体：Mac 上用系统行楷，别的系统退回随包的毛笔字
+## 出招大字的字体，用系统行楷（飘字用 InkUI 随包的毛笔字）
 func _init_fonts() -> void:
-	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["Songti SC", "STSong", "PingFang SC", "Hiragino Sans GB"])
-	sf.font_weight = 600
-	_serif_font = sf
-
 	var cf := SystemFont.new()
 	cf.font_names = PackedStringArray(["Xingkai SC", "Kaiti SC", "Songti SC", "STSong", "PingFang SC"])
 	cf.font_weight = 900
@@ -570,7 +564,7 @@ func update_battle_state(
 	if hero.qi_buff_turns > 0:
 		buffs.append("增伤 %d" % hero.qi_buff_turns)
 	if hero.qi_guard_turns > 0:
-		buffs.append("护体 %d" % hero.qi_guard_turns)
+		buffs.append("加防 %d" % hero.qi_guard_turns)
 	if hero.next_hit_bonus > 0.0:
 		buffs.append("下招 +%d%%" % roundi(hero.next_hit_bonus * 100.0))
 	if hero.qinggong_buff_turns > 0:
@@ -628,7 +622,7 @@ func _refresh_skill_panel() -> void:
 		mult += _hero.skill_mult_bonus
 		if bool(sk.get("detonate", false)): # 和头顶的预估一样，把要引爆的剑气算进去
 			mult += BattleManager.SWORD_QI_MULT * _hero.sword_qi
-	skill_panel.show_skill(sk, int(_cost_of.call(idx)), mult, _cooldowns[idx], _hero.qi, skill_slots[idx].blocked_text != "")
+	skill_panel.show_skill(sk, int(_cost_of.call(idx)), mult, _cooldowns[idx], _hero.qi, skill_slots[idx].blocked_text != "", Ward.skill_power(_hero, str(sk["id"])))
 
 
 ## 剧情遭遇（门派擂台、追杀）：藏起重开按钮、停用遭遇切换，只能打完或撤离
@@ -740,9 +734,18 @@ func update_unit_overlays(units: Array[BattleUnit], active: BattleUnit, cam: Cam
 			"atb_ratio": u.atb / BattleUnit.ATB_MAX,
 			"is_player": u.is_player,
 			"is_active": u == active,
+			"ward": u.ward_shown,
+			"max_ward": u.max_ward,
+			"ward_broken": u.ward_broken if u.ward_event == "" else 0,
+			"ward_color": u.ward_color,
 		})
 	overhead_layer.entries = arr
 	overhead_layer.queue_redraw()
+
+
+## 头顶护体条的反应：打破时碎开，没破时闪一下
+func play_ward_hit(unit_id: String, event: String) -> void:
+	overhead_layer.ward_fx[unit_id] = {"event": event, "t": overhead_layer.anim_t}
 
 
 func show_cast_banner(skill_name: String, accent: Color, stay_frozen: bool = false, hold_sec: float = 1.15) -> void:
@@ -794,7 +797,7 @@ func spawn_floating_text(
 
 	var fsize := 18
 	var outline_sz := 6
-	var use_font := _serif_font
+	var use_font := InkUI.title_font() # 和界面标题同一种毛笔字，哪台机器上都一样
 	var top_col := col
 	var bot_col := col.darkened(0.28)
 	var pop_scale := 1.15
@@ -818,7 +821,6 @@ func spawn_floating_text(
 			# 二/三式 / 心法大回血 34px
 			fsize = 34
 			outline_sz = 10
-			use_font = _calligraphy_font
 			top_col = col.lerp(Color(1.0, 0.96, 0.72), 0.25)
 			bot_col = col.lerp(Color(0.95, 0.38, 0.08), 0.45)
 			pop_scale = 1.42
@@ -828,7 +830,6 @@ func spawn_floating_text(
 			# 绝式主伤害爆发 52px 超大金橙描边弹字!
 			fsize = 52
 			outline_sz = 15
-			use_font = _calligraphy_font
 			top_col = Color(1.00, 0.86, 0.24)
 			bot_col = Color(0.98, 0.42, 0.06)
 			pop_scale = 1.68
@@ -838,7 +839,6 @@ func spawn_floating_text(
 			# 绝式 2/3 段错峰红橙追击连爆 46px 大字!
 			fsize = 46
 			outline_sz = 13
-			use_font = _calligraphy_font
 			top_col = Color(1.00, 0.68, 0.18)
 			bot_col = Color(0.96, 0.22, 0.08)
 			pop_scale = 1.56
@@ -861,6 +861,8 @@ func spawn_floating_text(
 
 
 func clear_floating_texts() -> void:
+	if overhead_layer != null:
+		overhead_layer.ward_fx.clear() # 重开时别把上一局的碎片带过来
 	for tw in _float_tweens:
 		if tw != null and tw.is_valid():
 			tw.kill()

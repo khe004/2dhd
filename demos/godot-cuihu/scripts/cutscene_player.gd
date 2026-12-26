@@ -168,7 +168,7 @@ func check_triggers() -> bool:
 			continue
 		var xr: Array = t["x"]
 		var zr: Array = t["z"]
-		if p.x >= float(xr[0]) and p.x <= float(xr[1]) and p.z >= float(zr[0]) and p.z <= float(zr[1]):
+		if p.y >= float(t.get("min_y", -99.0)) and p.x >= float(xr[0]) and p.x <= float(xr[1]) and p.z >= float(zr[0]) and p.z <= float(zr[1]):
 			return play(str(t["scene"]), _side_of(t))
 	return false
 
@@ -391,6 +391,10 @@ func play(id: String, from_side: String = "") -> bool:
 					(entry["node"] as Node3D).visible = false
 					_hidden_npcs.append(entry["node"])
 
+	if str(_steps[0]["do"]) == "hide": # 开场先不露面的，头一帧就藏好
+		for a in _who(_steps[0]):
+			a.visible = false
+
 	_set_world_ui(false)
 	ui.reset()
 	ui.visible = true
@@ -402,6 +406,10 @@ func play(id: String, from_side: String = "") -> bool:
 func _set_world_ui(vis: bool) -> void:
 	(_main.get("hud") as CanvasLayer).visible = vis
 	_dq.ui_layer.visible = vis
+	for entry in _dq.active_npc_entries: # 旁边站着的人不挂名牌
+		(entry["name_label"] as Label3D).visible = vis
+		var ind := entry["indicator_label"] as Label3D
+		ind.visible = vis and ind.text != ""
 
 
 func _teardown() -> void:
@@ -512,7 +520,7 @@ func _point_bubble() -> void:
 		return
 	var a := actors[str(_last_say["who"])] as CutsceneActor
 	if not a.is_emoting():
-		ui.view.point_bubble(get_viewport().get_camera_3d(), a.get_pos() + Vector3(0.0, float(a.def.get("height", CutsceneActor.DEFAULT_HEIGHT)) - 0.08, 0.0), CutsceneUI.BAR_H)
+		ui.view.point_bubble(get_viewport().get_camera_3d(), a.get_pos() + a.head_top() - Vector3(0.0, 0.08, 0.0), CutsceneUI.BAR_H)
 
 
 func _run_until_blocked() -> void:
@@ -1025,7 +1033,7 @@ func _point(ref: Variant, me: CutsceneActor = null) -> Vector3:
 
 func _ground(xz: Array) -> Vector3:
 	var p := Vector2(float(xz[0]), float(xz[1]))
-	var h := _player._sample_current_walkable_height(p, false)
+	var h := _player._sample_current_walkable_height(p, casts[cast_id].get("upper", false) == true) # 茶楼上的戏写 "upper": true
 	return Vector3(p.x, h if h > -900.0 else _player.position.y, p.y)
 
 
@@ -1163,6 +1171,8 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 			for w: Variant in (who as Array if who is Array else [who]):
 				if not cast_defs.has(str(w)):
 					errs.append("%s：没有演员 %s" % [at, w])
+				elif kind == "pose" and str(st.get("pose", "")) == "down" and not _can_lie(cast_defs[str(w)]):
+					errs.append("%s：%s 没有趴着的图" % [at, w])
 		for f: String in ["target", "at", "face"] + (["to"] if kind == "move" else []):
 			if st.has(f):
 				_validate_ref(st[f], refs, at, errs)
@@ -1190,6 +1200,15 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 				_check_cond(o, at, errs)
 				if not labels.has(str(o.get("goto", ""))):
 					errs.append("%s：选项「%s」的标签不存在" % [at, o.get("label", "")])
+
+
+func _can_lie(d: Dictionary) -> bool:
+	var sheet := str((_dq.npcs_by_id.get(str(d.get("npc", "")), {}) as Dictionary).get("sprite_sheet", ""))
+	if bool(d.get("player", false)):
+		sheet = "swordsman_sheet.png"
+	elif d.has("sheet"):
+		sheet = str(d["sheet"]) + "_sheet.png"
+	return CutsceneActor.prone_stem(sheet, str(d.get("moves", d.get("enemy", "")))) != ""
 
 
 func _validate_ref(v: Variant, refs: Array, at: String, errs: Array[String]) -> void:

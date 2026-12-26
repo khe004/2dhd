@@ -8,7 +8,7 @@ from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEX_DIR = os.path.join(HERE, "textures")
-EXPORTS_DIR = "/Users/kaihe/projects/2dhd/assets_build/exports"
+EXPORTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "exports")
 
 
 def clear_scene():

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "_note": "看板 #11 通用门派框架的数据。数值均为首版占位，以门禁和试玩为准。门派的具体任务、对话、剧情演出由各门派内容任务（武当 #15）补到 quests.json / dialogues.json。",
+  "_note": "看板 #11 通用门派框架的数据。差事按旬派，*_days 仍按天写，一旬十天。数值均为首版占位，以门禁和试玩为准。门派的具体任务、对话、剧情演出由各门派内容任务（武当 #15）补到 quests.json / dialogues.json。",
   "config": {
     "renown_tiers": [
       {"pct": 20, "label": "外门", "unlocks": ["arts_grade_common", "arts_grade_good", "shop_basic"]},
@@ -41,7 +41,7 @@
           "label": "禁恃强凌弱",
           "severity": "major",
           "triggers": ["bully_weak", "kill_innocent"],
-          "penalty": {"renown": -10, "suspend": ["alchemy_room", "advanced_teach"], "suspend_days": 7, "confine_days": 2, "confine_place": "悬崖静室"},
+          "penalty": {"renown": -10, "suspend": ["alchemy_room", "advanced_teach"], "suspend_days": 20, "confine_days": 10, "confine_place": "悬崖静室"},
           "expel_after": 3
         },
         {
@@ -49,23 +49,23 @@
           "label": "禁接玄鸦阁暗杀单",
           "severity": "major",
           "triggers": ["accept_assassin_contract"],
-          "penalty": {"renown": -15, "suspend": ["alchemy_room", "advanced_teach"], "suspend_days": 10},
+          "penalty": {"renown": -15, "suspend": ["alchemy_room", "advanced_teach"], "suspend_days": 30},
           "expel_after": 2
         }
       ],
       "dailies": {
-        "slots_per_day": 2,
+        "slots_per_xun": 2,
         "pool": [
-          {"id": "wd_alchemy_watch", "label": "丹房看火", "kind": "gather", "renown": 5, "silver": 20, "martial_points": 8},
-          {"id": "wd_taiji_sparring", "label": "太极拆招", "kind": "spar", "renown": 5, "martial_points": 14},
-          {"id": "wd_morning_drill", "label": "带早课", "kind": "teach", "renown": 5, "martial_points": 10},
-          {"id": "wd_herb_sorting", "label": "整理药材", "kind": "gather", "renown": 5, "silver": 20, "martial_points": 8},
-          {"id": "wd_spring_water", "label": "丹泉取水", "kind": "gather", "renown": 5, "silver": 20, "martial_points": 8},
-          {"id": "wd_gate_duty", "label": "山门知客", "kind": "errand", "renown": 5, "silver": 15, "martial_points": 10},
-          {"id": "wd_scripture_copy", "label": "抄经", "kind": "study", "renown": 5, "martial_points": 12},
-          {"id": "wd_night_patrol", "label": "巡山", "kind": "patrol", "renown": 6, "silver": 25, "martial_points": 10},
-          {"id": "wd_jingxiang_errand", "label": "下山行侠", "kind": "errand", "min_rank": "inner", "renown": 7, "silver": 40, "martial_points": 12},
-          {"id": "wd_elder_sparring", "label": "与执法师兄试剑", "kind": "spar", "min_rank": "inner", "renown": 7, "martial_points": 18}
+          {"id": "wd_alchemy_watch", "label": "丹房看火", "kind": "gather", "renown": 2, "silver": 20, "martial_points": 8},
+          {"id": "wd_taiji_sparring", "label": "太极拆招", "kind": "spar", "renown": 2, "martial_points": 14},
+          {"id": "wd_morning_drill", "label": "带早课", "kind": "teach", "renown": 2, "martial_points": 10},
+          {"id": "wd_herb_sorting", "label": "整理药材", "kind": "gather", "renown": 2, "silver": 20, "martial_points": 8},
+          {"id": "wd_spring_water", "label": "丹泉取水", "kind": "gather", "renown": 2, "silver": 20, "martial_points": 8},
+          {"id": "wd_gate_duty", "label": "山门知客", "kind": "errand", "renown": 2, "silver": 15, "martial_points": 10},
+          {"id": "wd_scripture_copy", "label": "抄经", "kind": "study", "renown": 2, "martial_points": 12},
+          {"id": "wd_night_patrol", "label": "巡山", "kind": "patrol", "renown": 3, "silver": 25, "martial_points": 10},
+          {"id": "wd_jingxiang_errand", "label": "下山行侠", "kind": "errand", "min_rank": "inner", "renown": 3, "silver": 40, "martial_points": 12},
+          {"id": "wd_elder_sparring", "label": "与执法师兄试剑", "kind": "spar", "min_rank": "inner", "renown": 3, "martial_points": 18}
         ]
       },
       "arc": {
@@ -73,10 +73,11 @@
         "label": "真武大典论道与丹泉投毒案",
         "min_rank": "inner",
         "min_renown": 60,
+        "min_xun": 8,
         "prosper_flags": ["wudang_alchemy_recipe_free"],
         "decline_flags": ["xiangyang_bandit_rate_up"]
       },
-      "graduation": {"min_rank": "true_disciple", "min_renown": 60, "requires_arc_resolved": true, "exam_label": "武当出师大考"},
+      "graduation": {"min_rank": "true_disciple", "min_renown": 60, "min_xun": 18, "requires_arc_resolved": true, "exam_label": "武当出师大考"},
       "betrayal": {
         "atonement": [
           {"id": "forfeit_art", "label": "自废一门本门高阶心法", "requires_forfeit_art": true},
@@ -112,11 +113,11 @@
         }
       ],
       "dailies": {
-        "slots_per_day": 2,
+        "slots_per_xun": 2,
         "pool": [
-          {"id": "tm_range_calibration", "label": "外堡机括靶场试射校准", "kind": "spar", "renown": 4, "martial_points": 10},
-          {"id": "tm_poison_garden", "label": "毒草圃辨毒配解药", "kind": "gather", "renown": 4, "silver": 25},
-          {"id": "tm_intercept_letters", "label": "蜀中客栈截获敌对密信", "kind": "errand", "min_rank": "inner", "renown": 6, "silver": 50}
+          {"id": "tm_range_calibration", "label": "外堡机括靶场试射校准", "kind": "spar", "renown": 2, "martial_points": 10},
+          {"id": "tm_poison_garden", "label": "毒草圃辨毒配解药", "kind": "gather", "renown": 2, "silver": 25},
+          {"id": "tm_intercept_letters", "label": "蜀中客栈截获敌对密信", "kind": "errand", "min_rank": "inner", "renown": 3, "silver": 50}
         ]
       },
       "arc": {

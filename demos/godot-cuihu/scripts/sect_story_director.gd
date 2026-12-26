@@ -25,6 +25,9 @@ const SAVE_KEY_SECT := "sect"
 const SAVE_KEY_STORY := "sect_story"
 const MAX_PAGE := 45
 const RUNTIME_KEEP := 12
+## 剧情存档里日子的写法：2 起按旬过（任务 #101）
+const STORY_CLOCK := 2
+const SECLUDE_DAYS := 30
 const DAILY_SHICHEN := 2 # 做完一件差事过去几个时辰（不会跨到第二天）
 const MORNING_SHICHEN := 4 # 静坐一日醒来是辰时
 const PRACTICE_FLAG := "wudang_practice_direct" # 自己去找师姐陪练，不是清早被叫起来的，过场少几句话
@@ -76,6 +79,8 @@ var _hunt_ambush_sid: String = "" # 伏击对话开着：关掉对话（除非�
 var _pending_hunt: Dictionary = {} # {"sid", "encounter"}：已经开打、等战斗结果的追杀
 var _queued_ambush_sid: String = "" # 掷中了伏击，等切图墨幕结束、玩家能动之后再拦路
 var _ambush_actors: HuntAmbushActors = null # 站在路上拦人的追兵（任务 #32）
+var field: SectFieldDuty = null # 巡山、打水这些要真走一趟的差事（任务 #101）
+var xun_events: SectXunEvents = null # 每旬一桩的同门小事（任务 #101）
 var _rt_counter: int = 0
 var _rt_ids: Array[String] = []
 var _speaker_override: String = ""
@@ -83,6 +88,13 @@ var _speaker_portraits: Dictionary = {} # 擂台对手 / 执法弟子这类内�
 
 
 # ------------------------------------------------------------------ 数据
+
+func _init() -> void:
+	field = SectFieldDuty.new()
+	field.setup(self)
+	add_child(field)
+	xun_events = SectXunEvents.new(self)
+
 
 func load_content(path: String = CONTENT_PATH) -> bool:
 	if not FileAccess.file_exists(path):
@@ -171,9 +183,12 @@ func _new_story() -> Dictionary:
 		"beaten": [], # 在门里打赢过的遭遇，有的武功要先打赢才教
 		"daily_seen": {}, # daily_id -> 做过几回，决定下回换哪个情景
 		"asked": [], # 教武功的人提过要求的武功：理几回药材、陪一次早课，之后随时能去找他办
-		"chore_ok_day": {}, # daily_id -> 最近一次帮成了、计过数的那天（同一天再办派差不多算）
-		"chore_day": {}, # daily_id -> 最近一次为学武功去帮忙的那天（一天一回）
-		"daily_failed": {}, # daily_id -> 失手那天（当天不能再做）
+		"chore_ok_day": {}, # daily_id -> 最近一次帮成了、计过数的那天（同一旬再办派差不多算）
+		"chore_day": {}, # daily_id -> 最近一次为学武功去帮忙的那天（一旬一回）
+		"daily_failed": {}, # daily_id -> 失手那天（这一旬不能再做）
+		"field": {}, # 手上那件要实地走的差事办到哪了（SectFieldDuty）
+		"xun_seen": [], # 见过的同门小事
+		"xun_event_day": -1, # 最近一次了结同门小事的日子，一旬一桩
 		"free_pill_day": -1,
 		"hunt_last_day": -1, # 追杀伏击最近一次的日子（一天最多一次）
 		"hunt_wins": 0, # 打退追兵的次数，够数执法堂就不追了
@@ -233,6 +248,7 @@ func validate_data() -> Array[String]:
 			if host != "" and str(roles.get(host, "")) == "":
 				errs.append("%s: daily %s unknown npc role %s" % [pre, did, host])
 			errs.append_array(_validate_daily_scenes("%s: daily %s" % [pre, did], dc.get("scenes", [])))
+			errs.append_array(field.validate(sid, str(did), "%s: daily %s" % [pre, did]))
 		errs.append_array(_validate_duel(pre + ".trial", (c.get("trial", {}) as Dictionary).get("battle", {})))
 		errs.append_array(_validate_story_refs(c, pre))
 		errs.append_array(_validate_duel(pre + ".graduation", (c.get("graduation", {}) as Dictionary).get("battle", {})))
@@ -268,6 +284,7 @@ func validate_data() -> Array[String]:
 				if need.size() != 2 or str(l.get("need_line", "")) == "" or (martial != null and not martial.skills_by_id.has(str(need[0])) and not martial.internal_arts_by_id.has(str(need[0]))):
 					errs.append("%s: lesson %s needs [art, rank] and need_line" % [pre, art])
 		errs.append_array(_validate_finds(c, pre))
+		errs.append_array(xun_events.validate(sid, pre))
 		var hunt_c: Dictionary = c.get("hunt", {})
 		if not hunt_c.is_empty():
 			var hunt_enc := str(hunt_c.get("encounter", ""))
@@ -468,6 +485,8 @@ func bind(p_sect_manager: SectManager, p_dq: DialogueQuestManager, p_game_state:
 			dq.dialogue_closed.connect(_on_dialogue_closed)
 	if router != null:
 		router.facility_prompt_provider = facility_prompt
+		router.extra_points_provider = field.points_in
+		router.atmosphere_provider = region_atmosphere
 		if not router.region_point_triggered.is_connected(_on_region_point):
 			router.region_point_triggered.connect(_on_region_point)
 		if not router.region_changed.is_connected(_on_region_changed):
@@ -485,7 +504,7 @@ func bind(p_sect_manager: SectManager, p_dq: DialogueQuestManager, p_game_state:
 			sect_manager.connect(str(sig), refresh_day_guide.unbind(int(SectPage.SECT_SIGNAL_ARGS[sig])))
 			sect_manager.connect(str(sig), mark_world_dirty.unbind(int(SectPage.SECT_SIGNAL_ARGS[sig])))
 		if game_state.has_signal("calendar_advanced"):
-			game_state.connect("calendar_advanced", refresh_day_guide.unbind(1))
+			game_state.connect("calendar_advanced", _on_calendar_advanced.unbind(1))
 		if game_state.has_signal("state_changed"):
 			game_state.connect("state_changed", mark_world_dirty)
 		if game_state.has_signal("flag_changed"):
@@ -506,6 +525,26 @@ func _on_growth_changed() -> void:
 
 func _today() -> int:
 	return sect_manager.current_day if sect_manager != null else 0
+
+
+## 这一天是不是在眼下这一旬里
+func _this_xun(day: int) -> bool:
+	return sect_manager != null and sect_manager.in_this_xun(day)
+
+
+func _on_calendar_advanced() -> void:
+	refresh_day_guide()
+	if dq != null: # 换了旬，领差事、同门找人的「！」要重新算
+		dq.refresh_npc_indicators()
+
+
+## 门派自己的山头跟着年历换季，夜里巡山时天是黑的。屋里不管
+func region_atmosphere(region_id: String) -> Dictionary:
+	var sid := _sect_for_region(region_id)
+	var cal: Dictionary = _game_get("world_calendar", {})
+	if sid == "" or cal.is_empty() or str(router.get_region_data(region_id).get("region_type", "")) == "interior_room":
+		return {}
+	return {"season": ["SPRING", "SUMMER", "AUTUMN", "WINTER"][clampi(int(cal["season_index"]), 0, 3)], "night": field.is_night(sid)}
 
 
 func _line(sid: String, key: String) -> String:
@@ -861,10 +900,12 @@ func provide_indicator(npc_id: String) -> String:
 		return "！"
 	if _chore_choices(sid, str(info["role"])).any(func(c: Dictionary) -> bool: return not bool(c.get("disabled", false))):
 		return "！"
+	if not xun_events.current(sid, str(info["role"])).is_empty():
+		return "！"
 	if sect_manager.is_member(sid) and not sect_manager.is_confined(sid):
 		for did in _undone_dailies(sid):
-			if _daily_npc_role(sid, did) == str(info["role"]):
-				return "！"
+			if _daily_npc_role(sid, did) == str(info["role"]) and field.can_talk(sid, did):
+				return "？" if field.cfg(sid, did).size() > 0 and not field.state(sid).is_empty() else "！"
 	match str(info["role"]):
 		"senior":
 			if check_cond(sid + ":trial_duel"):
@@ -874,7 +915,7 @@ func provide_indicator(npc_id: String) -> String:
 				return "！"
 			if status == SectManager.STATUS_GRADUATED and str(get_story(sid)["insight"]) == "" and content[sid].has("vigil"):
 				return "！" # 出了师，还欠着祖师像前那一夜
-			if sect_manager.is_member(sid) and (sect_manager.check_graduation(sid)["ok"] or sect_manager.get_promotion_target(sid) != ""):
+			if sect_manager.is_member(sid) and (sect_manager.check_graduation(sid)["ok"] and int(st.get("grad_retry_day", 0)) <= _today() or sect_manager.get_promotion_target(sid) != ""):
 				return "！"
 		"enforcer":
 			if status == SectManager.STATUS_BETRAYED and bool(sect_manager.get_state(sid).get("hunted", false)):
@@ -882,14 +923,17 @@ func provide_indicator(npc_id: String) -> String:
 			if sect_manager.is_member(sid) and not sect_manager.is_confined(sid) and not _arc_running(sid):
 				if can_sign_up(sid):
 					return "！"
-				if int(sect_manager.get_state(sid).get("dispatch_day", -1)) != _today():
-					return "！" # 今日的差事还没领
+				if not _this_xun(int(sect_manager.get_state(sid).get("dispatch_day", -1))):
+					return "！" # 这一旬的差事还没领
 	return ""
 
 
 ## 在籍弟子和门里人说话：派在他那里的差事、可领的赏赐排在最前面
 func _member_dialogue(sid: String, npc: String, role: String, pages: Array, extra: Array = []) -> String:
 	var choices: Array = _daily_choices(sid, role)
+	var small := xun_events.current(sid, role)
+	if not small.is_empty():
+		choices.push_front(_choice(str(small["label"]), "sect:xun_open:" + sid))
 	for g in _claimable_gifts(sid, role):
 		choices.append(_choice(str((g as Dictionary).get("label", "")), "sect:gift:%s:%d" % [sid, int((g as Dictionary).get("at", 0))]))
 	if not _open_lessons(sid, role).is_empty():
@@ -908,7 +952,7 @@ func _daily_choices(sid: String, role: String) -> Array:
 		return out
 	for did in _undone_dailies(sid):
 		if _daily_npc_role(sid, did) == role:
-			out.append(_choice(sect_manager.get_sect(sid).get_daily(did).label, "sect:daily_open:%s:%s" % [sid, did]))
+			out.append(_choice(field.label(sid, did), "sect:daily_open:%s:%s" % [sid, did]))
 	return out
 
 
@@ -948,8 +992,15 @@ func _senior_dialogue(sid: String, npc: String) -> String:
 			var choices: Array = []
 			for c: Dictionary in talk.get("choices", []):
 				choices.append(_choice(str(c["label"]), str(c.get("action", ""))))
-			if choices.is_empty() and not _open_lessons(sid, "senior").is_empty(): # 话里已经有选项的是剧情，不插进去
-				choices = [_choice(_line(sid, "lesson_ask"), "sect:lessons:" + sid)] + _chore_choices(sid, "senior") + [_farewell()]
+			if choices.is_empty(): # 话里已经有选项的是剧情，不插进去
+				var small := xun_events.current(sid, "senior")
+				if not small.is_empty():
+					choices.append(_choice(str(small["label"]), "sect:xun_open:" + sid))
+				if not _open_lessons(sid, "senior").is_empty():
+					choices.append(_choice(_line(sid, "lesson_ask"), "sect:lessons:" + sid))
+					choices.append_array(_chore_choices(sid, "senior"))
+				if not choices.is_empty():
+					choices.append(_farewell())
 			return _make_dialogue(npc, talk["pages"], choices)
 	return ""
 
@@ -1005,14 +1056,15 @@ func _enforcer_dialogue(sid: String, npc: String) -> String:
 	else:
 		pages.append(_line(sid, "enforcer_member"))
 		for p in parts:
-			pages.append("今日差事：" + p)
+			pages.append(p)
 	var arc: Dictionary = content[sid].get("arc", {})
 	var stage := int(get_story(sid).get("arc_stage", ARC_NONE))
 	if stage == ARC_NONE:
 		if can_sign_up(sid):
 			choices.append(_choice(str(arc.get("offer_label", "门派大事")), "sect:arc_start:" + sid))
 		elif not bool(sst.get("arc_resolved", false)):
-			pages.append(str(arc.get("almost_line" if sect_manager.can_trigger_arc(sid)["ok"] else "locked_line", "")))
+			var gate := sect_manager.can_trigger_arc(sid)
+			pages.append(str(arc.get("almost_line" if gate["ok"] else ("early_line" if gate["reason"] == "too_soon" else "locked_line"), "")))
 	elif stage == ARC_PREP:
 		pages.append(str(arc.get("in_progress_line", "")))
 	return _member_dialogue(sid, npc, "enforcer", pages, choices)
@@ -1060,7 +1112,7 @@ func _can_claim_free_pill(sid: String) -> bool:
 		return false
 	if not sect_manager.is_privilege_available(sid, str(stw.get("privilege", ""))):
 		return false
-	return int(get_story(sid).get("free_pill_day", -1)) != _today()
+	return not _this_xun(int(get_story(sid).get("free_pill_day", -1)))
 
 
 # ------------------------------------------------------------------ 设施
@@ -1072,9 +1124,9 @@ func facility_prompt(region_id: String, facility_id: String, default_label: Stri
 	var c: Dictionary = content[sid]
 	var rest: Dictionary = c.get("rest", {})
 	if facility_id == str(rest.get("facility", "")):
-		return str(rest.get("prompt", default_label))
+		return str(rest.get("confined_prompt" if sect_manager.is_confined(sid) else ("prompt" if _rest_days(sid) > 1 else "prompt_night"), default_label))
 	if (rest.get("beds", {}) as Dictionary).has(facility_id):
-		return str(_rest_cfg(sid, facility_id).get("prompt", default_label))
+		return str(_rest_cfg(sid, facility_id).get("prompt" if _rest_days(sid) > 1 else "prompt_night", default_label))
 	if (c.get("chests", {}) as Dictionary).has(facility_id):
 		return _chest_prompt(sid, facility_id)
 	var fac_labels: Dictionary = c.get("facilities", {})
@@ -1103,11 +1155,13 @@ func _on_region_point(region_id: String, facility_id: String) -> void:
 	interact_facility(region_id, facility_id)
 
 
-## 设施交互：静坐过日 / 日常小抉择 / 擂台。返回打开了对话或做了事
+## 设施交互：静坐过旬 / 日常小抉择 / 擂台。返回打开了对话或做了事
 func interact_facility(region_id: String, facility_id: String) -> bool:
 	var sid := _sect_for_region(region_id)
 	if sid == "" or sect_manager == null:
 		return false
+	if facility_id.begins_with(SectFieldDuty.ID_PREFIX):
+		return field.interact(region_id, facility_id)
 	var c: Dictionary = content[sid]
 	var rest: Dictionary = c.get("rest", {})
 	if facility_id == str(rest.get("facility", "")):
@@ -1178,46 +1232,89 @@ func _rest_cfg(sid: String, bed: String = "") -> Dictionary:
 	return ((rest.get("beds", {}) as Dictionary).get(bed, {}) as Dictionary).merged(rest)
 
 
-## 静室静坐一日（bed 不空时是睡床铺）：过一天、气力回满（思过期间也在静室过日子）。还有差事没办会先问一句
-func rest_one_day(sid: String, confirmed: bool = false, bed: String = "") -> bool:
+## 静坐一回过几天：平常一旬；刚入门头一晚、大典那几日，还有不在门里的人，只过一夜
+func _rest_days(sid: String) -> int:
+	if sect_manager.is_confined(sid):
+		return SectManager.DAYS_PER_XUN
+	if _status(sid) == SectManager.STATUS_GRADUATED:
+		return SectManager.DAYS_PER_XUN
+	if not sect_manager.is_member(sid) or int(sect_manager.get_state(sid).get("joined_day", 0)) == _today():
+		return 1
+	if int(get_story(sid).get("arc_stage", ARC_NONE)) in [ARC_PREP, ARC_ARENA, ARC_VERDICT]:
+		return 1
+	return SectManager.DAYS_PER_XUN
+
+
+## 大典过后可以闭关，一回过一个月（只在静室）
+func _can_seclude(sid: String, bed: String) -> bool:
+	return bed == "" and content[sid].get("rest", {}).has("seclude") and _rest_days(sid) > 1 and not sect_manager.is_confined(sid) \
+		and (_status(sid) == SectManager.STATUS_GRADUATED or bool(sect_manager.get_state(sid).get("arc_resolved", false)))
+
+
+## 在静室静坐（bed 不空时是睡床铺）：过一旬或一夜、气力回满（思过期间也在静室过日子）。
+## 差事会跟着过去的先问一句；能闭关的让人挑过多久。days 为 0 时按眼下该过几天算
+func rest_one_day(sid: String, confirmed: bool = false, bed: String = "", days: int = 0) -> bool:
 	if game_state == null:
 		return false
 	var rest := _rest_cfg(sid, bed)
-	if not confirmed and str(rest.get("undone_line", "")) != "" and not sect_manager.is_confined(sid):
+	var span := days if days > 0 else _rest_days(sid)
+	if not confirmed and not sect_manager.is_confined(sid):
 		var left := _undone_dailies(sid).size()
-		if left > 0:
-			return _open_facility_dialogue(str(rest.get("label", "")), {"pages": [str(rest["undone_line"]) % left], "choices": [
-				_choice(str(rest.get("rest_label", "静坐")), "sect:rest:%s:%s" % [sid, bed]),
-				_choice(str(rest.get("stay_label", "再等等"))),
-			]})
+		var lost := left > 0 and str(rest.get("undone_line", "")) != "" and not _this_xun(_today() + span)
+		var seclude: Dictionary = rest.get("seclude", {}) if _can_seclude(sid, bed) else {}
+		if lost or not seclude.is_empty():
+			var choices: Array = [_choice(str(rest.get("rest_label" if span > 1 else "rest_label_night", "静坐")), "sect:rest:%s:%s" % [sid, bed])]
+			if not seclude.is_empty():
+				choices.append(_choice(str(seclude["label"]), "sect:rest:%s:%s:%d" % [sid, bed, SECLUDE_DAYS]))
+			choices.append(_choice(str(rest.get("stay_label" if lost else "leave_label", "再等等"))))
+			return _open_facility_dialogue(str(rest.get("label", "")), {"pages": [str(rest["undone_line"]) % left if lost else str(seclude["ask"])], "choices": choices})
 	if day_curtain.is_valid():
-		day_curtain.call(_pass_night.bind(sid, bed))
+		day_curtain.call(_pass_night.bind(sid, bed, span), span)
 	else:
-		_pass_night(sid, bed)
+		_pass_night(sid, bed, span)
 	return true
 
 
-## 过到第二天辰时
-func _pass_night(sid: String, bed: String = "") -> void:
+## 过到若干天后的辰时
+func _pass_night(sid: String, bed: String = "", days: int = 1) -> void:
 	var rest := _rest_cfg(sid, bed)
-	var confined := sect_manager.is_confined(sid)
-	_to_next_morning()
+	var line := str(rest.get("line_night", ""))
+	if sect_manager.is_confined(sid):
+		line = str(rest.get("confined_line", ""))
+	elif days >= SECLUDE_DAYS:
+		line = str((rest.get("seclude", {}) as Dictionary).get("line", ""))
+	elif days > 1:
+		line = str(rest.get("line", ""))
+	# 这一旬办过差事，静坐时把手上的功夫理一遍；什么都没干，光坐着不长进
+	var mp := int(rest.get("martial_points", 0)) if days > 1 and _worked_this_xun(sid) else 0
+	_to_morning_after(days)
 	if game_state.has_method("modify_stamina"):
 		game_state.call("modify_stamina", int(_game_get("max_stamina", 100)))
-	_toast(str(rest.get("confined_line" if confined else "line", "")))
+	_toast(line)
+	if mp > 0 and game_state.has_method("add_martial_points"):
+		game_state.call("add_martial_points", mp)
+		_queue_toast(_gain_text(0, 0, mp))
 	_emit(sid, "rested", {"day": _today()})
 
 
-func _to_next_morning() -> void:
+func _worked_this_xun(sid: String) -> bool:
+	var sst := sect_manager.get_state(sid)
+	return sect_manager.is_member(sid) and _this_xun(int(sst.get("dispatch_day", -1))) and not (sst.get("dailies_done", []) as Array).is_empty()
+
+
+func _to_morning_after(days: int) -> void:
 	if game_state == null:
 		return
+	for sid: String in story: # 夜里的差事睡过去就断了，差事还在，得重新领命
+		if field.is_night(sid):
+			get_story(sid)["field"] = {}
 	if game_state.has_method("advance_shichen"):
 		var cal: Dictionary = _game_get("world_calendar", {})
-		game_state.call("advance_shichen", 12 - int(cal.get("shichen_index", MORNING_SHICHEN)) + MORNING_SHICHEN)
+		game_state.call("advance_shichen", 12 * days - int(cal.get("shichen_index", MORNING_SHICHEN)) + MORNING_SHICHEN)
 	elif game_state.has_method("advance_day"):
-		game_state.call("advance_day", 1)
+		game_state.call("advance_day", days)
 	else:
-		sect_manager.advance_day(1)
+		sect_manager.advance_day(days)
 
 
 # ------------------------------------------------------------------ 今日指引（任务 #58）
@@ -1242,7 +1339,7 @@ func day_hint(region_id: String) -> String:
 		_:
 			return ""
 	if sect_manager.is_confined(sid):
-		return str(g.get("confined", "%d")) % (int(sst.get("confined_until", 0)) - _today())
+		return str(g.get("confined", "%s")) % SectManager.xun_text(int(sst.get("confined_until", 0)) - _today())
 	var stage := int(st.get("arc_stage", ARC_NONE))
 	if check_cond(sid + ":arc_day"):
 		return str(g.get("arc_day", ""))
@@ -1250,8 +1347,10 @@ func day_hint(region_id: String) -> String:
 		return str(g.get("verdict", ""))
 	if stage == ARC_ARENA:
 		return str(g.get("arena" if can_fight_today(sid) else ("investigate" if _has_open_clues(sid) else "arena_wait"), ""))
-	if int(sst.get("dispatch_day", -1)) != _today():
+	if not _this_xun(int(sst.get("dispatch_day", -1))):
 		return str(g.get("claim", ""))
+	if not field.state(sid).is_empty():
+		return field.hint(sid)
 	var undone := _undone_dailies(sid)
 	if not undone.is_empty():
 		var total := (sst.get("dailies_today", []) as Array).size()
@@ -1263,7 +1362,10 @@ func day_hint(region_id: String) -> String:
 			return str(g.get("gift", "%s")) % str((content[sid].get("role_places", {}) as Dictionary).get(role, ""))
 	if sect_manager.check_graduation(sid)["ok"] and int(st.get("grad_retry_day", 0)) <= _today():
 		return str(g.get("graduate", ""))
-	return str(g.get("rest", ""))
+	var small := xun_events.current(sid)
+	if not small.is_empty():
+		return str(g.get("xun_event", "%s")) % str((content[sid].get("role_places", {}) as Dictionary).get(str(small["npc"]), ""))
+	return str(g.get("rest" if _rest_days(sid) > 1 else "rest_night", ""))
 
 
 func _on_flag_changed() -> void:
@@ -1273,6 +1375,8 @@ func _on_flag_changed() -> void:
 
 
 func refresh_day_guide() -> void:
+	if sect_manager != null:
+		field.sync()
 	var text := day_hint(router.current_region_id) if router != null else ""
 	if text != _day_guide:
 		_day_guide = text
@@ -1372,11 +1476,11 @@ func _chore_text(sid: String, l: Dictionary) -> String:
 	return "%s %d/%d" % [str(l["chore_label"]), _chore_count(sid, l), int(l["chore"][1])]
 
 
-## 今天已经帮过一回：专门去的，或者正好派到、办过了的差事
+## 这一旬已经帮过一回：专门去的，或者正好派到、办过了的差事
 func _chore_done_today(sid: String, did: String) -> bool:
 	var sst := sect_manager.get_state(sid)
-	var dispatched := int(sst.get("dispatch_day", -1)) == _today() and (sst.get("dailies_done", []) as Array).has(did)
-	return int((get_story(sid)["chore_day"] as Dictionary).get(did, -1)) == _today() or dispatched or _daily_failed_today(sid, did)
+	var dispatched := _this_xun(int(sst.get("dispatch_day", -1))) and (sst.get("dailies_done", []) as Array).has(did)
+	return _this_xun(int((get_story(sid)["chore_day"] as Dictionary).get(did, -1))) or dispatched or _daily_failed_today(sid, did)
 
 
 func _is_asked(sid: String, l: Dictionary) -> bool:
@@ -1411,7 +1515,7 @@ func _chore_choices(sid: String, role: String, in_menu: bool = false) -> Array:
 			continue
 		var c := _choice(_chore_text(sid, l), "sect:chore:%s:%s" % [sid, l["learn"]])
 		if _chore_done_today(sid, did):
-			c.merge({"disabled": true, "hint": "今日做过了，明日再来"})
+			c.merge({"disabled": true, "hint": "这一旬帮过了，下旬再来"})
 		out.append(c)
 	return out
 
@@ -1435,9 +1539,9 @@ func side_tasks() -> Array:
 			if not l.has("chore"):
 				out.append({"title": str(l["practice"]["label"]) + " 0/1", "step": "去" + place})
 			elif _chore_done_today(sid, str(l["chore"][0])):
-				out.append({"title": _chore_text(sid, l), "step": "今日做过了，明日再去" + place})
+				out.append({"title": _chore_text(sid, l), "step": "这一旬帮过了，下旬再去" + place})
 			else:
-				out.append({"title": _chore_text(sid, l), "step": "每日一回，去" + place})
+				out.append({"title": _chore_text(sid, l), "step": "一旬一回，去" + place})
 		if not sect_manager.is_member(sid) or _arc_running(sid):
 			continue
 		for role: String in content[sid].get("roles", {}):
@@ -1466,7 +1570,7 @@ func resolve_chore(sid: String, art: String, option_idx: int) -> Dictionary:
 	if done:
 		pages.append(str(l["chore_done_line"]))
 	_emit(sid, "chore_done", {"art": art, "done": done})
-	return {"ok": true, "done": done, "pages": pages, "gain": ("" if good else "今日没帮上忙 · ") + _chore_text(sid, l)}
+	return {"ok": true, "done": done, "pages": pages, "gain": ("" if good else "这回没帮上忙 · ") + _chore_text(sid, l)}
 
 
 ## 打开学武功的菜单时，师父先开口说缺什么：要人帮忙的记下来，往后任务栏里有它。
@@ -1633,7 +1737,7 @@ func keep_vigil(sid: String) -> String:
 	if martial.is_learned(str(content[sid]["vigil"][side])):
 		side = "fist" if side == "sword" else "sword"
 	st["insight"] = side if _grant_art(sid, str(content[sid]["vigil"][side])) else "none"
-	_to_next_morning()
+	_to_morning_after(1)
 	_emit(sid, "vigil_kept", {"insight": st["insight"]})
 	return str(st["insight"])
 
@@ -1668,10 +1772,10 @@ func _gain_text(renown: int, silver: int, mp: int) -> String:
 
 func _undone_dailies(sid: String) -> Array[String]:
 	var out: Array[String] = []
-	if not sect_manager.is_member(sid) or _arc_running(sid):
+	if not sect_manager.is_member(sid) or sect_manager.is_confined(sid) or _arc_running(sid):
 		return out
 	var sst := sect_manager.get_state(sid)
-	if int(sst.get("dispatch_day", -1)) != _today():
+	if not _this_xun(int(sst.get("dispatch_day", -1))):
 		return out
 	for did in sst.get("dailies_today", []):
 		if not (sst.get("dailies_done", []) as Array).has(did) and not _daily_failed_today(sid, str(did)):
@@ -1684,19 +1788,21 @@ func _daily_npc_role(sid: String, did: String) -> String:
 
 
 func _daily_failed_today(sid: String, did: String) -> bool:
-	return int((get_story(sid).get("daily_failed", {}) as Dictionary).get(did, -1)) == _today()
+	return _this_xun(int((get_story(sid).get("daily_failed", {}) as Dictionary).get(did, -1)))
 
 
-## 这一回轮到哪个情景：每做一回换下一个，全见过才会重来；起点跟着入门那天走
+## 这一回轮到哪个情景：每做一回换下一个，全见过才会重来；起点跟着 scene_seed（入门那天）走
 func daily_scene(sid: String, did: String) -> Dictionary:
 	var scenes: Array = ((content.get(sid, {}).get("dailies", {}) as Dictionary).get(did, {}) as Dictionary).get("scenes", [])
 	if scenes.is_empty():
 		return {}
 	var seen := int((get_story(sid).get("daily_seen", {}) as Dictionary).get(did, 0))
-	return scenes[posmod(seen + int(sect_manager.get_state(sid).get("joined_day", 0)), scenes.size())]
+	return scenes[posmod(seen + int(sect_manager.get_state(sid).get("scene_seed", 0)), scenes.size())]
 
 
 func _daily_dialogue(npc: String, sid: String, did: String, pick: String = "") -> String:
+	if not field.cfg(sid, did).is_empty():
+		return field.dialogue(npc, sid, did)
 	var scene := daily_scene(sid, did)
 	var choices: Array = []
 	var opts: Array = scene.get("options", [])
@@ -1709,7 +1815,7 @@ func _grade_line(sid: String, grade: String) -> String:
 	return str(((content[sid].get("daily_grades", {}) as Dictionary).get(grade, {}) as Dictionary).get("line", ""))
 
 
-## 日常情景结算：best 额外加声望，ok 照常完成，fail 当天不能再做，deed 触发门规；
+## 日常情景结算：best 额外加声望，ok 照常完成，fail 这一旬不能再做，deed 触发门规；
 ## battle 不在这里结算，返回要打的遭遇，打完再由 _finish_daily 按输赢算
 func resolve_daily_choice(sid: String, did: String, option_idx: int) -> Dictionary:
 	var opts: Array = daily_scene(sid, did).get("options", [])
@@ -1741,11 +1847,11 @@ func _mark_daily_failed(sid: String, did: String) -> void:
 
 ## 一件差事了结（成或败）：下回换情景，时辰往后走（留在当天）
 ## good 为假是办砸了：学武功要帮的忙不算数，别的差事只管换下一个情景。
-## 今天已经专门帮过一回，再办同一件派差也不多算
+## 这一旬已经专门帮过一回，再办同一件派差也不多算
 func _after_daily(sid: String, did: String, good: bool = true) -> void:
 	var st := get_story(sid)
 	var is_chore: bool = (content[sid].get("lessons", []) as Array).any(func(l: Dictionary) -> bool: return l.has("chore") and str(l["chore"][0]) == did)
-	if not is_chore or (good and int((st["chore_ok_day"] as Dictionary).get(did, -1)) != _today()):
+	if not is_chore or (good and not _this_xun(int((st["chore_ok_day"] as Dictionary).get(did, -1)))):
 		st["daily_seen"][did] = int((st["daily_seen"] as Dictionary).get(did, 0)) + 1
 	if game_state != null and game_state.has_method("advance_shichen"):
 		var cur := int((_game_get("world_calendar", {}) as Dictionary).get("shichen_index", 0))
@@ -1800,7 +1906,7 @@ func start_duel(kind: String, sid: String, encounter: String, npc: String, extra
 	var duel := {"kind": kind, "sid": sid, "encounter": encounter, "npc": npc}
 	duel.merge(extra)
 	_pending_duel = duel
-	var cfg := _duel_cfg(sid, kind) if kind != "daily" else {}
+	var cfg := _duel_cfg(sid, kind) if kind in ["trial", "grad"] else {}
 	var hard := conditions != null and cfg.has("hard_cond") and conditions.test(cfg["hard_cond"])
 	if not bool(battle_requester.call(encounter, float(cfg.get("hard_hp_scale", 1.0)) if hard else 1.0)):
 		_pending_duel.clear()
@@ -1840,6 +1946,8 @@ func _finish_duel(won: bool) -> void:
 				pages = pages + [str(insight["line"])]
 				gain = " · ".join([gain, _learned_text(str(insight["art"]))].filter(func(t: String) -> bool: return t != ""))
 			_open_after_battle(sid, npc, pages, [], str(d.get("speaker", "")), gain)
+		"field":
+			_open_after_battle(sid, "", field.settle_fight(sid, d["option"], won), [], str(d["speaker"]), field.progress_text(sid))
 
 
 ## 打完回到场景里接着说话。等退场的墨幕拉完再开口，不然马上点「再来一回」会撞上还没结束的转场
@@ -2354,10 +2462,10 @@ func record_hunt_result(sid: String, victory: bool) -> Dictionary:
 func finish_graduation_exam(sid: String, score: int) -> Dictionary:
 	var grad: Dictionary = content[sid].get("graduation", {})
 	if score < int(grad.get("pass_score", 0)):
-		var days := int(grad.get("retry_days", 5))
+		var days := int(grad.get("retry_days", 10))
 		get_story(sid)["grad_retry_day"] = _today() + days
 		_emit(sid, "graduation_failed", {"score": score})
-		return {"ok": false, "line": str(grad.get("fail_line", "")) % days}
+		return {"ok": false, "line": str(grad.get("fail_line", "")) % SectManager.xun_text(days)}
 	get_story(sid)["grad_questions_passed"] = true
 	if str(_duel_cfg(sid, "grad").get("encounter", "")) != "" and battle_requester.is_valid():
 		_emit(sid, "graduation_questions_passed", {"score": score})
@@ -2365,7 +2473,7 @@ func finish_graduation_exam(sid: String, score: int) -> Dictionary:
 	return finish_graduation_duel(sid, true)
 
 
-## 和掌门过招的结果：赢了出师；输了歇几日再来，三问不用重答
+## 和掌门过招的结果：赢了出师；输了歇一旬再来，三问不用重答
 func finish_graduation_duel(sid: String, won: bool) -> Dictionary:
 	var grad: Dictionary = content[sid].get("graduation", {})
 	var b := _duel_cfg(sid, "grad")
@@ -2381,10 +2489,10 @@ func finish_graduation_duel(sid: String, won: bool) -> Dictionary:
 				game_state.call("add_item", str(item))
 		_emit(sid, "graduated", {})
 		return {"ok": true, "line": str(grad.get("pass_line", ""))}
-	var days := int(b.get("retry_days", 1))
+	var days := int(b.get("retry_days", 10))
 	get_story(sid)["grad_retry_day"] = _today() + days
 	_emit(sid, "graduation_failed", {})
-	return {"ok": false, "line": str(b.get("lose_line", "")) % days}
+	return {"ok": false, "line": str(b.get("lose_line", "")) % SectManager.xun_text(days)}
 
 
 func graduation_block_pages(sid: String) -> Array:
@@ -2477,7 +2585,35 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 				var host := npc if npc != "" else _npc_of(sid, str((content[sid].get("trial", {}) as Dictionary).get("giver", "")))
 				_fight_when_ready(start_duel.bind(kind, sid, str(_duel_cfg(sid, kind).get("encounter", "")), host))
 		"rest":
-			rest_one_day.call_deferred(sid, true, parts[2] if parts.size() > 2 else "")
+			rest_one_day.call_deferred(sid, true, parts[2] if parts.size() > 2 else "", int(parts[3]) if parts.size() > 3 else 0)
+		"field_start":
+			if field.start(sid, parts[2] if parts.size() > 2 else ""):
+				_toast(field.hint(sid))
+		"field_pick":
+			var fp := field.pick(sid, int(parts[2]) if parts.size() > 2 else -1)
+			if str(fp.get("battle", "")) != "":
+				_fight_when_ready(start_duel.bind("field", sid, str(fp["battle"]), "", {"option": fp["option"], "speaker": fp["speaker"]}))
+			elif bool(fp["ok"]):
+				_speaker_override = str(fp["speaker"])
+				_redirect("", fp["lines"])
+				_speaker_override = ""
+				_queue_toast(field.progress_text(sid))
+		"field_report":
+			var rep := field.report(sid, parts[2] if parts.size() > 2 else "")
+			if bool(rep.get("ok", false)):
+				_redirect(npc, rep["lines"])
+				_queue_toast(str(rep.get("gain", "")))
+			elif rep.has("reason"):
+				_toast(_reason_text(sid, str(rep["reason"])))
+		"xun_open":
+			var small := xun_events.current(sid, str((npc_roles.get(npc, {}) as Dictionary).get("role", "")))
+			if not small.is_empty():
+				_redirect(npc, small["pages"], xun_events.choices(sid, small))
+		"xun_pick":
+			var told := xun_events.pick(sid, int(parts[2]) if parts.size() > 2 else -1)
+			if bool(told["ok"]):
+				_redirect(npc, [str(told["line"])])
+				_queue_toast(str(told["gain"]))
 		"gift":
 			var gift := claim_gift(sid, str((npc_roles.get(npc, {}) as Dictionary).get("role", "")), int(parts[2]) if parts.size() > 2 else 0)
 			_redirect(npc, gift["pages"])
@@ -2650,7 +2786,7 @@ func _on_rule_violated(sid: String, rule_id: String, res: Dictionary) -> void:
 		_:
 			if res.has("confine_place"):
 				var days := int(sect_manager.get_state(sid).get("confined_until", 0)) - _today()
-				msg += _line(sid, "deed_confined") % [str(res["confine_place"]), days]
+				msg += _line(sid, "deed_confined") % [str(res["confine_place"]), SectManager.xun_text(days)]
 	_toast(msg)
 	_emit(sid, "rule_violated", res)
 
@@ -2681,11 +2817,11 @@ func _import_sect_manager(d: Dictionary) -> void:
 	if d.is_empty() or not sect_manager.import_state(d):
 		sect_manager.reset_states()
 	sect_manager.sync_day_to_calendar()
-	refresh_day_guide()
+	# 指引等紧跟着的剧情导入（import_state）再刷新：这会儿剧情还是旧的
 
 
 func export_state() -> Dictionary:
-	return {"schema_version": SUPPORTED_SCHEMA, "story": story.duplicate(true)}
+	return {"schema_version": SUPPORTED_SCHEMA, "clock": STORY_CLOCK, "story": story.duplicate(true)}
 
 
 ## 读档：结构不对就整体回到初始；字段逐个转型、钳制到合法范围，未知门派丢弃
@@ -2764,9 +2900,6 @@ func import_state(d: Dictionary) -> bool:
 		st["arena_bout"] = clampi(SectManager.to_int(r.get("arena_bout", 0), 0), 0, bouts)
 		st["arena_wins"] = clampi(SectManager.to_int(r.get("arena_wins", 0), 0), 0, int(st["arena_bout"]))
 		st["arena_last_day"] = SectManager.to_int(r.get("arena_last_day", -1), -1)
-		if SectManager.to_int(r.get("arc_rev", 0), 0) < ARC_REV and int(st["arc_stage"]) in [ARC_PREP, ARC_ARENA]:
-			# 改版前查案、打擂到一半：从登册之后的开场重新来
-			st.merge({"arc_stage": ARC_PREP, "arc_stance": "", "clues": [], "poisoner_caught": false, "arena_bout": 0, "arena_wins": 0, "arena_last_day": -1, "arc_day": _today()}, true)
 		st["grad_retry_day"] = SectManager.to_int(r.get("grad_retry_day", 0), 0)
 		st["free_pill_day"] = SectManager.to_int(r.get("free_pill_day", -1), -1)
 		st["hunt_last_day"] = SectManager.to_int(r.get("hunt_last_day", -1), -1)
@@ -2776,9 +2909,33 @@ func import_state(d: Dictionary) -> bool:
 			for k in (r["daily_failed"] as Dictionary).keys():
 				failed[str(k)] = SectManager.to_int(r["daily_failed"][k], -1)
 		st["daily_failed"] = failed
+		st["xun_event_day"] = SectManager.to_int(r.get("xun_event_day", -1), -1)
+		st["xun_seen"] = (r["xun_seen"] as Array).filter(func(x: Variant) -> bool: return x is String) if r.get("xun_seen") is Array else []
+		st["field"] = field.import_state(str(sid), r.get("field"))
+		if SectManager.to_int(d.get("clock", 1), 1) < STORY_CLOCK:
+			_upgrade_clock(st)
+		if SectManager.to_int(r.get("arc_rev", 0), 0) < ARC_REV and int(st["arc_stage"]) in [ARC_PREP, ARC_ARENA]:
+			# 改版前查案、打擂到一半：从登册之后的开场重新来（写的是新年历的日子，放在换算之后）
+			st.merge({"arc_stage": ARC_PREP, "arc_stance": "", "clues": [], "poisoner_caught": false, "arena_bout": 0, "arena_wins": 0, "arena_last_day": -1, "arc_day": _today()}, true)
 	story = fresh
 	_clear_runtime()
 	refresh_day_guide()
 	if dq != null:
 		dq.refresh_npc_indicators()
 	return true
+
+
+## 按天过日子时留下的存档：按旬算的把一天当一旬，按天算的（登册、打擂、伏击）隔几天还是几天
+func _upgrade_clock(st: Dictionary) -> void:
+	if sect_manager == null:
+		return
+	var today := _today()
+	var old_today := sect_manager.legacy_today()
+	for key: String in ["free_pill_day", "grad_retry_day"]:
+		st[key] = SectManager.upgrade_day(int(st[key]), old_today, today)
+	for key: String in ["chore_day", "chore_ok_day", "daily_failed"]:
+		for did: String in st[key]:
+			st[key][did] = SectManager.upgrade_day(int(st[key][did]), old_today, today)
+	for key: String in ["arc_day", "arena_last_day", "hunt_last_day"]:
+		if int(st[key]) > 0:
+			st[key] = today - (old_today - int(st[key]))

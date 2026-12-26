@@ -3,50 +3,21 @@
   "quests": [
     {
       "quest_id": "q_newbie_village",
-      "title": "[入门] 翠湖学艺",
+      "title": "[入门] 船停翠湖",
       "category": "入门",
       "giver_npc": "npc_sect_envoy",
       "turnin_npc": "npc_heifeng_scout",
       "hidden_until_started": true,
       "locks_origin": false,
-      "summary": "初到翠湖，跟清风使学吐纳，跟周铁拳学剑法，练扎实了再出村。",
+      "summary": "官道让黑风寨封了，船停在翠湖。替船家背了几箱药，也惹上了收过路钱的人。",
       "steps": [
-        {
-          "step_id": "learn_breath",
-          "text": "向清风使学基础吐纳诀",
-          "trigger_type": "newbie_village",
-          "trigger_target": "npc_sect_envoy"
-        },
-        {
-          "step_id": "learn_sword",
-          "text": "上茶楼，找周铁拳学基础剑法",
-          "trigger_type": "newbie_village",
-          "trigger_target": "npc_master_zhou"
-        },
-        {
-          "step_id": "hit_dummy",
-          "text": "用基础剑法打倒院中木桩",
-          "trigger_type": "newbie_village",
-          "trigger_target": "cuihu_lesson_dummy"
-        },
-        {
-          "step_id": "report_zhou",
-          "text": "回茶楼找周铁拳",
-          "trigger_type": "newbie_village",
-          "trigger_target": "npc_master_zhou"
-        },
-        {
-          "step_id": "stop_scout",
-          "text": "去西石桥，拦下黑衣人",
-          "trigger_type": "newbie_village",
-          "trigger_target": "cuihu_scout"
-        },
-        {
-          "step_id": "question_scout",
-          "text": "问清黑衣探子的来意",
-          "trigger_type": "newbie_village",
-          "trigger_target": "npc_heifeng_scout"
-        }
+        {"step_id": "land", "text": "在渡口登记上岸", "trigger_type": "newbie_village", "trigger_target": "npc_luobo"},
+        {"step_id": "carry_crates", "text": "背着药箱往西，送到石拱桥那头的车马场", "trigger_type": "newbie_village", "trigger_target": "npc_escort_zhao"},
+        {"step_id": "learn_breath", "text": "沿桥头小路往北，去听水石找清风使", "trigger_type": "newbie_village", "trigger_target": "npc_sect_envoy"},
+        {"step_id": "learn_sword", "text": "上茶楼，找周铁拳", "trigger_type": "newbie_village", "trigger_target": "npc_master_zhou"},
+        {"step_id": "hit_dummy", "text": "用基础剑法打倒院中木桩", "trigger_type": "newbie_village", "trigger_target": "cuihu_lesson_dummy"},
+        {"step_id": "stop_scout", "text": "去石拱桥头，会会那个黑衣人", "trigger_type": "newbie_village", "trigger_target": "cuihu_scout"},
+        {"step_id": "question_scout", "text": "问清黑衣人的来意", "trigger_type": "newbie_village", "trigger_target": "npc_heifeng_scout"}
       ],
       "rewards": {
         "martial_points": 60,
@@ -61,11 +32,11 @@
       "category": "悬赏",
       "giver_npc": "npc_master_zhou",
       "turnin_npc": "npc_escort_zhao",
-      "summary": "受周铁拳所托，沿水乡西端石桥前往黑风官道，击退劫镖恶徒并助威远镖局赵镖头脱险。",
+      "summary": "赵镖头连夜押药去洛阳，黑风寨的人在官道上等着他。出西村口去黑风官道，把人和药救下来。",
       "steps": [
         {
           "step_id": "travel_to_t02",
-          "text": "过西端石桥，前往黑风官道",
+          "text": "出西村口，前往黑风官道",
           "trigger_type": "enter_region",
           "trigger_target": "T02_heifeng_road_proto"
         },
@@ -96,7 +67,7 @@
       "category": "见闻",
       "giver_npc": "npc_sect_envoy",
       "turnin_npc": "npc_sect_envoy",
-      "summary": "清风使已为少侠标出中原洛阳城与荆襄武当山方位，待历练齐备即可西行拜师或入城修行。",
+      "summary": "清风使指了两条路：出西村口往西是洛阳，坐罗伯的船去武当。想去哪儿，自己定。",
       "steps": [
         {
           "step_id": "mark_coords",

@@ -120,6 +120,7 @@ static func run(main_node: Node) -> void:
 		u.setup_bandit(_all_enemies()[eid])
 		for state: Array in [[0, 0], [2, 0], [0, 3], [2, 3]]: # 架招、绵劲加扣死，两两都试
 			u.guard_turns = state[0]
+			Ward.setup(u, 99, 99) # 多一条护体是最高的样子
 			u.mianjin = state[1]
 			u.stun_turns = mini(state[1], 1)
 			hud.update_enemy_card(u)
@@ -133,7 +134,7 @@ static func run(main_node: Node) -> void:
 	for sid: String in longest:
 		var sk: Dictionary = longest[sid]
 		for state: Array in [[2, 999], [0, 0]]:
-			hud.skill_panel.show_skill(sk, maxi(12, int(sk["qi_cost"])), maxf(float(sk["mult"]), 0.0), state[0], state[1])
+			hud.skill_panel.show_skill(sk, maxi(12, int(sk["qi_cost"])), maxf(float(sk["mult"]), 0.0) + (BattleManager.SWORD_QI_MULT * BattleUnit.MAX_SWORD_QI if bool(sk.get("detonate", false)) else 0.0), state[0], state[1], false, 240 if float(sk["mult"]) > 0.0 else 0)
 			await main_node.get_tree().process_frame
 			_check_clear(main_node, bm, hud.skill_panel, sid, bad)
 			_check_text_fits(hud.skill_panel, sid, bad)

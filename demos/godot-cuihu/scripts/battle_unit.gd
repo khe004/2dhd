@@ -33,6 +33,17 @@ var spd: int = 100
 var base_move: int = 4
 var atb: float = 0.0
 
+# 护体真气（#103，规则在 ward.gd）
+signal ward_struck(unit: BattleUnit, event: String) # 护体挨了一下："held" 没破、"break" 打破
+var neili: int = 0 # 内力：摧破别人用，也决定自己的护体
+var max_ward: int = 0 # 0 就是没有护体
+var ward: int = 0
+var ward_broken: int = 0 # 破体还剩几个自己的回合
+var ward_regen: float = 0.0
+var ward_color: Color = Color.WHITE
+var ward_shown: int = 0 # 条上画的数：等招式打到身上才跟着变
+var ward_event: String = "" # 已经算好、还没演出来的那一下
+
 # Buff durations (remaining turns)
 const MAX_SWORD_QI := 5
 var sword_qi: int = 0 # 剑气：武当剑法打中就叠，绝式打中时全部引爆
@@ -349,6 +360,7 @@ func _clear_enemy_state() -> void:
 	mianjin_turns = 0
 	pulse_locks = 0
 	stun_turns = 0
+	Ward.setup(self, 0, 0)
 	min_hp = 0
 	_npc_sheet = false
 	_npc_combat = false
@@ -689,6 +701,11 @@ func apply_damage(amount: int, heavy: bool, from_world: Vector3, knock_dist_over
 		is_alive = false
 		just_defeated = true
 	play_hit_reaction(heavy or just_defeated, from_world, not is_alive, knock_dist_override)
+	ward_shown = ward
+	if ward_event != "":
+		var ev := ward_event
+		ward_event = ""
+		ward_struck.emit(self, ev)
 	return just_defeated
 
 

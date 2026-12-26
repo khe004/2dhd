@@ -212,6 +212,13 @@ func import_state(d: Dictionary) -> void:
 				var sid := str((s as Dictionary).get("step_id", ""))
 				if (raw["completed_steps"] as Array).has(sid):
 					(st["completed_steps"] as Array).append(sid)
+		if qid == NewbieVillage.QUEST_ID: # 步骤改过，旧档记的第几步对不上，照做完了哪一步重算
+			st["step_index"] = 0
+			for i in range(steps.size()):
+				if (st["completed_steps"] as Array).has(str((steps[i] as Dictionary)["step_id"])):
+					st["step_index"] = mini(i + 1, steps.size() - 1)
+			var done: int = steps.size() if int(st["status"]) == QuestStatus.COMPLETED else int(st["step_index"])
+			st["completed_steps"] = steps.slice(0, done).map(func(x: Dictionary) -> String: return str(x["step_id"]))
 	respawn_npcs() # 区域先于任务恢复，谁在场要按读进来的进度重算
 	_refresh_tracker_ui()
 	_refresh_npc_indicators()
@@ -427,11 +434,12 @@ func respawn_npcs() -> void:
 	_respawn_npcs_for_region(world_router.current_region_id)
 
 
-## 剧情给 NPC 换地方：spot 写 region_id、pos、facing_row，或 hidden；空字典回原位。返回有没有变
+## 剧情给 NPC 换地方：spot 写 region_id、pos、facing_row、require_upper（茶楼上），或 hidden；空字典回原位。返回有没有变
 func set_npc_spot(npc_id: String, spot: Dictionary) -> bool:
 	var nd: Dictionary = npcs_by_id[npc_id]
 	if not _npc_home.has(npc_id):
-		_npc_home[npc_id] = {"region_id": nd["region_id"], "pos": nd["pos"], "facing_row": nd.get("facing_row", 0), "hidden": nd.get("hidden", false)}
+		_npc_home[npc_id] = {"region_id": nd["region_id"], "pos": nd["pos"], "facing_row": nd.get("facing_row", 0), "hidden": nd.get("hidden", false), "require_upper": nd.get("require_upper", false)}
+		nd.merge(_npc_home[npc_id])
 	var changed := false
 	for key: String in _npc_home[npc_id]:
 		var v: Variant = spot.get(key, _npc_home[npc_id][key] if key != "hidden" or spot.is_empty() else false)
@@ -571,6 +579,7 @@ func _respawn_npcs_for_region(region_id: String) -> void:
 		name_lbl.modulate = Color(0.96, 0.92, 0.78, 0.96)
 		name_lbl.outline_modulate = Color(0.07, 0.09, 0.09, 0.95)
 		name_lbl.outline_size = 12
+		name_lbl.visible = ui_layer.visible and not is_dialogue_open # 演出当中换人，名牌先不亮
 		name_lbl.layers = WaterSystem.LAYER_MAIN_ONLY
 		npc_node.add_child(name_lbl)
 
@@ -636,7 +645,7 @@ func _refresh_npc_indicators() -> void:
 				col = Color(0.98, 0.84, 0.34) if txt == "！" else Color(0.86, 0.90, 0.92)
 		ind.text = txt
 		ind.modulate = col
-		ind.visible = txt != ""
+		ind.visible = txt != "" and not is_dialogue_open and ui_layer.visible
 
 
 func set_world_visible(vis: bool) -> void:
@@ -667,10 +676,10 @@ func _sync_ui_visibility() -> void:
 	for entry in active_npc_entries:
 		var nl: Label3D = entry.get("name_label")
 		if nl != null:
-			nl.visible = not is_dialogue_open
+			nl.visible = not is_dialogue_open and ui_layer.visible
 		var ind: Label3D = entry.get("indicator_label")
 		if ind != null:
-			ind.visible = (not is_dialogue_open) and (ind.text != "")
+			ind.visible = (not is_dialogue_open) and ui_layer.visible and (ind.text != "")
 
 
 # ------------------------------------------------------------------ Process & Proximity Arbitration
@@ -679,7 +688,7 @@ func _process(delta: float) -> void:
 		speech.tick(delta)
 		_talk_t += delta
 		_point_bubble()
-	if _toast_timer > 0.0:
+	if _toast_timer > 0.0 and ui_layer.visible: # 演出盖着的时候不走时间，收场后才看得到奖励
 		_toast_timer = maxf(0.0, _toast_timer - delta)
 		if _toast_timer <= 0.0 and toast_panel != null:
 			toast_panel.visible = false
@@ -755,7 +764,7 @@ func _get_nearest_npc() -> Dictionary:
 		return {}
 	var ppos := player.position
 	var on_upper := world_router.current_region_id == "T01_watertown_proto" \
-		and ppos.x >= 1.40 and ppos.z <= 1.25 and ppos.y >= PlayerController.UPPER_LAYER_Y_THRESHOLD
+		and PlayerController.on_teahouse_floor(ppos)
 
 	var best: Dictionary = {}
 	var best_d := 999.0
@@ -1623,6 +1632,8 @@ func _build_tracker_card() -> void:
 			quest_page_requested.emit()
 	)
 	ui_root.add_child(tracker_panel)
+	# 自动换行的字要等有了宽度才算得准行高，头一次会撑得很高，算准之后再收回来
+	tracker_panel.minimum_size_changed.connect(func() -> void: tracker_panel.reset_size.call_deferred())
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 2)

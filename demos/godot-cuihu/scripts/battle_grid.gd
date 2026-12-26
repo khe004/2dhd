@@ -111,41 +111,40 @@ func pick_cell_from_camera(cam: Camera3D, screen_pos: Vector2) -> Vector2i:
 	return cell
 
 
-# BFS reachable movement cells within max_steps, strictly cutting out & blocking on occupied/blocked cells!
-func compute_reachable_cells(start: Vector2i, max_steps: int, occupied: Dictionary) -> Array[Vector2i]:
+const PRESSED_COST := 3 # 从敌人贴身的格子走开要几点行动力（走进去还是 1 点）
+
+
+# 能走到的格子。pressed 是被敌人贴身盯着的格子，从那里走开要 PRESSED_COST 点；有人的格子穿不过去
+func compute_reachable_cells(start: Vector2i, max_steps: int, occupied: Dictionary, pressed: Dictionary = {}) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	if max_steps <= 0 or not BattleStage.is_in_bounds(start):
 		return result
 
-	var dist := {}
-	dist[start] = 0
-	var queue: Array[Vector2i] = [start]
-	var head := 0
-
-	while head < queue.size():
-		var cur := queue[head]
-		head += 1
-		var d: int = dist[cur]
-		if d >= max_steps:
-			continue
-		for step_dir in CARDINAL_DIRS:
-			var nxt := cur + step_dir
-			if not BattleStage.is_in_bounds(nxt):
+	var dist := {start: 0}
+	var rings: Array[Array] = [] # 第 i 圈是花 i 点能到的格子，一圈圈往外算
+	for i in range(max_steps + 1):
+		rings.append([])
+	rings[0].append(start)
+	for d in range(max_steps + 1):
+		for cur: Vector2i in rings[d]:
+			if int(dist[cur]) != d: # 后来找到更省的走法，已经算过了
 				continue
-			if dist.has(nxt):
+			if cur != start:
+				result.append(cur)
+			var nd := d + (PRESSED_COST if pressed.has(cur) else 1)
+			if nd > max_steps:
 				continue
-			# Occupied cells (enemies, allies, obstacles) are carved out & impassable!
-			if occupied.has(nxt):
-				continue
-			dist[nxt] = d + 1
-			queue.append(nxt)
-			result.append(nxt)
-
+			for step_dir in CARDINAL_DIRS:
+				var nxt := cur + step_dir
+				if not BattleStage.is_in_bounds(nxt) or occupied.has(nxt) or int(dist.get(nxt, 999999)) <= nd:
+					continue
+				dist[nxt] = nd
+				rings[nd].append(nxt)
 	return result
 
 
 # Shortest A* path from start to goal avoiding all occupied cells (returns Array[Vector2i] starting with first step, ending at goal)
-func find_astar_path(start: Vector2i, goal: Vector2i, occupied: Dictionary, max_steps: int = 99) -> Array[Vector2i]:
+func find_astar_path(start: Vector2i, goal: Vector2i, occupied: Dictionary, max_steps: int = 99, pressed: Dictionary = {}) -> Array[Vector2i]:
 	if start == goal:
 		return []
 	if not BattleStage.is_in_bounds(start) or not BattleStage.is_in_bounds(goal):
@@ -178,9 +177,7 @@ func find_astar_path(start: Vector2i, goal: Vector2i, occupied: Dictionary, max_
 				path.append(node)
 				node = came_from[node]
 			path.reverse()
-			if path.size() <= max_steps:
-				return path
-			return []
+			return path if int(g_score[goal]) <= max_steps else ([] as Array[Vector2i])
 
 		closed[cur] = true
 		var cur_g: int = int(g_score[cur])
@@ -193,7 +190,7 @@ func find_astar_path(start: Vector2i, goal: Vector2i, occupied: Dictionary, max_
 				continue
 			if occupied.has(nxt):
 				continue
-			var cand_g := cur_g + 1
+			var cand_g := cur_g + (PRESSED_COST if pressed.has(cur) else 1)
 			if cand_g < int(g_score.get(nxt, 999999)):
 				came_from[nxt] = cur
 				g_score[nxt] = cand_g

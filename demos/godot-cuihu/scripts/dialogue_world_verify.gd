@@ -44,8 +44,8 @@ static func run(main_node: Node3D) -> void:
 			sprites_ok = false
 	check.call(sprites_ok, "three_npc_sprites_and_normals_256x384")
 
-	# 2. T01 NPC spawning, Layer 1 compliance, BankWestCap preserved & PortalArea3D inside
-	check.call(dq.active_npc_entries.size() == 2, "t01_spawns_2_npcs", "count=%d" % dq.active_npc_entries.size())
+	# 2. T01 NPC spawning, Layer 1 compliance, west road portal
+	check.call(dq.active_npc_entries.size() == 7, "t01_spawns_all_npcs", str(dq.active_npc_entries.map(func(e: Dictionary) -> String: return str(e["npc_id"]))))
 	var npc_visuals_ok := true
 	for entry in dq.active_npc_entries:
 		var nd: Node3D = entry["node"]
@@ -58,10 +58,8 @@ static func run(main_node: Node3D) -> void:
 			npc_visuals_ok = false
 	check.call(npc_visuals_ok, "t01_npcs_00175_foot92_layer1")
 
-	var west_cap := main_node.get_node_or_null("SceneCollisions/Layer1_Lower/BankWestCap")
 	var west_portal_area := main_node.get_node_or_null("T01WestPortalRoot/PortalArea3D_ToHeifeng") as Area3D
-	check.call(west_cap != null, "t01_bank_west_cap_preserved")
-	check.call(west_portal_area != null and west_portal_area.collision_layer == 0 and west_portal_area.position.x > -11.4, "t01_portal_area3d_safe_inside_west_cap", str(west_portal_area.position if west_portal_area else Vector3.ZERO))
+	check.call(west_portal_area != null and west_portal_area.collision_layer == 0 and VillageGround.walk_height(Vector2(west_portal_area.position.x, west_portal_area.position.z)) > 0.0, "t01_portal_area3d_on_west_road", str(west_portal_area.position if west_portal_area else Vector3.ZERO))
 
 	# 3. E-key & prompt arbitration: zero interference with T01 tea stool & explore dummy
 	player.set_pose(Vector3(2.96, 1.40, -1.35), 2, 0)
@@ -83,7 +81,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(dq.try_interact_nearby(true) and dq.is_dialogue_open and dq.active_dialogue_id == "dlg_envoy_intro", "envoy_dialogue_opens")
 	check.call(dq.select_choice(0) and dq.active_dialogue_node_id == "n_wudang", "envoy_branch_views_wudang_info")
 	dq.advance_dialogue() # -> n_luoyang
-	check.call(dq.active_dialogue_node_id == "n_luoyang", "envoy_linear_advances_to_luoyang")
+	check.call(dq.active_dialogue_node_id == "n_luoyang", "envoy_linear_advances_to_how_they_choose")
 	dq.advance_dialogue() # -> n_others
 	check.call(dq.select_choice(0) and dq.world_sects_marked, "envoy_marks_world_sect_coords")
 	dq.advance_dialogue() # close
@@ -132,7 +130,7 @@ static func run(main_node: Node3D) -> void:
 
 	# 7. T01 -> T02 WorldRouter transition via West Portal
 	var baseline_main_children := main_node.get_child_count()
-	player.set_pose(Vector3(-10.85, 0.67, 3.40), 1, 0)
+	player.set_pose(Vector3(-43.0, 0.67, -3.2), 3, 0)
 	await tree.physics_frame
 	await tree.process_frame
 	var near_portal := dq.get_nearest_interactable()
@@ -282,8 +280,8 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 
 	check.call(router.current_region_id == "T01_watertown_proto" and router.active_region_node == null, "returned_to_t01_and_freed_t02_node")
-	check.call(main_node.get_node_or_null("Region_T02_HeifengRoad") == null and atmo.region_world_materials.is_empty(), "t02_cleanup_zero_node_and_material_leak")
-	check.call(player.position.distance_to(Vector3(-10.05, 0.67, 3.35)) < 0.05 and player.facing_row == 2, "t01_return_spawn_pos_and_facing", "pos=%s row=%d" % [str(player.position), player.facing_row])
+	check.call(main_node.get_node_or_null("Region_T02_HeifengRoad") == null and atmo.region_world_materials == main_node.village_mats["world_materials"], "t02_cleanup_zero_node_and_material_leak")
+	check.call(player.position.distance_to(Vector3(-42.6, 0.67, 1.3)) < 0.05 and player.facing_row == 2, "t01_return_spawn_pos_and_facing", "pos=%s row=%d" % [str(player.position), player.facing_row])
 	var col_l1 := main_node.get_node_or_null("SceneCollisions/Layer1_Lower") as StaticBody3D
 	check.call(col_l1 != null and col_l1.collision_layer == CollisionBuilder.LAYER_LOWER, "t01_collisions_restored")
 	check.call(atmo.get_season_name() == "SUMMER" and atmo.get_weather_name() == "CLEAR", "t01_atmosphere_restored_summer_clear")

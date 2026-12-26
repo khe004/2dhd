@@ -66,6 +66,9 @@ static func run(main_node: Node) -> void:
 	sm.join_sect(SID)
 	sm.grant_renown(SID, 60)
 	sm.try_promote(SID)
+	WudangSectVerify._old_hand(sm)
+	gs.world_calendar["season_index"] = 3 # 山上跟着年历走，冬天的存档读回来还是冬天
+	sm.sync_day_to_calendar()
 	sm.dispatch_dailies(SID)
 	dir.start_arc(SID)
 	dir.open_arena(SID, "attack")

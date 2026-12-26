@@ -66,9 +66,13 @@
     "sign_jingshi": {"text": "静室", "size": [0.91, 0.46], "bg": "#2A3236", "fg": "#D6E2DC", "border": "#6C7672"},
     "sign_jiejian": {"text": "解剑池", "size": [0.56, 1.40], "vertical": true, "bg": "#4A5250", "fg": "#E6E2D0", "border": "#6C7672"},
     "sign_houshan": {"text": "后山", "size": [0.91, 0.46], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
+    "sign_xunshan": {"text": "巡", "size": [0.42, 0.46], "bg": "#6E2F27", "fg": "#E8D6A8", "border": "#8C5A3A"},
     "sign_xianlin": {"text": "险林", "size": [0.91, 0.46], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
     "sign_songling": {"text": "松岭", "size": [0.91, 0.46], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
     "sign_yaocun": {"text": "药村", "size": [0.91, 0.46], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
+    "sign_cuihudu": {"text": "翠湖渡", "size": [0.56, 1.40], "vertical": true, "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
+    "sign_cuihu": {"text": "翠湖", "size": [1.12, 0.52], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
+    "sign_tingshui": {"text": "听水", "size": [0.42, 0.84], "vertical": true, "bg": "#4A5250", "fg": "#E6E2D0", "border": "#6C7672"},
     "sign_dummy": {"text": "木桩", "size": [0.84, 0.42], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"}
   }
 }

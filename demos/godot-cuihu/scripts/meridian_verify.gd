@@ -228,7 +228,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(stances_ok and GameStateStore.STANCE_ORDER.size() == 5, "all_5_stances_supported")
 	gs.set_stance("renshan")
 	gs.advance_shichen(14) # +1 day +2 shichen
-	gs.advance_day(30)     # +1 season
+	gs.advance_day(90)     # +1 season
 	check.call(int(gs.world_calendar["day"]) == 2 and int(gs.world_calendar["season_index"]) == 2 and gs.get_calendar_text().contains("秋"), "world_calendar_advances_shichen_day_season", gs.get_calendar_text())
 	gs.set_flag("wudang_trial_passed", true)
 	gs.set_flag("luoyang_reputation", 42)
@@ -603,6 +603,7 @@ static func run(main_node: Node3D) -> void:
 	var iso_front_1 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(7, 5))["damage"])
 	var iso_side_1 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(6, 4))["damage"])
 	# Real hit check through _resolve_bandit_hit
+	bm.hero.ward_broken = 2 # 破体时伤害全额，不混进护体的三成
 	var hp_pre_du_hit := bm.hero.hp
 	var du_hit_res := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
 	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), du_hit_res)

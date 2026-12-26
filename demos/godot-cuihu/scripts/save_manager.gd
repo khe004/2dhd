@@ -336,6 +336,7 @@ func _apply_slot(slot: SaveSlotData, slot_id: String) -> void:
 		dc.abort()
 	router.restore_region(w)
 	var imported := game_state.import_save_slot(slot, martial)
+	(main_root.get("newbie_village") as NewbieVillage).sync_world() # 翠湖的镖车、天色先按读进来的进度摆好，再看人能不能站
 	_apply_world(w)
 	_loading = false
 	_dirty = false
@@ -364,6 +365,7 @@ func _apply_world(w: Dictionary) -> void:
 		atmosphere.set_season(int(_num(w.get("season"))), true)
 		atmosphere.set_weather(int(_num(w.get("weather"))), true)
 		atmosphere.set_dusk(bool(w.get("is_dusk") == true), true)
+	router.refresh_atmosphere() # 旧存档换了年历，山上的季节按新日子来
 	# 主修心法已经按脉象定好护体颜色；只有玩家自己换过功法颜色时才改回去
 	var style := int(_num(w.get("qi_style", player.qi_style_index)))
 	if style != player.qi_style_index and player.qi_aura_vfx != null:
@@ -378,16 +380,19 @@ func _apply_world(w: Dictionary) -> void:
 func can_stand_at(pos: Vector3) -> bool:
 	if not player.is_walkable_at(pos):
 		return false
-	var ground: float = player.walkable_height_provider.call(Vector2(pos.x, pos.z)) if player.walkable_height_provider.is_valid() else pos.y
+	var ground: float = player._sample_current_walkable_height(Vector2(pos.x, pos.z), player.t01_native_interacts_enabled and PlayerController.on_teahouse_floor(pos))
 	if absf(ground - pos.y) >= 0.5:
 		return false
-	if router.active_region_node == null:
+	var place := router.active_region_node
+	if place == null: # 翠湖不是切图出来的，一直在场景里
+		place = router.main_root.get("village_land")
+	if place == null:
 		return true
 	var hull := player.get_node("CollisionShape3D") as CollisionShape3D
 	var cap := hull.shape as CapsuleShape3D
 	var reach := cap.radius - 0.05 # 平时贴着墙站着存的档不算卡住
 	var spine := cap.height * 0.5 - cap.radius
-	var bodies := router.active_region_node.find_children("*", "StaticBody3D", true, false)
+	var bodies := place.find_children("*", "StaticBody3D", true, false)
 	if is_instance_valid(router.dynamic_trigger_root): # 站在地图上的野兽
 		bodies.append_array(router.dynamic_trigger_root.find_children("*", "StaticBody3D", true, false))
 	for body: StaticBody3D in bodies:
@@ -430,9 +435,8 @@ static func _num(v: Variant) -> float:
 
 
 func _calendar_text(c: Dictionary) -> String:
-	var s := clampi(int(_num(c.get("season_index", 0))), 0, 3)
 	var yr := maxi(1, int(_num(c.get("year", 1))))
-	return "%s%s季第%d日" % ["元年" if yr == 1 else "第%d年" % yr, GameStateStore.SEASON_NAMES[s], int(_num(c.get("day", 1)))]
+	return "%s · %s" % ["元年" if yr == 1 else "第%d年" % yr, GameStateStore.date_text({"season_index": int(_num(c.get("season_index", 0))), "day": int(_num(c.get("day", 1)))})]
 
 
 func _sect_text(d: Dictionary) -> String:
