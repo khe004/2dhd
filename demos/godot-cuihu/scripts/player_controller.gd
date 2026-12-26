@@ -105,6 +105,7 @@ var dust_particles: CPUParticles3D
 var tea_steam_particles: CPUParticles3D
 var sword_vfx: SwordVFX
 var qi_aura_vfx: QiAuraVFX
+var swift_step: SwiftStep # 疾行，main.gd 接上
 
 # Preloaded sprite sheets & OpenGL tangent normal maps
 var _tex_walk: Texture2D
@@ -364,8 +365,9 @@ func _physics_process(delta: float) -> void:
 	if controls_locked:
 		return
 	var input_vec := _read_move_input()
-	var sprint_held := _is_sprint_held()
 	var has_move := input_vec.length_squared() > 0.0001
+	var swift := swift_step != null and swift_step.tick(has_move and state != State.SIT and state != State.SKILL_SLASH, delta)
+	var sprint_held := _is_sprint_held() or swift
 
 	match state:
 		State.SIT:
@@ -492,7 +494,10 @@ func _process_locomotion(input_vec: Vector2, sprint_held: bool, delta: float) ->
 
 	var prev_pos := position
 	var prev_upper := on_teahouse_floor(prev_pos)
+	var swift := swift_step != null and swift_step.active
 	var speed := run_speed if sprint_held else move_speed
+	if swift:
+		speed *= SwiftStep.SPEED_MULT
 	velocity = Vector3(dir.x * speed, 0.0, dir.y * speed)
 	move_and_slide()
 
@@ -513,7 +518,7 @@ func _process_locomotion(input_vec: Vector2, sprint_held: bool, delta: float) ->
 	if sprint_held:
 		state = State.RUN
 		_apply_sheet("run")
-		anim_timer += delta * RUN_FPS
+		anim_timer += delta * RUN_FPS * (1.25 if swift else 1.0)
 		anim_frame = gait_col(anim_timer, true)
 		_set_dust_emitting(true)
 	else:

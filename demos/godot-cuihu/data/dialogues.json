@@ -1001,37 +1001,36 @@
           "text": "客官里边请！舟车劳顿了吧，要住店歇息还是在大堂喝茶解乏？",
           "choices": [
             {
-              "label": "住店歇息（10两·满精推4时辰）",
+              "label": "住店歇息（10 两，歇 4 个时辰）",
               "next": "n_rested",
               "fail_next": "n_no_silver",
               "action": {
                 "cost": { "silver": 10 },
-                "restore_stamina": "full",
                 "advance_shichen": 4,
                 "inc_flag": "ly_inn_rest_count",
                 "insufficient_text": "银两不足 10 两，可选择大堂免费茶水小憩。",
-                "success_text": "住店歇息完毕！精力回满（{stamina}/{max_stamina}），银两 -10 · {calendar}"
+                "success_text": "睡了一觉，付了 10 两 · {calendar}"
               }
             },
             {
-              "label": "大堂茶水小憩（免费·+30精·每日1次）",
+              "label": "大堂喝茶（免费，下一场精力上限 +20）",
               "next": "n_tea",
               "fail_next": "n_tea_limit",
               "action": {
                 "daily_key": "ly_inn_free_tea",
                 "daily_limit": 1,
-                "restore_stamina": 30,
+                "tea_stamina": 20,
                 "advance_shichen": 1,
                 "inc_flag": "ly_inn_rest_count",
                 "daily_limit_text": "今日免费茶水已享用过，明日再来或花 10 两住店歇息吧。",
-                "success_text": "大堂清茶小憩！精力 +30（{stamina}/{max_stamina}）· 每日限 1 次 · {calendar}"
+                "success_text": "喝了一壶清茶，下一场精力上限 +20 · {calendar}"
               }
             },
             { "label": "二楼客房可住？", "next": "n_upstairs" }
           ]
         },
         "n_rested": {
-          "text": "已替客官备妥热汤暖榻，一觉醒来精力充沛，时辰也已流转。",
+          "text": "已替客官备妥热汤暖榻，一觉醒来神清气爽，时辰也已流转。",
           "next": ""
         },
         "n_no_silver": {
@@ -1060,14 +1059,12 @@
           "text": "欢迎来到洛邑书院。武学深处皆通文理，少侠今日欲诵经还是抄书？",
           "choices": [
             {
-              "label": "诵读经史（耗15精·增学识·每日2次）",
+              "label": "诵读经史（长学识，每日 2 次）",
               "next": "n_study",
-              "fail_next": "n_tired",
               "daily_limit_next": "n_study_limit",
               "action": {
                 "daily_key": "ly_shuyuan_study",
                 "daily_limit": 2,
-                "cost": { "stamina": 15 },
                 "grant": { "knowledge": 1 },
                 "progress_key": "ly_shuyuan_study_progress",
                 "progress_formula": "level_plus_one",
@@ -1075,29 +1072,25 @@
                 "reward_source": "ly_shuyuan_study",
                 "advance_shichen": 1,
                 "inc_flag": "ly_shuyuan_study_count",
-                "insufficient_text": "精力不足（需 15 点），可先前往洛水客栈歇息。",
                 "daily_limit_text": "今日诵读已达 2 次上限，明日再来温习吧。",
-                "progress_text": "诵读经史颇有进境！学识 Lv.{knowledge} 进度 {progress}/{progress_required}（精力 {stamina}/{max_stamina}）",
-                "success_text": "豁然贯通！学识升至 Lv.{knowledge}（精力 {stamina}/{max_stamina}）",
+                "progress_text": "诵读经史颇有进境！学识 Lv.{knowledge} 进度 {progress}/{progress_required}",
+                "success_text": "豁然贯通！学识升至 Lv.{knowledge}",
                 "overflow_text": "温故知新！学识已臻 Lv.10，另获武学点 +5。"
               }
             },
             {
-              "label": "代抄古籍（耗15精·获12两·每日2次）",
+              "label": "代抄古籍（得 12 两，每日 2 次）",
               "next": "n_copy",
-              "fail_next": "n_tired",
               "daily_limit_next": "n_copy_limit",
               "action": {
                 "daily_key": "ly_shuyuan_copy",
                 "daily_limit": 2,
-                "cost": { "stamina": 15 },
                 "grant": { "silver": 12 },
                 "reward_source": "ly_shuyuan_copy",
                 "advance_shichen": 1,
                 "inc_flag": "ly_shuyuan_copy_count",
-                "insufficient_text": "精力不足（需 15 点），可先前往洛水客栈歇息。",
                 "daily_limit_text": "今日代抄古籍已达 2 次上限，明日再来吧。",
-                "success_text": "代抄古籍毕，获润笔银 +12 两（当前 {silver} 两 · 精力 {stamina}/{max_stamina}）"
+                "success_text": "代抄古籍毕，获润笔银 +12 两（当前 {silver} 两）"
               }
             },
             { "label": "暂且告辞", "next": "" }
@@ -1117,10 +1110,6 @@
         },
         "n_copy_limit": {
           "text": "今日古籍已代抄两回，墨未干透，明日再来润笔吧。",
-          "next": ""
-        },
-        "n_tired": {
-          "text": "少侠面有倦色，先去洛水客栈歇一歇再来吧。",
           "next": ""
         }
       }

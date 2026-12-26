@@ -174,6 +174,8 @@ var equipment_shot_dir: String = ""
 var verify_ward_mode: bool = false
 var ward_shot_dir: String = ""
 var verify_wuxing_mode: bool = false
+var verify_stamina_mode: bool = false
+var stamina_shot_dir: String = ""
 var wuxing_shot_dir: String = ""
 var verify_scene_signs_mode: bool = false
 var verify_plants_mode: bool = false
@@ -345,6 +347,10 @@ func _ready() -> void:
 	martial_meridian_system.bind_game_state(game_state)
 	battle_manager.bind_growth_systems(game_state, martial_meridian_system)
 	martial_meridian_system.primary_vein_changed.connect(_on_primary_vein_changed)
+	var swift_step := SwiftStep.new()
+	swift_step.name = "SwiftStep"
+	add_child(swift_step)
+	swift_step.setup(player, game_state, martial_meridian_system)
 
 	# Initialize #11 SectManager (data-driven sect lifecycle; bound to /root/GameState + MartialMeridianSystem)
 	sect_manager = SectManager.new()
@@ -544,6 +550,10 @@ func _ready() -> void:
 		WardVerify.run.call_deferred(self)
 	elif ward_shot_dir != "":
 		WardVerify.capture.call_deferred(self, ward_shot_dir)
+	elif verify_stamina_mode:
+		StaminaVerify.run.call_deferred(self)
+	elif stamina_shot_dir != "":
+		StaminaVerify.capture.call_deferred(self, stamina_shot_dir)
 	elif verify_wuxing_mode:
 		WuxingVerify.run.call_deferred(self)
 	elif wuxing_shot_dir != "":
@@ -714,6 +724,10 @@ func _parse_cli_capture() -> void:
 			verify_ward_mode = true
 		elif a.begins_with("--ward-shots="): # 护体条、选招预告、打破护体各截一张
 			ward_shot_dir = a.substr("--ward-shots=".length())
+		elif a == "--verify-stamina":
+			verify_stamina_mode = true
+		elif a.begins_with("--stamina-shots="):
+			stamina_shot_dir = a.substr("--stamina-shots=".length())
 		elif a == "--verify-wuxing":
 			verify_wuxing_mode = true
 		elif a.begins_with("--wuxing-shots="): # 五行印：平时、选招、后台内功、武学页
@@ -1939,6 +1953,7 @@ func _exit_battle_immediate() -> void:
 	active_encounter_id = ""
 	var synced_qi_style := battle_manager.hero_qi_style
 	battle_manager.exit_battle_immediate()
+	game_state.clear_flag("tea_stamina") # 茶水只管一场
 	in_battle_mode = false
 	battle_manager.enemy_hp_scale = 1.0
 	battle_manager.encounter_locked = false

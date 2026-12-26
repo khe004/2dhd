@@ -22,6 +22,7 @@ enum Phase {
 
 const ATB_BASE_RATE := 2.65
 const HERO_START_CELL := Vector2i(4, 5)
+const STAMINA_PER_TURN := 8
 const COMBO_FOLLOWUP_MULT := 0.45
 
 # 遭遇（任务 #3）：默认仍是翠湖演武木桩；黑风寨劫匪数据在 data/encounter_tables.json
@@ -130,7 +131,8 @@ const SKILLS: Array[Dictionary] = [
 		"short_name": "踏雪跃",
 		"tag": "轻功 · 不耗行动",
 		"icon": "icon_skill_5_qinggong.png",
-		"qi_cost": 30,
+		"qi_cost": 0,
+		"stamina_cost": 25,
 		"qi_gain": 0,
 		"cd": 2,
 		"range": 4,
@@ -211,7 +213,7 @@ const WUDANG_SKILLS: Dictionary = {
 	"heyun_step": {
 		"index": 4, "key": "5", "id": "heyun_step", "name": "鹤云步", "short_name": "鹤云步",
 		"tag": "轻功 · 不耗行动", "icon": "icon_skill_5_qinggong.png",
-		"qi_cost": 20, "qi_gain": 0, "cd": 2, "range": 3,
+		"qi_cost": 0, "stamina_cost": 20, "qi_gain": 0, "cd": 2, "range": 3,
 		"target_mode": "EMPTY_CELL", "aoe_type": "QINGGONG", "mult": 0.0, "ends_turn": false,
 		"desc": "掠出 3 格，落地后的下一招加伤 25%。",
 		"mini_aoe": [[2, 0], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [2, 4]], "mini_origin": [2, 2],
@@ -219,7 +221,7 @@ const WUDANG_SKILLS: Dictionary = {
 	"tiyun_zong": {
 		"index": 4, "key": "5", "id": "tiyun_zong", "name": "梯云纵", "short_name": "梯云纵",
 		"tag": "轻功 · 不耗行动", "icon": "icon_skill_5_qinggong.png",
-		"qi_cost": 35, "qi_gain": 0, "cd": 3, "range": 5,
+		"qi_cost": 0, "stamina_cost": 35, "qi_gain": 0, "cd": 3, "range": 5,
 		"target_mode": "EMPTY_CELL", "aoe_type": "QINGGONG", "mult": 0.0, "ends_turn": false,
 		"desc": "半空连踏三朵云，越过敌人，落到 5 格内的空地。",
 		"mini_aoe": [[2, 0], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [2, 4]], "mini_origin": [2, 2],
@@ -501,7 +503,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	hud.name = "BattleHUD"
 	hud.layer = 10
 	add_child(hud)
-	hud.setup(skills, get_effective_skill_qi_cost)
+	hud.setup(skills, func(i: int) -> int: return get_stamina_cost(i) if skills[i].has("stamina_cost") else get_effective_skill_qi_cost(i))
 	hud.set_battle_visible(false)
 
 	# Wire HUD interactive callbacks
@@ -675,6 +677,16 @@ func get_effective_skill_qi_cost(skill_idx: int) -> int:
 	if base_cost <= 0 or hero == null:
 		return base_cost
 	return maxi(1, int(round(float(base_cost) * hero.qi_cost_mult)))
+
+
+## 轻功耗精力，别的招耗真气
+func get_stamina_cost(skill_idx: int) -> int:
+	var base := int(skills[skill_idx].get("stamina_cost", 0))
+	return martial_system.stamina_cost(str(skills[skill_idx]["id"]), base) if martial_system != null else base
+
+
+func can_afford(skill_idx: int) -> bool:
+	return hero.qi >= get_effective_skill_qi_cost(skill_idx) and hero.stamina >= get_stamina_cost(skill_idx)
 
 
 func _build_ink_curtain() -> void:
@@ -948,6 +960,7 @@ func _begin_hero_turn() -> void:
 	_kill_atb_refund_used_this_turn = false
 	_crit_atb_awarded_this_cast = false
 	has_cast_this_turn = false
+	hero.stamina = mini(hero.max_stamina, hero.stamina + STAMINA_PER_TURN)
 
 	# Tick down skill cooldowns and buff durations at start of hero turn
 	for i in range(skill_cooldowns.size()):
@@ -1017,8 +1030,9 @@ func select_skill(skill_idx: int) -> bool:
 	if skill_cooldowns[skill_idx] > 0:
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "冷却中(%d)" % skill_cooldowns[skill_idx], Color(0.95, 0.72, 0.35))
 		return false
-	if hero.qi < get_effective_skill_qi_cost(skill_idx):
-		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "真气不足", Color(0.45, 0.85, 1.0))
+	if not can_afford(skill_idx):
+		var tired := hero.stamina < get_stamina_cost(skill_idx)
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "精力不足" if tired else "真气不足", Color(0.66, 0.86, 0.52) if tired else Color(0.45, 0.85, 1.0))
 		return false
 
 	selected_skill_idx = skill_idx
@@ -1340,7 +1354,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 
 	var sk := skills[skill_idx]
 	var cost := get_effective_skill_qi_cost(skill_idx)
-	if skill_cooldowns[skill_idx] > 0 or hero.qi < cost:
+	if skill_cooldowns[skill_idx] > 0 or not can_afford(skill_idx):
 		return summary
 
 	var mode := str(sk["target_mode"])
@@ -1366,6 +1380,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	# Deduct Qi & start cooldown
 	has_cast_this_turn = true
 	hero.qi = clampi(hero.qi - cost + int(sk["qi_gain"]), 0, hero.max_qi)
+	hero.stamina -= get_stamina_cost(skill_idx)
 	skill_cooldowns[skill_idx] = int(sk["cd"])
 	if mode == "CARDINAL_DIR": # 打哪边就朝哪边，击退也按这个方向
 		hero.set_facing_dir(use_dir)

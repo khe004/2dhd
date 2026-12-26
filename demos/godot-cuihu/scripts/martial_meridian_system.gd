@@ -22,6 +22,9 @@ const MAX_RANK := 10
 const POINT_RANK_STEP := 2 # 心法每两重给一次经脉点
 const GATE_RANKS := {3: [5, 7], 4: [8, 0]} # 第四、五穴（从 0 数）：要同一行心法几重；归元混元几重也能顶，0 是顶不了
 const SKILL_GATES := {4: 2, 7: 3} # 上品以上招式升到四重、七重，要先通第几穴（从 0 数）
+const QINGGONG_SLOT := 4
+const BASE_STAMINA := 100
+const MIN_STAMINA_COST := 5
 const SAVE_VERSION := 2 # 2：经脉点改了来路，旧存档的穴位全退回来重点
 const COMPREHENSION_DISCOUNT := 0.02 # 悟性每多一点，升重少花的武学点
 const MAX_DISCOUNT := 0.20
@@ -93,12 +96,16 @@ var has_player_modified_growth: bool = false
 
 
 func _init() -> void:
+	growth_changed.connect(_sync_max_stamina)
 	load_data()
 	reset_to_starter_state(false)
 
 
 func bind_game_state(p_game_state: GameStateStore) -> void:
 	game_state = p_game_state
+	if game_state != null and not game_state.state_changed.is_connected(_sync_max_stamina):
+		game_state.state_changed.connect(_sync_max_stamina)
+	_sync_max_stamina()
 
 
 func get_game_state() -> GameStateStore:
@@ -838,6 +845,28 @@ func get_meridian_next_node(meridian_id: String) -> Dictionary:
 	return (nodes[cnt] as Dictionary).duplicate(true)
 
 
+## 精力上限：轻功每升一重 +3，身法 10 点以上每点 +2，带脉第三穴另给
+func max_stamina() -> int:
+	var gs := get_game_state()
+	var cap := BASE_STAMINA + 3 * maxi(0, effective_skill_rank(equipped_in_slot(QINGGONG_SLOT)) - 1)
+	cap += 2 * gs.get_attr_growth_above_base("agility") if gs != null else 0
+	var dai: Array = (meridians_by_id["dai"] as Dictionary)["nodes"]
+	for i in range(get_active_node_count("dai")):
+		cap += int(((dai[i] as Dictionary)["bonuses"] as Dictionary).get("max_stamina", 0))
+	return cap
+
+
+func _sync_max_stamina() -> void:
+	var gs := get_game_state()
+	if gs != null and meridians_by_id.has("dai"):
+		gs.set_max_stamina(max_stamina())
+
+
+## 轻功练熟了省力，每重少一点
+func stamina_cost(skill_id: String, base: int) -> int:
+	return maxi(MIN_STAMINA_COST, base - maxi(0, effective_skill_rank(skill_id) - 1)) if base > 0 else 0
+
+
 ## 主修副修里，这一行的心法最高练到几重
 func running_rank(vein: String) -> int:
 	var best := 0
@@ -1194,6 +1223,8 @@ func apply_to_battle_unit(unit: BattleUnit, p_game_state: GameStateStore = null)
 	unit.hp = unit.max_hp
 	unit.max_qi = int(stats["max_qi"])
 	unit.qi = unit.max_qi
+	unit.max_stamina = max_stamina() + (int(gs.get_flag("tea_stamina", 0)) if gs != null else 0)
+	unit.stamina = unit.max_stamina
 	unit.atk = int(stats["atk"])
 	unit.def_stat = int(stats["def_stat"])
 	unit.spd = int(stats["spd"])

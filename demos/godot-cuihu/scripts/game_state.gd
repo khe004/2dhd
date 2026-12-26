@@ -16,6 +16,7 @@ signal stance_changed(new_stance_id: String, stance_label: String)
 signal calendar_advanced(calendar: Dictionary)
 signal flag_changed(flag_key: String, value: Variant)
 signal pill_consumed(pill_id: String, result: Dictionary)
+signal stamina_changed()
 signal martial_points_changed(new_value: int, delta: int)
 signal rewards_granted(result: Dictionary)
 
@@ -682,6 +683,21 @@ func modify_stamina(delta: int) -> int:
 	stamina = clampi(stamina + delta, 0, max_stamina)
 	state_changed.emit()
 	return stamina
+
+
+## 疾行时一点点耗、一点点回：只通知精力条，不惊动别的系统
+func drift_stamina(delta: int) -> void:
+	stamina = clampi(stamina + delta, 0, max_stamina)
+	stamina_changed.emit()
+
+
+## 上限变了：涨了多少，现有的也跟着涨多少
+func set_max_stamina(value: int) -> void:
+	if value == max_stamina:
+		return
+	stamina = clampi(stamina + maxi(0, value - max_stamina), 0, value)
+	max_stamina = value
+	stamina_changed.emit()
 
 
 func add_knowledge_level(delta: int) -> int:

@@ -1239,13 +1239,11 @@ func _execute_data_driven_action(act: Dictionary) -> bool:
 			show_toast("学识不够，要到 Lv.%d 才听得懂。" % int(act["require_knowledge"]))
 			return false
 
-	# 3. 原子化校验全部消耗（银两 / 精力 / 武学点）
+	# 3. 原子化校验全部消耗（银两 / 武学点）
 	var cost: Dictionary = act.get("cost", {})
 	var cost_silver := int(cost.get("silver", 0))
-	var cost_stamina := int(cost.get("stamina", 0))
 	var cost_mp := int(cost.get("martial_points", 0))
 	if (cost_silver > 0 and gs.silver < cost_silver) \
-		or (cost_stamina > 0 and gs.stamina < cost_stamina) \
 		or (cost_mp > 0 and gs.martial_points < cost_mp):
 		_last_action_fail_reason = "insufficient"
 		show_toast(str(act.get("insufficient_text", "资源不足，无法执行。")))
@@ -1254,21 +1252,15 @@ func _execute_data_driven_action(act: Dictionary) -> bool:
 	# 4. 扣除消耗
 	if cost_silver > 0:
 		gs.spend_silver(cost_silver)
-	if cost_stamina > 0:
-		gs.modify_stamina(-cost_stamina)
 	if cost_mp > 0:
 		gs.spend_martial_points(cost_mp)
 
 	if learn_id != "":
 		martial_system.learn(learn_id)
 
-	# 5. 回复精力（"full" 回满或整数增量）
-	if act.has("restore_stamina"):
-		var rs: Variant = act["restore_stamina"]
-		if rs is String and str(rs) == "full":
-			gs.modify_stamina(gs.max_stamina)
-		else:
-			gs.modify_stamina(int(rs))
+	# 5. 喝茶提神：下一场精力上限多一截
+	if act.has("tea_stamina"):
+		gs.set_flag("tea_stamina", int(act["tea_stamina"]))
 
 	# 6. 发放奖励（经 /root/GameState.grant_rewards / add_knowledge_level / advance_knowledge_progressive）
 	var grant: Dictionary = act.get("grant", {})
@@ -1344,8 +1336,6 @@ func _execute_data_driven_action(act: Dictionary) -> bool:
 
 func _format_action_text(tpl: String, gs: GameStateStore) -> String:
 	return tpl \
-		.replace("{stamina}", str(gs.stamina)) \
-		.replace("{max_stamina}", str(gs.max_stamina)) \
 		.replace("{silver}", str(gs.silver)) \
 		.replace("{martial_points}", str(gs.martial_points)) \
 		.replace("{knowledge}", str(gs.knowledge_level)) \

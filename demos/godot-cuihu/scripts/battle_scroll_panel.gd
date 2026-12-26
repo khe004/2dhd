@@ -70,7 +70,9 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 			_row("威力", "")
 		else:
 			_row("威力", "%d%%" % roundi(mult * 100.0))
-	_row("真气", str(cost) if cost > 0 else "不耗", BAD if cost > qi else InkUI.BRIGHT_GOLD)
+	var pool := "精力" if sk.has("stamina_cost") else "真气"
+	var have := hero.stamina if pool == "精力" and hero != null else qi
+	_row(pool, str(cost) if cost > 0 else "不耗", BAD if cost > have else InkUI.BRIGHT_GOLD)
 	if int(sk["range"]) > 0:
 		_row("射程", "%d 格" % int(sk["range"]))
 	if int(sk["cd"]) > 0:
@@ -108,8 +110,8 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 		_line("没佩剑，用不了", BAD)
 	elif cooldown > 0:
 		_line("还要等 %d 回合" % cooldown, BAD)
-	elif cost > qi:
-		_line("真气还差 %d" % (cost - qi), BAD)
+	elif cost > have:
+		_line("%s还差 %d" % [pool, cost - have], BAD)
 	_end()
 
 
