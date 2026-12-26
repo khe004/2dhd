@@ -301,6 +301,7 @@ static func run(main_node: Node3D) -> void:
 	var space := main_node.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(0.0, 5.0, 10.5), Vector3(0.0, -2.0, 10.5), CollisionBuilder.LAYER_LOWER))
 	check.call(not hit.is_empty() and absf((hit["position"] as Vector3).y) < 0.05, "spawn_has_ground", str(hit.get("position", "none")))
+	SolidPersonVerify.set_street_people(city, false)
 	for probe: Array in [["inn", Vector3(RegionLuoyangCity.INN_X, 0.0, -1.5)], ["shuyuan", Vector3(-3.0, 0.0, -1.0)],
 			["wuguan", Vector3(11.5, 0.0, -1.0)], ["notice_board", Vector3(-6.9, 0.0, 0.2)], ["well", Vector3(-0.08, 0.0, 3.0)],
 			["paifang_column", Vector3(5.4, 0.0, -2.0)]]:
@@ -311,6 +312,7 @@ static func run(main_node: Node3D) -> void:
 	var east: Vector3 = await main_node._push_direction(Vector3(12.0, 0.0, 5.0), Vector2(1.0, 0.0), 240)
 	check.call(east.x < RegionLuoyangCity.PLAZA_MAX.x + 0.1 and east.x > 14.0, "collision_plaza_east_bound", "x=%.2f" % east.x)
 	var free_walk: Vector3 = await main_node._push_direction(Vector3(-8.0, 0.0, 3.0), Vector2(1.0, 0.0), 90)
+	SolidPersonVerify.set_street_people(city, true)
 	check.call(free_walk.x > -5.5, "plaza_open_walkable", "x=%.2f" % free_walk.x)
 
 	# 8. 镜头：跟随预设看向侠客；区域景深覆盖让焦点带够宽
