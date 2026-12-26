@@ -102,11 +102,19 @@ static func run(main_node: Node) -> void:
 		if cast.size() == 2: # 血还多一点的时候，正好留到一成半
 			var floor_hp := ceili(_bm.hero.max_hp * 0.15)
 			_bm.hero.hp = floor_hp + 10
+			var ward := _bm.hero.ward
 			_bm._resolve_bandit_hit(shen, "wd_shen_taiji", EnemyAI.get_skill("wd_shen_taiji"), Vector2i(1, 0), {"damage": 0})
 			check.call(_bm.hero.hp == floor_hp, "last_move_leaves_fifteen_percent", "hp=%d floor=%d" % [_bm.hero.hp, floor_hp])
 			_bm.hero.set_grid_cell(c, true)
 			_bm.hero.set_facing_dir(Vector2i(1, 0))
 			_bm.hero.hp = 3
+			_bm.hero.ward = ward
+			var was := shen.grid_cell # 已经站在背后了：不起跳，转个身就出招
+			shen.set_grid_cell(c - Vector2i(1, 0), true)
+			shen.set_facing_dir(Vector2i(-1, 0))
+			var stay := EnemyAI.plan_turn(shen, _bm)
+			check.call(stay["leap_to"] == BattleGrid.INVALID_CELL and stay["dir"] == Vector2i(1, 0) and (stay["aoe"] as Array).has(c), "already_behind_just_turns", str(stay))
+			shen.set_grid_cell(was, true)
 		var r: Dictionary = await _bm._execute_bandit_turn(shen, true)
 		cast.append(str(r["plan"]["skill_id"]))
 		check.call((r["plan"]["aoe"] as Array).has(c), "move_%d_reaches_the_hero" % cast.size(), "%s 伤害 %d" % [cast.back(), r["damage"]])
