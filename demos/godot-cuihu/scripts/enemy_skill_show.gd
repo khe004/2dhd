@@ -34,7 +34,7 @@ static func play_until_hit(bm: BattleManager, unit: BattleUnit, skill_id: String
 	unit.set_lunge_offset(fwd * -0.08 if float(show["lunge"]) > 0.0 else Vector3.ZERO)
 	match str(show["fx"]):
 		"dipper": # 踏罡步斗：脚下先亮出七星
-			vfx.spawn_dipper(bm.hero.position, true, 0.30, 1.05).scale = Vector3.ONE * 0.62
+			vfx.spawn_dipper(bm.enemy_target.position, true, 0.30, 1.05).scale = Vector3.ONE * 0.62
 		"rings":
 			vfx.spawn_sword_rings(unit.position, 0.50, true, 1.1)
 		"disc":
@@ -69,7 +69,7 @@ static func play_until_hit(bm: BattleManager, unit: BattleUnit, skill_id: String
 static func finish(bm: BattleManager, unit: BattleUnit, skill_id: String, dir: Vector2i, landed: bool, gen: int) -> bool:
 	var show: Dictionary = SHOWS[skill_id]
 	if landed and str(show["fx"]) == "cotton":
-		bm.wudang_vfx.spawn_cotton_burst(bm.hero.position, 0.70, 1.0)
+		bm.wudang_vfx.spawn_cotton_burst(bm.enemy_target.position, 0.70, 1.0)
 	var tail := float(show["tail"])
 	if not await _wait(bm, unit, tail * 0.55, gen):
 		return false

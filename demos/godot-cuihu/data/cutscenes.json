@@ -82,7 +82,8 @@
       "cond": ["newbie:stop_scout"],
       "actors": {
         "hero": {"player": true},
-        "scout": {"npc": "npc_heifeng_scout", "moves": "blade", "title": "黑风寨", "portrait": "portrait_heifeng_blade.png", "name": "黑衣人", "pos": [-9.0, 2.7], "facing": "right"}
+        "scout": {"npc": "npc_heifeng_scout", "moves": "blade", "title": "黑风寨", "portrait": "portrait_heifeng_blade.png", "name": "黑衣人", "pos": [-9.0, 2.7], "facing": "right"},
+        "zhou": {"npc": "npc_master_zhou", "pos": [-6.4, 2.7], "facing": "left"}
       },
       "marks": {"hero_in": {"east": [-7.4, 2.7], "west": [-10.6, 2.7]}, "hero_out": {"east": [-6.4, 2.2], "west": [-12.4, 2.4]}, "scout_at": [-9.0, 2.7]}
     },
@@ -544,6 +545,9 @@
         {"do": "say", "who": "scout", "text": "二当家有话，今天这桥许进不许出。"},
         {"do": "emote", "who": "scout", "kind": "laugh"},
         {"do": "say", "who": "scout", "text": "哟，昨天搬箱子那个。还没摔够？"},
+        {"do": "camera", "target": {"mid": ["zhou", "scout_at"]}, "dist": 8.6, "pitch": 10, "look_h": 0.7, "time": 0.7, "async": true},
+        {"do": "say", "who": "zhou", "text": "我腿脚不行，就站这儿看着。打起来听我的。"},
+        {"do": "emote", "who": "scout", "kind": "dots"},
         {"do": "flag", "key": "cv_scout_met", "value": true},
         {"do": "goto", "id": "ask"},
         {"do": "label", "id": "again"},
@@ -591,6 +595,12 @@
         {"do": "say", "who": "scout", "text": "是是是，小的这就滚！"},
         {"do": "move", "who": "scout", "to": [[-10.6, 3.6], [-15.0, 3.4], [-21.0, 2.6], [-27.0, 2.2]], "run": true, "speed": 5.2, "async": true},
         {"do": "wait", "time": 1.4},
+        {"do": "camera", "target": {"mid": ["hero", "zhou"]}, "dist": 7.6, "pitch": 10, "look_h": 0.7, "time": 0.9, "async": true},
+        {"do": "face", "who": "hero", "at": "zhou"},
+        {"do": "face", "who": "zhou", "at": "hero"},
+        {"do": "say", "who": "zhou", "text": "头一回真动手，手没软。先运气、再绕后，记住了？"},
+        {"do": "say", "who": "hero", "text": "记住了。"},
+        {"do": "say", "who": "zhou", "text": "今天有我在边上喊。往后没人替你喊，得自己找空子。"},
         {"do": "end"}
       ]
     },
@@ -691,6 +701,10 @@
         { "do": "sfx", "id": "sfx_sword_slash", "db": -4 },
         { "do": "emote", "who": "leibiao", "kind": "anger" },
         { "do": "say", "who": "leibiao", "text": "敬酒不吃！弟兄们，亮家伙！" },
+        { "do": "camera", "target": "zhao", "dist": 7.0, "pitch": 9, "look_h": 0.6, "time": 0.5 },
+        { "do": "emote", "who": "zhao", "kind": "anger" },
+        { "do": "say", "who": "zhao", "text": "当我是死人？少侠顶住前头，我在后头扔镖！" },
+        { "do": "face", "who": "spear", "at": "zhao" },
         { "do": "pose", "who": ["blade", "spear"], "pose": "guard" },
         { "do": "camera", "target": "standoff", "dist": 6.4, "pitch": 8, "look_h": 0.5, "time": 0.45, "async": true },
         { "do": "swing", "who": "leibiao" },
@@ -706,6 +720,10 @@
         { "do": "say", "who": "spear", "text": "二、二当家，威远镖局要是倾巢出动，咱们三个可顶不住……" },
         { "do": "emote", "who": "leibiao", "kind": "dots" },
         { "do": "say", "who": "leibiao", "text": "慌什么！趁人没到，先放倒这一个！" },
+        { "do": "camera", "target": "zhao", "dist": 7.0, "pitch": 9, "look_h": 0.6, "time": 0.5 },
+        { "do": "emote", "who": "zhao", "kind": "anger" },
+        { "do": "say", "who": "zhao", "text": "当我是死人？少侠顶住前头，我在后头扔镖！" },
+        { "do": "face", "who": "spear", "at": "zhao" },
         { "do": "pose", "who": ["hero", "blade", "spear"], "pose": "guard" },
         { "do": "camera", "target": "standoff", "dist": 6.4, "pitch": 8, "look_h": 0.5, "time": 0.45, "async": true },
         { "do": "swing", "who": "leibiao" },

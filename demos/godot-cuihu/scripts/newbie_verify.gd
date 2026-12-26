@@ -209,6 +209,11 @@ static func run(main_node: Node) -> void:
 	_leave()
 	await _settle(tree)
 	check.call(nv.current_step() == "stop_scout" and _dq.is_npc_spawned(NewbieVillage.NPC_SCOUT) and _indicator(NewbieVillage.NPC_SCOUT) == "！", "scout_appears")
+	check.call((_entry(NewbieVillage.NPC_ZHOU)["node"] as Node3D).position.x < -5.0, "zhou_follows_to_the_bridge")
+	var was_at: Vector3 = (_main.get("player") as PlayerController).position
+	var over: Vector3 = await _main._push_direction(Vector3(-7.4, 0.67, 1.6), Vector2(1.0, 0.0), 120)
+	check.call(over.x > -4.5, "zhou_leaves_the_bridge_open", str(over))
+	(_main.get("player") as PlayerController).set_pose(was_at, 0, 0)
 	_cut.play("cv_bridge", "east")
 	_cut.skip()
 	_cut.choose(1)
@@ -255,6 +260,12 @@ static func run(main_node: Node) -> void:
 	await _settle(tree)
 	check.call(not _dq.is_npc_spawned(NewbieVillage.NPC_SCOUT) and not player.controls_locked, "scout_leaves")
 	check.call(_dq.resolve_dialogue_id_for_npc(NewbieVillage.NPC_ZHOU) == "dlg_zhou_active", "zhou_back_to_normal")
+	check.call((_entry(NewbieVillage.NPC_ZHOU)["node"] as Node3D).position.x < -5.0, "zhou_still_at_the_bridge")
+	router.travel_to("T02_heifeng_road_proto", "", true)
+	await _settle(tree)
+	router.travel_to(NewbieVillage.REGION_ID, "default", true)
+	await _settle(tree)
+	check.call((_entry(NewbieVillage.NPC_ZHOU)["node"] as Node3D).position.y > 1.0, "zhou_back_upstairs_later")
 	await _nobody_is_a_ghost(check, "after") # 周铁拳这时在茶楼上
 
 	# ---------- 6b. 去武当要先问清风使，再坐罗伯的船；周铁拳不会同时在两处
@@ -528,13 +539,16 @@ static func capture(main_node: Node, out_path: String, scene: String, words: Str
 	_fresh(main_node.get("game_state"), main_node.get("martial_meridian_system"))
 	nv.start_new_game()
 	var before: Array = {"cv_landing": [], "cv_yard": ["land"], "cv_listen": ["land", "carry_crates"], "cv_teahouse": ["land", "carry_crates", "learn_breath"],
-		"cv_bridge": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy"], "cv_scout_beaten": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy", "stop_scout"], "cv_scout_lost": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy"]}[scene]
+		"cv_bridge": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy"], "cv_scout_beaten": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy", "stop_scout"], "heifeng_robbery": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy", "stop_scout"], "cv_scout_lost": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy"]}[scene]
 	if not before.is_empty():
 		_cut.skip()
 		_cut.choose(0)
 		_cut.skip()
 		for step: String in before:
 			_dq.advance_quest(NewbieVillage.QUEST_ID, step)
+		if scene == "heifeng_robbery":
+			(main_node.get("world_router") as WorldRouter).travel_to("T02_heifeng_road_proto", "", true)
+			await _settle(tree)
 		nv.sync_world()
 		_cut.play(scene, "east")
 	for i in range(6000):
