@@ -238,7 +238,8 @@ static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 
 
 ## 按顺序出招的对手：下一招是什么就出什么。走得到就走过去，走不到就施展轻功落到身边，所以每一招都到得了；
-## 招式带 leap_behind 的一定跃到主角背后，背后站不了人就落在身侧
+## 招式带 leap_behind 的一定跃到主角背后，背后站不了人就落在身侧。
+## 只管一对一：四面都被别人占住时落不下来，招式会放空
 static func _plan_script(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 	var target := mgr.hero
 	var occ := mgr.get_occupied_cells(unit)
@@ -273,6 +274,8 @@ static func _plan_script(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 				best = cost
 				plan["leap_to"] = land
 				plan["dir"] = d
+		if plan["leap_to"] == unit.grid_cell: # 已经站在那儿了，转个身就出招
+			plan["leap_to"] = BattleGrid.INVALID_CELL
 	var from: Vector2i = plan["move_to"] if plan["leap_to"] == BattleGrid.INVALID_CELL else plan["leap_to"]
 	plan["aoe"] = compute_shape_cells(shape, from, plan["dir"])
 	return plan

@@ -99,6 +99,14 @@ static func run(main_node: Node) -> void:
 		_bm.hero.set_grid_cell(c, true)
 		_bm.hero.set_facing_dir(Vector2i(1, 0))
 		_bm.hero.hp = _bm.hero.max_hp if cast.size() < 2 else 3 # 第三招之前只剩一口气
+		if cast.size() == 2: # 血还多一点的时候，正好留到一成半
+			var floor_hp := ceili(_bm.hero.max_hp * 0.15)
+			_bm.hero.hp = floor_hp + 10
+			_bm._resolve_bandit_hit(shen, "wd_shen_taiji", EnemyAI.get_skill("wd_shen_taiji"), Vector2i(1, 0), {"damage": 0})
+			check.call(_bm.hero.hp == floor_hp, "last_move_leaves_fifteen_percent", "hp=%d floor=%d" % [_bm.hero.hp, floor_hp])
+			_bm.hero.set_grid_cell(c, true)
+			_bm.hero.set_facing_dir(Vector2i(1, 0))
+			_bm.hero.hp = 3
 		var r: Dictionary = await _bm._execute_bandit_turn(shen, true)
 		cast.append(str(r["plan"]["skill_id"]))
 		check.call((r["plan"]["aoe"] as Array).has(c), "move_%d_reaches_the_hero" % cast.size(), "%s 伤害 %d" % [cast.back(), r["damage"]])

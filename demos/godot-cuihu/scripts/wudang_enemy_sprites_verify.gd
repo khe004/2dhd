@@ -536,6 +536,7 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 					sheets[foe.active_sheet] = true
 					fx = maxi(fx, bm.wudang_vfx.get_child_count())
 					await main_node.get_tree().process_frame
+				check.call(not bm.stage.is_cinematic_active() and bm.atmosphere_system.get_cinematic_dim() < 0.01, "%s_gives_the_camera_back" % c[1])
 				check.call(done[0] and foe.active_sheet == "walk" and foe.anim_frame == 0 and foe._lunge_offset == Vector3.ZERO, "%s_ends_standing" % c[1])
 			dmg.append(hp - bm.hero.hp)
 			after.append([foe.hp, foe.guard_turns])
@@ -545,6 +546,18 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 		check.call(sheets.has(c[2]) and fx > 0, "%s_uses_%s_and_vfx" % [c[1], c[2]], "%s fx=%d" % [sheets.keys(), fx])
 		check.call(dmg[0] == dmg[1], "%s_same_damage_as_instant" % c[1], str(dmg))
 		check.call(after[0] == after[1], "%s_same_self_effect_as_instant" % c[1], str(after))
+	# 第三招压暗切镜的当口退出战斗：镜头和天色都要还回来
+	main_node.call("request_encounter_battle", "wudang_trial_shen", true)
+	bm.set_simulation_frozen(true)
+	bm.dummies[0].script_step = 2
+	bm._execute_bandit_turn(bm.dummies[0], false)
+	var t_dim := Time.get_ticks_msec()
+	while not (bm.stage.is_cinematic_active() and bm.atmosphere_system.get_cinematic_dim() > 0.05) and Time.get_ticks_msec() - t_dim < 8000:
+		await main_node.get_tree().process_frame
+	var dimmed := bm.stage.is_cinematic_active() and bm.atmosphere_system.get_cinematic_dim() > 0.05
+	main_node.call("_exit_battle_immediate")
+	await main_node.get_tree().create_timer(0.3).timeout
+	check.call(dimmed and not bm.stage.is_cinematic_active() and bm.atmosphere_system.get_cinematic_dim() < 0.01 and bm.wudang_vfx.get_child_count() == 0, "leaving_mid_taiji_restores_camera_and_light", str(dimmed))
 	# 演到一半退出战斗：特效清掉，人不卡在半路，下一场照常打
 	main_node.call("request_encounter_battle", "wudang_trial_shen", true)
 	bm.set_simulation_frozen(true)
