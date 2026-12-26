@@ -240,7 +240,7 @@ func _duties(l: Control, sid: String, s: SectData, st: Dictionary, status: Strin
 				col = BAD
 				art = "icons/node_locked"
 			elif not open.has(did):
-				note = "这个月不用办了"
+				note = "大典期间停办" if director._arc_running(sid) else ("先办完手上那件" if director._dailies_left(sid) > 0 else "这个月不用办了")
 				col = MUTED
 				art = "icons/node_locked"
 			else:

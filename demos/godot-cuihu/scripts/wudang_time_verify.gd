@@ -457,9 +457,9 @@ static func run(main_node: Node) -> void:
 		if heard.size() < 6:
 			mute.append("%s 一年到头 %d 句" % [npc, heard.size()])
 		_dir._folk_turn[npc] = 0
-		var before_ceremony: String = _dir._folk_lines(_dir.content[SID]["folk"][npc])[0]["pages"][0]
+		var before_ceremony: String = _dir._folk_lines(SID, _dir.content[SID]["folk"][npc])[0]["pages"][0]
 		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_ARENA
-		var during: String = _dir._folk_lines(_dir.content[SID]["folk"][npc])[0]["pages"][0]
+		var during: String = _dir._folk_lines(SID, _dir.content[SID]["folk"][npc])[0]["pages"][0]
 		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_NONE
 		if before_ceremony == during:
 			mute.append(npc + " 大典那几日没话说")
