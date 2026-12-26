@@ -123,10 +123,12 @@ var _leaf_particles: CPUParticles3D = null
 var _npcs: Array[Dictionary] = []
 var _sprite_shader: Shader = null
 var _leaf_tex: ImageTexture = null
+var _solids: Dictionary = {} # 人 -> 他的碰撞体
 
 
 func setup(p_player: PlayerController) -> void:
 	name = "TownAmbient"
+	process_physics_priority = -1
 	_player = p_player
 	_sprite_shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
 	_build_pedestrians()
@@ -172,6 +174,7 @@ func _build_pedestrians() -> void:
 		mi.material_override = mat
 		holder.add_child(mi)
 
+		add_solid(holder)
 		_npcs.append({
 			"id": str(spec["id"]),
 			"node": holder,
@@ -269,6 +272,19 @@ func _make_pixel_leaf_tex() -> ImageTexture:
 
 func _process(delta: float) -> void:
 	step_simulation(delta)
+
+
+## 主角靠近时路人会停步让路（YIELD_DISTANCE_M），所以不会撞着人往前推
+func _physics_process(_delta: float) -> void:
+	if _player == null:
+		return
+	for person: Node3D in _solids:
+		SolidPerson.sync(_solids[person], person, _player)
+
+
+## 街上别处站着的人也交给这里管实心
+func add_solid(person: Node3D) -> void:
+	_solids[person] = SolidPerson.add_to(person)
 
 
 func step_simulation(delta: float) -> void:
