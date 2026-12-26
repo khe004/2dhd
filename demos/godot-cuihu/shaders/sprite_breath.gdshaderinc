@@ -14,7 +14,7 @@ vec2 breathe(vec2 cell_uv, vec2 cell_px) {
 	vec2 px = cell_uv * cell_px;
 	float h = cell_px.y - 3.0 - px.y; // 离脚底多少像素
 	float u = h / breath_body_px; // 脚底 0，头顶 1
-	// 全身同一个节拍：先抬胸口以上，吸满了腰以上再抬一格。各处错开节拍的话，错位的边会像水波一样扫过身体
+	// 全身同一个节拍：先抬腰以上一格，吸满了胸口以上再抬一格（按最多 2 像素设计）。各处错开节拍的话，错位的边会像水波一样扫过身体
 	float lift = floor(breath_px * (0.5 - 0.5 * cos(TIME * breath_rate + breath_offset)) + 0.5);
 	float chest = floor(breath_body_px * 0.46);
 	float waist = floor(breath_body_px * 0.32);
