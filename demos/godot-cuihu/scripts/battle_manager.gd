@@ -8,6 +8,7 @@ signal battle_entered()
 signal stage_changed(stage_id: String)
 signal battle_exited()
 signal battle_restarted()
+signal battle_closed() # 真正收场（battle_exited 是请求退出，幕布还没拉）
 signal hero_turn_began()
 signal hero_turn_ended() # 这一回合用了什么招、打中谁，看 last_skill_summary
 signal atmosphere_cycle_season_requested()
@@ -801,8 +802,10 @@ func exit_battle_immediate() -> void:
 	_set_hitstop_state(false)
 	is_active = false
 	phase = Phase.INACTIVE
+	enemy_target = null
 	_deterministic_frozen = false
 	_clear_transient_fx()
+	battle_closed.emit()
 	if battle_sword_vfx != null:
 		battle_sword_vfx.clear_all()
 	if battle_cinematic_vfx != null:
@@ -893,6 +896,7 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	hud.set_tooltip_skill(-1)
 	hud.update_enemy_card(null)
 
+	enemy_target = null
 	battle_restarted.emit()
 	if immediate_hero_turn:
 		hero.atb = BattleUnit.ATB_MAX
@@ -4250,7 +4254,7 @@ func _setup_ally(u: BattleUnit, cfg: Dictionary) -> void:
 	u.setup_bandit(cfg)
 	u.is_ally = true
 	if not use_prototype_hero_stats:
-		Ward.setup(u, int(cfg.get("neili", 0)), int(cfg.get("ward", 0)))
+		Ward.setup(u, int(cfg.get("neili", 0)), int(cfg.get("ward", 0)), str(cfg.get("vein", "")))
 	_watch_ward(u)
 
 
@@ -4316,6 +4320,7 @@ func set_encounter(encounter_id: String) -> void:
 	_cast_generation += 1
 	_set_hitstop_state(false)
 	active_unit = null
+	enemy_target = null
 	if units_root != null:
 		_build_enemy_units()
 	if is_active:
@@ -4523,9 +4528,11 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 				if shape == "THROW":
 					if not await ThrownDart.fly(self, unit, target, gen): return result
 			var aoe: Array[Vector2i] = plan["aoe"]
-			for foe in get_foes(unit): # 一招扫到几个就打几个；盯上的那个最后结算，result 记的是他
+			if shape != "LEAP_ROW_3" and unit.grid_cell != plan["move_to"]: # 没走成，按站的地方重算
+				aoe = EnemyAI.throw_cells(sk, unit.grid_cell, tgt_dir, get_occupied_cells(unit)) if shape == "THROW" else EnemyAI.compute_shape_cells(shape, unit.grid_cell, tgt_dir)
+			for foe in get_foes(unit): # 一招扫到几个就打几个；result 只记盯上的那个
 				if foe != target and aoe.has(foe.grid_cell):
-					_resolve_bandit_hit(unit, foe, sid, sk, tgt_dir, result)
+					_resolve_bandit_hit(unit, foe, sid, sk, tgt_dir, {})
 			if aoe.has(target.grid_cell) and target.is_alive:
 				_resolve_bandit_hit(unit, target, sid, sk, tgt_dir, result)
 			if shown:
@@ -4539,6 +4546,7 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 
 	unit.atb = 0.0
 	Ward.end_turn(unit)
+	enemy_target = null
 	if unit.is_ally: # 友方身上的锁步、破甲和主角一样，自己回合结束时扣
 		unit.slow_turns = maxi(0, unit.slow_turns - 1)
 		unit.armor_shred_turns = maxi(0, unit.armor_shred_turns - 1)

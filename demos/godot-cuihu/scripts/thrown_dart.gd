@@ -13,19 +13,22 @@ static func fly(bm: BattleManager, unit: BattleUnit, target: BattleUnit, gen: in
 	var to := target.position + Vector3(0.0, HEIGHT - 0.12, 0.0)
 	var way := to - from
 	var dart := _build()
-	bm.units_root.add_child(dart)
+	bm.fx_root.add_child(dart)
 	dart.position = from
 	dart.rotation.y = atan2(-way.z, way.x)
 	var dur := maxf(0.10, way.length() / SPEED) / bm.speed_mult
 	var t := 0.0
 	while t < dur:
+		if not is_instance_valid(dart): # 重开、撤离时 fx_root 已经清掉了
+			return false
 		if not bm._bandit_turn_valid(gen, unit) or not is_instance_valid(target):
 			dart.queue_free()
 			return false
 		t += bm.get_process_delta_time()
 		dart.position = from.lerp(to, clampf(t / dur, 0.0, 1.0))
 		await bm.get_tree().process_frame
-	dart.queue_free()
+	if is_instance_valid(dart):
+		dart.queue_free()
 	return bm._bandit_turn_valid(gen, unit)
 
 

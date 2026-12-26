@@ -336,7 +336,7 @@ func _apply_slot(slot: SaveSlotData, slot_id: String) -> void:
 		dc.abort()
 	router.restore_region(w)
 	var imported := game_state.import_save_slot(slot, martial)
-	(main_root.get("newbie_village") as NewbieVillage).sync_world() # 翠湖的镖车、天色先按读进来的进度摆好，再看人能不能站
+	(main_root.get("newbie_village") as NewbieVillage).on_save_loaded() # 翠湖的镖车、天色先按读进来的进度摆好，再看人能不能站
 	_apply_world(w)
 	_loading = false
 	_dirty = false

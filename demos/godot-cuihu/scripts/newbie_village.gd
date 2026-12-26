@@ -124,9 +124,16 @@ func _bounty_done() -> bool:
 
 
 ## 新的一局：人在跳板口，船刚靠岸
+## 读完档：上一局临时的站位不带过来
+func on_save_loaded() -> void:
+	_zhou_at_bridge = false
+	sync_world()
+
+
 func start_new_game() -> void:
 	if not dq.accept_quest(QUEST_ID, false):
 		return
+	_zhou_at_bridge = false
 	_set_clock(SHICHEN_LANDING)
 	player.set_pose(DOCK, 3, 0)
 	sync_world()

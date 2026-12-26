@@ -85,7 +85,7 @@
         "scout": {"npc": "npc_heifeng_scout", "moves": "blade", "title": "黑风寨", "portrait": "portrait_heifeng_blade.png", "name": "黑衣人", "pos": [-9.0, 2.7], "facing": "right"},
         "zhou": {"npc": "npc_master_zhou", "pos": [-6.4, 2.7], "facing": "left"}
       },
-      "marks": {"hero_in": {"east": [-7.4, 2.7], "west": [-10.6, 2.7]}, "hero_out": {"east": [-6.4, 2.2], "west": [-12.4, 2.4]}, "scout_at": [-9.0, 2.7]}
+      "marks": {"hero_in": {"east": [-7.4, 2.7], "west": [-10.6, 2.7]}, "hero_out": {"east": [-6.9, 1.6], "west": [-12.4, 2.4]}, "scout_at": [-9.0, 2.7]}
     },
     "heifeng_robbery": {
       "region": "T02_heifeng_road_proto",

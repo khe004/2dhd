@@ -73,6 +73,7 @@ static func run(main_node: Node) -> void:
 	check.call(_bm.allies.is_empty() and _bm.all_units.size() == 4, "no_ally_in_other_fights")
 
 	await _coach_checks(main_node, check)
+	await _loose_ends(main_node, check)
 
 	# ---------- 6. 会基础功夫的新手：有他帮忙打得过，一个人基本打不过
 	var pair := _fights(true)
@@ -107,6 +108,40 @@ static func _fights(with_zhao: bool) -> Array:
 	return [wins, left / maxi(1, wins), standing, rounds / FIGHTS]
 
 
+## 一招扫到两个人各算各的；飞镖飞到一半重开，什么都不留
+static func _loose_ends(main_node: Node, check: Callable) -> void:
+	var tree := main_node.get_tree()
+	NewbieVerify._enter(BattleManager.ENCOUNTER_BANDITS)
+	var hero := _bm.hero
+	var zhao: BattleUnit = _bm.allies[0]
+	var boss: BattleUnit = _bm.dummies[0]
+	check.call(zhao.ward_color == Ward.VEIN_COLORS["jingang"], "zhao_ward_colour_from_vein")
+	for d in _bm.dummies.slice(1):
+		d.is_alive = false
+	hero.set_grid_cell(Vector2i(1, 5), true)
+	zhao.set_grid_cell(Vector2i(1, 6), true)
+	boss.set_grid_cell(Vector2i(4, 5), true)
+	boss.enemy_skill_ids = ["tiger_leap_slam"] as Array[String]
+	var hp := [hero.hp + hero.ward, zhao.hp + zhao.ward]
+	var r: Dictionary = await _bm._execute_bandit_turn(boss, true)
+	var one: BattleUnit = r["plan"]["target"]
+	check.call(hero.hp + hero.ward < hp[0] and zhao.hp + zhao.ward < hp[1], "leap_hits_both", "%s %s" % [r["plan"]["skill_id"], one.unit_name])
+	check.call(not (bool(r.get("knockback", false)) and bool(r.get("blocked", false))), "result_is_about_one_target")
+	check.call(_bm.enemy_target == null, "target_forgotten_after_turn")
+	_bm.restart_battle(false)
+	_bm.phase = BattleManager.Phase.ATB_TICK
+	_bm._execute_bandit_turn(_bm.allies[0], false)
+	for i in range(600):
+		if _bm.fx_root.get_node_or_null("ThrownDart") != null:
+			break
+		await tree.process_frame
+	var flying := _bm.fx_root.get_node_or_null("ThrownDart") != null
+	NewbieVerify._leave()
+	await tree.process_frame
+	await tree.process_frame
+	check.call(flying and _bm.fx_root.get_node_or_null("ThrownDart") == null and _bm.enemy_target == null, "dart_gone_when_leaving", str(flying))
+
+
 ## 周铁拳：先叫运功，再喊对手扭头、亮出背后那一格；绕过去打中就夸一句
 static func _coach_checks(main_node: Node, check: Callable) -> void:
 	var tree := main_node.get_tree()
@@ -133,14 +168,28 @@ static func _coach_checks(main_node: Node, check: Callable) -> void:
 	_bm.execute_hero_skill(0, scout.grid_cell, scout.grid_cell - spot, true)
 	var hits: Array = _bm.last_skill_summary["hits"]
 	check.call(_line(coach) == "back" and int(hits[0]["damage"]) > from_front, "back_hit_is_praised", "%d > %d" % [hits[0]["damage"], from_front])
+	# 已经站在背后：不再喊、不亮脚下
+	coach._taught_back = false
+	_bm._begin_hero_turn()
+	check.call(_line(coach) == "there" and coach.back_cell == BattleGrid.INVALID_CELL, "already_behind_just_strike", _line(coach))
+	# 有的招式不写 dodged；打中好几个时按最好的那一下说
+	_bm.last_skill_summary = {"skill_id": "cuihu_sweep", "hits": [{"relation": "BACK"}, {"relation": "FRONT"}]}
+	coach._on_hero_done()
+	check.call(_line(coach) == "back" and coach._taught_back, "best_hit_counts")
 	_bm._begin_hero_turn()
 	check.call(_line(coach) == "" and coach.back_cell == BattleGrid.INVALID_CELL, "lesson_ends_there")
 	for key: String in (coach._cfg["lines"] as Dictionary):
 		for part: String in coach._cfg["lines"][key]:
 			check.call(part.length() <= 24, "coach_line_fits_" + key, part)
+	# 头一回合没运功，下一回合再提一次，之后不唠叨
+	_bm.restart_battle(true)
+	var asked: Array[String] = []
+	for i in range(3):
+		asked.append(_line(coach))
+		_bm.phase = BattleManager.Phase.ATB_TICK
+		_bm._begin_hero_turn()
+	check.call(asked[0] == "breathe" and asked[1] == "breathe" and asked[2] != "breathe", "asks_twice_at_most", str(asked))
 	NewbieVerify._leave()
-	await tree.process_frame
-	await tree.process_frame
 	check.call(coach.person == null and coach.bubble == null, "coach_leaves_with_the_battle")
 
 
@@ -165,7 +214,7 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 		if view == "dart":
 			_bm._execute_bandit_turn(_bm.allies[0], false)
 			_bm.hud.stop_intro()
-			while _bm.units_root.get_node_or_null("ThrownDart") == null:
+			while _bm.fx_root.get_node_or_null("ThrownDart") == null:
 				await tree.process_frame
 			for i in range(4):
 				await tree.process_frame

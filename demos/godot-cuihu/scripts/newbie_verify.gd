@@ -266,6 +266,9 @@ static func run(main_node: Node) -> void:
 	router.travel_to(NewbieVillage.REGION_ID, "default", true)
 	await _settle(tree)
 	check.call((_entry(NewbieVillage.NPC_ZHOU)["node"] as Node3D).position.y > 1.0, "zhou_back_upstairs_later")
+	nv._zhou_at_bridge = true
+	nv.on_save_loaded()
+	check.call((_entry(NewbieVillage.NPC_ZHOU)["node"] as Node3D).position.y > 1.0, "zhou_upstairs_after_loading")
 	await _nobody_is_a_ghost(check, "after") # 周铁拳这时在茶楼上
 
 	# ---------- 6b. 去武当要先问清风使，再坐罗伯的船；周铁拳不会同时在两处

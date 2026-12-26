@@ -745,8 +745,8 @@ func _poll_battle_audio_events() -> void:
 
 	var skill_id := _battle_ref.last_skill_id
 	var is_heavy := skill_id == "sword_array_ult" or skill_id == "cuihu_sweep"
-	for unit in _battle_ref.allies + _battle_ref.dummies:
-		if unit == null:
+	for unit in _battle_ref.all_units:
+		if unit == null or unit.is_player:
 			continue
 		var uid := unit.get_instance_id()
 		if _last_dummy_hps.has(uid):

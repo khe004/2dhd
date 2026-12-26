@@ -6,6 +6,7 @@ extends Node
 
 const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)] # 先往他站的北边扭
 const BREATH := "qi_channel"
+const RANK: Array[String] = ["", "FRONT", "SIDE", "BACK"]
 
 var bm: BattleManager
 var person: BattleUnit = null
@@ -15,6 +16,7 @@ var back_cell := BattleGrid.INVALID_CELL # 正亮着的那一格
 var _cfg: Dictionary = {}
 var _taught_back := false
 var _breathed := false
+var _breath_asks := 0 # 没照做就再提一回，不唠叨
 var _spot: MeshInstance3D = null
 var _plate: Panel
 var _name_lbl: Label
@@ -26,6 +28,7 @@ var _t := 0.0
 func setup(p_bm: BattleManager) -> void:
 	bm = p_bm
 	bm.battle_restarted.connect(_on_restarted)
+	bm.battle_closed.connect(_drop)
 	bm.hero_turn_began.connect(_on_hero_turn)
 	bm.hero_turn_ended.connect(_on_hero_done)
 
@@ -35,6 +38,7 @@ func _on_restarted() -> void:
 	_cfg = EnemyAI.get_encounter(bm.current_encounter).get("coach", {})
 	_taught_back = false
 	_breathed = false
+	_breath_asks = 0
 	if _cfg.is_empty():
 		return
 	person = BattleUnit.new()
@@ -58,16 +62,20 @@ func _on_hero_turn() -> void:
 	if person == null:
 		return
 	_clear_spot()
-	if not _breathed and bm.is_skill_learned(5) and bm.skill_cooldowns[5] == 0 and bm.round_number == 1:
+	if not _breathed and bm.is_skill_learned(5) and bm.skill_cooldowns[5] == 0 and _breath_asks < 2:
+		_breath_asks += 1
 		say("breathe")
 		return
 	if _taught_back:
 		hide_bubble()
 		return
 	for foe in bm.get_foes(bm.hero):
+		if foe.grid_cell - foe.facing_dir == bm.hero.grid_cell: # 已经在背后了，不用再走
+			say("there")
+			return
 		for look in DIRS:
 			var behind := foe.grid_cell - look
-			if behind == bm.hero.grid_cell or bm.reachable_cells.has(behind):
+			if behind != bm.hero.grid_cell and bm.reachable_cells.has(behind):
 				foe.set_facing_dir(look)
 				bm.grid.sync_unit_facing_markers(bm.all_units)
 				bm.hud.spawn_floating_text(foe.get_head_world_pos(), bm.camera, "？", Color(0.98, 0.84, 0.46), true, false, 2)
@@ -85,10 +93,11 @@ func _on_hero_done() -> void:
 		_breathed = true
 		say("breathed")
 		return
-	var best := ""
+	var best := "" # 打中好几个时，按最好的那一下说
 	for h: Dictionary in bm.last_skill_summary.get("hits", []):
-		if not bool(h["dodged"]):
-			best = str(h["relation"])
+		var rel := str(h["relation"])
+		if not bool(h.get("dodged", false)) and RANK.find(rel) > RANK.find(best):
+			best = rel
 	match best:
 		"BACK":
 			_taught_back = true
@@ -120,12 +129,9 @@ func hide_bubble() -> void:
 func _process(delta: float) -> void:
 	if person == null:
 		return
-	if not bm.is_active: # 退出战斗
-		_drop()
-		return
 	_t += delta
 	var fighting := bm.phase != BattleManager.Phase.VICTORY and bm.phase != BattleManager.Phase.DEFEAT
-	bubble.modulate.a = 1.0 if fighting and not bm.grid.is_cinematic_hidden() else 0.0
+	bubble.modulate.a = 1.0 if fighting and not bm.grid.is_cinematic_hidden() and not bm.camera.is_position_behind(person.position) else 0.0
 	var head := bm.camera.unproject_position(person.get_head_world_pos())
 	bubble.position = Vector2(head.x + 26.0, head.y - 34.0)
 	if _spot != null:
