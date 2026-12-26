@@ -506,7 +506,7 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 				var tex := load(TEX_DIR + "%s_%s_%s.png" % [v, t, n]) as Texture2D
 				ok = ok and tex != null and tex.get_size() == Vector2(512, 384) and _check_import("%s_%s_%s.png.import" % [v, t, n], n == "normal")
 		check.call(ok, v + "_has_combat_and_palm_sheets")
-	for c: Array in [["wudang_trial_shen", "wd_yunshou", "palm"], ["wudang_spar_song", "wd_liangyi_sweep", "combat"], ["wudang_grad_qingxu", "wd_taiji_guard", "palm"]]:
+	for c: Array in [["wudang_trial_shen", "wd_yunshou", "palm"], ["wudang_trial_shen", "wd_shen_liuyun", "combat"], ["wudang_trial_shen", "wd_shen_liangyi", "combat"], ["wudang_trial_shen", "wd_shen_taiji", "combat"], ["wudang_spar_song", "wd_liangyi_sweep", "combat"], ["wudang_grad_qingxu", "wd_taiji_guard", "palm"]]:
 		var dmg: Array[int] = []
 		var after: Array = []
 		var sheets := {}

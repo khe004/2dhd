@@ -61,6 +61,8 @@ var qinggong_buff_turns: int = 0 # +2 movement range
 # 敌方（任务 #3）：招式、冷却、AI 职业与架招 / 减益
 var enemy_skill_ids: Array[String] = []
 var enemy_cooldowns: Dictionary = {} # skill_id -> remaining turns
+var scripted: bool = false # 按 enemy_skill_ids 的顺序一招一招出，出完就算对手过关（师姐接三招）
+var script_step: int = 0
 var ai_role: String = ""
 var guard_turns: int = 0          # 铁臂架招剩余回合
 var guard_front_dr: float = 0.35  # 架招正面减伤
@@ -307,6 +309,7 @@ func setup_bandit(cfg: Dictionary) -> void:
 		enemy_skill_ids.append(str(sid))
 		enemy_cooldowns[str(sid)] = 0
 	_base_scale = Vector3.ONE
+	scripted = bool(cfg.get("scripted", false))
 	_ambient_rim_strength = float(cfg.get("rim_strength", 0.0))
 	var rc: Array = cfg.get("rim_color", [0.8, 0.8, 0.8])
 	_ambient_rim_color = Color(float(rc[0]), float(rc[1]), float(rc[2]))
@@ -356,6 +359,8 @@ func setup_bandit(cfg: Dictionary) -> void:
 func _clear_enemy_state() -> void:
 	enemy_skill_ids.clear()
 	enemy_cooldowns.clear()
+	scripted = false
+	script_step = 0
 	mianjin = 0
 	mianjin_turns = 0
 	pulse_locks = 0
@@ -393,6 +398,10 @@ func _clear_enemy_state() -> void:
 	if sprite_mesh != null:
 		sprite_mesh.rotation = Vector3.ZERO
 		sprite_mesh.visible = true
+
+
+func script_done() -> bool:
+	return scripted and script_step >= enemy_skill_ids.size()
 
 
 func has_enemy_skill(skill_id: String) -> bool:

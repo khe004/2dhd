@@ -2,7 +2,7 @@ class_name SkillDemo
 extends RefCounted
 
 ## 出招录像：--demo-skill=<招式 id>[,心法 id][,遭遇 id]
-## 录对手的招写 foe:<敌人招式 id>,,<遭遇 id>，由第一个对手出招
+## 录对手的招写 foe:<敌人招式 id>,,<遭遇 id>，由第一个对手出招；按顺序出招的对手写 foe:all 连着录
 ## godot --path <工程> --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --demo-skill=taiji_sword
 
 static func run(main_node: Node, spec: String) -> void:
@@ -85,6 +85,13 @@ static func _run_foe(bm: BattleManager, sid: String) -> void:
 	for i in range(1, bm.dummies.size()):
 		bm.dummies[i].set_grid_cell(Vector2i(11, 3 + i * 2), true)
 	foe.base_move = 1
+	if sid == "all":
+		while not foe.script_done() and bm.hero.is_alive:
+			await bm.get_tree().create_timer(0.8).timeout
+			await bm._execute_bandit_turn(foe, false)
+			print("[SKILL_DEMO] foe %s 主角剩 %d/%d" % [bm.last_enemy_plan.get("skill_id", ""), bm.hero.hp, bm.hero.max_hp])
+		await bm.get_tree().create_timer(1.6).timeout
+		return
 	foe.enemy_skill_ids.assign([sid])
 	foe.enemy_cooldowns = {sid: 0}
 	foe.qi = foe.max_qi

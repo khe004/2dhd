@@ -160,6 +160,8 @@ static func apply_guard_reduction(defender: BattleUnit, rel_type: String, base_w
 ## {"tier": "P1".."P4", "move_to": Vector2i, "skill_id": String, "dir": Vector2i,
 ##  "leap_to": Vector2i, "aoe": Array[Vector2i], "score": float}
 static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
+	if unit.scripted and not unit.script_done():
+		return _plan_script(unit, mgr)
 	var target := mgr.hero
 	var occ := mgr.get_occupied_cells(unit)
 	var reach := mgr.grid.compute_reachable_cells(unit.grid_cell, unit.get_effective_move_range(), occ, mgr.get_pressed_cells(unit))
@@ -233,6 +235,47 @@ static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 	var no_cells: Array[Vector2i] = []
 	return {"tier": "P4", "move_to": move_c, "skill_id": "", "dir": _cardinal(target.grid_cell - move_c),
 		"leap_to": BattleGrid.INVALID_CELL, "aoe": no_cells, "score": 0.0}
+
+
+## 按顺序出招的对手：下一招是什么就出什么。走得到就走过去，走不到就施展轻功落到身边，所以每一招都到得了；
+## 招式带 leap_behind 的一定跃到主角背后，背后站不了人就落在身侧
+static func _plan_script(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
+	var target := mgr.hero
+	var occ := mgr.get_occupied_cells(unit)
+	var sid := unit.enemy_skill_ids[unit.script_step]
+	var shape := str(get_skill(sid).get("shape", ""))
+	var plan := {"tier": "P2", "move_to": unit.grid_cell, "skill_id": sid, "dir": _cardinal(target.grid_cell - unit.grid_cell),
+		"leap_to": BattleGrid.INVALID_CELL, "score": 1.0}
+	var behind := bool(get_skill(sid).get("leap_behind", false))
+	var found := shape == "SELF"
+	if not found and not behind:
+		var cells: Array[Vector2i] = [unit.grid_cell]
+		cells.append_array(mgr.grid.compute_reachable_cells(unit.grid_cell, unit.get_effective_move_range(), occ, mgr.get_pressed_cells(unit)))
+		var best := 999
+		for c in cells:
+			for d in BattleGrid.CARDINAL_DIRS:
+				var steps := BattleGrid.manhattan(c, unit.grid_cell)
+				if steps < best and compute_shape_cells(shape, c, d).has(target.grid_cell):
+					best = steps
+					plan["move_to"] = c
+					plan["dir"] = d
+					found = true
+	if not found:
+		var best := 999
+		for d in BattleGrid.CARDINAL_DIRS:
+			var land: Vector2i = target.grid_cell - d
+			if not BattleStage.is_in_bounds(land) or occ.has(land):
+				continue
+			var cost := BattleGrid.manhattan(land, unit.grid_cell)
+			if behind: # d 和主角面朝同一边，就是站在他背后
+				cost = {"BACK": 0, "SIDE": 1}.get(str(BattleUnit.compute_attack_relation(land, target.grid_cell, target.facing_dir)["type"]), 2)
+			if cost < best:
+				best = cost
+				plan["leap_to"] = land
+				plan["dir"] = d
+	var from: Vector2i = plan["move_to"] if plan["leap_to"] == BattleGrid.INVALID_CELL else plan["leap_to"]
+	plan["aoe"] = compute_shape_cells(shape, from, plan["dir"])
+	return plan
 
 
 static func _best_leap(unit: BattleUnit, sid: String, sk: Dictionary, mgr: BattleManager, occ: Dictionary) -> Dictionary:
