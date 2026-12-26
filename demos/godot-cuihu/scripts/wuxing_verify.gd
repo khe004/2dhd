@@ -248,7 +248,7 @@ static func capture(main_node: Node, dir: String) -> void:
 	_leave()
 	(main_node.get("menu_pages") as MenuPages).open("martial")
 	await WardVerify._shot(tree, dir + "/wuxing-4-arts.png", 0.8)
-	# 经脉和升重关卡（看板 #110）
+	# 经脉和升重关卡（看板 #111）
 	var pages := main_node.get("menu_pages") as MenuPages
 	ms.bonus_meridian_points = 40
 	ms.learned_internal_ranks["art_wudang_chunyang"] = 5
