@@ -603,6 +603,7 @@ static func run(main_node: Node3D) -> void:
 	var iso_front_1 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(7, 5))["damage"])
 	var iso_side_1 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(6, 4))["damage"])
 	# Real hit check through _resolve_bandit_hit
+	bm.hero.ward_broken = 2 # 破体时伤害全额，不混进护体的三成
 	var hp_pre_du_hit := bm.hero.hp
 	var du_hit_res := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
 	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), du_hit_res)

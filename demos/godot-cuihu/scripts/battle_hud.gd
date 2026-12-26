@@ -570,7 +570,7 @@ func update_battle_state(
 	if hero.qi_buff_turns > 0:
 		buffs.append("增伤 %d" % hero.qi_buff_turns)
 	if hero.qi_guard_turns > 0:
-		buffs.append("护体 %d" % hero.qi_guard_turns)
+		buffs.append("加防 %d" % hero.qi_guard_turns)
 	if hero.next_hit_bonus > 0.0:
 		buffs.append("下招 +%d%%" % roundi(hero.next_hit_bonus * 100.0))
 	if hero.qinggong_buff_turns > 0:
@@ -628,7 +628,7 @@ func _refresh_skill_panel() -> void:
 		mult += _hero.skill_mult_bonus
 		if bool(sk.get("detonate", false)): # 和头顶的预估一样，把要引爆的剑气算进去
 			mult += BattleManager.SWORD_QI_MULT * _hero.sword_qi
-	skill_panel.show_skill(sk, int(_cost_of.call(idx)), mult, _cooldowns[idx], _hero.qi, skill_slots[idx].blocked_text != "")
+	skill_panel.show_skill(sk, int(_cost_of.call(idx)), mult, _cooldowns[idx], _hero.qi, skill_slots[idx].blocked_text != "", Ward.skill_power(_hero, str(sk["id"])))
 
 
 ## 剧情遭遇（门派擂台、追杀）：藏起重开按钮、停用遭遇切换，只能打完或撤离
@@ -740,9 +740,18 @@ func update_unit_overlays(units: Array[BattleUnit], active: BattleUnit, cam: Cam
 			"atb_ratio": u.atb / BattleUnit.ATB_MAX,
 			"is_player": u.is_player,
 			"is_active": u == active,
+			"ward": u.ward_shown,
+			"max_ward": u.max_ward,
+			"ward_broken": u.ward_broken if u.ward_event == "" else 0,
+			"ward_color": u.ward_color,
 		})
 	overhead_layer.entries = arr
 	overhead_layer.queue_redraw()
+
+
+## 头顶护体条的反应：打破时碎开，没破时闪一下
+func play_ward_hit(unit_id: String, event: String) -> void:
+	overhead_layer.ward_fx[unit_id] = {"event": event, "t": overhead_layer.anim_t}
 
 
 func show_cast_banner(skill_name: String, accent: Color, stay_frozen: bool = false, hold_sec: float = 1.15) -> void:

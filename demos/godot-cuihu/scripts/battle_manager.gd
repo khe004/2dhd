@@ -387,6 +387,7 @@ var _stage_ctxs: Dictionary = {} # stage_id -> build() 返回的气氛挂接上�
 var encounter_locked: bool = false
 ## 门派擂台等外部系统可临时调低（或调高）敌方气血，例如“借力打力”的立场；退出战斗时由 main 复位为 1.0
 var enemy_hp_scale: float = 1.0
+var _pressed_hint_shown: bool = false # 每场只提醒一次贴身走开更费力
 var last_enemy_plan: Dictionary = {} # 最近一次敌方 AI 决策，供门禁读取
 var active_unit: BattleUnit = null
 
@@ -559,7 +560,7 @@ func _roll_combat_chance(kind: String, chance: float, attacker: BattleUnit, defe
 
 func _resolve_hero_hit_damage(skill_idx: int, target_u: BattleUnit) -> Dictionary:
 	var est := estimate_damage(hero, target_u, skill_idx, hero.grid_cell)
-	var base_dmg := int(est["damage"])
+	var base_dmg := int(est["raw"]) # 没算护体的伤害，暴击和追击都从它起算
 	if _roll_combat_chance("dodge", target_u.dodge_rate, hero, target_u):
 		return {
 			"damage": 0,
@@ -576,6 +577,7 @@ func _resolve_hero_hit_damage(skill_idx: int, target_u: BattleUnit) -> Dictionar
 	if is_crit:
 		crit_mult = maxf(1.0, hero.crit_damage_mult)
 		final_dmg = maxi(1, int(round(float(base_dmg) * crit_mult)))
+	final_dmg = Ward.strike(target_u, int(est["break_power"]), final_dmg)
 	return {
 		"damage": final_dmg,
 		"base_damage": base_dmg,
@@ -632,6 +634,7 @@ func _try_resolve_single_combo_followup(skill_idx: int, target_u: BattleUnit, ba
 	if not _roll_combat_chance("combo", hero.combo_rate, hero, target_u):
 		return
 	var combo_dmg := maxi(1, int(round(float(base_dmg) * COMBO_FOLLOWUP_MULT)))
+	combo_dmg = Ward.strike(target_u, roundi(Ward.skill_power(hero, str(sk["id"])) * COMBO_FOLLOWUP_MULT), combo_dmg)
 	var combo_defeated := target_u.apply_damage(combo_dmg, false, hero.position, 0.16)
 	hit_entry["combo_triggered"] = true
 	hit_entry["combo_damage"] = combo_dmg
@@ -865,7 +868,9 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	last_skill_combo_damage = 0
 	last_enemy_hit_dodged = false
 
+	_pressed_hint_shown = false
 	hero.setup_hero(HERO_START_CELL, hero_qi_style)
+	_watch_ward(hero)
 	var gs := martial_system.get_game_state() if martial_system != null else null
 	hero.set_stance("fist" if gs != null and not gs.has_sword_equipped() else "combat", 1) # 佩剑持剑，没剑抱拳架
 	if martial_system != null and not use_prototype_hero_stats:
@@ -898,6 +903,31 @@ func get_occupied_cells(exclude_unit: BattleUnit = null) -> Dictionary:
 			continue
 		occ[u.grid_cell] = u
 	return occ
+
+
+## 被对手贴身盯着的格子：从这些格子走开要多花行动力（轻功是跳过去的，不受限）
+func get_pressed_cells(mover: BattleUnit) -> Dictionary:
+	var cells := {}
+	for u in all_units:
+		if u != null and u.is_player != mover.is_player and Ward.can_block(u):
+			for d in BattleGrid.CARDINAL_DIRS:
+				cells[u.grid_cell + d] = true
+	return cells
+
+
+## 护体挨了一下：打破和没打破都要让人看出来
+func _on_ward_struck(u: BattleUnit, event: String) -> void:
+	hud.play_ward_hit(u.unit_id, event)
+	var head := u.get_head_world_pos() + Vector3(0.0, 0.72, 0.0)
+	if event == "break":
+		hud.spawn_floating_text(head, camera, "破体!", Color(1.00, 0.90, 0.62), true, false, 2, Vector2(-46.0, 0.0))
+	elif u.is_alive:
+		hud.spawn_floating_text(head, camera, "护体未破", u.ward_color.lerp(Color.WHITE, 0.3), false, false, 0, Vector2(-40.0, 0.0))
+
+
+func _watch_ward(u: BattleUnit) -> void:
+	if not u.ward_struck.is_connected(_on_ward_struck):
+		u.ward_struck.connect(_on_ward_struck)
 
 
 func get_unit_at_cell(cell: Vector2i) -> BattleUnit:
@@ -936,6 +966,9 @@ func _begin_hero_turn() -> void:
 		hero.qinggong_buff_turns -= 1
 
 	# 破甲 / 锁步在主角这一回合内生效（移动力已在 get_effective_move_range 里扣），回合结束时再扣回合数
+	if not _pressed_hint_shown and get_pressed_cells(hero).has(hero.grid_cell):
+		_pressed_hint_shown = true
+		hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.40, 0.0), camera, "被贴身 · 走开要 %d 点行动力" % BattleGrid.PRESSED_COST, Color(0.98, 0.80, 0.52), false, false, 1)
 	_enter_move_mode()
 	_auto_think_timer = 0.28
 	_refresh_hud_all()
@@ -955,7 +988,7 @@ func _enter_move_mode() -> void:
 	else:
 		var occ := get_occupied_cells(hero)
 		# Hero's own cell is NOT shaded blue (clean Wandering Sword look)
-		reachable_cells = grid.compute_reachable_cells(hero.grid_cell, hero.get_effective_move_range(), occ)
+		reachable_cells = grid.compute_reachable_cells(hero.grid_cell, hero.get_effective_move_range(), occ, get_pressed_cells(hero))
 		var tmap := {}
 		for c in reachable_cells:
 			tmap[c] = BattleGrid.TileState.MOVE_BLUE
@@ -1115,7 +1148,7 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 	var mult := float(sk["mult"])
 	var rel := BattleUnit.compute_attack_relation(from_cell, defender.grid_cell, defender.facing_dir)
 	if mult <= 0.0:
-		return {"damage": 0, "relation": rel}
+		return {"damage": 0, "raw": 0, "break_power": 0, "ward": "none", "relation": rel}
 	# Pierce uses 0.42 defense coefficient; defender defense strictly obeys 25% floor formula
 	var def_coeff := 0.42 if str(sk["id"]) == "dragon_pierce" else 0.55
 	var eff_def := defender.get_effective_def()
@@ -1133,8 +1166,13 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 	var rel_type := str(rel["type"])
 	var total := EnemyAI.apply_guard_reduction(defender, rel_type, base * qi_mult * vein_mult, float(rel["mult"]))
 	var front_dr := defender.get_effective_front_dr() if rel_type == "FRONT" else 0.0
+	var power := Ward.skill_power(attacker, str(sk["id"]))
+	var warded := Ward.preview(defender, power, total)
 	return {
-		"damage": total,
+		"damage": int(warded["damage"]),
+		"raw": total,
+		"break_power": power,
+		"ward": str(warded["state"]),
 		"relation": rel,
 		"guarded": defender.guard_turns > 0 and rel_type == "FRONT",
 		"front_dr": front_dr,
@@ -1224,7 +1262,7 @@ func _refresh_hover_feedback() -> void:
 	grid.set_hovered_cell(hovered_cell)
 	if hovered_cell != BattleGrid.INVALID_CELL and reachable_cells.has(hovered_cell):
 		var occ := get_occupied_cells(hero)
-		var path := grid.find_astar_path(hero.grid_cell, hovered_cell, occ, hero.get_effective_move_range())
+		var path := grid.find_astar_path(hero.grid_cell, hovered_cell, occ, hero.get_effective_move_range(), get_pressed_cells(hero))
 		grid.show_path_preview(hero.grid_cell, path, false)
 	else:
 		grid.clear_path_preview()
@@ -1243,7 +1281,7 @@ func execute_hero_move(dest_cell: Vector2i, instant: bool = false) -> bool:
 	if not reachable_cells.has(dest_cell):
 		return false
 	var occ := get_occupied_cells(hero)
-	var path := grid.find_astar_path(hero.grid_cell, dest_cell, occ, hero.get_effective_move_range())
+	var path := grid.find_astar_path(hero.grid_cell, dest_cell, occ, hero.get_effective_move_range(), get_pressed_cells(hero))
 	if path.is_empty():
 		return false
 
@@ -2793,6 +2831,7 @@ func _end_skipped_turn(u: BattleUnit, instant: bool) -> void:
 		_refresh_hud_all()
 		if not await _wait_scaled(0.55, gen): return
 	u.atb = 0.0
+	Ward.end_turn(u)
 	active_unit = null
 	grid.sync_unit_facing_markers(all_units)
 	if not _check_battle_end():
@@ -3029,6 +3068,7 @@ func action_rest() -> bool:
 func _finish_hero_turn() -> void:
 	hero.atb = clampf(_hero_pending_atb_refund, 0.0, BattleUnit.ATB_MAX - 1.0)
 	_hero_pending_atb_refund = 0.0
+	Ward.end_turn(hero)
 	if hero.slow_turns > 0:
 		hero.slow_turns -= 1
 	if hero.armor_shred_turns > 0:
@@ -3087,6 +3127,7 @@ func _execute_dummy_turn(dummy: BattleUnit, instant: bool = false) -> void:
 			hud.spawn_floating_text(hero.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
 		else:
 			last_enemy_hit_dodged = false
+			dmg = Ward.strike(hero, roundi(hero.max_ward * 0.25), dmg) # 木桩没有内力，按四下打破算
 			hero.apply_damage(dmg, dist <= 1, dummy.position)
 			stage.trigger_camera_shake(0.08, 0.20)
 			hud.spawn_floating_text(hero.get_head_world_pos(), camera, "-%d" % dmg, Color(1.00, 0.36, 0.28), true)
@@ -3318,6 +3359,8 @@ func _score_aoe(skill_idx: int, from_cell: Vector2i, aoe: Array[Vector2i]) -> fl
 			total += float(est["damage"])
 			if str((est["relation"] as Dictionary)["type"]) == "BACK":
 				total += 45.0
+			if est["ward"] == "held": # 打不破也算磨掉了一截护体
+				total += float(est["raw"]) * 0.35 * float(est["break_power"]) / float(u.ward)
 	return total
 
 
@@ -4159,7 +4202,7 @@ func _build_enemy_units() -> void:
 			b.name = "BattleBandit_" + str(cfg["id"])
 			units_root.add_child(b)
 			b.setup_bandit(cfg)
-			_apply_enemy_rules(b)
+			_apply_enemy_rules(b, cfg)
 			dummies.append(b)
 	else:
 		for cfg in _get_dummy_configs():
@@ -4178,7 +4221,7 @@ func _reset_enemy_units() -> void:
 		var units: Array = EnemyAI.get_encounter(current_encounter).get("units", [])
 		for i in range(mini(dummies.size(), units.size())):
 			dummies[i].setup_bandit(units[i])
-			_apply_enemy_rules(dummies[i])
+			_apply_enemy_rules(dummies[i], units[i])
 	else:
 		var cfgs := _get_dummy_configs()
 		for i in range(mini(dummies.size(), cfgs.size())):
@@ -4205,8 +4248,11 @@ func is_table_encounter(encounter_id: String = "") -> bool:
 	return not (EnemyAI.get_encounter(eid).get("units", []) as Array).is_empty()
 
 
-func _apply_enemy_rules(u: BattleUnit) -> void:
+func _apply_enemy_rules(u: BattleUnit, cfg: Dictionary) -> void:
 	u.min_hp = 1 if _encounter_rule("yield_hp_pct") > 0.0 else 0
+	if not use_prototype_hero_stats:
+		Ward.setup(u, int(cfg.get("neili", 0)), int(cfg.get("ward", 0)))
+	_watch_ward(u)
 	_apply_enemy_hp_scale(u)
 
 
@@ -4377,7 +4423,7 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 	var dest: Vector2i = plan["move_to"]
 	if dest != unit.grid_cell:
 		var occ := get_occupied_cells(unit)
-		var path := grid.find_astar_path(unit.grid_cell, dest, occ, unit.get_effective_move_range())
+		var path := grid.find_astar_path(unit.grid_cell, dest, occ, unit.get_effective_move_range(), get_pressed_cells(unit))
 		if path.is_empty():
 			dest = unit.grid_cell
 		elif instant:
@@ -4444,6 +4490,7 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 				unit.set_frame(0)
 
 	unit.atb = 0.0
+	Ward.end_turn(unit)
 	active_unit = null
 	grid.sync_unit_facing_markers(all_units)
 	if not _check_battle_end():
@@ -4488,6 +4535,7 @@ func _resolve_bandit_hit(unit: BattleUnit, sid: String, sk: Dictionary, dir: Vec
 			result["blocked"] = true
 			hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.36, 0.0), camera, "撞击 -%d" % extra, Color(1.0, 0.56, 0.30))
 
+	dmg = Ward.strike(hero, Ward.enemy_power(unit, sk), dmg)
 	hero.apply_damage(dmg, heavy, unit.position, 0.30 if kb > 0 else -1.0)
 	stage.trigger_camera_shake(0.10 if heavy else 0.06, 0.22)
 	var txt := "-%d" % dmg

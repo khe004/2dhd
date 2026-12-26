@@ -17,7 +17,7 @@ const INK := Color("1c1f20")
 const FRAME := Color("b9a672")
 const FRAME_ON := Color("f0d080")
 
-const BAR_COLORS := {"hp": Color("cc4f38"), "qi": Color("4f95aa"), "stamina": Color("74a05a")}
+const BAR_COLORS := {"hp": Color("cc4f38"), "qi": Color("4f95aa"), "stamina": Color("74a05a"), "ward": Color("8fb9c2")}
 
 static var _tex: Dictionary = {}
 static var _body_font: Font

@@ -162,7 +162,7 @@ static func apply_guard_reduction(defender: BattleUnit, rel_type: String, base_w
 static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 	var target := mgr.hero
 	var occ := mgr.get_occupied_cells(unit)
-	var reach := mgr.grid.compute_reachable_cells(unit.grid_cell, unit.get_effective_move_range(), occ)
+	var reach := mgr.grid.compute_reachable_cells(unit.grid_cell, unit.get_effective_move_range(), occ, mgr.get_pressed_cells(unit))
 	var candidates: Array[Vector2i] = [unit.grid_cell]
 	for c in reach:
 		candidates.append(c)
