@@ -82,6 +82,7 @@ var _queued_ambush_sid: String = "" # 掷中了伏击，等切图墨幕结束、
 var _ambush_actors: HuntAmbushActors = null # 站在路上拦人的追兵（任务 #32）
 var field: SectFieldDuty = null # 巡山、打水这些要真走一趟的差事（任务 #101）
 var month_events: SectMonthEvents = null # 每月一桩的同门小事（任务 #101、#109）
+var side: SectSideStory = null # 师姐师兄的支线（任务 #108）
 var _rt_counter: int = 0
 var _rt_ids: Array[String] = []
 var _speaker_override: String = ""
@@ -95,6 +96,7 @@ func _init() -> void:
 	field.setup(self)
 	add_child(field)
 	month_events = SectMonthEvents.new(self)
+	side = SectSideStory.new(self)
 
 
 func load_content(path: String = CONTENT_PATH) -> bool:
@@ -152,6 +154,7 @@ func _clear_runtime() -> void:
 		_pending_talk.clear() # 读了档或重置了，这番话就不说了
 		_release_controls()
 	_queued_fight = Callable()
+	side.clear_runtime()
 	_world_dirty = true
 	_quiz.clear()
 	_lesson_show = {}
@@ -192,6 +195,7 @@ func _new_story() -> Dictionary:
 		"field": {}, # 手上那件要实地走的差事办到哪了（SectFieldDuty）
 		"events_seen": [], # 见过的同门小事
 		"month_event_day": -1, # 最近一次了结同门小事的日子，一月一桩
+		"side": {}, # 支线走到第几步（SectSideStory）
 		"free_pill_day": -1,
 		"hunt_last_day": -1, # 追杀伏击最近一次的日子（一天最多一次）
 		"hunt_wins": 0, # 打退追兵的次数，够数执法堂就不追了
@@ -288,6 +292,7 @@ func validate_data() -> Array[String]:
 					errs.append("%s: lesson %s needs [art, rank] and need_line" % [pre, art])
 		errs.append_array(_validate_finds(c, pre))
 		errs.append_array(month_events.validate(sid, pre))
+		errs.append_array(side.validate(sid, pre))
 		var hunt_c: Dictionary = c.get("hunt", {})
 		if not hunt_c.is_empty():
 			var hunt_enc := str(hunt_c.get("encounter", ""))
@@ -558,7 +563,7 @@ func region_atmosphere(region_id: String) -> Dictionary:
 		var stage := int(st["arc_stage"])
 		if stage in ARC_DAYS or stage == ARC_DONE and int(st["arc_day"]) >= 0 and _today() <= int(st["arc_day"]) + 1:
 			season = 3 # 大典那两日总在下雪，来晚了也是春雪未化；了结当天雪还在，歇过一夜才停
-	return {"season": ["SPRING", "SUMMER", "AUTUMN", "WINTER"][season], "night": field.is_night(sid)}
+	return {"season": ["SPRING", "SUMMER", "AUTUMN", "WINTER"][season], "night": field.is_night(sid) or side.night}
 
 
 func _line(sid: String, key: String) -> String:
@@ -673,9 +678,13 @@ func check_cond(rest: String) -> bool:
 	var passed := bool(sst.get("trial_passed", false))
 	for op in [">=", "="]:
 		if what.contains(op):
-			var n: int = {"clues": (st["clues"] as Array).size(), "wins": int(st["arena_wins"]), "bout": int(st["arena_bout"])}.get(what.get_slice(op, 0), -1)
+			var n: int = {"clues": (st["clues"] as Array).size(), "wins": int(st["arena_wins"]), "bout": int(st["arena_bout"]), "month": GameStateStore.month_of(_game_get("world_calendar", {}))}.get(what.get_slice(op, 0), -1)
 			var want := int(what.get_slice(op, 1))
 			return n >= want if op == ">=" else n == want
+	if what.begins_with("side_done_"):
+		return side.is_done(sid, what.trim_prefix("side_done_"))
+	if what.begins_with("side_"): # 支线开了头
+		return side.is_started(sid, what.trim_prefix("side_"))
 	if what.begins_with("clue_"): # 某一处线索查过没有
 		return (st["clues"] as Array).has(what.trim_prefix("clue_"))
 	match what:
@@ -725,7 +734,7 @@ const COND_WORDS := ["trial_open", "trial_duel", "trial_passed", "visitor", "mem
 ## 门禁用：条件写得对不对，对就返回空串
 func check_cond_syntax(rest: String) -> String:
 	var what := rest.get_slice(":", 1)
-	var known := content.has(rest.get_slice(":", 0)) and (what in COND_WORDS or RegEx.create_from_string("^((clues|wins|bout)(>=|=)\\d+|clue_[a-z]+)$").search(what) != null)
+	var known := content.has(rest.get_slice(":", 0)) and (what in COND_WORDS or RegEx.create_from_string("^((clues|wins|bout|month)(>=|=)\\d+|(clue|side|side_done)_[a-z_]+)$").search(what) != null)
 	return "" if known else "认不出条件 sect:" + rest
 
 
@@ -916,7 +925,7 @@ func provide_indicator(npc_id: String) -> String:
 		return "！"
 	if _chore_choices(sid, str(info["role"])).any(func(c: Dictionary) -> bool: return not bool(c.get("disabled", false))):
 		return "！"
-	if not month_events.current(sid, str(info["role"])).is_empty():
+	if not month_events.current(sid, str(info["role"])).is_empty() or not side.choices(sid, str(info["role"])).is_empty():
 		return "！"
 	if sect_manager.is_member(sid) and not sect_manager.is_confined(sid):
 		for did in _undone_dailies(sid):
@@ -950,6 +959,7 @@ func _member_dialogue(sid: String, npc: String, role: String, pages: Array, extr
 	var small := month_events.current(sid, role)
 	if not small.is_empty():
 		choices.push_front(_choice(str(small["label"]), "sect:event_open:" + sid))
+	choices = side.choices(sid, role) + choices
 	for g in _claimable_gifts(sid, role):
 		choices.append(_choice(str((g as Dictionary).get("label", "")), "sect:gift:%s:%d" % [sid, int((g as Dictionary).get("at", 0))]))
 	if not _open_lessons(sid, role).is_empty():
@@ -1009,6 +1019,7 @@ func _senior_dialogue(sid: String, npc: String) -> String:
 			for c: Dictionary in talk.get("choices", []):
 				choices.append(_choice(str(c["label"]), str(c.get("action", ""))))
 			if choices.is_empty(): # 话里已经有选项的是剧情，不插进去
+				choices.append_array(side.choices(sid, "senior"))
 				var small := month_events.current(sid, "senior")
 				if not small.is_empty():
 					choices.append(_choice(str(small["label"]), "sect:event_open:" + sid))
@@ -1326,6 +1337,8 @@ func rest_one_day(sid: String, confirmed: bool = false, bed: String = "", art: S
 			return _open_facility_dialogue(str(rest["label"]), {"pages": [str(rest["undone_line"]) % left if lost else str(rest["seclude"]["ask"])], "choices": choices})
 	if art != "" and not (_can_seclude(sid, bed) and _seclude_arts(sid).has(art)):
 		return false
+	if side.on_rest(sid, bed, art): # 夜里有事，演完再睡
+		return true
 	if day_curtain.is_valid():
 		day_curtain.call(_pass_night.bind(sid, bed, span, art), span)
 	else:
@@ -1604,6 +1617,7 @@ func side_tasks() -> Array:
 				out.append({"title": _chore_text(sid, l), "step": "一月一回，去" + place})
 		if not sect_manager.is_member(sid) or _arc_running(sid):
 			continue
+		out.append_array(side.tasks(sid))
 		for role: String in content[sid].get("roles", {}):
 			for l: Dictionary in _open_lessons(sid, role):
 				if _is_asked(sid, l) and _lesson_block(sid, l).is_empty():
@@ -2711,6 +2725,22 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 				_queue_toast(str(rep.get("gain", "")))
 			elif rep.has("reason"):
 				_toast(_reason_text(sid, str(rep["reason"])))
+		"side_play": # 等对话关了再开演
+			if parts.size() > 2:
+				_fight_when_ready(side.play_step.bind(sid, parts[2]))
+		"side_errand", "side_say":
+			if parts.size() > 3:
+				var er := side.errand(sid, parts[2], parts[3])
+				if verb == "side_errand" and not er.is_empty():
+					_redirect(npc, er["pages"], side.errand_choices(sid, parts[2], er))
+				elif not er.is_empty() and parts.size() > 4:
+					_redirect(npc, side.say(sid, parts[2], parts[3], int(parts[4])))
+		"side_done":
+			side.finish_step(sid, parts[2] if parts.size() > 2 else "")
+		"side_dawn":
+			side.end_night()
+		"side_rest":
+			side.resume_rest.call_deferred()
 		"event_open":
 			var small := month_events.current(sid, str((npc_roles.get(npc, {}) as Dictionary).get("role", "")))
 			if not small.is_empty():
@@ -3023,6 +3053,7 @@ func import_state(d: Dictionary) -> bool:
 		var seen_ev: Variant = r.get("events_seen", r.get("xun_seen")) # 按旬过时叫 xun_seen
 		st["events_seen"] = (seen_ev as Array).filter(func(x: Variant) -> bool: return x is String) if seen_ev is Array else []
 		st["field"] = field.import_state(str(sid), r.get("field"))
+		st["side"] = side.import_state(str(sid), r.get("side"))
 		var clock := SectManager.to_int(d.get("clock", 1), 1)
 		if clock < STORY_CLOCK:
 			_upgrade_clock(st, SectManager.DAYS_PER_XUN if clock == 2 else 1)

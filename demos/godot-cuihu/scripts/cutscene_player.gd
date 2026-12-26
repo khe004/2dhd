@@ -1033,6 +1033,8 @@ func _point(ref: Variant, me: CutsceneActor = null) -> Vector3:
 
 func _ground(xz: Array) -> Vector3:
 	var p := Vector2(float(xz[0]), float(xz[1]))
+	if xz.size() > 2: # [x, z, y]：屋顶这类走不上去的地方，自己写高度
+		return Vector3(p.x, float(xz[2]), p.y)
 	var h := _player._sample_current_walkable_height(p, casts[cast_id].get("upper", false) == true) # 茶楼上的戏写 "upper": true
 	return Vector3(p.x, h if h > -900.0 else _player.position.y, p.y)
 
