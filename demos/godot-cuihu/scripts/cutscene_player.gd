@@ -1171,6 +1171,8 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 			for w: Variant in (who as Array if who is Array else [who]):
 				if not cast_defs.has(str(w)):
 					errs.append("%s：没有演员 %s" % [at, w])
+				elif kind == "pose" and str(st.get("pose", "")) == "down" and not _can_lie(cast_defs[str(w)]):
+					errs.append("%s：%s 没有趴着的图" % [at, w])
 		for f: String in ["target", "at", "face"] + (["to"] if kind == "move" else []):
 			if st.has(f):
 				_validate_ref(st[f], refs, at, errs)
@@ -1180,11 +1182,6 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 					errs.append("%s：对白超过 %d 字" % [at, LINE_MAX])
 			if st.has("mood") and not str(st["mood"]) in MOODS:
 				errs.append("%s：没有表情 %s" % [at, st["mood"]])
-		if kind == "pose" and str(st["pose"]) == "down" and cast_defs.has(str(st["who"])):
-			var d: Dictionary = cast_defs[str(st["who"])]
-			var sheet := "swordsman_sheet.png" if bool(d.get("player", false)) else str(d["sheet"]) + "_sheet.png" if d.has("sheet") else str((_dq.npcs_by_id.get(str(d.get("npc", "")), {}) as Dictionary).get("sprite_sheet", ""))
-			if CutsceneActor.prone_stem(sheet, str(d.get("moves", d.get("enemy", "")))) == "":
-				errs.append("%s：%s 没有趴着的图" % [at, st["who"]])
 		if kind == "emote" and not CutsceneActor.EMOTES.has(str(st["kind"])):
 			errs.append("%s：没有表情 %s" % [at, st["kind"]])
 		if kind == "art" and not ArtShow.has_show(str(st["art"])):
@@ -1203,6 +1200,15 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 				_check_cond(o, at, errs)
 				if not labels.has(str(o.get("goto", ""))):
 					errs.append("%s：选项「%s」的标签不存在" % [at, o.get("label", "")])
+
+
+func _can_lie(d: Dictionary) -> bool:
+	var sheet := str((_dq.npcs_by_id.get(str(d.get("npc", "")), {}) as Dictionary).get("sprite_sheet", ""))
+	if bool(d.get("player", false)):
+		sheet = "swordsman_sheet.png"
+	elif d.has("sheet"):
+		sheet = str(d["sheet"]) + "_sheet.png"
+	return CutsceneActor.prone_stem(sheet, str(d.get("moves", d.get("enemy", "")))) != ""
 
 
 func _validate_ref(v: Variant, refs: Array, at: String, errs: Array[String]) -> void:

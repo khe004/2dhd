@@ -240,11 +240,11 @@ func advance(delta: float) -> void:
 
 ## 趴着的图叫什么：先按精灵表找，再按战斗精灵找；都没有就是空的，这个人不能演倒地
 static func prone_stem(sheet: String, variant: String = "") -> String:
-	var stems: Array[String] = [sheet.get_file().trim_suffix("_sheet.png")]
+	var stems: Array[String] = [sheet.get_file().trim_suffix("_sheet.png").trim_suffix("_walk")]
 	if variant != "":
 		stems.append(str(BattleUnit.resolve_enemy_sprite_paths(variant)["walk_sheet"]).get_file().trim_suffix("_sheet.png").trim_suffix("_walk"))
 	for s in stems:
-		if s != "" and ResourceLoader.exists("res://assets/textures/%s_prone_sheet.png" % s):
+		if s != "" and ["sheet", "normal"].all(func(k: String) -> bool: return ResourceLoader.exists("res://assets/textures/%s_prone_%s.png" % [s, k])):
 			return s + "_prone"
 	return ""
 

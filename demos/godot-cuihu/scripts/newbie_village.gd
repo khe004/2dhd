@@ -180,7 +180,7 @@ func _process(_delta: float) -> void:
 
 ## 演出刚收场、这一帧还没画出来就重摆，跑掉的人不会在原地闪一下
 func on_scene_finished(_scene_id: String) -> void:
-	if world_router.current_region_id == REGION_ID and _world_key() != _synced:
+	if world_router.current_region_id == REGION_ID and not dq.is_dialogue_open and not bool(is_busy.call()) and _world_key() != _synced:
 		sync_world()
 
 
