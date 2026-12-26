@@ -2,11 +2,11 @@
   "schema_version": 1,
   "_comment": "看板 #10 五行内力、心法、招式与六大经脉配置（规格见 WORLDVIEW.md 4.1 与 SYSTEMS_PLAN.md 2.4）。所有名称均取自公版古籍、传统武术或本项目原创，零版权风险。",
   "tier_meridian_points": {
-    "fan": { "label": "凡品", "points_per_rank": 1, "color_hex": "#A8A496" },
-    "liang": { "label": "良品", "points_per_rank": 2, "color_hex": "#5E8B6A" },
-    "shang": { "label": "上品", "points_per_rank": 3, "color_hex": "#4B7596" },
-    "jue": { "label": "绝品", "points_per_rank": 5, "color_hex": "#8B5A8E" },
-    "zongshi": { "label": "宗师", "points_per_rank": 8, "color_hex": "#B47A32" }
+    "fan": { "label": "凡品", "points_per_break": 1, "color_hex": "#A8A496" },
+    "liang": { "label": "良品", "points_per_break": 1, "color_hex": "#5E8B6A" },
+    "shang": { "label": "上品", "points_per_break": 2, "color_hex": "#4B7596" },
+    "jue": { "label": "绝品", "points_per_break": 2, "color_hex": "#8B5A8E" },
+    "zongshi": { "label": "宗师", "points_per_break": 3, "color_hex": "#B47A32" }
   },
   "conflict_qi_cost_step": 0.08,
   "veins": [
@@ -192,7 +192,7 @@
       "battle_skill_index": 0,
       "qi_cost": 0,
       "mult_base": 1.00,
-      "rank_mult_step": 0.02,
+      "rank_mult_step": 0.03,
       "description": "头一式「青锋直刺」：疾刺身前 1 格，打完回真气 25。",
       "source_note": "本项目原创基础剑招"
     },
@@ -231,7 +231,7 @@
       "source_note": "本项目原型原创招式"
     },
     {
-      "skill_id": "sword_array_ult",
+      "skill_id": "sword_array_ult", "gate_meridian": "chong",
       "display_name": "翠湖剑阵",
       "weapon_type": "sword",
       "vein_id": "chunyang",
@@ -243,7 +243,7 @@
       "battle_skill_index": 3,
       "qi_cost": 90,
       "mult_base": 1.95,
-      "rank_mult_step": 0.04,
+      "rank_mult_step": 0.03,
       "description": "绝式。五剑齐落，九宫格里的敌人连中三下。",
       "source_note": "本项目原型原创绝式"
     },
@@ -316,7 +316,7 @@
       "source_note": "公版剑法通用名，招式效果为本项目原创"
     },
     {
-      "skill_id": "liangyi_sword",
+      "skill_id": "liangyi_sword", "gate_meridian": "chong",
       "display_name": "两仪剑",
       "weapon_type": "sword",
       "vein_id": "guiyuan",
@@ -334,7 +334,7 @@
       "source_note": "公版剑法通用名，招式效果为本项目原创"
     },
     {
-      "skill_id": "taiji_sword",
+      "skill_id": "taiji_sword", "gate_meridian": "ren",
       "display_name": "太极剑",
       "weapon_type": "sword",
       "vein_id": "guiyuan",
@@ -346,13 +346,13 @@
       "battle_skill_index": 3,
       "qi_cost": 80,
       "mult_base": 1.8,
-      "rank_mult_step": 0.04,
+      "rank_mult_step": 0.03,
       "description": "绝式。剑走圆圈，先把周身一圈的敌人带近，再一剑震开，引爆攒下的剑气。",
       "learn_hint": "真武大典了结以后，清虚道长会传给你。",
       "source_note": "公版太极拳剑通用名，招式效果为本项目原创"
     },
     {
-      "skill_id": "zhenwu_sword",
+      "skill_id": "zhenwu_sword", "gate_meridian": "yang",
       "display_name": "真武荡魔剑",
       "weapon_type": "sword",
       "vein_id": "chunyang",
@@ -364,7 +364,7 @@
       "battle_skill_index": 3,
       "qi_cost": 100,
       "mult_base": 2.3,
-      "rank_mult_step": 0.05,
+      "rank_mult_step": 0.03,
       "description": "绝式。北斗亮起，一剑从天而落，打 3 格内的 3×3 一片，引爆攒下的剑气。",
       "learn_hint": "出师那夜在祖师像前观摩，平日练剑多的人能悟出来；没悟到的，声望到 100 再请教清虚道长。",
       "source_note": "公版武功通用名，招式效果为本项目原创"
@@ -387,7 +387,7 @@
       "source_note": "公版武功通用名，招式效果为本项目原创"
     },
     {
-      "skill_id": "tiyun_zong",
+      "skill_id": "tiyun_zong", "gate_meridian": "dai",
       "display_name": "梯云纵",
       "weapon_type": "qinggong",
       "vein_id": "",
@@ -439,7 +439,7 @@
       "source_note": "公版武功通用名，招式效果为本项目原创"
     },
     {
-      "skill_id": "tiger_claw",
+      "skill_id": "tiger_claw", "gate_meridian": "yang",
       "display_name": "虎爪手",
       "weapon_type": "fist",
       "vein_id": "chunyang",
@@ -457,7 +457,7 @@
       "source_note": "公版武功通用名，招式效果为本项目原创"
     },
     {
-      "skill_id": "taiji_fist",
+      "skill_id": "taiji_fist", "gate_meridian": "ren",
       "display_name": "太极拳",
       "weapon_type": "fist",
       "vein_id": "guiyuan",
@@ -469,13 +469,13 @@
       "battle_skill_index": 3,
       "qi_cost": 90,
       "mult_base": 1.9,
-      "rank_mult_step": 0.04,
+      "rank_mult_step": 0.03,
       "description": "绝式。推出一轮太极，在 3 格内的地上飞旋，连磨带甩，打一大圈 21 格。",
       "learn_hint": "真武大典登册以后，清虚道长会传给你备战。",
       "source_note": "公版武功通用名，招式效果为本项目原创"
     },
     {
-      "skill_id": "iron_palm",
+      "skill_id": "iron_palm", "gate_meridian": "du",
       "display_name": "震山铁掌",
       "weapon_type": "fist",
       "vein_id": "chunyang",
@@ -487,7 +487,7 @@
       "battle_skill_index": 2,
       "qi_cost": 60,
       "mult_base": 1.5,
-      "rank_mult_step": 0.04,
+      "rank_mult_step": 0.03,
       "description": "一掌拍在身前六格，打退两格；对手身上的绵劲全部引爆，一层多三成劲。",
       "learn_hint": "后山寒潭有个旧木箱，巨蟒守着，里头有半本铁掌谱；绵掌练到第五重才读得懂。",
       "source_note": "公版武功通用名，招式效果为本项目原创"
@@ -495,7 +495,7 @@
   ],
   "meridians": [
     {
-      "meridian_id": "ren",
+      "meridian_id": "ren", "vein_id": "guiyuan",
       "name": "任脉",
       "focus": "力道 · 根骨",
       "summary": "增幅外功攻击与气血，大穴强化外功招式倍率",
@@ -508,7 +508,7 @@
       ]
     },
     {
-      "meridian_id": "du",
+      "meridian_id": "du", "vein_id": "houtu",
       "name": "督脉",
       "focus": "气血 · 防御",
       "summary": "厚植护甲与气血，大穴提升正面受击减伤",
@@ -521,7 +521,7 @@
       ]
     },
     {
-      "meridian_id": "yang",
+      "meridian_id": "yang", "vein_id": "chunyang",
       "name": "阳脉",
       "focus": "暴击 · 爆发",
       "summary": "提升暴击、初始 ATB 与破防增效",
@@ -534,7 +534,7 @@
       ]
     },
     {
-      "meridian_id": "yin",
+      "meridian_id": "yin", "vein_id": "xuanyin",
       "name": "阴脉",
       "focus": "真气 · 续航",
       "summary": "提升真气上限、集气速度与招式减耗",
@@ -547,7 +547,7 @@
       ]
     },
     {
-      "meridian_id": "dai",
+      "meridian_id": "dai", "vein_id": "jinglei",
       "name": "带脉",
       "focus": "闪避 · 轻功",
       "summary": "增强身法闪避，贯通大穴可获移速 +1",
@@ -560,7 +560,7 @@
       ]
     },
     {
-      "meridian_id": "chong",
+      "meridian_id": "chong", "vein_id": "jingang",
       "name": "冲脉",
       "focus": "连击 · 追击",
       "summary": "提升连击率、身速与击杀返 ATB 势能",

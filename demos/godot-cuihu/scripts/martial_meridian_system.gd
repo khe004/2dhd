@@ -3,7 +3,9 @@ extends Node
 
 ## 武学点、五脉内力、1 主 3 副心法槽、六大经脉无损洗点与 3 槽流派预设（看板 #10）
 ## 规格见 WORLDVIEW.md 4.1 & SYSTEMS_PLAN.md 2.4 / 3 / 5.1：
-## - 无传统人物经验升级：武学点 -> 招式/心法重数 (1-10重) -> 按品阶 (凡1/良2/上3/绝5/宗师8) 转化经脉点
+## - 无传统人物经验升级：武学点 -> 招式/心法重数 (1-10重)
+## - 经脉点（看板 #110）：只有心法升到二、四、六、八、十重时给，按品阶 1/1/2/2/3；门派大事另送几点。招式不给
+## - 六脉各归一行。第四、第五穴要运转着同一行的心法；上品以上的招式升四重、七重，要先通对应经脉的第三、第四穴
 ## - 五行内力：金刚金、惊雷木、玄阴水、纯阳火、厚土土、归元混元（生克规则在 wuxing.gd，看板 #105）
 ## - 六大经脉（任/督/阳/阴/带/冲）非战斗随时 0 消耗无损洗点，经脉点严格守恒
 ## - 3 槽一键流派预设（心法 + 6 招技能 + 六脉加点），非战斗一键切换
@@ -17,6 +19,12 @@ const MAX_SUB_INTERNALS := 3
 const LOADOUT_SLOTS := 6
 const PRESET_SLOT_COUNT := 3
 const MAX_RANK := 10
+const POINT_RANK_STEP := 2 # 心法每两重给一次经脉点
+const GATE_RANKS := {3: [5, 7], 4: [8, 0]} # 第四、五穴（从 0 数）：要同一行心法几重；归元混元几重也能顶，0 是顶不了
+const SKILL_GATES := {4: 2, 7: 3} # 上品以上招式升到四重、七重，要先通第几穴（从 0 数）
+const SAVE_VERSION := 2 # 2：经脉点改了来路，旧存档的穴位全退回来重点
+const COMPREHENSION_DISCOUNT := 0.02 # 悟性每多一点，升重少花的武学点
+const MAX_DISCOUNT := 0.20
 const INTERNAL_RANK_STEP := 0.14 # 心法每升一重，加成多一成四
 
 const VEIN_ORDER: Array[String] = ["jingang", "jinglei", "xuanyin", "chunyang", "houtu", "guiyuan"]
@@ -35,7 +43,7 @@ static var conflict_qi_cost_step: float = 0.08
 
 # 已加载的配置与强类型 Resource 字典
 var schema_version: int = 0
-var tier_meridian_points: Dictionary = {} # tier_id -> {label, points_per_rank, color_hex}
+var tier_meridian_points: Dictionary = {} # tier_id -> {label, points_per_break, color_hex}
 var veins_by_id: Dictionary = {}          # vein_id -> Dictionary
 var internal_arts_by_id: Dictionary = {}  # art_id -> InternalArtData
 var internal_art_order: Array[String] = []
@@ -59,7 +67,7 @@ var martial_points: int:
 			gs.set_martial_points(clamped)
 		else:
 			_fallback_martial_points = clamped
-var bonus_meridian_points: int = 0 # 未来多周目或奇遇直接赠予的经脉点
+var bonus_meridian_points: int = 0 # 门派大事送的经脉点（见 sync_story_points）
 var learned_internal_ranks: Dictionary = {} # art_id -> int (1..10)
 var learned_skill_ranks: Dictionary = {}    # skill_id -> int (1..10)
 
@@ -143,9 +151,9 @@ func load_data() -> bool:
 			res.display_name = str(ad.get("display_name", res.art_id))
 			res.vein_id = str(ad.get("vein_id", "guiyuan"))
 			res.tier = str(ad.get("tier", "fan"))
-			var tinfo: Dictionary = tier_meridian_points.get(res.tier, {"label": "凡品", "points_per_rank": 1})
+			var tinfo: Dictionary = tier_meridian_points.get(res.tier, {"label": "凡品", "points_per_break": 1})
 			res.tier_label = str(tinfo.get("label", "凡品"))
-			res.meridian_pts_per_rank = int(tinfo.get("points_per_rank", 1))
+			res.meridian_pts_per_break = int(tinfo.get("points_per_break", 1))
 			res.max_rank = int(ad.get("max_rank", MAX_RANK))
 			res.knowledge_req = int(ad.get("knowledge_req", 1))
 			res.base_mp_cost = int(ad.get("base_mp_cost", 40))
@@ -167,9 +175,9 @@ func load_data() -> bool:
 			sres.vein_id = str(sd.get("vein_id", ""))
 			sres.neili_req = int(sd.get("neili_req", 0))
 			sres.tier = str(sd.get("tier", "fan"))
-			var stinfo: Dictionary = tier_meridian_points.get(sres.tier, {"label": "凡品", "points_per_rank": 1})
+			var stinfo: Dictionary = tier_meridian_points.get(sres.tier, {"label": "凡品"})
 			sres.tier_label = str(stinfo.get("label", "凡品"))
-			sres.meridian_pts_per_rank = int(stinfo.get("points_per_rank", 1))
+			sres.gate_meridian = str(sd.get("gate_meridian", ""))
 			sres.max_rank = int(sd.get("max_rank", MAX_RANK))
 			sres.knowledge_req = int(sd.get("knowledge_req", 1))
 			sres.base_mp_cost = int(sd.get("base_mp_cost", 35))
@@ -199,12 +207,11 @@ func validate_data() -> Array[String]:
 	if schema_version != 1:
 		errs.append("martial_meridians.json schema_version expected 1, got %d" % schema_version)
 
-	var expected_tiers := {"fan": 1, "liang": 2, "shang": 3, "jue": 5, "zongshi": 8}
-	for tk in expected_tiers.keys():
+	for tk: String in ["fan", "liang", "shang", "jue", "zongshi"]:
 		if not tier_meridian_points.has(tk):
 			errs.append("missing tier: " + tk)
-		elif int((tier_meridian_points[tk] as Dictionary).get("points_per_rank", 0)) != int(expected_tiers[tk]):
-			errs.append("tier %s points_per_rank mismatch" % tk)
+		elif int((tier_meridian_points[tk] as Dictionary).get("points_per_break", 0)) <= 0:
+			errs.append("tier %s gives no meridian points" % tk)
 
 	for vid in VEIN_ORDER:
 		if not veins_by_id.has(vid):
@@ -233,6 +240,8 @@ func validate_data() -> Array[String]:
 			errs.append("skill %s missing source_note" % sid)
 		if (sk.vein_id == "") != (sk.neili_req == 0) or (sk.vein_id != "" and not veins_by_id.has(sk.vein_id)):
 			errs.append("skill %s has a bad element: %s %d" % [sid, sk.vein_id, sk.neili_req])
+		if (sk.tier in ["fan", "liang"]) != (sk.gate_meridian == "") or (sk.gate_meridian != "" and not meridians_by_id.has(sk.gate_meridian)):
+			errs.append("skill %s has a bad gate meridian: %s" % [sid, sk.gate_meridian])
 		if sk.battle_skill_index < 0 or sk.battle_skill_index >= LOADOUT_SLOTS or int(BattleManager.skill_def(sid).get("index", -1)) != sk.battle_skill_index:
 			errs.append("skill %s has no battle data for slot %d" % [sid, sk.battle_skill_index])
 
@@ -241,6 +250,8 @@ func validate_data() -> Array[String]:
 			errs.append("missing meridian: " + mid)
 		else:
 			var nodes: Array = (meridians_by_id[mid] as Dictionary).get("nodes", [])
+			if not veins_by_id.has(str((meridians_by_id[mid] as Dictionary).get("vein_id", ""))):
+				errs.append("meridian %s has no element" % mid)
 			if nodes.size() < 5:
 				errs.append("meridian %s has fewer than 5 acupoints" % mid)
 
@@ -273,6 +284,7 @@ func reset_to_showcase_state(emit_sig: bool = true) -> void:
 		learned_skill_ranks[sid] = 1
 	primary_internal_id = "art_wudang_chunyang"
 	sub_internal_ids = ["art_tuna_basic"]
+	bonus_meridian_points = 40
 	equipped_skill_ids.clear()
 	_tidy_loadout()
 	_init_showcase_presets()
@@ -550,7 +562,7 @@ func get_upgrade_cost_internal(art_id: String) -> int:
 	var cur := get_internal_rank(art_id)
 	if cur <= 0 or cur >= art.max_rank:
 		return 0
-	return art.base_mp_cost * cur
+	return _discounted(art.base_mp_cost * cur)
 
 
 func get_upgrade_cost_skill(skill_id: String) -> int:
@@ -560,7 +572,14 @@ func get_upgrade_cost_skill(skill_id: String) -> int:
 	var cur := get_skill_rank(skill_id)
 	if cur <= 0 or cur >= sk.max_rank:
 		return 0
-	return sk.base_mp_cost * cur
+	return _discounted(sk.base_mp_cost * cur)
+
+
+## 悟性高，升重少花武学点
+func _discounted(cost: int) -> int:
+	var gs := get_game_state()
+	var above := gs.get_attr_growth_above_base("comprehension") if gs != null else 0
+	return roundi(cost * (1.0 - clampf(above * COMPREHENSION_DISCOUNT, 0.0, MAX_DISCOUNT)))
 
 
 func upgrade_internal_art(art_id: String, knowledge_level: int = 10) -> Dictionary:
@@ -593,7 +612,7 @@ func upgrade_internal_art(art_id: String, knowledge_level: int = 10) -> Dictiona
 		"art_id": art_id,
 		"new_rank": cur + 1,
 		"mp_spent": cost,
-		"meridian_pts_gained": art.meridian_pts_per_rank,
+		"meridian_pts_gained": points_at_rank(art, cur + 1),
 	}
 
 
@@ -608,6 +627,8 @@ func upgrade_skill(skill_id: String, knowledge_level: int = 10) -> Dictionary:
 		return {"ok": false, "reason": "max_rank"}
 	if knowledge_level < sk.knowledge_req:
 		return {"ok": false, "reason": "knowledge_too_low", "required": sk.knowledge_req}
+	if not rank_gate(skill_id).is_empty():
+		return {"ok": false, "reason": "meridian_closed"}
 	var cost := get_upgrade_cost_skill(skill_id)
 	var cur_mp := martial_points
 	if cur_mp < cost:
@@ -627,21 +648,28 @@ func upgrade_skill(skill_id: String, knowledge_level: int = 10) -> Dictionary:
 		"skill_id": skill_id,
 		"new_rank": cur + 1,
 		"mp_spent": cost,
-		"meridian_pts_gained": sk.meridian_pts_per_rank,
 	}
 
 
-## 总经脉点 строго 由已习心法与招式的 (重数 × 品阶单重经脉点) + 额外赠点精确求和，杜绝浮点/增减漂移！
+## 心法升到这一重给几点经脉点
+func points_at_rank(art: InternalArtData, rank: int) -> int:
+	return art.meridian_pts_per_break if rank % POINT_RANK_STEP == 0 else 0
+
+
+## 门派大事该送的总点数。只涨不跌：叛了师门，已经打通的穴位也不收回
+func sync_story_points(total: int) -> void:
+	if total > bonus_meridian_points:
+		bonus_meridian_points = total
+		growth_changed.emit()
+
+
+## 总经脉点由已学心法的重数加上赠点直接算出来，不另外记账
 func get_total_meridian_points_earned() -> int:
 	var total := bonus_meridian_points
 	for aid in learned_internal_ranks.keys():
 		var art := internal_arts_by_id.get(aid) as InternalArtData
 		if art != null:
-			total += maxi(0, int(learned_internal_ranks[aid])) * art.meridian_pts_per_rank
-	for sid in learned_skill_ranks.keys():
-		var sk := skills_by_id.get(sid) as SkillData
-		if sk != null:
-			total += maxi(0, int(learned_skill_ranks[sid])) * sk.meridian_pts_per_rank
+			total += floori(get_internal_rank(aid) / float(POINT_RANK_STEP)) * art.meridian_pts_per_break
 	return total
 
 
@@ -810,6 +838,63 @@ func get_meridian_next_node(meridian_id: String) -> Dictionary:
 	return (nodes[cnt] as Dictionary).duplicate(true)
 
 
+## 主修副修里，这一行的心法最高练到几重
+func running_rank(vein: String) -> int:
+	var best := 0
+	for aid: String in [primary_internal_id] + sub_internal_ids:
+		if get_internal_art_vein(aid) == vein:
+			best = maxi(best, get_internal_rank(aid))
+	return best
+
+
+## 这一穴要的心法：{} 是没要求，否则 {vein, rank, mixed, met}
+func node_gate(meridian_id: String, index: int) -> Dictionary:
+	if not GATE_RANKS.has(index):
+		return {}
+	var vein := str((meridians_by_id[meridian_id] as Dictionary)["vein_id"])
+	var need: Array = GATE_RANKS[index]
+	var mixed := int(need[1]) if vein != Wuxing.MIXED else 0
+	return {"vein": vein, "rank": int(need[0]), "mixed": mixed,
+		"met": running_rank(vein) >= int(need[0]) or (mixed > 0 and running_rank(Wuxing.MIXED) >= mixed)}
+
+
+## 真正起作用的穴位数。心法换下去了，靠它冲开的穴就先歇着，点数不丢，换回来照旧
+func get_active_node_count(meridian_id: String) -> int:
+	var n := get_meridian_unlocked_count(meridian_id)
+	for i in range(n):
+		if not bool(node_gate(meridian_id, i).get("met", true)):
+			return i
+	return n
+
+
+## 这一招升下一重卡在哪一穴：{} 是没卡，否则 {meridian_id, node}
+func rank_gate(skill_id: String) -> Dictionary:
+	var sk: SkillData = skills_by_id[skill_id]
+	var next := get_skill_rank(skill_id) + 1
+	for at: int in SKILL_GATES:
+		if sk.gate_meridian != "" and next >= at and get_active_node_count(sk.gate_meridian) <= int(SKILL_GATES[at]):
+			return {"meridian_id": sk.gate_meridian, "node": int(SKILL_GATES[at])}
+	return {}
+
+
+## 打起来按几重算。洗掉了穴位，重数还在，只是先当关口前那一重用
+func effective_skill_rank(skill_id: String) -> int:
+	var rank := get_skill_rank(skill_id)
+	var sk := skills_by_id.get(skill_id) as SkillData
+	if sk == null or sk.gate_meridian == "":
+		return rank
+	for at: int in SKILL_GATES:
+		if get_active_node_count(sk.gate_meridian) <= int(SKILL_GATES[at]):
+			return mini(rank, at - 1)
+	return rank
+
+
+## 重数让招式威力涨多少（倍数）
+func skill_rank_mult(skill_id: String) -> float:
+	var sk := skills_by_id.get(skill_id) as SkillData
+	return 1.0 if sk == null else 1.0 + sk.rank_mult_step * maxi(0, effective_skill_rank(skill_id) - 1)
+
+
 func allocate_meridian_node(meridian_id: String, in_battle: bool = false) -> Dictionary:
 	if in_battle:
 		return {"ok": false, "reason": "in_battle_locked"}
@@ -824,6 +909,8 @@ func allocate_meridian_node(meridian_id: String, in_battle: bool = false) -> Dic
 	var avail := get_available_meridian_points()
 	if avail < cost:
 		return {"ok": false, "reason": "insufficient_meridian_points", "cost": cost, "available": avail}
+	if not bool(node_gate(meridian_id, cnt).get("met", true)):
+		return {"ok": false, "reason": "internal_art_too_low"}
 
 	meridian_unlocked_counts[meridian_id] = cnt + 1
 	has_player_modified_growth = true
@@ -998,10 +1085,8 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 	var kill_atb_refund := 0
 
 	# 1. 先天四维成长增量（超出基础 10 点的每点增益；带脉未点前闪避恒为 0 保底零回归）
-	var mp_efficiency_mult := 1.0
 	if gs != null:
 		var d_str := gs.get_attr_growth_above_base("strength")
-		var d_cmp := gs.get_attr_growth_above_base("comprehension")
 		var d_con := gs.get_attr_growth_above_base("constitution")
 		var d_agi := gs.get_attr_growth_above_base("agility")
 		atk += d_str * 4
@@ -1009,9 +1094,8 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 		max_qi += d_con * 8
 		def_stat += d_con * 2
 		spd += d_agi * 3
-		if get_meridian_unlocked_count("dai") > 0:
+		if get_active_node_count("dai") > 0:
 			dodge_rate += float(d_agi) * 0.008
-		mp_efficiency_mult = 1.0 + float(d_cmp) * 0.03
 
 	# 2. 1 主修（100% 权重）+ 3 副挂心法（60% 权重），按重数线性成长
 	var art_entries: Array[Dictionary] = []
@@ -1046,8 +1130,7 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 		if not meridians_by_id.has(mid):
 			continue
 		var nodes: Array = (meridians_by_id[mid] as Dictionary).get("nodes", [])
-		var cnt := clampi(get_meridian_unlocked_count(mid), 0, nodes.size())
-		for i in range(cnt):
+		for i in range(get_active_node_count(mid)):
 			var b: Dictionary = (nodes[i] as Dictionary).get("bonuses", {})
 			max_hp += int(b.get("max_hp", 0))
 			max_qi += int(b.get("max_qi", 0))
@@ -1095,7 +1178,6 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 		"qi_cost_mult": qi_cost_mult,
 		"crit_atb_bonus": crit_atb_bonus,
 		"kill_atb_refund": kill_atb_refund,
-		"mp_efficiency_mult": mp_efficiency_mult,
 		"harmony": harmony,
 	}
 
@@ -1123,6 +1205,9 @@ func apply_to_battle_unit(unit: BattleUnit, p_game_state: GameStateStore = null)
 	unit.combo_rate = float(stats["combo_rate"])
 	unit.qi_cost_mult = float(stats["qi_cost_mult"])
 	unit.skill_mult_bonus = float(stats["skill_mult_bonus"])
+	unit.rank_mults.clear()
+	for sid: String in learned_skill_ranks:
+		unit.rank_mults[sid] = skill_rank_mult(sid)
 	unit.front_dr_bonus = float(stats["front_dr_bonus"])
 	unit.crit_atb_bonus = float(stats["crit_atb_bonus"])
 	unit.kill_atb_refund = float(stats["kill_atb_refund"])
@@ -1143,6 +1228,7 @@ func export_state() -> Dictionary:
 		if p != null:
 			preset_dicts.append(p.to_dict())
 	return {
+		"growth_version": SAVE_VERSION,
 		"martial_points": martial_points,
 		"bonus_meridian_points": bonus_meridian_points,
 		"learned_internal_ranks": learned_internal_ranks.duplicate(true),
@@ -1163,6 +1249,7 @@ func import_state(raw: Dictionary) -> bool:
 	if raw.has("martial_points"):
 		martial_points = maxi(0, int(raw.get("martial_points", 0)))
 	bonus_meridian_points = maxi(0, int(raw.get("bonus_meridian_points", 0)))
+	var old_points := int(raw.get("growth_version", 1)) < SAVE_VERSION
 
 	learned_internal_ranks.clear()
 	if raw.get("learned_internal_ranks") is Dictionary:
@@ -1202,7 +1289,7 @@ func import_state(raw: Dictionary) -> bool:
 
 	for mid in MERIDIAN_ORDER:
 		meridian_unlocked_counts[mid] = 0
-	if raw.get("meridian_unlocked_counts") is Dictionary:
+	if not old_points and raw.get("meridian_unlocked_counts") is Dictionary:
 		var mc: Dictionary = raw["meridian_unlocked_counts"]
 		for mid in MERIDIAN_ORDER:
 			var want := maxi(0, int(mc.get(mid, 0)))
@@ -1218,6 +1305,8 @@ func import_state(raw: Dictionary) -> bool:
 	for pd in raw.get("presets", []):
 		if pd is Dictionary:
 			presets.append(MeridianProfile.from_dict(pd as Dictionary))
+			if old_points:
+				presets[-1].meridian_allocations = {}
 	if presets.size() < PRESET_SLOT_COUNT:
 		_init_blank_presets()
 

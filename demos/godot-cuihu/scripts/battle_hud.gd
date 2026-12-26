@@ -677,7 +677,7 @@ func _refresh_skill_panel() -> void:
 	var sk := _skills_ref[idx]
 	var mult := float(sk["mult"])
 	if mult > 0.0:
-		mult += _hero.skill_mult_bonus
+		mult = mult * float(_hero.rank_mults.get(str(sk["id"]), 1.0)) + _hero.skill_mult_bonus
 		if bool(sk.get("detonate", false)): # 和头顶的预估一样，把要引爆的剑气算进去
 			mult += BattleManager.SWORD_QI_MULT * _hero.sword_qi
 		mult *= Wuxing.fulfil(_hero, str(sk["id"]))

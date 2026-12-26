@@ -7,7 +7,7 @@ extends RefCounted
 ##  2. 5 种自由出身初始化（先天四维/起行城镇/行囊/自定义姓名性别/不限入派/单套精灵与装备不改外观）
 ##  3. 善恶 5 档边界称号与双门槛校验（entry_min_morality / join_min_morality）、5 处世立场、年历、全局 Flag
 ##  4. JSON + Resource (SaveSlotData) 存档读写往返一致性与清理
-##  5. 武学点升重（1-10重）→ 按品阶（凡1/良2/上3/绝5/宗师8）转经脉点与严格守恒
+##  5. 经脉点只从心法每两重来；第四第五穴、上品招式四重七重的关卡；旧存档退点
 ##  6. 五行相克的环、混元中立 + QiAuraVFX 各脉斗气映射
 ##  7. 1 主 3 副心法槽防重复/上限与跨脉互克耗气增加 + 副挂归元调和消除惩罚
 ##  8. 六脉穴位加点、BattleUnit 派生属性同步与非战斗 0 消耗无损洗点守恒
@@ -234,38 +234,77 @@ static func run(main_node: Node3D) -> void:
 	gs.set_flag("luoyang_reputation", 42)
 	check.call(gs.has_flag("wudang_trial_passed") and int(gs.get_flag("luoyang_reputation", 0)) == 42, "global_flags_read_write")
 
-	# ------------------------------------------------------------------ 4. Martial Points -> Rank -> Meridian Points (1/2/3/5/8) Conservation
+	# ------------------------------------------------------------------ 4. 经脉点只从心法每两重来，招式升重和关卡
 	ms.reset_to_showcase_state(false)
-	gs.knowledge_level = 3
-	ms.learn_internal_art("art_quanzhen_danding", 1) # jue (5)
-	ms.learn_internal_art("art_yijin_xisuijing", 1)  # zongshi (8)
-	ms.add_martial_points(5000)
+	gs.knowledge_level = 10
+	ms.bonus_meridian_points = 0
+	check.call(ms.get_total_meridian_points_earned() == 0, "fresh_arts_give_no_points")
+	ms.learn_internal_art("art_quanzhen_danding", 1)
+	ms.learn_internal_art("art_yijin_xisuijing", 1)
+	ms.add_martial_points(20000)
+	for pair: Array in [["art_tuna_basic", 1], ["art_luohan_jingang", 1], ["art_wudang_chunyang", 2], ["art_quanzhen_danding", 2], ["art_yijin_xisuijing", 3]]:
+		var got: Array[int] = []
+		for _i in range(3):
+			var had := ms.get_total_meridian_points_earned()
+			var up := ms.upgrade_internal_art(pair[0], gs.knowledge_level)
+			got.append(ms.get_total_meridian_points_earned() - had if int(up.get("meridian_pts_gained", -1)) == ms.get_total_meridian_points_earned() - had else -99)
+		check.call(got[0] == int(pair[1]) and got[1] == 0 and got[2] == int(pair[1]), "points_every_two_ranks_" + str(pair[0]), str(got))
+	var sk_pts := ms.get_total_meridian_points_earned()
+	check.call(bool(ms.upgrade_skill("dragon_pierce", 10)["ok"]) and ms.get_total_meridian_points_earned() == sk_pts, "skill_ranks_give_no_points")
+	ms.sync_story_points(3)
+	ms.sync_story_points(1)
+	check.call(ms.bonus_meridian_points == 3, "story_points_never_shrink")
 
-	var tier_test_arts := [
-		["art_tuna_basic", 1],       # 凡品 +1
-		["art_luohan_jingang", 2],   # 良品 +2
-		["art_wudang_chunyang", 3],  # 上品 +3
-		["art_quanzhen_danding", 5], # 绝品 +5
-		["art_yijin_xisuijing", 8],  # 宗师 +8
-	]
-	var conv_ok := true
-	var conv_detail := ""
-	for pair in tier_test_arts:
-		var aid: String = str(pair[0])
-		var exp_gain: int = int(pair[1])
-		var pts_before := ms.get_total_meridian_points_earned()
-		var up := ms.upgrade_internal_art(aid, gs.knowledge_level)
-		var pts_after := ms.get_total_meridian_points_earned()
-		if not bool(up.get("ok", false)) or int(up.get("meridian_pts_gained", 0)) != exp_gain or (pts_after - pts_before) != exp_gain:
-			conv_ok = false
-			conv_detail = "art=%s up=%s delta=%d" % [aid, str(up), pts_after - pts_before]
-			break
-	check.call(conv_ok and ms.check_meridian_conservation(), "tier_conversion_1_2_3_5_8_and_conservation", conv_detail)
+	# 第四、第五穴要同一行的心法；混元七重能顶第四穴
+	ms.bonus_meridian_points = 60
+	ms.set_primary_internal("art_wudang_chunyang")
+	ms.sub_internal_ids = ["art_tuna_basic"]
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 4
+	for _i in range(3):
+		ms.allocate_meridian_node("yang")
+	check.call(str(ms.allocate_meridian_node("yang").get("reason", "")) == "internal_art_too_low", "fourth_node_needs_rank5_fire")
+	ms.learned_internal_ranks["art_tuna_basic"] = 7
+	check.call(bool(ms.node_gate("yang", 3)["met"]) and not bool(ms.node_gate("yang", 4)["met"]) and bool(ms.allocate_meridian_node("yang")["ok"]), "mixed_rank7_stands_in_for_fourth_only")
+	ms.learned_internal_ranks["art_tuna_basic"] = 1
+	var idle := ms.get_active_node_count("yang")
+	var idle_crit := float(ms.compute_derived_stats(gs)["crit_rate"])
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 5
+	check.call(idle == 3 and ms.get_active_node_count("yang") == 4 and ms.get_meridian_unlocked_count("yang") == 4 and float(ms.compute_derived_stats(gs)["crit_rate"]) > idle_crit + 0.05, "node_sleeps_and_wakes_with_its_art")
 
-	# Skill upgrade to rank 10 cap check
-	var sk_pts_before := ms.get_total_meridian_points_earned()
-	var sk_up := ms.upgrade_skill("dragon_pierce", gs.knowledge_level) # liang (+2)
-	check.call(bool(sk_up["ok"]) and ms.get_skill_rank("dragon_pierce") == 2 and (ms.get_total_meridian_points_earned() - sk_pts_before) == 2, "skill_upgrade_grants_tier_meridian_points", str(sk_up))
+	# 上品招式：四重要第三穴，七重要第四穴；洗掉以后重数还在，先按关口前那一重
+	ms.reset_all_meridians()
+	ms.learned_skill_ranks["tiger_claw"] = 3
+	var stuck := str(ms.upgrade_skill("tiger_claw", 10).get("reason", ""))
+	for _i in range(3):
+		ms.allocate_meridian_node("yang")
+	var opened_up: bool = ms.upgrade_skill("tiger_claw", 10)["ok"]
+	ms.learned_skill_ranks["tiger_claw"] = 6
+	var stuck7 := str(ms.upgrade_skill("tiger_claw", 10).get("reason", ""))
+	check.call(stuck == "meridian_closed" and opened_up and stuck7 == "meridian_closed" and ms.effective_skill_rank("tiger_claw") == 6, "high_tier_moves_stop_at_closed_nodes")
+	ms.reset_all_meridians()
+	check.call(ms.get_skill_rank("tiger_claw") == 6 and ms.effective_skill_rank("tiger_claw") == 3 and ms.rank_gate("dragon_pierce").is_empty(), "washing_keeps_rank_but_caps_power")
+
+	# 重数真的加威力：十重多两三成
+	ms.learned_skill_ranks["basic_thrust"] = 10
+	check.call(ms.skill_rank_mult("basic_thrust") >= 1.2 and ms.skill_rank_mult("basic_thrust") <= 1.3, "ten_ranks_add_two_to_three_tenths", "%.2f" % ms.skill_rank_mult("basic_thrust"))
+
+	# 悟性省武学点，最多两成
+	var costs: Array[int] = []
+	var origin_com := gs.get_attr("comprehension") - int(gs.pill_attr_bonuses.get("comprehension", 0))
+	for want in [10, 15, 60]:
+		gs.pill_attr_bonuses["comprehension"] = want - origin_com
+		costs.append(ms.get_upgrade_cost_internal("art_wudang_chunyang"))
+	gs.pill_attr_bonuses["comprehension"] = 0
+	check.call(costs[0] == 300 and costs[1] == 270 and costs[2] == 240, "comprehension_saves_points", str(costs))
+
+	# 旧存档：重数和武学点照旧，穴位全退
+	ms.allocate_meridian_node("ren")
+	ms.save_preset(0)
+	var old_save := ms.export_state()
+	old_save.erase("growth_version")
+	var ranks_before := ms.learned_internal_ranks.duplicate()
+	ms.import_state(old_save)
+	check.call(ms.get_meridian_spent_points() == 0 and ms.learned_internal_ranks == ranks_before and ms.martial_points == int(old_save["martial_points"]) and ms.presets[0].meridian_allocations.is_empty() and ms.check_meridian_conservation(), "old_save_refunds_every_node")
 
 	# ------------------------------------------------------------------ 5. 五行相克（倍数在 wuxing_verify 里细查）与各脉斗气
 	var ring := ["jingang", "jinglei", "houtu", "xuanyin", "chunyang"] # 每一个克后一个，最后一个克第一个
@@ -324,6 +363,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(bool(sub3["ok"]) and ms.sub_internal_ids.size() == 3 and not bool(sub4["ok"]) and str(sub4["reason"]) == "sub_slots_full", "max_3_sub_internal_slots_enforced")
 
 	# ------------------------------------------------------------------ 7. Six Meridians Allocation + Non-Combat 0-Cost Lossless Reset
+	ms.learned_internal_ranks["art_tuna_basic"] = 7 # 混元七重顶木行的第四穴
 	var total_pts_before_alloc := ms.get_total_meridian_points_earned()
 	var base_stats := ms.compute_derived_stats(gs)
 	for mid in MartialMeridianSystem.MERIDIAN_ORDER:
@@ -542,6 +582,8 @@ static func run(main_node: Node3D) -> void:
 	ms.set_primary_internal("art_wudang_chunyang", false)
 	ms.sub_internal_ids = ["art_tuna_basic"]
 	ms.bonus_meridian_points = 40
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 8
+	ms.learned_internal_ranks["art_tuna_basic"] = 7 # 混元七重顶得了别的脉的第四穴
 
 	# (1) 督脉 front_dr_bonus: reduces FRONT damage, leaves SIDE/BACK intact, coordinates with guard_turns capped <= 0.70
 	bm.set_encounter(BattleManager.ENCOUNTER_BANDITS)
