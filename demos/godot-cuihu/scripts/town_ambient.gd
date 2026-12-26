@@ -127,6 +127,7 @@ var _leaf_tex: ImageTexture = null
 
 func setup(p_player: PlayerController) -> void:
 	name = "TownAmbient"
+	process_physics_priority = -1
 	_player = p_player
 	_sprite_shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
 	_build_pedestrians()
@@ -175,6 +176,7 @@ func _build_pedestrians() -> void:
 		_npcs.append({
 			"id": str(spec["id"]),
 			"node": holder,
+			"body": SolidPerson.add_to(holder),
 			"mesh": mi,
 			"mat": mat,
 			"base_y": base_y,
@@ -269,6 +271,14 @@ func _make_pixel_leaf_tex() -> ImageTexture:
 
 func _process(delta: float) -> void:
 	step_simulation(delta)
+
+
+## 主角靠近时路人会停步让路（YIELD_DISTANCE_M），所以不会撞着人往前推
+func _physics_process(_delta: float) -> void:
+	if _player == null:
+		return
+	for npc: Dictionary in _npcs:
+		SolidPerson.sync(npc["body"], npc["node"], _player)
 
 
 func step_simulation(delta: float) -> void:

@@ -536,8 +536,6 @@ static func _nobody_is_a_ghost(check: Callable, at: String) -> void:
 	await tree.physics_frame
 	check.call(body.collision_layer != 0, "solid_again_" + at)
 	(entry["node"] as Node3D).visible = false
-	await tree.physics_frame
-	await tree.physics_frame
 	check.call(body.collision_layer == 0, "hidden_people_do_not_block_" + at)
 	(entry["node"] as Node3D).visible = true
 

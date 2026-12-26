@@ -26,9 +26,6 @@ enum QuestStatus {
 	COMPLETED,
 }
 
-const NPC_RADIUS := 0.24 # 和主角一样粗，贴住时两人相距 0.48
-const NPC_CLEAR := 0.52
-const NPC_OVERLAP := 0.40
 const DIALOGUES_PATH := "res://data/dialogues.json"
 const QUESTS_PATH := "res://data/quests.json"
 const NPC_CATALOG_PATH := "res://data/npc_sprite_catalog.json"
@@ -91,7 +88,7 @@ var martial_system: MartialMeridianSystem = null # 对话里传功授招用，ma
 # Spawned 3D NPCs for current active region
 var npcs_root: Node3D
 var _released_npc_nodes: Array = [] # 交给剧情脚本退场的 NPC，可能已被对方释放
-var active_npc_entries: Array[Dictionary] = [] # [{npc_id, data, node, mat, indicator_label, anim_t}]
+var active_npc_entries: Array[Dictionary] = [] # [{npc_id, data, node, body, mat, indicator_label, anim_t}]
 
 # Active dialogue runtime state
 var is_dialogue_open: bool = false
@@ -155,6 +152,7 @@ func setup(p_main: Node3D, p_player: PlayerController, p_hud: CuihuHUD, p_router
 	_load_json_data()
 	_init_quest_states()
 
+	process_physics_priority = -1 # 人挡不挡路，要赶在主角迈步之前算好
 	npcs_root = Node3D.new()
 	npcs_root.name = "RegionNPCs"
 	main_root.add_child(npcs_root)
@@ -602,7 +600,7 @@ func _respawn_npcs_for_region(region_id: String) -> void:
 		npc_node.add_child(ind_lbl)
 
 		active_npc_entries.append({
-			"body": _make_npc_body(npc_node),
+			"body": SolidPerson.add_to(npc_node),
 			"npc_id": npc_id,
 			"data": nd,
 			"node": npc_node,
@@ -616,37 +614,14 @@ func _respawn_npcs_for_region(region_id: String) -> void:
 	_refresh_npc_indicators()
 
 
-## 人是实心的，走不过去。先不挡，等 _sync_npc_bodies 看过主角在不在身上再开
-func _make_npc_body(npc_node: Node3D) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.name = "Body"
-	body.collision_layer = 0
-	body.collision_mask = 0
-	var cyl := CylinderShape3D.new()
-	cyl.radius = NPC_RADIUS
-	cyl.height = 1.6
-	var cs := CollisionShape3D.new()
-	cs.shape = cyl
-	cs.position.y = 0.8
-	body.add_child(cs)
-	npc_node.add_child(body)
-	npc_node.visibility_changed.connect(func() -> void: # 演出一藏人就让路，不等下一帧
-		if not npc_node.is_visible_in_tree():
-			body.collision_layer = 0)
-	return body
-
-
-## 演出里藏起来的人不挡路。刚出现就和主角叠在一起的（读档、收场、巡山走过来），等主角让开再挡，免得卡住
+## 茶楼上的人挡楼上那层，其余都挡楼下
 func _sync_npc_bodies() -> void:
 	if player == null:
 		return
+	var village := world_router != null and world_router.current_region_id == "T01_watertown_proto"
 	for entry in active_npc_entries:
-		var body: StaticBody3D = entry["body"]
-		var node: Node3D = entry["node"]
-		var gap := Vector2(player.position.x - node.position.x, player.position.z - node.position.z).length()
-		var solid := node.is_visible_in_tree() and gap > (NPC_OVERLAP if body.collision_layer != 0 else NPC_CLEAR)
-		var layer := CollisionBuilder.LAYER_UPPER if bool((entry["data"] as Dictionary).get("require_upper", false)) else CollisionBuilder.LAYER_LOWER
-		body.collision_layer = layer if solid else 0
+		var upstairs := village and bool((entry["data"] as Dictionary).get("require_upper", false))
+		SolidPerson.sync(entry["body"], entry["node"], player, CollisionBuilder.LAYER_UPPER if upstairs else CollisionBuilder.LAYER_LOWER)
 
 
 func _refresh_npc_indicators() -> void:
