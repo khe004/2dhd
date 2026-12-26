@@ -6,7 +6,7 @@ extends WoodedRegion
 ## 地形、植物和石头的位置都查 VillageGround，要改就改 assets_build/102_cuihu_village/build_ground.py 再重跑。
 
 const KIT := "cv_village.glb"
-const HOUSES := [["CV_House_A", 17.0, -2.4, 0.0], ["CV_House_B", 23.0, -3.8, 0.0], ["CV_House_A", 30.2, -1.2, -4.0]]
+const HOUSES := [["CV_House_A", 17.0, -2.4, 0.0], ["CV_House_B", 23.0, -3.8, 0.0], ["CV_House_C", 30.2, -1.2, -4.0]]
 const MUD := Color(0.98, 0.80, 0.56)
 ## 没有灯的地方，入夜靠几片月光看路
 const MOONLIT := [Vector2(-8.4, -5.6), Vector2(-4.2, -9.6), Vector2(-3.6, -16.0), Vector2(-12.0, 2.6), Vector2(-24.0, 3.4), Vector2(-34.0, 1.6), Vector2(-43.0, 1.0), Vector2(12.4, 1.6), Vector2(11.0, -7.4), Vector2(-15.6, -14.0), Vector2(-20.6, -8.0), Vector2(20.0, 2.6)]
@@ -138,7 +138,7 @@ func _build_rocks() -> void:
 func _part(root: Node3D, part: String, pos: Vector3, yaw: float = 0.0, node_name: String = "") -> Node3D:
 	var n := GlbLoader.instantiate_kit_part(KIT, part, root, pos, Vector3(0.0, yaw, 0.0), Vector3.ONE, part if node_name == "" else node_name)
 	MountainKit.own_part(n)
-	if part.begins_with("CV_House"): # 渔家是黄泥墙，不刷白灰
+	if part in ["CV_House_A", "CV_House_C"]: # 草顶和木板顶的渔家是黄泥墙，瓦房刷白灰
 		var mud := MountainKit.world_material("wd2_plaster", 5, MUD)
 		var mi := n as MeshInstance3D
 		for i in range(mi.mesh.get_surface_count()):
