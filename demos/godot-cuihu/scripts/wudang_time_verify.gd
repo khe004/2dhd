@@ -151,13 +151,17 @@ static func run(main_node: Node) -> void:
 	var sky := [_atmo.current_season]
 	_dir.start_arc(SID)
 	sky.append(_atmo.current_season)
+	_dir.rest_one_day(SID)
 	_dir.open_arena(SID, "attack")
 	for bout in range(3):
 		_dir.record_bout(SID, true)
 	sky.append(_atmo.current_season)
 	_dir.resolve_verdict(SID, "catch")
 	sky.append(_atmo.current_season)
-	check.call(sky == [AtmosphereSystem.Season.SUMMER, AtmosphereSystem.Season.WINTER, AtmosphereSystem.Season.WINTER, AtmosphereSystem.Season.SUMMER], "ceremony_always_snows", str(sky))
+	_dir.rest_one_day(SID, true)
+	_router.travel_to(MT, "from_mountain_gate", true)
+	sky.append(_atmo.current_season)
+	check.call(sky == [AtmosphereSystem.Season.SUMMER, AtmosphereSystem.Season.WINTER, AtmosphereSystem.Season.WINTER, AtmosphereSystem.Season.WINTER, AtmosphereSystem.Season.SUMMER], "ceremony_always_snows", str(sky))
 
 	# ---------- 4. 闭关：这个月没办差才行，挑一门升一重，不花武学点；办过差、办砸过、在床上都不行，到六重为止
 	_start()

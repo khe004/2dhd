@@ -553,8 +553,11 @@ func region_atmosphere(region_id: String) -> Dictionary:
 	if sid == "" or cal.is_empty() or str(router.get_region_data(region_id).get("region_type", "")) == "interior_room":
 		return {}
 	var season := clampi(int(cal["season_index"]), 0, 3)
-	if sect_manager != null and sect_manager.is_member(sid) and int(get_story(sid)["arc_stage"]) in ARC_DAYS:
-		season = 3 # 大典那几日总在下雪，来晚了也是春雪未化
+	if sect_manager != null and sect_manager.is_member(sid):
+		var st := get_story(sid)
+		var stage := int(st["arc_stage"])
+		if stage in ARC_DAYS or stage == ARC_DONE and int(st["arc_day"]) >= 0 and _today() <= int(st["arc_day"]) + 1:
+			season = 3 # 大典那两日总在下雪，来晚了也是春雪未化；了结当天雪还在，歇过一夜才停
 	return {"season": ["SPRING", "SUMMER", "AUTUMN", "WINTER"][season], "night": field.is_night(sid)}
 
 

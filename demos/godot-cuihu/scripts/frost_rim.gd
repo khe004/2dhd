@@ -20,7 +20,7 @@ func _init() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(BattleStage.COLS, BattleStage.ROWS) * BattleStage.CELL_SIZE + Vector2(0.5, 0.5)
 	mesh = plane
-	position = Vector3(0.0, 0.012, BattleStage.GRID_CENTER_Z)
+	position = Vector3(0.0, BattleStage.GRID_Y + 0.008, BattleStage.GRID_CENTER_Z)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/frost_rim.gdshader")

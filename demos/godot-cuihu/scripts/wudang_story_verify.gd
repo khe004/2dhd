@@ -555,15 +555,17 @@ static func capture(main_node: Node, spec: String) -> void:
 			join()
 			WudangSectVerify._old_hand(_sm)
 			_gs.set_flag("wudang_morning_sparring_habit", true)
+			_sm.grant_renown(SID, 60)
+			_sm.try_promote(SID)
 			_dir.start_arc(SID)
 			_dir.open_arena(SID, "yield")
-			_sm.grant_renown(SID, 60)
 		if id == "wd_verdict":
 			_dir.get_story(SID)["arena_wins"] = 2
 			_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_VERDICT
 		if id == "wd_hurt_boy" or id == "wd_reveal_fail":
 			_gs.set_flag("wudang_hidden_trial_steps", "ignored")
 		await go(region, {HALL: "from_yard", DORM: "from_yard", "S05_wudang_wild": "from_yard"}.get(region, "from_mountain_gate"))
+		_router.travel_to(region, {HALL: "from_yard", DORM: "from_yard", "S05_wudang_wild": "from_yard", "S05_wudang_alchemy": "from_yard"}.get(region, "from_mountain_gate"), true)
 		if region == MT:
 			_player.set_pose(Vector3(float(hero[0]), RegionWudangMountain.sample_walkable_height(Vector2(float(hero[0]), float(hero[1]))), float(hero[1])), 1, 0)
 		elif region == "S05_wudang_wild":
