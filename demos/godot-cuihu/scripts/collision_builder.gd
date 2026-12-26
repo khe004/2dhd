@@ -112,12 +112,13 @@ static func _build_lower_layer(body: StaticBody3D) -> void:
 	# 4. Pier Floor Lantern (world 5.96, 0.72, 5.14)
 	_add_box_col(body, Vector3(5.96, 1.20, 5.14), Vector3(0.36, 1.00, 0.36), 0.0, "PierLanternCol")
 
-	# 5. Waterside Deck Timber Railings (leaving west entry Z in [0.68, 1.76] & pier entry X in [4.68, 6.18] open)
+	# 5. Waterside Deck Timber Railings (leaving west entry Z in [0.68, 1.76], east entry Z in [0.68, 1.83] & pier entry X in [4.68, 6.18] open)
 	_add_bounds_col(body, 1.27, 4.72, 0.65, 2.00, 2.35, 2.46, "DeckRailFrontL")
 	_add_bounds_col(body, 6.14, 7.63, 0.65, 2.00, 2.35, 2.46, "DeckRailFrontR")
 	_add_bounds_col(body, 1.27, 1.37, 0.65, 2.00, 1.77, 2.45, "DeckRailWestShort")
 	_add_bounds_col(body, 1.27, 1.37, 0.65, 2.00, 0.57, 0.68, "DeckPostWestNorth")
-	_add_bounds_col(body, 7.53, 7.63, 0.65, 2.00, -0.88, 2.45, "DeckRailEast")
+	_add_bounds_col(body, 7.53, 7.63, 0.65, 2.00, -0.88, 0.68, "DeckRailEast")
+	_add_bounds_col(body, 7.53, 7.63, 0.65, 2.00, 1.83, 2.45, "DeckRailEastShort")
 
 	# 6. Wooden Pier Water-Edge Falloff Walls
 	_add_bounds_col(body, 4.62, 4.72, 0.50, 2.00, 2.42, 5.38, "PierEdgeLeft")

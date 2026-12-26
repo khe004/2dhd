@@ -150,6 +150,7 @@ var verify_mountain_kit_mode: bool = false
 var verify_wudang_gate_mode: bool = false
 var verify_wudang_back_mode: bool = false
 var verify_wudang_wild_mode: bool = false
+var verify_village_mode: bool = false
 var verify_wild_beasts_mode: bool = false
 var verify_breath_mode: bool = false
 var verify_wudang_alchemy_mode: bool = false
@@ -491,6 +492,8 @@ func _ready() -> void:
 		BreathVerify.run.call_deferred(self)
 	elif verify_wild_beasts_mode:
 		call_deferred("_run_verify_wild_beasts")
+	elif verify_village_mode:
+		call_deferred("_run_verify_village")
 	elif verify_wudang_wild_mode:
 		call_deferred("_run_verify_wudang_wild")
 	elif verify_wudang_alchemy_mode:
@@ -707,6 +710,8 @@ func _parse_cli_capture() -> void:
 			verify_breath_mode = true
 		elif a == "--verify-wild-beasts":
 			verify_wild_beasts_mode = true
+		elif a == "--verify-village":
+			verify_village_mode = true
 		elif a == "--verify-wudang-wild":
 			verify_wudang_wild_mode = true
 		elif a == "--verify-wudang-alchemy":
@@ -3348,6 +3353,10 @@ func _run_verify_wudang_back() -> void:
 
 func _run_verify_wild_beasts() -> void:
 	await WildBeastsVerify.run(self)
+
+
+func _run_verify_village() -> void:
+	await VillageVerify.run(self)
 
 
 func _run_verify_wudang_wild() -> void:

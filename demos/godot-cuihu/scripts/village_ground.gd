@@ -91,7 +91,7 @@ static func walk_height(p: Vector2) -> float:
 		return -999.0
 	var stone := Vector2((p.x - float(STONE[0])) / float(STONE[2]), (p.y - float(STONE[1])) / float(STONE[3])).length()
 	if stone < 1.0:
-		return STONE[4]
+		return lerpf(height(p), float(STONE[4]), smoothstep(0.0, 0.2, 1.0 - stone)) # 一脚跨上去
 	var over := float(LOG[3]) - absf(p.x - float(LOG[0]))
 	if over > 0.0 and absf(p.y - float(LOG[1])) < 0.8:
 		return lerpf(height(p), float(LOG[2]), smoothstep(0.0, 0.6, over))

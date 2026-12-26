@@ -10,6 +10,12 @@ const HOUSES := [["CV_House_A", 17.0, -2.4, 0.0], ["CV_House_B", 23.0, -3.8, 0.0
 const MUD := Color(0.98, 0.80, 0.56)
 ## 没有灯的地方，入夜靠几片月光看路
 const MOONLIT := [Vector2(-8.4, -5.6), Vector2(-4.2, -9.6), Vector2(-3.6, -16.0), Vector2(-12.0, 2.6), Vector2(-24.0, 3.4), Vector2(-34.0, 1.6), Vector2(-43.0, 1.0), Vector2(12.4, 1.6), Vector2(11.0, -7.4), Vector2(-15.6, -14.0), Vector2(-20.6, -8.0), Vector2(20.0, 2.6)]
+const CART := Vector2(-12.2, -1.2)
+const HITCH := Vector2(-16.2, -1.4)
+const TROUGH := Vector2(-23.0, 5.0)
+const TRAINING := Vector2(-28.6, 0.3)
+const GATE := Vector2(-41.0, 1.7)
+const GATE_YAW := -25.0
 const FALL_X := -3.65
 const FALL_Z := -13.6
 const LAKE := Rect2(-90.0, -34.0, 180.0, 96.0) # 水面和湖底铺多大
@@ -22,13 +28,16 @@ var lily_flowers: Node3D
 
 func build() -> Dictionary:
 	VillageGround.ensure()
-	begin("VillageLand", "VillageCollisions", ["CV_House_*", "CV_Stable", "CVTree_*"])
+	begin("VillageLand", "VillageCollisions", ["CV_House_*", "CV_Stable", "CV_Pavilion", "CV_Gate", "CV_Shrine", "CV_Desk", "CVTree_*"])
 	tree_prefixes = ["CVTree"]
+	faint = {"CV_Gate": 0.35}
 	_build_ground()
 	_build_rocks()
 	_build_waterfall()
 	_build_ferry()
 	_build_listen_stone()
+	_build_west()
+	_build_collisions()
 	_build_plants()
 	var moon := group("VillageMoonlight")
 	for p: Vector2 in MOONLIT:
@@ -207,7 +216,7 @@ func _build_ferry() -> void:
 	_part(root, "CV_Ferry", Vector3(19.6, 0.02, 11.0), 5.0)
 	_part(root, "CV_Gangplank", Vector3(24.9, VillageGround.JETTY_Y, 10.9), 5.0)
 	_part(root, "CV_Skiff", Vector3(31.6, 0.02, 11.6), -38.0)
-	_part(root, "CV_Skiff", Vector3(12.6, 0.02, 6.7), -10.0, "CV_Skiff_2")
+	_part(root, "CV_Skiff", Vector3(12.6, 0.02, 7.5), -10.0, "CV_Skiff_2")
 	for i in range(HOUSES.size()):
 		var h: Array = HOUSES[i]
 		var p := Vector2(h[1], h[2])
@@ -237,9 +246,40 @@ func _build_ferry() -> void:
 	SceneSign.post(root, "sign_cuihudu", on_ground(Vector2(27.9, 4.9)), 0.55)
 	add_light(root, Vector3(27.2, 2.2, 5.2), 7.0)
 	_lilies()
-	var yard := group("VillageYard")
-	_part(yard, "CV_Stable", on_ground(Vector2(-15.0, -4.0)))
-	add_light(yard, on_ground(Vector2(-13.4, -3.2)) + Vector3(0.0, 1.7, 0.6), 6.0)
+
+## 车马场、周家、菜地、歇脚亭、西村口、土地庙
+func _build_west() -> void:
+	var root := group("VillageWest")
+	_part(root, "CV_Stable", on_ground(Vector2(-15.0, -4.0)))
+	add_light(root, on_ground(Vector2(-13.4, -3.2)) + Vector3(0.0, 1.7, 0.6), 6.0)
+	_part(root, "CV_Cart", on_ground(CART), 8.0)
+	_part(root, "CV_Hitch", on_ground(HITCH), -4.0)
+	_part(root, "CV_Trough", on_ground(TROUGH), 6.0)
+	_part(root, "CV_House_D", on_ground(Vector2(-25.2, -3.0)), 0.0, "CV_House_3")
+	add_light(root, on_ground(Vector2(-24.8, -0.9)) + Vector3(0.0, 1.7, 0.0), 5.0)
+	root.add_child(puff("Smoke_3", on_ground(Vector2(-26.2, -3.6)) + Vector3(0.0, 3.4, 0.0), 14, 4.2, 0.34, Color(0.80, 0.82, 0.80, 0.30), 0.45, Vector3(0.06, 0.02, 0.06)))
+	_part(root, "CV_Training", on_ground(TRAINING))
+	_part(root, "CV_Jar", on_ground(Vector2(-27.5, -1.1)), 0.0, "CV_Jar_Zhou")
+	_part(root, "CV_Basket", on_ground(Vector2(-22.3, -1.1)), 30.0, "CV_Basket_Zhou")
+	for f: Array in [[-34.6, 4.1, 0.0], [-32.2, 4.0, 3.0], [-29.8, 4.2, -5.0]]:
+		_part_from("wd_wild.glb", "WW_Fence", root, on_ground(Vector2(f[0], f[1])), f[2])
+	_part(root, "CV_Pavilion", on_ground(Vector2(-38.0, -1.4)))
+	add_light(root, on_ground(Vector2(-38.0, -1.0)) + Vector3(0.0, 2.0, 0.6), 6.0)
+	var gate := _part(root, "CV_Gate", on_ground(GATE), GATE_YAW)
+	SceneSign.board(gate, "sign_cuihu", Vector3(0.0, 2.96, 0.06))
+	_part(root, "CV_Shrine", on_ground(Vector2(-16.4, -16.6)), 6.0)
+	var shrine := root.get_node("CV_Shrine") as Node3D
+	add_light(root, shrine.position + Vector3(0.0, 0.9, 1.0), 3.5)
+	root.add_child(puff("Incense", shrine.position + Vector3(0.0, 0.8, 0.74), 8, 2.4, 0.10, Color(0.85, 0.86, 0.84, 0.35), 0.30, Vector3(0.02, 0.01, 0.02)))
+
+
+# ---------------------------------------------------------------- 碰撞：路边和岸边查高度表就走不出去，这里只挡摆在路上的东西
+
+func _build_collisions() -> void:
+	for c: Array in [[24.3, 4.1, 1.5, 0.7], [28.7, 10.5, 0.55, 0.55], [28.9, 11.5, 0.5, 0.5], [28.8, 2.4, 1.6, 1.2], [CART.x - 0.3, CART.y, 3.0, 1.3], [HITCH.x, HITCH.y, 2.6, 0.3], [TROUGH.x, TROUGH.y, 1.6, 0.6], [TRAINING.x, TRAINING.y, 3.2, 1.0], [20.1, 0.0, 2.6, 0.4], [21.8, 1.2, 0.9, 0.9], [27.9, 4.9, 0.4, 0.3]]:
+		box_col(on_ground(Vector2(c[0], c[1])) + Vector3(0.0, 0.7, 0.0), Vector3(c[2], 2.4, c[3]))
+	for s: float in [-1.0, 1.0]:
+		cyl_col(on_ground(GATE) + Vector3(2.35 * s, 0.0, 0.0).rotated(Vector3.UP, deg_to_rad(GATE_YAW)), 0.36, 2.4)
 
 
 func _part_from(glb: String, part: String, root: Node3D, pos: Vector3, yaw: float) -> void:

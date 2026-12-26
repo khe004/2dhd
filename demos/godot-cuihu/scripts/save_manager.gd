@@ -382,13 +382,16 @@ func can_stand_at(pos: Vector3) -> bool:
 	var ground: float = player.walkable_height_provider.call(Vector2(pos.x, pos.z)) if player.walkable_height_provider.is_valid() else pos.y
 	if absf(ground - pos.y) >= 0.5:
 		return false
-	if router.active_region_node == null:
+	var place := router.active_region_node
+	if place == null: # 翠湖不是切图出来的，一直在场景里
+		place = router.main_root.get("village_land")
+	if place == null:
 		return true
 	var hull := player.get_node("CollisionShape3D") as CollisionShape3D
 	var cap := hull.shape as CapsuleShape3D
 	var reach := cap.radius - 0.05 # 平时贴着墙站着存的档不算卡住
 	var spine := cap.height * 0.5 - cap.radius
-	var bodies := router.active_region_node.find_children("*", "StaticBody3D", true, false)
+	var bodies := place.find_children("*", "StaticBody3D", true, false)
 	if is_instance_valid(router.dynamic_trigger_root): # 站在地图上的野兽
 		bodies.append_array(router.dynamic_trigger_root.find_children("*", "StaticBody3D", true, false))
 	for body: StaticBody3D in bodies:

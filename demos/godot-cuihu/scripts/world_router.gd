@@ -233,7 +233,7 @@ func _build_t01_west_portal_visual_and_area() -> void:
 	t01_portal_root.add_child(area)
 
 	# 官道北侧的木柱路牌
-	SceneSign.post(t01_portal_root, "sign_heifeng_road", Vector3(-43.4, 0.67, -1.0))
+	SceneSign.post(t01_portal_root, "sign_heifeng_road", Vector3(-45.5, 0.67, -1.0))
 
 	# Subtle jade-gold ground beacon ring on cobblestone path at (-11.0, 0.685, 3.40) (untextured -> 0 pixel-audit issues)
 	var ring_mi := MeshInstance3D.new()
@@ -920,6 +920,7 @@ func _show_village(vis: bool) -> void:
 	if land == null:
 		return
 	land.visible = vis
+	land.set_process(vis)
 	land.collision_root.collision_layer = CollisionBuilder.LAYER_LOWER if vis else 0
 	SceneSign.set_solid(land, vis)
 	var env := main_root.get_node("Environment")

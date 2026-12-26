@@ -755,7 +755,7 @@ func _get_nearest_npc() -> Dictionary:
 		return {}
 	var ppos := player.position
 	var on_upper := world_router.current_region_id == "T01_watertown_proto" \
-		and ppos.x >= 1.40 and ppos.z <= 1.25 and ppos.y >= PlayerController.UPPER_LAYER_Y_THRESHOLD
+		and PlayerController.on_teahouse_floor(ppos)
 
 	var best: Dictionary = {}
 	var best_d := 999.0

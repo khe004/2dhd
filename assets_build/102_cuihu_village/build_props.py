@@ -161,6 +161,7 @@ def house(name, w, d, door, wins, eave=2.05, ridge=3.35, porch=0., top="thatch")
 
 house("CV_House_A", 2.15, 1.45, -.55, (1.05,), porch=1.25)
 house("CV_House_B", 2.5, 1.55, .0, (-1.55, 1.55), 2.12, 3.45, top="tile")
+house("CV_House_D", 2.0, 1.45, .35, (-1.05,), 2.08, 3.3, porch=.9, top="tile")
 house("CV_House_C", 2.15, 1.45, -.55, (1.05,), 2.05, 3.0, porch=1.25, top="board")
 
 # ---------------- 晾网架：三根叉木一根横杆，两幅网垂下来，底下堆一团
@@ -225,6 +226,65 @@ for x in (-W + .5, -.4, W - 1.1): m.box(x - .06, x + .06, 0, .44, -D + .2, -D + 
 m.lathe([(.62, 0), (.60, .30), (.40, .62), (.12, .80), (.01, .82)], 10, W - .75, .1, "thatch"); m.lathe([(.38, 0), (.34, .2), (.01, .36)], 8, W - 1.35, .55, "thatch")
 m.done("CV_Stable")
 
+
+# ---------------- 镖车：双轮，车辕朝 -X 搁在地上，车上两只箱子几只麻袋
+m = Mesh()
+for z in (-.62, .62):
+    ring = [(math.cos(i * math.tau / 14) * .52, .52 + math.sin(i * math.tau / 14) * .52, z) for i in range(14)]
+    for a, b in zip(ring, ring[1:] + ring[:1]): pole(m, a, b, .055, .055, "wood", n=6)
+    for i in range(7): t = i * math.tau / 7; pole(m, (0, .52, z), (math.cos(t) * .5, .52 + math.sin(t) * .5, z), .03, .025, "plank", n=5)
+    pole(m, (0, .52, z - .08), (0, .52, z + .08), .10, .10, "bark", n=8)
+pole(m, (0, .52, -.6), (0, .52, .6), .05, .05, "bark", n=6)
+for z in (-.38, .38): pole(m, (1.1, .72, z), (-2.3, .16, z * .8), .05, .04, "wood", n=6)
+g = lambda x: .66 + x * .165
+for i in range(8): x = -1.0 + i * .26; m.box(x, x + .24, g(x) + .06, g(x) + .11, -.5, .5, "board", .01)
+for z in (-.5, .5): pole(m, (-1.0, g(-1) + .32, z), (1.08, g(1.08) + .32, z), .03, .03, "wood", n=5); [pole(m, (x, g(x), z), (x, g(x) + .34, z), .028, .028, "wood", n=5) for x in (-.95, 0, 1.0)]
+m.box(-.75, -.12, g(-.4) + .1, g(-.4) + .56, -.36, .10, "plank", .02); m.box(.02, .62, g(.3) + .1, g(.3) + .52, -.38, .05, "wood", .02)
+for x, z in ((-.3, .3), (.25, .28), (.75, .15)): m.lathe([(.20, g(x) + .08), (.24, g(x) + .22), (.17, g(x) + .40), (.05, g(x) + .46), (.09, g(x) + .52)], 8, x, z, "cloth")
+m.done("CV_Cart")
+# 拴马桩：两根石柱一根横木；饮马石槽
+m = Mesh()
+for x in (-1.1, 1.1): m.box(x - .10, x + .10, -.2, 1.02, -.10, .10, "stone", .03); m.lathe([(.10, 1.02), (.13, 1.10), (.09, 1.20), (.01, 1.24)], 8, x, 0, "stone")
+pole(m, (-1.35, .78, 0), (1.35, .80, 0), .05, .045); m.done("CV_Hitch")
+m = Mesh(); m.box(-.75, .75, -.1, .16, -.28, .28, "stone", .03); m.box(-.75, .75, .16, .44, -.28, -.18, "stone", .02); m.box(-.75, .75, .16, .44, .18, .28, "stone", .02); m.box(-.75, -.64, .16, .44, -.18, .18, "stone", .02); m.box(.64, .75, .16, .44, -.18, .18, "stone", .02); m.box(-.64, .64, .16, .34, -.18, .18, "mat"); m.done("CV_Trough")
+# 石锁和梅花桩：周家门口练功用的
+m = Mesh()
+for x, z, h in ((-.7, -.3, .5), (-.1, .25, .62), (.5, -.25, .44), (1.0, .3, .56)): pole(m, (x, -.2, z), (x, h, z), .12, .11, wob=.01)
+for x, z in ((-1.5, .3), (-1.35, -.25)): m.box(x - .2, x + .2, 0, .16, z - .10, z + .10, "stone", .02); m.box(x - .2, x - .10, .16, .30, z - .06, z + .06, "stone"); m.box(x + .10, x + .2, .16, .30, z - .06, z + .06, "stone"); m.box(x - .2, x + .2, .28, .36, z - .06, z + .06, "stone", .01)
+m.done("CV_Training")
+
+# ---------------- 土地庙：一人来高的小庙，石台、灰墙、红门框、灰瓦，门口一只香炉
+m = Mesh(); m.box(-1.05, 1.05, -.4, .26, -.85, .95, "stone", .04); m.box(-.5, .5, -.3, .13, .95, 1.25, "stone", .03)
+for a, b in ((-.78, -.36), (.36, .78)): m.box(a, b, .26, 1.45, -.60, .42, "wall")
+m.box(-.36, .36, .26, 1.45, -.60, -.42, "wall"); m.box(-.36, .36, 1.22, 1.45, -.42, .42, "wall")
+for s in (-1, 1): m.poly([(-.6, 1.45), (.42, 1.45), (-.09, 2.0)], s * .72 - .06, s * .72 + .06, "wall", "zy"); m.box(s * .40 - .05, s * .40 + .05, .26, 1.24, .40, .50, "red", .01); m.box(s * .74 - .05, s * .74 + .05, .26, 1.45, .40, .49, "red", .01)
+m.box(-.46, .46, 1.18, 1.28, .40, .50, "red", .01); m.box(-.84, .84, 1.42, 1.50, .38, .50, "red", .01)
+m.box(-.34, .34, .26, .48, -.42, -.05, "red", .01); m.lathe([(.17, .48), (.19, .66), (.13, .82), (.10, .86), (.11, .98), (.02, 1.08)], 9, 0, -.24, "stone")
+tiles(m, -1.0, 1.0, 2.06, 1.42, -.09, .72); tiles(m, -1.0, 1.0, 2.06, 1.42, -.09, -.90); m.sweep([(-1.08, 2.25, -.09), (-.8, 2.17, -.09), (.8, 2.17, -.09), (1.08, 2.25, -.09)], .15, .12, "tile")
+m.lathe([(.10, .26), (.17, .34), (.16, .46), (.19, .48), (.13, .47)], 9, 0, .74, "bronze")
+for a in (-.05, 0, .05): pole(m, (a, .46, .74), (a * 1.3, .72, .74), .008, .006, "red", n=4)
+m.done("CV_Shrine")
+
+# ---------------- 歇脚亭：四根木柱、灰瓦，三面坐凳
+m = Mesh(); m.box(-1.65, 1.65, -.35, .14, -1.35, 1.35, "stone", .04)
+for x in (-1.35, 1.35):
+    for z in (-1.05, 1.05): m.lathe([(.17, .14), (.18, .22), (.13, .27)], 9, x, z, "stone"); pole(m, (x, .2, z), (x, 2.3, z), .10, .09, "wood", cut="wood")
+    pole(m, (x, 2.26, -1.35), (x, 2.26, 1.35), .075, .075, "wood", cut="wood"); pole(m, (x, 2.26, 0), (x, 3.05, 0), .07, .07, "wood", cut="wood"); m.box(x - .16, x + .16, .52, .60, -.95, .95, "board", .01); m.box(x - .05, x + .05, .14, .52, -.1, .1, "wood")
+for z in (-1.05, 1.05): pole(m, (-1.6, 2.22, z), (1.6, 2.22, z), .08, .08, "wood", cut="wood"); m.box(-1.3, 1.3, 1.95, 2.02, z - .03, z + .03, "wood")
+m.box(-1.25, 1.25, .52, .60, -1.2, -.88, "board", .01); [m.box(x - .05, x + .05, .14, .52, -1.12, -.96, "wood") for x in (-.7, .7)]
+for i in range(9): x = -1.12 + i * .28; m.box(x - .02, x + .02, .60, .98, -1.20, -1.16, "wood")
+pole(m, (-1.3, 1.0, -1.18), (1.3, 1.0, -1.18), .04, .04, "wood", cut="wood")
+tiles(m, -1.85, 1.85, 3.1, 2.2, 0, 1.75); tiles(m, -1.85, 1.85, 3.1, 2.2, 0, -1.75); m.sweep([(-1.95, 3.34, 0), (-1.55, 3.23, 0), (1.55, 3.23, 0), (1.95, 3.34, 0)], .19, .16, "tile")
+m.done("CV_Pavilion")
+
+# ---------------- 西村口的木牌门：两根大柱、两道枋、窄窄一溜灰瓦；字牌另挂
+m = Mesh()
+for x in (-2.35, 2.35): m.lathe([(.34, -.3), (.34, .18), (.26, .30), (.18, .32)], 9, x, 0, "stone"); pole(m, (x, .2, 0), (x, 3.55, 0), .16, .14, "wood", n=9, cut="wood"); pole(m, (x, .3, .75), (x, 1.7, .05), .07, .06, "wood", cut="wood"); pole(m, (x, .3, -.75), (x, 1.7, -.05), .07, .06, "wood", cut="wood")
+m.box(-2.6, 2.6, 2.52, 2.70, -.08, .08, "wood", .01); m.box(-2.75, 2.75, 3.22, 3.42, -.09, .09, "wood", .01)
+for x in (-1.55, -1.1, 1.1, 1.55): m.box(x - .04, x + .04, 2.70, 3.22, -.03, .03, "wood")
+tiles(m, -2.85, 2.85, 3.86, 3.50, 0, .55); tiles(m, -2.85, 2.85, 3.86, 3.50, 0, -.55); m.sweep([(-2.95, 4.10, 0), (-2.5, 3.98, 0), (2.5, 3.98, 0), (2.95, 4.10, 0)], .16, .14, "tile")
+m.done("CV_Gate")
+
 # ---------------- 竹筐、鱼篓、陶缸、木墩小件
 m = Mesh(); m.lathe([(.20, 0), (.27, .16), (.29, .34), (.26, .35), (.22, .20)], 10, 0, 0, "thatch"); m.lathe([(.02, .30), (.24, .26)], 10, 0, 0, "bark"); m.done("CV_Basket")
 m = Mesh(); m.lathe([(.18, 0), (.28, .16), (.30, .36), (.21, .54), (.23, .60), (.18, .60), (.17, .50)], 10, 0, 0, "bark"); m.lathe([(.01, .53), (.18, .52)], 10, 0, 0, "wood"); m.done("CV_Jar")
@@ -243,7 +303,7 @@ for o in bpy.context.scene.objects: print("[PART]", o.name, len(o.data.polygons)
 for p in ("/assets_build/exports/cv_village.glb", "/demos/godot-cuihu/assets/models/cv_village.glb"): hb.export_glb(R_ + p)
 if "--preview" in sys.argv:
     sc = bpy.context.scene; sc.render.engine = "BLENDER_EEVEE"; sc.render.resolution_x, sc.render.resolution_y = 1600, 900
-    for n, p in {"CV_House_A": (-6.4, 0, -3), "CV_House_B": (.6, 0, -3), "CV_House_C": (12, 0, 4), "CV_NetRack": (5.4, 0, -2.4), "CV_FishRack": (8.6, 0, -1.6), "CV_Desk": (5, 0, 1.6), "CV_Jetty": (-4.6, 0, 5), "CV_Ferry": (4, .3, 6.6), "CV_Skiff": (8.6, .2, 3.2), "CV_ListenStone": (1.4, .3, 2.4), "CV_Stable": (12, 0, -3), "CV_Gangplank": (9, 0, 5), "CV_Basket": (7.4, 0, 1), "CV_Jar": (8.1, 0, 1)}.items(): bpy.data.objects[n].location = hb.v_eng(*p)
+    for n, p in {"CV_House_A": (-6.4, 0, -3), "CV_House_B": (.6, 0, -3), "CV_House_C": (12, 0, 4), "CV_House_D": (-13, 0, -3), "CV_Shrine": (-12, 0, 2), "CV_Pavilion": (-9, 0, 2), "CV_Gate": (0, 0, -8), "CV_Cart": (-9, 0, 5.5), "CV_Hitch": (-12, 0, 5), "CV_Trough": (-12, 0, 6.5), "CV_Training": (-6.5, 0, 8), "CV_NetRack": (5.4, 0, -2.4), "CV_FishRack": (8.6, 0, -1.6), "CV_Desk": (5, 0, 1.6), "CV_Jetty": (-4.6, 0, 5), "CV_Ferry": (4, .3, 6.6), "CV_Skiff": (8.6, .2, 3.2), "CV_ListenStone": (1.4, .3, 2.4), "CV_Stable": (12, 0, -3), "CV_Gangplank": (9, 0, 5), "CV_Basket": (7.4, 0, 1), "CV_Jar": (8.1, 0, 1)}.items(): bpy.data.objects[n].location = hb.v_eng(*p)
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.55, .62, .66, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .7
     sun = bpy.data.objects.new("s", bpy.data.lights.new("s", "SUN")); sun.data.energy = 3.2; sun.rotation_euler = (.75, .35, .3); sc.collection.objects.link(sun)
     cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 40
