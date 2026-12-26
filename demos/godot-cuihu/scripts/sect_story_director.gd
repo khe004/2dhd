@@ -1283,7 +1283,7 @@ func interact_facility(region_id: String, facility_id: String) -> bool:
 		elif (sect_manager.get_state(sid)["dailies_done"] as Array).has(did):
 			said = _line(sid, "facility_done")
 		else: # 没挑它：要么已经办够了，要么最后一件正走着
-			said = _line(sid, "field_busy" if _dailies_left(sid) > 0 else "month_full")
+			said = _line(sid, "field_busy") if _dailies_left(sid) > 0 else _reason_text(sid, "month_full")
 	_toast(said if said != "" else _line(sid, "facility_idle"))
 	return true
 
