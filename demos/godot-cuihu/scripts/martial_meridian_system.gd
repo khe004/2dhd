@@ -1059,11 +1059,13 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 		if internal_arts_by_id.has(sid):
 			art_entries.append({"id": sid, "weight": 0.60})
 
+	var neili_by_vein := {}
 	for entry in art_entries:
 		var aid := str(entry["id"])
 		var w := float(entry["weight"])
 		var art: InternalArtData = internal_arts_by_id[aid]
 		var rank := maxi(1, get_internal_rank(aid))
+		neili_by_vein[art.vein_id] = float(neili_by_vein.get(art.vein_id, 0.0)) + Ward.art_neili(art.tier, rank, w)
 		var scale := w * (1.0 + float(rank - 1) * INTERNAL_RANK_STEP)
 		var b := art.passive_bonuses
 		max_hp += int(round(float(b.get("max_hp", 0)) * scale))
@@ -1104,7 +1106,13 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 	var harmony := compute_internal_harmony()
 	var qi_cost_mult := clampf(1.0 + float(harmony["qi_cost_penalty"]) - qi_cost_reduction, 0.70, 1.40)
 
+	var neili := Ward.total_neili(neili_by_vein)
+	var con := gs.get_attr_growth_above_base("constitution") if gs != null else 0
+
 	return {
+		"neili": int(neili["value"]),
+		"neili_vein": str(neili["vein"]),
+		"ward_regen": Ward.REGEN + Ward.REGEN_PER_CON * float(con),
 		"max_hp": max_hp,
 		"max_qi": max_qi,
 		"atk": atk,
@@ -1134,6 +1142,7 @@ func apply_to_battle_unit(unit: BattleUnit, p_game_state: GameStateStore = null)
 		return stats
 	if gs != null and gs.character_name != "":
 		unit.unit_name = gs.character_name
+	Ward.setup(unit, int(stats["neili"]), int(stats["neili"]), str(stats["neili_vein"]), float(stats["ward_regen"]))
 	unit.max_hp = int(stats["max_hp"])
 	unit.hp = unit.max_hp
 	unit.max_qi = int(stats["max_qi"])
