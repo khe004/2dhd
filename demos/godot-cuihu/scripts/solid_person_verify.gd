@@ -29,7 +29,7 @@ static func ghosts(main_node: Node, people: Array[Node3D]) -> Array[String]:
 				await tree.physics_frame
 				nearest = minf(nearest, Vector2(player.position.x - person.global_position.x, player.position.z - person.global_position.z).length())
 			tried += 1
-			moved = maxf(moved, player.position.distance_to(from))
+			moved = maxf(moved, Vector2(player.position.x - from.x, player.position.z - from.z).length())
 			player.forced_input = Vector2.ZERO
 			player.use_forced_input = false
 			if nearest < 0.44:
