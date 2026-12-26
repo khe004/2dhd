@@ -531,11 +531,14 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 					await bm._execute_bandit_turn(foe, false)
 					done[0] = true
 				act.call()
+				var cut := false # 演的时候真的切过镜、压过暗
 				var t0 := Time.get_ticks_msec()
 				while not done[0] and Time.get_ticks_msec() - t0 < 12000:
 					sheets[foe.active_sheet] = true
 					fx = maxi(fx, bm.wudang_vfx.get_child_count())
+					cut = cut or bm.stage.is_cinematic_active() and bm.atmosphere_system.get_cinematic_dim() > 0.05
 					await main_node.get_tree().process_frame
+				check.call(cut == EnemySkillShow.SHOWS[c[1]].has("cam"), "%s_cuts_in_only_when_told" % c[1])
 				check.call(not bm.stage.is_cinematic_active() and bm.atmosphere_system.get_cinematic_dim() < 0.01, "%s_gives_the_camera_back" % c[1])
 				check.call(done[0] and foe.active_sheet == "walk" and foe.anim_frame == 0 and foe._lunge_offset == Vector3.ZERO, "%s_ends_standing" % c[1])
 			dmg.append(hp - bm.hero.hp)

@@ -156,7 +156,7 @@ static func finish(bm: BattleManager, unit: BattleUnit, skill_id: String, dir: V
 	if show.has("cam"):
 		if bm.atmosphere_system != null:
 			bm.atmosphere_system.set_cinematic_dim(0.0, false, 3.4)
-		bm.stage.exit_cinematic_camera(0.42 / bm.speed_mult)
+		bm.stage.exit_cinematic_camera(minf(0.42, tail * 0.45) / bm.speed_mult) # 收势等多久就退多久，别拖到下一回合
 	unit.set_lunge_offset(Vector3(float(dir.x), 0.0, float(dir.y)).normalized() * float(show["lunge"]) * 0.3)
 	if not await _wait(bm, unit, tail * 0.45, gen):
 		return false
