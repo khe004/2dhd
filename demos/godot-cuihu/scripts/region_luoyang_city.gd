@@ -169,6 +169,7 @@ func _build_west_district() -> void:
 	west_district = RegionLuoyangWest.new()
 	add_child(west_district)
 	west_district.build(collision_body)
+	town_ambient.add_solid(west_district.guide_node)
 
 
 func _exit_tree() -> void:
