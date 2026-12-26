@@ -722,6 +722,120 @@
           ]
         }
       },
+      "side_stories": [
+        {
+          "id": "ring_name",
+          "title": "没有她名字的擂台",
+          "steps": [
+            {
+              "id": "night",
+              "on": "rest",
+              "cond": [
+                "sect:wudang:month>=7",
+                "flag:wudang_morning_sparring_habit"
+              ],
+              "night": true,
+              "region": "S05_wudang_mountain",
+              "spawn": "from_dorm",
+              "scene": "wd_ring_night"
+            },
+            {
+              "id": "register",
+              "role": "steward",
+              "label": "上一届大典的名册还在吗？",
+              "hint": "去丹房问松鹤，师姐为什么夜里练剑",
+              "scene": "wd_old_register"
+            },
+            {
+              "id": "prep",
+              "martial_points": 6,
+              "errands": [
+                {
+                  "id": "censer",
+                  "role": "steward",
+                  "label": "香炉备好了吗？",
+                  "hint": "找松鹤借香炉",
+                  "pages": [
+                    "有个旧的，三条腿断了一条。师弟，你说怎么办？"
+                  ],
+                  "options": [
+                    {
+                      "label": "垫块石头，没人看得出",
+                      "pages": [
+                        "有道理！我再去借一件师父的道袍，掌教得有掌教的样子。"
+                      ]
+                    },
+                    {
+                      "label": "我来扶着，你念词",
+                      "pages": [
+                        "词？还有词？……我今晚就背！"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "guest",
+                  "role": "gatekeeper",
+                  "label": "中秋夜里有空吗？",
+                  "hint": "请守山师兄来当观礼宾客",
+                  "pages": [
+                    "夜里我守门。师弟，你眼珠子乱转，又想干什么？"
+                  ],
+                  "options": [
+                    {
+                      "label": "请你当宾客，有月饼吃",
+                      "pages": [
+                        "几块？……两块我就来。门我托人看着。"
+                      ]
+                    },
+                    {
+                      "label": "是给师姐办的，别声张",
+                      "pages": [
+                        "小师妹啊。那年划掉的名字，我也看见了。我去。"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "gong",
+                  "role": "enforcer",
+                  "label": "大师兄，借一面锣",
+                  "hint": "找宋明远借一面锣",
+                  "pages": [
+                    "执法堂的锣，敲了全山都要起身。你借去做什么？"
+                  ],
+                  "options": [
+                    {
+                      "label": "后山有野猪，敲锣赶一赶",
+                      "pages": [
+                        "野猪。……拿去。用完擦干净，还回原处。"
+                      ]
+                    },
+                    {
+                      "label": "给师姐补一场大典",
+                      "flag": "wudang_gong_truth",
+                      "pages": [
+                        "…………",
+                        "锣在架子上。我什么都没听见。"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "eve",
+              "role": "senior",
+              "label": "师姐，今晚上屋顶喝酒？",
+              "hint": "都备齐了，去找师姐，约她今晚上屋顶",
+              "night": true,
+              "region": "S05_wudang_mountain",
+              "spawn": "from_dorm",
+              "scene": "wd_roof"
+            }
+          ]
+        }
+      ],
       "month_events": [
         {
           "id": "songhe_nap",
@@ -822,6 +936,7 @@
           "id": "zhongqiu",
           "npc": "senior",
           "when": 8,
+          "cond": "!sect:wudang:side_ring_name",
           "label": "师姐藏了什么？",
           "pages": ["中秋的月饼，我从斋堂顺的。桂花的，就这一块！"],
           "options": [

@@ -289,6 +289,7 @@
     "wudang_arena_heipao_frost": {"name": "真武大典·黑袍首领", "short_label": "黑袍首领", "stage_title": "武当太极广场 · 真武大典擂台", "stage": "wudang_arena", "victory_text": "黑袍首领败走擂台", "repeatable": true, "frost_rim": true, "units": [
       {"id": "arena_heipao_frost", "name": "黑袍首领", "subtitle": "寒掌", "sprite": "wudang_blackrobe", "portrait_region": [12, 6, 41, 41], "cell": [9, 5], "facing": [-1, 0], "hp": 520, "neili": 84, "ward": 72, "qi": 160, "atk": 122, "def": 48, "spd": 118, "move": 3, "init_atb": 480, "role": "ranged_poker", "rim_strength": 0.36, "rim_color": [0.55, 0.72, 0.95], "skills": ["arena_frost_pin", "arena_frost_sweep", "arena_frost_palm"]}
     ]},
+    "wudang_ring_shen": {"name": "没有她名字的擂台", "short_label": "沈青鸢", "stage_title": "武当太极广场 · 只有五个人的大典", "stage": "wudang_arena", "objective": "和师姐打一场\n输赢都算数", "victory_text": "师姐收剑", "defeat_text": "师姐赢了这一场", "repeatable": true, "yield_hp_pct": 15, "units": [{"id": "ring_shen", "name": "沈青鸢", "subtitle": "新秀", "sprite": "wudang_shen", "portrait_region": [14, 17, 36, 36], "cell": [9, 5], "facing": [-1, 0], "hp": 780, "neili": 76, "ward": 52, "qi": 160, "atk": 128, "def": 42, "spd": 118, "move": 3, "init_atb": 420, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_white_snake", "wd_lock_point", "wd_liangyi_sweep", "wd_taiji_sweep"]}]},
     "wudang_hunt_squad": {
       "name": "武当执法追兵",
       "short_label": "执法追兵",

@@ -391,6 +391,12 @@ func play(id: String, from_side: String = "") -> bool:
 					(entry["node"] as Node3D).visible = false
 					_hidden_npcs.append(entry["node"])
 
+	if bool(casts[cast_id].get("empty", false)): # 夜深了，场上没有别人：演员之外的人都收起来
+		for n: Node in _dq.active_npc_entries.map(func(e: Dictionary) -> Node: return e["node"]) + get_tree().get_nodes_in_group("idle_figures"):
+			if (n as Node3D).visible:
+				(n as Node3D).visible = false
+				_hidden_npcs.append(n)
+
 	if str(_steps[0]["do"]) == "hide": # 开场先不露面的，头一帧就藏好
 		for a in _who(_steps[0]):
 			a.visible = false

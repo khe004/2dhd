@@ -334,7 +334,7 @@ static func run(main_node: Node) -> void:
 		print("[WDSTORY_UNEVEN] ", u)
 	check.call(_uneven.is_empty(), "talkers_stand_level", "%d 处" % _uneven.size())
 	check.call(_bad.is_empty(), "nobody_walks_through_things", "%d 处" % _bad.size())
-	var missed := _cs.scenes.keys().filter(func(id: String) -> bool: return id.begins_with("wd_") and not _gs_seen.has(id))
+	var missed := _cs.scenes.keys().filter(func(id: String) -> bool: return id.begins_with("wd_") and not id.begins_with("wd_ring_") and not id in ["wd_roof", "wd_old_register"] and not _gs_seen.has(id)) # 支线归 wudang-side
 	check.call(missed.is_empty(), "every_scene_was_played", str(missed))
 	check.call(_missing.is_empty(), "every_wanted_choice_was_there", str(_missing))
 	if failures.is_empty():
@@ -564,6 +564,10 @@ static func capture(main_node: Node, spec: String) -> void:
 			_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_VERDICT
 		if id == "wd_hurt_boy" or id == "wd_reveal_fail":
 			_gs.set_flag("wudang_hidden_trial_steps", "ignored")
+		if id.begins_with("wd_ring") or id in ["wd_roof", "wd_old_register"]:
+			join()
+			_gs.world_calendar.merge({"season_index": 2, "day": 45}, true) # 八月十五
+			_dir.side.night = id not in ["wd_ring_bed", "wd_old_register"]
 		await go(region, {HALL: "from_yard", DORM: "from_yard", "S05_wudang_wild": "from_yard"}.get(region, "from_mountain_gate"))
 		_router.travel_to(region, {HALL: "from_yard", DORM: "from_yard", "S05_wudang_wild": "from_yard", "S05_wudang_alchemy": "from_yard"}.get(region, "from_mountain_gate"), true)
 		if region == MT:
@@ -620,9 +624,16 @@ static func film(main_node: Node, spec: String) -> void:
 	_gs.set_flag("wudang_morning_sparring_habit", true)
 	_sm.grant_renown(SID, 60)
 	_sm.try_promote(SID)
-	_dir.start_arc(SID)
-	_gs.advance_day(1)
-	_dir.open_arena(SID, "yield")
+	var ring := {"wd_ring_night": 0, "wd_old_register": 1, "wd_roof": 3} # 《没有她名字的擂台》从哪一步录起
+	if ring.has(arg[0]):
+		_gs.world_calendar.merge({"season_index": 2, "day": 45}, true)
+		_dir.get_story(SID)["side"] = {"ring_name": {"step": ring[arg[0]], "done": []}}
+		_gs.set_flag("wudang_gong_truth", true)
+		_dir.side.night = arg[0] != "wd_old_register"
+	else:
+		_dir.start_arc(SID)
+		_gs.advance_day(1)
+		_dir.open_arena(SID, "yield")
 	var region := str(_cs.casts[_cs.scenes[arg[0]]["cast"]]["region"])
 	_router.travel_to(region, "from_yard" if region != MT else "from_mountain_gate", true)
 	if region == MT:

@@ -769,6 +769,8 @@ func _parse_cli_capture() -> void:
 			WudangStoryVerify.film.call_deferred(self, a.substr("--capture-wudang-film=".length()))
 		elif a.begins_with("--capture-wudang-story="):
 			WudangStoryVerify.capture.call_deferred(self, a.substr("--capture-wudang-story=".length()))
+		elif a == "--verify-wudang-side":
+			WudangSideVerify.run.call_deferred(self)
 		elif a == "--verify-wudang-time":
 			WudangTimeVerify.run.call_deferred(self)
 		elif a.begins_with("--capture-wudang-time="):
