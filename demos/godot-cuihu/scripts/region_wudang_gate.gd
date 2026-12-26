@@ -51,7 +51,6 @@ const OCCLUDERS := ["WG_Paifang", "WG_Tree_*", "WG_Shelter", "WG_Lamp_*", "Scene
 var player: PlayerController = null
 var region_world_mats: Array[ShaderMaterial] = []
 var collision_root: StaticBody3D
-var guard_mats: Array[ShaderMaterial] = []
 var _fader: OccluderFader = null
 var _entries: Array[Dictionary] = []
 var lamp_lights: Array[OmniLight3D] = []
@@ -112,7 +111,8 @@ func build() -> Dictionary:
 	_build_stonework()
 	_build_landmarks()
 	_build_nature(tuft)
-	_build_guards()
+	for g: Vector3 in GUARDS: # 守山的陆石，人由对话系统摆
+		_cyl(g, 0.28, 1.6)
 	_build_collisions()
 	region_world_mats.append(ground)
 	region_world_mats.append_array(MountainKit.all_materials()) # 石头、牌坊都摆完了才取得全
@@ -346,33 +346,6 @@ func _plant(root: Node3D, id: String, p: Vector2, yaw: float, scl: float, node_n
 		for o: Vector2 in [Vector2(0.95, 0.0), Vector2(-0.95, 0.0), Vector2(0.0, 0.95), Vector2(0.67, 0.67), Vector2(-0.67, 0.67)]:
 			y = minf(y, ground_mesh_height(p + o))
 	GlbLoader.instantiate_glb(id + ".glb", root, Vector3(p.x, y - 0.02, p.y), Vector3(0.0, yaw, 0.0), Vector3(scl, scl, scl), node_name)
-
-
-func _build_guards() -> void:
-	for i in range(GUARDS.size()):
-		var mat := ShaderMaterial.new()
-		mat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
-		mat.set_shader_parameter("albedo_tex", TextureLoader.load_tex("npc_wudang_disciple_sheet.png"))
-		mat.set_shader_parameter("normal_tex", TextureLoader.load_tex("npc_wudang_disciple_normal.png"))
-		mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
-		mat.set_shader_parameter("frame_coords", Vector2.ZERO)
-		mat.set_shader_parameter("alpha_scissor_threshold", 0.5)
-		mat.set_shader_parameter("normal_depth", 1.05)
-		mat.set_shader_parameter("roughness_val", 0.85)
-		mat.set_shader_parameter("specular_val", 0.12)
-		SpriteBreath.enable(mat)
-		var mi := MeshInstance3D.new()
-		mi.name = "WG_Guard_%d" % i
-		var q := QuadMesh.new()
-		q.size = Vector2(64.0, 96.0) * PlayerController.PIXEL_SIZE
-		mi.mesh = q
-		mi.material_override = mat
-		mi.position = GUARDS[i] + Vector3(0.0, PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE, 0.0)
-		mi.layers = WaterSystem.LAYER_ABOVE_WATER
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-		add_child(mi)
-		guard_mats.append(mat)
-		_cyl(GUARDS[i], 0.28, 1.6)
 
 
 func _build_collisions() -> void:

@@ -27,7 +27,8 @@ extends Resource
 
 @export var rules: Array[SectRuleData] = []
 
-@export var daily_slots_per_month: int = 2
+@export var daily_slots_per_month: int = 2 # 一个月办几件
+@export var daily_offers_per_month: int = 2 # 摆出来几件让人挑，不少于要办的
 @export var dailies: Array[SectDailyData] = []
 
 # 门派剧情（兴衰分歧点）
@@ -78,6 +79,7 @@ static func from_dict(d: Dictionary) -> SectData:
 
 	var dl: Dictionary = d.get("dailies", {})
 	s.daily_slots_per_month = int(dl.get("slots_per_month", 2))
+	s.daily_offers_per_month = maxi(s.daily_slots_per_month, int(dl.get("offers_per_month", 0)))
 	for dd in dl.get("pool", []):
 		s.dailies.append(SectDailyData.from_dict(dd))
 

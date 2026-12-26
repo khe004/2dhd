@@ -217,6 +217,8 @@ func build() -> Dictionary:
 			for k in range(DRILL_Z.size()):
 				add_idle_figure("WT_Drill_%s%d%d" % ["W" if s < 0.0 else "E", i, k], "npc_wudang_sword", Vector3(s * float(DRILL_X[i]), PLAZA_Y, DRILL_Z[k]), 0 if s < 0.0 else 1)
 	_build_collisions()
+	cyl_col(Vector3(4.5, -2.0, 24.4), 0.28, 1.6) # 进香的杜大娘
+	cyl_col(Vector3(-10.6, 1.8, -9.6), 0.28, 1.6) # 老田
 	for part: Node3D in [RegionWudangLinks.new(), RegionWudangGate.new(), RegionWudangBack.new()]:
 		part.set("player", player)
 		part.position = part.get("AT")

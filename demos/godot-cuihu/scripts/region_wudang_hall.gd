@@ -76,6 +76,10 @@ func build() -> Dictionary:
 		_omni(root, Vector3(x, 3.6, 4.6), Color(0.86, 0.88, 0.90), 1.7, 9.0)
 	for x: float in [-8.6, 8.6]:
 		_omni(root, Vector3(x, 3.6, -4.0), Color(1.0, 0.78, 0.50), 2.4, 7.5)
+	cyl_col(Vector3(-3.9, 0.0, 0.4), 0.28, 1.6) # 守殿的陈默
+	# 人脸朝南，灯都在身后：掌教和蒲团前头补一盏柔光，不投影
+	for at: Vector3 in [Vector3(1.9, 2.5, 1.5), Vector3(-2.6, 2.7, 2.6)]:
+		_omni(root, at, Color(1.0, 0.90, 0.74), 3.4, 5.2)
 	return enclosed_result(0.72, 0.0)
 
 

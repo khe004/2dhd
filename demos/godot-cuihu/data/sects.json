@@ -55,15 +55,19 @@
       ],
       "dailies": {
         "slots_per_month": 2,
+        "offers_per_month": 3,
         "pool": [
+          {"id": "wd_welcome_guest", "label": "招呼香客", "kind": "errand", "walk": true, "renown": 3, "silver": 20, "martial_points": 10},
+          {"id": "wd_send_medicine", "label": "送药", "kind": "errand", "walk": true, "renown": 3, "silver": 20, "martial_points": 10},
+          {"id": "wd_herb_gather", "label": "后山采药", "kind": "gather", "walk": true, "renown": 3, "silver": 25, "martial_points": 10},
           {"id": "wd_alchemy_watch", "label": "丹房看火", "kind": "gather", "renown": 3, "silver": 20, "martial_points": 8},
           {"id": "wd_taiji_sparring", "label": "太极拆招", "kind": "spar", "renown": 3, "martial_points": 14},
           {"id": "wd_morning_drill", "label": "带早课", "kind": "teach", "renown": 3, "martial_points": 10},
           {"id": "wd_herb_sorting", "label": "整理药材", "kind": "gather", "renown": 3, "silver": 20, "martial_points": 8},
-          {"id": "wd_spring_water", "label": "丹泉取水", "kind": "gather", "renown": 3, "silver": 20, "martial_points": 8},
+          {"id": "wd_spring_water", "label": "丹泉取水", "kind": "gather", "walk": true, "renown": 3, "silver": 20, "martial_points": 8},
           {"id": "wd_gate_duty", "label": "山门知客", "kind": "errand", "renown": 3, "silver": 15, "martial_points": 10},
           {"id": "wd_scripture_copy", "label": "抄经", "kind": "study", "renown": 3, "martial_points": 12},
-          {"id": "wd_night_patrol", "label": "巡山", "kind": "patrol", "renown": 4, "silver": 25, "martial_points": 10},
+          {"id": "wd_night_patrol", "label": "巡山", "kind": "patrol", "walk": true, "renown": 4, "silver": 25, "martial_points": 10},
           {"id": "wd_jingxiang_errand", "label": "下山行侠", "kind": "errand", "min_rank": "inner", "renown": 4, "silver": 40, "martial_points": 12},
           {"id": "wd_elder_sparring", "label": "与执法师兄试剑", "kind": "spar", "min_rank": "inner", "renown": 4, "martial_points": 18}
         ]

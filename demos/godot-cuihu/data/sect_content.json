@@ -53,6 +53,7 @@
         "gate_trial_passed": "你已过了考核，快去玉虚宫大殿拜见掌教。",
         "facility_locked": "此乃武当门内重地，外人不得擅动。",
         "facility_confined": "你正在静室思过，不得四处走动。",
+        "facility_unclaimed": "这个月的差事还没领。去太极广场，找宋明远领。",
         "facility_idle": "这里眼下没有派给你的差事。",
         "facility_done": "这份差事这个月已经做完了。",
         "lesson_ask": "请教武功",
@@ -74,12 +75,10 @@
         "master_member": "修道如登山，一步一步来。有事便说。",
         "master_graduated": "你已出师，武当永远是你的家。",
         "master_betrayed": "你既已离去，便不必再回头了。",
-        "master_betray_confirm": "当真要叛出武当？此去声望尽失，执法堂会追你。",
-        "master_betray_done": "罢了。宋明远，送他下山。",
         "master_promote": "你近来勤勉，晋为%s。",
         "enforcer_visitor": "我是执法弟子宋明远。外人请勿在广场滋事。",
         "enforcer_graduated": "师弟已出师，执法堂的差事不必再领了。",
-        "enforcer_member": "这个月派你两件差事，不急，办妥了再歇。下月再来领。",
+        "enforcer_member": "这个月的差事都在这儿，挑两件办妥就行。下月再来领。",
         "field_busy": "先把手上那件办完，再来领这件。",
         "enforcer_confined": "你犯了门规，先去悬崖静室思过，期满再说。",
         "enforcer_no_dailies": "这个月没有别的差事了。去静室坐坐，下月再来找我。",
@@ -110,6 +109,7 @@
         "confined": "你正在思过，不得领差",
         "not_dispatched_today": "这个月没派这件差事",
         "already_done": "这件差事已经做完了",
+        "month_full": "这个月要办的差事已经办够了",
         "failed_today": "这个月已经办砸，下月再来",
         "bad_option": "没有这个选项",
         "_default": "时机未到"
@@ -167,9 +167,161 @@
         {"npc": "npc_wudang_song", "cond": "sect:wudang:dadian", "region_id": "S05_wudang_dorm", "pos": [-2.6, 0.0, -1.2], "facing_row": 3},
         {"npc": "npc_wudang_qingxu", "cond": "sect:wudang:dadian", "region_id": "S05_wudang_mountain", "pos": [0.0, 1.8, -8.2], "facing_row": 0}
       ],
+      "folk": {
+        "npc_wd_lushi": [
+          {"cond": "sect:wudang:visitor", "pages": ["要上山就往上走。带剑的，到半山解剑石记得解下来。"]},
+          {"cond": "sect:wudang:dadian", "pages": ["一天放上来三百多号人，我嗓子都喊哑了。"]},
+          {"cond": "sect:wudang:graduated", "pages": ["师兄下山啦？路上小心，早些回来看看。"]},
+          {"cond": ["sect:wudang:arc_done", "sect:wudang:prosper"], "pages": ["大典以后，来拜师的排到了山脚。我都快记不住脸了。"]},
+          {"cond": ["sect:wudang:arc_done", "!sect:wudang:prosper"], "pages": ["大典之后香客少了一半。站着站着，都能听见自己喘气。"]},
+          {"season": 0, "pages": ["山下桃花开了。每年这时候，迷路的游人最多。"]},
+          {"season": 1, "pages": ["这石头晒得能烙饼。你信不信？我真试过。"]},
+          {"season": 2, "pages": ["风一起，落叶全往山门里钻。扫都扫不完。"]},
+          {"season": 3, "pages": ["别看我站着不动，脚趾头在鞋里跑了一上午了。"]},
+          {"pages": ["站这儿三年，谁心里有事，我看脚步就知道。"]},
+          {"pages": ["那边那位师兄管派活，我只管站着。各有各的累。"]}
+        ],
+        "npc_wd_atan": [
+          {"cond": "sect:wudang:visitor", "pages": ["别往前凑，烫！想看丹药，找松鹤师兄。"]},
+          {"cond": "sect:wudang:dadian", "pages": ["泉水里有东西，炉子停了。我头一回闲得发慌。"]},
+          {"cond": ["sect:wudang:arc_done", "sect:wudang:prosper"], "pages": ["炉子又红起来啦。听这声儿，呼噜呼噜的，多好听。"]},
+          {"cond": ["sect:wudang:arc_done", "!sect:wudang:prosper"], "pages": ["师兄说省着点烧。这炉子，好些天没热透过了。"]},
+          {"season": 0, "pages": ["春天柴潮，冒烟。你看我这脸，早上刚洗过的。"]},
+          {"season": 1, "pages": ["大暑天守着炉子，我一天能喝一桶水。"]},
+          {"season": 2, "pages": ["秋天的松柴最好，油多，噼啪响。"]},
+          {"season": 3, "pages": ["冬天谁都羡慕我。抄经的许言，天天找借口来借火。"]},
+          {"pages": ["看火不看焰头，看根儿。根儿发白，就得撤柴。"]},
+          {"pages": ["我真名叫什么？烧久了，大家都叫我阿炭，我也忘了应别的。"]}
+        ],
+        "npc_wd_zhouping": [
+          {"cond": "sect:wudang:visitor", "pages": ["后院是弟子住的地方。香客往前头走，大殿在那边。"]},
+          {"cond": "sect:wudang:dadian", "pages": ["擂台上打得热闹，瓜子皮可都是我扫。"]},
+          {"cond": "sect:wudang:graduated", "pages": ["师兄回来住几天？你那铺盖，我一直替你晒着。"]},
+          {"cond": ["sect:wudang:arc_done", "sect:wudang:prosper"], "pages": ["新来的师弟多，院子天天踩脏。不过热闹，我乐意扫。"]},
+          {"cond": ["sect:wudang:arc_done", "!sect:wudang:prosper"], "pages": ["走了几个师兄，铺位空着。我还是照旧扫他们门口。"]},
+          {"season": 0, "pages": ["刚扫完，花又落一层。算了，留着好看。"]},
+          {"season": 1, "pages": ["趁日头没上来先扫完，不然地都烫脚。"]},
+          {"season": 2, "pages": ["昨天扫了六筐叶子，今早一看，跟没扫一样。"]},
+          {"season": 3, "pages": ["雪要趁松的时候扫，踩实了就得拿铲子铲。"]},
+          {"pages": ["掌教说扫地也是练功。我练了两年，腰是真结实了。"]},
+          {"pages": ["晚上谁打呼噜最响？我不说，反正不是我。"]}
+        ],
+        "npc_wd_fangqing": [
+          {"cond": "sect:wudang:visitor", "pages": ["这些药晾着呢，看看行，别上手。"]},
+          {"cond": "sect:wudang:dadian", "pages": ["药全收进屋了。外头人多手杂，师兄不放心。"]},
+          {"cond": ["sect:wudang:arc_done", "sect:wudang:prosper"], "pages": ["新方子要晒的药多了一倍，我得早起一个时辰。"]},
+          {"cond": ["sect:wudang:arc_done", "!sect:wudang:prosper"], "pages": ["药圃荒了两畦，没人手。你有空帮我拔拔草？"]},
+          {"season": 0, "pages": ["春天的药最嫩，一淋雨就烂，我得盯着云看。"]},
+          {"season": 1, "pages": ["六月的雨说来就来。上回我抱着竹匾跑，鞋都跑丢了。"]},
+          {"season": 2, "pages": ["这几日天干，正好晒根茎。你闻，苦里带点甜。"]},
+          {"season": 3, "pages": ["冬天晒不了几样，我就把旧药翻一翻，省得生虫。"]},
+          {"pages": ["后山有样草，晒干了能驱蛇。寒潭那条大的，不怕。"]},
+          {"pages": ["松鹤师兄记性差，药名全写在手心里，一出汗就花。"]}
+        ],
+        "npc_wd_xuyan": [
+          {"cond": "sect:wudang:visitor", "pages": ["这里是弟子房。施主走错了吧？"]},
+          {"cond": "sect:wudang:dadian", "pages": ["外头打擂，我一个字也抄不进去，耳朵全伸出去了。"]},
+          {"cond": "sect:wudang:graduated", "pages": ["师兄，你当年抄的那卷经我见了，错字真多。"]},
+          {"cond": ["sect:wudang:arc_done"], "pages": ["大典的事我想写下来。写到精彩的地方，手就跟不上了。"]},
+          {"season": 0, "pages": ["窗外鸟叫得凶，抄着抄着，写了个鸟字进去。"]},
+          {"season": 1, "pages": ["汗滴在纸上，一卷经，毁了三张。"]},
+          {"season": 2, "pages": ["秋天墨干得正好，写出来的字都精神些。"]},
+          {"season": 3, "pages": ["砚台冻住了，我揣在怀里焐化的。你摸，还凉着。"]},
+          {"pages": ["抄了三年道德经，最懂的还是头一句：说不清楚。"]},
+          {"pages": ["我不爱练剑。可师父说，写字的手稳，剑也稳。"]}
+        ],
+        "npc_wd_chenmo": [
+          {"cond": "sect:wudang:visitor", "pages": ["上香请便。香在左手边，不收钱。"]},
+          {"cond": "sect:wudang:dadian", "pages": ["祖师像前的长明灯，这几日我多添了一回油。"]},
+          {"cond": "sect:wudang:graduated", "pages": ["你坐过的那个蒲团，我没让人动。"]},
+          {"cond": ["sect:wudang:arc_done", "sect:wudang:prosper"], "pages": ["来还愿的人多了。香灰，一天要倒两回。"]},
+          {"cond": ["sect:wudang:arc_done", "!sect:wudang:prosper"], "pages": ["掌教这几日，一个人在殿里坐到很晚。"]},
+          {"season": 0, "pages": ["有燕子想在梁上做窝。掌教说，由它去。"]},
+          {"season": 1, "pages": ["殿里凉快。有人来上香，是真上香；有人是来乘凉。"]},
+          {"season": 2, "pages": ["夜里风大，幡一动，影子满墙走。头一回我也怕。"]},
+          {"season": 3, "pages": ["手冻僵了就靠近烛台烤一烤。别告诉掌教。"]},
+          {"pages": ["……嗯。"]},
+          {"pages": ["我话少。守殿的，话少好。"]}
+        ],
+        "npc_wd_dujia": [
+          {"cond": "sect:wudang:dadian", "pages": ["听说山上打擂？我替你们念着经呢，谁都别伤着。"]},
+          {"cond": "sect:wudang:graduated", "pages": ["这位少侠，我见过你！早先还是个愣小子。"]},
+          {"cond": "sect:wudang:member", "pages": ["小师父，我歇口气就走。这石阶，一年比一年高。"]},
+          {"season": 0, "pages": ["开春来求个平安。家里要下种了，盼着别旱。"]},
+          {"season": 1, "pages": ["天热，我天不亮就上山了。你也喝口水。"]},
+          {"season": 2, "pages": ["收成还行，来跟祖师爷说一声谢。"]},
+          {"season": 3, "pages": ["雪天路滑，我也得来。答应了的事，不能赖。"]},
+          {"pages": ["我上了三十年香，掌教还没白胡子的时候，我就来了。"]},
+          {"pages": ["我那儿子在汉水上撑船。我求的，就是风平浪静。"]}
+        ],
+        "npc_wd_laotian": [
+          {"cond": "sect:wudang:visitor", "pages": ["你也是来拜师的？我都四十了，掌教还是收了我。"]},
+          {"cond": "sect:wudang:dadian", "pages": ["年轻真好。我上去，怕是连台阶都要人扶。"]},
+          {"cond": "sect:wudang:graduated", "pages": ["你都出师啦？我马步还没扎满一炷香呢。"]},
+          {"cond": ["sect:wudang:arc_done"], "pages": ["看完大典，我又把木剑捡起来了。慢就慢点。"]},
+          {"season": 0, "pages": ["在家时这会儿该犁地了。手闲着，还真不习惯。"]},
+          {"season": 1, "pages": ["他们嫌热，我倒好。种了半辈子地，这点日头算啥。"]},
+          {"season": 2, "pages": ["后山那几棵柿子熟了。我给师姐留了俩，别说是我。"]},
+          {"season": 3, "pages": ["雪一下，就想起我娘蒸的红薯。昨晚梦见了。"]},
+          {"pages": ["他们舞剑，我在边上跟着比划。跟不上，不要紧。"]},
+          {"pages": ["师兄们比我儿子还小，我照样喊师兄。规矩嘛。"]}
+        ]
+      },
       "dailies": {
+        "wd_welcome_guest": {
+          "npc": "gatekeeper",
+          "field": {"region": "S05_wudang_mountain", "place": "山道和广场", "verb": "招呼", "brief": ["今天香客多，山道上到处是走不动的、找不着路的。", "你从山门往上走一趟，见着了就搭把手。"], "accept": "上山道看看", "halfway": "上头还有香客没人管呢，再走走看。", "report": "都安顿好了？难怪半天没人来问路了。", "report_label": "说说路上的事", "points": [
+            [{"id": "elder", "name": "草亭里的老丈", "pos": [8.4, 55.6], "actor": {"sprite": "npc_ly_elder_man", "pos": [9.2, 55.4], "row": 1}, "look": "老丈膝盖疼。你把他扶到亭子里坐稳，又讨了碗热水。"}, {"id": "merchant", "name": "挑担的货郎", "pos": [-5.4, 48.6], "actor": {"sprite": "npc_ly_traveling_merchant", "pos": [-6.3, 48.4], "row": 2}, "look": "担子绳断了。你帮他打了个死结，他非要送你一包针。"}],
+            [{"id": "aunt", "name": "半山歇脚的大嫂", "pos": [3.2, 21.4], "actor": {"sprite": "npc_ly_townswoman", "pos": [4.1, 21.2], "row": 1}, "look": "她带的干粮掉进了沟里。你把自己的饼分了她一半。"}, {"id": "wanderer", "name": "看碑的江湖人", "pos": [-4.2, 22.6], "actor": {"sprite": "npc_ly_martial_wanderer", "pos": [-5.1, 22.4], "row": 2}, "look": "他问能不能带剑上去。你领他把剑挂好，他很痛快。"}],
+            [{"id": "scholar", "name": "迷路的书生", "pos": [10.2, 2.6], "actor": {"sprite": "npc_ly_scholar_walker", "pos": [11.1, 2.4], "row": 1}, "look": "他拿着一张画反了的山图。你把图转过来，他脸红了。"}, {"id": "granny", "name": "殿前的老婆婆", "pos": [-3.0, -10.2], "actor": {"sprite": "npc_ly_elder_woman", "pos": [-3.9, -10.4], "row": 2}, "look": "她眼睛不好，找不着殿门。你扶她进去上了炷香。"}]
+          ]},
+          "scenes": [
+            {"id": "ox", "name": "堵路的香车", "near": "山门前的香车", "pos": [0.6, 50.4], "actors": [{"sprite": "npc_civ_01", "pos": [1.6, 50.2], "row": 1}], "prompt": "一车供果翻在山门前，后头的人越挤越多。", "options": [{"label": "先喊人让开，再一筐筐捡", "grade": "best", "line": "路通了，供果也没踩坏几个。车夫往你怀里塞了俩桃。"}, {"label": "叫几个香客一起把车推开", "grade": "ok", "line": "车推开了，供果滚了一地。"}, {"label": "让他自己收拾，先放人上山", "grade": "fail", "line": "人一涌过去，满地果子全踩烂了。"}]},
+            {"id": "purse", "name": "吵起来的两个人", "near": "太极广场南头", "pos": [3.6, 8.2], "actors": [{"sprite": "npc_civ_02", "pos": [2.7, 8.0], "row": 2}, {"sprite": "npc_civ_04", "pos": [4.5, 8.0], "row": 1}], "prompt": "一个说钱袋被偷了，揪着另一个不放。钱袋就掉在台阶边。", "options": [{"label": "捡起来，问袋里有多少钱", "grade": "best", "line": "数目一对，误会就解了。揪人的那个红着脸赔礼。"}, {"label": "把两人拉开，各劝几句", "grade": "ok", "line": "两人不吵了，也没道歉，一前一后下了山。"}, {"label": "把钱袋先收着，等人来认", "grade": "fail", "line": "两人反过来一起疑心你，闹到了大师兄跟前。"}]},
+            {"id": "rich", "name": "要清场的富商", "near": "玉虚宫殿前", "pos": [4.0, -9.2], "actors": [{"sprite": "npc_civ_06", "pos": [4.9, -9.4], "row": 1}], "prompt": "一个富商掏出银票，要把香客都赶走，独自进殿上香。", "options": [{"label": "请他排在老婆婆后面", "grade": "best", "line": "他愣了愣，真排了。轮到他时，他把银票全投了功德箱。"}, {"label": "说掌教不在，改日再来", "grade": "ok", "line": "他悻悻走了。掌教在殿里咳了一声。"}, {"label": "收下银票，让他先进", "grade": "fail", "line": "排了半日的香客全看着你，一句话也没说。"}]}
+          ],
+          "followups": [
+            {"id": "granny_back", "follows": ["wd_gate_duty:granny", "best"], "name": "上回那位老人家", "near": "山门前的老人家", "pos": [-2.4, 47.4], "actors": [{"sprite": "npc_ly_elder_woman", "pos": [-3.3, 47.2], "row": 2}], "prompt": "是你背上山的那位老人家。她提着一篮鸡蛋，说要谢你。", "options": [{"label": "收下一个，其余请她带回去", "grade": "best", "line": "她眼眶红了：我孙子要是还在，也跟你一般大。"}, {"label": "全收下，送去厨房", "grade": "ok", "line": "她高兴得很，晚饭每人碗里多了半个蛋。"}, {"label": "说是分内事，推掉不要", "grade": "ok", "line": "她提着篮子站了一会儿，慢慢下山去了。"}]}
+          ]
+        },
+        "wd_send_medicine": {
+          "npc": "steward",
+          "field": {"region": "S05_wudang_mountain", "place": "前山后院", "verb": "送药", "brief": ["药熬好了，可我走不开，炉子上还坐着一锅。", "师弟替我跑一趟，趁热送。凉了就苦得没法喝啦！"], "accept": "接过药罐", "halfway": "还有没送到的吧？快去快去，要凉了！", "report": "都喝了？没人偷偷倒掉吧？", "report_label": "把空罐子还他", "points": [
+            [{"id": "gate", "name": "守门的师兄", "pos": [-2.4, 44.2], "look": "他夜里着了凉，一口气喝完，苦得直跺脚。"}, {"id": "steps", "name": "扫石阶的师弟", "pos": [-1.6, 30.4], "actor": {"sprite": "npc_wudang_disciple", "pos": [-2.3, 30.2], "row": 2}, "look": "手上全是口子。你帮他敷上药，他说不疼，嘴角直抽。"}],
+            [{"id": "dorm", "name": "弟子房门口", "pos": [22.0, -16.4], "actor": {"sprite": "npc_wudang_disciple", "pos": [22.8, -16.6], "row": 1}, "look": "他练功闪了腰，扶着门框喝完了药，还想去练剑。"}, {"id": "yard", "name": "后院井边", "pos": [21.6, -13.2], "actor": {"sprite": "npc_wudang_disciple", "pos": [22.4, -13.4], "row": 1}, "look": "他嫌苦，问有没有糖。你说有，喝完再给。"}],
+            [{"id": "cliff", "name": "静室外的师叔", "pos": [52.4, -14.6], "actor": {"sprite": "npc_wudang_song", "pos": [51.6, -14.4], "row": 2}, "look": "师叔坐关不说话，接过药喝了，朝你点了点头。"}]
+          ]},
+          "scenes": [
+            {"id": "spill", "name": "撞翻药罐的师弟", "near": "后院的师弟", "pos": [27.0, -13.4], "actors": [{"sprite": "npc_wudang_disciple", "pos": [27.9, -13.6], "row": 1}], "prompt": "一个小师弟跑得太急，撞翻了一罐药，吓得不敢抬头。", "options": [{"label": "问他摔着没有，再一起回去重熬", "grade": "best", "line": "他吸着鼻子帮你扇了半天火。往后见你就喊师兄。"}, {"label": "说声小心，自己回去重熬", "grade": "ok", "line": "药晚了半个时辰，总算都送到了。"}, {"label": "往剩下的药里兑点水", "grade": "fail", "line": "药淡了，喝的人第二天全来找松鹤。"}]},
+            {"id": "swap", "name": "罐子上的签", "near": "后院的石桌", "pos": [30.4, -10.4], "prompt": "两只罐子的签子掉了，看颜色分不出哪罐是哪罐。", "options": [{"label": "先不送，回去问清楚", "grade": "best", "line": "松鹤倒吸一口气：有一罐是外敷的！还好你问了。"}, {"label": "凑近闻一闻，挑出外敷的那罐", "grade": "best", "line": "一股樟脑气。松鹤说你这鼻子该来丹房。"}, {"label": "猜一个送过去", "grade": "fail", "line": "猜错了。师兄把外敷的喝了，跑了一夜茅房。"}]},
+            {"id": "refuse", "name": "不肯喝药的弟子", "near": "演武场边", "pos": [-9.0, 7.4], "actors": [{"sprite": "npc_wudang_disciple", "pos": [-9.9, 7.2], "row": 2}], "prompt": "他烧得脸通红，还在扎马步，说喝药就是认输。", "options": [{"label": "陪他扎一炷香，再一起喝", "grade": "best", "line": "一炷香没到他先倒了。醒来自己把药端了过去。"}, {"label": "放下药，叫别人来劝", "grade": "ok", "line": "药放到天黑，他还是喝了。"}, {"label": "说随你，端着药就走", "grade": "fail", "line": "他当晚烧得说胡话，被抬进了丹房。"}]}
+          ],
+          "followups": [
+            {"id": "page", "follows": ["wd_night_patrol:lost", "best"], "name": "上回迷路的小师弟", "near": "月门外的小师弟", "pos": [19.6, -10.6], "actors": [{"sprite": "npc_wudang_disciple", "pos": [20.4, -10.8], "row": 1}], "prompt": "是后山迷路的那个小师弟。他张开手拦你：我认得路，我来送！", "options": [{"label": "分他一罐，跟在后头看着", "grade": "best", "line": "他一步一步走得极稳，送到了才敢喘气。"}, {"label": "让他在前头带路", "grade": "ok", "line": "他带你绕了个大圈，药还是温的。"}, {"label": "怕他洒了，不肯给", "grade": "fail", "line": "他把手背到身后，说了声哦。"}]}
+          ]
+        },
+        "wd_herb_gather": {
+          "npc": "steward",
+          "field": {"region": "S05_wudang_wild", "place": "后山", "verb": "采药", "brief": ["柜子里又空了三格，眼看要误事。", "师弟去后山采几样回来。根要挖全，叶子别压坏啦！"], "accept": "背上药篓", "halfway": "篓子还没满呢，再去找找。", "report": "快倒出来我瞧瞧。嗯，嗯……这棵长得好！", "report_label": "把药篓递过去", "points": [
+            [{"id": "huangjing", "name": "险林里的黄精", "pos": [-17.4, -3.6], "look": "你顺着茎往下挖，带出一串黄精，一节没断。"}, {"id": "ginseng", "name": "崖坡的参苗", "pos": [-16.4, -22.2], "look": "小的不能动。你只挖了最老的一棵，把土填了回去。"}],
+            [{"id": "fern", "name": "潭边的石斛", "pos": [-0.8, -16.2], "look": "石斛贴着湿石头长。你蹲着抠了半天，指甲全黑了。"}, {"id": "mint", "name": "独木桥头的薄荷", "pos": [10.2, -16.8], "look": "还没走近就闻见了。你掐了一把，手上凉飕飕的。"}],
+            [{"id": "fuling", "name": "松根下的茯苓", "pos": [23.6, -7.4], "look": "老松根上鼓着一个包，挖开来，茯苓有拳头大。"}, {"id": "honeys", "name": "石板桥边的金银花", "pos": [13.2, 3.8], "look": "花开了一半，正是采的时候。你给蜜蜂留了几朵。"}]
+          ]},
+          "scenes": [
+            {"id": "nest", "name": "药草边的鸟窝", "near": "险林路上的草丛", "pos": [-11.0, -0.6], "prompt": "一丛上好的药草中间藏着鸟窝，四只雏鸟张着嘴。", "options": [{"label": "绕开这丛，去别处采", "grade": "best", "line": "你走出老远，母鸟才飞回来。松鹤说少一味不要紧。"}, {"label": "只采外圈几棵", "grade": "ok", "line": "鸟窝露了半边。你折了根松枝替它们挡上。"}, {"label": "把窝挪到旁边，全采了", "grade": "fail", "line": "第二天路过，窝已经空了。"}]},
+            {"id": "rival", "name": "抢药的老乡", "near": "寒潭路上的老乡", "pos": [0.2, -9.6], "actors": [{"sprite": "npc_civ_01", "pos": [1.2, -9.9], "row": 1}], "prompt": "一个老乡攥着你看中的那棵药：我婆娘等着它救命。", "options": [{"label": "让给他，再告诉他怎么煎", "grade": "best", "line": "他跪下就要磕头，你好不容易才拉住。"}, {"label": "一人一半", "grade": "ok", "line": "他千恩万谢走了，剩下半棵只够熬一小碗。"}, {"label": "说这是武当的山，药归武当", "grade": "fail", "line": "他放下药走了，头也没回。"}]},
+            {"id": "rope", "name": "断了一半的绳索", "near": "松岭路边的陡坡", "pos": [22.4, -13.6], "prompt": "坡下长着一株罕见的重楼，往下的绳子磨断了一半。", "options": [{"label": "回头找根新绳子，换好再下", "grade": "best", "line": "重楼采到了，往后来的人也有好绳子用。"}, {"label": "不冒险，记下地方就走", "grade": "ok", "line": "松鹤听了直点头：人比药金贵。"}, {"label": "抓紧点，快下快上", "grade": "fail", "line": "绳子断了。你挂在树上，喊了半个时辰才有人来。"}]}
+          ],
+          "followups": [
+            {"id": "wolf_back", "follows": ["wd_night_patrol:wolf", "best"], "name": "瘸腿的山狼", "near": "松岭路上的狼", "pos": [22.4, -13.6], "actors": [{"sprite": "beast_wolf", "cell": [128, 112], "pos": [23.2, -13.4], "row": 1}], "prompt": "是你放走的那头狼，腿还有点瘸。它拦在路上，冲着前面低吼。", "options": [{"label": "信它，停下来看看", "grade": "best", "line": "前头落叶下是个捕兽坑。你填平了坑，它才转身走。"}, {"label": "绕另一条路", "grade": "ok", "line": "远是远了点。后来听说那条路上有个捕兽坑。"}, {"label": "拔剑赶它走", "grade": "fail", "line": "它让开了。你往前三步，一脚踩进了捕兽坑。"}]},
+            {"id": "lingzhi_back", "follows": ["wd_herb_sorting:lingzhi", "best"], "name": "认过错的药农", "near": "寒潭路上的药农", "pos": [0.2, -9.6], "actors": [{"sprite": "npc_civ_01", "pos": [1.2, -9.9], "row": 1}], "prompt": "是卖过假灵芝的药农。他搓着手：我知道哪儿有真的，带你去？", "options": [{"label": "跟他去", "grade": "best", "line": "石缝里真有一朵，紫得发亮。他说，这回不收钱。"}, {"label": "叫他采了送上山来卖", "grade": "ok", "line": "他第二天就送来了，价钱公道。"}, {"label": "说信不过他", "grade": "fail", "line": "他张了张嘴，背起篓子走了。"}]}
+          ]
+        },
         "wd_alchemy_watch": {
           "facility": "alchemy_room",
+          "followups": [
+            {"id": "boy_stoker", "follows": ["wd_gate_duty:boy", "best"], "prompt": "那个六岁孩子如今在丹房打杂，踮着脚要替你添柴。", "options": [{"label": "教他看火色，添一根问一句", "grade": "best", "line": "他学得比你当初还快。松鹤说，这是捡着宝了。"}, {"label": "让他坐一边看着", "grade": "ok", "line": "他看了一会儿，靠着柴堆睡着了。"}, {"label": "嫌他碍事，赶出去", "grade": "fail", "line": "他在门外站了半天。火也被你看过了头。"}]}
+          ],
           "scenes": [
             {
               "prompt": "炉火忽然窜高，丹药眼看要焦，你当如何？",
@@ -199,6 +351,9 @@
         },
         "wd_taiji_sparring": {
           "facility": "taiji_courtyard",
+          "followups": [
+            {"id": "sulking", "follows": ["wd_taiji_sparring:left_shoulder", "fail"], "prompt": "守山师兄见你来了，背过身去：上回你让我，这回别来了。", "options": [{"label": "认错，把上回那一招拆给他看", "grade": "best", "line": "他闷着头听完，忽然笑了：早说嘛，是左肩！"}, {"label": "不提旧事，照常陪他拆招", "grade": "ok", "line": "手上过了几十招，他的脸色才慢慢好起来。"}, {"label": "说都过去了，何必计较", "grade": "fail", "line": "他把木剑往架子上一挂，走了。"}]}
+          ],
           "scenes": [
             {
               "prompt": "守山师兄在场边活动手腕，等你下场拆招。",
@@ -215,7 +370,7 @@
               ]
             },
             {
-              "prompt": "守山师兄总在同一招上吃亏，红着眼要再打一场。",
+              "id": "left_shoulder", "prompt": "守山师兄总在同一招上吃亏，红着眼要再打一场。",
               "options": [
                 {"label": "让他一招，哄他高兴", "grade": "fail", "line": "他看出你在让，扔下木剑跑了。"},
                 {"label": "认真陪他打", "grade": "battle", "encounter": "wudang_spar_disciple", "win": "best", "lose": "ok", "win_line": "他输得服气：原来破绽在左肩，我记住了！", "lose_line": "他终于赢了一回，乐得满场跑。"},
@@ -273,7 +428,7 @@
               ]
             },
             {
-              "prompt": "山下药农来卖灵芝，松鹤看着像染过色的。",
+              "id": "lingzhi", "prompt": "山下药农来卖灵芝，松鹤看着像染过色的。",
               "options": [
                 {"label": "沾水一擦，当面问清", "grade": "best", "line": "掉了一手红。药农认了错，换来真货。"},
                 {"label": "便宜些收下", "grade": "fail", "line": "熬出一锅红水，银子白花了。"},
@@ -355,9 +510,12 @@
         },
         "wd_gate_duty": {
           "npc": "gatekeeper",
+          "followups": [
+            {"id": "ferryman", "follows": ["wd_jingxiang_errand:ferry", "best"], "prompt": "渡口的船家扛着一条大鱼上山，说是谢你赶走了那两个恶人。", "options": [{"label": "请他进来，鱼做了大家一起吃", "grade": "best", "line": "船家喝了两碗酒，把渡口的闲话全讲了一遍。"}, {"label": "收下鱼，送他下山", "grade": "ok", "line": "鱼送去了厨房，晚饭多了一道菜。"}, {"label": "说山上吃素，请他扛回去", "grade": "fail", "line": "他愣在那里，鱼还滴着水。"}]}
+          ],
           "scenes": [
             {
-              "prompt": "师弟来替我站会儿。那边有个老人家，在山门外坐半天了。",
+              "id": "granny", "prompt": "师弟来替我站会儿。那边有个老人家，在山门外坐半天了。",
               "options": [
                 {"label": "端碗热茶过去问问", "grade": "best", "line": "原来是腿脚走不动，你把她背上了山。"},
                 {"label": "指给她进香的路", "grade": "ok", "line": "她道了谢，慢慢往上挪。"},
@@ -373,7 +531,7 @@
               ]
             },
             {
-              "prompt": "一对父子来求拜师，孩子才六岁，父亲说养不起了。",
+              "id": "boy", "prompt": "一对父子来求拜师，孩子才六岁，父亲说养不起了。",
               "options": [
                 {"label": "留他们吃顿饭，请掌教定夺", "grade": "best", "line": "掌教留孩子在丹房打杂，父亲也有了零活。"},
                 {"label": "给些干粮，劝他们回去", "grade": "ok", "line": "父子俩走出很远，还回头鞠了一躬。"},
@@ -384,6 +542,9 @@
         },
         "wd_scripture_copy": {
           "npc": "master",
+          "followups": [
+            {"id": "second_bird", "follows": ["wd_scripture_copy:bird", "best"], "prompt": "有香客看中了墙上你画的那只鸟，问肯不肯再画一张。", "options": [{"label": "照原样滴一滴墨，再画一只", "grade": "best", "line": "这一只收着翅膀，像刚落下。道长说，比上回静。"}, {"label": "把墙上那张送他", "grade": "ok", "line": "他捧着走了。道长看着空墙：也好，留白。"}, {"label": "开个价钱", "grade": "fail", "line": "道长没说话，把墙上那张收了起来。"}]}
+          ],
           "scenes": [
             {
               "prompt": "这一卷经你抄三遍。抄到一半，觉得哪一句最难？",
@@ -402,7 +563,7 @@
               ]
             },
             {
-              "prompt": "写到最后一行，一滴墨落在纸上。这一张还要不要？",
+              "id": "bird", "prompt": "写到最后一行，一滴墨落在纸上。这一张还要不要？",
               "options": [
                 {"label": "重抄一张", "grade": "ok", "line": "道长说：也好，就当多练一遍。"},
                 {"label": "顺着墨点，画一只歇脚的鸟", "grade": "best", "line": "道长看了很久，把这张挂在了墙上。"},
@@ -457,7 +618,7 @@
               "name": "路边的哭声",
               "near": "寒潭路上的哭声",
               "pos": [0.2, -9.6],
-              "actors": [{"sprite": "npc_civ_05", "pos": [1.2, -9.9], "row": 1}],
+              "actors": [{"sprite": "npc_wudang_disciple", "pos": [1.2, -9.9], "row": 1}],
               "prompt": "树底下蹲着个新上山的小师弟，抱着膝盖哭。他迷路了。",
               "options": [
                 {"label": "坐下陪他，听他说完", "grade": "best", "line": "他想家了。说完擦擦脸，一路跟着你，记住了怎么走。"},
@@ -517,7 +678,7 @@
               ]
             },
             {
-              "prompt": "渡口来了两个拦路收钱的，过江的人都不敢走。",
+              "id": "ferry", "prompt": "渡口来了两个拦路收钱的，过江的人都不敢走。",
               "options": [
                 {"label": "上前讨个公道", "grade": "battle", "encounter": "wudang_ferry_thugs", "win": "best", "lose": "fail", "win_line": "两人丢下刀跑了，船家说什么也不收你的钱。", "lose_line": "你被打退，渡口又空了好几天。"},
                 {"label": "绕道去报官", "grade": "ok", "line": "官差来时人已经走了，好在没人受伤。"}
@@ -922,17 +1083,17 @@
         "100": "掌教亲传：出师后，教你没悟到的那门"
       },
       "lessons": [
-        {"npc": "enforcer", "learn": "wudang_fist", "at": 5, "cost": 0, "line": "长拳是根基，一拳一拳打实。花样往后再说。"},
-        {"npc": "enforcer", "learn": "taiyi_sword", "at": 20, "cost": 40, "line": "太乙剑只点一下。点得准，胜过乱砍十下。"},
-        {"npc": "enforcer", "learn": "liuyun_sword", "at": 20, "cost": 40, "line": "流云剑，手要松。云过去了，剑才到。"},
-        {"npc": "enforcer", "learn": "liangyi_sword", "at": 20, "cost": 0, "beat": "wudang_spar_array", "beat_hint": "先破两仪剑阵", "line": "你破过剑阵，看得懂这一招。左手借阴，右手还阳。", "beat_line": "这门没法讲。去破一次两仪剑阵，破了自然就会。"},
-        {"npc": "steward", "learn": "cotton_palm", "at": 20, "cost": 0, "chore": ["wd_herb_sorting", 3], "chore_label": "理药材", "chore_done_line": "三回理完，手上有轻重啦。来，师兄教你绵掌！", "line": "搓药搓久了，手上自然有绵劲。师弟你按这儿，对，慢慢送。", "chore_line": "想学绵掌？师弟先帮我理三回药材。手底下没轻重，绵掌使不出来。"},
-        {"npc": "senior", "learn": "heyun_step", "at": 20, "cost": 0, "cond": "flag:wudang_morning_sparring_habit", "cond_hint": "先陪师姐练早课", "practice": {"label": "陪师姐练早课", "scene": "wd_pavilion"}, "grad_free": true, "line": "看仙鹤起飞，先沉一沉，再走。落地那一下最好使剑。", "cond_line": "先陪我练一回早课，松风亭见。腿脚没活动开，学不来。"},
-        {"npc": "senior", "learn": "tiyun_zong", "at": 40, "cost": 120, "cond": "flag:cs_seen_wd_footprints", "cond_hint": "先看后山松岭的石壁", "line": "你找着那面石壁啦？记住，踩的是那口气，不是石头。", "cond_line": "后山松岭有面石壁，前人练这门功夫，踩了一溜脚印。你先去看看。"},
-        {"npc": "master", "learn": "taiji_fist", "at": 5, "cost": 0, "quiet": true, "cond": "sect:wudang:arc_signed", "line": "他来一分，你收一分，转过身再还他。不急。", "cond_line": "等大典登了册，再来学这一套。"},
-        {"npc": "master", "learn": "taiji_sword", "at": 5, "cost": 0, "quiet": true, "cond": "sect:wudang:arc_done", "line": "拳会了，手里添把剑，还是那个圆。看仔细了。", "cond_line": "等大典了结，再来学这一剑。"},
-        {"npc": "master", "learn": "zhenwu_sword", "at": 100, "cost": 0, "quiet": true, "cond": "sect:wudang:insighted", "line": "那一夜你没看见这一剑，今日贫道使给你看。它荡的是邪，不是人。", "cond_line": "先去祖师像前坐一夜。"},
-        {"npc": "master", "learn": "art_wudang_taiji", "at": 100, "cost": 0, "quiet": true, "cond": "sect:wudang:insighted", "line": "那一夜你没坐出来的，今日贫道讲给你听。气不必多，圆了就够。", "cond_line": "先去祖师像前坐一夜。"}
+        {"npc": "enforcer", "learn": "wudang_fist", "at": 5, "cost": 0, "line": "长拳是根基，一拳一拳打实。花样往后再说。", "review": "架子有了，腰还是硬的。每天早起先打一趟。"},
+        {"npc": "enforcer", "learn": "taiyi_sword", "at": 20, "cost": 40, "line": "太乙剑只点一下。点得准，胜过乱砍十下。", "review": "前两下都偏了，第三下点着了。记住第三下。"},
+        {"npc": "enforcer", "learn": "liuyun_sword", "at": 20, "cost": 40, "line": "流云剑，手要松。云过去了，剑才到。", "review": "手还是紧，袖子倒先飘起来了。不急，再松一松。"},
+        {"npc": "enforcer", "learn": "liangyi_sword", "at": 20, "cost": 0, "beat": "wudang_spar_array", "beat_hint": "先破两仪剑阵", "line": "你破过剑阵，看得懂这一招。左手借阴，右手还阳。", "review": "左手借了，右手忘了还。不过头一回能走完，不容易。", "beat_line": "这门没法讲，要自己破一次剑阵。你想试，我现在就叫人摆。", "beat_ask": "现在就摆阵，我来破", "beat_lose_line": "两把剑只看住一把，另一把就到了。喘口气，再看。", "beat_again": "再破一回"},
+        {"npc": "steward", "learn": "cotton_palm", "at": 20, "cost": 0, "chore": ["wd_herb_sorting", 3], "chore_label": "理药材", "chore_done_line": "三回理完，手上有轻重啦。来，师兄教你绵掌！", "line": "搓药搓久了，手上自然有绵劲。师弟你按这儿，对，慢慢送。", "review": "哎哟，这一下我胸口都热了！就是收得急了点。", "chore_line": "想学绵掌？师弟先帮我理三回药材。手底下没轻重，绵掌使不出来。"},
+        {"npc": "senior", "learn": "heyun_step", "at": 20, "cost": 0, "cond": "flag:wudang_morning_sparring_habit", "cond_hint": "先陪师姐练早课", "practice": {"label": "陪师姐练早课", "scene": "wd_pavilion"}, "grad_free": true, "line": "看仙鹤起飞，先沉一沉，再走。落地那一下最好使剑。", "review": "落地那一下像只鸭子。不过是只好鸭子，再练练就是鹤了。", "cond_line": "先陪我练一回早课，松风亭见。腿脚没活动开，学不来。"},
+        {"npc": "senior", "learn": "tiyun_zong", "at": 40, "cost": 120, "cond": "flag:cs_seen_wd_footprints", "cond_hint": "先看后山松岭的石壁", "line": "你找着那面石壁啦？记住，踩的是那口气，不是石头。", "review": "行啊你！我头一回踩空了三次，这事不许告诉大师兄。", "cond_line": "后山松岭有面石壁，前人练这门功夫，踩了一溜脚印。你先去看看。"},
+        {"npc": "master", "learn": "taiji_fist", "at": 5, "cost": 0, "quiet": true, "cond": "sect:wudang:arc_signed", "line": "他来一分，你收一分，转过身再还他。不急。", "review": "圆是圆了，中间还有一处棱角。日子久了，自己会磨平。", "cond_line": "等大典登了册，再来学这一套。"},
+        {"npc": "master", "learn": "taiji_sword", "at": 5, "cost": 0, "quiet": true, "cond": "sect:wudang:arc_done", "line": "拳会了，手里添把剑，还是那个圆。看仔细了。", "review": "剑尖画的圆，比拳头画的大。收得住，才算你的。", "cond_line": "等大典了结，再来学这一剑。"},
+        {"npc": "master", "learn": "zhenwu_sword", "at": 100, "cost": 0, "quiet": true, "cond": "sect:wudang:insighted", "line": "那一夜你没看见这一剑，今日贫道使给你看。它荡的是邪，不是人。", "review": "有杀气，没有杀心。祖师看了，也会点头。", "cond_line": "先去祖师像前坐一夜。"},
+        {"npc": "master", "learn": "art_wudang_taiji", "at": 100, "cost": 0, "quiet": true, "cond": "sect:wudang:insighted", "line": "那一夜你没坐出来的，今日贫道讲给你听。气不必多，圆了就够。", "review": "气走到第三圈才乱。贫道当年，第一圈就乱了。", "cond_line": "先去祖师像前坐一夜。"}
       ],
       "win_arts": {
         "wudang_spar_array": {"art": "liangyi_sword", "line": "阵一破，两把剑怎么一阴一阳地转，你全看明白了。"},

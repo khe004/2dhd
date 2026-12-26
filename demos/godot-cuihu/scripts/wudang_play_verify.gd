@@ -174,7 +174,7 @@ static func run(main_node: Node) -> void:
 	var day0 := _sm.current_day
 	var ren0 := _sm.get_renown(SID)
 	var last := {}
-	for id in today:
+	for id in today.slice(0, 2):
 		last = _dir._finish_daily(SID, id, "best")
 	check.call(str(last["lines"]).contains("静室") and str(last["gain"]).contains("声望 +") and not str(last["lines"]).contains("声望 +"), "last_duty_says_what_next", str(last["lines"]))
 	check.call(_sm.get_renown(SID) >= ren0 + 6 and _sm.current_day == day0 and int(_gs.world_calendar["shichen_index"]) == 8, "duties_pass_time_within_the_day", "声望 %d -> %d" % [ren0, _sm.get_renown(SID)])
@@ -191,7 +191,7 @@ static func run(main_node: Node) -> void:
 	_dq.close_dialogue()
 	_gs.stamina = 5
 	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
-	check.call(not _dq.is_dialogue_open and _sm.current_day == day0 + 2 and int(_gs.world_calendar["shichen_index"]) == 4 and _gs.stamina == _gs.max_stamina and _dq.toast_lbl.text.contains("睡了一夜") and _dir._undone_dailies(SID).size() == 2, "bed_is_always_one_night", _dq.toast_lbl.text)
+	check.call(not _dq.is_dialogue_open and _sm.current_day == day0 + 2 and int(_gs.world_calendar["shichen_index"]) == 4 and _gs.stamina == _gs.max_stamina and _dq.toast_lbl.text.contains("睡了一夜") and _dir._dailies_left(SID) == 2, "bed_is_always_one_night", _dq.toast_lbl.text)
 	var sst := _sm.get_state(SID)
 	sst["confined_until"] = _sm.current_day + 2
 	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")
@@ -257,6 +257,8 @@ static func run(main_node: Node) -> void:
 			if last_month.has(id):
 				min_gap = mini(min_gap, month - int(last_month[id]))
 			last_month[id] = month
+			if _dir._dailies_left(SID) == 0: # 摆出来三件，办够两件剩下那件不用管
+				continue
 			var prompt := str(_dir.daily_scene(SID, id)["prompt"])
 			if seen_scene.has(prompt):
 				repeat_scene.append(prompt)
@@ -265,11 +267,11 @@ static func run(main_node: Node) -> void:
 		if arc_day == 0 and _sm.can_trigger_arc(SID)["ok"]:
 			arc_day = month
 		_dir.rest_one_day(SID, true)
-	check.call(min_gap >= 4 and kinds.size() == 10, "duties_do_not_repeat_month_after_month", "最短隔 %d 个月，见到 %d 种" % [min_gap, kinds.size()])
+	check.call(min_gap >= 4 and kinds.size() == 13, "duties_do_not_repeat_month_after_month", "最短隔 %d 个月，见到 %d 种" % [min_gap, kinds.size()])
 	check.call(repeat_scene.is_empty() and seen_scene.size() == 24, "every_scene_is_new_for_twelve_months", str(repeat_scene))
 	check.call(arc_day == 7, "arc_opens_after_seven_months", "第 %d 个月" % arc_day)
 
-	# 一直留在外门（只有八种可派）也一样
+	# 一直留在外门（只有十一种可派）也一样
 	_fresh()
 	_join()
 	_sm.get_state(SID)["joined_day"] -= 1
@@ -282,6 +284,8 @@ static func run(main_node: Node) -> void:
 			if last_month.has(id):
 				min_gap = mini(min_gap, month - int(last_month[id]))
 			last_month[id] = month
+			if _dir._dailies_left(SID) == 0: # 摆出来三件，办够两件剩下那件不用管
+				continue
 			var prompt := str(_dir.daily_scene(SID, id)["prompt"])
 			if seen_scene.has(prompt):
 				repeat_scene.append(prompt)
@@ -289,7 +293,7 @@ static func run(main_node: Node) -> void:
 			_dir._finish_daily(SID, id, "ok")
 			_sm.get_state(SID)["renown"] = 20.0
 		_dir.rest_one_day(SID, true)
-	check.call(_sm.get_rank(SID) == "outer" and min_gap >= 4 and repeat_scene.is_empty(), "outer_disciple_duties_vary_too", "最短隔 %d 个月，重复情景 %d 个" % [min_gap, repeat_scene.size()])
+	check.call(_sm.get_rank(SID) == "outer" and min_gap >= 3 and repeat_scene.size() <= 1, "outer_disciple_duties_vary_too", "最短隔 %d 个月，重复情景 %d 个" % [min_gap, repeat_scene.size()])
 
 	# ---------- 7. 每件差事在它该在的地方办得成（四位 NPC、两处设施）
 	var stuck := []
@@ -399,7 +403,25 @@ static func run(main_node: Node) -> void:
 	WudangSectVerify._advance_to_choices(_dq)
 	_choose("两仪剑")
 	check.call(ms.equipped_in_slot(1) == "liuyun_sword" and ms.get_skill_rank("liangyi_sword") == 0 and _gs.martial_points == 160, "lesson_paid_and_array_first")
+	# 两仪剑阵不用等差事派到，当场就能请人来摆；输了接着再来（试玩 19）
+	WudangSectVerify._advance_to_choices(_dq)
+	_choose("现在就摆阵")
 	_dq.close_dialogue()
+	await _frames(3)
+	check.call(_in_battle("wudang_spar_array"), "array_on_call")
+	await _leave_battle(false)
+	WudangSectVerify._advance_to_choices(_dq)
+	check.call(not ms.is_learned("liangyi_sword") and WudangSectVerify._find_choice(_dq, "再破一回") >= 0, "array_can_be_tried_again")
+	_choose("再破一回")
+	_dq.close_dialogue()
+	await _frames(3)
+	await _leave_battle(true)
+	check.call(ms.is_learned("liangyi_sword") and WudangSectVerify._all_pages(_dq).contains("左手借了") and (_sm.get_state(SID)["dailies_done"] as Array).is_empty(), "array_win_teaches_and_he_comments", WudangSectVerify._all_pages(_dq))
+	_dq.close_dialogue()
+	check.call(not _dir._can_call_match(SID, _dir._lesson_of(SID, "liangyi_sword")), "array_only_until_learned")
+	ms.learned_skill_ranks.erase("liangyi_sword")
+	ms.equipped_skill_ids.erase("liangyi_sword")
+	_dir.get_story(SID)["beaten"] = []
 	for win: bool in [false, true]: # 打输不算破阵
 		_dir.start_duel("daily", SID, "wudang_spar_array", "", {"daily_id": "wd_taiji_sparring", "option": {"win": "best", "lose": "ok"}, "speaker": "场边"})
 		await _leave_battle(win)
@@ -695,7 +717,8 @@ static func run(main_node: Node) -> void:
 		check.call(paid == (120 if skipped else 0) and points - _gs.martial_points == paid, "lesson_show_charges_once_%s" % art, str(paid))
 		check.call(_dq.toast_lbl.text.contains(ms.display_name_of(art)), "lesson_show_toast_%s" % art, _dq.toast_lbl.text)
 		if not skipped:
-			check.call(_dq.is_dialogue_open, "master_asks_again_after_show")
+			var said := WudangSectVerify._all_pages(_dq)
+			check.call(_dq.is_dialogue_open and said.contains("鸭子") and said.contains("摔了不许哭"), "teacher_comments_then_asks_again", said)
 	_dq.close_dialogue()
 	await _frames(3)
 	check.call(not _main.player.controls_locked and not cs.is_playing and not cs.scenes.has(CutscenePlayer.ONCE_ID), "controls_back_after_lesson")

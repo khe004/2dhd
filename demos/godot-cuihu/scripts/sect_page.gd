@@ -228,6 +228,7 @@ func _duties(l: Control, sid: String, s: SectData, st: Dictionary, status: Strin
 	if not sects.in_this_month(int(st.get("dispatch_day", -1))) or today.is_empty():
 		return InkUI.paragraph(l, "去找执法弟子领这个月的差事。", 0, y, 420, 28, WARN)
 	var done: Array = st.get("dailies_done", [])
+	var open := director._undone_dailies(sid)
 	for did: String in today:
 		var dd := s.get_daily(did)
 		var note := "已办完"
@@ -237,6 +238,10 @@ func _duties(l: Control, sid: String, s: SectData, st: Dictionary, status: Strin
 			if director._daily_failed_today(sid, did):
 				note = "这个月办砸了"
 				col = BAD
+				art = "icons/node_locked"
+			elif not open.has(did):
+				note = "这个月不用办了"
+				col = MUTED
 				art = "icons/node_locked"
 			else:
 				var place := director.daily_place(sid, did)
