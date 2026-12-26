@@ -56,12 +56,18 @@ static func create(parent: Node, art: String, x: float, y: float) -> BattleScrol
 	return p
 
 
-func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, no_sword: bool = false) -> void:
+func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, no_sword: bool = false, break_power: int = 0) -> void:
 	_begin()
 	var aoe_type := str(sk["aoe_type"])
 	_head(str(sk["name"]), str(sk["tag"]), BattleSkillSlot.color_of(int(sk["index"])).lerp(Color.WHITE, 0.35), 40)
 	if mult > 0.0:
-		_row("威力", "%d%%" % roundi(mult * 100.0))
+		if break_power > 0: # 和威力并排，不另占一行
+			InkUI.label(self, "摧破", InkUI.rect(152, _y + 1.0, 50, 34), 22)
+			InkUI.label(self, str(break_power), InkUI.rect(196, _y - 1.0, W - 220, 38), 24, InkUI.BRIGHT_GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT)
+			InkUI.label(self, "%d%%" % roundi(mult * 100.0), InkUI.rect(78, _y - 2.0, 64, 38), 26, InkUI.BRIGHT_GOLD)
+			_row("威力", "")
+		else:
+			_row("威力", "%d%%" % roundi(mult * 100.0))
 	_row("真气", str(cost) if cost > 0 else "不耗", BAD if cost > qi else InkUI.BRIGHT_GOLD)
 	if int(sk["range"]) > 0:
 		_row("射程", "%d 格" % int(sk["range"]))
@@ -110,6 +116,12 @@ func show_enemy(u: BattleUnit) -> void:
 		marks.append("扣脉 %d" % u.pulse_locks)
 	# 身上有状态就写在名号那一行，不另占一行，免得竖幅压到棋盘
 	_head(u.unit_name, u.subtitle if marks.is_empty() else " · ".join(marks), InkUI.CREAM, 32, InkUI.GOLD if marks.is_empty() else BAD)
+	if u.max_ward > 0:
+		if u.ward_broken > 0:
+			_row("护体", "破体 %d" % u.ward_broken, BAD)
+		else:
+			_row("护体", "%d / %d" % [u.ward, u.max_ward], InkUI.BAR_COLORS["ward"])
+		_y -= 2.0
 	_bar("气血", "hp", u.hp, u.max_hp)
 	if u.max_qi > 0:
 		_bar("真气", "qi", u.qi, u.max_qi)
@@ -123,8 +135,22 @@ func show_enemy(u: BattleUnit) -> void:
 		_line("正面受伤减少 %d%%" % roundi(u.get_effective_front_dr() * 100.0))
 	elif not u.enemy_skill_ids.is_empty():
 		_rule()
-		for sid in u.enemy_skill_ids:
-			_line(str(EnemyAI.get_skill(sid).get("name", sid)))
+		var half := false # 只写招名，四个字以内的两招一行，长的单独一行
+		var names := u.enemy_skill_ids.map(func(sid: String) -> String: return str(EnemyAI.get_skill(sid).get("name", sid)).split("·")[-1])
+		names.sort_custom(func(a: String, b: String) -> bool: return a.length() <= 4 and b.length() > 4)
+		for n: String in names:
+			if n.length() > 4:
+				if half:
+					_y += 27.0
+					half = false
+				_line(n)
+				continue
+			InkUI.label(self, n, InkUI.rect(134 if half else 26, _y, 106, 30), 22)
+			if half:
+				_y += 27.0
+			half = not half
+		if half:
+			_y += 27.0
 	_end()
 
 

@@ -312,7 +312,6 @@
         {"do": "move", "who": "envoy", "to": [[24.95, 5.0], "envoy_out"], "speed": 1.9, "async": true},
         {"do": "emote", "who": "luobo", "kind": "laugh"},
         {"do": "say", "who": "luobo", "text": "那位先生吐了一路，鱼都不敢往船边来。"},
-        {"do": "face", "who": ["hero", "luobo"], "at": "right"},
         {"do": "face", "who": "luobo", "at": "hero"},
         {"do": "face", "who": "hero", "at": "luobo"},
         {"do": "say", "who": "luobo", "text": "你帮我把这几箱药搬去车马场，船钱少算你一半。"},
@@ -598,6 +597,8 @@
     "cv_scout_lost": {
       "cast": "cv_bridge",
       "steps": [
+        {"do": "place", "who": "hero", "at": "hero_in"},
+        {"do": "face", "who": "hero", "at": "scout_at"},
         {"do": "place", "who": "scout", "at": "scout_at"},
         {"do": "face", "who": "scout", "at": "hero"},
         {"do": "pose", "who": "hero", "pose": "down"},

@@ -283,7 +283,7 @@
       ],
       "encounters": [],
       "encounter_triggers": [],
-      "npcs": ["npc_zhou"]
+      "npcs": ["npc_zhou", "npc_ly_wuguan_pupil"]
     },
     {
       "region_id": "C01_ly_inn_hall",

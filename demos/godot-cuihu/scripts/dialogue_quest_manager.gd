@@ -645,7 +645,7 @@ func _refresh_npc_indicators() -> void:
 				col = Color(0.98, 0.84, 0.34) if txt == "！" else Color(0.86, 0.90, 0.92)
 		ind.text = txt
 		ind.modulate = col
-		ind.visible = txt != ""
+		ind.visible = txt != "" and not is_dialogue_open and ui_layer.visible
 
 
 func set_world_visible(vis: bool) -> void:
@@ -688,7 +688,7 @@ func _process(delta: float) -> void:
 		speech.tick(delta)
 		_talk_t += delta
 		_point_bubble()
-	if _toast_timer > 0.0:
+	if _toast_timer > 0.0 and ui_layer.visible: # 演出盖着的时候不走时间，收场后才看得到奖励
 		_toast_timer = maxf(0.0, _toast_timer - delta)
 		if _toast_timer <= 0.0 and toast_panel != null:
 			toast_panel.visible = false

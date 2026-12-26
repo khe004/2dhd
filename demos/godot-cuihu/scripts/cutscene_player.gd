@@ -391,6 +391,10 @@ func play(id: String, from_side: String = "") -> bool:
 					(entry["node"] as Node3D).visible = false
 					_hidden_npcs.append(entry["node"])
 
+	if str(_steps[0]["do"]) == "hide": # 开场先不露面的，头一帧就藏好
+		for a in _who(_steps[0]):
+			a.visible = false
+
 	_set_world_ui(false)
 	ui.reset()
 	ui.visible = true
@@ -404,7 +408,8 @@ func _set_world_ui(vis: bool) -> void:
 	_dq.ui_layer.visible = vis
 	for entry in _dq.active_npc_entries: # 旁边站着的人不挂名牌
 		(entry["name_label"] as Label3D).visible = vis
-		(entry["indicator_label"] as Label3D).visible = vis
+		var ind := entry["indicator_label"] as Label3D
+		ind.visible = vis and ind.text != ""
 
 
 func _teardown() -> void:
@@ -515,7 +520,7 @@ func _point_bubble() -> void:
 		return
 	var a := actors[str(_last_say["who"])] as CutsceneActor
 	if not a.is_emoting():
-		ui.view.point_bubble(get_viewport().get_camera_3d(), a.get_pos() + Vector3(0.0, float(a.def.get("height", CutsceneActor.DEFAULT_HEIGHT)) - 0.08, 0.0), CutsceneUI.BAR_H)
+		ui.view.point_bubble(get_viewport().get_camera_3d(), a.get_pos() + a.head_top() - Vector3(0.0, 0.08, 0.0), CutsceneUI.BAR_H)
 
 
 func _run_until_blocked() -> void:

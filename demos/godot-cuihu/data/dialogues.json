@@ -494,7 +494,7 @@
       "speaker_id": "npc_cv_cook",
       "start_node": "n1",
       "nodes": {
-        "n1": {"text": "周师傅今天多要了一碟花生，还哼小曲呢。官道的事，是你办的吧？", "next": ""}
+        "n1": {"text": "药车平安那天，周师傅连要了三碟花生。官道的事，是你办的吧？", "next": ""}
       }
     },
     "dlg_wudang_disciple_fallback": {

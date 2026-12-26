@@ -21,9 +21,6 @@ uniform float qi_pulse_phase = 0.0;
 uniform float hit_flash : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 hit_flash_color : source_color = vec3(1.00, 0.99, 0.96);
 
-// 倒地：整张图在屏幕平面里转 90 度，1 头朝右，-1 头朝左，0 站着
-uniform float lie = 0.0;
-
 #include "res://shaders/sprite_breath.gdshaderinc"
 
 void vertex() {
@@ -55,11 +52,6 @@ void vertex() {
 	// Explicit OpenGL tangent basis (+X right, +Y up, +Z toward viewer)
 	TANGENT = vec3(1.0, 0.0, 0.0);
 	BINORMAL = vec3(0.0, 1.0, 0.0);
-	if (lie != 0.0) {
-		VERTEX.xy = vec2(VERTEX.y, -VERTEX.x) * lie;
-		TANGENT = vec3(0.0, -lie, 0.0);
-		BINORMAL = vec3(lie, 0.0, 0.0);
-	}
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
 

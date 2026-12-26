@@ -103,8 +103,16 @@ static func run(main_node: Node) -> void:
 		_cut.play("cv_yard", "east")
 		_cut.skip()
 		_cut.choose(pick)
+		var hero: CutsceneActor = _cut.actors["hero"]
+		var stood: Vector2 = player.get_quad_size()
+		hero.set_pose("down")
+		check.call(hero.has_prone_art() and player.sprite_mat.get_shader_parameter("albedo_tex") == TextureLoader.load_tex("swordsman_prone_sheet.png") and player.get_quad_size() == CutsceneActor.PRONE_CELL * PlayerController.PIXEL_SIZE, "hero_lies_face_down_%d" % pick)
+		hero.set_pose("idle")
+		check.call(player.sprite_mat.get_shader_parameter("albedo_tex") != TextureLoader.load_tex("swordsman_prone_sheet.png") and player.get_quad_size() == stood and is_equal_approx(player.sprite_mesh.position.y, PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE), "hero_gets_up_whole_%d" % pick)
 		var fell := false
 		for s: Dictionary in _cut._steps.slice(_cut.step_index):
+			if str(s.get("pose", "")) == "down" and not (_cut.actors[str(s["who"])] as CutsceneActor).has_prone_art():
+				check.call(false, "prone_art_" + str(s["who"]))
 			if str(s.get("do", "")) == "pose" and str(s.get("who", "")) == "hero" and str(s.get("pose", "")) == "down":
 				fell = true
 				break
@@ -217,6 +225,7 @@ static func run(main_node: Node) -> void:
 	_leave()
 	_cut.auto_trigger = false
 	await _settle(tree)
+	check.call((_cut.actors["scout"] as CutsceneActor).has_prone_art(), "prone_art_scout")
 	check.call(_cut.scene_id == "cv_scout_lost" and _cut.is_playing, "defeat_scene_plays")
 	_cut.skip()
 	check.call(nv.current_step() == "stop_scout" and not player.controls_locked, "defeat_lets_you_retry")
@@ -235,8 +244,10 @@ static func run(main_node: Node) -> void:
 	var mp0 := gs.martial_points
 	var ag0 := gs.silver
 	_cut.choose(0)
+	_cut._process(0.01)
+	_dq._process(5.0) # 后面几句话慢慢看完
 	_cut.skip()
-	check.call(_dq.toast_lbl.text.contains("武学点+60"), "reward_toast_stays", _dq.toast_lbl.text)
+	check.call(_dq.toast_panel.visible and _dq.toast_lbl.text.contains("武学点+60"), "reward_toast_stays", _dq.toast_lbl.text)
 	check.call(_dq.get_quest_status_name(NewbieVillage.QUEST_ID) == "COMPLETED" and gs.martial_points == mp0 + 60 and gs.silver == ag0 + 40, "tutorial_pays_out")
 	check.call(_dq.get_quest_status_name(NewbieVillage.BOUNTY_ID) == "ACTIVE", "bounty_accepted")
 	await _settle(tree)
@@ -488,7 +499,7 @@ static func capture(main_node: Node, out_path: String, scene: String, words: Str
 	_fresh(main_node.get("game_state"), main_node.get("martial_meridian_system"))
 	nv.start_new_game()
 	var before: Array = {"cv_landing": [], "cv_yard": ["land"], "cv_listen": ["land", "carry_crates"], "cv_teahouse": ["land", "carry_crates", "learn_breath"],
-		"cv_bridge": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy"], "cv_scout_beaten": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy", "stop_scout"]}[scene]
+		"cv_bridge": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy"], "cv_scout_beaten": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy", "stop_scout"], "cv_scout_lost": ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy"]}[scene]
 	if not before.is_empty():
 		_cut.skip()
 		_cut.choose(0)

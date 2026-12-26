@@ -38,7 +38,7 @@
             -1,
             0
           ],
-          "hp": 420,
+          "hp": 420, "neili": 16, "ward": 4,
           "qi": 100,
           "atk": 110,
           "def": 28,
@@ -72,7 +72,7 @@
           "portrait_region": [12, 4, 40, 40],
           "cell": [9, 5],
           "facing": [-1, 0],
-          "hp": 540,
+          "hp": 540, "neili": 19, "ward": 13,
           "qi": 180,
           "atk": 98,
           "def": 42,
@@ -92,7 +92,7 @@
           "portrait_region": [14, 18, 36, 36],
           "cell": [8, 3],
           "facing": [-1, 0],
-          "hp": 300,
+          "hp": 300, "neili": 16, "ward": 4,
           "qi": 100,
           "atk": 78,
           "def": 28,
@@ -112,7 +112,7 @@
           "portrait_region": [14, 17, 36, 36],
           "cell": [10, 7],
           "facing": [-1, 0],
-          "hp": 280,
+          "hp": 280, "neili": 16, "ward": 4,
           "qi": 100,
           "atk": 80,
           "def": 24,
@@ -175,9 +175,9 @@
             -1,
             0
           ],
-          "hp": 620,
+          "hp": 620, "neili": 100, "ward": 48,
           "qi": 140,
-          "atk": 104,
+          "atk": 112,
           "def": 46,
           "spd": 108,
           "move": 3,
@@ -219,7 +219,7 @@
             -1,
             0
           ],
-          "hp": 540,
+          "hp": 540, "neili": 72, "ward": 48,
           "qi": 120,
           "atk": 110,
           "def": 34,
@@ -262,7 +262,7 @@
             -1,
             0
           ],
-          "hp": 760,
+          "hp": 760, "neili": 84, "ward": 72,
           "qi": 160,
           "atk": 116,
           "def": 48,
@@ -306,7 +306,7 @@
             -1,
             0
           ],
-          "hp": 460,
+          "hp": 460, "neili": 60, "ward": 15,
           "qi": 120,
           "atk": 98,
           "def": 38,
@@ -339,7 +339,7 @@
             -1,
             0
           ],
-          "hp": 420,
+          "hp": 420, "neili": 60, "ward": 15,
           "qi": 120,
           "atk": 100,
           "def": 34,
@@ -361,47 +361,47 @@
       ]
     },
     "wudang_trial_shen": {"name": "拜师试剑", "short_label": "沈青鸢", "stage_title": "武当 · 接师姐三招", "objective": "撑过三回合\n或逼她收剑", "stage": "wudang_arena", "victory_text": "三招接满 · 过关", "defeat_text": "点到为止 · 你输了这一场", "repeatable": true, "survive_rounds": 3, "survive_text": "三招接满 · 过关", "yield_hp_pct": 35, "units": [
-      {"id": "trial_shen", "name": "沈青鸢", "subtitle": "武当二师姐", "sprite": "wudang_shen", "portrait_region": [14, 17, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 620, "qi": 120, "atk": 122, "def": 34, "spd": 112, "move": 3, "init_atb": 360, "role": "aggressive_melee", "skills": ["wd_yunshou", "wd_sword_point"], "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8]}
+      {"id": "trial_shen", "name": "沈青鸢", "subtitle": "武当二师姐", "sprite": "wudang_shen", "portrait_region": [14, 17, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 620, "neili": 19, "ward": 13, "qi": 120, "atk": 122, "def": 34, "spd": 112, "move": 3, "init_atb": 360, "role": "aggressive_melee", "skills": ["wd_yunshou", "wd_sword_point"], "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8]}
     ]},
     "wudang_stair_thugs": {"name": "石阶恶徒", "short_label": "抢药恶徒", "stage_title": "武当石阶 · 抢药的恶徒", "stage": "houshan_forest", "victory_text": "恶徒丢下药篓逃走", "repeatable": true, "units": [
-      {"id": "stair_blade", "name": "抢药的恶徒", "subtitle": "山下泼皮", "sprite": "blade", "portrait_region": [14, 18, 36, 36], "cell": [8, 4], "facing": [-1, 0], "hp": 360, "qi": 120, "atk": 104, "def": 24, "spd": 108, "move": 4, "init_atb": 320, "role": "aggressive_melee", "skills": ["bandit_sweep", "bandit_slash"], "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8]},
-      {"id": "stair_spear", "name": "帮腔的同伙", "subtitle": "山下泼皮", "sprite": "spear", "portrait_region": [14, 17, 36, 36], "cell": [10, 6], "facing": [-1, 0], "hp": 280, "qi": 120, "atk": 96, "def": 20, "spd": 112, "move": 3, "init_atb": 360, "role": "ranged_poker", "skills": ["spear_pin", "spear_thrust_2"], "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8]}
+      {"id": "stair_blade", "name": "抢药的恶徒", "subtitle": "山下泼皮", "sprite": "blade", "portrait_region": [14, 18, 36, 36], "cell": [8, 4], "facing": [-1, 0], "hp": 360, "neili": 16, "ward": 4, "qi": 120, "atk": 104, "def": 24, "spd": 108, "move": 4, "init_atb": 320, "role": "aggressive_melee", "skills": ["bandit_sweep", "bandit_slash"], "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8]},
+      {"id": "stair_spear", "name": "帮腔的同伙", "subtitle": "山下泼皮", "sprite": "spear", "portrait_region": [14, 17, 36, 36], "cell": [10, 6], "facing": [-1, 0], "hp": 280, "neili": 16, "ward": 4, "qi": 120, "atk": 96, "def": 20, "spd": 112, "move": 3, "init_atb": 360, "role": "ranged_poker", "skills": ["spear_pin", "spear_thrust_2"], "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8]}
     ]},
     "wudang_spar_disciple": {"name": "同门切磋", "short_label": "守山师兄", "stage_title": "武当 · 同门切磋", "objective": "点到为止", "stage": "wudang_arena", "victory_text": "守山师兄收剑认输", "defeat_text": "点到为止 · 你输了这一场", "repeatable": true, "yield_hp_pct": 25, "units": [
-      {"id": "spar_disciple", "name": "守山师兄", "subtitle": "武当外门", "sprite": "npc_wudang_disciple", "portrait_region": [14, 14, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 600, "qi": 120, "atk": 122, "def": 34, "spd": 116, "move": 3, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_yunshou", "wd_sword_point"]}
+      {"id": "spar_disciple", "name": "守山师兄", "subtitle": "武当外门", "sprite": "npc_wudang_disciple", "portrait_region": [14, 14, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 600, "neili": 58, "ward": 12, "qi": 120, "atk": 142, "def": 34, "spd": 116, "move": 3, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_yunshou", "wd_sword_point"]}
     ]},
     "wudang_spar_array": {"name": "两仪剑阵", "short_label": "两仪剑阵", "stage_title": "武当 · 两仪剑阵", "objective": "点到为止", "stage": "wudang_arena", "victory_text": "剑阵已破", "defeat_text": "点到为止 · 你输了这一场", "repeatable": true, "yield_hp_pct": 25, "units": [
-      {"id": "array_yang", "name": "阳位弟子", "subtitle": "武当外门", "sprite": "npc_wudang_disciple", "portrait_region": [14, 14, 36, 36], "cell": [8, 4], "facing": [-1, 0], "hp": 430, "qi": 120, "atk": 108, "def": 30, "spd": 118, "move": 4, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_liangyi_sweep", "wd_sword_point"]},
-      {"id": "array_yin", "name": "阴位弟子", "subtitle": "武当外门", "sprite": "npc_wudang_disciple", "portrait_region": [14, 14, 36, 36], "cell": [9, 6], "facing": [-1, 0], "hp": 400, "qi": 120, "atk": 108, "def": 28, "spd": 122, "move": 3, "init_atb": 440, "role": "ranged_poker", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_lock_point", "wd_white_snake"]}
+      {"id": "array_yang", "name": "阳位弟子", "subtitle": "武当外门", "sprite": "npc_wudang_disciple", "portrait_region": [14, 14, 36, 36], "cell": [8, 4], "facing": [-1, 0], "hp": 430, "neili": 46, "ward": 12, "qi": 120, "atk": 108, "def": 30, "spd": 118, "move": 4, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_liangyi_sweep", "wd_sword_point"]},
+      {"id": "array_yin", "name": "阴位弟子", "subtitle": "武当外门", "sprite": "npc_wudang_disciple", "portrait_region": [14, 14, 36, 36], "cell": [9, 6], "facing": [-1, 0], "hp": 400, "neili": 46, "ward": 12, "qi": 120, "atk": 108, "def": 28, "spd": 122, "move": 3, "init_atb": 440, "role": "ranged_poker", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_lock_point", "wd_white_snake"]}
     ]},
     "wudang_spar_song": {"name": "执法师兄试剑", "short_label": "宋明远", "stage_title": "武当 · 与宋明远试剑", "objective": "点到为止", "stage": "wudang_arena", "victory_text": "宋明远收剑抱拳", "defeat_text": "点到为止 · 你输了这一场", "repeatable": true, "yield_hp_pct": 25, "units": [
-      {"id": "spar_song", "name": "宋明远", "subtitle": "执法弟子", "sprite": "npc_wudang_song", "portrait_region": [14, 14, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 900, "qi": 120, "atk": 142, "def": 42, "spd": 124, "move": 4, "init_atb": 440, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_liangyi_sweep", "wd_lock_point", "wd_white_snake"]}
+      {"id": "spar_song", "name": "宋明远", "subtitle": "执法弟子", "sprite": "npc_wudang_song", "portrait_region": [14, 14, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 900, "neili": 72, "ward": 48, "qi": 120, "atk": 142, "def": 42, "spd": 124, "move": 4, "init_atb": 440, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_liangyi_sweep", "wd_lock_point", "wd_white_snake"]}
     ]},
     "wudang_grad_qingxu": {"name": "出师大考", "short_label": "清虚道长", "stage_title": "武当 · 出师大考", "objective": "接满五回合\n或逼清虚道长收剑", "stage": "wudang_arena", "victory_text": "清虚道长收剑含笑", "defeat_text": "点到为止 · 你输了这一场", "repeatable": true, "survive_rounds": 5, "survive_text": "五招接满 · 出师", "yield_hp_pct": 60, "units": [
-      {"id": "grad_qingxu", "name": "清虚道长", "subtitle": "武当掌教", "sprite": "wudang_qingxu", "portrait_region": [14, 16, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 990, "qi": 120, "atk": 182, "def": 50, "spd": 126, "move": 4, "init_atb": 480, "role": "boss_bruiser", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_taiji_guard", "wd_taiji_sweep", "wd_white_snake"]}
+      {"id": "grad_qingxu", "name": "清虚道长", "subtitle": "武当掌教", "sprite": "wudang_qingxu", "portrait_region": [14, 16, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 990, "neili": 98, "ward": 84, "qi": 120, "atk": 182, "def": 50, "spd": 126, "move": 4, "init_atb": 480, "role": "boss_bruiser", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_taiji_guard", "wd_taiji_sweep", "wd_white_snake"]}
     ]},
     "wudang_gate_brawler": {"name": "闯山的江湖客", "short_label": "江湖客", "stage_title": "武当山道 · 拦下闯山的人", "stage": "wild_road", "victory_text": "江湖客酒醒了一半", "repeatable": true, "units": [
-      {"id": "brawler", "name": "醉酒刀客", "subtitle": "过路江湖人", "sprite": "blade", "portrait_region": [14, 18, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 540, "qi": 120, "atk": 134, "def": 30, "spd": 104, "move": 3, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["bandit_sweep", "bandit_slash"]}
+      {"id": "brawler", "name": "醉酒刀客", "subtitle": "过路江湖人", "sprite": "blade", "portrait_region": [14, 18, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 540, "neili": 58, "ward": 12, "qi": 120, "atk": 142, "def": 30, "spd": 104, "move": 3, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["bandit_sweep", "bandit_slash"]}
     ]},
     "wudang_night_thief": {"name": "后山毛贼", "short_label": "毛贼", "stage_title": "武当后山 · 夜捉药贼", "stage": "houshan_forest", "victory_text": "毛贼束手就擒", "repeatable": true, "units": [
-      {"id": "thief_spear", "name": "偷药贼", "subtitle": "山下毛贼", "sprite": "spear", "portrait_region": [14, 17, 36, 36], "cell": [9, 5], "facing": [-1, 0], "hp": 480, "qi": 120, "atk": 120, "def": 26, "spd": 128, "move": 4, "init_atb": 360, "role": "ranged_poker", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["spear_pin", "spear_thrust_2"]}
+      {"id": "thief_spear", "name": "偷药贼", "subtitle": "山下毛贼", "sprite": "spear", "portrait_region": [14, 17, 36, 36], "cell": [9, 5], "facing": [-1, 0], "hp": 480, "neili": 46, "ward": 12, "qi": 120, "atk": 120, "def": 26, "spd": 128, "move": 4, "init_atb": 360, "role": "ranged_poker", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["spear_pin", "spear_thrust_2"]}
     ]},
     "wudang_ferry_thugs": {"name": "渡口恶霸", "short_label": "渡口恶霸", "stage_title": "襄阳渡口 · 拦路收钱的", "stage": "wild_road", "victory_text": "恶霸丢刀逃走", "repeatable": true, "units": [
-      {"id": "ferry_blade", "name": "收钱的恶霸", "subtitle": "渡口地头蛇", "sprite": "blade", "portrait_region": [14, 18, 36, 36], "cell": [8, 4], "facing": [-1, 0], "hp": 520, "qi": 120, "atk": 120, "def": 30, "spd": 110, "move": 4, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["bandit_sweep", "bandit_slash"]},
-      {"id": "ferry_spear", "name": "帮腔的跟班", "subtitle": "渡口地头蛇", "sprite": "spear", "portrait_region": [14, 17, 36, 36], "cell": [10, 6], "facing": [-1, 0], "hp": 420, "qi": 120, "atk": 112, "def": 26, "spd": 122, "move": 3, "init_atb": 460, "role": "ranged_poker", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["spear_pin", "spear_thrust_2"]}
+      {"id": "ferry_blade", "name": "收钱的恶霸", "subtitle": "渡口地头蛇", "sprite": "blade", "portrait_region": [14, 18, 36, 36], "cell": [8, 4], "facing": [-1, 0], "hp": 520, "neili": 46, "ward": 12, "qi": 120, "atk": 120, "def": 30, "spd": 110, "move": 4, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["bandit_sweep", "bandit_slash"]},
+      {"id": "ferry_spear", "name": "帮腔的跟班", "subtitle": "渡口地头蛇", "sprite": "spear", "portrait_region": [14, 17, 36, 36], "cell": [10, 6], "facing": [-1, 0], "hp": 420, "neili": 46, "ward": 12, "qi": 120, "atk": 112, "def": 26, "spd": 122, "move": 3, "init_atb": 460, "role": "ranged_poker", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["spear_pin", "spear_thrust_2"]}
     ]},
     "houshan_tiger": {"name": "险林·老虎", "short_label": "老虎", "stage_title": "武当后山 · 险林", "stage": "houshan_forest", "victory_text": "老虎倒在林间", "defeat_text": "不敌老虎 · 且退回去调息", "repeatable": true, "victory_rewards": {"source": "houshan_tiger", "daily_key": "houshan_tiger_daily", "daily_limit": 1, "daily_victory": {"martial_points": 12, "silver": 0, "morality": 0, "toast": "险林的老虎伏诛，采药人能睡个安稳觉了。武学点 +12"}, "repeat_toast": "今天这片林子已经清静了。"}, "units": [
-      {"id": "houshan_tiger", "name": "老虎", "subtitle": "险林霸主", "sprite": "beast_tiger", "sheet_cell": [160, 128], "head_px": 92, "portrait_region": [58, 34, 44, 44], "cell": [9, 5], "facing": [-1, 0], "hp": 980, "qi": 100, "atk": 150, "def": 36, "spd": 112, "move": 4, "init_atb": 340, "role": "boss_bruiser", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["tiger_pounce", "tiger_swipe", "beast_bite"]}
+      {"id": "houshan_tiger", "name": "老虎", "subtitle": "险林霸主", "sprite": "beast_tiger", "sheet_cell": [160, 128], "head_px": 92, "portrait_region": [58, 34, 44, 44], "cell": [9, 5], "facing": [-1, 0], "hp": 980, "neili": 72, "ward": 48, "qi": 100, "atk": 150, "def": 36, "spd": 112, "move": 4, "init_atb": 340, "role": "boss_bruiser", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["tiger_pounce", "tiger_swipe", "beast_bite"]}
     ]},
     "houshan_python": {"name": "寒潭·巨蟒", "short_label": "巨蟒", "stage_title": "武当后山 · 寒潭", "stage": "houshan_pool", "victory_text": "巨蟒没了声息", "defeat_text": "不敌巨蟒 · 且退回去调息", "repeatable": true, "victory_rewards": {"source": "houshan_python", "daily_key": "houshan_python_daily", "daily_limit": 1, "daily_victory": {"martial_points": 12, "silver": 0, "morality": 0, "toast": "寒潭的巨蟒伏诛，潭边可以走人了。武学点 +12"}, "repeat_toast": "今天潭边已经清静了。"}, "units": [
-      {"id": "houshan_python", "name": "巨蟒", "subtitle": "寒潭老蟒", "sprite": "beast_python", "sheet_cell": [160, 112], "head_px": 100, "portrait_region": [58, 15, 40, 40], "cell": [8, 4], "facing": [-1, 0], "hp": 980, "qi": 100, "atk": 138, "def": 40, "spd": 92, "move": 3, "init_atb": 300, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["python_lash", "python_strike", "python_coil"]}
+      {"id": "houshan_python", "name": "巨蟒", "subtitle": "寒潭老蟒", "sprite": "beast_python", "sheet_cell": [160, 112], "head_px": 100, "portrait_region": [58, 15, 40, 40], "cell": [8, 4], "facing": [-1, 0], "hp": 980, "neili": 72, "ward": 48, "qi": 100, "atk": 138, "def": 40, "spd": 92, "move": 3, "init_atb": 300, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["python_lash", "python_strike", "python_coil"]}
     ]},
     "houshan_wolves": {"name": "松岭·狼群", "short_label": "狼群", "stage_title": "武当后山 · 松岭", "stage": "houshan_pines", "victory_text": "狼群散入松林", "defeat_text": "不敌狼群 · 且退回去调息", "repeatable": true, "victory_rewards": {"source": "houshan_wolves", "daily_key": "houshan_wolves_daily", "daily_limit": 1, "daily_victory": {"martial_points": 12, "silver": 0, "morality": 0, "toast": "松岭的狼群散了，猎户棚又能住人了。武学点 +12"}, "repeat_toast": "今天松岭已经清静了。"}, "units": [
-      {"id": "wolf_alpha", "name": "头狼", "subtitle": "松岭狼群", "sprite": "beast_wolf_alpha", "sheet_cell": [128, 112], "head_px": 72, "portrait_region": [41, 33, 38, 38], "cell": [9, 5], "facing": [-1, 0], "hp": 420, "qi": 100, "atk": 118, "def": 26, "spd": 120, "move": 5, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wolf_leap", "beast_bite"]},
-      {"id": "wolf_1", "name": "山狼", "subtitle": "松岭狼群", "sprite": "beast_wolf", "sheet_cell": [128, 112], "head_px": 54, "portrait_region": [46, 52, 32, 32], "cell": [8, 2], "facing": [-1, 0], "hp": 230, "qi": 100, "atk": 96, "def": 18, "spd": 126, "move": 5, "init_atb": 420, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["beast_bite"]},
-      {"id": "wolf_2", "name": "山狼", "subtitle": "松岭狼群", "sprite": "beast_wolf", "sheet_cell": [128, 112], "head_px": 54, "portrait_region": [46, 52, 32, 32], "cell": [10, 7], "facing": [-1, 0], "hp": 230, "qi": 100, "atk": 96, "def": 18, "spd": 123, "move": 5, "init_atb": 260, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["beast_bite"]},
-      {"id": "wolf_3", "name": "山狼", "subtitle": "松岭狼群", "sprite": "beast_wolf", "sheet_cell": [128, 112], "head_px": 54, "portrait_region": [46, 52, 32, 32], "cell": [4, 9], "facing": [0, -1], "hp": 230, "qi": 100, "atk": 96, "def": 18, "spd": 120, "move": 5, "init_atb": 180, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["beast_bite"]},
-      {"id": "wolf_4", "name": "山狼", "subtitle": "松岭狼群", "sprite": "beast_wolf", "sheet_cell": [128, 112], "head_px": 54, "portrait_region": [46, 52, 32, 32], "cell": [3, 1], "facing": [0, 1], "hp": 230, "qi": 100, "atk": 96, "def": 18, "spd": 117, "move": 5, "init_atb": 120, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["beast_bite"]}
+      {"id": "wolf_alpha", "name": "头狼", "subtitle": "松岭狼群", "sprite": "beast_wolf_alpha", "sheet_cell": [128, 112], "head_px": 72, "portrait_region": [41, 33, 38, 38], "cell": [9, 5], "facing": [-1, 0], "hp": 420, "neili": 72, "ward": 48, "qi": 100, "atk": 118, "def": 26, "spd": 120, "move": 5, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wolf_leap", "beast_bite"]},
+      {"id": "wolf_1", "name": "山狼", "subtitle": "松岭狼群", "sprite": "beast_wolf", "sheet_cell": [128, 112], "head_px": 54, "portrait_region": [46, 52, 32, 32], "cell": [8, 2], "facing": [-1, 0], "hp": 230, "neili": 60, "ward": 15, "qi": 100, "atk": 96, "def": 18, "spd": 126, "move": 5, "init_atb": 420, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["beast_bite"]},
+      {"id": "wolf_2", "name": "山狼", "subtitle": "松岭狼群", "sprite": "beast_wolf", "sheet_cell": [128, 112], "head_px": 54, "portrait_region": [46, 52, 32, 32], "cell": [10, 7], "facing": [-1, 0], "hp": 230, "neili": 60, "ward": 15, "qi": 100, "atk": 96, "def": 18, "spd": 123, "move": 5, "init_atb": 260, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["beast_bite"]},
+      {"id": "wolf_3", "name": "山狼", "subtitle": "松岭狼群", "sprite": "beast_wolf", "sheet_cell": [128, 112], "head_px": 54, "portrait_region": [46, 52, 32, 32], "cell": [4, 9], "facing": [0, -1], "hp": 230, "neili": 60, "ward": 15, "qi": 100, "atk": 96, "def": 18, "spd": 120, "move": 5, "init_atb": 180, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["beast_bite"]},
+      {"id": "wolf_4", "name": "山狼", "subtitle": "松岭狼群", "sprite": "beast_wolf", "sheet_cell": [128, 112], "head_px": 54, "portrait_region": [46, 52, 32, 32], "cell": [3, 1], "facing": [0, 1], "hp": 230, "neili": 60, "ward": 15, "qi": 100, "atk": 96, "def": 18, "spd": 117, "move": 5, "init_atb": 120, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["beast_bite"]}
     ]}
   },
   "enemy_skills": {

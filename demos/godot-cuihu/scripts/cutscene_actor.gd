@@ -13,7 +13,8 @@ const WALK_FPS := 8.0
 const RUN_FPS := 10.5
 const TALK_FPS := 3.0
 const FLASH_SEC := 0.12
-const DOWN_Y := 0.24 # 躺着时身子中线离地多高
+const PRONE_CELL := Vector2(96.0, 48.0) # 趴着的图：上面一格头朝右，下面一格头朝左，脚底线 y=44
+const PRONE_Y := 20.0 * PlayerController.PIXEL_SIZE
 
 ## 出招表的列号：敌人是 架势 / 蓄力 / 劈出 / 收招；主角第 0 列是拔剑，第 1 列才是架势
 const POSE_COL_ENEMY := {"guard": 0, "windup": 1, "slash": 2, "recover": 3}
@@ -41,11 +42,13 @@ var _tex: Dictionary = {} # walk / combat -> [albedo, normal]
 var _quad: QuadMesh
 var _mat: ShaderMaterial
 var _emote: Sprite3D
-var _upright: Vector3 = Vector3.INF # 倒地前精灵片的位置
+var _prone: String = "swordsman_prone" # 趴着的图，见 assets_build/102_cuihu_village/story/make_prone.py
+var _lying: bool = false
 
 
 func setup_enemy(variant: String) -> void:
 	var p := BattleUnit.resolve_enemy_sprite_paths(variant)
+	_prone = str(p["walk_sheet"]).get_file().replace("_walk_sheet.png", "_prone")
 	_tex = {
 		"walk": [TextureLoader.load_tex(str(p["walk_sheet"])), TextureLoader.load_tex(str(p["walk_normal"]))],
 		"combat": [TextureLoader.load_tex(str(p["combat_sheet"])), TextureLoader.load_tex(str(p["combat_normal"]))],
@@ -55,6 +58,7 @@ func setup_enemy(variant: String) -> void:
 
 func setup_npc(sheet: String, normal: String) -> void:
 	_tex = {"walk": [TextureLoader.load_tex(sheet), TextureLoader.load_tex(normal)]}
+	_prone = sheet.get_file().replace("_sheet.png", "_prone")
 	_has_talk_cols = true
 	_build_sprite()
 
@@ -62,6 +66,8 @@ func setup_npc(sheet: String, normal: String) -> void:
 ## 有走路和出招图的人（data 里写 "moves"）：站着说话用 NPC 表，迈步和动手换成战斗那两张
 func add_moves(variant: String) -> void:
 	var p := BattleUnit.resolve_enemy_sprite_paths(variant)
+	if not has_prone_art():
+		_prone = str(p["walk_sheet"]).get_file().replace("_walk_sheet.png", "_prone")
 	_tex["step"] = [TextureLoader.load_tex(str(p["walk_sheet"])), TextureLoader.load_tex(str(p["walk_normal"]))]
 	_tex["combat"] = [TextureLoader.load_tex(str(p["combat_sheet"])), TextureLoader.load_tex(str(p["combat_normal"]))]
 	_tex.merge(BattleUnit.gait_sheets(variant)) # 有 12 帧走跑的人另加 gait 和 run
@@ -173,6 +179,13 @@ func flash() -> void:
 	_mat.set_shader_parameter("hit_flash", 1.0)
 
 
+## 头顶在哪（气泡指着这里）；趴着的人头在一侧、离地很近
+func head_top() -> Vector3:
+	if _lying:
+		return Vector3(-0.45 if row == 2 else 0.45, 0.62, 0.0)
+	return Vector3(0.0, float(def.get("height", DEFAULT_HEIGHT)), 0.0)
+
+
 func show_emote(kind: String, sec: float) -> void:
 	if _emote == null:
 		_emote = Sprite3D.new()
@@ -187,7 +200,7 @@ func show_emote(kind: String, sec: float) -> void:
 		_emote.layers = WaterSystem.LAYER_MAIN_ONLY
 		(player if player != null else self).add_child(_emote)
 	_emote.region_rect = Rect2(EMOTES.find(kind) * EMOTE_CELL, 0, EMOTE_CELL, EMOTE_CELL)
-	_emote.position = Vector3(0.0, float(def.get("height", DEFAULT_HEIGHT)) + EMOTE_CELL * 0.5 * PlayerController.PIXEL_SIZE + 0.05, 0.05)
+	_emote.position = head_top() + Vector3(0.0, EMOTE_CELL * 0.5 * PlayerController.PIXEL_SIZE + 0.05, 0.05)
 	_emote.visible = true
 	_emote_t = sec
 
@@ -223,18 +236,30 @@ func advance(delta: float) -> void:
 	apply()
 
 
-## 倒在地上：站着的那张图整片转 90 度，像素还是正的；朝左的人头往右倒，脸朝上
+## 这个人有没有趴着的图；没有的话不能演倒地
+func has_prone_art() -> bool:
+	return ResourceLoader.exists("res://assets/textures/%s_sheet.png" % _prone)
+
+
+## 趴在地上，脸朝下：换成专门画的那张，不是把站着的图转过来。挨了打往后倒，所以头在背对的那边
 func _lay(on: bool) -> void:
-	var mesh: Node3D = player.sprite_mesh if player != null else get_node("Sprite") as Node3D
-	if on:
-		if _upright == Vector3.INF:
-			_upright = mesh.position
-		_mat.set_shader_parameter("lie", -1.0 if row == 2 else 1.0)
-		mesh.position = Vector3(0.0, DOWN_Y, _upright.z)
-	elif _upright != Vector3.INF:
-		_mat.set_shader_parameter("lie", 0.0)
-		mesh.position = _upright
-		_upright = Vector3.INF
+	if on == _lying:
+		return
+	_lying = on
+	if not on:
+		if player != null:
+			player._apply_sheet(player.active_sheet, true) # 图、大小、高度都还回去
+			player._apply_frame()
+		else:
+			(get_node("Sprite") as Node3D).position.y = PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE
+			_sheet = "" # 下面重新挂站着的图
+		return
+	var mesh: MeshInstance3D = player.sprite_mesh if player != null else get_node("Sprite") as MeshInstance3D
+	_mat.set_shader_parameter("albedo_tex", TextureLoader.load_tex(_prone + "_sheet.png"))
+	_mat.set_shader_parameter("normal_tex", TextureLoader.load_tex(_prone + "_normal.png"))
+	_mat.set_shader_parameter("grid_size", Vector2(1.0, 2.0))
+	(mesh.mesh as QuadMesh).size = PRONE_CELL * PlayerController.PIXEL_SIZE
+	mesh.position.y = PRONE_Y
 
 
 ## 演出收场：主角身上临时改过的都还回去
@@ -246,7 +271,7 @@ func clear_flash() -> void:
 
 
 func apply() -> void:
-	var lying_row := 1 if row != 2 else 2
+	var down := pose == "down" and not moving
 	var sheet := "walk"
 	var col := 0
 	if moving:
@@ -285,19 +310,25 @@ func apply() -> void:
 	if player == null and _quad == null:
 		return
 	if player == null:
-		_lay(pose == "down" and not moving)
+		_lay(down)
 	if player != null:
 		var st := PlayerController.State.IDLE
 		if moving:
 			st = PlayerController.State.RUN if running else PlayerController.State.WALK
 		elif pose == "art" or sheet == "combat" and pose != "guard": # 出招时不呼吸
 			st = PlayerController.State.SKILL_SLASH
-		player.set_action_pose(sheet, player.position, lying_row if pose == "down" and not moving else row, col, st, false)
-		_lay(pose == "down" and not moving) # 换精灵表会把高度摆回站着的位置，所以放在后面
-		if pose == "down" and not moving:
+		if not down:
+			_lay(false)
+		player.set_action_pose(sheet, player.position, row, col, st, false)
+		if down:
+			_lay(true)
 			SpriteBreath.set_amount(_mat, 0.0)
+			_mat.set_shader_parameter("frame_coords", Vector2(0.0, 1.0 if row == 2 else 0.0))
 		return
 	SpriteBreath.set_amount(_mat, 1.0 if not moving and not pose in ["art", "down"] and (sheet != "combat" or pose == "guard") else 0.0)
+	if down:
+		_mat.set_shader_parameter("frame_coords", Vector2(0.0, 1.0 if row == 2 else 0.0))
+		return
 	if sheet != _sheet:
 		_sheet = sheet
 		var pair: Array = _tex[sheet]
@@ -306,4 +337,4 @@ func apply() -> void:
 		var cols := PlayerController.GAIT_FRAMES if sheet in ["gait", "run"] else 4
 		_mat.set_shader_parameter("grid_size", Vector2(float(cols), 4.0))
 		_quad.size = Vector2((pair[0] as Texture2D).get_width() / float(cols), PlayerController.CELL_H) * PlayerController.PIXEL_SIZE
-	_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(lying_row if pose == "down" and not moving else row)))
+	_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(row)))
