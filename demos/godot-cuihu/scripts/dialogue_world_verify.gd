@@ -130,7 +130,7 @@ static func run(main_node: Node3D) -> void:
 
 	# 7. T01 -> T02 WorldRouter transition via West Portal
 	var baseline_main_children := main_node.get_child_count()
-	player.set_pose(Vector3(-44.4, 0.67, 0.9), 1, 0)
+	player.set_pose(Vector3(-43.0, 0.67, -3.2), 3, 0)
 	await tree.physics_frame
 	await tree.process_frame
 	var near_portal := dq.get_nearest_interactable()

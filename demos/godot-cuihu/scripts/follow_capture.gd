@@ -75,7 +75,7 @@ const SPOTS := {
 	"cv_stone": ["T01_watertown_proto", "default", Vector3(-9.1, 0.80, -6.0), 2],
 	"cv_log": ["T01_watertown_proto", "default", Vector3(-3.6, 4.02, -16.4), 1],
 	"cv_shrine": ["T01_watertown_proto", "default", Vector3(-14.6, 4.2, -14.4), 1],
-	"cv_west": ["T01_watertown_proto", "default", Vector3(-40.4, 0.67, 2.2), 1],
+	"cv_west": ["T01_watertown_proto", "default", Vector3(-42.4, 0.67, 1.0), 1],
 	"luoyang_south": ["C01_luoyang_city", "plaza", Vector3(0.0, 0.0, 13.0), 3],
 	"inn": ["C01_ly_inn_hall", "from_city", Vector3(-0.3, 0.0, 0.9), 3],
 	"wuguan_yard": ["C01_ly_wuguan_yard", "from_city", Vector3(0.0, 0.0, 1.2), 3],

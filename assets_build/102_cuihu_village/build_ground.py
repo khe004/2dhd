@@ -7,7 +7,8 @@ from draw_layout import WEST, EAST, MAIN, LOOP, SPUR
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = HERE + "/../../demos/godot-cuihu/data/cuihu_village.json"
 X0, X1, Z0, Z1, STEP = -62, 54, -46, 28, .5
 FALL_X, FALL_Z = -3.65, -13.6
-ROAD = MAIN + [(-46 - i, .4 + .12 * i) for i in range(1, 16)]
+# 官道到村口拐向北，正对着门楼穿过去，再钻进竹林
+ROAD = [p for p in MAIN if p[0] > -38.5] + [(-40.2, 2.0), (-41.7, 1.5), (-42.6, .6), (-43, -.6), (-43, -3.4), (-42.7, -5.4), (-41.6, -8), (-41.2, -11), (-42.4, -15)]
 # 空地：x、z、半宽、半深
 YARDS = [(-18, 1.9, 7.2, 4.2), (25.6, 2.7, 5.4, 2.9), (17.2, 1.9, 3.2, 1.3), (-8.9, -4.4, 2.0, 1.5),
          (-25.4, .3, 2.0, 1.6), (-38, .8, 1.6, 1.2), (-16.3, -14.8, 1.2, 1.0), (22.8, -.3, 1.7, 1.4)]
@@ -72,7 +73,7 @@ H = np.where(st < 1.15, np.minimum(H, .55), H)
 W = np.maximum(walk, .55 - S); W = np.minimum(W, stone + .1)
 for x, z, a, c in SOLID: W = np.maximum(W, -np.maximum(np.abs(X - x) - a, np.abs(Z - z) - c))
 for x0, x1, z0, z1 in JETTY: W = np.minimum(W, np.maximum(np.maximum(x0 - X, X - x1), np.maximum(z0 - Z, Z - z1)) + .12)
-W = np.maximum(W, -46.2 - X)                   # 西村口出去走到官道牌子为止
+W = np.where(X < -39.8, np.maximum(W, -4.6 - Z), W)   # 出了门楼走几步就到头
 W = np.where((np.abs(Z + 16.4) < 1.2) & (np.abs(X - FALL_X) < 2.6), np.minimum(W, np.abs(Z + 16.4) - .6), W)   # 独木桥
 
 

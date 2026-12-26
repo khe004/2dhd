@@ -215,7 +215,7 @@ func _build_t01_west_portal_visual_and_area() -> void:
 	t01_portal_root.name = "T01WestPortalRoot"
 	main_root.add_child(t01_portal_root)
 
-	var p_pos := Vector3(-44.6, 0.67, 0.7)
+	var p_pos := Vector3(-43.0, 0.67, -3.3)
 
 	# Genuine Area3D portal node (zero physics blocking, collision_layer=0, collision_mask=4 Player)
 	var area := Area3D.new()
@@ -233,7 +233,7 @@ func _build_t01_west_portal_visual_and_area() -> void:
 	t01_portal_root.add_child(area)
 
 	# 官道北侧的木柱路牌
-	SceneSign.post(t01_portal_root, "sign_heifeng_road", Vector3(-45.5, 0.67, -1.0))
+	SceneSign.post(t01_portal_root, "sign_heifeng_road", VillageLand.on_ground(Vector2(-46.6, -0.4)))
 
 	# Subtle jade-gold ground beacon ring on cobblestone path at (-11.0, 0.685, 3.40) (untextured -> 0 pixel-audit issues)
 	var ring_mi := MeshInstance3D.new()

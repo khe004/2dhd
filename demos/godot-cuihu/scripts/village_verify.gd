@@ -6,7 +6,7 @@ extends RefCounted
 
 const HOME := "T01_watertown_proto"
 ## 主路：渡口 → 渔家 → 茶楼前沿 → 石拱桥 → 车马场 → 西村口
-const MAIN := [Vector2(26.0, 8.0), Vector2(26.0, 3.2), Vector2(18.0, 2.8), Vector2(12.0, 2.2), Vector2(8.6, 1.3), Vector2(6.6, 1.2), Vector2(5.0, 1.95), Vector2(3.4, 1.95), Vector2(2.7, 1.4), Vector2(0.5, 1.5), Vector2(-3.2, 1.6), Vector2(-6.4, 1.6), Vector2(-11.0, 3.0), Vector2(-18.0, 2.6), Vector2(-25.0, 3.4), Vector2(-31.0, 1.0), Vector2(-38.0, 2.2), Vector2(-41.0, 1.7), Vector2(-43.0, 1.2)]
+const MAIN := [Vector2(26.0, 8.0), Vector2(26.0, 3.2), Vector2(18.0, 2.8), Vector2(12.0, 2.2), Vector2(8.6, 1.3), Vector2(6.6, 1.2), Vector2(5.0, 1.95), Vector2(3.4, 1.95), Vector2(2.7, 1.4), Vector2(0.5, 1.5), Vector2(-3.2, 1.6), Vector2(-6.4, 1.6), Vector2(-11.0, 3.0), Vector2(-18.0, 2.6), Vector2(-25.0, 3.4), Vector2(-31.0, 1.0), Vector2(-38.0, 2.2), Vector2(-41.0, 1.8), Vector2(-42.8, 0.6), Vector2(-43.0, -1.2), Vector2(-43.0, -2.4)]
 ## 北坡：渔家西头 → 独木桥 → 土地庙 → 车马场 → 听水石
 const LOOP := [Vector2(12.6, -2.5), Vector2(11.0, -7.5), Vector2(8.0, -11.0), Vector2(3.0, -14.6), Vector2(-1.0, -16.0), Vector2(-3.6, -16.4), Vector2(-7.0, -16.1), Vector2(-10.0, -15.6), Vector2(-16.4, -13.8), Vector2(-21.0, -8.5), Vector2(-20.0, -2.0), Vector2(-18.0, 2.6), Vector2(-8.8, 2.4), Vector2(-9.6, -0.6), Vector2(-8.7, -5.6)]
 
@@ -69,7 +69,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(float(walked[1]) < 0.16, "hill_loop_has_no_jumps", "max step %.3f" % walked[1])
 
 	# 水边、崖边、村外都走不下去
-	for e: Array in [["jetty_end", _at(26.0, 11.0), Vector2(0.0, 1.0)], ["jetty_side", _at(26.0, 7.0), Vector2(1.0, 0.0)], ["ferry_shore", _at(22.0, 3.6), Vector2(0.0, 1.0)], ["yard_shore", _at(-16.0, 4.6), Vector2(0.0, 1.0)], ["pool", _at(-8.0, -6.1), Vector2(1.0, 0.0)], ["log_bridge_side", _at(-3.65, -16.4), Vector2(0.0, 1.0)], ["zhou_house", _at(-25.0, 0.4), Vector2(0.0, -1.0)], ["west_road_end", _at(-45.6, 0.5), Vector2(-1.0, 0.0)]]:
+	for e: Array in [["jetty_end", _at(26.0, 11.0), Vector2(0.0, 1.0)], ["jetty_side", _at(26.0, 7.0), Vector2(1.0, 0.0)], ["ferry_shore", _at(22.0, 3.6), Vector2(0.0, 1.0)], ["yard_shore", _at(-16.0, 4.6), Vector2(0.0, 1.0)], ["pool", _at(-8.0, -6.1), Vector2(1.0, 0.0)], ["log_bridge_side", _at(-3.65, -16.4), Vector2(0.0, 1.0)], ["zhou_house", _at(-25.0, 0.4), Vector2(0.0, -1.0)], ["west_road_end", _at(-43.0, -4.2), Vector2(0.0, -1.0)]]:
 		var end: Vector3 = await main_node._push_direction(e[1], e[2], 70)
 		var q := Vector2(end.x, end.z)
 		check.call(PlayerController.sample_walkable_height(q) > -900.0 and end.distance_to(e[1]) < 3.4, "blocked_" + String(e[0]), str(end))

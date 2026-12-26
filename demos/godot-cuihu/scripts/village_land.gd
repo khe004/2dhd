@@ -15,8 +15,7 @@ const HITCH := Vector2(-16.2, -1.4)
 const LAMP := Vector2(-12.1, -4.5) # 听水石边一盏石灯，夜里照着坐着的人
 const TROUGH := Vector2(-23.0, 5.0)
 const TRAINING := Vector2(-28.6, 0.3)
-const GATE := Vector2(-41.0, 1.7)
-const GATE_YAW := -25.0
+const GATE := Vector2(-43.0, -1.2) # 官道在这里拐向北，门楼正对着镜头
 const FALL_X := -3.65
 const FALL_Z := -13.6
 const LAKE := Rect2(-90.0, -34.0, 180.0, 96.0) # 水面和湖底铺多大
@@ -267,7 +266,7 @@ func _build_west() -> void:
 		_part_from("wd_wild.glb", "WW_Fence", root, on_ground(Vector2(f[0], f[1])), f[2])
 	_part(root, "CV_Pavilion", on_ground(Vector2(-38.0, -1.4)))
 	add_light(root, on_ground(Vector2(-38.0, -1.0)) + Vector3(0.0, 2.0, 0.6), 6.0)
-	var gate := _part(root, "CV_Gate", on_ground(GATE), GATE_YAW)
+	var gate := _part(root, "CV_Gate", on_ground(GATE))
 	SceneSign.board(gate, "sign_cuihu", Vector3(0.0, 2.96, 0.06))
 	_part(root, "CV_Shrine", on_ground(Vector2(-16.4, -16.6)), 6.0)
 	var shrine := root.get_node("CV_Shrine") as Node3D
@@ -283,7 +282,7 @@ func _build_collisions() -> void:
 	box_col(on_ground(CART) + Vector3(-0.3, 0.7, 0.0), Vector3(3.0, 2.4, 1.3))
 	_cart_col = collision_root.get_child(-1) as CollisionShape3D
 	for s: float in [-1.0, 1.0]:
-		cyl_col(on_ground(GATE) + Vector3(2.35 * s, 0.0, 0.0).rotated(Vector3.UP, deg_to_rad(GATE_YAW)), 0.36, 2.4)
+		cyl_col(on_ground(GATE) + Vector3(2.35 * s, 0.0, 0.0), 0.36, 2.4)
 
 
 ## 赵镖头的镖车在不在场
