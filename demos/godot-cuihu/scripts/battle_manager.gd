@@ -915,15 +915,12 @@ func get_pressed_cells(mover: BattleUnit) -> Dictionary:
 	return cells
 
 
-## 护体挨了一下：打破和没打破都要让人看出来
+## 护体挨了一下：没破只闪一下护体条，打破才飘字
 func _on_ward_struck(u: BattleUnit, event: String) -> void:
-	if not hud.play_ward_hit(u.unit_id, event):
-		return
+	hud.play_ward_hit(u.unit_id, event)
 	var head := u.get_head_world_pos() + Vector3(0.0, 0.72, 0.0)
 	if event == "break":
 		hud.spawn_floating_text(head, camera, "破体!", Color(1.00, 0.90, 0.62), true, false, 2, Vector2(-46.0, 0.0))
-	elif u.is_alive:
-		hud.spawn_floating_text(head, camera, "护体未破", u.ward_color.lerp(Color.WHITE, 0.3), false, false, 0, Vector2(-40.0, 0.0))
 
 
 func _watch_ward(u: BattleUnit) -> void:
