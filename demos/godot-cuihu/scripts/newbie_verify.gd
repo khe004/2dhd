@@ -497,33 +497,11 @@ static func _nobody_is_a_ghost(check: Callable, at: String) -> void:
 	var player: PlayerController = _main.get("player")
 	var tree := _main.get_tree()
 	var back := player.position
-	var ghosts: Array[String] = []
-	var tried := 0
-	for e: Dictionary in _dq.active_npc_entries.duplicate():
-		var node: Node3D = e["node"]
-		var sides := 0
-		for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-			var from := node.position - Vector3(d.x, 0.0, d.y) * 0.9
-			if not (_main.get("save_manager") as SaveManager).can_stand_at(from):
-				continue
-			sides += 1
-			player.set_pose(from, 0, 0)
-			await tree.physics_frame
-			await tree.physics_frame
-			player.use_forced_input = true
-			player.forced_input = d
-			var nearest := 9.0
-			for _i in range(30):
-				await tree.physics_frame
-				nearest = minf(nearest, Vector2(player.position.x - node.position.x, player.position.z - node.position.z).length())
-			player.forced_input = Vector2.ZERO
-			player.use_forced_input = false
-			if nearest < 0.44:
-				ghosts.append("%s %s %.2f" % [e["npc_id"], d, nearest])
-		if sides == 0:
-			ghosts.append("%s 四面都站不了人" % e["npc_id"])
-		tried += 1
-	check.call(tried >= 5 and ghosts.is_empty(), "nobody_is_a_ghost_" + at, "%d, %s" % [tried, ghosts])
+	var people: Array[Node3D] = []
+	for e: Dictionary in _dq.active_npc_entries:
+		people.append(e["node"])
+	var ghosts := await SolidPersonVerify.ghosts(_main, people)
+	check.call(people.size() >= 5 and ghosts.is_empty(), "nobody_is_a_ghost_" + at, "%d, %s" % [people.size(), ghosts])
 	# 叠在一起时不挡，走得开；走开之后又挡
 	var entry := _entry(NewbieVillage.NPC_LUOBO) if _dq.is_npc_spawned(NewbieVillage.NPC_LUOBO) else _dq.active_npc_entries[0]
 	var body: StaticBody3D = entry["body"]

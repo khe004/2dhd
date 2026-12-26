@@ -183,6 +183,13 @@ static func run(main_node: Node3D) -> void:
 	check.call(ta_bad.is_empty() and leaf_min_ratio >= PixelDensityAudit.MIN_RATIO and leaf_max_ratio <= 1.40,
 		"town_ambient_pixel_density_ok", "ta_bad=%s leaf_ratio=[%.2f,%.2f]" % [str(ta_bad), leaf_min_ratio, leaf_max_ratio])
 
+	# 街上走动的人也是实心的
+	var walkers: Array[Node3D] = []
+	for n in ta.get_node("Pedestrians").get_children():
+		walkers.append(n as Node3D)
+	var ghosts := await SolidPersonVerify.ghosts(main_node, walkers)
+	check.call(walkers.size() == ta.get_npc_count() and ghosts.is_empty(), "street_people_are_solid", "%d, %s" % [walkers.size(), ghosts])
+
 	# 4b. 默认跟随镜头 0.6m 网格 × 3 高度（0.4/0.9/1.4m）三角面射线全遮挡门禁（覆盖东市全可走区与全部交互点）
 	var occ := _scan_east_triangle_occlusion(city, main_node)
 	check.call(int(occ["total_samples"]) >= 200 and int(occ["full_blocked"]) == 0 and int(occ["interact_full"]) == 0,

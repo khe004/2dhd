@@ -97,6 +97,12 @@ static func run(main_node: Node3D) -> void:
 			var se := OccluderFader.build_entry(mi.name, mi as Node3D)
 			if not se.is_empty():
 				solid.append(se)
+		if id == "S05_wudang_hall": # 掌教也是实心的
+			var people: Array[Node3D] = []
+			for e: Dictionary in main_node.dialogue_quest_manager.active_npc_entries:
+				people.append(e["node"])
+			var ghosts := await SolidPersonVerify.ghosts(main_node, people)
+			check.call(not people.is_empty() and ghosts.is_empty(), "hall_people_are_solid", "%d, %s" % [people.size(), ghosts])
 		var spots := 0
 		var hidden: Array[String] = []
 		for gx in range(-10, 11):
