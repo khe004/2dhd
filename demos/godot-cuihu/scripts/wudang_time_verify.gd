@@ -134,7 +134,7 @@ static func run(main_node: Node) -> void:
 	_dir.open_arena(SID, "attack")
 	for bout in range(3):
 		_dir.record_bout(SID, true)
-		_dir.rest_one_day(SID, true)
+	check.call(int(_dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_VERDICT, "three_bouts_in_one_morning")
 	_dir.resolve_verdict(SID, "catch")
 	_sm.try_promote(SID)
 	check.call(_sm.check_graduation(SID)["ok"] and GameStateStore.month_of(_gs.world_calendar) == 11, "graduation_right_after_the_ceremony", str(_sm.check_graduation(SID)))
@@ -153,7 +153,6 @@ static func run(main_node: Node) -> void:
 	sky.append(_atmo.current_season)
 	_dir.open_arena(SID, "attack")
 	for bout in range(3):
-		_dir.get_story(SID)["arena_last_day"] = -1
 		_dir.record_bout(SID, true)
 	sky.append(_atmo.current_season)
 	_dir.resolve_verdict(SID, "catch")
@@ -238,7 +237,7 @@ static func run(main_node: Node) -> void:
 			"dailies_today": [PATROL, WATER], "dailies_done": [PATROL], "arc_started": row[4] > 0, "arc_resolved": row[4] == 2, "fortune": "prosper" if row[4] == 2 else "neutral",
 			"confined_until": was + 2, "suspensions": {"alchemy_room": was + 17}}}})))
 		var ok_dir := _dir.import_state(JSON.parse_string(JSON.stringify({"schema_version": 1, "clock": ver - 1, "story": {SID: {"arc_rev": SectStoryDirector.ARC_REV, "arc_stage": 2 if row[4] == 1 else 0,
-			"arc_day": was - 1, "arena_last_day": was, "chore_day": {"wd_herb_sorting": was}, "daily_failed": {"wd_gate_duty": was - turn}, "grad_retry_day": was + 3, "free_pill_day": was, "xun_event_day": was, "xun_seen": ["letter"]}}})))
+			"arc_day": was - 1, "chore_day": {"wd_herb_sorting": was}, "daily_failed": {"wd_gate_duty": was - turn}, "grad_retry_day": was + 3, "free_pill_day": was, "xun_event_day": was, "xun_seen": ["letter"]}}})))
 		var st := _sm.get_state(SID)
 		var story := _dir.get_story(SID)
 		var today := _sm.current_day
@@ -246,7 +245,7 @@ static func run(main_node: Node) -> void:
 		check.call(ok_sm and ok_dir and today == SectManager.calendar_to_day(_gs.world_calendar) and date.begins_with(row[5]), "old_save_date_%s" % tag, date)
 		check.call(_sm.in_this_month(int(st["dispatch_day"])) and (st["dailies_done"] as Array) == [PATROL], "old_save_progress_kept_%s" % tag, "入门 %d 个月" % _sm.months_since_join(SID))
 		check.call(int(st["confined_until"]) == _sm.month_start(1) and int(st["suspensions"]["alchemy_room"]) == _sm.month_start(2), "old_save_penalties_%s" % tag, str(st["suspensions"]))
-		check.call(int(story["arc_day"]) == today - 1 and int(story["arena_last_day"]) == today and _dir._chore_done_today(SID, "wd_herb_sorting") and not _dir._daily_failed_today(SID, "wd_gate_duty") and int(story["grad_retry_day"]) == _sm.month_start() and _dir._this_month(int(story["free_pill_day"])) and _dir._this_month(int(story["month_event_day"])) and story["events_seen"] == ["letter"], "old_story_stamps_%s" % tag, str(story["daily_failed"]))
+		check.call(int(story["arc_day"]) == today - 1 and _dir._chore_done_today(SID, "wd_herb_sorting") and not _dir._daily_failed_today(SID, "wd_gate_duty") and int(story["grad_retry_day"]) == _sm.month_start() and _dir._this_month(int(story["free_pill_day"])) and _dir._this_month(int(story["month_event_day"])) and story["events_seen"] == ["letter"], "old_story_stamps_%s" % tag, str(story["daily_failed"]))
 		st["confined_until"] = 0
 		_sm.try_promote(SID)
 		if row[4] == 2:
@@ -450,7 +449,7 @@ static func run(main_node: Node) -> void:
 		var before := [_dir.check_cond(SID + ":rested"), _dir.check_cond(SID + ":arc_day"), _dir.can_fight_today(SID), _dir._rest_days(SID)]
 		_dir.rest_one_day(SID, true)
 		var after := [_dir.check_cond(SID + ":rested"), _dir.check_cond(SID + ":arc_day"), _dir.can_fight_today(SID)]
-		var want: Array = {"刚拜师": [[false, false, false, 1], [true, false, false]], "改版前查案": [[true, false, false, 1], [true, true, false]], "打到第二场": [[true, false, false, 1], [true, false, true]]}[row[0]]
+		var want: Array = {"刚拜师": [[false, false, false, 1], [true, false, false]], "改版前查案": [[true, false, false, 1], [true, true, false]], "打到第二场": [[true, false, true, 1], [true, false, true]]}[row[0]]
 		check.call([before, after] == want, "old_save_picks_up_%s" % row[0], str([before, after]))
 	# 真的存读档：巡山的夜和平常的白天来回读，天色、灯笼、季节都跟着存档走
 	_start()

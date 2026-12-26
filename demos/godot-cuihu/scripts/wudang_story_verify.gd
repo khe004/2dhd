@@ -188,7 +188,7 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 5. 大典：登册 → 次日 → 三场 → 对质的四种处置
 	var ends := {}
-	for row: Array in [["catch", ["借力打力"], [true, true, true], ["是香客", "拿下"]], ["trace", ["抢先出手"], [false, true, true], ["是香客", "假意放他"]],
+	for row: Array in [["catch", ["借力打力"], [true, true, true], ["是香客", "拿下", "往左看"]], ["trace", ["抢先出手"], [false, true, true], ["是香客", "假意放他", "光顾着"]],
 			["bribe", ["借力打力"], [true, true, false], ["是香客", "收下银票"]], ["wrong", ["抢先出手"], [true, false, false], ["是挑水的杂役"]]]:
 		var id: String = row[0]
 		await fresh()
@@ -211,7 +211,7 @@ static func run(main_node: Node) -> void:
 					break
 				_dq.advance_dialogue()
 			await settle()
-			check.call(_played.slice(-2) == ["wd_called", "wd_teach_fist"] and _router.current_region_id == HALL and _main.martial_meridian_system.is_learned("taiji_fist") and not _player.controls_locked, "master_teaches_fist_before_ceremony", str(_played.slice(-3)))
+			check.call(_played.slice(-3) == ["wd_called", "wd_teach_fist", "wd_fireside"] and _router.current_region_id == "S05_wudang_alchemy" and _main.martial_meridian_system.is_learned("taiji_fist") and not _player.controls_locked, "master_teaches_fist_before_ceremony", str(_played.slice(-3)))
 			await go(DORM, "from_yard")
 		else:
 			_dir.start_arc(SID)
@@ -220,21 +220,32 @@ static func run(main_node: Node) -> void:
 		_gs.advance_day(1)
 		await settle(row[1])
 		check.call(_played.slice(-2) == ["wd_dadian", "wd_bout1"] and _played.has("wd_dadian_wake") == indoors and _in("wudang_arena_tiebi"), "%s_ceremony_opens_with_bout_one" % id, str(_played.slice(-3)))
-		if id == "catch":
-			for cl: Dictionary in _dir.content[SID]["arc"]["investigation"]["clues"]:
-				_dir.find_clue(SID, str(cl["id"]))
 		var won: Array = row[2]
+		var morning := _sm.current_day
+		var clues := 0
 		for i in range(3):
-			if i > 0:
-				_gs.advance_day(1)
-				check.call(_cs.is_cast_standing("wd_bouts") and _dir.can_fight_today(SID) and not bool(_main.get("in_battle_mode")), "%s_day_%d_starts" % [id, i + 1])
-				_dir.interact_facility(MT, "taiji_courtyard")
-				await settle()
-				check.call(_played.back() == "wd_bout%d" % (i + 1) and bool(_main.get("in_battle_mode")), "%s_bout_%d" % [id, i + 1], str(_played.back()))
-			await end_battle(won[i], row[3] if i == 2 else [])
+			# 两场之间：catch 喝药、查两处，bribe 听破绽、第二回不查，别的喝药、查两处
+			var wants: Array = {"catch": [["先喝药", "翻炉底"], ["先喝药", "问来人"]], "bribe": [["说说下一个", "查泉眼"], ["说说下一个", "不查了"]]}.get(id, [["先喝药", "查泉眼"], ["先喝药", "翻炉底"]])[i] if i < 2 else row[3]
+			_bm.hero.hp = maxi(1, roundi(_bm.hero.max_hp * 0.3))
+			if i == 2 and won[i]: # 黑袍分两段：前一段打完他摘手套，接着打
+				await end_battle(true)
+				check.call(_played.back() == "wd_frost" and _in("wudang_arena_heipao_frost") and _bm.stage.has_node(FrostRim.NODE) and int(_dir.get_story(SID)["arena_bout"]) == 2, "%s_black_robe_second_half" % id, str(_played.back()))
+				check.call(roundi(100.0 * _bm.hero.hp / _bm.hero.max_hp) == 60, "%s_breath_before_second_half" % id, "%d/%d" % [_bm.hero.hp, _bm.hero.max_hp])
+				_bm.hero.hp = maxi(1, roundi(_bm.hero.max_hp * 0.3))
+			await end_battle(won[i], wants)
 			check.call(_played.has("wd_bout%d_%s" % [i + 1, "win" if won[i] else "lose"]), "%s_bout_%d_result_scene" % [id, i + 1], str(_played.slice(-3)))
+			if i < 2:
+				check.call(_played.slice(-2) == ["wd_sick%d" % (i + 1), "wd_bout%d" % (i + 2)] and _in(["wudang_arena_shuangdao", "wudang_arena_heipao"][i]) and _sm.current_day == morning, "%s_bout_%d_follows_at_once" % [id, i + 2], str(_played.slice(-3)))
+				clues += 0 if id == "bribe" and i == 1 else 1
+				check.call((_dir.get_story(SID)["clues"] as Array).size() == clues, "%s_break_%d_clue" % [id, i + 1], str(_dir.get_story(SID)["clues"]))
+				var hp := roundi(100.0 * _bm.hero.hp / _bm.hero.max_hp)
+				var healed := id != "bribe"
+				var base := 55 if won[i] else 45
+				check.call(hp == base + (25 if healed else 0), "%s_break_%d_hp" % [id, i + 1], "%d%%" % hp)
+				check.call(bool(_dir.get_story(SID)["arena_edge"]) == not healed, "%s_break_%d_edge" % [id, i + 1])
+		check.call(_played.has("wd_gate") == won[2] and not _bm.stage.has_node(FrostRim.NODE), "%s_gate_only_after_a_win" % id)
 		ends[id] = [_sm.get_fortune(SID), _played.back(), int(_dir.get_story(SID)["arc_stage"]), _said.has("武当声望日隆") or _said.any(func(t: String) -> bool: return t.contains("丹泉浊去"))]
-		check.call(_played.back() == "wd_verdict" and int(_dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_DONE and _gs.inventory_items.has("「衡」字乌木筹") == won[2], "%s_verdict_closes_the_ceremony" % id, str(ends[id]))
+		check.call(_played.slice(-2) == (["wd_verdict", "wd_chestnuts"] if id in ["catch", "trace"] else [_played[-2], "wd_verdict"]) and int(_dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_DONE and _gs.inventory_items.has("「衡」字乌木筹") == won[2], "%s_verdict_closes_the_ceremony" % id, str(ends[id]))
 		check.call(not _cs.is_cast_standing("wd_bouts") and _dq.npc_region("npc_wudang_song") == MT, "%s_everyone_goes_home" % id)
 		if id == "catch":
 			# ---------- 6. 出师：大殿里五招 → 文牒和纯阳佩 → 同门送行
@@ -540,7 +551,7 @@ static func capture(main_node: Node, spec: String) -> void:
 			if pick == 1: # 第二种：练拳掌的
 				_main.martial_meridian_system.learn("cotton_palm")
 				_main.martial_meridian_system.learned_skill_ranks["cotton_palm"] = 5
-		if id == "wd_farewell_hall" or id == "wd_farewell_road" or id == "wd_verdict" or id.begins_with("wd_bout"):
+		if id == "wd_farewell_hall" or id == "wd_farewell_road" or id in ["wd_verdict", "wd_gate", "wd_chestnuts", "wd_frost"] or id.begins_with("wd_bout") or id.begins_with("wd_sick"):
 			join()
 			WudangSectVerify._old_hand(_sm)
 			_gs.set_flag("wudang_morning_sparring_habit", true)

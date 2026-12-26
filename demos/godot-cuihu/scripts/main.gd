@@ -1927,6 +1927,8 @@ func _exit_battle_immediate() -> void:
 	var was_victory := (battle_manager.phase == BattleManager.Phase.VICTORY)
 	var finished_enc := active_encounter_id
 	active_encounter_id = ""
+	sect_story_director.hero_hp_left = 100.0 * battle_manager.hero.hp / maxi(1, battle_manager.hero.max_hp)
+	battle_manager.hero_hp_pct = 100.0
 	var synced_qi_style := battle_manager.hero_qi_style
 	battle_manager.exit_battle_immediate()
 	in_battle_mode = false
@@ -1970,8 +1972,10 @@ func request_sect_encounter(encounter_id: String, hp_scale: float = 1.0) -> bool
 	if battle_manager == null or not battle_manager.is_table_encounter(encounter_id):
 		return false
 	battle_manager.enemy_hp_scale = hp_scale
+	battle_manager.hero_hp_pct = sect_story_director.arena_start_hp()
 	var ok := request_encounter_battle(encounter_id, _is_tool_run() and not real_battle_curtain)
 	if not ok:
+		battle_manager.hero_hp_pct = 100.0
 		battle_manager.enemy_hp_scale = 1.0
 	return ok
 
