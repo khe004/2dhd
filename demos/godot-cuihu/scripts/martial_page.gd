@@ -22,6 +22,7 @@ var skill_id: String = "basic_thrust" # 选中的格子里一招都没学会时�
 var slot_idx: int = 0
 var upgrade_btn: Button
 var equip_btn: Button
+var words_bottom: float = 0.0 # 招式说明写到哪，不能压到下面的“第几重”（门禁会量）
 var primary_btn: Button
 var sub_btn: Button
 var preset_btns: Array[Button] = []
@@ -390,9 +391,9 @@ func _fill_skills(root: Control) -> void:
 	var y := 150.0
 	for row in rows:
 		InkUI.stat_row(r, "", str(row[0]), str(row[1]), 0, y, 456)
-		y += 58.0
+		y += 58.0 if rows.size() < 5 else 46.0
 	InkUI.rule(r, 0, y + 8, 460)
-	InkUI.paragraph(r, words, 0, y + 20, 456, 28, Color("d5cfbf"))
+	words_bottom = InkUI.paragraph(r, words, 0, y + 20, 456, 28, Color("d5cfbf"))
 	InkUI.label(r, "第%s重，现有武学点 %d" % [TIER_CN[rank], martial.martial_points], InkUI.rect(-10, 552, 480, 44), 27, InkUI.GOLD, false, HORIZONTAL_ALIGNMENT_CENTER)
 	_upgrade_block(r, martial.get_upgrade_cost_skill(skill_id), sk.knowledge_req, "，得 %d 经脉点" % sk.meridian_pts_per_rank, 596)
 	var on := martial.equipped_in_slot(slot) == skill_id
