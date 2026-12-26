@@ -211,6 +211,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(not house_in_walk and city.backdrop_house_count >= 46, "no_backdrop_in_walkable_and_count_ok", "houses=%d in_walk=%s" % [city.backdrop_house_count, str(house_in_walk)])
 
 	# 6. 物理连通与碰撞边界：广场 -> 东大街 -> 东门前 & 茶楼/北侧摊位挡停
+	SolidPersonVerify.set_street_people(city, false)
 	var cross_east: Vector3 = await main_node._push_direction(Vector3(13.5, 0.0, 0.0), Vector2(1.0, 0.0), 220)
 	check.call(cross_east.x > 20.0, "plaza_connected_to_east_street", "x=%.2f" % cross_east.x)
 	var to_gate: Vector3 = await main_node._push_direction(Vector3(41.0, 0.0, 0.0), Vector2(1.0, 0.0), 240)
@@ -218,6 +219,7 @@ static func run(main_node: Node3D) -> void:
 	var th_stop: Vector3 = await main_node._push_direction(Vector3(30.0, 0.0, -3.4), Vector2(0.0, -1.0), 180)
 	check.call(th_stop.z > -6.3 and th_stop.z < -4.2, "collision_blocks_teahouse", "z=%.2f" % th_stop.z)
 	var st_stop: Vector3 = await main_node._push_direction(Vector3(37.9, 0.0, -0.5), Vector2(0.0, -1.0), 180)
+	SolidPersonVerify.set_street_people(city, true)
 	check.call(st_stop.z > -3.0 and st_stop.z < -1.5, "collision_blocks_stall_snack", "z=%.2f" % st_stop.z)
 
 	# 7. 交互点：清茗茶楼 + 4 摊贩全可交互 + 嵩阳东门暂锁

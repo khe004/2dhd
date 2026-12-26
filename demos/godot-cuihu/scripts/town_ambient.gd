@@ -123,6 +123,7 @@ var _leaf_particles: CPUParticles3D = null
 var _npcs: Array[Dictionary] = []
 var _sprite_shader: Shader = null
 var _leaf_tex: ImageTexture = null
+var _solids: Dictionary = {} # 人 -> 他的碰撞体
 
 
 func setup(p_player: PlayerController) -> void:
@@ -173,10 +174,10 @@ func _build_pedestrians() -> void:
 		mi.material_override = mat
 		holder.add_child(mi)
 
+		add_solid(holder)
 		_npcs.append({
 			"id": str(spec["id"]),
 			"node": holder,
-			"body": SolidPerson.add_to(holder),
 			"mesh": mi,
 			"mat": mat,
 			"base_y": base_y,
@@ -277,8 +278,13 @@ func _process(delta: float) -> void:
 func _physics_process(_delta: float) -> void:
 	if _player == null:
 		return
-	for npc: Dictionary in _npcs:
-		SolidPerson.sync(npc["body"], npc["node"], _player)
+	for person: Node3D in _solids:
+		SolidPerson.sync(_solids[person], person, _player)
+
+
+## 街上别处站着的人也交给这里管实心
+func add_solid(person: Node3D) -> void:
+	_solids[person] = SolidPerson.add_to(person)
 
 
 func step_simulation(delta: float) -> void:
