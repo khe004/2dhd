@@ -288,6 +288,26 @@ static func run(main_node: Node3D) -> void:
 	ms.learned_skill_ranks["basic_thrust"] = 10
 	check.call(ms.skill_rank_mult("basic_thrust") >= 1.2 and ms.skill_rank_mult("basic_thrust") <= 1.3, "ten_ranks_add_two_to_three_tenths", "%.2f" % ms.skill_rank_mult("basic_thrust"))
 
+	# 进了战斗也算数
+	var hits: Array[int] = []
+	for want_rank in [1, 10]:
+		ms.learned_skill_ranks["basic_thrust"] = want_rank
+		main_node.call("_enter_battle_immediate", true)
+		hits.append(int(bm.estimate_damage(bm.hero, bm.dummies[0], 0, bm.hero.grid_cell)["raw"]))
+		main_node.call("_exit_battle_immediate")
+	check.call(hits[1] > hits[0] * 1.1, "rank_counts_in_battle", str(hits))
+
+	# 切流派：心法不够的穴位不能跟着点开
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 5
+	for _i in range(4):
+		ms.allocate_meridian_node("yang")
+	ms.save_preset(1)
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 4
+	ms.apply_preset(1)
+	check.call(ms.get_meridian_unlocked_count("yang") == 3, "preset_stops_at_closed_node", str(ms.get_meridian_unlocked_count("yang")))
+	ms.reset_all_meridians()
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 5
+
 	# 悟性省武学点，最多两成
 	var costs: Array[int] = []
 	var origin_com := gs.get_attr("comprehension") - int(gs.pill_attr_bonuses.get("comprehension", 0))

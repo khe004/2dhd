@@ -350,6 +350,8 @@ func _init_fonts() -> void:
 func set_battle_visible(vis: bool) -> void:
 	if root != null:
 		root.visible = vis
+	if not vis:
+		_hover_back_seal(-1)
 
 
 func set_demo_controls(on: bool) -> void:
@@ -525,6 +527,8 @@ func _press_back_seal(i: int) -> void:
 func update_arts(front: InternalArtData, back: Array, can_switch: bool) -> void:
 	_back_arts = back
 	_can_switch = can_switch
+	if _art_hover >= back.size() or not can_switch: # 换不了就不留“再点一下”
+		_hover_back_seal(-1)
 	_front_vein = front.vein_id if front != null else ""
 	front_seal.vein = _front_vein
 	for i in range(back_seals.size()):
@@ -652,6 +656,8 @@ func _set_toggle(l: Label, text: String, on: bool) -> void:
 
 func set_selected_skill(idx: int) -> void:
 	_selected_idx = idx
+	if idx >= 0: # 选了招就看招，不再看心法
+		_hover_back_seal(-1)
 	for i in range(skill_slots.size()):
 		skill_slots[i].set_selected(i == idx)
 	if idx < 0: # 没有选招就没有预计伤害，所有出口都经过这里

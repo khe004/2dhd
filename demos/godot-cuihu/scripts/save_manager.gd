@@ -98,6 +98,7 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and autosave_enabled and _touched and not _loading:
+		(main_root.get("battle_manager") as BattleManager)._restore_front_art()
 		autosave()
 
 
@@ -396,7 +397,7 @@ func can_stand_at(pos: Vector3) -> bool:
 	if is_instance_valid(router.dynamic_trigger_root): # 站在地图上的野兽
 		bodies.append_array(router.dynamic_trigger_root.find_children("*", "StaticBody3D", true, false))
 	for body: StaticBody3D in bodies:
-		if body.collision_layer & CollisionBuilder.LAYER_LOWER == 0:
+		if body.collision_layer & CollisionBuilder.LAYER_LOWER == 0 or body.is_in_group(SolidPerson.GROUP):
 			continue
 		for cs: CollisionShape3D in body.find_children("*", "CollisionShape3D", true, false):
 			if cs.disabled:

@@ -395,7 +395,8 @@ var active_unit: BattleUnit = null
 
 var has_moved_this_turn: bool = false
 var has_cast_this_turn: bool = false # 用过轻功，这一回合还没完
-var _front_to_restore: String = "" # 战斗里换过前台内功：记着原来那门，打完换回来
+var _front_to_restore: String = "" # 战斗里换过前台内功：记着原来那门和后台的顺序，打完换回来
+var _backs_to_restore: Array[String] = []
 var selected_skill_idx: int = -1 # -1 = Move Mode, 0..5 = Skill Aiming Mode
 var skill_cooldowns: Array[int] = [0, 0, 0, 0, 0, 0]
 var hovered_cell: Vector2i = BattleGrid.INVALID_CELL
@@ -862,6 +863,7 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 
 	round_number = 1
 	has_moved_this_turn = false
+	has_cast_this_turn = false
 	selected_skill_idx = -1
 	skill_cooldowns = [0, 0, 0, 0, 0, 0]
 	hovered_cell = BattleGrid.INVALID_CELL
@@ -952,6 +954,9 @@ func _begin_hero_turn() -> void:
 		return
 	if survive > 0:
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "第 %d 回合 / 撑过 %d 回合" % [round_number, survive], Color(0.92, 0.84, 0.58))
+	for d in dummies:
+		if d.scripted and d.is_alive and not d.script_done():
+			hud.spawn_floating_text(hero.get_head_world_pos(), camera, "已接 %d 招 / 共 %d 招" % [d.script_step, d.enemy_skill_ids.size()], Color(0.92, 0.84, 0.58))
 	active_unit = hero
 	phase = Phase.PLAYER_TURN
 	has_moved_this_turn = false
@@ -1183,7 +1188,7 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 		"guarded": defender.guard_turns > 0 and rel_type == "FRONT",
 		"front_dr": front_dr,
 		"effective_def": eff_def,
-		"matchup": Wuxing.matchup(Wuxing.skill_vein(attacker, str(sk["id"])), defender.vein) if defender.max_ward > 0 else 1.0,
+		"matchup": Wuxing.matchup(Wuxing.skill_vein(attacker, str(sk["id"])), defender.vein) if defender.ward > 0 else 1.0,
 		"crit_rate": attacker.crit_rate,
 		"crit_damage_mult": attacker.crit_damage_mult,
 		"dodge_rate": defender.dodge_rate,
@@ -3084,6 +3089,7 @@ func switch_front_art(art_id: String) -> bool:
 	cancel_skill_selection()
 	if _front_to_restore == "":
 		_front_to_restore = martial_system.primary_internal_id
+		_backs_to_restore = martial_system.sub_internal_ids.duplicate()
 	martial_system.set_primary_internal(art_id)
 	# 属性跟着换，气血、真气、护体按原来的百分比换算，集气和破体照旧
 	var hp := float(hero.hp) / hero.max_hp
@@ -3105,9 +3111,11 @@ func switch_front_art(art_id: String) -> bool:
 	return true
 
 
+## 打完、重开、战斗中关窗口存档前都要走这里，临时换的内功不进存档
 func _restore_front_art() -> void:
 	if _front_to_restore != "":
 		martial_system.set_primary_internal(_front_to_restore)
+		martial_system.sub_internal_ids = _backs_to_restore.duplicate()
 	_front_to_restore = ""
 
 
@@ -3211,6 +3219,9 @@ func _check_battle_end() -> bool:
 	for d in dummies:
 		if not d.is_alive:
 			continue
+		if d.script_done() and hero.is_alive: # 招都接完了，人还站着
+			_declare_victory(str(EnemyAI.get_encounter(current_encounter).get("survive_text", _get_victory_text())))
+			return true
 		if yield_pct > 0.0 and float(d.hp) <= float(d.max_hp) * yield_pct / 100.0:
 			d.is_alive = false
 			yielded.append(d)
@@ -4492,6 +4503,10 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 		var sk := EnemyAI.get_skill(sid)
 		unit.qi = clampi(unit.qi - int(sk.get("qi_cost", 0)) + int(sk.get("qi_gain", 0)), 0, unit.max_qi)
 		unit.enemy_cooldowns[sid] = int(sk.get("cd", 0))
+		if unit.scripted:
+			unit.script_step += 1
+		if sk.has("call") and not instant:
+			hud.spawn_floating_text(unit.get_head_world_pos(), camera, str(sk["call"]), Color(0.98, 0.90, 0.72), true)
 		hud.show_cast_banner(str(sk.get("name", sid)), Color(0.92, 0.36, 0.26), false, 0.9 / speed_mult)
 		var shape := str(sk.get("shape", ""))
 		if shape == "SELF":
@@ -4505,10 +4520,12 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 				await get_tree().create_timer(0.55 / speed_mult).timeout
 				if not _bandit_turn_valid(gen, unit): return result
 		else:
-			if shape == "LEAP_ROW_3":
+			if plan["leap_to"] != BattleGrid.INVALID_CELL:
 				var land: Vector2i = plan["leap_to"]
 				if instant:
 					unit.set_grid_cell(land, true)
+				elif unit.scripted:
+					if not await EnemySkillShow.play_tiyun(self, unit, land, gen): return result
 				else:
 					await _animate_unit_leap(unit, land, gen)
 					if not _bandit_turn_valid(gen, unit): return result
@@ -4584,7 +4601,13 @@ func _resolve_bandit_hit(unit: BattleUnit, sid: String, sk: Dictionary, dir: Vec
 			hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.36, 0.0), camera, "撞击!", Color(1.0, 0.56, 0.30))
 
 	dmg = Ward.strike(hero, Ward.enemy_power(unit, sk, hero), dmg)
+	var spare := float(sk.get("spare_pct", 0.0))
+	if spare > 0.0: # 留手：这一招打不倒人，至少给对方留这么多气血
+		dmg = clampi(dmg, 0, maxi(0, hero.hp - ceili(float(hero.max_hp) * spare / 100.0)))
+		hero.min_hp = hero.hp - dmg
+		hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "点到为止", Color(0.92, 0.84, 0.58))
 	hero.apply_damage(dmg, heavy, unit.position, 0.30 if kb > 0 else -1.0)
+	hero.min_hp = 0
 	stage.trigger_camera_shake(0.10 if heavy else 0.06, 0.22)
 	var txt := "-%d" % dmg
 	var col := Color(1.00, 0.40, 0.30)
@@ -4592,7 +4615,8 @@ func _resolve_bandit_hit(unit: BattleUnit, sid: String, sk: Dictionary, dir: Vec
 		txt = "背击! -%d" % dmg
 	elif rel_t == "SIDE":
 		txt = "侧击 -%d" % dmg
-	hud.spawn_floating_text(hero.get_head_world_pos(), camera, txt, col, true, false, 2 if heavy else 1)
+	if dmg > 0 or spare <= 0.0: # 留手留到一点血都不掉，就只写"点到为止"
+		hud.spawn_floating_text(hero.get_head_world_pos(), camera, txt, col, true, false, 2 if heavy else 1)
 
 	# 破甲语义：挨下一刀时生效一次就消耗；没人砍也会在主角再行动两回合后过期（不会因出手顺序空转）
 	if shred_was_active:
