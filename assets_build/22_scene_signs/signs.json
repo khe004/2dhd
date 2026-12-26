@@ -70,6 +70,8 @@
     "sign_xianlin": {"text": "险林", "size": [0.91, 0.46], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
     "sign_songling": {"text": "松岭", "size": [0.91, 0.46], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
     "sign_yaocun": {"text": "药村", "size": [0.91, 0.46], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
+    "sign_cuihudu": {"text": "翠湖渡", "size": [0.56, 1.40], "vertical": true, "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
+    "sign_tingshui": {"text": "听水", "size": [0.42, 0.84], "vertical": true, "bg": "#4A5250", "fg": "#E6E2D0", "border": "#6C7672"},
     "sign_dummy": {"text": "木桩", "size": [0.84, 0.42], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"}
   }
 }

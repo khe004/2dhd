@@ -28,7 +28,7 @@
           "facing": [1, 0]
         },
         "from_west_road": {
-          "pos": [-10.05, 0.67, 3.35],
+          "pos": [-42.6, 0.67, 1.3],
           "facing": [1, 0]
         },
         "from_wudang": {
@@ -41,7 +41,7 @@
           "portal_id": "portal_to_heifeng",
           "target_region": "T02_heifeng_road_proto",
           "target_spawn": "from_east",
-          "trigger_pos": [-10.8, 0.67, 3.15],
+          "trigger_pos": [-44.6, 0.67, 0.7],
           "trigger_radius": 1.45,
           "enabled": true,
           "interact_prompt": "前往 黑风官道"

@@ -1071,7 +1071,7 @@ static func sample_walkable_height(p: Vector2, is_upper_layer: bool = false) -> 
 	var z := p.y
 
 	# 1. Left bank cobblestone path & meadow
-	if x >= -13.0 and x <= -5.80 and z >= 0.0 and z <= 5.6:
+	if x >= -7.0 and x <= -5.80 and z >= 0.9 and z <= 2.4:
 		return 0.67
 
 	# 2. Curved Stone Arch Bridge (X: -5.80 .. -0.60, Z: 0.70 .. 2.50)
@@ -1119,4 +1119,5 @@ static func sample_walkable_height(p: Vector2, is_upper_layer: bool = false) -> 
 		var pfrac := clampf((z - 2.45) / 0.14, 0.0, 1.0)
 		return lerpf(0.75, 0.72, pfrac)
 
-	return -999.0
+	# 8. 其余的路、空地、渡口栈桥、北坡
+	return VillageGround.walk_height(p)

@@ -38,7 +38,7 @@ static func run(main_node: Node3D) -> void:
 			print("[WD_FAIL] missing GLB: " + gn)
 	check.call(glbs_ok, "wudang_glbs_loadable")
 
-	# 2. T01 Wudang portal exists safely clear of BankWestCap & West Heifeng portal, and carries debug metadata
+	# 2. T01 Wudang portal exists clear of the west road portal, and carries debug metadata
 	var wd_area := main_node.get_node_or_null("T01WudangPortalRoot/PortalArea3D_ToWudang") as Area3D
 	var hf_area := main_node.get_node_or_null("T01WestPortalRoot/PortalArea3D_ToHeifeng") as Area3D
 	var sep_ok := wd_area != null and hf_area != null and wd_area.position.distance_to(hf_area.position) > 2.8
@@ -285,7 +285,7 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 
 	check.call(router.current_region_id == "T01_watertown_proto" and router.active_region_node == null, "returned_to_t01_and_freed_wudang_node")
-	check.call(main_node.get_node_or_null("Region_S05_WudangMountain") == null and atmo.region_world_materials.is_empty(), "wudang_cleanup_zero_node_and_mat_leak")
+	check.call(main_node.get_node_or_null("Region_S05_WudangMountain") == null and atmo.region_world_materials == main_node.village_mats["world_materials"], "wudang_cleanup_zero_node_and_mat_leak")
 	check.call(main_node.get_child_count() == baseline_children, "roundtrip_zero_child_count_leak", "before=%d after=%d" % [baseline_children, main_node.get_child_count()])
 	check.call(atmo.get_season_name() == "SUMMER" and atmo.get_weather_name() == "CLEAR", "t01_atmosphere_restored_after_wudang")
 

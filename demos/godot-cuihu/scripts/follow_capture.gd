@@ -65,6 +65,14 @@ const SPOTS := {
 	"heifeng_east": ["T02_heifeng_road_proto", "from_east", Vector3(11.0, 0.65, 1.8), 1],
 	"cuihu": ["T01_watertown_proto", "default", Vector3(0.95, 0.72, 1.25), 2],
 	"cuihu_house": ["T01_watertown_proto", "default", Vector3(4.18, 1.40, -0.42), 0],
+	"cv_ferry": ["T01_watertown_proto", "default", Vector3(25.8, 0.74, 8.6), 3],
+	"cv_homes": ["T01_watertown_proto", "default", Vector3(19.6, 0.67, 2.2), 1],
+	"cv_bridge": ["T01_watertown_proto", "default", Vector3(0.5, 0.72, 1.6), 1],
+	"cv_yard": ["T01_watertown_proto", "default", Vector3(-16.6, 0.67, 2.6), 1],
+	"cv_stone": ["T01_watertown_proto", "default", Vector3(-9.1, 0.80, -6.0), 2],
+	"cv_log": ["T01_watertown_proto", "default", Vector3(-3.6, 4.02, -16.4), 1],
+	"cv_shrine": ["T01_watertown_proto", "default", Vector3(-14.6, 4.2, -14.4), 1],
+	"cv_west": ["T01_watertown_proto", "default", Vector3(-40.4, 0.67, 2.2), 1],
 	"luoyang_south": ["C01_luoyang_city", "plaza", Vector3(0.0, 0.0, 13.0), 3],
 	"inn": ["C01_ly_inn_hall", "from_city", Vector3(-0.3, 0.0, 0.9), 3],
 	"wuguan_yard": ["C01_ly_wuguan_yard", "from_city", Vector3(0.0, 0.0, 1.2), 3],
@@ -94,5 +102,7 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 	main_node._snap_camera_to_preset(0)
 	main_node._update_dof_focus()
 	var region: Node = main_node.world_router.active_region_node
+	if region == null and spot[0] == "T01_watertown_proto":
+		region = main_node.village_land
 	if region != null and region.has_method("sync_camera_occlusion"):
 		region.call("sync_camera_occlusion", main_node.cam_cur_pos, main_node.player.position, true)

@@ -231,7 +231,7 @@ static func run(main_node: Node3D) -> void:
 	router.travel_to("T01_watertown_proto", "from_wudang", true)
 	await tree.physics_frame
 	await tree.process_frame
-	check.call(main_node.get_child_count() == children and atmo.region_world_materials.is_empty(), "no_leak_after_round_trip", "%d -> %d" % [children, main_node.get_child_count()])
+	check.call(main_node.get_child_count() == children and atmo.region_world_materials == main_node.village_mats["world_materials"], "no_leak_after_round_trip", "%d -> %d" % [children, main_node.get_child_count()])
 
 	if fails.is_empty():
 		print("[WUDANG_WILD_VERIFY_PASS] All %d wudang back mountain checks passed!" % passed[0])

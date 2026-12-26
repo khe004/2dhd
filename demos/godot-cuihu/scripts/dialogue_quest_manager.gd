@@ -1623,6 +1623,8 @@ func _build_tracker_card() -> void:
 			quest_page_requested.emit()
 	)
 	ui_root.add_child(tracker_panel)
+	# 自动换行的字要等有了宽度才算得准行高，头一次会撑得很高，算准之后再收回来
+	tracker_panel.minimum_size_changed.connect(func() -> void: tracker_panel.reset_size.call_deferred())
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 2)

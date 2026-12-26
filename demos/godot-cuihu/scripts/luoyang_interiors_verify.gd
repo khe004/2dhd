@@ -655,7 +655,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(
 		router.current_region_id == T01 and router.active_region_node == null
 		and not atmo.is_region_env_override_active() and atmo.region_env_override.is_empty()
-		and atmo._saved_env_baseline.is_empty() and atmo.region_world_materials.is_empty()
+		and atmo._saved_env_baseline.is_empty() and atmo.region_world_materials == main_node.village_mats["world_materials"]
 		and water != null and water.visible
 		and absf(t01_after_dist - t01_dist) < 0.05 and absf(t01_after_fov - t01_fov) < 0.05
 		and absf(t01_after_dof - t01_dof_amt) < 0.01
