@@ -82,6 +82,7 @@ var sects_marked: Callable = Callable() # 问过清风使没有
 var dynamic_trigger_root: Node3D = null
 var active_portals: Array[Dictionary] = []
 var active_encounters: Array[Dictionary] = []
+var encounters_off := false
 var daily_usage: Callable # main.gd 接 GameState.get_daily_usage_count
 
 # Saved T01 StaticBody3D collision layers so T01 never blocks Player while exploring T02
@@ -403,6 +404,7 @@ var facility_prompt_provider: Callable = Callable()
 var extra_points_provider: Callable = Callable()
 ## 这张图的季节跟谁走：Callable(region_id) -> {"season", "night"}，返回空字典就用 world_regions.json 里写的
 var atmosphere_provider: Callable = Callable()
+var _weather_forced := ""
 
 
 func _nearby_facility_anchor(player_pos: Vector3) -> Dictionary:
@@ -444,6 +446,7 @@ func refresh_atmosphere() -> void:
 		return
 	var over: Dictionary = atmosphere_provider.call(current_region_id)
 	if over.is_empty():
+		_force_weather("")
 		if _night_forced: # 没人再要求天黑，回到这张图平时的天色
 			_night_forced = false
 			atmosphere_system.set_dusk(bool((get_region_data(current_region_id).get("default_atmosphere", {}) as Dictionary).get("is_dusk", false)), true)
@@ -451,10 +454,20 @@ func refresh_atmosphere() -> void:
 	var season := int(AtmosphereSystem.Season.get(str(over["season"])))
 	if atmosphere_system.current_season != season:
 		atmosphere_system.set_season(season, true)
+	_force_weather(str(over.get("weather", "")))
 	var night := bool(over["night"])
 	if night != _night_forced:
 		_night_forced = night
 		atmosphere_system.set_dusk(night or bool((get_region_data(current_region_id).get("default_atmosphere", {}) as Dictionary).get("is_dusk", false)), true)
+
+
+## 剧情里临时下的雨；空字符串是雨停了，回到这张图平时的天气
+func _force_weather(what: String) -> void:
+	if what == _weather_forced:
+		return
+	_weather_forced = what
+	var normal := str((get_region_data(current_region_id).get("default_atmosphere", {}) as Dictionary).get("weather", "CLEAR"))
+	atmosphere_system.set_weather(int(AtmosphereSystem.Weather.get(what if what != "" else normal)), true)
 
 
 ## 区域级镜头景深覆盖（world_regions.json 的 camera_dof），没有就返回空
@@ -528,6 +541,8 @@ func _physics_process(_delta: float) -> void:
 
 ## 这处遭遇眼下还在不在：打过不再来的看 cleared_encounters；写了 daily_key 的（后山野兽）当天打赢就没了，隔天再来
 func is_encounter_present(ed: Dictionary) -> bool:
+	if encounters_off: # 夜里演支线，山上的野兽先收起来
+		return false
 	if cleared_encounters.get(str(ed.get("encounter_id", "")), false):
 		return false
 	var key := str(ed.get("daily_key", ""))
@@ -884,8 +899,11 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 	var atmo: Dictionary = (r.get("default_atmosphere", {}) as Dictionary).duplicate()
 	var over: Dictionary = atmosphere_provider.call(target_region_id) if atmosphere_provider.is_valid() else {}
 	_night_forced = bool(over.get("night", false))
+	_weather_forced = str(over.get("weather", ""))
 	if not over.is_empty():
 		atmo["season"] = over["season"]
+		if over.has("weather"):
+			atmo["weather"] = over["weather"]
 		atmo["is_dusk"] = _night_forced or bool(atmo.get("is_dusk", false))
 	if atmosphere_system != null and not atmo.is_empty():
 		atmosphere_system.set_atmosphere_from_names(

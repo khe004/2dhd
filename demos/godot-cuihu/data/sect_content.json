@@ -834,6 +834,114 @@
               "scene": "wd_roof"
             }
           ]
+        },
+        {
+          "id": "half_hour",
+          "title": "半个时辰",
+          "steps": [
+            {
+              "id": "follow",
+              "on": "rest",
+              "cond": [
+                "sect:wudang:month>=9"
+              ],
+              "night": true,
+              "region": "S05_wudang_mountain",
+              "spawn": "from_wild",
+              "scene": "wd_hour_out",
+              "tail": {
+                "region": "S05_wudang_wild",
+                "spawn": "from_yard",
+                "npc": "npc_wudang_song",
+                "moves": "npc_wudang_song",
+                "speed": 2.0,
+                "near": 3.0,
+                "hear": 7.5,
+                "far": 10.5,
+                "hint": "跟着大师兄。别太近，也别跟丢；他回头时站住别动",
+                "seen": "大师兄回头了！先躲一躲",
+                "lost": "跟丢了……回头找找脚印",
+                "scene": "wd_hour_door",
+                "starts": {
+                  "0": [
+                    0.0,
+                    10.6
+                  ],
+                  "4": [
+                    13.4,
+                    3.1
+                  ],
+                  "6": [
+                    20.4,
+                    1.8
+                  ]
+                },
+                "path": [
+                  [
+                    0.0,
+                    5.4
+                  ],
+                  [
+                    0.6,
+                    3.6,
+                    "look"
+                  ],
+                  [
+                    8.0,
+                    4.0
+                  ],
+                  [
+                    13.8,
+                    3.0
+                  ],
+                  [
+                    18.8,
+                    3.0,
+                    "look"
+                  ],
+                  [
+                    21.4,
+                    0.6
+                  ],
+                  [
+                    25.0,
+                    -4.0,
+                    "look"
+                  ],
+                  [
+                    27.4,
+                    -7.4
+                  ],
+                  [
+                    30.4,
+                    -11.0
+                  ]
+                ]
+              }
+            },
+            {
+              "id": "rain",
+              "on": "rest",
+              "cond": [
+                "sect:wudang:month>=10"
+              ],
+              "night": true,
+              "rain": true,
+              "region": "S05_wudang_mountain",
+              "spawn": "from_wild",
+              "scene": "wd_hour_rain"
+            },
+            {
+              "id": "tea",
+              "role": "steward",
+              "label": "大师兄去哪了？",
+              "hint": "去丹房问松鹤，大师兄去哪了",
+              "martial_points": 10,
+              "region": "S05_wudang_mountain",
+              "spawn": "from_dorm",
+              "scene": "wd_hour_tea"
+            }
+          ]
         }
       ],
       "month_events": [

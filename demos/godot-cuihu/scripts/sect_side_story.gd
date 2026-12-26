@@ -11,6 +11,8 @@ extends RefCounted
 
 var dir: SectStoryDirector
 var night := false # 支线的夜戏正在演（中间那场架也算），不存档
+var rain := false # 这一夜下着大雨
+var tail: SectTail = null # 正在跟踪
 var _rest: Dictionary = {} # 夜里那段演完要接着睡的那一觉
 
 
@@ -19,8 +21,12 @@ func _init(p_dir: SectStoryDirector) -> void:
 
 
 func clear_runtime() -> void:
+	drop_tail()
 	night = false
+	rain = false
 	_rest = {}
+	if dir.router != null:
+		dir.router.encounters_off = false
 
 
 func progress(sid: String, id: String) -> Dictionary:
@@ -114,8 +120,10 @@ func play_step(sid: String, id: String) -> bool:
 func _play(sid: String, step: Dictionary) -> bool:
 	var before := dir.router.current_region_id
 	night = bool(step.get("night", false))
+	rain = bool(step.get("rain", false))
+	dir.router.encounters_off = night
 	if step.has("region") and before != str(step["region"]) and not dir.router.travel_to(str(step["region"]), str(step["spawn"]), true):
-		night = false
+		_set_night(false)
 		return false
 	dir.router.refresh_atmosphere()
 	if dir._play_scene(step, "scene"):
@@ -126,9 +134,63 @@ func _play(sid: String, step: Dictionary) -> bool:
 
 
 func _set_night(on: bool) -> void:
-	if night != on:
+	if night != on or not on and rain:
 		night = on
+		rain = rain and on
+		dir.router.encounters_off = on
 		dir.router.refresh_atmosphere()
+
+
+# ------------------------------------------------------------------ 跟踪
+
+## 演出交棒：换到要跟的那张图，他在前头走，玩家自己跟。跟到头演 tail.scene；半路出了这张图就算作罢，下回睡觉再来
+func begin_tail(sid: String, step_id: String) -> void:
+	for o in open_steps(sid):
+		if str(o["step"]["id"]) == step_id and (o["step"] as Dictionary).has("tail"):
+			var cover := SectTail.black_cover(dir)
+			dir._fight_when_ready(_start_tail.bind(o["step"]["tail"], cover))
+			return
+
+
+func _start_tail(cfg: Dictionary, cover: ColorRect) -> void:
+	drop_tail()
+	var router := dir.router
+	if router.current_region_id != str(cfg["region"]) and not router.travel_to(str(cfg["region"]), str(cfg["spawn"]), true):
+		cover.get_parent().queue_free()
+		return
+	var npc: Dictionary = dir.dq.npcs_by_id[str(cfg["npc"])]
+	var who := CutsceneActor.new()
+	who.actor_id = str(cfg["npc"])
+	who.def = {}
+	who.setup_npc(str(npc["sprite_sheet"]), str(npc["normal_sheet"]))
+	who.add_moves(str(cfg["moves"]))
+	tail = SectTail.new()
+	router.dynamic_trigger_root.add_child(tail)
+	tail.setup(cfg, who, router.player, router.active_region_script_ref.get_script().sample_walkable_height, cover)
+	tail.finished.connect(_tail_done.bind(cfg))
+	tail.failed.connect(func(why: String) -> void: dir._toast(str(cfg[why])))
+	tail.left.connect(_tail_left)
+	dir._toast(str(cfg["hint"]))
+
+
+func _tail_done(cfg: Dictionary) -> void:
+	drop_tail()
+	dir._play_scene(cfg, "scene")
+
+
+## 自己走出了这张图
+func _tail_left() -> void:
+	tail = null
+	if night:
+		_rest = {}
+		_set_night(false)
+
+
+func drop_tail() -> void:
+	if is_instance_valid(tail):
+		tail.left.disconnect(_tail_left)
+		tail.queue_free()
+	tail = null
 
 
 ## 演出里记一步办完
@@ -247,4 +309,6 @@ func validate(sid: String, pre: String) -> Array[String]:
 				errs.append(at + " needs a scene, and a spawn with its region")
 			if str(step.get("on", "")) != "rest" and (not roles.has(str(step.get("role", ""))) or str(step.get("label", "")) == "" or str(step.get("hint", "")) == ""):
 				errs.append(at + " needs role, label and hint")
+			if step.has("tail"):
+				errs.append_array(SectTail.validate(step["tail"], at))
 	return errs

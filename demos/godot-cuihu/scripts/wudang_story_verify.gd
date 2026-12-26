@@ -334,7 +334,7 @@ static func run(main_node: Node) -> void:
 		print("[WDSTORY_UNEVEN] ", u)
 	check.call(_uneven.is_empty(), "talkers_stand_level", "%d 处" % _uneven.size())
 	check.call(_bad.is_empty(), "nobody_walks_through_things", "%d 处" % _bad.size())
-	var missed := _cs.scenes.keys().filter(func(id: String) -> bool: return id.begins_with("wd_") and not id.begins_with("wd_ring_") and not id in ["wd_roof", "wd_old_register"] and not _gs_seen.has(id)) # 支线归 wudang-side
+	var missed := _cs.scenes.keys().filter(func(id: String) -> bool: return id.begins_with("wd_") and not id.begins_with("wd_ring_") and not id.begins_with("wd_hour_") and not id in ["wd_roof", "wd_old_register"] and not _gs_seen.has(id)) # 支线归 wudang-side
 	check.call(missed.is_empty(), "every_scene_was_played", str(missed))
 	check.call(_missing.is_empty(), "every_wanted_choice_was_there", str(_missing))
 	if failures.is_empty():
@@ -568,6 +568,14 @@ static func capture(main_node: Node, spec: String) -> void:
 			join()
 			_gs.world_calendar.merge({"season_index": 2, "day": 45}, true) # 八月十五
 			_dir.side.night = id not in ["wd_ring_bed", "wd_old_register"]
+		if id.begins_with("wd_hour"):
+			join()
+			_gs.world_calendar.merge({"season_index": 2 if id in ["wd_hour_out", "wd_hour_door"] else 3, "day": 69 if id in ["wd_hour_out", "wd_hour_door"] else 20}, true)
+			_dir.side.night = id not in ["wd_hour_tea", "wd_hour_knock"]
+			_dir.side.rain = id in ["wd_hour_rain", "wd_hour_wolves", "wd_hour_late", "wd_hour_beaten"]
+			_router.encounters_off = true
+			_gs.set_flag("wudang_rain_rush", pick == 0)
+			_gs.set_flag("wudang_ye_message", pick == 0)
 		await go(region, {HALL: "from_yard", DORM: "from_yard", "S05_wudang_wild": "from_yard"}.get(region, "from_mountain_gate"))
 		_router.travel_to(region, {HALL: "from_yard", DORM: "from_yard", "S05_wudang_wild": "from_yard", "S05_wudang_alchemy": "from_yard"}.get(region, "from_mountain_gate"), true)
 		if region == MT:

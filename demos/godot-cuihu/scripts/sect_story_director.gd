@@ -595,6 +595,8 @@ func region_atmosphere(region_id: String) -> Dictionary:
 		var stage := int(st["arc_stage"])
 		if stage in ARC_DAYS or stage == ARC_DONE and int(st["arc_day"]) >= 0 and _today() <= int(st["arc_day"]) + 1:
 			season = 3 # 大典那两日总在下雪，来晚了也是春雪未化；了结当天雪还在，歇过一夜才停
+	if side.rain: # 十月已经入冬，这一夜还是雨
+		return {"season": "AUTUMN", "night": true, "weather": "STORM"}
 	return {"season": ["SPRING", "SUMMER", "AUTUMN", "WINTER"][season], "night": field.is_night(sid) or side.night}
 
 
@@ -2870,6 +2872,8 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 			side.finish_step(sid, parts[2] if parts.size() > 2 else "")
 		"side_dawn":
 			side.end_night()
+		"side_tail": # 演到这里交给玩家自己跟
+			side.begin_tail(sid, parts[2] if parts.size() > 2 else "")
 		"side_rest":
 			side.resume_rest.call_deferred()
 		"event_open":
