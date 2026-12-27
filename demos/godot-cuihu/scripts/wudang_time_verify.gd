@@ -319,6 +319,14 @@ static func run(main_node: Node) -> void:
 				var ap := Vector2(a["pos"][0], a["pos"][1])
 				if ap.distance_to(at) > 1.6 or ap.distance_to(at) < 0.7:
 					bad.append("%s 的人离得不对 %.2f" % [sp[0], ap.distance_to(at)])
+				if rid == MT: # 前山的人：脚下有地，不嵌在墙和石柱里，也不和搭话的人叠着
+					var ag := _dir.field._beside_road(a["pos"], sp[1])
+					var stood := Vector3(ag[0], ag[1], ag[2])
+					if Vector2(stood.x, stood.z).distance_to(ap) > 0.01 or stood.y < -100.0 or absf(stood.y - pos.y) > 0.6 or not saves.can_stand_at(stood):
+						bad.append("%s 的人站不住 %s" % [sp[0], stood])
+					for e: Dictionary in _dq.active_npc_entries:
+						if ap.distance_to(Vector2((e["node"] as Node3D).position.x, (e["node"] as Node3D).position.z)) < 0.7:
+							bad.append("%s 的人叠着%s" % [sp[0], e["data"]["name"]])
 				if rid == WILD and (WildGround.off_walk(ap) > 0.6 or WildGround.water_at(ap).x < 0.1):
 					bad.append("%s 的人站到路外了 %.2f" % [sp[0], WildGround.off_walk(ap)])
 			for e: Dictionary in _router.get_region_data(rid).get("encounter_triggers", []):
@@ -464,9 +472,35 @@ static func run(main_node: Node) -> void:
 		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_ARENA
 		var during: String = _dir._folk_lines(SID, _dir.content[SID]["folk"][npc])[0]["pages"][0]
 		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_NONE
+		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_ARENA # 夏天补办的大典也下雪，只说冬天的话
+		_gs.world_calendar["season_index"] = 1
+		var said_in: Array = _dir._folk_lines(SID, _dir.content[SID]["folk"][npc]).filter(func(l: Dictionary) -> bool: return l.has("season")).map(func(l: Dictionary) -> int: return int(l["season"]))
+		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_NONE
+		if said_in != [3]:
+			mute.append("%s 大典下着雪还说别的季节 %s" % [npc, said_in])
 		if before_ceremony == during:
 			mute.append(npc + " 大典那几日没话说")
 	check.call(mute.is_empty(), "everyone_on_the_mountain_talks", str(mute))
+	_dir.provide_dialogue(str(_dir.content[SID]["folk"].keys()[0]))
+	var turned: bool = not _dir._folk_turn.is_empty()
+	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
+	check.call(turned and _dir._folk_turn.is_empty(), "talk_starts_over_after_loading")
+	# 八个人逐个走过去：站的地方没被墙和家具占着，从哪面都穿不过去
+	_start()
+	var loose := []
+	var bumped := 0
+	for npc: String in _dir.content[SID]["folk"]:
+		var home := str(_dq.npcs_by_id[npc]["region_id"])
+		_router.travel_to(home, "from_mountain_gate" if home == MT else "from_yard", true)
+		await WudangPlayVerify._frames(2)
+		for e: Dictionary in _dq.active_npc_entries:
+			if e["data"]["npc_id"] != npc:
+				continue
+			bumped += 1
+			if not saves.can_stand_at((e["node"] as Node3D).global_position):
+				loose.append(npc + " 嵌在东西里")
+			loose.append_array(await SolidPersonVerify.ghosts(main_node, [e["node"]] as Array[Node3D]))
+	check.call(bumped == 8 and loose.is_empty(), "talkers_are_solid", "%d %s" % [bumped, loose])
 
 	# ---------- 8. 巡山：领命 → 天黑 → 三处牌子 → 路上的事 → 回话
 	_start()

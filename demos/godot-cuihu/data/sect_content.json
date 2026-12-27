@@ -29,7 +29,7 @@
         "rest_label_night": "静坐到明日",
         "leave_label": "先不坐了",
         "martial_points": 10,
-        "seclude": {"label": "闭关参悟一门武功", "ask": "静坐到下月，还是闭关参悟一门武功？", "pick": "闭关一月，这个月就不办差事了。参悟哪一门？", "more_label": "再看看别的", "back_label": "先不闭关", "max_rank": 6, "line": "你在云崖闭关一月，出来时山色已换了一层。"},
+        "seclude": {"label": "闭关参悟一门武功", "ask": "静坐到下月，还是闭关参悟一门武功？", "pick": "闭关一月，出关就是下月初一。参悟哪一门？", "more_label": "再看看别的", "back_label": "先不闭关", "max_rank": 6, "line": "你在云崖闭关一月，出来时山色已换了一层。"},
         "stay_label": "先去办差事",
         "beds": {
           "disciple_dorm": {
@@ -297,7 +297,7 @@
             {"id": "refuse", "name": "不肯喝药的弟子", "near": "演武场边", "pos": [-9.0, 7.4], "actors": [{"sprite": "npc_wudang_disciple", "pos": [-9.9, 7.2], "row": 2}], "prompt": "他烧得脸通红，还在扎马步，说喝药就是认输。", "options": [{"label": "陪他扎一炷香，再一起喝", "grade": "best", "line": "一炷香没到他先倒了。醒来自己把药端了过去。"}, {"label": "放下药，叫别人来劝", "grade": "ok", "line": "药放到天黑，他还是喝了。"}, {"label": "说随你，端着药就走", "grade": "fail", "line": "他当晚烧得说胡话，被抬进了丹房。"}]}
           ],
           "followups": [
-            {"id": "page", "follows": ["wd_night_patrol:lost", "best"], "name": "上回迷路的小师弟", "near": "月门外的小师弟", "pos": [19.6, -10.6], "actors": [{"sprite": "npc_wudang_disciple", "pos": [20.4, -10.8], "row": 1}], "prompt": "是后山迷路的那个小师弟。他张开手拦你：我认得路，我来送！", "options": [{"label": "分他一罐，跟在后头看着", "grade": "best", "line": "他一步一步走得极稳，送到了才敢喘气。"}, {"label": "让他在前头带路", "grade": "ok", "line": "他带你绕了个大圈，药还是温的。"}, {"label": "怕他洒了，不肯给", "grade": "fail", "line": "他把手背到身后，说了声哦。"}]}
+            {"id": "page", "follows": ["wd_night_patrol:lost", "best"], "name": "上回迷路的小师弟", "near": "后院的小师弟", "pos": [27.0, -13.4], "actors": [{"sprite": "npc_wudang_disciple", "pos": [27.9, -13.6], "row": 1}], "prompt": "是后山迷路的那个小师弟。他张开手拦你：我认得路，我来送！", "options": [{"label": "分他一罐，跟在后头看着", "grade": "best", "line": "他一步一步走得极稳，送到了才敢喘气。"}, {"label": "让他在前头带路", "grade": "ok", "line": "他带你绕了个大圈，药还是温的。"}, {"label": "怕他洒了，不肯给", "grade": "fail", "line": "他把手背到身后，说了声哦。"}]}
           ]
         },
         "wd_herb_gather": {

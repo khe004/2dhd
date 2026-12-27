@@ -226,6 +226,8 @@ func _duties(l: Control, sid: String, s: SectData, st: Dictionary, status: Strin
 		return InkUI.paragraph(l, "正在%s思过，还剩%s，不派差事。" % [_confine_place(s), SectManager.months_text(left)], 0, y, 420, 28, WARN)
 	var today: Array = st.get("dailies_today", [])
 	if not sects.in_this_month(int(st.get("dispatch_day", -1))) or today.is_empty():
+		if director._arc_running(sid): # 大典跨了月，派差的人不在
+			return InkUI.paragraph(l, "大典期间停办差事。", 0, y, 420, 28, MUTED)
 		return InkUI.paragraph(l, "去找执法弟子领这个月的差事。", 0, y, 420, 28, WARN)
 	var done: Array = st.get("dailies_done", [])
 	var open := director._undone_dailies(sid)
