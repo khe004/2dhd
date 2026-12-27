@@ -289,17 +289,15 @@ static func run(main_node: Node) -> void:
 	check.call(sm.get_renown(SID) == ren_a + 2, "attack_stance_earns_renown_per_win", "%d -> %d" % [ren_a, sm.get_renown(SID)])
 	check.call(str(bt1["sprite"]) == "wudang_ironarm" and str(bt1["intro_portrait"]) == "portrait_dlg_wudang_ironarm.png", "arena_foe_uses_official_sprite_and_portrait", str(bt1))
 	check.call(int(st["arena_wins"]) == 1 and str(bt1["after"]).contains("胜了这一场"), "bout1_won_via_battle", str(bt1["after"]))
-	dir.interact_facility(REGION, "taiji_courtyard")
-	check.call(_all_pages(dq).contains("明日再来"), "one_bout_per_day")
-	dq.close_dialogue()
-	gs.advance_day(1)
+	var arena_day := sm.current_day
+	check.call(dir.can_fight_today(SID) and dir.day_hint(REGION).contains("擂台"), "next_bout_same_morning", dir.day_hint(REGION))
 	var bt2 := await _fight_bout_via_ui(main_node, dir, dq, true)
 	check.call(str(bt2["foes"]) == "双刀散修" and int(st["arena_wins"]) == 2, "bout2_vs_twin_blades_won", str(bt2))
-	gs.advance_day(1)
 	var mp0 := gs.martial_points
 	var bt3 := await _fight_bout_via_ui(main_node, dir, dq, false)
 	check.call(str(bt3["foes"]) == "黑袍首领" and not main_node.in_battle_mode, "bout3_retreat_returns_to_world", str(bt3))
 	check.call(int(st["arena_wins"]) == 2 and int(st["arc_stage"]) == SectStoryDirector.ARC_VERDICT, "three_bouts_two_wins")
+	check.call(sm.current_day == arena_day, "three_bouts_in_one_morning")
 	check.call(not bool(dir.resolve_verdict(SID, "bogus")["ok"]) and bool(dir.resolve_verdict(SID, "catch")["ok"]) and int(st["arc_stage"]) == SectStoryDirector.ARC_DONE and gs.inventory_items.has("半枚青玉牌"), "verdict_settles_the_ceremony")
 	check.call(not bool(dir.resolve_verdict(SID, "catch")["ok"]), "verdict_only_once")
 	for _i in range(3):
@@ -394,10 +392,8 @@ static func run(main_node: Node) -> void:
 	dir.open_arena(SID, "yield")
 	var yb := await _fight_bout_via_ui(main_node, dir, dq, true)
 	check.call(int(yb["hp"]) == 496 and str(yb["intro"]).contains("以柔克刚"), "yield_stance_weakens_arena_foe", str(yb))
-	gs.advance_day(1)
 	await _fight_bout_via_ui(main_node, dir, dq, false)
-	check.call(int(dir.get_story(SID)["arena_bout"]) == 2 and int(dir.get_story(SID)["arena_wins"]) == 1 and not dir.can_fight_today(SID), "arena_retreat_counts_as_loss", str(dir.get_story(SID)))
-	gs.advance_day(1)
+	check.call(int(dir.get_story(SID)["arena_bout"]) == 2 and int(dir.get_story(SID)["arena_wins"]) == 1 and dir.can_fight_today(SID), "arena_retreat_counts_as_loss", str(dir.get_story(SID)))
 	dir.record_bout(SID, false)
 	var ren_b := sm.get_renown(SID)
 	var silver_b := gs.silver

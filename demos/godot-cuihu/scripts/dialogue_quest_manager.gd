@@ -810,9 +810,10 @@ func get_nearest_interactable() -> Dictionary:
 	if player == null or world_router == null:
 		return {}
 	var ppos := player.position
+	var quiet := world_router.encounters_off # 夜里跟着人走：只认出口
 
 	# 1. Active Region NPCs
-	var best := _get_nearest_npc()
+	var best := {} if quiet else _get_nearest_npc()
 	if not best.is_empty() and bool((best["data"] as Dictionary).get("interact_first", false)):
 		return best
 	var best_d := float(best.get("distance", 999.0))
@@ -832,7 +833,7 @@ func get_nearest_interactable() -> Dictionary:
 			}
 
 	# 2b. 区域地标交互点（洛阳的武馆 / 书院 / 布告栏 / 客栈）
-	var rpt := world_router.get_nearby_region_point(ppos)
+	var rpt := {} if quiet else world_router.get_nearby_region_point(ppos)
 	if not rpt.is_empty():
 		var rp: Vector3 = rpt["pos"]
 		var dr := Vector2(ppos.x - rp.x, ppos.z - rp.z).length()

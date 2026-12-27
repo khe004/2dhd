@@ -938,8 +938,8 @@ func clear_floating_texts() -> void:
 		c.queue_free()
 
 
-func show_result_banner(victory: bool, subtitle_text: String) -> void:
-	result_title_lbl.text = "大捷" if victory else "落败"
+func show_result_banner(victory: bool, subtitle_text: String, title: String = "") -> void:
+	result_title_lbl.text = title if title != "" else ("大捷" if victory else "落败")
 	result_title_lbl.add_theme_color_override("font_color", InkUI.BRIGHT_GOLD if victory else Color("e0705a"))
 	result_sub_lbl.text = subtitle_text
 	result_overlay.visible = true

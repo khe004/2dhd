@@ -233,6 +233,8 @@ func _build_landmarks() -> void:
 	add_light(root, PAVILION_POS + Vector3(0.0, 2.4, 0.0), 5.5)
 	SceneSign.post(root, "sign_danfang", Vector3(4.6, TERRACE_Y, -9.7))
 	_part(root, "wd_wild.glb", "WW_Gate", WILD_GATE, 0.0, "WB_WildGate")
+	_part(root, "wd_doors.glb", "WW_GateShut", WILD_GATE + Vector3(0.0, 0.0, 0.1), 0.0, "WB_GateShut")
+	(root.get_node("WB_GateShut") as Node3D).visible = false # 平时敞着，只有夜里的戏才关
 	for x: float in [-2.12, 2.12]:
 		_part(root, "wd_wild.glb", "WW_Fence", WILD_GATE + Vector3(x, 0.0, 0.0), 0.0, "WB_WildFence_%d" % int(x))
 	SceneSign.post(root, "sign_houshan", Vector3(1.35, TERRACE_Y, -12.75))

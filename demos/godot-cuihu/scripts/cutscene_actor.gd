@@ -69,7 +69,8 @@ func add_moves(variant: String) -> void:
 	var p := BattleUnit.resolve_enemy_sprite_paths(variant)
 	if _prone == "":
 		_prone = prone_stem("", variant)
-	_tex["step"] = [TextureLoader.load_tex(str(p["walk_sheet"])), TextureLoader.load_tex(str(p["walk_normal"]))]
+	if not variant.begins_with("npc_"): # NPC 表的后两列是说话，不是迈步
+		_tex["step"] = [TextureLoader.load_tex(str(p["walk_sheet"])), TextureLoader.load_tex(str(p["walk_normal"]))]
 	_tex["combat"] = [TextureLoader.load_tex(str(p["combat_sheet"])), TextureLoader.load_tex(str(p["combat_normal"]))]
 	_tex.merge(BattleUnit.gait_sheets(variant)) # 有 12 帧走跑的人另加 gait 和 run
 

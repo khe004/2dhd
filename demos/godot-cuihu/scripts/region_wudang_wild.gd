@@ -6,6 +6,7 @@ extends WoodedRegion
 
 const GATE_POS := Vector3(0.0, 2.0, 12.6)
 const HUT_POS := Vector3(33.4, 3.6, -13.7)
+const FIRE_AT := Vector2(35.0, -10.9) # 火塘在门的右边，不挡门
 const FALL_POS := Vector3(2.0, 0.6, -30.5)
 const FALL_SIZE := Vector2(2.6, 7.4)
 const CHEST_POS := Vector2(1.0, -19.45) # 寒潭边的旧木箱，巨蟒守着；开没开由门派剧情换成敞盖的那件
@@ -36,7 +37,7 @@ const HERBS := [
 	[2, 35.4, -5.2], [2, 21.4, -5.4], [2, 29.8, -13.6],
 ]
 const MOONLIT := [Vector2(0.0, 4.0), Vector2(-10.0, 0.0), Vector2(-22.0, -6.5), Vector2(-28.0, -15.5), Vector2(-18.5, -23.0), Vector2(-7.0, -18.5), Vector2(1.5, -16.0), Vector2(0.4, -6.0), Vector2(15.0, -18.0), Vector2(26.0, -7.6), Vector2(17.0, 3.0), Vector2(31.4, 5.0)]
-const OCCLUDERS := ["WW_Gate", "WW_Hut", "WW_HideRack", "WWTree_*", "WWEdge_*", "SceneSign_*"]
+const OCCLUDERS := ["WW_Gate", "WW_Hut", "WW_HutFront", "WW_HutDoor", "WW_HideRack", "WWTree_*", "WWEdge_*", "SceneSign_*"]
 
 
 static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) -> float:
@@ -173,8 +174,10 @@ func _build_props() -> void:
 	_part(root, "WW_LogBridge", Vector3(log_b[0], log_b[2], log_b[1]))
 	_part(root, "WW_SlabBridge", Vector3(slab_b[0], slab_b[2], slab_b[1]))
 	_part(root, "WW_Hut", HUT_POS)
+	_part(root, "WW_HutFront", HUT_POS, 0.0, "", "wd_doors.glb")
+	_part(root, "WW_HutDoor", HUT_POS + Vector3(-0.9, 0.0, 1.15), 0.0, "", "wd_doors.glb")
 	_part(root, "WW_HideRack", on_ground(Vector2(29.9, -14.6)), 8.0)
-	_part(root, "WW_FirePit", on_ground(Vector2(33.0, -10.8)))
+	_part(root, "WW_FirePit", on_ground(FIRE_AT))
 	_part(root, "WB_Firewood", on_ground(Vector2(36.6, -13.0)), -18.0, "WW_Firewood", "wd_back.glb")
 	_part(root, "WW_Barrier", BARRIER_POS, 4.0)
 	_part(root, "WW_Chest", on_ground(CHEST_POS), 10.0)
@@ -187,7 +190,7 @@ func _build_props() -> void:
 	SceneSign.post(root, "sign_xianlin", on_ground(Vector2(-2.7, 1.3)))
 	SceneSign.post(root, "sign_songling", on_ground(Vector2(3.0, 1.5)))
 	SceneSign.post(root, "sign_yaocun", on_ground(Vector2(32.6, 6.6)))
-	add_light(root, on_ground(Vector2(33.0, -10.8)) + Vector3(0.0, 0.7, 0.2), 6.0)
+	add_light(root, on_ground(FIRE_AT) + Vector3(0.0, 0.7, 0.2), 3.6)
 	add_light(root, HUT_POS + Vector3(0.0, 1.7, 0.6), 4.5)
 	# 山里没有灯，入夜靠几片月光看路
 	for p: Vector2 in MOONLIT:
@@ -408,7 +411,7 @@ func _build_collisions() -> void:
 	for s: float in [-1.0, 1.0]:
 		cyl_col(GATE_POS + Vector3(s * 1.05, 0.0, 0.0), 0.2, 2.4)
 	box_col(HUT_POS + Vector3(0.0, 1.0, -0.2), Vector3(3.9, 2.4, 2.8))
-	cyl_col(on_ground(Vector2(33.0, -10.8)), 0.55, 0.8)
+	cyl_col(on_ground(FIRE_AT), 0.55, 0.8)
 	cyl_col(on_ground(Vector2(36.6, -13.0)), 0.9, 1.4)
 	box_col(on_ground(CHEST_POS) + Vector3(0.0, 0.4, 0.0), Vector3(1.0, 1.4, 0.7), 10.0)
 	box_col(on_ground(Vector2(29.9, -14.6)) + Vector3(0.0, 0.9, 0.0), Vector3(2.4, 2.4, 0.5), 8.0)
