@@ -6,6 +6,8 @@ extends RefCounted
 ## - "on": "rest"：玩家去睡觉或静坐时先演 scene，演完接着睡
 ## - "role"：找门里某个人，点 label 演 scene
 ## - "errands"：同时要跑的几件事，各找一个人，挑一句话说，全办完才走下一步
+## 每一步还可以写 "asides"：这段时间能对谁提起、对方怎么岔开，不影响往下走；说过一回就没了，"after" 是要先说过哪句
+## 靠睡觉触发、又不是头一步的，要写 "hint"；还有 cond 的再写 "wait"，条件没到时追踪栏显示它
 ## 演出里用 "sect:side_done:<门派>:<步骤 id>" 记一步办完。支线可以不做；登册之后没做完的就此作罢。
 ## 进度存在门派剧情状态的 side 里：{支线 id: {"step": 第几步, "done": [办完的跑腿]}}
 
@@ -77,6 +79,11 @@ func _story(sid: String, id: String) -> Dictionary:
 
 ## 眼下能往前走的几步：[{"story", "step"}]
 func open_steps(sid: String) -> Array[Dictionary]:
+	return _current_steps(sid).filter(func(o: Dictionary) -> bool: return bool(o["ready"]))
+
+
+## 每条支线停在哪一步；ready 是条件到了没有
+func _current_steps(sid: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var sm := dir.sect_manager
 	if sm == null or not sm.is_member(sid) or sm.is_confined(sid) or int(dir.get_story(sid)["arc_stage"]) != SectStoryDirector.ARC_NONE:
@@ -86,9 +93,43 @@ func open_steps(sid: String) -> Array[Dictionary]:
 		if i >= (s["steps"] as Array).size():
 			continue
 		var step: Dictionary = s["steps"][i]
-		if not step.has("cond") or dir.conditions != null and dir.conditions.test(step["cond"]):
-			out.append({"story": s, "step": step})
+		out.append({"story": s, "step": step, "ready": _meets(step)})
 	return out
+
+
+func _meets(d: Dictionary) -> bool:
+	return not d.has("cond") or dir.conditions != null and dir.conditions.test(d["cond"])
+
+
+## 这一步还能提起的话：开了头才有，不用等条件到
+func _asides(sid: String, o: Dictionary) -> Array[Dictionary]:
+	var id := str(o["story"]["id"])
+	var out: Array[Dictionary] = []
+	if not is_started(sid, id):
+		return out
+	var said: Array = progress(sid, id)["done"]
+	for a: Dictionary in (o["step"] as Dictionary).get("asides", []):
+		if not said.has(str(a["id"])) and (not a.has("after") or said.has(str(a["after"]))) and _meets(a):
+			out.append(a)
+	return out
+
+
+## 提起一句：返回对方的回答，记下说过了
+func aside(sid: String, id: String, aside_id: String) -> Array:
+	for o in _current_steps(sid):
+		if str(o["story"]["id"]) != id:
+			continue
+		for a in _asides(sid, o):
+			if str(a["id"]) == aside_id:
+				_note_done(sid, id, aside_id)
+				dir._emit(sid, "side_aside", {"story": id, "aside": aside_id})
+				return a["pages"]
+	return []
+
+
+func _note_done(sid: String, id: String, what: String) -> void:
+	var p := progress(sid, id)
+	(dir.get_story(sid)["side"] as Dictionary)[id] = {"step": int(p["step"]), "done": (p["done"] as Array) + [what]}
 
 
 ## 这个人身上的支线选项
@@ -102,6 +143,10 @@ func choices(sid: String, role: String) -> Array:
 		for e in _left(sid, id, step):
 			if str(e["role"]) == role:
 				out.append(dir._choice(str(e["label"]), "sect:side_errand:%s:%s:%s" % [sid, id, e["id"]]))
+	for o in _current_steps(sid):
+		for a in _asides(sid, o):
+			if str(a["role"]) == role:
+				out.append(dir._choice(str(a["label"]), "sect:side_aside:%s:%s:%s" % [sid, o["story"]["id"], a["id"]]))
 	return out
 
 
@@ -188,6 +233,8 @@ func begin_tail(sid: String, step_id: String) -> void:
 		if str(o["step"]["id"]) == step_id and (o["step"] as Dictionary).has("tail"):
 			drop_tail()
 			_cover = SectTail.black_cover(dir)
+			if not is_started(sid, str(o["story"]["id"])): # 跟出去过就算开了头：跟丢了，追踪栏提醒再来
+				(dir.get_story(sid)["side"] as Dictionary)[str(o["story"]["id"])] = {"step": 0, "done": []}
 			dir._fight_when_ready(_start_tail.bind(o["step"]["tail"], _tail_gen))
 			return
 
@@ -284,8 +331,7 @@ func say(sid: String, id: String, errand_id: String, idx: int) -> Array:
 	var opt: Dictionary = opts[idx]
 	if opt.has("flag"):
 		dir.game_state.call("set_flag", str(opt["flag"]), true)
-	var p := {"step": int(progress(sid, id)["step"]), "done": (progress(sid, id)["done"] as Array) + [errand_id]}
-	(dir.get_story(sid)["side"] as Dictionary)[id] = p
+	_note_done(sid, id, errand_id)
 	if _left(sid, id, step).is_empty():
 		_advance(sid, _story(sid, id), step)
 	else:
@@ -293,14 +339,22 @@ func say(sid: String, id: String, errand_id: String, idx: int) -> Array:
 	return opt["pages"]
 
 
-## 追踪栏：支线名和眼下该找谁
+## 追踪栏：支线名和眼下该找谁；有话能提就先指那个人，条件还没到就说等到什么时候
 func tasks(sid: String) -> Array:
 	var out: Array = []
-	for o in open_steps(sid):
+	for o in _current_steps(sid):
 		var id := str(o["story"]["id"])
 		if not is_started(sid, id):
 			continue
 		var step: Dictionary = o["step"]
+		var talk := _asides(sid, o)
+		if not talk.is_empty():
+			out.append({"title": str(o["story"]["title"]), "step": str(talk[0]["hint"])})
+			continue
+		if not bool(o["ready"]):
+			if step.has("wait"):
+				out.append({"title": str(o["story"]["title"]), "step": str(step["wait"])})
+			continue
 		var left := _left(sid, id, step)
 		if step.has("errands"):
 			out.append({"title": "%s %d/%d" % [o["story"]["title"], (step["errands"] as Array).size() - left.size(), (step["errands"] as Array).size()], "step": str(left[0]["hint"])})
@@ -319,10 +373,12 @@ func import_state(sid: String, raw: Variant) -> Dictionary:
 			continue
 		var i := clampi(SectManager.to_int((r as Dictionary).get("step", 0), 0), 0, (s["steps"] as Array).size())
 		var known: Array = ((s["steps"][i] as Dictionary).get("errands", []) as Array).map(func(e: Dictionary) -> String: return str(e["id"])) if i < (s["steps"] as Array).size() else []
+		var asides: Array = ((s["steps"][i] as Dictionary).get("asides", []) as Array).map(func(e: Dictionary) -> String: return str(e["id"])) if i < (s["steps"] as Array).size() else []
 		var got: Variant = (r as Dictionary).get("done", [])
 		var done: Array = known.filter(func(e: String) -> bool: return got is Array and (got as Array).has(e))
 		if not known.is_empty() and done.size() == known.size(): # 全办完却没走下一步的坏档，留一件重办
 			done.pop_back()
+		done.append_array(asides.filter(func(e: String) -> bool: return got is Array and (got as Array).has(e)))
 		out[str(s["id"])] = {"step": i, "done": done}
 	return out
 
@@ -354,6 +410,12 @@ func validate(sid: String, pre: String) -> Array[String]:
 			steps.append(str(step["id"]))
 			if step.has("cond") and dir.conditions != null and dir.conditions.check_syntax(step["cond"]) != "":
 				errs.append(at + " " + dir.conditions.check_syntax(step["cond"]))
+			if str(step.get("on", "")) == "rest" and (steps.size() > 1 or step.has("tail")): # 开了头又要等夜里的，追踪栏得说清楚
+				if str(step.get("hint", "")) == "":
+					errs.append(at + " waits for a rest, needs a hint")
+			if steps.size() > 1 and step.has("cond") and str(step.get("wait", "")) == "":
+				errs.append(at + " has a cond, needs a wait line")
+			errs.append_array(_check_asides(step, at, roles))
 			if step.has("errands"):
 				var known: Array[String] = []
 				if (step["errands"] as Array).is_empty():
@@ -377,6 +439,21 @@ func validate(sid: String, pre: String) -> Array[String]:
 				errs.append_array(_check_place(step["tail"], at + " tail"))
 				if dir.dq != null and not dir.dq.npcs_by_id.has(str(step["tail"].get("npc", ""))):
 					errs.append(at + " tail unknown npc")
+	return errs
+
+
+func _check_asides(step: Dictionary, at: String, roles: Dictionary) -> Array[String]:
+	var errs: Array[String] = []
+	var known: Array = (step.get("errands", []) as Array).map(func(e: Dictionary) -> String: return str(e.get("id", ""))) # 和跑腿记在一处，不能重名
+	for a: Dictionary in step.get("asides", []):
+		var id := str(a.get("id", ""))
+		if id == "" or known.has(id) or a.has("after") and not known.has(str(a["after"])):
+			errs.append("%s aside %s: id missing or repeated, or after comes later" % [at, id])
+		known.append(id)
+		if not roles.has(str(a.get("role", ""))) or str(a.get("label", "")) == "" or str(a.get("hint", "")) == "" or (a.get("pages", []) as Array).is_empty():
+			errs.append("%s aside %s needs role, label, hint and pages" % [at, id])
+		if a.has("cond") and dir.conditions != null and dir.conditions.check_syntax(a["cond"]) != "":
+			errs.append("%s aside %s: %s" % [at, id, dir.conditions.check_syntax(a["cond"])])
 	return errs
 
 

@@ -183,7 +183,7 @@ static func _half_hour(check: Callable) -> void:
 			# 走掉：天亮，下回再来
 			W._router.travel_to(W.MT, "from_wild", true)
 			await tree.process_frame
-			check.call(not side.night and side.tail == null and not side.is_started(SID, HOUR) and not W._router.encounters_off, "walking_off_calls_it_a_night")
+			check.call(not side.night and side.tail == null and int(side.progress(SID, HOUR)["step"]) == 0 and _hint().contains("再跟一回") and not W._router.encounters_off, "walking_off_calls_it_a_night")
 			_dq.close_dialogue()
 			check.call(not W._player.controls_locked and _covers() == 0, "and_lets_go_of_you", "黑幕 %d" % _covers())
 			tail = await _go_out()
@@ -196,8 +196,10 @@ static func _half_hour(check: Callable) -> void:
 		await _until(func() -> bool: return _dir._today() > day and not W._player.controls_locked)
 		check.call(W._played.slice(-2) == ["wd_hour_door", "wd_hour_bed"] and int(side.progress(SID, HOUR)["step"]) == 1 and not side.night and side.tail == null, "he_never_knocks_" + tag, str(W._played))
 		check.call(not side.on_rest(SID, "", "") if int(_gs.world_calendar["season_index"]) == 2 else true, "rain_waits_for_october_" + tag)
+		await _bring_him_up(check, rush)
 		# 雨夜
 		_month(3, 10)
+		check.call(_hint().contains("后院柴门"), "tracker_says_sleep_" + tag, _hint())
 		await W.go(W.DORM, "from_yard")
 		_dir.rest_one_day(SID, true)
 		var atmo: AtmosphereSystem = W._main.get("atmosphere_system")
@@ -217,6 +219,32 @@ static func _half_hour(check: Callable) -> void:
 		check.call(W._said.any(func(t: String) -> bool: return t.contains("托我捎句话")) == rush, "message_is_remembered_" + tag)
 		var door := (W._router.active_region_script_ref as Node).find_child("WW_HutDoor", true, false) as Node3D
 		check.call(door != null and absf(door.rotation.y) < 0.01, "door_is_shut_again_" + tag)
+
+
+## 九月跟完、还没到十月：能对宋明远提起叶从安，他把话岔开；说过就没了，中途存读也记得
+static func _bring_him_up(check: Callable, promised: bool) -> void:
+	var tag := "promised" if promised else "not_promised"
+	_month(2, 70)
+	check.call(_hint().contains("宋明远") and _hint().contains("带话") == promised, "tracker_points_to_song_" + tag, _hint())
+	await W.go(W.MT, "from_mountain")
+	check.call(_dir.provide_indicator("npc_wudang_song") == "！" and await _talk("npc_wudang_song", ["捎句话" if promised else "认得叶从安"]), "bring_him_up_" + tag)
+	if promised:
+		check.call(_hint().contains("再说一遍"), "say_it_again_hint", _hint())
+		var saved: Dictionary = JSON.parse_string(JSON.stringify(_dir.export_state()))
+		_dir.reset_story()
+		_dir.import_state(saved)
+		check.call(_dir.side.progress(SID, HOUR) == {"step": 1, "done": ["message"]}, "told_once_survives_a_save", str(_dir.side.progress(SID, HOUR)))
+		check.call(await _talk("npc_wudang_song", ["还没说完"]), "say_it_again")
+	check.call(not _dir.side.choices(SID, "enforcer").any(func(c: Dictionary) -> bool: return str(c["action"]).begins_with("sect:side_aside")), "he_is_not_pestered_" + tag)
+	check.call(_hint().contains("十月") and int(_dir.side.progress(SID, HOUR)["step"]) == 1, "tracker_says_wait_" + tag, _hint())
+
+
+## 追踪栏里《半个时辰》那一行
+static func _hint() -> String:
+	for t: Dictionary in _dq.side_tasks():
+		if str(t["title"]) == "半个时辰":
+			return str(t["step"])
+	return ""
 
 
 ## 跟到一半：菜单和存档都关着；直接关窗口存下来的也是平常天色
