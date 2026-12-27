@@ -78,7 +78,7 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 	check.call(router.current_region_id == "S05_wudang_mountain" and router.active_region_node != null, "arrived_in_s05_wudang_mountain")
 	check.call(player.position.distance_to(Vector3(0.0, RegionWudangMountain.sample_walkable_height(Vector2(0.0, 13.4)), 13.4)) < 0.08, "wudang_gate_spawn_pos", str(player.position))
-	check.call(atmo.get_season_name() == "SUMMER" and atmo.get_weather_name() == "CLEAR", "wudang_default_summer_clear", "%s/%s" % [atmo.get_season_name(), atmo.get_weather_name()])
+	check.call(atmo.get_season_name() == "SPRING" and atmo.get_weather_name() == "CLEAR", "wudang_default_spring_clear", "%s/%s" % [atmo.get_season_name(), atmo.get_weather_name()])
 	if main_node.audio_manager != null:
 		check.call(main_node.audio_manager.resolved_region_id != "", "wudang_audio_fallback_no_error", main_node.audio_manager.resolved_region_id)
 

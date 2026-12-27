@@ -88,7 +88,7 @@ static func run(main_node: Node) -> void:
 			wrong.append("%s 写成 %s" % [words[k], t])
 	check.call(wrong.is_empty(), "lunar_dates", str(wrong))
 	_start()
-	check.call(hud.date_label.text == "夏 · 四月初二", "hud_date", hud.date_label.text)
+	check.call(hud.date_label.text == "春 · 四月初二", "hud_date", hud.date_label.text)
 	_gs.advance_day(360)
 	check.call(int(_gs.world_calendar["year"]) == 2 and GameStateStore.date_text(_gs.world_calendar) == "四月初二", "year_has_360_days", _gs.get_calendar_text())
 
@@ -165,7 +165,7 @@ static func run(main_node: Node) -> void:
 	_dir.rest_one_day(SID, true)
 	_router.travel_to(MT, "from_mountain_gate", true)
 	sky.append(_atmo.current_season)
-	check.call(sky == [AtmosphereSystem.Season.SUMMER, AtmosphereSystem.Season.WINTER, AtmosphereSystem.Season.WINTER, AtmosphereSystem.Season.WINTER, AtmosphereSystem.Season.SUMMER], "ceremony_always_snows", str(sky))
+	check.call(sky == [AtmosphereSystem.Season.SPRING, AtmosphereSystem.Season.WINTER, AtmosphereSystem.Season.WINTER, AtmosphereSystem.Season.WINTER, AtmosphereSystem.Season.SUMMER], "ceremony_always_snows", str(sky))
 
 	# ---------- 4. 闭关：这个月没办差才行，挑一门升一重，不花武学点；办过差、办砸过、在床上都不行，到六重为止
 	_start()
@@ -305,22 +305,26 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 5. 山上换季：进图、过日子都跟着年历；别处和屋里不动
 	_start()
-	var season := {}
-	for i in range(4):
+	var season := []
+	var said := ""
+	for i in range(12):
 		_router.travel_to("T01_watertown_proto", "default", true)
-		_gs.world_calendar["season_index"] = i
+		_gs.world_calendar["season_index"] = i / 3
+		_gs.world_calendar["day"] = i % 3 * 30 + 1
 		_sm.sync_day_to_calendar()
 		var away := _atmo.current_season
 		_router.travel_to(MT, "from_mountain_gate", true)
-		season[i] = [_atmo.current_season, away]
+		season.append(_atmo.current_season)
+		said += hud.date_label.text.left(1) if away == AtmosphereSystem.Season.SUMMER else "？"
 	var S := AtmosphereSystem.Season
-	check.call(season == {0: [S.SPRING, S.SUMMER], 1: [S.SUMMER, S.SUMMER], 2: [S.AUTUMN, S.SUMMER], 3: [S.WINTER, S.SUMMER]}, "mountain_follows_the_calendar", str(season))
+	check.call(season == [S.WINTER, S.SPRING, S.SPRING, S.SPRING, S.SUMMER, S.SUMMER, S.SUMMER, S.AUTUMN, S.AUTUMN, S.AUTUMN, S.WINTER, S.WINTER] and said == "冬春春春夏夏夏秋秋秋冬冬", "mountain_follows_the_calendar", "%s %s" % [season, said])
 	_start()
 	_router.travel_to(WILD, "from_yard", true)
-	_gs.world_calendar["day"] = 85
+	_gs.world_calendar["season_index"] = 2
+	_gs.world_calendar["day"] = 25
 	_sm.sync_day_to_calendar()
 	_dir.rest_one_day(SID, true)
-	check.call(_atmo.current_season == S.AUTUMN and hud.date_label.text == "秋 · 七月初一", "season_turns_while_standing_there", hud.date_label.text)
+	check.call(_atmo.current_season == S.AUTUMN and hud.date_label.text == "秋 · 八月初一", "season_turns_while_standing_there", hud.date_label.text)
 	_router.travel_to("S05_wudang_dorm", "from_yard", true)
 	check.call(_atmo.current_season == S.SUMMER, "rooms_keep_their_own_light")
 
@@ -781,7 +785,7 @@ static func run(main_node: Node) -> void:
 	for slot_id: String in ["slot_1", "slot_2", "slot_1"]:
 		var got := saves.load_slot(slot_id, true)
 		looks.append([got, _atmo.is_dusk, _player.has_node("PatrolLantern"), _atmo.current_season])
-	check.call(day_ok and night_ok and looks == [["ok", false, false, S.SUMMER], ["ok", true, true, S.AUTUMN], ["ok", false, false, S.SUMMER]], "loading_brings_back_the_right_sky", str(looks))
+	check.call(day_ok and night_ok and looks == [["ok", false, false, S.SPRING], ["ok", true, true, S.SUMMER], ["ok", false, false, S.SPRING]], "loading_brings_back_the_right_sky", str(looks))
 	# 过了这个月没办完就作废，天也亮回来
 	_give(PATROL)
 	_router.travel_to(MT, "from_mountain_gate", true)
@@ -896,6 +900,9 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 				await WudangPlayVerify._frames(4)
 				_dq.try_interact_nearby(true)
 				_dq.speech.complete_text()
+		"wall": # 丹房台基的挡土墙右端
+			_router.travel_to(MT, "from_mountain_gate", true)
+			_player.set_pose(Vector3(42.6, 1.8, -21.2), 3, 0)
 		"rest": # 静室：静坐、闭关、读经三选一
 			_router.travel_to(MT, "from_mountain_gate", true)
 			(_dir.martial as MartialMeridianSystem).learn("wudang_fist")
@@ -912,7 +919,7 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 			WudangSectVerify._advance_to_choices(_dq)
 			_dq.speech.complete_text()
 		"season", "wild":
-			_gs.advance_day(posmod(int(arg[1]) - 1, 4) * 90)
+			_gs.advance_day(posmod(int(arg[1]), 4) * 90) # 四月、七月、十月、正月
 			_router.travel_to(MT if arg[0] == "season" else WILD, "from_mountain_gate" if arg[0] == "season" else "from_yard", true)
 			if arg[0] == "season":
 				_player.set_pose(Vector3(0.0, 0.05, 4.2), 3, 0)
@@ -935,6 +942,7 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 					_gs.world_calendar["day"] = (int(ev["when"]) - 1) % 3 * 30 + 5
 				elif ev.has("season"):
 					_gs.world_calendar["season_index"] = int(ev["season"])
+					_gs.world_calendar["day"] = 35
 			_gs.advance_day(1)
 			_sm.get_state(SID)["joined_day"] = _sm.current_day - 40
 			var got := _dir.month_events.current(SID)

@@ -601,13 +601,13 @@ func region_atmosphere(region_id: String) -> Dictionary:
 	var cal: Dictionary = _game_get("world_calendar", {})
 	if sid == "" or cal.is_empty() or str(router.get_region_data(region_id).get("region_type", "")) == "interior_room":
 		return {}
-	var season := clampi(int(cal["season_index"]), 0, 3)
+	var season := GameStateStore.season_of(cal)
 	if sect_manager != null and sect_manager.is_member(sid):
 		var st := get_story(sid)
 		var stage := int(st["arc_stage"])
 		if stage in ARC_DAYS or stage == ARC_DONE and int(st["arc_day"]) >= 0 and _today() <= int(st["arc_day"]):
 			season = 3 # 大典那两日总在下雪，来晚了也是春雪未化；了结当天雪还在，歇过一夜才停
-	if side.rain: # 十月已经入冬，这一夜还是雨
+	if side.rain: # 拖到入冬以后才演，这一夜也还是秋雨
 		return {"season": "AUTUMN", "night": true, "weather": "STORM"}
 	return {"season": ["SPRING", "SUMMER", "AUTUMN", "WINTER"][season], "night": field.is_night(sid) or side.night}
 
@@ -991,7 +991,7 @@ func _folk_dialogue(npc_id: String) -> String:
 
 
 func _folk_lines(sid: String, lines: Array) -> Array:
-	var season := int((_game_get("world_calendar", {}) as Dictionary).get("season_index", 1))
+	var season := GameStateStore.season_of(_game_get("world_calendar", {"season_index": 1}))
 	if sect_manager.is_member(sid) and int(get_story(sid)["arc_stage"]) in ARC_DAYS: # 大典那几日山上总在下雪
 		season = 3
 	var story_lines := lines.filter(func(l: Dictionary) -> bool: return l.has("cond") and conditions != null and conditions.test(l["cond"]))

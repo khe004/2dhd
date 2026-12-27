@@ -31,7 +31,7 @@ func current(sid: String, role: String = "") -> Dictionary:
 		if ev.has("when") and now == int(ev["when"]):
 			pool = [ev]
 			break
-		if ev.has("when") or ev.has("season") and int(ev["season"]) != int(cal["season_index"]):
+		if ev.has("when") or ev.has("season") and int(ev["season"]) != GameStateStore.season_of(cal):
 			continue
 		pool.append(ev)
 	if pool.is_empty():
