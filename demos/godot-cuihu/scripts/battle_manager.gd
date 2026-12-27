@@ -7,6 +7,10 @@ signal curtain_finished # 进出战斗的墨幕拉完
 signal battle_entered()
 signal stage_changed(stage_id: String)
 signal battle_exited()
+signal battle_restarted()
+signal battle_closed() # 真正收场（battle_exited 是请求退出，幕布还没拉）
+signal hero_turn_began()
+signal hero_turn_ended() # 这一回合用了什么招、打中谁，看 last_skill_summary
 signal atmosphere_cycle_season_requested()
 signal atmosphere_cycle_weather_requested()
 signal atmosphere_toggle_dusk_requested()
@@ -382,6 +386,9 @@ var phase: Phase = Phase.INACTIVE
 var round_number: int = 1
 var hero: BattleUnit
 var dummies: Array[BattleUnit] = [] # 当前遭遇的全部敌方单位（木桩或劫匪）
+var allies: Array[BattleUnit] = [] # 帮主角打的人
+var last_skill_summary: Dictionary = {} # 主角这一回合最近一次出招的结果，带 skill_id
+var enemy_target: BattleUnit = null # 正在出手的敌人（或友方）打的是谁
 var all_units: Array[BattleUnit] = []
 var current_encounter: String = ENCOUNTER_TRAINING
 var _stages: Dictionary = {} # stage_id -> BattleStage
@@ -804,9 +811,11 @@ func exit_battle_immediate() -> void:
 	_set_hitstop_state(false)
 	is_active = false
 	phase = Phase.INACTIVE
+	enemy_target = null
 	_restore_front_art()
 	_deterministic_frozen = false
 	_clear_transient_fx()
+	battle_closed.emit()
 	if battle_sword_vfx != null:
 		battle_sword_vfx.clear_all()
 	if battle_cinematic_vfx != null:
@@ -898,6 +907,8 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	hud.set_tooltip_skill(-1)
 	hud.update_enemy_card(null)
 
+	enemy_target = null
+	battle_restarted.emit()
 	if immediate_hero_turn:
 		hero.atb = BattleUnit.ATB_MAX
 		_begin_hero_turn()
@@ -920,10 +931,15 @@ func get_occupied_cells(exclude_unit: BattleUnit = null) -> Dictionary:
 func get_pressed_cells(mover: BattleUnit) -> Dictionary:
 	var cells := {}
 	for u in all_units:
-		if u != null and u.is_player != mover.is_player and Ward.can_block(u):
+		if u != null and u.is_friend() != mover.is_friend() and Ward.can_block(u):
 			for d in BattleGrid.CARDINAL_DIRS:
 				cells[u.grid_cell + d] = true
 	return cells
+
+
+## u 的对手里还站着的
+func get_foes(u: BattleUnit) -> Array[BattleUnit]:
+	return all_units.filter(func(o: BattleUnit) -> bool: return o != null and o.is_alive and o.is_friend() != u.is_friend())
 
 
 ## 护体挨了一下：没破只闪一下护体条，打破才飘字
@@ -959,6 +975,7 @@ func _begin_hero_turn() -> void:
 			hud.spawn_floating_text(hero.get_head_world_pos(), camera, "已接 %d 招 / 共 %d 招" % [d.script_step, d.enemy_skill_ids.size()], Color(0.92, 0.84, 0.58))
 	active_unit = hero
 	phase = Phase.PLAYER_TURN
+	last_skill_summary = {}
 	has_moved_this_turn = false
 	selected_skill_idx = -1
 	_hero_pending_atb_refund = 0.0
@@ -983,6 +1000,7 @@ func _begin_hero_turn() -> void:
 	_enter_move_mode()
 	_auto_think_timer = 0.28
 	_refresh_hud_all()
+	hero_turn_began.emit()
 
 
 func _enter_move_mode() -> void:
@@ -1246,18 +1264,18 @@ func _recompute_skill_preview() -> void:
 	if float(sk["mult"]) > 0.0:
 		for ac in current_aoe_cells:
 			var tu := get_unit_at_cell(ac)
-			if tu != null and not tu.is_player:
+			if tu != null and not tu.is_friend():
 				hits[tu.unit_id] = estimate_damage(hero, tu, selected_skill_idx, hero.grid_cell)
 	hud.set_hit_preview(hits)
 	var preview_target: BattleUnit = null
 	if hovered_cell != BattleGrid.INVALID_CELL:
 		var hu := get_unit_at_cell(hovered_cell)
-		if hu != null and not hu.is_player:
+		if hu != null and not hu.is_friend():
 			preview_target = hu
 	if preview_target == null:
 		for ac in current_aoe_cells:
 			var au := get_unit_at_cell(ac)
-			if au != null and not au.is_player:
+			if au != null and not au.is_friend():
 				preview_target = au
 				break
 	hud.update_enemy_card(preview_target)
@@ -1280,7 +1298,7 @@ func _refresh_hover_feedback() -> void:
 
 	# 鼠标指着敌人时，右侧竖幅写他的气血和状态
 	var hu := get_unit_at_cell(hovered_cell) if hovered_cell != BattleGrid.INVALID_CELL else null
-	if hu != null and not hu.is_player:
+	if hu != null and not hu.is_friend():
 		hud.update_enemy_card(hu)
 	else:
 		hud.update_enemy_card(null)
@@ -1394,6 +1412,8 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 
 	var skill_id := str(sk["id"])
 	summary["executed"] = true
+	summary["skill_id"] = skill_id
+	last_skill_summary = summary
 
 	hud.set_tooltip_skill(-1)
 	hud.set_selected_skill(-1)
@@ -1541,7 +1561,7 @@ func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 	var is_heavy := skill_id in ["cuihu_sweep", "sword_array_ult", "dragon_pierce", "taiji_sword", "zhenwu_sword", "liangyi_sword", "iron_palm", "taiji_fist"]
 	for cell in aoe_cells:
 		var target_u := get_unit_at_cell(cell)
-		if target_u == null or target_u.is_player:
+		if target_u == null or target_u.is_friend():
 			continue
 		var res := _resolve_hero_hit_damage(skill_idx, target_u)
 		var rel: Dictionary = res["relation"]
@@ -1757,7 +1777,7 @@ func _collect_aoe_targets(aoe_cells: Array[Vector2i], sort_by_dist_from: Vector2
 	var targets: Array[BattleUnit] = []
 	for c in aoe_cells:
 		var u := get_unit_at_cell(c)
-		if u != null and not u.is_player and not targets.has(u):
+		if u != null and not u.is_friend() and not targets.has(u):
 			targets.append(u)
 	targets.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool:
 		return BattleGrid.manhattan(sort_by_dist_from, a.grid_cell) < BattleGrid.manhattan(sort_by_dist_from, b.grid_cell)
@@ -3134,6 +3154,7 @@ func _finish_hero_turn() -> void:
 	grid.clear_all_tiles()
 	hud.set_selected_skill(-1)
 	hud.update_enemy_card(null)
+	hero_turn_ended.emit()
 	if not _check_battle_end():
 		round_number += 1
 		phase = Phase.ATB_TICK
@@ -3413,7 +3434,7 @@ func _score_aoe(skill_idx: int, from_cell: Vector2i, aoe: Array[Vector2i]) -> fl
 	var total := 0.0
 	for c in aoe:
 		var u := get_unit_at_cell(c)
-		if u != null and not u.is_player:
+		if u != null and not u.is_friend():
 			var est := estimate_damage(hero, u, skill_idx, from_cell)
 			total += float(est["damage"])
 			if str((est["relation"] as Dictionary)["type"]) == "BACK":
@@ -4272,12 +4293,38 @@ func _build_enemy_units() -> void:
 			units_root.add_child(d)
 			d.setup_dummy(cfg)
 			dummies.append(d)
+	for al in allies:
+		if is_instance_valid(al):
+			al.queue_free()
+	allies.clear()
+	for cfg in _ally_configs():
+		var al := BattleUnit.new()
+		al.name = "BattleAlly_" + str(cfg["id"])
+		units_root.add_child(al)
+		_setup_ally(al, cfg)
+		allies.append(al)
 	all_units = [hero]
-	for d in dummies:
-		all_units.append(d)
+	all_units.append_array(allies)
+	all_units.append_array(dummies)
+
+
+## 遭遇表的 allies：和主角一边、自己行动的人，字段和 units 一样
+func _ally_configs() -> Array:
+	return EnemyAI.get_encounter(current_encounter).get("allies", []) if is_table_encounter() else []
+
+
+func _setup_ally(u: BattleUnit, cfg: Dictionary) -> void:
+	u.setup_bandit(cfg)
+	u.is_ally = true
+	if not use_prototype_hero_stats:
+		Ward.setup(u, int(cfg.get("neili", 0)), int(cfg.get("ward", 0)), str(cfg.get("vein", "")))
+	_watch_ward(u)
 
 
 func _reset_enemy_units() -> void:
+	var helpers := _ally_configs()
+	for i in range(mini(allies.size(), helpers.size())):
+		_setup_ally(allies[i], helpers[i])
 	if is_table_encounter():
 		var units: Array = EnemyAI.get_encounter(current_encounter).get("units", [])
 		for i in range(mini(dummies.size(), units.size())):
@@ -4336,6 +4383,7 @@ func set_encounter(encounter_id: String) -> void:
 	_cast_generation += 1
 	_set_hitstop_state(false)
 	active_unit = null
+	enemy_target = null
 	if units_root != null:
 		_build_enemy_units()
 	if is_active:
@@ -4471,6 +4519,8 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 		return {"plan": {}, "damage": 0, "relation": "", "knockback": false, "blocked": false, "skipped": true}
 
 	var plan := EnemyAI.plan_turn(unit, self)
+	var target: BattleUnit = plan["target"]
+	enemy_target = target
 	last_enemy_plan = plan.duplicate()
 	last_enemy_plan["unit_id"] = unit.unit_id
 	last_enemy_plan["from_cell"] = unit.grid_cell
@@ -4509,7 +4559,7 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 			unit.script_step += 1
 		if sk.has("call") and not instant:
 			hud.spawn_floating_text(unit.get_head_world_pos(), camera, str(sk["call"]), Color(0.98, 0.90, 0.72), true)
-		hud.show_cast_banner(str(sk.get("name", sid)), Color(0.92, 0.36, 0.26), false, 0.9 / speed_mult)
+		hud.show_cast_banner(str(sk.get("name", sid)), Color(0.40, 0.80, 0.70) if unit.is_ally else Color(0.92, 0.36, 0.26), false, 0.9 / speed_mult)
 		var shape := str(sk.get("shape", ""))
 		if shape == "SELF":
 			var shown := not instant and EnemySkillShow.has_show(sid)
@@ -4539,14 +4589,21 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 			elif not instant:
 				unit.set_sheet("combat")
 				unit.set_frame(1)
-				var lunge := (hero.position - unit.position).normalized() * 0.26
+				var lunge := (target.position - unit.position).normalized() * (0.10 if shape == "THROW" else 0.26)
 				unit.set_lunge_offset(lunge)
 				await get_tree().create_timer(0.12 / speed_mult).timeout
 				if not _bandit_turn_valid(gen, unit): return result
 				unit.set_frame(2)
-			var aoe := EnemyAI.compute_shape_cells(shape, unit.grid_cell, tgt_dir)
-			if aoe.has(hero.grid_cell) and hero.is_alive:
-				_resolve_bandit_hit(unit, sid, sk, tgt_dir, result)
+				if shape == "THROW":
+					if not await ThrownDart.fly(self, unit, target, gen): return result
+			var aoe: Array[Vector2i] = plan["aoe"]
+			if plan["leap_to"] == BattleGrid.INVALID_CELL and unit.grid_cell != plan["move_to"]: # 没走成，按站的地方重算
+				aoe = EnemyAI.throw_cells(sk, unit.grid_cell, tgt_dir, get_occupied_cells(unit)) if shape == "THROW" else EnemyAI.compute_shape_cells(shape, unit.grid_cell, tgt_dir)
+			for foe in get_foes(unit): # 一招扫到几个就打几个；result 只记盯上的那个
+				if foe != target and aoe.has(foe.grid_cell):
+					_resolve_bandit_hit(unit, foe, sid, sk, tgt_dir, {})
+			if aoe.has(target.grid_cell) and target.is_alive:
+				_resolve_bandit_hit(unit, target, sid, sk, tgt_dir, result)
 			if shown:
 				if not await EnemySkillShow.finish(self, unit, sid, tgt_dir, int(result["damage"]) > 0, gen): return result
 			elif not instant:
@@ -4558,6 +4615,10 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 
 	unit.atb = 0.0
 	Ward.end_turn(unit)
+	enemy_target = null
+	if unit.is_ally: # 友方身上的锁步、破甲和主角一样，自己回合结束时扣
+		unit.slow_turns = maxi(0, unit.slow_turns - 1)
+		unit.armor_shred_turns = maxi(0, unit.armor_shred_turns - 1)
 	active_unit = null
 	grid.sync_unit_facing_markers(all_units)
 	if not _check_battle_end():
@@ -4566,18 +4627,18 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 	return result
 
 
-func _resolve_bandit_hit(unit: BattleUnit, sid: String, sk: Dictionary, dir: Vector2i, result: Dictionary) -> void:
-	var est := EnemyAI.estimate_enemy_damage(unit, hero, sid, unit.grid_cell)
+func _resolve_bandit_hit(unit: BattleUnit, target: BattleUnit, sid: String, sk: Dictionary, dir: Vector2i, result: Dictionary) -> void:
+	var est := EnemyAI.estimate_enemy_damage(unit, target, sid, unit.grid_cell)
 	var dmg := int(est["damage"])
-	var shred_was_active := hero.armor_shred_turns > 0
+	var shred_was_active := target.armor_shred_turns > 0
 	var rel: Dictionary = est["relation"]
 	var rel_t := str(rel["type"])
 	var heavy := bool(sk.get("heavy", false)) or rel_t == "BACK"
 
-	# 带脉身法闪避判定（未点带脉时 hero.dodge_rate == 0.0，100% 零回归）
-	if _roll_combat_chance("dodge", hero.dodge_rate, unit, hero):
+	# 带脉身法闪避判定（未点带脉时 dodge_rate == 0.0，100% 零回归）
+	if _roll_combat_chance("dodge", target.dodge_rate, unit, target):
 		last_enemy_hit_dodged = true
-		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
+		hud.spawn_floating_text(target.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
 		result["damage"] = 0
 		result["dodged"] = true
 		result["relation"] = rel_t
@@ -4591,50 +4652,53 @@ func _resolve_bandit_hit(unit: BattleUnit, sid: String, sk: Dictionary, dir: Vec
 	# 猛虎跳斩：击退 1 格，身后受阻改为追加撞击伤
 	var kb := int(sk.get("knockback", 0))
 	if kb > 0:
-		var dest := hero.grid_cell + dir * kb
-		var occ := get_occupied_cells(hero)
+		var dest := target.grid_cell + dir * kb
+		var occ := get_occupied_cells(target)
 		if BattleStage.is_in_bounds(dest) and not occ.has(dest):
-			hero.set_grid_cell(dest, true)
+			target.set_grid_cell(dest, true)
 			result["knockback"] = true
 		else:
 			var extra := int(round(float(est.get("base", 0.0)) * float(sk.get("blocked_bonus", 0.15))))
 			dmg += extra
 			result["blocked"] = true
-			hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.36, 0.0), camera, "撞击!", Color(1.0, 0.56, 0.30))
+			hud.spawn_floating_text(target.get_head_world_pos() + Vector3(0.0, 0.36, 0.0), camera, "撞击!", Color(1.0, 0.56, 0.30))
 
-	dmg = Ward.strike(hero, Ward.enemy_power(unit, sk, hero), dmg)
+	dmg = Ward.strike(target, Ward.enemy_power(unit, sk, target), dmg)
+	var kept := target.min_hp # 切磋的对手本来就锁着血，打完要还回去
 	var spare := float(sk.get("spare_pct", 0.0))
 	if spare > 0.0: # 留手：这一招打不倒人，至少给对方留这么多气血
-		dmg = clampi(dmg, 0, maxi(0, hero.hp - ceili(float(hero.max_hp) * spare / 100.0)))
-		hero.min_hp = hero.hp - dmg
-		hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "点到为止", Color(0.92, 0.84, 0.58))
-	hero.apply_damage(dmg, heavy, unit.position, 0.30 if kb > 0 else -1.0)
-	hero.min_hp = 0
+		dmg = clampi(dmg, 0, maxi(0, target.hp - ceili(float(target.max_hp) * spare / 100.0)))
+		target.min_hp = maxi(kept, target.hp - dmg)
+		hud.spawn_floating_text(target.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "点到为止", Color(0.92, 0.84, 0.58))
+	target.apply_damage(dmg, heavy, unit.position, 0.30 if kb > 0 else -1.0)
+	target.min_hp = kept
 	stage.trigger_camera_shake(0.10 if heavy else 0.06, 0.22)
 	var txt := "-%d" % dmg
-	var col := Color(1.00, 0.40, 0.30)
+	var col := Color(1.00, 0.92, 0.62) if unit.is_ally else Color(1.00, 0.40, 0.30)
 	if rel_t == "BACK":
 		txt = "背击! -%d" % dmg
 	elif rel_t == "SIDE":
 		txt = "侧击 -%d" % dmg
 	if dmg > 0 or spare <= 0.0: # 留手留到一点血都不掉，就只写"点到为止"
-		hud.spawn_floating_text(hero.get_head_world_pos(), camera, txt, col, true, false, 2 if heavy else 1)
+		hud.spawn_floating_text(target.get_head_world_pos(), camera, txt, col, true, false, 2 if heavy else 1)
 
 	# 破甲语义：挨下一刀时生效一次就消耗；没人砍也会在主角再行动两回合后过期（不会因出手顺序空转）
 	if shred_was_active:
-		hero.armor_shred_turns = 0
-		hero.armor_shred_pct = 0.0
+		target.armor_shred_turns = 0
+		target.armor_shred_pct = 0.0
 	# 黑风断浪劈：侧 / 背命中附破甲 10%
 	if float(sk.get("flank_armor_shred", 0.0)) > 0.0 and rel_t != "FRONT":
-		hero.armor_shred_turns = 2
-		hero.armor_shred_pct = float(sk["flank_armor_shred"])
-		hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "破甲", Color(0.95, 0.66, 0.40))
+		target.armor_shred_turns = 2
+		target.armor_shred_pct = float(sk["flank_armor_shred"])
+		hud.spawn_floating_text(target.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "破甲", Color(0.95, 0.66, 0.40))
 	# 锁步刺：移动力 -1（1 回合）
 	if int(sk.get("slow_move", 0)) > 0:
-		hero.slow_turns = int(sk.get("slow_turns", 1))
-		hero.slow_amount = int(sk["slow_move"])
-		hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "锁步 移-%d" % hero.slow_amount, Color(0.66, 0.80, 0.96))
+		target.slow_turns = int(sk.get("slow_turns", 1))
+		target.slow_amount = int(sk["slow_move"])
+		hud.spawn_floating_text(target.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "锁步 移-%d" % target.slow_amount, Color(0.66, 0.80, 0.96))
 
+	if not target.is_alive and not target.is_player:
+		hud.spawn_floating_text(target.get_head_world_pos() + Vector3(0.0, 0.44, 0.0), camera, "退下歇口气" if target.is_ally else "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
 	result["damage"] = dmg
 	result["relation"] = rel_t
 	grid.sync_unit_facing_markers(all_units)

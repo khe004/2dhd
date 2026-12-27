@@ -15,6 +15,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	# ---------------- 遭遇切换与小队数据
 	bm.set_encounter(BattleManager.ENCOUNTER_BANDITS)
 	bm.restart_battle(true)
+	_solo(bm)
 	bm.set_simulation_frozen(true)
 	await tree.process_frame
 	var ids: Array[String] = []
@@ -25,7 +26,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	var bl := bm.dummies[1]
 	var sp := bm.dummies[2]
 	check.call(lb.grid_cell == Vector2i(9, 5) and bl.grid_cell == Vector2i(8, 3) and sp.grid_cell == Vector2i(10, 7), "bandit_squad_start_cells")
-	check.call(lb.max_hp == 540 and bl.max_hp == 300 and sp.max_hp == 280 and lb.spd == 116 and sp.spd == 124 and sp.base_move == 3, "bandit_squad_stats_from_json")
+	check.call(lb.max_hp == 760 and bl.max_hp == 430 and sp.max_hp == 400 and lb.spd == 116 and sp.spd == 124 and sp.base_move == 3, "bandit_squad_stats_from_json")
 	var tex_ok := true
 	for d in bm.dummies:
 		var alb: Texture2D = d.sprite_mat.get_shader_parameter("albedo_tex")
@@ -171,6 +172,8 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	var best_u: BattleUnit = null
 	var best_t := INF
 	for u in bm.all_units:
+		if not u.is_alive: # 请下场的赵镖头不算
+			continue
 		var t := (BattleUnit.ATB_MAX - u.atb) / maxf(1.0, float(u.spd))
 		if t < best_t:
 			best_t = t
@@ -193,6 +196,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 
 	# ---------------- 半透明描边底格
 	bm.restart_battle(true)
+	_solo(bm)
 	bm.set_simulation_frozen(true)
 	bm.grid.clear_all_tiles()
 	var base_state := bm.grid.get_rendered_tile_state(Vector2i(0, 0))
@@ -218,6 +222,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 
 	# ---------------- ① AI：P2 出招，不踏占位格，攻毕朝向目标
 	bm.restart_battle(true)
+	_solo(bm)
 	bm.set_simulation_frozen(true)
 	bm.hero.set_grid_cell(Vector2i(5, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
@@ -244,6 +249,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 
 	# 刀客：从侧 / 背贴身时破甲（断浪劈属于雷彪），这里验证锁步刺减移动
 	bm.restart_battle(true)
+	_solo(bm)
 	bm.set_simulation_frozen(true)
 	bm.hero.set_grid_cell(Vector2i(5, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
@@ -257,6 +263,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 
 	# 雷彪猛虎跳斩：跃至邻格 + 击退 1 格
 	bm.restart_battle(true)
+	_solo(bm)
 	bm.set_simulation_frozen(true)
 	bm.hero.set_grid_cell(Vector2i(6, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
@@ -275,6 +282,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 
 	# 身后受阻：追加 15% 撞击伤
 	bm.restart_battle(true)
+	_solo(bm)
 	bm.set_simulation_frozen(true)
 	bm.hero.set_grid_cell(Vector2i(0, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
@@ -289,6 +297,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 
 	# P1 保命架招
 	bm.restart_battle(true)
+	_solo(bm)
 	bm.set_simulation_frozen(true)
 	bm.hero.set_grid_cell(Vector2i(5, 5), true)
 	lb.hp = 250
@@ -301,6 +310,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 
 	# P4 逼近调息
 	bm.restart_battle(true)
+	_solo(bm)
 	bm.set_simulation_frozen(true)
 	bm.hero.set_grid_cell(Vector2i(0, 0), true)
 	bl.set_grid_cell(Vector2i(12, 8), true)
@@ -312,6 +322,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 
 	# 动画回合能完整播完并回到 ATB
 	bm.restart_battle(true)
+	_solo(bm)
 	bm.set_simulation_frozen(true)
 	bm.hero.set_grid_cell(Vector2i(5, 5), true)
 	bm.speed_mult = 2.0
@@ -325,6 +336,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 
 	# 雷彪黑风断浪劈：从背后命中附破甲 10%，防御实际下降；主角两次行动后过期
 	bm.restart_battle(true)
+	_solo(bm)
 	bm.set_simulation_frozen(true)
 	bm.hero.set_grid_cell(Vector2i(6, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
@@ -343,6 +355,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 
 	# 架招中受击：闪白结束后仍保持金色描边
 	bm.restart_battle(true)
+	_solo(bm)
 	bm.set_simulation_frozen(true)
 	bm._apply_guard_stance(lb, EnemyAI.get_skill("iron_guard_stance"))
 	lb.apply_damage(5, false, bm.hero.position)
@@ -352,6 +365,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 
 	# 敌人动画途中按 R 重开 / 按 N 切遭遇：旧协程作废，不会改写回合状态或访问已释放单位
 	bm.restart_battle(true)
+	_solo(bm)
 	bm.set_simulation_frozen(true)
 	bm.hero.set_grid_cell(Vector2i(3, 5), true)
 	bl.set_grid_cell(Vector2i(10, 5), true)
@@ -361,6 +375,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	bm.cycle_encounter()
 	var n_blocked := bm.current_encounter == BattleManager.ENCOUNTER_BANDITS
 	bm.restart_battle(true)
+	_solo(bm)
 	for _i in range(90):
 		await tree.process_frame
 	check.call(n_blocked and bm.phase == BattleManager.Phase.PLAYER_TURN and bm.active_unit == bm.hero, "bandit_turn_cancelled_by_restart", "phase=%d" % bm.phase)
@@ -386,9 +401,17 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	await tree.create_timer(0.9).timeout
 	check.call(not bm.dummies[0].visible, "bandit_defeat_fall_hides_unit")
 	bm.restart_battle(true)
-	check.call(bm.dummies[0].is_alive and bm.dummies[0].visible and bm.dummies[0].hp == 540 and bm.dummies[0].sprite_mesh.rotation.z == 0.0, "bandit_restart_restores_squad")
+	_solo(bm)
+	check.call(bm.dummies[0].is_alive and bm.dummies[0].visible and bm.dummies[0].hp == 760 and bm.dummies[0].sprite_mesh.rotation.z == 0.0, "bandit_restart_restores_squad")
 
 	# 切回演武木桩，后续检查和退出流程不受影响
 	bm.set_simulation_frozen(false)
 	bm.set_encounter(BattleManager.ENCOUNTER_TRAINING)
 	check.call(bm.dummies.size() == 3 and bm.dummies[0].unit_kind == "dummy" and bm.dummies[0].grid_cell == Vector2i(8, 5), "encounter_switch_back_to_training")
+
+
+## 这套只试敌人对主角一个人的打法，赵镖头先请下场（他的在 ally_verify.gd）
+static func _solo(bm: BattleManager) -> void:
+	for al in bm.allies:
+		al.is_alive = false
+		al.visible = false

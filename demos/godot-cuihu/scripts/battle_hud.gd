@@ -737,7 +737,7 @@ func update_turn_order(order: Array[BattleUnit], active: BattleUnit) -> void:
 		var e := {
 			"id": u.unit_id,
 			"name": u.get_short_name(),
-			"is_player": u.is_player,
+			"is_player": u.is_friend(),
 			"is_active": u == active,
 			"guard": u.guard_turns > 0,
 		}
@@ -805,7 +805,7 @@ func update_unit_overlays(units: Array[BattleUnit], active: BattleUnit, cam: Cam
 			"hp": u.hp,
 			"max_hp": u.max_hp,
 			"atb_ratio": u.atb / BattleUnit.ATB_MAX,
-			"is_player": u.is_player,
+			"is_player": u.is_friend(),
 			"is_active": u == active,
 			"ward": u.ward_shown,
 			"max_ward": u.max_ward,

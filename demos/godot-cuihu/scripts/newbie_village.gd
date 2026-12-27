@@ -63,7 +63,10 @@ const DIALOGUES := {
 ## 剧情里临时换的站位；没写的人在 dialogues.json 里的老地方
 const YARD_ZHOU := {"pos": [-17.2, 0.67, 1.7], "facing_row": 2, "require_upper": false}
 const YARD_ZHAO := {"region_id": REGION_ID, "pos": [-11.0, 0.67, 1.7], "facing_row": 1}
+const BRIDGE_ZHOU := {"pos": [-6.4, 0.67, 2.7], "facing_row": 1, "require_upper": false} # 桥头打架他跟来看着
 const SPOTS := {
+	"stop_scout": {NPC_ZHOU: BRIDGE_ZHOU},
+	"question_scout": {NPC_ZHOU: BRIDGE_ZHOU},
 	"land": {NPC_ZHAO: YARD_ZHAO, NPC_ZHOU: YARD_ZHOU, NPC_ENVOY: {"hidden": true}},
 	"carry_crates": {NPC_ZHAO: YARD_ZHAO, NPC_ZHOU: YARD_ZHOU, NPC_ENVOY: {"pos": [22.6, 0.67, 2.3], "facing_row": 0}},
 	"learn_breath": {NPC_ZHAO: YARD_ZHAO, NPC_ZHOU: YARD_ZHOU, NPC_ENVOY: {"pos": [-7.7, 0.8, -6.1], "facing_row": 1}},
@@ -88,6 +91,7 @@ var is_busy: Callable # 战斗中、切场中返回 true
 var cutscene: CutscenePlayer
 
 var _synced: String = "?"
+var _zhou_at_bridge := false # 刚打完，他还在桥头；离开翠湖再回来（或读档）他就回茶楼了
 
 
 func setup(p_dq: DialogueQuestManager, p_player: PlayerController, p_router: WorldRouter, p_martial: MartialMeridianSystem,
@@ -120,9 +124,16 @@ func _bounty_done() -> bool:
 
 
 ## 新的一局：人在跳板口，船刚靠岸
+## 读完档：上一局临时的站位不带过来
+func on_save_loaded() -> void:
+	_zhou_at_bridge = false
+	sync_world()
+
+
 func start_new_game() -> void:
 	if not dq.accept_quest(QUEST_ID, false):
 		return
+	_zhou_at_bridge = false
 	_set_clock(SHICHEN_LANDING)
 	player.set_pose(DOCK, 3, 0)
 	sync_world()
@@ -164,7 +175,7 @@ func intercept_dummy() -> bool:
 func on_encounter_finished(encounter_id: String, victory: bool) -> void:
 	if encounter_id == ENC_DUMMY and victory:
 		if dq.advance_quest(QUEST_ID, "hit_dummy"):
-			dq.show_toast("木桩倒了。石拱桥那头有人在吆喝，像是昨天那个黑衣人。", 4.5)
+			dq.show_toast("木桩倒了。石拱桥那头有人在吆喝，像是昨天那个黑衣人。周铁拳也跟过去了。", 5.0)
 	elif encounter_id == ENC_SCOUT and victory:
 		dq.advance_quest(QUEST_ID, "stop_scout") # 接着由 after_battle 演 cv_scout_beaten
 
@@ -193,8 +204,10 @@ func sync_world() -> void:
 		game_state.set_flag(FLAG_DONE_DAY, _today(), false)
 	if _zhou_should_leave():
 		game_state.set_flag(FLAG_ZHOU_BACK, true)
+	if world_router.current_region_id != REGION_ID:
+		_zhou_at_bridge = false
 	_synced = _world_key()
-	var spots: Dictionary = SPOTS.get(current_step(), {})
+	var spots: Dictionary = {NPC_ZHOU: BRIDGE_ZHOU} if _zhou_at_bridge and _done() else SPOTS.get(current_step(), {})
 	for id: String in [NPC_ZHAO, NPC_ZHOU, NPC_ENVOY]:
 		dq.set_npc_spot(id, spots.get(id, {}))
 	dq.respawn_npcs()
@@ -325,6 +338,7 @@ func _on_action(action: String) -> void:
 func _finish() -> void:
 	if current_step() == "question_scout":
 		game_state.set_flag(FLAG_DONE_DAY, _today())
+		_zhou_at_bridge = true
 		dq.complete_quest(QUEST_ID)
 
 
