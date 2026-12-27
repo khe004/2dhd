@@ -44,16 +44,31 @@ static func run(main_node: Node3D) -> void:
 		person.position = Vector3(40.0, 0.0, -2.0)
 	# 每一站：站得住、镜头看得见
 	var hidden: Array[Vector2] = []
-	var cam_off := Vector3(0.0, 1.1 + sin(deg_to_rad(19.0)) * 22.8, cos(deg_to_rad(19.0)) * 22.8)
 	for p: Vector2 in WALK:
 		var y := RegionLuoyangSquare.sample_walkable_height(p)
 		if y < -900.0:
 			hidden.append(p)
 			continue
 		var foot := Vector3(p.x, y, p.y)
-		region.sync_camera_occlusion(foot + cam_off, foot, true)
-		if _covered(region, foot + cam_off, foot + Vector3(0.0, 1.2, 0.0)):
+		var cam: Vector3 = main_node.follow_pose_at(0, foot)["pos"]
+		region.sync_camera_occlusion(cam, foot, true)
+		if _covered(region, cam, foot + Vector3(0.0, 1.2, 0.0)):
 			hidden.append(p)
+	# 站在长坡上：牌坊淡到只剩一点，匾跟着它，不单独消失也不单独留着
+	var fader := region.get_occluder_fader()
+	for i in range(30): # 往坡上走，走到牌坊真挡住人为止
+		var at := Vector2(0.0, -7.0 - i * 0.25)
+		var behind := Vector3(0.0, RegionLuoyangSquare.sample_walkable_height(at), at.y)
+		region.sync_camera_occlusion(main_node.follow_pose_at(0, behind)["pos"], behind, true)
+		if fader.get_fade("LYS_Paifang") < 0.5:
+			break
+	var gate := region.get_node("Shops/LYS_Paifang") as Node3D
+	var alphas: Array[float] = []
+	for g: Node in [gate] + gate.find_children("*", "GeometryInstance3D", true, false):
+		if g is GeometryInstance3D and g.is_visible_in_tree() and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			alphas.append(1.0 - g.transparency)
+	var plaque := gate.find_child("SceneSign_lys_plaque_luoyang", true, false) as Node3D
+	check.call(plaque != null and plaque.is_visible_in_tree() and alphas.size() >= 3 and alphas.max() - alphas.min() < 0.02 and alphas.max() < 0.5, "paifang_fades_with_plaque", str(alphas))
 	region.get_occluder_fader().restore_all()
 	check.call(hidden.is_empty(), "hero_visible", str(hidden))
 	player.set_pose(Vector3(0.0, RegionLuoyangSquare.SQUARE, 4.4), 0, 0)
@@ -109,11 +124,12 @@ static func run(main_node: Node3D) -> void:
 		if k < PixelDensityAudit.MIN_RATIO or k > PixelDensityAudit.MAX_RATIO:
 			grain.append("%s %.2f" % [key, k])
 	var mips: Array[String] = []
-	for png in DirAccess.get_files_at("res://assets/models"):
-		if png.begins_with("ly_square_") and png.ends_with(".png.import"):
-			var cfg := ConfigFile.new()
-			if cfg.load("res://assets/models/" + png) != OK or bool(cfg.get_value("params", "mipmaps/generate", true)):
-				mips.append(png)
+	for where: Array in [["res://assets/models/", "ly_square_"], ["res://assets/textures/", "lys_"]]:
+		for png in DirAccess.get_files_at(where[0]):
+			if png.begins_with(where[1]) and png.ends_with(".png.import"):
+				var cfg := ConfigFile.new()
+				if cfg.load(where[0] + png) != OK or bool(cfg.get_value("params", "mipmaps/generate", true)) or int(cfg.get_value("params", "compress/mode", 1)) != 0 or int(cfg.get_value("params", "detect_3d/compress_to", 1)) != 0:
+					mips.append(png)
 	var linear: int = main_node._count_linear_filtered_world_mats(region)
 	check.call(mips.is_empty() and linear == 0, "nearest_no_mipmaps", "linear=%d %s" % [linear, mips])
 	check.call(grain.is_empty(), "pixel_density", "%d 种材质 %s" % [density.size(), grain])
@@ -140,9 +156,9 @@ static func run(main_node: Node3D) -> void:
 ## 还显示着的东西里，有没有挡在镜头和头之间的
 static func _covered(region: RegionLuoyangSquare, cam: Vector3, head: Vector3) -> bool:
 	var v := head - cam
-	for part: String in ["Shops", "Props"]:
+	for part: String in ["Shops", "Props", "Plants"]:
 		for n: Node3D in region.get_node(part).get_children():
-			if not n.visible or String(n.name) == "LYS_Paifang" or n is OmniLight3D:
+			if not n.visible or String(n.name) == "LYS_Paifang" or n is OmniLight3D or (part == "Plants" and not String(n.name).begins_with("LYSTree")):
 				continue
 			var e := OccluderFader.build_entry(n.name, n)
 			if not e.is_empty() and OccluderFader.ray_hits_entry(cam, v.normalized(), v.length() - 0.3, e):
@@ -161,7 +177,7 @@ static func measure(main_node: Node3D, copies: int) -> void:
 		main_node.add_child(extra)
 		extra.build()
 		extra.position = [Vector3(74.0, 0.0, 0.0), Vector3(-74.0, 0.0, 0.0), Vector3(0.0, 4.0, -46.0), Vector3(74.0, 4.0, -46.0)][(i - 1) % 4]
-	for spot: String in ["sq_center", "sq_center@dusk", "sq_inn", "sq_east", "sq_south", "sq_slope"]:
+	for spot: String in ["sq_center", "sq_inn", "sq_east", "sq_south", "sq_slope", "sq_center@dusk"]:
 		FollowCapture.setup_capture(main_node, spot)
 		for _i in range(60):
 			await tree.process_frame

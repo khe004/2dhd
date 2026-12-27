@@ -58,7 +58,7 @@ const WALKERS := [
 	{"id": "merchant", "sheet": "npc_civ_02_sheet.png", "normal": "npc_civ_02_normal.png", "speed": 1.15, "waypoints": [Vector3(20.0, 0.0, -2.2), Vector3(-24.0, 0.0, -2.2), Vector3(-24.0, 0.0, -1.8), Vector3(20.0, 0.0, -1.8)]},
 	{"id": "elder", "sheet": "npc_civ_07_sheet.png", "normal": "npc_civ_07_normal.png", "speed": 0.95, "waypoints": [Vector3(-3.0, 0.0, 0.2), Vector3(18.0, 0.0, 0.2), Vector3(18.0, 0.0, -0.2), Vector3(-3.0, 0.0, -0.2)]},
 ]
-const OCCLUDERS := ["LYSTree_*", "LYS_Paifang*", "LYS_FlagPole*", "LYS_Well*", "LYSHouse_*", "LYS_Lamp_*", "SceneSign_*"]
+const OCCLUDERS := ["LYSTree_*", "LYS_Paifang*", "LYS_FlagPole*", "LYS_Well*", "LYSHouse_*", "LYS_Lamp_*", "SceneSign_lys_flag_*", "SceneSign_lys_plaque_inn", "SceneSign_lys_plaque_shuyuan", "SceneSign_lys_plaque_wuguan"] # 洛阳匾跟着牌坊淡，不能单独再登记
 const COUNTER_K := 0.8 # 柜台压矮一点，露出后面的摊主
 const PAPER := ["lys_shop_door", "lys_shop_window", "wt_window"] # 夜里从里面透光的门窗
 
@@ -253,6 +253,8 @@ func _build_shops() -> void:
 		for e: float in [-1.0, 1.0]: # 台基两头：踏步以外的正面不能迈上去，也不能从上面走下来
 			var w := float(s[6]) + 0.45 - float(s[5]) - MountainKit.CHEEK_W
 			box_col(Vector3(float(s[1]) + e * (float(s[5]) + MountainKit.CHEEK_W + w * 0.5), float(s[3]) * 0.5 + 0.7, float(s[2]) + float(s[4]) * 0.5), Vector3(w, float(s[3]) + 1.4, float(s[4])))
+	for x: float in [-10.3, -7.7]: # 书院前廊的柱子
+		cyl_col(Vector3(x, 0.9, -6.05), 0.22, 2.0)
 	# 匾额挂在檐口外面
 	SceneSign.board(root, "lys_plaque_inn", Vector3(-20.0, 0.45 + 2.72, -5.2), Vector3(-6.0, 0.0, 0.0))
 	SceneSign.board(root, "lys_plaque_shuyuan", Vector3(-9.0, 0.9 + 2.62, -5.72), Vector3(-6.0, 0.0, 0.0))
