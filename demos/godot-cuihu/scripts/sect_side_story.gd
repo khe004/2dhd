@@ -7,9 +7,9 @@ extends RefCounted
 ## - "role"：找门里某个人，点 label 演 scene
 ## - "errands"：同时要跑的几件事，各找一个人，挑一句话说，全办完才走下一步
 ## 每一步还可以写 "asides"：这段时间能对谁提起、对方怎么岔开，不影响往下走；说过一回就没了，"after" 是要先说过哪句
-## 靠睡觉触发、又不是头一步的，要写 "hint"；还有 cond 的再写 "wait"，条件没到时追踪栏显示它
+## 靠睡觉触发、又不是头一步的，还有带 "tail" 的，都要写 "hint"；这样的步骤有 cond 就再写 "wait"，条件没到时追踪栏显示它
 ## 演出里用 "sect:side_done:<门派>:<步骤 id>" 记一步办完。支线可以不做；登册之后没做完的就此作罢。
-## 进度存在门派剧情状态的 side 里：{支线 id: {"step": 第几步, "done": [办完的跑腿]}}
+## 进度存在门派剧情状态的 side 里：{支线 id: {"step": 第几步, "done": [办完的跑腿和提过的话]}}
 
 var dir: SectStoryDirector
 var night := false # 支线的夜戏正在演（中间那场架也算），不存档
@@ -261,6 +261,7 @@ func _start_tail(cfg: Dictionary, gen: int) -> void:
 	tail.setup(cfg, who, router.player, router.active_region_script_ref.get_script().sample_walkable_height, cover)
 	tail.finished.connect(_tail_done.bind(cfg))
 	tail.failed.connect(func(why: String) -> void: dir._toast(str(cfg[why])))
+	dir.dq.refresh_tracker()
 	dir._toast(str(cfg["hint"]))
 
 
@@ -347,6 +348,9 @@ func tasks(sid: String) -> Array:
 		if not is_started(sid, id):
 			continue
 		var step: Dictionary = o["step"]
+		if step.has("tail") and (is_instance_valid(tail) or is_instance_valid(_cover)): # 正跟着呢
+			out.append({"title": str(o["story"]["title"]), "step": str(step["tail"]["hint"])})
+			continue
 		var talk := _asides(sid, o)
 		if not talk.is_empty():
 			out.append({"title": str(o["story"]["title"]), "step": str(talk[0]["hint"])})
@@ -413,7 +417,7 @@ func validate(sid: String, pre: String) -> Array[String]:
 			if str(step.get("on", "")) == "rest" and (steps.size() > 1 or step.has("tail")): # 开了头又要等夜里的，追踪栏得说清楚
 				if str(step.get("hint", "")) == "":
 					errs.append(at + " waits for a rest, needs a hint")
-			if steps.size() > 1 and step.has("cond") and str(step.get("wait", "")) == "":
+			if (steps.size() > 1 or step.has("tail")) and step.has("cond") and str(step.get("wait", "")) == "":
 				errs.append(at + " has a cond, needs a wait line")
 			errs.append_array(_check_asides(step, at, roles))
 			if step.has("errands"):
