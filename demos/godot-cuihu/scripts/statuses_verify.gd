@@ -293,13 +293,19 @@ static func capture(main_node: Node, dir: String) -> void:
 	var foe := _bm.dummies[0]
 	_bm.hero.set_grid_cell(Vector2i(4, 5), true)
 	foe.set_grid_cell(Vector2i(8, 5), true)
+	foe.hp -= 200
 	_bm._begin_hero_turn()
+	_bm.grid.clear_all_tiles()
 	_bm.set_simulation_frozen(false)
 	_bm.phase = BattleManager.Phase.ANIMATING
 	_bm._enemy_channel(foe, false, _bm._cast_generation)
 	await WardVerify._shot(tree, dir + "/statuses-2-enemy-channel.png", 0.75)
 	_leave()
 	ms.learned_skill_ranks["zhenwu_sword"] = 7
+	ms.bonus_meridian_points = 40
+	ms.learned_internal_ranks[InnerArts.CHUNYANG] = 8
+	for _i in range(4):
+		ms.allocate_meridian_node("yang")
 	var pages := main_node.get("menu_pages") as MenuPages
 	pages.open("martial")
 	await WardVerify._shot(tree, dir + "/statuses-3-art.png", 0.8)

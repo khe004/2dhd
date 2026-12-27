@@ -624,7 +624,7 @@ func update_battle_state(
 	if hero.taiji > 0:
 		buffs.append("太极 %d" % hero.taiji)
 	if hero.qi_buff_turns > 0:
-		buffs.append("运功 %d" % hero.qi_buff_turns)
+		buffs.append("运功 %d" % mini(hero.qi_buff_turns, InnerArts.BUFF_TURNS))
 	if hero.next_hit_bonus > 0.0:
 		buffs.append("下招 +%d%%" % roundi(hero.next_hit_bonus * 100.0))
 	if hero.qinggong_buff_turns > 0:
@@ -809,7 +809,7 @@ func update_unit_overlays(units: Array[BattleUnit], active: BattleUnit, cam: Cam
 			"max_ward": u.max_ward,
 			"ward_broken": u.ward_broken if u.ward_event == "" else 0,
 			"vein": u.vein,
-			"channel": u.qi_buff_turns if not u.is_player else 0,
+			"channel": mini(u.qi_buff_turns, InnerArts.BUFF_TURNS) if not u.is_player else 0,
 			"marks": _marks_of(u),
 		})
 	overhead_layer.entries = arr

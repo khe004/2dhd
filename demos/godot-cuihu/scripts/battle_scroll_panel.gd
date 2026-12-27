@@ -14,7 +14,6 @@ const NOTES := {
 	"tiyun_zong": ["能越过敌人"],
 	"cotton_palm": ["绵劲 1 层"],
 	"tiger_claw": ["扣脉满两层停一回合"],
-	"taiji_fist": ["磨三下，再甩一下"],
 }
 
 var aoe_cells: Array = [] # 左幅范围小图里标红的格子
@@ -106,7 +105,7 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(g)
 		var n := rows + lines.size()
-		var side := 100.0 if n < 5 else (76.0 if n < 8 else 52.0) # 字多了小图让出位置，免得竖幅伸到棋盘上
+		var side := 100.0 if n < 5 else (76.0 if n < 7 else 48.0) # 字多了小图让出位置，免得竖幅伸到棋盘上
 		InkUI.place(g, InkUI.rect((W - side) * 0.5, _y + 4.0, side, side))
 		_y += side + 5.0
 	for l in lines:
@@ -171,7 +170,7 @@ func show_enemy(u: BattleUnit) -> void:
 	_y += 34.0
 	if u.front_art != "":
 		_rule()
-		_line(InnerArts.name_of(u.front_art) + (" · %d 回合" % u.qi_buff_turns if u.qi_buff_turns > 0 else ""), InkUI.BRIGHT_GOLD if u.qi_buff_turns > 0 else InkUI.PAPER)
+		_line(InnerArts.name_of(u.front_art) + (" · %d 回合" % mini(u.qi_buff_turns, InnerArts.BUFF_TURNS) if u.qi_buff_turns > 0 else ""), InkUI.BRIGHT_GOLD if u.qi_buff_turns > 0 else InkUI.PAPER)
 	if u.guard_turns > 0:
 		_rule()
 		_line("架招 · %d 回合" % u.guard_turns, InkUI.BRIGHT_GOLD)

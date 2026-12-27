@@ -2612,7 +2612,8 @@ func _channel(u: BattleUnit) -> void:
 	var hp := u.hp
 	InnerArts.start_channel(u, ring)
 	var head := u.get_head_world_pos()
-	hud.spawn_floating_text(head, camera, "+%d 气血" % (u.hp - hp), Color(0.32, 0.98, 0.54), true, false, 1, Vector2(-14.0, -8.0))
+	if u.hp > hp:
+		hud.spawn_floating_text(head, camera, "+%d 气血" % (u.hp - hp), Color(0.32, 0.98, 0.54), true, false, 1, Vector2(-14.0, -8.0))
 	var note := str(InnerArts.channel(u).get("note", ""))
 	if InnerArts.is_nourish(u.front_art) and u.is_player:
 		note = "+%d 真气" % last_qi_gain + (" · " + note if note != "" else "")

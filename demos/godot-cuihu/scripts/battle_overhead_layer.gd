@@ -59,9 +59,9 @@ func _draw_bars(e: Dictionary) -> void:
 	draw_rect(Rect2(bx, by + 6.5, BAR_W * clampf(float(e["atb_ratio"]), 0.0, 1.0), 2.5), Color("d9b04e"))
 	var mx := bx + 5.0
 	for m: Array in e["marks"]:
-		WuxingSeal.paint_char(self, Vector2(mx, by + 20.0), 8.0, m[1], m[0])
-		_count(Vector2(mx + 7.0, by + 27.0), int(m[2]), 14)
-		mx += 21.0
+		WuxingSeal.paint_char(self, Vector2(mx, by + 21.0), 9.5, m[1], m[0])
+		_count(Vector2(mx + 9.0, by + 28.0), int(m[2]), 15)
+		mx += 27.0
 	if bool(e["is_active"]):
 		var c := Vector2(sp.x, by - (13.0 if int(e["max_ward"]) <= 0 else (30.0 if int(e["ward_broken"]) > 0 else 19.0)) + sin(anim_t * 5.2) * 3.0)
 		draw_colored_polygon(_diamond(c, 8.0), Color(0.05, 0.06, 0.06, 0.9))
