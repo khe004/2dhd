@@ -75,6 +75,7 @@ static func run(main_node: Node3D) -> void:
 
 	# Spending martial points MUST lock origin switch button with hint "出身仅限开局选定"
 	var origin_locked_snap := gs.origin_id
+	gs.set_martial_points(200) # 开局送的不够升一重
 	var spend_up := ms.upgrade_internal_art("art_tuna_basic", gs.knowledge_level)
 	await _settle(tree)
 	var locked_after_spend := bool(spend_up.get("ok", false)) and not cp.can_switch_origin() and cp.origin_btn.disabled
