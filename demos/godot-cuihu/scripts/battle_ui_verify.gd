@@ -132,6 +132,7 @@ static func run(main_node: Node) -> void:
 	var longest := BattleManager.WUDANG_SKILLS.duplicate()
 	longest["qi_guard"] = BattleManager.skill_def("qi_channel").merged(BattleManager.TAIJI_CHANNEL, true)
 	var keep: Dictionary = bm.hero.neili_by_vein
+	var keep_neili := bm.hero.neili
 	bm.hero.neili = 10 # 五行真气也不够，多出一行
 	bm.hero.neili_by_vein = {}
 	for sid: String in longest:
@@ -142,6 +143,7 @@ static func run(main_node: Node) -> void:
 			_check_clear(main_node, bm, hud.skill_panel, sid, bad)
 			_check_text_fits(hud.skill_panel, sid, bad)
 	bm.hero.neili_by_vein = keep
+	bm.hero.neili = keep_neili
 	hud._refresh_skill_panel()
 	for n: String in ["BattleTopLeftInfo", "BattleTopRightBar", "HeroStatusCard", "SkillCardsBar", "BattleActions", "TurnOrderBar"]:
 		_check_clear(main_node, bm, hud.root.find_child(n, true, false) as Control, n, bad)
