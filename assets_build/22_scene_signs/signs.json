@@ -52,6 +52,12 @@
     "plaque_cuihu": {"text": "翠湖小筑", "size": [1.48, 0.40], "bg": "#1E140E", "fg": "#E8BE62", "border": "#A67C36", "emission": 0.85}
   },
   "world": {
+    "lys_plaque_luoyang": {"text": "洛阳", "size": [1.68, 0.70], "bg": "#15191C", "fg": "#E2BC5E", "border": "#94713A"},
+    "lys_plaque_inn": {"text": "洛水客栈", "size": [2.80, 0.77], "bg": "#15191C", "fg": "#E2BC5E", "border": "#94713A"},
+    "lys_plaque_shuyuan": {"text": "洛邑书院", "size": [2.45, 0.70], "bg": "#15191C", "fg": "#E2BC5E", "border": "#94713A"},
+    "lys_plaque_wuguan": {"text": "中州武馆", "size": [2.80, 0.77], "bg": "#15191C", "fg": "#E2BC5E", "border": "#94713A"},
+    "lys_flag_inn": {"text": "客栈", "size": [0.56, 1.26], "vertical": true, "bg": "#CDBE9A", "fg": "#7A2E28", "border": "#8E3A30"},
+    "lys_flag_wine": {"text": "酒", "size": [0.56, 0.98], "vertical": true, "bg": "#384856", "fg": "#DFCF9E", "border": "#93743A"},
     "sign_heifeng_road": {"text": "黑风官道", "size": [1.68, 0.50], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
     "sign_cuihu_station": {"text": "翠湖驿站", "size": [1.68, 0.50], "bg": "#3A2A20", "fg": "#E2C888", "border": "#6E5236"},
     "sign_wudang": {"text": "武当山", "size": [0.56, 1.40], "vertical": true, "bg": "#4A5250", "fg": "#E6E2D0", "border": "#6C7672"},

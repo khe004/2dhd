@@ -228,6 +228,36 @@
       "encounters": []
     },
     {
+      "region_id": "C01_luoyang_square",
+      "display_name": "洛阳 · 中央广场",
+      "subtitle": "重做样板",
+      "province": "zhongyuan",
+      "region_type": "hub_city",
+      "sect_id": "",
+      "facilities": [],
+      "is_safe_zone": true,
+      "uses_shared_water": false,
+      "scene_path": "res://scripts/region_luoyang_square.gd",
+      "default_atmosphere": {
+        "season": "AUTUMN",
+        "weather": "CLEAR",
+        "is_dusk": false
+      },
+      "audio_profile": {
+        "bgm_id": "bgm_zhongyuan_zen",
+        "ambient_id": "amb_city_market"
+      },
+      "world_map_pos": [0.42, 0.44],
+      "spawns": {
+        "square": {
+          "pos": [0.0, -0.45, 4.4],
+          "facing": [0, -1]
+        }
+      },
+      "portals": [],
+      "encounters": []
+    },
+    {
       "region_id": "C01_ly_wuguan_yard",
       "display_name": "中州武馆 · 演武院",
       "subtitle": "洛阳内景 · 青石演武院 / 兵器架 / 木桩试手",
