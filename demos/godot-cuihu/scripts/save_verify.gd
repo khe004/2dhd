@@ -60,13 +60,12 @@ static func run(main_node: Node) -> void:
 	gs.record_daily_usage("verify_daily")
 	gs.advance_day(3)
 	gs.add_martial_points(500)
-	ms.upgrade_internal_art("art_wudang_chunyang")
 	router.travel_to(WD, "from_mountain_gate", true)
 	sm.pass_trial(SID)
 	sm.join_sect(SID)
 	sm.grant_renown(SID, 60)
 	sm.try_promote(SID)
-	WudangSectVerify._old_hand(sm)
+	WudangSectVerify._old_hand(sm) # 纯阳功也练到四重
 	gs.world_calendar["season_index"] = 3 # 山上跟着年历走，冬天的存档读回来还是冬天
 	sm.sync_day_to_calendar()
 	sm.dispatch_dailies(SID)
@@ -93,7 +92,7 @@ static func run(main_node: Node) -> void:
 	check.call(atmo.is_dusk and atmo.current_season == AtmosphereSystem.Season.WINTER and bool(main_node.get("is_dusk")), "season_and_dusk_restored")
 	check.call(dq.get_quest_status(QUEST) == DialogueQuestManager.QuestStatus.READY_TURNIN, "quest_ready_to_turn_in", dq.get_quest_status_name(QUEST))
 	check.call(sm.is_member(SID) and int(dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_ARENA and (dir.get_story(SID)["clues"] as Array).has("dregs"), "sect_and_story_restored")
-	check.call(int(ms.learned_internal_ranks["art_wudang_chunyang"]) == 2, "martial_rank_restored")
+	check.call(int(ms.learned_internal_ranks["art_wudang_chunyang"]) == 4, "martial_rank_restored", str(ms.learned_internal_ranks))
 	check.call(not player.controls_locked, "player_can_move_after_load")
 
 	# ---------- 4. 清过的劫匪不会复活，读档后仍能交任务

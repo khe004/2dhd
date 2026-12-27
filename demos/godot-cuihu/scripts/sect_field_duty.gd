@@ -3,7 +3,7 @@ extends Node
 
 ## 要真走一趟的门派差事（任务 #101）：接了差事 → 去地图上把几处地方看过来 → 路上碰见一桩事 → 回去找派差的人回话。
 ## 差事写了 "field" 的走这里（sect_content.json）：几处地方按组抽，每组一处；路上的事就是这件差事的情景（scenes），
-## 做一回换一桩。进度放在门派剧情状态的 field 里，跟着存档；过了这一旬没办完就作废。
+## 做一回换一桩。进度放在门派剧情状态的 field 里，跟着存档；过了这个月没办完就作废。
 ## 场景里的牌子、人、野兽挂在 WorldRouter.dynamic_trigger_root 下，切图时一起清掉，打起来时一起藏起来。
 
 const EVENT_ID := "event"
@@ -32,22 +32,22 @@ func cfg(sid: String, did: String) -> Dictionary:
 ## 手上正办着的那一件，没有就是空的
 func state(sid: String) -> Dictionary:
 	var f: Dictionary = dir.get_story(sid).get("field", {})
-	if f.is_empty() or dir.check_cond(sid + ":arc_day"): # 大典开场那天早上，没巡完的山不巡了
+	if f.is_empty() or dir._dailies_left(sid) <= 0 or dir.check_cond(sid + ":arc_day"): # 大典开场那天早上，没巡完的山不巡了
 		return {}
-	return f if dir._undone_dailies(sid).has(str(f["did"])) else {}
+	return f if dir._open_dailies(sid).has(str(f["did"])) else {}
 
 
 func is_ready(f: Dictionary) -> bool:
 	return str(f["grade"]) != "" and (f["seen"] as Array).size() == (f["points"] as Array).size()
 
 
-## 接差事：每组抽一处，同一旬里重接也还是这几处
+## 接差事：每组抽一处，同一个月里重接也还是这几处
 func start(sid: String, did: String) -> bool:
 	var c := cfg(sid, did)
 	if c.is_empty() or not state(sid).is_empty() or dir.check_cond(sid + ":arc_day") or not dir._undone_dailies(sid).has(did):
 		return false
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%s#%s#%d" % [sid, did, SectManager.xun_of(dir._today())])
+	rng.seed = hash("%s#%s#%d" % [sid, did, SectManager.month_index(dir._today())])
 	var picked: Array = []
 	for group: Array in c["points"]:
 		picked.append(str((group[rng.randi_range(0, group.size() - 1)] as Dictionary)["id"]))
@@ -65,7 +65,7 @@ func _changed(sid: String, ev: String, data: Dictionary) -> void:
 	dir._emit(sid, ev, data) # 里头会刷新今日指引，顺带 sync()
 
 
-## 跟着今日指引一起刷新：过了旬、思过、被逐、叛门、大典开场，手上这件都算作废（留着的话下回派到同一件会接着算）；
+## 跟着今日指引一起刷新：过了月、思过、被逐、叛门、大典开场，手上这件都算作废（留着的话下回派到同一件会接着算）；
 ## 牌子、灯笼、天色照眼下的样子来
 func sync() -> void:
 	for sid: String in dir.story:
@@ -269,7 +269,12 @@ func refresh_props() -> void:
 		var at := Vector3(p["pos"][0], p["pos"][1], p["pos"][2])
 		if str(p["facility_id"]) == ID_PREFIX + EVENT_ID:
 			_add_event_props(open_event(sid))
-		elif sign_tex != "":
+			_add_mark(at)
+			continue
+		var who: Dictionary = point(sid, str(f["did"]), str(p["facility_id"]).trim_prefix(ID_PREFIX)).get("actor", {})
+		if not who.is_empty():
+			_add_actor(who, [p["pos"][0], p["pos"][2]])
+		if sign_tex != "":
 			SceneSign.post(_props, sign_tex, at + Vector3(0.0, 0.0, -0.45), 1.0)
 		_add_mark(at)
 
@@ -314,26 +319,31 @@ func refresh_lantern() -> void:
 
 func _add_event_props(ev: Dictionary) -> void:
 	for a: Dictionary in ev.get("actors", []):
-		var g := _beside_road(a["pos"], ev["pos"])
-		if bool(a.get("fire", false)): # 他带着火把
-			_light(_props, Vector3(g[0] - 0.5, g[1] + 0.9, g[2] + 0.5), 3.0, 4.5)
-		var body := StaticBody3D.new()
-		body.name = "FieldActor"
-		body.position = Vector3(g[0], g[1], g[2])
-		body.collision_layer = CollisionBuilder.LAYER_LOWER
-		body.collision_mask = 0
-		var cell := Vector2(PlayerController.CELL_W_STD, PlayerController.CELL_H)
-		if a.has("cell"):
-			cell = Vector2(float(a["cell"][0]), float(a["cell"][1]))
-		body.add_child(HuntAmbushActors.make_sprite(BattleUnit.resolve_enemy_sprite_paths(str(a["sprite"])), int(a["row"]), cell))
-		var cs := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = BODY_RADIUS
-		cyl.height = 1.6
-		cs.shape = cyl
-		cs.position.y = 0.8
-		body.add_child(cs)
-		_props.add_child(body)
+		_add_actor(a, ev["pos"])
+
+
+## 路边站着的一个人（或一头野兽），有身子，走不穿
+func _add_actor(a: Dictionary, road: Array) -> void:
+	var g := _beside_road(a["pos"], road)
+	if bool(a.get("fire", false)): # 他带着火把
+		_light(_props, Vector3(g[0] - 0.5, g[1] + 0.9, g[2] + 0.5), 3.0, 4.5)
+	var body := StaticBody3D.new()
+	body.name = "FieldActor"
+	body.position = Vector3(g[0], g[1], g[2])
+	body.collision_layer = CollisionBuilder.LAYER_LOWER
+	body.collision_mask = 0
+	var cell := Vector2(PlayerController.CELL_W_STD, PlayerController.CELL_H)
+	if a.has("cell"):
+		cell = Vector2(float(a["cell"][0]), float(a["cell"][1]))
+	body.add_child(HuntAmbushActors.make_sprite(BattleUnit.resolve_enemy_sprite_paths(str(a["sprite"])), int(a["row"]), cell))
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = BODY_RADIUS
+	cyl.height = 1.6
+	cs.shape = cyl
+	cs.position.y = 0.8
+	body.add_child(cs)
+	_props.add_child(body)
 
 
 ## 头顶的「！」，和派差的人头上那个一样
@@ -375,7 +385,8 @@ func validate(sid: String, did: String, pre: String) -> Array[String]:
 			if ids.has(str(p.get("id", ""))) or (p.get("pos", []) as Array).size() != 2 or str(p.get("name", "")) == "" or str(p.get("look", "")) == "":
 				errs.append("%s field bad point %s" % [pre, str(p)])
 			ids.append(str(p.get("id", "")))
-	for ev: Dictionary in ((dir.content[sid]["dailies"] as Dictionary)[did] as Dictionary).get("scenes", []):
+	var dc: Dictionary = (dir.content[sid]["dailies"] as Dictionary)[did]
+	for ev: Dictionary in (dc.get("scenes", []) as Array) + (dc.get("followups", []) as Array):
 		if str(ev.get("name", "")) == "" or str(ev.get("near", "")) == "" or (ev.get("pos", []) as Array).size() != 2:
 			errs.append("%s field scene needs name, near and pos: %s" % [pre, str(ev.get("prompt", ""))])
 		if (ev.get("options", []) as Array).any(func(o: Dictionary) -> bool: return str(o.get("grade", "")) == "deed"):
