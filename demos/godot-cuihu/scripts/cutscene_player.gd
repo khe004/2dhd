@@ -25,7 +25,7 @@ const STEP_FIELDS := {
 	"pose": ["who", "pose"], "swing": ["who"], "art": ["who", "art"], "hit": ["who"], "place": ["who", "at"], "show": ["who"], "hide": ["who"],
 	"camera": ["target"], "shake": [], "flash": [], "fade": ["to"], "title": ["text"], "sfx": ["id"], "wait": ["time"],
 	"choice": ["options"], "label": ["id"], "goto": ["id"], "if": ["goto"], "flag": ["key"], "action": ["action"],
-	"battle": ["encounter"], "travel": ["scene"], "end": [],
+	"battle": ["encounter"], "travel": ["scene"], "prop": ["node"], "end": [],
 }
 
 ## 对白可以换的立绘表情（bust_<名字>_<表情>.png）
@@ -33,6 +33,7 @@ const MOODS := ["laugh", "stern", "fierce", "shock", "hurt"]
 
 const BATTLE_WAIT_SEC := 2.0
 var _battle_wait: float = 0.0
+var _props: Dictionary = {} # 戏里动过的景物：名字 -> [节点, 原来露不露面, 原来的朝向]
 ## 剧情进度变了就给地图上的人换位置，由 main.gd 接上；连着演两段时中间要换一次
 var world_sync: Callable = Callable()
 
@@ -160,7 +161,7 @@ func _process(delta: float) -> void:
 
 
 func check_triggers() -> bool:
-	if not can_start():
+	if _router.encounters_off or not can_start():
 		return false
 	var p := _player.position
 	for t: Dictionary in triggers:
@@ -391,6 +392,12 @@ func play(id: String, from_side: String = "") -> bool:
 					(entry["node"] as Node3D).visible = false
 					_hidden_npcs.append(entry["node"])
 
+	if bool(casts[cast_id].get("empty", false)): # 夜深了，场上没有别人：演员之外的人都收起来
+		for n: Node in _dq.active_npc_entries.map(func(e: Dictionary) -> Node: return e["node"]) + get_tree().get_nodes_in_group("idle_figures"):
+			if (n as Node3D).visible:
+				(n as Node3D).visible = false
+				_hidden_npcs.append(n)
+
 	if str(_steps[0]["do"]) == "hide": # 开场先不露面的，头一帧就藏好
 		for a in _who(_steps[0]):
 			a.visible = false
@@ -415,6 +422,12 @@ func _set_world_ui(vis: bool) -> void:
 func _teardown() -> void:
 	is_playing = false
 	_waiting = ""
+	for id: String in _props: # 门这类景物，戏里动过的都放回原样
+		var p: Array = _props[id]
+		if is_instance_valid(p[0]):
+			(p[0] as Node3D).visible = p[1]
+			(p[0] as Node3D).rotation.y = p[2]
+	_props.clear()
 	for t: Dictionary in _tasks: # 招式打到一半被打断：人放回原处，压暗和特效都收掉
 		if t.has("art"):
 			(t["finish"] as Callable).call()
@@ -738,8 +751,39 @@ func _run_step(s: Dictionary) -> void:
 				_finish()
 		"travel":
 			_travel(s)
+		"prop":
+			_prop(s, 0.0 if _instant else time)
 		"end":
 			_finish(str(_sided(s.get("toast", ""))))
+
+
+## 景物动一动：visible 露面或收起，turn 是相对原样转多少度（开门）。演完放回原样
+func _prop(s: Dictionary, time: float) -> void:
+	var id := str(s["node"])
+	if not _props.has(id):
+		var found: Node3D = null if _router.active_region_script_ref == null else (_router.active_region_script_ref as Node).find_child(id, true, false) as Node3D
+		if found == null:
+			push_error("CutscenePlayer: %s 里没有景物 %s" % [scene_id, id])
+			return
+		_props[id] = [found, found.visible, found.rotation.y]
+	var n := _props[id][0] as Node3D
+	n.visible = bool(s.get("visible", n.visible))
+	if not s.has("turn"):
+		return
+	var from := n.rotation.y
+	var to := float(_props[id][2]) + deg_to_rad(float(s["turn"]))
+	if time <= 0.0:
+		n.rotation.y = to
+		return
+	var t := [0.0]
+	_tasks.append({
+		"blocking": not bool(s.get("async", false)),
+		"finish": func() -> void: n.rotation.y = to,
+		"tick": func(delta: float) -> bool:
+			t[0] += delta
+			n.rotation.y = lerpf(from, to, minf(1.0, t[0] / time))
+			return t[0] >= time,
+	})
 
 
 ## 接着演下一段；写了 region、spawn 就先换到那张地图。中间屏幕一直是黑的，下一段自己亮起来
@@ -1033,6 +1077,8 @@ func _point(ref: Variant, me: CutsceneActor = null) -> Vector3:
 
 func _ground(xz: Array) -> Vector3:
 	var p := Vector2(float(xz[0]), float(xz[1]))
+	if xz.size() > 2: # [x, z, y]：屋顶这类走不上去的地方，自己写高度
+		return Vector3(p.x, float(xz[2]), p.y)
 	var h := _player._sample_current_walkable_height(p, casts[cast_id].get("upper", false) == true) # 茶楼上的戏写 "upper": true
 	return Vector3(p.x, h if h > -900.0 else _player.position.y, p.y)
 
