@@ -177,6 +177,8 @@ var ward_shot_dir: String = ""
 var verify_wuxing_mode: bool = false
 var verify_stamina_mode: bool = false
 var stamina_shot_dir: String = ""
+var verify_statuses_mode: bool = false
+var statuses_shot_dir: String = ""
 var wuxing_shot_dir: String = ""
 var verify_scene_signs_mode: bool = false
 var verify_plants_mode: bool = false
@@ -559,6 +561,10 @@ func _ready() -> void:
 		StaminaVerify.run.call_deferred(self)
 	elif stamina_shot_dir != "":
 		StaminaVerify.capture.call_deferred(self, stamina_shot_dir)
+	elif verify_statuses_mode:
+		StatusesVerify.run.call_deferred(self)
+	elif statuses_shot_dir != "":
+		StatusesVerify.capture.call_deferred(self, statuses_shot_dir)
 	elif verify_wuxing_mode:
 		WuxingVerify.run.call_deferred(self)
 	elif wuxing_shot_dir != "":
@@ -733,6 +739,10 @@ func _parse_cli_capture() -> void:
 			verify_stamina_mode = true
 		elif a.begins_with("--stamina-shots="):
 			stamina_shot_dir = a.substr("--stamina-shots=".length())
+		elif a == "--verify-statuses":
+			verify_statuses_mode = true
+		elif a.begins_with("--statuses-shots="):
+			statuses_shot_dir = a.substr("--statuses-shots=".length())
 		elif a == "--verify-wuxing":
 			verify_wuxing_mode = true
 		elif a.begins_with("--wuxing-shots="): # 五行印：平时、选招、后台内功、武学页

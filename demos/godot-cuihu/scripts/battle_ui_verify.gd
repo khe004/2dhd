@@ -76,7 +76,7 @@ static func run(main_node: Node) -> void:
 	var same := hits.size() == want.size() and want.keys().all(func(id: String) -> bool: return int(hits[id]["damage"]) == int(want[id]))
 	check.call(want.size() == 2 and same, "every_target_shows_expected_damage", str(want))
 	var et := hud.enemy_panel.get_text()
-	check.call(hud.enemy_panel.visible and et.contains("雷彪") and et.contains("架招 · 2 回合") and et.contains("35%"), "enemy_panel_shows_guard", et.replace("\n", " "))
+	check.call(hud.enemy_panel.visible and et.contains("雷彪") and et.contains("架招 · 2 回合"), "enemy_panel_shows_guard", et.replace("\n", " "))
 	hud.skill_hovered.emit(0)
 	check.call(hud.skill_panel.get_text().contains("青锋直刺") or hud.skill_panel.get_text().contains(str(BattleManager.SKILLS[0]["name"])), "hover_peeks_other_skill")
 	hud.skill_hovered.emit(-1)

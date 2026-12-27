@@ -103,7 +103,7 @@
       ],
       "units": [
         {
-          "id": "heifeng_leibiao", "art": "art_luohan_jingang", "art_rank": 5,
+          "id": "heifeng_leibiao", "art": "art_luohan_jingang", "art_rank": 3,
           "name": "铁臂煞·雷彪",
           "subtitle": "黑风寨二当家",
           "sprite": "leibiao",
@@ -112,7 +112,7 @@
           "facing": [-1, 0],
           "hp": 760, "vein": "houtu", "neili": 19, "ward": 13,
           "qi": 180,
-          "atk": 114,
+          "atk": 98,
           "def": 42,
           "spd": 116,
           "move": 4,

@@ -105,7 +105,8 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 			g.hit_color = Color("5a93b5")
 		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(g)
-		var side := 76.0 if rows + lines.size() >= 5 else 100.0 # 字多了小图让出位置，免得竖幅伸到棋盘上
+		var n := rows + lines.size()
+		var side := 100.0 if n < 5 else (76.0 if n < 8 else 52.0) # 字多了小图让出位置，免得竖幅伸到棋盘上
 		InkUI.place(g, InkUI.rect((W - side) * 0.5, _y + 4.0, side, side))
 		_y += side + 5.0
 	for l in lines:
@@ -149,6 +150,9 @@ func show_enemy(u: BattleUnit) -> void:
 	for id: String in Statuses.ORDER:
 		if Statuses.layers(u, id) > 0:
 			marks.append("%s %d" % [Statuses.INFO[id]["name"], Statuses.layers(u, id)])
+	if marks.size() > 3: # 太多了写不下，剩下的看头顶的印
+		marks = marks.slice(0, 2)
+		marks.append("…")
 	# 身上有状态就写在名号那一行，不另占一行，免得竖幅压到棋盘
 	_head(u.unit_name, u.subtitle if marks.is_empty() else " · ".join(marks), InkUI.CREAM, 32, InkUI.GOLD if marks.is_empty() else BAD)
 	_element(u.vein)

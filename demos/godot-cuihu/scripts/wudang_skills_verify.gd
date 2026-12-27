@@ -141,6 +141,7 @@ static func run(main_node: Node) -> void:
 	reset.call()
 	for i in range(3):
 		bm.skill_cooldowns[i] = 9
+	bm.skill_cooldowns[4] = 9
 	bm.skill_cooldowns[5] = 9
 	bm.has_moved_this_turn = true
 	bm._run_auto_ai_step(true)
