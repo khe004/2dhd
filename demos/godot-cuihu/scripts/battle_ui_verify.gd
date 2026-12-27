@@ -131,13 +131,19 @@ static func run(main_node: Node) -> void:
 	# 武当招式带剑气说明，冷却中和真气不够时最长
 	var longest := BattleManager.WUDANG_SKILLS.duplicate()
 	longest["qi_guard"] = BattleManager.skill_def("qi_channel").merged(BattleManager.TAIJI_CHANNEL, true)
+	var keep: Dictionary = bm.hero.neili_by_vein
+	var keep_neili := bm.hero.neili
+	bm.hero.neili = 10 # 五行真气也不够，多出一行
+	bm.hero.neili_by_vein = {}
 	for sid: String in longest:
 		var sk: Dictionary = longest[sid]
-		for state: Array in [[2, 999], [0, 0]]:
-			hud.skill_panel.show_skill(sk, maxi(12, int(sk["qi_cost"])), maxf(float(sk["mult"]), 0.0) + (BattleManager.SWORD_QI_MULT * BattleUnit.MAX_SWORD_QI if bool(sk.get("detonate", false)) else 0.0), state[0], state[1], false, 240 if float(sk["mult"]) > 0.0 else 0)
+		for state: Array in [[2, 999], [0, 0], [0, 999]]:
+			hud.skill_panel.show_skill(sk, maxi(12, int(sk["qi_cost"])), maxf(float(sk["mult"]), 0.0) + (BattleManager.SWORD_QI_MULT * BattleUnit.MAX_SWORD_QI if bool(sk.get("detonate", false)) else 0.0), state[0], state[1], false, 240 if float(sk["mult"]) > 0.0 else 0, bm.hero)
 			await main_node.get_tree().process_frame
 			_check_clear(main_node, bm, hud.skill_panel, sid, bad)
 			_check_text_fits(hud.skill_panel, sid, bad)
+	bm.hero.neili_by_vein = keep
+	bm.hero.neili = keep_neili
 	hud._refresh_skill_panel()
 	for n: String in ["BattleTopLeftInfo", "BattleTopRightBar", "HeroStatusCard", "SkillCardsBar", "BattleActions", "TurnOrderBar"]:
 		_check_clear(main_node, bm, hud.root.find_child(n, true, false) as Control, n, bad)

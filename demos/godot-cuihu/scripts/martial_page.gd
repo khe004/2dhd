@@ -5,11 +5,6 @@ extends InkPage
 ## 规则全在 MartialMeridianSystem，这里只显示和转发。
 
 const TIER_CN := ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
-## 脉系在墨底上的颜色，比 martial_meridians.json 里给斗气用的亮一些
-const VEIN_COLORS := {
-	"guiyuan": Color("b9d2c4"), "chunyang": Color("f0954a"), "xuanyin": Color("5fc0d6"),
-	"jingang": Color("d9a552"), "jinglei": Color("a996e8"),
-}
 const SUB_X := [705.0, 1165.0, 1300.0] # 副修菱形的中心
 const RING := Vector2(950, 580)
 const SLOT_NAMES: Array[String] = ["普攻", "二式", "三式", "绝式", "轻功", "心法"]
@@ -27,6 +22,7 @@ var skill_id: String = "basic_thrust" # 选中的格子里一招都没学会时�
 var slot_idx: int = 0
 var upgrade_btn: Button
 var equip_btn: Button
+var words_bottom: float = 0.0 # 招式说明写到哪，不能压到下面的“第几重”（门禁会量）
 var primary_btn: Button
 var sub_btn: Button
 var preset_btns: Array[Button] = []
@@ -190,7 +186,7 @@ func _fill(root: Control) -> void:
 
 
 static func vein_color(vein_id: String) -> Color:
-	return VEIN_COLORS.get(vein_id, InkUI.PAPER)
+	return Wuxing.COLORS.get(vein_id, InkUI.PAPER)
 
 
 func _vein_name(vein_id: String) -> String:
@@ -253,7 +249,6 @@ func _fill_arts(root: Control) -> void:
 		y += 62.0
 	InkUI.rule(r, 0, y + 12, 460)
 	y = InkUI.paragraph(r, art.passive_summary + "。", 0, y + 28, 456, 27, Color("d5cfbf"))
-	y = InkUI.paragraph(r, _counter_text(art.vein_id), 0, y + 10, 456, 24, InkUI.GOLD)
 	if martial.sub_internal_ids.has(art_id):
 		InkUI.paragraph(r, "现在是副修，以上加成按六成算。", 0, y + 6, 456, 24, InkUI.DIM)
 	var cost := martial.get_upgrade_cost_internal(art_id)
@@ -273,7 +268,7 @@ func _art_row(list: Control, aid: String, y: float) -> void:
 	var b := InkUI.list_row(list, InkUI.rect(0, y, 450, 94), aid == art_id, pick_art.bind(aid))
 	b.name = "Art_" + aid
 	b.mouse_filter = Control.MOUSE_FILTER_PASS # 滚轮要传给外面的滚动框
-	InkUI.gem(b, 32, 47, 26, vein_color(a.vein_id))
+	WuxingSeal.create(b, a.vein_id, 32, 47, 44)
 	InkUI.label(b, a.display_name, InkUI.rect(64, 8, 270, 46), 32)
 	InkUI.label(b, "%s · %s · 第%s重" % [_vein_name(a.vein_id), a.tier_label, TIER_CN[martial.get_internal_rank(aid)]], InkUI.rect(64, 50, 280, 36), 23, Color("a9a496"))
 	if martial.primary_internal_id == aid:
@@ -316,7 +311,7 @@ func _art_diamond(root: Control, a: InternalArtData, cx: float, cy: float, size:
 	var f := InkUI.diamond(b, InkUI.rect(0, 0, size, size))
 	if main:
 		f.modulate = InkUI.FRAME_ON
-	InkUI.gem(b, size / 2, size / 2, size * 0.48, vein_color(a.vein_id))
+	WuxingSeal.create(b, a.vein_id, size / 2, size / 2, size * 0.46)
 	InkUI.label(root, a.display_name, InkUI.rect(cx - 90, cy + size / 2 - 10, 180, 36), 25, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_CENTER, 8)
 
 
@@ -327,13 +322,6 @@ func _tinted_wash(root: Control, r: Rect2, color: Color) -> void:
 	m.shader = load("res://shaders/ui_tint.gdshader")
 	m.set_shader_parameter("tint", color)
 	t.material = m
-
-
-func _counter_text(vein_id: String) -> String:
-	var v := martial.get_vein_info(vein_id)
-	if bool(v.get("immune_to_counter", false)):
-		return "归元不受别脉克制，还能调和相冲的副修。"
-	return "克%s，怕%s。" % [_vein_name(str(v.get("counters", ""))), _vein_name(str(v.get("countered_by", "")))]
 
 
 func _title(r: Control, text: String, seal_text: String, bright: bool) -> void:
@@ -387,12 +375,15 @@ func _fill_skills(root: Control) -> void:
 		words = str(info["desc"])
 	_title(r, move_name(skill_id), "已学会", true)
 	InkUI.label(r, str(info["tag"]), InkUI.rect(118, 84, 340, 44), 28, InkUI.GOLD)
+	WuxingSeal.create(r, sk.vein_id, 434, 106, 44)
 	InkUI.rule(r, 0, 144, 460)
 	var rank := martial.get_skill_rank(skill_id)
 	var rows: Array[Array] = []
 	if float(info["mult"]) > 0.0:
 		rows.append(["威力", "%d%%" % roundi(float(info["mult"]) * 100.0)])
 	rows.append(["真气", str(int(info["qi_cost"])) if int(info["qi_cost"]) > 0 else "不耗"])
+	if sk.neili_req > 0:
+		rows.append(["%s真气" % Wuxing.NAMES[sk.vein_id], "要 %d" % sk.neili_req])
 	if int(info["range"]) > 0:
 		rows.append(["射程", "%d 格" % int(info["range"])])
 	if int(info["cd"]) > 0:
@@ -400,9 +391,9 @@ func _fill_skills(root: Control) -> void:
 	var y := 150.0
 	for row in rows:
 		InkUI.stat_row(r, "", str(row[0]), str(row[1]), 0, y, 456)
-		y += 58.0
+		y += 58.0 if rows.size() < 5 else 46.0
 	InkUI.rule(r, 0, y + 8, 460)
-	InkUI.paragraph(r, words, 0, y + 20, 456, 28, Color("d5cfbf"))
+	words_bottom = InkUI.paragraph(r, words, 0, y + 20, 456, 28, Color("d5cfbf"))
 	InkUI.label(r, "第%s重，现有武学点 %d" % [TIER_CN[rank], martial.martial_points], InkUI.rect(-10, 552, 480, 44), 27, InkUI.GOLD, false, HORIZONTAL_ALIGNMENT_CENTER)
 	_upgrade_block(r, martial.get_upgrade_cost_skill(skill_id), sk.knowledge_req, "，得 %d 经脉点" % sk.meridian_pts_per_rank, 596)
 	var on := martial.equipped_in_slot(slot) == skill_id

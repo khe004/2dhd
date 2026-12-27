@@ -11,6 +11,7 @@ const BONUS_INFO := {
 	"dodge_rate": ["闪避", "wing"], "combo_rate": ["连击", "twin"], "base_move": ["移动", "boot"],
 	"skill_mult_bonus": ["招式威力", "burst"], "front_dr_bonus": ["正面减伤", "shield"],
 	"qi_cost_reduction": ["真气消耗", "swirl"], "init_atb": ["开战集气", "swirl"],
+	"ward_pct": ["护体", "shield"],
 	"crit_atb_bonus": ["暴击回集气", "swirl"], "kill_atb_refund": ["击杀回集气", "swirl"],
 }
 const FLAT_KEYS := ["atk", "max_hp", "def", "max_qi", "spd", "base_move", "init_atb", "crit_atb_bonus", "kill_atb_refund"]

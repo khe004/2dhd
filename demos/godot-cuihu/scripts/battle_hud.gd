@@ -18,6 +18,7 @@ signal season_cycled()
 signal weather_cycled()
 signal dusk_toggled()
 signal encounter_cycled()
+signal art_front_requested(art_id: String)
 
 
 # ------------------------------------------------------------------------------
@@ -300,6 +301,13 @@ var hero_buff_label: Label
 var hero_hp_bar: InkStatBar
 var hero_qi_bar: InkStatBar
 var skill_slots: Array[BattleSkillSlot] = []
+var front_seal: WuxingSeal
+var back_seals: Array[WuxingSeal] = [] # 后台三门，点两下换到前台
+var _back_arts: Array = []
+var _front_vein: String = ""
+var _can_switch: bool = false
+var _art_hover: int = -1
+var _art_armed: bool = false # 已经点过一下
 
 # 两侧竖幅
 var skill_panel: BattleScrollPanel
@@ -341,6 +349,8 @@ func _init_fonts() -> void:
 func set_battle_visible(vis: bool) -> void:
 	if root != null:
 		root.visible = vis
+	if not vis:
+		_hover_back_seal(-1)
 
 
 func set_demo_controls(on: bool) -> void:
@@ -459,6 +469,7 @@ func _build_bottom() -> void:
 	hero.add_child(face)
 	InkUI.place(face, InkUI.rect(24, 24, 124, 124))
 	InkUI.image(hero, "ink/diamond_frame", InkUI.rect(0, 0, 172, 172), InkUI.GOLD)
+	_build_art_seals(hero)
 	hero_name_label = InkUI.label(hero, "", InkUI.rect(182, 14, 170, 46), 36, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 6)
 	hero_buff_label = InkUI.label(hero, "", InkUI.rect(334, 6, 166, 60), 20, InkUI.BRIGHT_GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT, 6)
 	hero_buff_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -477,6 +488,51 @@ func _build_bottom() -> void:
 	var act := _corner("BattleActions", Vector2(1, 1), -300, -170, 262, 160)
 	_diamond_button(act, 0, 122, "调息", "结束回合", "Z", func() -> void: rest_pressed.emit())
 	_diamond_button(act, 136, 122, "撤离", "离开战斗", "X", func() -> void: retreat_pressed.emit())
+
+
+## 头像菱形下沿的一串五行印：正中大的是前台内功，两边小的是后台的
+func _build_art_seals(hero: Control) -> void:
+	front_seal = WuxingSeal.create(hero, "", 86, 150, 44)
+	for i in range(MartialMeridianSystem.MAX_SUB_INTERNALS):
+		var at: Vector2 = [Vector2(44, 130), Vector2(128, 130), Vector2(16, 102)][i]
+		var b := InkUI.hit_area(hero, InkUI.rect(at.x - 18, at.y - 18, 36, 36), _press_back_seal.bind(i))
+		b.mouse_entered.connect(_hover_back_seal.bind(i))
+		b.mouse_exited.connect(_hover_back_seal.bind(-1))
+		back_seals.append(WuxingSeal.create(b, "", 18, 18, 32))
+
+
+func _hover_back_seal(i: int) -> void:
+	_art_hover = i if i < _back_arts.size() else -1
+	_art_armed = false
+	for k in range(back_seals.size()):
+		back_seals[k].modulate = Color(1.2, 1.2, 1.2) if k == _art_hover and _can_switch else Color.WHITE
+	_refresh_skill_panel()
+
+
+## 换一次要赔上整个回合，所以要点两下
+func _press_back_seal(i: int) -> void:
+	if i >= _back_arts.size() or not _can_switch:
+		return
+	if not _art_armed or _art_hover != i:
+		_hover_back_seal(i)
+		_art_armed = true
+		_refresh_skill_panel()
+		return
+	_hover_back_seal(-1)
+	art_front_requested.emit((_back_arts[i] as InternalArtData).art_id)
+
+
+func update_arts(front: InternalArtData, back: Array, can_switch: bool) -> void:
+	_back_arts = back
+	_can_switch = can_switch
+	if _art_hover >= back.size() or not can_switch: # 换不了就不留“再点一下”
+		_hover_back_seal(-1)
+	_front_vein = front.vein_id if front != null else ""
+	front_seal.vein = _front_vein
+	for i in range(back_seals.size()):
+		back_seals[i].vein = (back[i] as InternalArtData).vein_id if i < back.size() else ""
+		back_seals[i].modulate.a = 1.0
+		(back_seals[i].get_parent() as Control).visible = i < back.size()
 
 
 func _build_demo_row() -> void:
@@ -582,6 +638,9 @@ func update_battle_state(
 	for i in range(skill_slots.size()):
 		var cost := int(_cost_of.call(i))
 		skill_slots[i].update_slot(cooldowns[i], cost, hero.qi >= cost, i == selected_skill)
+		var sid := str(_skills_ref[i]["id"])
+		var vein := _front_vein if i == 5 else (Wuxing.skill_vein(hero, sid) if float(_skills_ref[i]["mult"]) > 0.0 else "")
+		skill_slots[i].set_element(vein if hero.neili > 0 else "", Wuxing.fulfil(hero, sid))
 	_refresh_skill_panel()
 
 
@@ -592,6 +651,8 @@ func _set_toggle(l: Label, text: String, on: bool) -> void:
 
 func set_selected_skill(idx: int) -> void:
 	_selected_idx = idx
+	if idx >= 0: # 选了招就看招，不再看心法
+		_hover_back_seal(-1)
 	for i in range(skill_slots.size()):
 		skill_slots[i].set_selected(i == idx)
 	if idx < 0: # 没有选招就没有预计伤害，所有出口都经过这里
@@ -613,6 +674,9 @@ func set_tooltip_skill(idx: int) -> void:
 func _refresh_skill_panel() -> void:
 	var idx := _hover_idx if _hover_idx >= 0 else _selected_idx
 	hero_qi_bar.set_cost(int(_cost_of.call(_selected_idx)) if _selected_idx >= 0 else 0)
+	if _art_hover >= 0 and _hero != null:
+		skill_panel.show_art(_back_arts[_art_hover], _can_switch, _art_armed)
+		return
 	if idx < 0 or _hero == null:
 		skill_panel.visible = false
 		return
@@ -622,7 +686,8 @@ func _refresh_skill_panel() -> void:
 		mult += _hero.skill_mult_bonus
 		if bool(sk.get("detonate", false)): # 和头顶的预估一样，把要引爆的剑气算进去
 			mult += BattleManager.SWORD_QI_MULT * _hero.sword_qi
-	skill_panel.show_skill(sk, int(_cost_of.call(idx)), mult, _cooldowns[idx], _hero.qi, skill_slots[idx].blocked_text != "", Ward.skill_power(_hero, str(sk["id"])))
+		mult *= Wuxing.fulfil(_hero, str(sk["id"]))
+	skill_panel.show_skill(sk, int(_cost_of.call(idx)), mult, _cooldowns[idx], _hero.qi, skill_slots[idx].blocked_text != "", Ward.skill_power(_hero, str(sk["id"])), _hero)
 
 
 ## 剧情遭遇（门派擂台、追杀）：藏起重开按钮、停用遭遇切换，只能打完或撤离
@@ -737,7 +802,7 @@ func update_unit_overlays(units: Array[BattleUnit], active: BattleUnit, cam: Cam
 			"ward": u.ward_shown,
 			"max_ward": u.max_ward,
 			"ward_broken": u.ward_broken if u.ward_event == "" else 0,
-			"ward_color": u.ward_color,
+			"vein": u.vein,
 		})
 	overhead_layer.entries = arr
 	overhead_layer.queue_redraw()
