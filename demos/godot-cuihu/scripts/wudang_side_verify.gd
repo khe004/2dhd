@@ -8,6 +8,9 @@ extends RefCounted
 const W := preload("res://scripts/wudang_story_verify.gd")
 const SID := "wudang"
 const RING := "ring_name"
+const HOUR := "half_hour"
+const WILD := "S05_wudang_wild"
+const DT := 1.0 / 60.0
 const ALCHEMY := "S05_wudang_alchemy"
 
 static var _dir: SectStoryDirector
@@ -90,24 +93,27 @@ static func run(main_node: Node) -> void:
 		await _member(3, 40)
 		if did:
 			_dir.get_story(SID)["side"][RING] = {"step": 4, "done": []}
+			_dir.get_story(SID)["side"][HOUR] = {"step": 3, "done": []}
 		WudangSectVerify._old_hand(W._sm)
 		W._sm.grant_renown(SID, 60)
 		W._sm.try_promote(SID)
 		var said := {}
-		for id: String in ["wd_fireside", "wd_bout3_win", "wd_verdict"]:
+		for id: String in ["wd_fireside", "wd_bout3_win", "wd_gate"]: # 山门一场打完，接着就是殿前断案、分栗子
 			if id == "wd_bout3_win":
 				_dir.start_arc(SID)
 				_dir.open_arena(SID, "yield")
-			elif id == "wd_verdict":
+			elif id == "wd_gate":
 				_dir.get_story(SID).merge({"arc_stage": SectStoryDirector.ARC_VERDICT, "arena_wins": 2, "arena_bout": 3, "clues": ["spring", "furnace"]}, true)
 			await W.go(str(W._cs.casts[W._cs.scenes[id]["cast"]]["region"]), "from_yard" if id == "wd_fireside" else "from_mountain_gate")
 			W._said.clear()
 			W._cs.play(id, "east")
-			await W.settle({"wd_fireside": [], "wd_bout3_win": ["是香客", "拿下"], "wd_verdict": ["是香客", "拿下", "往左看"]}[id])
+			await W.settle({"wd_fireside": [], "wd_bout3_win": ["是香客", "拿下"], "wd_gate": ["是香客", "拿下", "往左看"]}[id])
 			said[id] = W._said.duplicate()
-		var echo: Array = [["wd_fireside", "还没打够"], ["wd_bout3_win", "名册掉了"], ["wd_verdict", "又起风了"]]
+		var echo: Array = [["wd_fireside", "还没打够"], ["wd_bout3_win", "名册掉了"], ["wd_gate", "他左边有我"], ["wd_gate", "一刻都没晚"], ["wd_gate", "又起风了"]]
 		check.call(echo.all(func(e: Array) -> bool: return (said[e[0]] as Array).any(func(t: String) -> bool: return t.contains(e[1])) == did), "ceremony_echoes_%s" % did, str(echo.map(func(e: Array) -> int: return (said[e[0]] as Array).size())))
 		check.call((said["wd_fireside"] as Array).any(func(t: String) -> bool: return t.contains("你就不想上去")) != did, "fireside_talk_changes_%s" % did)
+
+	await _half_hour(check)
 
 	# 登了册，没做完的就此作罢，也不挡睡觉
 	await _member(2, 5)
@@ -121,7 +127,7 @@ static func run(main_node: Node) -> void:
 		side.open_steps(SID)
 		side.tasks(SID)
 		check.call(not got.has("no_such") and (not got.has(RING) or int(got[RING]["step"]) >= 0 and int(got[RING]["step"]) <= 4 and (got[RING]["done"] as Array).size() < 3), "broken_save_is_tamed", "%s → %s" % [raw, got])
-	check.call(W._bad.keys().filter(func(k: String) -> bool: return not k.begins_with("wd_roof")).is_empty(), "nobody_in_a_wall", str(W._bad))
+	check.call(W._bad.keys().filter(func(k: String) -> bool: return not k.begins_with("wd_roof") and not k.begins_with("wd_hour_room")).is_empty(), "nobody_in_a_wall", str(W._bad))
 	check.call(W._uneven.is_empty(), "talkers_are_level", str(W._uneven))
 	check.call(W._missing.is_empty(), "choices_all_there", str(W._missing))
 	if failures.is_empty():
@@ -130,6 +136,118 @@ static func run(main_node: Node) -> void:
 	else:
 		print("[WDSIDE_VERIFY_FAIL] ", ", ".join(failures))
 		tree.quit(1)
+
+
+## 《半个时辰》：跟踪（跟得上、太近、没站住、跟丢、半路走掉）→ 雨夜两种走法 → 送茶敲门
+static func _half_hour(check: Callable) -> void:
+	var tree := W._main.get_tree()
+	var side := _dir.side
+	for rush: bool in [true, false]:
+		var tag := "rush" if rush else "wait"
+		await _member(2, 40)
+		check.call(not side.on_rest(SID, "", "") or W._cs.scene_id != "wd_hour_out", "nothing_before_september_" + tag)
+		W._cs.abort()
+		side.clear_runtime()
+		_dir.get_story(SID)["side"] = {RING: {"step": 4, "done": []}}
+		_month(2, 65)
+		W._played.clear()
+		var tail := await _go_out()
+		check.call(tail != null and W._router.current_region_id == WILD and side.night and not W._player.controls_locked and W._router.get_nearby_encounter(Vector3(30.7, 3.6, -8.4)).is_empty(), "you_follow_yourself_" + tag, str(W._played))
+		if tail == null:
+			return
+		if rush:
+			var from := tail.actor.position
+			# 太近：他先停下听，还不走开就回头
+			W._player.position = from + Vector3(0.0, 0.0, 1.2)
+			_drive(tail, 4.0, func() -> void: pass)
+			check.call(tail.over and tail.retries == 0, "too_close_is_seen", "%s" % tail.mood)
+			await _retry(tail)
+			check.call(tail.retries == 1 and not tail.over and Vector2(tail.actor.position.x, tail.actor.position.z).distance_to(tail._xz(0)) < 0.3 and tail.gap() > tail.near_limit() and not W._player.controls_locked, "start_again_from_there", "%.1f 米" % tail.gap())
+			# 不跟：跟丢
+			_drive(tail, 20.0, func() -> void: pass)
+			check.call(tail.over and tail.gap() > tail.far_limit(), "falling_behind_loses_him", "%.1f 米" % tail.gap())
+			await _retry(tail)
+			# 他回头时还在走：被看见
+			_drive(tail, 20.0, func() -> void: _step_after(tail, 4.6, true))
+			check.call(tail.over and tail.mood == SectTail.Mood.LOOK, "moving_while_he_looks_is_seen", "%.1f 米" % tail.gap())
+			# 走掉：天亮，下回再来
+			W._router.travel_to(W.MT, "from_wild", true)
+			await tree.process_frame
+			check.call(not side.night and side.tail == null and not side.is_started(SID, HOUR) and not W._router.encounters_off, "walking_off_calls_it_a_night")
+			_dq.close_dialogue()
+			W._player.controls_locked = false
+			tail = await _go_out()
+		_drive(tail, 90.0, func() -> void: _step_after(tail, 4.6, false))
+		check.call(tail.over and tail.retries == 0 and tail._next == tail._path.size() - 1, "a_careful_follower_makes_it_" + tag, "第 %d 点，%.1f 米" % [tail._next, tail.gap()])
+		var day := _dir._today()
+		await _until(func() -> bool: return W._cs.is_playing)
+		await W.settle(["我替你带到"] if rush else ["自己跟他说"])
+		await _until(func() -> bool: return _dir._today() > day and not W._player.controls_locked)
+		check.call(W._played.slice(-2) == ["wd_hour_door", "wd_hour_bed"] and int(side.progress(SID, HOUR)["step"]) == 1 and not side.night and side.tail == null, "he_never_knocks_" + tag, str(W._played))
+		check.call(not side.on_rest(SID, "", "") if int(_gs.world_calendar["season_index"]) == 2 else true, "rain_waits_for_october_" + tag)
+		# 雨夜
+		_month(3, 10)
+		await W.go(W.DORM, "from_yard")
+		_dir.rest_one_day(SID, true)
+		var atmo: AtmosphereSystem = W._main.get("atmosphere_system")
+		check.call(W._played.back() == "wd_hour_rain" and atmo.current_weather == AtmosphereSystem.Weather.STORM and atmo.current_season == AtmosphereSystem.Season.AUTUMN, "it_pours_" + tag)
+		await W.settle(["等不了"] if rush else ["拿手令"])
+		check.call(W._in("wudang_hut_wolves" if rush else "wudang_hut_wolves_few"), "wolves_" + tag, W._bm.current_encounter)
+		day = _dir._today()
+		await W.end_battle(rush)
+		await _until(func() -> bool: return _dir._today() > day and not W._player.controls_locked)
+		check.call(W._played.has("wd_hour_beaten") != rush and W._played.slice(-2) == ["wd_hour_late", "wd_hour_bed2"] and int(side.progress(SID, HOUR)["step"]) == 2, "late_either_way_" + tag, str(W._played.slice(-3)))
+		check.call(not side.rain and not side.night and atmo.current_weather != AtmosphereSystem.Weather.STORM and W._said.any(func(t: String) -> bool: return t == "又是半个时辰。"), "the_rain_stops_" + tag)
+		# 送茶、敲门
+		await W.go(ALCHEMY, "from_yard")
+		check.call(await _talk("npc_wudang_songhe", ["大师兄去哪了"]), "ask_where_he_is_" + tag)
+		await W.settle()
+		check.call(W._played.slice(-2) == ["wd_hour_tea", "wd_hour_knock"] and side.is_done(SID, HOUR) and not W._player.controls_locked, "he_knocks_" + tag, str(W._played.slice(-2)))
+		check.call(W._said.any(func(t: String) -> bool: return t.contains("托我捎句话")) == rush, "message_is_remembered_" + tag)
+		var door := (W._router.active_region_script_ref as Node).find_child("WW_HutDoor", true, false) as Node3D
+		check.call(door != null and absf(door.rotation.y) < 0.01, "door_is_shut_again_" + tag)
+
+
+static func _until(done: Callable) -> void:
+	for i in range(1800):
+		if done.call():
+			return
+		await W._main.get_tree().process_frame
+
+
+## 睡觉前跟出去，直到能自己走
+static func _go_out() -> SectTail:
+	await W.go(W.DORM, "from_yard")
+	_dir.rest_one_day(SID, true)
+	await W.settle()
+	await _until(func() -> bool: return _dir.side.tail != null)
+	if _dir.side.tail != null:
+		_dir.side.tail.set_physics_process(false)
+	return _dir.side.tail
+
+
+static func _drive(tail: SectTail, sec: float, move: Callable) -> void:
+	for i in range(int(sec / DT)):
+		if tail.over:
+			return
+		move.call()
+		tail.tick(DT)
+
+
+static func _retry(tail: SectTail) -> void:
+	await _until(func() -> bool: return not tail.over)
+
+
+## 照玩家的走路速度跟着，离 keep 米就不再靠近；careful 的人他一停就站住
+static func _step_after(tail: SectTail, keep: float, careless: bool) -> void:
+	if tail.mood in [SectTail.Mood.ALERT, SectTail.Mood.LOOK] and not careless:
+		return
+	var p := W._player.position
+	var to := tail.actor.position - p
+	to.y = 0.0
+	if to.length() > keep or careless and tail.mood == SectTail.Mood.LOOK:
+		p += to.normalized() * W._player.move_speed * DT
+		W._player.position = Vector3(p.x, WildGround.walk_height(Vector2(p.x, p.z)), p.z)
 
 
 static func _member(season: int, day: int) -> void:

@@ -25,7 +25,7 @@ const STEP_FIELDS := {
 	"pose": ["who", "pose"], "swing": ["who"], "art": ["who", "art"], "hit": ["who"], "place": ["who", "at"], "show": ["who"], "hide": ["who"],
 	"camera": ["target"], "shake": [], "flash": [], "fade": ["to"], "title": ["text"], "sfx": ["id"], "wait": ["time"],
 	"choice": ["options"], "label": ["id"], "goto": ["id"], "if": ["goto"], "flag": ["key"], "action": ["action"],
-	"battle": ["encounter"], "travel": ["scene"], "end": [],
+	"battle": ["encounter"], "travel": ["scene"], "prop": ["node"], "end": [],
 }
 
 ## 对白可以换的立绘表情（bust_<名字>_<表情>.png）
@@ -33,6 +33,7 @@ const MOODS := ["laugh", "stern", "fierce", "shock", "hurt"]
 
 const BATTLE_WAIT_SEC := 2.0
 var _battle_wait: float = 0.0
+var _props: Dictionary = {} # 戏里动过的景物：名字 -> [节点, 原来露不露面, 原来的朝向]
 ## 剧情进度变了就给地图上的人换位置，由 main.gd 接上；连着演两段时中间要换一次
 var world_sync: Callable = Callable()
 
@@ -421,6 +422,12 @@ func _set_world_ui(vis: bool) -> void:
 func _teardown() -> void:
 	is_playing = false
 	_waiting = ""
+	for id: String in _props: # 门这类景物，戏里动过的都放回原样
+		var p: Array = _props[id]
+		if is_instance_valid(p[0]):
+			(p[0] as Node3D).visible = p[1]
+			(p[0] as Node3D).rotation.y = p[2]
+	_props.clear()
 	for t: Dictionary in _tasks: # 招式打到一半被打断：人放回原处，压暗和特效都收掉
 		if t.has("art"):
 			(t["finish"] as Callable).call()
@@ -744,8 +751,36 @@ func _run_step(s: Dictionary) -> void:
 				_finish()
 		"travel":
 			_travel(s)
+		"prop":
+			_prop(s, 0.0 if _instant else time)
 		"end":
 			_finish(str(_sided(s.get("toast", ""))))
+
+
+## 景物动一动：visible 露面或收起，turn 是相对原样转多少度（开门）。演完放回原样
+func _prop(s: Dictionary, time: float) -> void:
+	var id := str(s["node"])
+	if not _props.has(id):
+		var found := (_router.active_region_script_ref as Node).find_child(id, true, false) as Node3D
+		if found == null:
+			push_error("CutscenePlayer: %s 里没有景物 %s" % [scene_id, id])
+			return
+		_props[id] = [found, found.visible, found.rotation.y]
+	var n := _props[id][0] as Node3D
+	n.visible = bool(s.get("visible", n.visible))
+	if not s.has("turn"):
+		return
+	var from := n.rotation.y
+	var to := float(_props[id][2]) + deg_to_rad(float(s["turn"]))
+	var t := [0.0]
+	_tasks.append({
+		"blocking": not bool(s.get("async", false)),
+		"finish": func() -> void: n.rotation.y = to,
+		"tick": func(delta: float) -> bool:
+			t[0] += delta
+			n.rotation.y = lerpf(from, to, 1.0 if time <= 0.0 else minf(1.0, t[0] / time))
+			return t[0] >= time,
+	})
 
 
 ## 接着演下一段；写了 region、spawn 就先换到那张地图。中间屏幕一直是黑的，下一段自己亮起来
