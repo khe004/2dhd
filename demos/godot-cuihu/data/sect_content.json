@@ -23,6 +23,7 @@
         "line": "你在云崖静室静坐到月底，气力尽复。",
         "line_night": "你在云崖静室坐了一夜，气力尽复。",
         "confined_line": "你面壁思过到月底，心绪渐平。",
+        "confined_night": { "cond": ["sect:wudang:side_done_tea_god"], "night": true, "region": "S05_wudang_mountain", "spawn": "from_dorm", "scene": "wd_god_mine" },
         "label": "悬崖静室",
         "undone_line": "这个月还有 %d 件差事没办，现在静坐，它们就算过去了。",
         "rest_label": "静坐到下月",
@@ -724,6 +725,123 @@
       },
       "side_stories": [
         {
+          "id": "sneak",
+          "title": "偷溜后山",
+          "steps": [
+            {
+              "id": "sneak_go",
+              "on": "rest",
+              "cond": [
+                "sect:wudang:month>=5"
+              ],
+              "night": true,
+              "region": "S05_wudang_mountain",
+              "spawn": "from_wild",
+              "scene": "wd_sneak_out",
+              "martial_points": 8
+            }
+          ]
+        },
+        {
+          "id": "tea_god",
+          "title": "山神送茶",
+          "steps": [
+            {
+              "id": "god_ask",
+              "cond": [
+                "sect:wudang:month>=6"
+              ],
+              "errands": [
+                {
+                  "id": "guard",
+                  "role": "gatekeeper",
+                  "label": "静室真的闹山神？",
+                  "hint": "去山门问守山师兄，山神长什么样",
+                  "pages": [
+                    "真的！我上月面壁，半夜门口多了壶热茶。山神足有两丈高！"
+                  ],
+                  "options": [
+                    {
+                      "label": "两丈？你量过？",
+                      "pages": [
+                        "影子有两丈！……月亮在他背后嘛。"
+                      ]
+                    },
+                    {
+                      "label": "茶好喝吗？",
+                      "pages": [
+                        "好喝。就是姜放多了，辣得我直哭。"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "songhe",
+                  "role": "steward",
+                  "label": "你也被罚过面壁？",
+                  "hint": "去丹房问松鹤，他见没见过山神",
+                  "pages": [
+                    "被罚过两回。山神没有脚的！走路一点声音都没有！"
+                  ],
+                  "options": [
+                    {
+                      "label": "也许是踮着脚走",
+                      "pages": [
+                        "踮着脚？……山神为什么要踮着脚？"
+                      ]
+                    },
+                    {
+                      "label": "他留了什么？",
+                      "pages": [
+                        "一盒膏药，正好治我膝盖。他怎么知道我跪疼了？"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "shen",
+                  "role": "senior",
+                  "label": "师姐，你信有山神吗？",
+                  "hint": "去太极广场问师姐，她被罚得最多",
+                  "pages": [
+                    "不信。我被罚了二十三回，回回有茶。山神哪有这么闲？"
+                  ],
+                  "options": [
+                    {
+                      "label": "那我们去蹲他一回",
+                      "pages": [
+                        "就等你这句！今晚三更，静室外头，叫上松鹤。"
+                      ]
+                    },
+                    {
+                      "label": "万一真是山神呢？",
+                      "pages": [
+                        "那正好，我当面谢谢他。今晚三更，不许睡过头！"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "god_watch",
+              "on": "rest",
+              "night": true,
+              "region": "S05_wudang_mountain",
+              "spawn": "from_dorm",
+              "scene": "wd_god_watch"
+            },
+            {
+              "id": "god_tell",
+              "role": "gatekeeper",
+              "label": "师兄，还在说山神呢？",
+              "hint": "去山门，守山师兄正拉着人讲山神",
+              "scene": "wd_god_tell",
+              "martial_points": 8
+            }
+          ]
+        },
+        {
           "id": "ring_name",
           "title": "没有她名字的擂台",
           "steps": [
@@ -988,6 +1106,7 @@
         },
         {
           "id": "melon",
+          "scene": "wd_melon",
           "npc": "senior",
           "season": 1,
           "label": "师姐抱着个西瓜",
@@ -1021,6 +1140,9 @@
         },
         {
           "id": "copy",
+          "scene": "wd_copying",
+          "region": "S05_wudang_dorm",
+          "spawn": "from_yard",
           "npc": "senior",
           "label": "师姐在抄书？",
           "pages": ["又被罚抄道藏了。师弟，你的字像不像我的？"],
@@ -1076,6 +1198,7 @@
         },
         {
           "id": "snow_sword",
+          "scene": "wd_snow_walk",
           "npc": "senior",
           "season": 3,
           "label": "下雪了，师姐在练剑",
@@ -1098,6 +1221,7 @@
         },
         {
           "id": "kite",
+          "scene": "wd_kite",
           "npc": "senior",
           "season": 0,
           "label": "天上有只纸鸢",
@@ -1120,6 +1244,7 @@
         },
         {
           "id": "tassel",
+          "scene": "wd_tassel",
           "npc": "senior",
           "label": "师姐盯着你的剑",
           "pages": ["打个赌：三招之内，我摘了你的剑穗。输了给我打水！"],

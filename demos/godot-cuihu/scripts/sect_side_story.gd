@@ -17,6 +17,7 @@ var _rest: Dictionary = {} # 夜里那段演完要接着睡的那一觉
 var _cover: ColorRect = null # 跟踪还没开始、先盖着的黑幕
 var _tail_gen := 0 # 每次作罢加一：排着队还没开始的跟踪看见号不对就不来了
 var _idle := 0.0
+var _resuming := false # 夜戏演完接着睡：一夜最多一段，不再查
 
 const IDLE_SEC := 1.5
 
@@ -126,6 +127,12 @@ func stay() -> void:
 
 ## 去睡觉：有夜里的戏就先演，返回 true；演完由 resume_rest 接着睡
 func on_rest(sid: String, bed: String, art: String) -> bool:
+	if _resuming:
+		return false
+	var alone: Dictionary = (dir.content[sid].get("rest", {}) as Dictionary).get("confined_night", {}) # 面壁思过的那一夜
+	if not alone.is_empty() and dir.sect_manager.is_confined(sid) and dir.conditions != null and dir.conditions.test(alone["cond"]) and _play(sid, alone):
+		_rest = {"sid": sid, "bed": bed, "art": art}
+		return true
 	for o in open_steps(sid):
 		if str((o["step"] as Dictionary).get("on", "")) == "rest" and _play(sid, o["step"]):
 			_rest = {"sid": sid, "bed": bed, "art": art}
@@ -139,7 +146,9 @@ func resume_rest() -> void:
 		return
 	var r := _rest
 	_rest = {}
+	_resuming = true
 	dir.rest_one_day(str(r["sid"]), true, str(r["bed"]), str(r["art"]))
+	_resuming = false
 
 
 func play_step(sid: String, id: String) -> bool:
@@ -323,6 +332,11 @@ func validate(sid: String, pre: String) -> Array[String]:
 	var ids: Array[String] = []
 	var step_ids: Array[String] = []
 	var roles: Dictionary = dir.content[sid].get("roles", {})
+	var alone: Dictionary = (dir.content[sid].get("rest", {}) as Dictionary).get("confined_night", {})
+	if not alone.is_empty():
+		errs.append_array(_check_place(alone, "%s: rest.confined_night" % pre))
+		if not alone.has("cond") or dir.conditions != null and dir.conditions.check_syntax(alone["cond"]) != "":
+			errs.append("%s: rest.confined_night needs a valid cond" % pre)
 	for s: Dictionary in dir.content[sid].get("side_stories", []):
 		if str(s.get("id", "")) == "" or ids.has(str(s.get("id", ""))) or str(s.get("title", "")) == "" or (s.get("steps", []) as Array).is_empty():
 			errs.append("%s: side story %s needs a unique id, title and steps" % [pre, s.get("id", "")])

@@ -25,7 +25,8 @@ const STEP_FIELDS := {
 	"pose": ["who", "pose"], "swing": ["who"], "art": ["who", "art"], "hit": ["who"], "place": ["who", "at"], "show": ["who"], "hide": ["who"],
 	"camera": ["target"], "shake": [], "flash": [], "fade": ["to"], "title": ["text"], "sfx": ["id"], "wait": ["time"],
 	"choice": ["options"], "label": ["id"], "goto": ["id"], "if": ["goto"], "flag": ["key"], "action": ["action"],
-	"battle": ["encounter"], "travel": ["scene"], "prop": ["node"], "end": [],
+	"battle": ["encounter"], "travel": ["scene"], "prop": ["node"],
+	"hop": ["who", "to"], "item": ["id"], "rope": [], "lamp": ["to"], "prints": ["who"], "end": [],
 }
 
 ## 对白可以换的立绘表情（bust_<名字>_<表情>.png）
@@ -45,6 +46,7 @@ var battle_requester: Callable = Callable()
 var conditions: StoryConditions = null
 
 var _art_vfx: WudangSkillVFX
+var stage: CutsceneProps # 这段戏临时摆的小东西
 var _once_done: Callable = Callable()
 
 var is_playing: bool = false
@@ -120,6 +122,9 @@ func setup(p_main: Node3D, p_player: PlayerController, p_router: WorldRouter, p_
 	_actor_root = Node3D.new()
 	_actor_root.name = "CutsceneActors"
 	_dq.npcs_root.add_child(_actor_root) # 和 NPC 一起在进战斗时隐藏、战后回来
+	stage = CutsceneProps.new()
+	stage.name = "CutsceneStage"
+	_dq.npcs_root.add_child(stage)
 	_router.region_changing.connect(func(_from: String, _to: String) -> void:
 		abort()
 		_clear_casts()
@@ -297,6 +302,7 @@ func _advance_actors(delta: float) -> void:
 	for g: Dictionary in groups.values():
 		for a: CutsceneActor in g.values():
 			a.advance(delta)
+	stage.advance()
 
 
 func _add_actor(id: String, d: Dictionary) -> CutsceneActor:
@@ -428,6 +434,7 @@ func _teardown() -> void:
 			(p[0] as Node3D).visible = p[1]
 			(p[0] as Node3D).rotation.y = p[2]
 	_props.clear()
+	stage.clear()
 	for t: Dictionary in _tasks: # 招式打到一半被打断：人放回原处，压暗和特效都收掉
 		if t.has("art"):
 			(t["finish"] as Callable).call()
@@ -753,6 +760,23 @@ func _run_step(s: Dictionary) -> void:
 			_travel(s)
 		"prop":
 			_prop(s, 0.0 if _instant else time)
+		"hop":
+			for a in _who(s):
+				_hop(a, s)
+		"item":
+			_item(s)
+		"rope":
+			if s.has("who"):
+				stage.tie(actors[str(s["who"][0])], actors[str(s["who"][1])], float(s.get("sag", 0.2)))
+			elif s.has("sag"):
+				stage.set_sag(float(s["sag"]))
+			else:
+				stage.untie()
+		"lamp":
+			_lamp_walk(s, 0.0 if _instant else time)
+		"prints":
+			for a in _who(s):
+				stage.track(a)
 		"end":
 			_finish(str(_sided(s.get("toast", ""))))
 
@@ -783,6 +807,82 @@ func _prop(s: Dictionary, time: float) -> void:
 			t[0] += delta
 			n.rotation.y = lerpf(from, to, minf(1.0, t[0] / time))
 			return t[0] >= time,
+	})
+
+
+## 蹦过去：走一道弧线，height 是最高点。被扔出去、扑过来、滑一跤也用它；face 不写就不转身
+func _hop(a: CutsceneActor, s: Dictionary) -> void:
+	var from := a.get_pos()
+	var to := _point(s["to"], a)
+	var land := func() -> void:
+		a.set_pos(to)
+		if s.has("face"):
+			_face(a, _sided(s["face"]))
+		a.apply()
+	if _instant:
+		land.call()
+		return
+	_glide(s, float(s.get("time", 0.4)), func(u: float) -> void:
+		a.set_pos(from.lerp(to, u) + Vector3(0.0, 4.0 * u * (1.0 - u) * float(s.get("height", 0.5)), 0.0)), land)
+
+
+## 摆东西、挪东西、收东西。who 是拿在谁手上，at 是放在哪；to 加 time 是从那儿飞过来
+func _item(s: Dictionary) -> void:
+	var id := str(s["id"])
+	if bool(s.get("off", false)):
+		stage.drop(id)
+		return
+	var holder: CutsceneActor = actors[str(s["who"])] if s.has("who") else null
+	var off := Vector3(float(s.get("x", 0.0)), float(s.get("y", 0.0)), float(s.get("z", 0.05 if holder != null else 0.0)))
+	var node: Node3D = null
+	var pos := off
+	if holder != null:
+		node = holder.player if holder.player != null else holder
+	else:
+		pos += _point(s["at"]) - stage.global_position
+	var old := stage.item(id)
+	var from := old.global_position if old != null else Vector3.ZERO
+	var sprite := stage.put(id, str(s.get("art", "")), node, pos, bool(s.get("flat", false)))
+	if old == null or _instant or not s.has("time"):
+		return
+	var rise := float(s.get("height", 0.4))
+	_glide(s, float(s["time"]), func(u: float) -> void:
+		var goal := (sprite.get_parent() as Node3D).to_global(pos)
+		sprite.global_position = from.lerp(goal, u) + Vector3(0.0, 4.0 * u * (1.0 - u) * rise, 0.0), func() -> void: sprite.position = pos)
+
+
+## 一盏灯走过去；energy 是走到头的亮度，写 0 就是走远了
+func _lamp_walk(s: Dictionary, time: float) -> void:
+	var l := stage.lamp()
+	var up := Vector3(0.0, float(s.get("y", 1.4)), 0.0)
+	var to := _point(s["to"]) + up
+	var energy := float(s.get("energy", 2.6))
+	var from := _point(s["from"]) + up if s.has("from") else l.global_position
+	var was := l.light_energy
+	var land := func() -> void:
+		l.global_position = to
+		l.light_energy = energy
+	if time <= 0.0:
+		land.call()
+		return
+	_glide(s, time, func(u: float) -> void:
+		l.global_position = from.lerp(to, u)
+		l.light_energy = lerpf(was, energy, u), land)
+
+
+## 一段从 0 走到 1 的过程，走完一定落到 land
+func _glide(s: Dictionary, time: float, at: Callable, land: Callable) -> void:
+	var t := [0.0]
+	_tasks.append({
+		"blocking": not bool(s.get("async", false)),
+		"finish": land,
+		"tick": func(delta: float) -> bool:
+			t[0] += delta
+			if t[0] >= time:
+				land.call()
+				return true
+			at.call(t[0] / time)
+			return false,
 	})
 
 
@@ -843,7 +943,7 @@ func _show_say(s: Dictionary) -> void:
 	var file := _mood_file(_portrait_file(d), str(s.get("mood", "")))
 	var tex := _portrait(file)
 	if tex == null: # 没有头像就从精灵表里裁出脸
-		tex = _sprite_face(str(d["sheet"]) + "_sheet.png" if d.has("sheet") else str(npc.get("sprite_sheet", "")))
+		tex = _sprite_face(str(d["sheet"]) + "_sheet.png" if d.has("sheet") else str(npc.get("sprite_sheet", "")), d.get("face", [8, 12, 48, 48]))
 	ui.view.show_speech(str(s.get("name", d.get("name", npc.get("name", "")))), str(d.get("title", npc.get("title", ""))),
 		tex, file, str(_sided(s["text"])).replace("{name}", _gs.character_name))
 	_auto_left = AUTO_BASE_SEC + ui.view.text_lbl.text.length() * AUTO_CHAR_SEC
@@ -868,13 +968,13 @@ func _portrait(file: String) -> Texture2D:
 	return TextureLoader.load_tex(file) if file != "" else null
 
 
-static func _sprite_face(sheet: String) -> Texture2D:
+static func _sprite_face(sheet: String, box: Array) -> Texture2D:
 	var tex := TextureLoader.load_tex(sheet) if sheet != "" else null
 	if tex == null:
 		return null
 	var face := AtlasTexture.new()
 	face.atlas = tex
-	face.region = Rect2(8, 12, 48, 48)
+	face.region = Rect2(box[0], box[1], box[2], box[3])
 	return face
 
 
@@ -1219,7 +1319,7 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 					errs.append("%s：没有演员 %s" % [at, w])
 				elif kind == "pose" and str(st.get("pose", "")) == "down" and not _can_lie(cast_defs[str(w)]):
 					errs.append("%s：%s 没有趴着的图" % [at, w])
-		for f: String in ["target", "at", "face"] + (["to"] if kind == "move" else []):
+		for f: String in ["target", "at", "face"] + (["to"] if kind in ["move", "hop", "lamp"] else []) + (["from"] if kind == "lamp" else []):
 			if st.has(f):
 				_validate_ref(st[f], refs, at, errs)
 		if kind == "say":
@@ -1232,6 +1332,11 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 			errs.append("%s：没有表情 %s" % [at, st["kind"]])
 		if kind == "art" and not ArtShow.has_show(str(st["art"])):
 			errs.append("%s：没有武功演示 %s" % [at, st["art"]])
+		if kind == "item" and not bool(st.get("off", false)):
+			if st.has("who") == st.has("at"):
+				errs.append(at + "：who 和 at 要写一个，也只能写一个")
+			if st.has("art") and TextureLoader.load_tex("cut_%s.png" % str(st["art"])) == null:
+				errs.append("%s：没有小道具图 cut_%s.png" % [at, st["art"]])
 		if kind == "goto" and not labels.has(str(st["id"])) or kind == "if" and not labels.has(str(st["goto"])):
 			errs.append(at + "：跳转标签不存在")
 		if kind == "if" and not st.has("flag") and not st.has("side") and not st.has("cond"):

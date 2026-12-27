@@ -2890,8 +2890,16 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 			side.resume_rest.call_deferred()
 		"event_open":
 			var small := month_events.current(sid, str((npc_roles.get(npc, {}) as Dictionary).get("role", "")))
-			if not small.is_empty():
+			if small.has("scene") and scene_player.is_valid(): # 等对话关了再开演；演不成就照旧说几句
+				_fight_when_ready(func() -> void:
+					if not month_events.play(sid, small):
+						_say_after_battle(npc, small["pages"], month_events.choices(sid, small), "", ""))
+			elif not small.is_empty():
 				_redirect(npc, small["pages"], month_events.choices(sid, small))
+		"event_done": # 小事的演出里选完了
+			var did := month_events.pick(sid, int(parts[2]) if parts.size() > 2 else -1)
+			if bool(did["ok"]):
+				_queue_toast(str(did["gain"]))
 		"event_pick":
 			var told := month_events.pick(sid, int(parts[2]) if parts.size() > 2 else -1)
 			if bool(told["ok"]):

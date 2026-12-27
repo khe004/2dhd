@@ -56,7 +56,15 @@
 | `if` `goto` `label` | | `if` 可以按 `flag`、`side` 或 `cond` 判断 |
 | `battle` | `encounter` `hp_scale` | 进战斗，这段演出到此为止 |
 | `travel` | `scene` `region` `spawn` | 收场，换到另一张地图（不写就留在原地），黑着屏接着演下一段 |
+| `hop` | `who` `to` `time` `height` | 跳过去。`to` 可以写三个数，中间是离地的高度（踩在别人肩上） |
+| `item` | `id` `art` `who` / `at` | 摆一件小道具，图是 `cut_<art>.png`。`who` 是拿在谁手上，`at` 是放在哪，`x` `y` `z` 微调；同一个 `id` 再写一次并加 `time`，就从原处飞过来；`off` 收起；`flat` 平铺在地上 |
+| `rope` | `who` `sag` | 两个人之间牵一根绳，`sag` 是垂多少；都不写就解开 |
+| `lamp` | `to` `from` `y` `energy` `time` | 一盏灯走过去，`energy` 写 0 是走远了 |
+| `prints` | `who` | 从这一步起，这个人走过的地方留下雪脚印 |
 | `end` | `toast` | 收场 |
+
+道具、绳子、灯和脚印都由 `scripts/cutscene_props.gd` 管，收场时一起清掉。
+没有立绘的动物要说话，在演员里写 `"face": [x, y, 宽, 高]`，从精灵表里裁一块当头像。
 
 步骤默认做完才走下一步，加 `"async": true` 就边做边往下走。
 

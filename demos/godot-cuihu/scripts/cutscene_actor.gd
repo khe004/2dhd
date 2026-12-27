@@ -45,10 +45,12 @@ var _mat: ShaderMaterial
 var _emote: Sprite3D
 var _prone: String = "" # 趴着的图，见 assets_build/102_cuihu_village/story/make_prone.py
 var _lying: bool = false
+var _cell_h: float = PlayerController.CELL_H # 野兽的格子比人高，data 里写 "cell": [宽, 高]
 
 
 func setup_enemy(variant: String) -> void:
 	var p := BattleUnit.resolve_enemy_sprite_paths(variant)
+	_cell_h = float((def.get("cell", [0, PlayerController.CELL_H]) as Array)[1])
 	_prone = prone_stem("", variant)
 	_tex = {
 		"walk": [TextureLoader.load_tex(str(p["walk_sheet"])), TextureLoader.load_tex(str(p["walk_normal"]))],
@@ -99,7 +101,7 @@ func _build_sprite() -> void:
 	mi.name = "Sprite"
 	mi.mesh = _quad
 	mi.material_override = _mat
-	mi.position = Vector3(0.0, PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE, 0.0)
+	mi.position = Vector3(0.0, (_cell_h * 0.5 - PlayerController.CELL_H * 0.5 + PlayerController.FEET_OFFSET_PX) * PlayerController.PIXEL_SIZE, 0.0)
 	mi.layers = WaterSystem.LAYER_ABOVE_WATER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	add_child(mi)
@@ -352,5 +354,5 @@ func apply() -> void:
 		_mat.set_shader_parameter("normal_tex", pair[1])
 		var cols := PlayerController.GAIT_FRAMES if sheet in ["gait", "run"] else 4
 		_mat.set_shader_parameter("grid_size", Vector2(float(cols), 4.0))
-		_quad.size = Vector2((pair[0] as Texture2D).get_width() / float(cols), PlayerController.CELL_H) * PlayerController.PIXEL_SIZE
+		_quad.size = Vector2((pair[0] as Texture2D).get_width() / float(cols), _cell_h) * PlayerController.PIXEL_SIZE
 	_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(row)))
