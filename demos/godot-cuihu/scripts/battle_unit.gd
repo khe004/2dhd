@@ -40,7 +40,8 @@ var max_ward: int = 0 # 0 就是没有护体
 var ward: int = 0
 var ward_broken: int = 0 # 破体还剩几个自己的回合
 var ward_regen: float = 0.0
-var ward_color: Color = Color.WHITE
+var neili_by_vein: Dictionary = {} # 脉 -> 真气，每一行各有多少
+var vein: String = "" # 护体的五行：真气最高的那一行，空串是没有
 var ward_shown: int = 0 # 条上画的数：等招式打到身上才跟着变
 var ward_event: String = "" # 已经算好、还没演出来的那一下
 
@@ -74,7 +75,6 @@ var slow_turns: int = 0           # 被锁步剩余回合（主角）
 var slow_amount: int = 0
 
 # 五脉内力与成长派生字段（看板 #10；默认空脉/零加成，保证既有演武与劫匪门禁零回归）
-var qi_vein: String = ""
 var crit_rate: float = 0.0
 var crit_damage_mult: float = 1.50
 var dodge_rate: float = 0.0
@@ -381,7 +381,6 @@ func _clear_enemy_state() -> void:
 	flat_armor_shred = 0.0
 	slow_turns = 0
 	slow_amount = 0
-	qi_vein = ""
 	crit_rate = 0.0
 	crit_damage_mult = 1.50
 	dodge_rate = 0.0

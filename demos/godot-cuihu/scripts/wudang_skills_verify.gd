@@ -253,6 +253,7 @@ static func run(main_node: Node) -> void:
 	bm.set_combat_rng_override(0.99)
 	bm.hero.set_grid_cell(Vector2i(7, 5), true)
 	bm.hero.sword_qi = 5
+	bm.hero.neili_by_vein = {"guiyuan": 80.0} # 太极剑要的混元给够
 	bm._refresh_hud_all()
 	bm.hud.set_tooltip_skill(3)
 	var panel_text := ""
