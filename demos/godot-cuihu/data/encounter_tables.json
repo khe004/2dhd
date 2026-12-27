@@ -410,7 +410,7 @@
       {"id": "stair_spear", "name": "帮腔的同伙", "subtitle": "山下泼皮", "sprite": "spear", "portrait_region": [14, 17, 36, 36], "cell": [10, 6], "facing": [-1, 0], "hp": 280, "vein": "jingang", "neili": 16, "ward": 4, "qi": 120, "atk": 96, "def": 20, "spd": 112, "move": 3, "init_atb": 360, "role": "ranged_poker", "skills": ["spear_pin", "spear_thrust_2"], "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8]}
     ]},
     "wudang_spar_disciple": {"victory_rewards": {"source": "wudang_spar_disciple", "first_victory_flag": "wudang_spar_disciple_first_win", "first_victory": {"martial_points": 20, "toast": "头一回胜过守山师兄，武学点 +20"}}, "name": "同门切磋", "short_label": "守山师兄", "stage_title": "武当 · 同门切磋", "objective": "点到为止", "stage": "wudang_arena", "victory_text": "守山师兄收剑认输", "defeat_text": "点到为止 · 你输了这一场", "repeatable": true, "yield_hp_pct": 25, "units": [
-      {"id": "spar_disciple", "art": "art_taihua_yangqi", "art_rank": 3, "name": "守山师兄", "subtitle": "武当外门", "sprite": "npc_wudang_disciple", "portrait_region": [14, 14, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 600, "vein": "jinglei", "neili": 58, "ward": 12, "qi": 120, "atk": 142, "def": 34, "spd": 116, "move": 3, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_yunshou", "wd_sword_point"]}
+      {"id": "spar_disciple", "art": "art_taihua_yangqi", "art_rank": 3, "name": "守山师兄", "subtitle": "武当外门", "sprite": "npc_wudang_disciple", "portrait_region": [14, 14, 36, 36], "cell": [8, 5], "facing": [-1, 0], "hp": 640, "vein": "jinglei", "neili": 58, "ward": 12, "qi": 120, "atk": 160, "def": 34, "spd": 116, "move": 3, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_yunshou", "wd_sword_point"]}
     ]},
     "wudang_spar_array": {"victory_rewards": {"source": "wudang_spar_array", "first_victory_flag": "wudang_spar_array_first_win", "first_victory": {"martial_points": 20, "toast": "头一回胜过两仪剑阵，武学点 +20"}}, "name": "两仪剑阵", "short_label": "两仪剑阵", "stage_title": "武当 · 两仪剑阵", "objective": "点到为止", "stage": "wudang_arena", "victory_text": "剑阵已破", "defeat_text": "点到为止 · 你输了这一场", "repeatable": true, "yield_hp_pct": 25, "units": [
       {"id": "array_yang", "art": "art_wudang_chunyang", "art_rank": 3, "name": "阳位弟子", "subtitle": "武当外门", "sprite": "npc_wudang_disciple", "portrait_region": [14, 14, 36, 36], "cell": [8, 4], "facing": [-1, 0], "hp": 430, "vein": "chunyang", "neili": 46, "ward": 12, "qi": 120, "atk": 108, "def": 30, "spd": 118, "move": 4, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wd_liangyi_sweep", "wd_sword_point"]},
@@ -480,6 +480,7 @@
       "qi_gain": 25,
       "cd": 0,
       "shape": "SINGLE",
+      "inner": 0.2,
       "mult": 1.0,
       "heavy": false
     },
@@ -534,6 +535,7 @@
       "qi_gain": 20,
       "cd": 0,
       "shape": "LINE_2",
+      "inner": 0.5,
       "mult": 1.05,
       "heavy": false
     },
@@ -553,6 +555,7 @@
       "qi_gain": 0,
       "cd": 3,
       "shape": "ROW_3",
+      "inner": 0.3,
       "mult": 1.3,
       "heavy": true
     },
@@ -581,21 +584,22 @@
       "qi_gain": 0,
       "cd": 3,
       "shape": "ROW_3",
+      "inner": 0.2,
       "mult": 1.2,
       "heavy": true
     },
-    "arena_frost_palm": {"name": "寒霜掌", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "LINE_2", "mult": 1.1, "heavy": false},
+    "arena_frost_palm": {"name": "寒霜掌", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "LINE_2", "inner": 0.6, "mult": 1.1, "heavy": false},
     "arena_frost_pin": {"name": "玄冰锁步", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "REACH_2", "mult": 1.15, "apply": {"root": 1}, "heavy": false},
-    "arena_frost_sweep": {"name": "霜天横扫", "qi_cost": 45, "qi_gain": 0, "cd": 3, "shape": "ROW_3", "mult": 1.35, "heavy": true},
+    "arena_frost_sweep": {"name": "霜天横扫", "qi_cost": 45, "qi_gain": 0, "cd": 3, "shape": "ROW_3", "inner": 0.3, "mult": 1.35, "heavy": true},
     "wd_sword_point": {"name": "太极剑·点剑", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "SINGLE", "mult": 1.0, "heavy": false},
-    "wd_yunshou": {"name": "云手", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "SINGLE", "mult": 1.2, "knockback": 1, "heavy": false},
+    "wd_yunshou": {"name": "云手", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "SINGLE", "inner": 0.5, "mult": 1.2, "knockback": 1, "heavy": false},
     "wd_shen_liuyun": {"name": "第一招·流云剑", "call": "看好了，流云剑！", "qi_cost": 0, "qi_gain": 0, "cd": 0, "shape": "LINE_2", "mult": 1.0, "heavy": false},
-    "wd_shen_liangyi": {"name": "第二招·两仪剑", "call": "还站着？两仪剑！", "qi_cost": 0, "qi_gain": 0, "cd": 0, "shape": "ROW_3", "mult": 1.2, "heavy": true},
-    "wd_shen_taiji": {"name": "第三招·太极剑", "call": "小心身后！", "qi_cost": 0, "qi_gain": 0, "cd": 0, "shape": "ROW_3", "mult": 1.3, "leap_behind": true, "spare_pct": 15, "heavy": true},
+    "wd_shen_liangyi": {"name": "第二招·两仪剑", "call": "还站着？两仪剑！", "qi_cost": 0, "qi_gain": 0, "cd": 0, "shape": "ROW_3", "inner": 0.2, "mult": 1.2, "heavy": true},
+    "wd_shen_taiji": {"name": "第三招·太极剑", "call": "小心身后！", "qi_cost": 0, "qi_gain": 0, "cd": 0, "shape": "ROW_3", "inner": 0.3, "mult": 1.3, "leap_behind": true, "spare_pct": 15, "heavy": true},
     "wd_white_snake": {"name": "太极剑·白蛇吐信", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "LINE_2", "mult": 1.0, "heavy": false},
     "wd_lock_point": {"name": "踏罡锁步", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "REACH_2", "mult": 1.1, "apply": {"root": 1}, "heavy": false},
-    "wd_liangyi_sweep": {"name": "两仪剑·分阴阳", "qi_cost": 40, "qi_gain": 0, "cd": 3, "shape": "ROW_3", "mult": 1.2, "heavy": true},
-    "wd_taiji_sweep": {"name": "太极剑·大魁星", "qi_cost": 40, "qi_gain": 0, "cd": 2, "shape": "ROW_3", "mult": 1.25, "heavy": true},
+    "wd_liangyi_sweep": {"name": "两仪剑·分阴阳", "qi_cost": 40, "qi_gain": 0, "cd": 3, "shape": "ROW_3", "inner": 0.2, "mult": 1.2, "heavy": true},
+    "wd_taiji_sweep": {"name": "太极剑·大魁星", "qi_cost": 40, "qi_gain": 0, "cd": 2, "shape": "ROW_3", "inner": 0.3, "mult": 1.25, "heavy": true},
     "wd_taiji_guard": {"name": "太极圈", "qi_cost": 40, "qi_gain": 0, "cd": 4, "shape": "SELF", "mult": 0.0, "guard_turns": 2, "heal": 90, "atk_buff": 0.1, "front_dr": 0.35, "hp_threshold": 0.7, "heavy": false}
   }
 }

@@ -174,6 +174,8 @@ var verify_equipment_mode: bool = false
 var equipment_shot_dir: String = ""
 var verify_ward_mode: bool = false
 var ward_shot_dir: String = ""
+var verify_inner_injury_mode: bool = false
+var injury_shot_dir: String = ""
 var verify_wuxing_mode: bool = false
 var verify_stamina_mode: bool = false
 var stamina_shot_dir: String = ""
@@ -558,6 +560,10 @@ func _ready() -> void:
 		WardVerify.run.call_deferred(self)
 	elif ward_shot_dir != "":
 		WardVerify.capture.call_deferred(self, ward_shot_dir)
+	elif verify_inner_injury_mode:
+		InnerInjuryVerify.run.call_deferred(self)
+	elif injury_shot_dir != "":
+		InnerInjuryVerify.capture.call_deferred(self, injury_shot_dir)
 	elif verify_stamina_mode:
 		StaminaVerify.run.call_deferred(self)
 	elif stamina_shot_dir != "":
@@ -738,6 +744,10 @@ func _parse_cli_capture() -> void:
 			verify_ward_mode = true
 		elif a.begins_with("--ward-shots="): # 护体条、选招预告、打破护体各截一张
 			ward_shot_dir = a.substr("--ward-shots=".length())
+		elif a == "--verify-inner-injury":
+			verify_inner_injury_mode = true
+		elif a.begins_with("--injury-shots="): # 绵掌打出内伤、主角受了内伤
+			injury_shot_dir = a.substr("--injury-shots=".length())
 		elif a == "--verify-stamina":
 			verify_stamina_mode = true
 		elif a.begins_with("--stamina-shots="):

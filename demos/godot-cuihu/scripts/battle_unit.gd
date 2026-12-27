@@ -36,6 +36,7 @@ var atb: float = 0.0
 
 # 护体真气（#103，规则在 ward.gd）
 signal ward_struck(unit: BattleUnit, event: String) # 护体挨了一下："held" 没破、"break" 打破
+signal inner_struck(unit: BattleUnit, amount: int)
 var neili: int = 0 # 内力：摧破别人用，也决定自己的护体
 var max_ward: int = 0 # 0 就是没有护体
 var ward: int = 0
@@ -64,6 +65,10 @@ var worn_perks: Dictionary = {} # 装着就有的特效（MovePerks.worn），�
 
 # 五行状态和内功（#114，规则在 statuses.gd、inner_arts.gd）
 var statuses: Dictionary = {} # 状态 id -> 层数
+var inner_wound: int = 0 # 内伤压掉了多少真气上限（max_qi 已经扣过），规则在 inner_injury.gd
+var pending_wound: int = 0
+var fist_force: int = 0 # 拳劲：拳掌打中就攒，每层让拳掌摧破 +10%
+var fist_used: bool = false # 这回合用过拳掌没有
 var coiled_by: BattleUnit = null # 正被谁缠着（beast_moves.gd）
 var rage: Dictionary = {} # 遭遇表里的发狂设定，空的就不会发狂
 var raging: bool = false
@@ -397,6 +402,9 @@ func _clear_enemy_state() -> void:
 	armor_shred_pct = 0.0
 	flat_armor_shred = 0.0
 	statuses.clear()
+	InnerInjury.clear(self)
+	fist_force = 0
+	fist_used = false
 	coiled_by = null
 	rage = {}
 	raging = false
@@ -758,6 +766,8 @@ func apply_damage(amount: int, heavy: bool, from_world: Vector3, knock_dist_over
 		drop_aura()
 	play_hit_reaction(heavy or just_defeated, from_world, not is_alive, knock_dist_override)
 	ward_shown = ward
+	if pending_wound > 0:
+		inner_struck.emit(self, InnerInjury.settle(self))
 	if ward_event != "":
 		var ev := ward_event
 		ward_event = ""

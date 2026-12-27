@@ -133,7 +133,22 @@ static func wants_neighbours(u: BattleUnit) -> bool:
 	return fronts(u, CHUNYANG, 4) or fronts(u, HOUTU, 5)
 
 
-## 运起功来：回血、起增益。真气的进出由出招那边算
+## 运功的真气进出。养气的先养内伤、把上限抬回来，再加真气。返回实际回了多少
+static func channel_qi(u: BattleUnit, cost: int, gain: int) -> int:
+	if is_nourish(u.front_art):
+		InnerInjury.heal(u, InnerInjury.NOURISH_HEAL)
+	u.qi = maxi(0, u.qi - cost)
+	var had := u.qi
+	u.qi = mini(u.max_qi, u.qi + gain)
+	return u.qi - had
+
+
+## 养气的功值不值得运：真气离没受伤时的上限差得够多，内伤也算在里面
+static func needs_nourish(u: BattleUnit, gap: int) -> bool:
+	return InnerInjury.full_qi(u) - u.qi >= gap
+
+
+## 运起功来：回血、起增益。真气的进出在 channel_qi
 static func start_channel(u: BattleUnit, ring: Array[BattleUnit]) -> void:
 	end_buff(u)
 	var c := channel(u)
@@ -193,6 +208,7 @@ static func rest(u: BattleUnit) -> Dictionary:
 	var k := 1.3 if knows(u, DANDING, 4) else 1.0
 	var hp := u.hp
 	var qi := u.qi
+	InnerInjury.heal(u, InnerInjury.REST_HEAL * k)
 	u.apply_heal(roundi(REST_HP * k), roundi(REST_QI * k))
 	if u.max_ward > 0 and u.ward_broken == 0:
 		u.ward = mini(u.max_ward, u.ward + roundi(u.max_ward * (REST_WARD * k + (0.15 if knows(u, HOUTU, 10) else 0.0))))

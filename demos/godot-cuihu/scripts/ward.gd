@@ -25,6 +25,10 @@ const BREAK_COEFF := {
 	"cuihu_sweep": 0.60, "liangyi_sword": 0.60, "iron_palm": 1.20,
 	"sword_array_ult": 0.70, "taiji_sword": 0.90, "zhenwu_sword": 0.50, "taiji_fist": 1.10,
 }
+## 拳劲：拳掌每打中一次攒一层，每层让拳掌摧破多一成；一回合没用拳掌掉一层
+const FISTS: Array[String] = ["bare_fist", "wudang_fist", "cotton_palm", "tiger_claw", "iron_palm", "taiji_fist"]
+const FIST_BREAK := 0.10
+const MAX_FIST_FORCE := 5
 const ENEMY_BREAK := 0.50
 const ENEMY_BREAK_HEAVY := 0.80
 
@@ -65,7 +69,8 @@ static func skill_power(attacker: BattleUnit, skill_id: String, target: BattleUn
 	var qi := float(attacker.neili)
 	if Wuxing.skill_rule(skill_id)[0] != "" and attacker.neili > 0:
 		qi = maxf(MIN_NEILI, Wuxing.line(attacker.neili_by_vein, vein))
-	return roundi(qi * float(BREAK_COEFF.get(skill_id, 0.0)) * InnerArts.break_mult(attacker, target) * (Wuxing.matchup(vein, target.vein) if target != null else 1.0))
+	var force := 1.0 + FIST_BREAK * attacker.fist_force if FISTS.has(skill_id) else 1.0
+	return roundi(qi * float(BREAK_COEFF.get(skill_id, 0.0)) * force * InnerArts.break_mult(attacker, target) * (Wuxing.matchup(vein, target.vein) if target != null else 1.0))
 
 
 ## 敌人的招式都随他自己的五行
@@ -114,9 +119,9 @@ static func end_turn(u: BattleUnit) -> void:
 	if u.ward_broken > 0:
 		u.ward_broken -= 1
 		if u.ward_broken == 0:
-			u.ward = maxi(1, roundi(u.max_ward * RESTART))
+			u.ward = maxi(1, roundi(u.max_ward * RESTART * InnerInjury.ward_mult(u)))
 	else:
-		u.ward = mini(u.max_ward, u.ward + maxi(1, roundi(u.max_ward * u.ward_regen)))
+		u.ward = mini(u.max_ward, u.ward + maxi(1, roundi(u.max_ward * u.ward_regen * InnerInjury.ward_mult(u))))
 	u.ward_shown = u.ward
 
 
