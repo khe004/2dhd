@@ -116,7 +116,7 @@ func _draw_damage(e: Dictionary, est: Dictionary) -> void:
 	draw_string(f, Vector2(x, y), num, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffe2a0"))
 	if int(est.get("wound", 0)) > 0: # 内伤写在上面一行
 		var inner := "内伤 -%d" % int(est["wound"])
-		var ip := Vector2(sp.x - f.get_string_size(inner, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x * 0.5, y - 31.0)
+		var ip := Vector2(sp.x - f.get_string_size(inner, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x * 0.5, y - 36.0)
 		draw_string_outline(f, ip, inner, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 6, Color(0.05, 0.04, 0.03, 0.95))
 		draw_string(f, ip, inner, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, BattleManager.INNER_COLOR.lightened(0.2))
 	draw_string_outline(f, Vector2(x + wn + 3.0, ry), rel, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.05, 0.04, 0.03, 0.95))

@@ -109,11 +109,14 @@ static func run(main_node: Node) -> void:
 		u.next_hit_bonus = 0.0
 		var wants := false
 		if u.is_player:
-			wants = _bm._wants_channel()
+			ms.learn_internal_art("art_taihua_yangqi")
+			ms.set_primary_internal("art_taihua_yangqi", false)
+			_bm._sync_loadout()
+			u.front_art = "art_taihua_yangqi"
 			_bm._begin_hero_turn()
-			var ch := InnerArts.channel_def(u.front_art, 1)
-			_bm.last_qi_gain = InnerArts.channel_qi(u, int(ch["qi_cost"]), int(ch["qi_gain"]))
-			_bm._start_hero_channel()
+			_bm.skill_cooldowns.fill(0)
+			wants = _bm._wants_channel()
+			_bm.execute_hero_skill(5, u.grid_cell, Vector2i.ZERO, true) # 走真的出招
 		else:
 			Ward.setup(hero, 50, 9999)
 			wants = EnemyAI._plan_art(u, {}) == EnemyAI.CHANNEL
@@ -122,6 +125,7 @@ static func run(main_node: Node) -> void:
 		check.call(u.max_qi == 140 and u.inner_wound == 60 and u.qi == 140, "nourish_heals_first_then_fills_%s" % ("hero" if u.is_player else "foe"), "%d/%d 内伤 %d" % [u.qi, u.max_qi, u.inner_wound])
 		u.front_art = kept[0]
 		u.art_ranks = kept[1]
+	ms.reset_to_showcase_state(false)
 	# 7. 重开、下一场都清掉
 	_bm.restart_battle()
 	check.call(_bm.hero.inner_wound == 0 and _bm.dummies[0].inner_wound == 0 and _bm.dummies[0].max_qi == full, "restart_clears", str(_bm.dummies[0].max_qi))

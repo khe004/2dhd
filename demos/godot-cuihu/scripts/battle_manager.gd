@@ -245,7 +245,7 @@ const WUDANG_SKILLS: Dictionary = {
 		"tag": "单体 · 绵劲", "icon": "icon_skill_2_pierce.png",
 		"qi_cost": 25, "qi_gain": 0, "cd": 1, "range": 1, "mianjin": 1,
 		"target_mode": "CARDINAL_DIR", "aoe_type": "SINGLE", "mult": 0.90, "ends_turn": true,
-		"desc": "三掌叠成一掌，打进 1 层绵劲，对手每回合掉血。",
+		"desc": "三掌叠成一掌，打进 1 层绵劲，对手每回合都被它伤一次。",
 		"mini_aoe": [[2, 1]], "mini_origin": [2, 2],
 	},
 	"tiger_claw": {
@@ -2645,7 +2645,7 @@ func _channel(u: BattleUnit, qi_gain: int) -> void:
 	if u.hp > hp:
 		hud.spawn_floating_text(head, camera, "+%d 气血" % (u.hp - hp), Color(0.32, 0.98, 0.54), true, false, 1, Vector2(-14.0, -8.0))
 	var note := str(InnerArts.channel(u).get("note", ""))
-	if InnerArts.is_nourish(u.front_art):
+	if InnerArts.is_nourish(u.front_art) and qi_gain > 0:
 		note = "+%d 真气" % qi_gain + (" · " + note if note != "" else "")
 	if note != "":
 		hud.spawn_floating_text(head + Vector3(0.0, 0.42, 0.0), camera, note, Color(0.42, 0.94, 1.00), false, false, 1, Vector2(18.0, -28.0))
@@ -3069,7 +3069,7 @@ func _tick_ailments(u: BattleUnit, instant: bool) -> bool:
 		dmg = InnerInjury.strike(u, dmg, 1.0) # 绵劲往里钻，练内功的人伤的是真气
 		var wound := InnerInjury.settle(u)
 		var dead := u.apply_damage(dmg, false, hero.position, 0.06)
-		hud.spawn_floating_text(u.get_head_world_pos(), camera, "绵劲 -%d" % (wound if wound > 0 else dmg), INNER_COLOR if wound > 0 else Color(0.74, 0.94, 1.00), false, false, 1)
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, "绵劲 -%d" % dmg if wound == 0 else ("绵劲 内伤 -%d" % wound + (" 气血 -%d" % dmg if dmg > 1 else "")), INNER_COLOR if wound > 0 else Color(0.74, 0.94, 1.00), false, false, 1)
 		if not instant:
 			wudang_vfx.spawn_cotton_burst(u.position, 0.55, 0.6)
 		if dead:
