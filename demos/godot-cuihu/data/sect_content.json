@@ -30,7 +30,9 @@
         "rest_label_night": "静坐到明日",
         "leave_label": "先不坐了",
         "martial_points": 6,
-        "seclude": {"label": "闭关参悟一门武功", "ask": "静坐到下月，还是闭关参悟一门武功？", "pick": "闭关一月，出关就是下月初一。参悟哪一门？", "more_label": "再看看别的", "back_label": "先不闭关", "max_rank": 6, "line": "你在云崖闭关一月，出来时山色已换了一层。"},
+        "free_ask": "这个月还空着，打算怎么过？",
+        "read": {"label": "读一个月的经（长学识）", "study": 5, "line": "你在云崖读了一月的经，合上书卷，山色已换了一层。"},
+        "seclude": {"label": "闭关参悟一门武功", "pick": "闭关一月，出关就是下月初一。参悟哪一门？", "more_label": "再看看别的", "back_label": "先不闭关", "max_rank": 6, "line": "你在云崖闭关一月，出来时山色已换了一层。"},
         "stay_label": "先去办差事",
         "beds": {
           "disciple_dorm": {
@@ -961,6 +963,8 @@
             {
               "id": "follow",
               "on": "rest",
+              "hint": "夜里回弟子房歇下，大师兄还会出门，再跟一回",
+              "wait": "大师兄要到九月夜里才出门，到时再跟",
               "cond": [
                 "sect:wudang:month>=9"
               ],
@@ -1041,6 +1045,44 @@
             {
               "id": "rain",
               "on": "rest",
+              "hint": "夜里回弟子房歇下，留神后院柴门的动静",
+              "wait": "大师兄不肯多说，先放一放，入了十月再看",
+              "asides": [
+                {
+                  "id": "message",
+                  "role": "enforcer",
+                  "cond": "flag:wudang_ye_message",
+                  "label": "叶从安托我捎句话",
+                  "hint": "去太极广场找宋明远，替叶从安带话",
+                  "pages": [
+                    "……后山风大，你听岔了。",
+                    "柴门的门闩松了，我去看看。"
+                  ]
+                },
+                {
+                  "id": "again",
+                  "role": "enforcer",
+                  "cond": "flag:wudang_ye_message",
+                  "after": "message",
+                  "label": "大师兄，那句话我还没说完",
+                  "hint": "大师兄装没听见，去太极广场再说一遍",
+                  "pages": [
+                    "今天的门规，你抄了吗？没抄就去抄。",
+                    "……话，改日再说。"
+                  ]
+                },
+                {
+                  "id": "know_him",
+                  "role": "enforcer",
+                  "cond": "!flag:wudang_ye_message",
+                  "label": "大师兄，你认得叶从安吗？",
+                  "hint": "去太极广场，跟宋明远提一提叶从安",
+                  "pages": [
+                    "……山下采药的，见过几面。",
+                    "天凉了，夜里别往后山走。"
+                  ]
+                }
+              ],
               "cond": [
                 "sect:wudang:month>=10"
               ],

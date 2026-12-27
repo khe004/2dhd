@@ -28,6 +28,8 @@ const RUNTIME_KEEP := 12
 ## 剧情存档里日子的写法：2 按旬过（任务 #101），3 起按月过（任务 #109）
 const STORY_CLOCK := 3
 const DAILY_SHICHEN := 2 # 做完一件差事过去几个时辰（不会跨到第二天）
+const KNOWLEDGE_TOP := 10
+const READ := "@read" # 静室里不闭关，读一个月的经
 const MORNING_SHICHEN := 4 # 静坐一日醒来是辰时
 const PRACTICE_FLAG := "wudang_practice_direct" # 自己去找师姐陪练，不是清早被叫起来的，过场少几句话
 
@@ -237,6 +239,11 @@ func validate_data() -> Array[String]:
 					errs.append("%s: unknown region %s" % [pre, str(rid)])
 				for fa in (router.regions_by_id.get(str(rid), {}) as Dictionary).get("facility_anchors", []):
 					anchors.append(str((fa as Dictionary).get("facility_id", "")))
+		var rest_cfg: Dictionary = c.get("rest", {})
+		if rest_cfg.has("read") or rest_cfg.has("seclude"):
+			var read_cfg: Dictionary = rest_cfg.get("read", {"label": "-", "line": "-", "study": 1})
+			if str(rest_cfg.get("free_ask", "")) == "" or str(read_cfg.get("label", "")) == "" or str(read_cfg.get("line", "")) == "" or int(read_cfg.get("study", 0)) <= 0:
+				errs.append("%s: rest 缺 free_ask，或 read 缺 label、line、study" % pre)
 		var used_facilities: Array[String] = [str((c.get("rest", {}) as Dictionary).get("facility", ""))]
 		used_facilities.append_array(((c.get("rest", {}) as Dictionary).get("beds", {}) as Dictionary).keys())
 		for k in (c.get("facilities", {}) as Dictionary).keys():
@@ -1356,11 +1363,20 @@ func _rest_days(sid: String, bed: String = "") -> int:
 
 ## 闭关：这个月一件差事都没办，就能关起门来参悟一门武功，出关时升一重（只在静室，头一晚和大典那几日不行）
 func _can_seclude(sid: String, bed: String = "") -> bool:
-	if bed != "" or not content[sid].get("rest", {}).has("seclude") or not _is_disciple(sid) or sect_manager.is_confined(sid):
+	return _month_is_free(sid, bed) and content[sid].get("rest", {}).has("seclude") and not _seclude_arts(sid).is_empty()
+
+
+## 读经：和闭关一样要腾出一整个月，两样只能挑一样。学识到顶了就不用读了
+func _can_read(sid: String, bed: String = "") -> bool:
+	return _month_is_free(sid, bed) and content[sid].get("rest", {}).has("read") and int(_game_get("knowledge_level", 1)) < KNOWLEDGE_TOP
+
+
+func _month_is_free(sid: String, bed: String) -> bool:
+	if bed != "" or not _is_disciple(sid) or sect_manager.is_confined(sid):
 		return false
 	if _status(sid) == SectManager.STATUS_MEMBER and (int(sect_manager.get_state(sid)["joined_day"]) == _today() or int(get_story(sid)["arc_stage"]) in ARC_DAYS or _worked_this_month(sid) or _failed_this_month(sid)):
 		return false
-	return not _seclude_arts(sid).is_empty()
+	return true
 
 
 func _failed_this_month(sid: String) -> bool:
@@ -1401,7 +1417,7 @@ static func _num(n: int) -> String:
 
 
 ## 在静室静坐（bed 不空时是睡床铺）：气力回满（思过期间也在静室过日子）。
-## 差事会跟着过去的先问一句；这个月还没办差的，可以改成闭关参悟 art 这门武功
+## 差事会跟着过去的先问一句；这个月还没办差的，可以改成闭关参悟 art 这门武功，art 是 READ 就是读一个月的经
 func rest_one_day(sid: String, confirmed: bool = false, bed: String = "", art: String = "") -> bool:
 	if game_state == null:
 		return false
@@ -1411,13 +1427,16 @@ func rest_one_day(sid: String, confirmed: bool = false, bed: String = "", art: S
 		var left := _dailies_left(sid)
 		var lost := left > 0 and not _this_month(_today() + span)
 		var seclude := _can_seclude(sid, bed)
-		if lost or seclude:
+		var read := _can_read(sid, bed)
+		if lost or seclude or read:
 			var choices: Array = [_choice(str(rest["rest_label" if span > 1 else "rest_label_night"]), "sect:rest:%s:%s" % [sid, bed])]
 			if seclude:
 				choices.append(_choice(str(rest["seclude"]["label"]), "sect:seclude:%s:0" % sid))
+			if read:
+				choices.append(_choice(str(rest["read"]["label"]), "sect:read:%s" % sid))
 			choices.append(_choice(str(rest["stay_label" if lost else "leave_label"])))
-			return _open_facility_dialogue(str(rest["label"]), {"pages": [str(rest["undone_line"]) % left if lost else str(rest["seclude"]["ask"])], "choices": choices})
-	if art != "" and not (_can_seclude(sid, bed) and _seclude_arts(sid).has(art)):
+			return _open_facility_dialogue(str(rest["label"]), {"pages": [str(rest["undone_line"]) % left if lost else str(rest["free_ask"])], "choices": choices})
+	if art != "" and not (_can_read(sid, bed) if art == READ else _can_seclude(sid, bed) and _seclude_arts(sid).has(art)):
 		return false
 	if side.on_rest(sid, bed, art): # 夜里有事，演完再睡
 		return true
@@ -1435,15 +1454,19 @@ func _pass_night(sid: String, bed: String = "", days: int = 1, art: String = "")
 	if sect_manager.is_confined(sid):
 		line = str(rest["confined_line"])
 	elif art != "":
-		line = str(rest["seclude"]["line"])
+		line = str(rest["read" if art == READ else "seclude"]["line"])
 	# 这个月办过差事，静坐时把手上的功夫理一遍；什么都没干，光坐着不长进
 	var mp := int(rest.get("martial_points", 0)) if bed == "" and not _this_month(_today() + days) and art == "" and _worked_this_month(sid) else 0
 	_to_morning_after(days)
 	if game_state.has_method("modify_stamina"):
 		game_state.call("modify_stamina", int(_game_get("max_stamina", 100)))
 	_toast(line)
-	var had: int = martial.get_total_meridian_points_earned() if art != "" else 0
-	if art != "" and martial.raise_rank(art):
+	if art == READ and game_state.has_method("advance_knowledge_progressive"):
+		var knew := int(_game_get("knowledge_level", 1))
+		game_state.call("advance_knowledge_progressive", GameStateStore.STUDY_KEY, int(rest["read"]["study"]))
+		_queue_toast(_study_text(knew))
+	var had: int = martial.get_total_meridian_points_earned() if art not in ["", READ] else 0
+	if art not in ["", READ] and martial.raise_rank(art):
 		var got: int = martial.get_total_meridian_points_earned() - had
 		_queue_toast("「%s」升到第%s重%s" % [martial.display_name_of(art), _num(_art_rank(art)), "，经脉点 +%d" % got if got > 0 else ""])
 	if mp > 0 and game_state.has_method("add_martial_points"):
@@ -1952,6 +1975,16 @@ func _gain_text(renown: int, silver: int, mp: int) -> String:
 	return " · ".join(parts)
 
 
+## 读过书之后学识怎么样了：升了说升到几，没升说还差几次。读到顶了就不提
+func _study_text(knew: int) -> String:
+	var level := int(_game_get("knowledge_level", 1))
+	if level > knew:
+		return "学识升到 %d" % level
+	if level >= KNOWLEDGE_TOP or game_state == null or not game_state.has_method("get_progressive_count"):
+		return ""
+	return "学识进度 %d/%d" % [game_state.call("get_progressive_count", GameStateStore.STUDY_KEY), level + 1]
+
+
 # ------------------------------------------------------------------ 日常
 
 ## 这个月还能挑的差事。摆出来的比要办的多，办够了数（办砸也算办过）剩下的就不用管；
@@ -2099,6 +2132,7 @@ func _finish_daily(sid: String, did: String, grade: String, line: String = "") -
 		_emit(sid, "daily_fail", res)
 	else:
 		var before := sect_manager.get_renown(sid)
+		var knew := int(_game_get("knowledge_level", 1))
 		var done := sect_manager.complete_daily(sid, did)
 		if not bool(done.get("ok", false)):
 			return {"ok": false, "reason": str(done.get("reason", ""))}
@@ -2109,6 +2143,9 @@ func _finish_daily(sid: String, did: String, grade: String, line: String = "") -
 		lines.append(line if line != "" else _grade_line(sid, grade))
 		var rew: Dictionary = done.get("rewards", {})
 		var gain := _gain_text(sect_manager.get_renown(sid) - before, int(rew.get("silver", 0)), int(rew.get("martial_points", 0)))
+		var learned := _study_text(knew) if int(rew.get("study", 0)) > 0 else ""
+		if learned != "":
+			gain += (" · " if gain != "" else "") + learned
 		res["completed"] = true
 		res["rewards"] = rew
 		_after_daily(sid, did)
@@ -2867,6 +2904,8 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 			rest_one_day.call_deferred(sid, true, parts[2] if parts.size() > 2 else "")
 		"seclude":
 			_seclude_menu.call_deferred(sid, int(parts[2]) if parts.size() > 2 else 0)
+		"read":
+			rest_one_day.call_deferred(sid, true, "", READ)
 		"seclude_go":
 			rest_one_day.call_deferred(sid, true, "", parts[2] if parts.size() > 2 else "")
 		"field_start":
@@ -2898,6 +2937,11 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 					_redirect(npc, er["pages"], side.errand_choices(sid, parts[2], er))
 				elif not er.is_empty() and parts.size() > 4:
 					_redirect(npc, side.say(sid, parts[2], parts[3], int(parts[4])))
+		"side_aside":
+			if parts.size() > 3:
+				var said := side.aside(sid, parts[2], parts[3])
+				if not said.is_empty():
+					_redirect(npc, said)
 		"side_done":
 			side.finish_step(sid, parts[2] if parts.size() > 2 else "")
 		"side_dawn":

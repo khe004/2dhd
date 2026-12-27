@@ -59,6 +59,11 @@ static func _stand(id: String) -> bool:
 	return false
 
 
+static func _unread() -> void:
+	_gs.knowledge_level = 1
+	_gs.set_flag("prog_" + GameStateStore.STUDY_KEY, 0)
+
+
 static func run(main_node: Node) -> void:
 	var tree := main_node.get_tree()
 	await tree.process_frame
@@ -189,6 +194,102 @@ static func run(main_node: Node) -> void:
 	_dir.rest_one_day(SID, true)
 	_dir._finish_daily(SID, _sm.dispatch_dailies(SID)[0], "fail")
 	check.call(open_before and not after_duty and not _dir._can_seclude(SID), "duty_or_seclusion_not_both")
+	# 4b. 读经：和闭关二选一，过一个月，涨学识；抄经也涨。和书院诵读记在同一处
+	_start()
+	_unread()
+	_dir.interact_facility(MT, "meditation_room")
+	WudangSectVerify._advance_to_choices(_dq)
+	var both := WudangSectVerify._find_choice(_dq, "读一个月的经") >= 0 and WudangSectVerify._find_choice(_dq, "闭关参悟") >= 0
+	mp0 = _gs.martial_points
+	var ranks := JSON.stringify([ms.learned_internal_ranks, ms.learned_skill_ranks])
+	_gs.advance_knowledge_progressive(GameStateStore.STUDY_KEY, 1) # 先在书院读过一次
+	WudangPlayVerify._choose("读一个月的经")
+	_dq.close_dialogue()
+	await WudangPlayVerify._frames(3)
+	check.call(both and _gs.knowledge_level == 3 and _gs.get_progressive_count(GameStateStore.STUDY_KEY) == 1 and GameStateStore.date_text(_gs.world_calendar) == "五月初一" and _gs.martial_points == mp0 and JSON.stringify([ms.learned_internal_ranks, ms.learned_skill_ranks]) == ranks, "reading_raises_knowledge_only", "学识 %d" % _gs.knowledge_level)
+	check.call(_dq._toast_queue.has("学识升到 3"), "reading_says_so", str(_dq._toast_queue))
+	_give("wd_scripture_copy")
+	var copied := _dir._finish_daily(SID, "wd_scripture_copy", "ok")
+	check.call(_gs.knowledge_level == 3 and _gs.get_progressive_count(GameStateStore.STUDY_KEY) == 3 and str(copied["gain"]).ends_with("学识进度 3/4") and not _dir._can_read(SID) and not _dir.rest_one_day(SID, true, "", SectStoryDirector.READ), "copying_counts_and_blocks_reading", str(copied["gain"]))
+	_dir.rest_one_day(SID, true)
+	_give("wd_scripture_copy")
+	var botched := _dir._finish_daily(SID, "wd_scripture_copy", "fail")
+	check.call(_gs.get_progressive_count(GameStateStore.STUDY_KEY) == 3 and not str(botched.get("gain", "")).contains("学识"), "botched_copy_teaches_nothing")
+	_dir.rest_one_day(SID, true)
+	_gs.knowledge_level = 10
+	_give("wd_scripture_copy")
+	check.call(not _dir._can_read(SID) and not _dir._can_read(SID, "disciple_dorm") and not str(_dir._finish_daily(SID, "wd_scripture_copy", "ok")["gain"]).contains("学识"), "nothing_left_to_read_at_ten")
+	_unread()
+	_gs.knowledge_level = 9
+	_gs.set_flag("prog_" + GameStateStore.STUDY_KEY, 8)
+	_dir.rest_one_day(SID, true)
+	_give("wd_scripture_copy")
+	check.call(str(_dir._finish_daily(SID, "wd_scripture_copy", "ok")["gain"]).ends_with("学识升到 10") and _gs.knowledge_level == 10, "last_level_is_still_announced")
+	# 夜里先演一段戏，演完接着读，经不白读；书院读过的次数经得起存读档
+	_start()
+	_unread()
+	_gs.advance_knowledge_progressive(GameStateStore.STUDY_KEY, 1)
+	_gs.global_flags = JSON.parse_string(JSON.stringify(_gs.global_flags))
+	_gs.advance_day(_sm.month_start(3) - _sm.current_day) # 七月起夜里有戏
+	_gs.set_flag("wudang_morning_sparring_habit", true)
+	var real_player := _dir.scene_player
+	var shown := []
+	_dir.scene_player = func(scene: String) -> bool:
+		shown.append(scene)
+		return true
+	var slept_from := _sm.current_day
+	_dir.rest_one_day(SID, true, "", SectStoryDirector.READ)
+	var waits := _sm.current_day == slept_from and _gs.knowledge_level == 1
+	_dir.handle_action("sect:side_done:wudang:night")
+	_dir.handle_action("sect:side_rest:wudang")
+	await WudangPlayVerify._frames(4)
+	_dir.scene_player = real_player
+	check.call(shown.size() == 1 and waits and _sm.current_day > slept_from and _gs.knowledge_level == 3 and _gs.get_progressive_count(GameStateStore.STUDY_KEY) == 1, "reading_resumes_after_a_night_scene", "%s %s 学识 %d" % [shown, waits, _gs.knowledge_level])
+	_start()
+	# 什么时候能读：办砸了、思过、大典那几日不行；出师以后行；没有武功可参悟也能读
+	_unread()
+	var st4 := _sm.get_state(SID)
+	var free_month := _dir._can_read(SID)
+	st4["confined_until"] = _sm.current_day + 5
+	var shut := _dir._can_read(SID)
+	st4["confined_until"] = 0
+	_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_ARENA
+	var at_ceremony := _dir._can_read(SID)
+	_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_NONE
+	st4["status"] = SectManager.STATUS_GRADUATED
+	var grad_day := _sm.current_day
+	_dir.rest_one_day(SID, true, "", SectStoryDirector.READ)
+	var after_grad := _gs.knowledge_level == 3 and _sm.current_day > grad_day
+	st4["status"] = SectManager.STATUS_MEMBER
+	ms.learned_internal_ranks.clear()
+	ms.learned_skill_ranks.clear()
+	_dir.interact_facility(MT, "meditation_room")
+	WudangSectVerify._advance_to_choices(_dq)
+	var only_read := WudangSectVerify._find_choice(_dq, "读一个月的经") >= 0 and WudangSectVerify._find_choice(_dq, "闭关参悟") < 0
+	_dq.close_dialogue()
+	_give("wd_scripture_copy")
+	_dir._finish_daily(SID, "wd_scripture_copy", "fail")
+	check.call([free_month, shut, at_ceremony, after_grad, only_read, _dir._can_read(SID)] == [true, false, false, true, true, false], "when_reading_is_open", str([free_month, shut, at_ceremony, after_grad, only_read]))
+	# 一路打到大典学识大约几级：每月办摆在头里的两件，中间腾不腾一个月读经
+	var levels := {}
+	for reads in range(3):
+		for n in range(8):
+			_start()
+			_unread()
+			_sm.get_state(SID)["renown"] = 20.0 # 头一个月就能到
+			for month in range(7):
+				if month in [2, 5].slice(0, reads):
+					_gs.advance_knowledge_progressive(GameStateStore.STUDY_KEY, int(_dir.content[SID]["rest"]["read"]["study"]))
+				else:
+					var offers := _sm.dispatch_dailies(SID)
+					for k in range(2):
+						_sm.complete_daily(SID, offers[(k + n) % offers.size()])
+				_gs.advance_day(30)
+			var lv := _gs.knowledge_level
+			levels["%d 次读经" % reads] = levels.get("%d 次读经" % reads, []) + [lv]
+	check.call(levels["0 次读经"].max() <= 3 and levels["1 次读经"].min() >= 3 and levels["2 次读经"].min() >= 4 and levels["2 次读经"].max() <= 5, "knowledge_by_the_ceremony", str(levels))
+	_start()
+	ms.reset_to_starter_state(false)
 	for art: String in ["wudang_fist", "taiyi_sword", "liuyun_sword", "liangyi_sword", "cotton_palm", "heyun_step"]:
 		ms.learn(art)
 	_dir.rest_one_day(SID, true)
@@ -795,6 +896,13 @@ static func capture(main_node: Node, out_path: String, view: String) -> void:
 				await WudangPlayVerify._frames(4)
 				_dq.try_interact_nearby(true)
 				_dq.speech.complete_text()
+		"rest": # 静室：静坐、闭关、读经三选一
+			_router.travel_to(MT, "from_mountain_gate", true)
+			(_dir.martial as MartialMeridianSystem).learn("wudang_fist")
+			_player.set_pose(Vector3(52.4, 2.1, -15.6), 3, 0)
+			_dir.rest_one_day(SID)
+			WudangSectVerify._advance_to_choices(_dq)
+			_dq.speech.complete_text()
 		"seclude":
 			_router.travel_to(MT, "from_mountain_gate", true)
 			for art: String in ["wudang_fist", "taiyi_sword", "liuyun_sword"]:

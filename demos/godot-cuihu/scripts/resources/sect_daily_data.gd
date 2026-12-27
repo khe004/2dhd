@@ -12,6 +12,7 @@ extends Resource
 @export var renown_gain: int = 0
 @export var silver: int = 0
 @export var martial_points: int = 0
+@export var study: int = 0 # 读书的次数，和书院诵读一次一样算，攒够了涨学识
 @export var quest_id: String = "" # 可选：对应 quests.json 里的任务
 
 
@@ -25,5 +26,6 @@ static func from_dict(d: Dictionary) -> SectDailyData:
 	r.renown_gain = int(d.get("renown", 0))
 	r.silver = int(d.get("silver", 0))
 	r.martial_points = int(d.get("martial_points", 0))
+	r.study = int(d.get("study", 0))
 	r.quest_id = str(d.get("quest_id", ""))
 	return r

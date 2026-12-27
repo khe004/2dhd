@@ -405,6 +405,9 @@ func _p_set_flag(key: String, value: Variant) -> void:
 func _grant_public_rewards(rewards: Dictionary, source: String) -> void:
 	var silver := int(rewards.get("silver", 0))
 	var mp := int(rewards.get("martial_points", 0))
+	var study := int(rewards.get("study", 0))
+	if study > 0 and player_state.has_method("advance_knowledge_progressive"):
+		player_state.call("advance_knowledge_progressive", GameStateStore.STUDY_KEY, study)
 	if silver == 0 and mp == 0:
 		return
 	if player_state.has_method("grant_rewards"):
@@ -696,6 +699,7 @@ func complete_daily(sect_id: String, daily_id: String) -> Dictionary:
 		"renown": gained,
 		"silver": dd.silver,
 		"martial_points": dd.martial_points,
+		"study": dd.study,
 	}
 	_grant_public_rewards(rewards, "sect_daily:%s:%s" % [sect_id, daily_id])
 	daily_completed.emit(sect_id, daily_id, rewards)

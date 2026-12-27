@@ -378,7 +378,7 @@ func _upgrade_block(r: Control, cost: int, knowledge: int, gain: String, y: floa
 		if gate != "":
 			msg = gate
 		elif game_state.knowledge_level < knowledge:
-			msg = "学识要到 %d 才能再升，去书院读书" % knowledge
+			msg = "学识要到 %d，书院读书、武当抄经" % knowledge
 		elif have < cost:
 			msg = "升下一重要 %d 武学点，还差 %d" % [cost, cost - have]
 	InkUI.label(r, msg, InkUI.rect(-10, y, 480, 44), 27, InkUI.PAPER if ok or cost <= 0 else Color("f09a7c"), false, HORIZONTAL_ALIGNMENT_CENTER)

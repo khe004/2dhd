@@ -922,6 +922,9 @@ func record_daily_usage(daily_key: String, delta: int = 1) -> int:
 	return next_count
 
 
+## 读书的进度，书院诵读、门派抄经和静室读经记在同一处，在哪读都接得上
+const STUDY_KEY := "ly_shuyuan_study_progress"
+
 ## 通用逐级递增修习进度（复用 global_flags 保持存档兼容）
 ## 升到 lv+1 级需累计 lv+1 次（0->1 需 1 次、1->2 需 2 次……满 10 级共需 55 次）
 func get_progressive_count(progress_key: String) -> int:
