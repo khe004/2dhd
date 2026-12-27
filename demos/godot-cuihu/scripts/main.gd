@@ -159,6 +159,7 @@ var mountain_kit_view: String = "stairs"
 var dump_foliage_density_path: String = ""
 var foliage_capture_view: String = "overview"
 var verify_newbie_mode: bool = false
+var battle_coach: BattleCoach
 var verify_wudang_play_mode: bool = false
 var verify_wudang_story_mode: bool = false
 var verify_ink_ui_mode: bool = false
@@ -387,6 +388,10 @@ func _ready() -> void:
 	newbie_village.setup(dialogue_quest_manager, player, world_router, martial_meridian_system, game_state, request_encounter_battle,
 		func() -> bool: return in_battle_mode or is_battle_transition_locked() or world_router.is_transition_busy())
 	encounter_finished.connect(newbie_village.on_encounter_finished)
+	battle_coach = BattleCoach.new()
+	battle_coach.name = "BattleCoach"
+	add_child(battle_coach)
+	battle_coach.setup(battle_manager)
 
 	if OS.get_cmdline_user_args().has("--demo-controls"):
 		hud.set_demo_controls(true)
@@ -781,6 +786,12 @@ func _parse_cli_capture() -> void:
 			WudangStoryVerify.capture.call_deferred(self, a.substr("--capture-wudang-story=".length()))
 		elif a == "--verify-wudang-side":
 			WudangSideVerify.run.call_deferred(self)
+		elif a == "--verify-ally":
+			AllyVerify.run.call_deferred(self)
+		elif a.begins_with("--capture-ally="):
+			# --capture-ally=<png>,<zhao|dart|breathe|flank|back>
+			var alspec := a.substr("--capture-ally=".length()).split(",")
+			AllyVerify.capture.call_deferred(self, alspec[0], alspec[1])
 		elif a == "--verify-wudang-time":
 			WudangTimeVerify.run.call_deferred(self)
 		elif a.begins_with("--capture-wudang-time="):

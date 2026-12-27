@@ -115,10 +115,10 @@ static func run(main_node: Node) -> void:
 	var ep := Ward.enemy_power(foe, EnemyAI.get_skill(sid))
 	Ward.setup(hero, 50, 100) # 放厚一点，保证这一下打不破
 	var res := {}
-	_bm._resolve_bandit_hit(foe, sid, EnemyAI.get_skill(sid), Vector2i(-1, 0), res)
+	_bm._resolve_bandit_hit(foe, _bm.hero, sid, EnemyAI.get_skill(sid), Vector2i(-1, 0), res)
 	check.call(int(res["damage"]) == roundi(raw * 0.3) and hero.ward == 100 - ep, "enemy_hit_held_by_hero_ward", "%d -> %d" % [raw, res["damage"]])
 	hero.ward = 1
-	_bm._resolve_bandit_hit(foe, sid, EnemyAI.get_skill(sid), Vector2i(-1, 0), res)
+	_bm._resolve_bandit_hit(foe, _bm.hero, sid, EnemyAI.get_skill(sid), Vector2i(-1, 0), res)
 	check.call(hero.ward_broken == 2 and int(res["damage"]) >= raw, "enemy_breaks_hero")
 	_leave()
 
