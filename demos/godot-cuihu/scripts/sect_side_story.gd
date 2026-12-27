@@ -47,8 +47,9 @@ func on_region_changing() -> void:
 
 ## 夜戏没人接着演了（换图失败、演出没开成）：过一会儿自己天亮，不能一直黑着、存不了档
 func watch(delta: float) -> void:
-	_idle = _idle + delta if night and tail == null and _cover == null else 0.0
+	_idle = _idle + minf(delta, 0.1) if night and tail == null and _cover == null else 0.0 # 卡一大帧不算数
 	if _idle > IDLE_SEC:
+		_idle = 0.0
 		_rest = {}
 		_set_night(false)
 
@@ -116,6 +117,11 @@ func _open_step(sid: String, id: String) -> Dictionary:
 		if str(o["story"]["id"]) == id:
 			return o["step"]
 	return {}
+
+
+## 演出、对话、打斗正忙着，不算没人接
+func stay() -> void:
+	_idle = 0.0
 
 
 ## 去睡觉：有夜里的戏就先演，返回 true；演完由 resume_rest 接着睡

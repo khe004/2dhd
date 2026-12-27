@@ -223,7 +223,9 @@ func _export_world() -> Dictionary:
 	if sd != null and sd.side.night: # 夜戏里直接关窗口也会存一份：天色记平时的，别把这一夜带进存档
 		var normal: Dictionary = router.get_region_data(router.current_region_id).get("default_atmosphere", {})
 		d["weather"] = int(AtmosphereSystem.Weather.get(str(normal.get("weather", "CLEAR"))))
-		d["is_dusk"] = bool(normal.get("is_dusk", false))
+		d["is_dusk"] = bool(normal.get("is_dusk", false)) or sd.field.is_night(sd._sect_for_region(router.current_region_id)) # 正领着夜里巡山的差事，天本来就黑
+		if sd.side.rain: # 十月那场雨按秋天的样子下，日子已经入冬
+			d["season"] = int(AtmosphereSystem.Season.get(["SPRING", "SUMMER", "AUTUMN", "WINTER"][clampi(int((sd._game_get("world_calendar", {}) as Dictionary).get("season_index", 3)), 0, 3)]))
 	d["qi_style"] = player.qi_style_index
 	return d
 

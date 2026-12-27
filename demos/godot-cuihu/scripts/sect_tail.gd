@@ -94,6 +94,8 @@ func restart(i: int) -> void:
 
 
 func again() -> void:
+	if is_queued_for_deletion(): # 黑幕刚合上就出了这张图
+		return
 	retries += 1
 	restart(_save)
 	_uncover()

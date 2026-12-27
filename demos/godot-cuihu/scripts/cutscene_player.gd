@@ -161,7 +161,7 @@ func _process(delta: float) -> void:
 
 
 func check_triggers() -> bool:
-	if not can_start():
+	if _router.encounters_off or not can_start():
 		return false
 	var p := _player.position
 	for t: Dictionary in triggers:

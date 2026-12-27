@@ -21,7 +21,7 @@
 
 ## 检查
 
-`scripts/run_checks.sh wudang-side`，85 项。跟踪的四种失败、雨夜两种选法、打赢打输、坏存档都在里面。
+`scripts/run_checks.sh wudang-side`。跟踪的四种失败、雨夜两种选法、打赢打输、坏存档都在里面。
 
 出师那套门禁（`wudang-play`）原来在睡一晚后回静室，现在这一晚会先演支线夜戏，所以那里先把支线记成做完。
 

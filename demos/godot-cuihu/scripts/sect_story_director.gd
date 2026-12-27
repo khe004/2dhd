@@ -663,6 +663,7 @@ func mark_world_dirty() -> void:
 
 func _process(delta: float) -> void:
 	if dq == null or dq.is_dialogue_open or story_busy.is_valid() and bool(story_busy.call()):
+		side.stay()
 		return
 	if _queued_fight.is_valid():
 		var fight := _queued_fight

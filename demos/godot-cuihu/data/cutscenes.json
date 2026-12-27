@@ -2322,7 +2322,6 @@
         {"do": "face", "who": "shen", "at": "hero"},
         {"do": "emote", "who": "shen", "kind": "ask"},
         {"do": "say", "who": "shen", "text": "大半夜的，去哪儿？"},
-        {"do": "flag", "key": "wudang_shen_affection", "add": 2},
         {"do": "fade", "to": 1, "time": 0.7},
         {"do": "travel", "scene": "wd_ring_open"}
       ]
@@ -2417,8 +2416,6 @@
         {"do": "say", "who": "shen", "text": "好！这一剑，我可没教过你。"},
         {"do": "say", "who": "hero", "text": "是师姐喂招喂出来的。"},
         {"do": "pose", "who": ["hero", "shen"], "pose": "idle"},
-        {"do": "flag", "key": "wudang_shen_affection", "add": 5},
-        {"do": "flag", "key": "wudang_song_affection", "add": 3},
         {"do": "move", "who": "shen", "to": [0.9, 3.2], "speed": 1.6, "face": "right"},
         {"do": "camera", "target": [0.2, 3.2], "dist": 6.6, "pitch": 9, "look_h": 0.6, "time": 0.9},
         {"do": "wait", "time": 1.2},
@@ -2437,6 +2434,8 @@
         {"do": "say", "who": "shen", "text": "知道啦。……大师兄，你的字还是这么丑。", "mood": "laugh"},
         {"do": "emote", "who": "song", "kind": "dots"},
         {"do": "say", "who": "song", "text": "都回去睡觉。明早每人抄一遍门规，我也抄。"},
+        {"do": "flag", "key": "wudang_shen_affection", "add": 7},
+        {"do": "flag", "key": "wudang_song_affection", "add": 3},
         {"do": "action", "action": "sect:side_done:wudang:eve"},
         {"do": "fade", "to": 1, "time": 0.9},
         {"do": "action", "action": "sect:side_dawn:wudang"},
@@ -2750,8 +2749,8 @@
         {"do": "face", "who": ["hero", "ye"], "at": "left"},
         {"do": "wait", "time": 0.5},
         {"do": "say", "who": "ye", "text": "你看，又不敲门。"},
-        {"do": "flag", "key": "wudang_song_affection", "add": 3},
         {"do": "fade", "to": 1, "time": 0.7},
+        {"do": "flag", "key": "wudang_song_affection", "add": 3},
         {"do": "action", "action": "sect:side_done:wudang:rain"},
         {"do": "travel", "region": "S05_wudang_dorm", "spawn": "from_yard", "scene": "wd_hour_bed2"}
       ]
@@ -2870,8 +2869,8 @@
         {"do": "face", "who": "song", "at": "hero"},
         {"do": "say", "who": "song", "text": "{name}，今天这事……不用记名册。"},
         {"do": "emote", "who": "hero", "kind": "laugh"},
-        {"do": "flag", "key": "wudang_song_affection", "add": 5},
         {"do": "fade", "to": 1, "time": 0.7},
+        {"do": "flag", "key": "wudang_song_affection", "add": 5},
         {"do": "action", "action": "sect:side_done:wudang:tea"},
         {"do": "end", "toast": "宋明远终于敲了那扇门"}
       ]
@@ -2893,8 +2892,6 @@
         {"do": "say", "who": "hero", "text": "输了，心服口服。"},
         {"do": "say", "who": "shen", "text": "那是！这一场，我等了十年。"},
         {"do": "pose", "who": ["hero", "shen"], "pose": "idle"},
-        {"do": "flag", "key": "wudang_shen_affection", "add": 5},
-        {"do": "flag", "key": "wudang_song_affection", "add": 3},
         {"do": "move", "who": "shen", "to": [0.9, 3.2], "speed": 1.6, "face": "right"},
         {"do": "camera", "target": [0.2, 3.2], "dist": 6.6, "pitch": 9, "look_h": 0.6, "time": 0.9},
         {"do": "wait", "time": 1.2},
@@ -2913,6 +2910,8 @@
         {"do": "say", "who": "shen", "text": "知道啦。……大师兄，你的字还是这么丑。", "mood": "laugh"},
         {"do": "emote", "who": "song", "kind": "dots"},
         {"do": "say", "who": "song", "text": "都回去睡觉。明早每人抄一遍门规，我也抄。"},
+        {"do": "flag", "key": "wudang_shen_affection", "add": 7},
+        {"do": "flag", "key": "wudang_song_affection", "add": 3},
         {"do": "action", "action": "sect:side_done:wudang:eve"},
         {"do": "fade", "to": 1, "time": 0.9},
         {"do": "action", "action": "sect:side_dawn:wudang"},

@@ -85,7 +85,7 @@ static func run(main_node: Node) -> void:
 		check.call(W._said.any(func(t: String) -> bool: return t.contains("说了实话")) == win and W._said.any(func(t: String) -> bool: return t.contains("野猪，要用")) != win, "he_remembers_what_you_said_" + tag)
 		var love := int(_gs.get_flag("wudang_shen_affection", 0))
 		await W.end_battle(win)
-		check.call(W._played.back() == ("wd_ring_won" if win else "wd_ring_lost") and side.is_done(SID, RING) and not side.night and not W._player.controls_locked and int(_gs.get_flag("wudang_shen_affection", 0)) == love + 5, "either_way_it_ends_well_" + tag, str(W._played.back()))
+		check.call(W._played.back() == ("wd_ring_won" if win else "wd_ring_lost") and side.is_done(SID, RING) and not side.night and not W._player.controls_locked and int(_gs.get_flag("wudang_shen_affection", 0)) == love + 7, "either_way_it_ends_well_" + tag, str(W._played.back()))
 		check.call(side.open_steps(SID).is_empty() and side.tasks(SID).is_empty() and _dir.region_atmosphere(W.MT)["night"] == false, "over_and_daylight_" + tag)
 
 	# 做过之后，大典三处有回应；没做过一句都没有
@@ -217,6 +217,41 @@ static func _mid_tail(check: Callable, tail: SectTail) -> void:
 	var w: Dictionary = sv.build_slot("slot_1").system_states[SaveManager.WORLD_KEY]
 	check.call(tail != null and not sv.can_save() and not (W._main.get("menu_pages") as MenuPages).can_open(), "no_saving_while_you_follow")
 	check.call(not bool(w["is_dusk"]) and int(w["weather"]) == AtmosphereSystem.Weather.CLEAR, "the_night_stays_out_of_saves", "%s %s" % [w["is_dusk"], w["weather"]])
+	# 十月雨夜关窗口：季节按日子记
+	var cal := _gs.world_calendar.duplicate(true)
+	_gs.world_calendar["season_index"] = 3
+	_dir.side.rain = true
+	w = sv.build_slot("slot_1").system_states[SaveManager.WORLD_KEY]
+	check.call(int(w["season"]) == AtmosphereSystem.Season.WINTER and int(w["weather"]) == AtmosphereSystem.Weather.CLEAR, "rainy_night_saves_the_real_season", str(w["season"]))
+	_dir.side.rain = false
+	_gs.world_calendar = cal
+	# 正领着夜里巡山的差事：天本来就黑；读档直接改过天色之后，重算一遍也还是黑的
+	W._sm.dispatch_dailies(SID)
+	(W._sm.get_state(SID)["dailies_today"] as Array).append("wd_night_patrol")
+	_dir.get_story(SID)["field"] = {"did": "wd_night_patrol", "points": ["x"], "seen": [], "grade": ""}
+	w = sv.build_slot("slot_1").system_states[SaveManager.WORLD_KEY]
+	check.call(_dir.field.is_night(SID) and bool(w["is_dusk"]), "patrol_night_saves_as_night")
+	var atmo: AtmosphereSystem = W._main.get("atmosphere_system")
+	atmo.set_dusk(false, true)
+	W._router.refresh_atmosphere()
+	check.call(atmo.is_dusk, "night_comes_back_after_a_load")
+	_dir.get_story(SID)["field"] = {}
+	(W._sm.get_state(SID)["dailies_today"] as Array).erase("wd_night_patrol")
+	# 路过别的戏、差事牌、同门：都不理，只认出口
+	var was := W._player.position
+	W._player.position = Vector3(26.0, WildGround.walk_height(Vector2(26.0, -13.0)), -13.0)
+	check.call(W._cs._is_open(W._cs.triggers.filter(func(t: Dictionary) -> bool: return str(t["scene"]) == "wd_footprints")[0]) and not W._cs.check_triggers() and not W._cs.is_playing, "no_other_scene_cuts_in")
+	var points := 0
+	var stray := ""
+	for x in range(-32, 33):
+		for z in range(-28, 13):
+			W._player.position = Vector3(x, WildGround.walk_height(Vector2(x, z)), z)
+			points += int(not W._router.get_nearby_region_point(W._player.position).is_empty())
+			var near := _dq.get_nearest_interactable()
+			if not near.is_empty() and str(near["type"]) != "portal":
+				stray = str(near["id"])
+	check.call(points > 0 and stray == "", "duties_wait_while_you_follow", "%d 处 %s" % [points, stray])
+	W._player.position = was
 
 
 ## 黑幕刚盖上、人还没摆好就读档或重来：排着队的那次不许再开始
@@ -233,9 +268,16 @@ static func _called_off(check: Callable) -> void:
 	check.call(_dir.side.tail == null and _covers() == 0 and not _dir.side.night and W._router.current_region_id != WILD, "called_off_before_it_starts", "黑幕 %d" % _covers())
 	# 夜戏没人接着演：自己天亮
 	_dir.side._set_night(true)
-	_dir.side.watch(1.0)
-	check.call(_dir.side.night, "night_waits_a_moment")
-	_dir.side.watch(1.0)
+	_dir.side.watch(9.0)
+	check.call(_dir.side.night, "one_slow_frame_is_not_enough")
+	for i in range(13):
+		_dir.side.watch(0.1)
+	_dir.side.stay()
+	for i in range(13):
+		_dir.side.watch(0.1)
+	check.call(_dir.side.night, "night_waits_while_busy")
+	for i in range(4):
+		_dir.side.watch(0.1)
 	check.call(not _dir.side.night and not W._router.encounters_off, "orphaned_night_ends")
 
 

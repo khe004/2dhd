@@ -82,7 +82,7 @@ var sects_marked: Callable = Callable() # 问过清风使没有
 var dynamic_trigger_root: Node3D = null
 var active_portals: Array[Dictionary] = []
 var active_encounters: Array[Dictionary] = []
-var encounters_off := false
+var encounters_off := false # 夜里演支线、跟着人走：野兽收起来，路上的人、差事点和自动开演的戏都不理，只留出口
 var daily_usage: Callable # main.gd 接 GameState.get_daily_usage_count
 
 # Saved T01 StaticBody3D collision layers so T01 never blocks Player while exploring T02
@@ -456,7 +456,7 @@ func refresh_atmosphere() -> void:
 		atmosphere_system.set_season(season, true)
 	_force_weather(str(over.get("weather", "")))
 	var night := bool(over["night"])
-	if night != _night_forced:
+	if night != _night_forced or night and not atmosphere_system.is_dusk: # 读档会直接改天色，和这边记的对不上时也重设
 		_night_forced = night
 		atmosphere_system.set_dusk(night or bool((get_region_data(current_region_id).get("default_atmosphere", {}) as Dictionary).get("is_dusk", false)), true)
 
