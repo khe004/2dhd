@@ -1,7 +1,7 @@
 class_name DayCurtain
 extends CanvasLayer
 
-## 过一夜、一旬或一月的过场（任务 #58、#101）：天色压到夜里 → 换日 → 写上新的一天 → 天亮。
+## 过一夜或一个月的过场（任务 #58、#101、#109）：天色压到夜里 → 换日 → 写上新的一天 → 天亮。
 ## 只管画面和锁操作；换日由调用方传进来，在全黑时执行。
 
 const DUSK := Color(0.16, 0.10, 0.16)
@@ -73,7 +73,7 @@ func play(pass_night: Callable, days: int = 1) -> void:
 	_tween.tween_property(_sky, "color", Color(NIGHT, 1.0), 0.6)
 	_tween.tween_callback(func() -> void:
 		pass_night.call()
-		_text.text = date_text() if days <= 1 else "%s\n%s" % ["弹指一旬" if days < 30 else "忽焉一月", date_text()])
+		_text.text = date_text() if days <= 1 else "%s\n%s" % ["忽焉一月", date_text()])
 	_tween.tween_property(_text, "modulate:a", 1.0, 0.4)
 	_tween.tween_interval(0.9)
 	_tween.tween_property(_text, "modulate:a", 0.0, 0.3)
