@@ -10,15 +10,10 @@ const BAD := Color("f09a7c")
 ## 数值表里没有单独字段的效果，按招式写一句
 const NOTES := {
 	"snow_qinggong": ["移动 +2，两回合"],
-	"heyun_step": ["能越过敌人", "下一招增伤 25%"],
+	"heyun_step": ["能越过敌人"],
 	"tiyun_zong": ["能越过敌人"],
-	"wudang_fist": ["打退 1 格"],
-	"cotton_palm": ["绵劲 1 层，掉血三回合"],
+	"cotton_palm": ["绵劲 1 层"],
 	"tiger_claw": ["扣脉满两层停一回合"],
-	"taiji_fist": ["磨三下，再甩一下"],
-	"iron_palm": ["打退 2 格，引爆绵劲"],
-	"qi_guard": ["气血 +220", "防御 +50%，三回合"],
-	"qi_channel": ["气血 +220", "出招增伤 25%", "增伤持续三回合"],
 }
 
 var aoe_cells: Array = [] # 左幅范围小图里标红的格子
@@ -83,8 +78,18 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 	if int(sk.get("sword_qi", 0)) > 0:
 		lines.append("打中叠剑气 %d 层" % int(sk["sword_qi"]))
 	if bool(sk.get("detonate", false)):
-		lines.append("引爆剑气，每层 +%d%%" % roundi(BattleManager.SWORD_QI_MULT * 100.0))
-	lines.append_array(NOTES.get("qi_guard" if bool(sk.get("guard", false)) else str(sk["id"]), []))
+		lines.append("引爆剑气，每层 +%d%%" % roundi((BattleManager.SWORD_QI_MULT + float(sk.get("detonate_bonus", 0.0))) * 100.0))
+	if bool(sk.get("taiji", false)) and hero != null and hero.taiji > 0:
+		lines.append("用光太极 %d 层" % hero.taiji)
+	if sk.has("knockback"):
+		lines.append("打退 %d 格%s" % [int(sk["knockback"]), "，引爆绵劲" if sk.has("burst_mianjin") else ""])
+	if sk.has("next_hit"):
+		lines.append("下一招 +%d%%" % roundi(float(sk["next_hit"]) * 100.0))
+	var marks: Dictionary = sk.get("apply", {})
+	for id: String in marks:
+		lines.append("%s %d 层" % [Statuses.INFO[id]["name"], int(marks[id])])
+	lines.append_array(NOTES.get(str(sk["id"]), []))
+	lines.append_array(sk.get("notes", []))
 	var rule := Wuxing.skill_rule(str(sk["id"]))
 	var short := "" # 五行真气不够：有几点 / 要几点
 	if hero != null and Wuxing.fulfil(hero, str(sk["id"])) < 1.0:
@@ -99,7 +104,8 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 			g.hit_color = Color("5a93b5")
 		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(g)
-		var side := 76.0 if rows + lines.size() >= 5 else 100.0 # 字多了小图让出位置，免得竖幅伸到棋盘上
+		var n := rows + lines.size()
+		var side := 100.0 if n < 5 else (76.0 if n < 7 else 48.0) # 字多了小图让出位置，免得竖幅伸到棋盘上
 		InkUI.place(g, InkUI.rect((W - side) * 0.5, _y + 4.0, side, side))
 		_y += side + 5.0
 	for l in lines:
@@ -138,6 +144,14 @@ func show_enemy(u: BattleUnit) -> void:
 		marks.append("筋脉扣死")
 	elif u.pulse_locks > 0:
 		marks.append("扣脉 %d" % u.pulse_locks)
+	if u.taiji > 0:
+		marks.append("太极 %d" % u.taiji)
+	for id: String in Statuses.ORDER:
+		if Statuses.layers(u, id) > 0:
+			marks.append("%s %d" % [Statuses.INFO[id]["name"], Statuses.layers(u, id)])
+	if marks.size() > 3: # 太多了写不下，剩下的看头顶的印
+		marks = marks.slice(0, 2)
+		marks.append("…")
 	# 身上有状态就写在名号那一行，不另占一行，免得竖幅压到棋盘
 	_head(u.unit_name, u.subtitle if marks.is_empty() else " · ".join(marks), InkUI.CREAM, 32, InkUI.GOLD if marks.is_empty() else BAD)
 	_element(u.vein)
@@ -154,10 +168,12 @@ func show_enemy(u: BattleUnit) -> void:
 	for i in range(3):
 		InkUI.label(self, stats[i], InkUI.rect(26 + [0, 88, 166][i], _y, 70, 32), 21)
 	_y += 34.0
+	if u.front_art != "":
+		_rule()
+		_line(InnerArts.name_of(u.front_art) + (" · %d 回合" % mini(u.qi_buff_turns, InnerArts.BUFF_TURNS) if u.qi_buff_turns > 0 else ""), InkUI.BRIGHT_GOLD if u.qi_buff_turns > 0 else InkUI.PAPER)
 	if u.guard_turns > 0:
 		_rule()
 		_line("架招 · %d 回合" % u.guard_turns, InkUI.BRIGHT_GOLD)
-		_line("正面受伤减少 %d%%" % roundi(u.get_effective_front_dr() * 100.0))
 	elif not u.enemy_skill_ids.is_empty():
 		_rule()
 		var half := false # 只写招名，四个字以内的两招一行，长的单独一行

@@ -177,6 +177,8 @@ var ward_shot_dir: String = ""
 var verify_wuxing_mode: bool = false
 var verify_stamina_mode: bool = false
 var stamina_shot_dir: String = ""
+var verify_statuses_mode: bool = false
+var statuses_shot_dir: String = ""
 var wuxing_shot_dir: String = ""
 var verify_scene_signs_mode: bool = false
 var verify_plants_mode: bool = false
@@ -559,6 +561,10 @@ func _ready() -> void:
 		StaminaVerify.run.call_deferred(self)
 	elif stamina_shot_dir != "":
 		StaminaVerify.capture.call_deferred(self, stamina_shot_dir)
+	elif verify_statuses_mode:
+		StatusesVerify.run.call_deferred(self)
+	elif statuses_shot_dir != "":
+		StatusesVerify.capture.call_deferred(self, statuses_shot_dir)
 	elif verify_wuxing_mode:
 		WuxingVerify.run.call_deferred(self)
 	elif wuxing_shot_dir != "":
@@ -733,6 +739,10 @@ func _parse_cli_capture() -> void:
 			verify_stamina_mode = true
 		elif a.begins_with("--stamina-shots="):
 			stamina_shot_dir = a.substr("--stamina-shots=".length())
+		elif a == "--verify-statuses":
+			verify_statuses_mode = true
+		elif a.begins_with("--statuses-shots="):
+			statuses_shot_dir = a.substr("--statuses-shots=".length())
 		elif a == "--verify-wuxing":
 			verify_wuxing_mode = true
 		elif a.begins_with("--wuxing-shots="): # 五行印：平时、选招、后台内功、武学页
@@ -2859,7 +2869,7 @@ func _run_verify_battle() -> void:
 	var dmg_no_qi := int(battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(7, 5))["damage"])
 	var s6_res := battle_manager.execute_hero_skill(5, battle_manager.hero.grid_cell, Vector2i.ZERO, true)
 	var dmg_with_qi := int(battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(7, 5))["damage"])
-	check.call(bool(s6_res["executed"]) and battle_manager.hero.hp == 1120 and battle_manager.hero.qi == 230 and battle_manager.hero.qi_buff_turns == 3, "skill6_qi_heal_and_buff", "hp=%d qi=%d buff=%d" % [battle_manager.hero.hp, battle_manager.hero.qi, battle_manager.hero.qi_buff_turns])
+	check.call(bool(s6_res["executed"]) and battle_manager.hero.hp == 1020 and battle_manager.hero.qi == 110 and battle_manager.hero.qi_buff_turns == 3, "skill6_qi_heal_and_buff", "hp=%d qi=%d buff=%d" % [battle_manager.hero.hp, battle_manager.hero.qi, battle_manager.hero.qi_buff_turns])
 	check.call(battle_manager.hero.qi_aura_vfx.is_active and dmg_with_qi >= int(round(float(dmg_no_qi) * 1.22)), "skill6_activates_v7_aura_and_25pct_boost", "no_qi=%d with_qi=%d" % [dmg_no_qi, dmg_with_qi])
 	var st_next := battle_manager.cycle_qi_style()
 	check.call(st_next == QiAuraVFX.QiStyle.VIOLET_THUNDER and battle_manager.hud.btn_qi_style.text == "V 紫霄玄功", "battle_v_cycles_qi_style", battle_manager.hud.btn_qi_style.text)
