@@ -1188,14 +1188,14 @@
                 "grant": { "knowledge": 1 },
                 "progress_key": "ly_shuyuan_study_progress",
                 "progress_formula": "level_plus_one",
-                "overflow_grant": { "martial_points": 5 },
+                "overflow_grant": {},
                 "reward_source": "ly_shuyuan_study",
                 "advance_shichen": 1,
                 "inc_flag": "ly_shuyuan_study_count",
                 "daily_limit_text": "今日诵读已达 2 次上限，明日再来温习吧。",
                 "progress_text": "诵读经史颇有进境！学识 Lv.{knowledge} 进度 {progress}/{progress_required}",
                 "success_text": "豁然贯通！学识升至 Lv.{knowledge}",
-                "overflow_text": "温故知新！学识已臻 Lv.10，另获武学点 +5。"
+                "overflow_text": "温故知新！书院里的书都翻熟了。"
               }
             },
             {

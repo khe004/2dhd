@@ -352,7 +352,7 @@ static func run(main_node: Node) -> void:
 	_dq.open_dialogue_for_npc(STEWARD)
 	_choose("月例")
 	_dq.close_dialogue()
-	check.call(_gs.martial_points == mp0 + 60 and _dir._claimable_gifts(SID, "steward").is_empty(), "stipend_claimed_once")
+	check.call(_gs.martial_points == mp0 + 30 and _dir._claimable_gifts(SID, "steward").is_empty(), "stipend_claimed_once")
 	check.call(_dir._claimable_gifts(SID, "master").size() == 2, "master_teaches_at_sixty_and_eighty")
 	var gsave := _dir.export_state()
 	_dir.reset_story()
@@ -378,7 +378,7 @@ static func run(main_node: Node) -> void:
 		_dq.open_dialogue_for_npc(MASTER)
 		_choose(label)
 		_dq.close_dialogue()
-	check.call(marked and _gs.martial_points == mp1 + 300 and _dir.provide_indicator(MASTER) != "！", "graduate_can_claim_from_master", "武学点 +%d" % (_gs.martial_points - mp1))
+	check.call(marked and _gs.martial_points == mp1 + 150 and _dir.provide_indicator(MASTER) != "！", "graduate_can_claim_from_master", "武学点 +%d" % (_gs.martial_points - mp1))
 	check.call(_dir._claimable_gifts(SID, "master").is_empty(), "gifts_claimed_once")
 
 	# ---------- 8b. 跟宋明远学剑：声望到了才教，点数不够不教，两仪剑要先破剑阵

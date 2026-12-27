@@ -306,7 +306,7 @@ static func run(main_node: Node) -> void:
 		await tree.process_frame
 	check.call(dq.npc_region(ENFORCER) == REGION and dq.npc_region(MASTER) == HALL, "cast_goes_home_after_ceremony")
 	check.call(sm.get_fortune(SID) == SectManager.FORTUNE_PROSPER and sm.get_renown_cap(SID) == 100 and bool(gs.get_flag("wudang_alchemy_recipe_free", false)), "prosper_ending_unlocks_100_cap")
-	check.call(gs.martial_points >= mp0 + 200 and gs.inventory_items.has("上品纯阳丹方"), "prosper_rewards_granted")
+	check.call(gs.martial_points >= mp0 + 100 and gs.inventory_items.has("上品纯阳丹方"), "prosper_rewards_granted")
 
 	# ---------- 9. 昌盛福利：丹方（停丹房期间不给，期满才给）
 	dq.open_dialogue_for_npc(STEWARD)

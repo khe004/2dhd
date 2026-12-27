@@ -102,7 +102,7 @@ static func run(main_node: Node) -> void:
 	_dir.rest_one_day(SID, true, "disciple_dorm")
 	check.call(GameStateStore.date_text(_gs.world_calendar) == "五月初二" and _gs.martial_points == mp0 and _dir._undone_dailies(SID).size() == 2 and _dir._dailies_left(SID) == 1, "bed_is_one_night")
 	_dir.rest_one_day(SID, true)
-	check.call(GameStateStore.date_text(_gs.world_calendar) == "六月初一" and _gs.martial_points == mp0 + 10, "working_month_rest_brings_points", "+%d" % (_gs.martial_points - mp0))
+	check.call(GameStateStore.date_text(_gs.world_calendar) == "六月初一" and _gs.martial_points == mp0 + 6, "working_month_rest_brings_points", "+%d" % (_gs.martial_points - mp0))
 	_sm.dispatch_dailies(SID)
 	_gs.advance_day(29)
 	_dir.interact_facility("S05_wudang_dorm", "disciple_dorm")

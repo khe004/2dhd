@@ -10,7 +10,7 @@ extends RefCounted
 ##   5. 3 名 #14 正式 NPC（周铁拳/洛水掌柜/洛邑学正）精灵、法线与 64x64 正式头像（Nearest 非 Atlas 回退）
 ##   6. 武馆木桩 & 周铁拳触发战棋木桩试手并安全返回演武院原位 + 武学点写入 /root/GameState
 ##   7. 客栈住店歇息（扣银两、推进江湖年历时辰写入 /root/GameState）+ 二楼封梯提示
-##   8. 书院诵读经史（逐级递增升级·满10级溢出+5武学点·每日2次）/ 代抄古籍（获12两·每日2次）写入 /root/GameState
+##   8. 书院诵读经史（逐级递增升级·满10级不再给武学点·每日2次）/ 代抄古籍（获12两·每日2次）写入 /root/GameState
 ##   9. 3 座内景像素密度（0.0175 m/px）与 Nearest 过滤 0 违规 + 切图往返节点/材质零泄漏
 
 const C01 := "C01_luoyang_city"
@@ -106,9 +106,8 @@ static func run(main_node: Node3D) -> void:
 	var spar_vr: Dictionary = spar_enc_def.get("victory_rewards", {})
 	check.call(
 		not spar_enc_def.is_empty() and bool(spar_enc_def.get("repeatable", false))
-		and int((spar_vr.get("first_victory", {}) as Dictionary).get("martial_points", 0)) == 15
-		and int((spar_vr.get("daily_victory", {}) as Dictionary).get("martial_points", 0)) == 5
-		and int(spar_vr.get("daily_limit", 0)) == 1,
+		and int((spar_vr.get("first_victory", {}) as Dictionary).get("martial_points", 0)) == 10
+		and not spar_vr.has("daily_victory"),
 		"encounter_tables_defines_wuguan_spar_rewards"
 	)
 	var inn_dlg_choices: Array = ((dq.dialogues_by_id.get("dlg_ly_innkeeper_hall", {}) as Dictionary).get("nodes", {}) as Dictionary).get("n1", {}).get("choices", [])
@@ -123,7 +122,7 @@ static func run(main_node: Node3D) -> void:
 		and (sc_dlg_choices[1] as Dictionary).get("action") is Dictionary
 		and int(sc_study_act.get("daily_limit", 0)) == 2
 		and str(sc_study_act.get("progress_formula", "")) == "level_plus_one"
-		and int((sc_study_act.get("overflow_grant", {}) as Dictionary).get("martial_points", 0)) == 5
+		and (sc_study_act["overflow_grant"] as Dictionary).is_empty()
 		and int(sc_copy_act.get("daily_limit", 0)) == 2
 		and int((sc_copy_act.get("grant", {}) as Dictionary).get("silver", 0)) == 12,
 		"dialogues_use_data_driven_action_dicts"
@@ -258,9 +257,8 @@ static func run(main_node: Node3D) -> void:
 	check.call(
 		not main_node.in_battle_mode and router.current_region_id == WUGUAN and wg_node.visible
 		and not water.visible and player.position.distance_to(spar_pos) < 0.05
-		and gs.martial_points == mp_before_spar + 15
-		and bool(gs.get_flag("ly_wuguan_spar_first_win", false))
-		and gs.get_daily_usage_count("ly_wuguan_spar_daily") == 1,
+		and gs.martial_points == mp_before_spar + 10
+		and bool(gs.get_flag("ly_wuguan_spar_first_win", false)),
 		"wuguan_spar_returns_cleanly_to_yard_and_grants_first_win_mp",
 		"pos=%s mp=%d" % [str(player.position), gs.martial_points]
 	)
@@ -280,7 +278,7 @@ static func run(main_node: Node3D) -> void:
 		"mp=%d toast=%s" % [gs.martial_points, dq.toast_lbl.text]
 	)
 
-	# Next calendar day: daily reward grants +5 MP once, then same-day repeat blocked again!
+	# 隔天再打也没有：木桩只头一回给
 	gs.advance_day(1)
 	dq.try_interact_nearby(true)
 	bm.set_simulation_frozen(true)
@@ -298,8 +296,8 @@ static func run(main_node: Node3D) -> void:
 	main_node._exit_battle_immediate()
 	await tree.process_frame
 	check.call(
-		mp_after_daily == mp_after_first + 5 and gs.martial_points == mp_after_daily,
-		"wuguan_spar_next_day_daily_grants_5mp_once",
+		mp_after_daily == mp_after_first and gs.martial_points == mp_after_daily,
+		"wuguan_spar_never_pays_twice",
 		"first=%d daily=%d repeat=%d" % [mp_after_first, mp_after_daily, gs.martial_points]
 	)
 
@@ -592,24 +590,24 @@ static func run(main_node: Node3D) -> void:
 	)
 	dq.close_dialogue()
 
-	# Max-level (Lv.10) overflow grant: +5 MP per study, ALSO capped by same daily_limit=2!
+	# 学识满级再读书不给武学点
 	gs.advance_day(1)
 	gs.world_calendar["shichen_index"] = 4
 	gs.knowledge_level = 10
 	gs.stamina = gs.max_stamina
 	var mp_ov0 := gs.martial_points
 	dq.open_dialogue_for_npc("npc_luoyang_scholar")
-	dq.select_choice(0) # 1st overflow -> +5 MP
+	dq.select_choice(0) # 1st
 	dq.close_dialogue()
 	dq.open_dialogue_for_npc("npc_luoyang_scholar")
-	dq.select_choice(0) # 2nd overflow -> +5 MP
+	dq.select_choice(0) # 2nd
 	dq.close_dialogue()
 	dq.open_dialogue_for_npc("npc_luoyang_scholar")
 	dq.select_choice(0) # 3rd overflow same day -> BLOCKED!
 	check.call(
-		gs.martial_points == mp_ov0 + 10 and dq.active_dialogue_node_id == "n_study_limit"
+		gs.martial_points == mp_ov0 and dq.active_dialogue_node_id == "n_study_limit"
 		and gs.get_daily_usage_count("ly_shuyuan_study") == 2,
-		"shuyuan_max_lv_overflow_5mp_capped_at_daily_2",
+		"shuyuan_max_lv_gives_nothing_more",
 		"mp=%d->%d node=%s" % [mp_ov0, gs.martial_points, dq.active_dialogue_node_id]
 	)
 	dq.close_dialogue()

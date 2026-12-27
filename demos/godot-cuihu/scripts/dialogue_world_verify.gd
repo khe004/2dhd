@@ -256,7 +256,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(dq.select_choice(0) and dq.get_quest_status("q_bounty_heifeng_road") == DialogueQuestManager.QuestStatus.COMPLETED, "bounty_quest_completed_on_turnin")
 	check.call(
 		gs != null
-		and dq.martial_points == gs.martial_points and gs.martial_points - mp_before_turnin == 160
+		and dq.martial_points == gs.martial_points and gs.martial_points - mp_before_turnin == 60
 		and dq.silver == gs.silver and gs.silver - ag_before_turnin == 180
 		and dq.morality == gs.morality and gs.morality - mor_before_turnin == 8
 		and gs.inventory_items.has("威远镖局举荐信") and dq.inventory_items.has("威远镖局举荐信"),

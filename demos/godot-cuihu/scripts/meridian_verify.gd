@@ -104,7 +104,7 @@ static func run(main_node: Node3D) -> void:
 	var q_done := dq.complete_quest("q_bounty_heifeng_road", false)
 	check.call(
 		q_acc and q_done and locked_after_quest
-		and gs.martial_points == e2e_mp0 + 160
+		and gs.martial_points == e2e_mp0 + 60
 		and gs.silver == e2e_ag0 + 180
 		and gs.morality == e2e_mor0 + 8
 		and gs.inventory_items.has("威远镖局举荐信")
