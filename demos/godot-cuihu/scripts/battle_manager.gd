@@ -4317,6 +4317,8 @@ func set_encounter(encounter_id: String) -> void:
 	if encounter_id == current_encounter and not dummies.is_empty():
 		return
 	current_encounter = encounter_id
+	if stage != null:
+		FrostRim.apply(stage, false)
 	_switch_stage(get_encounter_stage_id(encounter_id))
 	FrostRim.apply(stage, bool(EnemyAI.get_encounter(encounter_id).get("frost_rim", false)))
 	# 先让进行中的敌方 / 主角动画协程作废，再释放旧单位

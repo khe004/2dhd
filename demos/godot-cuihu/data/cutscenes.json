@@ -2596,7 +2596,7 @@
         {"do": "shake", "amp": 0.1, "time": 0.3},
         {"do": "prop", "node": "WB_GateShut", "visible": false},
         {"do": "say", "who": "hero", "text": "抄多少遍门规，我都认了！", "mood": "stern"},
-        {"do": "say", "who": "song", "text": "石小满！……我去请令，你撑住！"},
+        {"do": "say", "who": "song", "text": "{name}！……我去请令，你撑住！"},
         {"do": "move", "who": "hero", "to": [30.6, -30.1], "run": true, "face": "up"},
         {"do": "hide", "who": "hero"},
         {"do": "move", "who": "song", "to": [31.4, -24.0], "run": true, "speed": 6.0},

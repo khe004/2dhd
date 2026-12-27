@@ -14,6 +14,11 @@ var night := false # 支线的夜戏正在演（中间那场架也算），不�
 var rain := false # 这一夜下着大雨
 var tail: SectTail = null # 正在跟踪
 var _rest: Dictionary = {} # 夜里那段演完要接着睡的那一觉
+var _cover: ColorRect = null # 跟踪还没开始、先盖着的黑幕
+var _tail_gen := 0 # 每次作罢加一：排着队还没开始的跟踪看见号不对就不来了
+var _idle := 0.0
+
+const IDLE_SEC := 1.5
 
 
 func _init(p_dir: SectStoryDirector) -> void:
@@ -22,11 +27,30 @@ func _init(p_dir: SectStoryDirector) -> void:
 
 func clear_runtime() -> void:
 	drop_tail()
+	_rest = {}
+	if dir.router != null and night:
+		_set_night(false)
 	night = false
 	rain = false
+
+
+## 切图的一刻：正在跟踪就作罢。天色留到新图铺开时再换，免得墨幕没合拢就天亮
+func on_region_changing() -> void:
+	if tail == null:
+		return
+	drop_tail()
 	_rest = {}
-	if dir.router != null:
-		dir.router.encounters_off = false
+	night = false
+	rain = false
+	dir.router.encounters_off = false
+
+
+## 夜戏没人接着演了（换图失败、演出没开成）：过一会儿自己天亮，不能一直黑着、存不了档
+func watch(delta: float) -> void:
+	_idle = _idle + delta if night and tail == null and _cover == null else 0.0
+	if _idle > IDLE_SEC:
+		_rest = {}
+		_set_night(false)
 
 
 func progress(sid: String, id: String) -> Dictionary:
@@ -147,17 +171,23 @@ func _set_night(on: bool) -> void:
 func begin_tail(sid: String, step_id: String) -> void:
 	for o in open_steps(sid):
 		if str(o["step"]["id"]) == step_id and (o["step"] as Dictionary).has("tail"):
-			var cover := SectTail.black_cover(dir)
-			dir._fight_when_ready(_start_tail.bind(o["step"]["tail"], cover))
+			drop_tail()
+			_cover = SectTail.black_cover(dir)
+			dir._fight_when_ready(_start_tail.bind(o["step"]["tail"], _tail_gen))
 			return
 
 
-func _start_tail(cfg: Dictionary, cover: ColorRect) -> void:
-	drop_tail()
+func _start_tail(cfg: Dictionary, gen: int) -> void:
+	if gen != _tail_gen: # 等墨幕的工夫读了档或者重来了
+		return
+	var cover := _cover
 	var router := dir.router
 	if router.current_region_id != str(cfg["region"]) and not router.travel_to(str(cfg["region"]), str(cfg["spawn"]), true):
-		cover.get_parent().queue_free()
+		drop_tail()
+		_rest = {}
+		_set_night(false)
 		return
+	_cover = null
 	var npc: Dictionary = dir.dq.npcs_by_id[str(cfg["npc"])]
 	var who := CutsceneActor.new()
 	who.actor_id = str(cfg["npc"])
@@ -169,27 +199,27 @@ func _start_tail(cfg: Dictionary, cover: ColorRect) -> void:
 	tail.setup(cfg, who, router.player, router.active_region_script_ref.get_script().sample_walkable_height, cover)
 	tail.finished.connect(_tail_done.bind(cfg))
 	tail.failed.connect(func(why: String) -> void: dir._toast(str(cfg[why])))
-	tail.left.connect(_tail_left)
 	dir._toast(str(cfg["hint"]))
 
 
 func _tail_done(cfg: Dictionary) -> void:
 	drop_tail()
-	dir._play_scene(cfg, "scene")
-
-
-## 自己走出了这张图
-func _tail_left() -> void:
-	tail = null
-	if night:
+	if not dir._play_scene(cfg, "scene"):
 		_rest = {}
 		_set_night(false)
 
 
 func drop_tail() -> void:
+	_tail_gen += 1
+	if is_instance_valid(_cover):
+		_cover.get_parent().queue_free()
+	_cover = null
 	if is_instance_valid(tail):
-		tail.left.disconnect(_tail_left)
+		tail.set_physics_process(false)
+		var locked := tail.locked
 		tail.queue_free()
+		if locked: # 被发现之后等着重来，操作是跟踪锁上的
+			dir._release_controls()
 	tail = null
 
 
@@ -285,14 +315,18 @@ func import_state(sid: String, raw: Variant) -> Dictionary:
 func validate(sid: String, pre: String) -> Array[String]:
 	var errs: Array[String] = []
 	var ids: Array[String] = []
+	var step_ids: Array[String] = []
 	var roles: Dictionary = dir.content[sid].get("roles", {})
 	for s: Dictionary in dir.content[sid].get("side_stories", []):
-		if ids.has(str(s.get("id", ""))) or str(s.get("title", "")) == "" or (s.get("steps", []) as Array).is_empty():
+		if str(s.get("id", "")) == "" or ids.has(str(s.get("id", ""))) or str(s.get("title", "")) == "" or (s.get("steps", []) as Array).is_empty():
 			errs.append("%s: side story %s needs a unique id, title and steps" % [pre, s.get("id", "")])
 			continue
 		ids.append(str(s["id"]))
 		var steps: Array[String] = []
 		for step: Dictionary in s["steps"]:
+			if step_ids.has(str(step.get("id", ""))): # 演出里按步骤 id 记办完，整个门派不能重名
+				errs.append("%s: side step id %s is used twice" % [pre, step["id"]])
+			step_ids.append(str(step.get("id", "")))
 			var at := "%s: side story %s/%s" % [pre, s["id"], step.get("id", "")]
 			if str(step.get("id", "")) == "" or steps.has(str(step["id"])):
 				errs.append(at + " step id missing or repeated")
@@ -301,14 +335,36 @@ func validate(sid: String, pre: String) -> Array[String]:
 			if step.has("cond") and dir.conditions != null and dir.conditions.check_syntax(step["cond"]) != "":
 				errs.append(at + " " + dir.conditions.check_syntax(step["cond"]))
 			if step.has("errands"):
+				var known: Array[String] = []
+				if (step["errands"] as Array).is_empty():
+					errs.append(at + " has no errands")
 				for e: Dictionary in step["errands"]:
+					if str(e.get("id", "")) == "" or known.has(str(e["id"])):
+						errs.append(at + " errand id missing or repeated")
+					known.append(str(e.get("id", "")))
+					if (e.get("options", []) as Array).any(func(o: Dictionary) -> bool: return str(o.get("label", "")) == "" or (o.get("pages", []) as Array).is_empty()):
+						errs.append("%s errand %s options need label and pages" % [at, e.get("id", "")])
 					if not roles.has(str(e.get("role", ""))) or str(e.get("label", "")) == "" or str(e.get("hint", "")) == "" or (e.get("pages", []) as Array).is_empty() or (e.get("options", []) as Array).size() < 2:
 						errs.append("%s errand %s needs role, label, hint, pages and two options" % [at, e.get("id", "")])
 				continue
 			if str(step.get("scene", "")) == "" or step.has("region") and str(step.get("spawn", "")) == "":
 				errs.append(at + " needs a scene, and a spawn with its region")
+			errs.append_array(_check_place(step, at))
 			if str(step.get("on", "")) != "rest" and (not roles.has(str(step.get("role", ""))) or str(step.get("label", "")) == "" or str(step.get("hint", "")) == ""):
 				errs.append(at + " needs role, label and hint")
 			if step.has("tail"):
 				errs.append_array(SectTail.validate(step["tail"], at))
+				errs.append_array(_check_place(step["tail"], at + " tail"))
+				if dir.dq != null and not dir.dq.npcs_by_id.has(str(step["tail"].get("npc", ""))):
+					errs.append(at + " tail unknown npc")
+	return errs
+
+
+## 演出、地图和落脚点都真有
+func _check_place(d: Dictionary, at: String) -> Array[String]:
+	var errs: Array[String] = []
+	if dir.scene_exists.is_valid() and not bool(dir.scene_exists.call(str(d.get("scene", "")))):
+		errs.append("%s unknown scene %s" % [at, d.get("scene", "")])
+	if d.has("region") and dir.router != null and not ((dir.router.regions_by_id.get(str(d["region"]), {}) as Dictionary).get("spawns", {}) as Dictionary).has(str(d.get("spawn", ""))):
+		errs.append("%s unknown region or spawn %s/%s" % [at, d["region"], d.get("spawn", "")])
 	return errs

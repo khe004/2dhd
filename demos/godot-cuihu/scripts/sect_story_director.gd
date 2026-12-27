@@ -173,7 +173,7 @@ func _new_story() -> Dictionary:
 		"trial_questions_passed": false, # 上山暗考已过：只差试剑
 		"arc_rev": ARC_REV,
 		"arc_stage": ARC_NONE,
-		"arc_day": 0, # 登册那天
+		"arc_day": 0, # 登册那天；大典了结以后是了结那天
 		"arc_stance": "",
 		"clues": [],
 		"poisoner_caught": false,
@@ -556,7 +556,10 @@ func bind(p_sect_manager: SectManager, p_dq: DialogueQuestManager, p_game_state:
 		if game_state.has_signal("flag_changed"):
 			game_state.connect("flag_changed", _on_flag_changed.unbind(2))
 		if router != null:
-			router.region_changing.connect(func(_from: String, _to: String) -> void: _apply_npc_spots())
+			router.region_changing.connect(func(_from: String, _to: String) -> void:
+				side.on_region_changing()
+				_apply_npc_spots()
+			)
 	if martial != null and not martial.growth_changed.is_connected(_on_growth_changed):
 		martial.growth_changed.connect(_on_growth_changed)
 	if game_state != null and game_state.has_method("register_save_provider"):
@@ -594,7 +597,7 @@ func region_atmosphere(region_id: String) -> Dictionary:
 	if sect_manager != null and sect_manager.is_member(sid):
 		var st := get_story(sid)
 		var stage := int(st["arc_stage"])
-		if stage in ARC_DAYS or stage == ARC_DONE and int(st["arc_day"]) >= 0 and _today() <= int(st["arc_day"]) + 1:
+		if stage in ARC_DAYS or stage == ARC_DONE and int(st["arc_day"]) >= 0 and _today() <= int(st["arc_day"]):
 			season = 3 # 大典那两日总在下雪，来晚了也是春雪未化；了结当天雪还在，歇过一夜才停
 	if side.rain: # 十月已经入冬，这一夜还是雨
 		return {"season": "AUTUMN", "night": true, "weather": "STORM"}
@@ -658,7 +661,7 @@ func mark_world_dirty() -> void:
 	_world_dirty = true
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if dq == null or dq.is_dialogue_open or story_busy.is_valid() and bool(story_busy.call()):
 		return
 	if _queued_fight.is_valid():
@@ -666,6 +669,8 @@ func _process(_delta: float) -> void:
 		_queued_fight = Callable()
 		fight.call()
 		return
+	if lesson_ready.is_valid() and bool(lesson_ready.call()): # 截图、录像自己摆天色，不管
+		side.watch(delta)
 	if _world_dirty:
 		sync_world()
 
@@ -770,6 +775,8 @@ const COND_WORDS := ["trial_open", "trial_duel", "trial_passed", "visitor", "mem
 func check_cond_syntax(rest: String) -> String:
 	var what := rest.get_slice(":", 1)
 	var known := content.has(rest.get_slice(":", 0)) and (what in COND_WORDS or RegEx.create_from_string("^((clues|wins|bout|month)(>=|=)\\d+|(clue|side|side_done)_[a-z_]+)$").search(what) != null)
+	if known and what.begins_with("side_") and side._story(rest.get_slice(":", 0), what.trim_prefix("side_").trim_prefix("done_")).is_empty():
+		return "没有这条支线 sect:" + rest
 	return "" if known else "认不出条件 sect:" + rest
 
 
@@ -2472,7 +2479,7 @@ func on_encounter_finished(encounter_id: String, victory: bool) -> void:
 		st["arena_half"] = true
 		_catch_breath(sid, hp_left, float(second.get("recover_pct", 0.0)))
 		if not _play_scene(second, "scene"):
-			start_arena_battle.call_deferred(sid)
+			_fight_when_ready(start_arena_battle.bind(sid))
 		return
 	var res := record_bout(sid, victory)
 	if not bool(res.get("ok", false)):
@@ -2541,6 +2548,7 @@ func _resolve_arc(sid: String) -> Dictionary:
 	var ok := sect_manager.resolve_arc(sid, outcome)
 	if ok:
 		st["arc_stage"] = ARC_DONE
+		st["arc_day"] = _today() # 从这里起记的是了结那天
 		_grant_art(sid, str(arc.get("resolved_art", "")))
 	var rew: Dictionary = arc.get("prosper_rewards" if prosper else "decline_rewards", {})
 	if ok and game_state != null and game_state.has_method("grant_rewards"):
@@ -3205,7 +3213,7 @@ func import_state(d: Dictionary) -> bool:
 			_upgrade_clock(st, SectManager.DAYS_PER_XUN if clock == 2 else 1)
 		if SectManager.to_int(r.get("arc_rev", 0), 0) < ARC_REV and int(st["arc_stage"]) in [ARC_PREP, ARC_ARENA]:
 			# 改版前查案、打擂到一半：从登册之后的开场重新来（写的是新年历的日子，放在换算之后）
-			st.merge({"arc_stage": ARC_PREP, "arc_stance": "", "clues": [], "poisoner_caught": false, "arena_bout": 0, "arena_wins": 0, "arc_day": _today()}, true)
+			st.merge({"arc_stage": ARC_PREP, "arc_stance": "", "clues": [], "poisoner_caught": false, "arena_bout": 0, "arena_wins": 0, "arena_hp": 100.0, "arena_half": false, "arena_edge": false, "arc_day": _today()}, true)
 	story = fresh
 	_clear_runtime()
 	refresh_day_guide()

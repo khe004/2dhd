@@ -243,7 +243,7 @@ static func run(main_node: Node) -> void:
 				var base := 55 if won[i] else 45
 				check.call(hp == base + (25 if healed else 0), "%s_break_%d_hp" % [id, i + 1], "%d%%" % hp)
 				check.call(bool(_dir.get_story(SID)["arena_edge"]) == not healed, "%s_break_%d_edge" % [id, i + 1])
-		check.call(_played.has("wd_gate") == won[2] and not _bm.stage.has_node(FrostRim.NODE), "%s_gate_only_after_a_win" % id)
+		check.call(_played.has("wd_gate") == won[2] and _bm._stages.values().all(func(s: Node) -> bool: return not s.has_node(FrostRim.NODE)), "%s_gate_only_after_a_win" % id)
 		ends[id] = [_sm.get_fortune(SID), _played.back(), int(_dir.get_story(SID)["arc_stage"]), _said.has("武当声望日隆") or _said.any(func(t: String) -> bool: return t.contains("丹泉浊去"))]
 		check.call(_played.slice(-2) == (["wd_verdict", "wd_chestnuts"] if id in ["catch", "trace"] else [_played[-2], "wd_verdict"]) and int(_dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_DONE and _gs.inventory_items.has("「衡」字乌木筹") == won[2], "%s_verdict_closes_the_ceremony" % id, str(ends[id]))
 		check.call(not _cs.is_cast_standing("wd_bouts") and _dq.npc_region("npc_wudang_song") == MT, "%s_everyone_goes_home" % id)

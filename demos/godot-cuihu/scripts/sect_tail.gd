@@ -10,7 +10,6 @@ extends Node3D
 
 signal finished
 signal failed(why: String)
-signal left # 玩家离开了这张图
 
 enum Mood { WALK, ALERT, LOOK, RESUME }
 
@@ -28,6 +27,7 @@ var ground: Callable
 var mood := Mood.WALK
 var retries := 0
 var over := false
+var locked := false # 等着重来，操作是这里锁上的
 var _cfg: Dictionary = {}
 var _path: Array = []
 var _next := 1
@@ -69,13 +69,9 @@ static func black_cover(parent: Node) -> ColorRect:
 
 
 func _uncover() -> void:
+	locked = false
 	player.controls_locked = false
 	create_tween().tween_property(_cover, "color:a", 0.0, FADE_SEC)
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_EXIT_TREE and not is_queued_for_deletion():
-		left.emit()
 
 
 ## 两个人都摆回路上第 i 点：他在前，玩家退后几步
@@ -213,6 +209,7 @@ func _fail(why: String) -> void:
 		actor.show_emote("alert", 1.2)
 	actor.apply()
 	failed.emit(why)
+	locked = true
 	player.controls_locked = true
 	var tw := create_tween()
 	tw.tween_interval(1.1)
@@ -229,6 +226,10 @@ static func validate(cfg: Dictionary, at: String) -> Array[String]:
 	var starts: Dictionary = cfg.get("starts", {})
 	if path.size() < 2 or not starts.has("0"):
 		errs.append(at + " tail needs a path and starts for point 0")
+	if path.any(func(p: Variant) -> bool: return not p is Array or (p as Array).size() < 2) or starts.values().any(func(p: Variant) -> bool: return not p is Array or (p as Array).size() < 2):
+		errs.append(at + " tail points need x and z")
+	if BattleUnit.resolve_enemy_sprite_paths(str(cfg.get("moves", ""))).is_empty() or TextureLoader.load_tex(str(BattleUnit.resolve_enemy_sprite_paths(str(cfg.get("moves", "")))["walk_sheet"])) == null:
+		errs.append("%s tail has no sprites for %s" % [at, cfg.get("moves", "")])
 	for i: String in starts:
 		if not i.is_valid_int() or int(i) < 0 or int(i) >= path.size() - 1:
 			errs.append("%s tail start %s is not on the path" % [at, i])

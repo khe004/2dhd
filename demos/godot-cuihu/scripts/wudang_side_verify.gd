@@ -103,7 +103,7 @@ static func run(main_node: Node) -> void:
 				_dir.start_arc(SID)
 				_dir.open_arena(SID, "yield")
 			elif id == "wd_gate":
-				_dir.get_story(SID).merge({"arc_stage": SectStoryDirector.ARC_VERDICT, "arena_wins": 2, "arena_bout": 3, "clues": ["spring", "furnace"]}, true)
+				_dir.get_story(SID).merge({"arc_stage": SectStoryDirector.ARC_VERDICT, "arena_wins": 2, "arena_bout": 3, "clues": ["spring", "dregs"]}, true)
 			await W.go(str(W._cs.casts[W._cs.scenes[id]["cast"]]["region"]), "from_yard" if id == "wd_fireside" else "from_mountain_gate")
 			W._said.clear()
 			W._cs.play(id, "east")
@@ -114,6 +114,8 @@ static func run(main_node: Node) -> void:
 		check.call((said["wd_fireside"] as Array).any(func(t: String) -> bool: return t.contains("你就不想上去")) != did, "fireside_talk_changes_%s" % did)
 
 	await _half_hour(check)
+	await _called_off(check)
+	await _save_mid_ceremony(check)
 
 	# 登了册，没做完的就此作罢，也不挡睡觉
 	await _member(2, 5)
@@ -175,8 +177,9 @@ static func _half_hour(check: Callable) -> void:
 			await tree.process_frame
 			check.call(not side.night and side.tail == null and not side.is_started(SID, HOUR) and not W._router.encounters_off, "walking_off_calls_it_a_night")
 			_dq.close_dialogue()
-			W._player.controls_locked = false
+			check.call(not W._player.controls_locked and _covers() == 0, "and_lets_go_of_you", "黑幕 %d" % _covers())
 			tail = await _go_out()
+			_mid_tail(check, tail)
 		_drive(tail, 90.0, func() -> void: _step_after(tail, 4.6, false))
 		check.call(tail.over and tail.retries == 0 and tail._next == tail._path.size() - 1, "a_careful_follower_makes_it_" + tag, "第 %d 点，%.1f 米" % [tail._next, tail.gap()])
 		var day := _dir._today()
@@ -206,6 +209,74 @@ static func _half_hour(check: Callable) -> void:
 		check.call(W._said.any(func(t: String) -> bool: return t.contains("托我捎句话")) == rush, "message_is_remembered_" + tag)
 		var door := (W._router.active_region_script_ref as Node).find_child("WW_HutDoor", true, false) as Node3D
 		check.call(door != null and absf(door.rotation.y) < 0.01, "door_is_shut_again_" + tag)
+
+
+## 跟到一半：菜单和存档都关着；直接关窗口存下来的也是平常天色
+static func _mid_tail(check: Callable, tail: SectTail) -> void:
+	var sv: SaveManager = W._main.get("save_manager")
+	var w: Dictionary = sv.build_slot("slot_1").system_states[SaveManager.WORLD_KEY]
+	check.call(tail != null and not sv.can_save() and not (W._main.get("menu_pages") as MenuPages).can_open(), "no_saving_while_you_follow")
+	check.call(not bool(w["is_dusk"]) and int(w["weather"]) == AtmosphereSystem.Weather.CLEAR, "the_night_stays_out_of_saves", "%s %s" % [w["is_dusk"], w["weather"]])
+
+
+## 黑幕刚盖上、人还没摆好就读档或重来：排着队的那次不许再开始
+static func _called_off(check: Callable) -> void:
+	await _member(2, 40)
+	_dir.get_story(SID)["side"] = {RING: {"step": 4, "done": []}}
+	_month(2, 65)
+	_dir.side.night = true
+	_dir.side.begin_tail(SID, "follow")
+	check.call(_covers() == 1, "cover_goes_up_first")
+	_dir.side.clear_runtime()
+	for i in range(5):
+		await W._main.get_tree().process_frame
+	check.call(_dir.side.tail == null and _covers() == 0 and not _dir.side.night and W._router.current_region_id != WILD, "called_off_before_it_starts", "黑幕 %d" % _covers())
+	# 夜戏没人接着演：自己天亮
+	_dir.side._set_night(true)
+	_dir.side.watch(1.0)
+	check.call(_dir.side.night, "night_waits_a_moment")
+	_dir.side.watch(1.0)
+	check.call(not _dir.side.night and not W._router.encounters_off, "orphaned_night_ends")
+
+
+## 大典打完一场存档，读回来接着打：场次、气血、破绽都在
+static func _save_mid_ceremony(check: Callable) -> void:
+	var sv: SaveManager = W._main.get("save_manager")
+	sv.save_dir = "user://wd_side_verify_%d" % OS.get_process_id()
+	for half: bool in [false, true]:
+		var tag := "second_half" if half else "bout_two"
+		await _member(3, 40)
+		WudangSectVerify._old_hand(W._sm)
+		W._sm.grant_renown(SID, 60)
+		W._sm.try_promote(SID)
+		_dir.start_arc(SID)
+		_dir.open_arena(SID, "yield")
+		W._cs.abort()
+		_dir.get_story(SID).merge({"arena_bout": 2 if half else 1, "arena_wins": 1, "arena_hp": 55.0, "arena_half": half, "arena_edge": true}, true)
+		await W.go(W.MT, "from_mountain_gate")
+		W._cs.abort()
+		_dq.close_dialogue()
+		check.call(sv.save_slot("slot_1"), "saves_between_bouts_" + tag)
+		await W.fresh()
+		check.call(int(_dir.get_story(SID)["arena_bout"]) == 0 and sv.load_slot("slot_1", true) == "ok", "loads_between_bouts_" + tag)
+		var st := _dir.get_story(SID)
+		check.call(int(st["arc_stage"]) == SectStoryDirector.ARC_ARENA and is_equal_approx(float(st["arena_hp"]), 55.0) and bool(st["arena_half"]) == half and bool(st["arena_edge"]), "nothing_is_lost_" + tag, str(st["arena_hp"]))
+		W._played.clear()
+		_dir.interact_facility(W.MT, "taiji_courtyard")
+		await W.settle()
+		var enc := "wudang_arena_heipao_frost" if half else "wudang_arena_shuangdao"
+		var foe: BattleUnit = W._bm.dummies[0] if not W._bm.dummies.is_empty() else null
+		var full := float(EnemyAI.get_encounter(enc)["units"][0]["hp"])
+		var want := full * float(_dir._arena_cfg(SID)["advice_hp_scale"]) * (float(_dir._arena_cfg(SID).get("stance_hp_scale", 1.0)) if _dir._stance_bonus(SID) == "arena" else 1.0)
+		check.call(W._in(enc) and foe != null and absf(float(foe.max_hp) - want) <= 2.0, "fight_goes_on_" + tag, "%s 对手 %s / %.0f" % [W._played, foe.max_hp if foe != null else -1, want])
+		check.call(absf(100.0 * W._bm.hero.hp / W._bm.hero.max_hp - 55.0) <= 1.0, "still_as_tired_" + tag, "%d / %d" % [W._bm.hero.hp, W._bm.hero.max_hp])
+		W._main.call("_exit_battle_immediate")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(sv.slot_path("slot_1")))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(sv.save_dir))
+
+
+static func _covers() -> int:
+	return W._main.find_children("TailCover*", "CanvasLayer", true, false).filter(func(n: Node) -> bool: return not n.is_queued_for_deletion() and not n.get_parent().is_queued_for_deletion()).size()
 
 
 static func _until(done: Callable) -> void:

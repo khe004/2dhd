@@ -361,7 +361,7 @@ func _ready() -> void:
 	sect_story_director.bind(sect_manager, dialogue_quest_manager, game_state, world_router, martial_meridian_system)
 	sect_story_director.battle_requester = request_sect_encounter
 	encounter_finished.connect(sect_story_director.on_encounter_finished)
-	hud.is_late_night = func() -> bool: return sect_story_director.field.is_night(sect_story_director._sect_for_region(world_router.current_region_id))
+	hud.is_late_night = func() -> bool: return sect_story_director.field.is_night(sect_story_director._sect_for_region(world_router.current_region_id)) or sect_story_director.side.night
 	sect_story_director.day_guide_changed.connect(hud.set_day_guide)
 	sect_story_director.transition_busy = is_battle_transition_locked
 	battle_manager.curtain_finished.connect(sect_story_director.on_curtain_finished)

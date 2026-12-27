@@ -761,7 +761,7 @@ func _run_step(s: Dictionary) -> void:
 func _prop(s: Dictionary, time: float) -> void:
 	var id := str(s["node"])
 	if not _props.has(id):
-		var found := (_router.active_region_script_ref as Node).find_child(id, true, false) as Node3D
+		var found: Node3D = null if _router.active_region_script_ref == null else (_router.active_region_script_ref as Node).find_child(id, true, false) as Node3D
 		if found == null:
 			push_error("CutscenePlayer: %s 里没有景物 %s" % [scene_id, id])
 			return
@@ -772,13 +772,16 @@ func _prop(s: Dictionary, time: float) -> void:
 		return
 	var from := n.rotation.y
 	var to := float(_props[id][2]) + deg_to_rad(float(s["turn"]))
+	if time <= 0.0:
+		n.rotation.y = to
+		return
 	var t := [0.0]
 	_tasks.append({
 		"blocking": not bool(s.get("async", false)),
 		"finish": func() -> void: n.rotation.y = to,
 		"tick": func(delta: float) -> bool:
 			t[0] += delta
-			n.rotation.y = lerpf(from, to, 1.0 if time <= 0.0 else minf(1.0, t[0] / time))
+			n.rotation.y = lerpf(from, to, minf(1.0, t[0] / time))
 			return t[0] >= time,
 	})
 
