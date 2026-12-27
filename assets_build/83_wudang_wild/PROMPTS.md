@@ -1,0 +1,6 @@
+# 武当后山（#83）原稿：agy（Gemini Neon），纯文字提示词，没有参考图
+
+- 共用：Seamless tileable game texture, square, true chunky pixel art with hard pixel edges, limited palette of about 8 muted colours, completely flat even lighting, no cast shadows, no perspective, no text, no border, uniform density with no single eye-catching feature. Original artwork.
+- `ww_needles`：top-down forest floor under old pine trees, a thick carpet of fallen dry pine needles in every direction, warm ochre and dull brown, a few tiny twigs and bits of dark soil, no pine cones, no leaves, no green.
+- `ww_bark`：bark of an old fallen fir log, long vertical fissures and plates, dark grey-brown, with irregular patches of muted green moss, front-on.
+- `ww_herbs`：Pixel art sprite sheet on a pure flat #FF00FF magenta background, three separate small wild medicinal plants in one row, evenly spaced, same scale, each seen from slightly above and rooted at the bottom, chunky pixels, dark outline, no text, no ground, no shadow. Left: a snow lotus herb with a rosette of pale silvery leaves, one large creamy white layered flower and a short stem. Middle: a marsh herb with narrow dark green leaves and upright spikes of small golden yellow flowers. Right: a small cluster of three brown wild pine mushrooms with pale stems. Original artwork, muted natural colours.

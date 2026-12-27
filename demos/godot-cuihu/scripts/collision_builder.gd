@@ -112,12 +112,13 @@ static func _build_lower_layer(body: StaticBody3D) -> void:
 	# 4. Pier Floor Lantern (world 5.96, 0.72, 5.14)
 	_add_box_col(body, Vector3(5.96, 1.20, 5.14), Vector3(0.36, 1.00, 0.36), 0.0, "PierLanternCol")
 
-	# 5. Waterside Deck Timber Railings (leaving west entry Z in [0.68, 1.76] & pier entry X in [4.68, 6.18] open)
+	# 5. Waterside Deck Timber Railings (leaving west entry Z in [0.68, 1.76], east entry Z in [0.68, 1.83] & pier entry X in [4.68, 6.18] open)
 	_add_bounds_col(body, 1.27, 4.72, 0.65, 2.00, 2.35, 2.46, "DeckRailFrontL")
 	_add_bounds_col(body, 6.14, 7.63, 0.65, 2.00, 2.35, 2.46, "DeckRailFrontR")
 	_add_bounds_col(body, 1.27, 1.37, 0.65, 2.00, 1.77, 2.45, "DeckRailWestShort")
 	_add_bounds_col(body, 1.27, 1.37, 0.65, 2.00, 0.57, 0.68, "DeckPostWestNorth")
-	_add_bounds_col(body, 7.53, 7.63, 0.65, 2.00, -0.88, 2.45, "DeckRailEast")
+	_add_bounds_col(body, 7.53, 7.63, 0.65, 2.00, -0.88, 0.68, "DeckRailEast")
+	_add_bounds_col(body, 7.53, 7.63, 0.65, 2.00, 1.83, 2.45, "DeckRailEastShort")
 
 	# 6. Wooden Pier Water-Edge Falloff Walls
 	_add_bounds_col(body, 4.62, 4.72, 0.50, 2.00, 2.42, 5.38, "PierEdgeLeft")
@@ -130,12 +131,6 @@ static func _build_lower_layer(body: StaticBody3D) -> void:
 
 	# 8. Wooden Fences (matching architecture_builder.gd exact positions & rotations)
 	var fences := [
-		[Vector3(-11.45, 1.15, 4.95), -19.0, "FenceBankFL_0"],
-		[Vector3(-10.00, 1.15, 4.45), -19.0, "FenceBankFL_1"],
-		[Vector3(-8.55, 1.15, 3.95), -19.0, "FenceBankFL_2"],
-		[Vector3(-10.65, 1.15, 1.53), -9.0, "FenceBankBL_0"],
-		[Vector3(-9.18, 1.15, 1.30), -9.0, "FenceBankBL_1"],
-		[Vector3(-7.72, 1.15, 1.07), -9.0, "FenceBankBL_2"],
 		[Vector3(0.30, 1.20, 0.12), 4.0, "FenceIsland_0"],
 	]
 	for cfg in fences:
@@ -146,8 +141,6 @@ static func _build_lower_layer(body: StaticBody3D) -> void:
 	_add_wall_seg_col(body, Vector2(-0.55, 0.86), Vector2(-0.45, 0.14), 0.50, 2.00, 0.14, "IslandShoreNW")
 	_add_wall_seg_col(body, Vector2(1.03, 0.08), Vector2(1.32, 0.62), 0.50, 2.00, 0.14, "IslandShoreNE")
 	_add_wall_seg_col(body, Vector2(-7.00, 0.96), Vector2(-5.85, 0.84), 0.50, 2.00, 0.14, "BankShoreN")
-	_add_wall_seg_col(body, Vector2(-7.86, 3.72), Vector2(-5.85, 2.36), 0.50, 2.00, 0.14, "BankShoreS")
-	_add_wall_seg_col(body, Vector2(-11.39, 1.65), Vector2(-12.16, 5.19), 0.50, 2.00, 0.18, "BankWestCap")
 
 
 static func _build_shared_steps(body: StaticBody3D) -> void:

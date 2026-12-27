@@ -10,7 +10,7 @@ extends RefCounted
 ##   GroundBlend.make_ledge(outline, y0, y1, seed)        # 平顶岩台网格，顶上长草、侧面是石头
 ## 两种材质都收 season_weights / snow_amount / wetness，放进区域或棋盘的 world_materials 就跟着换季。
 
-const MAX_POINTS := 32
+const MAX_POINTS := 48
 const MAX_ROCK_SPOTS := 24
 const OLIVE := Color(1.14, 0.90, 0.66) # 草皮原图偏翠，压成低饱和的橄榄绿
 const ROOTS_META := "tuft_roots"

@@ -27,6 +27,9 @@ const DATA_PATH := "res://data/sects.json"
 const SUPPORTED_SCHEMA := 2
 ## 旧存档（任务 #57 之前）：门忠和支持度分开记，读入时换算成声望
 const LEGACY_SAVE_SCHEMA := 1
+## 存档版本：4 起门派按月过日子（任务 #109），一回差事一个月。3 是按旬过（任务 #101），1、2 里的日子是一季三十天、一天派一回差事
+const SAVE_SCHEMA := 4
+const START_MONTH := 3 # 新开的一局从头一年四月起，按月数是第 3 个（正月是 0）
 
 const STATUS_NONE := "none"
 const STATUS_MEMBER := "member"
@@ -43,8 +46,10 @@ const VALID_GENDERS: Array[String] = ["male", "female"]
 const VALID_SEVERITIES: Array[String] = ["minor", "major", "death"]
 const VALID_FORTUNES: Array[String] = ["neutral", "prosper", "decline"]
 const VALID_STATUSES: Array[String] = ["none", "member", "graduated", "betrayed", "expelled"]
-# 与 GameState.advance_day() 的江湖年历一致：每季 30 天，一年 4 季
-const CALENDAR_DAYS_PER_SEASON := 30
+# 与 GameState.advance_day() 的江湖年历一致
+const CALENDAR_DAYS_PER_SEASON := GameStateStore.DAYS_PER_SEASON
+const DAYS_PER_MONTH := GameStateStore.DAYS_PER_MONTH
+const DAYS_PER_XUN := 10 # 只在换算旧存档时用
 const CALENDAR_SEASONS_PER_YEAR := 4
 
 var schema_version: int = 0
@@ -59,6 +64,7 @@ var join_initial_renown: int = 20
 var betrayal_affinity: int = -80
 var expel_affinity: int = -40
 
+var saved_today: int = 1 # 刚读进来的存档里，换算以前的今天
 var current_day: int = 1
 var _raw_duplicate_ids: Array[String] = []
 var player_state: Object = null
@@ -154,8 +160,8 @@ func validate_data() -> Array[String]:
 			errs.append(p + " join_max_morality 不能高于 entry_max_morality")
 		if s.allowed_genders.is_empty():
 			errs.append(p + " allowed_genders 为空，任何人都拜不了师")
-		if s.daily_slots_per_day <= 0:
-			errs.append(p + " daily_slots_per_day 必须大于 0")
+		if s.daily_slots_per_month <= 0:
+			errs.append(p + " daily_slots_per_month 必须大于 0")
 		if s.arc_min_renown > cap_n:
 			errs.append(p + " 剧情触发声望高于中性上限，剧情永远触发不了")
 		for pk in s.privileges.keys():
@@ -303,6 +309,7 @@ func _new_state() -> Dictionary:
 		"dailies_done": [],
 		"dailies_recent": [], # 最近派过的差事（新的在后），派差时先避开它们
 		"joined_day": 0,
+		"scene_seed": 0, # 差事情景从第几个轮起
 	}
 
 
@@ -335,6 +342,32 @@ func _on_calendar_advanced(cal: Dictionary) -> void:
 	var d := calendar_to_day(cal)
 	if d > current_day:
 		advance_day(d - current_day)
+
+
+static func month_index(day: int) -> int:
+	return floori((day - 1) / float(DAYS_PER_MONTH))
+
+
+## 这一天是不是就在眼下这个月里。差事、赏赐、帮忙都按月算
+func in_this_month(day: int) -> bool:
+	return day >= 0 and month_index(day) == month_index(current_day)
+
+
+## 下个月初一是第几天；多过几个月就往后数
+func month_start(ahead: int = 1) -> int:
+	return (month_index(current_day) + ahead) * DAYS_PER_MONTH + 1
+
+
+## 入门以来过了几个月
+func months_since_join(sect_id: String) -> int:
+	return month_index(current_day) - month_index(int(states.get(sect_id, {}).get("joined_day", current_day)))
+
+
+## 几天写成「一个月」「两个月」，不满一个月的零头也算一个月
+static func months_text(days: int) -> String:
+	const N := ["零", "一", "两", "三", "四", "五", "六", "七", "八", "九", "十"]
+	var n := maxi(1, ceili(days / float(DAYS_PER_MONTH)))
+	return (N[n] if n < N.size() else str(n)) + "个月"
 
 
 func set_day(day: int) -> void:
@@ -372,6 +405,9 @@ func _p_set_flag(key: String, value: Variant) -> void:
 func _grant_public_rewards(rewards: Dictionary, source: String) -> void:
 	var silver := int(rewards.get("silver", 0))
 	var mp := int(rewards.get("martial_points", 0))
+	var study := int(rewards.get("study", 0))
+	if study > 0 and player_state.has_method("advance_knowledge_progressive"):
+		player_state.call("advance_knowledge_progressive", GameStateStore.STUDY_KEY, study)
 	if silver == 0 and mp == 0:
 		return
 	if player_state.has_method("grant_rewards"):
@@ -452,6 +488,7 @@ func join_sect(sect_id: String) -> Dictionary:
 	st["rank"] = str(s.ranks[0].get("id", ""))
 	st["renown"] = float(join_initial_renown)
 	st["joined_day"] = current_day
+	st["scene_seed"] = current_day
 	st["affinity"] = maxi(int(st["affinity"]), 20)
 	_p_set_flag("sect_%s_member" % sect_id, true)
 	sect_joined.emit(sect_id)
@@ -504,7 +541,8 @@ func get_gain_mult(sect_id: String) -> float:
 
 ## 推升声望（师门日常、门派大比、地区助人任务都走这里），返回实际增加量
 func grant_renown(sect_id: String, amount: int, _source: String = "") -> float:
-	if not is_member(sect_id) or amount == 0:
+	# 出师的人还算半个门里人，替山里出力照样涨声望
+	if not is_member(sect_id) and get_state(sect_id).get("status", "") != STATUS_GRADUATED or amount == 0:
 		return 0.0
 	var st: Dictionary = states[sect_id]
 	var before: float = st["renown"]
@@ -592,14 +630,14 @@ func _rank_at_least(sect_id: String, rank_id: String) -> bool:
 
 # ------------------------------------------------------------------ 师门日常派发
 
-## 按天确定性派发今日日常：同一门派同一天结果固定；只从当前阶位能领的日常里抽，
-## 并先避开前三天派过的（池子小就少避几天，至少留够一天的量），所以同一件最短隔四天
+## 按月确定性派发差事：同一门派同一个月结果固定；只从当前阶位能领的日常里抽，
+## 并先避开前三个月派过的（池子小就少避几个月，至少留够一个月的量），所以同一件最短隔四个月
 func dispatch_dailies(sect_id: String) -> Array[String]:
 	var out: Array[String] = []
 	if not is_member(sect_id):
 		return out
 	var st: Dictionary = states[sect_id]
-	if int(st["dispatch_day"]) == current_day:
+	if in_this_month(int(st["dispatch_day"])):
 		for d in st["dailies_today"]:
 			out.append(str(d))
 		return out
@@ -609,17 +647,24 @@ func dispatch_dailies(sect_id: String) -> Array[String]:
 		if _rank_at_least(sect_id, dd.min_rank):
 			eligible.append(dd.daily_id)
 	var recent: Array = st["dailies_recent"]
-	var avoid := clampi(eligible.size() - s.daily_slots_per_day, 0, s.daily_slots_per_day * 3)
+	var avoid := clampi(eligible.size() - s.daily_offers_per_month, 0, s.daily_offers_per_month * 3)
 	for i in range(maxi(0, recent.size() - avoid), recent.size()):
 		eligible.erase(str(recent[i]))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%s#%d" % [sect_id, current_day])
+	rng.seed = hash("%s#%d" % [sect_id, month_index(current_day)])
 	for i in range(eligible.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
 		var tmp := eligible[i]
 		eligible[i] = eligible[j]
 		eligible[j] = tmp
-	for i in mini(s.daily_slots_per_day, eligible.size()):
+	var n := mini(s.daily_offers_per_month, eligible.size())
+	if not eligible.slice(0, n).any(func(id: String) -> bool: return s.get_daily(id).walk):
+		# 抽到的全是坐着办的，换一件要出门走的进来：先从还没轮到的里头找，没有就挑隔得最久的那件
+		var walks := (eligible.slice(n) as Array) + recent.filter(func(id: Variant) -> bool: return s.get_daily(str(id)) != null and _rank_at_least(sect_id, s.get_daily(str(id)).min_rank))
+		var at := walks.find_custom(func(id: Variant) -> bool: return s.get_daily(str(id)).walk)
+		if at >= 0 and n > 0:
+			eligible[n - 1] = str(walks[at])
+	for i in n:
 		out.append(eligible[i])
 	st["dispatch_day"] = current_day
 	st["dailies_today"] = out.duplicate()
@@ -637,12 +682,14 @@ func complete_daily(sect_id: String, daily_id: String) -> Dictionary:
 	if is_confined(sect_id):
 		return {"ok": false, "reason": "confined"}
 	var st: Dictionary = states[sect_id]
-	if int(st["dispatch_day"]) != current_day:
+	if not in_this_month(int(st["dispatch_day"])):
 		dispatch_dailies(sect_id)
 	if not (st["dailies_today"] as Array).has(daily_id):
 		return {"ok": false, "reason": "not_dispatched_today"}
 	if (st["dailies_done"] as Array).has(daily_id):
 		return {"ok": false, "reason": "already_done"}
+	if (st["dailies_done"] as Array).size() >= get_sect(sect_id).daily_slots_per_month:
+		return {"ok": false, "reason": "month_full"}
 	var dd := get_sect(sect_id).get_daily(daily_id)
 	if dd == null:
 		return {"ok": false, "reason": "unknown_daily"}
@@ -652,6 +699,7 @@ func complete_daily(sect_id: String, daily_id: String) -> Dictionary:
 		"renown": gained,
 		"silver": dd.silver,
 		"martial_points": dd.martial_points,
+		"study": dd.study,
 	}
 	_grant_public_rewards(rewards, "sect_daily:%s:%s" % [sect_id, daily_id])
 	daily_completed.emit(sect_id, daily_id, rewards)
@@ -688,15 +736,20 @@ func _apply_rule_penalty(sect_id: String, r: SectRuleData) -> Dictionary:
 			grant_renown(sect_id, r.renown_delta, "rule:" + r.rule_id)
 		var sus: Dictionary = st["suspensions"]
 		for p in r.suspend_privileges:
-			sus[p] = maxi(int(sus.get(p, 0)), current_day + r.suspend_days)
+			sus[p] = maxi(int(sus.get(p, 0)), _penalty_until(r.suspend_days))
 		if r.confine_days > 0:
-			st["confined_until"] = maxi(int(st["confined_until"]), current_day + r.confine_days)
+			st["confined_until"] = maxi(int(st["confined_until"]), _penalty_until(r.confine_days))
 			res["confine_place"] = r.confine_place
 		if r.expel_after > 0 and int(counts[r.rule_id]) >= r.expel_after:
 			_expel(sect_id, "repeat:" + r.rule_id)
 			res["outcome"] = "expelled"
 	rule_violated.emit(sect_id, r.rule_id, res)
 	return res
+
+
+## 罚期按整月算，到下个月或再下个月初一为止，免得差几天又要多坐一个月
+func _penalty_until(days: int) -> int:
+	return month_start(ceili(days / float(DAYS_PER_MONTH)))
 
 
 func _expel(sect_id: String, reason: String) -> void:
@@ -720,6 +773,8 @@ func can_trigger_arc(sect_id: String) -> Dictionary:
 		return {"ok": false, "reason": "rank_too_low"}
 	if get_renown(sect_id) < s.arc_min_renown:
 		return {"ok": false, "reason": "renown_too_low"}
+	if months_since_join(sect_id) < s.arc_min_months:
+		return {"ok": false, "reason": "too_soon"}
 	return {"ok": true, "reason": "ok", "arc_id": s.arc_id}
 
 
@@ -760,6 +815,12 @@ func resolve_arc(sect_id: String, outcome: String) -> bool:
 
 # ------------------------------------------------------------------ 合法出师
 
+## 出师要的那门心法练到了没有。没接武学系统（单跑门派规则）时不管
+func graduation_art_ready(sect_id: String) -> bool:
+	var s := get_sect(sect_id)
+	return s.graduation_art == "" or martial_sink == null or not martial_sink.has_method("get_internal_rank") or int(martial_sink.call("get_internal_rank", s.graduation_art)) >= s.graduation_art_rank
+
+
 func check_graduation(sect_id: String) -> Dictionary:
 	if not is_member(sect_id):
 		return {"ok": false, "reason": "not_member"}
@@ -772,6 +833,8 @@ func check_graduation(sect_id: String) -> Dictionary:
 		return {"ok": false, "reason": "rank_too_low"}
 	if get_renown(sect_id) < s.graduation_min_renown:
 		return {"ok": false, "reason": "renown_too_low"}
+	if not graduation_art_ready(sect_id):
+		return {"ok": false, "reason": "art_too_low"}
 	return {"ok": true, "reason": "ok"}
 
 
@@ -889,14 +952,14 @@ func end_hunt(sect_id: String, reason: String = "gave_up") -> bool:
 # ------------------------------------------------------------------ 存档
 
 func export_state() -> Dictionary:
-	return {"schema_version": SUPPORTED_SCHEMA, "current_day": current_day, "states": states.duplicate(true)}
+	return {"schema_version": SAVE_SCHEMA, "current_day": current_day, "states": states.duplicate(true)}
 
 
 ## 读档：先整体校验再替换，任何结构错误都返回 false 且不动当前状态；
 ## 数值统一转整型并钳制到合法范围（JSON 会把整数读成浮点），未知门派 / 日常 / 枚举值丢弃或回退默认
 func import_state(d: Dictionary) -> bool:
 	var ver := to_int(d.get("schema_version", 0))
-	if ver != SUPPORTED_SCHEMA and ver != LEGACY_SAVE_SCHEMA:
+	if ver < LEGACY_SAVE_SCHEMA or ver > SAVE_SCHEMA:
 		return false
 	var saved: Variant = d.get("states", null)
 	if typeof(saved) != TYPE_DICTIONARY:
@@ -913,8 +976,61 @@ func import_state(d: Dictionary) -> bool:
 		new_states[sid] = _sanitize_state(str(sid), _upgrade_legacy_state(raw) if ver == LEGACY_SAVE_SCHEMA else raw)
 	current_day = maxi(1, to_int(d.get("current_day", 1), 1))
 	states = new_states
+	saved_today = current_day
 	sync_day_to_calendar()
+	if ver < SAVE_SCHEMA:
+		_upgrade_clock(DAYS_PER_XUN if ver == SAVE_SCHEMA - 1 else 1)
 	return true
+
+
+## 旧存档里的一个日子换到按月过：过去的每一回（turn 天，一旬或者一天）当作一个月，还没到的落在往后哪个月初一
+func upgrade_day(day: int, turn: int) -> int:
+	if day <= 0:
+		return day
+	if day > saved_today:
+		return month_start(ceili((day - saved_today) / float(DAYS_PER_XUN)))
+	return current_day - (floori((saved_today - 1) / float(turn)) - floori((day - 1) / float(turn))) * DAYS_PER_MONTH
+
+
+## 旧存档：过了几回就算入门几个月，走到大典的补足七个月，免得声望早够了还要重等。
+## 年历跟着往后拨到该到的月份（只往后不往前），山上的季节才对得上；然后日子逐个换算
+func _upgrade_clock(turn: int) -> void:
+	var earned := {}
+	var ahead := 0
+	for sid: String in sect_order:
+		var st: Dictionary = states[sid]
+		var just_joined: bool = int(st["joined_day"]) == saved_today and not st["arc_started"] and not st["arc_resolved"] # 头一夜还没过，次日清晨的事还等着他
+		if st["status"] != STATUS_MEMBER or just_joined:
+			continue
+		earned[sid] = _earned_months(sid, turn)
+		ahead = maxi(ahead, START_MONTH + int(earned[sid]) - month_index(current_day))
+	if ahead > 0 and player_state != null and player_state.has_method("advance_day"):
+		player_state.call("advance_day", ahead * DAYS_PER_MONTH, false)
+		sync_day_to_calendar()
+	for sid: String in sect_order:
+		var st: Dictionary = states[sid]
+		for key in ["dispatch_day", "confined_until", "joined_day"]:
+			st[key] = upgrade_day(int(st[key]), turn)
+		st["dispatch_day"] = maxi(-1, int(st["dispatch_day"]))
+		for k in (st["suspensions"] as Dictionary).keys():
+			st["suspensions"][k] = upgrade_day(int(st["suspensions"][k]), turn)
+		if earned.has(sid):
+			# 至少算昨天入门的：头一夜早过完了，别又当成刚拜师
+			st["joined_day"] = mini(int(st["joined_day"]), current_day - maxi(1, int(earned[sid]) * DAYS_PER_MONTH))
+
+
+func _earned_months(sect_id: String, turn: int) -> int:
+	var st: Dictionary = states[sect_id]
+	var s := get_sect(sect_id)
+	if st["arc_resolved"]:
+		return s.arc_min_months + 1
+	if st["arc_started"]:
+		return s.arc_min_months
+	var turns := floori((saved_today - 1) / float(turn)) - floori((int(st["joined_day"]) - 1) / float(turn))
+	if turn == 1: # 那时候一天一回，几天就能攒够声望：按声望走到哪了算
+		var span := float(maxi(1, s.arc_min_renown - join_initial_renown))
+		turns = roundi(clampf((float(st["renown"]) - join_initial_renown) / span, 0.0, 1.0) * s.arc_min_months)
+	return clampi(turns, 0, s.arc_min_months)
 
 
 ## 旧存档换算：晋升、大典、出师、特权以前都看支持度，所以声望直接取支持度，已经解锁的不会丢；
@@ -961,6 +1077,7 @@ func _sanitize_state(sect_id: String, raw: Dictionary) -> Dictionary:
 	st["confined_until"] = to_int(raw.get("confined_until", 0), 0)
 	st["dispatch_day"] = to_int(raw.get("dispatch_day", -1), -1)
 	st["joined_day"] = to_int(raw.get("joined_day", 0), 0)
+	st["scene_seed"] = to_int(raw.get("scene_seed", raw.get("joined_day", 0)), 0)
 	for key in ["dailies_today", "dailies_done", "dailies_recent"]:
 		var ids: Array = []
 		var raw_ids: Variant = raw.get(key, [])

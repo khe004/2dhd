@@ -123,10 +123,12 @@ var _leaf_particles: CPUParticles3D = null
 var _npcs: Array[Dictionary] = []
 var _sprite_shader: Shader = null
 var _leaf_tex: ImageTexture = null
+var _solids: Dictionary = {} # 人 -> 他的碰撞体
 
 
 func setup(p_player: PlayerController) -> void:
 	name = "TownAmbient"
+	process_physics_priority = -1
 	_player = p_player
 	_sprite_shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
 	_build_pedestrians()
@@ -168,9 +170,11 @@ func _build_pedestrians() -> void:
 		mat.set_shader_parameter("normal_depth", 1.05)
 		mat.set_shader_parameter("roughness_val", 0.85)
 		mat.set_shader_parameter("specular_val", 0.12)
+		SpriteBreath.enable(mat)
 		mi.material_override = mat
 		holder.add_child(mi)
 
+		add_solid(holder)
 		_npcs.append({
 			"id": str(spec["id"]),
 			"node": holder,
@@ -270,6 +274,19 @@ func _process(delta: float) -> void:
 	step_simulation(delta)
 
 
+## 主角靠近时路人会停步让路（YIELD_DISTANCE_M），所以不会撞着人往前推
+func _physics_process(_delta: float) -> void:
+	if _player == null:
+		return
+	for person: Node3D in _solids:
+		SolidPerson.sync(_solids[person], person, _player)
+
+
+## 街上别处站着的人也交给这里管实心
+func add_solid(person: Node3D) -> void:
+	_solids[person] = SolidPerson.add_to(person)
+
+
 func step_simulation(delta: float) -> void:
 	var player_pos := _player.position if _player != null else Vector3(9999.0, 0.0, 9999.0)
 	for i in range(_npcs.size()):
@@ -289,6 +306,7 @@ func step_simulation(delta: float) -> void:
 			var row := _dir_to_row(to_p)
 			npc["row"] = row
 			mat.set_shader_parameter("frame_coords", Vector2(0.0, float(row)))
+			SpriteBreath.set_amount(mat, 1.0)
 			mi.position.y = base_y
 			_npcs[i] = npc
 			continue
@@ -319,6 +337,7 @@ func step_simulation(delta: float) -> void:
 			# 在 idle/talk 列间柔和切换并伴随轻微脚步起伏，形成自然四向巡游节奏
 			var frame_col := int(floor(anim_t)) % 2
 			mat.set_shader_parameter("frame_coords", Vector2(float(frame_col), float(row)))
+			SpriteBreath.set_amount(mat, 0.0)
 			mi.position.y = base_y + absf(sin(anim_t * PI)) * WALK_BOB_PX * PlayerController.PIXEL_SIZE
 		_npcs[i] = npc
 

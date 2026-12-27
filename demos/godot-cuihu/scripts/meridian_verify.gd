@@ -7,8 +7,8 @@ extends RefCounted
 ##  2. 5 种自由出身初始化（先天四维/起行城镇/行囊/自定义姓名性别/不限入派/单套精灵与装备不改外观）
 ##  3. 善恶 5 档边界称号与双门槛校验（entry_min_morality / join_min_morality）、5 处世立场、年历、全局 Flag
 ##  4. JSON + Resource (SaveSlotData) 存档读写往返一致性与清理
-##  5. 武学点升重（1-10重）→ 按品阶（凡1/良2/上3/绝5/宗师8）转经脉点与严格守恒
-##  6. 五脉四象环克（+12%伤 / -8%受击）、对角中立与归元免疫 + QiAuraVFX 五脉斗气映射
+##  5. 经脉点只从心法每两重来；第四第五穴、上品招式四重七重的关卡；旧存档退点
+##  6. 五行相克的环、混元中立 + QiAuraVFX 各脉斗气映射
 ##  7. 1 主 3 副心法槽防重复/上限与跨脉互克耗气增加 + 副挂归元调和消除惩罚
 ##  8. 六脉穴位加点、BattleUnit 派生属性同步与非战斗 0 消耗无损洗点守恒
 ##  9. 3 槽一键流派预设保存与完整切换（心法 + 6招 + 六脉 + 斗气脉系）
@@ -36,7 +36,9 @@ static func run(main_node: Node3D) -> void:
 	var gs: GameStateStore = main_node.game_state
 	var root_gs: GameStateStore = main_node.get_node_or_null("/root/GameState") as GameStateStore
 	var ms: MartialMeridianSystem = main_node.martial_meridian_system
-	var gp: GrowthPanelUI = main_node.growth_panel_ui
+	var pages: MenuPages = main_node.menu_pages
+	var cp := pages.character_page
+	var mp := pages.martial_page
 	var dq: DialogueQuestManager = main_node.dialogue_quest_manager
 	var bm: BattleManager = main_node.battle_manager
 	var player: PlayerController = main_node.player
@@ -50,7 +52,7 @@ static func run(main_node: Node3D) -> void:
 		and GameStateStore.instance == gs
 		and ms != null and ms.get_game_state() == gs
 		and dq != null and dq.get_game_state() == gs
-		and gp != null and gp.game_state == gs
+		and cp.game_state == gs and mp.game_state == gs
 		and bm != null and bm.game_state == gs,
 		"gamestate_autoload_root_and_all_systems_unified",
 		"parent=%s" % (gs.get_parent().name if gs != null and gs.get_parent() != null else "null")
@@ -63,39 +65,31 @@ static func run(main_node: Node3D) -> void:
 	gs.reset_to_new_game(false)
 	ms.reset_to_showcase_state(false)
 	dq._init_quest_states()
-	gp.debug_allow_origin_switch = false
-	gp.set_panel_visible(true)
-	gp.set_tab(0)
-	await tree.process_frame
+	cp.debug_allow_origin_switch = false
+	pages.open("character")
+	await _settle(tree)
 	var origin_fresh_before := gs.origin_id
-	var fresh_can_switch := gp.can_switch_origin() and gp.cycle_origin_btn != null and not gp.cycle_origin_btn.disabled
-	gp._on_cycle_origin_pressed()
-	var fresh_switched_ok := fresh_can_switch and gs.origin_id != origin_fresh_before
-	check.call(fresh_switched_ok, "origin_switch_allowed_on_fresh_new_game", "%s->%s" % [origin_fresh_before, gs.origin_id])
+	var fresh_can_switch := cp.can_switch_origin() and not cp.origin_btn.disabled
+	cp.origin_btn.pressed.emit()
+	check.call(fresh_can_switch and gs.origin_id != origin_fresh_before, "origin_switch_allowed_on_fresh_new_game", "%s->%s" % [origin_fresh_before, gs.origin_id])
 
 	# Spending martial points MUST lock origin switch button with hint "出身仅限开局选定"
 	var origin_locked_snap := gs.origin_id
+	gs.set_martial_points(200) # 开局送的不够升一重
 	var spend_up := ms.upgrade_internal_art("art_tuna_basic", gs.knowledge_level)
-	gp.refresh_ui()
-	await tree.process_frame
-	var locked_after_spend := (
-		bool(spend_up.get("ok", false))
-		and not gp.can_switch_origin()
-		and gp.cycle_origin_btn.disabled
-		and gp.cycle_origin_btn.tooltip_text.contains("出身仅限开局选定")
-		and gp.hero_origin_sub_lbl.text.contains("出身仅限开局选定")
-	)
-	gp._on_cycle_origin_pressed()
-	check.call(locked_after_spend and gs.origin_id == origin_locked_snap and gp._status_msg == "出身仅限开局选定", "origin_switch_locked_after_spending_mp_with_hint", gp._status_msg)
+	await _settle(tree)
+	var locked_after_spend := bool(spend_up.get("ok", false)) and not cp.can_switch_origin() and cp.origin_btn.disabled
+	cp.next_origin()
+	check.call(locked_after_spend and gs.origin_id == origin_locked_snap and cp.origin_btn.tooltip_text == "出身仅限开局选定", "origin_switch_locked_after_spending_mp_with_hint", cp.origin_btn.tooltip_text)
 
 	# Debug flag debug_allow_origin_switch=true unlocks switch cleanly
-	gp.debug_allow_origin_switch = true
-	gp.refresh_ui()
-	var debug_can_switch := gp.can_switch_origin() and not gp.cycle_origin_btn.disabled
-	gp._on_cycle_origin_pressed()
+	cp.debug_allow_origin_switch = true
+	cp.rebuild()
+	var debug_can_switch := cp.can_switch_origin() and not cp.origin_btn.disabled
+	cp.origin_btn.pressed.emit()
 	check.call(debug_can_switch and gs.origin_id != origin_locked_snap, "origin_switch_unlocked_by_debug_flag", "%s->%s" % [origin_locked_snap, gs.origin_id])
-	gp.debug_allow_origin_switch = false
-	gp.set_panel_visible(false)
+	cp.debug_allow_origin_switch = false
+	pages.close()
 
 	# ------------------------------------------------------------------ 1c. End-to-End Single Source of Truth: Bounty Quest -> GameState.grant_rewards -> P-Key Spend
 	gs.reset_to_new_game(false)
@@ -106,12 +100,12 @@ static func run(main_node: Node3D) -> void:
 	var e2e_mor0 := gs.morality
 	var q_acc := dq.accept_quest("q_bounty_heifeng_road", false)
 	# Accepting a quest also locks origin switching
-	gp.refresh_ui()
-	var locked_after_quest := not gp.can_switch_origin() and gp.cycle_origin_btn.disabled
+	cp.rebuild()
+	var locked_after_quest := not cp.can_switch_origin() and cp.origin_btn.disabled
 	var q_done := dq.complete_quest("q_bounty_heifeng_road", false)
 	check.call(
 		q_acc and q_done and locked_after_quest
-		and gs.martial_points == e2e_mp0 + 160
+		and gs.martial_points == e2e_mp0 + 60
 		and gs.silver == e2e_ag0 + 180
 		and gs.morality == e2e_mor0 + 8
 		and gs.inventory_items.has("威远镖局举荐信")
@@ -123,26 +117,27 @@ static func run(main_node: Node3D) -> void:
 		"mp=%d(+%d) ag=%d(+%d) mor=%d(+%d)" % [gs.martial_points, gs.martial_points - e2e_mp0, gs.silver, gs.silver - e2e_ag0, gs.morality, gs.morality - e2e_mor0]
 	)
 
-	# Immediately spend bounty-earned martial points inside P-key GrowthPanelUI to upgrade internal art!
-	gp.set_panel_visible(true)
-	gp.set_tab(0)
-	await tree.process_frame
+	# Immediately spend bounty-earned martial points on the martial page (K) to upgrade internal art!
+	pages.open("martial")
+	mp.set_tab(0)
+	mp.pick_art("art_wudang_chunyang")
+	await _settle(tree)
 	var mp_before_p_spend := gs.martial_points
 	var rank_before_p_spend := ms.get_internal_rank("art_wudang_chunyang")
 	var upgrade_cost_p := ms.get_upgrade_cost_internal("art_wudang_chunyang")
-	var footer_shows_bounty := gp.footer_lbl.text.contains("武学点 %d" % mp_before_p_spend) and gp.footer_lbl.text.contains("银两 %d" % gs.silver)
-	gp._on_upgrade_internal("art_wudang_chunyang")
-	await tree.process_frame
+	var page_shows_bounty := InkUIVerify._text(mp.stage).contains("\n%d\n" % mp_before_p_spend)
+	mp.upgrade_btn.pressed.emit()
+	await _settle(tree)
 	check.call(
-		footer_shows_bounty
+		page_shows_bounty
 		and ms.get_internal_rank("art_wudang_chunyang") == rank_before_p_spend + 1
 		and gs.martial_points == mp_before_p_spend - upgrade_cost_p
 		and ms.martial_points == gs.martial_points
 		and dq.martial_points == gs.martial_points,
-		"bounty_mp_immediately_spendable_in_growth_panel",
+		"bounty_mp_immediately_spendable_on_martial_page",
 		"rank %d->%d mp %d->%d" % [rank_before_p_spend, ms.get_internal_rank("art_wudang_chunyang"), mp_before_p_spend, gs.martial_points]
 	)
-	gp.set_panel_visible(false)
+	pages.close()
 	gs.reset_to_new_game(false)
 	ms.reset_to_showcase_state(false)
 	dq._init_quest_states()
@@ -179,10 +174,13 @@ static func run(main_node: Node3D) -> void:
 	# Verify gender identity & 5-slot equipment NEVER swap 2D sprite texture
 	var sprite_tex_before: Variant = player.sprite_mat.get_shader_parameter("albedo_tex")
 	gs.set_character_identity("沈青霜", "female")
-	for sk in GameStateStore.EQUIPMENT_SLOT_KEYS:
-		gs.equip_item(sk, "玄铁测试装_" + sk)
+	var gear := {"weapon": "练功木剑", "robe": "青衫布袍", "boots": "轻便布履"} # 护腕、玉佩还没有东西可戴
+	var worn_ok := true
+	for sk: String in gear:
+		gs.add_item(gear[sk])
+		worn_ok = gs.equip_item(sk, gear[sk]) and gs.equipment_slots[sk] == gear[sk] and worn_ok
 	var sprite_tex_after: Variant = player.sprite_mat.get_shader_parameter("albedo_tex")
-	check.call(gs.character_name == "沈青霜" and gs.gender == "female" and gs.get_honorific() == "女侠" and sprite_tex_before == sprite_tex_after, "custom_name_gender_and_5slot_equip_keep_single_sprite")
+	check.call(gs.character_name == "沈青霜" and gs.gender == "female" and gs.get_honorific() == "女侠" and worn_ok and sprite_tex_before == sprite_tex_after, "custom_name_gender_and_5slot_equip_keep_single_sprite")
 
 	# ------------------------------------------------------------------ 3. Morality 5 Tiers, Dual Gates, 5 Stances, Calendar, Flags
 	var tier_cases := [
@@ -231,73 +229,127 @@ static func run(main_node: Node3D) -> void:
 	check.call(stances_ok and GameStateStore.STANCE_ORDER.size() == 5, "all_5_stances_supported")
 	gs.set_stance("renshan")
 	gs.advance_shichen(14) # +1 day +2 shichen
-	gs.advance_day(30)     # +1 season
-	check.call(int(gs.world_calendar["day"]) == 2 and int(gs.world_calendar["season_index"]) == 2 and gs.get_calendar_text().contains("秋"), "world_calendar_advances_shichen_day_season", gs.get_calendar_text())
+	gs.advance_day(90)     # +1 season
+	check.call(int(gs.world_calendar["day"]) == 2 and int(gs.world_calendar["season_index"]) == 2 and gs.get_calendar_text().contains("夏 · 七月初二"), "world_calendar_advances_shichen_day_season", gs.get_calendar_text())
 	gs.set_flag("wudang_trial_passed", true)
 	gs.set_flag("luoyang_reputation", 42)
 	check.call(gs.has_flag("wudang_trial_passed") and int(gs.get_flag("luoyang_reputation", 0)) == 42, "global_flags_read_write")
 
-	# ------------------------------------------------------------------ 4. Martial Points -> Rank -> Meridian Points (1/2/3/5/8) Conservation
+	# ------------------------------------------------------------------ 4. 经脉点只从心法每两重来，招式升重和关卡
 	ms.reset_to_showcase_state(false)
-	gs.knowledge_level = 3
-	ms.learn_internal_art("art_quanzhen_danding", 1) # jue (5)
-	ms.learn_internal_art("art_yijin_xisuijing", 1)  # zongshi (8)
-	ms.add_martial_points(5000)
+	gs.knowledge_level = 10
+	ms.bonus_meridian_points = 0
+	check.call(ms.get_total_meridian_points_earned() == 0, "fresh_arts_give_no_points")
+	ms.learn_internal_art("art_quanzhen_danding", 1)
+	ms.learn_internal_art("art_yijin_xisuijing", 1)
+	ms.add_martial_points(20000)
+	for pair: Array in [["art_tuna_basic", 1], ["art_luohan_jingang", 1], ["art_wudang_chunyang", 2], ["art_quanzhen_danding", 2], ["art_yijin_xisuijing", 3]]:
+		var got: Array[int] = []
+		for _i in range(3):
+			var had := ms.get_total_meridian_points_earned()
+			var up := ms.upgrade_internal_art(pair[0], gs.knowledge_level)
+			got.append(ms.get_total_meridian_points_earned() - had if int(up.get("meridian_pts_gained", -1)) == ms.get_total_meridian_points_earned() - had else -99)
+		check.call(got[0] == int(pair[1]) and got[1] == 0 and got[2] == int(pair[1]), "points_every_two_ranks_" + str(pair[0]), str(got))
+	var sk_pts := ms.get_total_meridian_points_earned()
+	check.call(bool(ms.upgrade_skill("dragon_pierce", 10)["ok"]) and ms.get_total_meridian_points_earned() == sk_pts, "skill_ranks_give_no_points")
+	ms.sync_story_points(3)
+	ms.sync_story_points(1)
+	check.call(ms.bonus_meridian_points == 3, "story_points_never_shrink")
 
-	var tier_test_arts := [
-		["art_tuna_basic", 1],       # 凡品 +1
-		["art_luohan_jingang", 2],   # 良品 +2
-		["art_wudang_chunyang", 3],  # 上品 +3
-		["art_quanzhen_danding", 5], # 绝品 +5
-		["art_yijin_xisuijing", 8],  # 宗师 +8
-	]
-	var conv_ok := true
-	var conv_detail := ""
-	for pair in tier_test_arts:
-		var aid: String = str(pair[0])
-		var exp_gain: int = int(pair[1])
-		var pts_before := ms.get_total_meridian_points_earned()
-		var up := ms.upgrade_internal_art(aid, gs.knowledge_level)
-		var pts_after := ms.get_total_meridian_points_earned()
-		if not bool(up.get("ok", false)) or int(up.get("meridian_pts_gained", 0)) != exp_gain or (pts_after - pts_before) != exp_gain:
-			conv_ok = false
-			conv_detail = "art=%s up=%s delta=%d" % [aid, str(up), pts_after - pts_before]
-			break
-	check.call(conv_ok and ms.check_meridian_conservation(), "tier_conversion_1_2_3_5_8_and_conservation", conv_detail)
+	# 第四、第五穴要同一行的心法；混元七重能顶第四穴
+	ms.bonus_meridian_points = 60
+	ms.set_primary_internal("art_wudang_chunyang")
+	ms.sub_internal_ids = ["art_tuna_basic"]
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 4
+	for _i in range(3):
+		ms.allocate_meridian_node("yang")
+	check.call(str(ms.allocate_meridian_node("yang").get("reason", "")) == "internal_art_too_low", "fourth_node_needs_rank5_fire")
+	ms.learned_internal_ranks["art_tuna_basic"] = 7
+	check.call(bool(ms.node_gate("yang", 3)["met"]) and not bool(ms.node_gate("yang", 4)["met"]) and bool(ms.allocate_meridian_node("yang")["ok"]), "mixed_rank7_stands_in_for_fourth_only")
+	ms.learned_internal_ranks["art_tuna_basic"] = 1
+	var idle := ms.get_active_node_count("yang")
+	var idle_crit := float(ms.compute_derived_stats(gs)["crit_rate"])
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 5
+	check.call(idle == 3 and ms.get_active_node_count("yang") == 4 and ms.get_meridian_unlocked_count("yang") == 4 and float(ms.compute_derived_stats(gs)["crit_rate"]) > idle_crit + 0.05, "node_sleeps_and_wakes_with_its_art")
 
-	# Skill upgrade to rank 10 cap check
-	var sk_pts_before := ms.get_total_meridian_points_earned()
-	var sk_up := ms.upgrade_skill("dragon_pierce", gs.knowledge_level) # liang (+2)
-	check.call(bool(sk_up["ok"]) and ms.get_skill_rank("dragon_pierce") == 2 and (ms.get_total_meridian_points_earned() - sk_pts_before) == 2, "skill_upgrade_grants_tier_meridian_points", str(sk_up))
+	# 上品招式：四重要第三穴，七重要第四穴；洗掉以后重数还在，先按关口前那一重
+	ms.reset_all_meridians()
+	ms.learned_skill_ranks["tiger_claw"] = 3
+	var stuck := str(ms.upgrade_skill("tiger_claw", 10).get("reason", ""))
+	for _i in range(3):
+		ms.allocate_meridian_node("yang")
+	var opened_up: bool = ms.upgrade_skill("tiger_claw", 10)["ok"]
+	ms.learned_skill_ranks["tiger_claw"] = 6
+	var stuck7 := str(ms.upgrade_skill("tiger_claw", 10).get("reason", ""))
+	check.call(stuck == "meridian_closed" and opened_up and stuck7 == "meridian_closed" and ms.effective_skill_rank("tiger_claw") == 6, "high_tier_moves_stop_at_closed_nodes")
+	check.call(not ms.can_raise("tiger_claw") and not ms.raise_rank("tiger_claw") and ms.can_raise("basic_thrust"), "seclusion_stops_at_closed_nodes")
+	ms.learned_skill_ranks["tiger_claw"] = 3
+	ms.reset_all_meridians()
+	check.call(not ms.raise_rank("tiger_claw") and ms.get_skill_rank("tiger_claw") == 3, "seclusion_cannot_skip_the_third_node")
+	ms.learned_skill_ranks["tiger_claw"] = 6
+	ms.reset_all_meridians()
+	check.call(ms.get_skill_rank("tiger_claw") == 6 and ms.effective_skill_rank("tiger_claw") == 3 and ms.rank_gate("dragon_pierce").is_empty(), "washing_keeps_rank_but_caps_power")
 
-	# ------------------------------------------------------------------ 5. Five-Vein Ring Counter (+12% / -8%) & Guiyuan Immunity + QiAuraVFX
-	var ring_pairs := [
-		["jingang", "jinglei"],
-		["jinglei", "xuanyin"],
-		["xuanyin", "chunyang"],
-		["chunyang", "jingang"],
-	]
+	# 重数真的加威力：十重多两三成
+	ms.learned_skill_ranks["basic_thrust"] = 10
+	check.call(ms.skill_rank_mult("basic_thrust") >= 1.2 and ms.skill_rank_mult("basic_thrust") <= 1.3, "ten_ranks_add_two_to_three_tenths", "%.2f" % ms.skill_rank_mult("basic_thrust"))
+
+	# 进了战斗也算数
+	var hits: Array[int] = []
+	for want_rank in [1, 10]:
+		ms.learned_skill_ranks["basic_thrust"] = want_rank
+		main_node.call("_enter_battle_immediate", true)
+		hits.append(int(bm.estimate_damage(bm.hero, bm.dummies[0], 0, bm.hero.grid_cell)["raw"]))
+		main_node.call("_exit_battle_immediate")
+	check.call(hits[1] > hits[0] * 1.1, "rank_counts_in_battle", str(hits))
+
+	# 切流派：心法不够的穴位不能跟着点开
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 5
+	for _i in range(4):
+		ms.allocate_meridian_node("yang")
+	ms.save_preset(1)
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 4
+	ms.apply_preset(1)
+	check.call(ms.get_meridian_unlocked_count("yang") == 3, "preset_stops_at_closed_node", str(ms.get_meridian_unlocked_count("yang")))
+	ms.reset_all_meridians()
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 5
+
+	# 悟性省武学点，最多两成
+	var costs: Array[int] = []
+	var origin_com := gs.get_attr("comprehension") - int(gs.pill_attr_bonuses.get("comprehension", 0))
+	for want in [10, 15, 60]:
+		gs.pill_attr_bonuses["comprehension"] = want - origin_com
+		costs.append(ms.get_upgrade_cost_internal("art_wudang_chunyang"))
+	gs.pill_attr_bonuses["comprehension"] = 0
+	check.call(costs[0] == 300 and costs[1] == 270 and costs[2] == 240, "comprehension_saves_points", str(costs))
+
+	# 旧存档：重数和武学点照旧，穴位全退
+	ms.allocate_meridian_node("ren")
+	ms.save_preset(0)
+	var old_save := ms.export_state()
+	old_save.erase("growth_version")
+	var ranks_before := ms.learned_internal_ranks.duplicate()
+	ms.import_state(old_save)
+	check.call(ms.get_meridian_spent_points() == 0 and ms.learned_internal_ranks == ranks_before and ms.martial_points == int(old_save["martial_points"]) and ms.presets[0].meridian_allocations.is_empty() and ms.check_meridian_conservation(), "old_save_refunds_every_node")
+	# 运功没有自己的重数：升不了、闭关悟不了，旧存档花掉的武学点退回来，只退一次
+	ms.learn_skill("qi_channel")
+	check.call(ms.get_upgrade_cost_skill("qi_channel") == 0 and not bool(ms.upgrade_skill("qi_channel")["ok"]) and not ms.can_raise("qi_channel"), "channel_has_no_rank_of_its_own")
+	old_save = ms.export_state()
+	(old_save["learned_skill_ranks"] as Dictionary)["qi_channel"] = 4
+	ms.import_state(old_save)
+	var once := ms.martial_points
+	ms.import_state(ms.export_state())
+	check.call(once == int(old_save["martial_points"]) + 25 * (1 + 2 + 3) and ms.martial_points == once and ms.get_skill_rank("qi_channel") == 1, "old_save_refunds_channel_ranks_once", "+%d" % (once - int(old_save["martial_points"])))
+
+	# ------------------------------------------------------------------ 5. 五行相克（倍数在 wuxing_verify 里细查）与各脉斗气
+	var ring := ["jingang", "jinglei", "houtu", "xuanyin", "chunyang"] # 每一个克后一个，最后一个克第一个
 	var ring_ok := true
-	for rp in ring_pairs:
-		var fwd := MartialMeridianSystem.get_vein_matchup(rp[0], rp[1])
-		var rev := MartialMeridianSystem.get_vein_matchup(rp[1], rp[0])
-		if str(fwd["relation"]) != "advantage" or absf(float(fwd["dmg_mult"]) - 1.12) > 0.001 or absf(float(fwd["total_mult"]) - 1.12) > 0.001:
-			ring_ok = false
-		if str(rev["relation"]) != "disadvantage" or absf(float(rev["taken_mult"]) - 0.92) > 0.001 or absf(float(rev["total_mult"]) - 0.92) > 0.001:
-			ring_ok = false
-	check.call(ring_ok, "five_vein_four_element_ring_plus12_minus8")
-
-	var diag1 := MartialMeridianSystem.get_vein_matchup("jingang", "xuanyin")
-	var diag2 := MartialMeridianSystem.get_vein_matchup("jinglei", "chunyang")
-	var gy_atk := MartialMeridianSystem.get_vein_matchup("guiyuan", "chunyang")
-	var gy_def := MartialMeridianSystem.get_vein_matchup("jingang", "guiyuan")
-	check.call(
-		str(diag1["relation"]) == "neutral" and absf(float(diag1["total_mult"]) - 1.0) < 0.001
-		and str(diag2["relation"]) == "neutral" and absf(float(diag2["total_mult"]) - 1.0) < 0.001
-		and str(gy_atk["relation"]) == "immune" and absf(float(gy_atk["total_mult"]) - 1.0) < 0.001
-		and str(gy_def["relation"]) == "immune" and absf(float(gy_def["total_mult"]) - 1.0) < 0.001,
-		"diagonal_neutral_and_guiyuan_immune"
-	)
+	for i in range(5):
+		for j in range(5):
+			var want := Wuxing.ADVANTAGE if j == (i + 1) % 5 else (Wuxing.DISADVANTAGE if i == (j + 1) % 5 else 1.0)
+			ring_ok = ring_ok and is_equal_approx(Wuxing.matchup(ring[i], ring[j]), want)
+		ring_ok = ring_ok and is_equal_approx(Wuxing.matchup("guiyuan", ring[i]), 1.0) and is_equal_approx(Wuxing.matchup(ring[i], "guiyuan"), 1.0)
+	check.call(ring_ok, "five_element_ring_and_mixed_neutral")
 
 	# Five-vein QiAuraVFX mapping & Layer 1 check across all 5 veins
 	var vein_arts := {
@@ -305,8 +357,10 @@ static func run(main_node: Node3D) -> void:
 		"jinglei": "art_taihua_yangqi",
 		"xuanyin": "art_emei_shierzhuang",
 		"chunyang": "art_wudang_chunyang",
+		"houtu": "art_houtu",
 		"guiyuan": "art_tuna_basic",
 	}
+	ms.learned_internal_ranks["art_houtu"] = 1
 	var vfx_all_ok := true
 	var seen_rims: Array[Color] = []
 	for vid in MartialMeridianSystem.VEIN_ORDER:
@@ -319,7 +373,8 @@ static func run(main_node: Node3D) -> void:
 	for vn in vnodes:
 		if vn.layers != WaterSystem.LAYER_ABOVE_WATER:
 			vfx_all_ok = false
-	check.call(vfx_all_ok and seen_rims.size() == 5 and seen_rims[0] != seen_rims[1] and seen_rims[2] != seen_rims[3] and seen_rims[3] != seen_rims[4], "five_vein_qi_aura_vfx_distinct_palettes_and_layer1")
+	check.call(vfx_all_ok and seen_rims.size() == 6 and seen_rims[0] != seen_rims[1] and seen_rims[2] != seen_rims[3] and seen_rims[3] != seen_rims[4], "five_vein_qi_aura_vfx_distinct_palettes_and_layer1")
+	ms.learned_internal_ranks.erase("art_houtu")
 
 	# ------------------------------------------------------------------ 6. 1 Primary + 3 Sub Internals & Cross-Vein Conflict vs Guiyuan Harmonization
 	ms.sub_internal_ids.clear()
@@ -343,6 +398,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(bool(sub3["ok"]) and ms.sub_internal_ids.size() == 3 and not bool(sub4["ok"]) and str(sub4["reason"]) == "sub_slots_full", "max_3_sub_internal_slots_enforced")
 
 	# ------------------------------------------------------------------ 7. Six Meridians Allocation + Non-Combat 0-Cost Lossless Reset
+	ms.learned_internal_ranks["art_tuna_basic"] = 7 # 混元七重顶木行的第四穴
 	var total_pts_before_alloc := ms.get_total_meridian_points_earned()
 	var base_stats := ms.compute_derived_stats(gs)
 	for mid in MartialMeridianSystem.MERIDIAN_ORDER:
@@ -533,7 +589,7 @@ static func run(main_node: Node3D) -> void:
 		"norm=%.1f mix=%.1f pct=%.1f flat=%.1f both=%.1f" % [d_norm, d_mix, d_pct_floor, d_flat_floor, d_both_floor]
 	)
 
-	# Verify live BattleUnit & estimate_damage integration with 25% floor & 5-vein multipliers
+	# Verify live BattleUnit & estimate_damage integration with 25% floor
 	main_node._enter_battle_immediate(true)
 	await tree.process_frame
 	bm.apply_hero_growth_stats()
@@ -548,22 +604,11 @@ static func run(main_node: Node3D) -> void:
 	tgt.armor_shred_pct = 0.0
 	tgt.flat_armor_shred = 0.0
 	bm.hero.qi_buff_turns = 0
-	bm.hero.qi_vein = "jingang"
-	tgt.qi_vein = "jinglei"
-	var est_adv := bm.estimate_damage(bm.hero, tgt, 0, Vector2i(7, 5))
-	tgt.qi_vein = "chunyang"
-	var est_dis := bm.estimate_damage(bm.hero, tgt, 0, Vector2i(7, 5))
-	tgt.qi_vein = "guiyuan"
-	var est_gy := bm.estimate_damage(bm.hero, tgt, 0, Vector2i(7, 5))
-	check.call(
-		int(est_adv["damage"]) > int(est_gy["damage"])
-		and int(est_gy["damage"]) > int(est_dis["damage"])
-		and str((est_adv["vein"] as Dictionary)["relation"]) == "advantage"
-		and str((est_dis["vein"] as Dictionary)["relation"]) == "disadvantage"
-		and str((est_gy["vein"] as Dictionary)["relation"]) == "immune",
-		"battle_estimate_damage_applies_five_vein_matchup",
-		"adv=%d gy=%d dis=%d" % [int(est_adv["damage"]), int(est_gy["damage"]), int(est_dis["damage"])]
-	)
+	bm.hero.vein = "jingang"
+	var by_element: Array = ["jinglei", "chunyang", "guiyuan"].map(func(v: String) -> int:
+		tgt.vein = v
+		return int(bm.estimate_damage(bm.hero, tgt, 0, Vector2i(7, 5))["raw"]))
+	check.call(by_element[0] == by_element[1] and by_element[1] == by_element[2], "element_matchup_leaves_damage_alone", str(by_element))
 
 	# ------------------------------------------------------------------ 11b. All 4 Meridian Combat Fields Live Settlement (Before vs After Investing)
 	# Ensure plenty of meridian points for testing each meridian cleanly
@@ -572,6 +617,8 @@ static func run(main_node: Node3D) -> void:
 	ms.set_primary_internal("art_wudang_chunyang", false)
 	ms.sub_internal_ids = ["art_tuna_basic"]
 	ms.bonus_meridian_points = 40
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 8
+	ms.learned_internal_ranks["art_tuna_basic"] = 7 # 混元七重顶得了别的脉的第四穴
 
 	# (1) 督脉 front_dr_bonus: reduces FRONT damage, leaves SIDE/BACK intact, coordinates with guard_turns capped <= 0.70
 	bm.set_encounter(BattleManager.ENCOUNTER_BANDITS)
@@ -606,9 +653,10 @@ static func run(main_node: Node3D) -> void:
 	var iso_front_1 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(7, 5))["damage"])
 	var iso_side_1 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(6, 4))["damage"])
 	# Real hit check through _resolve_bandit_hit
+	bm.hero.ward_broken = 2 # 破体时伤害全额，不混进护体的三成
 	var hp_pre_du_hit := bm.hero.hp
 	var du_hit_res := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
-	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), du_hit_res)
+	bm._resolve_bandit_hit(lb, bm.hero, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), du_hit_res)
 	# Guard + front_dr coordination & <= 0.70 cap check
 	bm.hero.guard_turns = 2
 	bm.hero.guard_front_dr = 0.35
@@ -646,7 +694,7 @@ static func run(main_node: Node3D) -> void:
 	bm.set_combat_rng_override(0.0) # Most favorable roll possible
 	var hp_no_dai := bm.hero.hp
 	var hit_no_dai := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
-	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_no_dai)
+	bm._resolve_bandit_hit(lb, bm.hero, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_no_dai)
 	var uninvested_never_dodged := (absf(dodge_rate_uninvested) < 0.0001 and not bool(hit_no_dai.get("dodged", false)) and bm.hero.hp < hp_no_dai)
 
 	# Invest 4 nodes in 带脉 (dai_1..dai_4 -> dodge_rate >= 0.16)
@@ -660,7 +708,7 @@ static func run(main_node: Node3D) -> void:
 	bm.set_combat_rng_override(0.01)
 	var hp_pre_dodge := bm.hero.hp
 	var hit_dodged := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
-	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_dodged)
+	bm._resolve_bandit_hit(lb, bm.hero, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_dodged)
 	var dodge_popup_found := false
 	for pop in bm.hud.float_text_layer.get_children():
 		if pop.get("text_str") != null and str(pop.get("text_str")).contains("闪避"):
@@ -669,7 +717,7 @@ static func run(main_node: Node3D) -> void:
 	# Also verify high roll (0.99) still hits normally
 	bm.set_combat_rng_override(0.99)
 	var hit_high_roll := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
-	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_high_roll)
+	bm._resolve_bandit_hit(lb, bm.hero, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_high_roll)
 	check.call(
 		uninvested_never_dodged
 		and dodge_rate_invested >= 0.16
@@ -802,69 +850,26 @@ static func run(main_node: Node3D) -> void:
 	var reset_in_battle := ms.reset_all_meridians(main_node.in_battle_mode)
 	var preset_in_battle := ms.apply_preset(0, main_node.in_battle_mode)
 	var alloc_in_battle := ms.allocate_meridian_node("ren", main_node.in_battle_mode)
-	gp.set_panel_visible(true)
-	gp.set_tab(1)
-	await tree.process_frame
+	var page_opened := pages.open("meridian") or pages.open("martial")
 	check.call(
 		not bool(reset_in_battle["ok"]) and str(reset_in_battle["reason"]) == "in_battle_locked"
 		and not bool(preset_in_battle["ok"]) and str(preset_in_battle["reason"]) == "in_battle_locked"
 		and not bool(alloc_in_battle["ok"]) and str(alloc_in_battle["reason"]) == "in_battle_locked"
 		and ms.get_meridian_unlocked_count("du") == du_before_lock
-		and gp.battle_lock_banner.visible
-		and gp.reset_meridian_btn.disabled,
+		and not page_opened,
 		"in_battle_locks_meridian_reset_alloc_and_preset_switch"
 	)
-	gp.set_panel_visible(false)
 	main_node._exit_battle_immediate()
 	await tree.process_frame
 
-	# ------------------------------------------------------------------ 13. P-Key Panel Toggle (physical_keycode), <=8 Key Metrics & 1280x720 Zero Overflow
-	var ev_p := InputEventKey.new()
-	ev_p.pressed = true
-	ev_p.physical_keycode = KEY_K
-	var p_open_ok := gp.handle_input(ev_p)
-	await tree.process_frame
-	var vp_size := main_node.get_viewport().get_visible_rect().size
-	var tab0_metrics := gp.get_visible_key_metric_count()
-	var rect0 := gp.main_panel.get_global_rect()
-	var min0 := gp.main_panel.get_combined_minimum_size()
-	var top0_720 := 720.0 * gp.main_panel.anchor_top + gp.main_panel.offset_top
-	var end0_720 := top0_720 + maxf(rect0.size.y, min0.y)
-	var in_bounds0 := (
-		rect0.position.x >= 0.0 and rect0.position.y >= 0.0
-		and rect0.end.x <= vp_size.x and rect0.end.y <= vp_size.y
-		and min0.x <= 980.0 and min0.y <= 558.0
-		and top0_720 >= 16.0 and end0_720 <= 676.0
-	)
-	check.call(p_open_ok and gp.is_open and gp.overlay_bg.visible and player.controls_locked, "k_key_physical_keycode_opens_growth_panel_and_locks_player")
-	check.call(tab0_metrics <= GrowthPanelUI.MAX_KEY_METRICS_PER_SCREEN and in_bounds0, "tab0_key_metrics_le8_and_1280x720_zero_overflow", "metrics=%d rect=%s min=%s y720=[%.0f,%.0f]" % [tab0_metrics, str(rect0), str(min0), top0_720, end0_720])
-
-	gp.set_tab(1)
-	await tree.process_frame
-	var tab1_metrics := gp.get_visible_key_metric_count()
-	var rect1 := gp.main_panel.get_global_rect()
-	var min1 := gp.main_panel.get_combined_minimum_size()
-	var top1_720 := 720.0 * gp.main_panel.anchor_top + gp.main_panel.offset_top
-	var end1_720 := top1_720 + maxf(rect1.size.y, min1.y)
-	var in_bounds1 := (
-		rect1.position.x >= 0.0 and rect1.position.y >= 0.0
-		and rect1.end.x <= vp_size.x and rect1.end.y <= vp_size.y
-		and min1.x <= 980.0 and min1.y <= 558.0
-		and top1_720 >= 16.0 and end1_720 <= 676.0
-	)
-	check.call(tab1_metrics <= GrowthPanelUI.MAX_KEY_METRICS_PER_SCREEN and in_bounds1 and not gp.battle_lock_banner.visible, "tab1_key_metrics_le8_and_1280x720_zero_overflow", "metrics=%d rect=%s min=%s y720=[%.0f,%.0f]" % [tab1_metrics, str(rect1), str(min1), top1_720, end1_720])
-
-	var p_close_ok := gp.handle_input(ev_p)
-	check.call(p_close_ok and not gp.is_open and not player.controls_locked, "k_key_closes_growth_panel_and_unlocks_player")
-
-	# Non-conflict check: O & J keys pass through GrowthPanelUI when closed; HUD icon bar lists both
-	var ev_o := InputEventKey.new()
-	ev_o.pressed = true
-	ev_o.physical_keycode = KEY_O
-	var ev_j := InputEventKey.new()
-	ev_j.pressed = true
-	ev_j.physical_keycode = KEY_J
-	check.call(not gp.handle_input(ev_o) and not gp.handle_input(ev_j), "growth_panel_does_not_intercept_o_or_j_when_closed")
+	# ------------------------------------------------------------------ 13. K-Key Martial Page Toggle (physical_keycode)
+	SaveVerify._press(main_node, KEY_K)
+	await _settle(tree)
+	check.call(pages.current == "martial" and mp.visible and player.controls_locked, "k_key_physical_keycode_opens_martial_page_and_locks_player")
+	SaveVerify._press(main_node, KEY_K)
+	check.call(not pages.is_open and not player.controls_locked, "k_key_closes_martial_page_and_unlocks_player")
+	SaveVerify._press(main_node, KEY_J)
+	check.call(not pages.is_open and player.state == PlayerController.State.SKILL_SLASH, "menu_pages_do_not_intercept_j_when_closed", str(player.state))
 	check.call(hud.icon_bar.buttons.has("martial") and hud.icon_bar.buttons.has("quest"), "hud_icon_bar_lists_martial_and_quest", str(hud.icon_bar.buttons.keys()))
 
 	if failures.is_empty():
@@ -877,3 +882,8 @@ static func run(main_node: Node3D) -> void:
 		print("[MRD_VERIFY_FAIL] %d failures, %d passed" % [failures.size(), int(stats["passed"])])
 		await tree.process_frame
 		tree.quit(1)
+
+
+static func _settle(tree: SceneTree) -> void:
+	await tree.process_frame
+	await tree.process_frame

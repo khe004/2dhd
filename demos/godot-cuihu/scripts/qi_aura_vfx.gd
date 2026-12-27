@@ -125,6 +125,21 @@ const VEIN_PRESETS: Dictionary = {
 		"sword_mid": Color(0.90, 0.58, 0.22),
 		"sword_edge": Color(0.66, 0.28, 0.10),
 	},
+	"houtu": {
+		"id": "vein_houtu",
+		"vein_id": "houtu",
+		"name": "厚土 · 赭土黄",
+		"hud_label": "V 厚土赭黄",
+		"fallback_style": QiStyle.SOLAR_YANG,
+		"core": Color(0.94, 0.88, 0.76),
+		"mid": Color(0.66, 0.48, 0.26),
+		"outer": Color(0.36, 0.24, 0.12),
+		"rim": Color(0.76, 0.58, 0.34),
+		"light": Color(0.70, 0.52, 0.30),
+		"sword_core": Color(0.95, 0.90, 0.80),
+		"sword_mid": Color(0.70, 0.52, 0.30),
+		"sword_edge": Color(0.40, 0.27, 0.14),
+	},
 	"guiyuan": {
 		"id": "vein_guiyuan",
 		"vein_id": "guiyuan",
@@ -181,6 +196,7 @@ var is_winter_snow: bool = false
 var deterministic_frozen: bool = false
 
 var aura_strength: float = 0.0
+var power: float = 1.0 # 整体浓淡，入门心法调低
 var _target_strength: float = 0.0
 var _fade_rate: float = 5.5
 var qi_phase: float = 0.0
@@ -578,7 +594,7 @@ func activate(p_style: int = -1, trigger_burst: bool = true) -> void:
 		_refresh_particle_ramps()
 	is_active = true
 	is_guard_mode = false
-	_target_strength = CHANNEL_STRENGTH
+	_target_strength = CHANNEL_STRENGTH * power
 	_fade_rate = 6.2
 	if trigger_burst:
 		burst_progress = 0.0
@@ -594,7 +610,7 @@ func set_guard_mode(guard: bool) -> void:
 	if not is_active:
 		return
 	is_guard_mode = guard
-	_target_strength = GUARD_STRENGTH if guard else CHANNEL_STRENGTH
+	_target_strength = (GUARD_STRENGTH if guard else CHANNEL_STRENGTH) * power
 	_fade_rate = 4.6
 
 

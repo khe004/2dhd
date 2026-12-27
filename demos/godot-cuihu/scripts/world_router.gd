@@ -3,7 +3,7 @@ extends Node3D
 
 ## 通用跨区路由器（对齐 docs/WORLD_MAP.md v3 Schema 与 docs/SYSTEMS_PLAN.md 第 5 节）：
 ## - 负责 T01 ↔ T02 切图与 0.40s 墨幕淡入淡出转场、出生点与朝向定位
-## - 保留 T01 西端 BankWestCap 外侧碰撞体不变，在其内侧安全点挂接通用 PortalArea3D
+## - T01 西村口外的官道上挂接通用 PortalArea3D
 ## - 在 T02 挂接东返回门、西洛阳路牌与解耦的 encounter_triggered(encounter_id, meta) 遭遇接口
 
 signal region_changing(from_region: String, to_region: String)
@@ -26,9 +26,23 @@ const PLAYABLE_REGIONS := [
 	"C01_ly_wuguan_yard",
 	"C01_ly_inn_hall",
 	"C01_ly_shuyuan_hall",
-	"S05_wudang_gate",
+	"S05_wudang_alchemy",
+	"S05_wudang_hall",
+	"S05_wudang_dorm",
 	"S05_wudang_mountain",
+	"S05_wudang_wild",
 ]
+## 并进别的图里的旧区域：旧 id -> [新 id, 坐标平移]。旧存档按这个换算，出生点名字没变
+const MERGED_REGIONS := {
+	"S05_wudang_gate": ["S05_wudang_mountain", RegionWudangGate.AT],
+	"S05_wudang_back": ["S05_wudang_mountain", RegionWudangBack.AT],
+}
+## 武当室内：都继承 InteriorRoom，搭法相同
+const WUDANG_ROOMS := {
+	"S05_wudang_alchemy": "res://scripts/region_wudang_alchemy.gd",
+	"S05_wudang_hall": "res://scripts/region_wudang_hall.gd",
+	"S05_wudang_dorm": "res://scripts/region_wudang_dorm.gd",
+}
 const LUOYANG_INTERIOR_REGIONS := [
 	"C01_ly_wuguan_yard",
 	"C01_ly_inn_hall",
@@ -64,9 +78,12 @@ var active_region_node: Node3D = null
 var active_region_script_ref: Variant = null
 var t01_portal_root: Node3D = null
 var t01_wudang_portal_root: Node3D = null
+var sects_marked: Callable = Callable() # 问过清风使没有
 var dynamic_trigger_root: Node3D = null
 var active_portals: Array[Dictionary] = []
 var active_encounters: Array[Dictionary] = []
+var encounters_off := false # 夜里演支线、跟着人走：野兽收起来，路上的人、差事点和自动开演的戏都不理，只留出口
+var daily_usage: Callable # main.gd 接 GameState.get_daily_usage_count
 
 # Saved T01 StaticBody3D collision layers so T01 never blocks Player while exploring T02
 var _t01_saved_col_layers: Dictionary = {}
@@ -77,6 +94,7 @@ var _curtain_top: ColorRect
 var _curtain_bottom: ColorRect
 var _curtain_vignette: ColorRect
 var _transition_busy: bool = false
+var _night_forced: bool = false # 天是因为夜里的差事才黑的
 
 
 func setup(p_main: Node3D, p_player: PlayerController, p_atmo: AtmosphereSystem, p_hud: CuihuHUD, p_snap_cam: Callable) -> void:
@@ -92,6 +110,7 @@ func setup(p_main: Node3D, p_player: PlayerController, p_atmo: AtmosphereSystem,
 	_build_t01_wudang_portal_visual_and_area()
 
 	visited_regions[current_region_id] = true
+	_show_village(true)
 	_rebuild_active_region_triggers(current_region_id)
 	_sync_region_hud_header(current_region_id)
 
@@ -129,7 +148,7 @@ func validate_data() -> Array[String]:
 	var errs: Array[String] = []
 	if schema_version != 3:
 		errs.append("world_regions.json schema_version expected 3, got %d" % schema_version)
-	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_gate", "S05_wudang_mountain"]:
+	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_mountain", "S05_wudang_wild", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"]:
 		if not regions_by_id.has(req_id):
 			errs.append("world_regions.json missing required region: " + req_id)
 	for rid in regions_by_id.keys():
@@ -192,12 +211,12 @@ func _build_ink_curtain() -> void:
 
 
 func _build_t01_west_portal_visual_and_area() -> void:
-	# Placed safely INSIDE BankWestCap (-11.39,1.65 -> -12.16,5.19) at (-11.0, 0.67, 3.40), zero collision edits!
+	# 西村口外的官道，位置和 world_regions.json 里的 portal_to_heifeng 一致
 	t01_portal_root = Node3D.new()
 	t01_portal_root.name = "T01WestPortalRoot"
 	main_root.add_child(t01_portal_root)
 
-	var p_pos := Vector3(-10.80, 0.67, 3.15)
+	var p_pos := Vector3(-43.0, 0.67, -3.3)
 
 	# Genuine Area3D portal node (zero physics blocking, collision_layer=0, collision_mask=4 Player)
 	var area := Area3D.new()
@@ -214,8 +233,8 @@ func _build_t01_west_portal_visual_and_area() -> void:
 	area.add_child(cs)
 	t01_portal_root.add_child(area)
 
-	# 官道北侧的木柱路牌，让开走道和 BankWestCap
-	SceneSign.post(t01_portal_root, "sign_heifeng_road", Vector3(-10.85, 0.67, 2.02))
+	# 官道北侧的木柱路牌
+	SceneSign.post(t01_portal_root, "sign_heifeng_road", VillageLand.on_ground(Vector2(-46.6, -0.4)))
 
 	# Subtle jade-gold ground beacon ring on cobblestone path at (-11.0, 0.685, 3.40) (untextured -> 0 pixel-audit issues)
 	var ring_mi := MeshInstance3D.new()
@@ -239,12 +258,12 @@ func _build_t01_west_portal_visual_and_area() -> void:
 
 
 func _build_t01_wudang_portal_visual_and_area() -> void:
-	# Placed safely along T01 left bank stone path at (-7.80, 0.67, 2.38), clear of West portal (-10.80, 3.15) & BankWestCap!
+	# 渡口跳板边，坐客船去；位置和 world_regions.json 里的 portal_to_wudang 一致
 	t01_wudang_portal_root = Node3D.new()
 	t01_wudang_portal_root.name = "T01WudangPortalRoot"
 	main_root.add_child(t01_wudang_portal_root)
 
-	var p_pos := Vector3(-7.80, 0.67, 2.38)
+	var p_pos := Vector3(25.3, 0.74, 10.9)
 	var area := Area3D.new()
 	area.name = "PortalArea3D_ToWudang"
 	area.position = p_pos
@@ -259,8 +278,8 @@ func _build_t01_wudang_portal_visual_and_area() -> void:
 	area.add_child(cs)
 	t01_wudang_portal_root.add_child(area)
 
-	# 石板路北侧的竖石碑
-	SceneSign.stele(t01_wudang_portal_root, "sign_wudang", Vector3(-7.80, 0.67, 1.48))
+	# 岸边立一块去处的牌子
+	SceneSign.post(t01_wudang_portal_root, "sign_wudang", VillageLand.on_ground(Vector2(23.9, 5.0)), 0.7)
 
 
 func _rebuild_active_region_triggers(region_id: String) -> void:
@@ -326,16 +345,22 @@ func _rebuild_active_region_triggers(region_id: String) -> void:
 			cs.shape = sph
 			area.add_child(cs)
 			dynamic_trigger_root.add_child(area)
+		if active_encounters.any(func(ed: Dictionary) -> bool: return ed.has("actors")):
+			var beasts := WildBeasts.new()
+			dynamic_trigger_root.add_child(beasts)
+			beasts.setup(self, active_encounters, player.walkable_height_provider if player != null else Callable())
 
 
 func _set_shared_water_visible(vis: bool) -> void:
 	var env := main_root.get_node_or_null("Environment") as Node3D
 	if env == null:
 		return
+	var land := main_root.get("village_land") as VillageLand
+	var village := land != null and land.visible
 	for n in SHARED_WATER_NODES:
 		var sub := env.get_node_or_null(n) as Node3D
 		if sub != null:
-			sub.visible = vis
+			sub.visible = vis and (n == "CuihuWater" or not village) # 翠湖有自己的湖底和远山
 
 
 func region_uses_shared_water(region_id: String) -> bool:
@@ -367,11 +392,19 @@ func interact_region_point(point_id: String) -> bool:
 		if str((fa as Dictionary).get("facility_id", "")) == point_id:
 			region_point_triggered.emit(current_region_id, point_id)
 			return true
+	if _extra_points().any(func(ep: Dictionary) -> bool: return str(ep["facility_id"]) == point_id):
+		region_point_triggered.emit(current_region_id, point_id)
+		return true
 	return false
 
 
 ## 内容系统改写设施提示：Callable(region_id, facility_id, default_label) -> String，返回空串表示此处不可交互
 var facility_prompt_provider: Callable = Callable()
+## 差事临时摆在图上的交互点：Callable(region_id) -> Array[Dictionary]，格式同 facility_anchors，提示文字原样用
+var extra_points_provider: Callable = Callable()
+## 这张图的季节跟谁走：Callable(region_id) -> {"season", "night"}，返回空字典就用 world_regions.json 里写的
+var atmosphere_provider: Callable = Callable()
+var _weather_forced := ""
 
 
 func _nearby_facility_anchor(player_pos: Vector3) -> Dictionary:
@@ -381,7 +414,9 @@ func _nearby_facility_anchor(player_pos: Vector3) -> Dictionary:
 		var fa: Dictionary = fa_v
 		var pa: Array = fa.get("pos", [0, 0, 0])
 		var p := Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
-		var d := Vector2(player_pos.x - p.x, player_pos.z - p.z).length()
+		# half_x：横着一长条的交互点（通铺），从头到尾都算
+		var dx := maxf(0.0, absf(player_pos.x - p.x) - float(fa.get("half_x", 0.0)))
+		var d := Vector2(dx, player_pos.z - p.z).length()
 		if d > float(fa.get("radius", 1.5)) or d >= best_d:
 			continue
 		var fid := str(fa.get("facility_id", ""))
@@ -392,7 +427,47 @@ func _nearby_facility_anchor(player_pos: Vector3) -> Dictionary:
 			continue
 		best_d = d
 		best = {"id": fid, "pos": p, "prompt": prompt}
+	for ep: Dictionary in _extra_points():
+		var at := Vector3(float(ep["pos"][0]), float(ep["pos"][1]), float(ep["pos"][2]))
+		var near := Vector2(player_pos.x - at.x, player_pos.z - at.z).length()
+		if near <= float(ep["radius"]) and near < best_d:
+			best_d = near
+			best = {"id": str(ep["facility_id"]), "pos": at, "prompt": str(ep["label"])}
 	return best
+
+
+func _extra_points() -> Array:
+	return extra_points_provider.call(current_region_id) if extra_points_provider.is_valid() else []
+
+
+## 换季、入夜之后把当前这张图的天色重算一遍（没人管的图不动）
+func refresh_atmosphere() -> void:
+	if atmosphere_system == null or not atmosphere_provider.is_valid():
+		return
+	var over: Dictionary = atmosphere_provider.call(current_region_id)
+	if over.is_empty():
+		_force_weather("")
+		if _night_forced: # 没人再要求天黑，回到这张图平时的天色
+			_night_forced = false
+			atmosphere_system.set_dusk(bool((get_region_data(current_region_id).get("default_atmosphere", {}) as Dictionary).get("is_dusk", false)), true)
+		return
+	var season := int(AtmosphereSystem.Season.get(str(over["season"])))
+	if atmosphere_system.current_season != season:
+		atmosphere_system.set_season(season, true)
+	_force_weather(str(over.get("weather", "")))
+	var night := bool(over["night"])
+	if night != _night_forced or night and not atmosphere_system.is_dusk: # 读档会直接改天色，和这边记的对不上时也重设
+		_night_forced = night
+		atmosphere_system.set_dusk(night or bool((get_region_data(current_region_id).get("default_atmosphere", {}) as Dictionary).get("is_dusk", false)), true)
+
+
+## 剧情里临时下的雨；空字符串是雨停了，回到这张图平时的天气
+func _force_weather(what: String) -> void:
+	if what == _weather_forced:
+		return
+	_weather_forced = what
+	var normal := str((get_region_data(current_region_id).get("default_atmosphere", {}) as Dictionary).get("weather", "CLEAR"))
+	atmosphere_system.set_weather(int(AtmosphereSystem.Weather.get(what if what != "" else normal)), true)
 
 
 ## 区域级镜头景深覆盖（world_regions.json 的 camera_dof），没有就返回空
@@ -412,6 +487,8 @@ func get_nearby_portal(player_pos: Vector3) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := 999.0
 	for pd in active_portals:
+		if not is_portal_shown(pd):
+			continue
 		var tp: Array = pd.get("trigger_pos", [0, 0, 0])
 		var rad := float(pd.get("trigger_radius", 1.45))
 		# trigger_half_x：横着一条的触发带（路口、石阶），整条路宽都算
@@ -423,6 +500,26 @@ func get_nearby_portal(player_pos: Vector3) -> Dictionary:
 	return best
 
 
+## 世界地图数据里写了 "requires": "sects_marked" 的路，问过清风使才有；已经去过那里的旧存档照常能走
+func is_portal_shown(pd: Dictionary) -> bool:
+	if str(pd.get("requires", "")) != "sects_marked":
+		return true
+	return visited_regions.has(str(pd.get("target_region", ""))) or (sects_marked.is_valid() and bool(sects_marked.call()))
+
+
+func wudang_road_shown() -> bool:
+	return (get_region_data("T01_watertown_proto").get("portals", []) as Array).any(func(pd: Dictionary) -> bool: return str(pd["portal_id"]) == "portal_to_wudang" and is_portal_shown(pd))
+
+
+## 问完清风使、读完档之后，路口的石碑跟着出现或收起
+func refresh_wudang_road() -> void:
+	if t01_wudang_portal_root == null or current_region_id != "T01_watertown_proto":
+		return
+	var on := wudang_road_shown() and (t01_portal_root == null or t01_portal_root.visible)
+	t01_wudang_portal_root.visible = on
+	SceneSign.set_solid(t01_wudang_portal_root, on)
+
+
 ## 走进去就切图的出入口（world_regions.json 里 "auto": true）。刚到这张图时先不生效，离开触发范围后才算，免得来回弹
 var _auto_portal_armed: bool = false
 
@@ -430,6 +527,8 @@ var _auto_portal_armed: bool = false
 func _physics_process(_delta: float) -> void:
 	if player == null or _transition_busy:
 		return
+	if not bool(main_root.get("in_battle_mode")):
+		_sync_area_header()
 	var pd := get_nearby_portal(player.position)
 	if pd.is_empty() or not bool(pd.get("auto", false)):
 		_auto_portal_armed = true
@@ -440,12 +539,21 @@ func _physics_process(_delta: float) -> void:
 	interact_portal(pd)
 
 
+## 这处遭遇眼下还在不在：打过不再来的看 cleared_encounters；写了 daily_key 的（后山野兽）当天打赢就没了，隔天再来
+func is_encounter_present(ed: Dictionary) -> bool:
+	if encounters_off: # 夜里演支线，山上的野兽先收起来
+		return false
+	if cleared_encounters.get(str(ed.get("encounter_id", "")), false):
+		return false
+	var key := str(ed.get("daily_key", ""))
+	return key == "" or not daily_usage.is_valid() or int(daily_usage.call(key)) < 1
+
+
 func get_nearby_encounter(player_pos: Vector3) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := 999.0
 	for ed in active_encounters:
-		var eid := str(ed.get("encounter_id", ""))
-		if cleared_encounters.get(eid, false):
+		if not is_encounter_present(ed):
 			continue
 		var ep: Array = ed.get("pos", [0, 0, 0])
 		var rad := float(ed.get("trigger_radius", 3.2))
@@ -478,6 +586,8 @@ func trigger_encounter(encounter_id: String) -> bool:
 	var meta: Dictionary = {"encounter_id": encounter_id, "region_id": current_region_id}
 	for ed in active_encounters:
 		if str(ed.get("encounter_id", "")) == encounter_id:
+			if not is_encounter_present(ed): # 今天已经打赢过
+				return false
 			meta = ed.duplicate()
 			meta["region_id"] = current_region_id
 			break
@@ -536,6 +646,55 @@ func export_state() -> Dictionary:
 
 
 ## 立即切到存档所在区域并恢复去过的区域和已清遭遇。先恢复已清遭遇再搭场景，路障才不会又冒出来
+## 旧存档里的区域如果已经并进别的图，换成新图和新坐标；其余原样返回
+static func upgrade_world(d: Dictionary) -> Dictionary:
+	var out := d.duplicate(true)
+	if out.get("visited_regions") is Array:
+		var seen: Array = []
+		for rid in out["visited_regions"]:
+			var now: Variant = (MERGED_REGIONS[str(rid)] as Array)[0] if MERGED_REGIONS.has(str(rid)) else rid
+			if not seen.has(now):
+				seen.append(now)
+		out["visited_regions"] = seen
+	var old := str(out.get("region_id", ""))
+	if not MERGED_REGIONS.has(old):
+		return out
+	out["region_id"] = MERGED_REGIONS[old][0]
+	var p: Variant = out.get("pos")
+	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(v: Variant) -> bool: return v is float or v is int):
+		var at: Vector3 = MERGED_REGIONS[old][1]
+		out["pos"] = [float(p[0]) + at.x, float(p[1]) + at.y, float(p[2]) + at.z]
+	return out
+
+
+## 大图里分几处地名（world_regions.json 的 areas），返回 pos 所在那处；没分就返回空
+func area_name(region_id: String, pos: Vector3) -> String:
+	for a: Dictionary in (regions_by_id.get(region_id, {}) as Dictionary).get("areas", []):
+		var r: Array = a["rect"]
+		if pos.x >= float(r[0]) and pos.z >= float(r[1]) and pos.x <= float(r[2]) and pos.z <= float(r[3]):
+			return str(a["name"])
+	return ""
+
+
+## 落位之后，大图的防雪范围和左上角地名都按人站的地方来
+func sync_to_player_spot() -> void:
+	_sync_region_hud_header(current_region_id)
+	if active_region_node != null and active_region_node.has_method("sync_shelter"):
+		active_region_node.call("sync_shelter")
+
+
+## 走到大图里另一处时换掉左上角的地名
+var _shown_area := ""
+
+
+func _sync_area_header() -> void:
+	var area := area_name(current_region_id, player.position)
+	if area == _shown_area or area == "":
+		return
+	_shown_area = area
+	_sync_region_hud_header(current_region_id)
+
+
 func restore_region(d: Dictionary) -> void:
 	visited_regions.clear()
 	cleared_encounters.clear()
@@ -668,19 +827,6 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		if player != null:
 			player.walkable_height_provider = RegionLuoyangInterior.walkable_callable_for(target_region_id)
 			player.t01_native_interacts_enabled = false
-	elif target_region_id == "S05_wudang_gate":
-		_set_t01_world_active(false)
-		var wg := RegionWudangGate.new()
-		wg.player = player
-		main_root.add_child(wg)
-		var gctx := wg.build()
-		active_region_node = wg
-		active_region_script_ref = wg
-		if atmosphere_system != null:
-			atmosphere_system.register_region_materials(gctx["world_materials"], gctx["veg_materials"])
-		if player != null:
-			player.walkable_height_provider = Callable(RegionWudangGate, "sample_walkable_height")
-			player.t01_native_interacts_enabled = false
 	elif target_region_id == "S05_wudang_mountain":
 		_set_t01_world_active(false)
 		var wd := RegionWudangMountain.new()
@@ -698,6 +844,39 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			)
 		if player != null:
 			player.walkable_height_provider = Callable(RegionWudangMountain, "sample_walkable_height")
+			player.t01_native_interacts_enabled = false
+	elif target_region_id == "S05_wudang_wild":
+		_set_t01_world_active(false)
+		var wild := RegionWudangWild.new()
+		wild.player = player
+		main_root.add_child(wild)
+		var wild_ctx := wild.build()
+		active_region_node = wild
+		active_region_script_ref = wild
+		if atmosphere_system != null:
+			atmosphere_system.register_region_materials(wild_ctx["world_materials"], wild_ctx["veg_materials"])
+		if player != null:
+			player.walkable_height_provider = Callable(RegionWudangWild, "sample_walkable_height")
+			player.t01_native_interacts_enabled = false
+	elif WUDANG_ROOMS.has(target_region_id):
+		_set_t01_world_active(false)
+		var room_script := load(str(WUDANG_ROOMS[target_region_id])) as GDScript
+		var wa := room_script.new() as InteriorRoom
+		wa.player = player
+		main_root.add_child(wa)
+		var actx: Dictionary = wa.call("build")
+		pending_region_env = actx.get("env_override", {}) as Dictionary
+		active_region_node = wa
+		active_region_script_ref = wa
+		if atmosphere_system != null:
+			atmosphere_system.register_region_materials(
+				actx["world_materials"],
+				actx["veg_materials"],
+				actx.get("shelter_min", Vector3(999.0, 999.0, 999.0)),
+				actx.get("shelter_max", Vector3(999.0, 999.0, 999.0))
+			)
+		if player != null:
+			player.walkable_height_provider = Callable(room_script, "sample_walkable_height")
 			player.t01_native_interacts_enabled = false
 
 	# 3. Rebuild portals & encounter trigger areas for target region
@@ -717,7 +896,15 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		player.set_pose(target_pos, facing_row, 0)
 
 	# 5. Apply target region's default atmosphere cleanly (+ region env override if applicable)
-	var atmo: Dictionary = r.get("default_atmosphere", {})
+	var atmo: Dictionary = (r.get("default_atmosphere", {}) as Dictionary).duplicate()
+	var over: Dictionary = atmosphere_provider.call(target_region_id) if atmosphere_provider.is_valid() else {}
+	_night_forced = bool(over.get("night", false))
+	_weather_forced = str(over.get("weather", ""))
+	if not over.is_empty():
+		atmo["season"] = over["season"]
+		if over.has("weather"):
+			atmo["weather"] = over["weather"]
+		atmo["is_dusk"] = _night_forced or bool(atmo.get("is_dusk", false))
 	if atmosphere_system != null and not atmo.is_empty():
 		atmosphere_system.set_atmosphere_from_names(
 			str(atmo.get("season", "SUMMER")),
@@ -732,7 +919,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			atmosphere_system.clear_region_env_override()
 
 	# 6. Sync HUD header & snap explore follow camera immediately
-	_sync_region_hud_header(target_region_id)
+	sync_to_player_spot()
 	if on_snap_camera.is_valid():
 		on_snap_camera.call()
 
@@ -750,7 +937,30 @@ func _unload_active_dynamic_region() -> void:
 	active_region_script_ref = null
 
 
+## 翠湖自己的地面和湖底，和官道、战斗棋盘共用的那套湖底、远山两者只显示一个；湖面在翠湖要铺得更大
+func _show_village(vis: bool) -> void:
+	var land := main_root.get("village_land") as VillageLand
+	if land == null:
+		return
+	land.visible = vis
+	land.set_process(vis)
+	land.collision_root.collision_layer = CollisionBuilder.LAYER_LOWER if vis else 0
+	SceneSign.set_solid(land, vis)
+	var env := main_root.get_node("Environment")
+	var shared := region_uses_shared_water(current_region_id)
+	(env.get_node("PondBed") as Node3D).visible = shared and not vis
+	(env.get_node("DistantInkMountains") as Node3D).visible = shared and not vis
+	var water := env.get_node("CuihuWater") as MeshInstance3D
+	var area := VillageLand.LAKE if vis else Rect2(-26.0, -21.0, 52.0, 40.0)
+	(water.mesh as PlaneMesh).size = area.size
+	water.position = Vector3(area.get_center().x, 0.0, area.get_center().y)
+	if vis and atmosphere_system != null:
+		var mats: Dictionary = main_root.get("village_mats")
+		atmosphere_system.register_region_materials(mats["world_materials"], mats["veg_materials"])
+
+
 func _set_t01_world_active(active: bool) -> void:
+	_show_village(active)
 	# Toggle T01 visuals (leaving shared CuihuWater, PondBed, DistantInkMountains & AtmosphereFX alive for T02 river!)
 	var arch := main_root.get_node_or_null("Architecture") as Node3D
 	if arch != null:
@@ -768,8 +978,8 @@ func _set_t01_world_active(active: bool) -> void:
 		t01_portal_root.visible = active
 		SceneSign.set_solid(t01_portal_root, active)
 	if t01_wudang_portal_root != null:
-		t01_wudang_portal_root.visible = active
-		SceneSign.set_solid(t01_wudang_portal_root, active)
+		t01_wudang_portal_root.visible = active and wudang_road_shown()
+		SceneSign.set_solid(t01_wudang_portal_root, t01_wudang_portal_root.visible)
 
 	# Toggle T01 lights
 	if main_root.get("lantern_lights") != null:
@@ -795,9 +1005,19 @@ func _set_t01_world_active(active: bool) -> void:
 						sb.collision_layer = int(_t01_saved_col_layers[sb.name])
 
 
+## 地图上的野兽按当前进度马上重摆一遍
+func refresh_beasts() -> void:
+	var beasts := dynamic_trigger_root.get_node_or_null("WildBeasts") as WildBeasts if is_instance_valid(dynamic_trigger_root) else null
+	if beasts != null:
+		beasts.refresh(true)
+
+
 func set_active_explore_visible(vis: bool) -> void:
+	if is_instance_valid(dynamic_trigger_root): # 野兽挂在这下面，不藏会站进战斗棋盘的背景里
+		dynamic_trigger_root.visible = vis
 	# Used by main.gd when entering/exiting BattleStage so EITHER T01 OR T02 hides & restores cleanly!
 	if current_region_id == "T01_watertown_proto":
+		_show_village(vis)
 		var arch := main_root.get_node_or_null("Architecture") as Node3D
 		if arch != null:
 			arch.visible = vis
@@ -813,7 +1033,7 @@ func set_active_explore_visible(vis: bool) -> void:
 		if t01_portal_root != null:
 			t01_portal_root.visible = vis
 		if t01_wudang_portal_root != null:
-			t01_wudang_portal_root.visible = vis
+			t01_wudang_portal_root.visible = vis and wudang_road_shown()
 		if main_root.get("lantern_lights") != null:
 			for l in main_root.get("lantern_lights"):
 				if l != null:
@@ -833,7 +1053,8 @@ func _sync_region_hud_header(region_id: String) -> void:
 	if region_id == "T01_watertown_proto":
 		hud.set_region_header("翠湖小筑 · HD-2D", "Godot 4.7 Forward+ · 像素体素微缩实景")
 	else:
-		hud.set_region_header(str(r.get("display_name", region_id)), str(r.get("subtitle", "")))
+		_shown_area = area_name(region_id, player.position)
+		hud.set_region_header(str(r.get("display_name", region_id)) + ("·" + _shown_area if _shown_area != "" else ""), str(r.get("subtitle", "")))
 
 
 static func _facing_vec_to_row(v: Vector2) -> int:

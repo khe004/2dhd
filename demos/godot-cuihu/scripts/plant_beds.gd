@@ -46,6 +46,13 @@ func try_plant(id: String, p: Vector2) -> bool:
 	return true
 
 
+## 直接摆一株，不查间距：成片的树也用它合批
+func put(id: String, at: Vector3, yaw: float, scl: float) -> void:
+	if not batches.has(id):
+		batches[id] = [] as Array[Transform3D]
+	(batches[id] as Array).append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(scl, scl, scl)), at))
+
+
 ## 一簇：先定中心，再围着中心种几株，簇和簇之间留空
 func _clump(c: Vector2, kinds: Array, spread: Vector2) -> int:
 	var n := 0

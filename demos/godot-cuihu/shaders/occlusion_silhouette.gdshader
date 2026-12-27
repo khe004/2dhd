@@ -10,6 +10,8 @@ uniform float alpha_scissor_threshold = 0.5;
 uniform vec4 silhouette_color : source_color = vec4(0.52, 0.70, 0.72, 0.42);
 uniform float outline_boost = 0.22;
 
+#include "res://shaders/sprite_breath.gdshaderinc"
+
 void vertex() {
 	// 和 pixel_sprite_normal 一样的 Y 轴锁定 billboard
 	vec2 xz = vec2(INV_VIEW_MATRIX[2].x, INV_VIEW_MATRIX[2].z);
@@ -32,7 +34,7 @@ float cell_alpha(vec2 uv, vec2 cell_min, vec2 cell_max) {
 }
 
 void fragment() {
-	vec2 cell_uv = clamp(UV, vec2(0.0005), vec2(0.9995));
+	vec2 cell_uv = breathe(clamp(UV, vec2(0.0005), vec2(0.9995)), vec2(textureSize(albedo_tex, 0)) / grid_size);
 	vec2 sheet_uv = (frame_coords + cell_uv) / grid_size;
 	float a = texture(albedo_tex, sheet_uv).a;
 	if (a < alpha_scissor_threshold) {

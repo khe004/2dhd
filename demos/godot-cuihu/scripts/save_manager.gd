@@ -1,7 +1,7 @@
 class_name SaveManager
 extends Node
 
-## 看板 #35：玩家可用的存档与读档（规则层，不含界面，界面见 save_menu_ui.gd）
+## 看板 #35：玩家可用的存档与读档（规则层，不含界面，界面见 system_page.gd）
 ## - 3 个手动档 + 1 个自动存档 + 前两局的自动存档，都在 save_dir 下的 JSON 文件
 ## - 角色 / 武学 / 门派由 GameStateStore.export_save_slot 导出；这里补上所在区域、位置、昼夜季节和已清遭遇（"world"），
 ##   任务进度由 DialogueQuestManager 自己挂进存档（"quests"）
@@ -70,8 +70,9 @@ func setup(p_main: Node3D, p_player: PlayerController, p_router: WorldRouter, p_
 	dq.quest_accepted.connect(mark_dirty.unbind(1))
 	dq.quest_updated.connect(mark_dirty.unbind(2))
 	dq.quest_completed.connect(mark_dirty.unbind(2))
-	for sig in SectPanelUI.SECT_SIGNAL_ARGS.keys():
-		p_sect.connect(str(sig), mark_dirty.unbind(int(SectPanelUI.SECT_SIGNAL_ARGS[sig])))
+	dq.quest_tracked.connect(mark_dirty.unbind(1))
+	for sig in SectPage.SECT_SIGNAL_ARGS.keys():
+		p_sect.connect(str(sig), mark_dirty.unbind(int(SectPage.SECT_SIGNAL_ARGS[sig])))
 	p_director.story_event.connect(mark_dirty.unbind(3))
 	main_root.connect("encounter_finished", mark_dirty.unbind(2))
 	begin_new_run()
@@ -97,6 +98,7 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and autosave_enabled and _touched and not _loading:
+		(main_root.get("battle_manager") as BattleManager)._restore_front_art()
 		autosave()
 
 
@@ -131,10 +133,11 @@ func _retry_later() -> void:
 	_dirty_timer = RETRY_SEC
 
 
-## 除了人在哪、天气如何、几点存的，其余都算进度
+## 除了人在哪、天气如何、几点存的、还剩多少精力，其余都算进度
 func _progress_of_current_run() -> Dictionary:
 	var d := build_slot(SLOT_AUTO).to_dict()
 	d.erase("saved_at_iso")
+	(d["character_data"] as Dictionary).erase("stamina")
 	d["system_states"][WORLD_KEY] = {"cleared_encounters": d["system_states"][WORLD_KEY]["cleared_encounters"]}
 	return d
 
@@ -165,6 +168,9 @@ func can_save() -> bool:
 	var cs: CutscenePlayer = main_root.get("cutscene_player")
 	if cs != null and cs.is_playing:
 		return false
+	var sd: SectStoryDirector = main_root.get("sect_story_director")
+	if sd != null and sd.side.night:
+		return false # 夜里的支线演到一半（包括跟着人走），天色和人都是临时的
 	var dc: DayCurtain = main_root.get("day_curtain")
 	if dc != null and dc.is_playing():
 		return false # 过夜过场里存读都不行，否则那一天会算到别的存档头上
@@ -214,6 +220,13 @@ func _export_world() -> Dictionary:
 	d["season"] = atmosphere.current_season
 	d["weather"] = atmosphere.current_weather
 	d["is_dusk"] = atmosphere.is_dusk
+	var sd: SectStoryDirector = main_root.get("sect_story_director")
+	if sd != null and sd.side.night and not sd.region_atmosphere(router.current_region_id).is_empty(): # 屋里不跟着山上换天色。夜戏里直接关窗口也会存一份：天色记平时的，别把这一夜带进存档
+		var normal: Dictionary = router.get_region_data(router.current_region_id).get("default_atmosphere", {})
+		d["weather"] = int(AtmosphereSystem.Weather.get(str(normal.get("weather", "CLEAR"))))
+		d["is_dusk"] = bool(normal.get("is_dusk", false)) or sd.field.is_night(sd._sect_for_region(router.current_region_id)) # 正领着夜里巡山的差事，天本来就黑
+		if sd.side.rain: # 那场雨按秋天的样子下，日子可能已经入冬
+			d["season"] = int(AtmosphereSystem.Season.get(["SPRING", "SUMMER", "AUTUMN", "WINTER"][GameStateStore.season_of(sd._game_get("world_calendar", {"season_index": 3, "day": 31}))]))
 	d["qi_style"] = player.qi_style_index
 	return d
 
@@ -281,10 +294,15 @@ func describe_slot(slot_id: String) -> Dictionary:
 	if not bool(res["ok"]):
 		return out
 	var slot: SaveSlotData = res["slot"]
-	var world: Dictionary = _dict(slot.system_states.get(WORLD_KEY))
+	var world: Dictionary = WorldRouter.upgrade_world(_dict(slot.system_states.get(WORLD_KEY)))
 	var region := router.get_region_data(str(world.get("region_id", "")))
-	out["character_name"] = str(slot.character_data.get("character_name", ""))
+	out["character_name"] = GameStateStore.saved_name(slot.character_data)
 	out["region_name"] = str(region.get("display_name", "未知之地"))
+	var p: Variant = world.get("pos")
+	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(v: Variant) -> bool: return v is float or v is int): # 大图写清楚在哪一处，例如「武当山·后院」
+		var spot := router.area_name(str(world.get("region_id", "")), Vector3(float(p[0]), float(p[1]), float(p[2])))
+		if spot != "":
+			out["region_name"] += "·" + spot
 	out["calendar"] = _calendar_text(slot.world_calendar)
 	out["sect"] = _sect_text(_dict(slot.system_states.get("sect")))
 	out["saved_unix"] = int(Time.get_unix_time_from_datetime_string(slot.saved_at_iso)) if slot.saved_at_iso != "" else 0
@@ -324,14 +342,13 @@ func load_slot(slot_id: String, immediate: bool = false) -> String:
 ## 读档本身就不会推进任务或招来伏击
 func _apply_slot(slot: SaveSlotData, slot_id: String) -> void:
 	_loading = true
-	var w: Dictionary = _dict(slot.system_states.get(WORLD_KEY))
+	var w: Dictionary = WorldRouter.upgrade_world(_dict(slot.system_states.get(WORLD_KEY)))
 	var dc: DayCurtain = main_root.get("day_curtain")
 	if dc != null:
 		dc.abort()
-	if dq.is_journal_open:
-		dq.set_journal_visible(false)
 	router.restore_region(w)
 	var imported := game_state.import_save_slot(slot, martial)
+	(main_root.get("newbie_village") as NewbieVillage).on_save_loaded() # 翠湖的镖车、天色先按读进来的进度摆好，再看人能不能站
 	_apply_world(w)
 	_loading = false
 	_dirty = false
@@ -349,15 +366,18 @@ func _apply_slot(slot: SaveSlotData, slot_id: String) -> void:
 
 
 func _apply_world(w: Dictionary) -> void:
+	router.refresh_beasts() # 切区域时用的还是旧进度，按读进来的进度重新看谁在
 	var p: Variant = w.get("pos")
 	if router.restored_exact and p is Array and (p as Array).size() == 3:
 		var pos := Vector3(_num(p[0]), _num(p[1]), _num(p[2]))
 		if can_stand_at(pos):
 			player.set_pose(pos, int(_num(w.get("facing_row", 0))), 0)
+			router.sync_to_player_spot()
 	if router.restored_exact and w.has("season"):
 		atmosphere.set_season(int(_num(w.get("season"))), true)
 		atmosphere.set_weather(int(_num(w.get("weather"))), true)
 		atmosphere.set_dusk(bool(w.get("is_dusk") == true), true)
+	router.refresh_atmosphere() # 旧存档换了年历，山上的季节按新日子来
 	# 主修心法已经按脉象定好护体颜色；只有玩家自己换过功法颜色时才改回去
 	var style := int(_num(w.get("qi_style", player.qi_style_index)))
 	if style != player.qi_style_index and player.qi_aura_vfx != null:
@@ -372,17 +392,23 @@ func _apply_world(w: Dictionary) -> void:
 func can_stand_at(pos: Vector3) -> bool:
 	if not player.is_walkable_at(pos):
 		return false
-	var ground: float = player.walkable_height_provider.call(Vector2(pos.x, pos.z)) if player.walkable_height_provider.is_valid() else pos.y
+	var ground: float = player._sample_current_walkable_height(Vector2(pos.x, pos.z), player.t01_native_interacts_enabled and PlayerController.on_teahouse_floor(pos))
 	if absf(ground - pos.y) >= 0.5:
 		return false
-	if router.active_region_node == null:
+	var place := router.active_region_node
+	if place == null: # 翠湖不是切图出来的，一直在场景里
+		place = router.main_root.get("village_land")
+	if place == null:
 		return true
 	var hull := player.get_node("CollisionShape3D") as CollisionShape3D
 	var cap := hull.shape as CapsuleShape3D
 	var reach := cap.radius - 0.05 # 平时贴着墙站着存的档不算卡住
 	var spine := cap.height * 0.5 - cap.radius
-	for body: StaticBody3D in router.active_region_node.find_children("*", "StaticBody3D", true, false):
-		if body.collision_layer & CollisionBuilder.LAYER_LOWER == 0:
+	var bodies := place.find_children("*", "StaticBody3D", true, false)
+	if is_instance_valid(router.dynamic_trigger_root): # 站在地图上的野兽
+		bodies.append_array(router.dynamic_trigger_root.find_children("*", "StaticBody3D", true, false))
+	for body: StaticBody3D in bodies:
+		if body.collision_layer & CollisionBuilder.LAYER_LOWER == 0 or body.is_in_group(SolidPerson.GROUP):
 			continue
 		for cs: CollisionShape3D in body.find_children("*", "CollisionShape3D", true, false):
 			if cs.disabled:
@@ -421,9 +447,8 @@ static func _num(v: Variant) -> float:
 
 
 func _calendar_text(c: Dictionary) -> String:
-	var s := clampi(int(_num(c.get("season_index", 0))), 0, 3)
 	var yr := maxi(1, int(_num(c.get("year", 1))))
-	return "%s%s季第%d日" % ["元年" if yr == 1 else "第%d年" % yr, GameStateStore.SEASON_NAMES[s], int(_num(c.get("day", 1)))]
+	return "%s · %s" % ["元年" if yr == 1 else "第%d年" % yr, GameStateStore.date_text({"season_index": int(_num(c.get("season_index", 0))), "day": int(_num(c.get("day", 1)))})]
 
 
 func _sect_text(d: Dictionary) -> String:
@@ -432,7 +457,7 @@ func _sect_text(d: Dictionary) -> String:
 	for sid in states.keys():
 		var status := str(_dict(states[sid]).get("status", SectManager.STATUS_NONE))
 		if status != SectManager.STATUS_NONE and sm.sect_order.has(str(sid)):
-			return "%s · %s" % [sm.get_sect(str(sid)).display_name, str(SectPanelUI.STATUS_LABELS.get(status, status))]
+			return "%s · %s" % [sm.get_sect(str(sid)).display_name, str(SectPage.STATUS_LABELS.get(status, status))]
 	return "江湖散人"
 
 

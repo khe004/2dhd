@@ -135,8 +135,8 @@ static func grow(rock: Node3D, rng_seed: int, density: float = 1.0) -> MultiMesh
 	return _commit(mi, "CragFlora", xfs, cols)
 
 
-## 平地上成簇的草和花。per_m2 是每平方米几丛
-static func meadow(parent: Node3D, rect: Rect2, y: float, per_m2: float, rng_seed: int, skip: Callable = Callable(), flower_ratio: float = 0.25) -> MultiMeshInstance3D:
+## 平地上成簇的草和花。per_m2 是每平方米几丛；地面有起伏时传 height(Vector2)，y 就不用了
+static func meadow(parent: Node3D, rect: Rect2, y: float, per_m2: float, rng_seed: int, skip: Callable = Callable(), flower_ratio: float = 0.25, height: Callable = Callable()) -> MultiMeshInstance3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = rng_seed
 	var xfs: Array[Transform3D] = []
@@ -153,7 +153,7 @@ static func meadow(parent: Node3D, rect: Rect2, y: float, per_m2: float, rng_see
 			if xfs.size() >= want or not rect.has_point(p) or (skip.is_valid() and skip.call(p)):
 				continue
 			var cell: int = kind if flowers and rng.randf() < 0.6 else UP_GRASS[rng.randi_range(0, 3)]
-			xfs.append(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)), Vector3(p.x, y - 0.03, p.y)))
+			xfs.append(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)), Vector3(p.x, (float(height.call(p)) if height.is_valid() else y) - 0.03, p.y)))
 			cols.append(Color(float(cell) / 8.0, rng.randf(), 0.0, float(rng.randi_range(0, 1))))
 	return _commit(parent, "CragMeadow", xfs, cols)
 

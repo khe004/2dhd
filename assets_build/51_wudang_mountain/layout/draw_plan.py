@@ -1,4 +1,4 @@
-"""布局图：左边平面图，右边是默认镜头下的灰模画面和说明。python3 draw_plan.py <灰模目录> <输出目录>"""
+"""布局图：左边平面图，右边是默认镜头下的灰模画面和说明。python3 draw_plan.py <灰模目录> <输出目录> [布局 json]"""
 import json, math, os, sys
 from PIL import Image, ImageDraw, ImageFont
 H = os.path.dirname(os.path.abspath(__file__))
@@ -6,7 +6,7 @@ FD = os.path.expanduser("~/Library/Fonts/NotoSansCJKsc-%s.otf")
 F = lambda n, w="Medium": ImageFont.truetype(FD % w, n)
 INK, RED, BG = "#23292b", "#c0392b", "#f3efe4"
 views, outd = sys.argv[1], sys.argv[2]
-PW, PH, TOP = 1240, 1290, 150
+TOP = 150
 
 
 def shade(c, k):
@@ -14,11 +14,12 @@ def shade(c, k):
 
 
 def board(m):
+    PW, PH = m.get("size", (1240, 1290)); cols = m.get("cols", 1)
     x0, x1, z0, z1 = m["bounds"]
     s = min((PW - 60) / (x1 - x0), (PH - 60) / (z1 - z0))
     ox, oz = 40 + ((PW - 60) - s * (x1 - x0)) / 2, TOP + ((PH - 60) - s * (z1 - z0)) / 2
     P = lambda x, z: (ox + (x - x0) * s, oz + (z - z0) * s)
-    im = Image.new("RGB", (2200, TOP + PH + 20), BG); d = ImageDraw.Draw(im)
+    im = Image.new("RGB", (2200 if cols == 1 else PW + 1160, TOP + PH + 20), BG); d = ImageDraw.Draw(im)
     d.text((40, 26), m["title"], font=F(54, "Bold"), fill=INK); d.text((40, 98), m["sub"], font=F(30), fill="#5b6260")
     labels = []
     lab = lambda x, z, t, c=INK, dy=0: labels.append((x, z, t, c, dy))
@@ -97,6 +98,7 @@ def board(m):
             c = P(o["x"], o["z"]); d.ellipse([c[0] - 20, c[1] - 20, c[0] + 20, c[1] + 20], outline=RED, width=7, fill="#fff3d6"); lab(o["x"], o["z"] + (1.15 if o["to"] != "s" else -1.1), o["label"], RED)
     f = F(23, "Bold"); placed = []
     for x, z, t, c, _ in labels:
+        if not t: continue
         px, py = P(x, z); w = d.textlength(t, font=f); px = max(P(x0, 0)[0] + w / 2 + 8, min(P(x1, 0)[0] - w / 2 - 8, px)); py = min(P(0, z1)[1] - 18, py)
         for _i in range(12):
             r = [px - w / 2 - 6, py - 16, px + w / 2 + 6, py + 16]
@@ -114,10 +116,19 @@ def board(m):
     # 右栏
     rx, ry = PW + 30, 30; vs = m["views"]; vw = 900 if len(vs) < 3 else 530; vh = vw * 9 // 16
     for i, v in enumerate(vs):
+        if cols > 1:  # 多列：画面按文件名取，说明另排
+            g = Image.open(f"{views}/{v[1]}.png").convert("RGB").resize((vw, vh), Image.LANCZOS); x = rx + (i % 2) * (vw + 20)
+            d.text((x, ry), v[0], font=F(28, "Bold"), fill=INK); im.paste(g, (x, ry + 42)); ry += (vh + 58) * (i % 2); continue
         g = Image.open(f"{views}/view_{m['id']}_{i}.png").convert("RGB").resize((vw, vh), Image.LANCZOS)
         d.text((rx, ry), "灰模画面：" + v[0], font=F(28, "Bold"), fill=INK); im.paste(g, (rx, ry + 42)); ry += vh + 58
     d = ImageDraw.Draw(im)
     for n in m["notes"]:
+        if cols > 1:
+            line = "• "
+            for ch in n:
+                if d.textlength(line + ch, font=F(29)) > 1070: d.text((rx, ry), line, font=F(29), fill=INK); ry += 42; line = "   "
+                line += ch
+            d.text((rx, ry), line, font=F(29), fill=INK); ry += 56; continue
         cont = m["notes"].index(n) and not m["notes"][m["notes"].index(n) - 1].endswith("。")
         d.text((rx + (0 if not cont else 0), ry), ("• " if not cont else "   ") + n, font=F(27), fill=INK); ry += 37
     print(m["id"], "right column bottom", ry, "of", im.size[1])
@@ -125,4 +136,4 @@ def board(m):
     im.save(f"{outd}/2026-12-22-wudang-layout-{m['id']}.png")
 
 
-for m in json.load(open(os.path.join(H, "layout.json"))): board(m)
+for m in json.load(open(os.path.join(H, sys.argv[3] if len(sys.argv) > 3 else "layout.json"))): board(m)

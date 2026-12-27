@@ -11,9 +11,10 @@ const BONUS_INFO := {
 	"dodge_rate": ["闪避", "wing"], "combo_rate": ["连击", "twin"], "base_move": ["移动", "boot"],
 	"skill_mult_bonus": ["招式威力", "burst"], "front_dr_bonus": ["正面减伤", "shield"],
 	"qi_cost_reduction": ["真气消耗", "swirl"], "init_atb": ["开战集气", "swirl"],
+	"ward_pct": ["护体", "shield"], "max_stamina": ["精力上限", "wing"],
 	"crit_atb_bonus": ["暴击回集气", "swirl"], "kill_atb_refund": ["击杀回集气", "swirl"],
 }
-const FLAT_KEYS := ["atk", "max_hp", "def", "max_qi", "spd", "base_move", "init_atb", "crit_atb_bonus", "kill_atb_refund"]
+const FLAT_KEYS := ["atk", "max_hp", "def", "max_qi", "spd", "base_move", "init_atb", "crit_atb_bonus", "kill_atb_refund", "max_stamina"]
 const ORDINALS := ["一", "二", "三", "四", "五", "六", "七", "八", "九"]
 const CENTER := Vector2(690, 585)
 
@@ -21,8 +22,10 @@ var martial: MartialMeridianSystem
 var in_detail: bool = false
 var meridian_id: String = "ren"
 var node_index: int = 0
+var gate_bottom: float = 0.0 # “要运转”写到哪，不能压到下面的提示（门禁会量）
 var action_btn: Button # 总览里是「行功」，单脉里是「冲穴」
 var wash_btn: Button
+var wash_all_btn: Button
 var layout: Dictionary = {}
 
 
@@ -37,6 +40,15 @@ func _page_title() -> String:
 	return "经脉"
 
 
+func _has_back() -> bool:
+	return not in_detail # 单脉里左下角是「返回六脉」
+
+
+func on_open() -> void:
+	super()
+	in_detail = false
+
+
 func data() -> Dictionary:
 	return martial.meridians_by_id[meridian_id]
 
@@ -49,21 +61,39 @@ func opened(mid: String = "") -> int:
 	return martial.get_meridian_unlocked_count(meridian_id if mid == "" else mid)
 
 
+func gate_met(i: int) -> bool:
+	return bool(martial.node_gate(meridian_id, i).get("met", true))
+
+
+## 已经打通、但撑它的心法换下去了，正歇着
+func dormant(i: int, mid: String = "") -> bool:
+	var m := meridian_id if mid == "" else mid
+	return i < opened(m) and i >= martial.get_active_node_count(m)
+
+
+## 「火行心法第五重，或混元心法第七重」
+static func gate_text(gate: Dictionary) -> String:
+	var need := func(vein: String, rank: int) -> String:
+		return "%s心法第%s重" % ["混元" if vein == Wuxing.MIXED else Wuxing.NAMES[vein] + "行", MartialPage.TIER_CN[rank]]
+	var s: String = need.call(gate["vein"], gate["rank"])
+	return s if int(gate["mixed"]) == 0 else s + "\n或" + str(need.call(Wuxing.MIXED, gate["mixed"]))
+
+
 ## 有没有哪条脉现在就能冲穴（图标栏红点用）
 static func any_affordable(ms: MartialMeridianSystem) -> bool:
 	var avail := ms.get_available_meridian_points()
 	for mid in MartialMeridianSystem.MERIDIAN_ORDER:
 		var nxt := ms.get_meridian_next_node(mid)
-		if not nxt.is_empty() and int(nxt.get("cost", 1)) <= avail:
+		if not nxt.is_empty() and int(nxt.get("cost", 1)) <= avail and bool(ms.node_gate(mid, ms.get_meridian_unlocked_count(mid)).get("met", true)):
 			return true
 	return false
 
 
 static func format_bonus(key: String, v: float) -> String:
 	if key == "base_move":
-		return "+%d 格" % int(v)
+		return "+%d 格" % roundi(v)
 	if FLAT_KEYS.has(key):
-		return "+%d" % int(v)
+		return "+%d" % roundi(v) # 和规则层一样四舍五入
 	return "%s%d%%" % ["-" if key == "qi_cost_reduction" else "+", roundi(v * 100.0)]
 
 
@@ -75,6 +105,7 @@ func show_overview() -> void:
 
 
 func pick(mid: String) -> void:
+	armed = ""
 	if mid == meridian_id:
 		enter()
 		return
@@ -83,12 +114,14 @@ func pick(mid: String) -> void:
 
 
 func enter() -> void:
+	armed = ""
 	in_detail = true
 	node_index = mini(opened(), nodes().size() - 1)
 	rebuild.call_deferred()
 
 
 func step(dir: int) -> void:
+	armed = ""
 	var order := MartialMeridianSystem.MERIDIAN_ORDER
 	meridian_id = order[posmod(order.find(meridian_id) + dir, order.size())]
 	node_index = mini(opened(), nodes().size() - 1)
@@ -101,7 +134,7 @@ func pick_node(i: int) -> void:
 
 
 func can_open_node() -> bool:
-	return node_index == opened() and int((nodes()[node_index] as Dictionary)["cost"]) <= martial.get_available_meridian_points()
+	return node_index == opened() and int((nodes()[node_index] as Dictionary)["cost"]) <= martial.get_available_meridian_points() and gate_met(node_index)
 
 
 func open_node() -> void:
@@ -118,6 +151,14 @@ func wash() -> void:
 		if not bool(martial.deallocate_meridian_node(meridian_id)["ok"]):
 			break
 	node_index = 0
+	rebuild.call_deferred()
+
+
+## 六条脉一起退回（无损）。退完要一穴一穴重新点，所以点两下才生效
+func wash_all() -> void:
+	if confirm("wash_all"):
+		martial.reset_all_meridians()
+		node_index = 0
 	rebuild.call_deferred()
 
 
@@ -155,7 +196,7 @@ func _fill_overview(root: Control) -> void:
 	InkUI.image(root, "ink/enso", InkUI.rect(c.x - 390, c.y - 390, 780, 780))
 	InkUI.image(root, "ink/wash", InkUI.rect(c.x - 390, c.y - 390, 780, 780))
 	var body := InkUI.rect(c.x - 340, c.y - 352, 680, 680)
-	InkUI.silhouette(root, "silhouettes/sit", body)
+	InkUI.figure(root, "sit", body)
 	var web := Control.new()
 	web.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(web)
@@ -182,16 +223,19 @@ func _fill_overview(root: Control) -> void:
 		pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(pips)
 		InkUI.place(pips, InkUI.rect(0, 184, 190, 20))
-		pips.draw.connect(_draw_pips.bind(pips, opened(mid), (martial.meridians_by_id[mid]["nodes"] as Array).size()))
+		WuxingSeal.create(b, str(martial.meridians_by_id[mid]["vein_id"]), 158, 28, 40)
+		pips.draw.connect(_draw_pips.bind(pips, opened(mid), martial.get_active_node_count(mid), (martial.meridians_by_id[mid]["nodes"] as Array).size()))
 
 	var s := side_panel(root)
 	InkUI.label(s, str(data()["name"]), InkUI.rect(0, 0, 440, 76), 66, InkUI.CREAM, true)
 	InkUI.label(s, str(data()["focus"]), InkUI.rect(0, 84, 440, 44), 30, InkUI.GOLD)
 	InkUI.rule(s, 0, 150, 440)
+	WuxingSeal.create(s, str(data()["vein_id"]), 400, 44, 60)
 	var n := opened()
-	InkUI.label(s, "已通 %d / %d 穴" % [n, nodes().size()], InkUI.rect(0, 170, 440, 44), 27, InkUI.DIM)
+	var live := martial.get_active_node_count(meridian_id)
+	InkUI.label(s, "已通 %d / %d 穴" % [n, nodes().size()] + ("，%d 穴歇着" % (n - live) if live < n else ""), InkUI.rect(0, 170, 440, 44), 27, InkUI.DIM)
 	var total := {}
-	for i in range(n):
+	for i in range(live):
 		var bon: Dictionary = nodes()[i]["bonuses"]
 		for k: String in bon:
 			# 这两项在规则里取最大值，不累加
@@ -210,6 +254,9 @@ func _fill_overview(root: Control) -> void:
 	InkUI.label(s, "经脉点　%d" % martial.get_available_meridian_points(), InkUI.rect(0, 614, 440, 50), 30, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_CENTER)
 	action_btn = InkUI.brush_button(s, "行功", InkUI.rect(65, 690, 310, 80), 42, enter)
 	wash_btn = null
+	wash_all_btn = InkUI.text_button(root, "确定全洗" if armed == "wash_all" else "六脉全洗", InkUI.rect(84, 930, 220, 60), 40, Color("f3ead2"), wash_all, true, 9)
+	wash_all_btn.tooltip_text = "退回六条脉用掉的全部经脉点，没有损耗"
+	wash_all_btn.disabled = martial.get_meridian_spent_points() == 0
 
 
 func _fill_detail(root: Control) -> void:
@@ -217,7 +264,7 @@ func _fill_detail(root: Control) -> void:
 	InkUI.image(root, "ink/enso", InkUI.rect(c.x - 430, 165, 860, 860))
 	InkUI.image(root, "ink/wash", InkUI.rect(c.x - 430, 165, 860, 860))
 	var body := InkUI.rect(c.x - 480, 126, 960, 960)
-	InkUI.silhouette(root, "silhouettes/" + meridian_id, body)
+	InkUI.figure(root, meridian_id, body)
 	var web := Control.new()
 	web.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(web)
@@ -244,13 +291,19 @@ func _fill_detail(root: Control) -> void:
 	if bool(nd["is_major"]):
 		InkUI.seal(s, "大穴", str(nd["name"]).length() * 78 + 14, 32, 26)
 	InkUI.label(s, "%s第%s穴" % [data()["name"], ORDINALS[node_index]], InkUI.rect(0, 92, 440, 44), 28, InkUI.GOLD)
+	WuxingSeal.create(s, str(data()["vein_id"]), 400, 114, 44)
 	InkUI.rule(s, 0, 158, 440)
-	_bonus_rows(s, nd["bonuses"], 178)
+	var y := _bonus_rows(s, nd["bonuses"], 178)
+	var gate := martial.node_gate(meridian_id, node_index)
+	if not gate.is_empty():
+		InkUI.rule(s, 0, y + 10, 440)
+		InkUI.label(s, "要运转", InkUI.rect(0, y + 24, 130, 40), 27, InkUI.DIM)
+		gate_bottom = InkUI.paragraph(s, gate_text(gate), 130, y + 24, 310, 27, InkUI.PAPER if bool(gate["met"]) else Color("e58a6c"))
 	var avail := martial.get_available_meridian_points()
 	var done := node_index < opened()
 	var msg := ""
 	if done:
-		msg = "此穴已通"
+		msg = "此穴已通" if not dormant(node_index) else "心法不合，此穴歇着"
 	elif node_index > opened():
 		msg = "先打通「%s」" % str(nodes()[node_index - 1]["name"])
 	else:
@@ -270,7 +323,7 @@ func _bonus_rows(parent: Control, bonuses: Dictionary, y: float) -> float:
 	for k: String in bonuses:
 		var info: Array = BONUS_INFO.get(k, [k, "burst"])
 		InkUI.stat_row(parent, str(info[1]), str(info[0]), format_bonus(k, float(bonuses[k])), 0, y, 440)
-		y += 62.0
+		y += 62.0 if bonuses.size() < 4 else 50.0
 	return y
 
 
@@ -285,7 +338,7 @@ func _build_node(web: Control, i: int) -> void:
 	var nd: Dictionary = nodes()[i]
 	var p := _points(meridian_id, "figure", web.size)[i] / InkUI.U
 	var major := bool(nd["is_major"])
-	var on := i < opened()
+	var on := i < opened() and not dormant(i)
 	var nxt := i == opened()
 	var sel := i == node_index
 	var r := 26.0 if major else 20.0
@@ -347,9 +400,9 @@ func _draw_seated(web: Control) -> void:
 				web.draw_arc(pts[i], 3.4 if cur else 2.0, 0, TAU, 20, Color(0.81, 0.85, 0.83, 0.9 if cur else 0.35), 1.1, true)
 
 
-func _draw_pips(c: Control, n: int, total: int) -> void:
+func _draw_pips(c: Control, n: int, active: int, total: int) -> void:
 	for i in range(total):
 		var p := Vector2(c.size.x * 0.5 + (i - (total - 1) * 0.5) * 14.7, c.size.y * 0.5)
-		for pair: Array in [[7.4, Color(0.85, 0.82, 0.75, 0.45)], [6.4, Color("171a1b")], [5.0, Color("f2cd6a") if i < n else Color("2b2f30")]]:
+		for pair: Array in [[7.4, Color(0.85, 0.82, 0.75, 0.45)], [6.4, Color("171a1b")], [5.0, Color("f2cd6a") if i < active else (Color("7d6f4c") if i < n else Color("2b2f30"))]]:
 			var q: float = pair[0]
 			c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -q), p + Vector2(q, 0), p + Vector2(0, q), p + Vector2(-q, 0)]), pair[1])

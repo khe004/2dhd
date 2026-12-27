@@ -11,8 +11,11 @@ const EXPECTED := {
 	"C01_ly_wuguan_yard": ["sign_dummy"],
 	"C01_ly_inn_hall": [],
 	"C01_ly_shuyuan_hall": [],
-	"S05_wudang_gate": ["sign_wudang_gate", "sign_wudang", "sign_cuihu_station"],
-	"S05_wudang_mountain": ["sign_yuxu", "sign_taiji", "sign_wendao", "sign_danfang", "sign_jingshi"],
+	"S05_wudang_mountain": ["sign_yuxu", "sign_taiji", "sign_houyuan", "sign_houshan", "sign_wudang_gate", "sign_songfeng", "sign_wudang", "sign_cuihu_station", "sign_danfang", "sign_jingshi", "sign_jiejian"],
+	"S05_wudang_alchemy": [],
+	"S05_wudang_hall": [],
+	"S05_wudang_dorm": [],
+	"S05_wudang_wild": ["sign_xianlin", "sign_songling", "sign_yaocun"],
 }
 ## 人物头顶的名字和任务标记属于界面，不归这里管
 const UI_LABELS := ["Nameplate", "QuestIndicator"]
@@ -34,6 +37,7 @@ static func run(main_node: Node) -> void:
 			failures.append(label)
 
 	var router: WorldRouter = main_node.get("world_router")
+	(main_node.get("dialogue_quest_manager") as DialogueQuestManager).run_action("mark_world_sects") # 问过清风使才有武当的石碑
 	for region: String in EXPECTED:
 		if router.current_region_id != region:
 			router.travel_to(region, "", true)

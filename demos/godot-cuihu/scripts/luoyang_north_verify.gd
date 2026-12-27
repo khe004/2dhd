@@ -216,6 +216,7 @@ static func run(main_node: Node3D) -> void:
 		"houses=%d bad=%s" % [city.backdrop_house_count, str(in_walk_bad)])
 
 	# 7. 物理连通：从中央广场穿过北街牌坊一路走到北邙门前，再验两侧与建筑挡停
+	SolidPersonVerify.set_street_people(city, false)
 	var walk_through: Vector3 = await main_node._push_direction(Vector3(4.0, 0.0, -1.8), Vector2(0.0, -1.0), 180)
 	check.call(walk_through.z < -7.5, "walk_through_paifang_open", "stopped_z=%.2f" % walk_through.z)
 	var walk_north_end: Vector3 = await main_node._push_direction(Vector3(4.0, 0.0, -10.0), Vector2(0.0, -1.0), 1100)
@@ -230,6 +231,7 @@ static func run(main_node: Node3D) -> void:
 	var west_apoth: Vector3 = await main_node._push_direction(Vector3(1.0, 0.0, -40.5), Vector2(-1.0, 0.0), 220)
 	check.call(west_apoth.x > -2.85 and west_apoth.x < -1.0, "collision_blocks_apothecary", "stopped_x=%.2f" % west_apoth.x)
 	var west_cloth: Vector3 = await main_node._push_direction(Vector3(1.0, 0.0, -14.0), Vector2(-1.0, 0.0), 220)
+	SolidPersonVerify.set_street_people(city, true)
 	check.call(west_cloth.x > -2.95 and west_cloth.x < -1.0, "collision_blocks_cloth_shop", "stopped_x=%.2f" % west_cloth.x)
 
 	# 8. 5 处门口 [E] 交互与北邙门提示（零开发用语）

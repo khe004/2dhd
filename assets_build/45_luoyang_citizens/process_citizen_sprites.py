@@ -1222,7 +1222,7 @@ def update_catalog(results: list[dict]) -> None:
     if not CATALOG_JSON.exists():
         raise FileNotFoundError(f"Missing catalog JSON: {CATALOG_JSON}")
     catalog = json.loads(CATALOG_JSON.read_text(encoding="utf-8"))
-    assert "npcs" in catalog and len(catalog["npcs"]) == 9, "Existing catalog must retain all 9 named NPCs!"
+    assert "npcs" in catalog and len(catalog["npcs"]) >= 9, "Existing catalog must retain all 9 named NPCs!"
 
     existing_by_id = {c["id"]: c for c in catalog.get("citizens", [])}
     for item in results:

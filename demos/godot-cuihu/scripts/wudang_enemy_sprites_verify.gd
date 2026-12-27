@@ -2,7 +2,7 @@ class_name WudangEnemySpritesVerify
 extends RefCounted
 
 ## 看板 #28/#29 自动化无头门禁：--verify-wudang-enemy-sprites
-## 校验武当擂台 3 散修（铁臂散修/双刀散修/黑袍首领）+ 武当执法弟子 + 清虚道长（#59）的，另查练剑弟子（#70）：
+## 校验武当擂台 3 散修（铁臂散修/双刀散修/黑袍首领）+ 武当执法弟子 + 清虚道长（#59）的，另查舞剑弟子（#70，#79 重画）：
 ##   1) data/wudang_enemy_sprites.json 清单完整性
 ##   2) 每人 6 张正式贴图尺寸、二值化透明、零品红残像素、foot_y=92、0 裁边、低饱和 sat<=0.62
 ##   3) 专属 OpenGL 切线法线（区分主角法线、背景 (128,128,255)、alpha 100% 对齐）
@@ -12,7 +12,7 @@ extends RefCounted
 
 const MANIFEST_PATH := "res://data/wudang_enemy_sprites.json"
 const TEX_DIR := "res://assets/textures/"
-const EXPECTED_KEYS := ["wudang_ironarm", "wudang_twinblade", "wudang_blackrobe", "wudang_enforcer", "wudang_qingxu"]
+const EXPECTED_KEYS := ["wudang_ironarm", "wudang_twinblade", "wudang_blackrobe", "wudang_enforcer", "wudang_qingxu", "wudang_shen"]
 const LEGACY_KEYS := ["leibiao", "blade", "spear"]
 const CELL_H := 96
 const FOOT_Y := 92
@@ -255,19 +255,20 @@ static func run(main_node: Node3D) -> void:
 	var h_en := int(body_heights.get("wudang_enforcer", 0))
 	check.call(h_bl > h_tw and h_ir > h_tw, "height_hierarchy_boss_above_twinblade", "iron=%d twin=%d black=%d enf=%d" % [h_ir, h_tw, h_bl, h_en])
 
-	# 练剑弟子（#70）：尺寸、法线、脚底和出格；身高和站岗弟子一致
-	var drill := TextureLoader.load_tex("npc_wudang_drill_sheet.png")
-	var drill_n := TextureLoader.load_tex("npc_wudang_drill_normal.png")
-	check.call(drill != null and drill.get_size() == Vector2(256, 384) and drill_n != null and drill_n.get_size() == Vector2(256, 384), "drill_textures")
-	check.call(_check_import("npc_wudang_drill_sheet.png.import", false) and _check_import("npc_wudang_drill_normal.png.import", true), "drill_imports")
+	# 舞剑弟子（#70，#79 重画）：尺寸、法线、脚底和出格；身高和站岗弟子一致
+	var drill := TextureLoader.load_tex("npc_wudang_sword_sheet.png")
+	var drill_n := TextureLoader.load_tex("npc_wudang_sword_normal.png")
+	check.call(drill != null and drill.get_size() == Vector2(2240, 192) and drill_n != null and drill_n.get_size() == Vector2(2240, 192), "drill_textures")
+	check.call(_check_import("npc_wudang_sword_sheet.png.import", false) and _check_import("npc_wudang_sword_normal.png.import", true), "drill_imports")
 	if drill != null:
 		var dimg := drill.get_image()
 		var guard_h := _measure_cell_bbox(TextureLoader.load_tex("npc_wudang_disciple_sheet.png").get_image(), 0, 0, 64).size.y
 		var drill_bad: Array[String] = []
-		for r in range(4):
-			for c in range(4):
-				var b := _measure_cell_bbox(dimg, r, c, 64)
-				if b.end.y - 1 != FOOT_Y or b.position.x < 1 or b.end.x > 63 or absi(b.size.y - guard_h) > 4:
+		var standing: Array[int] = [0, 12, 13] # 起势、收势、垂剑：站直的几格和站岗弟子一样高
+		for r in range(2):
+			for c in range(14):
+				var b := _measure_cell_bbox(dimg, r, c, 160)
+				if b.end.y - 1 != FOOT_Y or b.position.x < 1 or b.end.x > 159 or b.position.y < 1 or (c in standing and absi(b.size.y - guard_h) > 4):
 					drill_bad.append("r%dc%d %s" % [r, c, b])
 		var dn := drill_n.get_image()
 		var px_bad := 0
@@ -282,10 +283,22 @@ static func run(main_node: Node3D) -> void:
 					px_bad += 1
 		check.call(px_bad == 0, "drill_pixels_and_normals", "bad=%d" % px_bad)
 		check.call(drill_bad.is_empty(), "drill_feet_height_and_margins", "guard_h=%d %s" % [guard_h, str(drill_bad)])
+	# 一轮里十四格依次都走到，顺序不乱
+	var seen: Array[int] = []
+	var form_t := 0.0
+	for d: float in MountainRegion.SWORD_FORM:
+		form_t += d
+	for i in range(int(form_t / 0.02)):
+		var f := MountainRegion.sword_frame(float(i) * 0.02 + 0.001)
+		if seen.is_empty() or seen[-1] != f:
+			seen.append(f)
+	check.call(seen == range(14) and MountainRegion.sword_frame(form_t + 0.01) == 0, "sword_form_plays_in_order", str(seen))
 
 	# 6. BattleUnit & BattleHUD compatibility (4 new + 3 legacy heifeng + dummy fallback)
 	var bm: BattleManager = main_node.get("battle_manager") as BattleManager
 	check.call(bm != null and bm.hud != null, "battle_manager_and_hud_ready")
+	if bm != null:
+		await _check_skill_shows(check, main_node, bm)
 	if bm != null and bm.hud != null:
 		var holder := Node3D.new()
 		main_node.add_child(holder)
@@ -365,6 +378,8 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 		{"key": "wudang_blackrobe", "name": "黑袍首领", "sub": "玄阴掌魁首", "cell": Vector2i(10, 4), "pr": [12, 6, 40, 40], "facing": Vector2i(-1, 0), "hp": 960},
 		{"key": "wudang_enforcer", "name": "武当执法弟子", "sub": "戒律院", "cell": Vector2i(7, 7), "pr": [12, 12, 40, 40], "facing": Vector2i(-1, 0), "hp": 620},
 	]
+	if view == "shen":
+		specs[0].merge({"key": "wudang_shen", "name": "沈青鸢", "sub": "武当二师姐"}, true)
 	if FileAccess.file_exists(MANIFEST_PATH):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
 		if parsed is Dictionary:
@@ -429,6 +444,21 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 		var focus := (units[0].position + units[1].position + units[2].position + units[3].position) * 0.25
 		bstage.enter_cinematic_camera(focus, 11.2, 8.2, 28.0, 0.1, 0.0, 1.02, 0.12, true)
 		bstage.apply_camera(cam, ws, 0.0, true, dof_on)
+	elif view == "shen":
+		# 沈青鸢出剑近景，另外三人站到画外
+		for i in range(1, 4):
+			units[i].set_grid_cell(Vector2i(12, i), true)
+			units[i].visible = false
+		units[0].set_grid_cell(Vector2i(6, 5), true)
+		units[0].set_facing_dir(Vector2i(-1, 0))
+		units[0].set_sheet("combat")
+		units[0].set_frame(2)
+		units = [units[0]] as Array[BattleUnit]
+		bm.hud.update_turn_order([bm.hero, units[0]] as Array[BattleUnit], bm.hero)
+		bm.hud.update_enemy_card(units[0])
+		bm.hud.set_encounter_info("接师姐三招", "验收: 沈青鸢出剑", true)
+		bstage.enter_cinematic_camera((bm.hero.position + units[0].position) * 0.5, 10.5, 9.2, 28.0, 0.1, 0.0, 0.98, 0.12, true)
+		bstage.apply_camera(cam, ws, 0.0, true, dof_on)
 	elif view == "hud":
 		# HUD 头像展示：聚焦武当执法弟子，右侧铜金菱形头像框 + 底部信息 + 四人正面同台
 		units[0].set_grid_cell(Vector2i(7, 4), true)
@@ -455,7 +485,153 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 	bm.hud.update_battle_state(
 		bm.hero, [0, 0, 0, 0, 0, 0], 0, 1, false, 1.0, false, "V 碧海青莲"
 	)
-	bm.hud.update_unit_overlays([bm.hero, units[0], units[1], units[2], units[3]], bm.hero, cam)
+	var shown: Array[BattleUnit] = [bm.hero]
+	shown.append_array(units)
+	bm.hud.update_unit_overlays(shown, bm.hero, cam)
 	# Also swap bm.dummies so BattleManager._process projects the 4 capture units instead of hidden bandits
 	bm.dummies = units
-	bm.all_units = [bm.hero, units[0], units[1], units[2], units[3]]
+	bm.all_units = shown
+
+
+## 对手使武当武功（任务 #99）：每一招都有演出，拳掌空手、剑法持剑，演完站好，伤害和瞬时结算一样
+static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleManager) -> void:
+	var enemy_skills: Dictionary = EnemyAI.load_data()["enemy_skills"]
+	var want: Array = enemy_skills.keys().filter(func(k: String) -> bool: return k.begins_with("wd_") or k.begins_with("hunt_"))
+	var missing := want.filter(func(k: String) -> bool: return not EnemySkillShow.has_show(k))
+	check.call(want.size() >= 10 and missing.is_empty(), "every_wudang_foe_skill_has_a_show", str(missing))
+	for v: String in ["npc_wudang_song", "npc_wudang_disciple", "enemy_wudang_shen", "enemy_wudang_qingxu"]:
+		var ok := true
+		for t: String in ["combat", "palm"]:
+			for n: String in ["sheet", "normal"]:
+				var tex := load(TEX_DIR + "%s_%s_%s.png" % [v, t, n]) as Texture2D
+				ok = ok and tex != null and tex.get_size() == Vector2(512, 384) and _check_import("%s_%s_%s.png.import" % [v, t, n], n == "normal")
+		check.call(ok, v + "_has_combat_and_palm_sheets")
+	for c: Array in [["wudang_trial_shen", "wd_yunshou", "palm"], ["wudang_trial_shen", "wd_shen_liuyun", "combat"], ["wudang_trial_shen", "wd_shen_liangyi", "combat"], ["wudang_trial_shen", "wd_shen_taiji", "combat"], ["wudang_spar_song", "wd_liangyi_sweep", "combat"], ["wudang_grad_qingxu", "wd_taiji_guard", "palm"]]:
+		var dmg: Array[int] = []
+		var after: Array = []
+		var sheets := {}
+		var fx := 0
+		for instant: bool in [true, false]:
+			main_node.call("request_encounter_battle", c[0], true)
+			bm.set_simulation_frozen(true)
+			bm.set_combat_rng_override(0.99)
+			var foe := bm.dummies[0]
+			foe.set_grid_cell(bm.hero.grid_cell + Vector2i(2, 0), true)
+			foe.base_move = 1
+			foe.enemy_skill_ids.assign([c[1]])
+			foe.enemy_cooldowns = {c[1]: 0}
+			foe.qi = foe.max_qi
+			foe.hp = int(foe.max_hp * 0.65)
+			var hp := bm.hero.hp
+			if instant:
+				await bm._execute_bandit_turn(foe, true)
+			else:
+				var done := [false]
+				var act := func() -> void:
+					await bm._execute_bandit_turn(foe, false)
+					done[0] = true
+				act.call()
+				var cut := false # 演的时候真的切过镜、压过暗
+				var t0 := Time.get_ticks_msec()
+				while not done[0] and Time.get_ticks_msec() - t0 < 12000:
+					sheets[foe.active_sheet] = true
+					fx = maxi(fx, bm.wudang_vfx.get_child_count())
+					cut = cut or bm.stage.is_cinematic_active() and bm.atmosphere_system.get_cinematic_dim() > 0.05
+					await main_node.get_tree().process_frame
+				check.call(cut == EnemySkillShow.SHOWS[c[1]].has("cam"), "%s_cuts_in_only_when_told" % c[1])
+				check.call(not bm.stage.is_cinematic_active() and bm.atmosphere_system.get_cinematic_dim() < 0.01, "%s_gives_the_camera_back" % c[1])
+				check.call(done[0] and foe.active_sheet == "walk" and foe.anim_frame == 0 and foe._lunge_offset == Vector3.ZERO, "%s_ends_standing" % c[1])
+			dmg.append(hp - bm.hero.hp)
+			after.append([foe.hp, foe.guard_turns])
+			check.call(str(bm.last_enemy_plan.get("skill_id", "")) == c[1], "%s_was_cast" % c[1])
+			bm.set_combat_rng_override(-1.0)
+			main_node.call("_exit_battle_immediate")
+		check.call(sheets.has(c[2]) and fx > 0, "%s_uses_%s_and_vfx" % [c[1], c[2]], "%s fx=%d" % [sheets.keys(), fx])
+		check.call(dmg[0] == dmg[1], "%s_same_damage_as_instant" % c[1], str(dmg))
+		check.call(after[0] == after[1], "%s_same_self_effect_as_instant" % c[1], str(after))
+	# 第三招压暗切镜的当口退出战斗：镜头和天色都要还回来
+	main_node.call("request_encounter_battle", "wudang_trial_shen", true)
+	bm.set_simulation_frozen(true)
+	bm.dummies[0].script_step = 2
+	bm._execute_bandit_turn(bm.dummies[0], false)
+	var t_dim := Time.get_ticks_msec()
+	while not (bm.stage.is_cinematic_active() and bm.atmosphere_system.get_cinematic_dim() > 0.05) and Time.get_ticks_msec() - t_dim < 8000:
+		await main_node.get_tree().process_frame
+	var dimmed := bm.stage.is_cinematic_active() and bm.atmosphere_system.get_cinematic_dim() > 0.05
+	main_node.call("_exit_battle_immediate")
+	await main_node.get_tree().create_timer(0.3).timeout
+	check.call(dimmed and not bm.stage.is_cinematic_active() and bm.atmosphere_system.get_cinematic_dim() < 0.01 and bm.wudang_vfx.get_child_count() == 0, "leaving_mid_taiji_restores_camera_and_light", str(dimmed))
+	# 演到一半退出战斗：特效清掉，人不卡在半路，下一场照常打
+	main_node.call("request_encounter_battle", "wudang_trial_shen", true)
+	bm.set_simulation_frozen(true)
+	var caster := bm.dummies[0]
+	caster.set_grid_cell(bm.hero.grid_cell + Vector2i(2, 0), true)
+	caster.enemy_skill_ids.assign(["wd_yunshou"])
+	caster.enemy_cooldowns = {"wd_yunshou": 0}
+	caster.qi = caster.max_qi
+	bm._execute_bandit_turn(caster, false)
+	var t1 := Time.get_ticks_msec()
+	while bm.wudang_vfx.get_child_count() == 0 and Time.get_ticks_msec() - t1 < 6000:
+		await main_node.get_tree().process_frame
+	var began := bm.wudang_vfx.get_child_count() > 0
+	main_node.call("_exit_battle_immediate")
+	await main_node.get_tree().create_timer(0.3).timeout
+	check.call(began and bm.wudang_vfx.get_child_count() == 0 and not bm.is_active, "leaving_mid_show_clears_vfx")
+	main_node.call("request_encounter_battle", "wudang_trial_shen", true)
+	check.call(bm.is_active and bm.dummies[0].active_sheet == "walk" and bm.dummies[0]._lunge_offset == Vector3.ZERO, "next_fight_starts_clean")
+	# 师姐走位用 12 帧的跑，停下回到站姿；别人照旧四帧
+	var shen := bm.dummies[0]
+	shen.set_grid_cell(bm.hero.grid_cell + Vector2i(4, 0), true)
+	var path: Array[Vector2i] = [shen.grid_cell + Vector2i(0, 1), shen.grid_cell + Vector2i(0, 2), shen.grid_cell + Vector2i(0, 3)]
+	var walked := [false]
+	var cols := {}
+	(func() -> void:
+		await bm._animate_unit_path(shen, path, bm._cast_generation)
+		walked[0] = true).call()
+	var t2 := Time.get_ticks_msec()
+	while not walked[0] and Time.get_ticks_msec() - t2 < 5000:
+		if shen.active_sheet == "run":
+			cols[shen.anim_frame] = true
+		await main_node.get_tree().process_frame
+	check.call(shen.has_gait() and cols.size() >= 9 and (cols.keys().max() as int) > 3, "shen_runs_with_twelve_frames", str(cols.keys()))
+	check.call(walked[0] and shen.active_sheet == "walk" and shen.anim_frame == 0 and shen.grid_cell == path[2], "shen_stops_standing")
+	main_node.call("_exit_battle_immediate")
+	# 走到一半退出战斗，再开一场照样站好；没有 12 帧的人走完也回到站姿
+	main_node.call("request_encounter_battle", "wudang_trial_shen", true)
+	bm.set_simulation_frozen(true)
+	shen = bm.dummies[0]
+	var far: Array[Vector2i] = [shen.grid_cell + Vector2i(0, 1), shen.grid_cell + Vector2i(0, 2)]
+	bm._animate_unit_path(shen, far, bm._cast_generation)
+	await main_node.get_tree().process_frame
+	main_node.call("_exit_battle_immediate")
+	await main_node.get_tree().process_frame
+	main_node.call("request_encounter_battle", "wudang_trial_shen", true)
+	check.call(bm.dummies[0].active_sheet == "walk" and bm.dummies[0].anim_frame == 0, "shen_stands_after_quitting_mid_run")
+	main_node.call("_exit_battle_immediate")
+	main_node.call("request_encounter_battle", "wudang_stair_thugs", true)
+	bm.set_simulation_frozen(true)
+	var thug := bm.dummies[0]
+	var near: Array[Vector2i] = [thug.grid_cell + Vector2i(0, 1)]
+	await bm._animate_unit_path(thug, near, bm._cast_generation)
+	check.call(not thug.has_gait() and thug.active_sheet == "walk" and thug.anim_frame == 0 and thug.grid_cell == near[0], "four_frame_foe_walks_as_before")
+	main_node.call("_exit_battle_immediate")
+	# 走和跑的图：四向各 12 帧，跑和走画法不同，剧情里也用得上
+	var g := BattleUnit.gait_sheets("wudang_shen")
+	check.call(g["gait"][0].get_size() == Vector2(768, 384) and g["run"][0].get_size() == Vector2(1152, 384) and g["gait"][1].get_size() == Vector2(768, 384) and g["run"][1].get_size() == Vector2(1152, 384) and BattleUnit.gait_sheets("wudang_qingxu").is_empty(), "shen_gait_sheets")
+	var actor := CutsceneActor.new()
+	main_node.add_child(actor)
+	actor.setup_npc("npc_wudang_shen_sheet.png", "npc_wudang_shen_normal.png")
+	actor.add_moves("wudang_shen")
+	var seen := {}
+	for mode: bool in [false, true]:
+		actor.moving = true
+		actor.running = mode
+		for i in range(12):
+			actor._anim_t = (float(i) + 0.5) / (PlayerController.RUN_FPS if mode else PlayerController.WALK_FPS)
+			actor.apply()
+			seen["%s%d" % [actor._sheet, int((actor._mat.get_shader_parameter("frame_coords") as Vector2).x)]] = true
+	check.call(seen.size() == 24 and is_equal_approx(actor._quad.size.x, 96.0 * PlayerController.PIXEL_SIZE), "shen_walks_and_runs_in_scenes", str(seen.size()))
+	actor.moving = false
+	actor.apply()
+	check.call((actor._mat.get_shader_parameter("grid_size") as Vector2).x == 4.0 and is_equal_approx(actor._quad.size.x, 64.0 * PlayerController.PIXEL_SIZE), "shen_scene_stand_restores_sheet")
+	actor.free()

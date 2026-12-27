@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --path <空工程> -s graybox.gd --resolution 1280x720 -- <layout.json> <godot 工程目录> <输出目录>
 var root3: Node3D
 var proj := ""
+var trees := {} # 树的模型，读一次反复摆
 
 func _initialize() -> void:
 	_go()
@@ -111,8 +112,73 @@ func _sprite(hero: bool, id: String = "") -> Sprite3D:
 	s.shaded = false
 	return s
 
+## 按 grid 高度铺一张起伏的地面（2 米一格，从 -46,-48 起）
+func _ground(g: Array) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in g.size() - 1:
+		for i in (g[0] as Array).size() - 1:
+			var v := func(a: int, b: int) -> Vector3: return Vector3(-46 + a * 2, g[b][a], -48 + b * 2)
+			for q in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				st.add_vertex(v.call(i + q[0], j + q[1]))
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _mat("6b8a4e")
+	root3.add_child(mi)
+
+func _poly(pts: Array, y: float, c: String) -> void:
+	var p := CSGPolygon3D.new()
+	var v := PackedVector2Array()
+	for q in pts:
+		v.append(Vector2(q[0], q[1]))
+	p.polygon = v
+	p.depth = 3.0
+	p.rotation_degrees.x = 90.0
+	p.position.y = y - 3.0
+	p.material = _mat(c)
+	root3.add_child(p)
+
 func _item(o: Dictionary) -> void:
 	match o["k"]:
+		"ground": _ground(o.grid)
+		"poly": _poly(o.pts, o.y, o.c)
+		"trail", "stream":
+			var pts: Array = o.pts
+			var total := 0.0
+			for i in pts.size() - 1:
+				total += Vector2(pts[i][0], pts[i][1]).distance_to(Vector2(pts[i + 1][0], pts[i + 1][1]))
+			var gone := 0.0
+			for i in pts.size() - 1:
+				var a := Vector2(pts[i][0], pts[i][1])
+				var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+				var n := int(a.distance_to(b) / 0.35)
+				for j in n:
+					var q := a.lerp(b, float(j) / n)
+					if o.has("gap") and q.distance_to(Vector2(o.gap[0], o.gap[1])) < 2.3: # 桥底下不铺土
+						continue
+					var y: float = o.y if o["k"] == "stream" else lerpf(o.y0, o.y1, (gone + a.distance_to(q)) / total)
+					_cyl(q.x, q.y, y - 2.0, y + 0.02, o.w * 0.5, "6f9a98" if o["k"] == "stream" else o.c)
+				gone += a.distance_to(b)
+		"gate2":
+			for sx in [-1.3, 1.3]:
+				_box(o.x + sx - 0.12, o.x + sx + 0.12, o.y0, o.y0 + 2.5, o.z - 0.12, o.z + 0.12, "7c5a3c")
+			_box(o.x - 1.9, o.x + 1.9, o.y0 + 2.4, o.y0 + 2.7, o.z - 0.7, o.z + 0.7, "a08a55")
+			for i in 14:
+				var x: float = o.x + (-6.0 + i * 0.35 if i < 7 else 1.7 + (i - 7) * 0.35 + 0.0)
+				_box(x, x + 0.12, o.y0, o.y0 + 1.1, o.z - 0.05, o.z + 0.05, "8a6a48")
+		"bridge": _box(o.x - o.l * 0.5, o.x + o.l * 0.5, o.y0 - 0.25, o.y0, o.z - o.w * 0.5, o.z + o.w * 0.5, "7c5a3c" if o.log else "a9aca3")
+		"hut":
+			for sx in [-1.3, 1.3]:
+				_box(o.x + sx - 0.1, o.x + sx + 0.1, o.y0, o.y0 + 2.0, o.z + 0.9, o.z + 1.1, "7c5a3c")
+			_box(o.x - 1.5, o.x + 1.5, o.y0, o.y0 + 2.0, o.z - 1.2, o.z - 1.0, "8a6a48")
+			_roof(o.x - 2.0, o.x + 2.0, o.z - 1.6, o.z + 1.6, o.y0 + 2.0, 1.1)
+		"post":
+			_box(o.x - 0.07, o.x + 0.07, o.y0, o.y0 + 1.7, o.z - 0.07, o.z + 0.07, "7c5a3c")
+			_box(o.x - 0.6, o.x + 0.6, o.y0 + 1.1, o.y0 + 1.5, o.z + 0.07, o.z + 0.12, "b08a5a")
+		"herb":
+			for i in 5:
+				_cyl(o.x + cos(i * 1.3) * 0.35, o.z + sin(i * 1.3) * 0.25, o.y0, o.y0 + 0.4, 0.1, {"lotus": "f4f4ff", "snake": "e0b23c", "wood": "c86a4a"}[o.kind])
 		"box": _box(o.x0, o.x1, o.y0, o.y1, o.z0, o.z1, o.c)
 		"stairs":
 			var n := int(round((o.yt - o.yb) / 0.15))
@@ -141,6 +207,19 @@ func _item(o: Dictionary) -> void:
 				var x: float = lerpf(o.x0, o.x1, float(i) / n)
 				var z: float = lerpf(o.z0, o.z1, float(i) / n)
 				_box(x - 0.13, x + 0.13, o.y0, o.y0 + 0.95, z - 0.13, z + 0.13, "e2e2d8")
+		"cliff": # 用现成的石崖模型，拉到布局里的大小
+			if not trees.has("kit"):
+				var doc := GLTFDocument.new()
+				var gs := GLTFState.new()
+				if doc.append_from_file(proj + "/assets/models/wd_kit.glb", gs) == OK:
+					trees["kit"] = doc.generate_scene(gs)
+			var src := (trees["kit"] as Node).find_child(o.part, true, false) as MeshInstance3D
+			var c := MeshInstance3D.new()
+			c.mesh = src.mesh
+			var bb := src.mesh.get_aabb()
+			c.scale = Vector3(o.w / bb.size.x, o.h / bb.size.y, o.d / bb.size.z)
+			c.position = Vector3(o.x, o.y0, o.z) - (bb.position + Vector3(bb.size.x, 0, bb.size.z) * 0.5) * c.scale
+			root3.add_child(c)
 		"rock":
 			for i in 3:
 				var k := 1.0 - i * 0.24
@@ -203,7 +282,7 @@ func _item(o: Dictionary) -> void:
 					_box(o.x + sx * hw - 0.14, o.x + sx * hw + 0.14, o.y0, o.y0 + o.h, o.z + sz * hw - 0.14, o.z + sz * hw + 0.14, "7c4a34")
 			_roof(o.x - hw - 0.8, o.x + hw + 0.8, o.z - hw - 0.8, o.z + hw + 0.8, o.y0 + o.h, 2.0)
 		"cloud": _box(o.x0 - 1, o.x1 + 12, o.y - 0.2, o.y, o.z0, o.z1, "e8ece8")
-		"fall": _box(o.x - o.w * 0.5, o.x + o.w * 0.5, o.y0, o.y1, o.z - 0.3, o.z, "c6dde2")
+		"fall": _box(o.x - o.w * 0.5, o.x + o.w * 0.5, o.y0, o.y1, o.z - 0.3, o.z, "a9c6cc")
 		"prop": _box(o.x - o.w * 0.5, o.x + o.w * 0.5, o.get("y0", 0.0), o.get("y0", 0.0) + o.h, o.z - o.d * 0.5, o.z + o.d * 0.5, o.c)
 		"person":
 			if o.get("hero", false): return
@@ -211,10 +290,13 @@ func _item(o: Dictionary) -> void:
 			s.position = Vector3(o.x, o.get("y0", 0.08) + 0.77, o.z)
 			root3.add_child(s)
 		"tree":
-			var doc := GLTFDocument.new()
-			var gs := GLTFState.new()
-			if doc.append_from_file(proj + "/assets/models/" + o.t + ".glb", gs) == OK:
-				var n := doc.generate_scene(gs) as Node3D
+			if not trees.has(o.t):
+				var doc := GLTFDocument.new()
+				var gs := GLTFState.new()
+				if doc.append_from_file(proj + "/assets/models/" + o.t + ".glb", gs) == OK:
+					trees[o.t] = doc.generate_scene(gs)
+			if trees.has(o.t):
+				var n := (trees[o.t] as Node3D).duplicate() as Node3D
 				n.position = Vector3(o.x, o.y0, o.z)
 				n.rotation_degrees.y = fmod(absf(o.x * 47.0 + o.z * 31.0), 360.0)
 				root3.add_child(n)

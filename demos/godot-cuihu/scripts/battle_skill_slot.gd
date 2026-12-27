@@ -21,17 +21,21 @@ var can_afford: bool = true
 var is_selected: bool = false
 var hint_text: String = ""
 var is_learned: bool = true
+var blocked_text: String = "" # 不空就是用不了，底下写这几个字
 
 var _qi_text: String = ""
+var _pool: String = "真气" # 轻功耗精力
 var _body: Control
 var _frame: TextureRect
 var _glyph_mat: ShaderMaterial
 var _glyph: TextureRect
+var _default_glyph: Texture2D
 var _halo: TextureRect
 var _wash: TextureRect
 var _key: Panel
 var _name: Label
 var _hint: Label
+var seal: WuxingSeal
 
 
 static func color_of(idx: int) -> Color:
@@ -82,6 +86,7 @@ func _build(sk: Dictionary) -> void:
 	wash.modulate.a = 0.4
 	_wash = wash
 	_glyph = InkUI.image(_body, "skills/" + str(sk["id"]), InkUI.rect(30, 22, 86, 86))
+	_default_glyph = _glyph.texture
 	_glyph_mat = ShaderMaterial.new()
 	_glyph_mat.shader = load("res://shaders/ui_skill_glyph.gdshader")
 	_glyph_mat.set_shader_parameter("tint", col)
@@ -100,16 +105,31 @@ func _build(sk: Dictionary) -> void:
 	_key = key
 	InkUI.label(key, str(sk["key"]), InkUI.rect(0, 0, 32, 32), 21, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_CENTER)
 
+	seal = WuxingSeal.create(_body, "", 112, 30, 34)
 	_name = InkUI.label(_body, str(sk["name"]), InkUI.rect(0, 112, W, 34), 29, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_CENTER, 8)
 	_hint = InkUI.label(_body, "", InkUI.rect(0, 144, W, 28), 21, Color("9fd0dc"), false, HORIZONTAL_ALIGNMENT_CENTER, 6)
 
 
-func update_slot(p_cooldown: int, cost: int, afford: bool, selected: bool) -> void:
+## 换招式：还没画图标的招式先用这一格默认的图标
+func set_skill(sk: Dictionary) -> void:
+	_name.text = str(sk["name"])
+	var id := str(sk.get("glyph", sk["id"]))
+	_glyph.texture = InkUI.tex("skills/" + id) if ResourceLoader.exists("res://assets/ui/skills/%s.png" % id) else _default_glyph
+
+
+func update_slot(p_cooldown: int, cost: int, afford: bool, selected: bool, light: bool = false) -> void:
 	cooldown = p_cooldown
 	can_afford = afford
 	is_selected = selected
-	_qi_text = ("真气 %d" % cost) if cost > 0 else "不耗真气"
+	_pool = "精力" if light else "真气"
+	_qi_text = ("%s %d" % [_pool, cost]) if cost > 0 else "不耗真气"
 	_refresh()
+
+
+## 这一招的五行，和五行真气够几成
+func set_element(vein: String, fill: float) -> void:
+	seal.vein = vein
+	seal.fill = fill
 
 
 func set_selected(on: bool) -> void:
@@ -122,27 +142,28 @@ func set_learned(on: bool) -> void:
 	if is_learned == on:
 		return
 	is_learned = on
-	for c: CanvasItem in [_glyph, _key, _name, _hint]:
+	for c: CanvasItem in [_glyph, _key, _name, _hint, seal]:
 		c.visible = on
 	_body.modulate = Color.WHITE
 	_refresh()
 
 
 func is_usable() -> bool:
-	return is_learned and cooldown == 0 and can_afford
+	return is_learned and blocked_text == "" and cooldown == 0 and can_afford
 
 
 func _refresh() -> void:
 	var ok := is_usable()
 	var col := color_of(skill_index)
-	hint_text = _qi_text if ok else (("冷却 %d 回合" % cooldown) if cooldown > 0 else "真气不足")
+	hint_text = _qi_text if ok else blocked_text if blocked_text != "" else (("冷却 %d 回合" % cooldown) if cooldown > 0 else _pool + "不足")
 	_hint.text = hint_text
-	_hint.add_theme_color_override("font_color", Color("9fd0dc") if ok else Color("f09a7c"))
+	_hint.add_theme_color_override("font_color", (Color("a9d28e") if _pool == "精力" else Color("9fd0dc")) if ok else Color("f09a7c"))
 	_name.add_theme_color_override("font_color", (col.lerp(Color.WHITE, 0.35) if is_selected else InkUI.CREAM) if ok else Color("a19d92"))
 	_glyph_mat.set_shader_parameter("tint", col if ok else col.lerp(Color("6f6e69"), 0.6))
 	_glyph_mat.set_shader_parameter("glow", 0.9 if ok else 0.0)
 	_glyph.modulate = Color.WHITE if ok else Color(0.62, 0.62, 0.62)
 	_frame.modulate = (col.lerp(Color.WHITE, 0.25) if is_selected else InkUI.FRAME) if ok else Color("6f6b60")
 	_wash.visible = ok
+	seal.modulate = Color.WHITE if ok else Color(0.6, 0.6, 0.6)
 	_halo.visible = is_selected and ok
 	_frame.modulate.a = 1.0 if is_learned else 0.35

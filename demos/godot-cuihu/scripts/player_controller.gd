@@ -19,7 +19,7 @@ enum State {
 }
 
 const CELL_W_STD := 64.0
-const CELL_W_RUN := 80.0
+const CELL_W_RUN := 96.0
 const CELL_W_CHANNEL := 80.0
 const CELL_W_COMBAT := 128.0
 const CELL_H := 96.0
@@ -29,8 +29,12 @@ const FEET_OFFSET_PX := 45.0
 const PIXEL_SIZE := 0.0175
 const UPPER_LAYER_Y_THRESHOLD := 1.06
 
-const WALK_FPS := 8.0
-const RUN_FPS := 10.5
+# 走路表第 0 列是站姿，后面 12 列是一轮步子；跑步表 12 列就是一轮（任务 #98，assets_build/98_hero_gait）
+const GAIT_FRAMES := 12
+const WALK_COLS := GAIT_FRAMES + 1
+const RUN_COLS := GAIT_FRAMES
+const WALK_FPS := 15.0
+const RUN_FPS := 22.0
 const CHANNEL_FPS := 7.0
 const SLASH_FRAME_DUR := [0.065, 0.070, 0.135, 0.115] # Col 0 -> 1 -> 2(burst) -> 3(follow-through)
 const DRAW_DURATION := 0.12
@@ -101,6 +105,7 @@ var dust_particles: CPUParticles3D
 var tea_steam_particles: CPUParticles3D
 var sword_vfx: SwordVFX
 var qi_aura_vfx: QiAuraVFX
+var swift_step: SwiftStep # 疾行，main.gd 接上
 
 # Preloaded sprite sheets & OpenGL tangent normal maps
 var _tex_walk: Texture2D
@@ -122,10 +127,17 @@ var facing_row: int = 0 # 0=down, 1=left, 2=right, 3=up
 var is_moving: bool = false
 var qi_aura_active: bool = false
 var qi_style_index: int = QiAuraVFX.QiStyle.CYAN_LOTUS
+## 背着药箱（翠湖开场）：换一张走路图，也跑不起来
+var carrying: bool = false:
+	set(v):
+		if v != carrying:
+			carrying = v
+			_apply_sheet(active_sheet, true)
 
 # Action timers & combo state
 var state_timer: float = 0.0
 var sword_idle_timer: float = 0.0
+var _still_sec: float = 0.0 # 站着不动多久了，呼吸用
 var slash_stage: int = 0
 var slash_vfx_fired: bool = false
 var slash_combo_queued: bool = false
@@ -146,7 +158,7 @@ var _last_prompt_text: String = ""
 var use_forced_input: bool = false
 var forced_input: Vector2 = Vector2.ZERO
 var forced_sprint: bool = false
-# Locked during v8 tactical battle mode or dialogue/journal modal so explore input & physics remain paused cleanly
+# Locked during v8 tactical battle mode or dialogue / full-screen pages so explore input & physics remain paused cleanly
 var demo_controls: bool = false # 运功、换斗气是演示功能，--demo-controls 才响应按键（#47）
 var controls_locked: bool = false
 # Optional cross-region walkable height callback (set by WorldRouter when leaving T01; empty = default T01)
@@ -189,6 +201,7 @@ func _ready() -> void:
 			sprite_mat.set_shader_parameter("roughness_val", roughness_val)
 			sprite_mat.set_shader_parameter("specular_val", specular_val)
 			sprite_mat.set_shader_parameter("invert_normal_y", invert_normal_y)
+			SpriteBreath.enable(sprite_mat)
 			_apply_sheet("walk", true)
 			_apply_frame()
 
@@ -197,7 +210,7 @@ func _ready() -> void:
 	_build_tea_steam_particles()
 
 	# Snap initial Y to walkable surface
-	var h := sample_walkable_height(Vector2(position.x, position.z), position.y >= UPPER_LAYER_Y_THRESHOLD)
+	var h := sample_walkable_height(Vector2(position.x, position.z), on_teahouse_floor(position))
 	if h > -900.0:
 		position.y = h
 	_sync_collision_mask()
@@ -341,12 +354,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			action_slash()
 
 
+## 站定（收剑、持剑都算）就呼吸，一动就停
+func _process(delta: float) -> void:
+	_still_sec = _still_sec + delta if state == State.IDLE or state == State.SWORD_IDLE else 0.0
+	if sprite_mat != null:
+		SpriteBreath.set_amount(sprite_mat, SpriteBreath.settle(_still_sec))
+
+
 func _physics_process(delta: float) -> void:
 	if controls_locked:
 		return
 	var input_vec := _read_move_input()
-	var sprint_held := _is_sprint_held()
 	var has_move := input_vec.length_squared() > 0.0001
+	var swift := swift_step != null and swift_step.tick(has_move and not state in [State.SIT, State.SKILL_SLASH, State.DRAWING, State.SHEATHING], delta)
+	var sprint_held := _is_sprint_held() or swift
 
 	match state:
 		State.SIT:
@@ -459,6 +480,8 @@ func _read_move_input() -> Vector2:
 
 
 func _is_sprint_held() -> bool:
+	if carrying:
+		return false
 	if use_forced_input:
 		return forced_sprint
 	return Input.is_action_pressed("sprint") or Input.is_key_pressed(KEY_SHIFT)
@@ -470,8 +493,11 @@ func _process_locomotion(input_vec: Vector2, sprint_held: bool, delta: float) ->
 	_update_facing(dir)
 
 	var prev_pos := position
-	var prev_upper := prev_pos.x >= 1.40 and prev_pos.z <= 1.25 and prev_pos.y >= UPPER_LAYER_Y_THRESHOLD
+	var prev_upper := on_teahouse_floor(prev_pos)
+	var swift := swift_step != null and swift_step.active
 	var speed := run_speed if sprint_held else move_speed
+	if swift:
+		speed *= SwiftStep.SPEED_MULT
 	velocity = Vector3(dir.x * speed, 0.0, dir.y * speed)
 	move_and_slide()
 
@@ -492,14 +518,14 @@ func _process_locomotion(input_vec: Vector2, sprint_held: bool, delta: float) ->
 	if sprint_held:
 		state = State.RUN
 		_apply_sheet("run")
-		anim_timer += delta * RUN_FPS
-		anim_frame = int(anim_timer) % 4
+		anim_timer += delta * RUN_FPS * (1.25 if swift else 1.0)
+		anim_frame = gait_col(anim_timer, true)
 		_set_dust_emitting(true)
 	else:
 		state = State.WALK
 		_apply_sheet("walk")
 		anim_timer += delta * WALK_FPS
-		anim_frame = int(anim_timer) % 4
+		anim_frame = gait_col(anim_timer, false)
 		_set_dust_emitting(false)
 
 
@@ -606,7 +632,7 @@ func action_interact() -> bool:
 func is_near_explore_dummy() -> bool:
 	if not t01_native_interacts_enabled:
 		return false
-	var on_upper := position.x >= 1.40 and position.z <= 1.25 and position.y >= UPPER_LAYER_Y_THRESHOLD
+	var on_upper := on_teahouse_floor(position)
 	if on_upper:
 		return false
 	var d := Vector2(position.x - CollisionBuilder.EXPLORE_DUMMY_POS.x, position.z - CollisionBuilder.EXPLORE_DUMMY_POS.z).length()
@@ -811,7 +837,7 @@ func get_nearby_seat_info() -> Dictionary:
 		return {}
 	var best: Dictionary = {}
 	var best_d := INTERACT_RADIUS
-	var on_upper := position.x >= 1.40 and position.z <= 1.25 and position.y >= UPPER_LAYER_Y_THRESHOLD
+	var on_upper := on_teahouse_floor(position)
 	for seat: Dictionary in SEAT_SPOTS:
 		if bool(seat["require_upper"]) != on_upper:
 			continue
@@ -842,7 +868,7 @@ func _sample_current_walkable_height(p: Vector2, is_upper_layer: bool = false) -
 
 ## 读档用：存档里的位置现在还能不能站人（地图改过就可能不能）
 func is_walkable_at(pos: Vector3) -> bool:
-	var upper := t01_native_interacts_enabled and pos.x >= 1.40 and pos.z <= 1.25 and pos.y >= UPPER_LAYER_Y_THRESHOLD
+	var upper := t01_native_interacts_enabled and on_teahouse_floor(pos)
 	return _sample_current_walkable_height(Vector2(pos.x, pos.z), upper) > -900.0
 
 
@@ -875,12 +901,12 @@ func _refresh_prompt() -> void:
 
 
 func _sync_collision_mask() -> void:
-	var in_teahouse_zone := t01_native_interacts_enabled and position.x >= 1.40 and position.z <= 1.25 and position.y >= UPPER_LAYER_Y_THRESHOLD
+	var in_teahouse_zone := t01_native_interacts_enabled and on_teahouse_floor(position)
 	collision_mask = CollisionBuilder.LAYER_UPPER if in_teahouse_zone else CollisionBuilder.LAYER_LOWER
 
 
 func set_pose(pos: Vector3, row: int = 0, frame_idx: int = 0) -> void:
-	var in_teahouse_zone := t01_native_interacts_enabled and pos.x >= 1.40 and pos.z <= 1.25 and pos.y >= UPPER_LAYER_Y_THRESHOLD
+	var in_teahouse_zone := t01_native_interacts_enabled and on_teahouse_floor(pos)
 	var h := _sample_current_walkable_height(Vector2(pos.x, pos.z), in_teahouse_zone)
 	position = Vector3(pos.x, h if h > -900.0 else pos.y, pos.z)
 	velocity = Vector3.ZERO
@@ -894,7 +920,7 @@ func set_pose(pos: Vector3, row: int = 0, frame_idx: int = 0) -> void:
 	_apply_sheet("walk")
 	_sync_collision_mask()
 	facing_row = clampi(row, 0, 3)
-	anim_frame = clampi(frame_idx, 0, 3)
+	anim_frame = clampi(frame_idx, 0, WALK_COLS - 1)
 	_set_dust_emitting(false)
 	_set_tea_steam_emitting(false)
 	_apply_frame()
@@ -924,7 +950,7 @@ func set_qi_capture_pose(
 # Direct pose helper for deterministic screenshot captures
 func set_action_pose(sheet_name: String, pos: Vector3, row: int, frame_idx: int, target_state: State = State.IDLE, snap_ground: bool = true) -> void:
 	if snap_ground:
-		var in_teahouse_zone := pos.x >= 1.40 and pos.z <= 1.25 and pos.y >= UPPER_LAYER_Y_THRESHOLD
+		var in_teahouse_zone := on_teahouse_floor(pos)
 		var h := sample_walkable_height(Vector2(pos.x, pos.z), in_teahouse_zone)
 		position = Vector3(pos.x, h if h > -900.0 else pos.y, pos.z)
 	else:
@@ -933,7 +959,7 @@ func set_action_pose(sheet_name: String, pos: Vector3, row: int, frame_idx: int,
 	state = target_state
 	_apply_sheet(sheet_name)
 	facing_row = clampi(row, 0, 2 if sheet_name == "sit" else 3)
-	anim_frame = clampi(frame_idx, 0, 3)
+	anim_frame = clampi(frame_idx, 0, sheet_cols(sheet_name) - 1)
 	_set_dust_emitting(target_state == State.RUN)
 	if target_state == State.SIT:
 		collision_mask = 0
@@ -959,6 +985,20 @@ func set_action_pose(sheet_name: String, pos: Vector3, row: int, frame_idx: int,
 	_refresh_prompt()
 
 
+## 走或跑到第几帧该取哪一列
+static func gait_col(frame: float, running: bool) -> int:
+	return int(frame) % GAIT_FRAMES + (0 if running else 1)
+
+
+static func sheet_cols(sheet_name: String) -> int:
+	match sheet_name:
+		"walk":
+			return WALK_COLS
+		"run":
+			return RUN_COLS
+	return 4
+
+
 func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 	if not force and active_sheet == sheet_name:
 		return
@@ -966,14 +1006,14 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 
 	var albedo_tex: Texture2D = _tex_walk
 	var normal_tex: Texture2D = _norm_walk
-	var grid := Vector2(4.0, 4.0)
+	var grid := Vector2(float(sheet_cols(sheet_name)), 4.0)
 	var cell_w := CELL_W_STD
 
 	match sheet_name:
 		"run":
 			albedo_tex = _tex_run
 			normal_tex = _norm_run
-			cell_w = float(_tex_run.get_width()) / 4.0 if _tex_run != null else CELL_W_RUN
+			cell_w = float(_tex_run.get_width()) / RUN_COLS if _tex_run != null else CELL_W_RUN
 		"channel":
 			albedo_tex = _tex_channel
 			normal_tex = _norm_channel
@@ -987,10 +1027,14 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 			normal_tex = _norm_sit
 			grid = Vector2(4.0, 3.0)
 			cell_w = float(_tex_sit.get_width()) / 4.0 if _tex_sit != null else CELL_W_STD
+		"fist", "palm", "claw", "iron", "taiji_a", "taiji_b": # 战斗里的空手招式，演出时借来用
+			albedo_tex = TextureLoader.load_tex("swordsman_%s_sheet.png" % sheet_name)
+			normal_tex = TextureLoader.load_tex("swordsman_%s_normal.png" % sheet_name)
+			cell_w = CELL_W_COMBAT
 		_:
-			albedo_tex = _tex_walk
-			normal_tex = _norm_walk
-			cell_w = float(_tex_walk.get_width()) / 4.0 if _tex_walk != null else CELL_W_STD
+			albedo_tex = TextureLoader.load_tex("swordsman_carry_sheet.png") if carrying else _tex_walk
+			normal_tex = TextureLoader.load_tex("swordsman_carry_normal.png") if carrying else _norm_walk
+			cell_w = float(_tex_walk.get_width()) / WALK_COLS if _tex_walk != null else CELL_W_STD
 
 	if sprite_mesh != null:
 		var quad := sprite_mesh.mesh as QuadMesh
@@ -1010,7 +1054,7 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 func _apply_frame() -> void:
 	if sprite_mat != null:
 		var max_row := 2 if active_sheet == "sit" else 3
-		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(clampi(anim_frame, 0, 3)), float(clampi(facing_row, 0, max_row))))
+		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(clampi(anim_frame, 0, sheet_cols(active_sheet) - 1)), float(clampi(facing_row, 0, max_row))))
 
 
 func _update_facing(v: Vector2) -> void:
@@ -1034,13 +1078,18 @@ func get_quad_size() -> Vector2:
 	return Vector2.ZERO
 
 
+## 站在茶楼的台基、廊下或屋里。北坡也比这高，所以要连同茶楼占的地方一起看
+static func on_teahouse_floor(pos: Vector3) -> bool:
+	return pos.y >= UPPER_LAYER_Y_THRESHOLD and pos.x >= 1.40 and pos.x <= 7.10 and pos.z >= -3.60 and pos.z <= 1.25
+
+
 # Returns exact walkable Y at world (x, z), or -999.0 if outside walkable zones
 static func sample_walkable_height(p: Vector2, is_upper_layer: bool = false) -> float:
 	var x := p.x
 	var z := p.y
 
 	# 1. Left bank cobblestone path & meadow
-	if x >= -13.0 and x <= -5.80 and z >= 0.0 and z <= 5.6:
+	if x >= -7.0 and x <= -5.80 and z >= 0.9 and z <= 2.4:
 		return 0.67
 
 	# 2. Curved Stone Arch Bridge (X: -5.80 .. -0.60, Z: 0.70 .. 2.50)
@@ -1088,4 +1137,5 @@ static func sample_walkable_height(p: Vector2, is_upper_layer: bool = false) -> 
 		var pfrac := clampf((z - 2.45) / 0.14, 0.0, 1.0)
 		return lerpf(0.75, 0.72, pfrac)
 
-	return -999.0
+	# 8. 其余的路、空地、渡口栈桥、北坡
+	return VillageGround.walk_height(p)

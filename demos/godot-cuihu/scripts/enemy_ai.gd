@@ -9,9 +9,13 @@ extends RefCounted
 ##   LINE_2      直线 2 格穿透
 ##   REACH_2     正前方第 2 格单体（隔一格点刺）
 ##   LEAP_ROW_3  跃至目标邻格（距自身 leap_min~leap_max 格）后横扫面前一排 3 格，附击退
+##   THROW       暗器：直线上 range_min~range_max 格内的头一个人，中间有人（不论敌友）就被挡下
 ##   SELF        自身
 ##
+## 友方（遭遇表的 allies）用同一套招式表和决策，只是对手换成敌人。对手不止一个时每个都算一遍，挑分最高的。
+##
 ## AI 四层优先级：
+##   （练着内功的人在 P1 之后先想内功：能打出全额伤害就出招，否则该运功运功、该调息调息，见 _plan_art）
 ##   P1 保命架招：带 SELF 招式的（雷彪的铁臂横江等）血量低于该招 hp_threshold 且招式就绪 → 走到距目标 1~2 格、朝向目标施放
 ##   P2 寻侧背打点：遍历 BFS 可达格 × 可用招式 × 四向，score = 伤害 × 朝向偏好 + 击退加分 - 误伤友军
 ##   P3 职业走位：近战找与友军成夹角的格，枪兵保持直线 2 格
@@ -21,6 +25,12 @@ const DATA_PATH := "res://data/encounter_tables.json"
 const DEF_COEFF := 0.55
 const MIN_DAMAGE := 28.0
 const REST_QI_GAIN := 20
+const CHANNEL := "@channel" # 练着内功的人运功、调息，不在招式表里
+const REST := "@rest"
+const TIRED_QI := 40
+const TAIJI_WARD := 0.50 # 练太极功的，护体剩几成以下才运功
+const ALLY_PREF := 0.75
+const RANGED_AT := {"ranged_poker": 2, "thrower": 3} # 远的站几格外最顺手
 const DIR_PREF := {"FRONT": 1.00, "SIDE": 1.10, "BACK": 1.20}
 
 static var _data: Dictionary = {}
@@ -74,6 +84,8 @@ static func grant_encounter_victory_rewards(encounter_id: String, gs: GameStateS
 	elif first_flag == "" and daily_key == "" and vr.has("default_victory"):
 		tier = "default"
 		pack = vr["default_victory"] as Dictionary
+	elif gs != null and daily_key != "" and daily_limit > 0 and gs.get_daily_usage_count(daily_key) < daily_limit:
+		gs.record_daily_usage(daily_key, 1) # 后山野兽只头一回给武学点，当天照样不再出来
 
 	var granted: Dictionary = {}
 	var toast := str(vr.get("repeat_toast", ""))
@@ -139,7 +151,7 @@ static func estimate_enemy_damage(attacker: BattleUnit, defender: BattleUnit, sk
 	if mult <= 0.0:
 		return {"damage": 0, "relation": rel, "front_dr": 0.0}
 	var def_eff := float(defender.get_effective_def()) * DEF_COEFF
-	var base := maxf(MIN_DAMAGE, float(attacker.atk) * mult * attacker.get_atk_buff_mult() - def_eff)
+	var base := maxf(MIN_DAMAGE, float(attacker.atk) * mult * attacker.get_atk_buff_mult() - def_eff) * InnerArts.deal_mult(attacker, attacker.vein) * (1.0 + attacker.next_hit_bonus) * InnerArts.take_mult(defender)
 	var rel_type := str(rel["type"])
 	var total := apply_guard_reduction(defender, rel_type, base, float(rel["mult"]))
 	var front_dr := defender.get_effective_front_dr() if rel_type == "FRONT" else 0.0
@@ -158,14 +170,19 @@ static func apply_guard_reduction(defender: BattleUnit, rel_type: String, base_w
 # ------------------------------------------------------------------ 决策
 ## 返回行动计划：
 ## {"tier": "P1".."P4", "move_to": Vector2i, "skill_id": String, "dir": Vector2i,
-##  "leap_to": Vector2i, "aoe": Array[Vector2i], "score": float}
+##  "target": BattleUnit, "leap_to": Vector2i, "aoe": Array[Vector2i], "score": float}
 static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
-	var target := mgr.hero
+	if unit.scripted and not unit.is_ally and not unit.script_done():
+		return _plan_script(unit, mgr)
+	var foes := mgr.get_foes(unit)
+	var target := _nearest(unit, foes) # 架招和逼近认最近的那个
 	var occ := mgr.get_occupied_cells(unit)
-	var reach := mgr.grid.compute_reachable_cells(unit.grid_cell, unit.get_effective_move_range(), occ)
+	var reach := mgr.grid.compute_reachable_cells(unit.grid_cell, unit.get_effective_move_range(), occ, mgr.get_pressed_cells(unit))
 	var candidates: Array[Vector2i] = [unit.grid_cell]
+	var held := BeastMoves.held_by(unit, mgr) # 缠着人就不走开
 	for c in reach:
-		candidates.append(c)
+		if held == null:
+			candidates.append(c)
 
 	# P1 保命架招
 	var guard_id := _guard_skill(unit)
@@ -183,40 +200,30 @@ static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 					best_d = cost
 					best_c = c
 			var self_cells: Array[Vector2i] = [best_c]
-			return {"tier": "P1", "move_to": best_c, "skill_id": guard_id,
+			return {"tier": "P1", "target": target, "move_to": best_c, "skill_id": guard_id,
 				"dir": _cardinal(target.grid_cell - best_c), "leap_to": BattleGrid.INVALID_CELL,
 				"aoe": self_cells, "score": 9999.0}
 
 	# P2 / P3：枚举可达格 × 招式 × 方向
 	var best: Dictionary = {}
-	var best_score := 0.0
-	for sid_v in unit.enemy_skill_ids:
-		var sid := str(sid_v)
-		var sk := get_skill(sid)
-		var shape := str(sk.get("shape", ""))
-		if shape == "SELF" or not is_skill_ready(unit, sid):
-			continue
-		if shape == "LEAP_ROW_3":
-			var leap := _best_leap(unit, sid, sk, mgr, occ)
-			if not leap.is_empty() and float(leap["score"]) > best_score:
-				best_score = float(leap["score"])
-				best = leap
-			continue
-		for cand in candidates:
-			for d in BattleGrid.CARDINAL_DIRS:
-				var cells := compute_shape_cells(shape, cand, d)
-				if not cells.has(target.grid_cell):
-					continue
-				var est := estimate_enemy_damage(unit, target, sid, cand)
-				var rel_t := str((est["relation"] as Dictionary)["type"])
-				var sc := float(est["damage"]) * float(DIR_PREF[rel_t])
-				sc -= 40.0 * float(_allies_in(cells, unit, mgr))
-				sc += _role_bonus(unit, cand, target, mgr)
-				sc -= 0.5 * float(BattleGrid.manhattan(cand, unit.grid_cell)) # 同分时少走几步
-				if sc > best_score:
-					best_score = sc
-					best = {"tier": "P2", "move_to": cand, "skill_id": sid, "dir": d,
-						"leap_to": BattleGrid.INVALID_CELL, "aoe": cells, "score": sc}
+	for foe in foes:
+		var hit := _best_attack(unit, foe, candidates, occ, mgr)
+		if not hit.is_empty() and foe.is_ally: # 主角才是正主，分差不多时先打主角
+			hit["score"] = float(hit["score"]) * ALLY_PREF
+		if not hit.is_empty() and (best.is_empty() or float(hit["score"]) > float(best["score"])):
+			best = hit
+	var art := _plan_art(unit, best)
+	if art == REST or (art == CHANNEL and not best.is_empty()): # 够得着人的原地运，够不着的边走边运
+		var spot := unit.grid_cell
+		if art == CHANNEL and InnerArts.wants_neighbours(unit): # 贴到人身边再运
+			var near := 999
+			for c in candidates:
+				var steps := BattleGrid.manhattan(c, unit.grid_cell)
+				var gap := (c - (best["target"] as BattleUnit).grid_cell).abs()
+				if maxi(gap.x, gap.y) == 1 and steps < near:
+					near = steps
+					spot = c
+		return _self_plan(unit, target, spot, art)
 	if not best.is_empty():
 		return best
 
@@ -225,18 +232,143 @@ static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 	var move_score := -INF
 	for c in candidates:
 		var sc := -float(BattleGrid.manhattan(c, target.grid_cell)) * 10.0 + _role_bonus(unit, c, target, mgr)
-		if unit.ai_role == "ranged_poker":
-			sc = -float(absi(BattleGrid.manhattan(c, target.grid_cell) - 2)) * 10.0 + _role_bonus(unit, c, target, mgr)
+		if RANGED_AT.has(unit.ai_role):
+			sc = -float(absi(BattleGrid.manhattan(c, target.grid_cell) - int(RANGED_AT[unit.ai_role]))) * 10.0 + _role_bonus(unit, c, target, mgr)
 		if sc > move_score:
 			move_score = sc
 			move_c = c
+	if art == CHANNEL:
+		return _self_plan(unit, target, move_c, art)
 	var no_cells: Array[Vector2i] = []
-	return {"tier": "P4", "move_to": move_c, "skill_id": "", "dir": _cardinal(target.grid_cell - move_c),
+	return {"tier": "P4", "target": target, "move_to": move_c, "skill_id": "", "dir": _cardinal(target.grid_cell - move_c),
 		"leap_to": BattleGrid.INVALID_CELL, "aoe": no_cells, "score": 0.0}
 
 
-static func _best_leap(unit: BattleUnit, sid: String, sk: Dictionary, mgr: BattleManager, occ: Dictionary) -> Dictionary:
+static func _self_plan(unit: BattleUnit, target: BattleUnit, cell: Vector2i, what: String) -> Dictionary:
+	var self_cells: Array[Vector2i] = [cell]
+	return {"tier": "ART", "target": target, "move_to": cell, "skill_id": what, "dir": _cardinal(target.grid_cell - cell),
+		"leap_to": BattleGrid.INVALID_CELL, "aoe": self_cells, "score": 0.0}
+
+
+## 练着内功的人这回合要不要运功、调息，都不要就是空串。best 是这回合最好的一招
+static func _plan_art(unit: BattleUnit, best: Dictionary) -> String:
+	if unit.front_art == "":
+		return ""
+	if not best.is_empty() and Ward.opens(best["target"], Ward.enemy_power(unit, get_skill(str(best["skill_id"])), best["target"])):
+		return "" # 能打破、或者正破着，先出招
+	if unit.rested == 0 and unit.qi < TIRED_QI and not (InnerArts.is_nourish(unit.front_art) and InnerArts.can_channel(unit)) or Statuses.wants_rest(unit):
+		return REST
+	if not InnerArts.can_channel(unit) or unit.qi_buff_turns > 0 or unit.next_hit_bonus > 0.0:
+		return ""
+	if unit.front_art == InnerArts.TAIJI and (unit.ward_broken > 0 or float(unit.ward) >= unit.max_ward * TAIJI_WARD):
+		return ""
+	if InnerArts.is_nourish(unit.front_art) and unit.max_qi - unit.qi < InnerArts.NOURISH_QI / 2:
+		return ""
+	return CHANNEL
+
+
+static func _nearest(unit: BattleUnit, foes: Array[BattleUnit]) -> BattleUnit:
+	var best := foes[0]
+	for f in foes:
+		if BattleGrid.manhattan(f.grid_cell, unit.grid_cell) < BattleGrid.manhattan(best.grid_cell, unit.grid_cell):
+			best = f
+	return best
+
+
+static func _best_attack(unit: BattleUnit, target: BattleUnit, candidates: Array[Vector2i], occ: Dictionary, mgr: BattleManager) -> Dictionary:
+	var best: Dictionary = {}
+	var best_score := 0.0
+	var holding := BeastMoves.held_by(unit, mgr) != null
+	for sid_v in unit.enemy_skill_ids:
+		var sid := str(sid_v)
+		var sk := get_skill(sid)
+		var shape := str(sk.get("shape", ""))
+		if shape == "SELF" or not is_skill_ready(unit, sid) or (holding and not BeastMoves.keeps_hold(sk)):
+			continue
+		if unit.ward_broken > 0 and (sk.get("apply", {}) as Dictionary).has(BeastMoves.COIL): # 破着体缠不住人
+			continue
+		if shape == "LEAP_ROW_3":
+			var leap := _best_leap(unit, target, sid, sk, mgr, occ)
+			if not leap.is_empty() and float(leap["score"]) > best_score:
+				best_score = float(leap["score"])
+				best = leap
+			continue
+		for cand in candidates:
+			for d in BattleGrid.CARDINAL_DIRS:
+				var cells := throw_cells(sk, cand, d, occ) if shape == "THROW" else compute_shape_cells(shape, cand, d)
+				if not cells.has(target.grid_cell):
+					continue
+				var est := estimate_enemy_damage(unit, target, sid, cand)
+				var rel_t := str((est["relation"] as Dictionary)["type"])
+				var sc := float(est["damage"]) * float(DIR_PREF[rel_t])
+				sc -= 40.0 * float(_allies_in(cells, unit, mgr))
+				sc += _role_bonus(unit, cand, target, mgr)
+				if (sk.get("apply", {}) as Dictionary).has(BeastMoves.COIL): # 缠上以后每回合都疼，折进这一招里
+					sc += target.max_hp * BeastMoves.COIL_HP * 2.0
+				sc -= 0.5 * float(BattleGrid.manhattan(cand, unit.grid_cell)) # 同分时少走几步
+				if sc > best_score:
+					best_score = sc
+					best = {"tier": "P2", "target": target, "move_to": cand, "skill_id": sid, "dir": d,
+						"leap_to": BattleGrid.INVALID_CELL, "aoe": cells, "score": sc}
+	return best
+
+
+## 暗器打得到的那一格：直线上头一个人；太近、太远、没人都是空。occ 不含出手的人自己
+static func throw_cells(sk: Dictionary, from: Vector2i, dir: Vector2i, occ: Dictionary) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for i in range(1, int(sk.get("range_max", 4)) + 1):
+		if occ.has(from + dir * i):
+			if i >= int(sk.get("range_min", 2)):
+				out.append(from + dir * i)
+			break
+	return out
+
+
+## 按顺序出招的对手：下一招是什么就出什么。走得到就走过去，走不到就施展轻功落到身边，所以每一招都到得了；
+## 招式带 leap_behind 的一定跃到主角背后，背后站不了人就落在身侧。
+## 只管一对一：四面都被别人占住时落不下来，招式会放空
+static func _plan_script(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 	var target := mgr.hero
+	var occ := mgr.get_occupied_cells(unit)
+	var sid := unit.enemy_skill_ids[unit.script_step]
+	var shape := str(get_skill(sid).get("shape", ""))
+	var plan := {"tier": "P2", "target": target, "move_to": unit.grid_cell, "skill_id": sid, "dir": _cardinal(target.grid_cell - unit.grid_cell),
+		"leap_to": BattleGrid.INVALID_CELL, "score": 1.0}
+	var behind := bool(get_skill(sid).get("leap_behind", false))
+	var found := shape == "SELF"
+	if not found and not behind:
+		var cells: Array[Vector2i] = [unit.grid_cell]
+		cells.append_array(mgr.grid.compute_reachable_cells(unit.grid_cell, unit.get_effective_move_range(), occ, mgr.get_pressed_cells(unit)))
+		var best := 999
+		for c in cells:
+			for d in BattleGrid.CARDINAL_DIRS:
+				var steps := BattleGrid.manhattan(c, unit.grid_cell)
+				if steps < best and compute_shape_cells(shape, c, d).has(target.grid_cell):
+					best = steps
+					plan["move_to"] = c
+					plan["dir"] = d
+					found = true
+	if not found:
+		var best := 999
+		for d in BattleGrid.CARDINAL_DIRS:
+			var land: Vector2i = target.grid_cell - d
+			if not BattleStage.is_in_bounds(land) or occ.has(land):
+				continue
+			var cost := BattleGrid.manhattan(land, unit.grid_cell)
+			if behind: # d 和主角面朝同一边，就是站在他背后
+				cost = {"BACK": 0, "SIDE": 1}.get(str(BattleUnit.compute_attack_relation(land, target.grid_cell, target.facing_dir)["type"]), 2)
+			if cost < best:
+				best = cost
+				plan["leap_to"] = land
+				plan["dir"] = d
+		if plan["leap_to"] == unit.grid_cell: # 已经站在那儿了，转个身就出招
+			plan["leap_to"] = BattleGrid.INVALID_CELL
+	var from: Vector2i = plan["move_to"] if plan["leap_to"] == BattleGrid.INVALID_CELL else plan["leap_to"]
+	plan["aoe"] = compute_shape_cells(shape, from, plan["dir"])
+	return plan
+
+
+static func _best_leap(unit: BattleUnit, target: BattleUnit, sid: String, sk: Dictionary, mgr: BattleManager, occ: Dictionary) -> Dictionary:
 	var lmin := int(sk.get("leap_min", 2))
 	var lmax := int(sk.get("leap_max", 3))
 	var best: Dictionary = {}
@@ -261,7 +393,7 @@ static func _best_leap(unit: BattleUnit, sid: String, sk: Dictionary, mgr: Battl
 		sc -= 40.0 * float(_allies_in(cells, unit, mgr))
 		if sc > best_sc:
 			best_sc = sc
-			best = {"tier": "P2", "move_to": unit.grid_cell, "skill_id": sid, "dir": d,
+			best = {"tier": "P2", "target": target, "move_to": unit.grid_cell, "skill_id": sid, "dir": d,
 				"leap_to": land, "aoe": cells, "score": sc}
 	return best
 
@@ -270,7 +402,7 @@ static func _allies_in(cells: Array[Vector2i], unit: BattleUnit, mgr: BattleMana
 	var n := 0
 	for c in cells:
 		var u := mgr.get_unit_at_cell(c)
-		if u != null and u != unit and not u.is_player:
+		if u != null and u != unit and u.is_friend() == unit.is_friend():
 			n += 1
 	return n
 
@@ -286,12 +418,21 @@ static func _role_bonus(unit: BattleUnit, cell: Vector2i, target: BattleUnit, mg
 				bonus += 30.0
 			elif BattleGrid.manhattan(cell, target.grid_cell) == 1:
 				bonus -= 12.0
+		"thrower":
+			# 扔暗器的：站开三格以上，别让人贴上来
+			if to_target.x == 0 or to_target.y == 0:
+				bonus += 10.0
+			for foe in mgr.get_foes(unit):
+				if BattleGrid.manhattan(cell, foe.grid_cell) == 1:
+					bonus -= 40.0
+			if BattleGrid.manhattan(cell, target.grid_cell) >= 3:
+				bonus += 15.0
 		"aggressive_melee", "boss_bruiser":
 			# 近战：与友军从不同方向贴住目标，形成夹角
 			if BattleGrid.manhattan(cell, target.grid_cell) == 1:
 				var my_side := target.grid_cell - cell
-				for other in mgr.dummies:
-					if other == unit or not other.is_alive:
+				for other in mgr.all_units:
+					if other == unit or not other.is_alive or other.is_friend() != unit.is_friend():
 						continue
 					if BattleGrid.manhattan(other.grid_cell, target.grid_cell) == 1:
 						var their_side := target.grid_cell - other.grid_cell

@@ -9,8 +9,8 @@ extends RefCounted
 ##   4. 3 座内景 3D 物理碰撞边界与可走区高度（含演武台/讲席台阶坡度）
 ##   5. 3 名 #14 正式 NPC（周铁拳/洛水掌柜/洛邑学正）精灵、法线与 64x64 正式头像（Nearest 非 Atlas 回退）
 ##   6. 武馆木桩 & 周铁拳触发战棋木桩试手并安全返回演武院原位 + 武学点写入 /root/GameState
-##   7. 客栈住店歇息（扣银两、回满精力、推进江湖年历时辰写入 /root/GameState）+ 二楼封梯提示
-##   8. 书院诵读经史（逐级递增升级·满10级溢出+5武学点·每日2次）/ 代抄古籍（获12两·每日2次）写入 /root/GameState
+##   7. 客栈住店歇息（扣银两、推进江湖年历时辰写入 /root/GameState）+ 二楼封梯提示
+##   8. 书院诵读经史（逐级递增升级·满10级不再给武学点·每日2次）/ 代抄古籍（获12两·每日2次）写入 /root/GameState
 ##   9. 3 座内景像素密度（0.0175 m/px）与 Nearest 过滤 0 违规 + 切图往返节点/材质零泄漏
 
 const C01 := "C01_luoyang_city"
@@ -106,9 +106,8 @@ static func run(main_node: Node3D) -> void:
 	var spar_vr: Dictionary = spar_enc_def.get("victory_rewards", {})
 	check.call(
 		not spar_enc_def.is_empty() and bool(spar_enc_def.get("repeatable", false))
-		and int((spar_vr.get("first_victory", {}) as Dictionary).get("martial_points", 0)) == 15
-		and int((spar_vr.get("daily_victory", {}) as Dictionary).get("martial_points", 0)) == 5
-		and int(spar_vr.get("daily_limit", 0)) == 1,
+		and int((spar_vr.get("first_victory", {}) as Dictionary).get("martial_points", 0)) == 10
+		and not spar_vr.has("daily_victory"),
 		"encounter_tables_defines_wuguan_spar_rewards"
 	)
 	var inn_dlg_choices: Array = ((dq.dialogues_by_id.get("dlg_ly_innkeeper_hall", {}) as Dictionary).get("nodes", {}) as Dictionary).get("n1", {}).get("choices", [])
@@ -123,7 +122,7 @@ static func run(main_node: Node3D) -> void:
 		and (sc_dlg_choices[1] as Dictionary).get("action") is Dictionary
 		and int(sc_study_act.get("daily_limit", 0)) == 2
 		and str(sc_study_act.get("progress_formula", "")) == "level_plus_one"
-		and int((sc_study_act.get("overflow_grant", {}) as Dictionary).get("martial_points", 0)) == 5
+		and (sc_study_act["overflow_grant"] as Dictionary).is_empty()
 		and int(sc_copy_act.get("daily_limit", 0)) == 2
 		and int((sc_copy_act.get("grant", {}) as Dictionary).get("silver", 0)) == 12,
 		"dialogues_use_data_driven_action_dicts"
@@ -258,9 +257,8 @@ static func run(main_node: Node3D) -> void:
 	check.call(
 		not main_node.in_battle_mode and router.current_region_id == WUGUAN and wg_node.visible
 		and not water.visible and player.position.distance_to(spar_pos) < 0.05
-		and gs.martial_points == mp_before_spar + 15
-		and bool(gs.get_flag("ly_wuguan_spar_first_win", false))
-		and gs.get_daily_usage_count("ly_wuguan_spar_daily") == 1,
+		and gs.martial_points == mp_before_spar + 10
+		and bool(gs.get_flag("ly_wuguan_spar_first_win", false)),
 		"wuguan_spar_returns_cleanly_to_yard_and_grants_first_win_mp",
 		"pos=%s mp=%d" % [str(player.position), gs.martial_points]
 	)
@@ -280,7 +278,7 @@ static func run(main_node: Node3D) -> void:
 		"mp=%d toast=%s" % [gs.martial_points, dq.toast_lbl.text]
 	)
 
-	# Next calendar day: daily reward grants +5 MP once, then same-day repeat blocked again!
+	# 隔天再打也没有：木桩只头一回给
 	gs.advance_day(1)
 	dq.try_interact_nearby(true)
 	bm.set_simulation_frozen(true)
@@ -298,8 +296,8 @@ static func run(main_node: Node3D) -> void:
 	main_node._exit_battle_immediate()
 	await tree.process_frame
 	check.call(
-		mp_after_daily == mp_after_first + 5 and gs.martial_points == mp_after_daily,
-		"wuguan_spar_next_day_daily_grants_5mp_once",
+		mp_after_daily == mp_after_first and gs.martial_points == mp_after_daily,
+		"wuguan_spar_never_pays_twice",
 		"first=%d daily=%d repeat=%d" % [mp_after_first, mp_after_daily, gs.martial_points]
 	)
 
@@ -375,10 +373,9 @@ static func run(main_node: Node3D) -> void:
 	dq.try_interact_nearby(true)
 	check.call(dq.toast_lbl.text.contains("二楼"), "inn_stairs_shows_closed_notice", dq.toast_lbl.text)
 
-	# Innkeeper NPC portrait + free tea (+30 stamina, 1/day limit) + paid rest (10 silver, full stamina, +4 shichen)
+	# Innkeeper NPC portrait + free tea (1/day limit) + paid rest (10 silver, +4 shichen)
 	check.call(dq.active_npc_entries.size() == 1 and str(dq.active_npc_entries[0]["npc_id"]) == "npc_luoyang_innkeeper",
 		"inn_spawns_formal_npc_innkeeper")
-	gs.modify_stamina(-70) # stamina -> 30
 	var ag_before := gs.silver
 	var sh_tea0 := int(gs.world_calendar["shichen_index"])
 	var day_tea0 := int(gs.world_calendar["day"])
@@ -395,31 +392,31 @@ static func run(main_node: Node3D) -> void:
 		and dq.active_portrait_file == "portrait_npc_luoyang_innkeeper.png",
 		"innkeeper_formal_64x64_portrait", dq.active_portrait_file
 	)
-	# Choice 1: Free tea -> +30 stamina (30 -> 60), +1 shichen, 0 silver cost, daily limit 1
+	# Choice 1: Free tea -> next fight +20 stamina cap, +1 shichen, 0 silver cost, daily limit 1
 	dq.select_choice(1)
 	var sh_tea1 := int(gs.world_calendar["shichen_index"])
 	var day_tea1 := int(gs.world_calendar["day"])
 	var tea_sh_delta := (day_tea1 - day_tea0) * 12 + (sh_tea1 - sh_tea0)
 	check.call(
-		gs.silver == ag_before and gs.stamina == 60 and tea_sh_delta == 1
+		gs.silver == ag_before and int(gs.get_flag("tea_stamina", 0)) == 20 and tea_sh_delta == 1
 		and gs.get_daily_usage_count("ly_inn_free_tea") == 1,
-		"inn_free_tea_restores_30_stamina_once_per_day",
+		"inn_free_tea_lifts_next_fight_stamina",
 		"ag=%d stam=%d sh_delta=%d" % [gs.silver, gs.stamina, tea_sh_delta]
 	)
 	dq.close_dialogue()
 
 	# Same-day 2nd free tea MUST be blocked and NOT restore stamina!
-	gs.modify_stamina(-10) # stamina -> 50
+	gs.clear_flag("tea_stamina")
 	dq.open_dialogue_for_npc("npc_luoyang_innkeeper")
 	dq.select_choice(1)
 	check.call(
-		gs.stamina == 50 and dq.active_dialogue_node_id == "n_tea_limit" and dq.toast_lbl.text.contains("今日"),
+		not gs.has_flag("tea_stamina") and dq.active_dialogue_node_id == "n_tea_limit" and dq.toast_lbl.text.contains("今日"),
 		"inn_free_tea_same_day_second_attempt_blocked",
 		"stam=%d node=%s toast=%s" % [gs.stamina, dq.active_dialogue_node_id, dq.toast_lbl.text]
 	)
 	dq.close_dialogue()
 
-	# Choice 0: Paid rest (10 silver -> full stamina + 4 shichen)
+	# Choice 0: Paid rest (10 silver -> 4 shichen)
 	var sh_before := int(gs.world_calendar["shichen_index"])
 	var day_before := int(gs.world_calendar["day"])
 	dq.open_dialogue_for_npc("npc_luoyang_innkeeper")
@@ -428,7 +425,7 @@ static func run(main_node: Node3D) -> void:
 	var day_after := int(gs.world_calendar["day"])
 	var total_sh_delta := (day_after - day_before) * 12 + (sh_after - sh_before)
 	check.call(
-		gs.silver == ag_before - 10 and gs.stamina == gs.max_stamina and total_sh_delta == 4,
+		gs.silver == ag_before - 10 and total_sh_delta == 4,
 		"inn_rest_updates_gamestate_silver_stamina_calendar",
 		"ag=%d->%d stam=%d/%d sh_delta=%d" % [ag_before, gs.silver, gs.stamina, gs.max_stamina, total_sh_delta]
 	)
@@ -524,7 +521,7 @@ static func run(main_node: Node3D) -> void:
 	dq.select_choice(0) # 诵读经史 (0->1, 1/1)
 	check.call(
 		gs.knowledge_level == 1 and gs.get_progressive_count("ly_shuyuan_study_progress") == 0
-		and gs.stamina == stam_study0 - 15 and gs.get_daily_usage_count("ly_shuyuan_study") == 1,
+		and gs.stamina == stam_study0 and gs.get_daily_usage_count("ly_shuyuan_study") == 1,
 		"shuyuan_study_progressive_0_to_1_takes_1",
 		"kn=%d prog=%d stam=%d" % [gs.knowledge_level, gs.get_progressive_count("ly_shuyuan_study_progress"), gs.stamina]
 	)
@@ -535,7 +532,7 @@ static func run(main_node: Node3D) -> void:
 	dq.select_choice(0) # 诵读经史 (1->2, 1/2) — 2nd study today
 	check.call(
 		gs.knowledge_level == 1 and gs.get_progressive_count("ly_shuyuan_study_progress") == 1
-		and gs.stamina == stam_study0 - 30 and gs.get_daily_usage_count("ly_shuyuan_study") == 2,
+		and gs.stamina == stam_study0 and gs.get_daily_usage_count("ly_shuyuan_study") == 2,
 		"shuyuan_study_progressive_1_to_2_first_keeps_lv1",
 		"kn=%d prog=%d daily=%d" % [gs.knowledge_level, gs.get_progressive_count("ly_shuyuan_study_progress"), gs.get_daily_usage_count("ly_shuyuan_study")]
 	)
@@ -546,7 +543,7 @@ static func run(main_node: Node3D) -> void:
 	dq.select_choice(0)
 	check.call(
 		gs.knowledge_level == 1 and gs.get_progressive_count("ly_shuyuan_study_progress") == 1
-		and gs.stamina == stam_study0 - 30 and dq.active_dialogue_node_id == "n_study_limit",
+		and gs.stamina == stam_study0 and dq.active_dialogue_node_id == "n_study_limit",
 		"shuyuan_study_daily_limit_2_blocks_third",
 		"node=%s stam=%d" % [dq.active_dialogue_node_id, gs.stamina]
 	)
@@ -575,7 +572,7 @@ static func run(main_node: Node3D) -> void:
 	dq.open_dialogue_for_npc("npc_luoyang_scholar")
 	dq.select_choice(1) # 2nd copy -> +12 silver
 	check.call(
-		gs.silver == ag_copy_before + 24 and gs.stamina == stam_copy0 - 30
+		gs.silver == ag_copy_before + 24 and gs.stamina == stam_copy0
 		and gs.get_daily_usage_count("ly_shuyuan_copy") == 2,
 		"shuyuan_copy_grants_12_silver_twice_per_day",
 		"ag=%d->%d stam=%d" % [ag_copy_before, gs.silver, gs.stamina]
@@ -586,49 +583,34 @@ static func run(main_node: Node3D) -> void:
 	dq.open_dialogue_for_npc("npc_luoyang_scholar")
 	dq.select_choice(1)
 	check.call(
-		gs.silver == ag_copy_before + 24 and gs.stamina == stam_copy0 - 30
+		gs.silver == ag_copy_before + 24 and gs.stamina == stam_copy0
 		and dq.active_dialogue_node_id == "n_copy_limit",
 		"shuyuan_copy_daily_limit_2_blocks_third",
 		"ag=%d node=%s" % [gs.silver, dq.active_dialogue_node_id]
 	)
 	dq.close_dialogue()
 
-	# Max-level (Lv.10) overflow grant: +5 MP per study, ALSO capped by same daily_limit=2!
+	# 学识满级再读书不给武学点
 	gs.advance_day(1)
 	gs.world_calendar["shichen_index"] = 4
 	gs.knowledge_level = 10
 	gs.stamina = gs.max_stamina
 	var mp_ov0 := gs.martial_points
 	dq.open_dialogue_for_npc("npc_luoyang_scholar")
-	dq.select_choice(0) # 1st overflow -> +5 MP
+	dq.select_choice(0) # 1st
 	dq.close_dialogue()
 	dq.open_dialogue_for_npc("npc_luoyang_scholar")
-	dq.select_choice(0) # 2nd overflow -> +5 MP
+	dq.select_choice(0) # 2nd
 	dq.close_dialogue()
 	dq.open_dialogue_for_npc("npc_luoyang_scholar")
 	dq.select_choice(0) # 3rd overflow same day -> BLOCKED!
 	check.call(
-		gs.martial_points == mp_ov0 + 10 and dq.active_dialogue_node_id == "n_study_limit"
+		gs.martial_points == mp_ov0 and dq.active_dialogue_node_id == "n_study_limit"
 		and gs.get_daily_usage_count("ly_shuyuan_study") == 2,
-		"shuyuan_max_lv_overflow_5mp_capped_at_daily_2",
+		"shuyuan_max_lv_gives_nothing_more",
 		"mp=%d->%d node=%s" % [mp_ov0, gs.martial_points, dq.active_dialogue_node_id]
 	)
 	dq.close_dialogue()
-
-	# Data-driven insufficient stamina guard (advance day so daily_limit doesn't mask it)
-	gs.advance_day(1)
-	var saved_stam := gs.stamina
-	gs.stamina = 5
-	var kn_low := gs.knowledge_level
-	dq.open_dialogue_for_npc("npc_luoyang_scholar")
-	dq.select_choice(0)
-	check.call(
-		gs.knowledge_level == kn_low and gs.stamina == 5 and dq.active_dialogue_node_id == "n_tired",
-		"shuyuan_study_blocks_when_stamina_insufficient",
-		"node=%s" % dq.active_dialogue_node_id
-	)
-	dq.close_dialogue()
-	gs.stamina = saved_stam
 
 	# Pixel density & Nearest filter on Shuyuan Hall
 	var sy_px := _check_pixel_density(main_node, sy_node)
@@ -655,7 +637,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(
 		router.current_region_id == T01 and router.active_region_node == null
 		and not atmo.is_region_env_override_active() and atmo.region_env_override.is_empty()
-		and atmo._saved_env_baseline.is_empty() and atmo.region_world_materials.is_empty()
+		and atmo._saved_env_baseline.is_empty() and atmo.region_world_materials == main_node.village_mats["world_materials"]
 		and water != null and water.visible
 		and absf(t01_after_dist - t01_dist) < 0.05 and absf(t01_after_fov - t01_fov) < 0.05
 		and absf(t01_after_dof - t01_dof_amt) < 0.01

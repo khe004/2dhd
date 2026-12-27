@@ -4,7 +4,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 // 草、土、石混合地面（任务 #40）：草地打底，土路按折线铺在里面，边缘是不规则的像素锯齿，草地里散着小土斑。
 // 参数由 scripts/ground_blend.gd 填；四季、雪、雨的参数名和 world_season_pbr 一致，AtmosphereSystem 直接能同步。
 
-const int MAX_POINTS = 32;
+const int MAX_POINTS = 48;
 const float PX = 0.0175; // 一个美术像素
 
 uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable; // 草
@@ -31,6 +31,9 @@ uniform float rock_amount : hint_range(0.0, 1.0) = 0.0; // 平地上露出石头
 const int MAX_ROCK_SPOTS = 24;
 uniform vec4 rock_spots[MAX_ROCK_SPOTS]; // xy = 世界 XZ，z = 半径：石头、岩台脚下露出的石地
 uniform int rock_spot_count = 0;
+
+// 湖岸：这个高度以下是湿泥和水底的碎石，越深越暗。默认关着
+uniform float water_line = -999.0;
 
 uniform vec3 grass_tint = vec3(1.0);
 uniform vec3 dirt_tint : source_color = vec3(1.0);
@@ -136,6 +139,7 @@ void fragment() {
 	if (!top) {
 		d *= 0.62;
 	}
+	float snow_here = 1.0;
 	vec3 col = mix(grass, d, dirt);
 	if (rock > 0.5) {
 		col = texture(rock_tex, uv * rock_uv_scale).rgb * mix(0.88, 1.08, broad);
@@ -145,12 +149,19 @@ void fragment() {
 		col *= mix(0.55, 1.0, smoothstep(0.10, 0.34, v_wp.y));
 	}
 
+	float shore = water_line + 0.05 + 0.10 * vnoise(v_wp.xz * 1.3 + seed) + (speck - 0.5) * 0.03 - v_wp.y;
+	if (shore > 0.0) {
+		vec3 bed = mix(d * vec3(0.62, 0.60, 0.52), texture(rock_tex, v_wp.xz * rock_uv_scale).rgb * vec3(0.62, 0.68, 0.58), step(0.46, vnoise(v_wp.xz * 1.1 + 31.0) * 0.8 + fine * 0.2));
+		col = bed * mix(1.0, 0.20, smoothstep(0.05, 1.25, shore));
+		snow_here = 0.0;
+	}
+
 	vec3 lo = step(shelter_min, v_wp);
 	vec3 hi = step(v_wp, shelter_max);
 	float open_sky = 1.0 - lo.x * lo.y * lo.z * hi.x * hi.y * hi.z;
 	vec2 sp = floor(v_wp.xz / (PX * 3.0)) * PX * 3.0;
 	float drift = vnoise(sp * 1.15 + 23.0) * 0.68 + vnoise(sp * 4.3 + 5.0) * 0.26 + speck * 0.06;
-	float snow = top ? step(1.0 - snow_cover * snow_amount * (1.0 - dirt * 0.75), drift * 1.0) * step(0.02, snow_amount) * open_sky : 0.0;
+	float snow = top ? step(1.0 - snow_cover * snow_amount * (1.0 - dirt * 0.75), drift * 1.0) * step(0.02, snow_amount) * open_sky * snow_here : 0.0;
 	col = mix(col, vec3(0.56, 0.62, 0.70) * mix(0.94, 1.0, fine), snow * 0.86);
 
 	float wet = wetness * open_sky * (1.0 - snow);

@@ -44,8 +44,8 @@ static func run(main_node: Node3D) -> void:
 			sprites_ok = false
 	check.call(sprites_ok, "three_npc_sprites_and_normals_256x384")
 
-	# 2. T01 NPC spawning, Layer 1 compliance, BankWestCap preserved & PortalArea3D inside
-	check.call(dq.active_npc_entries.size() == 2, "t01_spawns_2_npcs", "count=%d" % dq.active_npc_entries.size())
+	# 2. T01 NPC spawning, Layer 1 compliance, west road portal
+	check.call(dq.active_npc_entries.size() == 7, "t01_spawns_all_npcs", str(dq.active_npc_entries.map(func(e: Dictionary) -> String: return str(e["npc_id"]))))
 	var npc_visuals_ok := true
 	for entry in dq.active_npc_entries:
 		var nd: Node3D = entry["node"]
@@ -58,10 +58,8 @@ static func run(main_node: Node3D) -> void:
 			npc_visuals_ok = false
 	check.call(npc_visuals_ok, "t01_npcs_00175_foot92_layer1")
 
-	var west_cap := main_node.get_node_or_null("SceneCollisions/Layer1_Lower/BankWestCap")
 	var west_portal_area := main_node.get_node_or_null("T01WestPortalRoot/PortalArea3D_ToHeifeng") as Area3D
-	check.call(west_cap != null, "t01_bank_west_cap_preserved")
-	check.call(west_portal_area != null and west_portal_area.collision_layer == 0 and west_portal_area.position.x > -11.4, "t01_portal_area3d_safe_inside_west_cap", str(west_portal_area.position if west_portal_area else Vector3.ZERO))
+	check.call(west_portal_area != null and west_portal_area.collision_layer == 0 and VillageGround.walk_height(Vector2(west_portal_area.position.x, west_portal_area.position.z)) > 0.0, "t01_portal_area3d_on_west_road", str(west_portal_area.position if west_portal_area else Vector3.ZERO))
 
 	# 3. E-key & prompt arbitration: zero interference with T01 tea stool & explore dummy
 	player.set_pose(Vector3(2.96, 1.40, -1.35), 2, 0)
@@ -83,7 +81,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(dq.try_interact_nearby(true) and dq.is_dialogue_open and dq.active_dialogue_id == "dlg_envoy_intro", "envoy_dialogue_opens")
 	check.call(dq.select_choice(0) and dq.active_dialogue_node_id == "n_wudang", "envoy_branch_views_wudang_info")
 	dq.advance_dialogue() # -> n_luoyang
-	check.call(dq.active_dialogue_node_id == "n_luoyang", "envoy_linear_advances_to_luoyang")
+	check.call(dq.active_dialogue_node_id == "n_luoyang", "envoy_linear_advances_to_how_they_choose")
 	dq.advance_dialogue() # -> n_others
 	check.call(dq.select_choice(0) and dq.world_sects_marked, "envoy_marks_world_sect_coords")
 	dq.advance_dialogue() # close
@@ -111,26 +109,28 @@ static func run(main_node: Node3D) -> void:
 	ev_j.pressed = true
 	ev_j.physical_keycode = KEY_J
 	ev_j.keycode = KEY_J
+	var pages: MenuPages = main_node.get("menu_pages")
 	var dq_consumed_j := dq.handle_input(ev_j)
-	check.call(not dq_consumed_j and not dq.is_journal_open, "j_key_not_intercepted_by_journal")
+	check.call(not dq_consumed_j and not pages.is_open, "j_key_not_intercepted_by_quest_page")
 	player.set_pose(Vector3(1.65, 0.75, 1.32), 2, 0)
 	player._unhandled_input(ev_j)
 	check.call(player.state == PlayerController.State.SKILL_SLASH, "j_key_triggers_player_sword_slash", player.get_state_name())
 	player.set_pose(Vector3(1.65, 0.75, 1.32), 2, 0)
 
-	var ev_o := InputEventKey.new()
-	ev_o.pressed = true
-	ev_o.physical_keycode = KEY_O
-	check.call(dq.handle_input(ev_o) and dq.is_journal_open and dq.journal_overlay.visible and player.controls_locked, "o_key_physical_keycode_opens_journal_and_locks_player")
-	dq.set_journal_tab(1)
-	check.call(dq.journal_sects_box.visible and dq.journal_sects_box.get_child_count() >= 5, "journal_sects_tab_lists_wudang_luoyang", "children=%d" % dq.journal_sects_box.get_child_count())
-	dq.set_journal_tab(0)
-	check.call(dq.handle_input(ev_o) and not dq.is_journal_open and not player.controls_locked, "o_key_closes_journal_and_unlocks_player")
+	SaveVerify._press(main_node, KEY_O)
+	check.call(pages.current == "quest" and player.controls_locked, "o_key_physical_keycode_opens_quest_page_and_locks_player")
+	pages.quest_page.set_tab(1)
+	await tree.process_frame
+	await tree.process_frame
+	var heard := InkUIVerify._text(pages.quest_page.stage).replace("\n", "")
+	check.call(router.sect_summaries.size() >= 5 and router.sect_summaries.all(func(s: Dictionary) -> bool: return heard.contains(str(s["name"]).get_slice("（", 0))), "places_tab_lists_every_sect", heard.left(60))
+	SaveVerify._press(main_node, KEY_O)
+	check.call(not pages.is_open and not player.controls_locked, "o_key_closes_quest_page_and_unlocks_player")
 	check.call(hud.icon_bar.buttons.has("quest"), "hud_icon_bar_lists_quest")
 
 	# 7. T01 -> T02 WorldRouter transition via West Portal
 	var baseline_main_children := main_node.get_child_count()
-	player.set_pose(Vector3(-10.85, 0.67, 3.40), 1, 0)
+	player.set_pose(Vector3(-43.0, 0.67, -3.2), 3, 0)
 	await tree.physics_frame
 	await tree.process_frame
 	var near_portal := dq.get_nearest_interactable()
@@ -238,8 +238,17 @@ static func run(main_node: Node3D) -> void:
 		d.apply_damage(9999, true, bm.hero.position)
 	bm._check_battle_end()
 	check.call(bm.phase == BattleManager.Phase.VICTORY, "encounter_battle_reaches_victory")
+	var gs0: GameStateStore = main_node.game_state
+	var mp_before_win := gs0.martial_points
 	main_node._exit_battle_immediate()
 	await tree.process_frame
+	check.call(gs0.martial_points - mp_before_win == 40 and dq.toast_lbl.text.contains("武学点 +40") and dq._toast_queue.any(func(t: String) -> bool: return t.contains("复命")), "leibiao_first_win_pays_and_toast_waits_its_turn", "mp+%d 「%s」 %s" % [gs0.martial_points - mp_before_win, dq.toast_lbl.text, dq._toast_queue])
+	EnemyAI.grant_encounter_victory_rewards(BattleManager.ENCOUNTER_BANDITS, gs0)
+	check.call(gs0.martial_points - mp_before_win == 40, "leibiao_pays_only_once")
+	var firsts := {"wudang_arena_tiebi": 20, "wudang_arena_shuangdao": 20, "wudang_spar_disciple": 20, "wudang_spar_array": 20, "wudang_spar_song": 40, "wudang_arena_heipao": 40}
+	check.call(firsts.keys().all(func(e: String) -> bool: return int(EnemyAI.get_encounter(e)["victory_rewards"]["first_victory"]["martial_points"]) == firsts[e]), "named_rivals_pay_on_first_win")
+	dq._process(5.0)
+	check.call(dq.toast_panel.visible and dq.toast_lbl.text.contains("复命"), "queued_toast_shows_after_reward", dq.toast_lbl.text)
 	check.call(not main_node.in_battle_mode and router.active_region_node.visible and bm.current_encounter == BattleManager.ENCOUNTER_TRAINING, "battle_exit_restores_t02_and_training_encounter")
 	check.call(router.is_encounter_cleared("enc_bandit_heifeng_squad") and not router.active_region_script_ref.roadblock_visual_root.visible, "encounter_victory_clears_t02_roadblock")
 	check.call(dq.get_quest_status("q_bounty_heifeng_road") == DialogueQuestManager.QuestStatus.READY_TURNIN, "encounter_victory_advances_quest_ready_turnin")
@@ -256,7 +265,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(dq.select_choice(0) and dq.get_quest_status("q_bounty_heifeng_road") == DialogueQuestManager.QuestStatus.COMPLETED, "bounty_quest_completed_on_turnin")
 	check.call(
 		gs != null
-		and dq.martial_points == gs.martial_points and gs.martial_points - mp_before_turnin == 160
+		and dq.martial_points == gs.martial_points and gs.martial_points - mp_before_turnin == 60
 		and dq.silver == gs.silver and gs.silver - ag_before_turnin == 180
 		and dq.morality == gs.morality and gs.morality - mor_before_turnin == 8
 		and gs.inventory_items.has("威远镖局举荐信") and dq.inventory_items.has("威远镖局举荐信"),
@@ -280,8 +289,8 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 
 	check.call(router.current_region_id == "T01_watertown_proto" and router.active_region_node == null, "returned_to_t01_and_freed_t02_node")
-	check.call(main_node.get_node_or_null("Region_T02_HeifengRoad") == null and atmo.region_world_materials.is_empty(), "t02_cleanup_zero_node_and_material_leak")
-	check.call(player.position.distance_to(Vector3(-10.05, 0.67, 3.35)) < 0.05 and player.facing_row == 2, "t01_return_spawn_pos_and_facing", "pos=%s row=%d" % [str(player.position), player.facing_row])
+	check.call(main_node.get_node_or_null("Region_T02_HeifengRoad") == null and atmo.region_world_materials == main_node.village_mats["world_materials"], "t02_cleanup_zero_node_and_material_leak")
+	check.call(player.position.distance_to(Vector3(-42.6, 0.67, 1.3)) < 0.05 and player.facing_row == 2, "t01_return_spawn_pos_and_facing", "pos=%s row=%d" % [str(player.position), player.facing_row])
 	var col_l1 := main_node.get_node_or_null("SceneCollisions/Layer1_Lower") as StaticBody3D
 	check.call(col_l1 != null and col_l1.collision_layer == CollisionBuilder.LAYER_LOWER, "t01_collisions_restored")
 	check.call(atmo.get_season_name() == "SUMMER" and atmo.get_weather_name() == "CLEAR", "t01_atmosphere_restored_summer_clear")

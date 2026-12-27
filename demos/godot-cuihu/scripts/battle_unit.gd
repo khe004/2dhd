@@ -10,11 +10,14 @@ const FEET_OFFSET_PX := 45.0
 const CELL_H := 96.0
 const ATB_MAX := 1000.0
 const MAX_FRONT_DR := 0.70
+## 等待时用出招表哪一列当架势，没写的用第 1 列（沉腰亮兵器）；这几位第 0 列更像在等人出手
+const STANCE_COL := {"wudang_shen": 0, "wudang_qingxu": 0, "wudang_blackrobe": 0, "leibiao": 0}
 
 var unit_id: String = ""
 var unit_name: String = ""
 var subtitle: String = ""
 var is_player: bool = false
+var is_ally: bool = false # 帮主角打的人：自己行动，用敌人那套走路和出招表
 var is_alive: bool = true
 ## "hero" | "dummy" | "bandit"：决定受击帧和倒地表现
 var unit_kind: String = "dummy"
@@ -31,13 +34,56 @@ var spd: int = 100
 var base_move: int = 4
 var atb: float = 0.0
 
+# 护体真气（#103，规则在 ward.gd）
+signal ward_struck(unit: BattleUnit, event: String) # 护体挨了一下："held" 没破、"break" 打破
+var neili: int = 0 # 内力：摧破别人用，也决定自己的护体
+var max_ward: int = 0 # 0 就是没有护体
+var ward: int = 0
+var ward_broken: int = 0 # 破体还剩几个自己的回合
+var ward_regen: float = 0.0
+var neili_by_vein: Dictionary = {} # 脉 -> 真气，每一行各有多少
+var vein: String = "" # 护体的五行：真气最高的那一行，空串是没有
+var ward_shown: int = 0 # 条上画的数：等招式打到身上才跟着变
+var ward_event: String = "" # 已经算好、还没演出来的那一下
+
 # Buff durations (remaining turns)
-var qi_buff_turns: int = 0       # +25% damage + 3-color Qi aura inheritance
+const MAX_SWORD_QI := 5
+var max_sword_qi: int = MAX_SWORD_QI # 两仪剑十重装着时是 7
+var sword_qi: int = 0 # 剑气：武当剑法打中就叠，绝式打中时全部引爆
+const MAX_MIANJIN := 3
+const PULSE_LOCK := 2 # 扣脉几层就动不了
+var mianjin: int = 0 # 绵劲：自己回合开始时每层掉一次血
+var mianjin_turns: int = 0
+var pulse_locks: int = 0 # 虎爪手的扣脉层数，满了换成 stun_turns
+var stun_turns: int = 0
+var next_hit_bonus: float = 0.0 # 鹤云步、吐纳诀：下一招加伤
 var qinggong_buff_turns: int = 0 # +2 movement range
+var next_move_bonus: int = 0 # 下一回合多走几格
+var move_bonus: int = 0 # 这一回合多走几格
+var worn_perks: Dictionary = {} # 装着就有的特效（MovePerks.worn），只有主角有
+
+# 五行状态和内功（#114，规则在 statuses.gd、inner_arts.gd）
+var statuses: Dictionary = {} # 状态 id -> 层数
+var coiled_by: BattleUnit = null # 正被谁缠着（beast_moves.gd）
+var rage: Dictionary = {} # 遭遇表里的发狂设定，空的就不会发狂
+var raging: bool = false
+var is_boss: bool = false # 头目：扣脉、封步减半
+var front_art: String = "" # 前台内功，空串是没有
+var art_ranks: Dictionary = {} # 在运转的内功 id -> 重数
+var rested: int = 0 # 刚调息过，自动战斗和对手不连着调息
+var qi_buff_turns: int = 0 # 运功增益还剩几回合，是什么增益看 front_art
+var ward_bonus: int = 0 # 厚土诀运功时多出来的护体上限
+var channel_cd: int = 0 # 对手运功的冷却，主角的在出招格里
+var taiji: int = 0 # 太极：太极功运功、挨打时攒，太极剑、太极拳用光
+var max_taiji: int = 3
+var taiji_fed: bool = false # 这一回合已经攒过了
+var second_wind_used: bool = false
 
 # 敌方（任务 #3）：招式、冷却、AI 职业与架招 / 减益
 var enemy_skill_ids: Array[String] = []
 var enemy_cooldowns: Dictionary = {} # skill_id -> remaining turns
+var scripted: bool = false # 按 enemy_skill_ids 的顺序一招一招出，出完就算对手过关（师姐接三招）
+var script_step: int = 0
 var ai_role: String = ""
 var guard_turns: int = 0          # 铁臂架招剩余回合
 var guard_front_dr: float = 0.35  # 架招正面减伤
@@ -45,22 +91,26 @@ var guard_atk_buff: float = 0.15  # 架招增攻
 var armor_shred_turns: int = 0    # 被破甲剩余回合（主角）
 var armor_shred_pct: float = 0.0
 var flat_armor_shred: float = 0.0 # 固定减防（配合 25% 防御保底公式）
-var slow_turns: int = 0           # 被锁步剩余回合（主角）
-var slow_amount: int = 0
 
 # 五脉内力与成长派生字段（看板 #10；默认空脉/零加成，保证既有演武与劫匪门禁零回归）
-var qi_vein: String = ""
 var crit_rate: float = 0.0
 var crit_damage_mult: float = 1.50
 var dodge_rate: float = 0.0
 var combo_rate: float = 0.0
 var qi_cost_mult: float = 1.0
 var skill_mult_bonus: float = 0.0
+var stamina: int = 0 # 施展轻功用，只有主角有
+var max_stamina: int = 0
+var rank_mults: Dictionary = {} # 招式 id -> 重数带来的威力倍数，敌人没有
 var front_dr_bonus: float = 0.0
 var crit_atb_bonus: float = 0.0    # 阳脉大穴：暴击额外 +120 ATB
 var kill_atb_refund: float = 0.0   # 冲脉大穴：击杀返 350 ATB（每回合限 1 次）
 var sprite_variant: String = ""
+var is_beast: bool = false # 四条腿的和蛇：格子比人宽，走路和出招同一种格子，出招表第 4 列是倒地
+var _beast_cell := Vector2.ZERO # 野兽精灵一格多大（像素），脚底离格底 3 像素，和人一样
+var _beast_head_px: float = 0.0 # 头顶离脚底多高（像素），血条和飘字按它摆
 var _npc_sheet: bool = false # 对手直接用场景 NPC 的精灵表：前两列待机、后两列抬手
+var _npc_combat: bool = false # 这个 NPC 另有自己的出招表，不用抬手的两列凑合
 var _fall_tween: Tween = null
 
 # Grid placement & orientation
@@ -84,12 +134,14 @@ var _norm_run: Texture2D
 var _tex_combat: Texture2D
 var _norm_combat: Texture2D
 var _tex_channel: Texture2D
+var _bare_hands: Dictionary = {} # 空手的拳掌："fist"、"palm"、"claw"…… -> [贴图, 法线]
 var _norm_channel: Texture2D
 var _tex_dummy: Texture2D
 var _norm_dummy: Texture2D
 
 var active_sheet: String = "walk"
 var anim_frame: int = 0
+var _has_gait: bool = false # 有自己的 12 帧走跑
 var _base_scale: Vector3 = Vector3.ONE
 var _ambient_rim_strength: float = 0.0
 var _ambient_rim_color: Color = Color.WHITE
@@ -105,15 +157,20 @@ var _hit_flash_timer: float = 0.0
 var _hit_flash_duration: float = 0.11
 var _hit_flash_value: float = 0.0
 var _hitstop_frozen: bool = false
+var _last_pos := Vector3.INF
 var _deterministic_hit_frozen: bool = false
 var _flash_color: Color = Color(1.0, 0.85, 0.55)
 var _lunge_offset: Vector3 = Vector3.ZERO
+var _still_sec: float = 0.0 # 站着等了多久，呼吸和架势用
+## 等待时摆的架势：[哪张表, 第几列]，空的就是平常站姿。只换画面，active_sheet 仍是 "walk"
+var stance: Array = []
+var _in_stance: bool = false
 
 
 func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
 	unit_id = "hero"
-	unit_name = "清风剑客"
-	subtitle = "青衫侠士"
+	unit_name = GameStateStore.HERO_NAME
+	subtitle = "江湖散人"
 	is_player = true
 	is_alive = true
 	unit_kind = "hero"
@@ -123,12 +180,13 @@ func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
 	hp = 1200
 	max_qi = 300
 	qi = 300
+	max_stamina = 100
+	stamina = 100
 	atk = 148
 	def_stat = 58
 	spd = 135
 	base_move = 4
 	atb = 920.0
-	qi_buff_turns = 0
 	qinggong_buff_turns = 0
 	_base_scale = Vector3.ONE
 	_ambient_rim_strength = 0.0
@@ -141,6 +199,8 @@ func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
 	_norm_combat = TextureLoader.load_tex("swordsman_combat_normal.png")
 	_tex_channel = TextureLoader.load_tex("swordsman_channel_sheet.png")
 	_norm_channel = TextureLoader.load_tex("swordsman_channel_normal.png")
+	for k: String in ["fist", "palm", "claw", "iron", "taiji_a", "taiji_b"]:
+		_bare_hands[k] = [TextureLoader.load_tex("swordsman_%s_sheet.png" % k), TextureLoader.load_tex("swordsman_%s_normal.png" % k)]
 
 	_ensure_sprite_nodes()
 	_apply_sheet("walk", true)
@@ -153,6 +213,7 @@ func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
 		qi_aura_vfx.setup(sprite_mat)
 	qi_aura_vfx.set_style(initial_qi_style, true)
 	qi_aura_vfx.deactivate(0.0, true)
+	SpriteBreath.enable(sprite_mat)
 
 	_ensure_dust_particles()
 	set_grid_cell(start_cell, true)
@@ -178,7 +239,6 @@ func setup_dummy(cfg: Dictionary) -> void:
 	spd = int(cfg["spd"])
 	base_move = 0
 	atb = float(cfg.get("init_atb", 320.0))
-	qi_buff_turns = 0
 	qinggong_buff_turns = 0
 	var scl := float(cfg.get("scale", 1.0))
 	_base_scale = Vector3(scl, scl, scl)
@@ -189,6 +249,7 @@ func setup_dummy(cfg: Dictionary) -> void:
 	_norm_dummy = TextureLoader.load_tex("wood_dummy_normal.png")
 
 	_ensure_sprite_nodes()
+	SpriteBreath.set_amount(sprite_mat, 0.0)
 	_apply_sheet("dummy", true)
 	_ensure_splinter_particles()
 	_ensure_impact_spark_particles()
@@ -203,12 +264,17 @@ func setup_dummy(cfg: Dictionary) -> void:
 ## 解析敌人精灵与法线贴图文件名（通用化扩展，100% 向后兼容旧版 heifeng 劫匪命名）
 ## 优先匹配 enemy_%s_{walk,combat}_{sheet,normal}.png；缺失时回退 enemy_heifeng_%s_...（法线兜底主角法线）
 ## "npc_" 开头的是场景里的 NPC（同门切磋用），走路和出招共用那一张 64×96 的四向表，等正式战斗精灵到位再换
+static func has_own_combat_sheet(variant: String) -> bool:
+	return ResourceLoader.exists("res://assets/textures/%s_combat_sheet.png" % variant)
+
+
 static func resolve_enemy_sprite_paths(variant: String) -> Dictionary:
 	var v := variant if variant != "" else "blade"
 	if v.begins_with("npc_"):
 		return {
 			"walk_sheet": v + "_sheet.png", "walk_normal": v + "_normal.png",
-			"combat_sheet": v + "_sheet.png", "combat_normal": v + "_normal.png",
+			"combat_sheet": v + ("_combat_sheet.png" if has_own_combat_sheet(v) else "_sheet.png"),
+			"combat_normal": v + ("_combat_normal.png" if has_own_combat_sheet(v) else "_normal.png"),
 		}
 	var walk_sheet := "enemy_%s_walk_sheet.png" % v
 	if not ResourceLoader.exists("res://assets/textures/" + walk_sheet):
@@ -258,21 +324,41 @@ func setup_bandit(cfg: Dictionary) -> void:
 		enemy_skill_ids.append(str(sid))
 		enemy_cooldowns[str(sid)] = 0
 	_base_scale = Vector3.ONE
+	scripted = bool(cfg.get("scripted", false))
+	rage = cfg.get("rage", {})
 	_ambient_rim_strength = float(cfg.get("rim_strength", 0.0))
 	var rc: Array = cfg.get("rim_color", [0.8, 0.8, 0.8])
 	_ambient_rim_color = Color(float(rc[0]), float(rc[1]), float(rc[2]))
 
 	sprite_variant = str(cfg.get("sprite", "blade"))
 	_npc_sheet = sprite_variant.begins_with("npc_")
+	_npc_combat = _npc_sheet and has_own_combat_sheet(sprite_variant)
+	var bc: Array = cfg.get("sheet_cell", [])
+	if bc.size() == 2:
+		is_beast = true
+		_beast_cell = Vector2(float(bc[0]), float(bc[1]))
+		_beast_head_px = float(cfg.get("head_px", 60))
 	var spaths := resolve_enemy_sprite_paths(sprite_variant)
 	_tex_walk = TextureLoader.load_tex(str(spaths["walk_sheet"]))
 	_norm_walk = TextureLoader.load_tex(str(spaths["walk_normal"]))
 	_tex_combat = TextureLoader.load_tex(str(spaths["combat_sheet"]))
 	_norm_combat = TextureLoader.load_tex(str(spaths["combat_normal"]))
-	_tex_run = _tex_walk
-	_norm_run = _norm_walk
+	var gait := gait_sheets(sprite_variant)
+	_has_gait = not gait.is_empty()
+	_tex_run = gait["run"][0] if _has_gait else _tex_walk
+	_norm_run = gait["run"][1] if _has_gait else _norm_walk
+	# 会拳掌的另有一张空手的图，没有的照用出招表
+	var palm := (sprite_variant if _npc_sheet else "enemy_" + sprite_variant) + "_palm"
+	if ResourceLoader.exists("res://assets/textures/%s_sheet.png" % palm):
+		_bare_hands["palm"] = [TextureLoader.load_tex(palm + "_sheet.png"), TextureLoader.load_tex(palm + "_normal.png")]
 
 	_ensure_sprite_nodes()
+	if is_beast:
+		SpriteBreath.enable_beast(sprite_mat, cfg)
+	else:
+		SpriteBreath.enable(sprite_mat)
+		if not _npc_sheet or _npc_combat:
+			set_stance("combat", int(STANCE_COL.get(sprite_variant, 1)))
 	_apply_sheet("walk", true)
 	_ensure_impact_spark_particles()
 	_ensure_dust_particles()
@@ -287,24 +373,58 @@ func setup_bandit(cfg: Dictionary) -> void:
 
 
 func _clear_enemy_state() -> void:
+	is_ally = false
 	enemy_skill_ids.clear()
 	enemy_cooldowns.clear()
+	scripted = false
+	script_step = 0
+	mianjin = 0
+	mianjin_turns = 0
+	pulse_locks = 0
+	stun_turns = 0
+	Ward.setup(self, 0, 0)
 	min_hp = 0
 	_npc_sheet = false
+	_npc_combat = false
+	_has_gait = false
+	_bare_hands.erase("palm")
+	is_beast = false
 	ai_role = ""
+	stance = []
+	_in_stance = false
 	guard_turns = 0
 	armor_shred_turns = 0
 	armor_shred_pct = 0.0
 	flat_armor_shred = 0.0
-	slow_turns = 0
-	slow_amount = 0
-	qi_vein = ""
+	statuses.clear()
+	coiled_by = null
+	rage = {}
+	raging = false
+	rested = 0
+	drop_aura(true)
+	is_boss = false
+	front_art = ""
+	art_ranks = {}
+	qi_buff_turns = 0
+	ward_bonus = 0
+	channel_cd = 0
+	taiji = 0
+	max_taiji = 3
+	taiji_fed = false
+	second_wind_used = false
+	next_hit_bonus = 0.0
+	sword_qi = 0
+	max_sword_qi = MAX_SWORD_QI
+	next_move_bonus = 0
+	move_bonus = 0
+	worn_perks = {}
 	crit_rate = 0.0
 	crit_damage_mult = 1.50
 	dodge_rate = 0.0
 	combo_rate = 0.0
 	qi_cost_mult = 1.0
 	skill_mult_bonus = 0.0
+	rank_mults.clear()
 	front_dr_bonus = 0.0
 	crit_atb_bonus = 0.0
 	kill_atb_refund = 0.0
@@ -315,6 +435,15 @@ func _clear_enemy_state() -> void:
 	if sprite_mesh != null:
 		sprite_mesh.rotation = Vector3.ZERO
 		sprite_mesh.visible = true
+
+
+## 主角这一边的（主角和友方）
+func is_friend() -> bool:
+	return is_player or is_ally
+
+
+func script_done() -> bool:
+	return scripted and script_step >= enemy_skill_ids.size()
 
 
 func has_enemy_skill(skill_id: String) -> bool:
@@ -379,6 +508,12 @@ func play_defeat_fall(instant: bool = false) -> void:
 		return
 	var tw := create_tween()
 	_fall_tween = tw
+	if is_beast: # 野兽有画好的倒地帧，不把精灵整张转过去
+		set_sheet("combat")
+		set_frame(3)
+		tw.tween_interval(0.9)
+		tw.tween_callback(func(): visible = false)
+		return
 	var side := -1.0 if facing_dir.x >= 0 else 1.0
 	tw.tween_property(sprite_mesh, "rotation:z", side * deg_to_rad(78.0), 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_interval(0.45)
@@ -386,12 +521,14 @@ func play_defeat_fall(instant: bool = false) -> void:
 
 
 func get_effective_move_range() -> int:
-	var slow := slow_amount if slow_turns > 0 else 0
-	return maxi(1, base_move + (2 if qinggong_buff_turns > 0 else 0) - slow)
+	if BeastMoves.coiled(self):
+		return 0
+	return maxi(1, base_move + move_bonus + (2 if qinggong_buff_turns > 0 else 0) - Statuses.layers(self, "root"))
 
 
+## 下一招算上运功增益、下一招加成，要多打多少
 func get_damage_boost_mult() -> float:
-	return 1.25 if qi_buff_turns > 0 else 1.00
+	return float(InnerArts.buff(self, "deal", 1.0)) * (1.0 + next_hit_bonus)
 
 
 func set_grid_cell(cell: Vector2i, snap_world: bool = true) -> void:
@@ -454,13 +591,45 @@ static func compute_attack_relation(attacker_cell: Vector2i, defender_cell: Vect
 	return {"type": "SIDE", "label": "侧击", "mult": 1.15, "bonus_pct": 15}
 
 
+## 精灵格中心离脚底多高（像素）
+func _feet_offset_px() -> float:
+	return _beast_cell.y * 0.5 - (CELL_H * 0.5 - FEET_OFFSET_PX) if is_beast else FEET_OFFSET_PX
+
+
 func set_sheet(sheet_name: String) -> void:
+	if sheet_name == "palm" and not _bare_hands.has("palm"):
+		sheet_name = "combat"
+	_leave_stance() # 走位也用 walk 表，表名没变也要先收架势
 	_apply_sheet(sheet_name, false)
 
 
 func set_frame(col_idx: int) -> void:
-	anim_frame = clampi(col_idx, 0, 3)
+	if col_idx != anim_frame:
+		_leave_stance()
+	anim_frame = clampi(col_idx, 0, _sheet_cols(active_sheet) - 1)
 	_apply_frame()
+
+
+## 主角的走和跑一轮 12 帧，师姐的跑也是，其余的表都是 4 列
+func _sheet_cols(sheet_name: String) -> int:
+	if _has_gait and sheet_name == "run":
+		return PlayerController.RUN_COLS
+	return PlayerController.sheet_cols(sheet_name) if is_player else 4
+
+
+## 重要的人另有一轮 12 帧的走和跑（gait 每格 64 宽，run 每格 96 宽），没有的返回空
+static func gait_sheets(variant: String) -> Dictionary:
+	var out := {}
+	for k: String in ["gait", "run"]:
+		var stem := "enemy_%s_%s" % [variant, k]
+		if not ResourceLoader.exists("res://assets/textures/%s_sheet.png" % stem):
+			return {}
+		out[k] = [TextureLoader.load_tex(stem + "_sheet.png"), TextureLoader.load_tex(stem + "_normal.png")]
+	return out
+
+
+func has_gait() -> bool:
+	return _has_gait
 
 
 func set_dust_emitting(enabled: bool) -> void:
@@ -473,7 +642,7 @@ func set_lunge_offset(off: Vector3) -> void:
 	if sprite_mesh != null:
 		sprite_mesh.position = Vector3(
 			off.x + _hit_current_offset.x,
-			FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + off.y + _hit_current_offset.y,
+			_feet_offset_px() * PIXEL_SIZE * _base_scale.y + off.y + _hit_current_offset.y,
 			off.z + _hit_current_offset.z
 		)
 
@@ -493,7 +662,7 @@ func reset_impact_state() -> void:
 	if sprite_mat != null:
 		sprite_mat.set_shader_parameter("hit_flash", 0.0)
 	if sprite_mesh != null:
-		sprite_mesh.position = Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y, 0.0)
+		sprite_mesh.position = Vector3(0.0, _feet_offset_px() * PIXEL_SIZE * _base_scale.y, 0.0)
 
 
 func get_hit_flash_value() -> float:
@@ -515,7 +684,7 @@ func set_deterministic_hit_state(flash_amt: float, knock_offset: Vector3, frame_
 	if sprite_mesh != null:
 		sprite_mesh.position = Vector3(
 			_lunge_offset.x + knock_offset.x,
-			FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + knock_offset.y,
+			_feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + knock_offset.y,
 			_lunge_offset.z + knock_offset.z
 		)
 	if splinter_particles != null:
@@ -540,7 +709,7 @@ func play_hit_reaction(heavy: bool, from_world: Vector3, freeze_broken: bool = f
 	var push := position - from_world
 	push.y = 0.0
 	_hit_knock_dir = push.normalized() if push.length_squared() > 0.001 else Vector3(1.0, 0.0, 0.0)
-	_hit_knock_dist = knock_dist_override if knock_dist_override > 0.0 else (0.28 if heavy else 0.19)
+	_hit_knock_dist = knock_dist_override if knock_dist_override >= 0.0 else (0.28 if heavy else 0.19)
 	_hit_current_offset = _hit_knock_dir * (_hit_knock_dist * 0.88) + Vector3(0.0, 0.04, 0.0)
 	_flash_color = Color(1.0, 0.34, 0.22) if heavy else Color(1.0, 0.86, 0.52)
 
@@ -549,7 +718,7 @@ func play_hit_reaction(heavy: bool, from_world: Vector3, freeze_broken: bool = f
 	if sprite_mesh != null:
 		sprite_mesh.position = Vector3(
 			_lunge_offset.x + _hit_current_offset.x,
-			FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
+			_feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
 			_lunge_offset.z + _hit_current_offset.z
 		)
 
@@ -581,17 +750,31 @@ func play_hit_reaction(heavy: bool, from_world: Vector3, freeze_broken: bool = f
 func apply_damage(amount: int, heavy: bool, from_world: Vector3, knock_dist_override: float = -1.0) -> bool:
 	hp = maxi(min_hp, hp - maxi(1, amount))
 	var just_defeated := false
+	if hp <= 0 and is_alive and InnerArts.second_wind(self):
+		hp = roundi(max_hp * 0.30)
 	if hp <= 0 and is_alive:
 		is_alive = false
 		just_defeated = true
+		drop_aura()
 	play_hit_reaction(heavy or just_defeated, from_world, not is_alive, knock_dist_override)
+	ward_shown = ward
+	if ward_event != "":
+		var ev := ward_event
+		ward_event = ""
+		ward_struck.emit(self, ev)
 	return just_defeated
 
 
+## 运功的气光收掉（主角的由 battle_manager 管）
+func drop_aura(now: bool = false) -> void:
+	if not is_player and qi_aura_vfx != null:
+		qi_aura_vfx.deactivate(0.0 if now else 0.35, now)
+
+
 func apply_heal(hp_gain: int, qi_gain: int = 0) -> void:
-	hp = mini(max_hp, hp + maxi(0, hp_gain))
+	hp = mini(max_hp, hp + roundi(maxi(0, hp_gain) * Statuses.heal_mult(self)))
 	if max_qi > 0:
-		qi = mini(max_qi, qi + maxi(0, qi_gain))
+		qi = mini(max_qi, qi + roundi(maxi(0, qi_gain) * Statuses.qi_mult(self)))
 
 
 func spawn_afterimage(parent_node: Node3D, world_pos: Vector3, tint: Color = Color(0.42, 0.94, 1.0)) -> void:
@@ -600,7 +783,7 @@ func spawn_afterimage(parent_node: Node3D, world_pos: Vector3, tint: Color = Col
 	var ghost := MeshInstance3D.new()
 	ghost.name = "QinggongGhost"
 	var q := QuadMesh.new()
-	var w := 80.0 if active_sheet == "run" else 64.0
+	var w := PlayerController.CELL_W_RUN if active_sheet == "run" else 64.0
 	q.size = Vector2(w * PIXEL_SIZE, CELL_H * PIXEL_SIZE)
 	ghost.mesh = q
 	ghost.position = world_pos + Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE, 0.0)
@@ -611,7 +794,7 @@ func spawn_afterimage(parent_node: Node3D, world_pos: Vector3, tint: Color = Col
 	gmat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
 	gmat.set_shader_parameter("albedo_tex", _tex_run if active_sheet == "run" else _tex_walk)
 	gmat.set_shader_parameter("normal_tex", _norm_run if active_sheet == "run" else _norm_walk)
-	gmat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+	gmat.set_shader_parameter("grid_size", Vector2(float(_sheet_cols("run" if active_sheet == "run" else "walk")), 4.0))
 	gmat.set_shader_parameter("frame_coords", Vector2(float(anim_frame), float(facing_row)))
 	gmat.set_shader_parameter("alpha_scissor_threshold", 0.5)
 	gmat.set_shader_parameter("qi_glow_strength", 1.85)
@@ -631,14 +814,47 @@ func spawn_afterimage(parent_node: Node3D, world_pos: Vector3, tint: Color = Col
 
 
 func get_head_world_pos() -> Vector3:
+	if is_beast:
+		return position + Vector3(0.0, (_beast_head_px + 11.0) * PIXEL_SIZE, 0.0)
 	return position + Vector3(0.0, 1.48 * _base_scale.y, 0.0)
 
 
 func get_center_world_pos() -> Vector3:
+	if is_beast:
+		return position + Vector3(0.0, _beast_head_px * 0.55 * PIXEL_SIZE, 0.0)
 	return position + Vector3(0.0, 0.78 * _base_scale.y, 0.0)
 
 
+func set_stance(sheet_name: String, col: int) -> void:
+	_leave_stance()
+	stance = [sheet_name, col]
+
+
+func _leave_stance() -> void:
+	_still_sec = 0.0
+	if _in_stance:
+		_in_stance = false
+		_show_sheet(active_sheet)
+
+
+## 等待时摆好架势再呼吸（任务 #98）：没挨打、没在出招走位才算；木桩不动
+func _update_breath(delta: float) -> void:
+	if sprite_mat == null or unit_kind == "dummy":
+		return
+	var stays := position.is_equal_approx(_last_pos) # 走位、跳斩时人在动，不算等待
+	_last_pos = position
+	if _in_stance and not stays:
+		_leave_stance()
+	var waiting := stays and not _deterministic_hit_frozen and is_alive and active_sheet == "walk" and anim_frame == 0 and _hit_timer <= 0.0 and _lunge_offset == Vector3.ZERO and not _hitstop_frozen
+	_still_sec = _still_sec + delta if waiting else 0.0
+	if not _in_stance and not stance.is_empty() and _still_sec > SpriteBreath.SETTLE_DELAY:
+		_in_stance = true
+		_show_sheet(str(stance[0]))
+	SpriteBreath.set_amount(sprite_mat, SpriteBreath.settle(_still_sec))
+
+
 func _process(delta: float) -> void:
+	_update_breath(delta)
 	if _deterministic_hit_frozen:
 		return
 	if _hitstop_frozen:
@@ -648,7 +864,7 @@ func _process(delta: float) -> void:
 			var perp := Vector3(-_hit_knock_dir.z, 0.0, _hit_knock_dir.x)
 			sprite_mesh.position = Vector3(
 				_lunge_offset.x + _hit_current_offset.x + perp.x * j,
-				FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
+				_feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
 				_lunge_offset.z + _hit_current_offset.z + perp.z * j
 			)
 		return
@@ -691,7 +907,7 @@ func _process(delta: float) -> void:
 		if sprite_mesh != null:
 			sprite_mesh.position = Vector3(
 				_lunge_offset.x + _hit_current_offset.x,
-				FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
+				_feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y + _hit_current_offset.y,
 				_lunge_offset.z + _hit_current_offset.z
 			)
 		var u := _hit_timer / maxf(_hit_duration, 0.001)
@@ -701,7 +917,7 @@ func _process(delta: float) -> void:
 		if _hit_timer <= 0.001:
 			_hit_current_offset = Vector3.ZERO
 			if sprite_mesh != null:
-				sprite_mesh.position = Vector3(_lunge_offset.x, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y, _lunge_offset.z)
+				sprite_mesh.position = Vector3(_lunge_offset.x, _feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y, _lunge_offset.z)
 			if unit_kind == "dummy":
 				if not is_alive:
 					set_frame(3)
@@ -715,6 +931,13 @@ func _process(delta: float) -> void:
 			elif qi_aura_vfx == null or not qi_aura_vfx.is_active:
 				if sprite_mat != null:
 					sprite_mat.set_shader_parameter("qi_glow_strength", 0.0)
+
+
+## 换一圈边光（发狂的野兽发红），直到这一场打完
+func set_rim(color: Color, strength: float) -> void:
+	_ambient_rim_color = color
+	_ambient_rim_strength = strength
+	_restore_dummy_rim()
 
 
 func _restore_dummy_rim() -> void:
@@ -734,7 +957,7 @@ func _restore_dummy_rim() -> void:
 func _ensure_sprite_nodes() -> void:
 	if sprite_mesh != null:
 		sprite_mesh.scale = _base_scale
-		sprite_mesh.position = Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y, 0.0)
+		sprite_mesh.position = Vector3(0.0, _feet_offset_px() * PIXEL_SIZE * _base_scale.y, 0.0)
 		return
 
 	sprite_mesh = MeshInstance3D.new()
@@ -743,7 +966,7 @@ func _ensure_sprite_nodes() -> void:
 	q.size = Vector2(64.0 * PIXEL_SIZE, CELL_H * PIXEL_SIZE)
 	sprite_mesh.mesh = q
 	sprite_mesh.scale = _base_scale
-	sprite_mesh.position = Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y, 0.0)
+	sprite_mesh.position = Vector3(0.0, _feet_offset_px() * PIXEL_SIZE * _base_scale.y, 0.0)
 	sprite_mesh.layers = WaterSystem.LAYER_ABOVE_WATER
 	sprite_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 
@@ -763,7 +986,12 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 	if not force and active_sheet == sheet_name:
 		return
 	active_sheet = sheet_name
+	_in_stance = false
+	_show_sheet(sheet_name)
 
+
+## 只换画面上的贴图和格子大小
+func _show_sheet(sheet_name: String) -> void:
 	var alb: Texture2D = _tex_walk
 	var nrm: Texture2D = _norm_walk
 	var cell_w := 64.0
@@ -776,7 +1004,7 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 		"run":
 			alb = _tex_run
 			nrm = _norm_run
-			cell_w = 80.0
+			cell_w = PlayerController.CELL_W_RUN if is_player or _has_gait else 80.0
 		"channel":
 			alb = _tex_channel
 			nrm = _norm_channel
@@ -784,7 +1012,11 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 		"combat":
 			alb = _tex_combat
 			nrm = _norm_combat
-			cell_w = 64.0 if _npc_sheet else 128.0
+			cell_w = 64.0 if _npc_sheet and not _npc_combat else 128.0
+		"fist", "palm", "claw", "iron", "taiji_a", "taiji_b":
+			alb = _bare_hands[sheet_name][0]
+			nrm = _bare_hands[sheet_name][1]
+			cell_w = 128.0
 		_:
 			alb = _tex_walk
 			nrm = _norm_walk
@@ -793,21 +1025,23 @@ func _apply_sheet(sheet_name: String, force: bool = false) -> void:
 	if sprite_mesh != null:
 		var q := sprite_mesh.mesh as QuadMesh
 		if q != null:
-			q.size = Vector2(cell_w * PIXEL_SIZE, CELL_H * PIXEL_SIZE)
-		sprite_mesh.position = Vector3(_lunge_offset.x, FEET_OFFSET_PX * PIXEL_SIZE * _base_scale.y + _lunge_offset.y, _lunge_offset.z)
+			q.size = (_beast_cell if is_beast else Vector2(cell_w, CELL_H)) * PIXEL_SIZE
+		sprite_mesh.position = Vector3(_lunge_offset.x, _feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y, _lunge_offset.z)
 	if sprite_mat != null:
 		if alb != null:
 			sprite_mat.set_shader_parameter("albedo_tex", alb)
 		if nrm != null:
 			sprite_mat.set_shader_parameter("normal_tex", nrm)
-		sprite_mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+		sprite_mat.set_shader_parameter("grid_size", Vector2(float(_sheet_cols(sheet_name)), 4.0))
 	_apply_frame()
 
 
 func _apply_frame() -> void:
-	var col := clampi(anim_frame, 0, 3)
-	if _npc_sheet:
-		col = [0, 2, 3, 3][col] if active_sheet == "combat" else col % 2
+	var col := int(stance[1]) if _in_stance else clampi(anim_frame, 0, _sheet_cols(active_sheet) - 1)
+	if _npc_sheet and active_sheet == "walk" and not _in_stance:
+		col %= 2
+	elif _npc_sheet and not _npc_combat:
+		col = [0, 2, 3, 3][col]
 	if sprite_mat != null:
 		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(clampi(facing_row, 0, 3))))
 

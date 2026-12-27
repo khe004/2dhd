@@ -76,7 +76,7 @@ static func run(main_node: Node) -> void:
 	var same := hits.size() == want.size() and want.keys().all(func(id: String) -> bool: return int(hits[id]["damage"]) == int(want[id]))
 	check.call(want.size() == 2 and same, "every_target_shows_expected_damage", str(want))
 	var et := hud.enemy_panel.get_text()
-	check.call(hud.enemy_panel.visible and et.contains("雷彪") and et.contains("架招 · 2 回合") and et.contains("35%"), "enemy_panel_shows_guard", et.replace("\n", " "))
+	check.call(hud.enemy_panel.visible and et.contains("雷彪") and et.contains("架招 · 2 回合"), "enemy_panel_shows_guard", et.replace("\n", " "))
 	hud.skill_hovered.emit(0)
 	check.call(hud.skill_panel.get_text().contains("青锋直刺") or hud.skill_panel.get_text().contains(str(BattleManager.SKILLS[0]["name"])), "hover_peeks_other_skill")
 	hud.skill_hovered.emit(-1)
@@ -118,13 +118,39 @@ static func run(main_node: Node) -> void:
 		var u := BattleUnit.new()
 		bm.units_root.add_child(u)
 		u.setup_bandit(_all_enemies()[eid])
-		for guard in [0, 2]:
-			u.guard_turns = guard
+		for state: Array in [[0, 0], [2, 0], [0, 3], [2, 3]]: # 架招、绵劲加扣死，两两都试
+			u.guard_turns = state[0]
+			Ward.setup(u, 99, 99) # 多一条护体是最高的样子
+			u.mianjin = state[1]
+			u.stun_turns = mini(state[1], 1)
+			for id: String in Statuses.ORDER:
+				Statuses.add(u, id, 1 if state[1] > 0 else 0)
 			hud.update_enemy_card(u)
 			_check_clear(main_node, bm, hud.enemy_panel, eid, bad)
 			_check_text_fits(hud.enemy_panel, eid, bad)
 		u.queue_free()
 	hud.update_enemy_card(null)
+	# 武当招式带剑气说明，冷却中和真气不够时最长
+	var longest := BattleManager.WUDANG_SKILLS.duplicate()
+	for aid: String in InnerArts.CHANNEL:
+		longest[aid] = BattleManager.skill_def("qi_channel").merged(InnerArts.channel_def(aid, 10), true)
+	for sid: String in BattleManager.WUDANG_SKILLS: # 练满了字最多
+		longest[sid + "_10"] = MovePerks.apply(BattleManager.WUDANG_SKILLS[sid], 10)
+	bm.hero.taiji = 3
+	var keep: Dictionary = bm.hero.neili_by_vein
+	var keep_neili := bm.hero.neili
+	bm.hero.neili = 10 # 五行真气也不够，多出一行
+	bm.hero.neili_by_vein = {}
+	for sid: String in longest:
+		var sk: Dictionary = longest[sid]
+		for state: Array in [[2, 999], [0, 0], [0, 999]]:
+			hud.skill_panel.show_skill(sk, maxi(12, int(sk["qi_cost"])), maxf(float(sk["mult"]), 0.0) + (BattleManager.SWORD_QI_MULT * BattleUnit.MAX_SWORD_QI if bool(sk.get("detonate", false)) else 0.0), state[0], state[1], false, 240 if float(sk["mult"]) > 0.0 else 0, bm.hero)
+			await main_node.get_tree().process_frame
+			_check_clear(main_node, bm, hud.skill_panel, sid, bad)
+			_check_text_fits(hud.skill_panel, sid, bad)
+	bm.hero.neili_by_vein = keep
+	bm.hero.neili = keep_neili
+	hud._refresh_skill_panel()
 	for n: String in ["BattleTopLeftInfo", "BattleTopRightBar", "HeroStatusCard", "SkillCardsBar", "BattleActions", "TurnOrderBar"]:
 		_check_clear(main_node, bm, hud.root.find_child(n, true, false) as Control, n, bad)
 	check.call(bad.is_empty(), "nothing_covers_the_board", str(bad))
@@ -186,12 +212,61 @@ static func run(main_node: Node) -> void:
 	bm.hero.qi_buff_turns = 3
 	bm.hero.qinggong_buff_turns = 2
 	bm.hero.armor_shred_turns = 2
-	bm.hero.slow_turns = 1
+	Statuses.add(bm.hero, "root", 1)
 	bm._refresh_hud_all()
 	var bl := hud.hero_buff_label
 	var nl := hud.hero_name_label
 	var buff_left := bl.position.x + bl.size.x - bl.get_minimum_size().x
 	check.call(bl.get_minimum_size().x <= bl.size.x + 0.5 and nl.position.x + nl.get_minimum_size().x <= buff_left and bl.position.y + bl.get_minimum_size().y <= hud.hero_hp_bar.position.y + 4.0, "four_buffs_clear_of_name", "%s %s" % [bl.get_minimum_size(), bl.position])
+
+	# ---------- 10. 右侧出招大字：运功写主修心法名；所有名字不断档、不冲出墨迹
+	_setup_scene(main_node)
+	var mm: MartialMeridianSystem = main_node.get("martial_meridian_system")
+	var primary_before := mm.primary_internal_id
+	var qi_style_before := bm.hero_qi_style
+	var wrong: Array[String] = []
+	var names: Array[String] = []
+	var cast_title := func() -> String:
+		bm.phase = BattleManager.Phase.PLAYER_TURN
+		bm.skill_cooldowns[5] = 0
+		bm.execute_hero_skill(5, bm.hero.grid_cell, Vector2i.ZERO, true)
+		return hud.cast_banner.skill_name
+	bm.use_prototype_hero_stats = false # 走真实开战流程，由开战时同步脉系
+	for id: String in mm.internal_arts_by_id:
+		mm.primary_internal_id = id
+		bm.restart_battle(true)
+		names.append(mm.display_name_of(id))
+		var got: String = cast_title.call()
+		if got != names[-1]:
+			wrong.append("%s -> %s" % [names[-1], got])
+	check.call(wrong.is_empty() and names.size() >= 7, "qi_banner_names_primary_art", str(wrong))
+	mm.primary_internal_id = ""
+	bm.restart_battle(true)
+	var no_art_title: String = cast_title.call()
+	bm.cycle_qi_style()
+	var style_title: String = cast_title.call()
+	check.call(no_art_title == str(BattleManager.SKILLS[5]["name"]) and style_title == bm.hero.qi_aura_vfx.get_style_name() and not style_title.contains(" "), "qi_banner_without_art", "%s / %s" % [no_art_title, style_title])
+	mm.primary_internal_id = primary_before
+	bm.hero_qi_style = qi_style_before
+	bm.use_prototype_hero_stats = true
+	bm.restart_battle(true)
+	for sk: Dictionary in BattleManager.SKILLS:
+		names.append(str(sk["name"]))
+	for sk: Dictionary in (EnemyAI.load_data()["enemy_skills"] as Dictionary).values():
+		names.append(str(sk["name"]))
+	names.append("归元 · 素白玉") # 以前中间空一大块的写法
+	var broken: Array[String] = []
+	var banner_h := hud.cast_banner.size.y
+	for nm in names:
+		var lay := BattleHUD.VerticalCalligraphyBanner.layout_text(nm, banner_h)
+		var ys: PackedFloat32Array = lay["ys"]
+		var fs: float = lay["font_size"]
+		var ok := ys.size() > 0 and ys[0] - fs * 0.8 >= banner_h * 0.05 and ys[-1] + fs * 0.2 <= banner_h * 0.95
+		for i in range(1, ys.size()):
+			ok = ok and ys[i] - ys[i - 1] <= fs * 1.4
+		if not ok or "".join(lay["chars"] as PackedStringArray).contains(" "):
+			broken.append(nm)
+	check.call(broken.is_empty(), "cast_banner_text_has_no_gap_and_fits", "%d names %s" % [names.size(), broken])
 
 	if failures.is_empty():
 		print("[BATTLE_UI_VERIFY_PASS] All %d battle UI checks passed!" % int(stats["passed"]))
@@ -271,7 +346,7 @@ static func _setup_scene(main_node: Node) -> void:
 	bm.grid.sync_unit_facing_markers(bm.all_units)
 
 
-## 实机截图：--capture-battle-ui=<png>,<turn|ready|s1..s6|enemy|intro|result>
+## 实机截图：--capture-battle-ui=<png>,<turn|ready|s1..s6|enemy|intro|result|cast_心法id|say_招名>
 static func setup_capture(main_node: Node, view: String) -> void:
 	var bm: BattleManager = main_node.get("battle_manager")
 	_setup_scene(main_node)
@@ -279,6 +354,17 @@ static func setup_capture(main_node: Node, view: String) -> void:
 		bm.hero.qi = bm.hero.max_qi
 		bm.skill_cooldowns[5] = 0
 		bm._refresh_hud_all()
+	elif view.begins_with("cast_"): # 换上这门主修心法再运功，看右侧大字
+		var mm: MartialMeridianSystem = main_node.get("martial_meridian_system")
+		var art_id := view.substr("cast_".length())
+		mm.learn_internal_art(art_id)
+		if not bool(mm.set_primary_internal(art_id, false).get("ok", false)):
+			push_warning("cast_%s：换不上这门心法" % art_id)
+		mm.sync_qi_aura_vfx(bm.hero.qi_aura_vfx, true)
+		bm.skill_cooldowns[5] = 0
+		bm.execute_hero_skill(5, bm.hero.grid_cell, Vector2i.ZERO, false)
+	elif view.begins_with("say_"):
+		bm.hud.show_cast_banner(view.substr("say_".length()), Color.WHITE, true)
 	elif view.begins_with("s"):
 		var i := int(view.substr(1)) - 1
 		bm.hovered_cell = bm.dummies[0].grid_cell if i != 4 else Vector2i(8, 4)

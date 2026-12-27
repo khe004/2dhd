@@ -7,26 +7,14 @@ static func build(parent: Node3D) -> Dictionary:
 	env_root.name = "Environment"
 	parent.add_child(env_root)
 
-	var std_grass := TextureLoader.make_pixel_pbr("grass", true, TextureLoader.pixel_uv_scale_for("grass"))
-	std_grass.resource_name = "mat_terrain_grass"
 	var std_cobble := TextureLoader.make_pixel_pbr("cobble", true, TextureLoader.pixel_uv_scale_for("cobble"))
 	std_cobble.resource_name = "mat_terrain_cobble"
-	var std_underwater_bank := TextureLoader.make_pixel_pbr("cliff", true, TextureLoader.pixel_uv_scale_for("cliff"), Color(0.32, 0.42, 0.36))
-	std_underwater_bank.roughness = 0.94
-	std_underwater_bank.resource_name = "mat_underwater_bank"
-
-	var mat_grass := GlbLoader.upgrade_standard_to_world_season(std_grass, 1)
 	var mat_cobble := GlbLoader.upgrade_standard_to_world_season(std_cobble, 3)
-	var mat_underwater_bank := GlbLoader.upgrade_standard_to_world_season(std_underwater_bank, 8)
 
 	var water_info := _build_water_and_bed(env_root)
-	_build_banks_and_paths(env_root, mat_grass, mat_cobble, mat_underwater_bank)
-	var wf_info := _build_cliffs_and_waterfall(env_root)
+	_build_plaza(env_root, mat_cobble)
 	var mtn_info := _build_ink_mountains(env_root)
-	_build_bamboo_forest(env_root)
-	_build_weeping_willows(env_root)
 	var lotus_info := _build_lotus_pond(env_root)
-	var fg_bush_mat := _build_foreground_foliage(env_root)
 	var fx_info := _build_god_rays_and_dust(env_root)
 
 	return {
@@ -36,9 +24,6 @@ static func build(parent: Node3D) -> Dictionary:
 		"golden_motes_mat": fx_info["golden_motes_mat"],
 		"water_mat": water_info["water_mat"],
 		"mist_mats": water_info["mist_mats"],
-		"waterfall_mat": wf_info["waterfall_mat"],
-		"waterfall_mist": wf_info["waterfall_mist"],
-		"waterfall_mist_mat": wf_info["waterfall_mist_mat"],
 		"ink_mountain_mats": mtn_info["mats"],
 		"ink_mountain_base_colors": mtn_info["base_colors"],
 		"lotus_root": lotus_info["root"],
@@ -48,7 +33,6 @@ static func build(parent: Node3D) -> Dictionary:
 		"lotus_pad_mat": lotus_info["pad_mat"],
 		"lotus_flower_mat": lotus_info["flower_mat"],
 		"lotus_bud_mat": lotus_info["bud_mat"],
-		"fg_bush_mat": fg_bush_mat,
 	}
 
 
@@ -279,278 +263,13 @@ static func _build_water_and_bed(parent: Node3D) -> Dictionary:
 	return {"water_mat": water_mat, "mist_mats": mist_mats}
 
 
-static func _add_split_bank(
-	parent: Node3D,
-	center_xz: Vector2,
-	size_xz: Vector2,
-	top_y: float,
-	rot_y_deg: float,
-	mat_top: Material,
-	mat_under: Material,
-	base_name: String
-) -> void:
-	const SPLIT_Y := 0.02
-	const UNDER_BOTTOM_Y := -1.35
-
-	# Above-water grass bank (Y in [0.16, top_y]) + damp mossy waterline stone collar (Y in [0.02, 0.16]) -> Layer 1
-	const WET_TRIM_TOP := 0.16
-	var top_h := maxf(0.05, top_y - WET_TRIM_TOP)
-	var top_box := _add_box(
-		parent,
-		Vector3(center_xz.x, WET_TRIM_TOP + top_h * 0.5, center_xz.y),
-		Vector3(size_xz.x, top_h, size_xz.y),
-		mat_top,
-		Vector3(0.0, rot_y_deg, 0.0),
-		base_name
-	)
-	top_box.layers = WaterSystem.LAYER_ABOVE_WATER
-
-	var trim_h := WET_TRIM_TOP - SPLIT_Y
-	var trim_box := _add_box(
-		parent,
-		Vector3(center_xz.x, SPLIT_Y + trim_h * 0.5, center_xz.y),
-		Vector3(size_xz.x + 0.04, trim_h, size_xz.y + 0.04),
-		mat_under,
-		Vector3(0.0, rot_y_deg, 0.0),
-		base_name + "_WetTrim"
-	)
-	trim_box.layers = WaterSystem.LAYER_ABOVE_WATER
-
-	# Underwater wet mud/stone embankment base (Y in [-1.35, 0.02]) -> Layer 2 (main camera only, zero reflection occlusion)
-	var under_h := SPLIT_Y - UNDER_BOTTOM_Y
-	var under_box := _add_box(
-		parent,
-		Vector3(center_xz.x, UNDER_BOTTOM_Y + under_h * 0.5, center_xz.y),
-		Vector3(size_xz.x + 0.16, under_h, size_xz.y + 0.16),
-		mat_under,
-		Vector3(0.0, rot_y_deg, 0.0),
-		base_name + "_UnderwaterBase"
-	)
-	under_box.layers = WaterSystem.LAYER_MAIN_ONLY
-	under_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Subtle wider submerged rocky shelf (Y in [-1.35, -0.32]) for natural shallow-water transition
-	var shelf_h := -0.32 - UNDER_BOTTOM_Y
-	var shelf_box := _add_box(
-		parent,
-		Vector3(center_xz.x, UNDER_BOTTOM_Y + shelf_h * 0.5, center_xz.y),
-		Vector3(size_xz.x + 0.52, shelf_h, size_xz.y + 0.52),
-		mat_under,
-		Vector3(0.0, rot_y_deg, 0.0),
-		base_name + "_UnderwaterShelf"
-	)
-	shelf_box.layers = WaterSystem.LAYER_MAIN_ONLY
-	shelf_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-static func _build_banks_and_paths(parent: Node3D, mat_grass: Material, mat_cobble: Material, mat_underwater_bank: Material) -> void:
+## 石拱桥东头到茶楼之间的石板地。其余的地、岸、草木在 village_land.gd
+static func _build_plaza(parent: Node3D, mat_cobble: Material) -> void:
 	var terrain := Node3D.new()
 	terrain.name = "TerrainBanks"
 	parent.add_child(terrain)
-
-	# 1. Left Bank Plateau: X in [-15.5, -5.5], Z in [-5.5, 6.2], top Y = 0.65 (split at Y = 0.02)
-	_add_split_bank(terrain, Vector2(-10.5, 0.35), Vector2(10.0, 11.7), 0.65, 0.0, mat_grass, mat_underwater_bank, "LeftBankMain")
-	_add_split_bank(terrain, Vector2(-11.2, 6.6), Vector2(7.6, 3.6), 0.57, -24.0, mat_grass, mat_underwater_bank, "LeftBankFG")
-
-	# Curving Left Bank Cobblestone Path (top Y = 0.67)
-	var path_pts := [
-		Vector3(-12.2, 0.67, 4.8), Vector3(-10.6, 0.67, 4.0), Vector3(-9.0, 0.67, 3.2),
-		Vector3(-7.4, 0.67, 2.3), Vector3(-6.1, 0.67, 1.75)
-	]
-	for i in range(path_pts.size()):
-		var p0: Vector3 = path_pts[i]
-		var yaw := -24.0 if i < 3 else -18.0
-		_add_box(terrain, p0 - Vector3(0, 0.04, 0), Vector3(2.2, 0.08, 1.85), mat_cobble, Vector3(0, yaw, 0), "LeftPath_%d" % i)
-
-	# 2. Central Island: X in [-0.95, 8.8], Z in [-4.5, 2.28] (recessed behind front deck rim), top Y = 0.71 (split at Y = 0.02)
-	_add_split_bank(terrain, Vector2(3.92, -1.11), Vector2(9.75, 6.78), 0.71, 0.0, mat_grass, mat_underwater_bank, "CentralIsland")
-	_add_split_bank(terrain, Vector2(9.6, -0.8), Vector2(4.2, 5.6), 0.60, 12.0, mat_grass, mat_underwater_bank, "RightBankExtension")
-	# 屋后竹林和左边柳树脚下的地（原来直接悬在水面上，任务 #40）；主岛 0.71、竹林 0.69、柳树 0.68，三块顶面互相错开，重叠处不闪
-	_add_split_bank(terrain, Vector2(4.7, -5.35), Vector2(15.0, 4.1), 0.69, 0.0, mat_grass, mat_underwater_bank, "RearBambooBank")
-	_add_split_bank(terrain, Vector2(-1.55, -1.75), Vector2(2.1, 3.5), 0.68, 0.0, mat_grass, mat_underwater_bank, "WillowBank")
-
-	# Cobblestone plaza on island connecting bridge east landing (-0.62, 1.60) smoothly to west dock entry (X=1.15)
-	_add_box(terrain, Vector3(0.265, 0.68, 1.46), Vector3(1.77, 0.08, 1.54), mat_cobble, Vector3.ZERO, "IslandCobblePlaza")
-	_add_box(terrain, Vector3(0.18, 0.679, 0.42), Vector3(1.40, 0.08, 0.54), mat_cobble, Vector3.ZERO, "IslandCobblePlaza2")
-
-	# 3. Sculpted Shoreline Boulders from shore_rock_kit.glb (ShoreRock_01..05)
-	var rock_names := ["ShoreRock_01", "ShoreRock_02", "ShoreRock_03", "ShoreRock_04", "ShoreRock_05"]
-	var shore_rocks := [
-		# Left bank shoreline & front corner softening
-		[Vector3(-5.55, -0.08, 3.40), Vector3(0, 20, 0), Vector3(1.05, 0.92, 1.05)],
-		[Vector3(-5.45, -0.06, 2.55), Vector3(0, 75, 0), Vector3(0.95, 0.85, 0.95)],
-		[Vector3(-5.55, -0.06, 0.65), Vector3(0, -35, 0), Vector3(1.00, 0.88, 1.00)],
-		[Vector3(-5.80, -0.05, -0.60), Vector3(0, 115, 0), Vector3(1.10, 0.95, 1.05)],
-		[Vector3(-6.20, -0.04, -2.00), Vector3(0, 160, 0), Vector3(1.15, 1.02, 1.10)],
-		[Vector3(-6.55, -0.04, -3.50), Vector3(0, 45, 0), Vector3(1.20, 1.05, 1.15)],
-		[Vector3(-6.75, -0.10, 4.25), Vector3(0, -60, 0), Vector3(1.10, 0.85, 1.05)],
-		[Vector3(-7.45, -0.08, 5.25), Vector3(0, 95, 0), Vector3(1.22, 0.88, 1.15)],
-		[Vector3(-8.35, -0.08, 6.20), Vector3(0, 140, 0), Vector3(1.28, 0.90, 1.20)],
-		[Vector3(-9.50, -0.08, 6.85), Vector3(0, 25, 0), Vector3(1.25, 0.86, 1.15)],
-		# Central island & right bank shoreline
-		[Vector3(-0.98, -0.06, 0.45), Vector3(0, 30, 0), Vector3(0.98, 0.85, 0.95)],
-		[Vector3(-1.05, -0.06, 2.25), Vector3(0, -50, 0), Vector3(1.05, 0.88, 1.00)],
-		[Vector3(-0.20, -0.08, 2.48), Vector3(0, 110, 0), Vector3(1.00, 0.82, 0.92)],
-		[Vector3(0.65, -0.10, 2.52), Vector3(0, 15, 0), Vector3(0.92, 0.78, 0.88)],
-		[Vector3(1.28, -0.10, 2.45), Vector3(0, -85, 0), Vector3(0.92, 0.78, 0.88)],
-		[Vector3(8.30, -0.06, 1.85), Vector3(0, 55, 0), Vector3(1.08, 0.88, 1.02)],
-		[Vector3(9.40, -0.08, 1.40), Vector3(0, 125, 0), Vector3(1.15, 0.92, 1.05)],
-		[Vector3(10.60, -0.06, 0.80), Vector3(0, -25, 0), Vector3(1.20, 0.96, 1.10)],
-	]
-	for idx in range(shore_rocks.size()):
-		var cfg: Array = shore_rocks[idx]
-		var rname: String = rock_names[idx % rock_names.size()]
-		GlbLoader.instantiate_kit_part(
-			"shore_rock_kit.glb",
-			rname,
-			terrain,
-			cfg[0],
-			cfg[1],
-			cfg[2],
-			"ShoreRock_%02d" % idx
-		)
-
-	# 4. Organic Leaf-Card Shrubs from shrub_kit.glb (Shrub_01..03)
-	var shrub_names := ["Shrub_01", "Shrub_02", "Shrub_03"]
-	var shrubs := [
-		# Left bank shrubs
-		[Vector3(-6.40, 0.64, 0.75), Vector3(0, 15, 0), Vector3(1.05, 1.05, 1.05)],
-		[Vector3(-7.45, 0.64, 3.85), Vector3(0, -40, 0), Vector3(1.15, 1.10, 1.15)],
-		[Vector3(-10.10, 0.64, 5.20), Vector3(0, 75, 0), Vector3(1.10, 1.00, 1.10)],
-		[Vector3(-7.20, 0.64, -1.80), Vector3(0, 130, 0), Vector3(1.20, 1.15, 1.20)],
-		# Central island shrubs (near bridge landing, beside left willow, near right willow)
-		[Vector3(-0.98, 0.68, -0.55), Vector3(0, 25, 0), Vector3(1.05, 1.05, 1.05)],
-		[Vector3(-0.05, 0.70, -1.15), Vector3(0, -55, 0), Vector3(0.95, 0.95, 0.95)],
-		[Vector3(1.05, 0.70, -2.50), Vector3(0, 95, 0), Vector3(1.12, 1.08, 1.12)],
-		[Vector3(8.45, 0.60, 0.85), Vector3(0, -20, 0), Vector3(1.15, 1.12, 1.15)],
-		[Vector3(9.65, 0.60, -0.30), Vector3(0, 145, 0), Vector3(1.20, 1.15, 1.20)],
-	]
-	for idx in range(shrubs.size()):
-		var cfg: Array = shrubs[idx]
-		var sname: String = shrub_names[idx % shrub_names.size()]
-		GlbLoader.instantiate_kit_part(
-			"shrub_kit.glb",
-			sname,
-			terrain,
-			cfg[0],
-			cfg[1],
-			cfg[2],
-			"Shrub_%02d" % idx
-		)
-
-
-static func _build_cliffs_and_waterfall(parent: Node3D) -> Dictionary:
-	var wf := Node3D.new()
-	wf.name = "CliffsAndWaterfall"
-	parent.add_child(wf)
-
-	# 1. Sculpted Cliffs from cliff_kit.glb (Cliff_Gorge, Cliff_Left, Cliff_Right)
-	var gorge := GlbLoader.instantiate_kit_part(
-		"cliff_kit.glb",
-		"Cliff_Gorge",
-		wf,
-		Vector3(-5.25, -0.20, -8.35),
-		Vector3(0, 14, 0),
-		Vector3(1.22, 1.32, 1.22),
-		"CliffGorge"
-	)
-
-	GlbLoader.instantiate_kit_part(
-		"cliff_kit.glb",
-		"Cliff_Left",
-		wf,
-		Vector3(-12.20, -0.20, -10.35),
-		Vector3(0, 14, 0),
-		Vector3(1.25, 1.25, 1.25),
-		"CliffLeft"
-	)
-
-	GlbLoader.instantiate_kit_part(
-		"cliff_kit.glb",
-		"Cliff_Right",
-		wf,
-		Vector3(12.60, -0.20, -9.20),
-		Vector3(0, -16, 0),
-		Vector3(1.22, 1.22, 1.22),
-		"CliffRight"
-	)
-
-	# Extra flanking cliff backdrop behind the gorge so sky never peeks directly behind waterfall crest
-	GlbLoader.instantiate_kit_part(
-		"cliff_kit.glb",
-		"Cliff_Left",
-		wf,
-		Vector3(-6.20, 1.20, -12.60),
-		Vector3(0, 6, 0),
-		Vector3(1.30, 1.35, 1.15),
-		"CliffBackdropGorge"
-	)
-
-	# 2. Animated waterfall ribbon pouring cleanly down Cliff_Gorge's central chute
-	var wf_shader := load("res://shaders/waterfall.gdshader") as Shader
-	var wf_mat := ShaderMaterial.new()
-	wf_mat.shader = wf_shader
-
-	var wf_mesh := MeshInstance3D.new()
-	wf_mesh.name = "WaterfallRibbon"
-	var q := QuadMesh.new()
-	q.size = Vector2(2.05, 5.4)
-	wf_mesh.mesh = q
-	wf_mesh.material_override = wf_mat
-	wf_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Gorge local recess sits at x ~ +0.15, z ~ +0.29..0.66, crest y ~ 6.2
-	if gorge != null:
-		wf_mesh.position = Vector3(0.15, 2.70, 0.88)
-		wf_mesh.rotation_degrees = Vector3(-9.0, 0.0, 0.0)
-		gorge.add_child(wf_mesh)
-	else:
-		wf_mesh.position = Vector3(-5.0, 2.65, -7.2)
-		wf_mesh.rotation_degrees = Vector3(-9.0, 14.0, 0.0)
-		wf.add_child(wf_mesh)
-
-	# 3. Waterfall plunge mist GPUParticles3D (Layer 2: main camera only so mist stays wispy & non-blocking in reflections)
-	var mist := GPUParticles3D.new()
-	mist.name = "WaterfallMist"
-	mist.layers = WaterSystem.LAYER_MAIN_ONLY
-	mist.amount = 36
-	mist.lifetime = 2.6
-	var p_mat := ParticleProcessMaterial.new()
-	p_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	p_mat.emission_box_extents = Vector3(1.25, 0.25, 0.75)
-	p_mat.direction = Vector3(0.15, 1.0, 0.35)
-	p_mat.spread = 35.0
-	p_mat.initial_velocity_min = 0.25
-	p_mat.initial_velocity_max = 0.65
-	p_mat.gravity = Vector3(0, -0.08, 0)
-	p_mat.scale_min = 0.8
-	p_mat.scale_max = 1.8
-	mist.process_material = p_mat
-
-	var mist_quad := QuadMesh.new()
-	mist_quad.size = Vector2(1.15, 1.15)
-	var mist_mat := StandardMaterial3D.new()
-	mist_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mist_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mist_mat.albedo_texture = TextureLoader.load_tex("dust_mote.png")
-	mist_mat.albedo_color = Color(0.84, 0.94, 0.92, 0.28)
-	mist_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mist_quad.material = mist_mat
-	mist.draw_pass_1 = mist_quad
-
-	if gorge != null:
-		mist.position = Vector3(0.20, 0.45, 1.85)
-		gorge.add_child(mist)
-	else:
-		mist.position = Vector3(-4.8, 0.35, -5.8)
-		wf.add_child(mist)
-
-	return {
-		"waterfall_mat": wf_mat,
-		"waterfall_mist": mist,
-		"waterfall_mist_mat": mist_mat,
-	}
+	_add_box(terrain, Vector3(0.265, 0.60, 1.46), Vector3(1.77, 0.24, 1.54), mat_cobble, Vector3.ZERO, "IslandCobblePlaza")
+	_add_box(terrain, Vector3(0.18, 0.599, 0.42), Vector3(1.40, 0.24, 0.54), mat_cobble, Vector3.ZERO, "IslandCobblePlaza2")
 
 
 static func _build_ink_mountains(parent: Node3D) -> Dictionary:
@@ -588,72 +307,6 @@ static func _build_ink_mountains(parent: Node3D) -> Dictionary:
 		bg.add_child(mi)
 
 	return {"mats": mats, "base_colors": base_colors}
-
-
-static func _build_bamboo_forest(parent: Node3D) -> void:
-	var bam := Node3D.new()
-	bam.name = "BambooForest"
-	parent.add_child(bam)
-
-	# Dense bamboo groves using multiple varied instances of bamboo_cluster.glb
-	var clusters := [
-		# Left bank lush bamboo grove (framing left edge & stream bank)
-		[Vector3(-12.6, 0.65, 0.2), Vector3(0, 15, 0), Vector3(1.05, 1.08, 1.05)],
-		[Vector3(-11.4, 0.65, -0.8), Vector3(0, 82, 0), Vector3(0.95, 1.02, 0.95)],
-		[Vector3(-10.2, 0.65, 0.1), Vector3(0, -45, 0), Vector3(1.00, 0.96, 1.00)],
-		[Vector3(-8.8, 0.65, -0.6), Vector3(0, 140, 0), Vector3(0.92, 0.94, 0.92)],
-		[Vector3(-7.4, 0.65, -0.2), Vector3(0, 35, 0), Vector3(0.88, 0.90, 0.88)],
-		[Vector3(-12.0, 0.65, -2.5), Vector3(0, -110, 0), Vector3(1.08, 1.12, 1.08)],
-		[Vector3(-10.4, 0.65, -3.2), Vector3(0, 62, 0), Vector3(1.00, 1.04, 1.00)],
-		[Vector3(-8.6, 0.65, -2.8), Vector3(0, -18, 0), Vector3(0.96, 0.98, 0.96)],
-		[Vector3(-7.1, 0.65, -3.6), Vector3(0, 195, 0), Vector3(0.90, 0.95, 0.90)],
-		[Vector3(-11.2, 0.65, -4.6), Vector3(0, 28, 0), Vector3(1.04, 1.06, 1.04)],
-		[Vector3(-9.2, 0.65, -4.8), Vector3(0, -75, 0), Vector3(0.98, 1.00, 0.98)],
-		# Behind teahouse & right background grove
-		[Vector3(-1.4, 0.68, -4.8), Vector3(0, 24, 0), Vector3(0.95, 0.96, 0.95)],
-		[Vector3(0.4, 0.68, -5.2), Vector3(0, 118, 0), Vector3(1.02, 1.04, 1.02)],
-		[Vector3(2.2, 0.68, -5.6), Vector3(0, -52, 0), Vector3(1.05, 1.08, 1.05)],
-		[Vector3(4.2, 0.68, -5.8), Vector3(0, 74, 0), Vector3(1.08, 1.10, 1.08)],
-		[Vector3(6.2, 0.68, -5.4), Vector3(0, 165, 0), Vector3(1.04, 1.06, 1.04)],
-		[Vector3(7.9, 0.68, -4.8), Vector3(0, -25, 0), Vector3(0.98, 1.00, 0.98)],
-		[Vector3(9.4, 0.68, -4.1), Vector3(0, 48, 0), Vector3(0.96, 0.98, 0.96)],
-		[Vector3(10.6, 0.60, -2.6), Vector3(0, -90, 0), Vector3(1.02, 1.04, 1.02)],
-		[Vector3(10.8, 0.68, -4.8), Vector3(0, 132, 0), Vector3(1.06, 1.10, 1.06)],
-	]
-	for idx in range(clusters.size()):
-		var cfg: Array = clusters[idx]
-		GlbLoader.instantiate_glb(
-			"bamboo_cluster.glb",
-			bam,
-			cfg[0],
-			cfg[1],
-			cfg[2],
-			"BambooCluster_%02d" % idx
-		)
-
-
-static func _build_weeping_willows(parent: Node3D) -> void:
-	var willows := Node3D.new()
-	willows.name = "WeepingWillows"
-	parent.add_child(willows)
-
-	GlbLoader.instantiate_glb(
-		"willow_left.glb",
-		willows,
-		Vector3(-1.35, 0.68, -2.05),
-		Vector3.ZERO,
-		Vector3.ONE,
-		"LeftWillow"
-	)
-
-	GlbLoader.instantiate_glb(
-		"willow_right.glb",
-		willows,
-		Vector3(8.75, 0.68, -1.25),
-		Vector3.ZERO,
-		Vector3.ONE,
-		"RightWillow"
-	)
 
 
 static func _build_lotus_pond(parent: Node3D) -> Dictionary:
@@ -749,37 +402,6 @@ static func _build_lotus_pond(parent: Node3D) -> Dictionary:
 		"flower_mat": mat_flower,
 		"bud_mat": mat_bud,
 	}
-
-
-static func _build_foreground_foliage(parent: Node3D) -> ShaderMaterial:
-	# Dark silhouetted bushes inside bottom-left & bottom-right camera frustum for DoF tilt-shift framing
-	var fg := Node3D.new()
-	fg.name = "ForegroundFoliage"
-	parent.add_child(fg)
-
-	var mat_fg := TextureLoader.make_foliage_mat("bush_fg.png", 0.04, 1.1, 0.0, Color(0.28, 0.36, 0.25), 2)
-
-	# Main camera at (-1.85, 8.35, 22.80) looking at (0.45, 2.55, -0.35):
-	# At Z=15.4, screen center is (-1.12, 6.50), bottom edge Y ~ 4.55, left edge X ~ -4.55, right edge X ~ +2.30
-	var fg_cards := [
-		[Vector3(-3.85, 4.45, 15.4), Vector2(2.6, 1.95), Vector3(-18, 12, 0)],
-		[Vector3(-2.85, 4.18, 15.6), Vector2(2.1, 1.58), Vector3(-16, -10, 0)],
-		[Vector3(-4.45, 4.82, 15.2), Vector2(2.2, 1.65), Vector3(-16, 18, 0)],
-		[Vector3(2.35, 4.12, 15.6), Vector2(1.9, 1.42), Vector3(-16, -18, 0)],
-	]
-	for item in fg_cards:
-		var mi := MeshInstance3D.new()
-		var qm := QuadMesh.new()
-		qm.size = item[1]
-		mi.mesh = qm
-		mi.material_override = mat_fg
-		mi.position = item[0]
-		mi.rotation_degrees = item[2]
-		mi.layers = WaterSystem.LAYER_MAIN_ONLY
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		fg.add_child(mi)
-
-	return mat_fg
 
 
 static func _build_god_rays_and_dust(parent: Node3D) -> Dictionary:

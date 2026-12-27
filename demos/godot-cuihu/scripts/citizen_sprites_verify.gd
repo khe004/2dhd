@@ -3,7 +3,7 @@ extends RefCounted
 
 ## 看板 #45 自动化无头门禁：--verify-citizen-sprites
 ## 校验全部 10 套洛阳路人与东市摊主正式 4向4帧真实迈步精灵：
-##   1) 向后兼容：npc_sprite_catalog.json 完整保留已有 9 名具名 NPC（不破坏 --verify-npc-sprites）
+##   1) 向后兼容：npc_sprite_catalog.json 完整保留已有 11 套具名 NPC（不破坏 --verify-npc-sprites）
 ##   2) citizens[] 清单包含全部 10 个规定 ID，含 anim_type="walk"、walk_cols=[0,1,2,3]、foot_y=92
 ##   3) 30 张贴图加载尺寸精确（sheet/normal 256x384，portrait 64x64）与 30 个 .png.import 无损 Nearest 无 mipmap
 ##   4) 全部 160 帧二值化透明、零品红残留（sheet + portrait）、foot_y=92 精准锚定、0 裁边、sat<=0.62、pal<=48
@@ -14,14 +14,14 @@ extends RefCounted
 ##   9) 第 1、3 列交替迈不同脚且第 2 列不重复抬脚（拦截“立正-左-右-右”瘸腿循环）
 ##
 ## 同时提供 1280x720 实机抓拍模式（--capture-citizens=<out.png>,<view>）：
-##   - lineup: 10 名路人/摊主 + 白衣侠客错落列队全景
+##   - lineup: 10 名路人/摊主 + 少侠错落列队全景
 ##   - walk_strip_walkers: 6 名路人 4 帧真实迈步分解图（步1~步4，侧面）
 ##   - walk_strip_vendors: 4 位东市摊主 4 帧真实迈步分解图（步1~步4，正面+侧面）
 
 const CATALOG_PATH := "res://data/npc_sprite_catalog.json"
 const TEX_DIR := "res://assets/textures/"
 
-const EXPECTED_NAMED_NPC_COUNT := 9
+const EXPECTED_NAMED_NPC_COUNT := 11
 const EXPECTED_CITIZEN_IDS := [
 	"npc_ly_elder_man",
 	"npc_ly_elder_woman",
@@ -77,7 +77,7 @@ static func run(main_node: Node3D) -> void:
 			print("[CITIZEN_FAIL] " + msg)
 			failures.append(msg)
 
-	# 1. Load & validate catalog JSON (backward compatible with npcs[9])
+	# 1. Load & validate catalog JSON (backward compatible with npcs[])
 	check.call(FileAccess.file_exists(CATALOG_PATH), "catalog_json_exists", CATALOG_PATH)
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CATALOG_PATH))
 	var cat_ok: bool = typeof(parsed) == TYPE_DICTIONARY and int((parsed as Dictionary).get("schema_version", 0)) == 1
@@ -88,7 +88,7 @@ static func run(main_node: Node3D) -> void:
 
 	var cat := parsed as Dictionary
 	var npcs: Array = cat.get("npcs", [])
-	check.call(npcs.size() == EXPECTED_NAMED_NPC_COUNT, "legacy_9_named_npcs_preserved", "count=%d" % npcs.size())
+	check.call(npcs.size() == EXPECTED_NAMED_NPC_COUNT, "named_npcs_preserved", "count=%d" % npcs.size())
 
 	var citizens: Array = cat.get("citizens", [])
 	check.call(citizens.size() == EXPECTED_CITIZEN_IDS.size(), "catalog_has_10_citizens", "count=%d" % citizens.size())
@@ -668,7 +668,7 @@ static func setup_capture(main_node: Node3D, capture_view: String = "lineup") ->
 		mat.shader = shader
 		mat.set_shader_parameter("albedo_tex", TextureLoader.load_tex(sheet_fn))
 		mat.set_shader_parameter("normal_tex", TextureLoader.load_tex(norm_fn))
-		mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
+		mat.set_shader_parameter("grid_size", Vector2(float(PlayerController.WALK_COLS) if sheet_fn == "swordsman_sheet.png" else 4.0, 4.0))
 		mat.set_shader_parameter("frame_coords", frame_xy)
 		mat.set_shader_parameter("alpha_scissor_threshold", 0.5)
 		mat.set_shader_parameter("normal_depth", 1.05)
@@ -680,7 +680,7 @@ static func setup_capture(main_node: Node3D, capture_view: String = "lineup") ->
 			label_specs.append({"text": label_txt, "color": label_col, "world_pos": pos + Vector3(0.0, ly, 0.0)})
 
 	if capture_view == "lineup":
-		# 6 walkers front row + 4 vendors + white-robed hero back row (11 total unobstructed)
+		# 6 walkers front row + 4 vendors + hero back row (11 total unobstructed)
 		var back_xs := [-3.40, -1.70, 0.00, 1.70, 3.40]
 		var front_xs := [-3.75, -2.25, -0.75, 0.75, 2.25, 3.75]
 		var walkers: Array[Dictionary] = []
@@ -693,7 +693,7 @@ static func setup_capture(main_node: Node3D, capture_view: String = "lineup") ->
 				else:
 					walkers.append(d)
 
-		spawn_actor.call("swordsman_sheet.png", "swordsman_normal.png", Vector3(back_xs[0], BattleStage.GRID_Y, -0.85), Vector2(0.0, 0.0), "白衣侠客", Color(0.70, 0.96, 1.0), 1.66)
+		spawn_actor.call("swordsman_sheet.png", "swordsman_normal.png", Vector3(back_xs[0], BattleStage.GRID_Y, -0.85), Vector2(0.0, 0.0), "少侠", Color(0.70, 0.96, 1.0), 1.66)
 		for i in range(mini(vendors.size(), 4)):
 			var v := vendors[i]
 			spawn_actor.call(str(v["sheet"]), str(v["normal"]), Vector3(back_xs[i + 1], BattleStage.GRID_Y, -0.85), Vector2(float(i % 4), 0.0), str(v["name"]), Color(0.98, 0.86, 0.62), 1.66)

@@ -37,16 +37,20 @@ var demo_root: Control # 只在 --demo-controls 时显示：机位、天气、�
 var demo_controls: bool = false
 var region_label: Label
 var date_label: Label
+var is_late_night: Callable # () -> bool：夜里巡山的时候，时辰牌写亥时
 var day_guide_label: Label # 眼下该做什么（门派地界里才有）
 var day_guide_bg: TextureRect # 墨条衬底，亮处也看得清
 var shichen_label: Label
 var icon_bar: MenuIconBar
+var _stamina_alpha: float = -1.0 # 负数：还没定过，头一次直接到位，不淡入淡出
+var _stamina_tween: Tween
 var bars: Dictionary = {} # hp / qi / stamina -> InkStatBar
 var _game_state: GameStateStore
 var _martial: MartialMeridianSystem
 var prompt_panel: PanelContainer
 var prompt_label: Label
 var is_hud_hidden: bool = false
+var is_talking: bool = false
 
 
 func _ready() -> void:
@@ -236,6 +240,7 @@ func bind_status(gs: GameStateStore, ms: MartialMeridianSystem) -> void:
 	_game_state = gs
 	_martial = ms
 	gs.state_changed.connect(refresh_status)
+	gs.stamina_changed.connect(_refresh_stamina)
 	gs.calendar_advanced.connect(func(_c: Dictionary) -> void: refresh_status())
 	ms.growth_changed.connect(refresh_status)
 	refresh_status()
@@ -248,11 +253,27 @@ func refresh_status() -> void:
 	var d := _martial.compute_derived_stats(_game_state)
 	(bars["hp"] as InkStatBar).set_values(int(d["max_hp"]), int(d["max_hp"]))
 	(bars["qi"] as InkStatBar).set_values(int(d["max_qi"]), int(d["max_qi"]))
-	(bars["stamina"] as InkStatBar).set_values(_game_state.stamina, _game_state.max_stamina)
+	_refresh_stamina()
 	var cal := _game_state.world_calendar
-	shichen_label.text = GameStateStore.SHICHEN_NAMES[clampi(int(cal["shichen_index"]), 0, 11)]
-	date_label.text = "%s季第%s日" % [GameStateStore.SEASON_NAMES[clampi(int(cal["season_index"]), 0, 3)], _cn_day(int(cal["day"]))]
+	shichen_label.text = GameStateStore.SHICHEN_NAMES[11 if is_late_night.is_valid() and is_late_night.call() else clampi(int(cal["shichen_index"]), 0, 11)]
+	date_label.text = "%s · %s" % [GameStateStore.SEASON_NAMES[GameStateStore.season_of(cal)], GameStateStore.date_text(cal)]
 	icon_bar.set_dot("meridian", MeridianPage.any_affordable(_martial))
+
+
+## 精力满着就收起来，用过才露面
+func _refresh_stamina() -> void:
+	var bar := bars["stamina"] as InkStatBar
+	bar.set_values(_game_state.stamina, _game_state.max_stamina)
+	var want := 0.0 if _game_state.stamina >= _game_state.max_stamina else 1.0
+	if _stamina_alpha < 0.0:
+		_stamina_alpha = want
+		bar.modulate.a = want
+	if not is_equal_approx(want, _stamina_alpha):
+		_stamina_alpha = want
+		if _stamina_tween != null:
+			_stamina_tween.kill()
+		_stamina_tween = bar.create_tween()
+		_stamina_tween.tween_property(bar, "modulate:a", want, 0.15 if want > 0.0 else 0.6)
 
 
 static func _cn_day(n: int) -> String:
@@ -275,6 +296,7 @@ func set_region_header(main_title: String, _subtitle: String) -> void:
 func set_day_guide(text: String) -> void:
 	day_guide_label.text = "" if text == "" else "◆ " + text
 	day_guide_bg.visible = text != ""
+	refresh_status()
 
 
 func set_interact_prompt(show_prompt: bool, text: String = "") -> void:
@@ -337,8 +359,18 @@ func update_qi_state(active: bool, channeling: bool, style_label: String, accent
 
 func set_hud_visible(vis: bool) -> void:
 	is_hud_hidden = not vis
+	_sync_root()
+
+
+## 和 NPC 说话时整个收起；和 H 键的隐藏各记各的
+func set_talking(on: bool) -> void:
+	is_talking = on
+	_sync_root()
+
+
+func _sync_root() -> void:
 	if root_panel != null:
-		root_panel.visible = vis
+		root_panel.visible = not is_hud_hidden and not is_talking
 
 
 func _make_btn(label_text: String) -> Button:

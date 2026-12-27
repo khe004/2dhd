@@ -18,6 +18,7 @@ signal season_cycled()
 signal weather_cycled()
 signal dusk_toggled()
 signal encounter_cycled()
+signal art_front_requested(art_id: String)
 
 
 # ------------------------------------------------------------------------------
@@ -29,6 +30,7 @@ class VerticalCalligraphyBanner extends Control:
 	var accent_color: Color = Color(1.0, 0.84, 0.34)
 	var _font: Font = null
 	static var _shared_ink_tex: ImageTexture = null
+	const MAX_INK_FILL := 0.86 # 字列最多占墨迹高度的比例（两头是飞白，压不住字）
 
 	func _init(p_font: Font) -> void:
 		_font = p_font
@@ -157,8 +159,30 @@ class VerticalCalligraphyBanner extends Control:
 		visible = true
 		queue_redraw()
 
+	## 竖排排版：空格不占位，间隔号只占小半格；字多了整体缩小，首尾都压在墨迹里。
+	## 返回 chars（逐字）、ys（各字基线）、font_size
+	static func layout_text(text: String, h: float) -> Dictionary:
+		var chars := PackedStringArray()
+		for ch in text:
+			if ch.strip_edges() != "":
+				chars.append(ch)
+		var n := chars.size()
+		var fsize := 66.0 if n <= 4 else 54.0
+		var step := 88.0 if n <= 4 else 72.0
+		var offs := PackedFloat32Array()
+		var total := 0.0
+		for i in range(n):
+			if i > 0:
+				total += step * (0.62 if chars[i] == "·" or chars[i - 1] == "·" else 1.0)
+			offs.append(total)
+		var k := minf(1.0, h * MAX_INK_FILL / (total + fsize))
+		var ys := PackedFloat32Array()
+		for o in offs:
+			ys.append((h - total * k) * 0.5 + fsize * k * 0.30 + o * k)
+		return {"chars": chars, "ys": ys, "font_size": maxi(1, int(fsize * k))}
+
 	func _draw() -> void:
-		if skill_name == "":
+		if skill_name.strip_edges() == "":
 			return
 		var w := size.x
 		var h := size.y
@@ -169,20 +193,17 @@ class VerticalCalligraphyBanner extends Control:
 
 		# 2. Monumental vertical expressive white calligraphy with thick pure-black brush outline!
 		var f := _font if _font != null else ThemeDB.fallback_font
-		var n := skill_name.length()
-		var fsize := 66 if n <= 4 else 54
-		var step_y := 88.0 if n <= 4 else 72.0
-		var total_h := float(n - 1) * step_y
-		var start_y := (h - total_h) * 0.5 + float(fsize) * 0.30
+		var lay := layout_text(skill_name, h)
+		var chars: PackedStringArray = lay["chars"]
+		var ys: PackedFloat32Array = lay["ys"]
+		var fsize: int = lay["font_size"]
 		var jitter_x := [-4.0, 5.0, -3.0, 4.0, -2.0]
 
-		for i in range(n):
-			var ch := skill_name.substr(i, 1)
+		for i in range(chars.size()):
+			var ch := chars[i]
 			var csz := f.get_string_size(ch, HORIZONTAL_ALIGNMENT_CENTER, -1, fsize)
 			var jx: float = jitter_x[i % jitter_x.size()]
-			var cx := w * 0.54 - csz.x * 0.5 + jx
-			var cy := start_y + float(i) * step_y
-			var pos := Vector2(cx, cy)
+			var pos := Vector2(w * 0.54 - csz.x * 0.5 + jx, ys[i])
 
 			# Deep ink drop shadow + ultra-thick pure-black brush outline + stark white calligraphy
 			draw_string_outline(f, pos + Vector2(3.5, 4.5), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, 19, Color(0.0, 0.0, 0.0, 0.90))
@@ -251,7 +272,6 @@ var root: Control
 var overhead_layer: BattleOverheadLayer
 var float_text_layer: Control
 
-var _serif_font: Font
 var _calligraphy_font: Font
 
 # 左上角回合数、开战时闪一下的战斗名
@@ -280,7 +300,15 @@ var hero_name_label: Label
 var hero_buff_label: Label
 var hero_hp_bar: InkStatBar
 var hero_qi_bar: InkStatBar
+var hero_stamina_bar: InkStatBar # 会轻功才有
 var skill_slots: Array[BattleSkillSlot] = []
+var front_seal: WuxingSeal
+var back_seals: Array[WuxingSeal] = [] # 后台三门，点两下换到前台
+var _back_arts: Array = []
+var _front_vein: String = ""
+var _can_switch: bool = false
+var _art_hover: int = -1
+var _art_armed: bool = false # 已经点过一下
 
 # 两侧竖幅
 var skill_panel: BattleScrollPanel
@@ -310,13 +338,8 @@ func setup(skills: Array[Dictionary], cost_of: Callable) -> void:
 	_build_ui()
 
 
-## 飘字和出招大字的字体：Mac 上用系统行楷，别的系统退回随包的毛笔字
+## 出招大字的字体，用系统行楷（飘字用 InkUI 随包的毛笔字）
 func _init_fonts() -> void:
-	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["Songti SC", "STSong", "PingFang SC", "Hiragino Sans GB"])
-	sf.font_weight = 600
-	_serif_font = sf
-
 	var cf := SystemFont.new()
 	cf.font_names = PackedStringArray(["Xingkai SC", "Kaiti SC", "Songti SC", "STSong", "PingFang SC"])
 	cf.font_weight = 900
@@ -327,6 +350,8 @@ func _init_fonts() -> void:
 func set_battle_visible(vis: bool) -> void:
 	if root != null:
 		root.visible = vis
+	if not vis:
+		_hover_back_seal(-1)
 
 
 func set_demo_controls(on: bool) -> void:
@@ -445,10 +470,13 @@ func _build_bottom() -> void:
 	hero.add_child(face)
 	InkUI.place(face, InkUI.rect(24, 24, 124, 124))
 	InkUI.image(hero, "ink/diamond_frame", InkUI.rect(0, 0, 172, 172), InkUI.GOLD)
-	hero_name_label = InkUI.label(hero, "", InkUI.rect(182, 14, 170, 46), 36, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 6)
-	hero_buff_label = InkUI.label(hero, "", InkUI.rect(334, 6, 166, 60), 20, InkUI.BRIGHT_GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT, 6)
-	hero_hp_bar = InkStatBar.create(hero, "气血", "hp", InkUI.rect(182, 68, 318, 44))
-	hero_qi_bar = InkStatBar.create(hero, "真气", "qi", InkUI.rect(182, 112, 318, 44))
+	_build_art_seals(hero)
+	hero_name_label = InkUI.label(hero, "", InkUI.rect(182, 6, 170, 46), 36, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 6)
+	hero_buff_label = InkUI.label(hero, "", InkUI.rect(334, -4, 166, 60), 20, InkUI.BRIGHT_GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT, 6)
+	hero_buff_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hero_hp_bar = InkStatBar.create(hero, "气血", "hp", InkUI.rect(182, 56, 318, 44))
+	hero_qi_bar = InkStatBar.create(hero, "真气", "qi", InkUI.rect(182, 94, 318, 44))
+	hero_stamina_bar = InkStatBar.create(hero, "精力", "stamina", InkUI.rect(182, 132, 318, 44))
 
 	var bar_w := BattleSkillSlot.W * _skills_ref.size()
 	var bar := _corner("SkillCardsBar", Vector2(0.5, 1), -bar_w * 0.5, -176, bar_w, BattleSkillSlot.H)
@@ -462,6 +490,51 @@ func _build_bottom() -> void:
 	var act := _corner("BattleActions", Vector2(1, 1), -300, -170, 262, 160)
 	_diamond_button(act, 0, 122, "调息", "结束回合", "Z", func() -> void: rest_pressed.emit())
 	_diamond_button(act, 136, 122, "撤离", "离开战斗", "X", func() -> void: retreat_pressed.emit())
+
+
+## 头像菱形下沿的一串五行印：正中大的是前台内功，两边小的是后台的
+func _build_art_seals(hero: Control) -> void:
+	front_seal = WuxingSeal.create(hero, "", 86, 150, 44)
+	for i in range(MartialMeridianSystem.MAX_SUB_INTERNALS):
+		var at: Vector2 = [Vector2(44, 130), Vector2(128, 130), Vector2(16, 102)][i]
+		var b := InkUI.hit_area(hero, InkUI.rect(at.x - 18, at.y - 18, 36, 36), _press_back_seal.bind(i))
+		b.mouse_entered.connect(_hover_back_seal.bind(i))
+		b.mouse_exited.connect(_hover_back_seal.bind(-1))
+		back_seals.append(WuxingSeal.create(b, "", 18, 18, 32))
+
+
+func _hover_back_seal(i: int) -> void:
+	_art_hover = i if i < _back_arts.size() else -1
+	_art_armed = false
+	for k in range(back_seals.size()):
+		back_seals[k].modulate = Color(1.2, 1.2, 1.2) if k == _art_hover and _can_switch else Color.WHITE
+	_refresh_skill_panel()
+
+
+## 换一次要赔上整个回合，所以要点两下
+func _press_back_seal(i: int) -> void:
+	if i >= _back_arts.size() or not _can_switch:
+		return
+	if not _art_armed or _art_hover != i:
+		_hover_back_seal(i)
+		_art_armed = true
+		_refresh_skill_panel()
+		return
+	_hover_back_seal(-1)
+	art_front_requested.emit((_back_arts[i] as InternalArtData).art_id)
+
+
+func update_arts(front: InternalArtData, back: Array, can_switch: bool) -> void:
+	_back_arts = back
+	_can_switch = can_switch
+	if _art_hover >= back.size() or not can_switch: # 换不了就不留“再点一下”
+		_hover_back_seal(-1)
+	_front_vein = front.vein_id if front != null else ""
+	front_seal.vein = _front_vein
+	for i in range(back_seals.size()):
+		back_seals[i].vein = (back[i] as InternalArtData).vein_id if i < back.size() else ""
+		back_seals[i].modulate.a = 1.0
+		(back_seals[i].get_parent() as Control).visible = i < back.size()
 
 
 func _build_demo_row() -> void:
@@ -543,21 +616,37 @@ func update_battle_state(
 	hero_name_label.text = hero.unit_name
 	hero_hp_bar.set_values(hero.hp, hero.max_hp)
 	hero_qi_bar.set_values(hero.qi, hero.max_qi)
+	hero_stamina_bar.set_values(hero.stamina, hero.max_stamina)
+	hero_stamina_bar.visible = skill_slots.size() > 4 and skill_slots[4].is_learned
 	var buffs := PackedStringArray()
+	if hero.sword_qi > 0:
+		buffs.append("剑气 %d" % hero.sword_qi)
+	if hero.taiji > 0:
+		buffs.append("太极 %d" % hero.taiji)
 	if hero.qi_buff_turns > 0:
-		buffs.append("增伤 %d" % hero.qi_buff_turns)
+		buffs.append("运功 %d" % mini(hero.qi_buff_turns, InnerArts.BUFF_TURNS))
+	if hero.next_hit_bonus > 0.0:
+		buffs.append("下招 +%d%%" % roundi(hero.next_hit_bonus * 100.0))
 	if hero.qinggong_buff_turns > 0:
 		buffs.append("轻身 %d" % hero.qinggong_buff_turns)
 	if hero.armor_shred_turns > 0:
 		buffs.append("破甲 %d" % hero.armor_shred_turns)
-	if hero.slow_turns > 0:
-		buffs.append("锁步 %d" % hero.slow_turns)
-	# 一行放两个，三四个状态同时在时换行，不往左压住名字
-	hero_buff_label.text = " ".join(buffs.slice(0, 2)) + ("\n" + " ".join(buffs.slice(2)) if buffs.size() > 2 else "")
+	for id: String in Statuses.ORDER:
+		if Statuses.layers(hero, id) > 0:
+			buffs.append("%s %d" % [Statuses.INFO[id]["name"], Statuses.layers(hero, id)])
+	# 一行放两个，多了换行往上长，不往左压住名字
+	var lines := PackedStringArray()
+	for i in range(0, buffs.size(), 2):
+		lines.append(" ".join(buffs.slice(i, i + 2)))
+	hero_buff_label.text = "\n".join(lines)
 
 	for i in range(skill_slots.size()):
 		var cost := int(_cost_of.call(i))
-		skill_slots[i].update_slot(cooldowns[i], cost, hero.qi >= cost, i == selected_skill)
+		var light := _skills_ref[i].has("stamina_cost")
+		skill_slots[i].update_slot(cooldowns[i], cost, (hero.stamina if light else hero.qi) >= cost, i == selected_skill, light)
+		var sid := str(_skills_ref[i]["id"])
+		var vein := _front_vein if i == 5 else (Wuxing.skill_vein(hero, sid) if float(_skills_ref[i]["mult"]) > 0.0 else "")
+		skill_slots[i].set_element(vein if hero.neili > 0 else "", Wuxing.fulfil(hero, sid))
 	_refresh_skill_panel()
 
 
@@ -568,6 +657,8 @@ func _set_toggle(l: Label, text: String, on: bool) -> void:
 
 func set_selected_skill(idx: int) -> void:
 	_selected_idx = idx
+	if idx >= 0: # 选了招就看招，不再看心法
+		_hover_back_seal(-1)
 	for i in range(skill_slots.size()):
 		skill_slots[i].set_selected(i == idx)
 	if idx < 0: # 没有选招就没有预计伤害，所有出口都经过这里
@@ -588,15 +679,21 @@ func set_tooltip_skill(idx: int) -> void:
 
 func _refresh_skill_panel() -> void:
 	var idx := _hover_idx if _hover_idx >= 0 else _selected_idx
-	hero_qi_bar.set_cost(int(_cost_of.call(_selected_idx)) if _selected_idx >= 0 else 0)
+	var cost := int(_cost_of.call(_selected_idx)) if _selected_idx >= 0 else 0
+	var light := _selected_idx >= 0 and _skills_ref[_selected_idx].has("stamina_cost")
+	hero_qi_bar.set_cost(0 if light else cost)
+	hero_stamina_bar.set_cost(cost if light else 0)
+	if _art_hover >= 0 and _hero != null:
+		skill_panel.show_art(_back_arts[_art_hover], _can_switch, _art_armed)
+		return
 	if idx < 0 or _hero == null:
 		skill_panel.visible = false
 		return
 	var sk := _skills_ref[idx]
 	var mult := float(sk["mult"])
 	if mult > 0.0:
-		mult += _hero.skill_mult_bonus
-	skill_panel.show_skill(sk, int(_cost_of.call(idx)), mult, _cooldowns[idx], _hero.qi)
+		mult = BattleManager.power_mult(_hero, sk) # 和头顶的预估一样，把要引爆的剑气算进去
+	skill_panel.show_skill(sk, int(_cost_of.call(idx)), mult, _cooldowns[idx], _hero.qi, skill_slots[idx].blocked_text != "", Ward.skill_power(_hero, str(sk["id"])), _hero)
 
 
 ## 剧情遭遇（门派擂台、追杀）：藏起重开按钮、停用遭遇切换，只能打完或撤离
@@ -638,7 +735,7 @@ func update_turn_order(order: Array[BattleUnit], active: BattleUnit) -> void:
 		var e := {
 			"id": u.unit_id,
 			"name": u.get_short_name(),
-			"is_player": u.is_player,
+			"is_player": u.is_friend(),
 			"is_active": u == active,
 			"guard": u.guard_turns > 0,
 		}
@@ -706,11 +803,22 @@ func update_unit_overlays(units: Array[BattleUnit], active: BattleUnit, cam: Cam
 			"hp": u.hp,
 			"max_hp": u.max_hp,
 			"atb_ratio": u.atb / BattleUnit.ATB_MAX,
-			"is_player": u.is_player,
+			"is_player": u.is_friend(),
 			"is_active": u == active,
+			"ward": u.ward_shown,
+			"max_ward": u.max_ward,
+			"ward_broken": u.ward_broken if u.ward_event == "" else 0,
+			"vein": u.vein,
+			"channel": mini(u.qi_buff_turns, InnerArts.BUFF_TURNS) if not u.is_player else 0,
+			"marks": _marks_of(u),
 		})
 	overhead_layer.entries = arr
 	overhead_layer.queue_redraw()
+
+
+## 头顶护体条的反应：打破时碎开，没破时闪一下
+func play_ward_hit(unit_id: String, event: String) -> void:
+	overhead_layer.ward_fx[unit_id] = {"event": event, "t": overhead_layer.anim_t}
 
 
 func show_cast_banner(skill_name: String, accent: Color, stay_frozen: bool = false, hold_sec: float = 1.15) -> void:
@@ -762,7 +870,7 @@ func spawn_floating_text(
 
 	var fsize := 18
 	var outline_sz := 6
-	var use_font := _serif_font
+	var use_font := InkUI.title_font() # 和界面标题同一种毛笔字，哪台机器上都一样
 	var top_col := col
 	var bot_col := col.darkened(0.28)
 	var pop_scale := 1.15
@@ -786,7 +894,6 @@ func spawn_floating_text(
 			# 二/三式 / 心法大回血 34px
 			fsize = 34
 			outline_sz = 10
-			use_font = _calligraphy_font
 			top_col = col.lerp(Color(1.0, 0.96, 0.72), 0.25)
 			bot_col = col.lerp(Color(0.95, 0.38, 0.08), 0.45)
 			pop_scale = 1.42
@@ -796,7 +903,6 @@ func spawn_floating_text(
 			# 绝式主伤害爆发 52px 超大金橙描边弹字!
 			fsize = 52
 			outline_sz = 15
-			use_font = _calligraphy_font
 			top_col = Color(1.00, 0.86, 0.24)
 			bot_col = Color(0.98, 0.42, 0.06)
 			pop_scale = 1.68
@@ -806,7 +912,6 @@ func spawn_floating_text(
 			# 绝式 2/3 段错峰红橙追击连爆 46px 大字!
 			fsize = 46
 			outline_sz = 13
-			use_font = _calligraphy_font
 			top_col = Color(1.00, 0.68, 0.18)
 			bot_col = Color(0.96, 0.22, 0.08)
 			pop_scale = 1.56
@@ -829,6 +934,8 @@ func spawn_floating_text(
 
 
 func clear_floating_texts() -> void:
+	if overhead_layer != null:
+		overhead_layer.ward_fx.clear() # 重开时别把上一局的碎片带过来
 	for tw in _float_tweens:
 		if tw != null and tw.is_valid():
 			tw.kill()
@@ -839,8 +946,8 @@ func clear_floating_texts() -> void:
 		c.queue_free()
 
 
-func show_result_banner(victory: bool, subtitle_text: String) -> void:
-	result_title_lbl.text = "大捷" if victory else "落败"
+func show_result_banner(victory: bool, subtitle_text: String, title: String = "") -> void:
+	result_title_lbl.text = title if title != "" else ("大捷" if victory else "落败")
 	result_title_lbl.add_theme_color_override("font_color", InkUI.BRIGHT_GOLD if victory else Color("e0705a"))
 	result_sub_lbl.text = subtitle_text
 	result_overlay.visible = true
@@ -848,3 +955,22 @@ func show_result_banner(victory: bool, subtitle_text: String) -> void:
 
 func hide_result_banner() -> void:
 	result_overlay.visible = false
+
+
+## 头顶血条下面那排小印：[字, 五行, 层数]。主角的写在左下角，头顶不重复
+static func _marks_of(u: BattleUnit) -> Array:
+	var out := []
+	if u.is_player:
+		return out
+	for id: String in Statuses.ORDER:
+		if Statuses.layers(u, id) > 0:
+			out.append([Statuses.INFO[id]["char"], Statuses.INFO[id]["vein"], Statuses.layers(u, id)])
+	if u.mianjin > 0:
+		out.append(["绵", "guiyuan", u.mianjin])
+	if u.pulse_locks > 0:
+		out.append(["扣", "chunyang", u.pulse_locks])
+	if u.raging:
+		out.append(["狂", "chunyang", 1])
+	if u.taiji > 0:
+		out.append(["极", "guiyuan", u.taiji])
+	return out

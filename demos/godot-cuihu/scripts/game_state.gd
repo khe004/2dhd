@@ -16,6 +16,7 @@ signal stance_changed(new_stance_id: String, stance_label: String)
 signal calendar_advanced(calendar: Dictionary)
 signal flag_changed(flag_key: String, value: Variant)
 signal pill_consumed(pill_id: String, result: Dictionary)
+signal stamina_changed()
 signal martial_points_changed(new_value: int, delta: int)
 signal rewards_granted(result: Dictionary)
 
@@ -45,7 +46,7 @@ const ATTR_DESCS := {
 	"strength": "影响外功攻击与兵器负重",
 	"comprehension": "影响学识研读与武学点效率",
 	"constitution": "影响气血上限、真气与经脉韧性",
-	"agility": "影响 ATB 集气速度与身法闪避",
+	"agility": "影响集气速度、闪避与精力上限",
 }
 
 const GENDER_LABELS := {
@@ -136,7 +137,9 @@ var origins_by_id: Dictionary = {} # origin_id -> CharacterOriginData
 var origin_order: Array[String] = []
 
 # 角色核心档案
-var character_name: String = "清风侠客"
+const HERO_NAME := "石小满" # Kai 2026-12-24 定，五种出身都用
+const OLD_HERO_NAMES: Array[String] = ["", "清风侠客"] # 定名之前的默认名，读旧存档时换掉
+var character_name: String = HERO_NAME
 var gender: String = "male" # "male" | "female"（仅影响称谓/对话/门派分流，不换精灵）
 var origin_id: String = "wulin_heir"
 var start_region_id: String = "suzhou"
@@ -145,7 +148,7 @@ var free_attr_alloc: Dictionary = {"strength": 0, "comprehension": 0, "constitut
 var pill_attr_bonuses: Dictionary = {"strength": 0, "comprehension": 0, "constitution": 0, "agility": 0}
 
 # 经济、武学点、精力与学识（全项目唯一真理源）
-var martial_points: int = 80
+var martial_points: int = 30
 var silver: int = 120
 var max_stamina: int = 100
 var stamina: int = 100
@@ -157,7 +160,10 @@ var total_martial_points_spent: int = 0
 var total_rewards_granted_count: int = 0
 var has_progressed_quest: bool = false
 
-# 5 槽装备（仅数值/词条占位，严格不改 2D 纸娃娃外观）
+const PRACTICE_SWORD := "练功木剑"
+static var _item_table: Dictionary = {}
+
+# 5 槽装备（占位：只有兵器格起作用，决定能不能用剑法；都不加数值，不改 2D 纸娃娃外观）
 var equipment_slots: Dictionary = {
 	"weapon": "良品长剑",
 	"robe": "青衫布袍",
@@ -180,7 +186,7 @@ var stance_scores: Dictionary = {
 # 江湖年历（WorldCalendar）
 var world_calendar: Dictionary = {
 	"year": 1,
-	"season_index": 1, # 0春 / 1夏 / 2秋 / 3冬（与默认翠湖夏日一致）
+	"season_index": 1, # 第几个季度，只管算月份：1 是四月到六月。眼前的季节看 season_of
 	"day": 1,
 	"shichen_index": 4, # 辰时
 }
@@ -222,7 +228,7 @@ func _init() -> void:
 
 ## 重置为洁净新档初始态（供新开存档与无头门禁隔离测试调用，普通场景切换不会调用）
 func reset_to_new_game(emit_signals: bool = true) -> void:
-	character_name = "清风侠客"
+	character_name = HERO_NAME
 	gender = "male"
 	pill_attr_bonuses = {"strength": 0, "comprehension": 0, "constitution": 0, "agility": 0}
 	pill_eaten_counts.clear()
@@ -243,6 +249,7 @@ func reset_to_new_game(emit_signals: bool = true) -> void:
 		"shichen_index": 4,
 	}
 	global_flags.clear()
+	inventory_items.clear()
 	equipment_slots = {
 		"weapon": "良品长剑",
 		"robe": "青衫布袍",
@@ -253,7 +260,7 @@ func reset_to_new_game(emit_signals: bool = true) -> void:
 	total_martial_points_spent = 0
 	total_rewards_granted_count = 0
 	has_progressed_quest = false
-	apply_origin("wulin_heir", "清风侠客", "male", {}, emit_signals)
+	apply_origin("wulin_heir", HERO_NAME, "male", {}, emit_signals)
 
 
 func _build_origin_catalog() -> void:
@@ -271,7 +278,7 @@ func _build_origin_catalog() -> void:
 			"bonus_agility": 0,
 			"starting_silver": 120,
 			"starting_knowledge": 1,
-			"starting_martial_points": 80,
+			"starting_martial_points": 27,
 			"starting_internal_art_id": "art_tuna_basic",
 			"starting_items": ["良品长剑"],
 			"perk_tag": "名门之后 · 悟性出众",
@@ -288,7 +295,7 @@ func _build_origin_catalog() -> void:
 			"bonus_agility": 1,
 			"starting_silver": 80,
 			"starting_knowledge": 1,
-			"starting_martial_points": 70,
+			"starting_martial_points": 25,
 			"starting_internal_art_id": "art_luohan_jingang",
 			"starting_items": ["粗铁朴刀", "行军干粮"],
 			"perk_tag": "边塞筋骨 · 官府拘束低",
@@ -305,7 +312,7 @@ func _build_origin_catalog() -> void:
 			"bonus_agility": 0,
 			"starting_silver": 60,
 			"starting_knowledge": 2,
-			"starting_martial_points": 90,
+			"starting_martial_points": 30,
 			"starting_internal_art_id": "art_tuna_basic",
 			"starting_items": ["经史札记", "青衫布袍"],
 			"perk_tag": "饱读诗书 · 学识 Lv.2",
@@ -322,7 +329,7 @@ func _build_origin_catalog() -> void:
 			"bonus_agility": 2,
 			"starting_silver": 150,
 			"starting_knowledge": 1,
-			"starting_martial_points": 60,
+			"starting_martial_points": 20,
 			"starting_internal_art_id": "art_taihua_yangqi",
 			"starting_items": ["轻便布履", "江湖货单"],
 			"perk_tag": "市井通达 · 传闻费用折扣",
@@ -339,7 +346,7 @@ func _build_origin_catalog() -> void:
 			"bonus_agility": 0,
 			"starting_silver": 70,
 			"starting_knowledge": 1,
-			"starting_martial_points": 65,
+			"starting_martial_points": 22,
 			"starting_internal_art_id": "art_emei_shierzhuang",
 			"starting_items": ["采药镰", "猎弓"],
 			"perk_tag": "山林百草 · 采集辨药 Lv.2",
@@ -422,12 +429,18 @@ func apply_origin(
 	max_stamina = 100
 	stamina = max_stamina
 
+	var keep_practice_sword := inventory_items.has(PRACTICE_SWORD) # 学完剑再改出身，剑不能没了
 	inventory_items.clear()
 	for it in od.starting_items:
 		inventory_items.append(str(it))
 
 	# 按出身更新基础装备槽标签（不改变 2D 角色精灵外观）
-	equipment_slots["weapon"] = str(od.starting_items[0]) if od.starting_items.size() > 0 else "青锋长剑"
+	if keep_practice_sword:
+		inventory_items.append(PRACTICE_SWORD)
+	equipment_slots["weapon"] = ""
+	for it in inventory_items:
+		if gear_slot_of(it) == "weapon" and (equipment_slots["weapon"] == "" or (gear_kind_of(it) == "sword" and not has_sword_equipped())):
+			equipment_slots["weapon"] = it
 	equipment_slots["robe"] = "青衫布袍"
 	equipment_slots["boots"] = "轻便布履" if od.origin_id == "market_peddler" else "粗布快靴"
 
@@ -495,13 +508,71 @@ func allocate_free_attr(attr_key: String, amount: int = 1) -> bool:
 	return true
 
 
-## 装备 5 槽接口：严格不改变 2D 纸娃娃外观（WORLDVIEW.md 3.2）
+## 装备 5 槽接口：严格不改变 2D 纸娃娃外观（WORLDVIEW.md 3.2）。换下来的回背包；传空名字就是卸下
 func equip_item(slot_key: String, item_name: String) -> bool:
 	if not EQUIPMENT_SLOT_KEYS.has(slot_key):
 		return false
+	var old := str(equipment_slots[slot_key])
+	if item_name != "" and (gear_slot_of(item_name) != slot_key or (old != item_name and not inventory_items.has(item_name))):
+		return false
+	if old != "" and not inventory_items.has(old):
+		inventory_items.append(old)
 	equipment_slots[slot_key] = item_name
 	state_changed.emit()
 	return true
+
+
+## 这件东西穿戴在哪一格，不能装备就是空（data/ui_items.json 的 slot）
+static func gear_slot_of(item_name: String) -> String:
+	return str(_item_info(item_name).get("slot", ""))
+
+
+static func gear_kind_of(item_name: String) -> String:
+	return str(_item_info(item_name).get("kind", ""))
+
+
+static func _item_info(item_name: String) -> Dictionary:
+	if _item_table.is_empty():
+		_item_table = (JSON.parse_string(FileAccess.get_file_as_string("res://data/ui_items.json")) as Dictionary)["items"]
+	return _item_table.get(item_name, {})
+
+
+## 剑法要佩着剑才能用
+func has_sword_equipped() -> bool:
+	return gear_kind_of(str(equipment_slots["weapon"])) == "sword"
+
+
+func _owns_sword() -> bool:
+	return has_sword_equipped() or inventory_items.any(func(it: String) -> bool: return gear_kind_of(it) == "sword")
+
+
+## 拿到练功木剑；身上没有别的剑就直接佩上
+func receive_practice_sword() -> void:
+	_add_practice_sword()
+	state_changed.emit()
+
+
+func _add_practice_sword() -> void:
+	var first := not _owns_sword()
+	if not inventory_items.has(PRACTICE_SWORD):
+		inventory_items.append(PRACTICE_SWORD)
+	if first:
+		var old := str(equipment_slots["weapon"])
+		if old != "" and not inventory_items.has(old):
+			inventory_items.append(old)
+		equipment_slots["weapon"] = PRACTICE_SWORD
+
+
+## 装备还只是名字的旧存档：兵器格里的书、布鞋、药镰挪回背包；会剑法却没有剑的，补一把木剑
+func _tidy_old_gear(martial_system: Node) -> void:
+	for sk in EQUIPMENT_SLOT_KEYS:
+		var it := str(equipment_slots[sk])
+		if it != "" and gear_slot_of(it) != sk:
+			equipment_slots[sk] = ""
+			if not inventory_items.has(it):
+				inventory_items.append(it)
+	if martial_system is MartialMeridianSystem and (martial_system as MartialMeridianSystem).knows_sword_art() and not _owns_sword():
+		_add_practice_sword() # 读档读完会统一发一次变化信号
 
 
 # ------------------------------------------------------------------ 权威奖励分发 / 武学点 / 银两 / 精力 / 学识
@@ -612,6 +683,21 @@ func modify_stamina(delta: int) -> int:
 	stamina = clampi(stamina + delta, 0, max_stamina)
 	state_changed.emit()
 	return stamina
+
+
+## 疾行时一点点耗、一点点回：只通知精力条，不惊动别的系统
+func drift_stamina(delta: int) -> void:
+	stamina = clampi(stamina + delta, 0, max_stamina)
+	stamina_changed.emit()
+
+
+## 上限变了：满着的还是满的，没满的不白送
+func set_max_stamina(value: int) -> void:
+	if value == max_stamina:
+		return
+	stamina = value if stamina >= max_stamina else mini(stamina, value)
+	max_stamina = value
+	stamina_changed.emit()
 
 
 func add_knowledge_level(delta: int) -> int:
@@ -747,6 +833,35 @@ func get_stance_label(p_stance_id: String = "") -> String:
 
 
 # ------------------------------------------------------------------ 江湖年历（WorldCalendar）
+## 一年四季，一季三个月，一个月三十天（任务 #101；以前一季只有三十天，旧存档的日子落在当季头一个月）
+const DAYS_PER_SEASON := 90
+const DAYS_PER_MONTH := 30
+const MONTH_NAMES: Array[String] = ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月"]
+
+
+## 第几个月（1 到 12，正月是春天头一个月）
+static func month_of(cal: Dictionary) -> int:
+	return clampi(int(cal.get("season_index", 0)), 0, 3) * 3 + floori((clampi(int(cal.get("day", 1)), 1, DAYS_PER_SEASON) - 1) / float(DAYS_PER_MONTH)) + 1
+
+
+## 眼前是什么季节（0春 1夏 2秋 3冬）：比年历的季度晚一个月，二月才开春，八月才落叶，冬月才下雪。
+## season_index 只管算月份，画面、人物说的话、日期前面那个字都看这里（看板 #117）
+static func season_of(cal: Dictionary) -> int:
+	return posmod(month_of(cal) - 2, 12) / 3
+
+
+static func day_of_month(cal: Dictionary) -> int:
+	return (clampi(int(cal.get("day", 1)), 1, DAYS_PER_SEASON) - 1) % DAYS_PER_MONTH + 1
+
+
+## 「四月初一」「六月廿一」
+static func date_text(cal: Dictionary) -> String:
+	const D := ["十", "一", "二", "三", "四", "五", "六", "七", "八", "九"]
+	var d := day_of_month(cal)
+	var name: String = "二十" if d == 20 else ("三十" if d == 30 else ["初", "十", "廿"][floori((d - 1) / 10.0) if d % 10 == 0 else floori(d / 10.0)] + D[d % 10])
+	return MONTH_NAMES[month_of(cal) - 1] + name
+
+
 func advance_shichen(steps: int = 1) -> Dictionary:
 	if steps <= 0:
 		return world_calendar
@@ -764,8 +879,8 @@ func advance_day(days: int = 1, emit_sig: bool = true) -> Dictionary:
 	if days <= 0:
 		return world_calendar
 	var d := int(world_calendar["day"]) - 1 + days
-	var extra_seasons := int(floor(float(d) / 30.0))
-	world_calendar["day"] = posmod(d, 30) + 1
+	var extra_seasons := int(floor(float(d) / float(DAYS_PER_SEASON)))
+	world_calendar["day"] = posmod(d, DAYS_PER_SEASON) + 1
 	if extra_seasons > 0:
 		var s := int(world_calendar["season_index"]) + extra_seasons
 		var extra_years := int(floor(float(s) / 4.0))
@@ -779,11 +894,9 @@ func advance_day(days: int = 1, emit_sig: bool = true) -> Dictionary:
 
 func get_calendar_text() -> String:
 	var yr := int(world_calendar["year"])
-	var s_idx := clampi(int(world_calendar["season_index"]), 0, 3)
-	var day := int(world_calendar["day"])
 	var sh_idx := clampi(int(world_calendar["shichen_index"]), 0, 11)
 	var yr_str := "元年" if yr == 1 else "第%d年" % yr
-	return "江湖%s · %s季第%d日 · %s" % [yr_str, SEASON_NAMES[s_idx], day, SHICHEN_NAMES[sh_idx]]
+	return "江湖%s · %s · %s · %s" % [yr_str, SEASON_NAMES[season_of(world_calendar)], date_text(world_calendar), SHICHEN_NAMES[sh_idx]]
 
 
 func get_calendar_day_stamp() -> String:
@@ -813,6 +926,9 @@ func record_daily_usage(daily_key: String, delta: int = 1) -> int:
 	set_flag("daily_" + daily_key, {"day": stamp, "count": next_count})
 	return next_count
 
+
+## 读书的进度，书院诵读、门派抄经和静室读经记在同一处，在哪读都接得上
+const STUDY_KEY := "ly_shuyuan_study_progress"
 
 ## 通用逐级递增修习进度（复用 global_flags 保持存档兼容）
 ## 升到 lv+1 级需累计 lv+1 次（0->1 需 1 次、1->2 需 2 次……满 10 级共需 55 次）
@@ -1026,6 +1142,12 @@ func has_save_provider(key: String) -> bool:
 	return _save_providers.has(key)
 
 
+## 存档里的名字；定名之前的默认名换成现在的，自己起的名字不动
+static func saved_name(cd: Dictionary) -> String:
+	var n := str(cd.get("character_name", ""))
+	return HERO_NAME if n in OLD_HERO_NAMES else n
+
+
 func import_save_slot(slot: SaveSlotData, martial_system: Node = null) -> bool:
 	if slot == null:
 		return false
@@ -1033,7 +1155,7 @@ func import_save_slot(slot: SaveSlotData, martial_system: Node = null) -> bool:
 	if cd.is_empty():
 		return false
 
-	character_name = str(cd.get("character_name", "清风侠客"))
+	character_name = saved_name(cd)
 	gender = str(cd.get("gender", "male"))
 	origin_id = str(cd.get("origin_id", "wulin_heir"))
 	if not origins_by_id.has(origin_id):
@@ -1079,7 +1201,7 @@ func import_save_slot(slot: SaveSlotData, martial_system: Node = null) -> bool:
 		world_calendar = {
 			"year": maxi(1, int(slot.world_calendar.get("year", 1))),
 			"season_index": clampi(int(slot.world_calendar.get("season_index", 1)), 0, 3),
-			"day": clampi(int(slot.world_calendar.get("day", 1)), 1, 30),
+			"day": clampi(int(slot.world_calendar.get("day", 1)), 1, DAYS_PER_SEASON),
 			"shichen_index": clampi(int(slot.world_calendar.get("shichen_index", 4)), 0, 11),
 		}
 
@@ -1097,6 +1219,7 @@ func import_save_slot(slot: SaveSlotData, martial_system: Node = null) -> bool:
 
 	if martial_system != null and not slot.martial_meridian.is_empty() and martial_system.has_method("import_state"):
 		martial_system.call("import_state", slot.martial_meridian)
+	_tidy_old_gear(null if slot.martial_meridian.is_empty() else martial_system) # 存档里没有武学，就不知道会不会剑法
 
 	for key in _save_providers.keys():
 		var imp_cb: Callable = (_save_providers[key] as Dictionary)["import"]
