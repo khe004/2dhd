@@ -123,6 +123,8 @@ static func run(main_node: Node) -> void:
 			Ward.setup(u, 99, 99) # 多一条护体是最高的样子
 			u.mianjin = state[1]
 			u.stun_turns = mini(state[1], 1)
+			for id: String in Statuses.ORDER:
+				Statuses.add(u, id, 1 if state[1] > 0 else 0)
 			hud.update_enemy_card(u)
 			_check_clear(main_node, bm, hud.enemy_panel, eid, bad)
 			_check_text_fits(hud.enemy_panel, eid, bad)
@@ -130,7 +132,11 @@ static func run(main_node: Node) -> void:
 	hud.update_enemy_card(null)
 	# 武当招式带剑气说明，冷却中和真气不够时最长
 	var longest := BattleManager.WUDANG_SKILLS.duplicate()
-	longest["qi_guard"] = BattleManager.skill_def("qi_channel").merged(BattleManager.TAIJI_CHANNEL, true)
+	for aid: String in InnerArts.CHANNEL:
+		longest[aid] = BattleManager.skill_def("qi_channel").merged(InnerArts.channel_def(aid, 10), true)
+	for sid: String in BattleManager.WUDANG_SKILLS: # 练满了字最多
+		longest[sid + "_10"] = MovePerks.apply(BattleManager.WUDANG_SKILLS[sid], 10)
+	bm.hero.taiji = 3
 	var keep: Dictionary = bm.hero.neili_by_vein
 	var keep_neili := bm.hero.neili
 	bm.hero.neili = 10 # 五行真气也不够，多出一行
@@ -206,7 +212,7 @@ static func run(main_node: Node) -> void:
 	bm.hero.qi_buff_turns = 3
 	bm.hero.qinggong_buff_turns = 2
 	bm.hero.armor_shred_turns = 2
-	bm.hero.slow_turns = 1
+	Statuses.add(bm.hero, "root", 1)
 	bm._refresh_hud_all()
 	var bl := hud.hero_buff_label
 	var nl := hud.hero_name_label

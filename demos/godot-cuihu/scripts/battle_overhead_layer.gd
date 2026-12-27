@@ -44,17 +44,34 @@ func _draw_bars(e: Dictionary) -> void:
 	var by := sp.y - 18.0
 	_draw_ward(e, bx, by - 6.5)
 	if int(e["max_ward"]) > 0:
-		WuxingSeal.paint(self, Vector2(bx - 9.0, by + 1.0), SEAL_R, e["vein"])
+		var seal := Vector2(bx - 9.0, by + 1.0)
+		if int(e["channel"]) > 0: # 运着功：印外面亮一圈，左边写还剩几回合
+			var col: Color = Wuxing.COLORS.get(e["vein"], Ward.DEFAULT_COLOR)
+			draw_circle(seal, SEAL_R + 5.0 + sin(anim_t * 4.0) * 1.5, Color(col, 0.42), true, -1.0, true)
+			draw_arc(seal, SEAL_R + 2.0, 0.0, TAU, 28, Color.WHITE.lerp(col, 0.3), 2.0, true)
+			_count(seal + Vector2(-SEAL_R - 15.0, 6.0), int(e["channel"]), 18)
+		WuxingSeal.paint(self, seal, SEAL_R, e["vein"])
 	draw_rect(Rect2(bx - 1.0, by - 1.0, BAR_W + 2.0, 11.0), Color(0.04, 0.05, 0.05, 0.9))
 	draw_rect(Rect2(bx, by, BAR_W * hp_r, 5.5), Color("5fae72") if bool(e["is_player"]) else Color("cf4a36"))
 	if hits.has(e["id"]):
 		var lost := minf(hp_r, float(hits[e["id"]]["damage"]) / maxf(1.0, float(e["max_hp"])))
 		draw_rect(Rect2(bx + BAR_W * (hp_r - lost), by, BAR_W * lost, 5.5), Color("f7d9a5"))
 	draw_rect(Rect2(bx, by + 6.5, BAR_W * clampf(float(e["atb_ratio"]), 0.0, 1.0), 2.5), Color("d9b04e"))
+	var mx := bx + 5.0
+	for m: Array in e["marks"]:
+		WuxingSeal.paint_char(self, Vector2(mx, by + 20.0), 8.0, m[1], m[0])
+		_count(Vector2(mx + 7.0, by + 27.0), int(m[2]), 14)
+		mx += 21.0
 	if bool(e["is_active"]):
 		var c := Vector2(sp.x, by - (13.0 if int(e["max_ward"]) <= 0 else (30.0 if int(e["ward_broken"]) > 0 else 19.0)) + sin(anim_t * 5.2) * 3.0)
 		draw_colored_polygon(_diamond(c, 8.0), Color(0.05, 0.06, 0.06, 0.9))
 		draw_colored_polygon(_diamond(c, 6.0), Color("fff6dc"))
+
+
+func _count(p: Vector2, n: int, size: int) -> void:
+	var f := InkUI.title_font()
+	draw_string_outline(f, p, str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0.05, 0.04, 0.03, 0.95))
+	draw_string(f, p, str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, size, InkUI.PAPER)
 
 
 ## 护体条：贴在气血条上面一细条，破体时换成"破体 2"，刚打破时碎片往两边散

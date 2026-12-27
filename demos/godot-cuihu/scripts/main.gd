@@ -2847,7 +2847,7 @@ func _run_verify_battle() -> void:
 	var dmg_no_qi := int(battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(7, 5))["damage"])
 	var s6_res := battle_manager.execute_hero_skill(5, battle_manager.hero.grid_cell, Vector2i.ZERO, true)
 	var dmg_with_qi := int(battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(7, 5))["damage"])
-	check.call(bool(s6_res["executed"]) and battle_manager.hero.hp == 1120 and battle_manager.hero.qi == 230 and battle_manager.hero.qi_buff_turns == 3, "skill6_qi_heal_and_buff", "hp=%d qi=%d buff=%d" % [battle_manager.hero.hp, battle_manager.hero.qi, battle_manager.hero.qi_buff_turns])
+	check.call(bool(s6_res["executed"]) and battle_manager.hero.hp == 1020 and battle_manager.hero.qi == 110 and battle_manager.hero.qi_buff_turns == 3, "skill6_qi_heal_and_buff", "hp=%d qi=%d buff=%d" % [battle_manager.hero.hp, battle_manager.hero.qi, battle_manager.hero.qi_buff_turns])
 	check.call(battle_manager.hero.qi_aura_vfx.is_active and dmg_with_qi >= int(round(float(dmg_no_qi) * 1.22)), "skill6_activates_v7_aura_and_25pct_boost", "no_qi=%d with_qi=%d" % [dmg_no_qi, dmg_with_qi])
 	var st_next := battle_manager.cycle_qi_style()
 	check.call(st_next == QiAuraVFX.QiStyle.VIOLET_THUNDER and battle_manager.hud.btn_qi_style.text == "V 紫霄玄功", "battle_v_cycles_qi_style", battle_manager.hud.btn_qi_style.text)

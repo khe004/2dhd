@@ -621,18 +621,19 @@ func update_battle_state(
 	var buffs := PackedStringArray()
 	if hero.sword_qi > 0:
 		buffs.append("剑气 %d" % hero.sword_qi)
+	if hero.taiji > 0:
+		buffs.append("太极 %d" % hero.taiji)
 	if hero.qi_buff_turns > 0:
-		buffs.append("增伤 %d" % hero.qi_buff_turns)
-	if hero.qi_guard_turns > 0:
-		buffs.append("加防 %d" % hero.qi_guard_turns)
+		buffs.append("运功 %d" % hero.qi_buff_turns)
 	if hero.next_hit_bonus > 0.0:
 		buffs.append("下招 +%d%%" % roundi(hero.next_hit_bonus * 100.0))
 	if hero.qinggong_buff_turns > 0:
 		buffs.append("轻身 %d" % hero.qinggong_buff_turns)
 	if hero.armor_shred_turns > 0:
 		buffs.append("破甲 %d" % hero.armor_shred_turns)
-	if hero.slow_turns > 0:
-		buffs.append("锁步 %d" % hero.slow_turns)
+	for id: String in Statuses.ORDER:
+		if Statuses.layers(hero, id) > 0:
+			buffs.append("%s %d" % [Statuses.INFO[id]["name"], Statuses.layers(hero, id)])
 	# 一行放两个，多了换行往上长，不往左压住名字
 	var lines := PackedStringArray()
 	for i in range(0, buffs.size(), 2):
@@ -691,10 +692,7 @@ func _refresh_skill_panel() -> void:
 	var sk := _skills_ref[idx]
 	var mult := float(sk["mult"])
 	if mult > 0.0:
-		mult = mult * float(_hero.rank_mults.get(str(sk["id"]), 1.0)) + _hero.skill_mult_bonus
-		if bool(sk.get("detonate", false)): # 和头顶的预估一样，把要引爆的剑气算进去
-			mult += BattleManager.SWORD_QI_MULT * _hero.sword_qi
-		mult *= Wuxing.fulfil(_hero, str(sk["id"]))
+		mult = BattleManager.power_mult(_hero, sk) # 和头顶的预估一样，把要引爆的剑气算进去
 	skill_panel.show_skill(sk, int(_cost_of.call(idx)), mult, _cooldowns[idx], _hero.qi, skill_slots[idx].blocked_text != "", Ward.skill_power(_hero, str(sk["id"])), _hero)
 
 
@@ -811,6 +809,8 @@ func update_unit_overlays(units: Array[BattleUnit], active: BattleUnit, cam: Cam
 			"max_ward": u.max_ward,
 			"ward_broken": u.ward_broken if u.ward_event == "" else 0,
 			"vein": u.vein,
+			"channel": u.qi_buff_turns if not u.is_player else 0,
+			"marks": _marks_of(u),
 		})
 	overhead_layer.entries = arr
 	overhead_layer.queue_redraw()
@@ -955,3 +955,20 @@ func show_result_banner(victory: bool, subtitle_text: String) -> void:
 
 func hide_result_banner() -> void:
 	result_overlay.visible = false
+
+
+## 头顶血条下面那排小印：[字, 五行, 层数]。主角的写在左下角，头顶不重复
+static func _marks_of(u: BattleUnit) -> Array:
+	var out := []
+	if u.is_player:
+		return out
+	for id: String in Statuses.ORDER:
+		if Statuses.layers(u, id) > 0:
+			out.append([Statuses.INFO[id]["char"], Statuses.INFO[id]["vein"], Statuses.layers(u, id)])
+	if u.mianjin > 0:
+		out.append(["绵", "guiyuan", u.mianjin])
+	if u.pulse_locks > 0:
+		out.append(["扣", "chunyang", u.pulse_locks])
+	if u.taiji > 0:
+		out.append(["极", "guiyuan", u.taiji])
+	return out

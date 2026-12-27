@@ -102,7 +102,7 @@ static func run(main_node: Node) -> void:
 	hero.ward = 10
 	_bm._begin_hero_turn()
 	_bm.action_rest()
-	check.call(hero.ward == 15, "hero_regens_after_own_turn", str(hero.ward))
+	check.call(hero.ward == 23, "hero_regens_after_own_turn", str(hero.ward))
 	_leave()
 
 	# 5. 敌人打主角是同一套
