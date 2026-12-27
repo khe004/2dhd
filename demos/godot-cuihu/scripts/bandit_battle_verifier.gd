@@ -259,7 +259,7 @@ static func run(bm: BattleManager, check: Callable) -> void:
 	var sp_plan := EnemyAI.plan_turn(sp, bm)
 	check.call(str(sp_plan["skill_id"]) in ["spear_pin", "spear_thrust_2"] and BattleGrid.manhattan(sp_plan["move_to"], bm.hero.grid_cell) == 2, "spear_keeps_two_cell_line", "plan=%s to=%s" % [str(sp_plan["skill_id"]), str(sp_plan["move_to"])])
 	await bm._execute_bandit_turn(sp, true)
-	check.call(bm.hero.slow_turns == 1 and bm.hero.get_effective_move_range() == 3, "spear_pin_slows_hero_move", "move=%d" % bm.hero.get_effective_move_range())
+	check.call(Statuses.layers(bm.hero, "root") == 1 and bm.hero.get_effective_move_range() == 3, "spear_pin_slows_hero_move", "move=%d" % bm.hero.get_effective_move_range())
 
 	# 雷彪猛虎跳斩：跃至邻格 + 击退 1 格
 	bm.restart_battle(true)

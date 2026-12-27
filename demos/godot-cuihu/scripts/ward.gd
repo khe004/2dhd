@@ -65,13 +65,13 @@ static func skill_power(attacker: BattleUnit, skill_id: String, target: BattleUn
 	var qi := float(attacker.neili)
 	if Wuxing.skill_rule(skill_id)[0] != "" and attacker.neili > 0:
 		qi = maxf(MIN_NEILI, Wuxing.line(attacker.neili_by_vein, vein))
-	return roundi(qi * float(BREAK_COEFF.get(skill_id, 0.0)) * (Wuxing.matchup(vein, target.vein) if target != null else 1.0))
+	return roundi(qi * float(BREAK_COEFF.get(skill_id, 0.0)) * InnerArts.break_mult(attacker, target) * (Wuxing.matchup(vein, target.vein) if target != null else 1.0))
 
 
 ## 敌人的招式都随他自己的五行
 static func enemy_power(attacker: BattleUnit, sk: Dictionary, target: BattleUnit = null) -> int:
 	var coeff := float(sk.get("break", ENEMY_BREAK_HEAVY if bool(sk.get("heavy", false)) else ENEMY_BREAK))
-	return roundi(float(attacker.neili) * coeff * (Wuxing.matchup(attacker.vein, target.vein) if target != null else 1.0))
+	return roundi(float(attacker.neili) * coeff * InnerArts.break_mult(attacker, target) * (Wuxing.matchup(attacker.vein, target.vein) if target != null else 1.0))
 
 
 ## 这一下打上去会怎样，不改任何东西。state："none" 没有护体、"broken" 已在破体、"break" 这一下打破、"held" 打不破
@@ -87,6 +87,11 @@ static func preview(target: BattleUnit, power: int, raw_damage: int) -> Dictiona
 	return {"state": state, "damage": dmg}
 
 
+## 能不能打出全额伤害：这一下打破，或者已经破着
+static func opens(target: BattleUnit, power: int) -> bool:
+	return target.max_ward <= 0 or target.ward_broken > 0 or power >= target.ward
+
+
 ## 真打上去：扣护体、记破体，返回最后的伤害。护体条和飘字等 apply_damage 那一刻才变
 static func strike(target: BattleUnit, power: int, raw_damage: int) -> int:
 	var r := preview(target, power, raw_damage)
@@ -96,7 +101,8 @@ static func strike(target: BattleUnit, power: int, raw_damage: int) -> int:
 			target.ward_event = "held"
 		"break":
 			target.ward = 0
-			target.ward_broken = BROKEN_TURNS
+			target.ward_broken = InnerArts.broken_turns(target)
+			InnerArts.end_buff(target) # 破体，运着的功也散了
 			target.ward_event = "break"
 	return int(r["damage"])
 

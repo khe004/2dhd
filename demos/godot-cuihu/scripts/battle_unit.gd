@@ -48,6 +48,7 @@ var ward_event: String = "" # 已经算好、还没演出来的那一下
 
 # Buff durations (remaining turns)
 const MAX_SWORD_QI := 5
+var max_sword_qi: int = MAX_SWORD_QI # 两仪剑十重装着时是 7
 var sword_qi: int = 0 # 剑气：武当剑法打中就叠，绝式打中时全部引爆
 const MAX_MIANJIN := 3
 const PULSE_LOCK := 2 # 扣脉几层就动不了
@@ -55,10 +56,25 @@ var mianjin: int = 0 # 绵劲：自己回合开始时每层掉一次血
 var mianjin_turns: int = 0
 var pulse_locks: int = 0 # 虎爪手的扣脉层数，满了换成 stun_turns
 var stun_turns: int = 0
-var qi_buff_turns: int = 0       # +25% damage + 3-color Qi aura inheritance
-var qi_guard_turns: int = 0 # 太极功护体：防御加五成
-var next_hit_bonus: float = 0.0 # 鹤云步：下一招加伤
+var next_hit_bonus: float = 0.0 # 鹤云步、吐纳诀：下一招加伤
 var qinggong_buff_turns: int = 0 # +2 movement range
+var next_move_bonus: int = 0 # 下一回合多走几格
+var move_bonus: int = 0 # 这一回合多走几格
+var worn_perks: Dictionary = {} # 装着就有的特效（MovePerks.worn），只有主角有
+
+# 五行状态和内功（#114，规则在 statuses.gd、inner_arts.gd）
+var statuses: Dictionary = {} # 状态 id -> 层数
+var is_boss: bool = false # 头目：扣脉、封步减半
+var front_art: String = "" # 前台内功，空串是没有
+var art_ranks: Dictionary = {} # 在运转的内功 id -> 重数
+var rested: int = 0 # 刚调息过，自动战斗和对手不连着调息
+var qi_buff_turns: int = 0 # 运功增益还剩几回合，是什么增益看 front_art
+var ward_bonus: int = 0 # 厚土诀运功时多出来的护体上限
+var channel_cd: int = 0 # 对手运功的冷却，主角的在出招格里
+var taiji: int = 0 # 太极：太极功运功、挨打时攒，太极剑、太极拳用光
+var max_taiji: int = 3
+var taiji_fed: bool = false # 这一回合已经攒过了
+var second_wind_used: bool = false
 
 # 敌方（任务 #3）：招式、冷却、AI 职业与架招 / 减益
 var enemy_skill_ids: Array[String] = []
@@ -72,8 +88,6 @@ var guard_atk_buff: float = 0.15  # 架招增攻
 var armor_shred_turns: int = 0    # 被破甲剩余回合（主角）
 var armor_shred_pct: float = 0.0
 var flat_armor_shred: float = 0.0 # 固定减防（配合 25% 防御保底公式）
-var slow_turns: int = 0           # 被锁步剩余回合（主角）
-var slow_amount: int = 0
 
 # 五脉内力与成长派生字段（看板 #10；默认空脉/零加成，保证既有演武与劫匪门禁零回归）
 var crit_rate: float = 0.0
@@ -82,6 +96,9 @@ var dodge_rate: float = 0.0
 var combo_rate: float = 0.0
 var qi_cost_mult: float = 1.0
 var skill_mult_bonus: float = 0.0
+var stamina: int = 0 # 施展轻功用，只有主角有
+var max_stamina: int = 0
+var rank_mults: Dictionary = {} # 招式 id -> 重数带来的威力倍数，敌人没有
 var front_dr_bonus: float = 0.0
 var crit_atb_bonus: float = 0.0    # 阳脉大穴：暴击额外 +120 ATB
 var kill_atb_refund: float = 0.0   # 冲脉大穴：击杀返 350 ATB（每回合限 1 次）
@@ -160,15 +177,13 @@ func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
 	hp = 1200
 	max_qi = 300
 	qi = 300
+	max_stamina = 100
+	stamina = 100
 	atk = 148
 	def_stat = 58
 	spd = 135
 	base_move = 4
 	atb = 920.0
-	qi_buff_turns = 0
-	qi_guard_turns = 0
-	next_hit_bonus = 0.0
-	sword_qi = 0
 	qinggong_buff_turns = 0
 	_base_scale = Vector3.ONE
 	_ambient_rim_strength = 0.0
@@ -221,10 +236,6 @@ func setup_dummy(cfg: Dictionary) -> void:
 	spd = int(cfg["spd"])
 	base_move = 0
 	atb = float(cfg.get("init_atb", 320.0))
-	qi_buff_turns = 0
-	qi_guard_turns = 0
-	next_hit_bonus = 0.0
-	sword_qi = 0
 	qinggong_buff_turns = 0
 	var scl := float(cfg.get("scale", 1.0))
 	_base_scale = Vector3(scl, scl, scl)
@@ -381,14 +392,32 @@ func _clear_enemy_state() -> void:
 	armor_shred_turns = 0
 	armor_shred_pct = 0.0
 	flat_armor_shred = 0.0
-	slow_turns = 0
-	slow_amount = 0
+	statuses.clear()
+	rested = 0
+	drop_aura(true)
+	is_boss = false
+	front_art = ""
+	art_ranks = {}
+	qi_buff_turns = 0
+	ward_bonus = 0
+	channel_cd = 0
+	taiji = 0
+	max_taiji = 3
+	taiji_fed = false
+	second_wind_used = false
+	next_hit_bonus = 0.0
+	sword_qi = 0
+	max_sword_qi = MAX_SWORD_QI
+	next_move_bonus = 0
+	move_bonus = 0
+	worn_perks = {}
 	crit_rate = 0.0
 	crit_damage_mult = 1.50
 	dodge_rate = 0.0
 	combo_rate = 0.0
 	qi_cost_mult = 1.0
 	skill_mult_bonus = 0.0
+	rank_mults.clear()
 	front_dr_bonus = 0.0
 	crit_atb_bonus = 0.0
 	kill_atb_refund = 0.0
@@ -436,7 +465,7 @@ static func compute_effective_def(base_def: float, shred_pct: float = 0.0, flat_
 func get_effective_def(extra_shred_pct: float = 0.0, extra_flat_shred: float = 0.0) -> float:
 	var pct := (armor_shred_pct if armor_shred_turns > 0 else 0.0) + maxf(0.0, extra_shred_pct)
 	var flat := (flat_armor_shred if armor_shred_turns > 0 else 0.0) + maxf(0.0, extra_flat_shred)
-	return compute_effective_def(float(def_stat) * (1.5 if qi_guard_turns > 0 else 1.0), pct, flat)
+	return compute_effective_def(float(def_stat), pct, flat)
 
 
 ## 回合顺序条用的头像：取走路表正面第 0 帧的头部（按贴图缓存，不每帧新建）
@@ -485,12 +514,12 @@ func play_defeat_fall(instant: bool = false) -> void:
 
 
 func get_effective_move_range() -> int:
-	var slow := slow_amount if slow_turns > 0 else 0
-	return maxi(1, base_move + (2 if qinggong_buff_turns > 0 else 0) - slow)
+	return maxi(1, base_move + move_bonus + (2 if qinggong_buff_turns > 0 else 0) - Statuses.layers(self, "root"))
 
 
+## 下一招算上运功增益、下一招加成，要多打多少
 func get_damage_boost_mult() -> float:
-	return 1.25 if qi_buff_turns > 0 else 1.00
+	return float(InnerArts.buff(self, "deal", 1.0)) * (1.0 + next_hit_bonus)
 
 
 func set_grid_cell(cell: Vector2i, snap_world: bool = true) -> void:
@@ -671,7 +700,7 @@ func play_hit_reaction(heavy: bool, from_world: Vector3, freeze_broken: bool = f
 	var push := position - from_world
 	push.y = 0.0
 	_hit_knock_dir = push.normalized() if push.length_squared() > 0.001 else Vector3(1.0, 0.0, 0.0)
-	_hit_knock_dist = knock_dist_override if knock_dist_override > 0.0 else (0.28 if heavy else 0.19)
+	_hit_knock_dist = knock_dist_override if knock_dist_override >= 0.0 else (0.28 if heavy else 0.19)
 	_hit_current_offset = _hit_knock_dir * (_hit_knock_dist * 0.88) + Vector3(0.0, 0.04, 0.0)
 	_flash_color = Color(1.0, 0.34, 0.22) if heavy else Color(1.0, 0.86, 0.52)
 
@@ -712,9 +741,12 @@ func play_hit_reaction(heavy: bool, from_world: Vector3, freeze_broken: bool = f
 func apply_damage(amount: int, heavy: bool, from_world: Vector3, knock_dist_override: float = -1.0) -> bool:
 	hp = maxi(min_hp, hp - maxi(1, amount))
 	var just_defeated := false
+	if hp <= 0 and is_alive and InnerArts.second_wind(self):
+		hp = roundi(max_hp * 0.30)
 	if hp <= 0 and is_alive:
 		is_alive = false
 		just_defeated = true
+		drop_aura()
 	play_hit_reaction(heavy or just_defeated, from_world, not is_alive, knock_dist_override)
 	ward_shown = ward
 	if ward_event != "":
@@ -724,10 +756,16 @@ func apply_damage(amount: int, heavy: bool, from_world: Vector3, knock_dist_over
 	return just_defeated
 
 
+## 运功的气光收掉（主角的由 battle_manager 管）
+func drop_aura(now: bool = false) -> void:
+	if not is_player and qi_aura_vfx != null:
+		qi_aura_vfx.deactivate(0.0 if now else 0.35, now)
+
+
 func apply_heal(hp_gain: int, qi_gain: int = 0) -> void:
-	hp = mini(max_hp, hp + maxi(0, hp_gain))
+	hp = mini(max_hp, hp + roundi(maxi(0, hp_gain) * Statuses.heal_mult(self)))
 	if max_qi > 0:
-		qi = mini(max_qi, qi + maxi(0, qi_gain))
+		qi = mini(max_qi, qi + roundi(maxi(0, qi_gain) * Statuses.qi_mult(self)))
 
 
 func spawn_afterimage(parent_node: Node3D, world_pos: Vector3, tint: Color = Color(0.42, 0.94, 1.0)) -> void:

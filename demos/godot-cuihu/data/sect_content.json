@@ -29,7 +29,7 @@
         "rest_label": "静坐到下月",
         "rest_label_night": "静坐到明日",
         "leave_label": "先不坐了",
-        "martial_points": 10,
+        "martial_points": 6,
         "seclude": {"label": "闭关参悟一门武功", "ask": "静坐到下月，还是闭关参悟一门武功？", "pick": "闭关一月，出关就是下月初一。参悟哪一门？", "more_label": "再看看别的", "back_label": "先不闭关", "max_rank": 6, "line": "你在云崖闭关一月，出来时山色已换了一层。"},
         "stay_label": "先去办差事",
         "beds": {
@@ -1071,7 +1071,7 @@
           "pages": ["呼……啊，师弟！我没睡，我在听火候。"],
           "options": [
             {"label": "替他看一炷香的火", "line": "他倒头就睡，醒来塞给你一包炒豆子。", "renown": 1},
-            {"label": "教他用冷水擦脸", "line": "他打了个激灵，火候果然一点没差。", "martial_points": 4}
+            {"label": "教他用冷水擦脸", "line": "他打了个激灵，火候果然一点没差。", "martial_points": 3}
           ]
         },
         {
@@ -1081,7 +1081,7 @@
           "pages": ["家里来信，我认不全字。师弟帮我念念？"],
           "options": [
             {"label": "一字一句念给他听", "line": "念到他娘问冷不冷，他别过脸去，半天没说话。", "renown": 1},
-            {"label": "念完再替他写封回信", "line": "他口述一句改三遍。信寄出去，他站岗都有精神。", "martial_points": 4}
+            {"label": "念完再替他写封回信", "line": "他口述一句改三遍。信寄出去，他站岗都有精神。", "martial_points": 3}
           ]
         },
         {
@@ -1090,7 +1090,7 @@
           "label": "宋师兄在擦一把旧剑",
           "pages": ["这剑是替一个师弟留的。他的左臂，如今使不动了。"],
           "options": [
-            {"label": "陪他把剑擦完", "line": "谁也没再说话。剑收进匣里，他拍了拍你的肩。", "martial_points": 6},
+            {"label": "陪他把剑擦完", "line": "谁也没再说话。剑收进匣里，他拍了拍你的肩。", "martial_points": 4},
             {"label": "问那师弟现在在哪", "line": "在药村养着。他说，你要是见着，替我问声好。", "renown": 1}
           ]
         },
@@ -1102,7 +1102,7 @@
           "pages": ["师弟快来！端午要包粽子，我把糯米全糊在手上了。"],
           "options": [
             {"label": "洗手帮他包", "line": "你包的有棱有角，他包的像个石头。两样都下了锅。", "renown": 1},
-            {"label": "帮他尝馅", "line": "尝着尝着少了一半，松鹤追了你半个院子。", "martial_points": 4}
+            {"label": "帮他尝馅", "line": "尝着尝着少了一半，松鹤追了你半个院子。", "martial_points": 3}
           ]
         },
         {
@@ -1113,7 +1113,7 @@
           "label": "师姐抱着个西瓜",
           "pages": ["后山寒潭冰过的！快吃，别叫大师兄看见。"],
           "options": [
-            {"label": "蹲在台阶上一起吃", "line": "瓜皮她埋得干干净净，还说下回带你去捞。", "martial_points": 4},
+            {"label": "蹲在台阶上一起吃", "line": "瓜皮她埋得干干净净，还说下回带你去捞。", "martial_points": 3},
             {"label": "给大师兄也留一块", "line": "大师兄板着脸吃完了，只说了两个字：甜的。", "renown": 1}
           ]
         },
@@ -1125,7 +1125,7 @@
           "pages": ["师弟搭把手！这位大娘中了暑，脸都白了。"],
           "options": [
             {"label": "背到阴凉处，喂些凉茶", "line": "大娘缓过来，非要认你做干孙子。", "renown": 1},
-            {"label": "去丹房要些消暑药", "line": "一丸下去，人就坐起来了。师兄直说你跑得快。", "martial_points": 4}
+            {"label": "去丹房要些消暑药", "line": "一丸下去，人就坐起来了。师兄直说你跑得快。", "martial_points": 3}
           ]
         },
         {
@@ -1136,7 +1136,7 @@
           "pages": ["天黑下来了！药材还全晒在院里，师弟快帮我收！"],
           "options": [
             {"label": "抱起竹匾就往屋里跑", "line": "最后一匾进门，雨点就砸了下来。", "renown": 1},
-            {"label": "扯块油布先盖上", "line": "油布压得严实，雨停了一掀，全是干的。", "martial_points": 4}
+            {"label": "扯块油布先盖上", "line": "油布压得严实，雨停了一掀，全是干的。", "martial_points": 3}
           ]
         },
         {
@@ -1148,7 +1148,7 @@
           "label": "师姐在抄书？",
           "pages": ["又被罚抄道藏了。师弟，你的字像不像我的？"],
           "options": [
-            {"label": "替她抄几页", "line": "大师兄一眼认出两种字迹，罚你俩各抄一遍。", "martial_points": 6},
+            {"label": "替她抄几页", "line": "大师兄一眼认出两种字迹，罚你俩各抄一遍。", "martial_points": 4},
             {"label": "给她磨墨，陪她抄", "line": "她边抄边骂，抄到后来，自己倒背下来了。", "renown": 1}
           ]
         },
@@ -1160,7 +1160,7 @@
           "pages": ["扫完又落，落完又扫。师弟，这活几时是个头？"],
           "options": [
             {"label": "接过扫帚，一起扫", "line": "扫到山门，回头一看，又是一层。两人都笑了。", "renown": 1},
-            {"label": "拿扫帚练两趟剑", "line": "叶子跟着扫帚打转，他看得忘了抱怨。", "martial_points": 6}
+            {"label": "拿扫帚练两趟剑", "line": "叶子跟着扫帚打转，他看得忘了抱怨。", "martial_points": 4}
           ]
         },
         {
@@ -1172,7 +1172,7 @@
           "pages": ["中秋的月饼，我从斋堂顺的。桂花的，就这一块！"],
           "options": [
             {"label": "掰开，一人一半", "line": "坐在石阶上看月亮，她说山下可看不到这么大的。", "renown": 1},
-            {"label": "分给松鹤一半", "line": "松鹤嗜桂花，一口就没了，眼睛都眯了起来。", "martial_points": 4}
+            {"label": "分给松鹤一半", "line": "松鹤嗜桂花，一口就没了，眼睛都眯了起来。", "martial_points": 3}
           ]
         },
         {
@@ -1182,7 +1182,7 @@
           "label": "宋师兄背着酒葫芦",
           "pages": ["重阳前后登高，是门里的老规矩。师弟，跟我上崖走走。"],
           "options": [
-            {"label": "跟他上到崖顶", "line": "他指给你看山下的灯火，说守的就是这些。", "martial_points": 6},
+            {"label": "跟他上到崖顶", "line": "他指给你看山下的灯火，说守的就是这些。", "martial_points": 4},
             {"label": "抢先一步爬上去", "line": "他追得气喘，难得笑了一声：腿脚倒是快。", "renown": 1}
           ]
         },
@@ -1194,7 +1194,7 @@
           "pages": ["嘘，我在丹炉底下煨了栗子。师父问起，就说是药引。"],
           "options": [
             {"label": "帮他望风", "line": "栗子刚剥开，掌教就进来了，也伸手拿了一颗。", "renown": 1},
-            {"label": "提醒他别误了丹", "line": "他赶紧拨开炉灰。丹没误，栗子也没糊。", "martial_points": 4}
+            {"label": "提醒他别误了丹", "line": "他赶紧拨开炉灰。丹没误，栗子也没糊。", "martial_points": 3}
           ]
         },
         {
@@ -1205,8 +1205,8 @@
           "label": "下雪了，师姐在练剑",
           "pages": ["雪天脚底滑，站得住才算会。敢不敢来？"],
           "options": [
-            {"label": "拔剑跟她走一趟", "line": "你摔了三回，她摔了一回，谁也不许说出去。", "martial_points": 8},
-            {"label": "在边上替她数步子", "line": "她收剑时，雪地上的脚印是个整整齐齐的圆。", "martial_points": 4}
+            {"label": "拔剑跟她走一趟", "line": "你摔了三回，她摔了一回，谁也不许说出去。", "martial_points": 5},
+            {"label": "在边上替她数步子", "line": "她收剑时，雪地上的脚印是个整整齐齐的圆。", "martial_points": 3}
           ]
         },
         {
@@ -1228,7 +1228,7 @@
           "label": "天上有只纸鸢",
           "pages": ["线断了，挂在松树上！梯云纵练了这么久，去呀。"],
           "options": [
-            {"label": "提气上树去取", "line": "取下来才看见，纸鸢上画的是大师兄的黑脸。", "martial_points": 6},
+            {"label": "提气上树去取", "line": "取下来才看见，纸鸢上画的是大师兄的黑脸。", "martial_points": 4},
             {"label": "找根长竿慢慢挑", "line": "挑下来破了个洞，她补上去一朵花。", "renown": 1}
           ]
         },
@@ -1240,7 +1240,7 @@
           "pages": ["山下送来的春茶。坐，喝完这杯再去办差。"],
           "options": [
             {"label": "坐下陪他喝茶", "line": "他说起自己刚入门时，连山门的门槛都怕踩错。", "renown": 1},
-            {"label": "请他指点泡茶", "line": "他泡茶也一板一眼，连水滚几滚都要数。", "martial_points": 4}
+            {"label": "请他指点泡茶", "line": "他泡茶也一板一眼，连水滚几滚都要数。", "martial_points": 3}
           ]
         },
         {
@@ -1250,7 +1250,7 @@
           "label": "师姐盯着你的剑",
           "pages": ["打个赌：三招之内，我摘了你的剑穗。输了给我打水！"],
           "options": [
-            {"label": "赌就赌", "line": "第二招剑穗就没了。她得意了好几天。", "martial_points": 6},
+            {"label": "赌就赌", "line": "第二招剑穗就没了。她得意了好几天。", "martial_points": 4},
             {"label": "把剑穗直接送她", "line": "她愣了一下，说这不算赢，又给你系了回去。", "renown": 1}
           ]
         },
@@ -1261,7 +1261,7 @@
           "pages": ["墙上的字淡了，我重描一遍。你念，我写。"],
           "options": [
             {"label": "一条一条念给他", "line": "念到不可恃强凌弱，他停笔看了你一眼，点点头。", "renown": 1},
-            {"label": "接过笔，自己描两条", "line": "描完你发现，这几条已经背下来了。", "martial_points": 4}
+            {"label": "接过笔，自己描两条", "line": "描完你发现，这几条已经背下来了。", "martial_points": 3}
           ]
         }
       ],
@@ -1357,8 +1357,8 @@
         },
         "prosper_line": "丹泉案破，擂台得胜。真武大典如期而成，武当声望日隆！",
         "decline_line": "大典蒙尘，武当闭观自守，山下邪匪也渐渐多了。",
-        "prosper_rewards": {"martial_points": 200, "silver": 300, "item": "上品纯阳丹方"},
-        "decline_rewards": {"martial_points": 60, "silver": 0, "item": ""}
+        "prosper_rewards": {"martial_points": 100, "silver": 300, "item": "上品纯阳丹方"},
+        "decline_rewards": {"martial_points": 30, "silver": 0, "item": ""}
       },
       "graduation": {
         "giver": "master",
@@ -1373,7 +1373,7 @@
         "pass_line": "贫道收剑了。去吧，所学武当功夫，尽可带走。",
         "fail_line": "火候未到，下个月再来。",
         "retry_wait_line": "上回考校未过，过些日子再来吧。",
-        "rewards": {"martial_points": 150, "silver": 200, "item": "武当出师文牒", "extra_items": ["纯阳佩"]},
+        "rewards": {"martial_points": 80, "silver": 200, "item": "武当出师文牒", "extra_items": ["纯阳佩"]},
         "not_ready_line": "你还未到出师的时候：",
         "not_ready_reasons": {"arc_unresolved": "大典之事未了", "rank_too_low": "还不是真传弟子", "renown_too_low": "门中服你的人还不够多",
           "art_too_low": "纯阳功还没练到四重，去静室闭关参悟", "confined": "正在思过"},
@@ -1471,7 +1471,7 @@
           "label": "领内门月例",
           "line": "师弟升内门啦！这是你的月例，我数过两遍的。",
           "silver": 80,
-          "martial_points": 60
+          "martial_points": 30
         },
         {
           "at": 60,
@@ -1479,7 +1479,7 @@
           "privilege": "advanced_teach",
           "label": "请掌教传功",
           "line": "坐下。你气走得急，今日贫道替你顺一顺。",
-          "martial_points": 120
+          "martial_points": 60
         },
         {
           "at": 80,
@@ -1487,7 +1487,7 @@
           "privilege": "advanced_teach",
           "label": "请掌教再传功",
           "line": "上回教你收，这回教你放。看仔细了。",
-          "martial_points": 180
+          "martial_points": 90
         },
         {
           "at": 100,
@@ -1496,7 +1496,7 @@
           "label": "请掌教亲传",
           "line": "贫道会的，今日都给你了。往后靠你自己悟。",
           "silver": 200,
-          "martial_points": 300
+          "martial_points": 150
         }
       ]
     }

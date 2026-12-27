@@ -31,8 +31,12 @@ func _draw() -> void:
 
 
 static func paint(c: CanvasItem, at: Vector2, r: float, p_vein: String, p_fill: float = 1.0) -> void:
-	if not Wuxing.CHARS.has(p_vein):
-		return
+	if Wuxing.CHARS.has(p_vein):
+		paint_char(c, at, r, p_vein, str(Wuxing.CHARS[p_vein]), p_fill)
+
+
+## 同样的圆印，换一个字（状态用）
+static func paint_char(c: CanvasItem, at: Vector2, r: float, p_vein: String, ch: String, p_fill: float = 1.0) -> void:
 	var col: Color = Wuxing.COLORS[p_vein]
 	var full := p_fill >= 0.999
 	c.draw_circle(at, r, INK, true, -1.0, true)
@@ -49,7 +53,6 @@ static func paint(c: CanvasItem, at: Vector2, r: float, p_vein: String, p_fill: 
 		c.draw_arc(at, inner, 0.0, TAU, 32, Color(col, 0.7), 1.0, true)
 	var f := InkUI.title_font()
 	var fs := maxi(8, roundi(r * 1.45))
-	var ch := str(Wuxing.CHARS[p_vein])
 	var w := f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var p := at + Vector2(-w * 0.5, (f.get_ascent(fs) - f.get_descent(fs)) * 0.5)
 	if not full:

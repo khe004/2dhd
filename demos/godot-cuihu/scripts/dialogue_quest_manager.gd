@@ -121,8 +121,10 @@ var dlg_body_lbl: Label
 const TOAST_LAYER := 30
 var toast_panel: PanelContainer
 var toast_lbl: Label
+const TURNIN_HINT := "劫镖恶徒已退散！请向赵镖头复命交付悬赏。"
 var _toast_timer: float = 0.0
 var _toast_queue: Array[String] = [] # 上一条还没收，后面的排队
+var _toast_held := false # 这一条要让人看完，后来的都排队
 const TOAST_MAX_W := 800.0 # 提示条里的字最宽多少，再长就折行（效果图坐标）
 
 ## 门派里零散的事（理药材 1/3），挂在右上角任务下面：返回 [{title, step}]
@@ -708,6 +710,7 @@ func _process(delta: float) -> void:
 	if _toast_timer > 0.0 and ui_layer.visible: # 演出盖着的时候不走时间，收场后才看得到奖励
 		_toast_timer = maxf(0.0, _toast_timer - delta)
 		if _toast_timer <= 0.0 and toast_panel != null:
+			_toast_held = false
 			toast_panel.visible = false
 			if not _toast_queue.is_empty():
 				show_toast(_toast_queue.pop_front())
@@ -1257,13 +1260,11 @@ func _execute_data_driven_action(act: Dictionary) -> bool:
 			show_toast("学识不够，要到 Lv.%d 才听得懂。" % int(act["require_knowledge"]))
 			return false
 
-	# 3. 原子化校验全部消耗（银两 / 精力 / 武学点）
+	# 3. 原子化校验全部消耗（银两 / 武学点）
 	var cost: Dictionary = act.get("cost", {})
 	var cost_silver := int(cost.get("silver", 0))
-	var cost_stamina := int(cost.get("stamina", 0))
 	var cost_mp := int(cost.get("martial_points", 0))
 	if (cost_silver > 0 and gs.silver < cost_silver) \
-		or (cost_stamina > 0 and gs.stamina < cost_stamina) \
 		or (cost_mp > 0 and gs.martial_points < cost_mp):
 		_last_action_fail_reason = "insufficient"
 		show_toast(str(act.get("insufficient_text", "资源不足，无法执行。")))
@@ -1272,21 +1273,15 @@ func _execute_data_driven_action(act: Dictionary) -> bool:
 	# 4. 扣除消耗
 	if cost_silver > 0:
 		gs.spend_silver(cost_silver)
-	if cost_stamina > 0:
-		gs.modify_stamina(-cost_stamina)
 	if cost_mp > 0:
 		gs.spend_martial_points(cost_mp)
 
 	if learn_id != "":
 		martial_system.learn(learn_id)
 
-	# 5. 回复精力（"full" 回满或整数增量）
-	if act.has("restore_stamina"):
-		var rs: Variant = act["restore_stamina"]
-		if rs is String and str(rs) == "full":
-			gs.modify_stamina(gs.max_stamina)
-		else:
-			gs.modify_stamina(int(rs))
+	# 5. 喝茶提神：下一场精力上限多一截
+	if act.has("tea_stamina"):
+		gs.set_flag("tea_stamina", int(act["tea_stamina"]))
 
 	# 6. 发放奖励（经 /root/GameState.grant_rewards / add_knowledge_level / advance_knowledge_progressive）
 	var grant: Dictionary = act.get("grant", {})
@@ -1362,8 +1357,6 @@ func _execute_data_driven_action(act: Dictionary) -> bool:
 
 func _format_action_text(tpl: String, gs: GameStateStore) -> String:
 	return tpl \
-		.replace("{stamina}", str(gs.stamina)) \
-		.replace("{max_stamina}", str(gs.max_stamina)) \
 		.replace("{silver}", str(gs.silver)) \
 		.replace("{martial_points}", str(gs.martial_points)) \
 		.replace("{knowledge}", str(gs.knowledge_level)) \
@@ -1488,7 +1481,7 @@ func on_encounter_victory(encounter_id: String) -> void:
 				st["step_index"] = mini(i + 1, steps.size() - 1)
 				if i + 1 >= steps.size() - 1:
 					st["status"] = QuestStatus.READY_TURNIN
-				show_toast("劫镖恶徒已退散！请向赵镖头复命交付悬赏。")
+				show_toast(TURNIN_HINT)
 				quest_updated.emit(qid, int(st["step_index"]))
 				break
 
@@ -1538,6 +1531,7 @@ func complete_quest(quest_id: String, announce: bool = true) -> bool:
 		gs.mark_quest_progressed(quest_id)
 
 	if announce:
+		_toast_queue.erase(TURNIN_HINT) # 已经交了，不用再催
 		show_toast("完成 %s！武学点+%d · 银两+%d · 善恶%+d" % [
 			str(qd.get("title", quest_id)),
 			mp_gain,
@@ -1557,6 +1551,7 @@ func _on_portal_blocked(_portal_id: String, msg: String) -> void:
 
 func clear_toast() -> void:
 	_toast_timer = 0.0
+	_toast_held = false
 	_toast_queue.clear()
 	if toast_panel != null:
 		toast_panel.visible = false
@@ -1564,6 +1559,10 @@ func clear_toast() -> void:
 
 func show_toast(msg: String, duration: float = 2.8) -> void:
 	if toast_panel == null or toast_lbl == null or msg == "":
+		return
+	if _toast_held and _toast_timer > 0.0 and toast_lbl.text != msg:
+		if not _toast_queue.has(msg):
+			_toast_queue.append(msg)
 		return
 	_toast_queue.erase(msg)
 	# 一行放得下就按字宽，太长才折行；折行前先定好宽度，不然高度会按一字一行去算
@@ -1583,6 +1582,11 @@ func show_toast(msg: String, duration: float = 2.8) -> void:
 	toast_panel.offset_right = half
 	toast_panel.visible = (not _in_battle_hidden) and (not _hud_hidden_external)
 	_toast_timer = duration
+
+
+## 眼下这条看完之前，不让后来的顶掉（打赢的奖励后面常跟着悬赏、升职的提示）
+func hold_toast() -> void:
+	_toast_held = _toast_timer > 0.0
 
 
 ## 前一条还亮着就排在它后面，不顶掉

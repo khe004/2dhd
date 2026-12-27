@@ -15,6 +15,7 @@ extends RefCounted
 ## 友方（遭遇表的 allies）用同一套招式表和决策，只是对手换成敌人。对手不止一个时每个都算一遍，挑分最高的。
 ##
 ## AI 四层优先级：
+##   （练着内功的人在 P1 之后先想内功：能打出全额伤害就出招，否则该运功运功、该调息调息，见 _plan_art）
 ##   P1 保命架招：带 SELF 招式的（雷彪的铁臂横江等）血量低于该招 hp_threshold 且招式就绪 → 走到距目标 1~2 格、朝向目标施放
 ##   P2 寻侧背打点：遍历 BFS 可达格 × 可用招式 × 四向，score = 伤害 × 朝向偏好 + 击退加分 - 误伤友军
 ##   P3 职业走位：近战找与友军成夹角的格，枪兵保持直线 2 格
@@ -24,6 +25,10 @@ const DATA_PATH := "res://data/encounter_tables.json"
 const DEF_COEFF := 0.55
 const MIN_DAMAGE := 28.0
 const REST_QI_GAIN := 20
+const CHANNEL := "@channel" # 练着内功的人运功、调息，不在招式表里
+const REST := "@rest"
+const TIRED_QI := 40
+const TAIJI_WARD := 0.50 # 练太极功的，护体剩几成以下才运功
 const ALLY_PREF := 0.75
 const RANGED_AT := {"ranged_poker": 2, "thrower": 3} # 远的站几格外最顺手
 const DIR_PREF := {"FRONT": 1.00, "SIDE": 1.10, "BACK": 1.20}
@@ -79,6 +84,8 @@ static func grant_encounter_victory_rewards(encounter_id: String, gs: GameStateS
 	elif first_flag == "" and daily_key == "" and vr.has("default_victory"):
 		tier = "default"
 		pack = vr["default_victory"] as Dictionary
+	elif gs != null and daily_key != "" and daily_limit > 0 and gs.get_daily_usage_count(daily_key) < daily_limit:
+		gs.record_daily_usage(daily_key, 1) # 后山野兽只头一回给武学点，当天照样不再出来
 
 	var granted: Dictionary = {}
 	var toast := str(vr.get("repeat_toast", ""))
@@ -144,7 +151,7 @@ static func estimate_enemy_damage(attacker: BattleUnit, defender: BattleUnit, sk
 	if mult <= 0.0:
 		return {"damage": 0, "relation": rel, "front_dr": 0.0}
 	var def_eff := float(defender.get_effective_def()) * DEF_COEFF
-	var base := maxf(MIN_DAMAGE, float(attacker.atk) * mult * attacker.get_atk_buff_mult() - def_eff)
+	var base := maxf(MIN_DAMAGE, float(attacker.atk) * mult * attacker.get_atk_buff_mult() - def_eff) * InnerArts.deal_mult(attacker, attacker.vein) * (1.0 + attacker.next_hit_bonus) * InnerArts.take_mult(defender)
 	var rel_type := str(rel["type"])
 	var total := apply_guard_reduction(defender, rel_type, base, float(rel["mult"]))
 	var front_dr := defender.get_effective_front_dr() if rel_type == "FRONT" else 0.0
@@ -203,6 +210,18 @@ static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 			hit["score"] = float(hit["score"]) * ALLY_PREF
 		if not hit.is_empty() and (best.is_empty() or float(hit["score"]) > float(best["score"])):
 			best = hit
+	var art := _plan_art(unit, best)
+	if art == REST or (art == CHANNEL and not best.is_empty()): # 够得着人的原地运，够不着的边走边运
+		var spot := unit.grid_cell
+		if art == CHANNEL and InnerArts.wants_neighbours(unit): # 贴到人身边再运
+			var near := 999
+			for c in candidates:
+				var steps := BattleGrid.manhattan(c, unit.grid_cell)
+				var gap := (c - (best["target"] as BattleUnit).grid_cell).abs()
+				if maxi(gap.x, gap.y) == 1 and steps < near:
+					near = steps
+					spot = c
+		return _self_plan(unit, target, spot, art)
 	if not best.is_empty():
 		return best
 
@@ -216,9 +235,34 @@ static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 		if sc > move_score:
 			move_score = sc
 			move_c = c
+	if art == CHANNEL:
+		return _self_plan(unit, target, move_c, art)
 	var no_cells: Array[Vector2i] = []
 	return {"tier": "P4", "target": target, "move_to": move_c, "skill_id": "", "dir": _cardinal(target.grid_cell - move_c),
 		"leap_to": BattleGrid.INVALID_CELL, "aoe": no_cells, "score": 0.0}
+
+
+static func _self_plan(unit: BattleUnit, target: BattleUnit, cell: Vector2i, what: String) -> Dictionary:
+	var self_cells: Array[Vector2i] = [cell]
+	return {"tier": "ART", "target": target, "move_to": cell, "skill_id": what, "dir": _cardinal(target.grid_cell - cell),
+		"leap_to": BattleGrid.INVALID_CELL, "aoe": self_cells, "score": 0.0}
+
+
+## 练着内功的人这回合要不要运功、调息，都不要就是空串。best 是这回合最好的一招
+static func _plan_art(unit: BattleUnit, best: Dictionary) -> String:
+	if unit.front_art == "":
+		return ""
+	if not best.is_empty() and Ward.opens(best["target"], Ward.enemy_power(unit, get_skill(str(best["skill_id"])), best["target"])):
+		return "" # 能打破、或者正破着，先出招
+	if unit.rested == 0 and unit.qi < TIRED_QI and not (InnerArts.is_nourish(unit.front_art) and InnerArts.can_channel(unit)) or Statuses.wants_rest(unit):
+		return REST
+	if not InnerArts.can_channel(unit) or unit.qi_buff_turns > 0 or unit.next_hit_bonus > 0.0:
+		return ""
+	if unit.front_art == InnerArts.TAIJI and (unit.ward_broken > 0 or float(unit.ward) >= unit.max_ward * TAIJI_WARD):
+		return ""
+	if InnerArts.is_nourish(unit.front_art) and unit.max_qi - unit.qi < InnerArts.NOURISH_QI / 2:
+		return ""
+	return CHANNEL
 
 
 static func _nearest(unit: BattleUnit, foes: Array[BattleUnit]) -> BattleUnit:

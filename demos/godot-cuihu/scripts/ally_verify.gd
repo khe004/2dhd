@@ -116,11 +116,17 @@ static func _loose_ends(main_node: Node, check: Callable) -> void:
 	var zhao: BattleUnit = _bm.allies[0]
 	var boss: BattleUnit = _bm.dummies[0]
 	check.call(zhao.vein == "jingang", "zhao_has_a_vein")
+	var slash := EnemyAI.get_skill("bandit_slash")
+	var own_vein := boss.vein
+	boss.vein = "chunyang" # 火克金
+	check.call(absf(Ward.enemy_power(boss, slash, zhao) - Ward.enemy_power(boss, slash) * 1.5) <= 1.0, "countering_zhao_breaks_faster")
+	boss.vein = own_vein
 	for d in _bm.dummies.slice(1):
 		d.is_alive = false
 	hero.set_grid_cell(Vector2i(1, 5), true)
 	zhao.set_grid_cell(Vector2i(1, 6), true)
 	boss.set_grid_cell(Vector2i(4, 5), true)
+	boss.front_art = "" # 不运功，只看这一招
 	boss.enemy_skill_ids = ["tiger_leap_slam"] as Array[String]
 	var hp := [hero.hp + hero.ward, zhao.hp + zhao.ward]
 	var r: Dictionary = await _bm._execute_bandit_turn(boss, true)

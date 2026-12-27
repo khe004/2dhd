@@ -76,9 +76,11 @@ static func run(main_node: Node3D) -> void:
 		await tree.create_timer(0.6).timeout # 等受击动作结束，倒地帧不能被它盖掉
 		check.call(fallen.active_sheet == "combat" and fallen.anim_frame == 3 and is_zero_approx(fallen.sprite_mesh.rotation.z), eid + "_falls_with_drawn_frame")
 		check.call(bm._check_battle_end() and bm.phase == BattleManager.Phase.VICTORY, eid + "_victory")
+		var mp_before := gs.martial_points
 		main_node.call("_exit_battle_immediate")
 		await tree.process_frame
 		await tree.physics_frame
+		check.call(gs.martial_points - mp_before == 30, eid + "_first_win_pays", "+%d" % (gs.martial_points - mp_before))
 		check.call(beasts.is_visible_in_tree() and not pack.visible and not router.trigger_encounter(eid) and router.get_nearby_encounter(lead.position).is_empty(), eid + "_gone_today")
 		check.call((lead.get_child(1) as CollisionShape3D).disabled, eid + "_no_ghost_collision")
 
@@ -113,6 +115,19 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 	await tree.physics_frame
 	check.call(not tiger_hull.disabled and not (main_node.save_manager as SaveManager).can_stand_at(tiger.position), "beast_solid_again_and_saves_avoid_it")
+
+	# 第二天再打赢，不再给武学点，当天照样不再出来
+	var mp_next := gs.martial_points
+	main_node.request_encounter_battle("houshan_tiger", true)
+	bm.set_simulation_frozen(true)
+	for d in bm.dummies:
+		d.min_hp = 0
+		d.apply_damage(99999, true, bm.hero.position)
+	var won := bm._check_battle_end() and bm.phase == BattleManager.Phase.VICTORY
+	main_node.call("_exit_battle_immediate")
+	await tree.process_frame
+	await tree.physics_frame
+	check.call(won and gs.martial_points == mp_next and not (beasts.get_node("Beasts_houshan_tiger") as Node3D).visible, "second_day_win_pays_nothing", "%s +%d %s" % [won, gs.martial_points - mp_next, gs.daily_usage if "daily_usage" in gs else ""])
 
 	# 输了不算打过
 	main_node.request_encounter_battle("houshan_wolves", true)

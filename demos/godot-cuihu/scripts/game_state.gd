@@ -16,6 +16,7 @@ signal stance_changed(new_stance_id: String, stance_label: String)
 signal calendar_advanced(calendar: Dictionary)
 signal flag_changed(flag_key: String, value: Variant)
 signal pill_consumed(pill_id: String, result: Dictionary)
+signal stamina_changed()
 signal martial_points_changed(new_value: int, delta: int)
 signal rewards_granted(result: Dictionary)
 
@@ -45,7 +46,7 @@ const ATTR_DESCS := {
 	"strength": "影响外功攻击与兵器负重",
 	"comprehension": "影响学识研读与武学点效率",
 	"constitution": "影响气血上限、真气与经脉韧性",
-	"agility": "影响 ATB 集气速度与身法闪避",
+	"agility": "影响集气速度、闪避与精力上限",
 }
 
 const GENDER_LABELS := {
@@ -147,7 +148,7 @@ var free_attr_alloc: Dictionary = {"strength": 0, "comprehension": 0, "constitut
 var pill_attr_bonuses: Dictionary = {"strength": 0, "comprehension": 0, "constitution": 0, "agility": 0}
 
 # 经济、武学点、精力与学识（全项目唯一真理源）
-var martial_points: int = 80
+var martial_points: int = 30
 var silver: int = 120
 var max_stamina: int = 100
 var stamina: int = 100
@@ -277,7 +278,7 @@ func _build_origin_catalog() -> void:
 			"bonus_agility": 0,
 			"starting_silver": 120,
 			"starting_knowledge": 1,
-			"starting_martial_points": 80,
+			"starting_martial_points": 27,
 			"starting_internal_art_id": "art_tuna_basic",
 			"starting_items": ["良品长剑"],
 			"perk_tag": "名门之后 · 悟性出众",
@@ -294,7 +295,7 @@ func _build_origin_catalog() -> void:
 			"bonus_agility": 1,
 			"starting_silver": 80,
 			"starting_knowledge": 1,
-			"starting_martial_points": 70,
+			"starting_martial_points": 25,
 			"starting_internal_art_id": "art_luohan_jingang",
 			"starting_items": ["粗铁朴刀", "行军干粮"],
 			"perk_tag": "边塞筋骨 · 官府拘束低",
@@ -311,7 +312,7 @@ func _build_origin_catalog() -> void:
 			"bonus_agility": 0,
 			"starting_silver": 60,
 			"starting_knowledge": 2,
-			"starting_martial_points": 90,
+			"starting_martial_points": 30,
 			"starting_internal_art_id": "art_tuna_basic",
 			"starting_items": ["经史札记", "青衫布袍"],
 			"perk_tag": "饱读诗书 · 学识 Lv.2",
@@ -328,7 +329,7 @@ func _build_origin_catalog() -> void:
 			"bonus_agility": 2,
 			"starting_silver": 150,
 			"starting_knowledge": 1,
-			"starting_martial_points": 60,
+			"starting_martial_points": 20,
 			"starting_internal_art_id": "art_taihua_yangqi",
 			"starting_items": ["轻便布履", "江湖货单"],
 			"perk_tag": "市井通达 · 传闻费用折扣",
@@ -345,7 +346,7 @@ func _build_origin_catalog() -> void:
 			"bonus_agility": 0,
 			"starting_silver": 70,
 			"starting_knowledge": 1,
-			"starting_martial_points": 65,
+			"starting_martial_points": 22,
 			"starting_internal_art_id": "art_emei_shierzhuang",
 			"starting_items": ["采药镰", "猎弓"],
 			"perk_tag": "山林百草 · 采集辨药 Lv.2",
@@ -682,6 +683,21 @@ func modify_stamina(delta: int) -> int:
 	stamina = clampi(stamina + delta, 0, max_stamina)
 	state_changed.emit()
 	return stamina
+
+
+## 疾行时一点点耗、一点点回：只通知精力条，不惊动别的系统
+func drift_stamina(delta: int) -> void:
+	stamina = clampi(stamina + delta, 0, max_stamina)
+	stamina_changed.emit()
+
+
+## 上限变了：满着的还是满的，没满的不白送
+func set_max_stamina(value: int) -> void:
+	if value == max_stamina:
+		return
+	stamina = value if stamina >= max_stamina else mini(stamina, value)
+	max_stamina = value
+	stamina_changed.emit()
 
 
 func add_knowledge_level(delta: int) -> int:

@@ -367,10 +367,11 @@ static func _no_leftovers(check: Callable) -> void:
 	await W.go(W.MT, "from_mountain")
 	W._cs.auto_trigger = false
 	W._played.clear()
-	var mp := _gs.martial_points
+	var ev: Dictionary = all.filter(func(e: Dictionary) -> bool: return str(e["id"]) == "copy")[0]
+	var mp := _gs.martial_points + int(ev["options"][0]["martial_points"])
 	var told := await _talk("npc_wudang_shen", ["在抄书", "替她抄"])
 	W._cs.auto_trigger = true
-	check.call(told and W._played.is_empty() and W._router.current_region_id == W.MT and _gs.martial_points == mp + 6 and _dir.month_events.current(SID).is_empty(), "talk_still_works_without_a_show")
+	check.call(told and W._played.is_empty() and W._router.current_region_id == W.MT and _gs.martial_points == mp and _dir.month_events.current(SID).is_empty(), "talk_still_works_without_a_show")
 
 	W._skip = true
 	for id: String in ["wd_sneak_herb", "wd_god_watch", "wd_melon", "wd_snow_walk", "wd_kite", "wd_tassel", "wd_god_mine"]:

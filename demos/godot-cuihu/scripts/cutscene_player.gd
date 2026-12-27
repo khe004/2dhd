@@ -848,12 +848,14 @@ func _item(s: Dictionary) -> void:
 	var rise := float(s.get("height", 0.4))
 	sprite.global_position = from # 这一帧就从原处起
 	_glide(s, float(s["time"]), func(u: float) -> void:
-		if not is_instance_valid(sprite): # 半路收起来了
+		var it := stage.item(id) # 每次按名字找：半路收起来了就算了
+		if it == null:
 			return
-		var goal := (sprite.get_parent() as Node3D).to_global(pos)
-		sprite.global_position = from.lerp(goal, u) + Vector3(0.0, 4.0 * u * (1.0 - u) * rise, 0.0), func() -> void:
-			if is_instance_valid(sprite):
-				sprite.position = pos)
+		var goal := (it.get_parent() as Node3D).to_global(pos)
+		it.global_position = from.lerp(goal, u) + Vector3(0.0, 4.0 * u * (1.0 - u) * rise, 0.0), func() -> void:
+			var it := stage.item(id)
+			if it != null:
+				it.position = pos)
 
 
 ## 一盏灯走过去；energy 是走到头的亮度，写 0 就是走远了

@@ -240,19 +240,25 @@ func _fill_arts(root: Control) -> void:
 	InkUI.label(r, _vein_name(art.vein_id) + "脉", InkUI.rect(seal_w, 84, 90, 44), 28, vein_color(art.vein_id))
 	InkUI.label(r, "第%s重，共十重" % TIER_CN[rank], InkUI.rect(seal_w + 96, 84, 260, 44), 28, InkUI.GOLD)
 	InkUI.rule(r, 0, 144, 460)
-	var y := 156.0
+	var y := 150.0
 	var rank_scale := 1.0 + (rank - 1) * MartialMeridianSystem.INTERNAL_RANK_STEP
-	for k: String in art.passive_bonuses:
+	var col_i := 0
+	for k: String in art.passive_bonuses: # 一行放两项，下面留给各重特效
 		var info: Array = MeridianPage.BONUS_INFO.get(k, [k, "burst"])
 		var v := float(art.passive_bonuses[k]) * rank_scale
-		InkUI.stat_row(r, str(info[1]), str(info[0]), MeridianPage.format_bonus(k, v), 0, y, 456)
-		y += 62.0
-	InkUI.rule(r, 0, y + 12, 460)
-	y = InkUI.paragraph(r, art.passive_summary + "。", 0, y + 28, 456, 27, Color("d5cfbf"))
+		InkUI.stat_row(r, "", str(info[0]), MeridianPage.format_bonus(k, v), 236.0 * (col_i % 2), y, 220)
+		col_i += 1
+		if col_i % 2 == 0 or col_i == art.passive_bonuses.size():
+			y += 48.0
 	if martial.sub_internal_ids.has(art_id):
-		InkUI.paragraph(r, "现在是副修，以上加成按六成算。", 0, y + 6, 456, 24, InkUI.DIM)
+		y = InkUI.paragraph(r, "现在是副修，以上加成按六成算。", 0, y + 4, 456, 23, InkUI.DIM)
+	InkUI.rule(r, 0, y + 8, 460)
+	var act := InnerArts.channel_def(art_id, rank)
+	y = InkUI.paragraph(r, "运功：%s%s。" % ["，".join(PackedStringArray(act["notes"])), "，真气 +%d" % int(act["qi_gain"]) if int(act["qi_gain"]) > 0 else ""], 0, y + 18, 456, 26, Color("d5cfbf"))
+	words_bottom = _perks(r, InnerArts.PERKS.get(art_id, []).map(func(p: Array) -> Array: return [p[0], "%s：%s" % [p[1], p[2]]]), rank, y + 8.0)
 	var cost := martial.get_upgrade_cost_internal(art_id)
-	_upgrade_block(r, cost, art.knowledge_req, "，得 %d 经脉点" % art.meridian_pts_per_rank, 596)
+	var points := martial.points_at_rank(art, rank + 1)
+	_upgrade_block(r, cost, art.knowledge_req, "，得 %d 经脉点" % points if points > 0 else "", 596)
 	var is_main := martial.primary_internal_id == art_id
 	var is_sub := martial.sub_internal_ids.has(art_id)
 	primary_btn = InkUI.text_button(r, "主修中" if is_main else "设为主修", InkUI.rect(60, 742, 150, 48), 27, InkUI.GOLD, make_primary)
@@ -329,15 +335,35 @@ func _title(r: Control, text: String, seal_text: String, bright: bool) -> void:
 	InkUI.seal(r, seal_text, 0, 86, 27, false, bright)
 
 
+## 「任脉「中脘」」：招式升重卡住的那一穴
+func _gate_hint(gate: Dictionary) -> String:
+	var m: Dictionary = martial.meridians_by_id[gate["meridian_id"]]
+	var where := "%s「%s」" % [m["name"], m["nodes"][int(gate["node"])]["name"]]
+	if martial.get_meridian_unlocked_count(gate["meridian_id"]) > int(gate["node"]): # 通是通了，心法不合歇着
+		return "%s歇着，先换回同行的心法" % where
+	return "先打通%s，才能再升" % where
+
+
+## 各重特效：练到了的亮，没练到的暗。返回写到哪
+func _perks(r: Control, perks: Array, rank: int, y: float) -> float:
+	for p: Array in perks:
+		var on := rank >= int(p[0])
+		InkUI.label(r, "%s重" % TIER_CN[int(p[0])], InkUI.rect(0, y, 60, 34), 24, InkUI.BRIGHT_GOLD if on else InkUI.DIM, true)
+		y = InkUI.paragraph(r, str(p[1]), 62, y, 394, 24, InkUI.PAPER if on else InkUI.DIM) + 4.0
+	return y
+
+
 ## 升重的花费和按钮。升不了时说清差什么
-func _upgrade_block(r: Control, cost: int, knowledge: int, gain: String, y: float) -> void:
+func _upgrade_block(r: Control, cost: int, knowledge: int, gain: String, y: float, gate: String = "") -> void:
 	var have := martial.martial_points
 	var msg := "已练到顶"
 	var ok := false
 	if cost > 0:
 		msg = "升下一重 %d 武学点%s" % [cost, gain]
-		ok = have >= cost and game_state.knowledge_level >= knowledge
-		if game_state.knowledge_level < knowledge:
+		ok = have >= cost and game_state.knowledge_level >= knowledge and gate == ""
+		if gate != "":
+			msg = gate
+		elif game_state.knowledge_level < knowledge:
 			msg = "学识要到 %d 才能再升，去书院读书" % knowledge
 		elif have < cost:
 			msg = "升下一重要 %d 武学点，还差 %d" % [cost, cost - have]
@@ -370,9 +396,11 @@ func _fill_skills(root: Control) -> void:
 	var sk: SkillData = martial.skills_by_id[skill_id]
 	var info := BattleManager.skill_def(skill_id)
 	var words := sk.description
-	if skill_id == "qi_channel" and martial.primary_internal_id == BattleManager.TAIJI_ART: # 主修太极功，运功换成守势
-		info = info.merged(BattleManager.TAIJI_CHANNEL, true)
-		words = str(info["desc"])
+	if skill_id == "qi_channel": # 运功的好处看前台内功
+		info = info.merged(InnerArts.channel_def(martial.primary_internal_id, martial.get_internal_rank(martial.primary_internal_id)), true)
+		words = "%s%s。" % ["，".join(PackedStringArray(info["notes"])), "，真气 +%d" % int(info["qi_gain"]) if int(info["qi_gain"]) > 0 else ""]
+	else:
+		info = MovePerks.apply(info, martial.effective_skill_rank(skill_id))
 	_title(r, move_name(skill_id), "已学会", true)
 	InkUI.label(r, str(info["tag"]), InkUI.rect(118, 84, 340, 44), 28, InkUI.GOLD)
 	WuxingSeal.create(r, sk.vein_id, 434, 106, 44)
@@ -380,8 +408,11 @@ func _fill_skills(root: Control) -> void:
 	var rank := martial.get_skill_rank(skill_id)
 	var rows: Array[Array] = []
 	if float(info["mult"]) > 0.0:
-		rows.append(["威力", "%d%%" % roundi(float(info["mult"]) * 100.0)])
-	rows.append(["真气", str(int(info["qi_cost"])) if int(info["qi_cost"]) > 0 else "不耗"])
+		rows.append(["威力", "%d%%" % roundi(float(info["mult"]) * martial.skill_rank_mult(skill_id) * 100.0)])
+	if info.has("stamina_cost"):
+		rows.append(["精力", str(martial.stamina_cost(skill_id, int(info["stamina_cost"])))])
+	else:
+		rows.append(["真气", str(int(info["qi_cost"])) if int(info["qi_cost"]) > 0 else "不耗"])
 	if sk.neili_req > 0:
 		rows.append(["%s真气" % Wuxing.NAMES[sk.vein_id], "要 %d" % sk.neili_req])
 	if int(info["range"]) > 0:
@@ -389,13 +420,20 @@ func _fill_skills(root: Control) -> void:
 	if int(info["cd"]) > 0:
 		rows.append(["冷却", "%d 回合" % int(info["cd"])])
 	var y := 150.0
-	for row in rows:
-		InkUI.stat_row(r, "", str(row[0]), str(row[1]), 0, y, 456)
-		y += 58.0 if rows.size() < 5 else 46.0
+	for i in range(rows.size()): # 一行放两项，下面留给各重特效
+		InkUI.stat_row(r, "", str(rows[i][0]), str(rows[i][1]), 236.0 * (i % 2), y, 220)
+		if i % 2 == 1 or i == rows.size() - 1:
+			y += 48.0
 	InkUI.rule(r, 0, y + 8, 460)
-	words_bottom = InkUI.paragraph(r, words, 0, y + 20, 456, 28, Color("d5cfbf"))
-	InkUI.label(r, "第%s重，现有武学点 %d" % [TIER_CN[rank], martial.martial_points], InkUI.rect(-10, 552, 480, 44), 27, InkUI.GOLD, false, HORIZONTAL_ALIGNMENT_CENTER)
-	_upgrade_block(r, martial.get_upgrade_cost_skill(skill_id), sk.knowledge_req, "，得 %d 经脉点" % sk.meridian_pts_per_rank, 596)
+	y = InkUI.paragraph(r, words, 0, y + 18, 456, 26, Color("d5cfbf"))
+	words_bottom = _perks(r, MovePerks.TABLE.get(skill_id, []), martial.effective_skill_rank(skill_id), y + 8.0)
+	var used := martial.effective_skill_rank(skill_id)
+	var now := "第%s重，现有武学点 %d" % [TIER_CN[rank], martial.martial_points]
+	if used < rank:
+		now = "第%s重，经脉不畅，只使得出第%s重" % [TIER_CN[rank], TIER_CN[used]]
+	InkUI.label(r, now, InkUI.rect(-10, 552, 480, 44), 27, InkUI.GOLD if used == rank else Color("f09a7c"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	var gate := martial.rank_gate(skill_id)
+	_upgrade_block(r, martial.get_upgrade_cost_skill(skill_id), sk.knowledge_req, "", 596, "" if gate.is_empty() else _gate_hint(gate))
 	var on := martial.equipped_in_slot(slot) == skill_id
 	equip_btn = InkUI.text_button(r, "已装上" if on else "装上", InkUI.rect(133, 742, 200, 48), 30, InkUI.GOLD, equip)
 	equip_btn.disabled = on

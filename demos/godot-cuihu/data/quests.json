@@ -20,7 +20,7 @@
         {"step_id": "question_scout", "text": "问清黑衣人的来意", "trigger_type": "newbie_village", "trigger_target": "npc_heifeng_scout"}
       ],
       "rewards": {
-        "martial_points": 60,
+        "martial_points": 30,
         "silver": 40,
         "morality_delta": 3,
         "item": ""
@@ -55,7 +55,7 @@
         }
       ],
       "rewards": {
-        "martial_points": 160,
+        "martial_points": 60,
         "silver": 180,
         "morality_delta": 8,
         "item": "威远镖局举荐信"
@@ -77,7 +77,7 @@
         }
       ],
       "rewards": {
-        "martial_points": 20,
+        "martial_points": 10,
         "silver": 0,
         "morality_delta": 0,
         "item": "江湖门派堪舆图"

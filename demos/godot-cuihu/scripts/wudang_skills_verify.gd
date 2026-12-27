@@ -141,6 +141,7 @@ static func run(main_node: Node) -> void:
 	reset.call()
 	for i in range(3):
 		bm.skill_cooldowns[i] = 9
+	bm.skill_cooldowns[4] = 9
 	bm.skill_cooldowns[5] = 9
 	bm.has_moved_this_turn = true
 	bm._run_auto_ai_step(true)
@@ -280,7 +281,7 @@ static func run(main_node: Node) -> void:
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 
-	# 11c. 荡魔剑打远处 3×3 并引爆；鹤云步的加伤只管下一招；梯云纵越过敌人；太极功运功加防御
+	# 11c. 荡魔剑打远处 3×3 并引爆；鹤云步的加伤只管下一招；梯云纵越过敌人；太极功运功回护体、叠太极
 	for sid: String in ["zhenwu_sword", "heyun_step"]:
 		ms.learn(sid)
 		ms.equip_skill(sid)
@@ -342,8 +343,10 @@ static func run(main_node: Node) -> void:
 		bm.hero.qi = bm.hero.max_qi
 		bm._begin_hero_turn()
 		bm.skill_cooldowns.fill(0)
-		bm.hero.qi_guard_turns = 0
-		var def0 := bm.hero.get_effective_def()
+		InnerArts.end_buff(bm.hero)
+		bm.hero.taiji = 0
+		Ward.setup(bm.hero, 60, 100)
+		bm.hero.ward = 20
 		bm.execute_hero_skill(4, Vector2i(9, 5), Vector2i(1, 0), inst)
 		t0 = Time.get_ticks_msec()
 		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
@@ -353,10 +356,12 @@ static func run(main_node: Node) -> void:
 		t0 = Time.get_ticks_msec()
 		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
 			await tree.process_frame
-		check.call(bm.hero.qi_guard_turns >= 2 and bm.hero.qi_buff_turns == 0 and is_equal_approx(bm.hero.get_effective_def(), def0 * 1.5) and int(bm.skills[5]["cd"]) == 3, "taiji_art_guards_%s" % ("instant" if inst else "animated"), "防御 %.0f → %.0f" % [def0, bm.hero.get_effective_def()])
+		check.call(bm.hero.qi_buff_turns == 3 and bm.hero.ward == 70 and bm.hero.taiji == 2 and is_equal_approx(InnerArts.break_mult(bm.dummies[0], bm.hero), 0.7), "taiji_art_guards_%s" % ("instant" if inst else "animated"), "护体 %d，太极 %d" % [bm.hero.ward, bm.hero.taiji])
 		for i in range(3):
 			bm._begin_hero_turn()
-		check.call(bm.hero.qi_guard_turns == 0 and is_equal_approx(bm.hero.get_effective_def(), def0), "taiji_guard_wears_off_%s" % ("instant" if inst else "animated"))
+			bm._finish_hero_turn()
+		bm._begin_hero_turn()
+		check.call(bm.hero.qi_buff_turns == 0 and is_equal_approx(InnerArts.break_mult(bm.dummies[0], bm.hero), 1.0), "taiji_guard_wears_off_%s" % ("instant" if inst else "animated"))
 		bm.skill_cooldowns.fill(0)
 		bm.hero.qi = bm.hero.max_qi
 		var stood := bm.hero.grid_cell

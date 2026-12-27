@@ -175,6 +175,10 @@ var equipment_shot_dir: String = ""
 var verify_ward_mode: bool = false
 var ward_shot_dir: String = ""
 var verify_wuxing_mode: bool = false
+var verify_stamina_mode: bool = false
+var stamina_shot_dir: String = ""
+var verify_statuses_mode: bool = false
+var statuses_shot_dir: String = ""
 var wuxing_shot_dir: String = ""
 var verify_scene_signs_mode: bool = false
 var verify_plants_mode: bool = false
@@ -346,6 +350,10 @@ func _ready() -> void:
 	martial_meridian_system.bind_game_state(game_state)
 	battle_manager.bind_growth_systems(game_state, martial_meridian_system)
 	martial_meridian_system.primary_vein_changed.connect(_on_primary_vein_changed)
+	var swift_step := SwiftStep.new()
+	swift_step.name = "SwiftStep"
+	add_child(swift_step)
+	swift_step.setup(player, game_state, martial_meridian_system)
 
 	# Initialize #11 SectManager (data-driven sect lifecycle; bound to /root/GameState + MartialMeridianSystem)
 	sect_manager = SectManager.new()
@@ -549,6 +557,14 @@ func _ready() -> void:
 		WardVerify.run.call_deferred(self)
 	elif ward_shot_dir != "":
 		WardVerify.capture.call_deferred(self, ward_shot_dir)
+	elif verify_stamina_mode:
+		StaminaVerify.run.call_deferred(self)
+	elif stamina_shot_dir != "":
+		StaminaVerify.capture.call_deferred(self, stamina_shot_dir)
+	elif verify_statuses_mode:
+		StatusesVerify.run.call_deferred(self)
+	elif statuses_shot_dir != "":
+		StatusesVerify.capture.call_deferred(self, statuses_shot_dir)
 	elif verify_wuxing_mode:
 		WuxingVerify.run.call_deferred(self)
 	elif wuxing_shot_dir != "":
@@ -719,6 +735,14 @@ func _parse_cli_capture() -> void:
 			verify_ward_mode = true
 		elif a.begins_with("--ward-shots="): # 护体条、选招预告、打破护体各截一张
 			ward_shot_dir = a.substr("--ward-shots=".length())
+		elif a == "--verify-stamina":
+			verify_stamina_mode = true
+		elif a.begins_with("--stamina-shots="):
+			stamina_shot_dir = a.substr("--stamina-shots=".length())
+		elif a == "--verify-statuses":
+			verify_statuses_mode = true
+		elif a.begins_with("--statuses-shots="):
+			statuses_shot_dir = a.substr("--statuses-shots=".length())
 		elif a == "--verify-wuxing":
 			verify_wuxing_mode = true
 		elif a.begins_with("--wuxing-shots="): # 五行印：平时、选招、后台内功、武学页
@@ -1956,9 +1980,12 @@ func _exit_battle_immediate() -> void:
 	battle_manager.hero_hp_pct = 100.0
 	var synced_qi_style := battle_manager.hero_qi_style
 	battle_manager.exit_battle_immediate()
+	game_state.clear_flag("tea_stamina") # 茶水只管一场
 	in_battle_mode = false
 	battle_manager.enemy_hp_scale = 1.0
 	battle_manager.encounter_locked = false
+	# 官道劫匪的遭遇号不在表里，奖励写在实际打的那张表上
+	var reward_enc := finished_enc if EnemyAI.get_encounter(finished_enc).has("victory_rewards") else battle_manager.current_encounter
 	if finished_enc != "":
 		battle_manager.set_encounter(_saved_encounter_before_world_enc)
 
@@ -1980,11 +2007,13 @@ func _exit_battle_immediate() -> void:
 		dialogue_quest_manager.set_hud_visible(not _saved_explore_hud_hidden)
 		if was_victory and finished_enc != "":
 			var enc_def := EnemyAI.get_encounter(finished_enc)
-			var reward_res := EnemyAI.grant_encounter_victory_rewards(finished_enc, game_state)
+			var reward_res := EnemyAI.grant_encounter_victory_rewards(reward_enc, game_state)
 			if bool(reward_res.get("handled", false)):
 				var toast_msg := str(reward_res.get("toast", ""))
 				if toast_msg != "":
 					dialogue_quest_manager.show_toast(toast_msg)
+					if str(reward_res["tier"]) == "first": # 只有头一回的奖励要让人看完
+						dialogue_quest_manager.hold_toast()
 			if not bool(enc_def.get("repeatable", false)):
 				dialogue_quest_manager.on_encounter_victory(finished_enc)
 	_sync_atmosphere_hud()
@@ -2840,7 +2869,7 @@ func _run_verify_battle() -> void:
 	var dmg_no_qi := int(battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(7, 5))["damage"])
 	var s6_res := battle_manager.execute_hero_skill(5, battle_manager.hero.grid_cell, Vector2i.ZERO, true)
 	var dmg_with_qi := int(battle_manager.estimate_damage(battle_manager.hero, d0, 0, Vector2i(7, 5))["damage"])
-	check.call(bool(s6_res["executed"]) and battle_manager.hero.hp == 1120 and battle_manager.hero.qi == 230 and battle_manager.hero.qi_buff_turns == 3, "skill6_qi_heal_and_buff", "hp=%d qi=%d buff=%d" % [battle_manager.hero.hp, battle_manager.hero.qi, battle_manager.hero.qi_buff_turns])
+	check.call(bool(s6_res["executed"]) and battle_manager.hero.hp == 1020 and battle_manager.hero.qi == 110 and battle_manager.hero.qi_buff_turns == 3, "skill6_qi_heal_and_buff", "hp=%d qi=%d buff=%d" % [battle_manager.hero.hp, battle_manager.hero.qi, battle_manager.hero.qi_buff_turns])
 	check.call(battle_manager.hero.qi_aura_vfx.is_active and dmg_with_qi >= int(round(float(dmg_no_qi) * 1.22)), "skill6_activates_v7_aura_and_25pct_boost", "no_qi=%d with_qi=%d" % [dmg_no_qi, dmg_with_qi])
 	var st_next := battle_manager.cycle_qi_style()
 	check.call(st_next == QiAuraVFX.QiStyle.VIOLET_THUNDER and battle_manager.hud.btn_qi_style.text == "V 紫霄玄功", "battle_v_cycles_qi_style", battle_manager.hud.btn_qi_style.text)
