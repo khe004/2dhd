@@ -123,6 +123,7 @@ var toast_panel: PanelContainer
 var toast_lbl: Label
 var _toast_timer: float = 0.0
 var _toast_queue: Array[String] = [] # 上一条还没收，后面的排队
+var _toast_held := false # 这一条要让人看完，后来的都排队
 const TOAST_MAX_W := 800.0 # 提示条里的字最宽多少，再长就折行（效果图坐标）
 
 ## 门派里零散的事（理药材 1/3），挂在右上角任务下面：返回 [{title, step}]
@@ -708,6 +709,7 @@ func _process(delta: float) -> void:
 	if _toast_timer > 0.0 and ui_layer.visible: # 演出盖着的时候不走时间，收场后才看得到奖励
 		_toast_timer = maxf(0.0, _toast_timer - delta)
 		if _toast_timer <= 0.0 and toast_panel != null:
+			_toast_held = false
 			toast_panel.visible = false
 			if not _toast_queue.is_empty():
 				show_toast(_toast_queue.pop_front())
@@ -1546,6 +1548,7 @@ func _on_portal_blocked(_portal_id: String, msg: String) -> void:
 
 func clear_toast() -> void:
 	_toast_timer = 0.0
+	_toast_held = false
 	_toast_queue.clear()
 	if toast_panel != null:
 		toast_panel.visible = false
@@ -1553,6 +1556,10 @@ func clear_toast() -> void:
 
 func show_toast(msg: String, duration: float = 2.8) -> void:
 	if toast_panel == null or toast_lbl == null or msg == "":
+		return
+	if _toast_held and _toast_timer > 0.0 and toast_lbl.text != msg:
+		if not _toast_queue.has(msg):
+			_toast_queue.append(msg)
 		return
 	_toast_queue.erase(msg)
 	# 一行放得下就按字宽，太长才折行；折行前先定好宽度，不然高度会按一字一行去算
@@ -1572,6 +1579,11 @@ func show_toast(msg: String, duration: float = 2.8) -> void:
 	toast_panel.offset_right = half
 	toast_panel.visible = (not _in_battle_hidden) and (not _hud_hidden_external)
 	_toast_timer = duration
+
+
+## 眼下这条看完之前，不让后来的顶掉（打赢的奖励后面常跟着悬赏、升职的提示）
+func hold_toast() -> void:
+	_toast_held = _toast_timer > 0.0
 
 
 ## 前一条还亮着就排在它后面，不顶掉

@@ -14,7 +14,7 @@ extends Resource
 @export var bonus_agility: int = 0        # 身法
 @export var starting_silver: int = 80
 @export var starting_knowledge: int = 1
-@export var starting_martial_points: int = 60
+@export var starting_martial_points: int = 20
 @export var starting_internal_art_id: String = "art_tuna_basic"
 @export var starting_items: PackedStringArray = PackedStringArray()
 @export var perk_tag: String = ""

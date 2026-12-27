@@ -238,8 +238,13 @@ static func run(main_node: Node3D) -> void:
 		d.apply_damage(9999, true, bm.hero.position)
 	bm._check_battle_end()
 	check.call(bm.phase == BattleManager.Phase.VICTORY, "encounter_battle_reaches_victory")
+	var gs0: GameStateStore = main_node.game_state
+	var mp_before_win := gs0.martial_points
 	main_node._exit_battle_immediate()
 	await tree.process_frame
+	check.call(gs0.martial_points - mp_before_win == 40 and dq.toast_lbl.text.contains("武学点 +40") and dq._toast_queue.any(func(t: String) -> bool: return t.contains("复命")), "leibiao_first_win_pays_and_toast_waits_its_turn", "mp+%d 「%s」 %s" % [gs0.martial_points - mp_before_win, dq.toast_lbl.text, dq._toast_queue])
+	EnemyAI.grant_encounter_victory_rewards(BattleManager.ENCOUNTER_BANDITS, gs0)
+	check.call(gs0.martial_points - mp_before_win == 40, "leibiao_pays_only_once")
 	check.call(not main_node.in_battle_mode and router.active_region_node.visible and bm.current_encounter == BattleManager.ENCOUNTER_TRAINING, "battle_exit_restores_t02_and_training_encounter")
 	check.call(router.is_encounter_cleared("enc_bandit_heifeng_squad") and not router.active_region_script_ref.roadblock_visual_root.visible, "encounter_victory_clears_t02_roadblock")
 	check.call(dq.get_quest_status("q_bounty_heifeng_road") == DialogueQuestManager.QuestStatus.READY_TURNIN, "encounter_victory_advances_quest_ready_turnin")
