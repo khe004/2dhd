@@ -38,10 +38,10 @@ static func play_until_hit(bm: BattleManager, unit: BattleUnit, skill_id: String
 	if str(show["fx"]) == "taiji":
 		return await _taiji(bm, unit, dir, show, gen)
 	if show.has("cam"):
-		_cut_in(bm, unit.position.lerp(bm.hero.position, 0.5), 10.0, 10.4, 32.0, show)
+		_cut_in(bm, unit.position.lerp(bm.enemy_target.position, 0.5), 10.0, 10.4, 32.0, show)
 	match str(show["fx"]):
 		"dipper": # 踏罡步斗：脚下先亮出七星
-			vfx.spawn_dipper(bm.hero.position, true, 0.30, 1.05).scale = Vector3.ONE * 0.62
+			vfx.spawn_dipper(bm.enemy_target.position, true, 0.30, 1.05).scale = Vector3.ONE * 0.62
 		"rings":
 			vfx.spawn_sword_rings(unit.position, 0.50, true, 1.1)
 		"disc":
@@ -87,7 +87,7 @@ static func _taiji(bm: BattleManager, unit: BattleUnit, dir: Vector2i, show: Dic
 	if not await _wait(bm, unit, float(show["wind"]), gen):
 		return false
 	unit.set_frame(1)
-	_cut_in(bm, unit.position.lerp(bm.hero.position, 0.35), 8.5, 11.9, 34.5, show)
+	_cut_in(bm, unit.position.lerp(bm.enemy_target.position, 0.35), 8.5, 11.9, 34.5, show)
 	if not await _wait(bm, unit, 0.30, gen):
 		return false
 	vfx.spawn_taiji_half(unit.position, true, 0.85)
@@ -148,7 +148,7 @@ static func play_tiyun(bm: BattleManager, unit: BattleUnit, land: Vector2i, gen:
 static func finish(bm: BattleManager, unit: BattleUnit, skill_id: String, dir: Vector2i, landed: bool, gen: int) -> bool:
 	var show: Dictionary = SHOWS[skill_id]
 	if landed and str(show["fx"]) == "cotton":
-		bm.wudang_vfx.spawn_cotton_burst(bm.hero.position, 0.70, 1.0)
+		bm.wudang_vfx.spawn_cotton_burst(bm.enemy_target.position, 0.70, 1.0)
 	var tail := float(show["tail"])
 	if not await _wait(bm, unit, tail * 0.55, gen):
 		return false

@@ -642,7 +642,7 @@ static func run(main_node: Node3D) -> void:
 	bm.hero.ward_broken = 2 # 破体时伤害全额，不混进护体的三成
 	var hp_pre_du_hit := bm.hero.hp
 	var du_hit_res := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
-	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), du_hit_res)
+	bm._resolve_bandit_hit(lb, bm.hero, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), du_hit_res)
 	# Guard + front_dr coordination & <= 0.70 cap check
 	bm.hero.guard_turns = 2
 	bm.hero.guard_front_dr = 0.35
@@ -680,7 +680,7 @@ static func run(main_node: Node3D) -> void:
 	bm.set_combat_rng_override(0.0) # Most favorable roll possible
 	var hp_no_dai := bm.hero.hp
 	var hit_no_dai := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
-	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_no_dai)
+	bm._resolve_bandit_hit(lb, bm.hero, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_no_dai)
 	var uninvested_never_dodged := (absf(dodge_rate_uninvested) < 0.0001 and not bool(hit_no_dai.get("dodged", false)) and bm.hero.hp < hp_no_dai)
 
 	# Invest 4 nodes in 带脉 (dai_1..dai_4 -> dodge_rate >= 0.16)
@@ -694,7 +694,7 @@ static func run(main_node: Node3D) -> void:
 	bm.set_combat_rng_override(0.01)
 	var hp_pre_dodge := bm.hero.hp
 	var hit_dodged := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
-	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_dodged)
+	bm._resolve_bandit_hit(lb, bm.hero, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_dodged)
 	var dodge_popup_found := false
 	for pop in bm.hud.float_text_layer.get_children():
 		if pop.get("text_str") != null and str(pop.get("text_str")).contains("闪避"):
@@ -703,7 +703,7 @@ static func run(main_node: Node3D) -> void:
 	# Also verify high roll (0.99) still hits normally
 	bm.set_combat_rng_override(0.99)
 	var hit_high_roll := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
-	bm._resolve_bandit_hit(lb, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_high_roll)
+	bm._resolve_bandit_hit(lb, bm.hero, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_high_roll)
 	check.call(
 		uninvested_never_dodged
 		and dodge_rate_invested >= 0.16

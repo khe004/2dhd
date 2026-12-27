@@ -362,7 +362,7 @@ func sync_unit_facing_markers(units: Array) -> void:
 			marker = MeshInstance3D.new()
 			marker.name = "FacingChevron_" + uid
 			marker.mesh = _facing_chevron_mesh
-			marker.material_override = _facing_mat_hero if u.is_player else _facing_mat_enemy
+			marker.material_override = _facing_mat_hero if u.is_friend() else _facing_mat_enemy
 			marker.layers = WaterSystem.LAYER_MAIN_ONLY
 			marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_facing_root.add_child(marker)
