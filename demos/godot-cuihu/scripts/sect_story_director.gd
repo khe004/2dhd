@@ -151,6 +151,7 @@ func reset_story() -> void:
 ## 不存档的运行时暂存：问答 / 擂台回合、已开打待结算的擂台与追杀、开着的伏击对话。读档或重置时一并清掉，
 ## 免得旧战斗的结果写进新读入的存档
 func _clear_runtime() -> void:
+	_folk_turn.clear()
 	if not _pending_talk.is_empty():
 		_pending_talk.clear() # 读了档或重置了，这番话就不说了
 		_release_controls()
@@ -966,15 +967,17 @@ func _folk_dialogue(npc_id: String) -> String:
 		var lines: Array = (content[sid].get("folk", {}) as Dictionary).get(npc_id, [])
 		if lines.is_empty():
 			continue
-		var fit := _folk_lines(lines)
+		var fit := _folk_lines(sid, lines)
 		var turn := int(_folk_turn.get(npc_id, 0))
 		_folk_turn[npc_id] = turn + 1
 		return _make_dialogue(npc_id, (fit[turn % fit.size()] as Dictionary)["pages"])
 	return ""
 
 
-func _folk_lines(lines: Array) -> Array:
+func _folk_lines(sid: String, lines: Array) -> Array:
 	var season := int((_game_get("world_calendar", {}) as Dictionary).get("season_index", 1))
+	if sect_manager.is_member(sid) and int(get_story(sid)["arc_stage"]) in ARC_DAYS: # 大典那几日山上总在下雪
+		season = 3
 	var story_lines := lines.filter(func(l: Dictionary) -> bool: return l.has("cond") and conditions != null and conditions.test(l["cond"]))
 	var season_lines := lines.filter(func(l: Dictionary) -> bool: return int(l.get("season", -1)) == season)
 	return story_lines + season_lines + lines.filter(func(l: Dictionary) -> bool: return not l.has("cond") and not l.has("season"))
@@ -1310,7 +1313,7 @@ func interact_facility(region_id: String, facility_id: String) -> bool:
 		elif (sect_manager.get_state(sid)["dailies_done"] as Array).has(did):
 			said = _line(sid, "facility_done")
 		else: # 没挑它：要么已经办够了，要么最后一件正走着
-			said = _line(sid, "field_busy" if _dailies_left(sid) > 0 else "month_full")
+			said = _line(sid, "field_busy") if _dailies_left(sid) > 0 else _reason_text(sid, "month_full")
 	_toast(said if said != "" else _line(sid, "facility_idle"))
 	return true
 

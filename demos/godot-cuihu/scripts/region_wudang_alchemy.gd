@@ -49,7 +49,6 @@ func build() -> Dictionary:
 	_part(root, "WB_Jar", Vector3(-6.2, 0.0, 2.0), 0.0, "WA_Jar_0", "wd_back.glb")
 	_part(root, "WB_Jar", Vector3(-6.0, 0.0, 3.2), 0.0, "WA_Jar_1", "wd_back.glb")
 	var kit := MountainKit.new(root, collision_root, 77)
-	cyl_col(Vector3(-4.3, 0.0, -0.95), 0.28, 1.6) # 烧火的阿炭
 	kit.pave_brick(-6.98, 6.98, -5.18, 4.7, 0.0)
 	_forecourt(kit, 7.0, 4.7)
 	_build_fire(root)

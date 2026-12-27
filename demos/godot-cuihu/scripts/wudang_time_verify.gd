@@ -431,7 +431,7 @@ static func run(main_node: Node) -> void:
 	var busy_said := _dq.toast_lbl.text
 	_sm.complete_daily(SID, WATER)
 	_dir.interact_facility(MT, spot)
-	check.call(busy_said == _dir._line(SID, "field_busy") and _dq.toast_lbl.text == _dir._line(SID, "month_full") and _dir.field.state(SID).is_empty(), "unpicked_duty_is_not_called_done", "%s / %s" % [busy_said, _dq.toast_lbl.text])
+	check.call(busy_said.contains("先把手上那件办完") and _dq.toast_lbl.text.contains("办够了") and _dir.field.state(SID).is_empty(), "unpicked_duty_is_not_called_done", "%s / %s" % [busy_said, _dq.toast_lbl.text])
 
 	# ---------- 7e. 没领差事，走到地方也不会自己冒出来（试玩 13）
 	_start()
@@ -460,9 +460,9 @@ static func run(main_node: Node) -> void:
 		if heard.size() < 6:
 			mute.append("%s 一年到头 %d 句" % [npc, heard.size()])
 		_dir._folk_turn[npc] = 0
-		var before_ceremony: String = _dir._folk_lines(_dir.content[SID]["folk"][npc])[0]["pages"][0]
+		var before_ceremony: String = _dir._folk_lines(SID, _dir.content[SID]["folk"][npc])[0]["pages"][0]
 		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_ARENA
-		var during: String = _dir._folk_lines(_dir.content[SID]["folk"][npc])[0]["pages"][0]
+		var during: String = _dir._folk_lines(SID, _dir.content[SID]["folk"][npc])[0]["pages"][0]
 		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_NONE
 		if before_ceremony == during:
 			mute.append(npc + " 大典那几日没话说")

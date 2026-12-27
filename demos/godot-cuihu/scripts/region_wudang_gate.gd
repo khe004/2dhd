@@ -42,8 +42,6 @@ const TREES := [
 const SHELTER_POS := Vector3(9.2, 0.0, 12.0)
 const STELE_POS := Vector3(5.5, 0.0, 13.3)
 const EXIT_SIGN_POS := Vector3(6.9, 0.0, 17.0)
-## 牌坊西边的布景弟子；东边 (3.3, 1.0) 是能对话的武当外门弟子，位置在 dialogues.json
-const GUARDS := [Vector3(-3.3, 0.06, 1.0)]
 ## 石坪上的石灯，入夜点亮
 const LAMPS := [Vector3(-3.3, 0.06, 8.2), Vector3(3.3, 0.06, 8.2), Vector3(-6.0, 0.06, 1.3), Vector3(6.0, 0.06, 1.3)]
 const OCCLUDERS := ["WG_Paifang", "WG_Tree_*", "WG_Shelter", "WG_Lamp_*", "SceneSign_sign_cuihu_station", "SceneSign_sign_wudang"]
@@ -111,8 +109,6 @@ func build() -> Dictionary:
 	_build_stonework()
 	_build_landmarks()
 	_build_nature(tuft)
-	for g: Vector3 in GUARDS: # 守山的陆石，人由对话系统摆
-		_cyl(g, 0.28, 1.6)
 	_build_collisions()
 	region_world_mats.append(ground)
 	region_world_mats.append_array(MountainKit.all_materials()) # 石头、牌坊都摆完了才取得全
