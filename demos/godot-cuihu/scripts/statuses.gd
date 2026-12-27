@@ -4,7 +4,7 @@ extends RefCounted
 ## 五行状态（看板 #114）：每行一个，全部写死、没有几率。层数记在 BattleUnit.statuses 里。
 ## 自己的回合开始时灼烧、中毒发作，回合结束时每样掉 1 层；调息再各掉 1 层。
 
-const ORDER: Array[String] = ["burn", "slack", "bleed", "poison", "frost", "root"]
+const ORDER: Array[String] = ["burn", "slack", "bleed", "poison", "frost", "root", "coil"]
 const INFO := {
 	"burn": {"name": "灼烧", "char": "灼", "vein": "chunyang", "max": 5},
 	"slack": {"name": "卸劲", "char": "卸", "vein": "guiyuan", "max": 3},
@@ -12,6 +12,7 @@ const INFO := {
 	"poison": {"name": "中毒", "char": "毒", "vein": "jinglei", "max": 5},
 	"frost": {"name": "寒霜", "char": "霜", "vein": "xuanyin", "max": 5},
 	"root": {"name": "封步", "char": "封", "vein": "houtu", "max": 3},
+	"coil": {"name": "缠身", "char": "缠", "vein": "xuanyin", "max": 3}, # 巨蟒专用，规则在 beast_moves.gd
 }
 const BURN_WARD := 0.04 # 每层烧掉几成护体
 const BURN_HP := 0.02 # 没有护体可烧时，改烧气血
@@ -64,7 +65,7 @@ static func cleanse(u: BattleUnit, n: int) -> void:
 			u.statuses.erase(most)
 
 
-## 回合开始时发作。返回 {"hp", "burn_hp", "ward"}：该掉多少，扣血由调用的人来（要跳字、判输赢）
+## 回合开始时发作。返回 {"hp", "burn_hp", "coil_hp", "ward"}：该掉多少，扣血由调用的人来（要跳字、判输赢）
 static func upkeep(u: BattleUnit) -> Dictionary:
 	var burn := layers(u, "burn")
 	var hp := 0.0
@@ -76,12 +77,13 @@ static func upkeep(u: BattleUnit) -> Dictionary:
 			hp += u.max_hp * BURN_HP * burn
 	var burn_hp := roundi(hp)
 	hp += u.max_hp * POISON_HP * layers(u, "poison")
-	return {"hp": roundi(hp), "burn_hp": burn_hp, "ward": ward}
+	var coil_hp := roundi(u.max_hp * BeastMoves.COIL_HP) if BeastMoves.coiled(u) else 0
+	return {"hp": roundi(hp) + coil_hp, "burn_hp": burn_hp, "coil_hp": coil_hp, "ward": ward}
 
 
-## 该不该停下来调息：流血站着不动就不疼，不算；刚调息过的先出手
+## 该不该停下来调息：流血站着不动就不疼、缠身得挣开，都不算；刚调息过的先出手
 static func wants_rest(u: BattleUnit) -> bool:
-	return u.rested == 0 and total(u) - layers(u, "bleed") >= REST_AT
+	return u.rested == 0 and total(u) - layers(u, "bleed") - layers(u, "coil") >= REST_AT
 
 
 ## 走了 cells 格，流血掉多少气血

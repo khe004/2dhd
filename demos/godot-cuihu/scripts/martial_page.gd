@@ -10,7 +10,7 @@ const RING := Vector2(950, 580)
 const SLOT_NAMES: Array[String] = ["普攻", "二式", "三式", "绝式", "轻功", "心法"]
 const SLOT_NOTES: Array[String] = [
 	"随时能打，不用等冷却。", "出手快，用来填补冷却。", "范围群攻，或者给自己加增益。",
-	"威力最大，冷却也最长。", "跳到别处，不占出招。", "运功回气血和真气，光柱颜色看主修心法。",
+	"威力最大，冷却也最长。", "跳到别处，不占出招。", "运转主修的心法。",
 ]
 
 var game_state: GameStateStore
@@ -67,6 +67,20 @@ func _keep_known_skill() -> void:
 func move_name(sid: String) -> String:
 	var art := martial.get_primary_art() if sid == "qi_channel" else null
 	return art.display_name if art != null else (martial.skills_by_id[sid] as SkillData).display_name
+
+
+## 招式的品级和重数。运功跟着主修心法走，自己没有重数
+func move_grade(sid: String) -> String:
+	var art := martial.get_primary_art() if sid == "qi_channel" else null
+	if art != null:
+		return "%s · 第%s重" % [art.tier_label, TIER_CN[martial.get_internal_rank(art.art_id)]]
+	return "%s · 第%s重" % [(martial.skills_by_id[sid] as SkillData).tier_label, TIER_CN[martial.get_skill_rank(sid)]]
+
+
+## 运功那一格的「升重」：翻到心法页，停在主修心法上
+func show_primary_art() -> void:
+	art_id = martial.primary_internal_id
+	set_tab(0)
 
 
 func learned_arts() -> Array[String]:
@@ -426,6 +440,12 @@ func _fill_skills(root: Control) -> void:
 			y += 48.0
 	InkUI.rule(r, 0, y + 8, 460)
 	y = InkUI.paragraph(r, words, 0, y + 18, 456, 26, Color("d5cfbf"))
+	if skill_id == "qi_channel" and martial.get_primary_art() != null:
+		words_bottom = y
+		InkUI.label(r, move_grade(skill_id), InkUI.rect(-10, 552, 480, 44), 27, InkUI.GOLD, false, HORIZONTAL_ALIGNMENT_CENTER)
+		upgrade_btn = InkUI.brush_button(r, "去心法页", InkUI.rect(78, 648, 310, 78), 40, show_primary_art)
+		_equip_button(r, slot)
+		return
 	words_bottom = _perks(r, MovePerks.TABLE.get(skill_id, []), martial.effective_skill_rank(skill_id), y + 8.0)
 	var used := martial.effective_skill_rank(skill_id)
 	var now := "第%s重，现有武学点 %d" % [TIER_CN[rank], martial.martial_points]
@@ -434,6 +454,10 @@ func _fill_skills(root: Control) -> void:
 	InkUI.label(r, now, InkUI.rect(-10, 552, 480, 44), 27, InkUI.GOLD if used == rank else Color("f09a7c"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	var gate := martial.rank_gate(skill_id)
 	_upgrade_block(r, martial.get_upgrade_cost_skill(skill_id), sk.knowledge_req, "", 596, "" if gate.is_empty() else _gate_hint(gate))
+	_equip_button(r, slot)
+
+
+func _equip_button(r: Control, slot: int) -> void:
 	var on := martial.equipped_in_slot(slot) == skill_id
 	equip_btn = InkUI.text_button(r, "已装上" if on else "装上", InkUI.rect(133, 742, 200, 48), 30, InkUI.GOLD, equip)
 	equip_btn.disabled = on
@@ -469,7 +493,7 @@ func _skill_row(list: Control, sid: String, slot: int, y: float) -> void:
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	_glyph(b, sid, slot, true, InkUI.rect(8, 15, 64, 64))
 	InkUI.label(b, move_name(sid), InkUI.rect(84, 8, 250, 46), 32, InkUI.CREAM)
-	InkUI.label(b, "%s · 第%s重" % [sk.tier_label, TIER_CN[martial.get_skill_rank(sid)]], InkUI.rect(84, 50, 260, 36), 23, Color("a9a496"))
+	InkUI.label(b, move_grade(sid), InkUI.rect(84, 50, 260, 36), 23, Color("a9a496"))
 	if martial.equipped_in_slot(slot) == sid:
 		InkUI.seal(b, "缺剑" if martial.is_sword_missing(sid) else "已装", 366, 30, 23)
 

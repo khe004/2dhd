@@ -331,6 +331,15 @@ static func run(main_node: Node3D) -> void:
 	var ranks_before := ms.learned_internal_ranks.duplicate()
 	ms.import_state(old_save)
 	check.call(ms.get_meridian_spent_points() == 0 and ms.learned_internal_ranks == ranks_before and ms.martial_points == int(old_save["martial_points"]) and ms.presets[0].meridian_allocations.is_empty() and ms.check_meridian_conservation(), "old_save_refunds_every_node")
+	# 运功没有自己的重数：升不了、闭关悟不了，旧存档花掉的武学点退回来，只退一次
+	ms.learn_skill("qi_channel")
+	check.call(ms.get_upgrade_cost_skill("qi_channel") == 0 and not bool(ms.upgrade_skill("qi_channel")["ok"]) and not ms.can_raise("qi_channel"), "channel_has_no_rank_of_its_own")
+	old_save = ms.export_state()
+	(old_save["learned_skill_ranks"] as Dictionary)["qi_channel"] = 4
+	ms.import_state(old_save)
+	var once := ms.martial_points
+	ms.import_state(ms.export_state())
+	check.call(once == int(old_save["martial_points"]) + 25 * (1 + 2 + 3) and ms.martial_points == once and ms.get_skill_rank("qi_channel") == 1, "old_save_refunds_channel_ranks_once", "+%d" % (once - int(old_save["martial_points"])))
 
 	# ------------------------------------------------------------------ 5. 五行相克（倍数在 wuxing_verify 里细查）与各脉斗气
 	var ring := ["jingang", "jinglei", "houtu", "xuanyin", "chunyang"] # 每一个克后一个，最后一个克第一个

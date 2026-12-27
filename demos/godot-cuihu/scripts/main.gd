@@ -179,6 +179,7 @@ var verify_stamina_mode: bool = false
 var stamina_shot_dir: String = ""
 var verify_statuses_mode: bool = false
 var statuses_shot_dir: String = ""
+var beast_shot_dir: String = ""
 var wuxing_shot_dir: String = ""
 var verify_scene_signs_mode: bool = false
 var verify_plants_mode: bool = false
@@ -563,6 +564,8 @@ func _ready() -> void:
 		StaminaVerify.capture.call_deferred(self, stamina_shot_dir)
 	elif verify_statuses_mode:
 		StatusesVerify.run.call_deferred(self)
+	elif beast_shot_dir != "":
+		WildBeastsVerify.capture.call_deferred(self, beast_shot_dir)
 	elif statuses_shot_dir != "":
 		StatusesVerify.capture.call_deferred(self, statuses_shot_dir)
 	elif verify_wuxing_mode:
@@ -741,6 +744,8 @@ func _parse_cli_capture() -> void:
 			stamina_shot_dir = a.substr("--stamina-shots=".length())
 		elif a == "--verify-statuses":
 			verify_statuses_mode = true
+		elif a.begins_with("--beast-shots="):
+			beast_shot_dir = a.substr("--beast-shots=".length())
 		elif a.begins_with("--statuses-shots="):
 			statuses_shot_dir = a.substr("--statuses-shots=".length())
 		elif a == "--verify-wuxing":
