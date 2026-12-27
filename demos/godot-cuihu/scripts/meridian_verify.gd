@@ -283,6 +283,10 @@ static func run(main_node: Node3D) -> void:
 	var stuck7 := str(ms.upgrade_skill("tiger_claw", 10).get("reason", ""))
 	check.call(stuck == "meridian_closed" and opened_up and stuck7 == "meridian_closed" and ms.effective_skill_rank("tiger_claw") == 6, "high_tier_moves_stop_at_closed_nodes")
 	check.call(not ms.can_raise("tiger_claw") and not ms.raise_rank("tiger_claw") and ms.can_raise("basic_thrust"), "seclusion_stops_at_closed_nodes")
+	ms.learned_skill_ranks["tiger_claw"] = 3
+	ms.reset_all_meridians()
+	check.call(not ms.raise_rank("tiger_claw") and ms.get_skill_rank("tiger_claw") == 3, "seclusion_cannot_skip_the_third_node")
+	ms.learned_skill_ranks["tiger_claw"] = 6
 	ms.reset_all_meridians()
 	check.call(ms.get_skill_rank("tiger_claw") == 6 and ms.effective_skill_rank("tiger_claw") == 3 and ms.rank_gate("dragon_pierce").is_empty(), "washing_keeps_rank_but_caps_power")
 

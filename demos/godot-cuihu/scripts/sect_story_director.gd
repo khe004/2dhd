@@ -1405,8 +1405,10 @@ func _pass_night(sid: String, bed: String = "", days: int = 1, art: String = "")
 	if game_state.has_method("modify_stamina"):
 		game_state.call("modify_stamina", int(_game_get("max_stamina", 100)))
 	_toast(line)
+	var had: int = martial.get_total_meridian_points_earned() if art != "" else 0
 	if art != "" and martial.raise_rank(art):
-		_queue_toast("「%s」升到第%s重" % [martial.display_name_of(art), _num(_art_rank(art))])
+		var got: int = martial.get_total_meridian_points_earned() - had
+		_queue_toast("「%s」升到第%s重%s" % [martial.display_name_of(art), _num(_art_rank(art)), "，经脉点 +%d" % got if got > 0 else ""])
 	if mp > 0 and game_state.has_method("add_martial_points"):
 		game_state.call("add_martial_points", mp)
 		_queue_toast(_gain_text(0, 0, mp))

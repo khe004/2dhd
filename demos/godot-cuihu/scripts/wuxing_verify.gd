@@ -43,7 +43,7 @@ static func run(main_node: Node) -> void:
 	check.call(wudang.all(func(v: String) -> bool: return v in ["chunyang", "guiyuan", ""]), "wudang_is_fire_and_mixed", str(wudang))
 	var lost: Array[String] = []
 	for enc: Dictionary in (EnemyAI.load_data()["encounters"] as Dictionary).values():
-		for u: Dictionary in enc.get("units", []):
+		for u: Dictionary in enc.get("units", []) + enc.get("allies", []):
 			if not veins.has(str(u.get("vein", ""))):
 				lost.append(str(u["id"]))
 	check.call(lost.is_empty(), "every_enemy_has_element", str(lost))
