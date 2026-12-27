@@ -7,9 +7,9 @@ CAT = {a["id"]: a for a in json.load(open(os.path.join(os.path.dirname(os.path.a
 
 
 def solids(m):
-    """[(x0,x1,y0,y1,z0,z1,名字,挡路)]"""
+    """[(x0,x1,y0,y1,z0,z1,名字,挡路,会淡出)]"""
     s = []
-    def add(x0, x1, y0, y1, z0, z1, n, block=True): s.append((x0, x1, y0, y1, z0, z1, n, block))
+    def add(x0, x1, y0, y1, z0, z1, n, block=True): s.append((x0, x1, y0, y1, z0, z1, n, block, bool(o.get("fade"))))
     for o in m["items"]:
         k = o["k"]
         if k == "box" and o["y1"] - o["y0"] > .05: add(o["x0"], o["x1"], o["y0"], o["y1"], o["z0"], o["z1"], o["label"] or "墙台")
@@ -38,7 +38,7 @@ def solids(m):
             add(o["x"] - o["w"] / 2, o["x"] + o["w"] / 2, o["clear"], o["h"], o["z"] - .5, o["z"] + .5, o["label"], False)
         if k == "stall": add(o["x"] - 1.6, o["x"] + 1.6, o["y0"], o["y0"] + .65, o["z"] - .1, o["z"] + .8, o["label"]); add(o["x"] - 1.7, o["x"] + 1.7, o["y0"] + 2.1, o["y0"] + 2.75, o["z"] - 1.2, o["z"] + 1, o["label"], False)
         if k == "awning":
-            add(o["x0"], o["x1"], o["y0"] + o["h"] - .3, o["y0"] + o["h"] + .3, o["z0"], o["z1"], o["label"], False)
+            add(o["x0"], o["x1"], o["y0"] + o["h"] - .31, o["y0"] + o["h"] + .3, o["z0"], o["z1"] + .15, o["label"], False)  # 棚顶往南斜，按最低的檐口算
             for x in (o["x0"] + .2, o["x1"] - .2):
                 for z in (o["z0"] + .2, o["z1"] - .2): add(x - .07, x + .07, o["y0"], o["y0"] + o["h"], z - .07, z + .07, o["label"])
         if k == "laundry": add(o["x0"], o["x1"], o["y0"], o["y0"] + 1.95, o["z"] - .1, o["z"] + .1, "晾衣竿")
@@ -71,7 +71,7 @@ def hit(p, q, b):
 
 bad = 0
 for m in MAPS:
-    x0, x1, z0, z1 = m["bounds"]; S = solids(m); cells = {}; FADE = {o["label"] for o in m["items"] if o.get("fade")}; block = [b for b in S if b[7]]
+    x0, x1, z0, z1 = m["bounds"]; S = solids(m); cells = {}; block = [b for b in S if b[7]]
     n = lambda a, b: int(round((b - a) / STEP)); at = lambda c: (x0 + c[0] * STEP, z0 + c[1] * STEP)
     for i in range(n(x0, x1) + 1):
         for j in range(n(z0, z1) + 1):
@@ -110,8 +110,8 @@ for m in MAPS:
     for c in seen:
         (x, z), y = at(c), cells[c]
         cam = (x, y + LOOK + math.sin(PITCH) * DIST, z + math.cos(PITCH) * DIST)
-        # 脸的左右两侧都被挡才算；标了 fade 的牌坊进游戏后会自动淡出，不算（不管是不是同一样东西挡的）；一根细柱子遮不住人
-        front = [b for b in S if b[5] >= z and b[6] not in FADE and b[0] <= x + .12 and b[1] >= x - .12]
+        # 脸的左右两侧都被挡才算；标了 fade 的那一座牌坊进游戏后整座淡出，不算（不管是不是同一样东西挡的）；一根细柱子遮不住人
+        front = [b for b in S if b[5] >= z and not b[8] and b[0] <= x + .12 and b[1] >= x - .12]
         both = [next((b for b in front if hit((x + dx, y + HEAD, z), cam, b)), None) for dx in (-.12, .12)]
         if all(both): by[both[0][6]] += 1; where.setdefault(both[0][6], []).append((round(x, 1), round(z, 1)))
     hid = sum(by.values()); bad += hid

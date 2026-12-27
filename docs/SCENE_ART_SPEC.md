@@ -131,7 +131,7 @@
 | `weapon_rack` | 96×96 | 镂空 | 武馆门口的兵器架：木架上插刀、剑、枪 |
 | `wall_weeds` | 128×32 | 镂空，4 格 | 墙根杂草和小花，每格 32×32 |
 
-**布局定下来以后的增减**（#60，图见 [`LUOYANG_MAP.md`](LUOYANG_MAP.md)）。先不画，等 Kai 同意布局；之后由 Claude 调用 agy 出图。
+**布局定下来以后的增减**（#60，图见 [`LUOYANG_MAP.md`](LUOYANG_MAP.md)）。Kai 2026-12-27 同意布局，由 Claude 调用 agy 出图。
 
 不用另画，直接用武当那批：灰瓦 `wd2_roof_tile`、灰墙 `wd2_plaster`、木料 `wd2_timber`、台基挡墙 `wd2_wall_brick`、石阶石栏 `wk_stone`、草皮和土路 `wd2_turf`、`wd2_trail`。
 
