@@ -98,6 +98,7 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and autosave_enabled and _touched and not _loading:
+		(main_root.get("battle_manager") as BattleManager)._restore_front_art()
 		autosave()
 
 

@@ -6,7 +6,8 @@ extends Resource
 @export var skill_id: String = ""
 @export var display_name: String = ""
 @export var weapon_type: String = "sword"
-@export var vein_id: String = "guiyuan"
+@export var vein_id: String = "" # 空串：没有五行，跟着使招的人最高的那一行
+@export var neili_req: int = 0 # 要多少这一行的真气，不够就减威力
 @export var tier: String = "fan"
 @export var tier_label: String = "凡品"
 @export var meridian_pts_per_rank: int = 1

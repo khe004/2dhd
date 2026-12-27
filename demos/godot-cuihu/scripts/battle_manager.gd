@@ -299,6 +299,7 @@ const VEIN_PILLARS: Dictionary = {
 	"jinglei": {"core": Color(0.94, 0.92, 1.00), "mid": Color(0.50, 0.36, 0.92), "outer": Color(0.18, 0.12, 0.56)},
 	"xuanyin": {"core": Color(0.88, 0.98, 1.00), "mid": Color(0.16, 0.66, 0.82), "outer": Color(0.05, 0.26, 0.48)},
 	"chunyang": {"core": Color(1.00, 0.84, 0.46), "mid": Color(0.94, 0.52, 0.11), "outer": Color(0.70, 0.22, 0.03)},
+	"houtu": {"core": Color(0.98, 0.90, 0.72), "mid": Color(0.70, 0.48, 0.20), "outer": Color(0.34, 0.20, 0.07)},
 	"guiyuan": {"core": Color(1.00, 1.00, 0.97), "mid": Color(0.72, 0.88, 0.80), "outer": Color(0.32, 0.50, 0.46)},
 }
 
@@ -394,11 +395,13 @@ var _stage_ctxs: Dictionary = {} # stage_id -> build() 返回的气氛挂接上�
 var encounter_locked: bool = false
 ## 门派擂台等外部系统可临时调低（或调高）敌方气血，例如“借力打力”的立场；退出战斗时由 main 复位为 1.0
 var enemy_hp_scale: float = 1.0
-var _pressed_hint_shown: bool = false # 每场只提醒一次贴身走开更费力
 var last_enemy_plan: Dictionary = {} # 最近一次敌方 AI 决策，供门禁读取
 var active_unit: BattleUnit = null
 
 var has_moved_this_turn: bool = false
+var has_cast_this_turn: bool = false # 用过轻功，这一回合还没完
+var _front_to_restore: String = "" # 战斗里换过前台内功：记着原来那门和后台的顺序，打完换回来
+var _backs_to_restore: Array[String] = []
 var selected_skill_idx: int = -1 # -1 = Move Mode, 0..5 = Skill Aiming Mode
 var skill_cooldowns: Array[int] = [0, 0, 0, 0, 0, 0]
 var hovered_cell: Vector2i = BattleGrid.INVALID_CELL
@@ -513,6 +516,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	hud.skill_clicked.connect(_on_hud_skill_clicked)
 	hud.skill_hovered.connect(_on_hud_skill_hovered)
 	hud.rest_pressed.connect(action_rest)
+	hud.art_front_requested.connect(switch_front_art)
 	hud.restart_pressed.connect(request_restart)
 	hud.retreat_pressed.connect(func(): request_exit_battle(false))
 	hud.auto_toggled.connect(toggle_auto_mode)
@@ -576,7 +580,6 @@ func _resolve_hero_hit_damage(skill_idx: int, target_u: BattleUnit) -> Dictionar
 			"crit": false,
 			"crit_mult": 1.0,
 			"relation": est["relation"],
-			"vein": est.get("vein", {}),
 		}
 	var is_crit := _roll_combat_chance("crit", hero.crit_rate, hero, target_u)
 	var final_dmg := base_dmg
@@ -592,7 +595,6 @@ func _resolve_hero_hit_damage(skill_idx: int, target_u: BattleUnit) -> Dictionar
 		"crit": is_crit,
 		"crit_mult": crit_mult,
 		"relation": est["relation"],
-		"vein": est.get("vein", {}),
 	}
 
 
@@ -641,7 +643,7 @@ func _try_resolve_single_combo_followup(skill_idx: int, target_u: BattleUnit, ba
 	if not _roll_combat_chance("combo", hero.combo_rate, hero, target_u):
 		return
 	var combo_dmg := maxi(1, int(round(float(base_dmg) * COMBO_FOLLOWUP_MULT)))
-	combo_dmg = Ward.strike(target_u, roundi(Ward.skill_power(hero, str(sk["id"])) * COMBO_FOLLOWUP_MULT), combo_dmg)
+	combo_dmg = Ward.strike(target_u, roundi(Ward.skill_power(hero, str(sk["id"]), target_u) * COMBO_FOLLOWUP_MULT), combo_dmg)
 	var combo_defeated := target_u.apply_damage(combo_dmg, false, hero.position, 0.16)
 	hit_entry["combo_triggered"] = true
 	hit_entry["combo_damage"] = combo_dmg
@@ -672,11 +674,6 @@ func _try_resolve_single_combo_followup(skill_idx: int, target_u: BattleUnit, ba
 ## effective_def = max(base_def * 0.25, base_def * (1.0 - armor_shred_pct) - flat_shred)
 static func compute_effective_def(base_def: float, armor_shred_pct: float = 0.0, flat_shred: float = 0.0) -> float:
 	return BattleUnit.compute_effective_def(base_def, armor_shred_pct, flat_shred)
-
-
-## 五脉四象环克与归元免疫系数接口（+12% 伤 / -8% 受击 / 归元 1.00×）
-static func compute_vein_matchup(attacker_vein: String, defender_vein: String) -> Dictionary:
-	return MartialMeridianSystem.get_vein_matchup(attacker_vein, defender_vein)
 
 
 func get_effective_skill_qi_cost(skill_idx: int) -> int:
@@ -803,6 +800,7 @@ func exit_battle_immediate() -> void:
 	is_active = false
 	phase = Phase.INACTIVE
 	enemy_target = null
+	_restore_front_art()
 	_deterministic_frozen = false
 	_clear_transient_fx()
 	battle_closed.emit()
@@ -862,6 +860,7 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 
 	round_number = 1
 	has_moved_this_turn = false
+	has_cast_this_turn = false
 	selected_skill_idx = -1
 	skill_cooldowns = [0, 0, 0, 0, 0, 0]
 	hovered_cell = BattleGrid.INVALID_CELL
@@ -877,7 +876,7 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	last_skill_combo_damage = 0
 	last_enemy_hit_dodged = false
 
-	_pressed_hint_shown = false
+	_restore_front_art()
 	hero.setup_hero(HERO_START_CELL, hero_qi_style)
 	_watch_ward(hero)
 	var gs := martial_system.get_game_state() if martial_system != null else null
@@ -970,6 +969,7 @@ func _begin_hero_turn() -> void:
 	_hero_pending_atb_refund = 0.0
 	_kill_atb_refund_used_this_turn = false
 	_crit_atb_awarded_this_cast = false
+	has_cast_this_turn = false
 
 	# Tick down skill cooldowns and buff durations at start of hero turn
 	for i in range(skill_cooldowns.size()):
@@ -984,9 +984,6 @@ func _begin_hero_turn() -> void:
 		hero.qinggong_buff_turns -= 1
 
 	# 破甲 / 锁步在主角这一回合内生效（移动力已在 get_effective_move_range 里扣），回合结束时再扣回合数
-	if not _pressed_hint_shown and get_pressed_cells(hero).has(hero.grid_cell):
-		_pressed_hint_shown = true
-		hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.40, 0.0), camera, "被贴身 · 走开要 %d 点行动力" % BattleGrid.PRESSED_COST, Color(0.98, 0.80, 0.52), false, false, 1)
 	_enter_move_mode()
 	_auto_think_timer = 0.28
 	_refresh_hud_all()
@@ -1177,15 +1174,14 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 		eff_mult += SWORD_QI_MULT * attacker.sword_qi
 	if bool(sk.get("burst_mianjin", false)):
 		eff_mult += IRON_MIANJIN_MULT * defender.mianjin
+	eff_mult *= Wuxing.fulfil(attacker, str(sk["id"]))
 	var base := maxf(28.0, float(attacker.atk) * eff_mult - def_eff)
 	var qi_mult := attacker.get_damage_boost_mult() * (1.0 + attacker.next_hit_bonus)
-	var vein_info := compute_vein_matchup(attacker.qi_vein, defender.qi_vein)
-	var vein_mult := float(vein_info["total_mult"])
 	# 铁臂架招与督脉正面减伤协调叠加（上限 <= 0.70）：正面 ×(1 - front_dr)，侧/背照常 1.15 / 1.30
 	var rel_type := str(rel["type"])
-	var total := EnemyAI.apply_guard_reduction(defender, rel_type, base * qi_mult * vein_mult, float(rel["mult"]))
+	var total := EnemyAI.apply_guard_reduction(defender, rel_type, base * qi_mult, float(rel["mult"]))
 	var front_dr := defender.get_effective_front_dr() if rel_type == "FRONT" else 0.0
-	var power := Ward.skill_power(attacker, str(sk["id"]))
+	var power := Ward.skill_power(attacker, str(sk["id"]), defender)
 	var warded := Ward.preview(defender, power, total)
 	return {
 		"damage": int(warded["damage"]),
@@ -1196,7 +1192,7 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 		"guarded": defender.guard_turns > 0 and rel_type == "FRONT",
 		"front_dr": front_dr,
 		"effective_def": eff_def,
-		"vein": vein_info,
+		"matchup": Wuxing.matchup(Wuxing.skill_vein(attacker, str(sk["id"])), defender.vein) if defender.ward > 0 else 1.0,
 		"crit_rate": attacker.crit_rate,
 		"crit_damage_mult": attacker.crit_damage_mult,
 		"dodge_rate": defender.dodge_rate,
@@ -1391,6 +1387,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 		return summary
 
 	# Deduct Qi & start cooldown
+	has_cast_this_turn = true
 	hero.qi = clampi(hero.qi - cost + int(sk["qi_gain"]), 0, hero.max_qi)
 	skill_cooldowns[skill_idx] = int(sk["cd"])
 	if mode == "CARDINAL_DIR": # 打哪边就朝哪边，击退也按这个方向
@@ -3086,6 +3083,47 @@ func action_rest() -> bool:
 	return true
 
 
+## 换哪门内功在前台。代价是整个回合：走过、用过轻功就不能再换
+func can_switch_front() -> bool:
+	return phase == Phase.PLAYER_TURN and not has_moved_this_turn and not has_cast_this_turn and not use_prototype_hero_stats
+
+
+func switch_front_art(art_id: String) -> bool:
+	if martial_system == null or not can_switch_front() or not martial_system.sub_internal_ids.has(art_id):
+		return false
+	cancel_skill_selection()
+	if _front_to_restore == "":
+		_front_to_restore = martial_system.primary_internal_id
+		_backs_to_restore = martial_system.sub_internal_ids.duplicate()
+	martial_system.set_primary_internal(art_id)
+	# 属性跟着换，气血、真气、护体按原来的百分比换算，集气和破体照旧
+	var hp := float(hero.hp) / hero.max_hp
+	var qi := float(hero.qi) / maxi(1, hero.max_qi)
+	var ward := float(hero.ward) / maxi(1, hero.max_ward)
+	var broken := hero.ward_broken
+	var atb := hero.atb
+	apply_hero_growth_stats()
+	hero.hp = maxi(1, roundi(hero.max_hp * hp))
+	hero.qi = roundi(hero.max_qi * qi)
+	hero.ward = roundi(hero.max_ward * ward)
+	hero.ward_broken = broken
+	hero.ward_shown = hero.ward
+	hero.atb = atb
+	_sync_loadout()
+	var art := martial_system.get_primary_art()
+	hud.show_cast_banner(art.display_name, Wuxing.COLORS[art.vein_id], false, 0.9 / speed_mult)
+	_finish_hero_turn()
+	return true
+
+
+## 打完、重开、战斗中关窗口存档前都要走这里，临时换的内功不进存档
+func _restore_front_art() -> void:
+	if _front_to_restore != "":
+		martial_system.set_primary_internal(_front_to_restore)
+		martial_system.sub_internal_ids = _backs_to_restore.duplicate()
+	_front_to_restore = ""
+
+
 func _finish_hero_turn() -> void:
 	hero.atb = clampf(_hero_pending_atb_refund, 0.0, BattleUnit.ATB_MAX - 1.0)
 	_hero_pending_atb_refund = 0.0
@@ -3585,6 +3623,8 @@ func _refresh_hud_all() -> void:
 	for i in range(skills.size()):
 		hud.set_skill_learned(i, is_skill_learned(i))
 		hud.skill_slots[i].blocked_text = "缺剑" if is_sword_missing(i) else ""
+	if martial_system != null:
+		hud.update_arts(martial_system.get_primary_art(), martial_system.sub_internal_ids.map(func(id: String) -> InternalArtData: return martial_system.internal_arts_by_id[id]), can_switch_front())
 	hud.update_battle_state(hero, skill_cooldowns, selected_skill_idx, round_number, auto_mode, speed_mult, dummy_counter_mode, qi_label)
 	hud.update_turn_order(compute_turn_order(TURN_ORDER_SLOTS), active_unit)
 	hud.update_unit_overlays(all_units, active_unit, camera)
@@ -4302,7 +4342,7 @@ func is_table_encounter(encounter_id: String = "") -> bool:
 func _apply_enemy_rules(u: BattleUnit, cfg: Dictionary) -> void:
 	u.min_hp = 1 if _encounter_rule("yield_hp_pct") > 0.0 else 0
 	if not use_prototype_hero_stats:
-		Ward.setup(u, int(cfg.get("neili", 0)), int(cfg.get("ward", 0)))
+		Ward.setup(u, int(cfg.get("neili", 0)), int(cfg.get("ward", 0)), str(cfg.get("vein", "")))
 	_watch_ward(u)
 	_apply_enemy_hp_scale(u)
 
@@ -4606,7 +4646,7 @@ func _resolve_bandit_hit(unit: BattleUnit, target: BattleUnit, sid: String, sk: 
 			result["blocked"] = true
 			hud.spawn_floating_text(target.get_head_world_pos() + Vector3(0.0, 0.36, 0.0), camera, "撞击!", Color(1.0, 0.56, 0.30))
 
-	dmg = Ward.strike(target, Ward.enemy_power(unit, sk), dmg)
+	dmg = Ward.strike(target, Ward.enemy_power(unit, sk, target), dmg)
 	var kept := target.min_hp # 切磋的对手本来就锁着血，打完要还回去
 	var spare := float(sk.get("spare_pct", 0.0))
 	if spare > 0.0: # 留手：这一招打不倒人，至少给对方留这么多气血

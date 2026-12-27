@@ -115,7 +115,7 @@ static func _loose_ends(main_node: Node, check: Callable) -> void:
 	var hero := _bm.hero
 	var zhao: BattleUnit = _bm.allies[0]
 	var boss: BattleUnit = _bm.dummies[0]
-	check.call(zhao.ward_color == Ward.VEIN_COLORS["jingang"], "zhao_ward_colour_from_vein")
+	check.call(zhao.vein == "jingang", "zhao_has_a_vein")
 	for d in _bm.dummies.slice(1):
 		d.is_alive = false
 	hero.set_grid_cell(Vector2i(1, 5), true)

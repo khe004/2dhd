@@ -4,6 +4,7 @@ extends Control
 ## 单位头顶的护体条、气血条和集气条、当前行动者的白菱形，选招时再加预计伤害、方位和能不能摧破。
 
 const BAR_W := 58.0
+const SEAL_R := 9.5
 const WARD_FX_SEC := 0.45
 const WARD_NOTES := { # 选招时写在方位下面；打不破就不写，数字和护体条已经看得出来
 	"break": ["可摧破", Color("ffd98a")],
@@ -42,6 +43,8 @@ func _draw_bars(e: Dictionary) -> void:
 	var bx := sp.x - BAR_W * 0.5
 	var by := sp.y - 18.0
 	_draw_ward(e, bx, by - 6.5)
+	if int(e["max_ward"]) > 0:
+		WuxingSeal.paint(self, Vector2(bx - 9.0, by + 1.0), SEAL_R, e["vein"])
 	draw_rect(Rect2(bx - 1.0, by - 1.0, BAR_W + 2.0, 11.0), Color(0.04, 0.05, 0.05, 0.9))
 	draw_rect(Rect2(bx, by, BAR_W * hp_r, 5.5), Color("5fae72") if bool(e["is_player"]) else Color("cf4a36"))
 	if hits.has(e["id"]):
@@ -58,7 +61,7 @@ func _draw_bars(e: Dictionary) -> void:
 func _draw_ward(e: Dictionary, bx: float, y: float) -> void:
 	if int(e["max_ward"]) <= 0:
 		return
-	var col: Color = e["ward_color"]
+	var col: Color = Wuxing.COLORS.get(e["vein"], Ward.DEFAULT_COLOR)
 	var fx: Dictionary = ward_fx.get(e["id"], {})
 	var ft := (anim_t - float(fx["t"])) / WARD_FX_SEC if not fx.is_empty() else 1.0
 	if int(e["ward_broken"]) <= 0:
@@ -81,6 +84,7 @@ func _draw_ward(e: Dictionary, bx: float, y: float) -> void:
 
 func _draw_damage(e: Dictionary, est: Dictionary) -> void:
 	var sp: Vector2 = e["pos"]
+	_draw_matchup(sp, float(est.get("matchup", 1.0)))
 	var ward_note: Array = WARD_NOTES.get(est.get("ward", "none"), [])
 	var y := sp.y - (24.0 if ward_note.is_empty() else 29.0)
 	var ry := y if ward_note.is_empty() else y - 15.0
@@ -100,6 +104,17 @@ func _draw_damage(e: Dictionary, est: Dictionary) -> void:
 		var np := Vector2(x + wn + 3.0, y + 1.0)
 		draw_string_outline(f, np, note, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.05, 0.04, 0.03, 0.95))
 		draw_string(f, np, note, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ward_note[1])
+
+
+## 生克：写在对方五行印的底下，不和旁边人的数字打架
+func _draw_matchup(sp: Vector2, matchup: float) -> void:
+	if is_equal_approx(matchup, 1.0):
+		return
+	var f := InkUI.title_font()
+	var s := "克" if matchup > 1.0 else "受克"
+	var p := Vector2(sp.x - BAR_W * 0.5 - 9.0 - f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x * 0.5, sp.y + 10.0)
+	draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 6, Color(0.05, 0.04, 0.03, 0.95))
+	draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("ffd98a") if matchup > 1.0 else Color("f09a7c"))
 
 
 static func _diamond(c: Vector2, r: float) -> PackedVector2Array:
