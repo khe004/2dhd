@@ -196,7 +196,7 @@ done(m, "LYS_Jars")
 m = Mesh()   # 一摞木箱
 for x, y, z, w, r in ((-.38, 0, 0, .36, 0), (.42, 0, .06, .32, 0), (-.05, .72, -.02, .3, 0)): m.box(x - w, x + w, y, y + 2 * w, z - w, z + w, "crate", .015)
 done(m, "LYS_Crates")
-m = Mesh()   # 货摊：长桌、斜货板、布棚。棚布分三色
+# 货摊：长桌、斜货板、布棚。棚布分三色
 for mat, nm in (("ochre", "LYS_StallOchre"), ("rust", "LYS_StallRed"), ("blue", "LYS_StallBlue")):
     m = Mesh()
     for x in (-1.35, 1.35):

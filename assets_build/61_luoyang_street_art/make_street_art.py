@@ -42,7 +42,7 @@ def main():
     tiled("road", "lys_road", 256, 256, (134, 129, 114), 1.0, .9, .5, 1.5, 20)
     tiled("road_side", "lys_road_side", 256, 256, (92, 99, 103), 1., 1., .5, 1.5, 20)
     for n, c in (("ochre", (164, 142, 104)), ("red", (124, 74, 60)), ("blue", (74, 96, 110))): tiled("awning", "lys_awning_" + n, 128, 128, c, .75, .35, .6, 1.2, 14)
-    tiled("lantern_silk", "lys_lantern_silk", 32, 32, (166, 58, 44), .9, .9, .3, 1.) if os.path.exists(RAW + "lantern_silk.jpg") else silk()
+    silk()
     jar()
     pane("shop_door", "lys_shop_door", 94, 128, 1.12, .95, .025); pane("shop_window", "lys_shop_window", 80, 80, 1.1, .95, .02)
     pane("crate", "lys_crate", 48, 48, 1., .85, .01); pane("notice", "lys_notice", 128, 65, 1., .8)

@@ -49,8 +49,8 @@ const PLANTERS := [
 ## 站着的人：贴图、位置、朝向（0 朝镜头 1 左 2 右 3 背面）
 const PEOPLE := [
 	["npc_ly_elder_woman", Vector3(-9.0, SQUARE, 5.5), 1], ["npc_ly_martial_wanderer", Vector3(-16.6, 0.0, -2.8), 0], ["npc_ly_scholar_walker", Vector3(-6.4, 0.0, -3.4), 1], ["npc_ly_elder_man", Vector3(5.0, 0.0, -3.4), 3],
-	["npc_ly_townswoman", Vector3(-5.6, SQUARE, 3.9), 3], ["npc_ly_traveling_merchant", Vector3(10.4, SQUARE, 6.0), 0], ["npc_civ_05", Vector3(15.6, 0.0, -2.9), 1], ["npc_civ_04", Vector3(26.5, 0.0, -3.9), 1],
-	["npc_ly_vendor_fruit", Vector3(-6.5, SQUARE, 2.02), 0], ["npc_ly_vendor_snack", Vector3(7.0, SQUARE, 2.02), 0], ["npc_ly_vendor_silk", Vector3(-28.6, 0.0, -4.85), 0], ["npc_civ_03", Vector3(8.0, SQUARE, 3.9), 3],
+	["npc_ly_townswoman", Vector3(-5.6, SQUARE, 3.9), 3], ["npc_ly_traveling_merchant", Vector3(10.4, SQUARE, 6.0), 0], ["npc_civ_05", Vector3(15.6, 0.0, -2.9), 1], ["npc_civ_04", Vector3(24.5, 0.0, -3.7), 2],
+	["npc_ly_vendor_fruit", Vector3(-6.5, SQUARE, 2.02), 0], ["npc_ly_vendor_snack", Vector3(7.0, SQUARE, 2.02), 0], ["npc_ly_vendor_silk", Vector3(-28.6, 0.0, -5.05), 0], ["npc_civ_03", Vector3(8.0, SQUARE, 3.9), 3],
 ]
 ## 走来走去的人，都在街面上（高度 0）
 const WALKERS := [
@@ -60,7 +60,7 @@ const WALKERS := [
 ]
 const OCCLUDERS := ["LYSTree_*", "LYS_Paifang*", "LYS_FlagPole*", "LYS_Well*", "LYSHouse_*", "LYS_Lamp_*", "SceneSign_*"]
 const COUNTER_K := 0.8 # 柜台压矮一点，露出后面的摊主
-const PAPER := ["lys_shop_door", "lys_shop_window", "wd2_window"] # 夜里从里面透光的门窗
+const PAPER := ["lys_shop_door", "lys_shop_window", "wt_window"] # 夜里从里面透光的门窗
 
 var ambient: TownAmbient
 var _glow: Array[StandardMaterial3D] = []
@@ -250,15 +250,15 @@ func _build_shops() -> void:
 		var at := Vector3(s[1], s[3], s[2])
 		_part(root, s[0], at)
 		box_col(at + Vector3(0.0, 1.5, -float(s[7]) * 0.5), Vector3(float(s[6]) * 2.0 + 0.3, 3.4, float(s[7])))
-		for e: float in [-1.0, 1.0]: # 台基两头：踏步以外的正面不能直接迈上去
+		for e: float in [-1.0, 1.0]: # 台基两头：踏步以外的正面不能迈上去，也不能从上面走下来
 			var w := float(s[6]) + 0.45 - float(s[5]) - MountainKit.CHEEK_W
-			box_col(Vector3(float(s[1]) + e * (float(s[5]) + MountainKit.CHEEK_W + w * 0.5), float(s[3]) * 0.5, float(s[2]) + float(s[4]) * 0.5), Vector3(w, float(s[3]), float(s[4])))
+			box_col(Vector3(float(s[1]) + e * (float(s[5]) + MountainKit.CHEEK_W + w * 0.5), float(s[3]) * 0.5 + 0.7, float(s[2]) + float(s[4]) * 0.5), Vector3(w, float(s[3]) + 1.4, float(s[4])))
 	# 匾额挂在檐口外面
 	SceneSign.board(root, "lys_plaque_inn", Vector3(-20.0, 0.45 + 2.72, -5.2), Vector3(-6.0, 0.0, 0.0))
 	SceneSign.board(root, "lys_plaque_shuyuan", Vector3(-9.0, 0.9 + 2.62, -5.72), Vector3(-6.0, 0.0, 0.0))
 	SceneSign.board(root, "lys_plaque_wuguan", Vector3(13.2, 0.6 + 3.1, -6.1), Vector3(-6.0, 0.0, 0.0))
-	_part(root, "LYS_Paifang", Vector3(0.0, 0.0, -5.4))
-	SceneSign.board(root, "lys_plaque_luoyang", Vector3(0.0, 4.27, -5.26))
+	# 匾挂在牌坊下面，跟着一起淡出
+	SceneSign.board(_part(root, "LYS_Paifang", Vector3(0.0, 0.0, -5.4)), "lys_plaque_luoyang", Vector3(0.0, 4.27, 0.14))
 	for px: float in [-3.75, -1.95, 1.95, 3.75]:
 		box_col(Vector3(px, 1.0, -5.4), Vector3(0.68, 2.0, 1.0))
 	# 北街一排、南边两座民居，都只当街景
@@ -296,6 +296,8 @@ func _build_props() -> void:
 	for s: Array in [["LYS_CounterOchre", -6.5], ["LYS_CounterRed", 7.0]]:
 		_part(root, s[0], Vector3(s[1], SQUARE, 2.5)).scale.y = COUNTER_K
 		box_col(Vector3(s[1], SQUARE + 0.6, 2.68), Vector3(4.4, 1.2, 0.8))
+		for e: float in [-1.0, 1.0]: # 柜台后面只站摊主，两头堵上
+			box_col(Vector3(float(s[1]) + e * 2.1, SQUARE + 0.6, 1.65), Vector3(0.2, 1.2, 1.3))
 	var goods := _sprite_mat("lys_goods")
 	var sundries := _sprite_mat("lys_sundries")
 	for q: Array in [[-7.5, 0], [-5.5, 0], [6.0, 2], [8.05, 2]]:
@@ -360,7 +362,6 @@ func _build_plants() -> void:
 	var root := group("Plants")
 	var stone := MountainKit.world_material("stone_block", 3, Color(0.86, 0.85, 0.80))
 	var soil := MountainKit.world_material("wd2_trail", 0, Color(0.72, 0.66, 0.58))
-	var kit := MountainKit.new(root, null, 5)
 	for r: Array in PLANTERS:
 		var y := float(r[4])
 		_slab(root, "PlanterBody", r[0], r[1], r[2], r[3], y + 0.30, stone, 0.34)
@@ -388,7 +389,6 @@ func _build_plants() -> void:
 	CragFlora.meadow(root, Rect2(20.4, 1.2, 25.6, 7.4), 0.0, 5.0, 4, skip, 0.2, plant_height)
 	CragFlora.meadow(root, Rect2(-36.0, 9.0, 72.0, 16.0), 0.0, 4.0, 5, skip, 0.25, plant_height)
 	CragFlora.meadow(root, Rect2(-X_END, -20.4, X_END * 2.0, 15.0), 0.0, 3.5, 6, skip, 0.2, plant_height)
-	kit.commit()
 
 
 ## 树根用的地面高度：没有草土的地方按附近的台地算，不返回 NAN
@@ -406,6 +406,9 @@ func _build_people() -> void:
 	ambient.specs = WALKERS
 	add_child(ambient)
 	ambient.setup(player)
+	if ambient._leaf_particles != null: # 落叶范围原来按旧洛阳写的，这里以广场为中心
+		ambient._leaf_particles.position = Vector3(0.0, 8.2, 2.0)
+		ambient._leaf_particles.emission_box_extents = Vector3(31.5, 1.8, 18.0)
 
 
 ## 门窗的纸、灯笼的绸面换成能发光的材质，入夜亮起来

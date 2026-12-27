@@ -7,7 +7,7 @@ extends RefCounted
 const REGION := "C01_luoyang_square"
 ## 广场 → 南大街南头 → 回广场 → 上街面 → 东头 → 西头 → 长坡第一个平台
 const WALK := [
-	Vector2(0.0, 7.0), Vector2(0.0, 12.0), Vector2(0.0, 23.0), Vector2(0.0, 12.0), Vector2(0.0, 6.0), Vector2(13.0, 5.4), Vector2(13.0, 0.0), Vector2(27.6, -1.8), Vector2(13.2, -2.6), Vector2(13.2, -5.6),
+	Vector2(0.0, 7.0), Vector2(0.0, 12.0), Vector2(0.0, 23.0), Vector2(0.0, 12.0), Vector2(0.0, 6.0), Vector2(13.0, 5.4), Vector2(13.0, 0.0), Vector2(27.6, -1.8), Vector2(13.2, -2.6), Vector2(13.2, -5.6), Vector2(13.2, -2.6), Vector2(24.0, -2.6), Vector2(24.0, -5.6), Vector2(24.0, -2.6),
 	Vector2(13.2, -2.6), Vector2(0.0, -2.6), Vector2(-9.0, -2.6), Vector2(-9.0, -6.2), Vector2(-9.0, -2.6), Vector2(-20.0, -2.6), Vector2(-20.0, -5.8), Vector2(-20.0, -2.6), Vector2(-27.6, -2.4), Vector2(-13.0, -0.4), Vector2(-13.0, 4.0), Vector2(-4.0, 5.6), Vector2(0.0, 4.0),
 	Vector2(0.0, -2.0), Vector2(0.0, -10.6),
 ]
@@ -59,6 +59,13 @@ static func run(main_node: Node3D) -> void:
 	player.set_pose(Vector3(0.0, RegionLuoyangSquare.SQUARE, 4.4), 0, 0)
 	var got: Array = await WudangWildVerify._walk(main_node, WALK)
 	check.call(got[0] == null and float(got[1]) < 0.3, "walk_all", "stuck=%s step=%.2f" % got)
+	# 台基边上不能直接掉下来
+	var drop := 0.0
+	for e: Array in [[Vector3(13.2, 0.6, -5.5), Vector2(9.4, -5.5), Vector2(9.4, -4.4)], [Vector3(24.0, 0.3, -5.5), Vector2(27.6, -5.5), Vector2(27.6, -4.4)]]:
+		player.set_pose(e[0], 0, 0)
+		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[1]]))[1]))
+		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[2]]))[1]))
+	check.call(drop < 0.25, "no_drop_off_podium", "%.2f" % drop)
 	# 摊位后面都有人
 	var empty: Array[String] = []
 	for sheet: String in VENDORS:
@@ -70,14 +77,22 @@ static func run(main_node: Node3D) -> void:
 			empty.append(sheet)
 	check.call(empty.is_empty(), "every_stall_has_vendor", str(empty))
 	# 人不能站进墙和东西里
-	var space := main_node.get_world_3d().direct_space_state
 	var stuck: Array[String] = []
 	for f: Array in RegionLuoyangSquare.PEOPLE:
-		var q := PhysicsPointQueryParameters3D.new()
-		q.position = (f[1] as Vector3) + Vector3(0.0, 0.9, 0.0)
-		q.collision_mask = CollisionBuilder.LAYER_LOWER
-		if space.intersect_point(q, 8).size() > 1: # 自己的碰撞算一个
-			stuck.append(f[0])
+		var foot: Vector3 = f[1]
+		for cs: CollisionShape3D in region.collision_root.find_children("*", "CollisionShape3D", true, false):
+			var near := cs.global_transform.affine_inverse() * (foot + Vector3(0.0, 0.6, 0.0))
+			var gap := INF
+			if cs.shape is BoxShape3D:
+				var half := (cs.shape as BoxShape3D).size * 0.5
+				if absf(near.y) < half.y + 0.5:
+					gap = Vector2(maxf(absf(near.x) - half.x, 0.0), maxf(absf(near.z) - half.z, 0.0)).length()
+			elif cs.shape is CylinderShape3D and Vector2(near.x, near.z).length() > 0.01: # 正中心的是自己
+				var c := cs.shape as CylinderShape3D
+				if absf(near.y) < c.height * 0.5 + 0.5:
+					gap = Vector2(near.x, near.z).length() - c.radius
+			if gap < 0.24:
+				stuck.append("%s %.2f" % [f[0], gap])
 	check.call(stuck.is_empty(), "people_clear", str(stuck))
 	var weeds: Array[String] = []
 	for n in region.find_children("*", "MultiMeshInstance3D", true, false):
@@ -93,11 +108,22 @@ static func run(main_node: Node3D) -> void:
 		var k := float(density[key]["m_per_px"]) / PixelDensityAudit.TARGET_M_PER_PX
 		if k < PixelDensityAudit.MIN_RATIO or k > PixelDensityAudit.MAX_RATIO:
 			grain.append("%s %.2f" % [key, k])
+	var mips: Array[String] = []
+	for png in DirAccess.get_files_at("res://assets/models"):
+		if png.begins_with("ly_square_") and png.ends_with(".png.import"):
+			var cfg := ConfigFile.new()
+			if cfg.load("res://assets/models/" + png) != OK or bool(cfg.get_value("params", "mipmaps/generate", true)):
+				mips.append(png)
+	var linear: int = main_node._count_linear_filtered_world_mats(region)
+	check.call(mips.is_empty() and linear == 0, "nearest_no_mipmaps", "linear=%d %s" % [linear, mips])
 	check.call(grain.is_empty(), "pixel_density", "%d 种材质 %s" % [density.size(), grain])
 	region.set_dusk(true)
 	var lit := region.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy > 1.0) and region._glow.all(func(m: StandardMaterial3D) -> bool: return m.emission_energy_multiplier > 0.5)
 	region.set_dusk(false)
-	check.call(lit and region._glow.size() >= 3, "dusk_lights", "lamps=%d glow=%d" % [region.lamp_lights.size(), region._glow.size()])
+	var dark := region.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy < 0.01) and region._glow.all(func(m: StandardMaterial3D) -> bool: return m.emission_energy_multiplier < 0.2)
+	for key: String in RegionLuoyangSquare.PAPER: # 门窗用的每种窗纸都要在里面
+		dark = dark and region._glow.any(func(m: StandardMaterial3D) -> bool: return m.resource_name.contains(key))
+	check.call(lit and region._glow.size() >= 4 and dark, "dusk_lights", "lamps=%d glow=%d" % [region.lamp_lights.size(), region._glow.size()])
 	router.travel_to("T02_heifeng_road_proto", "from_west", true)
 	await tree.physics_frame
 	router.travel_to(REGION, "square", true)

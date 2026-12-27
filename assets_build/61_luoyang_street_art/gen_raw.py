@@ -13,7 +13,6 @@ P = {
     "crate": "One wooden cargo crate side seen exactly from the front, square, exactly filling the picture: rough planks, a frame of battens and one diagonal brace, wooden pegs, rope burn marks. No metal, no labels." + FLAT,
     "goods": "Four separate piles of market goods arranged in a 2 by 2 grid with wide empty gaps: top left a round bamboo basket heaped with persimmons and pears, top right a stack of folded silk and cotton cloth bolts in muted red blue and ochre, bottom left a stack of round bamboo steamers with white steamed buns on top, bottom right blue-white and celadon porcelain vases and bowls." + KEY,
     "sundries": "Four separate things arranged in a 2 by 2 grid with wide empty gaps: top left a squat dark brown glazed wine jar with a red cloth tied over its mouth, top right a tied sack of grain with an open sack beside it, bottom left a broom and a bamboo dustpan leaning together, bottom right a neat stack of split firewood." + KEY,
-    "lantern": "One round red Chinese silk lantern, slightly flattened globe with vertical ribs, dull old gold caps at top and bottom, short yellow tassel." + KEY,
     "notice": "A wooden notice board surface covered with overlapping old yellowed paper sheets pasted at slightly different angles, edges torn and curled, only faint grey ink smudges, absolutely no readable writing. Exactly fills the picture." + FLAT,
 }
 
