@@ -56,7 +56,7 @@ var meridians_by_id: Dictionary = {}      # meridian_id -> Dictionary
 
 # 外部全局状态引用（统一指向 /root/GameState Autoload，杜绝武学点多份副本）
 var game_state: GameStateStore = null
-var _fallback_martial_points: int = 80
+var _fallback_martial_points: int = 30
 
 # 运行时养成状态（martial_points 唯一真理源为 /root/GameState）
 var martial_points: int:

@@ -1968,6 +1968,8 @@ func _exit_battle_immediate() -> void:
 	in_battle_mode = false
 	battle_manager.enemy_hp_scale = 1.0
 	battle_manager.encounter_locked = false
+	# 官道劫匪的遭遇号不在表里，奖励写在实际打的那张表上
+	var reward_enc := finished_enc if battle_manager.is_table_encounter(finished_enc) else battle_manager.current_encounter
 	if finished_enc != "":
 		battle_manager.set_encounter(_saved_encounter_before_world_enc)
 
@@ -1989,11 +1991,12 @@ func _exit_battle_immediate() -> void:
 		dialogue_quest_manager.set_hud_visible(not _saved_explore_hud_hidden)
 		if was_victory and finished_enc != "":
 			var enc_def := EnemyAI.get_encounter(finished_enc)
-			var reward_res := EnemyAI.grant_encounter_victory_rewards(finished_enc, game_state)
+			var reward_res := EnemyAI.grant_encounter_victory_rewards(reward_enc, game_state)
 			if bool(reward_res.get("handled", false)):
 				var toast_msg := str(reward_res.get("toast", ""))
 				if toast_msg != "":
 					dialogue_quest_manager.show_toast(toast_msg)
+					dialogue_quest_manager.hold_toast()
 			if not bool(enc_def.get("repeatable", false)):
 				dialogue_quest_manager.on_encounter_victory(finished_enc)
 	_sync_atmosphere_hud()

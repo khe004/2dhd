@@ -148,7 +148,7 @@ var free_attr_alloc: Dictionary = {"strength": 0, "comprehension": 0, "constitut
 var pill_attr_bonuses: Dictionary = {"strength": 0, "comprehension": 0, "constitution": 0, "agility": 0}
 
 # 经济、武学点、精力与学识（全项目唯一真理源）
-var martial_points: int = 80
+var martial_points: int = 30
 var silver: int = 120
 var max_stamina: int = 100
 var stamina: int = 100
