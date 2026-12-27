@@ -48,6 +48,20 @@ func choices(sid: String, ev: Dictionary) -> Array:
 	return out
 
 
+## 现在能不能开演；不能就别换地图，照旧用对话
+func can_play(ev: Dictionary) -> bool:
+	return ev.has("scene") and dir.scene_player.is_valid() and (not dir.lesson_ready.is_valid() or bool(dir.lesson_ready.call()))
+
+
+## 有演出的小事（写了 scene，任务 #108）：点开就演，选项和好处都在戏里。演不成返回 false，照旧用对话
+func play(sid: String, ev: Dictionary) -> bool:
+	if not can_play(ev):
+		return false
+	if ev.has("region") and dir.router.current_region_id != str(ev["region"]) and not dir.router.travel_to(str(ev["region"]), str(ev["spawn"]), true):
+		return false
+	return dir._play_scene(ev, "scene")
+
+
 func pick(sid: String, idx: int) -> Dictionary:
 	var ev := current(sid)
 	var opts: Array = ev.get("options", [])
@@ -85,6 +99,8 @@ func validate(sid: String, pre: String) -> Array[String]:
 			errs.append("%s: month event %s needs two answered options, renown at most 1" % [pre, id])
 		if ev.has("when") and (int(ev["when"]) < 1 or int(ev["when"]) > 12):
 			errs.append("%s: month event %s when must be a month 1-12" % [pre, id])
+		if ev.has("scene"):
+			errs.append_array(dir.side._check_place(ev, "%s: month event %s" % [pre, id]))
 		if ev.has("cond") and dir.conditions != null and dir.conditions.check_syntax(ev["cond"]) != "":
 			errs.append("%s: month event %s bad cond" % [pre, id])
 	return errs

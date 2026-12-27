@@ -40,6 +40,7 @@ static func run(main_node: Node) -> void:
 	cs.set_process(false) # 时间全由门禁推进
 
 	# ---------- 1. 数据
+	check.call(cs.never_leaving().is_empty(), "everyone_on_the_map_can_leave", str(cs.never_leaving()))
 	var errs := cs.validate_data()
 	check.call(errs.is_empty(), "data_valid", str(errs))
 	for sid: String in cs.scenes:

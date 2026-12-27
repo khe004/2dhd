@@ -9,6 +9,9 @@ const W := preload("res://scripts/wudang_story_verify.gd")
 const SID := "wudang"
 const RING := "ring_name"
 const HOUR := "half_hour"
+const SNEAK := "sneak"
+const GOD := "tea_god"
+const STEPS := {RING: 4, HOUR: 3, SNEAK: 1, GOD: 3}
 const WILD := "S05_wudang_wild"
 const DT := 1.0 / 60.0
 const ALCHEMY := "S05_wudang_alchemy"
@@ -114,6 +117,11 @@ static func run(main_node: Node) -> void:
 		check.call((said["wd_fireside"] as Array).any(func(t: String) -> bool: return t.contains("你就不想上去")) != did, "fireside_talk_changes_%s" % did)
 
 	await _half_hour(check)
+	await _sneak_out(check)
+	await _tea_god(check)
+	await _small_shows(check)
+	await _no_leftovers(check)
+	await _farewell(check)
 	await _called_off(check)
 	await _save_mid_ceremony(check)
 
@@ -150,7 +158,7 @@ static func _half_hour(check: Callable) -> void:
 		check.call(not side.on_rest(SID, "", "") or W._cs.scene_id != "wd_hour_out", "nothing_before_september_" + tag)
 		W._cs.abort()
 		side.clear_runtime()
-		_dir.get_story(SID)["side"] = {RING: {"step": 4, "done": []}}
+		_dir.get_story(SID)["side"] = _done([RING, SNEAK, GOD])
 		_month(2, 65)
 		W._played.clear()
 		var tail := await _go_out()
@@ -259,10 +267,201 @@ static func _mid_tail(check: Callable, tail: SectTail) -> void:
 	W._player.position = was
 
 
+static func _morning(day: int) -> bool:
+	await _until(func() -> bool: return _dir._today() > day and not W._player.controls_locked)
+	return _dir._today() > day and not W._player.controls_locked and not _dir.side.night and not W._router.encounters_off and W._router.current_region_id == W.DORM
+
+
+static func _love(who: String) -> int:
+	return int(_gs.get_flag("wudang_%s_affection" % who, 0))
+
+
+## 《偷溜后山》：打赢打输都往下演；替她瞒，她记情；说实话，大师兄夜里去放药
+static func _sneak_out(check: Callable) -> void:
+	for win: bool in [true, false]:
+		var tag := "won" if win else "lost"
+		await _member(1, 5)
+		_dir.get_story(SID)["side"] = _done([GOD])
+		check.call(_dir.side.open_steps(SID).is_empty(), "too_soon_to_sneak_" + tag)
+		_month(1, 40)
+		var love := [_love("shen"), _love("song")]
+		var mp := _gs.martial_points
+		var paid := int((_dir.content[SID]["side_stories"] as Array).filter(func(e: Dictionary) -> bool: return str(e["id"]) == SNEAK)[0]["steps"][0]["martial_points"])
+		var day := _dir._today()
+		await W.go(W.DORM, "from_yard")
+		W._played.clear()
+		_dir.rest_one_day(SID, true)
+		check.call(W._played.back() == "wd_sneak_out" and _dir.side.night and _nobody_else(), "sneaking_out_" + tag)
+		await W.settle()
+		check.call(W._in("wudang_sneak_tiger") and W._router.current_region_id == WILD and _dir._today() == day, "tiger_on_the_cliff_" + tag, str(W._played))
+		await W.end_battle(win, ["替她瞒"] if win else ["告诉他"])
+		var ok := await _morning(day)
+		var tail := ["wd_sneak_won" if win else "wd_sneak_lost", "wd_sneak_cub", "wd_sneak_noodle"] + ([] if win else ["wd_sneak_medicine"]) + ["wd_sneak_bed"]
+		check.call(ok and W._played.slice(-tail.size()) == tail, "home_before_dawn_" + tag, str(W._played))
+		check.call([_love("shen") - love[0], _love("song") - love[1]] == ([3, 0] if win else [0, 3]) and _gs.martial_points >= mp + paid and _dir.side.is_done(SID, SNEAK), "someone_owes_you_" + tag, "%s 师姐 %d 师兄 %d" % [_gs.martial_points - mp, _love("shen") - love[0], _love("song") - love[1]])
+		check.call(_dir.side.open_steps(SID).is_empty(), "only_one_such_night_" + tag)
+		await W.go(WILD, "from_yard") # 平时去后山，林子里没有戏里那只老虎；山门口也没有那三个外客
+		var none: bool = not W._cs.is_cast_standing("wd_sneak_wood") and not W._cs.groups.has("wd_sneak_wood")
+		await W.go(W.MT, "from_mountain")
+		check.call(none and not W._cs.groups.has("wd_gate"), "nobody_left_behind_" + tag)
+
+
+## 《山神送茶》：问三个人 → 夜里蹲静室 → 第二天在山门怎么说；之后自己被罚面壁，门口也有茶
+static func _tea_god(check: Callable) -> void:
+	for keep: bool in [true, false]:
+		var tag := "keep" if keep else "tell"
+		await _member(1, 75)
+		_dir.get_story(SID)["side"] = _done([SNEAK])
+		check.call(not _dir.side.on_rest(SID, "", ""), "nobody_to_wait_for_yet_" + tag)
+		await W.go(ALCHEMY, "from_yard")
+		check.call(await _talk("npc_wudang_songhe", ["你也被罚过面壁", "踮着脚"]), "songhe_saw_him_" + tag)
+		await W.go(W.MT, "from_mountain")
+		check.call(await _talk("npc_wudang_disciple", ["静室真的闹山神", "两丈"]) and await _talk("npc_wudang_shen", ["你信有山神吗", "蹲他一回"]), "everyone_has_a_story_" + tag)
+		check.call(int(_dir.side.progress(SID, GOD)["step"]) == 1, "tonight_then_" + tag)
+		var day := _dir._today()
+		await W.go(W.DORM, "from_yard")
+		W._played.clear()
+		_dir.rest_one_day(SID, true)
+		check.call(W._played.back() == "wd_god_watch" and _dir.side.night, "waiting_outside_" + tag)
+		await W.settle()
+		check.call(await _morning(day) and W._played.slice(-2) == ["wd_god_watch", "wd_god_bed"] and int(_dir.side.progress(SID, GOD)["step"]) == 2, "it_was_him_" + tag, str(W._played))
+		await W.go(W.MT, "from_mountain")
+		var love := _love("song")
+		check.call(await _talk("npc_wudang_disciple", ["还在说山神"]), "gate_gossip_" + tag)
+		await W.settle(["三丈高"] if keep else ["山神姓宋"])
+		check.call(W._played.back() == "wd_god_tell" and _dir.side.is_done(SID, GOD) and _love("song") - love == (3 if keep else 0) and not W._player.controls_locked and not W._router.encounters_off, "how_you_put_it_" + tag, str(_love("song") - love))
+		# 自己被罚
+		for confined: bool in [true, false]:
+			W._sm.get_state(SID)["confined_until"] = _dir._today() + 20 if confined else 0
+			day = _dir._today()
+			await W.go(W.MT, "from_dorm")
+			W._played.clear()
+			W._said.clear()
+			_dir.rest_one_day(SID, true)
+			await W.settle()
+			await _until(func() -> bool: return _dir._today() > day and not W._player.controls_locked)
+			check.call(W._played.has("wd_god_mine") == confined and _dir._today() > day and not _dir.side.night and not W._player.controls_locked, "tea_when_confined_%s_%s" % [tag, confined], str(W._played))
+
+
+## 师姐的五段小演出：两种选法都演得完，好处照选的给，只给一次
+static func _small_shows(check: Callable) -> void:
+	var all: Array = _dir.content[SID]["month_events"]
+	var shows := {"melon": [1, "我一个人吃的", "留了一块"], "copy": [2, "替她抄", "磨墨"], "snow_sword": [3, "拔剑", "数步子"], "kite": [0, "踩着肩膀", "长竿"], "tassel": [2, "赌就赌", "送她"]}
+	for id: String in shows:
+		var ev: Dictionary = all.filter(func(e: Dictionary) -> bool: return str(e["id"]) == id)[0]
+		for i in [0, 1]:
+			await _member(int(shows[id][0]), 40)
+			_dir.get_story(SID)["events_seen"] = all.map(func(e: Dictionary) -> String: return str(e["id"])).filter(func(s: String) -> bool: return s != id)
+			await W.go(W.MT, "from_mountain")
+			var opt: Dictionary = ev["options"][i]
+			var had := [_gs.martial_points, W._sm.get_renown(SID)]
+			W._played.clear()
+			var asked := await _talk("npc_wudang_shen", [str(ev["label"])])
+			await W.settle([shows[id][i + 1]])
+			var got := [_gs.martial_points - had[0], W._sm.get_renown(SID) - had[1]]
+			check.call(asked and W._played == [str(ev["scene"])] and got == [int(opt.get("martial_points", 0)), int(opt.get("renown", 0))], "show_%s_%d" % [id, i], "%s %s 问到 %s 本月 %s" % [W._played, got, asked, _dir.month_events.current(SID).get("id", "")])
+			_dir.handle_action("sect:event_done:%s:%d" % [SID, i])
+			check.call([_gs.martial_points - had[0], W._sm.get_renown(SID) - had[1]] == got and _dir.month_events.current(SID).is_empty() and not W._player.controls_locked and not W._cs.is_playing, "once_only_%s_%d" % [id, i])
+
+
+## 关着自动开演：小事照旧用对话，人留在原地；演到一半跳过，道具、绳子、灯、脚印都收干净；同一夜两条支线都能开，只演一条
+static func _no_leftovers(check: Callable) -> void:
+	var all: Array = _dir.content[SID]["month_events"]
+	await _member(2, 40)
+	_dir.get_story(SID)["events_seen"] = all.map(func(e: Dictionary) -> String: return str(e["id"])).filter(func(s: String) -> bool: return s != "copy")
+	await W.go(W.MT, "from_mountain")
+	W._cs.auto_trigger = false
+	W._played.clear()
+	var ev: Dictionary = all.filter(func(e: Dictionary) -> bool: return str(e["id"]) == "copy")[0]
+	var mp := _gs.martial_points + int(ev["options"][0]["martial_points"])
+	var told := await _talk("npc_wudang_shen", ["在抄书", "替她抄"])
+	W._cs.auto_trigger = true
+	check.call(told and W._played.is_empty() and W._router.current_region_id == W.MT and _gs.martial_points == mp and _dir.month_events.current(SID).is_empty(), "talk_still_works_without_a_show")
+
+	W._skip = true
+	for id: String in ["wd_sneak_herb", "wd_god_watch", "wd_melon", "wd_snow_walk", "wd_kite", "wd_tassel", "wd_god_mine"]:
+		await _member(2, 40)
+		await W.go(str(W._cs.casts[W._cs.scenes[id]["cast"]]["region"]), "from_yard" if id == "wd_sneak_herb" else "from_mountain")
+		W._cs.abort()
+		W._cs.play(id)
+		var most := 0
+		for i in range(4000): # 演到东西都摆出来，再跳过
+			W._cs.tick(DT)
+			most = maxi(most, W._cs.stage.get_child_count() + _held())
+			if W._cs._waiting == "say":
+				W._cs.advance()
+			elif W._cs._waiting == "choice":
+				W._cs.choose(0)
+				most = 0 # 选完再看一回
+			elif most > 0 and i > 240:
+				break
+		var asks: bool = (W._cs.scenes[id]["steps"] as Array).any(func(s: Dictionary) -> bool: return str(s["do"]) == "choice")
+		check.call(W._cs.is_playing and W._cs.scene_id == id, "still_on_stage_" + id)
+		W._cs.skip()
+		if asks and W._cs._waiting == "choice":
+			W._cs.choose(0)
+			W._cs.skip()
+		if id == "wd_sneak_herb":
+			W._cs.abort()
+		await W.settle()
+		if bool(W._main.get("in_battle_mode")):
+			W._main.call("_exit_battle_immediate")
+		check.call(most > 0 and W._cs.stage.get_child_count() == 0 and W._cs.stage._items.is_empty() and W._cs.stage._ropes.is_empty() and W._cs.stage._walkers.is_empty() and _held() == 0, "skipping_cleans_up_" + id, "最多 %d 件，剩 %d" % [most, W._cs.stage.get_child_count() + _held()])
+	W._skip = false
+
+	# 飞过去的东西这一帧就从原处起；半路收起来也不报错
+	await _member(2, 40)
+	await W.go(W.MT, "from_mountain")
+	W._cs.play("wd_tassel")
+	W._cs._item({"id": "t", "art": "tassel", "at": [0.0, 3.4], "y": 1.0})
+	var at := W._cs.stage.item("t").global_position
+	W._cs._item({"id": "t", "at": [2.0, 3.4], "y": 1.0, "time": 0.4, "async": true})
+	check.call(W._cs.stage.item("t").global_position.is_equal_approx(at), "it_starts_where_it_was")
+	W._cs.tick(DT)
+	W._cs._item({"id": "t", "off": true})
+	W._cs._item({"id": "t2", "art": "tassel", "at": [0.0, 3.4], "y": 1.0})
+	W._cs._item({"id": "t2", "at": [2.0, 3.4], "y": 1.0, "time": 0.4, "async": true})
+	W._cs._item({"id": "t2", "off": true})
+	W._cs._item({"id": "t2", "art": "tassel", "at": [1.0, 3.4], "y": 1.0})
+	var again := W._cs.stage.item("t2").global_position
+	for i in range(40):
+		W._cs.tick(DT)
+	check.call(W._cs.stage.item("t") == null and W._cs.stage.item("t2").global_position.is_equal_approx(again), "dropped_in_flight")
+	W._cs.abort()
+
+	await _member(2, 5)
+	_dir.get_story(SID)["side"] = _done([GOD])
+	for want: String in ["wd_sneak_bed", "wd_ring_bed"]:
+		var day := _dir._today()
+		await W.go(W.DORM, "from_yard")
+		W._played.clear()
+		_dir.rest_one_day(SID, true)
+		await W.settle()
+		if W._in("wudang_sneak_tiger"):
+			await W.end_battle(true, ["替她瞒"])
+		check.call(await _morning(day) and W._played.back() == want and W._played.has("wd_ring_night") == (want == "wd_ring_bed"), "one_story_a_night_" + want, str(W._played))
+
+
+static func _held() -> int:
+	return W._main.find_children("Item_*", "Sprite3D", true, false).size()
+
+
+## 出师下山：两条支线都做过，她才把青云剑穗系在你剑上
+static func _farewell(check: Callable) -> void:
+	for ids: Array in [[RING, SNEAK], [RING], [SNEAK]]:
+		await _member(3, 60)
+		_dir.get_story(SID)["side"] = _done(ids)
+		await W.go(str(W._cs.casts[W._cs.scenes["wd_farewell_road"]["cast"]]["region"]), "from_mountain")
+		W._cs.abort()
+		W._cs.play("wd_farewell_road")
+		await W.settle()
+		check.call(bool(_gs.get_flag("wudang_qingyun_tassel", false)) == (ids.size() == 2) and not W._player.controls_locked, "tassel_at_parting_%s" % "_".join(ids))
+
+
 ## 黑幕刚盖上、人还没摆好就读档或重来：排着队的那次不许再开始
 static func _called_off(check: Callable) -> void:
 	await _member(2, 40)
-	_dir.get_story(SID)["side"] = {RING: {"step": 4, "done": []}}
+	_dir.get_story(SID)["side"] = _done([RING, SNEAK, GOD])
 	_month(2, 65)
 	_dir.side.night = true
 	_dir.side.begin_tail(SID, "follow")
@@ -374,11 +573,20 @@ static func _member(season: int, day: int) -> void:
 	_gs.set_flag("wudang_morning_sparring_habit", true)
 	_gs.world_calendar["year"] = int(_gs.world_calendar["year"]) + 1 # 日子只往前走
 	_month(season, day)
+	_dir.get_story(SID)["side"] = _done([SNEAK, GOD]) # 两条轻的另外单独查
 	_dq.close_dialogue()
+
+
+static func _done(ids: Array) -> Dictionary:
+	var out := {}
+	for id: String in ids:
+		out[id] = {"step": STEPS[id], "done": []}
+	return out
 
 
 static func _month(season: int, day: int) -> void:
 	_gs.world_calendar.merge({"season_index": season, "day": day}, true)
+	W._sm.sync_day_to_calendar()
 
 
 ## 找人说话，照着选；选不到返回 false

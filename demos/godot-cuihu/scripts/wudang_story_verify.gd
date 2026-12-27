@@ -6,6 +6,13 @@ extends RefCounted
 ## 拜师 → 松风亭开小灶 → 登册 → 真武大典三场 → 当堂对质（四种处置）→ 清虚五招出师 → 同门送行。
 ## 全程查：谁都不穿墙、不踩空，对白有人说，演完没有东西留下。
 
+## 轻支线和师姐的小演出（归 wudang-side 管）：截图、录像时的 [季, 日, 是不是夜里]
+const LIGHT := {
+	"wd_sneak_out": [1, 40, true], "wd_sneak_herb": [1, 40, false], "wd_sneak_tiger": [1, 40, false], "wd_sneak_won": [1, 40, false], "wd_sneak_lost": [1, 40, false], "wd_sneak_cub": [1, 40, false],
+	"wd_sneak_noodle": [1, 40, false], "wd_sneak_medicine": [1, 40, true], "wd_sneak_bed": [1, 40, false],
+	"wd_god_watch": [1, 70, true], "wd_god_bed": [1, 70, false], "wd_god_tell": [1, 71, false], "wd_god_mine": [1, 71, true],
+	"wd_melon": [1, 75, false], "wd_copying": [2, 20, false], "wd_snow_walk": [3, 60, false], "wd_kite": [0, 30, false], "wd_tassel": [2, 20, false],
+}
 const SID := "wudang"
 const MT := "S05_wudang_mountain"
 const HALL := "S05_wudang_hall"
@@ -334,7 +341,7 @@ static func run(main_node: Node) -> void:
 		print("[WDSTORY_UNEVEN] ", u)
 	check.call(_uneven.is_empty(), "talkers_stand_level", "%d 处" % _uneven.size())
 	check.call(_bad.is_empty(), "nobody_walks_through_things", "%d 处" % _bad.size())
-	var missed := _cs.scenes.keys().filter(func(id: String) -> bool: return id.begins_with("wd_") and not id.begins_with("wd_ring_") and not id.begins_with("wd_hour_") and not id in ["wd_roof", "wd_old_register"] and not _gs_seen.has(id)) # 支线归 wudang-side
+	var missed := _cs.scenes.keys().filter(func(id: String) -> bool: return id.begins_with("wd_") and not id.begins_with("wd_ring_") and not id.begins_with("wd_hour_") and not id in ["wd_roof", "wd_old_register"] and not LIGHT.has(id) and not _gs_seen.has(id)) # 支线归 wudang-side
 	check.call(missed.is_empty(), "every_scene_was_played", str(missed))
 	check.call(_missing.is_empty(), "every_wanted_choice_was_there", str(_missing))
 	if failures.is_empty():
@@ -525,7 +532,7 @@ static func _look() -> void:
 			_bad["%s 穿过 %s" % [key, what]] = p.snapped(Vector3.ONE * 0.1)
 		for other: String in _cs.actors:
 			var o := _cs.actors[other] as CutsceneActor
-			if other > id and (o.visible or o.player != null) and Vector2(p.x - o.get_pos().x, p.z - o.get_pos().z).length() < BODY_R * 2.0:
+			if other > id and (o.visible or o.player != null) and Vector2(p.x - o.get_pos().x, p.z - o.get_pos().z).length() < BODY_R * 2.0 and absf(p.y - o.get_pos().y) < 0.3: # 踩着肩膀、从头上翻过去不算
 				_bad["%s 撞上 %s" % [key, other]] = p.snapped(Vector3.ONE * 0.1)
 
 
@@ -568,6 +575,12 @@ static func capture(main_node: Node, spec: String) -> void:
 			join()
 			_gs.world_calendar.merge({"season_index": 2, "day": 45}, true) # 八月十五
 			_dir.side.night = id not in ["wd_ring_bed", "wd_old_register"]
+		if LIGHT.has(id):
+			join()
+			_gs.world_calendar.merge({"season_index": LIGHT[id][0], "day": LIGHT[id][1]}, true)
+			_dir.side.night = LIGHT[id][2]
+			_router.encounters_off = true
+			_gs.set_flag("wudang_shen_owes", pick == 0)
 		if id.begins_with("wd_hour"):
 			join()
 			_gs.world_calendar.merge({"season_index": 2 if id in ["wd_hour_out", "wd_hour_door"] else 3, "day": 69 if id in ["wd_hour_out", "wd_hour_door"] else 20}, true)
@@ -670,6 +683,15 @@ static func film(main_node: Node, spec: String) -> void:
 		_dir.side.night = arg[0] != "wd_hour_tea"
 		_dir.side.rain = arg[0] == "wd_hour_rain"
 		_router.encounters_off = true
+	elif LIGHT.has(arg[0]):
+		var when: Array = LIGHT[arg[0]]
+		_gs.world_calendar.merge({"season_index": when[0], "day": when[1]}, true)
+		_dir.get_story(SID)["side"] = {} if arg[0].begins_with("wd_sneak") else {"sneak": {"step": 1, "done": []}, "tea_god": {"step": 2 if arg[0] == "wd_god_tell" else 1, "done": []}}
+		_dir.side.night = when[2]
+		_router.encounters_off = _dir.side.night
+	elif arg[0] == "wd_farewell_road": # 两条支线都做过，看系剑穗
+		_gs.world_calendar.merge({"season_index": 0, "day": 30}, true)
+		_dir.get_story(SID)["side"] = {"ring_name": {"step": 4, "done": []}, "sneak": {"step": 1, "done": []}}
 	else:
 		_dir.start_arc(SID)
 		_gs.advance_day(1)
