@@ -40,7 +40,7 @@ const CHANNEL := {
 	CHUNYANG: {"deal": 1.25, "tag": "心法 · 增伤", "note": "出招增伤 25%"},
 	TAIJI: {"guard": 0.70, "ward": 0.40, "taiji": 2, "tag": "心法 · 守势", "note": "护体回四成，太极 2 层"},
 	DANDING: {"deal": 1.15, "break": 1.15, "tag": "心法 · 攻势", "note": "伤害、摧破 +15%"},
-	YIJIN: {"mend": 0.30, "tag": "心法 · 护体", "note": "破体也能聚起三成护体"},
+	YIJIN: {"mend": 0.30, "once": true, "tag": "心法 · 护体", "note": "破体也能聚起三成护体"},
 	XUANYIN: {"hit": {"frost": 1}, "tag": "心法 · 寒劲", "note": "打中叠寒霜"},
 }
 const PLAIN := {"deal": 1.25, "tag": "心法 · 增伤", "note": "出招增伤 25%"} # 孤立测试没有内功时
@@ -119,7 +119,7 @@ static func channel_def(art: String, rank: int) -> Dictionary:
 	var out := {"tag": c["tag"], "range": 0, "qi_cost": 0 if c.has("qi") else COST, "qi_gain": 0, "cd": int(c.get("cd", 4)), "notes": notes}
 	if c.has("qi"):
 		out["qi_gain"] = int(c["qi"]) + (15 if art in [TUNA, TAIHUA] and rank >= 5 else 0)
-	else:
+	elif not c.has("once"):
 		notes.append("持续三回合")
 	return out
 
@@ -128,13 +128,18 @@ static func can_channel(u: BattleUnit) -> bool:
 	return u.front_art != "" and u.channel_cd == 0 and u.qi >= (0 if is_nourish(u.front_art) else COST)
 
 
+## 身边有人才划算的运功：纯阳功四重烧一圈、厚土诀五重封一圈
+static func wants_neighbours(u: BattleUnit) -> bool:
+	return fronts(u, CHUNYANG, 4) or fronts(u, HOUTU, 5)
+
+
 ## 运起功来：回血、起增益。真气的进出由出招那边算
 static func start_channel(u: BattleUnit, ring: Array[BattleUnit]) -> void:
 	end_buff(u)
 	var c := channel(u)
 	u.apply_heal(HEAL, 0)
 	u.next_hit_bonus = maxf(u.next_hit_bonus, float(c.get("next", 0.0)))
-	if not c.has("qi"):
+	if not c.has("qi") and not c.has("once"):
 		u.qi_buff_turns = BUFF_TURNS + 1 # 出手这一回合不算
 	if c.has("ward_cap"):
 		u.ward_bonus = roundi(u.max_ward * float(c["ward_cap"]))
@@ -176,6 +181,7 @@ static func begin_turn(u: BattleUnit) -> void:
 
 
 static func end_turn(u: BattleUnit) -> void:
+	u.rested = maxi(0, u.rested - 1)
 	if u.qi_buff_turns > 0:
 		u.qi_buff_turns -= 1
 		if u.qi_buff_turns == 0:
@@ -193,6 +199,7 @@ static func rest(u: BattleUnit) -> Dictionary:
 		u.ward_shown = u.ward
 	u.stamina = mini(u.max_stamina, u.stamina + roundi(REST_STAMINA * k))
 	Statuses.fade(u)
+	u.rested = 2 # 这回合收尾掉 1，隔一回合才又想调息
 	return {"hp": u.hp - hp, "qi": u.qi - qi}
 
 

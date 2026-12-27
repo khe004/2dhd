@@ -67,6 +67,7 @@ var statuses: Dictionary = {} # 状态 id -> 层数
 var is_boss: bool = false # 头目：扣脉、封步减半
 var front_art: String = "" # 前台内功，空串是没有
 var art_ranks: Dictionary = {} # 在运转的内功 id -> 重数
+var rested: int = 0 # 刚调息过，自动战斗和对手不连着调息
 var qi_buff_turns: int = 0 # 运功增益还剩几回合，是什么增益看 front_art
 var ward_bonus: int = 0 # 厚土诀运功时多出来的护体上限
 var channel_cd: int = 0 # 对手运功的冷却，主角的在出招格里
@@ -392,6 +393,8 @@ func _clear_enemy_state() -> void:
 	armor_shred_pct = 0.0
 	flat_armor_shred = 0.0
 	statuses.clear()
+	rested = 0
+	drop_aura(true)
 	is_boss = false
 	front_art = ""
 	art_ranks = {}
@@ -697,7 +700,7 @@ func play_hit_reaction(heavy: bool, from_world: Vector3, freeze_broken: bool = f
 	var push := position - from_world
 	push.y = 0.0
 	_hit_knock_dir = push.normalized() if push.length_squared() > 0.001 else Vector3(1.0, 0.0, 0.0)
-	_hit_knock_dist = knock_dist_override if knock_dist_override > 0.0 else (0.28 if heavy else 0.19)
+	_hit_knock_dist = knock_dist_override if knock_dist_override >= 0.0 else (0.28 if heavy else 0.19)
 	_hit_current_offset = _hit_knock_dir * (_hit_knock_dist * 0.88) + Vector3(0.0, 0.04, 0.0)
 	_flash_color = Color(1.0, 0.34, 0.22) if heavy else Color(1.0, 0.86, 0.52)
 
@@ -743,6 +746,7 @@ func apply_damage(amount: int, heavy: bool, from_world: Vector3, knock_dist_over
 	if hp <= 0 and is_alive:
 		is_alive = false
 		just_defeated = true
+		drop_aura()
 	play_hit_reaction(heavy or just_defeated, from_world, not is_alive, knock_dist_override)
 	ward_shown = ward
 	if ward_event != "":
@@ -750,6 +754,12 @@ func apply_damage(amount: int, heavy: bool, from_world: Vector3, knock_dist_over
 		ward_event = ""
 		ward_struck.emit(self, ev)
 	return just_defeated
+
+
+## 运功的气光收掉（主角的由 battle_manager 管）
+func drop_aura(now: bool = false) -> void:
+	if not is_player and qi_aura_vfx != null:
+		qi_aura_vfx.deactivate(0.0 if now else 0.35, now)
 
 
 func apply_heal(hp_gain: int, qi_gain: int = 0) -> void:

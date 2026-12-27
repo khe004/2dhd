@@ -398,7 +398,7 @@ func _fill_skills(root: Control) -> void:
 	var words := sk.description
 	if skill_id == "qi_channel": # 运功的好处看前台内功
 		info = info.merged(InnerArts.channel_def(martial.primary_internal_id, martial.get_internal_rank(martial.primary_internal_id)), true)
-		words = "，".join(PackedStringArray(info["notes"])) + "。"
+		words = "%s%s。" % ["，".join(PackedStringArray(info["notes"])), "，真气 +%d" % int(info["qi_gain"]) if int(info["qi_gain"]) > 0 else ""]
 	else:
 		info = MovePerks.apply(info, martial.effective_skill_rank(skill_id))
 	_title(r, move_name(skill_id), "已学会", true)

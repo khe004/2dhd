@@ -20,6 +20,7 @@ const BLEED_STEP := 0.01
 const POISON_HP := 0.01
 const POISON_HEAL := 0.10
 const FROST_QI := 0.10
+const REST_AT := 3 # 负面状态叠到几层，自动战斗和对手就想调息
 
 
 static func layers(u: BattleUnit, id: String) -> int:
@@ -63,7 +64,7 @@ static func cleanse(u: BattleUnit, n: int) -> void:
 			u.statuses.erase(most)
 
 
-## 回合开始时发作。返回 {"hp", "ward"}：该掉多少，扣血由调用的人来（要跳字、判输赢）
+## 回合开始时发作。返回 {"hp", "burn_hp", "ward"}：该掉多少，扣血由调用的人来（要跳字、判输赢）
 static func upkeep(u: BattleUnit) -> Dictionary:
 	var burn := layers(u, "burn")
 	var hp := 0.0
@@ -73,8 +74,14 @@ static func upkeep(u: BattleUnit) -> Dictionary:
 			ward = mini(u.ward, maxi(1, roundi(u.max_ward * BURN_WARD * burn)))
 		else:
 			hp += u.max_hp * BURN_HP * burn
+	var burn_hp := roundi(hp)
 	hp += u.max_hp * POISON_HP * layers(u, "poison")
-	return {"hp": roundi(hp), "ward": ward}
+	return {"hp": roundi(hp), "burn_hp": burn_hp, "ward": ward}
+
+
+## 该不该停下来调息：流血站着不动就不疼，不算；刚调息过的先出手
+static func wants_rest(u: BattleUnit) -> bool:
+	return u.rested == 0 and total(u) - layers(u, "bleed") >= REST_AT
 
 
 ## 走了 cells 格，流血掉多少气血

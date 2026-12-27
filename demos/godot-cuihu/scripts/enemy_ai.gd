@@ -28,7 +28,6 @@ const REST_QI_GAIN := 20
 const CHANNEL := "@channel" # 练着内功的人运功、调息，不在招式表里
 const REST := "@rest"
 const TIRED_QI := 40
-const HURT_LAYERS := 3
 const TAIJI_WARD := 0.50 # 练太极功的，护体剩几成以下才运功
 const ALLY_PREF := 0.75
 const RANGED_AT := {"ranged_poker": 2, "thrower": 3} # 远的站几格外最顺手
@@ -213,7 +212,16 @@ static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 			best = hit
 	var art := _plan_art(unit, best)
 	if art == REST or (art == CHANNEL and not best.is_empty()): # 够得着人的原地运，够不着的边走边运
-		return _self_plan(unit, target, unit.grid_cell, art)
+		var spot := unit.grid_cell
+		if art == CHANNEL and InnerArts.wants_neighbours(unit): # 贴到人身边再运
+			var near := 999
+			for c in candidates:
+				var steps := BattleGrid.manhattan(c, unit.grid_cell)
+				var gap := (c - (best["target"] as BattleUnit).grid_cell).abs()
+				if maxi(gap.x, gap.y) == 1 and steps < near:
+					near = steps
+					spot = c
+		return _self_plan(unit, target, spot, art)
 	if not best.is_empty():
 		return best
 
@@ -246,7 +254,7 @@ static func _plan_art(unit: BattleUnit, best: Dictionary) -> String:
 		return ""
 	if not best.is_empty() and Ward.opens(best["target"], Ward.enemy_power(unit, get_skill(str(best["skill_id"])), best["target"])):
 		return "" # 能打破、或者正破着，先出招
-	if unit.qi < TIRED_QI and not (InnerArts.is_nourish(unit.front_art) and InnerArts.can_channel(unit)) or Statuses.total(unit) >= HURT_LAYERS:
+	if unit.qi < TIRED_QI and not (InnerArts.is_nourish(unit.front_art) and InnerArts.can_channel(unit)) or Statuses.wants_rest(unit):
 		return REST
 	if not InnerArts.can_channel(unit) or unit.qi_buff_turns > 0 or unit.next_hit_bonus > 0.0:
 		return ""

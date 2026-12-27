@@ -29,7 +29,7 @@ static func run(main_node: Node) -> void:
 	gs.reset_to_new_game(false)
 	ms.reset_to_starter_state(false)
 	gs.receive_practice_sword()
-	for k: String in ["taiyi_sword", "tiger_claw", "liangyi_sword", "zhenwu_sword", "heyun_step", "tiyun_zong", "qi_channel"]:
+	for k: String in ["taiyi_sword", "tiger_claw", "liangyi_sword", "zhenwu_sword", "taiji_sword", "heyun_step", "tiyun_zong", "qi_channel"]:
 		ms.learn_skill(k)
 	_front(ms, InnerArts.CHUNYANG, 1)
 
@@ -203,7 +203,105 @@ static func run(main_node: Node) -> void:
 	check.call(str(_bm.last_enemy_plan["skill_id"]) == EnemyAI.REST and foe.qi > 0, "enemy_rests_when_drained", "%s %d" % [_bm.last_enemy_plan["skill_id"], foe.qi])
 	_leave()
 
-	# ---------- 6. 自动战斗：走不到，跳得到，就跳
+	# 隔着几格也先走到人身边，再运会烧一圈的功；认输、倒下、散场后气光都收掉
+	_enter("wudang_spar_song")
+	foe = _bm.dummies[0]
+	foe.art_ranks = {InnerArts.CHUNYANG: 4}
+	hero.set_grid_cell(Vector2i(4, 5), true)
+	foe.set_grid_cell(Vector2i(8, 5), true)
+	hero.max_ward = 900
+	hero.ward = 900
+	_bm._execute_bandit_turn(foe, true)
+	check.call(str(_bm.last_enemy_plan["skill_id"]) != EnemyAI.CHANNEL or Statuses.layers(hero, "burn") > 0, "enemy_walks_up_before_burning_the_ring", "%s %s" % [_bm.last_enemy_plan["skill_id"], hero.statuses])
+	var lit := func(u: BattleUnit) -> void:
+		u.qi_aura_vfx = QiAuraVFX.new() if u.qi_aura_vfx == null else u.qi_aura_vfx
+		if u.qi_aura_vfx.get_parent() == null:
+			u.add_child(u.qi_aura_vfx)
+			u.qi_aura_vfx.setup(u.sprite_mat)
+		u.qi_aura_vfx.activate(-1, true)
+	lit.call(foe)
+	var was_lit := foe.qi_aura_vfx.is_active
+	foe.min_hp = 0
+	foe.apply_damage(99999, true, hero.position)
+	check.call(was_lit and not foe.qi_aura_vfx.is_active, "aura_goes_out_when_beaten")
+	_bm.restart_battle(true)
+	_bm.set_simulation_frozen(true)
+	foe = _bm.dummies[0]
+	lit.call(foe)
+	_bm.restart_battle(true)
+	check.call(foe.qi_aura_vfx == null or not foe.qi_aura_vfx.is_active, "aura_goes_out_on_restart")
+	lit.call(foe)
+	_leave()
+	check.call(not is_instance_valid(foe) or not foe.qi_aura_vfx.is_active, "aura_goes_out_on_leaving")
+
+	# ---------- 6. 真打一遍：几条要紧的招式特效
+	_front(ms, InnerArts.CHUNYANG, 10)
+	_enter("wudang_spar_song")
+	foe = _bm.dummies[0]
+	foe.max_hp = 99999
+	foe.min_hp = 1
+	var strike := func(sid: String, rank: int, broken: bool) -> void:
+		_bm.set_skill_slot(MovePerks.apply(BattleManager.skill_def(sid), rank))
+		var idx := int(BattleManager.skill_def(sid)["index"])
+		foe.hp = foe.max_hp
+		foe.statuses = {}
+		foe.stun_turns = 0
+		foe.pulse_locks = 0
+		foe.set_grid_cell(Vector2i(7, 4), true)
+		hero.set_grid_cell(Vector2i(6, 4), true)
+		Ward.setup(foe, 60, 100)
+		if broken:
+			foe.ward = 0
+			foe.ward_broken = 2
+		_turn()
+		hero.qi = hero.max_qi
+		_bm.execute_hero_skill(idx, hero.grid_cell if str(_bm.skills[idx]["target_mode"]) == "SELF" else foe.grid_cell, Vector2i(1, 0), true)
+	strike.call("tiger_claw", 6, true)
+	var plain_locks := foe.pulse_locks
+	strike.call("tiger_claw", 10, true)
+	check.call(foe.stun_turns > 0 and plain_locks == 1 and Statuses.layers(foe, "slack") >= 2, "tiger_claw_ten_locks_at_once", "%d %s" % [foe.stun_turns, foe.statuses])
+	hero.sword_qi = 0
+	strike.call("liangyi_sword", 1, true)
+	var few := hero.sword_qi
+	hero.sword_qi = 0
+	strike.call("liangyi_sword", 4, true)
+	check.call(hero.sword_qi > few, "liangyi_four_stacks_faster", "%d>%d" % [few, hero.sword_qi])
+	strike.call("zhenwu_sword", 7, true)
+	check.call(Statuses.layers(foe, "burn") == 3, "zhenwu_seven_burns", str(foe.statuses))
+	hero.taiji = 3
+	strike.call("taiji_sword", 1, true)
+	var spent := hero.taiji
+	hero.taiji = 3
+	strike.call("taiji_sword", 10, true)
+	check.call(spent == 0 and hero.taiji == 1, "taiji_ten_keeps_a_layer", "%d %d" % [spent, hero.taiji])
+	_leave()
+
+	# ---------- 7. 自动战斗：真气满着不白运养气功，不连着调息
+	_front(ms, InnerArts.TAIHUA, 5)
+	_enter("wudang_spar_song")
+	_turn()
+	hero.qi = hero.max_qi
+	var full_wants := _bm._wants_channel()
+	hero.qi = 0
+	check.call(not full_wants and _bm._wants_channel(), "auto_channels_taihua_only_when_dry")
+	hero.statuses = {"burn": 5, "slack": 3}
+	var tired_out := Statuses.wants_rest(hero)
+	InnerArts.rest(hero)
+	_bm._end_unit_turn(hero)
+	hero.statuses = {"burn": 5, "slack": 3}
+	var again := Statuses.wants_rest(hero)
+	_bm._end_unit_turn(hero)
+	check.call(tired_out and not again and Statuses.wants_rest(hero), "never_rests_twice_in_a_row", str(hero.statuses))
+	hero.statuses = {"bleed": 5}
+	check.call(not Statuses.wants_rest(hero), "bleeding_is_no_reason_to_stop")
+	hero.statuses = {"burn": 1, "poison": 2}
+	hero.ward = 0
+	var due := Statuses.upkeep(hero)
+	check.call(int(due["burn_hp"]) == roundi(hero.max_hp * 0.02) and int(due["hp"]) > int(due["burn_hp"]), "burn_and_poison_counted_apart", str(due))
+	_leave()
+	_front(ms, InnerArts.CHUNYANG, 1)
+
+	# ---------- 8. 自动战斗：走不到，跳得到，就跳
 	ms.equip_skill("heyun_step", 4)
 	_enter("wudang_spar_disciple")
 	foe = _bm.dummies[0]
