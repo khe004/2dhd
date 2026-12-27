@@ -20,4 +20,6 @@
 
 闭关参悟仍然不花武学点升一重，升到双数重会提示得了几点经脉点。
 
-验证：`meridian`、`newbie`、`dialogue-world`、`luoyang-interiors`、`wudang-play`、`wudang-sect`、`wudang-time`、`sect-loop`。
+验证：`meridian`、`newbie`、`dialogue-world`、`luoyang-interiors`、`wudang-play`、`wudang-sect`、`wudang-time`、`sect-loop`、`wild-beasts`、`stamina`、`ally`、`save`。
+
+顺手改的：精力条刚进游戏时就按上限显示；打赢的首胜提示让人看完，后来的提示排队；出师后打赢野兽，“声望涨了”另起一条；三处门禁里写死的武学点数、几个没人用到的旧默认值改成新数。

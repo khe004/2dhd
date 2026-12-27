@@ -1787,8 +1787,7 @@ func _on_beast_beaten(encounter: String) -> bool:
 		var gain := int((content[sid].get("graduate_renown", {}) as Dictionary).get(encounter, 0))
 		if gain > 0 and _status(sid) == SectManager.STATUS_GRADUATED and sect_manager.grant_renown(sid, gain, "beast:" + encounter) > 0.0:
 			_emit(sid, "renown_gained", {"encounter": encounter})
-			var shown := dq.toast_lbl.text + " · " if dq != null and dq.toast_panel.visible else ""
-			_toast("%s%s声望涨了" % [shown, sect_manager.get_sect(sid).display_name])
+			_queue_toast("%s声望涨了" % sect_manager.get_sect(sid).display_name)
 		var w := _learn_from_win(sid, encounter)
 		if w.is_empty():
 			continue
