@@ -55,20 +55,21 @@ func _light() -> void:
 	s.rotation_degrees = Vector3(-48, 38, 0)
 	s.shadow_enabled = true
 	s.directional_shadow_max_distance = 90.0
-	s.light_energy = 1.15
+	s.light_energy = 1.2
+	s.light_color = Color("fff1d8")
 	root3.add_child(s)
 	var we := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("c9d2c8")
+	e.background_color = Color("d6d8c6")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("c4ccd0")
+	e.ambient_light_color = Color("d2cdbf")
 	e.ambient_light_energy = 0.55
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_DEPTH
-	e.fog_light_color = Color("c9d2c8")
-	e.fog_depth_begin = 30.0
-	e.fog_depth_end = 75.0
+	e.fog_light_color = Color("d6d8c6")
+	e.fog_depth_begin = 45.0
+	e.fog_depth_end = 120.0
 	we.environment = e
 	root3.add_child(we)
 

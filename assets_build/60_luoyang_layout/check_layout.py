@@ -48,7 +48,8 @@ def solids(m):
 
 def height(m, x, z):
     best = None
-    for o in m["items"]:
+    if "_w" not in m: m["_w"] = [o for o in m["items"] if o["k"] in ("walk", "stairs", "stairsx")]
+    for o in m["_w"]:
         y = None
         if o["k"] == "walk" and o["x0"] <= x <= o["x1"] and o["z0"] <= z <= o["z1"]: y = o["y"]
         if o["k"] == "stairs" and o["go"] and o["x0"] <= x <= o["x1"] and min(o["zb"], o["zt"]) <= z <= max(o["zb"], o["zt"]): y = o["yb"] + (o["yt"] - o["yb"]) * (z - o["zb"]) / (o["zt"] - o["zb"])
@@ -70,7 +71,7 @@ def hit(p, q, b):
 
 bad = 0
 for m in MAPS:
-    x0, x1, z0, z1 = m["bounds"]; S = solids(m); cells = {}; block = [b for b in S if b[7]]
+    x0, x1, z0, z1 = m["bounds"]; S = solids(m); cells = {}; FADE = {o["label"] for o in m["items"] if o.get("fade")}; block = [b for b in S if b[7]]
     n = lambda a, b: int(round((b - a) / STEP)); at = lambda c: (x0 + c[0] * STEP, z0 + c[1] * STEP)
     for i in range(n(x0, x1) + 1):
         for j in range(n(z0, z1) + 1):
@@ -109,8 +110,8 @@ for m in MAPS:
     for c in seen:
         (x, z), y = at(c), cells[c]
         cam = (x, y + LOOK + math.sin(PITCH) * DIST, z + math.cos(PITCH) * DIST)
-        # 脸的左右两侧都被挡才算（不管是不是同一样东西挡的）；一根细柱子遮不住人
-        front = [b for b in S if b[5] >= z and b[0] <= x + .12 and b[1] >= x - .12]
+        # 脸的左右两侧都被挡才算；标了 fade 的牌坊进游戏后会自动淡出，不算（不管是不是同一样东西挡的）；一根细柱子遮不住人
+        front = [b for b in S if b[5] >= z and b[6] not in FADE and b[0] <= x + .12 and b[1] >= x - .12]
         both = [next((b for b in front if hit((x + dx, y + HEAD, z), cam, b)), None) for dx in (-.12, .12)]
         if all(both): by[both[0][6]] += 1; where.setdefault(both[0][6], []).append((round(x, 1), round(z, 1)))
     hid = sum(by.values()); bad += hid
