@@ -1,7 +1,7 @@
 class_name SwiftStep
 extends Node
 
-## 疾行（看板 #111）：在地图上按住空格跑动，用轻功赶路，比跑步快六成，耗精力。
+## 疾行（看板 #112）：在地图上按住空格跑动，用轻功赶路，比跑步快六成，耗精力。
 ## 停下一秒后精力自己回来。耗空了就退回跑步，松开空格才能再起步。学会轻功才有。
 
 const SPEED_MULT := 1.6
@@ -78,7 +78,7 @@ func _leave_ghost() -> void:
 	var cell: Vector2 = player.sprite_mat.get_shader_parameter("frame_coords")
 	mat.uv1_scale = Vector3(1.0 / grid.x, 1.0 / grid.y, 1.0)
 	mat.uv1_offset = Vector3(cell.x / grid.x, cell.y / grid.y, 0.0)
-	mat.albedo_color = Color(0.72, 0.88, 0.84, 0.65)
+	mat.albedo_color = Color(0.72, 0.88, 0.84, 0.95)
 	ghost.material_override = mat
 	player.get_parent().add_child(ghost)
 	ghost.global_transform = src.global_transform

@@ -1,7 +1,7 @@
 class_name StaminaVerify
 extends RefCounted
 
-## --verify-stamina：精力给轻功用（看板 #111）。战斗里的消耗和回复、上限从哪来、地图疾行、茶水。
+## --verify-stamina：精力给轻功用（看板 #112）。战斗里的消耗和回复、上限从哪来、地图疾行、茶水。
 ## --stamina-shots=<目录>：战斗里的精力条、地图上疾行
 
 
