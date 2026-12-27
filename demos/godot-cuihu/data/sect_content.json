@@ -29,7 +29,9 @@
         "rest_label_night": "静坐到明日",
         "leave_label": "先不坐了",
         "martial_points": 6,
-        "seclude": {"label": "闭关参悟一门武功", "ask": "静坐到下月，还是闭关参悟一门武功？", "pick": "闭关一月，出关就是下月初一。参悟哪一门？", "more_label": "再看看别的", "back_label": "先不闭关", "max_rank": 6, "line": "你在云崖闭关一月，出来时山色已换了一层。"},
+        "free_ask": "这个月还空着，打算怎么过？",
+        "read": {"label": "读一个月的经（长学识）", "study": 5, "line": "你在云崖读了一月的经，合上书卷，山色已换了一层。"},
+        "seclude": {"label": "闭关参悟一门武功", "pick": "闭关一月，出关就是下月初一。参悟哪一门？", "more_label": "再看看别的", "back_label": "先不闭关", "max_rank": 6, "line": "你在云崖闭关一月，出来时山色已换了一层。"},
         "stay_label": "先去办差事",
         "beds": {
           "disciple_dorm": {
