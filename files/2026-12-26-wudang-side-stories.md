@@ -27,3 +27,5 @@
 
 录像：`--capture-wudang-film=wd_ring_night`、`wd_old_register`、`wd_roof`、`wd_hour_out`、`wd_hour_rain`、`wd_hour_tea`。
 macOS 会停掉被挡住的窗口的画面，录的时候要加 `--always-on-top`，一次只录一段。
+
+截图在 `files/2026-12-26-side-stories/`。
