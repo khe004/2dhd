@@ -46,7 +46,7 @@ const ATTR_DESCS := {
 	"strength": "影响外功攻击与兵器负重",
 	"comprehension": "影响学识研读与武学点效率",
 	"constitution": "影响气血上限、真气与经脉韧性",
-	"agility": "影响 ATB 集气速度与身法闪避",
+	"agility": "影响集气速度、闪避与精力上限",
 }
 
 const GENDER_LABELS := {
@@ -691,11 +691,11 @@ func drift_stamina(delta: int) -> void:
 	stamina_changed.emit()
 
 
-## 上限变了：涨了多少，现有的也跟着涨多少
+## 上限变了：满着的还是满的，没满的不白送
 func set_max_stamina(value: int) -> void:
 	if value == max_stamina:
 		return
-	stamina = clampi(stamina + maxi(0, value - max_stamina), 0, value)
+	stamina = value if stamina >= max_stamina else mini(stamina, value)
 	max_stamina = value
 	stamina_changed.emit()
 
