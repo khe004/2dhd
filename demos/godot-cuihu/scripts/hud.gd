@@ -42,7 +42,7 @@ var day_guide_label: Label # 眼下该做什么（门派地界里才有）
 var day_guide_bg: TextureRect # 墨条衬底，亮处也看得清
 var shichen_label: Label
 var icon_bar: MenuIconBar
-var _stamina_alpha: float = 1.0
+var _stamina_alpha: float = -1.0 # 负数：还没定过，头一次直接到位，不淡入淡出
 var _stamina_tween: Tween
 var bars: Dictionary = {} # hp / qi / stamina -> InkStatBar
 var _game_state: GameStateStore
@@ -265,6 +265,9 @@ func _refresh_stamina() -> void:
 	var bar := bars["stamina"] as InkStatBar
 	bar.set_values(_game_state.stamina, _game_state.max_stamina)
 	var want := 0.0 if _game_state.stamina >= _game_state.max_stamina else 1.0
+	if _stamina_alpha < 0.0:
+		_stamina_alpha = want
+		bar.modulate.a = want
 	if not is_equal_approx(want, _stamina_alpha):
 		_stamina_alpha = want
 		if _stamina_tween != null:

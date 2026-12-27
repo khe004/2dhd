@@ -79,6 +79,8 @@ static func grant_encounter_victory_rewards(encounter_id: String, gs: GameStateS
 	elif first_flag == "" and daily_key == "" and vr.has("default_victory"):
 		tier = "default"
 		pack = vr["default_victory"] as Dictionary
+	elif gs != null and daily_key != "" and daily_limit > 0 and gs.get_daily_usage_count(daily_key) < daily_limit:
+		gs.record_daily_usage(daily_key, 1) # 后山野兽只头一回给武学点，当天照样不再出来
 
 	var granted: Dictionary = {}
 	var toast := str(vr.get("repeat_toast", ""))
