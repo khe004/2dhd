@@ -223,6 +223,12 @@ static func _mid_tail(check: Callable, tail: SectTail) -> void:
 	_dir.side.rain = true
 	w = sv.build_slot("slot_1").system_states[SaveManager.WORLD_KEY]
 	check.call(int(w["season"]) == AtmosphereSystem.Season.WINTER and int(w["weather"]) == AtmosphereSystem.Weather.CLEAR, "rainy_night_saves_the_real_season", str(w["season"]))
+	var here := W._router.current_region_id
+	var atmo: AtmosphereSystem = W._main.get("atmosphere_system")
+	W._router.current_region_id = W.DORM # 雨夜回到弟子房那几句：屋里原样存
+	w = sv.build_slot("slot_1").system_states[SaveManager.WORLD_KEY]
+	check.call(int(w["season"]) == atmo.current_season and int(w["weather"]) == atmo.current_weather, "indoors_keeps_its_own_light")
+	W._router.current_region_id = here
 	_dir.side.rain = false
 	_gs.world_calendar = cal
 	# 正领着夜里巡山的差事：天本来就黑；读档直接改过天色之后，重算一遍也还是黑的
@@ -231,7 +237,6 @@ static func _mid_tail(check: Callable, tail: SectTail) -> void:
 	_dir.get_story(SID)["field"] = {"did": "wd_night_patrol", "points": ["x"], "seen": [], "grade": ""}
 	w = sv.build_slot("slot_1").system_states[SaveManager.WORLD_KEY]
 	check.call(_dir.field.is_night(SID) and bool(w["is_dusk"]), "patrol_night_saves_as_night")
-	var atmo: AtmosphereSystem = W._main.get("atmosphere_system")
 	atmo.set_dusk(false, true)
 	W._router.refresh_atmosphere()
 	check.call(atmo.is_dusk, "night_comes_back_after_a_load")

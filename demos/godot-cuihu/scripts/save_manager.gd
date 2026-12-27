@@ -220,7 +220,7 @@ func _export_world() -> Dictionary:
 	d["weather"] = atmosphere.current_weather
 	d["is_dusk"] = atmosphere.is_dusk
 	var sd: SectStoryDirector = main_root.get("sect_story_director")
-	if sd != null and sd.side.night: # 夜戏里直接关窗口也会存一份：天色记平时的，别把这一夜带进存档
+	if sd != null and sd.side.night and not sd.region_atmosphere(router.current_region_id).is_empty(): # 屋里不跟着山上换天色。夜戏里直接关窗口也会存一份：天色记平时的，别把这一夜带进存档
 		var normal: Dictionary = router.get_region_data(router.current_region_id).get("default_atmosphere", {})
 		d["weather"] = int(AtmosphereSystem.Weather.get(str(normal.get("weather", "CLEAR"))))
 		d["is_dusk"] = bool(normal.get("is_dusk", false)) or sd.field.is_night(sd._sect_for_region(router.current_region_id)) # 正领着夜里巡山的差事，天本来就黑
