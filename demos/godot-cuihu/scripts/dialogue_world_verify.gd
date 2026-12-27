@@ -245,6 +245,8 @@ static func run(main_node: Node3D) -> void:
 	check.call(gs0.martial_points - mp_before_win == 40 and dq.toast_lbl.text.contains("武学点 +40") and dq._toast_queue.any(func(t: String) -> bool: return t.contains("复命")), "leibiao_first_win_pays_and_toast_waits_its_turn", "mp+%d 「%s」 %s" % [gs0.martial_points - mp_before_win, dq.toast_lbl.text, dq._toast_queue])
 	EnemyAI.grant_encounter_victory_rewards(BattleManager.ENCOUNTER_BANDITS, gs0)
 	check.call(gs0.martial_points - mp_before_win == 40, "leibiao_pays_only_once")
+	var firsts := {"wudang_arena_tiebi": 20, "wudang_arena_shuangdao": 20, "wudang_spar_disciple": 20, "wudang_spar_array": 20, "wudang_spar_song": 40, "wudang_arena_heipao": 40}
+	check.call(firsts.keys().all(func(e: String) -> bool: return int(EnemyAI.get_encounter(e)["victory_rewards"]["first_victory"]["martial_points"]) == firsts[e]), "named_rivals_pay_on_first_win")
 	dq._process(5.0)
 	check.call(dq.toast_panel.visible and dq.toast_lbl.text.contains("复命"), "queued_toast_shows_after_reward", dq.toast_lbl.text)
 	check.call(not main_node.in_battle_mode and router.active_region_node.visible and bm.current_encounter == BattleManager.ENCOUNTER_TRAINING, "battle_exit_restores_t02_and_training_encounter")
