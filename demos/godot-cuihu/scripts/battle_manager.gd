@@ -3414,7 +3414,7 @@ func _execute_dummy_turn(dummy: BattleUnit, instant: bool = false) -> void:
 			dmg = Ward.strike(hero, roundi(hero.max_ward * 0.25), dmg) # 木桩没有内力，按四下打破算
 			hero.apply_damage(dmg, dist <= 1, dummy.position)
 			InnerArts.feed_taiji(hero)
-			if full:
+			if full and hero.is_alive:
 				_reflect(dummy, dmg)
 			stage.trigger_camera_shake(0.08, 0.20)
 			hud.spawn_floating_text(hero.get_head_world_pos(), camera, "-%d" % dmg, Color(1.00, 0.36, 0.28), true)

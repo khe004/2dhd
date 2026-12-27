@@ -254,7 +254,7 @@ static func _plan_art(unit: BattleUnit, best: Dictionary) -> String:
 		return ""
 	if not best.is_empty() and Ward.opens(best["target"], Ward.enemy_power(unit, get_skill(str(best["skill_id"])), best["target"])):
 		return "" # 能打破、或者正破着，先出招
-	if unit.qi < TIRED_QI and not (InnerArts.is_nourish(unit.front_art) and InnerArts.can_channel(unit)) or Statuses.wants_rest(unit):
+	if unit.rested == 0 and unit.qi < TIRED_QI and not (InnerArts.is_nourish(unit.front_art) and InnerArts.can_channel(unit)) or Statuses.wants_rest(unit):
 		return REST
 	if not InnerArts.can_channel(unit) or unit.qi_buff_turns > 0 or unit.next_hit_bonus > 0.0:
 		return ""
