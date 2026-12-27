@@ -80,7 +80,7 @@ static func run(main_node: Node3D) -> void:
 			missing.append(ln)
 	check.call(missing.is_empty(), "landmarks_built", str(missing))
 	check.call(not (main_node.get_node("Environment/CuihuWater") as Node3D).visible, "no_shared_water")
-	check.call(atmo.get_season_name() == "SUMMER" and atmo.get_weather_name() == "CLEAR", "default_summer_clear")
+	check.call(atmo.get_season_name() == "SPRING" and atmo.get_weather_name() == "CLEAR", "default_spring_clear")
 
 	# 像素密度、点采样
 	var density := PixelDensityAudit.collect(region)

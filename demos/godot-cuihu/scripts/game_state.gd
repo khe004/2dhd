@@ -186,7 +186,7 @@ var stance_scores: Dictionary = {
 # 江湖年历（WorldCalendar）
 var world_calendar: Dictionary = {
 	"year": 1,
-	"season_index": 1, # 0春 / 1夏 / 2秋 / 3冬（与默认翠湖夏日一致）
+	"season_index": 1, # 第几个季度，只管算月份：1 是四月到六月。眼前的季节看 season_of
 	"day": 1,
 	"shichen_index": 4, # 辰时
 }
@@ -844,6 +844,12 @@ static func month_of(cal: Dictionary) -> int:
 	return clampi(int(cal.get("season_index", 0)), 0, 3) * 3 + floori((clampi(int(cal.get("day", 1)), 1, DAYS_PER_SEASON) - 1) / float(DAYS_PER_MONTH)) + 1
 
 
+## 眼前是什么季节（0春 1夏 2秋 3冬）：比年历的季度晚一个月，二月才开春，八月才落叶，冬月才下雪。
+## season_index 只管算月份，画面、人物说的话、日期前面那个字都看这里（看板 #117）
+static func season_of(cal: Dictionary) -> int:
+	return posmod(month_of(cal) - 2, 12) / 3
+
+
 static func day_of_month(cal: Dictionary) -> int:
 	return (clampi(int(cal.get("day", 1)), 1, DAYS_PER_SEASON) - 1) % DAYS_PER_MONTH + 1
 
@@ -888,10 +894,9 @@ func advance_day(days: int = 1, emit_sig: bool = true) -> Dictionary:
 
 func get_calendar_text() -> String:
 	var yr := int(world_calendar["year"])
-	var s_idx := clampi(int(world_calendar["season_index"]), 0, 3)
 	var sh_idx := clampi(int(world_calendar["shichen_index"]), 0, 11)
 	var yr_str := "元年" if yr == 1 else "第%d年" % yr
-	return "江湖%s · %s · %s · %s" % [yr_str, SEASON_NAMES[s_idx], date_text(world_calendar), SHICHEN_NAMES[sh_idx]]
+	return "江湖%s · %s · %s · %s" % [yr_str, SEASON_NAMES[season_of(world_calendar)], date_text(world_calendar), SHICHEN_NAMES[sh_idx]]
 
 
 func get_calendar_day_stamp() -> String:

@@ -270,12 +270,14 @@ static func _mid_tail(check: Callable, tail: SectTail) -> void:
 	var w: Dictionary = sv.build_slot("slot_1").system_states[SaveManager.WORLD_KEY]
 	check.call(tail != null and not sv.can_save() and not (W._main.get("menu_pages") as MenuPages).can_open(), "no_saving_while_you_follow")
 	check.call(not bool(w["is_dusk"]) and int(w["weather"]) == AtmosphereSystem.Weather.CLEAR, "the_night_stays_out_of_saves", "%s %s" % [w["is_dusk"], w["weather"]])
-	# 十月雨夜关窗口：季节按日子记
+	# 雨夜关窗口：季节按日子记，十月是秋天，拖到冬月是冬天
 	var cal := _gs.world_calendar.duplicate(true)
-	_gs.world_calendar["season_index"] = 3
 	_dir.side.rain = true
+	_gs.world_calendar.merge({"season_index": 3, "day": 10}, true)
+	var october := int(sv.build_slot("slot_1").system_states[SaveManager.WORLD_KEY]["season"])
+	_gs.world_calendar["day"] = 35
 	w = sv.build_slot("slot_1").system_states[SaveManager.WORLD_KEY]
-	check.call(int(w["season"]) == AtmosphereSystem.Season.WINTER and int(w["weather"]) == AtmosphereSystem.Weather.CLEAR, "rainy_night_saves_the_real_season", str(w["season"]))
+	check.call(october == AtmosphereSystem.Season.AUTUMN and int(w["season"]) == AtmosphereSystem.Season.WINTER and int(w["weather"]) == AtmosphereSystem.Weather.CLEAR, "rainy_night_saves_the_real_season", str(w["season"]))
 	var here := W._router.current_region_id
 	var atmo: AtmosphereSystem = W._main.get("atmosphere_system")
 	W._router.current_region_id = W.DORM # 雨夜回到弟子房那几句：屋里原样存

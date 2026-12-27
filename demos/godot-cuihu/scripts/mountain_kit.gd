@@ -349,6 +349,10 @@ func rail(a: Vector3, b: Vector3) -> void:
 
 
 ## 朝南的挡土墙：x0 到 x1，墙面在 z，从 y0 到 y1，顶上一排压顶石
+## 墙面比 z 往外探一点：土坡的立面常常正好也在 z 上，两个面叠在一处会闪（看板 #117）
+const WALL_PROUD := 0.02
+
+
 func wall(x0: float, x1: float, z: float, y0: float, y1: float, depth: float = 0.6) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "KitWall"
@@ -356,11 +360,11 @@ func wall(x0: float, x1: float, z: float, y0: float, y1: float, depth: float = 0
 	bm.size = Vector3(x1 - x0, y1 - y0 - 0.02, depth)
 	mi.mesh = bm
 	mi.material_override = wall_mat
-	mi.position = Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5 - 0.01, z - depth * 0.5)
+	mi.position = Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5 - 0.01, z - depth * 0.5 + WALL_PROUD)
 	parent.add_child(mi)
 	_copes(Vector3(x0, y1 - 0.12, z - 0.17), Vector3(x1, y1 - 0.12, z - 0.17))
 	if body != null:
-		_box_col(mi.position, Vector3(x1 - x0, y1 - y0, depth), 0.0)
+		_box_col(mi.position - Vector3(0.0, 0.0, WALL_PROUD), Vector3(x1 - x0, y1 - y0, depth), 0.0)
 
 
 ## 崖壁和大石头是单个节点，方便登记遮挡淡出
