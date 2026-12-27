@@ -26,9 +26,10 @@ static func run(main_node: Node) -> void:
 	# 1. 上限：身法、轻功重数、带脉第三穴
 	gs.reset_to_new_game(false)
 	ms.reset_to_showcase_state(false)
+	gs.pill_attr_bonuses["agility"] = 4
 	ms.growth_changed.emit()
 	var agi := gs.get_attr_growth_above_base("agility")
-	check.call(gs.max_stamina == 100 + 2 * agi and gs.stamina == gs.max_stamina, "cap_counts_agility", "%d %d" % [gs.max_stamina, agi])
+	check.call(agi == 4 and gs.max_stamina == 108 and gs.stamina == gs.max_stamina, "cap_counts_agility", "%d %d" % [gs.max_stamina, agi])
 	var sid := ms.equipped_in_slot(MartialMeridianSystem.QINGGONG_SLOT)
 	var cap := gs.max_stamina
 	ms.learned_skill_ranks[sid] = 3
@@ -43,12 +44,12 @@ static func run(main_node: Node) -> void:
 
 	# 2. 战斗里：满着开打，用一次扣一次，每回合回一点，不够就用不出
 	gs.set_flag("tea_stamina", 20)
-	main_node.call("_enter_encounter_immediate", "wudang_spar_song") if main_node.has_method("_enter_encounter_immediate") else _enter(main_node, bm)
-	bm.apply_hero_growth_stats()
-	bm._begin_hero_turn()
-	bm._refresh_hud_all()
+	_enter(main_node, bm)
 	var hero := bm.hero
 	check.call(hero.stamina == hero.max_stamina and hero.max_stamina == gs.max_stamina + 20, "fight_starts_full_and_tea_helps", "%d/%d" % [hero.stamina, hero.max_stamina])
+	bm.phase = BattleManager.Phase.PLAYER_TURN
+	bm._begin_hero_turn()
+	bm._refresh_hud_all()
 	check.call(bm.hud.hero_stamina_bar.visible and bm.hud.skill_slots[4].hint_text == "精力 %d" % bm.get_stamina_cost(4), "slot_and_bar_show_stamina", bm.hud.skill_slots[4].hint_text)
 	bm.skill_cooldowns.fill(0)
 	var qi := hero.qi
@@ -65,6 +66,13 @@ static func run(main_node: Node) -> void:
 	hero.qi = 0
 	hero.stamina = hero.max_stamina
 	check.call(bm.select_skill(4), "leap_works_without_qi")
+	# 换前台内功不能把精力补满
+	ms.learn_internal_art("art_wudang_taiji")
+	ms.sub_internal_ids = ["art_wudang_taiji"]
+	bm.phase = BattleManager.Phase.PLAYER_TURN
+	bm._begin_hero_turn()
+	hero.stamina = 11
+	check.call(bm.switch_front_art("art_wudang_taiji") and hero.stamina == 11, "switching_art_keeps_stamina", str(hero.stamina))
 	main_node.call("_exit_battle_immediate")
 	check.call(not gs.has_flag("tea_stamina"), "tea_lasts_one_fight")
 
@@ -85,11 +93,29 @@ static func run(main_node: Node) -> void:
 	for _i in range(20):
 		await tree.physics_frame
 	check.call(gs.stamina == 0 and not swift.active, "empty_falls_back_to_run")
+	for _i in range(90):
+		await tree.physics_frame
+	check.call(gs.stamina > 0 and not swift.active, "must_let_go_before_dashing_again", str(gs.stamina))
 	swift.forced = false
 	player.forced_input = Vector2.ZERO
 	for _i in range(150):
 		await tree.physics_frame
 	check.call(gs.stamina >= 10, "rest_brings_it_back", str(gs.stamina))
+	# 精力少了不算新进度；换装轻功不白送精力；旧存档读进来按新上限算
+	var sv: SaveManager = main_node.get("save_manager")
+	sv.begin_new_run()
+	gs.drift_stamina(-5)
+	check.call(sv._progress_of_current_run() == sv._run_baseline, "dashing_is_not_progress")
+	gs.stamina = 40
+	gs.set_max_stamina(gs.max_stamina - 6)
+	gs.set_max_stamina(gs.max_stamina + 6)
+	check.call(gs.stamina == 40, "swapping_qinggong_gives_nothing", str(gs.stamina))
+	var slot := gs.export_save_slot("slot_1", ms)
+	var want_cap := gs.max_stamina
+	slot.character_data["stamina"] = 100
+	slot.character_data["max_stamina"] = 100
+	gs.import_save_slot(slot, ms)
+	check.call(gs.max_stamina == want_cap and gs.stamina == want_cap, "old_save_gets_new_cap", "%d/%d" % [gs.stamina, gs.max_stamina])
 	ms.learned_skill_ranks.erase(sid)
 	for id: String in ms.skills_for_slot(4):
 		ms.learned_skill_ranks.erase(id)

@@ -550,7 +550,7 @@
       "meridian_id": "dai", "vein_id": "jinglei",
       "name": "带脉",
       "focus": "闪避 · 轻功",
-      "summary": "增强身法闪避，贯通大穴可获移速 +1",
+      "summary": "增强身法闪避与精力，贯通大穴可获移速 +1",
       "nodes": [
         { "node_id": "dai_1", "name": "五枢", "cost": 1, "is_major": false, "bonuses": { "dodge_rate": 0.03, "spd": 4 } },
         { "node_id": "dai_2", "name": "维道", "cost": 2, "is_major": false, "bonuses": { "dodge_rate": 0.04, "spd": 5 } },

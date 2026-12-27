@@ -30,9 +30,19 @@ func setup(p_player: PlayerController, gs: GameStateStore, ms: MartialMeridianSy
 	player.swift_step = self
 
 
+## 说话、过夜时人动不了，松了手也要记得
+func _physics_process(_delta: float) -> void:
+	if player != null and player.controls_locked and not _held():
+		_spent = false
+
+
+func _held() -> bool:
+	return forced if player.use_forced_input else Input.is_key_pressed(KEY_SPACE)
+
+
 ## 每个物理帧由 PlayerController 问一次：这一帧是不是在疾行
 func tick(moving: bool, delta: float) -> bool:
-	var held := forced if player.use_forced_input else Input.is_key_pressed(KEY_SPACE)
+	var held := _held()
 	if not held:
 		_spent = false
 	active = held and moving and not _spent and not player.carrying and game_state.stamina > 0 and martial.equipped_in_slot(MartialMeridianSystem.QINGGONG_SLOT) != ""
@@ -45,6 +55,7 @@ func tick(moving: bool, delta: float) -> bool:
 			_ghost_t = 0.0
 			_leave_ghost()
 	else:
+		_ghost_t = 0.0
 		_rest += delta
 		if _rest >= REGEN_DELAY and game_state.stamina < game_state.max_stamina:
 			_change(REGEN * delta)

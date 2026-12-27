@@ -133,10 +133,11 @@ func _retry_later() -> void:
 	_dirty_timer = RETRY_SEC
 
 
-## 除了人在哪、天气如何、几点存的，其余都算进度
+## 除了人在哪、天气如何、几点存的、还剩多少精力，其余都算进度
 func _progress_of_current_run() -> Dictionary:
 	var d := build_slot(SLOT_AUTO).to_dict()
 	d.erase("saved_at_iso")
+	(d["character_data"] as Dictionary).erase("stamina")
 	d["system_states"][WORLD_KEY] = {"cleared_encounters": d["system_states"][WORLD_KEY]["cleared_encounters"]}
 	return d
 

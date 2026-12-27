@@ -366,7 +366,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var input_vec := _read_move_input()
 	var has_move := input_vec.length_squared() > 0.0001
-	var swift := swift_step != null and swift_step.tick(has_move and state != State.SIT and state != State.SKILL_SLASH, delta)
+	var swift := swift_step != null and swift_step.tick(has_move and not state in [State.SIT, State.SKILL_SLASH, State.DRAWING, State.SHEATHING], delta)
 	var sprint_held := _is_sprint_held() or swift
 
 	match state:

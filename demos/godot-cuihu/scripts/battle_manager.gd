@@ -3097,6 +3097,7 @@ func switch_front_art(art_id: String) -> bool:
 	var ward := float(hero.ward) / maxi(1, hero.max_ward)
 	var broken := hero.ward_broken
 	var atb := hero.atb
+	var stamina := hero.stamina
 	apply_hero_growth_stats()
 	hero.hp = maxi(1, roundi(hero.max_hp * hp))
 	hero.qi = roundi(hero.max_qi * qi)
@@ -3104,6 +3105,7 @@ func switch_front_art(art_id: String) -> bool:
 	hero.ward_broken = broken
 	hero.ward_shown = hero.ward
 	hero.atb = atb
+	hero.stamina = mini(stamina, hero.max_stamina)
 	_sync_loadout()
 	var art := martial_system.get_primary_art()
 	hud.show_cast_banner(art.display_name, Wuxing.COLORS[art.vein_id], false, 0.9 / speed_mult)
