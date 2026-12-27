@@ -24,6 +24,7 @@ var is_learned: bool = true
 var blocked_text: String = "" # 不空就是用不了，底下写这几个字
 
 var _qi_text: String = ""
+var _pool: String = "真气" # 轻功耗精力
 var _body: Control
 var _frame: TextureRect
 var _glyph_mat: ShaderMaterial
@@ -116,11 +117,12 @@ func set_skill(sk: Dictionary) -> void:
 	_glyph.texture = InkUI.tex("skills/" + id) if ResourceLoader.exists("res://assets/ui/skills/%s.png" % id) else _default_glyph
 
 
-func update_slot(p_cooldown: int, cost: int, afford: bool, selected: bool) -> void:
+func update_slot(p_cooldown: int, cost: int, afford: bool, selected: bool, light: bool = false) -> void:
 	cooldown = p_cooldown
 	can_afford = afford
 	is_selected = selected
-	_qi_text = ("真气 %d" % cost) if cost > 0 else "不耗真气"
+	_pool = "精力" if light else "真气"
+	_qi_text = ("%s %d" % [_pool, cost]) if cost > 0 else "不耗真气"
 	_refresh()
 
 
@@ -153,9 +155,9 @@ func is_usable() -> bool:
 func _refresh() -> void:
 	var ok := is_usable()
 	var col := color_of(skill_index)
-	hint_text = _qi_text if ok else blocked_text if blocked_text != "" else (("冷却 %d 回合" % cooldown) if cooldown > 0 else "真气不足")
+	hint_text = _qi_text if ok else blocked_text if blocked_text != "" else (("冷却 %d 回合" % cooldown) if cooldown > 0 else _pool + "不足")
 	_hint.text = hint_text
-	_hint.add_theme_color_override("font_color", Color("9fd0dc") if ok else Color("f09a7c"))
+	_hint.add_theme_color_override("font_color", (Color("a9d28e") if _pool == "精力" else Color("9fd0dc")) if ok else Color("f09a7c"))
 	_name.add_theme_color_override("font_color", (col.lerp(Color.WHITE, 0.35) if is_selected else InkUI.CREAM) if ok else Color("a19d92"))
 	_glyph_mat.set_shader_parameter("tint", col if ok else col.lerp(Color("6f6e69"), 0.6))
 	_glyph_mat.set_shader_parameter("glow", 0.9 if ok else 0.0)

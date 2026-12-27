@@ -393,7 +393,10 @@ func _fill_skills(root: Control) -> void:
 	var rows: Array[Array] = []
 	if float(info["mult"]) > 0.0:
 		rows.append(["威力", "%d%%" % roundi(float(info["mult"]) * martial.skill_rank_mult(skill_id) * 100.0)])
-	rows.append(["真气", str(int(info["qi_cost"])) if int(info["qi_cost"]) > 0 else "不耗"])
+	if info.has("stamina_cost"):
+		rows.append(["精力", str(martial.stamina_cost(skill_id, int(info["stamina_cost"])))])
+	else:
+		rows.append(["真气", str(int(info["qi_cost"])) if int(info["qi_cost"]) > 0 else "不耗"])
 	if sk.neili_req > 0:
 		rows.append(["%s真气" % Wuxing.NAMES[sk.vein_id], "要 %d" % sk.neili_req])
 	if int(info["range"]) > 0:

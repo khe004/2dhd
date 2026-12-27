@@ -42,6 +42,8 @@ var day_guide_label: Label # 眼下该做什么（门派地界里才有）
 var day_guide_bg: TextureRect # 墨条衬底，亮处也看得清
 var shichen_label: Label
 var icon_bar: MenuIconBar
+var _stamina_alpha: float = 1.0
+var _stamina_tween: Tween
 var bars: Dictionary = {} # hp / qi / stamina -> InkStatBar
 var _game_state: GameStateStore
 var _martial: MartialMeridianSystem
@@ -238,6 +240,7 @@ func bind_status(gs: GameStateStore, ms: MartialMeridianSystem) -> void:
 	_game_state = gs
 	_martial = ms
 	gs.state_changed.connect(refresh_status)
+	gs.stamina_changed.connect(_refresh_stamina)
 	gs.calendar_advanced.connect(func(_c: Dictionary) -> void: refresh_status())
 	ms.growth_changed.connect(refresh_status)
 	refresh_status()
@@ -250,11 +253,24 @@ func refresh_status() -> void:
 	var d := _martial.compute_derived_stats(_game_state)
 	(bars["hp"] as InkStatBar).set_values(int(d["max_hp"]), int(d["max_hp"]))
 	(bars["qi"] as InkStatBar).set_values(int(d["max_qi"]), int(d["max_qi"]))
-	(bars["stamina"] as InkStatBar).set_values(_game_state.stamina, _game_state.max_stamina)
+	_refresh_stamina()
 	var cal := _game_state.world_calendar
 	shichen_label.text = GameStateStore.SHICHEN_NAMES[11 if is_late_night.is_valid() and is_late_night.call() else clampi(int(cal["shichen_index"]), 0, 11)]
 	date_label.text = "%s · %s" % [GameStateStore.SEASON_NAMES[clampi(int(cal["season_index"]), 0, 3)], GameStateStore.date_text(cal)]
 	icon_bar.set_dot("meridian", MeridianPage.any_affordable(_martial))
+
+
+## 精力满着就收起来，用过才露面
+func _refresh_stamina() -> void:
+	var bar := bars["stamina"] as InkStatBar
+	bar.set_values(_game_state.stamina, _game_state.max_stamina)
+	var want := 0.0 if _game_state.stamina >= _game_state.max_stamina else 1.0
+	if not is_equal_approx(want, _stamina_alpha):
+		_stamina_alpha = want
+		if _stamina_tween != null:
+			_stamina_tween.kill()
+		_stamina_tween = bar.create_tween()
+		_stamina_tween.tween_property(bar, "modulate:a", want, 0.15 if want > 0.0 else 0.6)
 
 
 static func _cn_day(n: int) -> String:

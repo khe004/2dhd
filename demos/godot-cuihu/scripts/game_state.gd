@@ -16,6 +16,7 @@ signal stance_changed(new_stance_id: String, stance_label: String)
 signal calendar_advanced(calendar: Dictionary)
 signal flag_changed(flag_key: String, value: Variant)
 signal pill_consumed(pill_id: String, result: Dictionary)
+signal stamina_changed()
 signal martial_points_changed(new_value: int, delta: int)
 signal rewards_granted(result: Dictionary)
 
@@ -45,7 +46,7 @@ const ATTR_DESCS := {
 	"strength": "影响外功攻击与兵器负重",
 	"comprehension": "影响学识研读与武学点效率",
 	"constitution": "影响气血上限、真气与经脉韧性",
-	"agility": "影响 ATB 集气速度与身法闪避",
+	"agility": "影响集气速度、闪避与精力上限",
 }
 
 const GENDER_LABELS := {
@@ -682,6 +683,21 @@ func modify_stamina(delta: int) -> int:
 	stamina = clampi(stamina + delta, 0, max_stamina)
 	state_changed.emit()
 	return stamina
+
+
+## 疾行时一点点耗、一点点回：只通知精力条，不惊动别的系统
+func drift_stamina(delta: int) -> void:
+	stamina = clampi(stamina + delta, 0, max_stamina)
+	stamina_changed.emit()
+
+
+## 上限变了：满着的还是满的，没满的不白送
+func set_max_stamina(value: int) -> void:
+	if value == max_stamina:
+		return
+	stamina = value if stamina >= max_stamina else mini(stamina, value)
+	max_stamina = value
+	stamina_changed.emit()
 
 
 func add_knowledge_level(delta: int) -> int:

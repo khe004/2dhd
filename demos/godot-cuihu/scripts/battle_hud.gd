@@ -300,6 +300,7 @@ var hero_name_label: Label
 var hero_buff_label: Label
 var hero_hp_bar: InkStatBar
 var hero_qi_bar: InkStatBar
+var hero_stamina_bar: InkStatBar # 会轻功才有
 var skill_slots: Array[BattleSkillSlot] = []
 var front_seal: WuxingSeal
 var back_seals: Array[WuxingSeal] = [] # 后台三门，点两下换到前台
@@ -470,11 +471,12 @@ func _build_bottom() -> void:
 	InkUI.place(face, InkUI.rect(24, 24, 124, 124))
 	InkUI.image(hero, "ink/diamond_frame", InkUI.rect(0, 0, 172, 172), InkUI.GOLD)
 	_build_art_seals(hero)
-	hero_name_label = InkUI.label(hero, "", InkUI.rect(182, 14, 170, 46), 36, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 6)
-	hero_buff_label = InkUI.label(hero, "", InkUI.rect(334, 6, 166, 60), 20, InkUI.BRIGHT_GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT, 6)
+	hero_name_label = InkUI.label(hero, "", InkUI.rect(182, 6, 170, 46), 36, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 6)
+	hero_buff_label = InkUI.label(hero, "", InkUI.rect(334, -4, 166, 60), 20, InkUI.BRIGHT_GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT, 6)
 	hero_buff_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	hero_hp_bar = InkStatBar.create(hero, "气血", "hp", InkUI.rect(182, 68, 318, 44))
-	hero_qi_bar = InkStatBar.create(hero, "真气", "qi", InkUI.rect(182, 112, 318, 44))
+	hero_hp_bar = InkStatBar.create(hero, "气血", "hp", InkUI.rect(182, 56, 318, 44))
+	hero_qi_bar = InkStatBar.create(hero, "真气", "qi", InkUI.rect(182, 94, 318, 44))
+	hero_stamina_bar = InkStatBar.create(hero, "精力", "stamina", InkUI.rect(182, 132, 318, 44))
 
 	var bar_w := BattleSkillSlot.W * _skills_ref.size()
 	var bar := _corner("SkillCardsBar", Vector2(0.5, 1), -bar_w * 0.5, -176, bar_w, BattleSkillSlot.H)
@@ -614,6 +616,8 @@ func update_battle_state(
 	hero_name_label.text = hero.unit_name
 	hero_hp_bar.set_values(hero.hp, hero.max_hp)
 	hero_qi_bar.set_values(hero.qi, hero.max_qi)
+	hero_stamina_bar.set_values(hero.stamina, hero.max_stamina)
+	hero_stamina_bar.visible = skill_slots.size() > 4 and skill_slots[4].is_learned
 	var buffs := PackedStringArray()
 	if hero.sword_qi > 0:
 		buffs.append("剑气 %d" % hero.sword_qi)
@@ -637,7 +641,8 @@ func update_battle_state(
 
 	for i in range(skill_slots.size()):
 		var cost := int(_cost_of.call(i))
-		skill_slots[i].update_slot(cooldowns[i], cost, hero.qi >= cost, i == selected_skill)
+		var light := _skills_ref[i].has("stamina_cost")
+		skill_slots[i].update_slot(cooldowns[i], cost, (hero.stamina if light else hero.qi) >= cost, i == selected_skill, light)
 		var sid := str(_skills_ref[i]["id"])
 		var vein := _front_vein if i == 5 else (Wuxing.skill_vein(hero, sid) if float(_skills_ref[i]["mult"]) > 0.0 else "")
 		skill_slots[i].set_element(vein if hero.neili > 0 else "", Wuxing.fulfil(hero, sid))
@@ -673,7 +678,10 @@ func set_tooltip_skill(idx: int) -> void:
 
 func _refresh_skill_panel() -> void:
 	var idx := _hover_idx if _hover_idx >= 0 else _selected_idx
-	hero_qi_bar.set_cost(int(_cost_of.call(_selected_idx)) if _selected_idx >= 0 else 0)
+	var cost := int(_cost_of.call(_selected_idx)) if _selected_idx >= 0 else 0
+	var light := _selected_idx >= 0 and _skills_ref[_selected_idx].has("stamina_cost")
+	hero_qi_bar.set_cost(0 if light else cost)
+	hero_stamina_bar.set_cost(cost if light else 0)
 	if _art_hover >= 0 and _hero != null:
 		skill_panel.show_art(_back_arts[_art_hover], _can_switch, _art_armed)
 		return

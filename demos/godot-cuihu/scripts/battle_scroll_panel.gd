@@ -70,7 +70,9 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 			_row("威力", "")
 		else:
 			_row("威力", "%d%%" % roundi(mult * 100.0))
-	_row("真气", str(cost) if cost > 0 else "不耗", BAD if cost > qi else InkUI.BRIGHT_GOLD)
+	var pool := "精力" if sk.has("stamina_cost") else "真气"
+	var have := hero.stamina if pool == "精力" and hero != null else qi
+	_row(pool, str(cost) if cost > 0 else "不耗", BAD if cost > have else InkUI.BRIGHT_GOLD)
 	if int(sk["range"]) > 0:
 		_row("射程", "%d 格" % int(sk["range"]))
 	if int(sk["cd"]) > 0:
@@ -87,7 +89,7 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 	var short := "" # 五行真气不够：有几点 / 要几点
 	if hero != null and Wuxing.fulfil(hero, str(sk["id"])) < 1.0:
 		short = "%s真气 %d / %d" % [Wuxing.NAMES[rule[0]], roundi(Wuxing.line(hero.neili_by_vein, str(rule[0]))), int(rule[1])]
-	var rows := int(short != "" or no_sword or cooldown > 0 or cost > qi) + 1 + int(mult > 0.0) + int(int(sk["range"]) > 0) + int(int(sk["cd"]) > 0)
+	var rows := int(short != "" or no_sword or cooldown > 0 or cost > have) + 1 + int(mult > 0.0) + int(int(sk["range"]) > 0) + int(int(sk["cd"]) > 0)
 	aoe_cells = sk["mini_aoe"]
 	if aoe_type != "SELF":
 		var g := RangeGrid.new()
@@ -107,8 +109,8 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 		_line("没佩剑，用不了", BAD)
 	elif cooldown > 0:
 		_line("还要等 %d 回合" % cooldown, BAD)
-	elif cost > qi:
-		_line("真气还差 %d" % (cost - qi), BAD)
+	elif cost > have:
+		_line("%s还差 %d" % [pool, cost - have], BAD)
 	elif short != "":
 		_line(short, BAD)
 	_end()
