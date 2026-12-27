@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 41 套门禁（见 `scripts/run_checks.sh`）。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 50 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -133,10 +133,11 @@
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :- | :--- | :--- |
-| 102 | 翠湖新手村扩建：约 24×12 米扩到约 90×48 米，加渡口、车马场、听水石、北坡小路，边缘用湖岸、山和竹林收。粗模 Kai 已同意（2026-12-26）。细做样板已出：渡口、听水石（`files/2026-12-26-cuihu-*.jpg`）；Kai 已同意（2026-12-26，茅草减到一户）。全村已铺满，门禁 `--verify-village`。开场剧情七场已接上（`cv_*`，门禁 `--verify-newbie` 重写），门楼摆正、独木桥补扶手，倒地改成平趴、头朝着对手（Kai 2026-12-26 提并已同意）。Kai 试玩中：能对话的人原来都没有碰撞、能穿过去，已改成实心（2026-12-26） | Kai 2026-12-24、12-25 | P1 | claude | 已完成 | 无 | `claude/project-thread-upoqca` | `assets_build/102_cuihu_village/`；`scripts/village_land.gd`、`village_ground.gd`、`wooded_region.gd`、`environment_builder.gd`、`architecture_builder.gd`、`collision_builder.gd`、`world_router.gd`、`world_regions.json`（翠湖）；`newbie_village.gd`、`newbie_verify.gd`、`cutscenes.json`（`cv_*`）、`dialogues.json`、`quests.json`（翠湖） | [PR #80](https://github.com/khe004/2dhd/pull/80) 已合并（2026-12-26），剧情稿和布局 Kai 已同意（2026-12-25）；开场剧情接在布局之后做 |
+| 102 | 翠湖新手村扩建：约 24×12 米扩到约 90×48 米，加渡口、车马场、听水石、北坡小路，边缘用湖岸、山和竹林收。粗模 Kai 已同意（2026-12-26）。细做样板已出：渡口、听水石（`files/2026-12-26-cuihu-*.jpg`）；Kai 已同意（2026-12-26，茅草减到一户）。全村已铺满，门禁 `--verify-village`。开场剧情七场已接上（`cv_*`，门禁 `--verify-newbie` 重写），门楼摆正、独木桥补扶手，倒地改成平趴、头朝着对手（Kai 2026-12-26 提并已同意）。Kai 试玩中：能对话的人原来都没有碰撞、能穿过去，已改成实心（2026-12-26） | Kai 2026-12-24、12-25 | P1 | claude | 已完成 | 无 | `claude/project-thread-upoqca` | `assets_build/102_cuihu_village/`；`scripts/village_land.gd`、`village_ground.gd`、`wooded_region.gd`、`environment_builder.gd`、`architecture_builder.gd`、`collision_builder.gd`、`world_router.gd`、`world_regions.json`（翠湖）；`newbie_village.gd`、`newbie_verify.gd`、`cutscenes.json`（`cv_*`）、`dialogues.json`、`quests.json`（翠湖） | [PR #80](https://github.com/khe004/2dhd/pull/80) 已合并（2026-12-26），剧情稿和布局 Kai 已同意（2026-12-25）；开场剧情接在布局之后做；试玩后能对话的人和洛阳路人改成实心，[PR 84](https://github.com/khe004/2dhd/pull/84) 已合并 |
 | 104 | 试玩反馈：演出里人物的呼吸像水波，改成上半身整块一起起伏 | Kai 2026-12-26 | P1 | claude | 已完成 | #98 | `claude/project-thread-bphigf` | `sprite_breath.gdshaderinc`；另存宋明远走跑的首帧和提示词 `assets_build/song_gait/` | [PR 83](https://github.com/khe004/2dhd/pull/83)，Kai 看过对比动图同意，报告 `files/2026-12-26-breath.md` |
 | 108 | 立住师姐师兄、扩写大典，第一步：师姐“接三招”改成流云剑、两仪剑、梯云纵绕后接太极剑（留手） | Kai 2026-12-26 试玩 | P1 | claude | 进行中 | #99 | `claude/project-thread-llu96i` | `encounter_tables.json` 的拜师试剑、`enemy_ai.gd`、`enemy_skill_show.gd`、`battle_manager.gd` 的敌方出招、`cutscenes.json` 的 `wd_trial_won` | 剧情大纲等 Kai 看：https://claude.ai/artifact/KW3XkMt66abg2bgTVggW9p 。编号先跳到 108，给同时开工的两条线留号 |
 | 109 | 武当试玩反馈：一回合一个月，四月入门、冬月大典，大典完加纯阳功四重就能出师；床铺只睡一夜，静室跳到下月或闭关升一重；日常差事不重复；学完有评价；两仪剑阵随时能约；山上的人都能搭话 | Kai 2026-12-26 试玩 7、10、11、12、13、19、20、22、23、24、26 | P1 | claude | 进行中 | #101 | `claude/project-thread-cwnv82` | `sect_manager.gd`、`sect_story_director.gd`、`sect_month_events.gd`（原 `sect_xun_events.gd`）、`sect_field_duty.gd`、`sect_page.gd`、`day_curtain.gd`、`region_wudang_*.gd`、`data/sects.json`、`data/sect_content.json`；大典怎么扩写归 #108，这里只管日子和开场条件。门派存档升到版本 4，旧档自动换算 |
+| 110 | 试玩反馈：开局两场架。第一场周铁拳站在场边指点，先运功、再绕后；第二场赵镖头参战，从劫匪背后扔镖夹击，劫匪调强。友方自己行动，之后师姐、宋明远也能用 | Kai 2026-12-26 试玩 4、5 | P1 | claude | 已完成 | #102 | `claude/project-thread-upoqca` | 新增 `battle_coach.gd`、`thrown_dart.gd`、`ally_verify.gd`；`battle_manager.gd`、`enemy_ai.gd`、`encounter_tables.json`（黑风寨、翠湖探子）、`cutscenes.json`、`newbie_village.gd` | [PR 89](https://github.com/khe004/2dhd/pull/89)，截图 Kai 已同意（2026-12-26） |
 
 **C. 洛阳**（武当场景做完后开工，沿用同样的做法）
 
