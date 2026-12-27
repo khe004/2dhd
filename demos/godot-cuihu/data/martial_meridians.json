@@ -269,7 +269,7 @@
       "weapon_type": "internal",
       "vein_id": "",
       "tier": "fan",
-      "max_rank": 10,
+      "max_rank": 1,
       "knowledge_req": 1,
       "base_mp_cost": 25,
       "battle_skill_index": 5,

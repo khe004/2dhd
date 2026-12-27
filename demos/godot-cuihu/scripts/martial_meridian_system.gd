@@ -1311,7 +1311,11 @@ func import_state(raw: Dictionary) -> bool:
 		var sr: Dictionary = raw["learned_skill_ranks"]
 		for k in sr.keys():
 			if skills_by_id.has(str(k)):
-				learned_skill_ranks[str(k)] = clampi(int(sr[k]), 1, MAX_RANK)
+				var sk: SkillData = skills_by_id[str(k)]
+				var rank := clampi(int(sr[k]), 1, MAX_RANK)
+				learned_skill_ranks[str(k)] = mini(rank, sk.max_rank)
+				for past in range(sk.max_rank, rank): # 运功以前能单独升重，花掉的武学点退回来（按没打折的价）
+					martial_points += sk.base_mp_cost * past
 
 	# 空串是正常值：还没学心法就存的档。记录的主修对不上时，退回已学的第一门
 	primary_internal_id = str(raw.get("primary_internal_id", ""))

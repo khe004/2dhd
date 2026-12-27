@@ -64,6 +64,9 @@ var worn_perks: Dictionary = {} # 装着就有的特效（MovePerks.worn），�
 
 # 五行状态和内功（#114，规则在 statuses.gd、inner_arts.gd）
 var statuses: Dictionary = {} # 状态 id -> 层数
+var coiled_by: BattleUnit = null # 正被谁缠着（beast_moves.gd）
+var rage: Dictionary = {} # 遭遇表里的发狂设定，空的就不会发狂
+var raging: bool = false
 var is_boss: bool = false # 头目：扣脉、封步减半
 var front_art: String = "" # 前台内功，空串是没有
 var art_ranks: Dictionary = {} # 在运转的内功 id -> 重数
@@ -322,6 +325,7 @@ func setup_bandit(cfg: Dictionary) -> void:
 		enemy_cooldowns[str(sid)] = 0
 	_base_scale = Vector3.ONE
 	scripted = bool(cfg.get("scripted", false))
+	rage = cfg.get("rage", {})
 	_ambient_rim_strength = float(cfg.get("rim_strength", 0.0))
 	var rc: Array = cfg.get("rim_color", [0.8, 0.8, 0.8])
 	_ambient_rim_color = Color(float(rc[0]), float(rc[1]), float(rc[2]))
@@ -393,6 +397,9 @@ func _clear_enemy_state() -> void:
 	armor_shred_pct = 0.0
 	flat_armor_shred = 0.0
 	statuses.clear()
+	coiled_by = null
+	rage = {}
+	raging = false
 	rested = 0
 	drop_aura(true)
 	is_boss = false
@@ -514,6 +521,8 @@ func play_defeat_fall(instant: bool = false) -> void:
 
 
 func get_effective_move_range() -> int:
+	if BeastMoves.coiled(self):
+		return 0
 	return maxi(1, base_move + move_bonus + (2 if qinggong_buff_turns > 0 else 0) - Statuses.layers(self, "root"))
 
 
@@ -922,6 +931,13 @@ func _process(delta: float) -> void:
 			elif qi_aura_vfx == null or not qi_aura_vfx.is_active:
 				if sprite_mat != null:
 					sprite_mat.set_shader_parameter("qi_glow_strength", 0.0)
+
+
+## 换一圈边光（发狂的野兽发红），直到这一场打完
+func set_rim(color: Color, strength: float) -> void:
+	_ambient_rim_color = color
+	_ambient_rim_strength = strength
+	_restore_dummy_rim()
 
 
 func _restore_dummy_rim() -> void:

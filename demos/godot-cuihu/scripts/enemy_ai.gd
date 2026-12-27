@@ -179,8 +179,10 @@ static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
 	var occ := mgr.get_occupied_cells(unit)
 	var reach := mgr.grid.compute_reachable_cells(unit.grid_cell, unit.get_effective_move_range(), occ, mgr.get_pressed_cells(unit))
 	var candidates: Array[Vector2i] = [unit.grid_cell]
+	var held := BeastMoves.held_by(unit, mgr) # 缠着人就不走开
 	for c in reach:
-		candidates.append(c)
+		if held == null:
+			candidates.append(c)
 
 	# P1 保命架招
 	var guard_id := _guard_skill(unit)
@@ -276,11 +278,12 @@ static func _nearest(unit: BattleUnit, foes: Array[BattleUnit]) -> BattleUnit:
 static func _best_attack(unit: BattleUnit, target: BattleUnit, candidates: Array[Vector2i], occ: Dictionary, mgr: BattleManager) -> Dictionary:
 	var best: Dictionary = {}
 	var best_score := 0.0
+	var holding := BeastMoves.held_by(unit, mgr) != null
 	for sid_v in unit.enemy_skill_ids:
 		var sid := str(sid_v)
 		var sk := get_skill(sid)
 		var shape := str(sk.get("shape", ""))
-		if shape == "SELF" or not is_skill_ready(unit, sid):
+		if shape == "SELF" or not is_skill_ready(unit, sid) or (holding and not BeastMoves.keeps_hold(sk)):
 			continue
 		if shape == "LEAP_ROW_3":
 			var leap := _best_leap(unit, target, sid, sk, mgr, occ)
@@ -298,6 +301,8 @@ static func _best_attack(unit: BattleUnit, target: BattleUnit, candidates: Array
 				var sc := float(est["damage"]) * float(DIR_PREF[rel_t])
 				sc -= 40.0 * float(_allies_in(cells, unit, mgr))
 				sc += _role_bonus(unit, cand, target, mgr)
+				if (sk.get("apply", {}) as Dictionary).has(BeastMoves.COIL): # 缠上以后每回合都疼，折进这一招里
+					sc += target.max_hp * BeastMoves.COIL_HP * 2.0
 				sc -= 0.5 * float(BattleGrid.manhattan(cand, unit.grid_cell)) # 同分时少走几步
 				if sc > best_score:
 					best_score = sc

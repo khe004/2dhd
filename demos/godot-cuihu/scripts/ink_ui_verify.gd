@@ -354,6 +354,17 @@ static func _check_martial(check: Callable, main_node: Node, pages: MenuPages, g
 	m.pick_skill("qi_channel")
 	await _settle(tree)
 	check.call(not _text(m.stage).contains("运功聚气") and _text(m.stage).contains(ms.get_primary_art().display_name), "channel_slot_named_after_art")
+	ms.learned_internal_ranks[ms.primary_internal_id] = 3
+	m.rebuild()
+	await _settle(tree)
+	var grade := "%s · 第三重" % ms.get_primary_art().tier_label
+	var both := _text(m.stage).count(grade)
+	m.art_id = ""
+	m.upgrade_btn.pressed.emit()
+	await _settle(tree)
+	check.call(both == 2 and _overflow(m.stage) == "" and m.tab == 0 and m.art_id == ms.primary_internal_id and ms.get_internal_rank(m.art_id) == 3, "channel_slot_shows_the_art_rank", "%d %s" % [both, grade])
+	m.set_tab(1)
+	await _settle(tree)
 	ms.reset_to_starter_state()
 	m.set_tab(0)
 	await _settle(tree)

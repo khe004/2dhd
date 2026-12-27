@@ -969,6 +969,8 @@ static func _marks_of(u: BattleUnit) -> Array:
 		out.append(["绵", "guiyuan", u.mianjin])
 	if u.pulse_locks > 0:
 		out.append(["扣", "chunyang", u.pulse_locks])
+	if u.raging:
+		out.append(["狂", "chunyang", 1])
 	if u.taiji > 0:
 		out.append(["极", "guiyuan", u.taiji])
 	return out

@@ -2,9 +2,11 @@ class_name WildBeastsVerify
 extends RefCounted
 
 ## 看板 #87 无头门禁：--verify-wild-beasts
+## --beast-shots=<目录>：老虎发狂、巨蟒缠身、武学页的运功格
 ## 后山野兽：地图上站着、走近能开打、狼群同场、每只都能动手、倒地用画好的帧、当天打赢就没了隔天再来。
 
 const REGION := "S05_wudang_wild"
+const SIM_FIGHTS := 20
 const FIGHTS := {"houshan_tiger": ["houshan_forest", 1], "houshan_python": ["houshan_pool", 1], "houshan_wolves": ["houshan_pines", 5]}
 
 
@@ -139,6 +141,9 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 	check.call((beasts.get_node("Beasts_houshan_wolves") as Node3D).visible, "wolves_stay_after_defeat")
 
+	await _check_rage_and_coil(check, bm)
+	_check_balance(check, main_node)
+
 	if fails.is_empty():
 		print("[WILD_BEASTS_VERIFY_PASS] All %d wild beast checks passed!" % passed[0])
 	else:
@@ -197,3 +202,167 @@ static func _check_turns(check: Callable, bm: BattleManager, eid: String) -> voi
 			skills[s] = true
 	check.call(not overlap and idle.size() <= maxi(0, bm.dummies.size() - 4), eid + "_everyone_fights", "idle=%s" % str(idle))
 	check.call(used.size() == skills.size(), eid + "_uses_every_move", "%s / %s" % [used.keys(), skills.keys()])
+
+
+## 老虎半血发狂，只发一次，重开就好；被巨蟒缠住走不动、掉血，三种办法能挣开
+static func _check_rage_and_coil(check: Callable, bm: BattleManager) -> void:
+	NewbieVerify._bind(bm.get_parent())
+	NewbieVerify._enter("houshan_tiger")
+	var t := bm.dummies[0]
+	var calm := [t.atk, t.spd, t.def_stat, t.base_move]
+	t.hp = t.max_hp / 2 + 5
+	bm._check_battle_end()
+	var early := t.raging
+	t.hp = t.max_hp / 2
+	bm._check_battle_end()
+	var mad := [t.atk, t.spd, t.def_stat, t.base_move]
+	bm._check_battle_end()
+	check.call(not early and t.raging and mad[0] > calm[0] and mad[1] > calm[1] and mad[2] < calm[2] and mad[3] > calm[3] and mad == [t.atk, t.spd, t.def_stat, t.base_move], "tiger_rages_once_at_half", "%s -> %s" % [calm, mad])
+	check.call(t.enemy_skill_ids.has("tiger_frenzy") and not t.enemy_skill_ids.has("tiger_pounce") and is_equal_approx(t.sprite_mat.get_shader_parameter("qi_glow_strength"), 0.9), "raging_tiger_pounces_harder")
+	bm.set_combat_rng_override(1.0)
+	bm.hero.hp = bm.hero.max_hp
+	var res: Dictionary = await bm._execute_bandit_turn(t, true)
+	check.call(str(res["plan"]["skill_id"]) == "tiger_frenzy" and int(res["damage"]) > 0, "frenzy_lands", str(res["plan"]["skill_id"]))
+	bm.restart_battle()
+	t = bm.dummies[0]
+	check.call(not t.raging and [t.atk, t.spd, t.def_stat, t.base_move] == calm and t.enemy_skill_ids.has("tiger_pounce"), "restart_calms_the_tiger")
+	NewbieVerify._leave()
+
+	NewbieVerify._enter("houshan_python")
+	var hero := bm.hero
+	var p := bm.dummies[0]
+	await _coil(bm)
+	check.call(BeastMoves.coiled(hero) and hero.coiled_by == p and BeastMoves.held_by(p, bm) == hero, "python_coils", str(hero.statuses))
+	var hp := hero.hp
+	bm._begin_hero_turn()
+	check.call(hp - hero.hp == roundi(hero.max_hp * BeastMoves.COIL_HP) and bm.reachable_cells.is_empty() and not bm.execute_hero_move(hero.grid_cell + Vector2i(-1, 0), true), "coiled_hero_hurts_and_cannot_walk", "-%d" % (hp - hero.hp))
+	var spot := p.grid_cell
+	for sid: String in ["python_lash", "python_strike"]:
+		p.enemy_cooldowns[sid] = 0
+	p.qi = p.max_qi
+	res = await bm._execute_bandit_turn(p, true)
+	check.call(p.grid_cell == spot and str(res["plan"]["skill_id"]) == "python_strike" and BeastMoves.coiled(hero), "python_holds_on_and_bites", str(res["plan"]["skill_id"]))
+	hero.hp = 1
+	bm._tick_statuses(hero)
+	check.call(hero.is_alive and hero.hp == 1, "coil_does_not_kill")
+	# 轻功脱身，落地就能走
+	hero.stamina = hero.max_stamina
+	bm._begin_hero_turn()
+	bm.skill_cooldowns[4] = 0
+	var land: Array[Vector2i] = bm.get_skill_range_cells(4, hero.grid_cell).filter(func(c: Vector2i) -> bool: return BattleGrid.manhattan(c, p.grid_cell) > 1)
+	bm.execute_hero_skill(4, land[0], Vector2i.ZERO, true)
+	check.call(not land.is_empty() and hero.grid_cell == land[0] and not BeastMoves.coiled(hero) and hero.coiled_by == null and not bm.reachable_cells.is_empty(), "qinggong_slips_the_coil")
+	# 打破护体、打退，都松开
+	await _coil(bm)
+	p.ward_broken = 2
+	bm._check_battle_end()
+	check.call(not BeastMoves.coiled(hero), "breaking_the_ward_frees")
+	p.ward_broken = 0
+	await _coil(bm)
+	p.set_grid_cell(p.grid_cell + (p.grid_cell - hero.grid_cell), true)
+	bm._check_battle_end()
+	check.call(not BeastMoves.coiled(hero), "pushing_it_back_frees")
+	await _coil(bm)
+	hero.coiled_by.enemy_cooldowns["python_coil"] = 4
+	for i in range(3):
+		bm._end_unit_turn(hero)
+	bm._check_battle_end()
+	check.call(not BeastMoves.coiled(hero) and hero.coiled_by == null, "coil_runs_out")
+	await _coil(bm)
+	bm.restart_battle()
+	check.call(bm.hero.coiled_by == null and not BeastMoves.coiled(bm.hero), "restart_uncoils")
+	bm.clear_combat_rng_hooks()
+	NewbieVerify._leave()
+
+
+## 巨蟒贴着主角，这一回合只能用缠身
+static func _coil(bm: BattleManager) -> void:
+	var p := bm.dummies[0]
+	bm.hero.hp = bm.hero.max_hp
+	bm.hero.set_grid_cell(Vector2i(5, 5), true)
+	p.set_grid_cell(Vector2i(6, 5), true)
+	p.qi = p.max_qi
+	p.enemy_cooldowns = {"python_lash": 9, "python_strike": 9, "python_coil": 0}
+	await bm._execute_bandit_turn(p, true)
+
+
+## 老虎和巨蟒至少和狼群一样难（Kai 2026-12-27 试玩：狼群的强度正好，另外两样不如狼）。
+## 用走到不同地步的本事自动打，比「赢几成 × 赢的时候剩几成气血」
+static func _check_balance(check: Callable, main_node: Node) -> void:
+	const KITS := {"outer": 0, "inner": 2, "skilled": 3}
+	NewbieVerify._bind(main_node)
+	var bm: BattleManager = main_node.battle_manager
+	var ms: MartialMeridianSystem = main_node.martial_meridian_system
+	var gs: GameStateStore = main_node.game_state
+	for kit: String in KITS:
+		ms.reset_to_starter_state()
+		(main_node.get("newbie_village") as NewbieVillage).grant_basics()
+		ms.learn_internal_art("art_wudang_chunyang")
+		ms.set_primary_internal("art_wudang_chunyang")
+		if kit == "skilled":
+			for sid: String in ["taiyi_sword", "liuyun_sword", "heyun_step"]:
+				ms.learn_skill(sid)
+				ms.equip_skill(sid)
+		for i in range(int(KITS[kit])):
+			gs.set_martial_points(2000)
+			ms.upgrade_internal_art("art_wudang_chunyang")
+			ms.upgrade_skill("basic_thrust")
+			if kit == "skilled":
+				ms.upgrade_skill("taiyi_sword")
+				ms.upgrade_skill("liuyun_sword")
+		var ease := {}
+		for eid: String in FIGHTS:
+			var wins := 0
+			var left := 0.0
+			var rounds := 0
+			for i in range(SIM_FIGHTS):
+				NewbieVerify._enter(eid)
+				NewbieVerify._shuffle_opening(3000 + i)
+				if NewbieVerify._simulate():
+					wins += 1
+					left += float(bm.hero.hp) / bm.hero.max_hp
+				rounds += bm.round_number
+				NewbieVerify._leave()
+			ease[eid] = left / SIM_FIGHTS
+			print("[WILD_BEASTS] %s %s %d/%d 胜，赢的剩 %d%%，%d 回合" % [kit, eid, wins, SIM_FIGHTS, roundi(100.0 * left / maxi(1, wins)), rounds / SIM_FIGHTS])
+		for eid: String in ["houshan_tiger", "houshan_python"]:
+			check.call(float(ease[eid]) <= float(ease["houshan_wolves"]) + 0.08, "%s_as_hard_as_wolves_%s" % [eid, kit], "%.2f / %.2f" % [ease[eid], ease["houshan_wolves"]])
+	gs.set_martial_points(0)
+
+
+static func capture(main_node: Node, dir: String) -> void:
+	var tree := main_node.get_tree()
+	var bm: BattleManager = main_node.get("battle_manager")
+	var ms: MartialMeridianSystem = main_node.get("martial_meridian_system")
+	NewbieVerify._bind(main_node)
+	WardVerify._bm = bm
+	ms.reset_to_starter_state(false)
+	(main_node.get("game_state") as GameStateStore).receive_practice_sword()
+	for sid: String in ["taiyi_sword", "liuyun_sword", "heyun_step", "qi_channel"]:
+		ms.learn_skill(sid)
+	ms.learn_internal_art("art_wudang_chunyang", 3)
+	ms.set_primary_internal("art_wudang_chunyang")
+	bm.use_prototype_hero_stats = false
+	NewbieVerify._enter("houshan_tiger")
+	var t := bm.dummies[0]
+	bm.hero.set_grid_cell(Vector2i(6, 5), true)
+	t.set_grid_cell(Vector2i(8, 5), true)
+	t.hp = t.max_hp / 2
+	bm._begin_hero_turn()
+	bm._check_battle_end()
+	bm._refresh_hud_all()
+	bm.hovered_cell = t.grid_cell
+	await WardVerify._shot(tree, dir + "/beasts-1-tiger-rage.png", 0.45)
+	NewbieVerify._leave()
+	NewbieVerify._enter("houshan_python")
+	await _coil(bm)
+	bm._begin_hero_turn()
+	bm.hovered_cell = bm.dummies[0].grid_cell
+	await WardVerify._shot(tree, dir + "/beasts-2-python-coil.png", 0.45)
+	NewbieVerify._leave()
+	var pages := main_node.get("menu_pages") as MenuPages
+	pages.open("martial")
+	pages.martial_page.set_tab(1)
+	pages.martial_page.pick_skill("qi_channel")
+	await WardVerify._shot(tree, dir + "/beasts-3-channel-slot.png", 0.8)
+	tree.quit(0)

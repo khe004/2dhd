@@ -2667,9 +2667,10 @@ func _tick_statuses(u: BattleUnit) -> bool:
 		lost = mini(lost, u.hp - 1)
 	if lost <= 0:
 		return false
-	var burned := mini(lost, int(due["burn_hp"]))
+	var coiled := mini(lost, int(due["coil_hp"]))
+	var burned := mini(lost - coiled, int(due["burn_hp"]))
 	var dead := u.apply_damage(lost, false, u.position, 0.0)
-	for part: Array in [["灼烧", burned, "chunyang", 0.0], ["中毒", lost - burned, "jinglei", 0.30]]:
+	for part: Array in [["缠身", coiled, "xuanyin", 0.60], ["灼烧", burned, "chunyang", 0.0], ["中毒", lost - burned - coiled, "jinglei", 0.30]]:
 		if int(part[1]) > 0:
 			hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, part[3], 0.0), camera, "%s -%d" % [part[0], part[1]], Wuxing.COLORS[part[2]], false, false, 1)
 	if dead:
@@ -2705,6 +2706,7 @@ func _after_landing() -> void:
 	hero.next_move_bonus = maxi(hero.next_move_bonus, int(sk.get("next_move", 0)))
 	Statuses.cleanse(hero, int(sk.get("cleanse", 0)))
 	_slip_this_turn = _slip_this_turn or sk.has("slip")
+	BeastMoves.react(self)
 	if sk.has("behind_cd") and get_foes(hero).any(func(f: BattleUnit) -> bool: return f.grid_cell - f.facing_dir == hero.grid_cell):
 		skill_cooldowns[4] = maxi(0, skill_cooldowns[4] - int(sk["behind_cd"]))
 
@@ -3447,6 +3449,7 @@ func _encounter_rule(key: String) -> float:
 
 
 func _check_battle_end() -> bool:
+	BeastMoves.react(self)
 	var any_dummy_alive := false
 	var yielded: Array[BattleUnit] = []
 	var yield_pct := _encounter_rule("yield_hp_pct")
@@ -3582,12 +3585,12 @@ func _run_auto_ai_step(instant: bool = false) -> void:
 		if is_skill_learned(5) and hero.qi_buff_turns == 0 and skill_cooldowns[5] == 0 and can_afford(5) and _wants_channel():
 			execute_hero_skill(5, hero.grid_cell, Vector2i.ZERO, instant)
 			return
-	# 2. 轻功：落过去比走过去打得狠得多，才跳
+	# 2. 轻功：落过去比走过去打得狠得多，才跳；被缠住了、又一下打不开护体，就跳出来
 	if is_skill_learned(4) and skill_cooldowns[4] == 0 and can_afford(4):
 		var landings: Array[Vector2i] = get_skill_range_cells(4, hero.grid_cell).filter(func(c: Vector2i) -> bool:
 			return get_foes(hero).any(func(f: BattleUnit) -> bool: return BattleGrid.manhattan(f.grid_cell, c) <= 2))
 		var leap := _best_auto_attack(landings)
-		if float(leap["score"]) > float(best["score"]) * AUTO_LEAP_GAIN:
+		if float(leap["score"]) > float(best["score"]) * AUTO_LEAP_GAIN or (BeastMoves.coiled(hero) and not bool(best["opens"]) and float(leap["score"]) > 0.0):
 			execute_hero_skill(4, leap["from"], Vector2i.ZERO, instant)
 			return
 	if float(best["score"]) > 0.0:
@@ -4871,6 +4874,9 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 	active_unit = null
 	grid.sync_unit_facing_markers(all_units)
 	if not _check_battle_end():
+		var held := BeastMoves.held_by(unit, self)
+		if held != null: # 缠着人，身子贴过去
+			unit.set_lunge_offset((held.position - unit.position).normalized() * BeastMoves.HOLD_LEAN)
 		phase = Phase.ATB_TICK
 		_refresh_hud_all()
 	return result
@@ -4945,6 +4951,8 @@ func _resolve_bandit_hit(unit: BattleUnit, target: BattleUnit, sid: String, sk: 
 		var full := InnerArts.reflects(target)
 		InnerArts.feed_taiji(target)
 		_mark(target, sk.get("apply", {}))
+		if BeastMoves.coiled(target) and (sk.get("apply", {}) as Dictionary).has(BeastMoves.COIL):
+			target.coiled_by = unit
 		_mark(target, InnerArts.buff(unit, "hit", {}))
 		if full:
 			_reflect(unit, dmg)
