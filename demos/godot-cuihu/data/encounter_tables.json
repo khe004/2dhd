@@ -583,7 +583,7 @@
       "heavy": true
     },
     "arena_frost_palm": {"name": "寒霜掌", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "LINE_2", "mult": 1.1, "heavy": false},
-    "arena_frost_pin": {"name": "玄冰锁步", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "REACH_2", "mult": 1.15, "slow_move": 1, "slow_turns": 1, "heavy": false},
+    "arena_frost_pin": {"name": "玄冰锁步", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "REACH_2", "mult": 1.15, "apply": {"root": 1}, "heavy": false},
     "arena_frost_sweep": {"name": "霜天横扫", "qi_cost": 45, "qi_gain": 0, "cd": 3, "shape": "ROW_3", "mult": 1.35, "heavy": true},
     "wd_sword_point": {"name": "太极剑·点剑", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "SINGLE", "mult": 1.0, "heavy": false},
     "wd_yunshou": {"name": "云手", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "SINGLE", "mult": 1.2, "knockback": 1, "heavy": false},

@@ -33,6 +33,15 @@ static func run(main_node: Node) -> void:
 		ms.learn_skill(k)
 	_front(ms, InnerArts.CHUNYANG, 1)
 
+	# 招式只能用 apply 上状态，旧的 slow_move / slow_turns 已经没人读
+	var stale: Array[String] = []
+	var moves: Dictionary = EnemyAI.load_data()["enemy_skills"]
+	for id: String in moves:
+		var move: Dictionary = moves[id]
+		if move.has("slow_move") or move.has("slow_turns") or not Statuses.INFO.has_all((move.get("apply", {}) as Dictionary).keys()):
+			stale.append(id)
+	check.call(stale.is_empty(), "enemy_moves_use_real_statuses", str(stale))
+
 	# ---------- 1. 六种状态
 	_enter("wudang_spar_song")
 	var hero := _bm.hero
