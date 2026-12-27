@@ -47,9 +47,9 @@ static func total_neili(by_vein: Dictionary) -> Dictionary:
 
 
 ## by_vein 不给，就当全部内力都在 vein 这一行（敌人）
-static func setup(u: BattleUnit, neili: int, max_ward: int, vein: String = "", regen: float = REGEN, by_vein: Dictionary = {}) -> void:
+static func setup(u: BattleUnit, neili: int, max_ward: int, vein: String = "", regen: float = REGEN, by_vein: Variant = null) -> void:
 	u.neili = neili
-	u.neili_by_vein = by_vein if not by_vein.is_empty() else {vein: float(neili)}
+	u.neili_by_vein = by_vein if by_vein is Dictionary else {vein: float(neili)}
 	u.vein = vein
 	u.max_ward = max_ward
 	u.ward = max_ward

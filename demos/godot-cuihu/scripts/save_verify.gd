@@ -100,6 +100,7 @@ static func run(main_node: Node) -> void:
 	var grown: Dictionary = raw_old["martial_meridian"]
 	grown.erase("growth_version")
 	grown["bonus_meridian_points"] = 0
+	grown["meridian_unlocked_counts"]["ren"] = 3
 	var f := FileAccess.open(sv.slot_path("slot_3"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(raw_old))
 	f.close()

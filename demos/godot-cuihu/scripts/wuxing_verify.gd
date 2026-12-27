@@ -145,9 +145,13 @@ static func run(main_node: Node) -> void:
 	sv.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	sv.autosave_enabled = false
 	var saved := JSON.stringify((sv.read_slot("auto")["slot"] as SaveSlotData).martial_meridian)
-	check.call(saved.contains('"primary_internal_id":"art_wudang_chunyang"') and ms.sub_internal_ids == ["art_tuna_basic", "art_wudang_taiji"], "quit_in_battle_saves_the_real_front", str(ms.sub_internal_ids))
+	check.call(saved.contains('"primary_internal_id":"art_wudang_chunyang"') and saved.contains('"sub_internal_ids":["art_tuna_basic","art_wudang_taiji"]') and ms.sub_internal_ids == ["art_tuna_basic", "art_wudang_taiji"], "quit_in_battle_saves_the_real_front", str(ms.sub_internal_ids))
 	# 停在后台印上离开战斗、又卸了一门，再进来不能出错；选了招就看招
+	_bm.phase = BattleManager.Phase.PLAYER_TURN
+	_bm._begin_hero_turn()
+	_bm._refresh_hud_all()
 	hud._press_back_seal(1)
+	check.call(hud._art_hover == 1 and hud._art_armed, "seal_is_armed_before_leaving")
 	_leave()
 	ms.sub_internal_ids = ["art_tuna_basic"]
 	_enter("wudang_spar_song")
