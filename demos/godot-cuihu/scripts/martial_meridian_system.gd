@@ -658,6 +658,23 @@ func upgrade_skill(skill_id: String, knowledge_level: int = 10) -> Dictionary:
 	}
 
 
+## 不花武学点升一重（闭关参悟，任务 #109）：没学会、到顶了、对应的穴位没通都不升
+func can_raise(art_or_skill_id: String) -> bool:
+	if learned_internal_ranks.has(art_or_skill_id):
+		return get_internal_rank(art_or_skill_id) < (internal_arts_by_id[art_or_skill_id] as InternalArtData).max_rank
+	return learned_skill_ranks.has(art_or_skill_id) and get_skill_rank(art_or_skill_id) < (skills_by_id[art_or_skill_id] as SkillData).max_rank and rank_gate(art_or_skill_id).is_empty()
+
+
+func raise_rank(art_or_skill_id: String) -> bool:
+	if not can_raise(art_or_skill_id):
+		return false
+	var ranks := learned_internal_ranks if learned_internal_ranks.has(art_or_skill_id) else learned_skill_ranks
+	ranks[art_or_skill_id] = int(ranks[art_or_skill_id]) + 1
+	has_player_modified_growth = true
+	growth_changed.emit()
+	return true
+
+
 ## 心法升到这一重给几点经脉点
 func points_at_rank(art: InternalArtData, rank: int) -> int:
 	return art.meridian_pts_per_break if rank % POINT_RANK_STEP == 0 else 0

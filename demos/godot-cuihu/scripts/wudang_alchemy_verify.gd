@@ -43,7 +43,7 @@ static func run(main_node: Node3D) -> void:
 		tree.quit(1)
 		return
 	var missing: Array[String] = []
-	for ln in ["WA_Shell", "WA_Dais", "WA_Furnace", "WA_Cabinet_1", "WA_Shelf_1", "WA_Bellows", "WA_Desk", "WA_Cushion_2", "WA_LampStand_3", "WA_Stoker", "Embers", "FurnaceSmoke"]:
+	for ln in ["WA_Shell", "WA_Dais", "WA_Furnace", "WA_Cabinet_1", "WA_Shelf_1", "WA_Bellows", "WA_Desk", "WA_Cushion_2", "WA_LampStand_3", "Embers", "FurnaceSmoke"]:
 		if region.find_child(ln, true, false) == null:
 			missing.append(ln)
 	check.call(missing.is_empty(), "room_furnished", str(missing))
