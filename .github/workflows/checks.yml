@@ -13,7 +13,7 @@ concurrency:
 jobs:
   headless-gates:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       GODOT_VERSION: 4.7.2
     steps:
@@ -37,12 +37,13 @@ jobs:
           chmod +x ~/godot/godot
 
       - name: Run all headless gates
-        run: GODOT=~/godot/godot scripts/run_checks.sh
+        run: CHECK_JOBS=3 GODOT=~/godot/godot scripts/run_checks.sh
 
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: check-logs
-          path: .check-logs/
+          path: .check-logs/*.log
+          include-hidden-files: true
           retention-days: 7
