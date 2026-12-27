@@ -219,6 +219,42 @@ static func run(main_node: Node) -> void:
 	_gs.knowledge_level = 10
 	_give("wd_scripture_copy")
 	check.call(not _dir._can_read(SID) and not _dir._can_read(SID, "disciple_dorm") and not str(_dir._finish_daily(SID, "wd_scripture_copy", "ok")["gain"]).contains("学识"), "nothing_left_to_read_at_ten")
+	_unread()
+	_gs.knowledge_level = 9
+	_gs.set_flag("prog_" + GameStateStore.STUDY_KEY, 8)
+	_dir.rest_one_day(SID, true)
+	_give("wd_scripture_copy")
+	check.call(str(_dir._finish_daily(SID, "wd_scripture_copy", "ok")["gain"]).ends_with("学识升到 10") and _gs.knowledge_level == 10, "last_level_is_still_announced")
+	# 夜里先演一段戏，演完接着读，经不白读；书院读过的次数经得起存读档
+	_start()
+	_unread()
+	_gs.advance_knowledge_progressive(GameStateStore.STUDY_KEY, 1)
+	_gs.global_flags = JSON.parse_string(JSON.stringify(_gs.global_flags))
+	_dir.side._rest = {"sid": SID, "bed": "", "art": SectStoryDirector.READ}
+	_dir.side.resume_rest()
+	check.call(_gs.knowledge_level == 3 and _gs.get_progressive_count(GameStateStore.STUDY_KEY) == 1, "reading_resumes_after_a_night_scene", "学识 %d" % _gs.knowledge_level)
+	# 什么时候能读：办砸了、思过、大典那几日不行；出师以后行；没有武功可参悟也能读
+	_unread()
+	var st4 := _sm.get_state(SID)
+	var free_month := _dir._can_read(SID)
+	st4["confined_until"] = _sm.current_day + 5
+	var shut := _dir._can_read(SID)
+	st4["confined_until"] = 0
+	_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_ARENA
+	var at_ceremony := _dir._can_read(SID)
+	_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_NONE
+	st4["status"] = SectManager.STATUS_GRADUATED
+	var after_grad := _dir._can_read(SID)
+	st4["status"] = SectManager.STATUS_MEMBER
+	ms.learned_internal_ranks.clear()
+	ms.learned_skill_ranks.clear()
+	_dir.interact_facility(MT, "meditation_room")
+	WudangSectVerify._advance_to_choices(_dq)
+	var only_read := WudangSectVerify._find_choice(_dq, "读一个月的经") >= 0 and WudangSectVerify._find_choice(_dq, "闭关参悟") < 0
+	_dq.close_dialogue()
+	_give("wd_scripture_copy")
+	_dir._finish_daily(SID, "wd_scripture_copy", "fail")
+	check.call([free_month, shut, at_ceremony, after_grad, only_read, _dir._can_read(SID)] == [true, false, false, true, true, false], "when_reading_is_open", str([free_month, shut, at_ceremony, after_grad, only_read]))
 	# 一路打到大典学识大约几级：每月办摆在头里的两件，中间腾不腾一个月读经
 	var levels := {}
 	for reads in range(3):

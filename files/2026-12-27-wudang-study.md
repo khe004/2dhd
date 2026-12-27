@@ -21,6 +21,6 @@ Kai 2026-12-27 试玩时问山上哪里能涨学识，同意了“抄经加学�
 
 ## 验证
 
-`wudang-time` 229 项，另外跑了 sect-loop、wudang-sect、wudang-play、wudang-side、wudang-story、sect-panel、meridian、ink-ui、dialogue-world、luoyang-interiors、stamina、save，全部通过。
+`wudang-time` 232 项，另外跑了 sect-loop、wudang-sect、wudang-play、wudang-side、wudang-story、sect-panel、meridian、ink-ui、dialogue-world、luoyang-interiors、stamina、save，全部通过。
 
 截图：`files/2026-12-27-wudang-study-rest.png`。

@@ -1460,7 +1460,7 @@ func _pass_night(sid: String, bed: String = "", days: int = 1, art: String = "")
 		var knew := int(_game_get("knowledge_level", 1))
 		game_state.call("advance_knowledge_progressive", GameStateStore.STUDY_KEY, int(rest["read"]["study"]))
 		_queue_toast(_study_text(knew))
-	var had: int = martial.get_total_meridian_points_earned() if art != "" else 0
+	var had: int = martial.get_total_meridian_points_earned() if art not in ["", READ] else 0
 	if art not in ["", READ] and martial.raise_rank(art):
 		var got: int = martial.get_total_meridian_points_earned() - had
 		_queue_toast("「%s」升到第%s重%s" % [martial.display_name_of(art), _num(_art_rank(art)), "，经脉点 +%d" % got if got > 0 else ""])
@@ -1975,7 +1975,7 @@ func _study_text(knew: int) -> String:
 	var level := int(_game_get("knowledge_level", 1))
 	if level > knew:
 		return "学识升到 %d" % level
-	if level >= KNOWLEDGE_TOP or not game_state.has_method("get_progressive_count"):
+	if level >= KNOWLEDGE_TOP or game_state == null or not game_state.has_method("get_progressive_count"):
 		return ""
 	return "学识进度 %d/%d" % [game_state.call("get_progressive_count", GameStateStore.STUDY_KEY), level + 1]
 
@@ -2138,8 +2138,9 @@ func _finish_daily(sid: String, did: String, grade: String, line: String = "") -
 		lines.append(line if line != "" else _grade_line(sid, grade))
 		var rew: Dictionary = done.get("rewards", {})
 		var gain := _gain_text(sect_manager.get_renown(sid) - before, int(rew.get("silver", 0)), int(rew.get("martial_points", 0)))
-		if int(rew.get("study", 0)) > 0 and _study_text(knew) != "":
-			gain += " · " + _study_text(knew)
+		var learned := _study_text(knew) if int(rew.get("study", 0)) > 0 else ""
+		if learned != "":
+			gain += (" · " if gain != "" else "") + learned
 		res["completed"] = true
 		res["rewards"] = rew
 		_after_daily(sid, did)
