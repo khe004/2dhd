@@ -362,7 +362,7 @@ func _ready() -> void:
 	sect_story_director.bind(sect_manager, dialogue_quest_manager, game_state, world_router, martial_meridian_system)
 	sect_story_director.battle_requester = request_sect_encounter
 	encounter_finished.connect(sect_story_director.on_encounter_finished)
-	hud.is_late_night = func() -> bool: return sect_story_director.field.is_night(sect_story_director._sect_for_region(world_router.current_region_id))
+	hud.is_late_night = func() -> bool: return sect_story_director.field.is_night(sect_story_director._sect_for_region(world_router.current_region_id)) or sect_story_director.side.night
 	sect_story_director.day_guide_changed.connect(hud.set_day_guide)
 	sect_story_director.transition_busy = is_battle_transition_locked
 	battle_manager.curtain_finished.connect(sect_story_director.on_curtain_finished)
@@ -780,8 +780,12 @@ func _parse_cli_capture() -> void:
 			capture_mode = "battle_ui_" + (bkspec[1] if bkspec.size() > 1 else "turn")
 		elif a == "--verify-wudang-play":
 			verify_wudang_play_mode = true
+		elif a.begins_with("--capture-wudang-film="):
+			WudangStoryVerify.film.call_deferred(self, a.substr("--capture-wudang-film=".length()))
 		elif a.begins_with("--capture-wudang-story="):
 			WudangStoryVerify.capture.call_deferred(self, a.substr("--capture-wudang-story=".length()))
+		elif a == "--verify-wudang-side":
+			WudangSideVerify.run.call_deferred(self)
 		elif a == "--verify-ally":
 			AllyVerify.run.call_deferred(self)
 		elif a.begins_with("--capture-ally="):
@@ -1948,6 +1952,8 @@ func _exit_battle_immediate() -> void:
 	var was_victory := (battle_manager.phase == BattleManager.Phase.VICTORY)
 	var finished_enc := active_encounter_id
 	active_encounter_id = ""
+	sect_story_director.hero_hp_left = 100.0 * battle_manager.hero.hp / maxi(1, battle_manager.hero.max_hp)
+	battle_manager.hero_hp_pct = 100.0
 	var synced_qi_style := battle_manager.hero_qi_style
 	battle_manager.exit_battle_immediate()
 	in_battle_mode = false
@@ -1991,8 +1997,10 @@ func request_sect_encounter(encounter_id: String, hp_scale: float = 1.0) -> bool
 	if battle_manager == null or not battle_manager.is_table_encounter(encounter_id):
 		return false
 	battle_manager.enemy_hp_scale = hp_scale
+	battle_manager.hero_hp_pct = sect_story_director.arena_start_hp()
 	var ok := request_encounter_battle(encounter_id, _is_tool_run() and not real_battle_curtain)
 	if not ok:
+		battle_manager.hero_hp_pct = 100.0
 		battle_manager.enemy_hp_scale = 1.0
 	return ok
 

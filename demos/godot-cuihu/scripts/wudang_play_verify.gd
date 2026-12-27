@@ -910,6 +910,8 @@ static func run(main_node: Node) -> void:
 	_main.set("cam_orbit_offset", Vector2.ZERO)
 	check.call(_back_in_hall(router, player, duel_spot, env, hall_ambient), "lost_duel_returns_to_the_hall", "%s %s %.2f/%.2f" % [router.current_region_id, player.position, env.ambient_light_energy, hall_ambient])
 	_dq.close_dialogue()
+	for tale: Dictionary in _dir.content[SID]["side_stories"]: # 支线的夜戏会在睡前演，这里只看出师，归 wudang-side 查
+		(_dir.get_story(SID)["side"] as Dictionary)[tale["id"]] = {"step": (tale["steps"] as Array).size(), "done": []}
 	_dir.rest_one_day(SID, true)
 	_dq.open_dialogue_for_npc(MASTER)
 	_choose("出师")
