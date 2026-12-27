@@ -171,6 +171,9 @@ func show_enemy(u: BattleUnit) -> void:
 	if u.front_art != "":
 		_rule()
 		_line(InnerArts.name_of(u.front_art) + (" · %d 回合" % mini(u.qi_buff_turns, InnerArts.BUFF_TURNS) if u.qi_buff_turns > 0 else ""), InkUI.BRIGHT_GOLD if u.qi_buff_turns > 0 else InkUI.PAPER)
+	if u.raging:
+		_rule()
+		_line("发狂", Color("ff8a5c"))
 	if u.guard_turns > 0:
 		_rule()
 		_line("架招 · %d 回合" % u.guard_turns, InkUI.BRIGHT_GOLD)

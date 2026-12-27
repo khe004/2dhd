@@ -225,6 +225,12 @@ static func _check_rage_and_coil(check: Callable, bm: BattleManager) -> void:
 	check.call(str(res["plan"]["skill_id"]) == "tiger_frenzy" and int(res["damage"]) > 0, "frenzy_lands", str(res["plan"]["skill_id"]))
 	bm.restart_battle()
 	t = bm.dummies[0]
+	t.hp = t.max_hp / 2 + 5
+	t.statuses = {"poison": 3}
+	res = await bm._execute_bandit_turn(t, true)
+	check.call(t.raging and str(res["plan"]["skill_id"]) == "tiger_frenzy", "poison_brings_the_rage_at_once", str(res["plan"].get("skill_id")))
+	bm.restart_battle()
+	t = bm.dummies[0]
 	check.call(not t.raging and [t.atk, t.spd, t.def_stat, t.base_move] == calm and t.enemy_skill_ids.has("tiger_pounce"), "restart_calms_the_tiger")
 	NewbieVerify._leave()
 
@@ -252,6 +258,30 @@ static func _check_rage_and_coil(check: Callable, bm: BattleManager) -> void:
 	var land: Array[Vector2i] = bm.get_skill_range_cells(4, hero.grid_cell).filter(func(c: Vector2i) -> bool: return BattleGrid.manhattan(c, p.grid_cell) > 1)
 	bm.execute_hero_skill(4, land[0], Vector2i.ZERO, true)
 	check.call(not land.is_empty() and hero.grid_cell == land[0] and not BeastMoves.coiled(hero) and hero.coiled_by == null and not bm.reachable_cells.is_empty(), "qinggong_slips_the_coil")
+	# 落在巨蟒旁边一格也算挣开，自动战斗跳出来也一样
+	for auto in [false, true]:
+		await _coil(bm)
+		hero.stamina = hero.max_stamina
+		hero.ward = hero.max_ward
+		bm._begin_hero_turn()
+		bm.skill_cooldowns.fill(9 if auto else 0)
+		bm.skill_cooldowns[0] = 0
+		bm.skill_cooldowns[4] = 0
+		p.ward = p.max_ward
+		if auto:
+			bm._run_auto_ai_step(true)
+		else:
+			var beside: Array[Vector2i] = bm.get_skill_range_cells(4, hero.grid_cell).filter(func(c: Vector2i) -> bool: return BattleGrid.manhattan(c, p.grid_cell) == 1)
+			bm.execute_hero_skill(4, beside[0], Vector2i.ZERO, true)
+		check.call(hero.grid_cell != Vector2i(5, 5) and not BeastMoves.coiled(hero) and hero.coiled_by == null and not bm.reachable_cells.is_empty(), "auto_leap_slips_the_coil" if auto else "landing_beside_it_still_slips", str(hero.grid_cell))
+	# 破着体的时候不白缠
+	bm.hero.set_grid_cell(Vector2i(5, 5), true)
+	p.set_grid_cell(Vector2i(6, 5), true)
+	p.ward_broken = 2
+	p.qi = p.max_qi
+	p.enemy_cooldowns = {"python_lash": 9, "python_strike": 9, "python_coil": 0}
+	check.call(str(EnemyAI.plan_turn(p, bm)["skill_id"]) != "python_coil", "broken_python_does_not_coil")
+	p.ward_broken = 0
 	# 打破护体、打退，都松开
 	await _coil(bm)
 	p.ward_broken = 2

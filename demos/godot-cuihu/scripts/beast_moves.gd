@@ -39,6 +39,12 @@ static func react(mgr: BattleManager) -> void:
 			_go_mad(d, mgr)
 
 
+## 用轻功跳走，落在它身边也算挣开
+static func slip(u: BattleUnit, mgr: BattleManager) -> void:
+	if u.coiled_by != null:
+		_let_go(u, mgr)
+
+
 static func _still_held(u: BattleUnit) -> bool:
 	var by := u.coiled_by
 	return u.is_alive and coiled(u) and by.is_alive and by.ward_broken == 0 and by.stun_turns == 0 and BattleGrid.manhattan(u.grid_cell, by.grid_cell) == 1

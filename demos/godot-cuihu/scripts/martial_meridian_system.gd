@@ -1306,6 +1306,7 @@ func import_state(raw: Dictionary) -> bool:
 			if internal_arts_by_id.has(str(k)):
 				learned_internal_ranks[str(k)] = clampi(int(ir[k]), 1, MAX_RANK)
 
+	var refund := 0
 	learned_skill_ranks.clear()
 	if raw.get("learned_skill_ranks") is Dictionary:
 		var sr: Dictionary = raw["learned_skill_ranks"]
@@ -1315,7 +1316,7 @@ func import_state(raw: Dictionary) -> bool:
 				var rank := clampi(int(sr[k]), 1, MAX_RANK)
 				learned_skill_ranks[str(k)] = mini(rank, sk.max_rank)
 				for past in range(sk.max_rank, rank): # 运功以前能单独升重，花掉的武学点退回来（按没打折的价）
-					martial_points += sk.base_mp_cost * past
+					refund += sk.base_mp_cost * past
 
 	# 空串是正常值：还没学心法就存的档。记录的主修对不上时，退回已学的第一门
 	primary_internal_id = str(raw.get("primary_internal_id", ""))
@@ -1364,6 +1365,8 @@ func import_state(raw: Dictionary) -> bool:
 
 	active_preset_index = clampi(int(raw.get("active_preset_index", 0)), 0, presets.size() - 1)
 	has_player_modified_growth = bool(raw.get("has_player_modified_growth", false))
+	if refund > 0: # 全部读完再加
+		martial_points += refund
 	primary_vein_changed.emit(get_primary_vein_id(), primary_internal_id)
 	growth_changed.emit()
 	return true

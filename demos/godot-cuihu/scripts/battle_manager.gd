@@ -831,6 +831,8 @@ func exit_battle_immediate() -> void:
 	is_active = false
 	phase = Phase.INACTIVE
 	enemy_target = null
+	for u in all_units:
+		u.coiled_by = null
 	_restore_front_art()
 	_deterministic_frozen = false
 	_clear_transient_fx()
@@ -2706,7 +2708,7 @@ func _after_landing() -> void:
 	hero.next_move_bonus = maxi(hero.next_move_bonus, int(sk.get("next_move", 0)))
 	Statuses.cleanse(hero, int(sk.get("cleanse", 0)))
 	_slip_this_turn = _slip_this_turn or sk.has("slip")
-	BeastMoves.react(self)
+	BeastMoves.slip(hero, self)
 	if sk.has("behind_cd") and get_foes(hero).any(func(f: BattleUnit) -> bool: return f.grid_cell - f.facing_dir == hero.grid_cell):
 		skill_cooldowns[4] = maxi(0, skill_cooldowns[4] - int(sk["behind_cd"]))
 
@@ -4757,6 +4759,7 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 	if _tick_ailments(unit, instant):
 		await _end_skipped_turn(unit, instant)
 		return {"plan": {}, "damage": 0, "relation": "", "knockback": false, "blocked": false, "skipped": true}
+	BeastMoves.react(self) # 灼烧、中毒刚掉到半血的，这一回合就发狂
 
 	var plan := EnemyAI.plan_turn(unit, self)
 	var target: BattleUnit = plan["target"]

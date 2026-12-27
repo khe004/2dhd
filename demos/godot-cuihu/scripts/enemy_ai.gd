@@ -285,6 +285,8 @@ static func _best_attack(unit: BattleUnit, target: BattleUnit, candidates: Array
 		var shape := str(sk.get("shape", ""))
 		if shape == "SELF" or not is_skill_ready(unit, sid) or (holding and not BeastMoves.keeps_hold(sk)):
 			continue
+		if unit.ward_broken > 0 and (sk.get("apply", {}) as Dictionary).has(BeastMoves.COIL): # 破着体缠不住人
+			continue
 		if shape == "LEAP_ROW_3":
 			var leap := _best_leap(unit, target, sid, sk, mgr, occ)
 			if not leap.is_empty() and float(leap["score"]) > best_score:
