@@ -262,7 +262,7 @@ static func _plan_art(unit: BattleUnit, best: Dictionary) -> String:
 		return ""
 	if unit.front_art == InnerArts.TAIJI and (unit.ward_broken > 0 or float(unit.ward) >= unit.max_ward * TAIJI_WARD):
 		return ""
-	if InnerArts.is_nourish(unit.front_art) and unit.max_qi - unit.qi < InnerArts.NOURISH_QI / 2:
+	if InnerArts.is_nourish(unit.front_art) and not InnerArts.needs_nourish(unit, InnerArts.NOURISH_QI / 2):
 		return ""
 	return CHANNEL
 

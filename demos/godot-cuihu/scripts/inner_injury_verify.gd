@@ -92,8 +92,36 @@ static func run(main_node: Node) -> void:
 			InnerArts.rest(hero)
 		else:
 			hero.front_art = str(row[0])
-			InnerArts.start_channel(hero, [] as Array[BattleUnit])
+			InnerArts.channel_qi(hero, 0, 0)
 		check.call(hero.inner_wound == 100 - int(row[1]) * 2 and hero.max_qi + hero.inner_wound == 200, "recovers_%s" % row[0], str(hero.inner_wound))
+	# 真的运一次功：先养伤抬上限，再加真气，主角和对手一样；伤重了自己会想到养
+	for u: BattleUnit in [hero, foe]:
+		var kept := [u.front_art, u.art_ranks.duplicate()]
+		u.front_art = "art_taihua_yangqi"
+		u.art_ranks["art_taihua_yangqi"] = 1
+		InnerInjury.clear(u)
+		u.statuses.clear()
+		u.inner_wound = 100
+		u.max_qi = 100
+		u.qi = 100
+		u.channel_cd = 0
+		u.qi_buff_turns = 0
+		u.next_hit_bonus = 0.0
+		var wants := false
+		if u.is_player:
+			wants = _bm._wants_channel()
+			_bm._begin_hero_turn()
+			var ch := InnerArts.channel_def(u.front_art, 1)
+			_bm.last_qi_gain = InnerArts.channel_qi(u, int(ch["qi_cost"]), int(ch["qi_gain"]))
+			_bm._start_hero_channel()
+		else:
+			Ward.setup(hero, 50, 9999)
+			wants = EnemyAI._plan_art(u, {}) == EnemyAI.CHANNEL
+			await _bm._enemy_channel(u, true, 0)
+		check.call(wants, "wounded_%s_wants_to_nourish" % ("hero" if u.is_player else "foe"))
+		check.call(u.max_qi == 140 and u.inner_wound == 60 and u.qi == 140, "nourish_heals_first_then_fills_%s" % ("hero" if u.is_player else "foe"), "%d/%d 内伤 %d" % [u.qi, u.max_qi, u.inner_wound])
+		u.front_art = kept[0]
+		u.art_ranks = kept[1]
 	# 7. 重开、下一场都清掉
 	_bm.restart_battle()
 	check.call(_bm.hero.inner_wound == 0 and _bm.dummies[0].inner_wound == 0 and _bm.dummies[0].max_qi == full, "restart_clears", str(_bm.dummies[0].max_qi))
@@ -153,7 +181,29 @@ static func run(main_node: Node) -> void:
 	check.call(hero.fist_force == Ward.MAX_FIST_FORCE - 1, "idle_turn_loses_a_layer")
 	_bm._refresh_hud_all()
 	check.call(_bm.hud.hero_buff_label.text.contains("拳劲 4"), "hud_shows_fist_force", _bm.hud.hero_buff_label.text)
+	# 被闪开：不受内伤，拳劲不涨也不掉；追击也带内伤；打到一半重开，记着的内伤一起清
+	WardVerify._face(foe)
+	InnerInjury.heal(foe, 1.0)
+	hero.qi = hero.max_qi
+	foe.dodge_rate = 1.0
+	_bm.set_combat_rng_override(0.0)
+	_bm.execute_hero_skill(idx, foe.grid_cell, Vector2i(1, 0), true)
+	check.call(foe.inner_wound == 0 and foe.pending_wound == 0 and hero.fist_force == 4, "dodge_leaves_no_wound", str(hero.fist_force))
+	foe.dodge_rate = 0.0
+	hero.crit_rate = 0.0
+	hero.combo_rate = 1.0
+	foe.max_hp = 760
+	foe.hp = 760
+	foe.ward = 0
+	foe.ward_broken = 2
+	WardVerify._face(foe)
+	est = _bm.estimate_damage(hero, foe, idx, hero.grid_cell)
+	_bm.execute_hero_skill(idx, foe.grid_cell, Vector2i(1, 0), true)
+	check.call(foe.inner_wound > int(est["wound"]) and foe.pending_wound == 0, "combo_wounds_too", "%d > %d" % [foe.inner_wound, est["wound"]])
+	_bm.set_combat_rng_override(0.99)
+	InnerInjury.strike(foe, 200, 1.0)
 	_bm.restart_battle()
+	check.call(_bm.dummies[0].pending_wound == 0 and _bm.dummies[0].inner_wound == 0, "restart_drops_the_pending_wound")
 	check.call(_bm.hero.fist_force == 0, "restart_clears_fist_force")
 	WardVerify._leave()
 
@@ -194,6 +244,9 @@ static func capture(main_node: Node, dir: String) -> void:
 	hero.qi = hero.max_qi
 	_bm.hovered_cell = foe.grid_cell
 	_bm._refresh_hover_feedback()
+	_bm.select_skill(_slot("cotton_palm"))
+	await WardVerify._shot(tree, dir + "/injury-0-preview.png", 0.8)
+	_bm.cancel_skill_selection()
 	_bm.set_simulation_frozen(false)
 	_bm.execute_hero_skill(_slot("cotton_palm"), foe.grid_cell, Vector2i(1, 0), false)
 	while foe.inner_wound == 0 and _bm.phase == BattleManager.Phase.ANIMATING:

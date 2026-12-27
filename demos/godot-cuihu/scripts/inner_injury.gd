@@ -72,7 +72,7 @@ static func clear(u: BattleUnit) -> void:
 
 ## 换了前台内功，真气上限重算过：内伤按原来的几成接着压
 static func reapply(u: BattleUnit, pct: float) -> void:
-	u.inner_wound = roundi(u.max_qi * pct)
+	u.inner_wound = mini(roundi(u.max_qi * pct), roundi(u.max_qi * MAX_WOUND))
 	u.max_qi -= u.inner_wound
 
 

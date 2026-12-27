@@ -1471,7 +1471,10 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	# Deduct Qi & start cooldown
 	has_cast_this_turn = true
 	last_qi_gain = roundi(int(sk["qi_gain"]) * Statuses.qi_mult(hero))
-	hero.qi = clampi(hero.qi - cost + last_qi_gain, 0, hero.max_qi)
+	if str(sk["id"]) == "qi_channel" and hero.front_art != "":
+		last_qi_gain = InnerArts.channel_qi(hero, cost, last_qi_gain)
+	else:
+		hero.qi = clampi(hero.qi - cost + last_qi_gain, 0, hero.max_qi)
 	hero.stamina -= get_stamina_cost(skill_idx)
 	skill_cooldowns[skill_idx] = int(sk["cd"])
 	_light_used = _light_used or skill_idx == 4
@@ -2575,10 +2578,10 @@ func _finish_cast(sk: Dictionary, summary: Dictionary) -> void:
 	if bool(sk.get("taiji", false)) and hero.taiji > 0:
 		hero.taiji = mini(hero.taiji, int(sk.get("taiji_keep", 0)))
 	var hits: Array = (summary["hits"] as Array).filter(func(h: Dictionary) -> bool: return not bool(h.get("dodged", false)))
+	hero.fist_used = hero.fist_used or Ward.FISTS.has(str(sk["id"])) # 被闪开也算用过，只是不往上攒
 	if hits.is_empty():
 		return
 	if Ward.FISTS.has(str(sk["id"])):
-		hero.fist_used = true
 		if hero.neili > 0 and hero.fist_force < Ward.MAX_FIST_FORCE:
 			hero.fist_force += 1
 			hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "拳劲 %d 层" % hero.fist_force, Color(1.00, 0.80, 0.52), false, false, 1)
@@ -3064,8 +3067,9 @@ func _tick_ailments(u: BattleUnit, instant: bool) -> bool:
 		if u.mianjin_turns == 0:
 			u.mianjin = 0
 		dmg = InnerInjury.strike(u, dmg, 1.0) # 绵劲往里钻，练内功的人伤的是真气
+		var wound := InnerInjury.settle(u)
 		var dead := u.apply_damage(dmg, false, hero.position, 0.06)
-		hud.spawn_floating_text(u.get_head_world_pos(), camera, "绵劲 -%d" % dmg, Color(0.74, 0.94, 1.00), false, false, 1)
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, "绵劲 -%d" % (wound if wound > 0 else dmg), INNER_COLOR if wound > 0 else Color(0.74, 0.94, 1.00), false, false, 1)
 		if not instant:
 			wudang_vfx.spawn_cotton_burst(u.position, 0.55, 0.6)
 		if dead:
@@ -3649,7 +3653,7 @@ func _wants_channel() -> bool:
 		return hero.ward_broken == 0 and hero.ward * 2 < hero.max_ward
 	if hero.front_art == InnerArts.YIJIN: # 当场修护体，满着就不用
 		return hero.ward_broken > 0 or hero.ward * 2 < hero.max_ward
-	return not InnerArts.is_nourish(hero.front_art) or hero.max_qi - hero.qi >= InnerArts.NOURISH_QI or (InnerArts.channel(hero).has("next") and hero.next_hit_bonus == 0.0)
+	return not InnerArts.is_nourish(hero.front_art) or InnerArts.needs_nourish(hero, InnerArts.NOURISH_QI) or (InnerArts.channel(hero).has("next") and hero.next_hit_bonus == 0.0)
 
 
 ## 从这些格子里挑一格、一招、一个方向，打得最狠的那个。score 是 0 就是都够不着
@@ -4997,8 +5001,7 @@ func _resolve_bandit_hit(unit: BattleUnit, target: BattleUnit, sid: String, sk: 
 ## 对手运功：提气、护体气罩住全身。演完返回 true
 func _enemy_channel(unit: BattleUnit, instant: bool, gen: int) -> bool:
 	var def := InnerArts.channel_def(unit.front_art, int(unit.art_ranks.get(unit.front_art, 0)))
-	var gain := roundi(int(def["qi_gain"]) * Statuses.qi_mult(unit))
-	unit.qi = clampi(unit.qi - int(def["qi_cost"]) + gain, 0, unit.max_qi)
+	var gain := InnerArts.channel_qi(unit, int(def["qi_cost"]), roundi(int(def["qi_gain"]) * Statuses.qi_mult(unit)))
 	unit.channel_cd = int(def["cd"])
 	hud.show_cast_banner(InnerArts.name_of(unit.front_art), Wuxing.COLORS.get(unit.vein, Color.WHITE), false, 1.1 / speed_mult)
 	if instant:
