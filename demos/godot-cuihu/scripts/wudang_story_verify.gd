@@ -618,6 +618,30 @@ static func capture(main_node: Node, spec: String) -> void:
 	_main.get_tree().quit(0)
 
 
+## 录像里替玩家按键跟踪：踩着他走过的脚印走，他一停就站住
+static var _tracks: Array[Vector3] = []
+
+
+static func _film_tail() -> void:
+	var tail := _dir.side.tail
+	var push := Vector2.ZERO
+	if tail == null:
+		_tracks.clear()
+	else:
+		var him := tail.actor.position
+		if _tracks.is_empty() or _tracks.back().distance_to(him) > 0.4:
+			_tracks.append(him)
+		while _tracks.size() > 1 and Vector2(_tracks[0].x - _player.position.x, _tracks[0].z - _player.position.z).length() < 0.35:
+			_tracks.pop_front()
+		if not tail.over and not tail.mood in [SectTail.Mood.ALERT, SectTail.Mood.LOOK] and tail.gap() > 4.4:
+			push = Vector2(_tracks[0].x - _player.position.x, _tracks[0].z - _player.position.z).normalized()
+	for k: Array in [["move_left", -push.x], ["move_right", push.x], ["move_up", -push.y], ["move_down", push.y]]:
+		if float(k[1]) > 0.35:
+			Input.action_press(k[0])
+		else:
+			Input.action_release(k[0])
+
+
 ## 录像（--capture-wudang-film=<演出 id>[,<依次选第几项>…]）：大典从这一段一路演到底，对白自动翻，战斗里对手出一招再判主角胜
 ## godot --path <工程> --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --capture-wudang-film=wd_bout1,1,1,1,3
 static func film(main_node: Node, spec: String) -> void:
@@ -633,11 +657,19 @@ static func film(main_node: Node, spec: String) -> void:
 	_sm.grant_renown(SID, 60)
 	_sm.try_promote(SID)
 	var ring := {"wd_ring_night": 0, "wd_old_register": 1, "wd_roof": 3} # 《没有她名字的擂台》从哪一步录起
+	var hour := {"wd_hour_out": 0, "wd_hour_rain": 1, "wd_hour_tea": 2} # 《半个时辰》
 	if ring.has(arg[0]):
 		_gs.world_calendar.merge({"season_index": 2, "day": 45}, true)
 		_dir.get_story(SID)["side"] = {"ring_name": {"step": ring[arg[0]], "done": []}}
 		_gs.set_flag("wudang_gong_truth", true)
 		_dir.side.night = arg[0] != "wd_old_register"
+	elif hour.has(arg[0]):
+		_gs.world_calendar.merge({"season_index": 2 if arg[0] == "wd_hour_out" else 3, "day": 69 if arg[0] == "wd_hour_out" else 20}, true)
+		_dir.get_story(SID)["side"] = {"ring_name": {"step": 4, "done": []}, "half_hour": {"step": hour[arg[0]], "done": []}}
+		_gs.set_flag("wudang_ye_message", true)
+		_dir.side.night = arg[0] != "wd_hour_tea"
+		_dir.side.rain = arg[0] == "wd_hour_rain"
+		_router.encounters_off = true
 	else:
 		_dir.start_arc(SID)
 		_gs.advance_day(1)
@@ -654,7 +686,8 @@ static func film(main_node: Node, spec: String) -> void:
 	var quiet := 0
 	while quiet < 60:
 		await tree.process_frame
-		quiet = 0 if _cs.is_playing or bool(_main.get("in_battle_mode")) else quiet + 1
+		quiet = 0 if _cs.is_playing or bool(_main.get("in_battle_mode")) or _dir.side.tail != null or _dir._queued_fight.is_valid() else quiet + 1
+		_film_tail()
 		_cs.auto_play = true
 		if _cs._waiting == "choice":
 			await tree.create_timer(1.6).timeout
