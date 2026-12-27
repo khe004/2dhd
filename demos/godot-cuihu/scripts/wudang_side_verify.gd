@@ -120,6 +120,7 @@ static func run(main_node: Node) -> void:
 	await _sneak_out(check)
 	await _tea_god(check)
 	await _small_shows(check)
+	await _no_leftovers(check)
 	await _farewell(check)
 	await _called_off(check)
 	await _save_mid_ceremony(check)
@@ -356,6 +357,82 @@ static func _small_shows(check: Callable) -> void:
 			check.call(asked and W._played == [str(ev["scene"])] and got == [int(opt.get("martial_points", 0)), int(opt.get("renown", 0))], "show_%s_%d" % [id, i], "%s %s 问到 %s 本月 %s" % [W._played, got, asked, _dir.month_events.current(SID).get("id", "")])
 			_dir.handle_action("sect:event_done:%s:%d" % [SID, i])
 			check.call([_gs.martial_points - had[0], W._sm.get_renown(SID) - had[1]] == got and _dir.month_events.current(SID).is_empty() and not W._player.controls_locked and not W._cs.is_playing, "once_only_%s_%d" % [id, i])
+
+
+## 关着自动开演：小事照旧用对话，人留在原地；演到一半跳过，道具、绳子、灯、脚印都收干净；同一夜两条支线都能开，只演一条
+static func _no_leftovers(check: Callable) -> void:
+	var all: Array = _dir.content[SID]["month_events"]
+	await _member(2, 40)
+	_dir.get_story(SID)["events_seen"] = all.map(func(e: Dictionary) -> String: return str(e["id"])).filter(func(s: String) -> bool: return s != "copy")
+	await W.go(W.MT, "from_mountain")
+	W._cs.auto_trigger = false
+	W._played.clear()
+	var mp := _gs.martial_points
+	var told := await _talk("npc_wudang_shen", ["在抄书", "替她抄"])
+	W._cs.auto_trigger = true
+	check.call(told and W._played.is_empty() and W._router.current_region_id == W.MT and _gs.martial_points == mp + 6 and _dir.month_events.current(SID).is_empty(), "talk_still_works_without_a_show")
+
+	W._skip = true
+	for id: String in ["wd_sneak_herb", "wd_god_watch", "wd_melon", "wd_snow_walk", "wd_kite", "wd_tassel", "wd_god_mine"]:
+		await _member(2, 40)
+		await W.go(str(W._cs.casts[W._cs.scenes[id]["cast"]]["region"]), "from_yard" if id == "wd_sneak_herb" else "from_mountain")
+		W._cs.abort()
+		W._cs.play(id)
+		var most := 0
+		for i in range(4000): # 演到东西都摆出来，再跳过
+			W._cs.tick(DT)
+			most = maxi(most, W._cs.stage.get_child_count() + _held())
+			if W._cs._waiting == "say":
+				W._cs.advance()
+			elif W._cs._waiting == "choice":
+				W._cs.choose(0)
+				most = 0 # 选完再看一回
+			elif most > 0 and i > 240:
+				break
+		var asks: bool = (W._cs.scenes[id]["steps"] as Array).any(func(s: Dictionary) -> bool: return str(s["do"]) == "choice")
+		check.call(W._cs.is_playing and W._cs.scene_id == id, "still_on_stage_" + id)
+		W._cs.skip()
+		if asks and W._cs._waiting == "choice":
+			W._cs.choose(0)
+			W._cs.skip()
+		if id == "wd_sneak_herb":
+			W._cs.abort()
+		await W.settle()
+		if bool(W._main.get("in_battle_mode")):
+			W._main.call("_exit_battle_immediate")
+		check.call(most > 0 and W._cs.stage.get_child_count() == 0 and W._cs.stage._items.is_empty() and W._cs.stage._ropes.is_empty() and W._cs.stage._walkers.is_empty() and _held() == 0, "skipping_cleans_up_" + id, "最多 %d 件，剩 %d" % [most, W._cs.stage.get_child_count() + _held()])
+	W._skip = false
+
+	# 飞过去的东西这一帧就从原处起；半路收起来也不报错
+	await _member(2, 40)
+	await W.go(W.MT, "from_mountain")
+	W._cs.play("wd_tassel")
+	W._cs._item({"id": "t", "art": "tassel", "at": [0.0, 3.4], "y": 1.0})
+	var at := W._cs.stage.item("t").global_position
+	W._cs._item({"id": "t", "at": [2.0, 3.4], "y": 1.0, "time": 0.4, "async": true})
+	check.call(W._cs.stage.item("t").global_position.is_equal_approx(at), "it_starts_where_it_was")
+	W._cs.tick(DT)
+	W._cs._item({"id": "t", "off": true})
+	for i in range(40):
+		W._cs.tick(DT)
+	check.call(W._cs.stage.item("t") == null, "dropped_in_flight")
+	W._cs.abort()
+
+	await _member(2, 5)
+	_dir.get_story(SID)["side"] = _done([GOD])
+	for want: String in ["wd_sneak_bed", "wd_ring_bed"]:
+		var day := _dir._today()
+		await W.go(W.DORM, "from_yard")
+		W._played.clear()
+		_dir.rest_one_day(SID, true)
+		await W.settle()
+		if W._in("wudang_sneak_tiger"):
+			await W.end_battle(true, ["替她瞒"])
+		check.call(await _morning(day) and W._played.back() == want and W._played.has("wd_ring_night") == (want == "wd_ring_bed"), "one_story_a_night_" + want, str(W._played))
+
+
+static func _held() -> int:
+	return W._main.find_children("Item_*", "Sprite3D", true, false).size()
 
 
 ## 出师下山：两条支线都做过，她才把青云剑穗系在你剑上

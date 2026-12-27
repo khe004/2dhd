@@ -100,16 +100,6 @@
       },
       "marks": {"in": [50.4, -16.2], "near": [52.1, -16.2]}
     },
-    "wd_pine": {
-      "region": "S05_wudang_mountain",
-      "empty": true,
-      "actors": {
-        "hero": {"player": true},
-        "shen": {"npc": "npc_wudang_shen", "moves": "wudang_shen", "height": 1.36, "pos": [-13.5, -11.0], "facing": "left"},
-        "song": {"npc": "npc_wudang_song", "moves": "npc_wudang_song", "pos": [-9.8, -11.0], "facing": "left"}
-      },
-      "marks": {"foot": [-14.2, -11.0]}
-    },
     "wd_sneak_yard": {
       "region": "S05_wudang_mountain",
       "empty": true,

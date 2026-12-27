@@ -48,9 +48,14 @@ func choices(sid: String, ev: Dictionary) -> Array:
 	return out
 
 
+## 现在能不能开演；不能就别换地图，照旧用对话
+func can_play(ev: Dictionary) -> bool:
+	return ev.has("scene") and dir.scene_player.is_valid() and (not dir.lesson_ready.is_valid() or bool(dir.lesson_ready.call()))
+
+
 ## 有演出的小事（写了 scene，任务 #108）：点开就演，选项和好处都在戏里。演不成返回 false，照旧用对话
 func play(sid: String, ev: Dictionary) -> bool:
-	if not ev.has("scene") or not dir.scene_player.is_valid():
+	if not can_play(ev):
 		return false
 	if ev.has("region") and dir.router.current_region_id != str(ev["region"]) and not dir.router.travel_to(str(ev["region"]), str(ev["spawn"]), true):
 		return false

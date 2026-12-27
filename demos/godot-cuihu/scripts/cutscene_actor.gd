@@ -101,7 +101,7 @@ func _build_sprite() -> void:
 	mi.name = "Sprite"
 	mi.mesh = _quad
 	mi.material_override = _mat
-	mi.position = Vector3(0.0, (_cell_h * 0.5 - PlayerController.CELL_H * 0.5 + PlayerController.FEET_OFFSET_PX) * PlayerController.PIXEL_SIZE, 0.0)
+	mi.position = Vector3(0.0, _stand_y(), 0.0)
 	mi.layers = WaterSystem.LAYER_ABOVE_WATER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	add_child(mi)
@@ -256,6 +256,11 @@ func has_prone_art() -> bool:
 	return _prone != ""
 
 
+## 站着的图中心离地多高；大野兽一格更高
+func _stand_y() -> float:
+	return (_cell_h * 0.5 - PlayerController.CELL_H * 0.5 + PlayerController.FEET_OFFSET_PX) * PlayerController.PIXEL_SIZE
+
+
 ## 趴在地上，脸朝下：换成专门画的那张，不是把站着的图转过来。往前扑倒，头朝着对面那个人
 func _lay(on: bool) -> void:
 	if on == _lying:
@@ -269,7 +274,7 @@ func _lay(on: bool) -> void:
 			player._apply_sheet(player.active_sheet, true) # 图、大小、高度都还回去
 			player._apply_frame()
 		else:
-			(get_node("Sprite") as Node3D).position.y = PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE
+			(get_node("Sprite") as Node3D).position.y = _stand_y()
 			_sheet = "" # 下面重新挂站着的图
 		return
 	var mesh: MeshInstance3D = player.sprite_mesh if player != null else get_node("Sprite") as MeshInstance3D

@@ -826,6 +826,7 @@
             {
               "id": "god_watch",
               "on": "rest",
+              "hint": "今晚早些回房歇下，三更去静室外头蹲山神",
               "night": true,
               "region": "S05_wudang_mountain",
               "spawn": "from_dorm",

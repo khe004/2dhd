@@ -2890,7 +2890,7 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 			side.resume_rest.call_deferred()
 		"event_open":
 			var small := month_events.current(sid, str((npc_roles.get(npc, {}) as Dictionary).get("role", "")))
-			if small.has("scene") and scene_player.is_valid(): # 等对话关了再开演；演不成就照旧说几句
+			if month_events.can_play(small): # 等对话关了再开演；演不成就照旧说几句
 				_fight_when_ready(func() -> void:
 					if not month_events.play(sid, small):
 						_say_after_battle(npc, small["pages"], month_events.choices(sid, small), "", ""))
