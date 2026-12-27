@@ -146,7 +146,7 @@
       "max_rank": 10,
       "knowledge_req": 7,
       "base_mp_cost": 85,
-      "passive_summary": "圆转不息，不受克制，气血和防御都长；运功时加防御",
+      "passive_summary": "圆转不息，不受克制，气血和防御都长",
       "passive_bonuses": {
         "max_hp": 120,
         "max_qi": 50,
@@ -276,7 +276,7 @@
       "qi_cost": 0,
       "mult_base": 0.0,
       "rank_mult_step": 0.0,
-      "description": "催动主修心法护体，回气血和真气，出手重两成五。",
+      "description": "催动前台的内功，回一口气血，换几回合的好处。好处随内功不同。",
       "source_note": "公版武侠运功通用词"
     },
     {

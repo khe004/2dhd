@@ -281,7 +281,7 @@ static func run(main_node: Node) -> void:
 	bm.exit_battle_immediate()
 	main_node.set("in_battle_mode", false)
 
-	# 11c. 荡魔剑打远处 3×3 并引爆；鹤云步的加伤只管下一招；梯云纵越过敌人；太极功运功加防御
+	# 11c. 荡魔剑打远处 3×3 并引爆；鹤云步的加伤只管下一招；梯云纵越过敌人；太极功运功回护体、叠太极
 	for sid: String in ["zhenwu_sword", "heyun_step"]:
 		ms.learn(sid)
 		ms.equip_skill(sid)

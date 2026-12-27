@@ -318,7 +318,7 @@ static func _check_martial(check: Callable, main_node: Node, pages: MenuPages, g
 		await _settle(tree)
 		var mult := float(BattleManager.skill_def(sid)["mult"])
 		check.call(_overflow(m.stage) == "" and (not ms.is_learned(sid) or m.words_bottom <= 556.0) and (mult <= 0.0 or _text(m.stage).contains("%d%%" % roundi(mult * 100.0))), "move_matches_battle_" + sid, _overflow(m.stage))
-	# 主修太极功时，运功这一页写的是加防御
+	# 主修太极功时，运功这一页写的是守势
 	var main_art := ms.primary_internal_id
 	ms.primary_internal_id = InnerArts.TAIJI
 	m.pick_skill("qi_channel")
