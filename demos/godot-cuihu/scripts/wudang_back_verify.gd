@@ -40,6 +40,22 @@ static func run(main_node: Node3D) -> void:
 	check.call(missing.is_empty(), "landmarks_built", str(missing))
 	check.call(not (main_node.get_node("Environment/CuihuWater") as Node3D).visible, "no_shared_water")
 
+	# 挡土墙的墙面不能和土坡的立面叠在一处，叠了镜头一动就闪（看板 #117）
+	var flicker: Array[String] = []
+	var walls := 0
+	for seam: MeshInstance3D in whole.find_children("GroundSeam*", "MeshInstance3D", true, false):
+		var sb := seam.global_transform * seam.get_aabb()
+		if sb.size.z > 0.01:
+			continue
+		for w: MeshInstance3D in whole.find_children("*", "MeshInstance3D", true, false):
+			if not w.mesh is BoxMesh:
+				continue
+			var wb := w.global_transform * w.get_aabb()
+			walls += 1
+			if absf(wb.end.z - sb.end.z) < 0.01 and minf(wb.end.x, sb.end.x) - maxf(wb.position.x, sb.position.x) > 0.05 and minf(wb.end.y, sb.end.y) - maxf(wb.position.y, sb.position.y) > 0.05:
+				flicker.append("%s %s" % [seam.name, wb])
+	check.call(walls > 20 and flicker.is_empty(), "walls_do_not_flicker", "%d pairs %s" % [walls, flicker])
+
 	# 像素密度和点采样
 	var density := PixelDensityAudit.collect(region)
 	var coarse: Array[String] = []
@@ -51,7 +67,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(density.size() >= 10 and coarse.is_empty() and linear == 0, "pixel_density_and_nearest", "mats=%d off=%s linear=%d" % [density.size(), coarse, linear])
 
 	# 换季：首次进图就登记齐
-	check.call(atmo.get_season_name() == "SUMMER" and atmo.get_weather_name() == "CLEAR", "default_summer_clear")
+	check.call(atmo.get_season_name() == "SPRING" and atmo.get_weather_name() == "CLEAR", "default_spring_clear")
 	atmo.set_atmosphere_from_names("WINTER", "PRECIP", false, true)
 	await tree.process_frame
 	await tree.process_frame

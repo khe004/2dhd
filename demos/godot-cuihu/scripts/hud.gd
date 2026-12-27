@@ -256,7 +256,7 @@ func refresh_status() -> void:
 	_refresh_stamina()
 	var cal := _game_state.world_calendar
 	shichen_label.text = GameStateStore.SHICHEN_NAMES[11 if is_late_night.is_valid() and is_late_night.call() else clampi(int(cal["shichen_index"]), 0, 11)]
-	date_label.text = "%s · %s" % [GameStateStore.SEASON_NAMES[clampi(int(cal["season_index"]), 0, 3)], GameStateStore.date_text(cal)]
+	date_label.text = "%s · %s" % [GameStateStore.SEASON_NAMES[GameStateStore.season_of(cal)], GameStateStore.date_text(cal)]
 	icon_bar.set_dot("meridian", MeridianPage.any_affordable(_martial))
 
 

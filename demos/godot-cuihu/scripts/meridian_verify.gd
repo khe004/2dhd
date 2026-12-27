@@ -230,7 +230,7 @@ static func run(main_node: Node3D) -> void:
 	gs.set_stance("renshan")
 	gs.advance_shichen(14) # +1 day +2 shichen
 	gs.advance_day(90)     # +1 season
-	check.call(int(gs.world_calendar["day"]) == 2 and int(gs.world_calendar["season_index"]) == 2 and gs.get_calendar_text().contains("秋"), "world_calendar_advances_shichen_day_season", gs.get_calendar_text())
+	check.call(int(gs.world_calendar["day"]) == 2 and int(gs.world_calendar["season_index"]) == 2 and gs.get_calendar_text().contains("夏 · 七月初二"), "world_calendar_advances_shichen_day_season", gs.get_calendar_text())
 	gs.set_flag("wudang_trial_passed", true)
 	gs.set_flag("luoyang_reputation", 42)
 	check.call(gs.has_flag("wudang_trial_passed") and int(gs.get_flag("luoyang_reputation", 0)) == 42, "global_flags_read_write")

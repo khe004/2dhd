@@ -84,7 +84,7 @@ func play(pass_night: Callable, days: int = 1) -> void:
 
 func date_text() -> String:
 	var cal := game_state.world_calendar
-	return "%s · %s · %s" % [GameStateStore.SEASON_NAMES[int(cal["season_index"])], GameStateStore.date_text(cal), GameStateStore.SHICHEN_NAMES[int(cal["shichen_index"])]]
+	return "%s · %s · %s" % [GameStateStore.SEASON_NAMES[GameStateStore.season_of(cal)], GameStateStore.date_text(cal), GameStateStore.SHICHEN_NAMES[int(cal["shichen_index"])]]
 
 
 func _done() -> void:
