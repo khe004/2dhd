@@ -409,7 +409,7 @@ func _fill_skills(root: Control) -> void:
 	var used := martial.effective_skill_rank(skill_id)
 	var now := "第%s重，现有武学点 %d" % [TIER_CN[rank], martial.martial_points]
 	if used < rank:
-		now = "第%s重，经脉没通，只使得出第%s重" % [TIER_CN[rank], TIER_CN[used]]
+		now = "第%s重，经脉不畅，只使得出第%s重" % [TIER_CN[rank], TIER_CN[used]]
 	InkUI.label(r, now, InkUI.rect(-10, 552, 480, 44), 27, InkUI.GOLD if used == rank else Color("f09a7c"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	var gate := martial.rank_gate(skill_id)
 	_upgrade_block(r, martial.get_upgrade_cost_skill(skill_id), sk.knowledge_req, "", 596, "" if gate.is_empty() else _gate_hint(gate))
