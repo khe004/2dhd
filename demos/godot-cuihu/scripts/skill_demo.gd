@@ -1,7 +1,7 @@
 class_name SkillDemo
 extends RefCounted
 
-## 出招录像：--demo-skill=<招式 id>[,心法 id][,遭遇 id]
+## 出招录像：--demo-skill=<招式 id>[,心法 id][,遭遇 id][,季节]
 ## 录对手的招写 foe:<敌人招式 id>,,<遭遇 id>，由第一个对手出招；按顺序出招的对手写 foe:all 连着录
 ## godot --path <工程> --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --demo-skill=taiji_sword
 
@@ -20,6 +20,11 @@ static func run(main_node: Node, spec: String) -> void:
 	main_node.call("_enter_battle_immediate", true)
 	bm.set_simulation_frozen(true)
 	bm.set_combat_rng_override(0.99) # 不闪避、不暴击
+	if arg.size() > 3: # 第四项是季节，例如 winter；切季前还飘着的叶子藏起来
+		var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
+		atmo.set_atmosphere_from_names(arg[3], "clear", false, true)
+		for p in [atmo.spring_petals, atmo.spring_catkins, atmo.autumn_maple_leaves, atmo.snow_particles]:
+			p.visible = p.emitting
 	if sid.begins_with("foe:"):
 		await _run_foe(bm, sid.trim_prefix("foe:"))
 		tree.quit(0)
