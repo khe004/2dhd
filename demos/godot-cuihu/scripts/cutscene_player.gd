@@ -75,6 +75,7 @@ var _gs: GameStateStore
 var _audio: AudioManager
 var _actor_root: Node3D
 var _steps: Array = []
+var _flight: int = 0 # 道具飞到第几回了
 var _tasks: Array[Dictionary] = [] # {tick: Callable(delta) -> bool, finish: Callable, blocking: bool}
 var _waiting: String = "" # "" / "say" / "choice" / "battle"
 var _instant: bool = false
@@ -258,9 +259,9 @@ func _should_stand(cid: String) -> bool:
 		and (casts[cid]["actors"] as Dictionary).values().any(_stands)
 
 
-## 平时就站在地图上的演员：敌人，和写了 "stand" 的人
+## 平时就站在地图上的演员：敌人，和写了 "stand" 的人；敌人写 "stand": false 就只在戏里露面
 static func _stands(d: Dictionary) -> bool:
-	return str(d.get("enemy", "")) != "" or bool(d.get("stand", false))
+	return bool(d.get("stand", str(d.get("enemy", "")) != ""))
 
 
 ## 玩家从哪边来：站位和镜头可以按边各写一份
@@ -826,7 +827,7 @@ func _hop(a: CutsceneActor, s: Dictionary) -> void:
 		a.set_pos(from.lerp(to, u) + Vector3(0.0, 4.0 * u * (1.0 - u) * float(s.get("height", 0.5)), 0.0)), land)
 
 
-## 摆东西、挪东西、收东西。who 是拿在谁手上，at 是放在哪；to 加 time 是从那儿飞过来
+## 摆东西、挪东西、收东西。who 是拿在谁手上，at 是放在哪；再写 time 就是从原来的地方飞过去
 func _item(s: Dictionary) -> void:
 	var id := str(s["id"])
 	if bool(s.get("off", false)):
@@ -842,19 +843,22 @@ func _item(s: Dictionary) -> void:
 		pos += _point(s["at"]) - stage.global_position
 	var old := stage.item(id)
 	var from := old.global_position if old != null else Vector3.ZERO
+	_flight += 1 # 同一样东西又动了一回，上一回没飞完的就作废
+	var flight := _flight
 	var sprite := stage.put(id, str(s.get("art", "")), node, pos, bool(s.get("flat", false)))
-	if old == null or _instant or not s.has("time"):
+	sprite.set_meta("flight", flight)
+	if old == null or _instant or float(s.get("time", 0.0)) <= 0.0:
 		return
 	var rise := float(s.get("height", 0.4))
 	sprite.global_position = from # 这一帧就从原处起
 	_glide(s, float(s["time"]), func(u: float) -> void:
 		var it := stage.item(id) # 每次按名字找：半路收起来了就算了
-		if it == null:
+		if it == null or int(it.get_meta("flight", 0)) != flight:
 			return
 		var goal := (it.get_parent() as Node3D).to_global(pos)
 		it.global_position = from.lerp(goal, u) + Vector3(0.0, 4.0 * u * (1.0 - u) * rise, 0.0), func() -> void:
 			var it := stage.item(id)
-			if it != null:
+			if it != null and int(it.get_meta("flight", 0)) == flight:
 				it.position = pos)
 
 
@@ -1286,6 +1290,13 @@ func validate_data() -> Array[String]:
 	return errs
 
 
+## 有人平时就站在地图上，却没写什么时候撤的演员组。只在戏里露面的敌人要写 "stand": false
+func never_leaving() -> Array:
+	return casts.keys().filter(func(cid: String) -> bool:
+		return (casts[cid]["actors"] as Dictionary).values().any(_stands) \
+			and not ["encounter", "if_flag", "unless_flag", "cond"].any(func(k: String) -> bool: return casts[cid].has(k)))
+
+
 func _check_cond(d: Dictionary, at: String, errs: Array[String]) -> void:
 	var err := conditions.check_syntax(d["cond"]) if d.has("cond") and conditions != null else ""
 	if err != "":
@@ -1340,6 +1351,8 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 			errs.append("%s：没有表情 %s" % [at, st["kind"]])
 		if kind == "art" and not ArtShow.has_show(str(st["art"])):
 			errs.append("%s：没有武功演示 %s" % [at, st["art"]])
+		if kind == "rope" and st.has("who") and not (st["who"] is Array and (st["who"] as Array).size() == 2):
+			errs.append(at + "：绳子的 who 要写两个人")
 		if kind == "item" and not bool(st.get("off", false)):
 			if st.has("who") == st.has("at"):
 				errs.append(at + "：who 和 at 要写一个，也只能写一个")

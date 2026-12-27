@@ -286,6 +286,7 @@ static func _sneak_out(check: Callable) -> void:
 		_month(1, 40)
 		var love := [_love("shen"), _love("song")]
 		var mp := _gs.martial_points
+		var paid := int((_dir.content[SID]["side_stories"] as Array).filter(func(e: Dictionary) -> bool: return str(e["id"]) == SNEAK)[0]["steps"][0]["martial_points"])
 		var day := _dir._today()
 		await W.go(W.DORM, "from_yard")
 		W._played.clear()
@@ -297,8 +298,12 @@ static func _sneak_out(check: Callable) -> void:
 		var ok := await _morning(day)
 		var tail := ["wd_sneak_won" if win else "wd_sneak_lost", "wd_sneak_cub", "wd_sneak_noodle"] + ([] if win else ["wd_sneak_medicine"]) + ["wd_sneak_bed"]
 		check.call(ok and W._played.slice(-tail.size()) == tail, "home_before_dawn_" + tag, str(W._played))
-		check.call([_love("shen") - love[0], _love("song") - love[1]] == ([3, 0] if win else [0, 3]) and _gs.martial_points >= mp + 8 and _dir.side.is_done(SID, SNEAK), "someone_owes_you_" + tag, "%s 师姐 %d 师兄 %d" % [_gs.martial_points - mp, _love("shen") - love[0], _love("song") - love[1]])
+		check.call([_love("shen") - love[0], _love("song") - love[1]] == ([3, 0] if win else [0, 3]) and _gs.martial_points >= mp + paid and _dir.side.is_done(SID, SNEAK), "someone_owes_you_" + tag, "%s 师姐 %d 师兄 %d" % [_gs.martial_points - mp, _love("shen") - love[0], _love("song") - love[1]])
 		check.call(_dir.side.open_steps(SID).is_empty(), "only_one_such_night_" + tag)
+		await W.go(WILD, "from_yard") # 平时去后山，林子里没有戏里那只老虎；山门口也没有那三个外客
+		var none: bool = not W._cs.is_cast_standing("wd_sneak_wood") and not W._cs.groups.has("wd_sneak_wood")
+		await W.go(W.MT, "from_mountain")
+		check.call(none and not W._cs.groups.has("wd_gate"), "nobody_left_behind_" + tag)
 
 
 ## 《山神送茶》：问三个人 → 夜里蹲静室 → 第二天在山门怎么说；之后自己被罚面壁，门口也有茶
@@ -414,9 +419,14 @@ static func _no_leftovers(check: Callable) -> void:
 	check.call(W._cs.stage.item("t").global_position.is_equal_approx(at), "it_starts_where_it_was")
 	W._cs.tick(DT)
 	W._cs._item({"id": "t", "off": true})
+	W._cs._item({"id": "t2", "art": "tassel", "at": [0.0, 3.4], "y": 1.0})
+	W._cs._item({"id": "t2", "at": [2.0, 3.4], "y": 1.0, "time": 0.4, "async": true})
+	W._cs._item({"id": "t2", "off": true})
+	W._cs._item({"id": "t2", "art": "tassel", "at": [1.0, 3.4], "y": 1.0})
+	var again := W._cs.stage.item("t2").global_position
 	for i in range(40):
 		W._cs.tick(DT)
-	check.call(W._cs.stage.item("t") == null, "dropped_in_flight")
+	check.call(W._cs.stage.item("t") == null and W._cs.stage.item("t2").global_position.is_equal_approx(again), "dropped_in_flight")
 	W._cs.abort()
 
 	await _member(2, 5)

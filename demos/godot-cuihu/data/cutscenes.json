@@ -125,7 +125,7 @@
       "actors": {
         "hero": {"player": true},
         "shen": {"npc": "npc_wudang_shen", "moves": "wudang_shen", "height": 1.36, "pos": [-23.4, -6.2], "facing": "right"},
-        "tiger": {"enemy": "beast_tiger", "cell": [160, 128], "name": "母老虎", "title": "险林霸主", "pos": [-15.6, -6.2], "facing": "left"},
+        "tiger": {"enemy": "beast_tiger", "stand": false, "cell": [160, 128], "name": "母老虎", "title": "险林霸主", "pos": [-15.6, -6.2], "facing": "left"},
         "cub": {"sheet": "npc_tiger_cub", "name": "幼虎", "title": "奶声奶气", "height": 0.62, "face": [8, 48, 48, 48], "pos": [-15.2, -6.2], "facing": "left"}
       },
       "marks": {"mid": [-21.4, -6.2]}
@@ -457,9 +457,9 @@
         "hero": {"player": true},
         "shen": {"npc": "npc_wudang_shen", "moves": "wudang_shen", "height": 1.36, "pos": [-7.0, 44.0], "facing": "right"},
         "song": {"npc": "npc_wudang_song", "moves": "npc_wudang_song", "pos": [1.9, 44.0], "facing": "left"},
-        "tiebi": {"enemy": "wudang_ironarm", "name": "铁臂散修", "title": "问剑的外客", "portrait": "portrait_dlg_wudang_ironarm.png", "pos": [-4.4, 44.0], "facing": "right"},
-        "shuang": {"enemy": "wudang_twinblade", "name": "双刀散修", "title": "问剑的外客", "portrait": "portrait_dlg_wudang_twinblade.png", "pos": [-5.6, 44.0], "facing": "right"},
-        "heipao": {"enemy": "wudang_blackrobe", "name": "黑袍首领", "title": "来历不明", "portrait": "portrait_dlg_wudang_blackrobe.png", "pos": [-6.8, 44.0], "facing": "right"},
+        "tiebi": {"enemy": "wudang_ironarm", "stand": false, "name": "铁臂散修", "title": "问剑的外客", "portrait": "portrait_dlg_wudang_ironarm.png", "pos": [-4.4, 44.0], "facing": "right"},
+        "shuang": {"enemy": "wudang_twinblade", "stand": false, "name": "双刀散修", "title": "问剑的外客", "portrait": "portrait_dlg_wudang_twinblade.png", "pos": [-5.6, 44.0], "facing": "right"},
+        "heipao": {"enemy": "wudang_blackrobe", "stand": false, "name": "黑袍首领", "title": "来历不明", "portrait": "portrait_dlg_wudang_blackrobe.png", "pos": [-6.8, 44.0], "facing": "right"},
         "ye": {"sheet": "npc_ye_congan", "moves": "npc_ye_congan", "name": "叶从安", "title": "采药人", "portrait": "portrait_npc_ye_congan.png", "pos": [3.0, 44.0], "facing": "left"}
       },
       "marks": {}
