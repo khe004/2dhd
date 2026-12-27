@@ -49,7 +49,6 @@ func build() -> Dictionary:
 	_part(root, "WB_Jar", Vector3(-6.2, 0.0, 2.0), 0.0, "WA_Jar_0", "wd_back.glb")
 	_part(root, "WB_Jar", Vector3(-6.0, 0.0, 3.2), 0.0, "WA_Jar_1", "wd_back.glb")
 	var kit := MountainKit.new(root, collision_root, 77)
-	add_idle_figure("WA_Stoker", "npc_wudang_disciple", Vector3(-4.3, 0.0, -0.95), 3)
 	kit.pave_brick(-6.98, 6.98, -5.18, 4.7, 0.0)
 	_forecourt(kit, 7.0, 4.7)
 	_build_fire(root)

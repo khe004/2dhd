@@ -27,7 +27,8 @@ extends Resource
 
 @export var rules: Array[SectRuleData] = []
 
-@export var daily_slots_per_xun: int = 2
+@export var daily_slots_per_month: int = 2 # 一个月办几件
+@export var daily_offers_per_month: int = 2 # 摆出来几件让人挑，不少于要办的
 @export var dailies: Array[SectDailyData] = []
 
 # 门派剧情（兴衰分歧点）
@@ -35,14 +36,15 @@ extends Resource
 @export var arc_label: String = ""
 @export var arc_min_rank: String = ""
 @export var arc_min_renown: int = 0
-@export var arc_min_xun: int = 0 # 入门满几旬才办
+@export var arc_min_months: int = 0 # 入门满几个月才办
 @export var arc_prosper_flags: PackedStringArray = PackedStringArray()
 @export var arc_decline_flags: PackedStringArray = PackedStringArray()
 
 # 合法出师
 @export var graduation_min_rank: String = ""
 @export var graduation_min_renown: int = 0
-@export var graduation_min_xun: int = 0
+@export var graduation_art: String = "" # 出师还要哪门心法练到几重，空着是没有这一条
+@export var graduation_art_rank: int = 0
 @export var graduation_requires_arc: bool = true
 @export var graduation_exam_label: String = ""
 
@@ -76,7 +78,8 @@ static func from_dict(d: Dictionary) -> SectData:
 		s.rules.append(SectRuleData.from_dict(rd))
 
 	var dl: Dictionary = d.get("dailies", {})
-	s.daily_slots_per_xun = int(dl.get("slots_per_xun", 2))
+	s.daily_slots_per_month = int(dl.get("slots_per_month", 2))
+	s.daily_offers_per_month = maxi(s.daily_slots_per_month, int(dl.get("offers_per_month", 0)))
 	for dd in dl.get("pool", []):
 		s.dailies.append(SectDailyData.from_dict(dd))
 
@@ -85,14 +88,15 @@ static func from_dict(d: Dictionary) -> SectData:
 	s.arc_label = str(arc.get("label", ""))
 	s.arc_min_rank = str(arc.get("min_rank", ""))
 	s.arc_min_renown = int(arc.get("min_renown", 0))
-	s.arc_min_xun = int(arc.get("min_xun", 0))
+	s.arc_min_months = int(arc.get("min_months", 0))
 	s.arc_prosper_flags = PackedStringArray(arc.get("prosper_flags", []))
 	s.arc_decline_flags = PackedStringArray(arc.get("decline_flags", []))
 
 	var gr: Dictionary = d.get("graduation", {})
 	s.graduation_min_rank = str(gr.get("min_rank", ""))
 	s.graduation_min_renown = int(gr.get("min_renown", 0))
-	s.graduation_min_xun = int(gr.get("min_xun", 0))
+	s.graduation_art = str((gr.get("need_art", ["", 0]) as Array)[0])
+	s.graduation_art_rank = int((gr.get("need_art", ["", 0]) as Array)[1])
 	s.graduation_requires_arc = bool(gr.get("requires_arc_resolved", true))
 	s.graduation_exam_label = str(gr.get("exam_label", ""))
 
