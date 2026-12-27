@@ -63,7 +63,7 @@
         "lesson_poor": "根基还浅，学了也使不出来。多历练些日子再来。",
         "master_visitor": "贫道清虚。施主若有心向道，先过山门考核。",
         "master_passed": "考核你已过了，青鸢也替你说了好话。可愿入我武当门下？",
-        "gate_arc": "大典这几日山上人多，执法师兄又不在，有事找青鸢师姐。",
+        "gate_arc": "今日大典，山上人多，执法师兄又不在，有事找青鸢师姐。",
         "duty_with_me": "就在我这儿办",
         "enforcer_passed": "接下青鸢三招的就是你？别在这儿耽搁，掌教在玉虚宫大殿等着。",
         "enforcer_foe": "你已不是武当弟子。下山去，别叫我动手。",
@@ -722,6 +722,228 @@
           ]
         }
       },
+      "side_stories": [
+        {
+          "id": "ring_name",
+          "title": "没有她名字的擂台",
+          "steps": [
+            {
+              "id": "night",
+              "on": "rest",
+              "cond": [
+                "sect:wudang:month>=7",
+                "flag:wudang_morning_sparring_habit"
+              ],
+              "night": true,
+              "region": "S05_wudang_mountain",
+              "spawn": "from_dorm",
+              "scene": "wd_ring_night"
+            },
+            {
+              "id": "register",
+              "role": "steward",
+              "label": "上一届大典的名册还在吗？",
+              "hint": "去丹房问松鹤，师姐为什么夜里练剑",
+              "scene": "wd_old_register"
+            },
+            {
+              "id": "prep",
+              "martial_points": 6,
+              "errands": [
+                {
+                  "id": "censer",
+                  "role": "steward",
+                  "label": "香炉备好了吗？",
+                  "hint": "找松鹤借香炉",
+                  "pages": [
+                    "有个旧的，三条腿断了一条。师弟，你说怎么办？"
+                  ],
+                  "options": [
+                    {
+                      "label": "垫块石头，没人看得出",
+                      "pages": [
+                        "有道理！我再去借一件师父的道袍，掌教得有掌教的样子。"
+                      ]
+                    },
+                    {
+                      "label": "我来扶着，你念词",
+                      "pages": [
+                        "词？还有词？……我今晚就背！"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "guest",
+                  "role": "gatekeeper",
+                  "label": "中秋夜里有空吗？",
+                  "hint": "请守山师兄来当观礼宾客",
+                  "pages": [
+                    "夜里我守门。师弟，你眼珠子乱转，又想干什么？"
+                  ],
+                  "options": [
+                    {
+                      "label": "请你当宾客，有月饼吃",
+                      "pages": [
+                        "几块？……两块我就来。门我托人看着。"
+                      ]
+                    },
+                    {
+                      "label": "是给师姐办的，别声张",
+                      "pages": [
+                        "小师妹啊。那年划掉的名字，我也看见了。我去。"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "gong",
+                  "role": "enforcer",
+                  "label": "大师兄，借一面锣",
+                  "hint": "找宋明远借一面锣",
+                  "pages": [
+                    "执法堂的锣，敲了全山都要起身。你借去做什么？"
+                  ],
+                  "options": [
+                    {
+                      "label": "后山有野猪，敲锣赶一赶",
+                      "pages": [
+                        "野猪。……拿去。用完擦干净，还回原处。"
+                      ]
+                    },
+                    {
+                      "label": "给师姐补一场大典",
+                      "flag": "wudang_gong_truth",
+                      "pages": [
+                        "…………",
+                        "锣在架子上。我什么都没听见。"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "eve",
+              "role": "senior",
+              "label": "师姐，今晚上屋顶喝酒？",
+              "hint": "都备齐了，去找师姐，约她今晚上屋顶",
+              "night": true,
+              "region": "S05_wudang_mountain",
+              "spawn": "from_dorm",
+              "scene": "wd_roof"
+            }
+          ]
+        },
+        {
+          "id": "half_hour",
+          "title": "半个时辰",
+          "steps": [
+            {
+              "id": "follow",
+              "on": "rest",
+              "cond": [
+                "sect:wudang:month>=9"
+              ],
+              "night": true,
+              "region": "S05_wudang_mountain",
+              "spawn": "from_wild",
+              "scene": "wd_hour_out",
+              "tail": {
+                "region": "S05_wudang_wild",
+                "spawn": "from_yard",
+                "npc": "npc_wudang_song",
+                "moves": "npc_wudang_song",
+                "speed": 2.0,
+                "near": 3.0,
+                "hear": 7.5,
+                "far": 10.5,
+                "hint": "跟上大师兄，别贴太近；他回头就站住",
+                "seen": "大师兄回头了！先躲一躲",
+                "lost": "跟丢了……回头找找脚印",
+                "scene": "wd_hour_door",
+                "starts": {
+                  "0": [
+                    0.0,
+                    10.6
+                  ],
+                  "4": [
+                    13.4,
+                    3.1
+                  ],
+                  "6": [
+                    20.4,
+                    1.8
+                  ]
+                },
+                "path": [
+                  [
+                    0.0,
+                    5.4
+                  ],
+                  [
+                    0.6,
+                    3.6,
+                    "look"
+                  ],
+                  [
+                    8.0,
+                    4.0
+                  ],
+                  [
+                    13.8,
+                    3.0
+                  ],
+                  [
+                    18.8,
+                    3.0,
+                    "look"
+                  ],
+                  [
+                    21.4,
+                    0.6
+                  ],
+                  [
+                    25.0,
+                    -4.0,
+                    "look"
+                  ],
+                  [
+                    27.4,
+                    -7.4
+                  ],
+                  [
+                    30.4,
+                    -11.0
+                  ]
+                ]
+              }
+            },
+            {
+              "id": "rain",
+              "on": "rest",
+              "cond": [
+                "sect:wudang:month>=10"
+              ],
+              "night": true,
+              "rain": true,
+              "region": "S05_wudang_mountain",
+              "spawn": "from_wild",
+              "scene": "wd_hour_rain"
+            },
+            {
+              "id": "tea",
+              "role": "steward",
+              "label": "大师兄去哪了？",
+              "hint": "去丹房问松鹤，大师兄去哪了",
+              "martial_points": 10,
+              "region": "S05_wudang_mountain",
+              "spawn": "from_dorm",
+              "scene": "wd_hour_tea"
+            }
+          ]
+        }
+      ],
       "month_events": [
         {
           "id": "songhe_nap",
@@ -822,6 +1044,7 @@
           "id": "zhongqiu",
           "npc": "senior",
           "when": 8,
+          "cond": "!sect:wudang:side_ring_name",
           "label": "师姐藏了什么？",
           "pages": ["中秋的月饼，我从斋堂顺的。桂花的，就这一块！"],
           "options": [
@@ -933,7 +1156,7 @@
         "giver": "enforcer",
         "offer_label": "真武大典登册",
         "cond": ["flag:wudang_morning_sparring_habit"],
-        "hook": ["十年一度新秀问剑，限入门未满三年的弟子登台。你正合适。", "晨钟一响名册就封，三日里不许换人。要登册吗？"],
+        "hook": ["十年一度新秀问剑，限入门未满三年的弟子登台。你正合适。", "晨钟一响名册就封，不许换人，三场连着打。要登册吗？"],
         "sign_label": "登册应战",
         "later_label": "再练些日子",
         "signed_line": "名字记下了，明早太极广场见。师父叫你先去大殿一趟。",
@@ -945,8 +1168,8 @@
         "almost_line": "你够格了。先歇一夜，跟青鸢去松风亭走两趟剑，再来登册。",
         "early_line": "大典要到入冬才办，帖子都没发出去。你先把差事办踏实。",
         "locked_line": "大典之事，不急。你先多办差事，等山上的人都服你了再说。",
-        "enforcer_away_line": "我摘了腰牌，这三日守着他们。擂台交给你了。",
-        "chores_line": "大典这几日，差事都停了。",
+        "enforcer_away_line": "我摘了腰牌，今日守着他们。擂台交给你了。",
+        "chores_line": "大典当前，差事都停了。",
         "stances": [{"id": "yield", "label": "借力打力，以柔克刚", "bonus": "arena"}, {"id": "attack", "label": "抢先出手，压住气势", "bonus": "renown"}],
         "investigation": {
           "npc": "steward",
@@ -971,16 +1194,15 @@
           "wins_needed": 2,
           "battle_label": "登台比武",
           "later_label": "改日再来",
-          "stance_hp_scale": 0.8,
+          "stance_hp_scale": 0.8, "recover_pct": 25, "medicine_pct": 25, "floor_pct": 45, "advice_hp_scale": 0.85,
           "stance_hp_line": "你以柔克刚，对手先失了三分气力。",
-          "wait_line": "今日的擂台已经打过了，明日再来。",
           "bout_win": "你借力打力，胜了这一场！",
           "bout_lose": "你一时不察，这一场输了。",
           "stance_renown": 2,
           "bouts": [
             {
               "foe": "铁臂散修",
-              "intro": "第一日。铁臂散修跳上擂台，抱拳冷笑。",
+              "intro": "第一场。铁臂散修跳上擂台，抱拳冷笑。",
               "encounter": "wudang_arena_tiebi",
               "portrait": "portrait_dlg_wudang_ironarm.png",
               "intro_scene": "wd_bout1",
@@ -989,7 +1211,7 @@
             },
             {
               "foe": "双刀散修",
-              "intro": "第二日。双刀散修刀光霍霍，招招抢攻。",
+              "intro": "第二场。双刀散修刀光霍霍，招招抢攻。",
               "encounter": "wudang_arena_shuangdao",
               "portrait": "portrait_dlg_wudang_twinblade.png",
               "intro_scene": "wd_bout2",
@@ -998,8 +1220,8 @@
             },
             {
               "foe": "黑袍首领",
-              "intro": "第三日。黑袍首领缓缓登台，掌风阴冷。",
-              "encounter": "wudang_arena_heipao",
+              "intro": "第三场。黑袍首领缓缓登台，掌风阴冷。",
+              "encounter": "wudang_arena_heipao", "second": {"encounter": "wudang_arena_heipao_frost", "scene": "wd_frost", "recover_pct": 30},
               "portrait": "portrait_dlg_wudang_blackrobe.png",
               "intro_scene": "wd_bout3",
               "win_scene": "wd_bout3_win",
@@ -1067,7 +1289,6 @@
         "claim": "新的一月，找宋明远领差事",
         "confined": "思过还剩%s，去悬崖静室面壁",
         "arc": "真武大典在即，找宋明远登册",
-        "investigate": "今日擂台已打完，可去丹房问松鹤投毒的事",
         "arena": "擂台等着你，去太极演武场",
         "gift": "有赏赐可领，去%s",
         "graduate": "可以出师了，去玉虚宫大殿找掌教", "grad_art": "出师还差纯阳功到四重，去静室闭关，或在武学页升",
@@ -1075,7 +1296,6 @@
         "rest_night": "今日事毕，回弟子房睡一觉，或静坐到明日",
         "month_event": "有同门找你，去%s",
         "arc_day": "大典开场，去太极广场",
-        "arena_wait": "今日擂台已打完，歇一夜明日再战",
         "verdict": "擂台打完了，去玉虚宫前对质"
       },
       "renown_perks": {

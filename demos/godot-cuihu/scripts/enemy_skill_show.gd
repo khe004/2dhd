@@ -16,6 +16,9 @@ const SHOWS := {
 	"wd_shen_liuyun": {"fx": "cloud", "sheet": "combat", "wind": 0.34, "hit": 0.14, "tail": 0.68, "lunge": 0.46},
 	"wd_shen_liangyi": {"fx": "liangyi", "sheet": "combat", "wind": 0.42, "hit": 0.14, "tail": 0.85, "lunge": 0.42, "cam": 1.45, "dim": 0.42},
 	"wd_shen_taiji": {"fx": "taiji", "sheet": "combat", "wind": 0.38, "hit": 0.0, "tail": 1.05, "lunge": 0.0, "cam": 2.12, "dim": 0.74},
+	"arena_frost_palm": {"fx": "frost", "sheet": "combat", "wind": 0.26, "hit": 0.14, "tail": 0.55, "lunge": 0.30},
+	"arena_frost_pin": {"fx": "frost", "sheet": "combat", "wind": 0.34, "hit": 0.12, "tail": 0.55, "lunge": 0.20},
+	"arena_frost_sweep": {"fx": "frost", "sheet": "combat", "wind": 0.46, "hit": 0.14, "tail": 0.80, "lunge": 0.34, "cam": 1.45, "dim": 0.42},
 	"hunt_sword_thrust": {"fx": "cloud", "sheet": "combat", "wind": 0.20, "hit": 0.14, "tail": 0.50, "lunge": 0.40},
 	"hunt_lock_step": {"fx": "dipper", "sheet": "combat", "wind": 0.34, "hit": 0.10, "tail": 0.50, "lunge": 0.32},
 	"hunt_liangyi_array": {"fx": "liangyi", "sheet": "combat", "wind": 0.26, "hit": 0.14, "tail": 0.60, "lunge": 0.36},
@@ -44,6 +47,8 @@ static func play_until_hit(bm: BattleManager, unit: BattleUnit, skill_id: String
 			vfx.spawn_dipper(bm.enemy_target.position, true, 0.30, 1.05).scale = Vector3.ONE * 0.62
 		"rings":
 			vfx.spawn_sword_rings(unit.position, 0.50, true, 1.1)
+		"frost": # 寒气先往掌心里收
+			vfx.spawn_sword_rings(unit.position, float(show["wind"]) + 0.1, true, 0.8)
 		"disc":
 			vfx.spawn_taiji_disc(unit.position, 0.36, 1.35)
 	if not await _wait(bm, unit, float(show["wind"]), gen):
@@ -60,6 +65,8 @@ static func play_until_hit(bm: BattleManager, unit: BattleUnit, skill_id: String
 		"rings":
 			vfx.spawn_sword_rings(unit.position, 0.75, false, 1.0)
 			vfx.spawn_release_burst(unit.position, 0.90)
+		"frost":
+			vfx.spawn_liangyi_slash(ahead, false, 0.95)
 		"liangyi": # 一赤一蓝两剑，第二剑才算打中
 			vfx.spawn_liangyi_slash(ahead, true, 1.10)
 			if not await _wait(bm, unit, 0.26, gen):

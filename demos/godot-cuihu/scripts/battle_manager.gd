@@ -395,6 +395,7 @@ var _stage_ctxs: Dictionary = {} # stage_id -> build() 返回的气氛挂接上�
 var encounter_locked: bool = false
 ## 门派擂台等外部系统可临时调低（或调高）敌方气血，例如“借力打力”的立场；退出战斗时由 main 复位为 1.0
 var enemy_hp_scale: float = 1.0
+var hero_hp_pct: float = 100.0 # 连着打几场时，主角带着几成气血上场
 var last_enemy_plan: Dictionary = {} # 最近一次敌方 AI 决策，供门禁读取
 var active_unit: BattleUnit = null
 
@@ -883,6 +884,8 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	hero.set_stance("fist" if gs != null and not gs.has_sword_equipped() else "combat", 1) # 佩剑持剑，没剑抱拳架
 	if martial_system != null and not use_prototype_hero_stats:
 		apply_hero_growth_stats()
+	if hero_hp_pct < 100.0:
+		hero.hp = clampi(roundi(hero.max_hp * hero_hp_pct / 100.0), 1, hero.max_hp)
 	_reset_enemy_units()
 	_sync_loadout()
 
@@ -3209,7 +3212,7 @@ func _declare_victory(text: String) -> void:
 	phase = Phase.VICTORY
 	active_unit = null
 	grid.clear_all_tiles()
-	hud.show_result_banner(true, text)
+	hud.show_result_banner(true, text, str(EnemyAI.get_encounter(current_encounter).get("victory_title", "")))
 	_refresh_hud_all()
 
 
@@ -4361,7 +4364,10 @@ func set_encounter(encounter_id: String) -> void:
 	if encounter_id == current_encounter and not dummies.is_empty():
 		return
 	current_encounter = encounter_id
+	if stage != null:
+		FrostRim.apply(stage, false)
 	_switch_stage(get_encounter_stage_id(encounter_id))
+	FrostRim.apply(stage, bool(EnemyAI.get_encounter(encounter_id).get("frost_rim", false)))
 	# 先让进行中的敌方 / 主角动画协程作废，再释放旧单位
 	_cast_generation += 1
 	_set_hitstop_state(false)
