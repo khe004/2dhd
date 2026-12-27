@@ -469,9 +469,19 @@ static func run(main_node: Node) -> void:
 		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_ARENA
 		var during: String = _dir._folk_lines(SID, _dir.content[SID]["folk"][npc])[0]["pages"][0]
 		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_NONE
+		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_ARENA # 夏天补办的大典也下雪，只说冬天的话
+		_gs.world_calendar["season_index"] = 1
+		var said_in: Array = _dir._folk_lines(SID, _dir.content[SID]["folk"][npc]).filter(func(l: Dictionary) -> bool: return l.has("season")).map(func(l: Dictionary) -> int: return int(l["season"]))
+		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_NONE
+		if said_in != [3]:
+			mute.append("%s 大典下着雪还说别的季节 %s" % [npc, said_in])
 		if before_ceremony == during:
 			mute.append(npc + " 大典那几日没话说")
 	check.call(mute.is_empty(), "everyone_on_the_mountain_talks", str(mute))
+	_dir.provide_dialogue(str(_dir.content[SID]["folk"].keys()[0]))
+	var turned: bool = not _dir._folk_turn.is_empty()
+	_dir.import_state(JSON.parse_string(JSON.stringify(_dir.export_state())))
+	check.call(turned and _dir._folk_turn.is_empty(), "talk_starts_over_after_loading")
 	# 八个人逐个走过去：站的地方没被墙和家具占着，从哪面都穿不过去
 	_start()
 	var loose := []
