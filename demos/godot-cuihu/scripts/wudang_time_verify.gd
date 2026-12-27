@@ -34,7 +34,7 @@ static func _bind(main_node: Node) -> void:
 	_player = main_node.get("player")
 
 
-## 从夏天头一天入门，头一夜已经过了
+## 从四月初一入门，头一夜已经过了
 static func _start() -> void:
 	WudangPlayVerify._fresh()
 	_gs.world_calendar = {"year": 1, "season_index": 1, "day": 1, "shichen_index": 4}
@@ -146,7 +146,7 @@ static func run(main_node: Node) -> void:
 	_router.travel_to(MT, "from_mountain_gate", true)
 	_dir._emit(SID, "test", {})
 	check.call(_sm.check_graduation(SID)["reason"] == "art_too_low", "graduation_waits_for_the_heart_art")
-	# 来晚了，夏天才登册：大典那几日照样下雪，办完雪就停
+	# 来晚了，四月才登册：大典那几日照样下雪，办完雪就停
 	_start()
 	_router.travel_to(MT, "from_mountain_gate", true)
 	_sm.grant_renown(SID, 60)
@@ -318,6 +318,12 @@ static func run(main_node: Node) -> void:
 		said += hud.date_label.text.left(1) if away == AtmosphereSystem.Season.SUMMER else "？"
 	var S := AtmosphereSystem.Season
 	check.call(season == [S.WINTER, S.SPRING, S.SPRING, S.SPRING, S.SUMMER, S.SUMMER, S.SUMMER, S.AUTUMN, S.AUTUMN, S.AUTUMN, S.WINTER, S.WINTER] and said == "冬春春春夏夏夏秋秋秋冬冬", "mountain_follows_the_calendar", "%s %s" % [season, said])
+	_gs.world_calendar.merge({"year": 1, "season_index": 3, "day": 90}, true) # 腊月三十过年
+	var new_year := []
+	for days in [1, 29, 1]:
+		_gs.advance_day(days)
+		new_year.append("%d %s" % [_gs.world_calendar["year"], hud.date_label.text])
+	check.call(new_year == ["2 冬 · 正月初一", "2 冬 · 正月三十", "2 春 · 二月初一"], "spring_comes_in_the_second_month", str(new_year))
 	_start()
 	_router.travel_to(WILD, "from_yard", true)
 	_gs.world_calendar["season_index"] = 2
@@ -578,7 +584,7 @@ static func run(main_node: Node) -> void:
 		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_ARENA
 		var during: String = _dir._folk_lines(SID, _dir.content[SID]["folk"][npc])[0]["pages"][0]
 		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_NONE
-		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_ARENA # 夏天补办的大典也下雪，只说冬天的话
+		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_ARENA # 四月补办的大典也下雪，只说冬天的话
 		_gs.world_calendar["season_index"] = 1
 		var said_in: Array = _dir._folk_lines(SID, _dir.content[SID]["folk"][npc]).filter(func(l: Dictionary) -> bool: return l.has("season")).map(func(l: Dictionary) -> int: return int(l["season"]))
 		_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_NONE
@@ -776,6 +782,7 @@ static func run(main_node: Node) -> void:
 	_start()
 	saves.save_dir = "user://saves_wudang_time"
 	_router.travel_to(WILD, "from_yard", true)
+	_atmo.set_season(S.SUMMER, true) # 改季节以前的旧存档，四月记的是夏天，读回来要变成春天
 	var day_ok := saves.save_slot("slot_1")
 	_gs.advance_day(90)
 	_give(PATROL)

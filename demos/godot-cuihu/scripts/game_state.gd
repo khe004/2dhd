@@ -186,7 +186,7 @@ var stance_scores: Dictionary = {
 # 江湖年历（WorldCalendar）
 var world_calendar: Dictionary = {
 	"year": 1,
-	"season_index": 1, # 0春 / 1夏 / 2秋 / 3冬（与默认翠湖夏日一致）
+	"season_index": 1, # 第几个季度，只管算月份：1 是四月到六月。眼前的季节看 season_of
 	"day": 1,
 	"shichen_index": 4, # 辰时
 }

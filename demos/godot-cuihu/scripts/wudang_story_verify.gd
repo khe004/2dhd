@@ -11,7 +11,7 @@ const LIGHT := {
 	"wd_sneak_out": [1, 40, true], "wd_sneak_herb": [1, 40, false], "wd_sneak_tiger": [1, 40, false], "wd_sneak_won": [1, 40, false], "wd_sneak_lost": [1, 40, false], "wd_sneak_cub": [1, 40, false],
 	"wd_sneak_noodle": [1, 40, false], "wd_sneak_medicine": [1, 40, true], "wd_sneak_bed": [1, 40, false],
 	"wd_god_watch": [1, 70, true], "wd_god_bed": [1, 70, false], "wd_god_tell": [1, 71, false], "wd_god_mine": [1, 71, true],
-	"wd_melon": [1, 75, false], "wd_copying": [2, 20, false], "wd_snow_walk": [3, 60, false], "wd_kite": [0, 30, false], "wd_tassel": [2, 20, false],
+	"wd_melon": [1, 75, false], "wd_copying": [2, 20, false], "wd_snow_walk": [3, 60, false], "wd_kite": [0, 35, false], "wd_tassel": [2, 20, false],
 }
 const SID := "wudang"
 const MT := "S05_wudang_mountain"
@@ -690,7 +690,7 @@ static func film(main_node: Node, spec: String) -> void:
 		_dir.side.night = when[2]
 		_router.encounters_off = _dir.side.night
 	elif arg[0] == "wd_farewell_road": # 两条支线都做过，看系剑穗
-		_gs.world_calendar.merge({"season_index": 0, "day": 30}, true)
+		_gs.world_calendar.merge({"season_index": 0, "day": 35}, true)
 		_dir.get_story(SID)["side"] = {"ring_name": {"step": 4, "done": []}, "sneak": {"step": 1, "done": []}}
 	else:
 		_dir.start_arc(SID)

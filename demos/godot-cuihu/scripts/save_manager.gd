@@ -226,7 +226,7 @@ func _export_world() -> Dictionary:
 		d["weather"] = int(AtmosphereSystem.Weather.get(str(normal.get("weather", "CLEAR"))))
 		d["is_dusk"] = bool(normal.get("is_dusk", false)) or sd.field.is_night(sd._sect_for_region(router.current_region_id)) # 正领着夜里巡山的差事，天本来就黑
 		if sd.side.rain: # 那场雨按秋天的样子下，日子可能已经入冬
-			d["season"] = int(AtmosphereSystem.Season.get(["SPRING", "SUMMER", "AUTUMN", "WINTER"][GameStateStore.season_of(sd._game_get("world_calendar", {"season_index": 3}))]))
+			d["season"] = int(AtmosphereSystem.Season.get(["SPRING", "SUMMER", "AUTUMN", "WINTER"][GameStateStore.season_of(sd._game_get("world_calendar", {"season_index": 3, "day": 31}))]))
 	d["qi_style"] = player.qi_style_index
 	return d
 
