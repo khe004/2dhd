@@ -168,6 +168,9 @@ func can_save() -> bool:
 	var cs: CutscenePlayer = main_root.get("cutscene_player")
 	if cs != null and cs.is_playing:
 		return false
+	var sd: SectStoryDirector = main_root.get("sect_story_director")
+	if sd != null and sd.side.night:
+		return false # 夜里的支线演到一半（包括跟着人走），天色和人都是临时的
 	var dc: DayCurtain = main_root.get("day_curtain")
 	if dc != null and dc.is_playing():
 		return false # 过夜过场里存读都不行，否则那一天会算到别的存档头上
@@ -217,6 +220,13 @@ func _export_world() -> Dictionary:
 	d["season"] = atmosphere.current_season
 	d["weather"] = atmosphere.current_weather
 	d["is_dusk"] = atmosphere.is_dusk
+	var sd: SectStoryDirector = main_root.get("sect_story_director")
+	if sd != null and sd.side.night and not sd.region_atmosphere(router.current_region_id).is_empty(): # 屋里不跟着山上换天色。夜戏里直接关窗口也会存一份：天色记平时的，别把这一夜带进存档
+		var normal: Dictionary = router.get_region_data(router.current_region_id).get("default_atmosphere", {})
+		d["weather"] = int(AtmosphereSystem.Weather.get(str(normal.get("weather", "CLEAR"))))
+		d["is_dusk"] = bool(normal.get("is_dusk", false)) or sd.field.is_night(sd._sect_for_region(router.current_region_id)) # 正领着夜里巡山的差事，天本来就黑
+		if sd.side.rain: # 十月那场雨按秋天的样子下，日子已经入冬
+			d["season"] = int(AtmosphereSystem.Season.get(["SPRING", "SUMMER", "AUTUMN", "WINTER"][clampi(int((sd._game_get("world_calendar", {}) as Dictionary).get("season_index", 3)), 0, 3)]))
 	d["qi_style"] = player.qi_style_index
 	return d
 

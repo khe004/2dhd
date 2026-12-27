@@ -131,8 +131,7 @@ static func run(main_node: Node) -> void:
 	dir.record_bout(SID, true)
 	t = await _read(tree, panel)
 	check.call(t.contains("擂台已打 1 / 3 场，胜 1 场"), "arena_progress_live", t)
-	for _d in range(2):
-		gs.advance_day(1)
+	for _i in range(2):
 		dir.record_bout(SID, true)
 	t = await _read(tree, panel)
 	check.call(t.contains("等着当堂对质"), "arc_verdict_pending_live", t)

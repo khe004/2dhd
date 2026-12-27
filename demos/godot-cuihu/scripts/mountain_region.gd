@@ -225,6 +225,7 @@ func add_idle_figure(node_name: String, sheet: String, pos: Vector3, row: int) -
 	mi.layers = WaterSystem.LAYER_ABOVE_WATER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	add_child(mi)
+	mi.add_to_group("idle_figures")
 	if not sword:
 		SpriteBreath.enable(mat)
 	idle_mats.append(mat)

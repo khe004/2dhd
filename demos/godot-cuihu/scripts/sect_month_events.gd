@@ -26,12 +26,12 @@ func current(sid: String, role: String = "") -> Dictionary:
 	for ev: Dictionary in dir.content[sid].get("month_events", []):
 		if (st["events_seen"] as Array).has(str(ev["id"])):
 			continue
+		if ev.has("cond") and (dir.conditions == null or not dir.conditions.test(ev["cond"])):
+			continue
 		if ev.has("when") and now == int(ev["when"]):
 			pool = [ev]
 			break
 		if ev.has("when") or ev.has("season") and int(ev["season"]) != int(cal["season_index"]):
-			continue
-		if ev.has("cond") and (dir.conditions == null or not dir.conditions.test(ev["cond"])):
 			continue
 		pool.append(ev)
 	if pool.is_empty():

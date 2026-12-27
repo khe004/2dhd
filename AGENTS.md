@@ -92,7 +92,7 @@
 scripts/run_checks.sh                 # 全部：import + 7 套门禁（collision/actions/atmosphere/qi-aura/battle/pixel-density/camera）
 scripts/run_checks.sh battle          # 只跑某一套
 GODOT=/path/to/godot scripts/run_checks.sh
-CHECK_JOBS=3 scripts/run_checks.sh    # 三套一起跑，云端就是这样跑的
+CHECK_JOBS=3 scripts/run_checks.sh    # 三套一起跑，只在 Linux 上生效，云端就是这样跑的
 ```
 
 本机 Godot 在 `/opt/homebrew/bin/godot`。每个 PR 在 GitHub Actions 上会自动用 Godot 4.7.2 Linux 版
