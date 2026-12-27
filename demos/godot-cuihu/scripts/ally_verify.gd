@@ -128,6 +128,12 @@ static func _loose_ends(main_node: Node, check: Callable) -> void:
 	check.call(hero.hp + hero.ward < hp[0] and zhao.hp + zhao.ward < hp[1], "leap_hits_both", "%s %s" % [r["plan"]["skill_id"], one.unit_name])
 	check.call(not (bool(r.get("knockback", false)) and bool(r.get("blocked", false))), "result_is_about_one_target")
 	check.call(_bm.enemy_target == null, "target_forgotten_after_turn")
+	# 切磋的对手锁着一点血：友方打他也打不死，锁也不会被打掉
+	boss.min_hp = 1
+	boss.hp = 5
+	_bm._resolve_bandit_hit(zhao, boss, "escort_blade", EnemyAI.get_skill("escort_blade"), Vector2i(-1, 0), {})
+	_bm._resolve_bandit_hit(zhao, boss, "escort_blade", EnemyAI.get_skill("escort_blade"), Vector2i(-1, 0), {})
+	check.call(boss.is_alive and boss.hp == 1 and boss.min_hp == 1, "ally_respects_sparring_floor", "%d %d" % [boss.hp, boss.min_hp])
 	_bm.restart_battle(false)
 	_bm.phase = BattleManager.Phase.ATB_TICK
 	_bm._execute_bandit_turn(_bm.allies[0], false)

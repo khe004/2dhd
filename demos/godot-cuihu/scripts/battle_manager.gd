@@ -4540,7 +4540,7 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 				if shape == "THROW":
 					if not await ThrownDart.fly(self, unit, target, gen): return result
 			var aoe: Array[Vector2i] = plan["aoe"]
-			if shape != "LEAP_ROW_3" and unit.grid_cell != plan["move_to"]: # 没走成，按站的地方重算
+			if plan["leap_to"] == BattleGrid.INVALID_CELL and unit.grid_cell != plan["move_to"]: # 没走成，按站的地方重算
 				aoe = EnemyAI.throw_cells(sk, unit.grid_cell, tgt_dir, get_occupied_cells(unit)) if shape == "THROW" else EnemyAI.compute_shape_cells(shape, unit.grid_cell, tgt_dir)
 			for foe in get_foes(unit): # 一招扫到几个就打几个；result 只记盯上的那个
 				if foe != target and aoe.has(foe.grid_cell):
@@ -4607,13 +4607,14 @@ func _resolve_bandit_hit(unit: BattleUnit, target: BattleUnit, sid: String, sk: 
 			hud.spawn_floating_text(target.get_head_world_pos() + Vector3(0.0, 0.36, 0.0), camera, "撞击!", Color(1.0, 0.56, 0.30))
 
 	dmg = Ward.strike(target, Ward.enemy_power(unit, sk), dmg)
+	var kept := target.min_hp # 切磋的对手本来就锁着血，打完要还回去
 	var spare := float(sk.get("spare_pct", 0.0))
 	if spare > 0.0: # 留手：这一招打不倒人，至少给对方留这么多气血
 		dmg = clampi(dmg, 0, maxi(0, target.hp - ceili(float(target.max_hp) * spare / 100.0)))
-		target.min_hp = target.hp - dmg
+		target.min_hp = maxi(kept, target.hp - dmg)
 		hud.spawn_floating_text(target.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "点到为止", Color(0.92, 0.84, 0.58))
 	target.apply_damage(dmg, heavy, unit.position, 0.30 if kb > 0 else -1.0)
-	target.min_hp = 0
+	target.min_hp = kept
 	stage.trigger_camera_shake(0.10 if heavy else 0.06, 0.22)
 	var txt := "-%d" % dmg
 	var col := Color(1.00, 0.92, 0.62) if unit.is_ally else Color(1.00, 0.40, 0.30)

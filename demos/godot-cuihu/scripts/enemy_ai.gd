@@ -165,7 +165,7 @@ static func apply_guard_reduction(defender: BattleUnit, rel_type: String, base_w
 ## {"tier": "P1".."P4", "move_to": Vector2i, "skill_id": String, "dir": Vector2i,
 ##  "target": BattleUnit, "leap_to": Vector2i, "aoe": Array[Vector2i], "score": float}
 static func plan_turn(unit: BattleUnit, mgr: BattleManager) -> Dictionary:
-	if unit.scripted and not unit.script_done():
+	if unit.scripted and not unit.is_ally and not unit.script_done():
 		return _plan_script(unit, mgr)
 	var foes := mgr.get_foes(unit)
 	var target := _nearest(unit, foes) # 架招和逼近认最近的那个
