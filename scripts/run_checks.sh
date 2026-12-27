@@ -78,7 +78,7 @@ run_check() {
 
 # CHECK_JOBS 套一起跑，默认一套一套来。Mac 上改不了 Godot 的存档目录，一起跑会互相覆盖，所以只在 Linux 上生效
 JOBS="${CHECK_JOBS:-1}"
-case "$JOBS" in ''|0|*[!0-9]*) echo "CHECK_JOBS 要填大于 0 的整数：$JOBS" >&2; exit 2 ;; esac
+case "$JOBS" in ''|0*|*[!0-9]*) echo "CHECK_JOBS 要填大于 0 的整数：$JOBS" >&2; exit 2 ;; esac
 if [ "$JOBS" -gt 1 ] && [ "$(uname)" != Linux ]; then
   echo "这台机器不是 Linux，改成一套一套跑"
   JOBS=1
