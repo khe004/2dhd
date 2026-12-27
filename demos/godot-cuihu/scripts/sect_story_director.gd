@@ -2937,6 +2937,11 @@ func _dispatch_action(verb: String, sid: String, parts: PackedStringArray, npc: 
 					_redirect(npc, er["pages"], side.errand_choices(sid, parts[2], er))
 				elif not er.is_empty() and parts.size() > 4:
 					_redirect(npc, side.say(sid, parts[2], parts[3], int(parts[4])))
+		"side_aside":
+			if parts.size() > 3:
+				var said := side.aside(sid, parts[2], parts[3])
+				if not said.is_empty():
+					_redirect(npc, said)
 		"side_done":
 			side.finish_step(sid, parts[2] if parts.size() > 2 else "")
 		"side_dawn":
