@@ -619,7 +619,7 @@ static func run(main_node: Node) -> void:
 	_sm.get_state(SID)["status"] = SectManager.STATUS_GRADUATED
 	_dir.on_encounter_finished("houshan_tiger", true)
 	check.call(_sm.get_renown(SID) == before + 2, "graduate_earns_renown_from_beasts", "%d → %d" % [before, _sm.get_renown(SID)])
-	check.call(_dq.toast_lbl.text.contains("声望"), "beast_renown_is_told", _dq.toast_lbl.text)
+	check.call(_dq.toast_lbl.text.contains("声望") or _dq._toast_queue.any(func(t: String) -> bool: return t.contains("声望涨了")), "beast_renown_is_told", "%s %s" % [_dq.toast_lbl.text, _dq._toast_queue])
 
 	# ---------- 8f. 潭边木箱：外人不好动，巨蟒在就近不了身；绵掌五重才读得懂，读不懂先揣着
 	_fresh()

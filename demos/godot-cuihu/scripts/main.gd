@@ -1969,7 +1969,7 @@ func _exit_battle_immediate() -> void:
 	battle_manager.enemy_hp_scale = 1.0
 	battle_manager.encounter_locked = false
 	# 官道劫匪的遭遇号不在表里，奖励写在实际打的那张表上
-	var reward_enc := finished_enc if battle_manager.is_table_encounter(finished_enc) else battle_manager.current_encounter
+	var reward_enc := finished_enc if EnemyAI.get_encounter(finished_enc).has("victory_rewards") else battle_manager.current_encounter
 	if finished_enc != "":
 		battle_manager.set_encounter(_saved_encounter_before_world_enc)
 
@@ -1996,7 +1996,8 @@ func _exit_battle_immediate() -> void:
 				var toast_msg := str(reward_res.get("toast", ""))
 				if toast_msg != "":
 					dialogue_quest_manager.show_toast(toast_msg)
-					dialogue_quest_manager.hold_toast()
+					if str(reward_res["tier"]) == "first": # 只有头一回的奖励要让人看完
+						dialogue_quest_manager.hold_toast()
 			if not bool(enc_def.get("repeatable", false)):
 				dialogue_quest_manager.on_encounter_victory(finished_enc)
 	_sync_atmosphere_hud()

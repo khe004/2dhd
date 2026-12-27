@@ -121,6 +121,7 @@ var dlg_body_lbl: Label
 const TOAST_LAYER := 30
 var toast_panel: PanelContainer
 var toast_lbl: Label
+const TURNIN_HINT := "劫镖恶徒已退散！请向赵镖头复命交付悬赏。"
 var _toast_timer: float = 0.0
 var _toast_queue: Array[String] = [] # 上一条还没收，后面的排队
 var _toast_held := false # 这一条要让人看完，后来的都排队
@@ -1479,7 +1480,7 @@ func on_encounter_victory(encounter_id: String) -> void:
 				st["step_index"] = mini(i + 1, steps.size() - 1)
 				if i + 1 >= steps.size() - 1:
 					st["status"] = QuestStatus.READY_TURNIN
-				show_toast("劫镖恶徒已退散！请向赵镖头复命交付悬赏。")
+				show_toast(TURNIN_HINT)
 				quest_updated.emit(qid, int(st["step_index"]))
 				break
 
@@ -1529,6 +1530,7 @@ func complete_quest(quest_id: String, announce: bool = true) -> bool:
 		gs.mark_quest_progressed(quest_id)
 
 	if announce:
+		_toast_queue.erase(TURNIN_HINT) # 已经交了，不用再催
 		show_toast("完成 %s！武学点+%d · 银两+%d · 善恶%+d" % [
 			str(qd.get("title", quest_id)),
 			mp_gain,
