@@ -230,9 +230,22 @@ static func run(main_node: Node) -> void:
 	_unread()
 	_gs.advance_knowledge_progressive(GameStateStore.STUDY_KEY, 1)
 	_gs.global_flags = JSON.parse_string(JSON.stringify(_gs.global_flags))
-	_dir.side._rest = {"sid": SID, "bed": "", "art": SectStoryDirector.READ}
-	_dir.side.resume_rest()
-	check.call(_gs.knowledge_level == 3 and _gs.get_progressive_count(GameStateStore.STUDY_KEY) == 1, "reading_resumes_after_a_night_scene", "学识 %d" % _gs.knowledge_level)
+	_gs.advance_day(_sm.month_start(3) - _sm.current_day) # 七月起夜里有戏
+	_gs.set_flag("wudang_morning_sparring_habit", true)
+	var real_player := _dir.scene_player
+	var shown := []
+	_dir.scene_player = func(scene: String) -> bool:
+		shown.append(scene)
+		return true
+	var slept_from := _sm.current_day
+	_dir.rest_one_day(SID, true, "", SectStoryDirector.READ)
+	var waits := _sm.current_day == slept_from and _gs.knowledge_level == 1
+	_dir.handle_action("sect:side_done:wudang:night")
+	_dir.handle_action("sect:side_rest:wudang")
+	await WudangPlayVerify._frames(4)
+	_dir.scene_player = real_player
+	check.call(shown.size() == 1 and waits and _sm.current_day > slept_from and _gs.knowledge_level == 3 and _gs.get_progressive_count(GameStateStore.STUDY_KEY) == 1, "reading_resumes_after_a_night_scene", "%s %s 学识 %d" % [shown, waits, _gs.knowledge_level])
+	_start()
 	# 什么时候能读：办砸了、思过、大典那几日不行；出师以后行；没有武功可参悟也能读
 	_unread()
 	var st4 := _sm.get_state(SID)
@@ -244,7 +257,9 @@ static func run(main_node: Node) -> void:
 	var at_ceremony := _dir._can_read(SID)
 	_dir.get_story(SID)["arc_stage"] = SectStoryDirector.ARC_NONE
 	st4["status"] = SectManager.STATUS_GRADUATED
-	var after_grad := _dir._can_read(SID)
+	var grad_day := _sm.current_day
+	_dir.rest_one_day(SID, true, "", SectStoryDirector.READ)
+	var after_grad := _gs.knowledge_level == 3 and _sm.current_day > grad_day
 	st4["status"] = SectManager.STATUS_MEMBER
 	ms.learned_internal_ranks.clear()
 	ms.learned_skill_ranks.clear()

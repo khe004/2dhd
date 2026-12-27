@@ -239,6 +239,11 @@ func validate_data() -> Array[String]:
 					errs.append("%s: unknown region %s" % [pre, str(rid)])
 				for fa in (router.regions_by_id.get(str(rid), {}) as Dictionary).get("facility_anchors", []):
 					anchors.append(str((fa as Dictionary).get("facility_id", "")))
+		var rest_cfg: Dictionary = c.get("rest", {})
+		if rest_cfg.has("read") or rest_cfg.has("seclude"):
+			var read_cfg: Dictionary = rest_cfg.get("read", {"label": "-", "line": "-", "study": 1})
+			if str(rest_cfg.get("free_ask", "")) == "" or str(read_cfg.get("label", "")) == "" or str(read_cfg.get("line", "")) == "" or int(read_cfg.get("study", 0)) <= 0:
+				errs.append("%s: rest 缺 free_ask，或 read 缺 label、line、study" % pre)
 		var used_facilities: Array[String] = [str((c.get("rest", {}) as Dictionary).get("facility", ""))]
 		used_facilities.append_array(((c.get("rest", {}) as Dictionary).get("beds", {}) as Dictionary).keys())
 		for k in (c.get("facilities", {}) as Dictionary).keys():
