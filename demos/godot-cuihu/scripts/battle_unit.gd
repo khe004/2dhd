@@ -82,6 +82,7 @@ var dodge_rate: float = 0.0
 var combo_rate: float = 0.0
 var qi_cost_mult: float = 1.0
 var skill_mult_bonus: float = 0.0
+var rank_mults: Dictionary = {} # 招式 id -> 重数带来的威力倍数，敌人没有
 var front_dr_bonus: float = 0.0
 var crit_atb_bonus: float = 0.0    # 阳脉大穴：暴击额外 +120 ATB
 var kill_atb_refund: float = 0.0   # 冲脉大穴：击杀返 350 ATB（每回合限 1 次）
@@ -389,6 +390,7 @@ func _clear_enemy_state() -> void:
 	combo_rate = 0.0
 	qi_cost_mult = 1.0
 	skill_mult_bonus = 0.0
+	rank_mults.clear()
 	front_dr_bonus = 0.0
 	crit_atb_bonus = 0.0
 	kill_atb_refund = 0.0

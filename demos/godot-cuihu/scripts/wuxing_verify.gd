@@ -252,4 +252,25 @@ static func capture(main_node: Node, dir: String) -> void:
 	_leave()
 	(main_node.get("menu_pages") as MenuPages).open("martial")
 	await WardVerify._shot(tree, dir + "/wuxing-4-arts.png", 0.8)
+	# 经脉和升重关卡（看板 #111）
+	var pages := main_node.get("menu_pages") as MenuPages
+	ms.bonus_meridian_points = 40
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 5
+	for _i in range(4):
+		ms.allocate_meridian_node("yang")
+	for _i in range(3):
+		ms.allocate_meridian_node("ren")
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 4 # 第四穴歇着
+	pages.meridian_page.meridian_id = "yang"
+	pages.open("meridian")
+	await WardVerify._shot(tree, dir + "/meridian-1-overview.png", 0.8)
+	pages.meridian_page.enter()
+	pages.meridian_page.pick_node(3)
+	await WardVerify._shot(tree, dir + "/meridian-2-gate.png", 0.8)
+	ms.learned_skill_ranks["tiger_claw"] = 6
+	pages.open("martial")
+	pages.martial_page.set_tab(1)
+	pages.martial_page.slot_idx = 1
+	pages.martial_page.pick_skill("tiger_claw")
+	await WardVerify._shot(tree, dir + "/meridian-3-move.png", 0.8)
 	tree.quit(0)

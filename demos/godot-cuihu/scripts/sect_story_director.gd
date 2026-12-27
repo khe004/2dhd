@@ -74,6 +74,7 @@ var _pending_talk: Dictionary = {} # 等退场墨幕拉完再说的战后对话
 var _pending_duel: Dictionary = {} # {"kind": trial / daily / grad, "sid", "encounter", "npc", ...}
 ## 静坐过日的过场（任务 #58）：main 注入 (标题 Callable, 天黑时执行的 Callable)；没注入就直接过日
 var day_curtain: Callable = Callable()
+var _importing: bool = false # 门派读进来了、剧情还是旧的：这时候算经脉点会算错
 var _day_guide: String = ""
 ## 叛门追杀（任务 #27）
 var hunt_roll_override: float = -1.0 # 门禁用：>=0 时代替随机数
@@ -1534,12 +1535,28 @@ func _on_flag_changed() -> void:
 func refresh_day_guide() -> void:
 	if sect_manager != null:
 		field.sync()
+		if not _importing:
+			_sync_meridian_gifts()
 	var text := day_hint(router.current_region_id) if router != null else ""
 	if text != _day_guide:
 		_day_guide = text
 		day_guide_changed.emit(text)
 	if dq != null:
 		dq.refresh_tracker()
+
+
+## 门派大事送的经脉点：升内门、办完大典、观摩过祖师像
+func _sync_meridian_gifts() -> void:
+	if martial == null or not martial.has_method("sync_story_points"):
+		return
+	var total := 0
+	for sid in content_order:
+		if _status(sid) == SectManager.STATUS_NONE:
+			continue
+		total += int(sect_manager._rank_at_least(sid, "inner"))
+		total += 2 * int(sect_manager.get_state(sid)["arc_resolved"])
+		total += 2 * int(str(get_story(sid)["insight"]) != "")
+	martial.call("sync_story_points", total)
 
 
 ## 这件差事在哪办：设施名，或者找谁
@@ -3093,6 +3110,7 @@ func _export_sect_manager() -> Dictionary:
 func _import_sect_manager(d: Dictionary) -> void:
 	if sect_manager == null:
 		return
+	_importing = true
 	if d.is_empty() or not sect_manager.import_state(d):
 		sect_manager.reset_states()
 	sect_manager.sync_day_to_calendar()
@@ -3105,6 +3123,7 @@ func export_state() -> Dictionary:
 
 ## 读档：结构不对就整体回到初始；字段逐个转型、钳制到合法范围，未知门派丢弃
 func import_state(d: Dictionary) -> bool:
+	_importing = false
 	var fresh: Dictionary = {}
 	for sid in content_order:
 		fresh[sid] = _new_story()

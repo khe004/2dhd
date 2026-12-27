@@ -1172,7 +1172,7 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 	var def_coeff := 0.42 if str(sk["id"]) == "dragon_pierce" else 0.55
 	var eff_def := defender.get_effective_def()
 	var def_eff := eff_def * def_coeff
-	var eff_mult := mult + (attacker.skill_mult_bonus if attacker.is_player else 0.0)
+	var eff_mult := mult * float(attacker.rank_mults.get(str(sk["id"]), 1.0)) + (attacker.skill_mult_bonus if attacker.is_player else 0.0)
 	if attacker.is_player and bool(sk.get("detonate", false)):
 		eff_mult += SWORD_QI_MULT * attacker.sword_qi
 	if bool(sk.get("burst_mianjin", false)):
