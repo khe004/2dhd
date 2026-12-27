@@ -56,6 +56,7 @@ static func run(main_node: Node) -> void:
 	_enter("wudang_spar_song")
 	var hero := _bm.hero
 	var foe := _bm.dummies[0]
+	foe.front_art = "" # 只看护体，内伤在 --verify-inner-injury 里查
 	check.call(hero.max_ward == 50 and hero.ward == 50 and foe.max_ward == 48 and foe.ward == 48, "wards_full_at_start", "%d %d" % [hero.ward, foe.ward])
 	_face(foe)
 	var est := _bm.estimate_damage(hero, foe, 0, hero.grid_cell)
@@ -113,6 +114,7 @@ static func run(main_node: Node) -> void:
 	var sid := str(foe.enemy_skill_ids[0])
 	var raw := int(EnemyAI.estimate_enemy_damage(foe, hero, sid, foe.grid_cell)["damage"])
 	var ep := Ward.enemy_power(foe, EnemyAI.get_skill(sid))
+	hero.front_art = "" # 只看护体，不算内伤
 	Ward.setup(hero, 50, 100) # 放厚一点，保证这一下打不破
 	var res := {}
 	_bm._resolve_bandit_hit(foe, _bm.hero, sid, EnemyAI.get_skill(sid), Vector2i(-1, 0), res)
@@ -145,6 +147,7 @@ static func run(main_node: Node) -> void:
 	# 7. 追击接着算：先把护体磨掉，没破只有三成
 	_enter("wudang_spar_song")
 	foe = _bm.dummies[0]
+	foe.front_art = ""
 	_face(foe)
 	hero.combo_rate = 1.0
 	_bm.set_combat_rng_override(0.0)

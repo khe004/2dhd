@@ -163,7 +163,7 @@ func show_enemy(u: BattleUnit) -> void:
 		_y -= 2.0
 	_bar("气血", "hp", u.hp, u.max_hp)
 	if u.max_qi > 0:
-		_bar("真气", "qi", u.qi, u.max_qi)
+		_bar("真气", "qi", u.qi, u.max_qi, u.inner_wound)
 	var stats := ["攻 %d" % roundi(u.atk * u.get_atk_buff_mult()), "防 %d" % roundi(u.get_effective_def()), "移 %d" % u.get_effective_move_range()]
 	for i in range(3):
 		InkUI.label(self, stats[i], InkUI.rect(26 + [0, 88, 166][i], _y, 70, 32), 21)
@@ -247,6 +247,6 @@ func _line(text: String, color: Color = InkUI.PAPER) -> void:
 	_y += 27.0
 
 
-func _bar(title: String, kind: String, value: int, max_value: int) -> void:
-	InkStatBar.create(self, title, kind, InkUI.rect(26, _y + 6.0, W - 50, 44)).set_values(value, max_value)
+func _bar(title: String, kind: String, value: int, max_value: int, sealed: int = 0) -> void:
+	InkStatBar.create(self, title, kind, InkUI.rect(26, _y + 6.0, W - 50, 44)).set_values(value, max_value, sealed)
 	_y += 42.0

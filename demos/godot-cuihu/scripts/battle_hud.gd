@@ -615,12 +615,14 @@ func update_battle_state(
 
 	hero_name_label.text = hero.unit_name
 	hero_hp_bar.set_values(hero.hp, hero.max_hp)
-	hero_qi_bar.set_values(hero.qi, hero.max_qi)
+	hero_qi_bar.set_values(hero.qi, hero.max_qi, hero.inner_wound)
 	hero_stamina_bar.set_values(hero.stamina, hero.max_stamina)
 	hero_stamina_bar.visible = skill_slots.size() > 4 and skill_slots[4].is_learned
 	var buffs := PackedStringArray()
 	if hero.sword_qi > 0:
 		buffs.append("剑气 %d" % hero.sword_qi)
+	if hero.fist_force > 0:
+		buffs.append("拳劲 %d" % hero.fist_force)
 	if hero.taiji > 0:
 		buffs.append("太极 %d" % hero.taiji)
 	if hero.qi_buff_turns > 0:

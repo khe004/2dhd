@@ -138,6 +138,8 @@ static func start_channel(u: BattleUnit, ring: Array[BattleUnit]) -> void:
 	end_buff(u)
 	var c := channel(u)
 	u.apply_heal(HEAL, 0)
+	if c.has("qi"):
+		InnerInjury.heal(u, InnerInjury.NOURISH_HEAL)
 	u.next_hit_bonus = maxf(u.next_hit_bonus, float(c.get("next", 0.0)))
 	if not c.has("qi") and not c.has("once"):
 		u.qi_buff_turns = BUFF_TURNS + 1 # 出手这一回合不算
@@ -193,6 +195,7 @@ static func rest(u: BattleUnit) -> Dictionary:
 	var k := 1.3 if knows(u, DANDING, 4) else 1.0
 	var hp := u.hp
 	var qi := u.qi
+	InnerInjury.heal(u, InnerInjury.REST_HEAL * k)
 	u.apply_heal(roundi(REST_HP * k), roundi(REST_QI * k))
 	if u.max_ward > 0 and u.ward_broken == 0:
 		u.ward = mini(u.max_ward, u.ward + roundi(u.max_ward * (REST_WARD * k + (0.15 if knows(u, HOUTU, 10) else 0.0))))

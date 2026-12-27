@@ -3,7 +3,7 @@
 开工、卡住、完成都要更新这张表。规则见 [`AGENTS.md`](../AGENTS.md)。
 状态只用：`待认领` / `进行中` / `待 review` / `已完成` / `搁置`。负责人写 AI 或人的名字（如 `claude-1`、`codex`、`Kai`）。
 
-当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 50 套门禁（见 `scripts/run_checks.sh`）。
+当前版本：v8.1（tag `v8-cuihu-godot-battle-grid`）之后的 `master`，共 51 套门禁（见 `scripts/run_checks.sh`）。
 
 ## 进行中 / 待认领
 
@@ -131,6 +131,7 @@
 | 113 | 武学点收紧：出师前的总量收到一半左右，野兽和木桩只头一回给，有名有姓的对手头一回胜过给一次；闭关升重提示经脉点 | Kai 2026-12-26 | P1 | claude | 已完成 | #112、#109 | `claude/martial-points` | `game_state.gd`（出身）、`quests.json`、`sects.json`、`sect_content.json`、`encounter_tables.json`、`dialogues.json`、`enemy_ai.gd`（首胜奖励）、`sect_story_director.gd`（闭关、声望提示）、`main.gd`（发奖励）、`dialogue_quest_manager.gd`（提示排队）、`hud.gd`（精力条）、相关门禁 | 接在 #112 上。[PR 93](https://github.com/khe004/2dhd/pull/93) 没有画面改动 |
 | 114 | 状态、各重特效、两种运功、敌人内功：六种五行状态写死不靠几率；招式和内功练到几重有特效；养气的内功运功回真气，其余耗 40 真气换三回合增益，调息什么都回一点；有名有姓的对手会用内功；自动战斗会用轻功 | Kai 2026-12-26 | P1 | claude | 已完成 | #113 | `claude/battle-statuses` | 新增 `statuses.gd`、`inner_arts.gd`、`move_perks.gd`、`statuses_verify.gd`；`battle_manager.gd`、`battle_unit.gd`、`ward.gd`、`enemy_ai.gd`、`encounter_tables.json`、`battle_hud.gd`、`battle_overhead_layer.gd`、`battle_scroll_panel.gd`、`martial_page.gd`、相关门禁 | 接在 #113 上。画面先给 Kai 看。[PR 94](https://github.com/khe004/2dhd/pull/94) Kai 已看过四张截图 |
 | 116 | 试玩反馈：运功那一格跟着主修心法的品级和重数走，不再单独升重，旧存档花掉的武学点退回；老虎半血发狂，巨蟒缠身后走不动、每回合掉血，两样都调到和狼群差不多难 | Kai 2026-12-27 试玩 | P1 | claude | 进行中 | #114 | `claude/playtest-combat` | 新增 `beast_moves.gd`；`martial_meridian_system.gd`、`martial_page.gd`、`statuses.gd`、`battle_unit.gd`、`battle_manager.gd`、`enemy_ai.gd`、`battle_hud.gd`、`encounter_tables.json`、`martial_meridians.json`、`wild_beasts_verify.gd`、相关门禁 | 画面先给 Kai 看 |
+| 118 | 内伤和外伤：每招按比例分成外伤（扣气血）和内伤（压低真气上限，护体回得慢），最多压七成；没练内功的喽啰、野兽全算外伤；调息和养气的内功能养伤；拳掌打中攒拳劲，摧破更高 | 战斗设计文档第三批 | P1 | claude | 进行中 | #116 | `claude/inner-wounds` | 新增 `inner_injury.gd`、`inner_injury_verify.gd`；`ward.gd`、`battle_manager.gd`、`battle_unit.gd`、`inner_arts.gd`、`battle_hud.gd`、`battle_scroll_panel.gd`、`ink_stat_bar.gd`、`martial_page.gd`、`encounter_tables.json`、相关门禁 | 画面先给 Kai 看 |
 
 **新手村**
 

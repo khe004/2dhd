@@ -27,6 +27,7 @@ enum Phase {
 const ATB_BASE_RATE := 2.65
 const HERO_START_CELL := Vector2i(4, 5)
 const STAMINA_PER_TURN := 8
+const INNER_COLOR := Color("b58ad8")
 const COMBO_FOLLOWUP_MULT := 0.45
 
 # 遭遇（任务 #3）：默认仍是翠湖演武木桩；黑风寨劫匪数据在 data/encounter_tables.json
@@ -600,6 +601,7 @@ func _resolve_hero_hit_damage(skill_idx: int, target_u: BattleUnit) -> Dictionar
 		crit_mult = maxf(1.0, hero.crit_damage_mult)
 		final_dmg = maxi(1, int(round(float(base_dmg) * crit_mult)))
 	final_dmg = Ward.strike(target_u, int(est["break_power"]), final_dmg)
+	final_dmg = InnerInjury.strike(target_u, final_dmg, float(est["inner_share"]))
 	return {
 		"damage": final_dmg,
 		"base_damage": base_dmg,
@@ -656,6 +658,7 @@ func _try_resolve_single_combo_followup(skill_idx: int, target_u: BattleUnit, ba
 		return
 	var combo_dmg := maxi(1, int(round(float(base_dmg) * COMBO_FOLLOWUP_MULT)))
 	combo_dmg = Ward.strike(target_u, roundi(Ward.skill_power(hero, str(sk["id"]), target_u) * COMBO_FOLLOWUP_MULT), combo_dmg)
+	combo_dmg = InnerInjury.strike(target_u, combo_dmg, float(InnerInjury.SHARE.get(str(sk["id"]), 0.0)))
 	var combo_defeated := target_u.apply_damage(combo_dmg, false, hero.position, 0.16)
 	hit_entry["combo_triggered"] = true
 	hit_entry["combo_damage"] = combo_dmg
@@ -981,9 +984,16 @@ func _on_ward_struck(u: BattleUnit, event: String) -> void:
 		hud.spawn_floating_text(head, camera, "破体!", Color(1.00, 0.90, 0.62), true, false, 2, Vector2(-46.0, 0.0))
 
 
+## 内伤重的那几下跳个字，零碎的看真气条就够了
+func _on_inner_struck(u: BattleUnit, amount: int) -> void:
+	if amount * 100 >= InnerInjury.full_qi(u) * 6:
+		hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.30, 0.0), camera, "内伤 -%d" % amount, INNER_COLOR, false, false, 1, Vector2(58.0, 30.0))
+
+
 func _watch_ward(u: BattleUnit) -> void:
 	if not u.ward_struck.is_connected(_on_ward_struck):
 		u.ward_struck.connect(_on_ward_struck)
+		u.inner_struck.connect(_on_inner_struck)
 
 
 func get_unit_at_cell(cell: Vector2i) -> BattleUnit:
@@ -1248,8 +1258,12 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 	var front_dr := defender.get_effective_front_dr() if rel_type == "FRONT" else 0.0
 	var power := Ward.skill_power(attacker, str(sk["id"]), defender)
 	var warded := Ward.preview(defender, power, total)
+	var share := float(InnerInjury.SHARE.get(str(sk["id"]), 0.0))
+	var split := InnerInjury.preview(defender, int(warded["damage"]), share)
 	return {
-		"damage": int(warded["damage"]),
+		"damage": int(split["outer"]),
+		"wound": int(split["wound"]),
+		"inner_share": share,
 		"raw": total,
 		"break_power": power,
 		"ward": str(warded["state"]),
@@ -2563,6 +2577,11 @@ func _finish_cast(sk: Dictionary, summary: Dictionary) -> void:
 	var hits: Array = (summary["hits"] as Array).filter(func(h: Dictionary) -> bool: return not bool(h.get("dodged", false)))
 	if hits.is_empty():
 		return
+	if Ward.FISTS.has(str(sk["id"])):
+		hero.fist_used = true
+		if hero.neili > 0 and hero.fist_force < Ward.MAX_FIST_FORCE:
+			hero.fist_force += 1
+			hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "拳劲 %d 层" % hero.fist_force, Color(1.00, 0.80, 0.52), false, false, 1)
 	var struck := func(key: String) -> bool: return hits.any(func(h: Dictionary) -> bool: return (_cast_before[key] as Array).has(h["unit_id"]))
 	if struck.call("burning") and InnerArts.knows(hero, InnerArts.CHUNYANG, 10):
 		hero.apply_heal(0, 10)
@@ -2684,6 +2703,9 @@ func _tick_statuses(u: BattleUnit) -> bool:
 func _end_unit_turn(u: BattleUnit) -> void:
 	Ward.end_turn(u)
 	InnerArts.end_turn(u)
+	if not u.fist_used:
+		u.fist_force = maxi(0, u.fist_force - 1)
+	u.fist_used = false
 	Statuses.fade(u)
 	u.move_bonus = 0
 	_sync_aura(u)
@@ -3041,6 +3063,7 @@ func _tick_ailments(u: BattleUnit, instant: bool) -> bool:
 		u.mianjin_turns -= 1
 		if u.mianjin_turns == 0:
 			u.mianjin = 0
+		dmg = InnerInjury.strike(u, dmg, 1.0) # 绵劲往里钻，练内功的人伤的是真气
 		var dead := u.apply_damage(dmg, false, hero.position, 0.06)
 		hud.spawn_floating_text(u.get_head_world_pos(), camera, "绵劲 -%d" % dmg, Color(0.74, 0.94, 1.00), false, false, 1)
 		if not instant:
@@ -3326,10 +3349,12 @@ func switch_front_art(art_id: String) -> bool:
 	var qi := float(hero.qi) / maxi(1, hero.max_qi)
 	var ward := float(hero.ward) / maxi(1, hero.max_ward)
 	var broken := hero.ward_broken
+	var hurt := InnerInjury.severity(hero)
 	var atb := hero.atb
 	var stamina := hero.stamina
 	apply_hero_growth_stats()
 	hero.hp = maxi(1, roundi(hero.max_hp * hp))
+	InnerInjury.reapply(hero, hurt)
 	hero.qi = roundi(hero.max_qi * qi)
 	hero.ward = roundi(hero.max_ward * ward)
 	hero.ward_broken = broken
@@ -3666,6 +3691,7 @@ func _score_aoe(skill_idx: int, from_cell: Vector2i, aoe: Array[Vector2i]) -> fl
 			_auto_opens = _auto_opens or est["ward"] != "held"
 			if str((est["relation"] as Dictionary)["type"]) == "BACK":
 				total += 45.0
+			total += float(est["wound"]) * u.max_hp / maxi(1, InnerInjury.full_qi(u)) / InnerInjury.RATE * 0.6 # 内伤折成气血，按六成看
 			if est["ward"] == "held": # 打不破也算磨掉了一截护体
 				total += float(est["raw"]) * 0.35 * float(est["break_power"]) / float(u.ward)
 	return total
@@ -4922,6 +4948,7 @@ func _resolve_bandit_hit(unit: BattleUnit, target: BattleUnit, sid: String, sk: 
 			hud.spawn_floating_text(target.get_head_world_pos() + Vector3(0.0, 0.36, 0.0), camera, "撞击!", Color(1.0, 0.56, 0.30))
 
 	dmg = Ward.strike(target, Ward.enemy_power(unit, sk, target), dmg)
+	dmg = InnerInjury.strike(target, dmg, InnerInjury.enemy_share(sk) if unit.front_art != "" else float(sk.get("inner", 0.0)))
 	var kept := target.min_hp # 切磋的对手本来就锁着血，打完要还回去
 	var spare := float(sk.get("spare_pct", 0.0))
 	if spare > 0.0: # 留手：这一招打不倒人，至少给对方留这么多气血

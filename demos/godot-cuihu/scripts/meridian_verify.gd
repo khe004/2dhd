@@ -654,6 +654,7 @@ static func run(main_node: Node3D) -> void:
 	var iso_side_1 := int(EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", Vector2i(6, 4))["damage"])
 	# Real hit check through _resolve_bandit_hit
 	bm.hero.ward_broken = 2 # 破体时伤害全额，不混进护体的三成
+	var du_outer := int(InnerInjury.preview(bm.hero, iso_front_1, InnerInjury.ENEMY_SHARE)["outer"]) # 有一成是内伤，不扣气血
 	var hp_pre_du_hit := bm.hero.hp
 	var du_hit_res := {"damage": 0, "relation": "", "knockback": false, "blocked": false}
 	bm._resolve_bandit_hit(lb, bm.hero, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), du_hit_res)
@@ -673,7 +674,7 @@ static func run(main_node: Node3D) -> void:
 		and iso_front_1 == int(round(iso_front_base * (1.0 - du_after_dr)))
 		and iso_front_1 < iso_front_0
 		and iso_side_1 == iso_side_0
-		and hp_pre_du_hit - bm.hero.hp == iso_front_1
+		and hp_pre_du_hit - bm.hero.hp == du_outer
 		and absf(stacked_dr_45 - 0.45) < 0.001
 		and absf(stacked_dr_cap - BattleUnit.MAX_FRONT_DR) < 0.001,
 		"meridian_du_front_dr_and_guard_cap70_settled",
