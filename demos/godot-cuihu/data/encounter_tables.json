@@ -18,6 +18,23 @@
       "stage": "cuihu",
       "victory_text": "黑衣探子弃刀求饶",
       "repeatable": true,
+      "coach": {
+        "person": {
+          "id": "coach_zhou", "name": "周铁拳", "sprite": "npc_zhou",
+          "cell": [8, -1], "facing": [0, 1],
+          "hp": 1, "atk": 0, "def": 0, "spd": 0
+        },
+        "lines": {
+          "breathe": ["别急着冲。先运一口气，气沉下去剑才重。", "按 6 运功"],
+          "breathed": ["对，就这样。趁这口气还在，他来了就打。"],
+          "wait": ["他还远。往前凑两步，别把背露给他。"],
+          "flank": ["喂，看这边！……他扭头了，绕到他背后去！", "走到亮着的那一格，再按 1 对着他出剑"],
+          "there": ["你就在他背后，还等什么？出剑！", "按 1 对着他出剑"],
+          "back": ["就是这一下！背后他护不住。"],
+          "side": ["侧面也成。再绕半步，背后更狠。"],
+          "front": ["正面他防着你呢，往边上绕。"]
+        }
+      },
       "units": [
         {
           "id": "cuihu_scout_01",
@@ -63,6 +80,26 @@
       "stage_title": "黑风官道 · 黑风寨劫镖",
       "stage": "wild_road",
       "victory_text": "黑风寨劫匪溃不成军",
+      "allies": [
+        {
+          "id": "ally_zhao",
+          "name": "赵镖头",
+          "subtitle": "威远镖局镖头",
+          "sprite": "npc_zhao",
+          "portrait_region": [14, 14, 36, 36],
+          "cell": [13, 5],
+          "facing": [-1, 0],
+          "hp": 720, "vein": "jingang", "neili": 24, "ward": 18,
+          "qi": 100,
+          "atk": 104,
+          "def": 44,
+          "spd": 112,
+          "move": 3,
+          "init_atb": 700,
+          "role": "thrower",
+          "skills": ["escort_dart", "escort_blade"]
+        }
+      ],
       "units": [
         {
           "id": "heifeng_leibiao",
@@ -72,9 +109,9 @@
           "portrait_region": [12, 4, 40, 40],
           "cell": [9, 5],
           "facing": [-1, 0],
-          "hp": 540, "vein": "houtu", "neili": 19, "ward": 13,
+          "hp": 760, "vein": "houtu", "neili": 19, "ward": 13,
           "qi": 180,
-          "atk": 98,
+          "atk": 114,
           "def": 42,
           "spd": 116,
           "move": 4,
@@ -92,9 +129,9 @@
           "portrait_region": [14, 18, 36, 36],
           "cell": [8, 3],
           "facing": [-1, 0],
-          "hp": 300, "vein": "jingang", "neili": 16, "ward": 4,
+          "hp": 430, "vein": "jingang", "neili": 16, "ward": 4,
           "qi": 100,
-          "atk": 78,
+          "atk": 94,
           "def": 28,
           "spd": 108,
           "move": 4,
@@ -112,9 +149,9 @@
           "portrait_region": [14, 17, 36, 36],
           "cell": [10, 7],
           "facing": [-1, 0],
-          "hp": 280, "vein": "jingang", "neili": 16, "ward": 4,
+          "hp": 400, "vein": "jingang", "neili": 16, "ward": 4,
           "qi": 100,
-          "atk": 80,
+          "atk": 96,
           "def": 24,
           "spd": 124,
           "move": 3,
@@ -415,6 +452,18 @@
     "iron_arm_cleave": {"name": "黑风断浪劈", "qi_cost": 0, "qi_gain": 25, "cd": 0, "shape": "SINGLE", "mult": 1.05, "flank_armor_shred": 0.10, "heavy": false},
     "tiger_leap_slam": {"name": "猛虎跳斩", "qi_cost": 45, "qi_gain": 0, "cd": 2, "shape": "LEAP_ROW_3", "leap_min": 2, "leap_max": 3, "mult": 1.40, "knockback": 1, "blocked_bonus": 0.15, "heavy": true},
     "iron_guard_stance": {"name": "铁臂横江", "qi_cost": 40, "qi_gain": 0, "cd": 3, "shape": "SELF", "mult": 0.0, "guard_turns": 2, "heal": 120, "atk_buff": 0.15, "front_dr": 0.35, "hp_threshold": 0.55, "heavy": false},
+    "escort_dart": {
+      "name": "甩手镖",
+      "qi_cost": 10, "qi_gain": 0, "cd": 0,
+      "shape": "THROW", "range_min": 2, "range_max": 4,
+      "mult": 0.95, "heavy": false
+    },
+    "escort_blade": {
+      "name": "趟子刀",
+      "qi_cost": 0, "qi_gain": 20, "cd": 0,
+      "shape": "SINGLE",
+      "mult": 0.90, "heavy": false
+    },
     "bandit_slash": {"name": "乱刀砍", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "SINGLE", "mult": 1.00, "heavy": false},
     "bandit_sweep": {"name": "狂风扫", "qi_cost": 35, "qi_gain": 0, "cd": 2, "shape": "ROW_3", "mult": 1.20, "heavy": true},
     "spear_thrust_2": {"name": "回马点枪", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "LINE_2", "mult": 1.05, "heavy": false},

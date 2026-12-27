@@ -17,6 +17,7 @@ var unit_id: String = ""
 var unit_name: String = ""
 var subtitle: String = ""
 var is_player: bool = false
+var is_ally: bool = false # 帮主角打的人：自己行动，用敌人那套走路和出招表
 var is_alive: bool = true
 ## "hero" | "dummy" | "bandit"：决定受击帧和倒地表现
 var unit_kind: String = "dummy"
@@ -357,6 +358,7 @@ func setup_bandit(cfg: Dictionary) -> void:
 
 
 func _clear_enemy_state() -> void:
+	is_ally = false
 	enemy_skill_ids.clear()
 	enemy_cooldowns.clear()
 	scripted = false
@@ -397,6 +399,11 @@ func _clear_enemy_state() -> void:
 	if sprite_mesh != null:
 		sprite_mesh.rotation = Vector3.ZERO
 		sprite_mesh.visible = true
+
+
+## 主角这一边的（主角和友方）
+func is_friend() -> bool:
+	return is_player or is_ally
 
 
 func script_done() -> bool:
