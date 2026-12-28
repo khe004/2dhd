@@ -142,7 +142,7 @@ static func run(main_node: Node3D) -> void:
 
 	check.call(router.current_region_id == "T02_heifeng_road_proto" and router.active_region_node != null, "arrived_in_t02_heifeng_road")
 	check.call(player.position.distance_to(Vector3(14.5, 0.65, 1.8)) < 0.05 and player.facing_row == 1, "t02_east_spawn_pos_and_facing", "pos=%s row=%d" % [str(player.position), player.facing_row])
-	check.call(atmo.get_season_name() == "AUTUMN" and atmo.get_weather_name() == "MISTY", "t02_atmosphere_synced_autumn_misty", "%s/%s" % [atmo.get_season_name(), atmo.get_weather_name()])
+	check.call(atmo.get_season_name() == "SPRING" and atmo.get_weather_name() == "MISTY", "t02_atmosphere_synced_calendar_misty", "%s/%s" % [atmo.get_season_name(), atmo.get_weather_name()])
 	if main_node.audio_manager != null:
 		check.call(main_node.audio_manager.resolved_region_id == "zhongyuan", "t02_audio_region_synced_zhongyuan", main_node.audio_manager.resolved_region_id)
 	check.call(dq.get_quest_step_index("q_bounty_heifeng_road") == 1, "quest_auto_advanced_on_t02_entry", "step=%d" % dq.get_quest_step_index("q_bounty_heifeng_road"))
@@ -293,7 +293,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(player.position.distance_to(Vector3(-42.6, 0.67, 1.3)) < 0.05 and player.facing_row == 2, "t01_return_spawn_pos_and_facing", "pos=%s row=%d" % [str(player.position), player.facing_row])
 	var col_l1 := main_node.get_node_or_null("SceneCollisions/Layer1_Lower") as StaticBody3D
 	check.call(col_l1 != null and col_l1.collision_layer == CollisionBuilder.LAYER_LOWER, "t01_collisions_restored")
-	check.call(atmo.get_season_name() == "SUMMER" and atmo.get_weather_name() == "CLEAR", "t01_atmosphere_restored_summer_clear")
+	check.call(atmo.get_season_name() == "SPRING" and atmo.get_weather_name() == "CLEAR", "t01_atmosphere_restored_clear")
 	if main_node.audio_manager != null:
 		check.call(main_node.audio_manager.resolved_region_id == "jiangnan", "t01_audio_region_restored_jiangnan", main_node.audio_manager.resolved_region_id)
 	check.call(dq.resolve_dialogue_id_for_npc("npc_master_zhou") == "dlg_zhou_done", "zhou_dialogue_reflects_completed_bounty")

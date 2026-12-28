@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://shaders/roof_map.gdshaderinc"
+
 // Strict Nearest sampling + repeat for crisp pixel-art PBR (UV and Triplanar)
 uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_nearest, repeat_enable;
@@ -30,6 +32,7 @@ uniform int surface_role = 0;
 // Unified season & weather parameters
 uniform vec4 season_weights = vec4(0.0, 1.0, 0.0, 0.0);
 uniform float snow_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float snow_swept : hint_range(0.0, 1.0) = 0.0; // 0 雪盖满，越大露出来的石板越多
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 
 // Teahouse interior dry & snow-free spatial shelter box:
@@ -147,10 +150,10 @@ void fragment() {
 	float in_x = step(shelter_min.x, v_world_pos.x) * step(v_world_pos.x, shelter_max.x);
 	float in_z = step(shelter_min.z, v_world_pos.z) * step(v_world_pos.z, shelter_max.z);
 	float in_y = step(v_world_pos.y, shelter_max.y);
-	float shelter_mask = in_x * in_z * in_y;
+	float shelter_mask = max(in_x * in_z * in_y, under_roof(v_world_pos)); // 头上有瓦、有棚就不落雪
 
 	// Waterline guard: never accumulate snow underwater or in damp waterline trim
-	float above_water = smoothstep(0.14, 0.24, v_world_pos.y);
+	float above_water = smoothstep(snow_floor, snow_floor + 0.10, v_world_pos.y);
 
 	// Winter pixel snow accumulation (world_normal.y > 0.52 + crisp pixel-quantized edge)
 	float snow_mask = 0.0;
@@ -196,6 +199,9 @@ void fragment() {
 		hard_edge *= smoothstep(min_ny, min_ny + 0.12, ny + role_bias * 0.18);
 
 		snow_mask = hard_edge * role_cap * above_water * (1.0 - shelter_mask);
+		if (snow_swept > 0.0) { // 有人走、有人扫的街面，雪一片一片的
+			snow_mask *= step(snow_swept, patch_noise(v_world_pos.xz));
+		}
 		vec3 snow_col = mix(vec3(0.88, 0.93, 0.99), vec3(0.98, 0.99, 1.00), pix_fine);
 		col = mix(col, snow_col, snow_mask);
 	}

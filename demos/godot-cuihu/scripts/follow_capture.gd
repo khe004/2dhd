@@ -128,7 +128,7 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 	if spot[0] != main_node.world_router.current_region_id:
 		main_node.world_router.travel_to(spot[0], spot[1], true)
 	if spec.contains("@"):
-		var look := spec.get_slice("@", 1) # 季节、dusk，或者“季节-dusk”
+		var look := spec.get_slice("@", 1).trim_prefix("rain-") # 季节、dusk，或者“季节-dusk”
 		var dark := look.ends_with("dusk")
 		look = look.trim_suffix("dusk").trim_suffix("-")
 		var month := ["spring", "summer", "autumn", "winter"].find(look)
@@ -137,9 +137,11 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 			main_node.game_state.world_calendar["day"] = GameStateStore.DAYS_PER_MONTH * 2 + 1
 			main_node.world_router.refresh_atmosphere()
 			main_node.hud.refresh_status()
-		main_node.atmosphere_system.set_atmosphere_from_names(look if look != "" else main_node.atmosphere_system.get_season_name(), "clear", dark, true)
+		main_node.atmosphere_system.set_atmosphere_from_names(look if look != "" else main_node.atmosphere_system.get_season_name(), "precip" if spec.contains("@rain") else "clear", dark, true)
 	main_node.player.set_pose(spot[2], spot[3], 0)
 	main_node.hud.set_interact_prompt(false)
+	main_node.newbie_village.escort.announce()
+	main_node.dialogue_quest_manager.clear_toast() # 拨日子带出来的消息别挡画面
 	if spot.size() > 4 and spot[4] is Array: # 剧情还没接上的人：名字、身份、立绘、一句话，只用来看立绘摆位
 		var line: Array = spot[4]
 		var view: SpeechView = main_node.dialogue_quest_manager.speech

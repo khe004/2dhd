@@ -325,6 +325,7 @@ func _ready() -> void:
 	world_router = WorldRouter.new()
 	world_router.name = "WorldRouter"
 	add_child(world_router)
+	atmosphere_system.follow_target = player
 	world_router.setup(self, player, atmosphere_system, hud, func():
 		_snap_camera_to_preset(active_preset)
 		if dof_enabled:
@@ -802,6 +803,8 @@ func _parse_cli_capture() -> void:
 			WudangSideVerify.run.call_deferred(self)
 		elif a == "--verify-ally":
 			AllyVerify.run.call_deferred(self)
+		elif a == "--verify-seasons":
+			SeasonsVerify.run.call_deferred(self)
 		elif a == "--verify-escort":
 			EscortVerify.run.call_deferred(self)
 		elif a.begins_with("--capture-escort="):
@@ -2422,7 +2425,8 @@ func _run_verify_atmosphere() -> void:
 
 	# 1. Default state & live wind > 0
 	check.call(atmosphere_system != null, "atmosphere_system_exists")
-	check.call(atmosphere_system.get_season_name() == "SUMMER" and atmosphere_system.get_weather_name() == "CLEAR", "default_summer_clear", "%s/%s" % [atmosphere_system.get_season_name(), atmosphere_system.get_weather_name()])
+	var first_season: String = SectStoryDirector.SEASON_IDS[GameStateStore.season_of(game_state.world_calendar)] # 开局四月初一，照年历是春天
+	check.call(atmosphere_system.get_season_name() == first_season and atmosphere_system.get_weather_name() == "CLEAR", "default_season_from_the_calendar", "%s/%s" % [atmosphere_system.get_season_name(), atmosphere_system.get_weather_name()])
 	check.call(atmosphere_system.cur_effective_wind >= 0.70, "default_wind_active", "wind=%.3f" % atmosphere_system.cur_effective_wind)
 
 	# 2. Consecutive frames motion: wind_phase, lanterns pendulum, wooden boat rocking
@@ -2509,6 +2513,7 @@ func _run_verify_atmosphere() -> void:
 			all_layer2 = false
 	check.call(all_layer2, "all_weather_season_particles_layer2")
 
+	atmosphere_system.set_atmosphere_from_names("SUMMER", "CLEAR", false, true)
 	# 6. Four-Season cycle: SUMMER -> AUTUMN -> WINTER -> SPRING -> SUMMER
 	check.call(atmosphere_system.lotus_root.visible and atmosphere_system.lotus_flowers_group.visible, "summer_lotus_blooming")
 	check.call(float(world_mats[0].get_shader_parameter("snow_amount")) < 0.01, "summer_no_snow")

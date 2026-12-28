@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, skip_vertex_transform;
 
+#include "res://shaders/roof_map.gdshaderinc"
+
 uniform sampler2D particle_tex : source_color, filter_nearest, repeat_disable;
 uniform vec4 tint_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
@@ -53,6 +55,9 @@ void fragment() {
 		if (v_world_pos.x >= shelter_min.x && v_world_pos.x <= shelter_max.x
 			&& v_world_pos.z >= shelter_min.z && v_world_pos.z <= shelter_max.z
 			&& v_world_pos.y <= shelter_max.y) {
+			discard;
+		}
+		if (under_roof(v_world_pos) > 0.5) {
 			discard;
 		}
 	}

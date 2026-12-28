@@ -23,6 +23,8 @@ const TRANSITION_SPEED := 2.4
 const WIND_DIR_BASE := Vector2(0.88, 0.47)
 
 # Teahouse dry warm interior shelter coordinates (anti-snow & anti-wetness)
+const NO_BOX := Vector3(999.0, 999.0, 999.0)
+const SNOW_FLOOR := 0.14 # 翠湖水面往上一点。没有水的图、水面更低的图由 WorldRouter 改
 const SHELTER_MIN := Vector3(1.85, -10.0, -3.35)
 const SHELTER_MAX := Vector3(6.55, 3.40, 0.25)
 
@@ -125,6 +127,11 @@ var region_veg_materials: Array[ShaderMaterial] = []
 var region_shelter_min: Vector3 = Vector3(999.0, 999.0, 999.0)
 var region_shelter_max: Vector3 = Vector3(999.0, 999.0, 999.0)
 var region_env_override: Dictionary = {}
+var region_roofs := RoofMap.new() # 这张图的屋檐，见 roof_map.gd
+var battle_roofs := RoofMap.new()
+var region_snow_floor := SNOW_FLOOR
+var at_cuihu := true # SHELTER_MIN / MAX 那个盒子是翠湖茶楼的，别的图不用
+var follow_target: Node3D = null # 雨、雪、花瓣、落叶跟着谁走，不然大图里走远了就没有了
 ## 这张图自己的日光、环境光……，每项按春夏秋冬四个颜色写；没写的用全游戏那套。天气、入夜照旧叠在上面，战斗棋盘不用它
 var region_season_palette: Dictionary = {}
 var _saved_env_baseline: Dictionary = {}
@@ -224,6 +231,9 @@ func register_region_materials(
 	region_veg_materials = p_veg_mats.duplicate()
 	region_shelter_min = p_shelter_min
 	region_shelter_max = p_shelter_max
+	for m in region_world_materials:
+		if m.shader != null and m.shader.resource_path.ends_with("ground_blend.gdshader"): # 地图上的草地雪厚一点；棋盘自己的草地不动，要看得清格子
+			m.set_shader_parameter("snow_cover", 0.60)
 	_apply_vegetation_and_world_shaders()
 
 
@@ -316,22 +326,40 @@ func set_atmosphere_from_names(season_name: String, weather_name: String, dusk: 
 	state_changed.emit(current_season, current_weather, is_dusk)
 
 
+func set_region_roofs(map: RoofMap) -> void:
+	region_roofs = map
+	_apply_roofs()
+
+
+func _apply_roofs() -> void:
+	_sync_particle_shelter()
+	var map := battle_roofs if in_battle_mode else region_roofs
+	RenderingServer.global_shader_parameter_set("snow_floor", SNOW_FLOOR if in_battle_mode else region_snow_floor)
+	RenderingServer.global_shader_parameter_set("roof_map", map.texture)
+	RenderingServer.global_shader_parameter_set("roof_rect", Vector4(map.rect.position.x, map.rect.position.y, map.rect.size.x, map.rect.size.y))
+
+
 func set_battle_mode(active: bool) -> void:
 	in_battle_mode = active
+	_apply_roofs()
 	if not active:
 		_cinematic_dim = 0.0
 		_cinematic_dim_target = 0.0
-	var smin := battle_shelter_min if active else SHELTER_MIN
-	var smax := battle_shelter_max if active else SHELTER_MAX
+	_sync_particle_shelter()
+	_sync_discrete_visibility()
+	_sync_particle_emitters()
+	_apply_all_visuals()
+
+
+func _sync_particle_shelter() -> void:
+	var smin := battle_shelter_min if in_battle_mode else (SHELTER_MIN if at_cuihu else NO_BOX)
+	var smax := battle_shelter_max if in_battle_mode else (SHELTER_MAX if at_cuihu else NO_BOX)
 	for p in [rain_particles, snow_particles, spring_petals, spring_catkins, autumn_maple_leaves]:
 		if p != null and p.mesh is QuadMesh:
 			var pm := (p.mesh as QuadMesh).material as ShaderMaterial
 			if pm != null:
 				pm.set_shader_parameter("shelter_min", smin)
 				pm.set_shader_parameter("shelter_max", smax)
-	_sync_discrete_visibility()
-	_sync_particle_emitters()
-	_apply_all_visuals()
 
 
 func set_season(season: int, immediate: bool = false) -> void:
@@ -506,7 +534,21 @@ func get_weather_button_text() -> String:
 	return "T 晴·微风"
 
 
+## 雨雪花叶罩着主角走；战斗里回到棋盘上空。一下子换了地方就重新起一阵，不然头几秒天上是空的
+func _follow_particles() -> void:
+	var p := Vector3.ZERO
+	if follow_target != null and not in_battle_mode:
+		p = follow_target.position - Vector3(0.0, 0.65, 0.0)
+	var jumped := particle_root.position.distance_to(p) > 8.0
+	particle_root.position = p
+	if jumped:
+		for e in [rain_particles, snow_particles, spring_petals, spring_catkins, autumn_maple_leaves]:
+			if e != null and e.emitting:
+				e.restart()
+
+
 func _process(delta: float) -> void:
+	_follow_particles()
 	_elapsed += delta
 	var t := clampf(delta * TRANSITION_SPEED, 0.0, 1.0)
 
@@ -688,8 +730,8 @@ func _apply_vegetation_and_world_shaders() -> void:
 		mat.set_shader_parameter("wetness", _wetness)
 
 	# GLB 材质是探索场景和棋盘共用的，战斗中防雪盒要跟着当前棋盘走
-	var glb_shelter_min := battle_shelter_min if in_battle_mode else SHELTER_MIN
-	var glb_shelter_max := battle_shelter_max if in_battle_mode else SHELTER_MAX
+	var glb_shelter_min := battle_shelter_min if in_battle_mode else (SHELTER_MIN if at_cuihu else region_shelter_min)
+	var glb_shelter_max := battle_shelter_max if in_battle_mode else (SHELTER_MAX if at_cuihu else region_shelter_max)
 	for mat in world_materials:
 		if mat == null:
 			continue
@@ -1485,7 +1527,7 @@ func _sync_particle_emitters() -> void:
 		var target_maple_amt := 120 if current_weather == Weather.MISTY else 185
 		if autumn_maple_leaves.amount != target_maple_amt:
 			autumn_maple_leaves.amount = target_maple_amt
-		autumn_maple_leaves.emitting = (current_season == Season.AUTUMN)
+		autumn_maple_leaves.emitting = (current_season == Season.AUTUMN) and (in_battle_mode or region_season_palette.is_empty()) # 洛阳自己有一份
 
 	if golden_motes != null:
 		var show_motes := (current_season == Season.SUMMER) and (current_weather == Weather.CLEAR or current_weather == Weather.MISTY)

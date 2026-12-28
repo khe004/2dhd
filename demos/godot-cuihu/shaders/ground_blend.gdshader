@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://shaders/roof_map.gdshaderinc"
+
 // 草、土、石混合地面（任务 #40）：草地打底，土路按折线铺在里面，边缘是不规则的像素锯齿，草地里散着小土斑。
 // 参数由 scripts/ground_blend.gd 填；四季、雪、雨的参数名和 world_season_pbr 一致，AtmosphereSystem 直接能同步。
 
@@ -128,11 +130,10 @@ void fragment() {
 	g *= grass_tint * mix(0.78, 1.18, fine) * mix(0.84, 1.12, broad);
 	luma *= mix(0.78, 1.18, fine) * mix(0.84, 1.12, broad);
 
-	vec3 g_autumn = mix(vec3(0.050, 0.056, 0.016), vec3(0.27, 0.265, 0.075), clamp(luma * 3.4, 0.0, 1.0));
-	vec3 g_winter = mix(g, vec3(luma) * vec3(1.02, 0.94, 0.72), 0.85);
+	vec3 g_autumn = mix(vec3(0.050, 0.056, 0.016), vec3(0.27, 0.262, 0.105), clamp(luma * 3.4, 0.0, 1.0));
+	vec3 g_winter = mix(g, vec3(luma) * vec3(1.02, 0.97, 0.86), 0.85);
 	vec3 grass = g * vec3(1.06, 1.12, 0.82) * season_weights.x + g * season_weights.y + g_autumn * season_weights.z + g_winter * season_weights.w;
 	d *= mix(0.92, 1.06, broad);
-	d *= mix(vec3(1.0), vec3(1.22, 1.24, 1.05), season_weights.z); // 秋天暖光偏红，土色往黄里拉
 	d = mix(d, d * vec3(0.86, 0.90, 0.98), season_weights.w);
 	// 草比土高一点：土路靠边那一线压暗，像草的影子
 	d *= mix(0.68, 1.0, smoothstep(0.02, 0.14, -f));
@@ -159,6 +160,7 @@ void fragment() {
 	vec3 lo = step(shelter_min, v_wp);
 	vec3 hi = step(v_wp, shelter_max);
 	float open_sky = 1.0 - lo.x * lo.y * lo.z * hi.x * hi.y * hi.z;
+	open_sky *= 1.0 - under_roof(v_wp);
 	vec2 sp = floor(v_wp.xz / (PX * 3.0)) * PX * 3.0;
 	float drift = vnoise(sp * 1.15 + 23.0) * 0.68 + vnoise(sp * 4.3 + 5.0) * 0.26 + speck * 0.06;
 	float snow = top ? step(1.0 - snow_cover * snow_amount * (1.0 - dirt * 0.75), drift * 1.0) * step(0.02, snow_amount) * open_sky * snow_here : 0.0;

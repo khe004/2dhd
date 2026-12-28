@@ -84,6 +84,21 @@ cycle_qi_style={
 ]
 }
 
+[shader_globals]
+
+roof_map={
+"type": "sampler2D",
+"value": ""
+}
+roof_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_floor={
+"type": "float",
+"value": 0.14
+}
+
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
