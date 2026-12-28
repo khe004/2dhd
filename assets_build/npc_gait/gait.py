@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """路人的走和跑：十人同步的绿底视频切成一轮 12 帧，每人缩回原来的像素格，颜色锁在自己原来的色板里。
 视频由 Kai 用 Google Flow 生成，提示词见 PROMPTS.md；放在 clips/<动作>.mp4，不进仓库。
-用法：gait.py            出全部精灵表和法线
+用法：gait.py            出洛阳路人的精灵表和法线
+      gait.py people     出第二批（门派和村民），视频在 clips/people/
       gait.py gif <动作> <输出动图>"""
 import subprocess, sys, tempfile
 from pathlib import Path
@@ -13,28 +14,36 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT / "assets_build/11_heifeng_bandits")]
 import process_bandit_sprites as pbs
-from start_frames import PEOPLE, TEX, SCALE as K, with_staff
+from start_frames import BATCHES, PEOPLE, TEX, SCALE as K, with_staff
 
 N, W, H, FOOT = 12, 64, 96, 92
 # 动作: (起始帧, 一轮几帧)
 CLIPS = {"walk_left": (50, 28), "walk_front": (52, 26), "walk_back": (64, 27), "run_left": (39, 20), "run_front": (37, 19), "run_back": (52, 23)}
+MORE = {"people": {"walk_left": (60, 31), "walk_front": (40, 26), "walk_back": (39, 28), "run_left": (37, 23), "run_front": (29, 22), "run_back": (22, 20)}}
+WIDE = {"npc_wudang_qingxu": 96}  # 拂尘伸到格子外，走跑图每格放宽
 NO_RUN = ["ly_elder_man", "ly_elder_woman"]  # 跑起来拐杖没了、篮子变挎包，他们只走
 RECOLOR = {"civ_01": ["civ_07"], "civ_02": ["civ_04", "civ_06"]}  # civ_03 身子和 civ_02 不一样，换不了
 SWORD = {"front": (0, (36, 61), (51, 80)), "left": (1, (31, 63), (54, 80)), "back": (3, (21, 68), (10, 82))}  # 宋明远的剑鞘在旧表第几行、两端
 
 
 def stem(name: str) -> str:
+    if name.startswith(("npc_", "enemy_")): return name.removesuffix("_walk")
     return "npc_wudang_song" if name == "song" else f"npc_{name}"
 
 
 def base(name: str) -> np.ndarray:
-    return np.asarray(Image.open(TEX / f"{stem(name)}_sheet.png").convert("RGBA"))
+    f = name if name.startswith("enemy_") else stem(name)
+    return np.asarray(Image.open(TEX / f"{f}_sheet.png").convert("RGBA"))
 
 
-def key(a: np.ndarray) -> np.ndarray:
-    m = a[..., 1] - np.maximum(a[..., 0], a[..., 2]) < 45
-    lab, _ = ndimage.label(m); n = np.bincount(lab.ravel()); n[0] = 0
-    return (n > 150)[lab]
+def owner(a: np.ndarray) -> np.ndarray:
+    """每个像素归哪一格的人，按连在一起的一整块算，伸过格子线的拂尘也跟着本人。"""
+    m = a[..., 1] - np.maximum(a[..., 0], a[..., 2]) < 45; out = np.full(m.shape, -1)
+    lab, _ = ndimage.label(m)
+    for k, (sy, sx) in enumerate(ndimage.find_objects(lab), 1):
+        b = lab[sy, sx] == k
+        if b.sum() > 150: out[sy, sx][b] = (sy.start + sy.stop) // 720 * 5 + (sx.start + sx.stop) // 512
+    return out
 
 
 def palette(name: str) -> np.ndarray:
@@ -42,23 +51,24 @@ def palette(name: str) -> np.ndarray:
     return np.unique(a[a[..., 3] > 127][:, :3], axis=0).astype(int)
 
 
-def cells(clip: str) -> dict[str, list[np.ndarray]]:
-    start, period = CLIPS[clip]
+def cells(clip: str, batch: str = "") -> dict[str, list[np.ndarray]]:
+    start, period = MORE[batch][clip] if batch else CLIPS[clip]
     with tempfile.TemporaryDirectory() as d:
-        subprocess.run(["ffmpeg", "-v", "error", "-i", str(HERE / f"clips/{clip}.mp4"), f"{d}/%03d.png"], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(HERE / "clips" / batch / f"{clip}.mp4"), f"{d}/%03d.png"], check=True)
         fr = [np.asarray(Image.open(f"{d}/{start + round(i * period / N):03d}.png").convert("RGB")).astype(int) for i in range(N)]
-    out = {}
-    for p, name in enumerate(PEOPLE):
-        x0, y0 = p % 5 * 256, p // 5 * 360
-        part = [f[y0:y0 + 360, x0:x0 + 256] for f in fr]; ms = [key(a) for a in part]
+    own = [owner(f) for f in fr]; out = {}
+    for p, name in enumerate(BATCHES[batch] if batch else PEOPLE):
+        w = WIDE.get(name, W); x0, y0 = p % 5 * 256 - (w - W) * K // 2, p // 5 * 360
+        part = [np.pad(f, ((0, 0), (64, 64), (0, 0)), "edge")[y0:y0 + 360, x0 + 64:x0 + 64 + w * K] for f in fr]
+        ms = [np.pad(o == p, ((0, 0), (64, 64)))[y0:y0 + 360, x0 + 64:x0 + 64 + w * K] for o in own]
         ground = int((np.max if clip[0] == "r" else np.median)([np.where(m.any(1))[0][-1] for m in ms])) + 1
         pal = palette(name); got = []
         for a, m in zip(part, ms):
-            c = np.zeros((H, W, 4), np.uint8)
+            c = np.zeros((H, w, 4), np.uint8)
             for y in range(H):
                 t = ground - (FOOT + 1 - y) * K
                 if t < 0 or t >= 360: continue
-                for x in range(W):
+                for x in range(w):
                     s = np.s_[t:t + K, x * K:x * K + K]; q = a[s][m[s]]
                     if len(q) * 2 >= K * K:
                         v = np.median(q, axis=0); c[y, x] = [*pal[((pal - v) ** 2).sum(1).argmin()], 255]
@@ -96,7 +106,7 @@ def sheet(rows: dict) -> np.ndarray:
 
 
 def save(name: str, kind: str, a: np.ndarray) -> None:
-    w = W; pbs.COLS = a.shape[1] // w; tail = f"_{kind}" if kind else ""
+    w = a.shape[1] // N if kind else W; pbs.COLS = a.shape[1] // w; tail = f"_{kind}" if kind else ""
     q = a.reshape(4, H, -1, w, 4); assert not q[:, :, :, [0, -1], 3].any(), f"{name} {kind} 碰到格子边"
     Image.fromarray(a).save(TEX / f"{name}{tail}_sheet.png", optimize=True)
     Image.fromarray(pbs.generate_tangent_normal_sheet_rgba(a, w)).save(TEX / f"{name}{tail}_normal.png", optimize=True)
@@ -124,6 +134,37 @@ def elder_stand() -> np.ndarray:
                   for r, k, off in ((0, "front", (0, 2, 0, 1)), (1, "left", (0, 1, 1, 1)), (3, "back", (0, 0, 0, 0)))})
 
 
+def brown_robe(fr: list[np.ndarray]) -> list[np.ndarray]:
+    """外地香客跑侧面时袍子变成了暗红，按明暗换回原来的褐色。"""
+    a = base("npc_civ_03")[:, :, :3][base("npc_civ_03")[..., 3] > 127].astype(int); a = np.unique(a, axis=0)
+    robe = a[(a[:, 0] - a[:, 1] < 22) & (a[:, 0] >= a[:, 2]) & (a.sum(1) < 330)]; out = []
+    for c in fr:
+        o = c.copy(); v = c[..., :3].astype(int); y = np.mgrid[:H, :W][0]
+        red = (c[..., 3] > 0) & (y >= 47) & (v[..., 0] < 135) & (v[..., 0] - v[..., 1] >= 12) & (v[..., 2] >= v[..., 1] - 6)
+        o[red, :3] = robe[np.abs(robe.sum(1)[None] - v[red].sum(1)[:, None]).argmin(1)]; out.append(o)
+    return out
+
+
+def dark_belt(fr: list[np.ndarray]) -> list[np.ndarray]:
+    """清虚跑背面时腰带变白、拂尘换了手：腰带改回深色，整个人左右翻过来，拂尘就和正面同一只手。"""
+    out = []
+    for c in fr:
+        o = c.copy(); v = c[..., :3].astype(int); y, x = np.mgrid[:H, :c.shape[1]]
+        w = (c[..., 3] > 0) & (v.min(-1) > 110) & (v[..., 0] >= v[..., 2]) & (y >= 52) & (y <= 72) & (abs(x - c.shape[1] // 2) <= 13)
+        o[w, :3] = np.where((v[w].sum(1) > 560)[:, None], [52, 58, 70], [36, 40, 50]); out.append(o[:, ::-1])
+    return out
+
+
+def batch_main(batch: str) -> None:
+    got = {c: cells(c, batch) for c in MORE[batch]}
+    if batch == "people":
+        got["run_left"]["npc_civ_03"] = brown_robe(got["run_left"]["npc_civ_03"])
+        got["run_back"]["npc_wudang_qingxu"] = dark_belt(got["run_back"]["npc_wudang_qingxu"])
+    for n in BATCHES[batch]:
+        for kind, tail in (("walk", "gait"), ("run", "run")):
+            save(stem(n), tail, sheet({v: got[f"{kind}_{v}"][n] for v in ("front", "left", "back")}))
+
+
 def main() -> None:
     got = {c: cells(c) for c in CLIPS}
     for n in PEOPLE:
@@ -147,5 +188,7 @@ if __name__ == "__main__":
                 im.alpha_composite(Image.fromarray(g[n][i]).resize((W * Z, H * Z), 0), (p % 5 * W * Z, p // 5 * H * Z))
             fr.append(im.convert("RGB"))
         fr[0].save(sys.argv[3], save_all=True, append_images=fr[1:], duration=90 if clip[0] == "w" else 60, loop=0)
+    elif sys.argv[1:]:
+        batch_main(sys.argv[1])
     else:
         main()

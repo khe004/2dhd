@@ -20,6 +20,7 @@ var _rng := RandomNumberGenerator.new()
 
 func setup(router: WorldRouter, defs: Array[Dictionary], ground: Callable) -> void:
 	name = "WildBeasts"
+	add_to_group("idle_figures") # 写了 "empty" 的演出把狼也收起来，不然挡在镜头前面
 	_router = router
 	_ground = ground
 	for ed: Dictionary in defs:
