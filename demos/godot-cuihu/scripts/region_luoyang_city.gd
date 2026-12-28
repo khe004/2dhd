@@ -417,6 +417,8 @@ func _process(delta: float) -> void:
 		return
 	_set_market_level(market_level(player.position))
 	points.follow(player.position, _dusk == 1)
+	if points.is_busy():
+		points.close()
 	if not is_visible_in_tree():
 		return
 	var at := to_local(player.global_position) + Vector3(0.0, 8.2, 1.0)
@@ -432,5 +434,7 @@ func set_dusk(dusk: bool) -> void:
 	if _dusk == int(dusk):
 		return
 	_dusk = int(dusk)
+	if points != null and player != null:
+		points.follow(player.position, dusk)
 	for part in parts:
 		part.set_dusk(dusk)

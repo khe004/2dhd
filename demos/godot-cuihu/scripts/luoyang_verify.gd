@@ -112,6 +112,10 @@ static func run(main_node: Node3D) -> void:
 	player.set_pose(gate_at, 0, 0)
 	await _frames(tree)
 	var night_prompt := dq._last_prompt_text
+	_press(main_node, KEY_E)
+	await tree.process_frame
+	var by_e := city.points.is_open() and LuoyangPoints.RUMORS.has(city.points.text_lbl.text)
+	city.points.close()
 	var rumors := {}
 	for _i in range(3):
 		city.points.interact("dark_market_gate")
@@ -122,7 +126,7 @@ static func run(main_node: Node3D) -> void:
 	city.points.close()
 	atmo.set_dusk(false)
 	await _frames(tree)
-	check.call(night_prompt.contains("接引人") and rumors.size() == 3 and lane_night == LuoyangPoints.LANE_NIGHT and dq._last_prompt_text.contains("暗市门扉"), "dark_market_talks_at_night", "%s / %s" % [night_prompt, dq._last_prompt_text])
+	check.call(night_prompt.contains("接引人") and by_e and rumors.size() == 3 and lane_night == LuoyangPoints.LANE_NIGHT and dq._last_prompt_text.contains("暗市门扉"), "dark_market_talks_at_night", "%s / %s" % [night_prompt, dq._last_prompt_text])
 
 	# 三扇门：门口按 E 直接进，台阶下说完话按 1 也能进，出来回到门前
 	for id: String in DOOR_PORTALS:
@@ -193,34 +197,79 @@ static func run(main_node: Node3D) -> void:
 	var leaves := ta.get_leaf_emitter()
 	check.call(yielded and not ta.is_npc_yielding(0) and leaves != null and leaves.emitting and leaves.amount >= 100, "walkers_yield_and_leaves_fall")
 
-	# 在被挡住的地方开打：城藏起来，战斗镜头不许改淡出状态，影子替身也藏；打完不闪
-	var fader := city.get_occluder_fader()
-	var blocked := ""
-	for i in range(30):
-		var z := -7.0 - i * 0.25
-		player.set_pose(Vector3(0.0, RegionLuoyangCity.sample_walkable_height(Vector2(0.0, z)), z), 0, 0)
-		main_node._on_preset_selected(0)
-		main_node._snap_camera_to_preset(0)
-		city.sync_camera_occlusion(main_node.cam_cur_pos, player.position, true)
-		if fader.get_fade("LYS_Paifang") < 0.5:
-			blocked = "LYS_Paifang"
-			break
-	var before := fader.get_fade("LYS_Paifang")
+	# 落叶不进倒影，颜色是秋色、没有混进白的，一头一尾透明
+	var white := 0
+	for i in range(21):
+		white += int(leaves.color_initial_ramp.sample(i / 20.0).b > 0.4)
+	var ramp := leaves.color_ramp
+	check.call(leaves.layers == WaterSystem.LAYER_MAIN_ONLY and white == 0 and ramp.sample(0.0).a < 0.05 and ramp.sample(0.5).a > 0.8 and ramp.sample(1.0).a < 0.05, "leaves_look_autumn", "白的 %d" % white)
+	# 街上走动的人是实心的
+	var people: Array[Node3D] = []
+	for n in ta.get_node("Pedestrians").get_children():
+		people.append(n as Node3D)
+	var ghosts := await SolidPersonVerify.ghosts(main_node, people)
+	check.call(people.size() == ta.get_npc_count() and ghosts.is_empty(), "walkers_are_solid", "%d 人 %s" % [people.size(), ghosts])
+
+	# 对白开着：变天就收；Esc 只收对白；门口对白开着时进战斗，框要收掉，按 1 不能把人送进屋
+	var inn_at: Vector3 = _stand_near(city, sv, LuoyangPoints.POINTS[have.find("inn")])
+	player.set_pose(inn_at, 3, 0)
+	await _frames(tree)
+	city.points.interact("inn")
+	atmo.set_dusk(true)
+	await _frames(tree)
+	var by_dusk := not city.points.is_open()
+	atmo.set_dusk(false)
+	await _frames(tree)
+	city.points.interact("inn")
+	_press(main_node, KEY_ESCAPE)
+	var by_esc: bool = not city.points.is_open() and not player.controls_locked
+	city.points.interact("inn")
 	main_node.call("_enter_battle_immediate")
-	var kept := blocked != "" and not city.is_visible_in_tree()
-	for _i in range(60):
-		await tree.process_frame
-		kept = kept and is_equal_approx(fader.get_fade("LYS_Paifang"), before) and fader.shadows_visible_count() == 0
+	_press(main_node, KEY_1) # 当帧就按，框还没来得及收
+	city.points._enter()
+	await _frames(tree)
+	var by_fight := not city.points.is_open() and router.current_region_id == C01 and not router.is_transition_busy()
 	main_node.call("_exit_battle_immediate")
-	for _i in range(30):
-		await tree.process_frame
-		kept = kept and fader.get_fade("LYS_Paifang") < before + 0.01
-	check.call(kept and city.is_visible_in_tree(), "battle_round_trip_keeps_fade", "%s %.2f" % [blocked, before])
+	await _frames(tree)
+	check.call(by_dusk and by_esc and by_fight and not city.points.is_open() and router.current_region_id == C01, "dialog_gives_way", "dusk=%s esc=%s fight=%s" % [by_dusk, by_esc, by_fight])
+
+	# 在被挡住的地方开打：城藏起来，战斗镜头不许改淡出状态，影子替身也藏；打完不闪。
+	# 牌坊只淡到 0.15、没有替身，另找一处整个淡掉、留着影子的
+	var fader := city.get_occluder_fader()
+	var spots: Array[Vector2] = []
+	for i in range(30):
+		spots.append(Vector2(0.0, -7.0 - i * 0.25))
+	var gate_id := _find_blocked(main_node, city, spots, func(id: String) -> bool: return id == "LYS_Paifang" and fader.get_fade(id) < 0.5)
+	var ok_gate: bool = gate_id != "" and await _fight_keeps_fade(main_node, city, gate_id)
+	spots.clear()
+	for z: float in [4.4, 6.0, 2.6, 0.6, -0.6, -2.0]:
+		for i in range(41):
+			spots.append(Vector2(-30.0 + i * 1.5, z))
+	var tree_id := _find_blocked(main_node, city, spots, func(id: String) -> bool: return fader.get_fade(id) == 0.0 and fader.has_shadow_stand_in(id))
+	var ok_tree: bool = tree_id != "" and await _fight_keeps_fade(main_node, city, tree_id)
+	check.call(ok_gate and ok_tree, "battle_round_trip_keeps_fade", "%s=%s %s=%s" % [gate_id, ok_gate, tree_id, ok_tree])
+
+	# 淡出、留影子、停一会儿再淡入：一步步推进，中间没有 await，城自己的每帧不会插进来
+	if tree_id != "":
+		fader.restore_all()
+		fader.set_blocked({tree_id: true})
+		fader.advance(OccluderFader.FADE_OUT_SEC * 0.5)
+		var mid_out := fader.get_fade(tree_id)
+		fader.advance(OccluderFader.FADE_OUT_SEC)
+		var gone := fader.get_fade(tree_id) == 0.0 and fader.has_shadow_stand_in(tree_id)
+		fader.set_blocked({})
+		fader.advance(OccluderFader.HOLD_SEC * 0.5)
+		var hold := fader.get_fade(tree_id) == 0.0
+		fader.advance(OccluderFader.HOLD_SEC)
+		fader.advance(OccluderFader.FADE_IN_SEC * 0.5)
+		var mid_in := fader.get_fade(tree_id)
+		fader.advance(OccluderFader.FADE_IN_SEC)
+		check.call(absf(mid_out - 0.5) < 0.05 and gone and hold and absf(mid_in - 0.5) < 0.05 and fader.get_fade(tree_id) == 1.0 and not fader.has_shadow_stand_in(tree_id), "occluder_fades_holds_returns", "%s 淡出 %.2f 淡入 %.2f" % [tree_id, mid_out, mid_in])
 
 	# 南头出城，真的走过去
 	router.travel_to(C01, "from_east_road", true)
 	await _frames(tree)
-	var walk: Array = await WudangWildVerify._walk(main_node, [Vector2(0.0, 16.0), Vector2(0.0, 23.2)])
+	var walk: Array = await WudangWildVerify._walk(main_node, [Vector2(0.0, 16.0), Vector2(0.0, 21.0), Vector2(2.4, 23.6)]) # 贴着路边走到底，也得出得去
 	await _frames(tree)
 	var out := dq.get_nearest_interactable()
 	dq.try_interact_nearby(true)
@@ -290,6 +339,42 @@ static func _stand_near(city: RegionLuoyangCity, sv: SaveManager, p: Dictionary)
 			if y > -900.0 and city.points.find_at(at) == p["id"] and sv.can_stand_at(at) and sv.router.get_nearby_portal(at).is_empty():
 				return at
 	return null
+
+
+## 逐个地方站过去、镜头直接到位，返回第一个合条件的遮挡物；主角停在那里
+static func _find_blocked(main_node: Node3D, city: RegionLuoyangCity, spots: Array[Vector2], want: Callable) -> String:
+	for q in spots:
+		var y := RegionLuoyangCity.sample_walkable_height(q)
+		if y < -900.0:
+			continue
+		var at := Vector3(q.x, y, q.y)
+		(main_node.player as PlayerController).set_pose(at, 0, 0)
+		main_node._on_preset_selected(0)
+		main_node._snap_camera_to_preset(0)
+		city.sync_camera_occlusion(main_node.cam_cur_pos, at, true)
+		for id: String in city.get_occluder_fader()._entries:
+			if want.call(id):
+				return id
+	return ""
+
+
+## 开打再打完：战斗里淡出状态不变、影子替身全藏；回来后不闪回，原来有替身的还有
+static func _fight_keeps_fade(main_node: Node3D, city: RegionLuoyangCity, id: String) -> bool:
+	var tree := main_node.get_tree()
+	var fader := city.get_occluder_fader()
+	var before := fader.get_fade(id)
+	var stood := fader.has_shadow_stand_in(id)
+	var ok := not stood or fader.shadows_visible_count() > 0
+	main_node.call("_enter_battle_immediate")
+	ok = ok and not city.is_visible_in_tree()
+	for _i in range(60):
+		await tree.process_frame
+		ok = ok and is_equal_approx(fader.get_fade(id), before) and fader.shadows_visible_count() == 0
+	main_node.call("_exit_battle_immediate")
+	for _i in range(30):
+		await tree.process_frame
+		ok = ok and fader.get_fade(id) < before + 0.01
+	return ok and city.is_visible_in_tree() and fader.has_shadow_stand_in(id) == stood and (not stood or fader.shadows_visible_count() > 0)
 
 
 static func _leave_room(main_node: Node3D) -> bool:

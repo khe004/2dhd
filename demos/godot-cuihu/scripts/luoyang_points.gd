@@ -10,9 +10,9 @@ signal enter_requested(region_id: String, spawn_id: String)
 
 const POINTS := [
 	# 中央广场。能进去的三处站在台阶下说话，走到门口才是推门
-	{"id": "inn", "label": "洛水客栈", "verb": "打尖住店", "pos": Vector3(-20.0, 0.0, -4.0), "radius": 1.6},
+	{"id": "inn", "label": "洛水客栈", "verb": "打尖住店", "pos": Vector3(-20.0, 0.0, -3.3), "radius": 1.6},
 	{"id": "shuyuan", "label": "洛邑书院", "verb": "读书识字", "pos": Vector3(-9.0, 0.0, -3.9), "radius": 1.6},
-	{"id": "wuguan", "label": "中州武馆", "verb": "拜师学艺", "pos": Vector3(13.2, 0.0, -3.9), "radius": 1.6},
+	{"id": "wuguan", "label": "中州武馆", "verb": "拜师学艺", "pos": Vector3(13.2, 0.0, -3.5), "radius": 1.6},
 	{"id": "notice_board", "label": "布告栏", "verb": "查看布告", "pos": Vector3(5.7, 0.0, -3.8), "radius": 1.3},
 	# 北街
 	{"id": "cloth_shop", "label": "织锦布庄", "verb": "挑选绸缎", "pos": Vector3(-30.9, 4.75, -30.5), "radius": 1.6},
@@ -193,8 +193,14 @@ func follow(p: Vector3, is_night: bool) -> void:
 	night = is_night
 
 
+## 开打、剧情、切图时城是藏着的，或者主角不归玩家管：对白框要收掉，按键也不能抢
+func is_busy() -> bool:
+	var city := get_parent() as LuoyangBlock
+	return city == null or not city.is_visible_in_tree() or city.player == null or city.player.controls_locked
+
+
 func _enter() -> void:
-	if not is_open() or not DOORS.has(last_triggered):
+	if is_busy() or not is_open() or not DOORS.has(last_triggered):
 		return
 	close()
 	enter_requested.emit(DOORS[last_triggered][0], "from_city")
@@ -202,8 +208,12 @@ func _enter() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if not is_open() or not DOORS.has(last_triggered) or key == null or not key.pressed or key.echo:
+	if is_busy() or not is_open() or key == null or not key.pressed or key.echo:
 		return
-	if (key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode) == KEY_1:
-		_enter()
+	var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+	if code == KEY_ESCAPE:
+		close()
 		get_viewport().set_input_as_handled()
+	elif code == KEY_1 and DOORS.has(last_triggered):
+		get_viewport().set_input_as_handled()
+		_enter()
