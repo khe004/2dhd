@@ -813,7 +813,7 @@ func set_region_season_palette(p: Dictionary) -> void:
 
 
 func _region_color(key: String, common: Color) -> Color:
-	if in_battle_mode or not region_season_palette.has(key):
+	if not region_season_palette.has(key):
 		return common
 	var c: Array = region_season_palette[key]
 	return _blend_season_color(c[0], c[1], c[2], c[3])
@@ -833,8 +833,8 @@ func _apply_environment_and_lighting() -> void:
 	var day_sun_col := _blend_season_color(
 		Color(1.00, 0.95, 0.84), # Spring warm luminous morning
 		Color(1.00, 0.90, 0.72), # Summer golden warm sun
-		Color(1.00, 0.80, 0.52), # Autumn rich golden-amber afternoon
-		Color(0.86, 0.93, 1.00)  # Winter crisp cool winter sun
+		Color(1.00, 0.89, 0.74), # 秋天暖一点，但不把石板和白墙染黄（看板 #124）
+		Color(0.96, 0.95, 0.95)  # 冬天清冷，不发蓝灰
 	)
 	day_sun_col = _region_color("sun", day_sun_col)
 
@@ -842,7 +842,7 @@ func _apply_environment_and_lighting() -> void:
 	var dusk_sun_col := _blend_season_color(
 		Color(0.62, 0.66, 0.92),
 		Color(0.56, 0.62, 0.88),
-		Color(0.70, 0.58, 0.76),
+		Color(0.58, 0.62, 0.90),
 		Color(0.52, 0.66, 0.96)
 	)
 	dusk_sun_col = _region_color("night_sun", dusk_sun_col)
@@ -868,15 +868,15 @@ func _apply_environment_and_lighting() -> void:
 	var day_sky_top := _blend_season_color(
 		Color(0.42, 0.62, 0.68),
 		Color(0.42, 0.54, 0.53),
-		Color(0.36, 0.45, 0.56),
-		Color(0.44, 0.56, 0.72)
+		Color(0.40, 0.46, 0.53),
+		Color(0.46, 0.55, 0.68)
 	)
 	day_sky_top = _region_color("sky_top", day_sky_top)
 	var day_sky_hor := _blend_season_color(
 		Color(0.80, 0.88, 0.86),
 		Color(0.72, 0.80, 0.76),
-		Color(0.84, 0.72, 0.56),
-		Color(0.78, 0.85, 0.92)
+		Color(0.82, 0.77, 0.68),
+		Color(0.80, 0.85, 0.90)
 	)
 	day_sky_hor = _region_color("sky_horizon", day_sky_hor)
 
@@ -915,8 +915,8 @@ func _apply_environment_and_lighting() -> void:
 	var day_amb := _blend_season_color(
 		Color(0.46, 0.60, 0.56),
 		Color(0.42, 0.54, 0.50),
-		Color(0.52, 0.46, 0.38),
-		Color(0.50, 0.60, 0.72)
+		Color(0.53, 0.53, 0.50),
+		Color(0.55, 0.59, 0.66)
 	)
 	day_amb = _region_color("ambient", day_amb)
 
@@ -930,8 +930,8 @@ func _apply_environment_and_lighting() -> void:
 	var day_fog := _blend_season_color(
 		Color(0.66, 0.78, 0.76),
 		Color(0.60, 0.70, 0.66),
-		Color(0.74, 0.66, 0.54),
-		Color(0.72, 0.80, 0.88)
+		Color(0.73, 0.69, 0.62),
+		Color(0.73, 0.79, 0.86)
 	)
 	day_fog = _region_color("fog", day_fog)
 

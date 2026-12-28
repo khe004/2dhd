@@ -596,24 +596,28 @@ func _on_calendar_advanced() -> void:
 		dq.refresh_npc_indicators()
 
 
-## 门派自己的山头、world_regions.json 里写了 follow_calendar 的城镇跟着年历换季，夜里巡山时天是黑的。屋里不管
-func region_atmosphere(region_id: String) -> Dictionary:
-	var sid := _sect_for_region(region_id)
-	var cal: Dictionary = _game_get("world_calendar", {})
-	var data: Dictionary = router.get_region_data(region_id)
-	if cal.is_empty() or str(data.get("region_type", "")) == "interior_room":
-		return {}
-	var season := GameStateStore.season_of(cal)
-	if sid == "":
-		return {"season": SEASON_IDS[season], "night": false} if bool(data.get("follow_calendar", false)) else {}
-	if sect_manager != null and sect_manager.is_member(sid):
+## 眼下整个江湖是什么季节：看年历。大典那两日总在下雪，来晚了也是春雪未化；了结当天雪还在，歇过一夜才停
+func world_season() -> int:
+	for sid: String in content_order:
+		if sect_manager == null or not sect_manager.is_member(sid):
+			continue
 		var st := get_story(sid)
 		var stage := int(st["arc_stage"])
 		if stage in ARC_DAYS or stage == ARC_DONE and int(st["arc_day"]) >= 0 and _today() <= int(st["arc_day"]):
-			season = 3 # 大典那两日总在下雪，来晚了也是春雪未化；了结当天雪还在，歇过一夜才停
+			return 3
+	return GameStateStore.season_of(_game_get("world_calendar", {}))
+
+
+## 室外的图都跟着年历换季，同一天走到哪里都是同一个季节；夜里巡山时山上天是黑的。屋里不管
+func region_atmosphere(region_id: String) -> Dictionary:
+	if (_game_get("world_calendar", {}) as Dictionary).is_empty() or str(router.get_region_data(region_id).get("region_type", "")) == "interior_room":
+		return {}
+	var sid := _sect_for_region(region_id)
+	if sid == "":
+		return {"season": SEASON_IDS[world_season()], "night": false}
 	if side.rain: # 拖到入冬以后才演，这一夜也还是秋雨
 		return {"season": "AUTUMN", "night": true, "weather": "STORM"}
-	return {"season": SEASON_IDS[season], "night": field.is_night(sid) or side.night}
+	return {"season": SEASON_IDS[world_season()], "night": field.is_night(sid) or side.night}
 
 
 func _line(sid: String, key: String) -> String:

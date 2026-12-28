@@ -132,7 +132,7 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 		var dark := look.ends_with("dusk")
 		look = look.trim_suffix("dusk").trim_suffix("-")
 		var month := ["spring", "summer", "autumn", "winter"].find(look)
-		if month >= 0 and bool(main_node.world_router.get_region_data(spot[0]).get("follow_calendar", false)): # 跟着日历走的图：直接把日子拨过去，左上角的日期也对得上
+		if month >= 0 and str(main_node.world_router.get_region_data(spot[0]).get("region_type", "")) != "interior_room": # 跟着日历走的图：直接把日子拨过去，左上角的日期也对得上
 			main_node.game_state.world_calendar["season_index"] = month
 			main_node.game_state.world_calendar["day"] = GameStateStore.DAYS_PER_MONTH * 2 + 1
 			main_node.world_router.refresh_atmosphere()

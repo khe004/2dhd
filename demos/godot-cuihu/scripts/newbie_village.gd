@@ -278,7 +278,7 @@ func _days_since_trouble() -> int:
 func region_atmosphere(region_id: String) -> Dictionary:
 	if region_id != REGION_ID or not is_active():
 		return {}
-	return {"season": "SUMMER", "night": current_step() == "learn_breath"}
+	return {"season": SectStoryDirector.SEASON_IDS[GameStateStore.season_of(game_state.world_calendar)], "night": current_step() == "learn_breath"}
 
 
 ## 把时辰拨到 to；已经过了就算第二天
