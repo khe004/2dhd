@@ -7,10 +7,12 @@ extends RefCounted
 const CELL := 0.125
 const FINE := 0.08 # 部件自己的格子要比 CELL 细，转了角度也不漏
 const ROOF_NAMES := ["roof_tile", "thatch", "awning"]
+## 翠湖几处布棚、马棚、凉棚的顶和船篷用的是普通木板、布料，桥面、麻袋、渔网也是：离地够高的那些面才算屋顶
+const ROOF_ABOVE := {"cv_board_wood": 1.5, "cv_cloth": 1.5, "cv_mat_wood": 0.9, "wg_thatch": 1.7}
 const OPEN := -1000.0
 const MARGIN := 0.45 # 离屋面这么近的算屋面自己，瓦垄照样积雪；和 gdshaderinc 里的一致
 
-static var _points: Dictionary = {} # Mesh -> PackedVector3Array，部件上屋面的点，同一部件只算一次
+static var _points: Dictionary = {} # "网格路径|哪几个面是屋顶" -> PackedVector3Array，同一部件只算一次；临时拼的网格不记，免得一直占着内存
 
 var rect := Rect2()
 var w := 0
@@ -20,7 +22,7 @@ var texture: ImageTexture = null
 
 
 static func is_roof(m: Material) -> bool:
-	return m != null and ROOF_NAMES.any(func(n: String) -> bool: return m.resource_name.to_lower().contains(n))
+	return m != null and (ROOF_ABOVE.has(m.resource_name.to_lower()) or ROOF_NAMES.any(func(n: String) -> bool: return m.resource_name.to_lower().contains(n)))
 
 
 static func scan(roots: Array) -> RoofMap:
@@ -50,7 +52,7 @@ static func scan(roots: Array) -> RoofMap:
 	map.data.fill(OPEN)
 	for pts in world:
 		for p in pts:
-			var i := int((p.z - lo.y) / CELL) * map.w + int((p.x - lo.x) / CELL)
+			var i := map._cell(p)
 			if p.y > map.data[i]:
 				map.data[i] = p.y
 	map.texture = ImageTexture.create_from_image(Image.create_from_data(map.w, map.h, false, Image.FORMAT_RF, map.data.to_byte_array()))
@@ -61,27 +63,36 @@ static func scan(roots: Array) -> RoofMap:
 func covers(p: Vector3) -> bool:
 	if w == 0 or not rect.has_point(Vector2(p.x, p.z)):
 		return false
-	return p.y + MARGIN < data[int((p.z - rect.position.y) / CELL) * w + int((p.x - rect.position.x) / CELL)]
+	return p.y + MARGIN < data[_cell(p)]
+
+
+func _cell(p: Vector3) -> int:
+	return clampi(int((p.z - rect.position.y) / CELL), 0, h - 1) * w + clampi(int((p.x - rect.position.x) / CELL), 0, w - 1)
 
 
 static func _roof_points(mi: MeshInstance3D) -> PackedVector3Array:
 	if mi.mesh == null:
 		return PackedVector3Array()
-	if _points.has(mi.mesh):
-		return _points[mi.mesh]
+	var roofs: Array = range(mi.mesh.get_surface_count()).filter(func(s: int) -> bool: return is_roof(mi.get_active_material(s)))
+	if roofs.is_empty():
+		return PackedVector3Array()
+	var key := "%s|%s" % [mi.mesh.resource_path, roofs]
+	if _points.has(key):
+		return _points[key]
 	var tops: Dictionary = {} # Vector2i -> 最高的 y
-	for s in range(mi.mesh.get_surface_count()):
-		if not is_roof(mi.get_active_material(s)):
-			continue
+	for s: int in roofs:
+		var above := float(ROOF_ABOVE.get(mi.get_active_material(s).resource_name.to_lower(), OPEN))
 		var arr := mi.mesh.surface_get_arrays(s)
 		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
 		for t in range(0, idx.size() - 2, 3):
-			_stamp(tops, v[idx[t]], v[idx[t + 1]], v[idx[t + 2]])
+			if minf(v[idx[t]].y, minf(v[idx[t + 1]].y, v[idx[t + 2]].y)) >= above:
+				_stamp(tops, v[idx[t]], v[idx[t + 1]], v[idx[t + 2]])
 	var out := PackedVector3Array()
 	for c: Vector2i in tops:
 		out.append(Vector3((c.x + 0.5) * FINE, tops[c], (c.y + 0.5) * FINE))
-	_points[mi.mesh] = out
+	if mi.mesh.resource_path != "":
+		_points[key] = out
 	return out
 
 

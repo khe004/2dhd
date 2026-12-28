@@ -60,7 +60,16 @@ static func run(main_node: Node) -> void:
 	var sun := atmo.sun_light.light_color
 	NewbieVerify._enter(BattleManager.ENCOUNTER_BANDITS)
 	check.call(atmo.current_season == AtmosphereSystem.Season.WINTER and atmo.in_battle_mode and atmo.sun_light.light_color.is_equal_approx(sun), "battle_keeps_the_weather_outside")
+	check.call(atmo.particle_root.position == Vector3.ZERO and atmo.live_roofs == atmo.battle_roofs, "battle_uses_its_own_roofs")
 	NewbieVerify._leave()
+	check.call(atmo.particle_root.position.distance_to(player.position) < 1.0 and atmo.live_roofs == atmo.region_roofs, "roofs_and_snow_come_back_after_the_battle")
+	# 屋里开打，棋盘在屋外：外面下雪就是下雪，打完屋里还是原来的光
+	router.travel_to("S05_wudang_hall", "", true)
+	var room := atmo.current_season
+	NewbieVerify._enter(BattleManager.ENCOUNTER_BANDITS)
+	var outside := atmo.current_season
+	NewbieVerify._leave()
+	check.call(room != AtmosphereSystem.Season.WINTER and outside == AtmosphereSystem.Season.WINTER and atmo.current_season == room, "fight_from_a_room_is_out_in_the_snow", "%d %d %d" % [room, outside, atmo.current_season])
 
 	# ---------- 3. 洛阳：每家铺子、每个摊棚底下都干着，街上和瓦面照样积雪
 	router.travel_to("C01_luoyang_city", "plaza", true)
@@ -99,8 +108,29 @@ static func run(main_node: Node) -> void:
 	# ---------- 4. 别处的屋檐；室外空地不能误判
 	router.travel_to("T01_watertown_proto", "default", true)
 	check.call(atmo.region_roofs.covers(Vector3(4.2, 1.45, -1.6)) and not atmo.region_roofs.covers(player.position + Vector3(0.0, 0.0, 3.0)), "cuihu_teahouse_dry")
+	check.call(atmo.particle_root.position.distance_to(player.position) < 1.0, "weather_arrives_with_the_hero", str(atmo.particle_root.position))
+	var land := main_node.get("village_land") as Node3D
+	var wet: Array[String] = []
+	for s: Array in [["CV_Desk", Vector3(0.0, 0.05, 0.0)], ["CV_Stable", Vector3(0.0, 0.05, 0.9)], ["CV_House_2", Vector3(2.8, 0.05, 0.4)], ["CV_House_3", Vector3(2.6, 0.05, 0.4)]]:
+		var part := land.find_child(s[0], true, false) as Node3D
+		if not atmo.region_roofs.covers(part.global_transform * (s[1] as Vector3)):
+			wet.append(s[0])
+	var rack := land.find_child("CV_NetRack*", true, false) as Node3D
+	var jetty := land.find_child("CV_Jetty", true, false) as Node3D
+	check.call(wet.is_empty() and rack != null and not atmo.region_roofs.covers(rack.global_transform * Vector3(0.0, 0.02, 0.5)) and not atmo.region_roofs.covers(jetty.global_transform * Vector3(0.0, 0.02, 0.0)), "cuihu_sheds_dry_nets_and_jetty_open", str(wet))
 	router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
 	check.call(atmo.region_roofs.covers(Vector3(2.8, 2.35, -13.4)) and not atmo.region_roofs.covers(Vector3(0.0, 0.05, 4.2)), "wudang_porch_dry_plaza_open")
+
+	# ---------- 秋叶：洛阳自己那份也认屋檐；武馆院子是露天的，用公共那份
+	gs.world_calendar["season_index"] = 2
+	gs.world_calendar["day"] = GameStateStore.DAYS_PER_MONTH * 2 + 1
+	router.travel_to("C01_luoyang_city", "plaza", true)
+	var own := (router.active_region_node as RegionLuoyangCity).ambient.get_leaf_emitter()
+	var in_city := atmo.autumn_maple_leaves.emitting
+	var leaf_mat := (own.mesh as QuadMesh).material as ShaderMaterial
+	router.travel_to("C01_ly_wuguan_yard", "from_city", true)
+	check.call(not in_city and leaf_mat != null and leaf_mat.shader.resource_path.ends_with("weather_particle.gdshader") and atmo.autumn_maple_leaves.emitting, "autumn_leaves_everywhere_but_under_roofs")
+	router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
 
 	# ---------- 5. 雨雪花叶跟着人走，三种着色器都认屋檐
 	player.set_pose(Vector3(0.0, -6.7, 49.0), 3, 0)

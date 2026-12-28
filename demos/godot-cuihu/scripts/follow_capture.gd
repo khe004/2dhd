@@ -128,7 +128,7 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 	if spot[0] != main_node.world_router.current_region_id:
 		main_node.world_router.travel_to(spot[0], spot[1], true)
 	if spec.contains("@"):
-		var look := spec.get_slice("@", 1).trim_prefix("rain-") # 季节、dusk，或者“季节-dusk”
+		var look := spec.get_slice("@", 1).trim_prefix("rain").trim_prefix("-") # 季节、dusk，或者“季节-dusk”
 		var dark := look.ends_with("dusk")
 		look = look.trim_suffix("dusk").trim_suffix("-")
 		var month := ["spring", "summer", "autumn", "winter"].find(look)

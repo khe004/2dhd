@@ -127,12 +127,17 @@ var region_veg_materials: Array[ShaderMaterial] = []
 var region_shelter_min: Vector3 = Vector3(999.0, 999.0, 999.0)
 var region_shelter_max: Vector3 = Vector3(999.0, 999.0, 999.0)
 var region_env_override: Dictionary = {}
+var region_has_own_leaves := false # 这张图自己带秋叶（TownAmbient），这里那份就不出
+## 屋里开打，棋盘却在屋外：告诉它外面是哪一季；在室外返回 -1。由 main.gd 接上
+var outdoor_season: Callable = Callable()
+var _room_season := -1
 var region_roofs := RoofMap.new() # 这张图的屋檐，见 roof_map.gd
 var battle_roofs := RoofMap.new()
+var live_roofs := region_roofs # 着色器眼下用的那张
 var region_snow_floor := SNOW_FLOOR
 var at_cuihu := true # SHELTER_MIN / MAX 那个盒子是翠湖茶楼的，别的图不用
 var follow_target: Node3D = null # 雨、雪、花瓣、落叶跟着谁走，不然大图里走远了就没有了
-## 这张图自己的日光、环境光……，每项按春夏秋冬四个颜色写；没写的用全游戏那套。天气、入夜照旧叠在上面，战斗棋盘不用它
+## 这张图自己的日光、环境光……，每项按春夏秋冬四个颜色写；没写的用全游戏那套。天气、入夜照旧叠在上面，在这张图里开打时棋盘也用它
 var region_season_palette: Dictionary = {}
 var _saved_env_baseline: Dictionary = {}
 
@@ -333,7 +338,8 @@ func set_region_roofs(map: RoofMap) -> void:
 
 func _apply_roofs() -> void:
 	_sync_particle_shelter()
-	var map := battle_roofs if in_battle_mode else region_roofs
+	live_roofs = battle_roofs if in_battle_mode else region_roofs
+	var map := live_roofs
 	RenderingServer.global_shader_parameter_set("snow_floor", SNOW_FLOOR if in_battle_mode else region_snow_floor)
 	RenderingServer.global_shader_parameter_set("roof_map", map.texture)
 	RenderingServer.global_shader_parameter_set("roof_rect", Vector4(map.rect.position.x, map.rect.position.y, map.rect.size.x, map.rect.size.y))
@@ -341,13 +347,20 @@ func _apply_roofs() -> void:
 
 func set_battle_mode(active: bool) -> void:
 	in_battle_mode = active
+	var outside := int(outdoor_season.call()) if active and _room_season < 0 and outdoor_season.is_valid() else -1
+	if outside >= 0:
+		_room_season = current_season
+		set_season(outside, true)
+	elif not active and _room_season >= 0:
+		set_season(_room_season, true)
+		_room_season = -1
 	_apply_roofs()
 	if not active:
 		_cinematic_dim = 0.0
 		_cinematic_dim_target = 0.0
-	_sync_particle_shelter()
 	_sync_discrete_visibility()
 	_sync_particle_emitters()
+	snap_particles()
 	_apply_all_visuals()
 
 
@@ -536,15 +549,22 @@ func get_weather_button_text() -> String:
 
 ## 雨雪花叶罩着主角走；战斗里回到棋盘上空。一下子换了地方就重新起一阵，不然头几秒天上是空的
 func _follow_particles() -> void:
-	var p := Vector3.ZERO
-	if follow_target != null and not in_battle_mode:
-		p = follow_target.position - Vector3(0.0, 0.65, 0.0)
-	var jumped := particle_root.position.distance_to(p) > 8.0
-	particle_root.position = p
-	if jumped:
-		for e in [rain_particles, snow_particles, spring_petals, spring_catkins, autumn_maple_leaves]:
-			if e != null and e.emitting:
-				e.restart()
+	if particle_root.position.distance_to(_weather_center()) > 8.0:
+		snap_particles()
+	else:
+		particle_root.position = _weather_center()
+
+
+func _weather_center() -> Vector3:
+	return Vector3.ZERO if follow_target == null or in_battle_mode else follow_target.position - Vector3(0.0, 0.65, 0.0)
+
+
+## 切图、读档、进出战斗时当场挪过去，旧地方飘着的那些一并清掉
+func snap_particles() -> void:
+	particle_root.position = _weather_center()
+	for e in [rain_particles, snow_particles, spring_petals, spring_catkins, autumn_maple_leaves]:
+		if e != null and e.emitting:
+			e.restart()
 
 
 func _process(delta: float) -> void:
@@ -1527,7 +1547,7 @@ func _sync_particle_emitters() -> void:
 		var target_maple_amt := 120 if current_weather == Weather.MISTY else 185
 		if autumn_maple_leaves.amount != target_maple_amt:
 			autumn_maple_leaves.amount = target_maple_amt
-		autumn_maple_leaves.emitting = (current_season == Season.AUTUMN) and (in_battle_mode or region_season_palette.is_empty()) # 洛阳自己有一份
+		autumn_maple_leaves.emitting = (current_season == Season.AUTUMN) and (in_battle_mode or not region_has_own_leaves) # 洛阳自己有一份
 
 	if golden_motes != null:
 		var show_motes := (current_season == Season.SUMMER) and (current_weather == Weather.CLEAR or current_weather == Weather.MISTY)
