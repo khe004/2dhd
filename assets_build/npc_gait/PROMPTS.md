@@ -1,0 +1,13 @@
+# 路人行走视频的提示词
+
+Google Flow，图生视频，16:9，4 秒。一张首帧 10 个人，左侧、正面、背面各一条，右侧由左侧镜像。只做走，不做跑。
+先试左侧这一条，合格再出正面和背面；不合格就减少每张的人数。
+
+上排：斗笠脚夫（civ_01，换色出 07）、布帽行商（civ_02，换色出 03、04、06）、少年伙计（civ_05）、橙衣妇人、白衣书生。
+下排：背包行商、拄杖老翁、挎篮老妇、捕快、宋明远。
+
+## walk_left（首帧 raw/start_left.png）
+
+```
+Pixel art sprite sheet of ten separate small characters standing in a grid of two rows and five columns. Every character walks in place on its own spot, like on an invisible treadmill, all facing left, strict side profile the whole time. Locked static camera, no zoom, no pan, no cuts. Each character stays exactly in its own grid cell at the same size, never moves across the screen, never touches or overlaps a neighbour. All ten walk at the same steady even rhythm with a clear walk cycle: the near leg swings forward while the far leg goes back, then they swap, the two legs strictly alternate every step, thighs swing from the hip, heel lands first, free arms swing gently opposite to the legs. No hopping, no bouncing, no sliding. The old man with the cane taps it on the ground as he walks, the old woman keeps holding her basket, the man in the black hat keeps his hand on his sword. Nobody turns toward the viewer, nobody turns around, nobody talks. Every character keeps exactly the same face, hat, clothes, colours, proportions and crisp square pixels as in the first frame. Plain flat pure green background, no shadow, no floor, no grid lines, no dust, no text, no effects. All ten full bodies always completely in frame.
+```
