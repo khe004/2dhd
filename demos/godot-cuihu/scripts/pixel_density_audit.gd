@@ -10,7 +10,8 @@ const TARGET_M_PER_PX := 0.0175
 const MIN_RATIO := 0.7
 const MAX_RATIO := 1.45
 ## 角色/敌人精灵与 UI 图标本身就是基准，不参与场景审计（按文件名前缀精确匹配）
-const SPRITE_PREFIXES := ["swordsman_", "wood_dummy_", "enemy_", "npc_", "icon_skill_", "portrait_"]
+const SPRITE_PREFIXES := ["swordsman_", "wood_dummy_", "enemy_", "npc_", "icon_skill_", "portrait_",
+	"far_", "front_", "wd2_cloud_sea_"] # 远景、云海和前景剪影离镜头很远或很近，按屏幕上的颗粒定大小（FarVista.FAR_PX）
 
 
 ## 返回 {材质名: {"tex": 路径, "w": int, "h": int, "m_per_px": float, "area": float, "triplanar": bool}}
