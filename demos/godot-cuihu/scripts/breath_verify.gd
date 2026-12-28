@@ -227,6 +227,8 @@ static func _check_walkers(main_node: Node3D, player: PlayerController, check: C
 
 static func _walks(npc: Dictionary) -> bool:
 	var mat := npc["mat"] as ShaderMaterial
+	if (npc["gait"] as Array).size() < 2:
+		return false
 	return mat.get_shader_parameter("albedo_tex") == npc["gait"][0] and mat.get_shader_parameter("normal_tex") == npc["gait"][1] and mat.get_shader_parameter("grid_size") == Vector2(float(PlayerController.GAIT_FRAMES), 4.0) and not SpriteBreath.is_breathing(mat)
 
 

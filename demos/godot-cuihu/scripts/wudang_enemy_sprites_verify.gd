@@ -585,6 +585,7 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 	var path: Array[Vector2i] = [shen.grid_cell + Vector2i(0, 1), shen.grid_cell + Vector2i(0, 2), shen.grid_cell + Vector2i(0, 3)]
 	var walked := [false]
 	var cols := {}
+	var run_w := 0.0
 	(func() -> void:
 		await bm._animate_unit_path(shen, path, bm._cast_generation)
 		walked[0] = true).call()
@@ -592,8 +593,9 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 	while not walked[0] and Time.get_ticks_msec() - t2 < 5000:
 		if shen.active_sheet == "run":
 			cols[shen.anim_frame] = true
+			run_w = (shen.sprite_mesh.mesh as QuadMesh).size.x
 		await main_node.get_tree().process_frame
-	check.call(shen.has_gait() and cols.size() >= 9 and (cols.keys().max() as int) > 3, "shen_runs_with_twelve_frames", str(cols.keys()))
+	check.call(shen.has_gait() and cols.size() >= 9 and (cols.keys().max() as int) > 3 and is_equal_approx(run_w, 96.0 * PlayerController.PIXEL_SIZE), "shen_runs_with_twelve_frames", str(cols.keys()))
 	check.call(walked[0] and shen.active_sheet == "walk" and shen.anim_frame == 0 and shen.grid_cell == path[2], "shen_stops_standing")
 	main_node.call("_exit_battle_immediate")
 	# 走到一半退出战斗，再开一场照样站好；没有 12 帧的人走完也回到站姿
