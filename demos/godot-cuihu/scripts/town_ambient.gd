@@ -117,6 +117,8 @@ const PEDESTRIAN_SPECS := [
 	},
 ]
 
+## 谁在哪条路上走；换地图时在 setup 之前换掉
+var specs: Array = PEDESTRIAN_SPECS
 var _player: PlayerController = null
 var _npc_root: Node3D = null
 var _leaf_particles: CPUParticles3D = null
@@ -141,8 +143,8 @@ func _build_pedestrians() -> void:
 	add_child(_npc_root)
 
 	var base_y := PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE
-	for i in range(PEDESTRIAN_SPECS.size()):
-		var spec: Dictionary = PEDESTRIAN_SPECS[i]
+	for i in range(specs.size()):
+		var spec: Dictionary = specs[i]
 		var wps: Array = spec["waypoints"]
 		var start_pos: Vector3 = wps[0]
 

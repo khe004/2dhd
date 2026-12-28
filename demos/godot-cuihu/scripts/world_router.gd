@@ -23,6 +23,7 @@ const PLAYABLE_REGIONS := [
 	"T01_watertown_proto",
 	"T02_heifeng_road_proto",
 	"C01_luoyang_city",
+	"C01_luoyang_square", # 重做样板，没有传送点通过来
 	"C01_ly_wuguan_yard",
 	"C01_ly_inn_hall",
 	"C01_ly_shuyuan_hall",
@@ -806,6 +807,19 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			atmosphere_system.register_region_materials(c01_ctx["world_materials"], c01_ctx["veg_materials"])
 		if player != null:
 			player.walkable_height_provider = Callable(RegionLuoyangCity, "sample_walkable_height")
+			player.t01_native_interacts_enabled = false
+	elif target_region_id == "C01_luoyang_square":
+		_set_t01_world_active(false)
+		var sq := RegionLuoyangSquare.new()
+		sq.player = player
+		main_root.add_child(sq)
+		var sq_ctx := sq.build()
+		active_region_node = sq
+		active_region_script_ref = sq
+		if atmosphere_system != null:
+			atmosphere_system.register_region_materials(sq_ctx["world_materials"], sq_ctx["veg_materials"])
+		if player != null:
+			player.walkable_height_provider = Callable(RegionLuoyangSquare, "sample_walkable_height")
 			player.t01_native_interacts_enabled = false
 	elif target_region_id in LUOYANG_INTERIOR_REGIONS:
 		_set_t01_world_active(false)

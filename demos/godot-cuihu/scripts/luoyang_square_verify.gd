@@ -1,0 +1,193 @@
+class_name LuoyangSquareVerify
+extends RefCounted
+
+## 看板 #62 样板门禁：--verify-luoyang-square。走得通、门口到得了、镜头看得见人、摊位有摊主、石板上不长草、夜里亮灯、不漏节点。
+## --measure-square=<份数> 是开窗口测帧数用的：份数大于 1 时在旁边再摆几份，估计整座城的开销。
+
+const REGION := "C01_luoyang_square"
+## 广场 → 南大街南头 → 回广场 → 上街面 → 东头 → 西头 → 长坡第一个平台
+const WALK := [
+	Vector2(0.0, 7.0), Vector2(0.0, 12.0), Vector2(0.0, 23.0), Vector2(0.0, 12.0), Vector2(0.0, 6.0), Vector2(13.0, 5.4), Vector2(13.0, 0.0), Vector2(27.6, -1.8), Vector2(13.2, -2.6), Vector2(13.2, -5.6), Vector2(13.2, -2.6), Vector2(24.0, -2.6), Vector2(24.0, -5.6), Vector2(24.0, -2.6),
+	Vector2(13.2, -2.6), Vector2(0.0, -2.6), Vector2(-9.0, -2.6), Vector2(-9.0, -6.2), Vector2(-9.0, -2.6), Vector2(-20.0, -2.6), Vector2(-20.0, -5.8), Vector2(-20.0, -2.6), Vector2(-27.6, -2.4), Vector2(-13.0, -0.4), Vector2(-13.0, 4.0), Vector2(-4.0, 5.6), Vector2(0.0, 4.0),
+	Vector2(0.0, -2.0), Vector2(0.0, -10.6),
+]
+const VENDORS := {"npc_ly_vendor_fruit": "LYS_CounterOchre", "npc_ly_vendor_snack": "LYS_CounterRed", "npc_ly_vendor_silk": "LYS_StallBlue"}
+
+
+static func run(main_node: Node3D) -> void:
+	var tree := main_node.get_tree()
+	await tree.physics_frame
+	await tree.physics_frame
+	var fails: Array[String] = []
+	var passed := [0]
+	var check := func(ok: bool, label: String, detail: String = "") -> void:
+		if ok:
+			passed[0] += 1
+			print("[LUOYANG_SQUARE_OK] %s %s" % [label, detail])
+		else:
+			fails.append(label)
+			print("[LUOYANG_SQUARE_FAIL] %s %s" % [label, detail])
+	var router: WorldRouter = main_node.world_router
+	var player: PlayerController = main_node.player
+	check.call(router.validate_data().is_empty(), "regions_json_valid", str(router.validate_data()))
+	router.travel_to(REGION, "square", true)
+	await tree.physics_frame
+	await tree.physics_frame
+	var region := router.active_region_node as RegionLuoyangSquare
+	check.call(region != null and router.current_region_id == REGION, "enter")
+	if region == null:
+		tree.quit(1)
+		return
+	var children := main_node.get_child_count()
+	region.ambient.set_process(false) # 走路时别让路人挡道
+	for person: Node3D in region.ambient._solids:
+		person.position = Vector3(40.0, 0.0, -2.0)
+	# 每一站：站得住、镜头看得见
+	var hidden: Array[Vector2] = []
+	for p: Vector2 in WALK:
+		var y := RegionLuoyangSquare.sample_walkable_height(p)
+		if y < -900.0:
+			hidden.append(p)
+			continue
+		var foot := Vector3(p.x, y, p.y)
+		var cam: Vector3 = main_node.follow_pose_at(0, foot)["pos"]
+		region.sync_camera_occlusion(cam, foot, true)
+		if _covered(region, cam, foot + Vector3(0.0, 1.2, 0.0)):
+			hidden.append(p)
+	# 站在长坡上：牌坊淡到只剩一点，匾跟着它，不单独消失也不单独留着
+	var fader := region.get_occluder_fader()
+	for i in range(30): # 往坡上走，走到牌坊真挡住人为止
+		var at := Vector2(0.0, -7.0 - i * 0.25)
+		var behind := Vector3(0.0, RegionLuoyangSquare.sample_walkable_height(at), at.y)
+		region.sync_camera_occlusion(main_node.follow_pose_at(0, behind)["pos"], behind, true)
+		if fader.get_fade("LYS_Paifang") < 0.5:
+			break
+	var gate := region.get_node("Shops/LYS_Paifang") as Node3D
+	var alphas: Array[float] = []
+	for g: Node in [gate] + gate.find_children("*", "GeometryInstance3D", true, false):
+		if g is GeometryInstance3D and g.is_visible_in_tree() and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			alphas.append(1.0 - g.transparency)
+	var plaque := gate.find_child("SceneSign_lys_plaque_luoyang", true, false) as Node3D
+	check.call(plaque != null and plaque.is_visible_in_tree() and alphas.size() >= 3 and alphas.max() - alphas.min() < 0.02 and alphas.max() < 0.5, "paifang_fades_with_plaque", str(alphas))
+	region.get_occluder_fader().restore_all()
+	check.call(hidden.is_empty(), "hero_visible", str(hidden))
+	player.set_pose(Vector3(0.0, RegionLuoyangSquare.SQUARE, 4.4), 0, 0)
+	var got: Array = await WudangWildVerify._walk(main_node, WALK)
+	check.call(got[0] == null and float(got[1]) < 0.3, "walk_all", "stuck=%s step=%.2f" % got)
+	# 台基边上不能直接掉下来
+	var drop := 0.0
+	for e: Array in [[Vector3(13.2, 0.6, -5.5), Vector2(9.4, -5.5), Vector2(9.4, -4.4)], [Vector3(24.0, 0.3, -5.5), Vector2(27.6, -5.5), Vector2(27.6, -4.4)]]:
+		player.set_pose(e[0], 0, 0)
+		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[1]]))[1]))
+		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[2]]))[1]))
+	check.call(drop < 0.25, "no_drop_off_podium", "%.2f" % drop)
+	# 摊位后面都有人
+	var empty: Array[String] = []
+	for sheet: String in VENDORS:
+		var stall := region.find_child(VENDORS[sheet], true, false) as Node3D
+		var ok := false
+		for f: Array in RegionLuoyangSquare.PEOPLE:
+			ok = ok or (f[0] == sheet and stall != null and (f[1] as Vector3).distance_to(stall.position) < 1.2)
+		if not ok:
+			empty.append(sheet)
+	check.call(empty.is_empty(), "every_stall_has_vendor", str(empty))
+	# 人不能站进墙和东西里
+	var stuck: Array[String] = []
+	for f: Array in RegionLuoyangSquare.PEOPLE:
+		var foot: Vector3 = f[1]
+		for cs: CollisionShape3D in region.collision_root.find_children("*", "CollisionShape3D", true, false):
+			var near := cs.global_transform.affine_inverse() * (foot + Vector3(0.0, 0.6, 0.0))
+			var gap := INF
+			if cs.shape is BoxShape3D:
+				var half := (cs.shape as BoxShape3D).size * 0.5
+				if absf(near.y) < half.y + 0.5:
+					gap = Vector2(maxf(absf(near.x) - half.x, 0.0), maxf(absf(near.z) - half.z, 0.0)).length()
+			elif cs.shape is CylinderShape3D and Vector2(near.x, near.z).length() > 0.01: # 正中心的是自己
+				var c := cs.shape as CylinderShape3D
+				if absf(near.y) < c.height * 0.5 + 0.5:
+					gap = Vector2(near.x, near.z).length() - c.radius
+			if gap < 0.24:
+				stuck.append("%s %.2f" % [f[0], gap])
+	check.call(stuck.is_empty(), "people_clear", str(stuck))
+	var weeds: Array[String] = []
+	for n in region.find_children("*", "MultiMeshInstance3D", true, false):
+		for key: String in [CragFlora.ROOTS_META, PlantBeds.ROOTS_META]:
+			if n.has_meta(key):
+				for root: Vector3 in n.get_meta(key):
+					if is_nan(RegionLuoyangSquare.plant_height(Vector2(root.x, root.z))):
+						weeds.append(str(root.snapped(Vector3.ONE * 0.1)))
+	check.call(weeds.is_empty(), "no_weeds_on_paving", str(weeds.slice(0, 5)))
+	var grain: Array[String] = []
+	var density := PixelDensityAudit.collect(region)
+	for key: String in density:
+		var k := float(density[key]["m_per_px"]) / PixelDensityAudit.TARGET_M_PER_PX
+		if k < PixelDensityAudit.MIN_RATIO or k > PixelDensityAudit.MAX_RATIO:
+			grain.append("%s %.2f" % [key, k])
+	var mips: Array[String] = []
+	for where: Array in [["res://assets/models/", "ly_square_"], ["res://assets/textures/", "lys_"]]:
+		for png in DirAccess.get_files_at(where[0]):
+			if png.begins_with(where[1]) and png.ends_with(".png.import"):
+				var cfg := ConfigFile.new()
+				if cfg.load(where[0] + png) != OK or bool(cfg.get_value("params", "mipmaps/generate", true)) or int(cfg.get_value("params", "compress/mode", 1)) != 0 or int(cfg.get_value("params", "detect_3d/compress_to", 1)) != 0:
+					mips.append(png)
+	var linear: int = main_node._count_linear_filtered_world_mats(region)
+	check.call(mips.is_empty() and linear == 0, "nearest_no_mipmaps", "linear=%d %s" % [linear, mips])
+	check.call(grain.is_empty(), "pixel_density", "%d 种材质 %s" % [density.size(), grain])
+	region.set_dusk(true)
+	var lit := region.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy > 1.0) and region._glow.all(func(m: StandardMaterial3D) -> bool: return m.emission_energy_multiplier > 0.5)
+	region.set_dusk(false)
+	var dark := region.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy < 0.01) and region._glow.all(func(m: StandardMaterial3D) -> bool: return m.emission_energy_multiplier < 0.2)
+	for key: String in RegionLuoyangSquare.PAPER: # 门窗用的每种窗纸都要在里面
+		dark = dark and region._glow.any(func(m: StandardMaterial3D) -> bool: return m.resource_name.contains(key))
+	check.call(lit and region._glow.size() >= 4 and dark, "dusk_lights", "lamps=%d glow=%d" % [region.lamp_lights.size(), region._glow.size()])
+	router.travel_to("T02_heifeng_road_proto", "from_west", true)
+	await tree.physics_frame
+	router.travel_to(REGION, "square", true)
+	await tree.physics_frame
+	check.call(main_node.get_child_count() == children, "no_leak", "%d -> %d" % [children, main_node.get_child_count()])
+	if fails.is_empty():
+		print("[LUOYANG_SQUARE_VERIFY_PASS] All %d luoyang square checks passed!" % passed[0])
+		tree.quit(0)
+	else:
+		print("[LUOYANG_SQUARE_VERIFY_FAIL] %s" % str(fails))
+		tree.quit(1)
+
+
+## 还显示着的东西里，有没有挡在镜头和头之间的
+static func _covered(region: RegionLuoyangSquare, cam: Vector3, head: Vector3) -> bool:
+	var v := head - cam
+	for part: String in ["Shops", "Props", "Plants"]:
+		for n: Node3D in region.get_node(part).get_children():
+			if not n.visible or String(n.name) == "LYS_Paifang" or n is OmniLight3D or (part == "Plants" and not String(n.name).begins_with("LYSTree")):
+				continue
+			var e := OccluderFader.build_entry(n.name, n)
+			if not e.is_empty() and OccluderFader.ray_hits_entry(cam, v.normalized(), v.length() - 0.3, e):
+				return true
+	return false
+
+
+static func measure(main_node: Node3D, copies: int) -> void:
+	var tree := main_node.get_tree()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	main_node.world_router.travel_to(REGION, "square", true)
+	for i in range(1, copies): # 前后左右再摆几份，灯、植物、房子都照算
+		var extra := RegionLuoyangSquare.new()
+		extra.player = main_node.player
+		main_node.add_child(extra)
+		extra.build()
+		extra.position = [Vector3(74.0, 0.0, 0.0), Vector3(-74.0, 0.0, 0.0), Vector3(0.0, 4.0, -46.0), Vector3(74.0, 4.0, -46.0)][(i - 1) % 4]
+	for spot: String in ["sq_center", "sq_inn", "sq_east", "sq_south", "sq_slope", "sq_center@dusk"]:
+		FollowCapture.setup_capture(main_node, spot)
+		for _i in range(60):
+			await tree.process_frame
+		var worst := 0.0
+		var t0 := Time.get_ticks_usec()
+		var last := t0
+		for _i in range(300):
+			await tree.process_frame
+			var now := Time.get_ticks_usec()
+			worst = maxf(worst, float(now - last) / 1000.0)
+			last = now
+		print("[SQUARE_FPS] copies=%d %s fps=%.0f worst=%.1fms draws=%d tris=%d" % [copies, spot, 300.0e6 / float(last - t0), worst, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	tree.quit(0)
