@@ -475,6 +475,7 @@ static func _check_fx(main_node: Node, cs: CutscenePlayer, check: Callable) -> v
 	settle.call(2.2)
 	cs._waiting = "battle" # 等真进了战斗才收场的那条路
 	cs._finish()
+	(main_node.get("player") as PlayerController).controls_locked = false
 	check.call(clean.call(), "battle_starts_without_dim")
 
 	cs.play("_fx")
@@ -492,6 +493,21 @@ static func _check_fx(main_node: Node, cs: CutscenePlayer, check: Callable) -> v
 	var half := atmo.get_cinematic_dim()
 	cs.skip() # 正亮回来的时候跳过
 	check.call(half > 0.2 and clean.call(), "skip_while_brightening", "跳过前 %.2f" % half)
+
+	(cs.scenes["_fx"]["steps"] as Array).assign([{"do": "dim", "to": 0.8, "time": 1.0, "async": true}, {"do": "wait", "time": 9.0}])
+	cs.play("_fx")
+	cs.tick(DT)
+	cs.abort() # 刚说要压暗、还没暗下来就断了
+	settle.call(0.5)
+	check.call(clean.call(), "dim_cancelled_before_it_starts")
+
+	(cs.scenes["_fx"]["steps"] as Array).assign([{"do": "dim", "to": 0.8, "time": 2.0, "async": true}, {"do": "wait", "time": 0.4}, {"do": "dim", "to": 0}, {"do": "wait", "time": 9.0},
+		{"do": "choice", "options": [{"label": "好", "goto": "x"}]}, {"do": "label", "id": "x"}])
+	cs.play("_fx")
+	settle.call(0.8)
+	cs.skip()
+	check.call(cs._waiting == "choice" and atmo.get_cinematic_dim() < 0.001, "old_dim_does_not_come_back_on_skip", "%.2f" % atmo.get_cinematic_dim())
+	cs.abort()
 
 	(cs.scenes["_fx"]["steps"] as Array).assign([{"do": "dim", "to": 0.8}, {"do": "clash", "who": ["foe", "hero"], "color": ["ice", "gold"]}, {"do": "wait", "time": 9.0}])
 	cs.play("_fx")

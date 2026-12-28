@@ -49,6 +49,7 @@ var conditions: StoryConditions = null
 var _art_vfx: WudangSkillVFX
 var stage: CutsceneProps # 这段戏临时摆的小东西
 var fx: CutsceneFx # 会动的光影：火盆、聚气、对撞、气浪
+var _dim_to: float = -1.0 # 最近一次 dim 要到的暗度，-1 是这段戏没用过
 var _once_done: Callable = Callable()
 
 var is_playing: bool = false
@@ -446,8 +447,9 @@ func _teardown(cut: bool = false) -> void:
 	_props.clear()
 	stage.clear()
 	fx.clear()
-	if _atmo().get_cinematic_dim() > 0.0: # 黑着屏或跳过来的也直接亮，正常演完才慢慢亮回来
+	if _dim_to >= 0.0 or _atmo().get_cinematic_dim() > 0.0: # 黑着屏或跳过来的也直接亮，正常演完才慢慢亮回来
 		_atmo().set_cinematic_dim(0.0, cut or _instant or ui.fade_rect.color.a > 0.9, 1.2)
+		_dim_to = -1.0
 	for t: Dictionary in _tasks: # 招式打到一半被打断：人放回原处，压暗和特效都收掉
 		if t.has("art"):
 			(t["finish"] as Callable).call()
@@ -792,9 +794,10 @@ func _run_step(s: Dictionary) -> void:
 				stage.track(a)
 		"dim":
 			var dark := float(s["to"])
+			_dim_to = dark
 			_atmo().set_cinematic_dim(dark, _instant or time <= 0.0, absf(dark - _atmo().get_cinematic_dim()) / maxf(time, 0.01))
-			if not _instant:
-				_wait_task(s, time, func() -> void: _atmo().set_cinematic_dim(dark, true))
+			if not _instant and time > 0.0: # 跳过时落到最近一次要的暗度：早先那段可能还没走完
+				_wait_task(s, time, func() -> void: _atmo().set_cinematic_dim(_dim_to, true))
 		"fire":
 			if bool(s.get("off", false)):
 				fx.douse(str(s["id"]))
@@ -806,7 +809,7 @@ func _run_step(s: Dictionary) -> void:
 					fx.release(a.actor_id)
 				else:
 					fx.gather(a, str(s["color"]), 0.0 if _instant else time)
-			if not _instant:
+			if not _instant and time > 0.0:
 				_wait_task(s, time, fx.settle)
 		"ring":
 			if not _instant:
@@ -814,7 +817,7 @@ func _run_step(s: Dictionary) -> void:
 		"clash":
 			if s.has("who"):
 				fx.clash(actors[str(s["who"][0])], actors[str(s["who"][1])], s["color"], float(s.get("push", 0.5)), 0.0 if _instant else time, float(s.get("size", 1.0)))
-				if not _instant:
+				if not _instant and time > 0.0:
 					_wait_task(s, time, fx.settle)
 			else:
 				fx.end_clash()
