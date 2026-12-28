@@ -128,8 +128,16 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 	if spot[0] != main_node.world_router.current_region_id:
 		main_node.world_router.travel_to(spot[0], spot[1], true)
 	if spec.contains("@"):
-		var look := spec.get_slice("@", 1)
-		main_node.atmosphere_system.set_atmosphere_from_names("autumn" if look == "dusk" else look, "clear", look == "dusk", true)
+		var look := spec.get_slice("@", 1) # 季节、dusk，或者“季节-dusk”
+		var dark := look.ends_with("dusk")
+		look = look.trim_suffix("dusk").trim_suffix("-")
+		var month := ["spring", "summer", "autumn", "winter"].find(look)
+		if month >= 0 and bool(main_node.world_router.get_region_data(spot[0]).get("follow_calendar", false)): # 跟着日历走的图：直接把日子拨过去，左上角的日期也对得上
+			main_node.game_state.world_calendar["season_index"] = month
+			main_node.game_state.world_calendar["day"] = GameStateStore.DAYS_PER_MONTH * 2 + 1
+			main_node.world_router.refresh_atmosphere()
+			main_node.hud.refresh_status()
+		main_node.atmosphere_system.set_atmosphere_from_names(look if look != "" else main_node.atmosphere_system.get_season_name(), "clear", dark, true)
 	main_node.player.set_pose(spot[2], spot[3], 0)
 	main_node.hud.set_interact_prompt(false)
 	if spot.size() > 4 and spot[4] is Array: # 剧情还没接上的人：名字、身份、立绘、一句话，只用来看立绘摆位
