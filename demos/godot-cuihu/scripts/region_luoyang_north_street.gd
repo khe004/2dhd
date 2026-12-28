@@ -40,7 +40,8 @@ const PEOPLE := [
 	["npc_ly_constable", Vector3(7.8, 0.0, -3.6), 0], ["npc_ly_constable", Vector3(14.2, 0.0, -3.6), 0], ["npc_ly_guard", Vector3(-1.5, 0.0, -11.9), 0], ["npc_ly_guard", Vector3(1.5, 0.0, -11.9), 0], ["npc_ly_smith", Vector3(23.6, 0.3, -5.1), 0], ["npc_ly_xu", Vector3(11.0, 1.2, -5.9), 0], ["npc_ly_martial_wanderer", Vector3(26.4, 0.0, -2.6), 3],
 ]
 const WALKERS := [
-	{"id": "n_porter", "sheet": "npc_civ_02_sheet.png", "normal": "npc_civ_02_normal.png", "speed": 1.25, "waypoints": [Vector3(-14.0, 0.0, 1.2), Vector3(29.0, 0.0, 1.2), Vector3(29.0, 0.0, 0.4), Vector3(-14.0, 0.0, 0.4)]},
+	{"id": "n_woman", "sheet": "npc_ly_townswoman_sheet.png", "normal": "npc_ly_townswoman_normal.png", "speed": 1.05, "waypoints": [Vector3(-14.0, 0.0, 1.2), Vector3(29.0, 0.0, 1.2), Vector3(29.0, 0.0, 0.4), Vector3(-14.0, 0.0, 0.4)]},
+	{"id": "n_elder", "sheet": "npc_ly_elder_man_sheet.png", "normal": "npc_ly_elder_man_normal.png", "speed": 0.7, "waypoints": [Vector3(4.0, 0.0, -1.0), Vector3(20.0, 0.0, -1.0), Vector3(20.0, 0.0, -0.6), Vector3(4.0, 0.0, -0.6)]},
 	{"id": "n_youth", "sheet": "npc_civ_05_sheet.png", "normal": "npc_civ_05_normal.png", "speed": 1.4, "waypoints": [Vector3(20.0, 0.0, 2.4), Vector3(-13.0, 0.0, 2.4), Vector3(-13.0, 0.0, 2.0), Vector3(20.0, 0.0, 2.0)]},
 ]
 const OCCLUDERS := ["LYNTree_*", "LYS_FlagPole*", "LYS_Lamp_*", "SceneSign_lys_flag_*", "LYN_Drum", "LYN_ClothRack", "SceneSign_lys_plaque_*"]

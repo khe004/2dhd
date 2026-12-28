@@ -9,7 +9,7 @@ const YIELD_DISTANCE_M := 1.25
 const RESUME_DISTANCE_M := 1.38
 const CELL_W := 64.0
 const CELL_H := 96.0
-const WALK_BOB_PX := 1.4
+const GAIT_FPS_PER_MPS := 12.0 # 走得越快，步子换得越快
 
 ## 谁在哪条路上走，setup 之前填好：{id, sheet, normal, speed, waypoints}
 var specs: Array = []
@@ -79,11 +79,13 @@ func _build_pedestrians() -> void:
 			"node": holder,
 			"mesh": mi,
 			"mat": mat,
-			"base_y": base_y,
+			"stand": [TextureLoader.load_tex(str(spec["sheet"])), TextureLoader.load_tex(str(spec["normal"]))],
+			"gait": BattleUnit.gait_sheets(str(spec["sheet"]).get_file().trim_suffix("_sheet.png")).get("gait", []),
+			"walking": false,
 			"waypoints": wps,
 			"wp_idx": 1 % wps.size(),
 			"speed": float(spec["speed"]),
-			"anim_t": float(i) * 0.43,
+			"anim_t": float(i) * 4.3,
 			"row": 0,
 			"yielding": false,
 		})
@@ -191,9 +193,7 @@ func step_simulation(delta: float) -> void:
 	for i in range(_npcs.size()):
 		var npc: Dictionary = _npcs[i]
 		var holder := npc["node"] as Node3D
-		var mi := npc["mesh"] as MeshInstance3D
 		var mat := npc["mat"] as ShaderMaterial
-		var base_y := float(npc["base_y"])
 
 		var d_player := Vector2(player_pos.x - holder.position.x, player_pos.z - holder.position.z).length()
 		var was_yielding := bool(npc["yielding"])
@@ -204,9 +204,9 @@ func step_simulation(delta: float) -> void:
 			var to_p := Vector2(player_pos.x - holder.position.x, player_pos.z - holder.position.z)
 			var row := _dir_to_row(to_p)
 			npc["row"] = row
+			_show_sheet(npc, false)
 			mat.set_shader_parameter("frame_coords", Vector2(0.0, float(row)))
 			SpriteBreath.set_amount(mat, 1.0)
-			mi.position.y = base_y
 			_npcs[i] = npc
 			continue
 
@@ -231,14 +231,25 @@ func step_simulation(delta: float) -> void:
 
 			var row := _dir_to_row(step_dir)
 			npc["row"] = row
-			var anim_t := float(npc["anim_t"]) + delta * 4.4
+			var anim_t := float(npc["anim_t"]) + delta * float(npc["speed"]) * GAIT_FPS_PER_MPS
 			npc["anim_t"] = anim_t
-			# 在 idle/talk 列间柔和切换并伴随轻微脚步起伏，形成自然四向巡游节奏
-			var frame_col := int(floor(anim_t)) % 2
+			_show_sheet(npc, true)
+			var frame_col := int(anim_t) % PlayerController.GAIT_FRAMES if not (npc["gait"] as Array).is_empty() else 0
 			mat.set_shader_parameter("frame_coords", Vector2(float(frame_col), float(row)))
 			SpriteBreath.set_amount(mat, 0.0)
-			mi.position.y = base_y + absf(sin(anim_t * PI)) * WALK_BOB_PX * PlayerController.PIXEL_SIZE
 		_npcs[i] = npc
+
+
+## 站着用四格的站姿表，走起来换成一轮 12 帧的走路表（assets_build/npc_gait）
+func _show_sheet(npc: Dictionary, walking: bool) -> void:
+	if bool(npc["walking"]) == walking or (npc["gait"] as Array).is_empty():
+		return
+	npc["walking"] = walking
+	var mat := npc["mat"] as ShaderMaterial
+	var pair: Array = npc["gait" if walking else "stand"]
+	mat.set_shader_parameter("albedo_tex", pair[0])
+	mat.set_shader_parameter("normal_tex", pair[1])
+	mat.set_shader_parameter("grid_size", Vector2(float(PlayerController.GAIT_FRAMES) if walking else 4.0, 4.0))
 
 
 ## catalog row_order = ["front", "left", "right", "back"]

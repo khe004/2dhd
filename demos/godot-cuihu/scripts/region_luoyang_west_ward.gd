@@ -54,8 +54,8 @@ const PEOPLE := [
 	["npc_ly_elder_woman", Vector3(-20.6, 0.0, -3.5), 2], ["npc_ly_townswoman", Vector3(-12.1, 0.0, -2.9), 2], ["npc_civ_04", Vector3(-11.0, 0.0, -2.9), 1], ["npc_ly_elder_man", Vector3(-6.0, 0.0, 2.2), 0],
 ]
 const WALKERS := [
-	{"id": "w_porter", "sheet": "npc_civ_01_sheet.png", "normal": "npc_civ_01_normal.png", "speed": 1.2, "waypoints": [Vector3(24.0, 0.0, -0.4), Vector3(-24.0, 0.0, -0.4), Vector3(-24.0, 0.0, -1.0), Vector3(24.0, 0.0, -1.0)]},
-	{"id": "w_neighbor", "sheet": "npc_civ_03_sheet.png", "normal": "npc_civ_03_normal.png", "speed": 1.05, "waypoints": [Vector3(-22.0, 0.0, 1.0), Vector3(22.0, 0.0, 1.0), Vector3(22.0, 0.0, 0.5), Vector3(-22.0, 0.0, 0.5)]},
+	{"id": "w_porter", "sheet": "npc_civ_07_sheet.png", "normal": "npc_civ_07_normal.png", "speed": 1.2, "waypoints": [Vector3(24.0, 0.0, -0.4), Vector3(-24.0, 0.0, -0.4), Vector3(-24.0, 0.0, -1.0), Vector3(24.0, 0.0, -1.0)]},
+	{"id": "w_neighbor", "sheet": "npc_ly_traveling_merchant_sheet.png", "normal": "npc_ly_traveling_merchant_normal.png", "speed": 1.05, "waypoints": [Vector3(-22.0, 0.0, 1.0), Vector3(22.0, 0.0, 1.0), Vector3(22.0, 0.0, 0.5), Vector3(-22.0, 0.0, 0.5)]},
 ]
 ## 巷里的青灯：位置、朝哪边挂
 const GHOST_LAMPS := [[Vector3(-2.28, 0.55, -10.0), 90.0], [Vector3(2.28, 0.55, -13.4), -90.0], [Vector3(-2.28, 0.55, -17.0), 90.0], [Vector3(-2.2, 1.35, -22.15), 0.0], [Vector3(2.2, 1.35, -22.15), 0.0]]

@@ -55,7 +55,7 @@ const PEOPLE := [
 	["npc_civ_01", Vector3(-6.2, QUAY, 5.1), 2], ["npc_ly_traveling_merchant", Vector3(-5.1, QUAY, 5.1), 1],
 ]
 const WALKERS := [
-	{"id": "e_elder", "sheet": "npc_civ_07_sheet.png", "normal": "npc_civ_07_normal.png", "speed": 1.0, "waypoints": [Vector3(-18.0, 0.0, 1.2), Vector3(26.0, 0.0, 1.2), Vector3(26.0, 0.0, 0.6), Vector3(-18.0, 0.0, 0.6)]},
+	{"id": "e_elder", "sheet": "npc_ly_elder_woman_sheet.png", "normal": "npc_ly_elder_woman_normal.png", "speed": 0.8, "waypoints": [Vector3(-18.0, 0.0, 1.2), Vector3(26.0, 0.0, 1.2), Vector3(26.0, 0.0, 0.6), Vector3(-18.0, 0.0, 0.6)]},
 	{"id": "e_guest", "sheet": "npc_civ_04_sheet.png", "normal": "npc_civ_04_normal.png", "speed": 1.25, "waypoints": [Vector3(27.0, 0.0, -1.4), Vector3(-27.0, 0.0, -1.4), Vector3(-27.0, 0.0, -0.8), Vector3(27.0, 0.0, -0.8)]},
 ]
 ## 码头上来回扛活的
