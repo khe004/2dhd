@@ -1551,6 +1551,7 @@ func complete_quest(quest_id: String, announce: bool = true) -> bool:
 
 	if announce:
 		_toast_queue.erase(TURNIN_HINT) # 已经交了，不用再催
+		_toast_queue.erase(TURNIN_HINT_CITY)
 		show_toast("完成 %s！武学点+%d · 银两+%d · 善恶%+d" % [
 			str(qd.get("title", quest_id)),
 			mp_gain,

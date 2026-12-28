@@ -90,6 +90,7 @@ var martial: MartialMeridianSystem
 var game_state: GameStateStore
 var battle_requester: Callable # (encounter_id: String) -> bool
 var escort := EscortFate.new() # 赵镖头和镖车的下落
+var _zhao_spot: Dictionary = {}
 var is_busy: Callable # 战斗中、切场中返回 true
 var cutscene: CutscenePlayer
 
@@ -183,6 +184,7 @@ func on_encounter_finished(encounter_id: String, victory: bool) -> void:
 			dq.show_toast("木桩倒了。石拱桥那头有人在吆喝，像是昨天那个黑衣人。周铁拳也跟过去了。", 5.0)
 	elif encounter_id == EscortFate.ENCOUNTER and victory:
 		escort.on_victory()
+		_place_escort()
 	elif encounter_id == ENC_SCOUT and victory:
 		dq.advance_quest(QUEST_ID, "stop_scout") # 接着由 after_battle 演 cv_scout_beaten
 
@@ -199,8 +201,17 @@ func _process(_delta: float) -> void:
 
 ## 墨幕还合着的时候就摆好，拉开时不会看见车和人突然换样
 func _on_region_changed(_region_id: String, _spawn_id: String) -> void:
-	if cutscene != null and not cutscene.is_playing:
-		sync_world()
+	_place_escort()
+
+
+## 只摆镖车和赵镖头，不记旗标：读档读到一半、演出连着切图时也会走到这里，其余的等 sync_world
+func _place_escort() -> void:
+	escort.dress_region()
+	var spot := escort.spot()
+	if not is_active() and spot != _zhao_spot:
+		_zhao_spot = spot
+		dq.set_npc_spot(NPC_ZHAO, spot)
+		dq.respawn_npcs()
 
 
 ## 演出刚收场、这一帧还没画出来就重摆，跑掉的人不会在原地闪一下
@@ -224,6 +235,7 @@ func sync_world() -> void:
 	var spots: Dictionary = {NPC_ZHOU: BRIDGE_ZHOU} if _zhou_at_bridge and _done() else SPOTS.get(current_step(), {})
 	for id: String in [NPC_ZHAO, NPC_ZHOU, NPC_ENVOY]:
 		dq.set_npc_spot(id, spots.get(id, escort.spot() if id == NPC_ZHAO and not is_active() else {}))
+	_zhao_spot = escort.spot() if not is_active() else {}
 	escort.sync()
 	dq.respawn_npcs()
 	_sync_props()

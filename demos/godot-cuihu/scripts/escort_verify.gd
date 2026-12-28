@@ -231,6 +231,48 @@ static func run(main_node: Node) -> void:
 	var odd: Array = await _road()
 	check.call(odd == [false, "gone"] and _cut.groups.is_empty(), "no_robbery_after_the_bounty", str(odd))
 
+	# 官道早打通了，档里却没有这桩悬赏：照样能领，不会再喊救命
+	_start(180, Q.NOT_STARTED, true)
+	var bare: String = await _bureau()
+	_dq.open_dialogue_for_npc(EscortFate.NPC)
+	_dq.select_choice(0)
+	_dq.close_dialogue()
+	check.call(bare == "dlg_zhao_home_turnin" and _dq.get_quest_status(BOUNTY) == Q.COMPLETED, "cleared_road_without_the_bounty", bare)
+
+	# 同一场仗重开：错过以后帮手要撤下
+	_start(3, Q.ACTIVE, false)
+	NewbieVerify._enter(BattleManager.ENCOUNTER_BANDITS)
+	var with_him := bm.allies.size()
+	_gs.set_flag(EscortFate.FLAG_MISSED, true)
+	bm.restart_battle(true)
+	var without := bm.allies.size()
+	NewbieVerify._leave()
+	check.call(with_him == 1 and without == 0, "ally_leaves_on_a_rematch", "%d %d" % [with_him, without])
+
+	# 没赶上那场，从演出里选动手，真进战斗、真打赢、真退出来
+	_start(EscortFate.LIMIT_DAYS, Q.ACTIVE, false)
+	await _road()
+	_cut.play("heifeng_toll", "west")
+	CutsceneVerify._run_to(_cut, "choice")
+	_cut.choose(0)
+	CutsceneVerify._run_to(_cut, "battle")
+	for i in range(600): # 开战的转场走真实时间
+		if bool(main_node.get("in_battle_mode")) and not bool(main_node.call("is_battle_transition_locked")):
+			break
+		await tree.process_frame
+	bm.set_simulation_frozen(true)
+	var fighting := bool(main_node.get("in_battle_mode")) and bm.allies.is_empty()
+	for d in bm.dummies:
+		d.apply_damage(99999, true, bm.hero.position)
+	bm._check_battle_end()
+	_cut.auto_trigger = true
+	main_node.call("_exit_battle_immediate")
+	_cut.auto_trigger = false
+	var after_fight := _cut.scene_id
+	CutsceneVerify._play_through(_cut)
+	await NewbieVerify._settle(tree)
+	check.call(fighting and after_fight == "heifeng_toll_won" and not player.controls_locked and _dq.get_quest_status(BOUNTY) == Q.READY_TURNIN and (_router.active_region_script_ref as RegionHeifengRoad).wagon == "remains", "late_fight_from_the_scene", after_fight)
+
 	# 修车那天存档再读，他还在修车；过一夜才走
 	_start(3, Q.ACTIVE, false)
 	await _go(EscortFate.ROAD, "from_east")
