@@ -152,6 +152,8 @@ func nearby(p: Vector3) -> Dictionary:
 
 ## 按 E：开着就收起，否则说这个点的话
 func interact(point_id: String) -> void:
+	if is_busy():
+		return
 	if is_open():
 		close()
 		return
