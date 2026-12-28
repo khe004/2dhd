@@ -7,6 +7,8 @@ const GLB := "ly_square.glb"
 const PAPER := ["lys_shop_door", "lys_shop_window", "wt_window"] # 夜里从里面透光的门窗
 
 var _glow: Array[StandardMaterial3D] = []
+var _atmo: AtmosphereSystem = null
+var dusk_now := -1
 
 
 ## 铺面一行：部件、正中 x、墙面 z、台基顶高、台基宽、踏步半宽、半面宽、进深、门前街面高（不写就是 0）。踏步最前沿的 z
@@ -21,8 +23,34 @@ static func in_planter(planters: Array, q: Vector2) -> bool:
 
 func set_dusk(dusk: bool) -> void:
 	super.set_dusk(dusk)
+	dusk_now = int(dusk)
 	for m in _glow:
 		m.emission_energy_multiplier = (2.0 if m.resource_name.contains("lantern") else 1.7) if dusk else (0.12 if m.resource_name.contains("lantern") else 0.0)
+
+
+## 眼前的季节：春夏秋冬 0 到 3
+func season_now() -> int:
+	if _atmo == null:
+		_atmo = get_parent().get_node_or_null("AtmosphereSystem") as AtmosphereSystem
+	return 2 if _atmo == null else SectStoryDirector.SEASON_IDS.find(_atmo.get_season_name())
+
+
+## 秋天才落叶（春天的花瓣、冬天的雪是全游戏共用的）：整张图只有一份，跟着主角走；一下子换了地方就重新起一阵，不然头几秒没有叶子
+func follow_leaves(ambient_node: TownAmbient) -> void:
+	if not is_visible_in_tree():
+		return
+	var fall := ambient_node._leaf_particles
+	var on := season_now() == 2
+	var started := on and not fall.visible
+	fall.visible = on
+	if not on:
+		fall.emitting = false
+		return
+	var at := to_local(player.global_position) + Vector3(0.0, 8.2, 1.0)
+	started = started or fall.position.distance_to(at) > 12.0
+	fall.position = at
+	if started:
+		fall.restart()
 
 
 # ---------------------------------------------------------------- 摆东西

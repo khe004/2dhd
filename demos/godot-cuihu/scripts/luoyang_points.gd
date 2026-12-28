@@ -58,6 +58,9 @@ const TEXT := {
 	"east_gate_locked": "守门城卒：「嵩阳门外通往嵩山少林，近来关卡盘查，暂不放行。」",
 	"west_pawnshop": "当铺朝奉拨了拨算盘：「旧物估值公道，夜深落锁前还请早些打点，切莫误了更漏。」",
 	"west_grocer": "杂货铺掌柜笑道：「干粮火折、麻绳灯油一应俱全，赶夜路的客官多备盏灯笼准没错。」",
+	"south_guard": "守城兵丁：「进城直走就是中央广场。布告栏在牌坊边上，寻人寻活都先去那儿看看。」",
+	"south_tea": "茶棚老板：「走了一天路，坐下喝口热的再进城！城里茶楼一壶的价钱，够在我这儿喝十碗。」",
+	"south_cart": "赶车的脚夫：「前头盘货呢，一车一车开箱看。急也没用，歇会儿吧。」",
 	"west_courtyard": "院内老妪隔门轻唤：「日暮之后莫往东边偏巷瞎逛，那青石尽头的门夜里才开。」",
 }
 ## 跟着季节换的话：春、夏、秋、冬
@@ -107,6 +110,7 @@ const DOORS := {
 	"shuyuan": ["C01_ly_shuyuan_hall", "[1] 推门入内 · 洛邑书院讲堂"],
 }
 
+var table: Array = POINTS # 定鼎门外有自己的一份
 var night := false
 var road_open := false # 黑风官道打通了没有，由 EscortFate 填
 var season := 0 # 春夏秋冬 0 到 3，区域每帧按眼前的季节填
@@ -163,7 +167,7 @@ func _ready() -> void:
 func find_at(p: Vector3) -> String:
 	var best := ""
 	var best_d := INF
-	for it: Dictionary in POINTS:
+	for it: Dictionary in table:
 		var d := Vector2(p.x - it["pos"].x, p.z - it["pos"].z).length()
 		if d <= float(it["radius"]) and d < best_d:
 			best_d = d
@@ -174,7 +178,7 @@ func find_at(p: Vector3) -> String:
 ## 给对话管理器仲裁用：{id, prompt, pos}，附近没有就返回空
 func nearby(p: Vector3) -> Dictionary:
 	var id := find_at(p)
-	for it: Dictionary in POINTS:
+	for it: Dictionary in table:
 		if it["id"] == id:
 			var say: Dictionary = GUIDE if night and id == "dark_market_gate" else it
 			return {"id": id, "prompt": "%s · %s" % [say["label"], say["verb"]], "pos": it["pos"]}

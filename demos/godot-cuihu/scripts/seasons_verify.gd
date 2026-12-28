@@ -3,7 +3,7 @@ extends RefCounted
 ## --verify-seasons：全江湖同一个季节；头上有瓦、有棚的地方不落雪、雨和叶子（看板 #124）
 
 const OUTDOOR := {
-	"T01_watertown_proto": "default", "T02_heifeng_road_proto": "from_east", "C01_luoyang_city": "plaza",
+	"T01_watertown_proto": "default", "T02_heifeng_road_proto": "from_east", "C01_luoyang_city": "plaza", "C01_ly_south_gate": "from_road",
 	"C01_ly_wuguan_yard": "from_city", "S05_wudang_mountain": "from_road", "S05_wudang_wild": "from_yard",
 }
 

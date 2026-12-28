@@ -183,11 +183,11 @@ static func run(main_node: Node3D) -> void:
 	var rb_end: Vector3 = await main_node._push_direction(Vector3(1.75, 0.65, 2.20), Vector2(-1.0, 0.0), 28)
 	check.call(rb_end.x >= 1.10, "t02_collision_active_roadblock", "x=%.3f" % rb_end.x)
 
-	# West Luoyang Signpost：洛阳城（任务 #12）接入后，西端路碑直接进城；进城后再回到 T02 西端继续后面的检查
+	# West Luoyang Signpost：洛阳城（任务 #12）接入后，西端路碑通到定鼎门外；到了以后再回到 T02 西端继续后面的检查
 	player.set_pose(Vector3(-15.70, 0.65, 1.50), 1, 0)
 	await tree.physics_frame
 	await tree.process_frame
-	var west_ok := dq.try_interact_nearby(true) and router.current_region_id == "C01_luoyang_city"
+	var west_ok := dq.try_interact_nearby(true) and router.current_region_id == "C01_ly_south_gate"
 	router.travel_to("T02_heifeng_road_proto", "from_west", true)
 	await tree.physics_frame
 	await tree.process_frame

@@ -23,6 +23,7 @@ const PLAYABLE_REGIONS := [
 	"T01_watertown_proto",
 	"T02_heifeng_road_proto",
 	"C01_luoyang_city",
+	"C01_ly_south_gate",
 	"C01_ly_wuguan_yard",
 	"C01_ly_inn_hall",
 	"C01_ly_shuyuan_hall",
@@ -51,6 +52,8 @@ const WUDANG_ROOMS := {
 	"S05_wudang_hall": "res://scripts/region_wudang_hall.gd",
 	"S05_wudang_dorm": "res://scripts/region_wudang_dorm.gd",
 }
+## 有水但不用翠湖那片水面的图：水线以下不积雪
+const WATERLINES := {"C01_luoyang_city": RegionLuoyangEastMarket.WATER_Y + 0.1, "C01_ly_south_gate": RegionLuoyangSouthGate.WATER_Y + 0.1}
 const LUOYANG_INTERIOR_REGIONS := [
 	"C01_ly_wuguan_yard",
 	"C01_ly_inn_hall",
@@ -849,6 +852,21 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		if player != null:
 			player.walkable_height_provider = Callable(RegionLuoyangCity, "sample_walkable_height")
 			player.t01_native_interacts_enabled = false
+	elif target_region_id == "C01_ly_south_gate":
+		_set_t01_world_active(false)
+		var sg := RegionLuoyangSouthGate.new()
+		sg.player = player
+		main_root.add_child(sg)
+		var sg_ctx := sg.build()
+		sg.interaction_triggered.connect(func(pid: String) -> void: region_point_triggered.emit(target_region_id, pid))
+		season_palette = RegionLuoyangCity.SEASON_PALETTE
+		active_region_node = sg
+		active_region_script_ref = sg
+		if atmosphere_system != null:
+			atmosphere_system.register_region_materials(sg_ctx["world_materials"], sg_ctx["veg_materials"])
+		if player != null:
+			player.walkable_height_provider = Callable(RegionLuoyangSouthGate, "sample_walkable_height")
+			player.t01_native_interacts_enabled = false
 	elif target_region_id in LUOYANG_INTERIOR_REGIONS:
 		_set_t01_world_active(false)
 		if target_region_id == "C01_ly_wuguan_yard": # 露天的院子，和街上一样的光
@@ -925,7 +943,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 
 	if active_region_node != null and atmosphere_system != null:
 		atmosphere_system.at_cuihu = false
-		atmosphere_system.region_snow_floor = AtmosphereSystem.SNOW_FLOOR if uses_water else (RegionLuoyangEastMarket.WATER_Y + 0.1 if target_region_id == "C01_luoyang_city" else -1000.0)
+		atmosphere_system.region_snow_floor = AtmosphereSystem.SNOW_FLOOR if uses_water else float(WATERLINES.get(target_region_id, -1000.0))
 		atmosphere_system.set_region_roofs(RoofMap.scan([active_region_node]))
 
 	# 3. Rebuild portals & encounter trigger areas for target region
