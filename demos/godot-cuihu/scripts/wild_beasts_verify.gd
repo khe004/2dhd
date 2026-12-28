@@ -164,16 +164,19 @@ static func _check_scene_hides(check: Callable, main_node: Node3D, beasts: WildB
 	var before := pack.get_children().all(solid)
 	cs.play("wd_hour_knock")
 	for _i in 3:
-		await tree.physics_frame
+		await tree.process_frame
+	await tree.physics_frame
 	check.call(before and cs.is_playing and not beasts.visible and not pack.get_children().any(solid), "daytime_scene_hides_beasts")
 	cs.abort()
 	player.set_pose(wolf.position, 0, 0)
 	for _i in 3:
-		await tree.physics_frame
+		await tree.process_frame
+	await tree.physics_frame
 	check.call(beasts.visible and pack.visible and not solid.call(wolf), "beast_waits_for_player_to_step_off")
 	player.set_pose(was, 0, 0)
 	for _i in 3:
-		await tree.physics_frame
+		await tree.process_frame
+	await tree.physics_frame
 	check.call(pack.get_children().all(solid), "beasts_solid_again_after_scene")
 
 
