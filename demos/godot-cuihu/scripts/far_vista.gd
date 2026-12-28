@@ -167,5 +167,6 @@ func _sync_fronts(cam: Camera3D) -> void:
 		(node.mesh as QuadMesh).size = size
 		var up := -0.5 if bool(f["hang"]) else 0.5 # 挂住的是上边还是下边
 		var x := (at.x + slide) * half_w - float(f["pin"]) * size.x * 0.5
-		var y := at.y * half_h + up * size.y - up * 2.0 * size.y * (1.0 - w)
+		var out := size.y + maxf(0.0, 1.0 + at.y * signf(up)) * half_h # 收起时要整个退到画面外，不然会突然消失
+		var y := at.y * half_h + up * size.y - signf(up) * out * (1.0 - w)
 		node.global_transform = cam.global_transform * Transform3D(Basis.IDENTITY, Vector3(x, y, -at.z))

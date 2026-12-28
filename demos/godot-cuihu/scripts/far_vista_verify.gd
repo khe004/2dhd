@@ -85,14 +85,37 @@ static func run(main_node: Node3D) -> void:
 		var area := vista.front_area
 		var away := (vista.get_parent() as Node3D).global_position + Vector3(area.position.x - vista.front_ease - 1.0, 0.0, area.get_center().y)
 		check.call(is_zero_approx(vista.front_weight(away)), "front_gone_outside_its_area", id)
+		var cam_now: Camera3D = main_node.camera
+		player.position = away + Vector3(1.3, 0.0, 0.0) # 刚好还剩一丝
+		vista.sync()
+		var gone := true
+		for f: Dictionary in vista._fronts:
+			var node := f["node"] as MeshInstance3D
+			var y := (cam_now.global_transform.affine_inverse() * node.global_position).y
+			gone = gone and node.visible and absf(y) - (node.mesh as QuadMesh).size.y * 0.5 > (f["at"] as Vector3).z * tan(deg_to_rad(cam_now.fov) * 0.5) * 0.9
+		check.call(gone, "front_slides_right_off_the_screen", "%s 还露 %.3f" % [id, vista.front_weight(player.position)])
 
 	# 打起来以后棋盘照旧用那排水墨山，打完又收起来
 	router.travel_to(ROAD, "from_east", true)
 	var road := router.active_region_node.find_children("*", "FarVista", true, false)[0] as FarVista
+	var fronts := road.find_children("Front_*", "", false, false)
+	var shown := func() -> int: return fronts.filter(func(n: Node) -> bool: return (n as Node3D).is_visible_in_tree()).size()
+	player.set_pose(PLACES[0][2][1], 0, 0)
+	road.sync()
+	var before: int = shown.call()
 	main_node._enter_battle_immediate(false)
-	var in_battle := ink.visible and not road.is_visible_in_tree()
+	await tree.process_frame
+	check.call(ink.visible and not road.is_visible_in_tree() and shown.call() == 0, "battle_board_keeps_ink_mountains")
 	main_node._exit_battle_immediate()
-	check.call(in_battle and not ink.visible and road.is_visible_in_tree(), "battle_board_keeps_ink_mountains")
+	player.set_pose(PLACES[0][2][1], 0, 0)
+	await tree.process_frame
+	await tree.process_frame
+	check.call(not ink.visible and road.is_visible_in_tree() and before > 0 and shown.call() == before, "vista_back_after_battle", "%d / %d" % [shown.call(), before])
+
+	for f in DirAccess.get_files_at("res://assets/textures"):
+		if f.ends_with(".import") and (f.begins_with("far_") or f.begins_with("front_")):
+			var conf := FileAccess.get_file_as_string("res://assets/textures/" + f)
+			check.call(conf.contains("compress/mode=0") and conf.contains("mipmaps/generate=false") and conf.contains("detect_3d/compress_to=0"), "texture_stays_lossless", f)
 
 	if fails.is_empty():
 		print("[FAR_VISTA_VERIFY_PASS] All %d checks passed!" % passed[0])
