@@ -71,6 +71,7 @@ var ambient: TownAmbient
 var _dusk := -1
 ## 挂在下面的街区
 var parts: Array[LuoyangBlock] = []
+var _atmo: AtmosphereSystem = null
 var points: LuoyangPoints
 
 
@@ -430,27 +431,30 @@ func _process(delta: float) -> void:
 	if ambient == null or player == null:
 		return
 	_set_market_level(market_level(player.position))
-	_follow_season()
-	points.follow(player.position, _dusk == 1)
+	points.follow(player.position, _dusk == 1, _season())
 	if points.is_busy():
 		points.close()
 	if not is_visible_in_tree():
 		return
-	var at := to_local(player.global_position) + Vector3(0.0, 8.2, 1.0)
-	var jumped := ambient._leaf_particles.position.distance_to(at) > 12.0
-	ambient._leaf_particles.position = at
-	if jumped:
-		ambient._leaf_particles.restart()
-
-
-## 秋天才落叶（春天的花瓣、冬天的雪是全游戏共用的）；街上人说的话也跟着季节换
-func _follow_season() -> void:
-	var atmo := get_parent().get_node_or_null("AtmosphereSystem") as AtmosphereSystem
-	if atmo == null:
+	# 秋天才落叶（春天的花瓣、冬天的雪是全游戏共用的）
+	var fall := ambient._leaf_particles
+	var started := points.season == 2 and not fall.visible
+	fall.visible = points.season == 2
+	if not fall.visible:
+		fall.emitting = false
 		return
-	points.season = ["SPRING", "SUMMER", "AUTUMN", "WINTER"].find(atmo.get_season_name())
-	ambient._leaf_particles.emitting = points.season == 2
-	ambient._leaf_particles.visible = points.season == 2 # 已经飘在半空的也一起收
+	var at := to_local(player.global_position) + Vector3(0.0, 8.2, 1.0)
+	started = started or fall.position.distance_to(at) > 12.0
+	fall.position = at
+	if started:
+		fall.restart()
+
+
+## 眼前的季节：春夏秋冬 0 到 3
+func _season() -> int:
+	if _atmo == null:
+		_atmo = get_parent().get_node_or_null("AtmosphereSystem") as AtmosphereSystem
+	return 2 if _atmo == null else SectStoryDirector.SEASON_IDS.find(_atmo.get_season_name())
 
 
 ## 昼夜一变，分块当场跟着变，不等它们自己的下一帧
@@ -460,6 +464,6 @@ func set_dusk(dusk: bool) -> void:
 		return
 	_dusk = int(dusk)
 	if points != null and player != null:
-		points.follow(player.position, dusk)
+		points.follow(player.position, dusk, _season())
 	for part in parts:
 		part.set_dusk(dusk)

@@ -107,7 +107,7 @@ const DOORS := {
 }
 
 var night := false
-var season := 2 # 春夏秋冬 0 到 3，区域每帧按眼前的季节填
+var season := 0 # 春夏秋冬 0 到 3，区域每帧按眼前的季节填
 var last_triggered := ""
 var panel: PanelContainer
 var text_lbl: Label
@@ -221,10 +221,11 @@ func close() -> void:
 
 
 ## 走开了，或者天色变了，原来那句就收掉
-func follow(p: Vector3, is_night: bool) -> void:
-	if is_open() and (find_at(p) != last_triggered or night != is_night):
+func follow(p: Vector3, is_night: bool, now_season: int) -> void:
+	if is_open() and (find_at(p) != last_triggered or night != is_night or season != now_season):
 		close()
 	night = is_night
+	season = now_season
 
 
 ## 开打、剧情、切图时城是藏着的，或者主角不归玩家管：对白框要收掉，按键也不能抢

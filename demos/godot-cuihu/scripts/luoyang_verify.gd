@@ -215,6 +215,11 @@ static func run(main_node: Node3D) -> void:
 	atmo.set_region_season_palette({})
 	var common: Color = main_node.sun_light.light_color
 	atmo.set_region_season_palette(RegionLuoyangCity.SEASON_PALETTE)
+	main_node.call("_enter_battle_immediate")
+	var in_fight: Color = main_node.sun_light.light_color
+	main_node.call("_exit_battle_immediate")
+	await _frames(tree)
+	check.call(in_fight.is_equal_approx(common) and main_node.sun_light.light_color.is_equal_approx(suns[2]), "battle_uses_common_light", "%s 打完 %s" % [in_fight, main_node.sun_light.light_color])
 	check.call(suns[2].b > common.b + 0.15 and suns[2].b < suns[3].b, "autumn_light_not_yellow", "城里 %s，全游戏 %s" % [suns[2], common])
 
 	# 落叶不进倒影，颜色是秋色、没有混进白的，一头一尾透明
@@ -322,6 +327,24 @@ static func run(main_node: Node3D) -> void:
 	var again := sv.load_slot("slot_2", true)
 	await _frames(tree)
 	check.call(again == "ok" and player.position.distance_to(mine) < 0.1, "new_save_stays_put", str(player.position))
+	# 夜里下着雨、当时还写死成秋天的存档：读回来季节按年历，夜和雨不变
+	router.travel_to(C01, "plaza", true)
+	_set_season(main_node, 1)
+	atmo.set_atmosphere_from_names("AUTUMN", "PRECIP", true, true)
+	sv.save_slot("slot_2")
+	router.travel_to(T01, "default", true)
+	sv.load_slot("slot_2", true)
+	await _frames(tree)
+	check.call(atmo.get_season_name() == "SUMMER" and atmo.is_dusk and atmo.current_weather == AtmosphereSystem.Weather.PRECIP, "load_keeps_night_and_rain", "%s %s" % [atmo.get_season_name(), atmo.is_dusk])
+	atmo.set_atmosphere_from_names("SUMMER", "CLEAR", false, true)
+	var lit: Array[bool] = []
+	for id: String in ["C01_ly_wuguan_yard", "C01_ly_inn_hall"]:
+		router.travel_to(id, "from_city", true)
+		await _frames(tree)
+		lit.append(not atmo.region_season_palette.is_empty())
+		if id == "C01_ly_wuguan_yard":
+			lit.append(atmo.get_season_name() == "SUMMER")
+	check.call(str(lit) == "[true, true, false]", "yard_follows_season_rooms_do_not", str(lit))
 	var room: Dictionary = WorldRouter.upgrade_world({"region_id": "C01_ly_inn_hall", "spawn_id": "from_city", "pos": [-20.0, 0.0, 1.0]})
 	var broken: Dictionary = WorldRouter.upgrade_world({"region_id": C01, "pos": "x"})
 	check.call(room["pos"] == [-20.0, 0.0, 1.0] and broken["spawn_id"] == "plaza" and broken["pos"] == WorldRouter.LUOYANG_MOVED["plaza"], "only_old_city_saves_move")

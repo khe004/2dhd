@@ -942,6 +942,8 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		if over.has("weather"):
 			atmo["weather"] = over["weather"]
 		atmo["is_dusk"] = _night_forced or bool(atmo.get("is_dusk", false))
+	if atmosphere_system != null:
+		atmosphere_system.set_region_season_palette(season_palette)
 	if atmosphere_system != null and not atmo.is_empty():
 		atmosphere_system.set_atmosphere_from_names(
 			str(atmo.get("season", "SUMMER")),
@@ -950,7 +952,6 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			true
 		)
 	if atmosphere_system != null:
-		atmosphere_system.set_region_season_palette(season_palette)
 		if not pending_region_env.is_empty():
 			atmosphere_system.set_region_env_override(pending_region_env)
 		else:
