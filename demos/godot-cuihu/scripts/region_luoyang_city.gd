@@ -44,7 +44,7 @@ const TREES := [
 	["fol_maple_full", -13.6, -11.0], ["fol_maple_sapling", 5.6, -10.6], ["fol_maple_lean", 19.4, -10.6], ["fol_maple_full", -28.4, -9.8], ["fol_maple_sapling", -4.3, -10.8], ["bamboo_cluster", -4.6, -8.4], 
 	["fol_maple_sapling", -34.0, -14.2], ["fol_maple_lean", -24.6, -14.4], ["fol_maple_sapling", -6.5, -14.4], ["fol_maple_sapling", 6.5, -14.4], ["fol_maple_lean", 26.6, -14.4], ["fol_maple_sapling", 37.0, -14.2],
 	["fol_maple_full", -17.0, -18.4], ["fol_pine_young", -9.4, -18.6], ["fol_maple_full", 10.0, -18.4], ["fol_pine_young", 19.0, -18.6], ["fol_maple_full", 31.0, -18.4], ["fol_maple_full", -30.0, -18.4], ["fol_maple_full", 42.0, -18.0], ["fol_maple_full", 52.4, -18.2], ["fol_maple_lean", 46.0, -14.2], ["fol_maple_full", -39.0, -18.0],
-	["fol_willow_weeping", -25.0, 13.4], ["fol_willow_weeping", 25.0, 13.4], ["fol_maple_sapling", -22.4, 3.0], ["fol_maple_sapling", 22.4, 3.0], ["fol_maple_sapling", -28.6, 4.6], ["fol_maple_sapling", 28.6, 4.6], ["fol_maple_sapling", -19.4, 14.4], ["fol_maple_sapling", 19.4, 14.4],
+	["fol_willow_weeping", -25.0, 13.4], ["fol_willow_weeping", 25.0, 13.4], ["fol_maple_sapling", -22.4, 3.0], ["fol_maple_sapling", 22.4, 3.0], ["fol_maple_sapling", -27.4, 4.6], ["fol_maple_sapling", 27.4, 4.6], ["fol_maple_sapling", -19.4, 14.4], ["fol_maple_sapling", 19.4, 14.4],
 ]
 ## 街面上的石花坛：x0、x1、z0、z1、脚下高度。靠墙根，不挡路
 const PLANTERS := [
