@@ -27,6 +27,7 @@ const STEP_FIELDS := {
 	"choice": ["options"], "label": ["id"], "goto": ["id"], "if": ["goto"], "flag": ["key"], "action": ["action"],
 	"battle": ["encounter"], "travel": ["scene"], "prop": ["node"],
 	"hop": ["who", "to"], "item": ["id"], "rope": [], "lamp": ["to"], "prints": ["who"], "end": [],
+	"dim": ["to"], "fire": ["id"], "gather": ["who"], "ring": ["at"], "clash": [],
 }
 
 ## 对白可以换的立绘表情（bust_<名字>_<表情>.png）
@@ -47,6 +48,8 @@ var conditions: StoryConditions = null
 
 var _art_vfx: WudangSkillVFX
 var stage: CutsceneProps # 这段戏临时摆的小东西
+var fx: CutsceneFx # 会动的光影：火盆、聚气、对撞、气浪
+var _dimmed: bool = false
 var _once_done: Callable = Callable()
 
 var is_playing: bool = false
@@ -126,6 +129,9 @@ func setup(p_main: Node3D, p_player: PlayerController, p_router: WorldRouter, p_
 	stage = CutsceneProps.new()
 	stage.name = "CutsceneStage"
 	_dq.npcs_root.add_child(stage)
+	fx = CutsceneFx.new()
+	fx.name = "CutsceneFx"
+	_dq.npcs_root.add_child(fx)
 	_router.region_changing.connect(func(_from: String, _to: String) -> void:
 		abort()
 		_clear_casts()
@@ -304,6 +310,7 @@ func _advance_actors(delta: float) -> void:
 		for a: CutsceneActor in g.values():
 			a.advance(delta)
 	stage.advance()
+	fx.advance(delta)
 
 
 func _add_actor(id: String, d: Dictionary) -> CutsceneActor:
@@ -391,6 +398,8 @@ func play(id: String, from_side: String = "") -> bool:
 	_use_cast(str(s["cast"]))
 	var defs: Dictionary = casts[cast_id]["actors"]
 	for aid: String in defs:
+		if defs[aid].has("only") and not (defs[aid]["only"] as Array).has(id): # 只在这几段戏里露面的群众
+			continue
 		if not actors.has(aid):
 			_add_actor(aid, defs[aid])
 		if defs[aid].has("npc"):
@@ -436,6 +445,10 @@ func _teardown() -> void:
 			(p[0] as Node3D).rotation.y = p[2]
 	_props.clear()
 	stage.clear()
+	fx.clear()
+	if _dimmed: # 黑着屏或跳过来的就直接亮，不然慢慢亮回来
+		_dimmed = false
+		_atmo().set_cinematic_dim(0.0, _instant or ui.fade_rect.color.a > 0.9, 1.2)
 	for t: Dictionary in _tasks: # 招式打到一半被打断：人放回原处，压暗和特效都收掉
 		if t.has("art"):
 			(t["finish"] as Callable).call()
@@ -778,6 +791,35 @@ func _run_step(s: Dictionary) -> void:
 		"prints":
 			for a in _who(s):
 				stage.track(a)
+		"dim":
+			var dark := float(s["to"])
+			_dimmed = dark > 0.0
+			_atmo().set_cinematic_dim(dark, _instant or time <= 0.0, absf(dark - _atmo().get_cinematic_dim()) / maxf(time, 0.01))
+			if not _instant:
+				_wait_task(s, time)
+		"fire":
+			if bool(s.get("off", false)):
+				fx.douse(str(s["id"]))
+			else:
+				fx.fire(str(s["id"]), _point(s["at"]), float(s.get("size", 1.0)), float(s.get("energy", 2.6)))
+		"gather":
+			for a in _who(s):
+				if bool(s.get("off", false)):
+					fx.release(a.actor_id)
+				else:
+					fx.gather(a, str(s["color"]), 0.0 if _instant else time)
+			if not _instant:
+				_wait_task(s, time)
+		"ring":
+			if not _instant:
+				fx.ring(_point(s["at"]), str(s.get("color", "white")), float(s.get("size", 4.0)), float(s.get("time", 0.9)))
+		"clash":
+			if s.has("who"):
+				fx.clash(actors[str(s["who"][0])], actors[str(s["who"][1])], s["color"], float(s.get("push", 0.5)), 0.0 if _instant else time, float(s.get("size", 1.0)))
+				if not _instant:
+					_wait_task(s, time)
+			else:
+				fx.end_clash()
 		"end":
 			_finish(str(_sided(s.get("toast", ""))))
 
@@ -907,6 +949,10 @@ func _travel(s: Dictionary) -> void:
 		world_sync.call()
 	play(str(s["scene"]), side)
 	ui.fade_rect.color.a = 1.0
+
+
+func _atmo() -> AtmosphereSystem:
+	return _main.get("atmosphere_system") as AtmosphereSystem
 
 
 func _test(s: Dictionary) -> bool:
@@ -1240,7 +1286,7 @@ func camera_pose() -> Dictionary:
 
 func camera_shake() -> Vector3:
 	if _shake_t <= 0.0:
-		return Vector3.ZERO
+		return Vector3(sin(_clock * 47.0), cos(_clock * 61.0), 0.0) * fx.rumble()
 	var k := _shake_t / _shake_sec
 	return Vector3(sin(_clock * 58.0) * 0.75, cos(_clock * 79.0) * 0.65, 0.0) * _shake_amp * k * k
 
@@ -1338,6 +1384,10 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 					errs.append("%s：没有演员 %s" % [at, w])
 				elif kind == "pose" and str(st.get("pose", "")) == "down" and not _can_lie(cast_defs[str(w)]):
 					errs.append("%s：%s 没有趴着的图" % [at, w])
+				elif kind == "pose" and CutsceneActor.HURT_POSES.has(str(st.get("pose", ""))) and not CutsceneActor.has_hurt_art(_sheet_of(cast_defs[str(w)])):
+					errs.append("%s：%s 没有被震倒的图" % [at, w])
+				elif cast_defs[str(w)].has("only") and not (cast_defs[str(w)]["only"] as Array).has(id):
+					errs.append("%s：%s 不在这段戏里（only）" % [at, w])
 		for f: String in ["target", "at", "face"] + (["to"] if kind in ["move", "hop", "lamp"] else []) + (["from"] if kind == "lamp" else []):
 			if st.has(f):
 				_validate_ref(st[f], refs, at, errs)
@@ -1358,6 +1408,16 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 				errs.append(at + "：who 和 at 要写一个，也只能写一个")
 			if st.has("art") and TextureLoader.load_tex("cut_%s.png" % str(st["art"])) == null:
 				errs.append("%s：没有小道具图 cut_%s.png" % [at, st["art"]])
+		if kind == "fire" and st.has("at") == bool(st.get("off", false)):
+			errs.append(at + "：点火要写 at，熄火写 off")
+		if kind == "dim" and (float(st["to"]) < 0.0 or float(st["to"]) > 0.85):
+			errs.append(at + "：to 在 0 到 0.85 之间")
+		if kind == "clash" and st.has("who") and not (st["who"] is Array and (st["who"] as Array).size() == 2 and st.get("color") is Array and (st["color"] as Array).size() == 2):
+			errs.append(at + "：who 要写两个人，color 要写两种颜色")
+		if kind in ["gather", "ring", "clash"] and not bool(st.get("off", false)):
+			for tone: Variant in (st["color"] as Array if st.get("color") is Array else [st.get("color", "" if kind == "gather" else "white")]):
+				if not CutsceneFx.COLORS.has(str(tone)):
+					errs.append("%s：没有颜色 %s" % [at, tone])
 		if kind == "goto" and not labels.has(str(st["id"])) or kind == "if" and not labels.has(str(st["goto"])):
 			errs.append(at + "：跳转标签不存在")
 		if kind == "if" and not st.has("flag") and not st.has("side") and not st.has("cond"):
@@ -1374,13 +1434,16 @@ func _validate_scene(id: String, errs: Array[String]) -> void:
 					errs.append("%s：选项「%s」的标签不存在" % [at, o.get("label", "")])
 
 
-func _can_lie(d: Dictionary) -> bool:
-	var sheet := str((_dq.npcs_by_id.get(str(d.get("npc", "")), {}) as Dictionary).get("sprite_sheet", ""))
+func _sheet_of(d: Dictionary) -> String:
 	if bool(d.get("player", false)):
-		sheet = "swordsman_sheet.png"
-	elif d.has("sheet"):
-		sheet = str(d["sheet"]) + "_sheet.png"
-	return CutsceneActor.prone_stem(sheet, str(d.get("moves", d.get("enemy", "")))) != ""
+		return "swordsman_sheet.png"
+	if d.has("sheet"):
+		return str(d["sheet"]) + "_sheet.png"
+	return str((_dq.npcs_by_id.get(str(d.get("npc", "")), {}) as Dictionary).get("sprite_sheet", ""))
+
+
+func _can_lie(d: Dictionary) -> bool:
+	return CutsceneActor.prone_stem(_sheet_of(d), str(d.get("moves", d.get("enemy", "")))) != ""
 
 
 func _validate_ref(v: Variant, refs: Array, at: String, errs: Array[String]) -> void:

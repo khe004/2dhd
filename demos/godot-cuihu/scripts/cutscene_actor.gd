@@ -18,6 +18,8 @@ const PRONE_GRID := Vector2(1.0, 2.0)
 const PRONE_Y := 20.0 * PlayerController.PIXEL_SIZE
 
 ## 出招表的列号：敌人是 架势 / 蓄力 / 劈出 / 收招；主角第 0 列是拔剑，第 1 列才是架势
+## 被震倒的样子（<精灵名>_hurt_sheet.png）：拄剑跪地、跌坐捂胸、抬臂挡风、跪地咳嗽；上一行朝右，下一行朝左
+const HURT_POSES := ["kneel", "sprawl", "brace", "cough"]
 const POSE_COL_ENEMY := {"guard": 0, "windup": 1, "slash": 2, "recover": 3}
 const POSE_COL_HERO := {"guard": 1, "windup": 0, "slash": 2, "recover": 3}
 
@@ -63,6 +65,9 @@ func setup_npc(sheet: String, normal: String) -> void:
 	_tex = {"walk": [TextureLoader.load_tex(sheet), TextureLoader.load_tex(normal)]}
 	_tex.merge(BattleUnit.gait_sheets(sheet.get_file().trim_prefix("npc_").trim_suffix("_sheet.png")))
 	_prone = prone_stem(sheet)
+	if has_hurt_art(sheet):
+		var stem := sheet.get_file().trim_suffix("_sheet.png")
+		_tex["hurt"] = [TextureLoader.load_tex(stem + "_hurt_sheet.png"), TextureLoader.load_tex(stem + "_hurt_normal.png")]
 	_has_talk_cols = true
 	_build_sprite()
 
@@ -253,6 +258,10 @@ static func prone_stem(sheet: String, variant: String = "") -> String:
 	return ""
 
 
+static func has_hurt_art(sheet: String) -> bool:
+	return ResourceLoader.exists("res://assets/textures/%s_hurt_sheet.png" % sheet.get_file().trim_suffix("_sheet.png"))
+
+
 func has_prone_art() -> bool:
 	return _prone != ""
 
@@ -325,6 +334,9 @@ func apply() -> void:
 	elif pose == "sit" and player != null: # 盘腿吐纳
 		sheet = "channel"
 		col = int(_anim_t * 4.0) % 4
+	elif pose in HURT_POSES and _tex.has("hurt"):
+		sheet = "hurt"
+		col = HURT_POSES.find(pose)
 	elif not pose in ["idle", "down", "sit"] and has_combat_pose():
 		sheet = "combat"
 		col = int((POSE_COL_HERO if player != null else POSE_COL_ENEMY).get(pose, 0))
@@ -359,6 +371,6 @@ func apply() -> void:
 		_mat.set_shader_parameter("albedo_tex", pair[0])
 		_mat.set_shader_parameter("normal_tex", pair[1])
 		var cols := PlayerController.GAIT_FRAMES if sheet in ["gait", "run"] else 4
-		_mat.set_shader_parameter("grid_size", Vector2(float(cols), 4.0))
+		_mat.set_shader_parameter("grid_size", Vector2(float(cols), 2.0 if sheet == "hurt" else 4.0))
 		_quad.size = Vector2((pair[0] as Texture2D).get_width() / float(cols), _cell_h) * PlayerController.PIXEL_SIZE
-	_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(row)))
+	_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(row) if sheet != "hurt" else (1.0 if row == 1 else 0.0)))

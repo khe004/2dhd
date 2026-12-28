@@ -365,6 +365,8 @@ static func run(main_node: Node) -> void:
 		cs.scenes.erase(g)
 	cs.triggers.erase(trig)
 
+	_check_fx(main_node, cs, check)
+
 	if failures.is_empty():
 		print("[CS_VERIFY_PASS] All %d cutscene checks passed!" % int(stats["passed"]))
 	else:
@@ -409,6 +411,63 @@ static func _play_through(cs: CutscenePlayer) -> void:
 		_note_clips(cs)
 		if cs._waiting == "say":
 			cs.advance()
+
+
+## 会动的光影（看板 #128）：说话时不停、推得动、跳过去结果一样、收场不留东西、亮度还回去
+static func _check_fx(main_node: Node, cs: CutscenePlayer, check: Callable) -> void:
+	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
+	var p := (main_node.get("player") as PlayerController).position
+	var at := func(dx: float) -> Array: return [p.x + dx, p.z]
+	cs.casts["_fx"] = {"region": (main_node.get("world_router") as WorldRouter).current_region_id, "marks": {}, "actors": {
+		"hero": {"player": true}, "foe": {"sheet": "npc_wudang_disciple", "name": "弟子", "pos": at.call(2.0), "facing": "left"},
+		"crowd": {"sheet": "npc_wudang_disciple", "name": "弟子", "pos": at.call(3.0), "facing": "left", "only": ["_other"]}}}
+	cs.scenes["_fx"] = {"cast": "_fx", "steps": [
+		{"do": "face", "who": "hero", "at": "foe"}, {"do": "fire", "id": "a", "at": at.call(-1.0)}, {"do": "fire", "id": "b", "at": at.call(1.0)},
+		{"do": "dim", "to": 0.8, "time": 0.4}, {"do": "gather", "who": "foe", "color": "ice", "time": 0.4}, {"do": "gather", "who": "foe", "off": true},
+		{"do": "ring", "at": "foe", "color": "ice"}, {"do": "pose", "who": "foe", "pose": "kneel"},
+		{"do": "clash", "who": ["hero", "foe"], "color": ["gold", "ice"], "push": 0.5}, {"do": "say", "who": "foe", "text": "……"},
+		{"do": "clash", "who": ["hero", "foe"], "color": ["gold", "ice"], "push": 0.2, "time": 0.4}, {"do": "fire", "id": "b", "off": true},
+		{"do": "choice", "options": [{"label": "收手", "goto": "x"}]}, {"do": "label", "id": "x"}, {"do": "clash"}, {"do": "say", "who": "foe", "text": "……"}]}
+	check.call(cs.validate_data().is_empty(), "fx_steps_are_valid", str(cs.validate_data()))
+	(cs.scenes["_fx"]["steps"] as Array).append_array([{"do": "clash", "who": ["hero"], "color": ["gold"]}, {"do": "gather", "who": "foe", "color": "plaid"}, {"do": "dim", "to": 2}, {"do": "fire", "id": "c"}, {"do": "pose", "who": "crowd", "pose": "kneel"}, {"do": "pose", "who": "hero", "pose": "kneel"}])
+	var bad := cs.validate_data()
+	check.call(bad.size() == 6, "validator_catches_bad_fx_steps", str(bad))
+	(cs.scenes["_fx"]["steps"] as Array).resize(16)
+
+	var settle := func(sec: float) -> void:
+		for i in range(int(sec / DT)):
+			cs.tick(DT)
+			atmo._process(DT)
+	cs.play("_fx")
+	check.call(not cs.actors.has("crowd"), "extras_only_come_to_their_scene")
+	settle.call(2.2)
+	check.call(cs._waiting == "say" and cs.fx.clash_on() and cs.fx._fires.size() == 2 and atmo.get_cinematic_dim() > 0.75, "fx_keeps_going_while_talking", "dim=%.2f" % atmo.get_cinematic_dim())
+	var beam := (cs.fx._clash["core"] as Node3D).global_position.x
+	settle.call(0.2)
+	check.call((cs.fx._clash["core"] as Node3D).global_position.x != beam and cs.fx._clash["lc"].light_energy > 0.0, "clash_light_moves")
+	check.call((cs.actors["foe"] as CutsceneActor)._sheet == "hurt", "hurt_pose_shown")
+	cs.advance()
+	cs.advance()
+	settle.call(0.8)
+	var pushed := (cs.fx._clash["core"] as Node3D).global_position.x
+	check.call(cs._waiting == "choice" and pushed < beam - 0.2 and cs.fx._fires.size() == 1, "clash_gets_pushed_over", "%.2f -> %.2f" % [beam, pushed])
+	cs.choose(0)
+	settle.call(0.1)
+	check.call(not cs.fx.clash_on(), "clash_ends")
+	cs.skip()
+	settle.call(2.0)
+	check.call(not cs.is_playing and cs.fx.fx_count() == 0 and atmo.get_cinematic_dim() < 0.001 and cs.camera_shake() == Vector3.ZERO, "fx_all_gone_and_light_back")
+
+	cs.play("_fx")
+	cs.skip() # 一上来就跳：到选项为止，该亮着的都亮着
+	settle.call(0.1)
+	check.call(cs._waiting == "choice" and cs.fx.clash_on() and cs.fx._fires.size() == 1 and is_equal_approx(float(cs.fx._clash["at"]), 0.2) and atmo.get_cinematic_dim() > 0.75, "skip_lands_on_same_stage")
+	cs.abort()
+	settle.call(2.0)
+	check.call(cs.fx.fx_count() == 0 and atmo.get_cinematic_dim() < 0.001, "abort_cleans_fx")
+	cs.scenes.erase("_fx")
+	cs.casts.erase("_fx")
+	cs.groups.erase("_fx")
 
 
 ## 走动的人有没有穿过东西：地图里露出路面、半人高以上的物件，和站着不动的人
