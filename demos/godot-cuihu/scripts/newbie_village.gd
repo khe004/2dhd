@@ -26,6 +26,8 @@ const DOCK := Vector3(25.3, 0.74, 10.9) # 下船的地方，跳板口
 const FLAG_ZHOU_BACK := "zhou_back_in_luoyang" # 周铁拳伤好回了洛阳武馆
 const FLAG_DONE_DAY := "newbie_done_day"
 const LEG_HEALS_DAYS := 10 # 没去救镖车，他养这么些天也自己回去了
+const ZHOU_LEAVES_DAYS := 30 # 主角一直没去洛阳，他也不会在茶楼坐一辈子
+const FOLK_LATER_DAYS := 20 # 官道通了这么久，村里人就不当新鲜事说了
 const SHICHEN_LANDING := 7 # 未时
 const SHICHEN_DUSK := 9 # 酉时
 const SHICHEN_MORNING := 4 # 辰时
@@ -87,6 +89,7 @@ var world_router: WorldRouter
 var martial: MartialMeridianSystem
 var game_state: GameStateStore
 var battle_requester: Callable # (encounter_id: String) -> bool
+var escort := EscortFate.new() # 赵镖头和镖车的下落
 var is_busy: Callable # 战斗中、切场中返回 true
 var cutscene: CutscenePlayer
 
@@ -103,6 +106,7 @@ func setup(p_dq: DialogueQuestManager, p_player: PlayerController, p_router: Wor
 	game_state = p_gs
 	battle_requester = p_battle_requester
 	is_busy = p_is_busy
+	escort.setup(game_state, dq, world_router, _days_since_trouble)
 	dq.register_route_provider(PROVIDER, _dialogue_for)
 	dq.register_indicator_provider(PROVIDER, _indicator_for)
 	dq.register_presence_provider(PROVIDER, _is_npc_present)
@@ -176,6 +180,8 @@ func on_encounter_finished(encounter_id: String, victory: bool) -> void:
 	if encounter_id == ENC_DUMMY and victory:
 		if dq.advance_quest(QUEST_ID, "hit_dummy"):
 			dq.show_toast("木桩倒了。石拱桥那头有人在吆喝，像是昨天那个黑衣人。周铁拳也跟过去了。", 5.0)
+	elif encounter_id == EscortFate.ENCOUNTER and victory:
+		escort.on_victory()
 	elif encounter_id == ENC_SCOUT and victory:
 		dq.advance_quest(QUEST_ID, "stop_scout") # 接着由 after_battle 演 cv_scout_beaten
 
@@ -196,7 +202,7 @@ func on_scene_finished(_scene_id: String) -> void:
 
 
 func _world_key() -> String:
-	return "%s/%s/%s/%s/%s/%s" % [world_router.current_region_id, dq.get_quest_status(QUEST_ID), current_step(), dq.get_quest_status(BOUNTY_ID), _zhou_is_back(), _zhou_should_leave()]
+	return "%s/%s/%s/%s/%s/%s/%s" % [world_router.current_region_id, dq.get_quest_status(QUEST_ID), current_step(), dq.get_quest_status(BOUNTY_ID), _zhou_is_back(), _zhou_should_leave(), escort.key()]
 
 
 func sync_world() -> void:
@@ -209,7 +215,8 @@ func sync_world() -> void:
 	_synced = _world_key()
 	var spots: Dictionary = {NPC_ZHOU: BRIDGE_ZHOU} if _zhou_at_bridge and _done() else SPOTS.get(current_step(), {})
 	for id: String in [NPC_ZHAO, NPC_ZHOU, NPC_ENVOY]:
-		dq.set_npc_spot(id, spots.get(id, {}))
+		dq.set_npc_spot(id, spots.get(id, escort.spot() if id == NPC_ZHAO and not is_active() else {}))
+	escort.sync()
 	dq.respawn_npcs()
 	_sync_props()
 	world_router.refresh_atmosphere()
@@ -231,9 +238,12 @@ func _done() -> bool:
 
 ## 周铁拳不能同时在两处：救下镖车之后（或者养够了日子），主角头一回进洛阳时他已经回武馆了
 func _zhou_should_leave() -> bool:
-	if not _done() or bool(game_state.get_flag(FLAG_ZHOU_BACK, false)) or not world_router.current_region_id.begins_with("C01"):
+	if not _done() or bool(game_state.get_flag(FLAG_ZHOU_BACK, false)):
 		return false
-	return _bounty_done() or _today() - int(game_state.get_flag(FLAG_DONE_DAY, _today())) >= LEG_HEALS_DAYS
+	var days := _today() - int(game_state.get_flag(FLAG_DONE_DAY, _today()))
+	if not world_router.current_region_id.begins_with("C01"):
+		return days >= ZHOU_LEAVES_DAYS
+	return _bounty_done() or days >= LEG_HEALS_DAYS
 
 
 ## 没做过教学的旧档、--luoyang 直达：进过洛阳就算他已经回去了，不另记旗标（新开一局逛一趟城不算有进度）
@@ -244,8 +254,14 @@ func _zhou_is_back() -> bool:
 
 
 func _today() -> int:
-	var c := game_state.world_calendar
-	return (int(c["year"]) * 4 + int(c["season_index"])) * GameStateStore.DAYS_PER_SEASON + int(c["day"])
+	return EscortFate.day_of(game_state.world_calendar)
+
+
+## 镖车出事多久了：从教学做完那天算；没做过教学的从开局那天算
+func _days_since_trouble() -> int:
+	if is_active():
+		return 0
+	return _today() - int(game_state.get_flag(FLAG_DONE_DAY, _today() if _done() else EscortFate.day_of({"year": 1, "season_index": 1, "day": 1})))
 
 
 ## 教学那两天翠湖的天色由剧情定：学吐纳是黄昏
@@ -268,6 +284,21 @@ func _dialogue_for(npc_id: String) -> String:
 		return str(table.get(current_step(), table.get("", "")))
 	if npc_id == NPC_LUOBO:
 		return "dlg_luobo_%s%s" % ["sail" if world_router.wudang_road_shown() else "wait", "_open" if _bounty_done() else ""]
+	match npc_id:
+		NPC_ZHAO:
+			return escort.dialogue()
+		NPC_ZHOU:
+			if dq.get_quest_status(BOUNTY_ID) == DialogueQuestManager.QuestStatus.READY_TURNIN and escort.phase() == "home":
+				return "dlg_zhou_turnin_home"
+		NPC_ZHOU_LUOYANG:
+			if escort.phase() == "late":
+				return "dlg_ly_zhou_late"
+		"npc_cv_liusao", "npc_cv_qin":
+			if escort.days_open() >= FOLK_LATER_DAYS:
+				return "dlg_%s_later" % npc_id.trim_prefix("npc_")
+		"npc_cv_cook":
+			if escort.road_open() and _zhou_is_back() and (escort.missed() or escort.days_open() >= FOLK_LATER_DAYS):
+				return "dlg_cv_cook_later"
 	return ""
 
 

@@ -238,6 +238,8 @@ func on_encounter_finished(encounter_id: String, victory: bool) -> void:
 	if is_playing: # 别的系统已经接着演了
 		return
 	var next: Dictionary = after_battle.get(encounter_id, {})
+	if next.has("when") and _cond(next["when"]): # 同一场遭遇，剧情走了岔路就接另一段
+		next = next["when"]
 	if auto_trigger and not next.is_empty() and play(str(next["victory" if victory else "defeat"])):
 		return
 	sync_cast()
@@ -1260,9 +1262,11 @@ func validate_data() -> Array[String]:
 			if not scenes.has(hit.get_string(1)):
 				errs.append("对话 %s：没有演出 %s" % [did, hit.get_string(1)])
 	for enc: String in after_battle:
-		for k: String in ["victory", "defeat"]:
-			if not scenes.has(str(after_battle[enc].get(k, ""))):
-				errs.append("after_battle %s.%s 指向不存在的演出" % [enc, k])
+		for next: Dictionary in [after_battle[enc], after_battle[enc].get("when", after_battle[enc])]:
+			_check_cond(next, "after_battle " + enc, errs)
+			for k: String in ["victory", "defeat"]:
+				if not scenes.has(str(next.get(k, ""))):
+					errs.append("after_battle %s.%s 指向不存在的演出" % [enc, k])
 	for cid: String in casts:
 		if not _router.regions_by_id.has(str(casts[cid].get("region", ""))):
 			errs.append("演员组 %s：区域不存在" % cid)

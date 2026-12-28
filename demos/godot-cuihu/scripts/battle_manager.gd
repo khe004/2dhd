@@ -383,6 +383,7 @@ var round_number: int = 1
 var hero: BattleUnit
 var dummies: Array[BattleUnit] = [] # 当前遭遇的全部敌方单位（木桩或劫匪）
 var allies: Array[BattleUnit] = [] # 帮主角打的人
+var conditions: StoryConditions = null # 遭遇表里 allies 写的 cond，由 main.gd 接上
 var last_skill_summary: Dictionary = {} # 主角这一回合最近一次出招的结果，带 skill_id
 var enemy_target: BattleUnit = null # 正在出手的敌人（或友方）打的是谁
 var all_units: Array[BattleUnit] = []
@@ -4565,9 +4566,12 @@ func _build_enemy_units() -> void:
 	all_units.append_array(dummies)
 
 
-## 遭遇表的 allies：和主角一边、自己行动的人，字段和 units 一样
+## 遭遇表的 allies：和主角一边、自己行动的人，字段和 units 一样；写了 cond 的，条件成立才在场
 func _ally_configs() -> Array:
-	return EnemyAI.get_encounter(current_encounter).get("allies", []) if is_table_encounter() else []
+	if not is_table_encounter():
+		return []
+	return (EnemyAI.get_encounter(current_encounter).get("allies", []) as Array).filter(func(a: Dictionary) -> bool:
+		return not a.has("cond") or conditions == null or conditions.test(a["cond"]))
 
 
 func _setup_ally(u: BattleUnit, cfg: Dictionary) -> void:

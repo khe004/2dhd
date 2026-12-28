@@ -35,6 +35,7 @@ const SAVE_KEY := "quests"
 # Loaded immutable definitions
 var dialogues_schema_version: int = 0
 var quests_schema_version: int = 0
+var _quest_text: Dictionary = {} # 换过字的任务原来写的：[summary, 每一步的 text]
 var npcs_by_id: Dictionary = {}
 var npc_catalog_by_id: Dictionary = {} # maps both catalog id & dialogue_npc_id -> entry dict
 var npc_portrait_by_id: Dictionary = {} # maps both catalog id & dialogue_npc_id -> portrait filename
@@ -122,6 +123,7 @@ const TOAST_LAYER := 30
 var toast_panel: PanelContainer
 var toast_lbl: Label
 const TURNIN_HINT := "劫镖恶徒已退散！请向赵镖头复命交付悬赏。"
+const TURNIN_HINT_CITY := "劫镖恶徒已退散！去洛阳威远镖局，告诉赵镖头一声。"
 var _toast_timer: float = 0.0
 var _toast_queue: Array[String] = [] # 上一条还没收，后面的排队
 var _toast_held := false # 这一条要让人看完，后来的都排队
@@ -452,8 +454,25 @@ func set_npc_spot(npc_id: String, spot: Dictionary) -> bool:
 	return changed
 
 
+## 剧情走了岔路，任务上的字跟着换：summary 是空的、steps 里没写的那一步，都用 quests.json 原来的
+func set_quest_text(quest_id: String, summary: String, steps: Dictionary) -> void:
+	var qd: Dictionary = quests_by_id[quest_id]
+	if not _quest_text.has(quest_id):
+		_quest_text[quest_id] = [qd["summary"], (qd["steps"] as Array).map(func(s: Dictionary) -> String: return s["text"])]
+	qd["summary"] = summary if summary != "" else _quest_text[quest_id][0]
+	for i in range((qd["steps"] as Array).size()):
+		var s: Dictionary = qd["steps"][i]
+		s["text"] = steps.get(s["step_id"], _quest_text[quest_id][1][i])
+	_refresh_tracker_ui()
+
+
 func npc_region(npc_id: String) -> String:
 	return str((npcs_by_id[npc_id] as Dictionary)["region_id"])
+
+
+## 这个人眼下在别的地图
+func is_npc_away(npc_id: String) -> bool:
+	return npcs_by_id.has(npc_id) and npc_region(npc_id) != world_router.current_region_id
 
 
 func is_npc_spawned(npc_id: String) -> bool:
@@ -1481,7 +1500,7 @@ func on_encounter_victory(encounter_id: String) -> void:
 				st["step_index"] = mini(i + 1, steps.size() - 1)
 				if i + 1 >= steps.size() - 1:
 					st["status"] = QuestStatus.READY_TURNIN
-				show_toast(TURNIN_HINT)
+				show_toast(TURNIN_HINT_CITY if is_npc_away(str(qd.get("turnin_npc", ""))) else TURNIN_HINT)
 				quest_updated.emit(qid, int(st["step_index"]))
 				break
 
@@ -1755,7 +1774,7 @@ func _refresh_tracker_ui() -> void:
 	else: # 手上没有任务：只提还没问过的人，都问过了就收起来
 		var visit: Array[String] = []
 		if get_quest_status("q_bounty_heifeng_road") == QuestStatus.NOT_STARTED:
-			visit.append("室内寻周铁拳接悬赏")
+			visit.append("去洛阳武馆寻周铁拳" if not _is_npc_present(npcs_by_id["npc_master_zhou"]) else "室内寻周铁拳接悬赏")
 		if not world_sects_marked:
 			visit.append("阶前问清风使")
 		tracker_title_lbl.text = "" if visit.is_empty() else "初入江湖 · 驿站寻访"

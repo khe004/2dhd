@@ -45,6 +45,8 @@ var collision_root: StaticBody3D
 var roadblock_visual_root: Node3D
 var roadblock_col_shapes: Array[CollisionShape3D] = []
 var roadblock_cleared: bool = false
+var wagon := "wreck" # 镖车：wreck 翻在路边，gone 修好赶走了，remains 被劫匪拆剩的几样
+var _wagon_parts: Dictionary = {} # wreck、remains -> {"root": Node3D, "cols": [CollisionShape3D]}
 var _world_shader: Shader = null
 
 
@@ -86,6 +88,15 @@ func build() -> Dictionary:
 		"veg_materials": region_veg_mats,
 		"collision_body": collision_root,
 	}
+
+
+## 镖车现在是什么样，挡不挡路跟着变
+func set_wagon(state: String) -> void:
+	wagon = state
+	for k: String in _wagon_parts:
+		(_wagon_parts[k]["root"] as Node3D).visible = k == state
+		for cs: CollisionShape3D in _wagon_parts[k]["cols"]:
+			cs.disabled = k != state
 
 
 func set_encounter_cleared(encounter_id: String, cleared: bool) -> void:
@@ -449,6 +460,29 @@ func _build_overturned_escort_wagon(mat_wood: Material, mat_wood_red: Material, 
 	GlbLoader.instantiate_glb("prop_crate.glb", wreck, Vector3(-1.35, 0.0, 0.42), Vector3(-8, -36, 16), Vector3(0.88, 0.88, 0.88), "SpilledCrate_1")
 	GlbLoader.instantiate_glb("prop_barrel.glb", wreck, Vector3(0.62, 0.22, 1.12), Vector3(84, 32, 18), Vector3(0.92, 0.92, 0.92), "SpilledBarrel_0")
 	GlbLoader.instantiate_glb("prop_barrel.glb", wreck, Vector3(-1.12, 0.0, -0.68), Vector3(0, 15, 0), Vector3(0.95, 0.95, 0.95), "SpilledBarrel_1")
+	_wagon_parts["wreck"] = {"root": wreck, "cols": []}
+
+	# 没人来救时剩下的：一只掉下来的轮子、折断的车辕、踩扁的镖旗、一只空箱子
+	var rest := Node3D.new()
+	rest.name = "WagonRemains"
+	rest.position = WAGON_WRECK_POS
+	add_child(rest)
+	var wheel := Node3D.new()
+	wheel.position = Vector3(0.25, 0.10, -0.10)
+	wheel.rotation_degrees = Vector3(9.0, 24.0, 5.0)
+	rest.add_child(wheel)
+	for i in range(8): # 平躺的轮圈
+		var a := TAU * i / 8.0
+		_add_box(wheel, Vector3(cos(a) * 0.40, 0.0, sin(a) * 0.40), Vector3(0.09, 0.09, 0.34), mat_wood_red, Vector3(0.0, -rad_to_deg(a), 0.0), "RestRim")
+	for i in range(3):
+		_add_box(wheel, Vector3.ZERO, Vector3(0.76, 0.05, 0.07), mat_wood, Vector3(0.0, 60.0 * i, 0.0), "RestSpoke")
+	_add_box(rest, Vector3(-0.72, 0.06, 0.34), Vector3(1.10, 0.08, 0.09), mat_wood, Vector3(0.0, 28.0, 3.0), "RestShaft")
+	_add_box(rest, Vector3(1.12, 0.05, 0.42), Vector3(0.72, 0.05, 0.24), mat_wood, Vector3(0.0, -36.0, 0.0), "RestPlank")
+	_add_cyl(rest, Vector3(-0.60, 0.07, -0.52), 0.035, 1.50, mat_wood, Vector3(0.0, 14.0, 88.0), "RestBannerPole")
+	_add_box(rest, Vector3(-0.98, 0.05, -0.30), Vector3(0.72, 0.03, 0.42), mat_cloth, Vector3(2.0, 20.0, 3.0), "RestBannerFlag")
+	GlbLoader.instantiate_glb("prop_crate.glb", rest, Vector3(-1.45, 0.02, 0.10), Vector3(-4, -36, 82), Vector3(0.88, 0.88, 0.88), "RestCrate")
+	rest.visible = false
+	_wagon_parts["remains"] = {"root": rest, "cols": []}
 
 
 func _build_bandit_roadblock(mat_wood: Material) -> void:
@@ -494,9 +528,11 @@ func _build_collisions() -> void:
 	_add_box_col(Vector3(WALK_X_MIN - 0.15, 1.40, 1.70), Vector3(0.30, 2.0, 5.80), 0.0, "RoadCapWest")
 
 	# 2. Overturned Escort Wagon & Spilled Crates collision (strictly clear of Zhao at (-2.80, 0.35))
-	_add_box_col(WAGON_WRECK_POS + Vector3(-0.15, 0.60, 0.05), Vector3(2.15, 1.40, 1.35), -16.0, "WagonChassisCol")
-	_add_box_col(WAGON_WRECK_POS + Vector3(1.05, 0.55, 0.68), Vector3(0.54, 1.10, 0.54), 28.0, "SpilledCrate0Col")
-	_add_box_col(WAGON_WRECK_POS + Vector3(-1.35, 0.55, 0.42), Vector3(0.50, 1.10, 0.50), -36.0, "SpilledCrate1Col")
+	(_wagon_parts["wreck"]["cols"] as Array).append(_add_box_col(WAGON_WRECK_POS + Vector3(-0.15, 0.60, 0.05), Vector3(2.15, 1.40, 1.35), -16.0, "WagonChassisCol"))
+	(_wagon_parts["wreck"]["cols"] as Array).append(_add_box_col(WAGON_WRECK_POS + Vector3(1.05, 0.55, 0.68), Vector3(0.54, 1.10, 0.54), 28.0, "SpilledCrate0Col"))
+	(_wagon_parts["wreck"]["cols"] as Array).append(_add_box_col(WAGON_WRECK_POS + Vector3(-1.35, 0.55, 0.42), Vector3(0.50, 1.10, 0.50), -36.0, "SpilledCrate1Col"))
+	(_wagon_parts["remains"]["cols"] as Array).append(_add_box_col(WAGON_WRECK_POS + Vector3(-1.45, 0.45, 0.10), Vector3(0.60, 0.90, 0.60), -36.0, "RestCrateCol"))
+	set_wagon(wagon)
 
 	# 3. Bandit Roadblock barricade collision (disabled once encounter cleared; leaves north path Z in [-0.6, 0.8] open)
 	var rb_main := _add_box_col(ROADBLOCK_POS + Vector3(0.15, 0.65, 0.50), Vector3(0.95, 1.30, 2.35), 6.0, "RoadblockMainCol")
