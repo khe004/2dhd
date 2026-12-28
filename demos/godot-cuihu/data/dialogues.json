@@ -625,35 +625,35 @@
       "speaker_id": "npc_wudang_disciple",
       "start_node": "n1",
       "nodes": {
-        "n1": { "text": "施主请留步，山门重地，进香请随我来。", "next": "" }
+        "n1": { "text": "施主留步！上香往这边走，那边是弟子住的。", "next": "" }
       }
     },
     "dlg_wudang_qingxu_fallback": {
       "speaker_id": "npc_wudang_qingxu",
       "start_node": "n1",
       "nodes": {
-        "n1": { "text": "无量天尊。山中清静，施主随意走走。", "next": "" }
+        "n1": { "text": "来上香的？随便走走。石阶滑，扶着点栏杆。", "next": "" }
       }
     },
     "dlg_wudang_song_fallback": {
       "speaker_id": "npc_wudang_song",
       "start_node": "n1",
       "nodes": {
-        "n1": { "text": "广场之上不得喧哗，有事找我宋明远。", "next": "" }
+        "n1": { "text": "广场上别嚷。有事找我。", "next": "" }
       }
     },
     "dlg_wudang_shen_fallback": {
       "speaker_id": "npc_wudang_shen",
       "start_node": "n1",
       "nodes": {
-        "n1": { "text": "我是沈青鸢，武当排行第二。看剑可以，别踩太极图。", "next": "" }
+        "n1": { "text": "沈青鸢，这儿的二师姐。你看我练剑行，脚底下留神，别踩那太极图。", "next": "" }
       }
     },
     "dlg_wudang_songhe_fallback": {
       "speaker_id": "npc_wudang_songhe",
       "start_node": "n1",
       "nodes": {
-        "n1": { "text": "丹炉烫手，施主当心些。", "next": "" }
+        "n1": { "text": "施主别碰别碰！那炉子烫着呢！", "next": "" }
       }
     },
     "dlg_newbie_envoy_to_zhou": {

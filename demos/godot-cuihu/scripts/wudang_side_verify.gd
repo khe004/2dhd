@@ -85,7 +85,7 @@ static func run(main_node: Node) -> void:
 		check.call(await _talk("npc_wudang_shen", ["上屋顶喝酒"]), "ask_her_out_" + tag)
 		await W.settle(["你也认"])
 		check.call(W._played.slice(-2) == ["wd_roof", "wd_ring_open"] and W._in("wudang_ring_shen") and side.night, "roof_then_the_ring_" + tag, str(W._played.slice(-3)))
-		check.call(W._said.any(func(t: String) -> bool: return t.contains("说了实话")) == win and W._said.any(func(t: String) -> bool: return t.contains("野猪，要用")) != win, "he_remembers_what_you_said_" + tag)
+		check.call(W._said.any(func(t: String) -> bool: return t.contains("他就跟我说了")) == win and W._said.any(func(t: String) -> bool: return t.contains("野猪呢？")) != win, "he_remembers_what_you_said_" + tag)
 		var love := int(_gs.get_flag("wudang_shen_affection", 0))
 		await W.end_battle(win)
 		check.call(W._played.back() == ("wd_ring_won" if win else "wd_ring_lost") and side.is_done(SID, RING) and not side.night and not W._player.controls_locked and int(_gs.get_flag("wudang_shen_affection", 0)) == love + 7, "either_way_it_ends_well_" + tag, str(W._played.back()))
@@ -112,9 +112,9 @@ static func run(main_node: Node) -> void:
 			W._cs.play(id, "east")
 			await W.settle({"wd_fireside": [], "wd_bout3_win": ["是香客", "拿下"], "wd_gate": ["是香客", "拿下", "往左看"]}[id])
 			said[id] = W._said.duplicate()
-		var echo: Array = [["wd_fireside", "还没打够"], ["wd_bout3_win", "名册掉了"], ["wd_gate", "他左边有我"], ["wd_gate", "一刻都没晚"], ["wd_gate", "又起风了"]]
+		var echo: Array = [["wd_fireside", "胳膊疼了三天"], ["wd_bout3_win", "那张名册"], ["wd_gate", "算我一个"], ["wd_gate", "鞋都掉了"], ["wd_gate", "越擦越红"]]
 		check.call(echo.all(func(e: Array) -> bool: return (said[e[0]] as Array).any(func(t: String) -> bool: return t.contains(e[1])) == did), "ceremony_echoes_%s" % did, str(echo.map(func(e: Array) -> int: return (said[e[0]] as Array).size())))
-		check.call((said["wd_fireside"] as Array).any(func(t: String) -> bool: return t.contains("你就不想上去")) != did, "fireside_talk_changes_%s" % did)
+		check.call((said["wd_fireside"] as Array).any(func(t: String) -> bool: return t.contains("你自己就不想")) != did, "fireside_talk_changes_%s" % did)
 
 	await _half_hour(check)
 	await _sneak_out(check)
@@ -222,13 +222,13 @@ static func _half_hour(check: Callable) -> void:
 		await W.end_battle(rush)
 		await _until(func() -> bool: return _dir._today() > day and not W._player.controls_locked)
 		check.call(W._played.has("wd_hour_beaten") != rush and W._played.slice(-2) == ["wd_hour_late", "wd_hour_bed2"] and int(side.progress(SID, HOUR)["step"]) == 2, "late_either_way_" + tag, str(W._played.slice(-3)))
-		check.call(not side.rain and not side.night and atmo.current_weather != AtmosphereSystem.Weather.STORM and W._said.any(func(t: String) -> bool: return t == "又是半个时辰。"), "the_rain_stops_" + tag)
+		check.call(not side.rain and not side.night and atmo.current_weather != AtmosphereSystem.Weather.STORM and W._said.any(func(t: String) -> bool: return t.contains("又是半个时辰")), "the_rain_stops_" + tag)
 		# 送茶、敲门
 		await W.go(ALCHEMY, "from_yard")
 		check.call(await _talk("npc_wudang_songhe", ["大师兄去哪了"]), "ask_where_he_is_" + tag)
 		await W.settle()
 		check.call(W._played.slice(-2) == ["wd_hour_tea", "wd_hour_knock"] and side.is_done(SID, HOUR) and not W._player.controls_locked, "he_knocks_" + tag, str(W._played.slice(-2)))
-		check.call(W._said.any(func(t: String) -> bool: return t.contains("托我捎句话")) == rush, "message_is_remembered_" + tag)
+		check.call(W._said.any(func(t: String) -> bool: return t.contains("这回你别打岔")) == rush, "message_is_remembered_" + tag)
 		var door := (W._router.active_region_script_ref as Node).find_child("WW_HutDoor", true, false) as Node3D
 		check.call(door != null and absf(door.rotation.y) < 0.01, "door_is_shut_again_" + tag)
 

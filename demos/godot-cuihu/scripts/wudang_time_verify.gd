@@ -551,7 +551,7 @@ static func run(main_node: Node) -> void:
 	var busy_said := _dq.toast_lbl.text
 	_sm.complete_daily(SID, WATER)
 	_dir.interact_facility(MT, spot)
-	check.call(busy_said.contains("先把手上那件办完") and _dq.toast_lbl.text.contains("办够了") and _dir.field.state(SID).is_empty(), "unpicked_duty_is_not_called_done", "%s / %s" % [busy_said, _dq.toast_lbl.text])
+	check.call(busy_said.contains("手上那件办完了再说") and _dq.toast_lbl.text.contains("办够了") and _dir.field.state(SID).is_empty(), "unpicked_duty_is_not_called_done", "%s / %s" % [busy_said, _dq.toast_lbl.text])
 
 	# ---------- 7e. 没领差事，走到地方也不会自己冒出来（试玩 13）
 	_start()
@@ -628,7 +628,7 @@ static func run(main_node: Node) -> void:
 		check.call((f.get("points", []) as Array).size() == 3 and _atmo.is_dusk and _dir.provide_indicator(ENFORCER) != "？" and hud.shichen_label.text == "亥时" and hud.day_guide_label.text.contains("巡山 0/3"), "patrol_%d_sets_out_at_night" % n, hud.day_guide_label.text)
 		_dq.open_dialogue_for_npc(ENFORCER)
 		WudangPlayVerify._choose("巡山")
-		check.call(WudangSectVerify._all_pages(_dq).contains("还没巡完") and _dir._undone_dailies(SID).has(PATROL), "patrol_%d_cannot_be_reported_early" % n)
+		check.call(WudangSectVerify._all_pages(_dq).contains("没巡完") and _dir._undone_dailies(SID).has(PATROL), "patrol_%d_cannot_be_reported_early" % n)
 		_dq.close_dialogue()
 		_router.travel_to(WILD, "from_yard", true)
 		var props := _router.dynamic_trigger_root.get_node_or_null("FieldDutyProps")

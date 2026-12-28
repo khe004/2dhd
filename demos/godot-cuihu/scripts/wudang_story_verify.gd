@@ -178,7 +178,7 @@ static func run(main_node: Node) -> void:
 		_dir.rest_one_day(SID, true)
 		await settle()
 		check.call(_played == (["wd_knock", "wd_pavilion"] if indoors else ["wd_pavilion"]) and _gs.has_flag("wudang_morning_sparring_habit") and _router.current_region_id == MT, "pavilion_practice_%s" % indoors, str(_played))
-		check.call(_said.any(func(t: String) -> bool: return t.begins_with("石小满，快起来")), "sister_calls_hero_by_name_%s" % indoors)
+		check.call(_said.any(func(t: String) -> bool: return t.begins_with("石小满！起来")), "sister_calls_hero_by_name_%s" % indoors)
 		check.call(_dir.check_cond(SID + ":member") and not _player.controls_locked and _player.position.distance_to(Vector3(0.0, 0.04, 6.0)) < 0.3, "back_in_the_plaza_%s" % indoors, str(_player.position))
 
 	# ---------- 4b. 后山松岭的脚印石壁：门里的人走近才看出门道
@@ -251,7 +251,7 @@ static func run(main_node: Node) -> void:
 				check.call(hp == base + (25 if healed else 0), "%s_break_%d_hp" % [id, i + 1], "%d%%" % hp)
 				check.call(bool(_dir.get_story(SID)["arena_edge"]) == not healed, "%s_break_%d_edge" % [id, i + 1])
 		check.call(_played.has("wd_gate") == won[2] and _bm._stages.values().all(func(s: Node) -> bool: return not s.has_node(FrostRim.NODE)), "%s_gate_only_after_a_win" % id)
-		ends[id] = [_sm.get_fortune(SID), _played.back(), int(_dir.get_story(SID)["arc_stage"]), _said.has("武当声望日隆") or _said.any(func(t: String) -> bool: return t.contains("丹泉浊去"))]
+		ends[id] = [_sm.get_fortune(SID), _played.back(), int(_dir.get_story(SID)["arc_stage"]), _said.has("武当声望日隆") or _said.any(func(t: String) -> bool: return t.contains("真传玉牌你拿着"))]
 		check.call(_played.slice(-2) == (["wd_verdict", "wd_chestnuts"] if id in ["catch", "trace"] else [_played[-2], "wd_verdict"]) and int(_dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_DONE and _gs.inventory_items.has("「衡」字乌木筹") == won[2], "%s_verdict_closes_the_ceremony" % id, str(ends[id]))
 		check.call(not _cs.is_cast_standing("wd_bouts") and _dq.npc_region("npc_wudang_song") == MT, "%s_everyone_goes_home" % id)
 		if id == "catch":
