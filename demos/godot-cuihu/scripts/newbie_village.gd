@@ -90,7 +90,6 @@ var martial: MartialMeridianSystem
 var game_state: GameStateStore
 var battle_requester: Callable # (encounter_id: String) -> bool
 var escort := EscortFate.new() # 赵镖头和镖车的下落
-var _zhao_spot: Dictionary = {}
 var is_busy: Callable # 战斗中、切场中返回 true
 var cutscene: CutscenePlayer
 
@@ -207,10 +206,10 @@ func _on_region_changed(_region_id: String, _spawn_id: String) -> void:
 ## 只摆镖车和赵镖头，不记旗标：读档读到一半、演出连着切图时也会走到这里，其余的等 sync_world
 func _place_escort() -> void:
 	escort.dress_region()
-	var spot := escort.spot()
-	if not is_active() and spot != _zhao_spot:
-		_zhao_spot = spot
-		dq.set_npc_spot(NPC_ZHAO, spot)
+	if is_active():
+		return
+	var from := dq.npc_region(NPC_ZHAO)
+	if dq.set_npc_spot(NPC_ZHAO, escort.spot()) and world_router.current_region_id in [from, dq.npc_region(NPC_ZHAO)]:
 		dq.respawn_npcs()
 
 
@@ -235,7 +234,6 @@ func sync_world() -> void:
 	var spots: Dictionary = {NPC_ZHOU: BRIDGE_ZHOU} if _zhou_at_bridge and _done() else SPOTS.get(current_step(), {})
 	for id: String in [NPC_ZHAO, NPC_ZHOU, NPC_ENVOY]:
 		dq.set_npc_spot(id, spots.get(id, escort.spot() if id == NPC_ZHAO and not is_active() else {}))
-	_zhao_spot = escort.spot() if not is_active() else {}
 	escort.sync()
 	dq.respawn_npcs()
 	_sync_props()
