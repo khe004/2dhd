@@ -2,7 +2,7 @@ class_name RegionLuoyangWestWard
 extends LuoyangBlock
 
 ## 洛阳西坊（看板 #64）：恒通当铺、西坊杂货铺、往北下沉的幽巷和尽头的暗市、民居院门、晾衣竿、影壁；路南是水沟和菜畦。
-## 挂在 region_luoyang_square.gd 下面，本文件用自己的坐标，AT 是在整张洛阳图里的位置。布局来自 assets_build/60_luoyang_layout/layout_data.py 的 WEST。
+## 挂在 region_luoyang_city.gd 下面，本文件用自己的坐标，AT 是在整张洛阳图里的位置。布局来自 assets_build/60_luoyang_layout/layout_data.py 的 WEST。
 ## 暗市的门白天关着；入夜半开，巷里亮青灯，接引人才出来。
 
 const WARD_GLB := "lyw_ward.glb"
@@ -135,7 +135,7 @@ func build() -> Dictionary:
 	guide = get_node("DarkMarketGuide")
 	ambient = TownAmbient.new()
 	ambient.specs = WALKERS
-	ambient.leaves = false # 落叶全城共用一份，见 region_luoyang_square.gd
+	ambient.leaves = false # 落叶全城共用一份，见 region_luoyang_city.gd
 	add_child(ambient)
 	ambient.setup(player)
 	ambient.add_solid(guide) # 人藏起来就不挡，现身时和主角叠着就先让开

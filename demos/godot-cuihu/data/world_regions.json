@@ -137,7 +137,7 @@
     {
       "region_id": "C01_luoyang_city",
       "display_name": "中原·洛阳城",
-      "subtitle": "Phase 3A 首座枢纽城 · 武馆/书院/镖局/布告栏",
+      "subtitle": "天下之中 · 客栈 / 书院 / 武馆 / 镖局 / 东市",
       "province": "zhongyuan",
       "region_type": "hub_city",
       "sect_id": "",
@@ -157,43 +157,46 @@
       "world_map_pos": [0.42, 0.44],
       "spawns": {
         "from_east_road": {
-          "pos": [0.0, 0.0, 10.5],
+          "pos": [0.0, -1.05, 21.4],
           "facing": [0, -1]
         },
         "plaza": {
-          "pos": [-1.2, 0.0, 3.2],
+          "pos": [0.0, -0.45, 4.4],
+          "facing": [0, -1]
+        },
+        "west_entry": {
+          "pos": [-33.0, 0.0, -2.9],
+          "facing": [0, -1]
+        },
+        "east_entry": {
+          "pos": [31.0, 0.0, -2.9],
+          "facing": [0, -1]
+        },
+        "north_entry": {
+          "pos": [0.0, 4.0, -24.5],
           "facing": [0, -1]
         },
         "from_wuguan": {
-          "pos": [11.5, 0.0, -2.35],
+          "pos": [13.2, 0.0, -3.3],
           "facing": [0, 1]
         },
         "from_inn": {
-          "pos": [-11.2, 0.0, -2.45],
+          "pos": [-20.0, 0.0, -3.6],
           "facing": [0, 1]
         },
         "from_shuyuan": {
-          "pos": [-3.0, 0.0, -2.05],
+          "pos": [-9.0, 0.0, -3.1],
           "facing": [0, 1]
         }
-      },
-      "camera_follow": {
-        "target_clamp_z": [-100.0, 7.0]
-      },
-      "camera_dof": {
-        "dof_amount": 0.09,
-        "dof_near_margin": 9.0,
-        "dof_far_margin": 11.0,
-        "dof_near_transition": 6.0,
-        "dof_far_transition": 16.0
       },
       "portals": [
         {
           "portal_id": "portal_south_gate_to_heifeng",
           "target_region": "T02_heifeng_road_proto",
           "target_spawn": "from_west",
-          "trigger_pos": [0.0, 0.0, 12.6],
-          "trigger_radius": 1.8,
+          "trigger_pos": [0.0, -1.05, 23.4],
+          "trigger_radius": 1.6,
+          "trigger_half_x": 1.8,
           "enabled": true,
           "interact_prompt": "出城 · 黑风官道"
         },
@@ -201,8 +204,8 @@
           "portal_id": "portal_enter_wuguan",
           "target_region": "C01_ly_wuguan_yard",
           "target_spawn": "from_city",
-          "trigger_pos": [11.5, 0.0, -3.20],
-          "trigger_radius": 0.90,
+          "trigger_pos": [13.2, 0.6, -6.1],
+          "trigger_radius": 1.0,
           "enabled": true,
           "interact_prompt": "推门入内 · 中州武馆演武院"
         },
@@ -210,8 +213,8 @@
           "portal_id": "portal_enter_inn",
           "target_region": "C01_ly_inn_hall",
           "target_spawn": "from_city",
-          "trigger_pos": [-11.2, 0.0, -3.35],
-          "trigger_radius": 0.85,
+          "trigger_pos": [-20.0, 0.45, -5.9],
+          "trigger_radius": 1.0,
           "enabled": true,
           "interact_prompt": "推门入内 · 洛水客栈大堂"
         },
@@ -219,43 +222,39 @@
           "portal_id": "portal_enter_shuyuan",
           "target_region": "C01_ly_shuyuan_hall",
           "target_spawn": "from_city",
-          "trigger_pos": [-3.0, 0.0, -2.65],
-          "trigger_radius": 0.80,
+          "trigger_pos": [-9.0, 0.9, -6.7],
+          "trigger_radius": 1.0,
           "enabled": true,
           "interact_prompt": "推门入内 · 洛邑书院讲堂"
         }
       ],
-      "encounters": []
-    },
-    {
-      "region_id": "C01_luoyang_square",
-      "display_name": "洛阳 · 中央广场",
-      "subtitle": "重做样板",
-      "province": "zhongyuan",
-      "region_type": "hub_city",
-      "sect_id": "",
-      "facilities": [],
-      "is_safe_zone": true,
-      "uses_shared_water": false,
-      "scene_path": "res://scripts/region_luoyang_square.gd",
-      "default_atmosphere": {
-        "season": "AUTUMN",
-        "weather": "CLEAR",
-        "is_dusk": false
-      },
-      "audio_profile": {
-        "bgm_id": "bgm_zhongyuan_zen",
-        "ambient_id": "amb_city_market"
-      },
-      "world_map_pos": [0.42, 0.44],
-      "spawns": {
-        "square": {
-          "pos": [0.0, -0.45, 4.4],
-          "facing": [0, -1]
+      "encounters": [],
+      "areas": [
+        {
+          "name": "西坊",
+          "rect": [-110, -60, -40, 40]
+        },
+        {
+          "name": "西坊",
+          "rect": [-40, -12, -28.2, 40]
+        },
+        {
+          "name": "北街",
+          "rect": [-40, -60, 40, -20.7]
+        },
+        {
+          "name": "东市",
+          "rect": [28.2, -20.7, 110, 40]
+        },
+        {
+          "name": "南大街",
+          "rect": [-28.2, 8.8, 28.2, 60]
+        },
+        {
+          "name": "中央广场",
+          "rect": [-40, -20.7, 28.2, 8.8]
         }
-      },
-      "portals": [],
-      "encounters": []
+      ]
     },
     {
       "region_id": "C01_ly_wuguan_yard",

@@ -1,7 +1,7 @@
 class_name TownAmbient
 extends Node3D
 ## 洛阳城街市生活氛围组件（看板 #20）：
-##   1. 7 名独立无名市井平民精灵与专属 OpenGL 法线的行人巡游（严守 0.0175 m/px、foot_y=92、4 向行走切换，不与固定具名 NPC 撞脸）
+##   1. 无名市井平民精灵与专属 OpenGL 法线的行人巡游（严守 0.0175 m/px、foot_y=92、4 向行走切换，不与固定具名 NPC 撞脸）
 ##   2. 遇玩家 <1.25 m 自动礼让停步并转向玩家，离开后恢复沿闭环路网巡游
 ##   3. Layer 2 像素化秋日枯黄/赭红落叶随风飘旋落地粒子（0.0175 m/px 基准，上限 <= 1.35x）
 
@@ -11,114 +11,8 @@ const CELL_W := 64.0
 const CELL_H := 96.0
 const WALK_BOB_PX := 1.4
 
-## 闭环路网编排（均位于 y=0 可走区内，避开古井、布告栏、茶桌与摊位碰撞盒）
-const PEDESTRIAN_SPECS := [
-	{
-		"id": "ped_civ_porter",
-		"label": "灰麻脚夫",
-		"sheet": "npc_civ_01_sheet.png",
-		"normal": "npc_civ_01_normal.png",
-		"speed": 1.35,
-		"waypoints": [
-			Vector3(-4.0, 0.0, 3.2),
-			Vector3(14.5, 0.0, 1.0),
-			Vector3(26.5, 0.0, 1.0),
-			Vector3(26.5, 0.0, -1.3),
-			Vector3(14.5, 0.0, -1.3),
-			Vector3(-4.0, 0.0, -1.3),
-		],
-	},
-	{
-		"id": "ped_civ_merchant",
-		"label": "靛衣商贩",
-		"sheet": "npc_civ_02_sheet.png",
-		"normal": "npc_civ_02_normal.png",
-		"speed": 1.15,
-		"waypoints": [
-			Vector3(9.5, 0.0, 1.2),
-			Vector3(22.0, 0.0, 1.2),
-			Vector3(29.8, 0.0, -1.4),
-			Vector3(29.8, 0.0, -3.5),
-			Vector3(25.2, 0.0, -3.4),
-			Vector3(25.2, 0.0, -1.2),
-			Vector3(9.5, 0.0, -1.2),
-		],
-	},
-	{
-		"id": "ped_civ_woman",
-		"label": "赭衣妇人",
-		"sheet": "npc_civ_03_sheet.png",
-		"normal": "npc_civ_03_normal.png",
-		"speed": 1.26,
-		"waypoints": [
-			Vector3(16.5, 0.0, 0.4),
-			Vector3(38.0, 0.0, 0.4),
-			Vector3(44.8, 0.0, 0.4),
-			Vector3(44.8, 0.0, -1.5),
-			Vector3(29.5, 0.0, -1.5),
-			Vector3(16.5, 0.0, -1.5),
-		],
-	},
-	{
-		"id": "ped_civ_guest",
-		"label": "豆青茶客",
-		"sheet": "npc_civ_04_sheet.png",
-		"normal": "npc_civ_04_normal.png",
-		"speed": 1.22,
-		"waypoints": [
-			Vector3(22.4, 0.0, 4.0),
-			Vector3(32.5, 0.0, 4.0),
-			Vector3(44.2, 0.0, 4.0),
-			Vector3(44.2, 0.0, 5.7),
-			Vector3(22.4, 0.0, 5.7),
-		],
-	},
-	{
-		"id": "ped_civ_youth",
-		"label": "土黄少年",
-		"sheet": "npc_civ_05_sheet.png",
-		"normal": "npc_civ_05_normal.png",
-		"speed": 1.38,
-		"waypoints": [
-			Vector3(20.0, 0.0, 0.8),
-			Vector3(25.8, 0.0, 4.7),
-			Vector3(34.2, 0.0, 4.7),
-			Vector3(34.2, 0.0, 0.8),
-		],
-	},
-	{
-		"id": "ped_civ_artisan",
-		"label": "烟青工匠",
-		"sheet": "npc_civ_06_sheet.png",
-		"normal": "npc_civ_06_normal.png",
-		"speed": 1.18,
-		"waypoints": [
-			Vector3(35.8, 0.0, -1.1),
-			Vector3(44.6, 0.0, -1.1),
-			Vector3(44.6, 0.0, 5.2),
-			Vector3(37.6, 0.0, 5.2),
-			Vector3(37.6, 0.0, -1.1),
-		],
-	},
-	{
-		"id": "ped_civ_elder",
-		"label": "褐衣老翁",
-		"sheet": "npc_civ_07_sheet.png",
-		"normal": "npc_civ_07_normal.png",
-		"speed": 1.08,
-		"waypoints": [
-			Vector3(-9.5, 0.0, 2.2),
-			Vector3(-4.0, 0.0, 4.6),
-			Vector3(7.5, 0.0, 4.6),
-			Vector3(10.5, 0.0, 1.8),
-			Vector3(6.5, 0.0, -1.5),
-			Vector3(-4.0, 0.0, -1.5),
-		],
-	},
-]
-
-## 谁在哪条路上走；换地图时在 setup 之前换掉
-var specs: Array = PEDESTRIAN_SPECS
+## 谁在哪条路上走，setup 之前填好：{id, sheet, normal, speed, waypoints}
+var specs: Array = []
 ## 洛阳分块不各自带落叶，全城共用广场那一份
 var leaves := true
 var _player: PlayerController = null

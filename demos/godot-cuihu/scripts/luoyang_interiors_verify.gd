@@ -57,7 +57,7 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 		main_node.battle_manager.setup_capture_scene("battle_move")
 	elif view == "city_door":
 		router.travel_to(C01, "from_wuguan", true)
-		player.set_pose(Vector3(11.5, 0.0, -3.10), 3, 0)
+		player.set_pose(Vector3(13.2, 0.6, -5.95), 3, 0)
 		main_node._on_preset_selected(0)
 		main_node._snap_camera_to_preset(0)
 		main_node._update_dof_focus()
@@ -156,13 +156,14 @@ static func run(main_node: Node3D) -> void:
 	var c01_pose: Dictionary = main_node.get_preset_pose(0)
 	var c01_dist := (c01_pose["pos"] as Vector3).distance_to(c01_pose["target"] as Vector3)
 	var c01_dof_amt := (cam.attributes as CameraAttributesPractical).dof_blur_amount
-	check.call(router.current_region_id == C01 and absf(c01_dist - 22.8) < 0.05 and absf(c01_dof_amt - 0.09) < 0.01,
+	var c01_sun_e: float = main_node.sun_light.light_energy
+	check.call(router.current_region_id == C01 and absf(c01_dist - 22.8) < 0.05 and c01_dof_amt <= 0.15,
 		"c01_outdoor_camera_and_dof_baseline", "dist=%.2f dof=%.2f" % [c01_dist, c01_dof_amt])
 
 	# ==================================================================
 	# PART A: 中州武馆 · 演武院（C01_ly_wuguan_yard）
 	# ==================================================================
-	player.set_pose(Vector3(11.5, 0.0, -3.15), 3, 0)
+	player.set_pose(Vector3(13.2, 0.6, -5.95), 3, 0)
 	await tree.physics_frame
 	await tree.process_frame
 	var wg_door := dq.get_nearest_interactable()
@@ -318,12 +319,10 @@ static func run(main_node: Node3D) -> void:
 	var c01_after_wg_pose: Dictionary = main_node.get_preset_pose(0)
 	var c01_after_wg_dist := (c01_after_wg_pose["pos"] as Vector3).distance_to(c01_after_wg_pose["target"] as Vector3)
 	check.call(
-		router.current_region_id == C01 and player.position.distance_to(Vector3(11.5, 0.0, -2.35)) < 0.05
+		router.current_region_id == C01 and player.position.distance_to(Vector3(13.2, 0.0, -3.3)) < 0.05
 		and absf(c01_after_wg_dist - 22.8) < 0.05
-		and atmo.is_region_env_override_active()
-		and not bool(atmo.region_env_override.get("enclosed", false))
-		and not bool(atmo.region_env_override.get("hide_god_rays", false))
-		and absf(main_node.sun_light.light_energy - 1.42) < 0.08
+		and not atmo.is_region_env_override_active() and atmo.region_env_override.is_empty()
+		and absf(main_node.sun_light.light_energy - c01_sun_e) < 0.05
 		and atmo.particle_root.visible,
 		"exit_wuguan_returns_to_door_spawn_and_restores_outdoor",
 		"pos=%s sun_e=%.2f" % [str(player.position), main_node.sun_light.light_energy]
@@ -332,7 +331,7 @@ static func run(main_node: Node3D) -> void:
 	# ==================================================================
 	# PART B: 洛水客栈 · 大堂（C01_ly_inn_hall）
 	# ==================================================================
-	player.set_pose(Vector3(-11.2, 0.0, -3.30), 3, 0)
+	player.set_pose(Vector3(-20.0, 0.45, -5.8), 3, 0)
 	await tree.physics_frame
 	await tree.process_frame
 	var inn_door := dq.get_nearest_interactable()
@@ -457,11 +456,9 @@ static func run(main_node: Node3D) -> void:
 	await tree.physics_frame
 	await tree.process_frame
 	check.call(
-		router.current_region_id == C01 and player.position.distance_to(Vector3(-11.2, 0.0, -2.45)) < 0.05
-		and atmo.is_region_env_override_active()
-		and not bool(atmo.region_env_override.get("enclosed", false))
-		and not bool(atmo.region_env_override.get("hide_god_rays", false))
-		and absf(main_node.sun_light.light_energy - 1.42) < 0.08
+		router.current_region_id == C01 and player.position.distance_to(Vector3(-20.0, 0.0, -3.6)) < 0.05
+		and not atmo.is_region_env_override_active() and atmo.region_env_override.is_empty()
+		and absf(main_node.sun_light.light_energy - c01_sun_e) < 0.05
 		and atmo.particle_root.visible,
 		"exit_inn_returns_to_inn_door_spawn_and_restores_env",
 		"pos=%s sun_e=%.2f" % [str(player.position), main_node.sun_light.light_energy]
@@ -470,7 +467,7 @@ static func run(main_node: Node3D) -> void:
 	# ==================================================================
 	# PART C: 洛邑书院 · 讲堂（C01_ly_shuyuan_hall）
 	# ==================================================================
-	player.set_pose(Vector3(-3.0, 0.0, -2.60), 3, 0)
+	player.set_pose(Vector3(-9.0, 0.9, -6.5), 3, 0)
 	await tree.physics_frame
 	await tree.process_frame
 	var sy_door := dq.get_nearest_interactable()
@@ -624,7 +621,7 @@ static func run(main_node: Node3D) -> void:
 	dq.try_interact_nearby(true)
 	await tree.physics_frame
 	await tree.process_frame
-	check.call(router.current_region_id == C01 and player.position.distance_to(Vector3(-3.0, 0.0, -2.05)) < 0.05,
+	check.call(router.current_region_id == C01 and player.position.distance_to(Vector3(-9.0, 0.0, -3.1)) < 0.05,
 		"exit_shuyuan_returns_to_shuyuan_door_spawn", str(player.position))
 
 	router.travel_to(T01, "default", true)

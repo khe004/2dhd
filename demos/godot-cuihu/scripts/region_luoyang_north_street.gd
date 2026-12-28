@@ -2,7 +2,7 @@ class_name RegionLuoyangNorthStreet
 extends LuoyangBlock
 
 ## 洛阳北街（看板 #63）：织锦布庄、回春药铺、威远镖局、六扇门、百炼铁匠铺一字排开，正中一条巷子通北邙门。
-## 挂在 region_luoyang_square.gd 下面，本文件用自己的坐标，AT 是在整张洛阳图里的位置。布局来自 assets_build/60_luoyang_layout/layout_data.py 的 NORTH。
+## 挂在 region_luoyang_city.gd 下面，本文件用自己的坐标，AT 是在整张洛阳图里的位置。布局来自 assets_build/60_luoyang_layout/layout_data.py 的 NORTH。
 ## 西边一段街高出三级，布庄和药铺在上面。
 
 const NORTH_GLB := "lyn_street.glb"
@@ -95,7 +95,7 @@ func build() -> Dictionary:
 		add_idle_figure("NorthFolk_%d" % i, PEOPLE[i][0], PEOPLE[i][1], PEOPLE[i][2])
 	ambient = TownAmbient.new()
 	ambient.specs = WALKERS
-	ambient.leaves = false # 落叶全城共用一份，见 region_luoyang_square.gd
+	ambient.leaves = false # 落叶全城共用一份，见 region_luoyang_city.gd
 	add_child(ambient)
 	ambient.setup(player)
 	_light_paper()
