@@ -625,9 +625,10 @@ func _sheet_cols(sheet_name: String) -> int:
 	return PlayerController.sheet_cols(sheet_name) if is_player else 4
 
 
-## 重要的人另有一轮 12 帧的走和跑（gait 每格 64 宽，run 每格 96 宽），没有的返回空
+## 重要的人另有一轮 12 帧的走和跑（gait 每格 64 宽；run 每格 96 宽，npc_ 开头的 64 宽），没有的返回空
 static func gait_sheets(variant: String) -> Dictionary:
-	for who: String in ["enemy_" + variant, "npc_" + variant]:
+	var base := variant.trim_prefix("npc_") # 战斗和剧情数据里写的是 npc_wudang_song
+	for who: String in ["enemy_" + base, "npc_" + base]:
 		var out := {}
 		for k: String in ["gait", "run"]:
 			var stem := "%s_%s" % [who, k]
@@ -1016,7 +1017,7 @@ func _show_sheet(sheet_name: String) -> void:
 		"run":
 			alb = _tex_run
 			nrm = _norm_run
-			cell_w = PlayerController.CELL_W_RUN if is_player or _has_gait else 80.0
+			cell_w = float(alb.get_width()) / PlayerController.RUN_COLS if _has_gait else (PlayerController.CELL_W_RUN if is_player else 80.0)
 		"channel":
 			alb = _tex_channel
 			nrm = _norm_channel
@@ -1052,7 +1053,7 @@ func _apply_frame() -> void:
 	var col := int(stance[1]) if _in_stance else clampi(anim_frame, 0, _sheet_cols(active_sheet) - 1)
 	if _npc_sheet and active_sheet == "walk" and not _in_stance:
 		col %= 2
-	elif _npc_sheet and not _npc_combat:
+	elif _npc_sheet and active_sheet == "combat" and not _npc_combat:
 		col = [0, 2, 3, 3][col]
 	if sprite_mat != null:
 		sprite_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(clampi(facing_row, 0, 3))))

@@ -615,6 +615,23 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 	await bm._animate_unit_path(thug, near, bm._cast_generation)
 	check.call(not thug.has_gait() and thug.active_sheet == "walk" and thug.anim_frame == 0 and thug.grid_cell == near[0], "four_frame_foe_walks_as_before")
 	main_node.call("_exit_battle_immediate")
+	# 宋明远：也用 12 帧跑，图每格 64 宽，不能拉宽
+	main_node.request_encounter_battle("wudang_spar_song", true)
+	bm.set_simulation_frozen(true)
+	var song := bm.dummies[0]
+	song.set_sheet("run")
+	song.set_frame(11)
+	check.call(song.has_gait() and is_equal_approx((song.sprite_mesh.mesh as QuadMesh).size.x, 64.0 * PlayerController.PIXEL_SIZE) and song.sprite_mat.get_shader_parameter("grid_size") == Vector2(12.0, 4.0) and (song.sprite_mat.get_shader_parameter("frame_coords") as Vector2).x == 11.0, "song_runs_with_twelve_frames")
+	main_node.call("_exit_battle_immediate")
+	# 老翁没有跑步图，剧情里让他跑就用走路图
+	var elder := CutsceneActor.new()
+	main_node.add_child(elder)
+	elder.setup_npc("npc_ly_elder_man_sheet.png", "npc_ly_elder_man_normal.png")
+	elder.moving = true
+	elder.running = true
+	elder.apply()
+	check.call(elder._sheet == "gait" and is_equal_approx(elder._quad.size.x, 64.0 * PlayerController.PIXEL_SIZE), "elder_without_run_walks", elder._sheet)
+	elder.free()
 	# 走和跑的图：四向各 12 帧，跑和走画法不同，剧情里也用得上
 	var g := BattleUnit.gait_sheets("wudang_shen")
 	check.call(g["gait"][0].get_size() == Vector2(768, 384) and g["run"][0].get_size() == Vector2(1152, 384) and g["gait"][1].get_size() == Vector2(768, 384) and g["run"][1].get_size() == Vector2(1152, 384) and BattleUnit.gait_sheets("wudang_qingxu").is_empty(), "shen_gait_sheets")

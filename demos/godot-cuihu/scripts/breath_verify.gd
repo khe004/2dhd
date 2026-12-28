@@ -211,13 +211,23 @@ static func _check_walkers(main_node: Node3D, player: PlayerController, check: C
 					break
 			if not (mat.get_shader_parameter("albedo_tex") as Texture2D).resource_path.ends_with("_gait_sheet.png") or cols.size() != PlayerController.GAIT_FRAMES:
 				bad.append("%s_gait(%d)" % [npc["id"], cols.size()])
+			if not _walks(npc):
+				bad.append(str(npc["id"]) + "_walk")
 			player.global_position = (npc["node"] as Node3D).global_position + Vector3(0.6, 0.0, 0.0)
 			a.step_simulation(0.01)
-			if mat.get_shader_parameter("albedo_tex") != npc["stand"][0] or mat.get_shader_parameter("grid_size") != Vector2(4.0, 4.0) or not SpriteBreath.is_breathing(mat):
+			if mat.get_shader_parameter("albedo_tex") != npc["stand"][0] or mat.get_shader_parameter("normal_tex") != npc["stand"][1] or mat.get_shader_parameter("grid_size") != Vector2(4.0, 4.0) or (mat.get_shader_parameter("frame_coords") as Vector2).x != 0.0 or not SpriteBreath.is_breathing(mat):
 				bad.append(str(npc["id"]) + "_stand")
 			player.global_position = Vector3(0.0, 0.0, 500.0)
+			a.step_simulation(0.05)
+			if not _walks(npc):
+				bad.append(str(npc["id"]) + "_resume")
 		a.set_process(true)
 	check.call(n >= 10 and bad.is_empty(), "luoyang_walkers_step", "%d 人 %s" % [n, bad])
+
+
+static func _walks(npc: Dictionary) -> bool:
+	var mat := npc["mat"] as ShaderMaterial
+	return mat.get_shader_parameter("albedo_tex") == npc["gait"][0] and mat.get_shader_parameter("normal_tex") == npc["gait"][1] and mat.get_shader_parameter("grid_size") == Vector2(float(PlayerController.GAIT_FRAMES), 4.0) and not SpriteBreath.is_breathing(mat)
 
 
 
@@ -242,6 +252,10 @@ static func demo(main_node: Node3D, spec: String) -> void:
 		var who: Node3D = null
 		for n: Node3D in main_node.find_children("NPC_" + rest, "Node3D", true, false):
 			who = n
+		if who == null:
+			push_error("街上没有这个路人：" + rest)
+			tree.quit(1)
+			return
 		var until := Time.get_ticks_msec() + 600000
 		var t := 0.0
 		while t < sec and Time.get_ticks_msec() < until:

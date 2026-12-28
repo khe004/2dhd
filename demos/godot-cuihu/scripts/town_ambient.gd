@@ -80,7 +80,7 @@ func _build_pedestrians() -> void:
 			"mesh": mi,
 			"mat": mat,
 			"stand": [TextureLoader.load_tex(str(spec["sheet"])), TextureLoader.load_tex(str(spec["normal"]))],
-			"gait": BattleUnit.gait_sheets(str(spec["sheet"]).trim_prefix("npc_").trim_suffix("_sheet.png"))["gait"],
+			"gait": BattleUnit.gait_sheets(str(spec["sheet"]).get_file().trim_suffix("_sheet.png")).get("gait", []),
 			"walking": false,
 			"waypoints": wps,
 			"wp_idx": 1 % wps.size(),
@@ -234,7 +234,7 @@ func step_simulation(delta: float) -> void:
 			var anim_t := float(npc["anim_t"]) + delta * float(npc["speed"]) * GAIT_FPS_PER_MPS
 			npc["anim_t"] = anim_t
 			_show_sheet(npc, true)
-			var frame_col := int(anim_t) % PlayerController.GAIT_FRAMES
+			var frame_col := int(anim_t) % PlayerController.GAIT_FRAMES if not (npc["gait"] as Array).is_empty() else 0
 			mat.set_shader_parameter("frame_coords", Vector2(float(frame_col), float(row)))
 			SpriteBreath.set_amount(mat, 0.0)
 		_npcs[i] = npc
@@ -242,7 +242,7 @@ func step_simulation(delta: float) -> void:
 
 ## 站着用四格的站姿表，走起来换成一轮 12 帧的走路表（assets_build/npc_gait）
 func _show_sheet(npc: Dictionary, walking: bool) -> void:
-	if bool(npc["walking"]) == walking:
+	if bool(npc["walking"]) == walking or (npc["gait"] as Array).is_empty():
 		return
 	npc["walking"] = walking
 	var mat := npc["mat"] as ShaderMaterial
