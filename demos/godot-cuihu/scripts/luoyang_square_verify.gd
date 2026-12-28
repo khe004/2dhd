@@ -7,7 +7,11 @@ extends RefCounted
 const REGION := "C01_luoyang_square"
 ## 广场 → 南大街南头 → 回广场 → 上街面 → 东头 → 西头 → 长坡第一个平台
 const WALK := [
-	Vector2(0.0, 7.0), Vector2(0.0, 12.0), Vector2(0.0, 23.0), Vector2(0.0, 12.0), Vector2(0.0, 6.0), Vector2(13.0, 5.4), Vector2(13.0, 0.0), Vector2(27.6, -1.8), Vector2(13.2, -2.6), Vector2(13.2, -5.6), Vector2(13.2, -2.6), Vector2(24.0, -2.6), Vector2(24.0, -5.6), Vector2(24.0, -2.6),
+	Vector2(0.0, 7.0), Vector2(0.0, 12.0), Vector2(0.0, 23.0), Vector2(0.0, 12.0), Vector2(0.0, 6.0), Vector2(13.0, 5.4), Vector2(13.0, 0.0), Vector2(27.6, -1.8),
+	# 东市：茶楼 → 粮行 → 瓷器铺 → 嵩阳门 → 东头 → 下码头 → 木栈台 → 从西边踏步上来
+	Vector2(38.0, -1.8), Vector2(49.3, -2.4), Vector2(49.3, -6.2), Vector2(49.3, -2.4), Vector2(60.2, -2.8), Vector2(60.2, -5.4), Vector2(60.2, -2.8), Vector2(71.4, -2.8), Vector2(71.4, -5.4), Vector2(71.4, -2.8), Vector2(81.0, -2.6), Vector2(81.0, -9.4), Vector2(81.0, -2.6),
+	Vector2(89.6, -1.0), Vector2(80.0, -0.2), Vector2(73.0, 0.4), Vector2(73.0, 5.6), Vector2(70.7, 5.6), Vector2(69.6, 4.5), Vector2(60.5, 4.5), Vector2(60.5, 8.4), Vector2(60.5, 5.6), Vector2(57.6, 4.4), Vector2(55.8, 5.0), Vector2(54.0, 5.7), Vector2(48.0, 5.6), Vector2(48.0, 0.4), Vector2(38.0, 0.2), Vector2(27.6, -1.8),
+	Vector2(13.2, -2.6), Vector2(13.2, -5.6), Vector2(13.2, -2.6), Vector2(24.0, -2.6), Vector2(24.0, -5.6), Vector2(24.0, -2.6),
 	Vector2(13.2, -2.6), Vector2(0.0, -2.6), Vector2(-9.0, -2.6), Vector2(-9.0, -6.2), Vector2(-9.0, -2.6), Vector2(-20.0, -2.6), Vector2(-20.0, -5.8), Vector2(-20.0, -2.6), Vector2(-27.6, -2.4), Vector2(-13.0, -0.4), Vector2(-13.0, 4.0), Vector2(-4.0, 5.6), Vector2(0.0, 4.0),
 	Vector2(0.0, -2.0), Vector2(0.0, -10.6),
 	# 上到北街：六扇门 → 铁匠铺 → 东头 → 镖局 → 药铺 → 布庄 → 西头 → 北邙门 → 再下坡回广场
@@ -43,10 +47,10 @@ static func run(main_node: Node3D) -> void:
 		return
 	var children := main_node.get_child_count()
 	# 走路时别让路人挡道
-	for a: TownAmbient in [region.ambient, (region.parts[0] as RegionLuoyangNorthStreet).ambient]:
+	for a: TownAmbient in region.find_children("*", "TownAmbient", true, false):
 		a.set_process(false)
 		for person: Node3D in a._solids:
-			person.position = Vector3(48.0, 0.0, -2.0)
+			person.position = Vector3(-300.0, 0.0, -2.0)
 	# 每一站：站得住、镜头看得见
 	var hidden: Array[Vector2] = []
 	for p: Vector2 in WALK:
@@ -86,10 +90,10 @@ static func run(main_node: Node3D) -> void:
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = ticks
 	Engine.max_physics_steps_per_frame = 8
-	check.call(got[0] == null and float(got[1]) < 0.3, "walk_all", "stuck=%s step=%.2f" % got)
+	check.call(got[0] == null and float(got[1]) < 0.3, "walk_all", "stuck=%s step=%.2f at=%s" % (got + [player.position]))
 	# 台基边上不能直接掉下来
 	var drop := 0.0
-	for e: Array in [[Vector3(13.2, 0.6, -5.5), Vector2(9.4, -5.5), Vector2(9.4, -4.4)], [Vector3(24.0, 0.3, -5.5), Vector2(27.6, -5.5), Vector2(27.6, -4.4)], [Vector3(11.0, 5.2, -31.0), Vector2(16.6, -31.0), Vector2(16.6, -29.4)], [Vector3(-10.1, 4.45, -30.6), Vector2(-15.0, -30.6), Vector2(-15.0, -29.0)]]:
+	for e: Array in [[Vector3(13.2, 0.6, -5.5), Vector2(9.4, -5.5), Vector2(9.4, -4.4)], [Vector3(24.0, 0.3, -5.5), Vector2(27.6, -5.5), Vector2(27.6, -4.4)], [Vector3(49.3, 0.6, -5.9), Vector2(55.4, -5.9), Vector2(55.4, -4.2)], [Vector3(11.0, 5.2, -31.0), Vector2(16.6, -31.0), Vector2(16.6, -29.4)], [Vector3(-10.1, 4.45, -30.6), Vector2(-15.0, -30.6), Vector2(-15.0, -29.0)]]:
 		player.set_pose(e[0], 0, 0)
 		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[1]]))[1]))
 		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[2]]))[1]))
@@ -103,6 +107,9 @@ static func run(main_node: Node3D) -> void:
 			ok = ok or (f[0] == sheet and stall != null and (f[1] as Vector3).distance_to(stall.position) < 1.2)
 		if not ok:
 			empty.append(sheet)
+	for s: Array in RegionLuoyangEastMarket.STALLS:
+		if not RegionLuoyangEastMarket.PEOPLE.any(func(f: Array) -> bool: return f[0] == s[2] and (f[1] as Vector3).distance_to(Vector3(s[1], 0.0, RegionLuoyangEastMarket.STALL_Z)) < 1.0):
+			empty.append(s[4])
 	check.call(empty.is_empty(), "every_stall_has_vendor", str(empty))
 	# 人不能站进墙和东西里
 	var stuck: Array[String] = []
@@ -139,7 +146,7 @@ static func run(main_node: Node3D) -> void:
 		if k < PixelDensityAudit.MIN_RATIO or k > PixelDensityAudit.MAX_RATIO:
 			grain.append("%s %.2f" % [key, k])
 	var mips: Array[String] = []
-	for where: Array in [["res://assets/models/", "ly_square_"], ["res://assets/models/", "lyn_street_"], ["res://assets/textures/", "lys_"]]:
+	for where: Array in [["res://assets/models/", "ly_square_"], ["res://assets/models/", "lyn_street_"], ["res://assets/models/", "lye_market_"], ["res://assets/textures/", "lys_"]]:
 		for png in DirAccess.get_files_at(where[0]):
 			if png.begins_with(where[1]) and png.ends_with(".png.import"):
 				var cfg := ConfigFile.new()
@@ -199,10 +206,11 @@ static func run(main_node: Node3D) -> void:
 ## 还显示着的东西里，有没有挡在镜头和头之间的
 static func _covered(region: RegionLuoyangSquare, cam: Vector3, head: Vector3) -> bool:
 	var v := head - cam
-	for part: String in ["Shops", "Props", "Plants"]:
-		var things := region.get_node(part).get_children()
-		for block: Node3D in region.parts:
-			things.append_array(block.get_node(part).get_children())
+	for part: String in ["Shops", "Props", "Plants", "Stalls", "Dock"]:
+		var things: Array[Node] = []
+		for block: Node3D in [region] + region.parts:
+			if block.has_node(part):
+				things.append_array(block.get_node(part).get_children())
 		for n: Node3D in things:
 			if not n.visible or String(n.name) == "LYS_Paifang" or n is OmniLight3D or (part == "Plants" and not String(n.name).contains("Tree_")):
 				continue
@@ -224,8 +232,8 @@ static func measure(main_node: Node3D, copies: int) -> void:
 		extra.player = main_node.player
 		main_node.add_child(extra)
 		extra.build()
-		extra.position = [Vector3(74.0, 0.0, 0.0), Vector3(-74.0, 0.0, 0.0), Vector3(74.0, 4.0, -46.0), Vector3(-74.0, 4.0, -46.0)][(i - 1) % 4]
-	for spot: String in ["sq_center", "sq_inn", "sq_east", "sq_south", "sq_slope", "nt_center", "nt_escort", "nt_yamen", "nt_west", "nt_gate", "nt_center@dusk"]:
+		extra.position = [Vector3(-74.0, 0.0, 0.0), Vector3(-74.0, 4.0, -46.0), Vector3(124.0, 0.0, 0.0), Vector3(124.0, 4.0, -46.0)][(i - 1) % 4]
+	for spot: String in ["sq_center", "sq_inn", "sq_east", "sq_south", "sq_slope", "nt_center", "nt_escort", "nt_yamen", "nt_west", "nt_gate", "et_west", "et_tea", "et_mid", "et_silk", "et_gate", "et_dock", "et_boats", "nt_center@dusk", "et_tea@dusk"]:
 		FollowCapture.setup_capture(main_node, spot)
 		for _i in range(60):
 			await tree.process_frame

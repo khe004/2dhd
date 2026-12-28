@@ -2,7 +2,7 @@ class_name RegionLuoyangSquare
 extends LuoyangBlock
 
 ## 洛阳重做的样板：中央广场、南大街和去北街的长坡（看板 #62）。坐标和 assets_build/60_luoyang_layout 的大图一致，原点是广场街面正中。
-## 北街是挂在下面的分块（region_luoyang_north_street.gd）。
+## 北街和东市是挂在下面的分块（region_luoyang_north_street.gd、region_luoyang_east_market.gd）。
 ## 现在只能用 --capture-follow 的 sq_* 机位和 --measure-square 进来看，正式的洛阳还是 region_luoyang_city.gd；整座城做完再换。
 ## 南大街 -1.05 → 广场 -0.45 → 街面 0 → 铺面台基 0.3 到 0.9 → 长坡 → 北街 4.0。
 
@@ -11,7 +11,9 @@ const SQUARE := -0.45
 const SOUTH := -1.05
 const BANK := -1.25 # 广场两边和南边的草坡
 const TOP := 4.0
-const X_END := 46.0 # 东西两头多铺一截，走到边上不露底
+const X_END := 46.0 # 西头多铺一截，走到边上不露底
+const X_EAST := 29.0 # 东头接东市
+const TERRACE_EAST := 57.5 # 北边的台地一直铺到东市茶楼后面
 const WALK_X := 28.4
 const ROAD_Z := Vector2(-3.6, 1.0)
 
@@ -36,9 +38,9 @@ const LAMPS := [
 	Vector3(-4.2, SQUARE, 7.6), Vector3(4.2, SQUARE, 7.6), Vector3(-4.2, SOUTH, 12.6), Vector3(4.2, SOUTH, 12.6), Vector3(-4.2, SOUTH, 18.4), Vector3(4.2, SOUTH, 18.4),
 ]
 const TREES := [
-	["fol_maple_full", -13.6, -11.0], ["fol_maple_sapling", 5.6, -10.6], ["fol_maple_lean", 19.4, -10.6], ["fol_maple_full", -28.4, -9.8], ["fol_maple_sapling", -4.3, -10.8], ["bamboo_cluster", -4.6, -8.4], ["fol_maple_full", 30.6, -9.6],
+	["fol_maple_full", -13.6, -11.0], ["fol_maple_sapling", 5.6, -10.6], ["fol_maple_lean", 19.4, -10.6], ["fol_maple_full", -28.4, -9.8], ["fol_maple_sapling", -4.3, -10.8], ["bamboo_cluster", -4.6, -8.4], 
 	["fol_maple_sapling", -34.0, -14.2], ["fol_maple_lean", -24.6, -14.4], ["fol_maple_sapling", -6.5, -14.4], ["fol_maple_sapling", 6.5, -14.4], ["fol_maple_lean", 26.6, -14.4], ["fol_maple_sapling", 37.0, -14.2],
-	["fol_maple_full", -17.0, -18.4], ["fol_pine_young", -9.4, -18.6], ["fol_maple_full", 10.0, -18.4], ["fol_pine_young", 19.0, -18.6], ["fol_maple_full", 31.0, -18.4], ["fol_maple_full", -30.0, -18.4], ["fol_maple_full", 42.0, -18.0], ["fol_maple_full", -42.0, -18.0],
+	["fol_maple_full", -17.0, -18.4], ["fol_pine_young", -9.4, -18.6], ["fol_maple_full", 10.0, -18.4], ["fol_pine_young", 19.0, -18.6], ["fol_maple_full", 31.0, -18.4], ["fol_maple_full", -30.0, -18.4], ["fol_maple_full", 42.0, -18.0], ["fol_maple_full", 52.4, -18.2], ["fol_maple_lean", 46.0, -14.2], ["fol_maple_full", -42.0, -18.0],
 	["fol_willow_weeping", -25.0, 13.4], ["fol_willow_weeping", 25.0, 13.4], ["fol_maple_sapling", -22.4, 3.0], ["fol_maple_sapling", 22.4, 3.0], ["fol_maple_sapling", -28.6, 4.6], ["fol_maple_sapling", 28.6, 4.6], ["fol_maple_sapling", -19.4, 14.4], ["fol_maple_sapling", 19.4, 14.4],
 ]
 ## 街面上的石花坛：x0、x1、z0、z1、脚下高度。靠墙根，不挡路
@@ -80,6 +82,8 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 	if p.y < SLOPE_END:
 		var y := RegionLuoyangNorthStreet.sample_walkable_height(p - Vector2(RegionLuoyangNorthStreet.AT.x, RegionLuoyangNorthStreet.AT.z))
 		return y + RegionLuoyangNorthStreet.AT.y if y > -900.0 else y
+	if p.x > WALK_X:
+		return RegionLuoyangEastMarket.sample_walkable_height(p - Vector2(RegionLuoyangEastMarket.AT.x, RegionLuoyangEastMarket.AT.z))
 	if absf(p.x) <= SLOPE_X - 0.2 and p.y < -5.2:
 		return slope_height(p.y)
 	for s: Array in SHOPS:
@@ -106,6 +110,8 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 
 ## 种花草的地方有多高；铺了石板的地方返回 NAN
 static func plant_height(p: Vector2) -> float:
+	if p.x > X_EAST - 0.4 and p.y > -12.45:
+		return NAN # 东市那一块自己种
 	for r: Array in PLANTERS:
 		if p.x > float(r[0]) + 0.1 and p.x < float(r[1]) - 0.1 and p.y > float(r[2]) + 0.05 and p.y < float(r[3]) - 0.05:
 			return float(r[4]) + 0.34
@@ -136,7 +142,7 @@ func build() -> Dictionary:
 	_build_plants()
 	_build_people()
 	_light_paper()
-	for part: LuoyangBlock in [RegionLuoyangNorthStreet.new()]:
+	for part: LuoyangBlock in [RegionLuoyangNorthStreet.new(), RegionLuoyangEastMarket.new()]:
 		part.player = player
 		part.position = part.get("AT")
 		add_child(part)
@@ -175,9 +181,9 @@ func _build_ground() -> void:
 	var turf := CragFlora.mountain_ground(GroundBlend.make_material([], 5.0, 0.35))
 	region_world_mats.append(turf)
 	# 街面：中间石板路，北边一条青砖人行道
-	_slab(g, "Street", -X_END, X_END, ROAD_Z.x, 0.72, STREET, road)
-	_slab(g, "StreetSide", -X_END, X_END, -5.45, ROAD_Z.x - 0.24, STREET, side)
-	kit.edging([Vector2(-X_END, ROAD_Z.x - 0.12), Vector2(X_END, ROAD_Z.x - 0.12)], STREET)
+	_slab(g, "Street", -X_END, X_EAST, ROAD_Z.x, 0.72, STREET, road)
+	_slab(g, "StreetSide", -X_END, X_EAST, -5.45, ROAD_Z.x - 0.24, STREET, side)
+	kit.edging([Vector2(-X_END, ROAD_Z.x - 0.12), Vector2(X_EAST, ROAD_Z.x - 0.12)], STREET)
 	# 广场：青砖底，正中石板路横竖两条
 	_slab(g, "SquareWest", -20.0, -3.2, 1.0, 8.7, SQUARE, side)
 	_slab(g, "SquareEast", 3.2, 20.0, 1.0, 8.7, SQUARE, side)
@@ -193,7 +199,7 @@ func _build_ground() -> void:
 		x = s.x + s.y + MountainKit.CHEEK_W
 	_ledge(kit, x, 20.0, 1.0, SQUARE, STREET, 0.86)
 	for s: float in [-1.0, 1.0]: # 广场东西两头，街面直接落到草地
-		_ledge(kit, minf(s * 20.0, s * X_END), maxf(s * 20.0, s * X_END), 1.0, -0.6, STREET, 0.86)
+		_ledge(kit, minf(s * 20.0, _end(s)), maxf(s * 20.0, _end(s)), 1.0, -0.6, STREET, 0.86)
 		kit.cope_line(Vector3(s * 20.05, SQUARE - 0.12, 1.1), Vector3(s * 20.05, SQUARE - 0.12, 8.7))
 		_ledge(kit, minf(s * (3.2 + MountainKit.CHEEK_W), s * 20.2), maxf(s * (3.2 + MountainKit.CHEEK_W), s * 20.2), 8.8, BANK, SQUARE, 8.62)
 		box_col(Vector3(s * 20.2, 0.2, 4.8), Vector3(0.4, 1.6, 7.8))
@@ -207,12 +213,14 @@ func _build_ground() -> void:
 		box_col(Vector3(s * 3.35, SOUTH + 0.7, 17.4), Vector3(0.2, 1.5, 14.4))
 	# 草地
 	_slab(g, "BankWest", -X_END, -20.0, 0.9, 8.75, -0.55, turf)
-	_slab(g, "BankEast", 20.0, X_END, 0.9, 8.75, -0.55, turf)
+	_slab(g, "BankEast", 20.0, X_EAST, 0.9, 8.75, -0.55, turf)
 	_slab(g, "BankSouthWest", -X_END, -3.3, 8.6, 32.0, BANK, turf)
-	_slab(g, "BankSouthEast", 3.3, X_END, 8.6, 32.0, BANK, turf)
+	_slab(g, "BankSouthEast", 3.3, X_EAST, 8.6, 32.0, BANK, turf)
 	for s: float in [-1.0, 1.0]:
-		_ledge(kit, minf(s * 20.0, s * X_END), maxf(s * 20.0, s * X_END), 8.75, BANK, -0.55, INF)
-	_slab(g, "Yard", -X_END, X_END, -12.6, -5.45, -0.01, turf)
+		_ledge(kit, minf(s * 20.0, _end(s)), maxf(s * 20.0, _end(s)), 8.75, BANK, -0.55, INF)
+	_slab(g, "Yard", -X_END, X_EAST, -12.6, -5.45, -0.01, turf)
+	for b: Array in [[1.0, 8.75, -0.5], [8.75, 32.0, BANK + 0.05]]: # 草坡东头是漕渠的石岸
+		_slab(g, "CanalBank", X_EAST - 0.3, X_EAST, b[0], b[1], b[2], MountainKit.world_material("stone_block", 3, Color(0.86, 0.85, 0.80)), 2.4)
 	# 去北街的长坡
 	for i in range(SLOPE.size()):
 		var s: Array = SLOPE[i]
@@ -224,8 +232,8 @@ func _build_ground() -> void:
 	var low := 0.0
 	for t: Array in TERRACES + [[-20.5, -21.0, TOP]]: # 最后一道是北街南边的挡土墙，街面由北街那一块铺
 		for e: float in [-1.0, 1.0]:
-			var a := minf(e * (SLOPE_X + 0.46), e * X_END)
-			var b := maxf(e * (SLOPE_X + 0.46), e * X_END)
+			var a := minf(e * (SLOPE_X + 0.46), -X_END if e < 0.0 else TERRACE_EAST)
+			var b := maxf(e * (SLOPE_X + 0.46), -X_END if e < 0.0 else TERRACE_EAST)
 			kit.wall(a, b, float(t[0]), low - 0.1, t[2])
 			if float(t[2]) < TOP:
 				_slab(g, "Terrace", a, b, float(t[1]), float(t[0]) - 0.5, float(t[2]) - 0.01, turf)
@@ -254,7 +262,7 @@ func _build_shops() -> void:
 	for px: float in [-3.75, -1.95, 1.95, 3.75]:
 		box_col(Vector3(px, 1.0, -5.4), Vector3(0.68, 2.0, 1.0))
 	# 南边和两头的民居，都只当街景
-	var houses := [["LYS_HouseA", -12.0, 19.6, SOUTH], ["LYS_HouseB", 12.0, 19.6, SOUTH], ["LYS_HouseB", -34.8, -6.6, 0.0], ["LYS_HouseA", 33.6, -6.4, 0.0], ["LYS_HouseA", 43.0, -6.8, 0.0], ["LYS_HouseA", -43.6, -6.4, 0.0]]
+	var houses := [["LYS_HouseA", -12.0, 19.6, SOUTH], ["LYS_HouseB", 12.0, 19.6, SOUTH], ["LYS_HouseB", -34.8, -6.6, 0.0], ["LYS_HouseA", -43.6, -6.4, 0.0]]
 	for i in range(houses.size()):
 		_part(root, houses[i][0], Vector3(houses[i][1], houses[i][3], houses[i][2]), "LYSHouse_%d" % i)
 
@@ -329,7 +337,7 @@ func _build_plants() -> void:
 		beds.fill(Rect2(r[0], r[2], float(r[1]) - float(r[0]), float(r[3]) - float(r[2])), 7, PlantBeds.SHRUB)
 	for t: Array in TERRACES:
 		for e: float in [-1.0, 1.0]:
-			beds.fill(Rect2(minf(e * 3.2, e * 44.0), float(t[1]) + 0.2, 40.8, float(t[0]) - float(t[1]) - 0.9), 90, PlantBeds.SHRUB)
+			beds.fill(Rect2(-44.0 if e < 0.0 else 3.2, float(t[1]) + 0.2, 40.8 if e < 0.0 else 53.0, float(t[0]) - float(t[1]) - 0.9), 90 if e < 0.0 else 116, PlantBeds.SHRUB)
 	for e: float in [-1.0, 1.0]:
 		beds.fill(Rect2(minf(e * 20.6, e * 40.0), 1.5, 19.4, 7.0), 130, PlantBeds.MEADOW + PlantBeds.SHRUB)
 		beds.fill(Rect2(minf(e * 5.6, e * 34.0), 9.2, 28.4, 6.6), 110, PlantBeds.SHRUB)
@@ -340,7 +348,7 @@ func _build_plants() -> void:
 	CragFlora.meadow(root, Rect2(-X_END, 1.2, 25.6, 7.4), 0.0, 5.0, 3, skip, 0.2, plant_height)
 	CragFlora.meadow(root, Rect2(20.4, 1.2, 25.6, 7.4), 0.0, 5.0, 4, skip, 0.2, plant_height)
 	CragFlora.meadow(root, Rect2(-36.0, 9.0, 72.0, 16.0), 0.0, 4.0, 5, skip, 0.25, plant_height)
-	CragFlora.meadow(root, Rect2(-X_END, -20.4, X_END * 2.0, 15.0), 0.0, 3.5, 6, skip, 0.2, plant_height)
+	CragFlora.meadow(root, Rect2(-X_END, -20.4, X_END + TERRACE_EAST, 15.0), 0.0, 3.5, 6, skip, 0.2, plant_height)
 
 
 ## 树根用的地面高度：没有草土的地方按附近的台地算，不返回 NAN
@@ -358,8 +366,15 @@ func _build_people() -> void:
 	ambient.specs = WALKERS
 	add_child(ambient)
 	ambient.setup(player)
-	if ambient._leaf_particles != null: # 落叶范围原来按旧洛阳写的，这里以广场为中心
-		ambient._leaf_particles.position = Vector3(0.0, 8.2, 2.0)
-		ambient._leaf_particles.emission_box_extents = Vector3(31.5, 1.8, 18.0)
+	ambient._leaf_particles.emission_box_extents = Vector3(28.0, 1.8, 15.0)
 
 
+## 落叶全城只有一份，跟着主角走
+func _process(delta: float) -> void:
+	super._process(delta)
+	if ambient != null and player != null:
+		ambient._leaf_particles.position = to_local(player.global_position) + Vector3(0.0, 8.2, 1.0)
+
+
+static func _end(s: float) -> float:
+	return -X_END if s < 0.0 else X_EAST

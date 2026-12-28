@@ -95,10 +95,9 @@ func build() -> Dictionary:
 		add_idle_figure("NorthFolk_%d" % i, PEOPLE[i][0], PEOPLE[i][1], PEOPLE[i][2])
 	ambient = TownAmbient.new()
 	ambient.specs = WALKERS
+	ambient.leaves = false # 落叶全城共用一份，见 region_luoyang_square.gd
 	add_child(ambient)
 	ambient.setup(player)
-	ambient._leaf_particles.position = Vector3(0.0, 8.2, 0.0)
-	ambient._leaf_particles.emission_box_extents = Vector3(34.0, 1.8, 8.0)
 	_light_paper()
 	return result()
 

@@ -119,6 +119,8 @@ const PEDESTRIAN_SPECS := [
 
 ## 谁在哪条路上走；换地图时在 setup 之前换掉
 var specs: Array = PEDESTRIAN_SPECS
+## 洛阳分块不各自带落叶，全城共用广场那一份
+var leaves := true
 var _player: PlayerController = null
 var _npc_root: Node3D = null
 var _leaf_particles: CPUParticles3D = null
@@ -134,7 +136,8 @@ func setup(p_player: PlayerController) -> void:
 	_player = p_player
 	_sprite_shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
 	_build_pedestrians()
-	_build_autumn_leaves()
+	if leaves:
+		_build_autumn_leaves()
 
 
 func _build_pedestrians() -> void:

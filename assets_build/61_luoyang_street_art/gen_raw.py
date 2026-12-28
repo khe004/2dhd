@@ -19,6 +19,8 @@ P = {
     "medicine": "Medicine cabinet wall of an old Chinese apothecary exactly filling the picture: a dense regular grid of small dark walnut wooden drawers, each with a tiny brass ring pull and a small blank paper label. No writing." + FLAT,
     "north_goods": "Four separate things arranged in a 2 by 2 grid with wide empty gaps: top left a wooden drying stand with three round shallow bamboo trays of dried herbs and roots one above another, top right a wooden stand with hoes, sickles and kitchen knives hanging from it, bottom left a wooden stand with bolts of cloth standing upright in muted red, blue and ochre, bottom right a heap of charcoal in a low wicker basket with a small shovel." + KEY,
     "lion": "One ancient Chinese guardian stone lion sitting on a carved square stone pedestal, weathered light grey stone, seen from the front, head slightly turned to the right, dignified, simple shapes." + KEY,
+    # 东市（#64）
+    "market": "Four separate things arranged in a 2 by 2 grid with wide empty gaps: top left a wooden stand with three hanging painted scrolls of ink mountains and bamboo, no writing on them, top right a wooden stand hung with rows of small embroidered silk sachets with tassels in muted red, green and ochre, bottom left a round clay stove with a tall stack of bamboo steamers on it, bottom right four plump tied hemp grain sacks stacked two on two." + KEY,
 }
 
 
