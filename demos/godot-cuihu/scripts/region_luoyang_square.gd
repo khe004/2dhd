@@ -151,6 +151,12 @@ func owns(n: Node) -> bool:
 	return not parts.any(func(part: Node) -> bool: return part.is_ancestor_of(n))
 
 
+func restore_occluders() -> void:
+	get_occluder_fader().restore_all()
+	for part in parts:
+		part.get_occluder_fader().restore_all()
+
+
 func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool = true) -> Array[String]:
 	var out := super.sync_camera_occlusion(cam_pos, hero_pos, immediate)
 	if immediate: # 每帧的那次各块自己算

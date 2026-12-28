@@ -9,7 +9,7 @@ extends RefCounted
 
 const CATALOG_PATH := "res://data/npc_sprite_catalog.json"
 const TEX_DIR := "res://assets/textures/"
-const EXPECTED_NPC_COUNT := 11
+const EXPECTED_NPC_COUNT := 18
 const EXPECTED_SHEET_W := 256
 const EXPECTED_SHEET_H := 384
 const EXPECTED_CELL_W := 64
@@ -92,6 +92,16 @@ static func run(main_node: Node3D) -> void:
 				str(Vector2i(port_tex.get_width(), port_tex.get_height()) if port_tex else Vector2i.ZERO),
 			]
 		)
+
+		# 有走路图的人，走路图也要在、尺寸和导入都要对
+		if e.has("walk_sheet"):
+			var walk_bad: Array[String] = []
+			for key: String in ["walk_sheet", "walk_normal"]:
+				var wt := TextureLoader.load_tex(str(e.get(key, "")))
+				if wt == null or wt.get_width() != EXPECTED_SHEET_W or wt.get_height() != EXPECTED_SHEET_H:
+					walk_bad.append(key)
+				walk_bad.append_array(_check_import_file(TEX_DIR + str(e.get(key, "")) + ".import", key == "walk_normal"))
+			check.call(walk_bad.is_empty(), "%s_walk_sheets" % nid, str(walk_bad))
 
 		# 3. Verify lossless .import settings (no mipmap, no VRAM compress, correct normal flag)
 		var imp_errs := _check_import_file(TEX_DIR + sheet_file + ".import", false)

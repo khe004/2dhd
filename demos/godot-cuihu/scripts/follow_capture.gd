@@ -76,7 +76,7 @@ const SPOTS := {
 	"nt_gate": ["C01_luoyang_square", "square", Vector3(0.0, 4.0, -34.0), 3],
 	"ly_talk_xu": ["C01_luoyang_square", "square", Vector3(9.4, 5.2, -31.4), 2, ["许照雪", "六扇门", "npc_ly_xu", "叫什么，从哪儿来，进城做什么。一样一样说，我记得慢。"]],
 	"ly_talk_gu": ["C01_luoyang_square", "square", Vector3(-5.2, 0.0, -3.4), 1, ["顾砚舟", "洛邑书院", "npc_ly_gu", "武当来的？正好，我这本闲书里就缺一个武当弟子，你坐，我请茶。茶钱你出。"]],
-	"ly_talk_pei": ["C01_luoyang_square", "square", Vector3(-9.4, 0.0, -3.4), 2, ["裴先生", "茶楼东家", "npc_ly_pei", "头一回来洛阳？外头风凉，先喝口热的，再说你要找的人。"]],
+	"ly_talk_pei": ["C01_luoyang_square", "square", Vector3(-9.4, 0.0, -3.4), 2, ["裴先生", "刻书商人", "npc_ly_pei", "头一回来洛阳？外头风凉，先喝口热的，再说你要找的人。"]],
 	"luoyang_street": ["C01_luoyang_city", "plaza", Vector3(-1.2, 0.0, 3.2), 3],
 	"luoyang_wuguan": ["C01_luoyang_city", "from_wuguan", Vector3(11.0, 0.0, 0.4), 3],
 	"luoyang_north": ["C01_luoyang_city", "plaza", Vector3(4.0, 0.0, -18.0), 3],

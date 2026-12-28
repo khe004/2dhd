@@ -74,7 +74,7 @@ static func run(main_node: Node3D) -> void:
 			alphas.append(1.0 - g.transparency)
 	var plaque := gate.find_child("SceneSign_lys_plaque_luoyang", true, false) as Node3D
 	check.call(plaque != null and plaque.is_visible_in_tree() and alphas.size() >= 3 and alphas.max() - alphas.min() < 0.02 and alphas.max() < 0.5, "paifang_fades_with_plaque", str(alphas))
-	region.get_occluder_fader().restore_all()
+	region.restore_occluders()
 	check.call(hidden.is_empty(), "hero_visible", str(hidden))
 	player.set_pose(Vector3(0.0, RegionLuoyangSquare.SQUARE, 4.4), 0, 0)
 	# 路很长，按四倍速走；每一步的时长不变
@@ -86,8 +86,6 @@ static func run(main_node: Node3D) -> void:
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = ticks
 	Engine.max_physics_steps_per_frame = 8
-	var lake: GeometryInstance3D = main_node.water_system.water_surface
-	check.call(lake != null and not lake.is_visible_in_tree(), "no_lake_no_reflection_pass")
 	check.call(got[0] == null and float(got[1]) < 0.3, "walk_all", "stuck=%s step=%.2f" % got)
 	# 台基边上不能直接掉下来
 	var drop := 0.0
@@ -151,17 +149,40 @@ static func run(main_node: Node3D) -> void:
 	check.call(mips.is_empty() and linear == 0, "nearest_no_mipmaps", "linear=%d %s" % [linear, mips])
 	check.call(grain.is_empty(), "pixel_density", "%d 种材质 %s" % [density.size(), grain])
 	region.set_dusk(true)
-	for block in region.parts: # 分块自己也会亮
-		block.set_dusk(true)
-		grain.append_array([] if block.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy > 1.0) and block._glow.size() >= 3 else ["lamps"])
-		block.set_dusk(false)
-	check.call(grain.is_empty(), "block_dusk_lights", str(grain))
 	var lit := region.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy > 1.0) and region._glow.all(func(m: StandardMaterial3D) -> bool: return m.emission_energy_multiplier > 0.5)
 	region.set_dusk(false)
 	var dark := region.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy < 0.01) and region._glow.all(func(m: StandardMaterial3D) -> bool: return m.emission_energy_multiplier < 0.2)
 	for key: String in RegionLuoyangSquare.PAPER: # 门窗用的每种窗纸都要在里面
 		dark = dark and region._glow.any(func(m: StandardMaterial3D) -> bool: return m.resource_name.contains(key))
 	check.call(lit and region._glow.size() >= 4 and dark, "dusk_lights", "lamps=%d glow=%d" % [region.lamp_lights.size(), region._glow.size()])
+	# 走真的昼夜切换：广场和分块要一起亮、一起灭
+	var odd: Array[String] = []
+	for dusk: bool in [true, false]:
+		main_node.atmosphere_system.set_dusk(dusk)
+		for _i in range(3):
+			await tree.process_frame
+		for block: LuoyangBlock in [region] + region.parts:
+			var lamps_ok := block.lamp_lights.all(func(l: OmniLight3D) -> bool: return (l.light_energy > 1.0) == dusk)
+			var glow_ok := block._glow.size() >= 3 and block._glow.all(func(m: StandardMaterial3D) -> bool: return (m.emission_energy_multiplier > 0.5) == dusk)
+			if not lamps_ok or not glow_ok:
+				odd.append("%s dusk=%s" % [block.name, dusk])
+	check.call(odd.is_empty(), "blocks_follow_dusk", str(odd))
+	# 倒影：看不见湖就停；回翠湖恢复；在翠湖开打、打完都还在
+	var water: WaterSystem = main_node.water_system
+	var refl: Array[bool] = [not water.reflecting]
+	router.travel_to("T01_watertown_proto", "default", true)
+	await tree.process_frame
+	refl.append(water.reflecting)
+	main_node._enter_battle_immediate()
+	await tree.process_frame
+	refl.append(water.reflecting)
+	main_node._exit_battle_immediate()
+	await tree.process_frame
+	refl.append(water.reflecting)
+	router.travel_to(REGION, "square", true)
+	await tree.process_frame
+	refl.append(not water.reflecting)
+	check.call(not refl.has(false), "reflection_follows_lake", str(refl))
 	router.travel_to("T02_heifeng_road_proto", "from_west", true)
 	await tree.physics_frame
 	router.travel_to(REGION, "square", true)

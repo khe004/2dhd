@@ -49,7 +49,7 @@ var ambient: TownAmbient
 
 
 static func street_y(x: float) -> float:
-	return HIGH if x <= STEP_X.y else (HIGH * (STEP_X.x - x) / (STEP_X.x - STEP_X.y) if x < STEP_X.x else 0.0)
+	return clampf(((STEP_X.x - x) / ((STEP_X.x - STEP_X.y) / 3.0) + 0.5) * HIGH / 3.0, 0.0, HIGH) if x < STEP_X.x + 0.1667 else 0.0
 
 
 static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) -> float:

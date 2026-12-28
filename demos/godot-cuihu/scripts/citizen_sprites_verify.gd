@@ -21,7 +21,7 @@ extends RefCounted
 const CATALOG_PATH := "res://data/npc_sprite_catalog.json"
 const TEX_DIR := "res://assets/textures/"
 
-const EXPECTED_NAMED_NPC_COUNT := 11
+const MIN_NAMED_NPC_COUNT := 11 # 有名有姓的人只增不减，准确人数由 --verify-npc-sprites 管
 const EXPECTED_CITIZEN_IDS := [
 	"npc_ly_elder_man",
 	"npc_ly_elder_woman",
@@ -88,7 +88,7 @@ static func run(main_node: Node3D) -> void:
 
 	var cat := parsed as Dictionary
 	var npcs: Array = cat.get("npcs", [])
-	check.call(npcs.size() == EXPECTED_NAMED_NPC_COUNT, "named_npcs_preserved", "count=%d" % npcs.size())
+	check.call(npcs.size() >= MIN_NAMED_NPC_COUNT, "named_npcs_preserved", "count=%d" % npcs.size())
 
 	var citizens: Array = cat.get("citizens", [])
 	check.call(citizens.size() == EXPECTED_CITIZEN_IDS.size(), "catalog_has_10_citizens", "count=%d" % citizens.size())
