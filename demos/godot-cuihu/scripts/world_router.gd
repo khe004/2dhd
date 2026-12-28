@@ -369,6 +369,13 @@ func _set_shared_water_visible(vis: bool) -> void:
 		var sub := env.get_node_or_null(n) as Node3D
 		if sub != null:
 			sub.visible = vis and (n == "CuihuWater" or not village) # 翠湖有自己的湖底和远山
+			if n == "DistantInkMountains" and _region_has_own_vista():
+				sub.visible = false
+
+
+## 这张图自己摆了远景（FarVista），那排共用的水墨山就收起来，免得挡在前面；打起来以后棋盘照旧用它
+func _region_has_own_vista() -> bool:
+	return bool((regions_by_id.get(current_region_id, {}) as Dictionary).get("own_vista", false)) and not bool(main_root.get("in_battle_mode"))
 
 
 func region_uses_shared_water(region_id: String) -> bool:
@@ -996,7 +1003,7 @@ func _show_village(vis: bool) -> void:
 	var env := main_root.get_node("Environment")
 	var shared := region_uses_shared_water(current_region_id)
 	(env.get_node("PondBed") as Node3D).visible = shared and not vis
-	(env.get_node("DistantInkMountains") as Node3D).visible = shared and not vis
+	(env.get_node("DistantInkMountains") as Node3D).visible = shared and not vis and not _region_has_own_vista()
 	var water := env.get_node("CuihuWater") as MeshInstance3D
 	var area := VillageLand.LAKE if vis else Rect2(-26.0, -21.0, 52.0, 40.0)
 	(water.mesh as PlaneMesh).size = area.size

@@ -157,3 +157,25 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 		region = main_node.village_land
 	if region != null and region.has_method("sync_camera_occlusion"):
 		region.call("sync_camera_occlusion", main_node.cam_cur_pos, main_node.player.position, true)
+
+
+## 量帧数：--measure-spots=站位,站位@季节-dusk…。每处热身 60 帧、量 300 帧；窗口要在最前面，被挡住时系统不画，数字是假的
+static func measure(main_node: Node3D, spots: String) -> void:
+	var tree := main_node.get_tree()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
+	for spot: String in spots.split(","):
+		setup_capture(main_node, spot)
+		for _i in range(60):
+			await tree.process_frame
+		var worst := 0.0
+		var t0 := Time.get_ticks_usec()
+		var last := t0
+		for _i in range(300):
+			await tree.process_frame
+			var now := Time.get_ticks_usec()
+			worst = maxf(worst, float(now - last) / 1000.0)
+			last = now
+		print("[SPOT_FPS] %s fps=%.0f worst=%.1fms draws=%d" % [spot, 300.0e6 / float(last - t0), worst, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	tree.quit(0)

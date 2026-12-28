@@ -162,6 +162,7 @@
 | 123 | 剧情和战斗里会走动的人也换上 12 帧走跑。第二批：武当弟子、清虚、松鹤、叶从安、外地香客、周铁拳、赵镖头、罗伯、清风使、许照雪；第三批：山贼、散修、执法弟子和《四箱药》其他三人 | #122 | P2 | claude | 进行中 | 第三批等 Kai 的视频 | `claude/project-thread-bphigf` | `assets_build/npc_gait/`、`npc_*_gait_*`、`npc_*_run_*`、`wild_beasts.gd` | 第二批报告 `files/2026-12-28-npc-gait-people.md`。顺手修了叶从安小屋夜戏里狼挡镜头 |
 | 124 | 全江湖同一个季节：翠湖、黑风官道等室外图和战斗棋盘都跟年历走；有屋顶的地方不进雪、雨和落叶 | Kai 2026-12-28 试玩 | P1 | claude | 进行中 | #121 | `claude/project-thread-mdypo8`，等 #125 合并后开 PR | `atmosphere_system.gd`、`sect_story_director.gd`、`world_regions.json`、各街区铺面 | 四季截图给 Kai 看过再合并 |
 | 125 | 赵镖头和镖车不再半年守在官道：救下的隔天回洛阳威远镖局；两个月没去救算没赶上，雷彪的悬赏照样能做；翠湖几个人、周铁拳的话和去处也跟着日子走 | Kai 2026-12-28 试玩 | P1 | claude | 进行中 | #110 | `claude/project-thread-mdypo8` | `escort_fate.gd`、`newbie_village.gd`、`region_heifeng_road.gd`、`cutscenes.json`、`dialogues.json`、`luoyang_points.gd` | 报告 `files/2026-12-28-赵镖头和镖车.md` |
+| 127 | 虚化的远景和前景剪影，先做两张样板：武当悬崖静室看云海道观，黑风官道看对面山上的黑风寨 | Kai 2026-12-28 | P2 | claude（agy 出图） | 进行中 | 无 | `claude/project-thread-i5ubqu` | `far_vista.gd`、`far_vista.gdshader`、`front_silhouette.gdshader`、`region_wudang_back.gd`、`region_heifeng_road.gd`、`world_regions.json`、`world_router.gd`、`assets_build/127_far_vista/` | 报告 `files/2026-12-28-far-vista.md`。样板 Kai 点头后再铺到别的图 |
 | 66 | 客栈二楼：一二楼在同一个场景，像剖开的屋子，上楼时镜头跟着抬高 | 25 | P2 | claude | 待认领 | 贴图 #71，先用占位 | - | `region_luoyang_interior.gd`、客栈 GLB、室内镜头 | 内景独立，不用等洛阳街区。改成两层后室内镜头换成 #36 的 C 档 |
 | 71 | 客栈室内贴图：地面、墙、亮窗、栏杆、床、屏风、挂轴、柜台、桌上吃食 | 25 | P2 | gemini | 待认领 | 无 | - | `assets_build/71_inn_interior_art/` | 规格第 6 节。只出图，建模在 #66 |
 
