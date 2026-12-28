@@ -349,7 +349,7 @@ func setup_bandit(cfg: Dictionary) -> void:
 	_tex_combat = TextureLoader.load_tex(str(spaths["combat_sheet"]))
 	_norm_combat = TextureLoader.load_tex(str(spaths["combat_normal"]))
 	var gait := gait_sheets(sprite_variant)
-	_has_gait = not gait.is_empty()
+	_has_gait = gait.has("run")
 	_tex_run = gait["run"][0] if _has_gait else _tex_walk
 	_norm_run = gait["run"][1] if _has_gait else _norm_walk
 	# 会拳掌的另有一张空手的图，没有的照用出招表
@@ -627,13 +627,15 @@ func _sheet_cols(sheet_name: String) -> int:
 
 ## 重要的人另有一轮 12 帧的走和跑（gait 每格 64 宽，run 每格 96 宽），没有的返回空
 static func gait_sheets(variant: String) -> Dictionary:
-	var out := {}
-	for k: String in ["gait", "run"]:
-		var stem := "enemy_%s_%s" % [variant, k]
-		if not ResourceLoader.exists("res://assets/textures/%s_sheet.png" % stem):
-			return {}
-		out[k] = [TextureLoader.load_tex(stem + "_sheet.png"), TextureLoader.load_tex(stem + "_normal.png")]
-	return out
+	for who: String in ["enemy_" + variant, "npc_" + variant]:
+		var out := {}
+		for k: String in ["gait", "run"]:
+			var stem := "%s_%s" % [who, k]
+			if ResourceLoader.exists("res://assets/textures/%s_sheet.png" % stem):
+				out[k] = [TextureLoader.load_tex(stem + "_sheet.png"), TextureLoader.load_tex(stem + "_normal.png")]
+		if out.has("gait"): # 老人只有走，没有跑
+			return out
+	return {}
 
 
 func has_gait() -> bool:

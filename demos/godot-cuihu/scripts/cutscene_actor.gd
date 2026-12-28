@@ -61,6 +61,7 @@ func setup_enemy(variant: String) -> void:
 
 func setup_npc(sheet: String, normal: String) -> void:
 	_tex = {"walk": [TextureLoader.load_tex(sheet), TextureLoader.load_tex(normal)]}
+	_tex.merge(BattleUnit.gait_sheets(sheet.get_file().trim_prefix("npc_").trim_suffix("_sheet.png")))
 	_prone = prone_stem(sheet)
 	_has_talk_cols = true
 	_build_sprite()
@@ -303,7 +304,7 @@ func apply() -> void:
 		else:
 			col = int(_anim_t * (RUN_FPS if running else WALK_FPS)) % 4
 		if _tex.has("gait"):
-			sheet = "run" if running else "gait"
+			sheet = "run" if running and _tex.has("run") else "gait"
 		elif _tex.has("step"):
 			sheet = "step"
 		elif _has_talk_cols:

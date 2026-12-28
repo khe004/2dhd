@@ -2,7 +2,7 @@ class_name BreathVerify
 extends RefCounted
 
 ## 看板 #98 无头门禁：--verify-breath。地图上的人和野兽站着都在呼吸，战斗里等待的人在呼吸，一动手一迈步就停；狼和老虎会踱步，踱到哪儿都站得住。
-## 录像：--demo-motion=<站位>|battle:<遭遇>|walk[:站位]|run[:站位],<秒>，配 --write-movie，站位名见 follow_capture.gd
+## 录像：--demo-motion=<站位>|battle:<遭遇>|walk[:站位]|run[:站位]|street:<路人 id>,<秒>，配 --write-movie，站位名见 follow_capture.gd
 
 const REGIONS := ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_inn_hall", "C01_ly_shuyuan_hall", "S05_wudang_mountain", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm", "S05_wudang_wild"]
 const FIGHTS := ["wudang_trial_shen", "wudang_spar_song", "houshan_python", "houshan_wolves"]
@@ -46,6 +46,8 @@ static func run(main_node: Node3D) -> void:
 			if not SpriteBreath.is_breathing(mat):
 				still.append("%s(%s)" % [mi.get_path(), file])
 		check.call(still.is_empty() and phases.size() == n, rid + "_everyone_breathes", "%d 个 %s" % [n, still.slice(0, 5)])
+		if rid == "C01_luoyang_city":
+			_check_walkers(main_node, player, check)
 
 	# 主角：站定呼吸，迈步就停
 	router.travel_to("S05_wudang_mountain", "default", true)
@@ -188,6 +190,37 @@ static func _check_pacing(check: Callable, tree: SceneTree, router: WorldRouter,
 	check.call(is_equal_approx(body.position.x, x) and SpriteBreath.is_breathing(p0["mat"]), "beast_holds_still_near_player")
 
 
+## 街上的行人：走着用 12 帧的走路表，十二格都轮到，身子不上下跳；主角靠近就停步，换回四格的站姿表
+static func _check_walkers(main_node: Node3D, player: PlayerController, check: Callable) -> void:
+	var bad: Array[String] = []
+	var n := 0
+	player.set_pose(Vector3(0.0, 0.0, 500.0), 0, 0)
+	for a: TownAmbient in main_node.find_children("*", "TownAmbient", true, false):
+		a.set_process(false)
+		for npc: Dictionary in a._npcs:
+			n += 1
+			var mat := npc["mat"] as ShaderMaterial
+			var mi := npc["mesh"] as MeshInstance3D
+			var y := mi.position.y
+			var cols := {}
+			for _i in range(60):
+				a.step_simulation(0.05)
+				cols[int((mat.get_shader_parameter("frame_coords") as Vector2).x)] = true
+				if not is_equal_approx(mi.position.y, y):
+					bad.append(str(npc["id"]) + "_hops")
+					break
+			if not (mat.get_shader_parameter("albedo_tex") as Texture2D).resource_path.ends_with("_gait_sheet.png") or cols.size() != PlayerController.GAIT_FRAMES:
+				bad.append("%s_gait(%d)" % [npc["id"], cols.size()])
+			player.global_position = (npc["node"] as Node3D).global_position + Vector3(0.6, 0.0, 0.0)
+			a.step_simulation(0.01)
+			if mat.get_shader_parameter("albedo_tex") != npc["stand"][0] or mat.get_shader_parameter("grid_size") != Vector2(4.0, 4.0) or not SpriteBreath.is_breathing(mat):
+				bad.append(str(npc["id"]) + "_stand")
+			player.global_position = Vector3(0.0, 0.0, 500.0)
+		a.set_process(true)
+	check.call(n >= 10 and bad.is_empty(), "luoyang_walkers_step", "%d 人 %s" % [n, bad])
+
+
+
 static func demo(main_node: Node3D, spec: String) -> void:
 	var arg := spec.split(",")
 	var sec := float(arg[1]) if arg.size() > 1 else 4.0
@@ -202,6 +235,21 @@ static func demo(main_node: Node3D, spec: String) -> void:
 			rest = rest.trim_suffix("@bare")
 		main_node.request_encounter_battle(rest, true)
 		bm.set_simulation_frozen(true)
+	elif kind == "street": # 镜头跟着洛阳街上的一个路人走，主角藏起来
+		main_node.world_router.travel_to("C01_luoyang_city", "plaza", true)
+		player.set_physics_process(false)
+		player.visible = false
+		var who: Node3D = null
+		for n: Node3D in main_node.find_children("NPC_" + rest, "Node3D", true, false):
+			who = n
+		var until := Time.get_ticks_msec() + 600000
+		var t := 0.0
+		while t < sec and Time.get_ticks_msec() < until:
+			player.global_position = who.global_position + Vector3(0.0, 0.0, 1.6)
+			t += main_node.get_process_delta_time()
+			await tree.process_frame
+		tree.quit(0)
+		return
 	else:
 		var moving := kind == "walk" or kind == "run"
 		var s: Array = FollowCapture.SPOTS[(rest if rest != "" else "wudang_taiji") if moving else kind]

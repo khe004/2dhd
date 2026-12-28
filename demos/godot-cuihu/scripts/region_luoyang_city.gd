@@ -60,8 +60,8 @@ const PEOPLE := [
 ## 走来走去的人，都在街面上（高度 0）
 const WALKERS := [
 	{"id": "porter", "sheet": "npc_civ_01_sheet.png", "normal": "npc_civ_01_normal.png", "speed": 1.3, "waypoints": [Vector3(-26.0, 0.0, -0.6), Vector3(26.0, 0.0, -0.6), Vector3(26.0, 0.0, -1.4), Vector3(-26.0, 0.0, -1.4)]},
-	{"id": "merchant", "sheet": "npc_civ_02_sheet.png", "normal": "npc_civ_02_normal.png", "speed": 1.15, "waypoints": [Vector3(20.0, 0.0, -2.2), Vector3(-24.0, 0.0, -2.2), Vector3(-24.0, 0.0, -1.8), Vector3(20.0, 0.0, -1.8)]},
-	{"id": "elder", "sheet": "npc_civ_07_sheet.png", "normal": "npc_civ_07_normal.png", "speed": 0.95, "waypoints": [Vector3(-3.0, 0.0, 0.2), Vector3(18.0, 0.0, 0.2), Vector3(18.0, 0.0, -0.2), Vector3(-3.0, 0.0, -0.2)]},
+	{"id": "constable", "sheet": "npc_ly_constable_sheet.png", "normal": "npc_ly_constable_normal.png", "speed": 1.15, "waypoints": [Vector3(20.0, 0.0, -2.2), Vector3(-24.0, 0.0, -2.2), Vector3(-24.0, 0.0, -1.8), Vector3(20.0, 0.0, -1.8)]},
+	{"id": "scholar", "sheet": "npc_ly_scholar_walker_sheet.png", "normal": "npc_ly_scholar_walker_normal.png", "speed": 0.95, "waypoints": [Vector3(-3.0, 0.0, 0.2), Vector3(18.0, 0.0, 0.2), Vector3(18.0, 0.0, -0.2), Vector3(-3.0, 0.0, -0.2)]},
 ]
 const OCCLUDERS := ["LYSTree_*", "LYS_Paifang*", "LYS_FlagPole*", "LYS_Well*", "LYSHouse_*", "LYS_Lamp_*", "SceneSign_lys_flag_*", "SceneSign_lys_plaque_inn", "SceneSign_lys_plaque_shuyuan", "SceneSign_lys_plaque_wuguan"] # 洛阳匾跟着牌坊淡，不能单独再登记
 const COUNTER_K := 0.8 # 柜台压矮一点，露出后面的摊主

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """路人行走视频的首帧：一张 1280x720 放 10 个人，两排五列，直接用游戏里的站姿放大 4 倍，长相不会走样。
-civ_03/04/06 是 civ_02 换色，civ_07 是 civ_01 换色，取帧后跟着换色，不占位置。
+civ_04/06 是 civ_02 换色，civ_07 是 civ_01 换色，取帧后跟着换色，不占位置。
 用法：start_frames.py left|front|back"""
 import sys
 from pathlib import Path
@@ -16,15 +16,17 @@ ROWS = {"front": 0, "left": 1, "back": 3}
 SCALE, CELL, FEET = 4, (256, 360), 330
 
 
-def with_staff(im: Image.Image, view: str) -> Image.Image:
-    """侧面视频把老翁的短拐杖画成了弯头长杖，三个朝向统一用长杖（staff.png 取自侧面视频）。"""
-    a = np.asarray(im).copy(); s = np.asarray(Image.open(OUT / "staff.png"))
-    if view == "front":
-        hand = a[62:71, 11:21].copy(); a[70:, 13:19] = 0
-        a = np.where(s[..., 3:] > 0, s, a); h = a[62:71, 11:21]; h[hand[..., 3] > 0] = hand[hand[..., 3] > 0]
-    else:
-        s = np.roll(s[:, ::-1], 1, 1); a[70:, 46:51] = 0
-        a = np.where(a[..., 3:] > 0, a, s)
+def with_staff(im: Image.Image, view: str, dx: int = 0) -> Image.Image:
+    """侧面视频把老翁的短拐杖画成了弯头长杖，站姿也统一用长杖（staff.png 取自侧面视频）。dx 是这一格的手比站姿那格偏多少。"""
+    a = np.asarray(im).copy(); s = np.roll(np.asarray(Image.open(OUT / "staff.png")), dx, 1); s = s.copy(); s[91:] = 0  # 杖头略高于脚底
+    r, g = a[..., 0].astype(int), a[..., 1].astype(int); y, x = np.mgrid[:96, :64]
+    side = x < 22 if view != "back" else x > 42
+    a[(y >= 70) & side & ((r > g * 1.45 + 12) | (r > 100) & (r > g + 25))] = 0  # 拐杖是红木色，袍子和鞋都不是
+    if view == "back":
+        s = np.roll(s[:, ::-1], 1, 1)
+        return Image.fromarray(np.where(a[..., 3:] > 0, a, s))
+    hand = a[62:71, 9:23].copy()
+    a = np.where(s[..., 3:] > 0, s, a); h = a[62:71, 9:23]; h[hand[..., 3] > 0] = hand[hand[..., 3] > 0]
     return Image.fromarray(a)
 
 
@@ -37,7 +39,7 @@ def figure(name: str, view: str) -> Image.Image:
         return im.resize((round(im.width * 74 * SCALE / im.height), 74 * SCALE), Image.NEAREST)
     im = Image.open(TEX / f"npc_{name}_sheet.png").convert("RGBA").crop((0, 96 * ROWS[view], 64, 96 * ROWS[view] + 96))
     im.putalpha(im.getchannel("A").point(lambda v: 255 if v > 127 else 0))
-    if name == "ly_elder_man" and view != "left":
+    if name == "ly_elder_man" and view != "left":  # 侧面首帧出视频时还是短拐杖
         im = with_staff(im, view)
     im = im.crop(im.getbbox())
     return im.resize((im.width * SCALE, im.height * SCALE), Image.NEAREST)

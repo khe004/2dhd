@@ -14,3 +14,6 @@ sessions/
 
 # 本地门禁日志
 .check-logs/
+
+# 路人走跑的原视频，6 条共约 18MB，只留在本机
+assets_build/npc_gait/clips/
