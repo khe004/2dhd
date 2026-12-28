@@ -669,8 +669,8 @@ static func film(main_node: Node, spec: String) -> void:
 	_gs.set_flag("wudang_morning_sparring_habit", true)
 	_sm.grant_renown(SID, 60)
 	_sm.try_promote(SID)
-	var ring := {"wd_ring_night": 0, "wd_old_register": 1, "wd_roof": 3} # 《没有她名字的擂台》从哪一步录起
-	var hour := {"wd_hour_out": 0, "wd_hour_rain": 1, "wd_hour_tea": 2} # 《半个时辰》
+	var ring := {"wd_ring_night": 0, "wd_old_register": 1, "wd_roof": 3, "wd_ring_open": 3, "wd_ring_lost": 3} # 《没有她名字的擂台》从哪一步录起
+	var hour := {"wd_hour_out": 0, "wd_hour_rain": 1, "wd_hour_wolves": 1, "wd_hour_tea": 2} # 《半个时辰》
 	if ring.has(arg[0]):
 		_gs.world_calendar.merge({"season_index": 2, "day": 45}, true)
 		_dir.get_story(SID)["side"] = {"ring_name": {"step": ring[arg[0]], "done": []}}
@@ -681,7 +681,7 @@ static func film(main_node: Node, spec: String) -> void:
 		_dir.get_story(SID)["side"] = {"ring_name": {"step": 4, "done": []}, "half_hour": {"step": hour[arg[0]], "done": []}}
 		_gs.set_flag("wudang_ye_message", true)
 		_dir.side.night = arg[0] != "wd_hour_tea"
-		_dir.side.rain = arg[0] == "wd_hour_rain"
+		_dir.side.rain = arg[0] in ["wd_hour_rain", "wd_hour_wolves"]
 		_router.encounters_off = true
 	elif LIGHT.has(arg[0]):
 		var when: Array = LIGHT[arg[0]]

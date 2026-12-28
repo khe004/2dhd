@@ -55,7 +55,7 @@
 | `title` | `text` `sub` | 人物登场的毛笔题名 |
 | `shake` `flash` `fade` `sfx` `wait` | | 震屏、闪白、黑幕、音效、停顿 |
 | `dim` | `to` `time` | 四周压暗，0 到 0.85，写 0 亮回来；忘了写，收场也会亮回来 |
-| `fire` | `id` `at` `size` `energy` | 摆一个点着的火盆，火光照人照地；`"off": true` 熄掉 |
+| `fire` | `id` `at` `size` `energy` `shadow` | 摆一个点着的火盆，火光照人照地；草木密的地方写 `"shadow": false`，火光不投影子，省一大截帧数；`"off": true` 熄掉 |
 | `gather` | `who` `color` `time` | 掌心聚气，光照在身上；`"off": true` 收 |
 | `clash` | `who`（两人）`color`（两种）`push` `time` `size` | 两股气对撞，说话时也不停；`push` 是相撞的地方，0 贴着第一个人，1 贴着第二个人，再写一次就推过去；`size` 是粗细，镜头拉远就写大一点；颜色和粗细以第一次为准，两个人的先后也别换。不写 `who` 就停 |
 | `ring` | `at` `color` `size` `time` | 贴地扩开的一圈气浪 |

@@ -113,7 +113,7 @@ static func _sparks(parent: Node3D, pos: Vector3, color: Color, amount: int, lif
 
 # ------------------------------------------------------------------ 火盆
 
-func fire(id: String, pos: Vector3, size: float, energy: float) -> void:
+func fire(id: String, pos: Vector3, size: float, energy: float, shadow: bool = true) -> void:
 	douse(id)
 	var r := _root("Fire_" + id, pos)
 	MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_dorm_in.glb", "WD_Brazier", r, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * size, "Brazier"), true)
@@ -124,7 +124,7 @@ func fire(id: String, pos: Vector3, size: float, energy: float) -> void:
 	up.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	up.emission_box_extents = Vector3(0.16, 0.05, 0.16) * size
 	up.preprocess = 2.0
-	_fires[id] = {"root": r, "light": _light(r, Color(1.0, 0.56, 0.24), 6.0 * size, Vector3(0.0, 0.95 * size, 0.25), true), "energy": energy, "seed": seed_v}
+	_fires[id] = {"root": r, "light": _light(r, Color(1.0, 0.56, 0.24), 6.0 * size, Vector3(0.0, 0.95 * size, 0.25), shadow), "energy": energy, "seed": seed_v}
 
 
 func douse(id: String) -> void:
