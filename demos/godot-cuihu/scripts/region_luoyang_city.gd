@@ -122,6 +122,8 @@ static func plant_height(p: Vector2) -> float:
 	for r: Array in PLANTERS:
 		if p.x > float(r[0]) + 0.1 and p.x < float(r[1]) - 0.1 and p.y > float(r[2]) + 0.05 and p.y < float(r[3]) - 0.05:
 			return float(r[4]) + 0.34
+	if p.y > 31.5:
+		return NAN # 草地南沿在 32，留出灌木的半径
 	if p.y > 8.75:
 		return BANK if absf(p.x) > 5.4 or (p.y < 10.1 and absf(p.x) > 3.8) else NAN
 	if p.y > 1.05:
