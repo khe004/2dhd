@@ -1262,7 +1262,12 @@ func validate_data() -> Array[String]:
 			if not scenes.has(hit.get_string(1)):
 				errs.append("对话 %s：没有演出 %s" % [did, hit.get_string(1)])
 	for enc: String in after_battle:
-		for next: Dictionary in [after_battle[enc], after_battle[enc].get("when", after_battle[enc])]:
+		var branches: Array = [after_battle[enc]]
+		if (after_battle[enc] as Dictionary).has("when"):
+			branches.append(after_battle[enc]["when"])
+			if not (after_battle[enc]["when"] as Dictionary).has("cond"):
+				errs.append("after_battle %s.when 没写 cond" % enc)
+		for next: Dictionary in branches:
 			_check_cond(next, "after_battle " + enc, errs)
 			for k: String in ["victory", "defeat"]:
 				if not scenes.has(str(next.get(k, ""))):

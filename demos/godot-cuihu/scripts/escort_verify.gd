@@ -14,6 +14,7 @@ static var _router: WorldRouter
 static var _gs: GameStateStore
 static var _nv: NewbieVillage
 static var _cut: CutscenePlayer
+static var _at_once := ""
 
 
 static func _bind(main_node: Node) -> void:
@@ -45,13 +46,22 @@ static func _start(days: int, bounty: int, opened: bool) -> void:
 
 static func _go(region: String, spawn: String) -> void:
 	_router.travel_to(region, spawn, true)
+	if region == EscortFate.ROAD: # 切图当帧就得是对的，不然墨幕拉开会看见车突然换样
+		_at_once = (_router.active_region_script_ref as RegionHeifengRoad).wagon
 	await NewbieVerify._settle(_main.get_tree())
 
 
 ## [赵镖头在不在、镖车什么样]
 static func _road() -> Array:
 	await _go(EscortFate.ROAD, "from_east")
-	return [_dq.is_npc_spawned(EscortFate.NPC), (_router.active_region_script_ref as RegionHeifengRoad).wagon]
+	var road := _router.active_region_script_ref as RegionHeifengRoad
+	if road.wagon != _at_once:
+		return ["切图后又换了样"]
+	for k: String in road._wagon_parts: # 看得见的才挡路
+		for c: CollisionShape3D in road._wagon_parts[k]["cols"]:
+			if c.disabled == (k == road.wagon):
+				return ["碰撞没跟着换"]
+	return [_dq.is_npc_spawned(EscortFate.NPC), road.wagon]
 
 
 static func _bureau() -> String:
@@ -129,7 +139,7 @@ static func run(main_node: Node) -> void:
 	var seen: Array[String] = []
 	for days: int in [29, 1, 29, 1]:
 		_gs.advance_day(days)
-		_nv.sync_world()
+		await NewbieVerify._settle(tree)
 		seen.append("%s%s" % [_nv.escort.phase(), "!" if bool(_gs.get_flag(EscortFate.FLAG_WARNED, false)) else ""])
 	check.call(",".join(seen) == "waiting,waiting!,waiting!,late!", "warned_a_month_ahead", str(seen))
 	var late_road: Array = await _road()
@@ -144,7 +154,10 @@ static func run(main_node: Node) -> void:
 		_cut.auto_trigger = true
 		player.set_pose(Vector3(4.6, 0.65, 1.7), 1, 0)
 		var opened := _cut.check_triggers() and _cut.scene_id == "heifeng_toll"
-		_cut.abort()
+		CutsceneVerify._run_to(_cut, "choice")
+		_cut.choose(1) # 先退开：手脚松开，人站在圈外
+		CutsceneVerify._play_through(_cut)
+		opened = opened and not player.controls_locked and not _cut.check_triggers()
 		if won:
 			_dq.on_encounter_victory(ENC)
 		_nv.on_encounter_finished(ENC, won)
@@ -179,12 +192,59 @@ static func run(main_node: Node) -> void:
 		_dq.close_dialogue()
 		check.call(id == ("dlg_zhao_late" if who == EscortFate.NPC else "dlg_ly_zhou_late") and _dq.get_quest_status(BOUNTY) == Q.ACTIVE, "late_bounty_from_" + who, id)
 
-	# 教学还没做完，日子过得再久也不算
+	# 教学还没做完，日子过得再久也不算；做完那天才开始数
 	_start(0, Q.NOT_STARTED, false)
 	_dq.quest_states[NewbieVillage.QUEST_ID]["status"] = Q.ACTIVE
 	_gs.global_flags.erase(NewbieVillage.FLAG_DONE_DAY)
 	_gs.advance_day(200)
-	check.call(_nv.escort.phase() == "waiting" and _nv._days_since_trouble() == 0, "tutorial_does_not_count")
+	_nv.sync_world()
+	var during := _nv.escort.phase()
+	_dq.quest_states[NewbieVillage.QUEST_ID]["status"] = Q.COMPLETED # 也是改版前做完教学、没记日子的旧档
+	await NewbieVerify._settle(tree)
+	check.call(during == "waiting" and _nv.escort.phase() == "waiting" and _nv._days_since_trouble() == 0, "tutorial_does_not_count")
+
+	# 没做过教学的旧档：没赶上，周铁拳还在茶楼，也能接；没接就直接打赢，照样去洛阳交
+	_start(EscortFate.LIMIT_DAYS, Q.NOT_STARTED, false)
+	_dq.quest_states[NewbieVillage.QUEST_ID]["status"] = Q.NOT_STARTED
+	_gs.global_flags.erase(NewbieVillage.FLAG_DONE_DAY)
+	_router.visited_regions = {T01: true}
+	_nv.sync_world()
+	sv.save_slot("slot_2")
+	_dq._toast_queue.clear()
+	sv.load_slot("slot_2", true)
+	await NewbieVerify._settle(tree)
+	check.call(_dq.is_npc_spawned(NewbieVillage.NPC_ZHOU) and _dq.resolve_dialogue_id_for_npc(NewbieVillage.NPC_ZHOU) == "dlg_zhou_late", "zhou_knows_without_tutorial")
+	check.call(_dq.toast_lbl.text.contains("已读取") and _dq._toast_queue.any(func(t: String) -> bool: return t.contains("镖车没保住")), "news_waits_for_its_turn", str(_dq._toast_queue))
+	_dq.on_encounter_victory(ENC)
+	_nv.on_encounter_finished(ENC, true)
+	check.call(_dq.get_quest_status(BOUNTY) == Q.READY_TURNIN and not _gs.has_flag(EscortFate.FLAG_PACKING), "late_win_without_the_bounty")
+
+	# 到期那天没等到空闲帧就打完了，也算没赶上
+	_start(EscortFate.LIMIT_DAYS - 1, Q.ACTIVE, false)
+	_gs.advance_day(1)
+	_dq.on_encounter_victory(ENC)
+	_nv.on_encounter_finished(ENC, true)
+	check.call(_nv.escort.missed() and not _gs.has_flag(EscortFate.FLAG_PACKING), "expires_in_the_middle_of_a_fight")
+
+	# 悬赏已经交了，档里却没记打赢过：不再摆劫镖的人
+	_start(180, Q.COMPLETED, false)
+	var odd: Array = await _road()
+	check.call(odd == [false, "gone"] and _cut.groups.is_empty(), "no_robbery_after_the_bounty", str(odd))
+
+	# 修车那天存档再读，他还在修车；过一夜才走
+	_start(3, Q.ACTIVE, false)
+	await _go(EscortFate.ROAD, "from_east")
+	_dq.on_encounter_victory(ENC)
+	_dq.complete_quest(BOUNTY, false)
+	_nv.on_encounter_finished(ENC, true)
+	sv.save_slot("slot_2")
+	_start(0, Q.NOT_STARTED, false)
+	sv.load_slot("slot_2", true)
+	await NewbieVerify._settle(tree)
+	var mending := [_nv.escort.phase(), _dq.resolve_dialogue_id_for_npc(EscortFate.NPC)]
+	_gs.advance_day(1)
+	await NewbieVerify._settle(tree)
+	check.call(mending == ["packing", "dlg_zhao_done"] and not _dq.is_npc_spawned(EscortFate.NPC), "packing_survives_a_save", str(mending))
 
 	# ---------- 4. 翠湖的人也往前过日子
 	var folk := func() -> Array: return ["npc_cv_liusao", "npc_cv_qin", "npc_cv_cook"].map(func(n: String) -> String: return _dq.resolve_dialogue_id_for_npc(n))

@@ -112,6 +112,7 @@ func setup(p_dq: DialogueQuestManager, p_player: PlayerController, p_router: Wor
 	dq.register_presence_provider(PROVIDER, _is_npc_present)
 	dq.register_action_handler("newbie:", _on_action)
 	world_router.portal_guard = _portal_block_message
+	world_router.region_changed.connect(_on_region_changed)
 	dq.respawn_npcs() # 谁在场要问过这里才算
 
 
@@ -193,6 +194,13 @@ func _process(_delta: float) -> void:
 		return
 	if _world_key() != _synced:
 		sync_world()
+	escort.announce()
+
+
+## 墨幕还合着的时候就摆好，拉开时不会看见车和人突然换样
+func _on_region_changed(_region_id: String, _spawn_id: String) -> void:
+	if cutscene != null and not cutscene.is_playing:
+		sync_world()
 
 
 ## 演出刚收场、这一帧还没画出来就重摆，跑掉的人不会在原地闪一下
@@ -220,6 +228,8 @@ func sync_world() -> void:
 	dq.respawn_npcs()
 	_sync_props()
 	world_router.refresh_atmosphere()
+	if cutscene != null:
+		cutscene.refresh_cast()
 
 
 ## 镖车赵镖头半夜赶走了；路通之后泊在渡口的小船也开走
@@ -290,6 +300,8 @@ func _dialogue_for(npc_id: String) -> String:
 		NPC_ZHOU:
 			if dq.get_quest_status(BOUNTY_ID) == DialogueQuestManager.QuestStatus.READY_TURNIN and escort.phase() == "home":
 				return "dlg_zhou_turnin_home"
+			if escort.phase() == "late": # 没做过教学的旧档，他还坐在茶楼
+				return "dlg_zhou_late"
 		NPC_ZHOU_LUOYANG:
 			if escort.phase() == "late":
 				return "dlg_ly_zhou_late"

@@ -12,7 +12,7 @@
       "region": "T02_heifeng_road_proto",
       "encounter": "enc_bandit_heifeng_squad",
       "scene": "heifeng_robbery",
-      "cond": "!escort:missed",
+      "cond": "escort:waiting",
       "x": [-10.4, 5.8],
       "z": [-2.0, 6.0],
       "pivot_x": -1.6
@@ -309,7 +309,7 @@
     "heifeng_robbery": {
       "region": "T02_heifeng_road_proto",
       "encounter": "enc_bandit_heifeng_squad",
-      "cond": "!escort:missed",
+      "cond": "escort:waiting",
       "actors": {
         "hero": { "player": true },
         "zhao": { "npc": "npc_escort_zhao", "title": "威远镖局镖头" },

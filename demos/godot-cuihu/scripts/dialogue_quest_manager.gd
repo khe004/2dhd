@@ -1577,6 +1577,7 @@ func clear_toast() -> void:
 
 
 func show_toast(msg: String, duration: float = 2.8) -> void:
+	duration = maxf(duration, msg.length() * 0.14) # 长的多亮一会儿
 	if toast_panel == null or toast_lbl == null or msg == "":
 		return
 	if _toast_held and _toast_timer > 0.0 and toast_lbl.text != msg:

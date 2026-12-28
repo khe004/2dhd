@@ -18,6 +18,7 @@ const FLAG_PACKING := "zhao_packing_day" # 救下他的那天；人一上路就�
 const FLAG_CLEARED_DAY := "heifeng_cleared_day" # 官道打通的那天。没有这个旗标的旧存档算很久以前
 const FLAG_WARNED := "zhao_warned"
 const FLAG_MISSED := "zhao_missed"
+const FLAG_TOLD_MISSED := "zhao_missed_told"
 const BUREAU := {"region_id": CITY, "pos": [-10.1, 4.0, -27.9], "facing_row": 0}
 const REPORT_HOME := {"report_zhao": "去洛阳威远镖局，向赵镖头复命领赏"}
 const SUMMARY_MISSED := "去晚了一步：镖车被拆了，赵镖头自己走回了洛阳。雷彪还占着黑风官道，这口气得有人替他出。"
@@ -69,20 +70,19 @@ func spot() -> Dictionary:
 
 
 func on_victory() -> void:
+	# 走到这里官道已经算打通了，missed() 只认旗标；刚好这一战前到期、旗标还没来得及记的在这里补上
+	if int(waited.call()) >= LIMIT_DAYS:
+		gs.set_flag(FLAG_MISSED, true, false)
 	gs.set_flag(FLAG_CLEARED_DAY, day_of(gs.world_calendar))
 	if not missed():
 		gs.set_flag(FLAG_PACKING, day_of(gs.world_calendar))
 
 
-## 记下错过没错过、捎口信、换任务上的字、收拾官道。NPC 站哪儿由 NewbieVillage 统一重摆
+## 记下错过没错过、换任务上的字、收拾官道。NPC 站哪儿由 NewbieVillage 统一重摆
 func sync() -> void:
 	var now := phase()
 	if now == "late" and not bool(gs.get_flag(FLAG_MISSED, false)):
 		gs.set_flag(FLAG_MISSED, true, false)
-		dq.show_toast("官道上传来消息：镖车没保住，赵镖头自己走回了洛阳。雷彪还占着路。", 5.0)
-	elif now == "waiting" and int(waited.call()) >= WARN_DAYS and not bool(gs.get_flag(FLAG_WARNED, false)):
-		gs.set_flag(FLAG_WARNED, true, false)
-		dq.show_toast("有人捎来口信：赵镖头还困在黑风官道，再不去怕是赶不上了。", 5.0)
 	elif now == "home" and gs.has_flag(FLAG_PACKING):
 		gs.global_flags.erase(FLAG_PACKING)
 	dq.set_quest_text(QUEST, SUMMARY_MISSED if missed() else "", REPORT_HOME if now in ["home", "late"] else {})
@@ -91,6 +91,17 @@ func sync() -> void:
 		(region as RegionHeifengRoad).set_wagon("wreck" if now in ["waiting", "packing"] else ("remains" if missed() else "gone"))
 	elif region is RegionLuoyangCity:
 		(region as RegionLuoyangCity).points.road_open = road_open()
+
+
+## 捎口信。切图、读档时不说，等画面都停当了再排队说，免得被别的提示盖掉
+func announce() -> void:
+	var now := phase()
+	if now == "late" and not bool(gs.get_flag(FLAG_TOLD_MISSED, false)):
+		gs.set_flag(FLAG_TOLD_MISSED, true, false)
+		dq.queue_toast("官道上传来消息：镖车没保住，赵镖头自己走回了洛阳。雷彪还占着路。")
+	elif now == "waiting" and int(waited.call()) >= WARN_DAYS and not bool(gs.get_flag(FLAG_WARNED, false)):
+		gs.set_flag(FLAG_WARNED, true, false)
+		dq.queue_toast("有人捎来口信：赵镖头还困在黑风官道，再不去怕是赶不上了。")
 
 
 ## 赵镖头回了洛阳以后说什么；还在官道上时返回空，照 dialogues.json 走

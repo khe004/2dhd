@@ -245,6 +245,7 @@ static func run(main_node: Node) -> void:
 	check.call(cs.actors.is_empty(), "bandits_stay_gone")
 
 	# ---------- 9. 从西边来：站位换边；路上经过的点都在能走的地方
+	dq.quest_states[QUEST]["status"] = DialogueQuestManager.QuestStatus.ACTIVE # 悬赏交过了就不会再劫镖
 	router.cleared_encounters.erase(ENC)
 	for f: String in ["cs_heifeng_met", "cs_heifeng_beaten", "cs_heifeng_bluffed"]:
 		gs.set_flag(f, false)
@@ -262,11 +263,13 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 9b. 每段演出东西两头各走一遍，谁都不能穿过东西
 	for from: String in ["east", "west"]:
-		for id: String in ["heifeng_robbery", "heifeng_robbery", "heifeng_beaten", "heifeng_rescue"]: # 第二遍劫镖走短版
+		for id: String in ["heifeng_robbery", "heifeng_robbery", "heifeng_beaten", "heifeng_rescue", "heifeng_toll", "heifeng_toll_lost", "heifeng_toll_won"]: # 第二遍劫镖走短版
+			gs.set_flag(EscortFate.FLAG_MISSED, id.begins_with("heifeng_toll"))
 			router.cleared_encounters.erase(ENC)
+			dq.quest_states[QUEST]["status"] = DialogueQuestManager.QuestStatus.ACTIVE
 			router.travel_to(T01, "default", true)
 			router.travel_to(T02, "from_" + from, true)
-			if id == "heifeng_rescue": # 打赢后路障已经撤了
+			if id in ["heifeng_rescue", "heifeng_toll_won"]: # 打赢后路障已经撤了
 				router.active_region_script_ref.call("set_encounter_cleared", ENC, true)
 			elif cs.scene_id != id:
 				gs.set_flag("cs_heifeng_met", false)
@@ -278,6 +281,7 @@ static func run(main_node: Node) -> void:
 			if cs.is_playing:
 				cs.choose(cs._options.size() - 1) # 先退开
 				_play_through(cs)
+	gs.set_flag(EscortFate.FLAG_MISSED, false)
 	router.travel_to(T01, "default", true)
 	for c: String in _clips:
 		print("[CS_CLIP] %s @ %s" % [c, _clips[c]])

@@ -4585,6 +4585,9 @@ func _setup_ally(u: BattleUnit, cfg: Dictionary) -> void:
 
 func _reset_enemy_units() -> void:
 	var helpers := _ally_configs()
+	if helpers.size() != allies.size(): # 剧情变了，帮手不在（或又在）了
+		_build_enemy_units()
+		return
 	for i in range(mini(allies.size(), helpers.size())):
 		_setup_ally(allies[i], helpers[i])
 	if is_table_encounter():
