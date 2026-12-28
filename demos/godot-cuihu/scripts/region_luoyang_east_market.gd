@@ -228,10 +228,7 @@ func _build_stalls() -> void:
 	var goods := _sprite_mat("lys_goods")
 	for s: Array in STALLS:
 		var x := float(s[1])
-		var stall := _part(root, s[0], Vector3(x, 0.0, STALL_Z), s[4])
-		for g: Node in [stall] + stall.find_children("*", "GeometryInstance3D", true, false):
-			if g is GeometryInstance3D: # 布棚不投影，不然摊主的脸全黑
-				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_no_shadow(_part(root, s[0], Vector3(x, 0.0, STALL_Z), s[4]))
 		box_col(Vector3(x, 0.6, STALL_Z + 0.15), Vector3(3.2, 1.2, 0.9))
 		for dx: float in [-1.18, 1.18]:
 			_cell(root, goods, s[3], Vector3(x + dx, 0.79, STALL_Z + 0.3))

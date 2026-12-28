@@ -12,7 +12,10 @@ const WALK := [
 	Vector2(38.0, -1.8), Vector2(49.3, -2.4), Vector2(49.3, -6.2), Vector2(49.3, -2.4), Vector2(60.2, -2.8), Vector2(60.2, -5.4), Vector2(60.2, -2.8), Vector2(71.4, -2.8), Vector2(71.4, -5.4), Vector2(71.4, -2.8), Vector2(81.0, -2.6), Vector2(81.0, -9.4), Vector2(81.0, -2.6),
 	Vector2(89.6, -1.0), Vector2(80.0, -0.2), Vector2(73.0, 0.4), Vector2(73.0, 5.6), Vector2(70.7, 5.6), Vector2(69.6, 4.5), Vector2(60.5, 4.5), Vector2(60.5, 8.4), Vector2(60.5, 5.6), Vector2(57.6, 4.4), Vector2(55.8, 5.0), Vector2(54.0, 5.7), Vector2(48.0, 5.6), Vector2(48.0, 0.4), Vector2(38.0, 0.2), Vector2(27.6, -1.8),
 	Vector2(13.2, -2.6), Vector2(13.2, -5.6), Vector2(13.2, -2.6), Vector2(24.0, -2.6), Vector2(24.0, -5.6), Vector2(24.0, -2.6),
-	Vector2(13.2, -2.6), Vector2(0.0, -2.6), Vector2(-9.0, -2.6), Vector2(-9.0, -6.2), Vector2(-9.0, -2.6), Vector2(-20.0, -2.6), Vector2(-20.0, -5.8), Vector2(-20.0, -2.6), Vector2(-27.6, -2.4), Vector2(-13.0, -0.4), Vector2(-13.0, 4.0), Vector2(-4.0, 5.6), Vector2(0.0, 4.0),
+	Vector2(13.2, -2.6), Vector2(0.0, -2.6), Vector2(-9.0, -2.6), Vector2(-9.0, -6.2), Vector2(-9.0, -2.6), Vector2(-20.0, -2.6), Vector2(-20.0, -5.8), Vector2(-20.0, -2.6), Vector2(-27.6, -2.4),
+	# 西坊：当铺 → 杂货铺 → 下幽巷到暗市门口 → 民居院门 → 西头 → 回广场
+	Vector2(-35.5, -3.4), Vector2(-35.5, -5.9), Vector2(-35.5, -3.4), Vector2(-45.2, -3.0), Vector2(-47.5, -5.8), Vector2(-46.4, -3.0), Vector2(-56.0, -3.4), Vector2(-56.0, -8.0), Vector2(-56.0, -15.0), Vector2(-56.4, -21.6), Vector2(-56.0, -12.0), Vector2(-56.0, -3.0),
+	Vector2(-65.0, -3.0), Vector2(-67.0, -5.9), Vector2(-68.6, -3.0), Vector2(-75.0, -2.6), Vector2(-82.0, -1.0), Vector2(-70.0, 0.6), Vector2(-57.0, 0.6), Vector2(-43.0, 0.6), Vector2(-29.0, -0.4), Vector2(-13.0, -0.4), Vector2(-13.0, 4.0), Vector2(-4.0, 5.6), Vector2(0.0, 4.0),
 	Vector2(0.0, -2.0), Vector2(0.0, -10.6),
 	# 上到北街：六扇门 → 铁匠铺 → 东头 → 镖局 → 药铺 → 布庄 → 西头 → 北邙门 → 再下坡回广场
 	Vector2(0.0, -21.6), Vector2(0.0, -24.6), Vector2(9.6, -25.4), Vector2(9.6, -31.2), Vector2(9.6, -25.4), Vector2(24.4, -25.6), Vector2(24.4, -30.4), Vector2(24.4, -25.6), Vector2(30.0, -25.6), Vector2(12.0, -25.8), Vector2(-8.6, -26.2), Vector2(-8.6, -30.4), Vector2(-8.6, -26.4),
@@ -146,7 +149,7 @@ static func run(main_node: Node3D) -> void:
 		if k < PixelDensityAudit.MIN_RATIO or k > PixelDensityAudit.MAX_RATIO:
 			grain.append("%s %.2f" % [key, k])
 	var mips: Array[String] = []
-	for where: Array in [["res://assets/models/", "ly_square_"], ["res://assets/models/", "lyn_street_"], ["res://assets/models/", "lye_market_"], ["res://assets/textures/", "lys_"]]:
+	for where: Array in [["res://assets/models/", "ly_square_"], ["res://assets/models/", "lyn_street_"], ["res://assets/models/", "lye_market_"], ["res://assets/models/", "lyw_ward_"], ["res://assets/textures/", "lys_"]]:
 		for png in DirAccess.get_files_at(where[0]):
 			if png.begins_with(where[1]) and png.ends_with(".png.import"):
 				var cfg := ConfigFile.new()
@@ -174,6 +177,17 @@ static func run(main_node: Node3D) -> void:
 			if not lamps_ok or not glow_ok:
 				odd.append("%s dusk=%s" % [block.name, dusk])
 	check.call(odd.is_empty(), "blocks_follow_dusk", str(odd))
+	# 暗市：白天关门没人，入夜开门、亮青灯、接引人出来，人也挡得住
+	var ward := region.parts.filter(func(b: LuoyangBlock) -> bool: return b is RegionLuoyangWestWard)[0] as RegionLuoyangWestWard
+	var market: Array[bool] = []
+	for dusk: bool in [true, false]:
+		main_node.atmosphere_system.set_dusk(dusk)
+		for _i in range(3):
+			await tree.process_frame
+		market.append(ward.guide.visible == dusk and ward._guide_solid.disabled != dusk)
+		market.append(ward._leaves.all(func(n: Node3D) -> bool: return (absf(n.rotation.y) > 0.4) == dusk))
+		market.append(ward._ghost_lights.all(func(l: OmniLight3D) -> bool: return (l.light_energy > 1.0) == dusk))
+	check.call(not market.has(false), "dark_market_night_only", str(market))
 	# 倒影：看不见湖就停；回翠湖恢复；在翠湖开打、打完都还在
 	var water: WaterSystem = main_node.water_system
 	var refl: Array[bool] = [not water.reflecting]
@@ -206,7 +220,7 @@ static func run(main_node: Node3D) -> void:
 ## 还显示着的东西里，有没有挡在镜头和头之间的
 static func _covered(region: RegionLuoyangSquare, cam: Vector3, head: Vector3) -> bool:
 	var v := head - cam
-	for part: String in ["Shops", "Props", "Plants", "Stalls", "Dock"]:
+	for part: String in ["Shops", "Props", "Plants", "Stalls", "Dock", "Lane"]:
 		var things: Array[Node] = []
 		for block: Node3D in [region] + region.parts:
 			if block.has_node(part):
@@ -232,8 +246,8 @@ static func measure(main_node: Node3D, copies: int) -> void:
 		extra.player = main_node.player
 		main_node.add_child(extra)
 		extra.build()
-		extra.position = [Vector3(-74.0, 0.0, 0.0), Vector3(-74.0, 4.0, -46.0), Vector3(124.0, 0.0, 0.0), Vector3(124.0, 4.0, -46.0)][(i - 1) % 4]
-	for spot: String in ["sq_center", "sq_inn", "sq_east", "sq_south", "sq_slope", "nt_center", "nt_escort", "nt_yamen", "nt_west", "nt_gate", "et_west", "et_tea", "et_mid", "et_silk", "et_gate", "et_dock", "et_boats", "nt_center@dusk", "et_tea@dusk"]:
+		extra.position = [Vector3(-180.0, 0.0, 0.0), Vector3(180.0, 0.0, 0.0), Vector3(0.0, 0.0, -90.0), Vector3(180.0, 0.0, -90.0)][(i - 1) % 4]
+	for spot: String in ["sq_center", "sq_inn", "sq_east", "sq_south", "sq_slope", "nt_center", "nt_escort", "nt_yamen", "nt_west", "nt_gate", "wt_pawn", "wt_grocer", "wt_lane", "wt_market", "wt_yard", "wt_laundry", "et_west", "et_tea", "et_mid", "et_silk", "et_gate", "et_dock", "et_boats", "nt_center@dusk", "et_tea@dusk", "wt_market@dusk"]:
 		FollowCapture.setup_capture(main_node, spot)
 		for _i in range(60):
 			await tree.process_frame
