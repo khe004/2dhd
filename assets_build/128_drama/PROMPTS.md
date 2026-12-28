@@ -1,0 +1,5 @@
+# 被震倒的武当弟子（#128）原稿：agy（Gemini Neon）
+
+参考图只用本项目自己的武当弟子精灵（站姿和出招，放大铺品红底），用来锁长相。原稿 `raw_agy/disciple_hurt.jpg`，`python3 make_hurt.py` 出精灵表。
+
+> the same young Chinese Taoist disciple as in the reference (same head size, same black cloth cap, same grey-blue robe, same dark boots, same 16-bit chibi pixel art style with crisp square pixels and thin dark outline), drawn four times in one horizontal row with wide gaps, all facing right in side three-quarter view, all with feet or knees on the same ground line: (1) down on one knee, leaning with both hands on a sword planted point-down in the ground, head lowered, exhausted; (2) sitting fallen on the ground, propped up behind by one straight arm, the other hand clutching the chest; (3) standing bent forward against a strong wind, one forearm raised to shield the face, robe hem blown backward; (4) kneeling on both knees, one hand on the ground, the other hand over the mouth, coughing. No blood, no text, no shadow, no effects. The entire background is flat pure magenta #FF00FF.
