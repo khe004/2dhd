@@ -71,6 +71,17 @@ const TREES := [
 ]
 ## 通后山的柴门（看板 #83）
 const WILD_GATE := Vector3(-0.4, TERRACE_Y, -13.5)
+## 静室看出去的远景（本块坐标，镜头在静室南边约 24 米）
+const VISTA := [
+	["far", "far_karst_range", Vector3(26.0, -15.0, -84.0), {"dist": 109.0, "tiles": 2.0, "offset": 0.1, "haze": 0.30, "foot_haze": 0.6}],
+	["far", "wd2_cloud_sea_a_albedo", Vector3(24.0, -10.0, -66.0), {"dist": 91.0, "tiles": 5.0, "offset": 0.3, "haze": 0.30, "foot_haze": 0.1, "drift": 0.0012}],
+	["far", "far_wudang_peaks", Vector3(54.5, -23.5, -50.0), {"dist": 75.0, "haze": 0.06, "foot_haze": 0.5}],
+	["far", "wd2_cloud_sea_a_albedo", Vector3(24.0, -11.0, -36.0), {"dist": 61.0, "tiles": 6.0, "offset": 0.75, "haze": 0.12, "foot_haze": 0.1, "drift": 0.002}],
+	["far", "wd2_cloud_sea_a_albedo", Vector3(28.0, -9.0, -22.0), {"dist": 47.0, "tiles": 7.0, "offset": 0.1, "haze": 0.0, "foot_haze": 0.1, "drift": 0.003}],
+	["front", "front_pine", Vector3(-1.2, 0.66, 8.0), {"width": 0.5, "pin": -1.0}],
+	["front", "front_grass", Vector3(0.0, -2.15, 8.0), {"width": 1.32, "hang": false}],
+]
+const VISTA_AREA := Rect2(18.0, -5.0, 9.0, 10.0)
 const OCCLUDERS := ["WB_WildGate", "WB_Pavilion", "WB_Well", "WB_DryRack_*", "WB_Ding_*", "WB_Lamp_*", "WBTree_*", "SceneSign_*"]
 
 
@@ -113,9 +124,14 @@ static func _off_edge(p: Vector2, east: float) -> float:
 	return d
 
 
+## 静室北边敞开，看得见云海和远山（FarVista）；别处仍由山脊挡住天际线
+static func _open_view(p: Vector2) -> float:
+	return smoothstep(14.0, 19.0, p.x) * (1.0 - smoothstep(-14.0, -5.0, p.y))
+
+
 ## 崖底：近处沉在云里，北边和东边远处再升成山脊，把天际线挡住
 static func _abyss(p: Vector2) -> float:
-	return DEEP + clampf((-19.0 - p.y) * 0.56, 0.0, 17.0) + clampf((p.x - 27.0) * 0.36, 0.0, 11.0)
+	return DEEP + (clampf((-19.0 - p.y) * 0.56, 0.0, 17.0) + clampf((p.x - 27.0) * 0.36, 0.0, 11.0)) * (1.0 - _open_view(p))
 
 
 static func _upper(p: Vector2) -> float:
@@ -153,6 +169,7 @@ func build() -> Dictionary:
 	_build_stonework()
 	_build_landmarks()
 	_build_waterfall()
+	add_child(FarVista.create(VISTA, VISTA_AREA))
 	_build_nature()
 	_build_collisions()
 	var out := result()
@@ -312,6 +329,8 @@ func _build_nature() -> void:
 			break
 		var p := Vector2(rng.randf_range(-33.0, 38.0), rng.randf_range(-36.0, 8.0))
 		if p.x < X_WEST + 1.0 or p.y > WALL_Z or p.x > 30.0 or p.x > -19.0 and p.y > -21.5 or p.x > 12.0 and p.y > -26.0 or p.x < -16.0 and absf(p.y - MOON_POS.z) < 2.5:
+			continue
+		if _open_view(p) > 0.0: # 空出来看远景的地方不种树
 			continue
 		var ok := gentle(p, ground_mesh_height) and absf(p.y - WALL_Z) > 1.2 and (_off_edge(p, 12.6) < 0.05 or p.x > 17.0 and p.y < -26.0)
 		for q in spots:

@@ -91,6 +91,8 @@
         "ambient_id": "amb_bamboo_wind"
       },
       "world_map_pos": [0.48, 0.48],
+      "camera_follow": { "pitch": 9.0, "look_h": 2.4, "dist": 22.8 },
+      "own_vista": true,
       "spawns": {
         "from_east": {
           "pos": [14.5, 0.65, 1.8],
@@ -495,7 +497,8 @@
             "rise": 0.0,
             "back": 0.0,
             "pitch": -2.0
-          }
+          },
+          { "rect": [48.0, -22.0, 60.0, -11.0], "ease": 4.0, "rise": 2.0, "back": 2.0, "pitch": -11.0 }
         ]
       },
       "spawns": {

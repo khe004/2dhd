@@ -36,6 +36,16 @@ const LEDGES := [
 	[[-13.0, -1.35, -12.6, -2.2, -11.9, -2.1, -11.9, -1.3], 0.95],
 	[[9.0, -1.5, 9.2, -2.3, 10.1, -2.2, 10.0, -1.35], 0.92],
 ]
+## 对面山上的黑风寨，隔着一道云谷（镜头在路南边约 22 米，高约 6.6 米）
+const VISTA := [
+	["far", "far_karst_range", Vector3(0.0, -18.0, -84.0), {"dist": 108.0, "tiles": 2.0, "offset": 0.55, "haze": 0.42, "foot_haze": 0.5}],
+	["far", "far_heifeng_fort", Vector3(6.0, -17.0, -56.0), {"dist": 80.0, "haze": 0.12, "foot_haze": 0.55}],
+	["fire", "", Vector3(-12.4, 6.3, -55.5), {"size": 0.7}],
+	["fire", "", Vector3(2.1, 3.9, -55.5), {"size": 0.55}],
+	["far", "wd2_cloud_sea_a_albedo", Vector3(0.0, -9.0, -32.0), {"dist": 56.0, "tiles": 6.0, "offset": 0.2, "haze": 0.25, "foot_haze": 0.2, "drift": 0.002}],
+	["front", "front_bamboo", Vector3(0.0, 1.42, 8.0), {"width": 1.3}],
+	["front", "front_grass", Vector3(0.0, -2.35, 8.0), {"width": 1.32, "hang": false}],
+]
 const GROUND_X := 38.0
 const GROUND_Z_BACK := -14.0
 
@@ -45,6 +55,8 @@ var collision_root: StaticBody3D
 var roadblock_visual_root: Node3D
 var roadblock_col_shapes: Array[CollisionShape3D] = []
 var roadblock_cleared: bool = false
+var wagon := "wreck" # 镖车：wreck 翻在路边，gone 修好赶走了，remains 被劫匪拆剩的几样
+var _wagon_parts: Dictionary = {} # wreck、remains -> {"root": Node3D, "cols": [CollisionShape3D]}
 var _world_shader: Shader = null
 
 
@@ -72,6 +84,7 @@ func build() -> Dictionary:
 	_build_terrain_and_riverbank(mat_ground, mat_under)
 	_build_tufts(mat_tuft)
 	_build_cliffs_and_vegetation()
+	add_child(FarVista.create(VISTA, Rect2(WALK_X_MIN, WALK_Z_MIN - 1.0, WALK_X_MAX - WALK_X_MIN, 7.0)))
 	_build_roadside_fences_and_rocks()
 	_build_overturned_escort_wagon(mat_wood, mat_wood_red, mat_cloth)
 	_build_bandit_roadblock(mat_wood)
@@ -86,6 +99,15 @@ func build() -> Dictionary:
 		"veg_materials": region_veg_mats,
 		"collision_body": collision_root,
 	}
+
+
+## 镖车现在是什么样，挡不挡路跟着变
+func set_wagon(state: String) -> void:
+	wagon = state
+	for k: String in _wagon_parts:
+		(_wagon_parts[k]["root"] as Node3D).visible = k == state
+		for cs: CollisionShape3D in _wagon_parts[k]["cols"]:
+			cs.disabled = k != state
 
 
 func set_encounter_cleared(encounter_id: String, cleared: bool) -> void:
@@ -291,14 +313,14 @@ func _build_cliffs_and_vegetation() -> void:
 
 	# 1. Towering northern cliff ridge (reusing cliff_kit.glb: Cliff_Left, Cliff_Right, Cliff_Gorge)
 	var cliff_specs := [
-		["Cliff_Left", Vector3(-17.5, -0.25, -7.8), Vector3(0, 10, 0), Vector3(1.25, 1.28, 1.15)],
-		["Cliff_Right", Vector3(-9.8, -0.25, -8.4), Vector3(0, -8, 0), Vector3(1.28, 1.35, 1.18)],
-		["Cliff_Gorge", Vector3(-1.8, -0.20, -8.6), Vector3(0, 6, 0), Vector3(1.25, 1.32, 1.20)],
-		["Cliff_Left", Vector3(6.8, -0.25, -8.2), Vector3(0, -12, 0), Vector3(1.30, 1.30, 1.18)],
-		["Cliff_Right", Vector3(15.2, -0.25, -7.6), Vector3(0, 14, 0), Vector3(1.25, 1.26, 1.15)],
-		["Cliff_Left", Vector3(-14.0, 0.90, -12.0), Vector3(0, 4, 0), Vector3(1.35, 1.35, 1.15)],
-		["Cliff_Right", Vector3(2.4, 0.95, -12.4), Vector3(0, -6, 0), Vector3(1.38, 1.38, 1.15)],
-		["Cliff_Left", Vector3(12.8, 0.85, -11.8), Vector3(0, 10, 0), Vector3(1.32, 1.32, 1.15)],
+		# 路正北的崖壁压矮、拉开口子，看得见对面山上的黑风寨（看板 #127）
+		["Cliff_Left", Vector3(-17.5, -0.25, -7.8), Vector3(0, 10, 0), Vector3(1.25, 0.80, 1.15)],
+		["Cliff_Right", Vector3(-10.6, -0.25, -9.4), Vector3(0, -8, 0), Vector3(1.10, 0.52, 1.10)],
+		["Cliff_Gorge", Vector3(-1.8, -0.20, -9.8), Vector3(0, 6, 0), Vector3(1.10, 0.34, 1.10)],
+		["Cliff_Left", Vector3(6.8, -0.25, -9.4), Vector3(0, -12, 0), Vector3(1.20, 0.48, 1.10)],
+		["Cliff_Right", Vector3(15.2, -0.25, -7.6), Vector3(0, 14, 0), Vector3(1.25, 0.86, 1.15)],
+		["Cliff_Left", Vector3(-20.0, 0.90, -12.0), Vector3(0, 4, 0), Vector3(1.35, 1.15, 1.15)],
+		["Cliff_Left", Vector3(19.8, 0.85, -11.8), Vector3(0, 10, 0), Vector3(1.32, 1.15, 1.15)],
 		# 地面往两头延长后，崖壁也跟着接上，镜头到两端不再看见断口
 		["Cliff_Right", Vector3(-26.0, -0.25, -8.2), Vector3(0, -6, 0), Vector3(1.30, 1.30, 1.18)],
 		["Cliff_Gorge", Vector3(-34.5, -0.25, -8.0), Vector3(0, 8, 0), Vector3(1.28, 1.30, 1.18)],
@@ -316,12 +338,8 @@ func _build_cliffs_and_vegetation() -> void:
 		[Vector3(-12.6, 0.0, -4.6), Vector3(0, -36, 0), Vector3(0.96, 1.00, 0.96)],
 		[Vector3(-18.8, 0.0, -5.6), Vector3(0, 74, 0), Vector3(1.06, 1.10, 1.06)],
 		[Vector3(-7.4, 0.0, -3.9), Vector3(0, -112, 0), Vector3(0.98, 1.02, 0.98)],
-		[Vector3(-5.0, 0.0, -5.8), Vector3(0, 155, 0), Vector3(1.06, 1.10, 1.06)],
-		[Vector3(-3.2, 0.0, -3.8), Vector3(0, 42, 0), Vector3(0.96, 1.00, 0.96)],
 		[Vector3(-9.9, 0.0, -5.2), Vector3(0, -68, 0), Vector3(1.00, 1.04, 1.00)],
 		[Vector3(2.8, 0.0, -3.6), Vector3(0, 128, 0), Vector3(0.98, 1.02, 0.98)],
-		[Vector3(5.0, 0.0, -5.8), Vector3(0, 16, 0), Vector3(1.06, 1.10, 1.06)],
-		[Vector3(7.3, 0.0, -3.8), Vector3(0, -84, 0), Vector3(1.00, 1.04, 1.00)],
 		[Vector3(9.6, 0.0, -5.4), Vector3(0, 62, 0), Vector3(1.04, 1.08, 1.04)],
 		[Vector3(12.0, 0.0, -4.6), Vector3(0, -25, 0), Vector3(0.98, 1.02, 0.98)],
 		[Vector3(14.3, 0.0, -3.6), Vector3(0, 145, 0), Vector3(1.05, 1.09, 1.05)],
@@ -329,8 +347,6 @@ func _build_cliffs_and_vegetation() -> void:
 		[Vector3(18.2, 0.0, -5.7), Vector3(0, 30, 0), Vector3(1.05, 1.09, 1.05)],
 		[Vector3(-22.5, 0.0, -3.4), Vector3(0, 60, 0), Vector3(1.04, 1.08, 1.04)],
 		[Vector3(22.4, 0.0, -3.5), Vector3(0, 95, 0), Vector3(1.03, 1.07, 1.03)],
-		[Vector3(1.3, 0.0, -6.6), Vector3(0, 200, 0), Vector3(1.00, 1.04, 1.00)],
-		[Vector3(-1.0, 0.0, -7.0), Vector3(0, 75, 0), Vector3(1.00, 1.04, 1.00)],
 	]
 	for i in range(bamboo_specs.size()):
 		var b: Array = bamboo_specs[i]
@@ -449,6 +465,29 @@ func _build_overturned_escort_wagon(mat_wood: Material, mat_wood_red: Material, 
 	GlbLoader.instantiate_glb("prop_crate.glb", wreck, Vector3(-1.35, 0.0, 0.42), Vector3(-8, -36, 16), Vector3(0.88, 0.88, 0.88), "SpilledCrate_1")
 	GlbLoader.instantiate_glb("prop_barrel.glb", wreck, Vector3(0.62, 0.22, 1.12), Vector3(84, 32, 18), Vector3(0.92, 0.92, 0.92), "SpilledBarrel_0")
 	GlbLoader.instantiate_glb("prop_barrel.glb", wreck, Vector3(-1.12, 0.0, -0.68), Vector3(0, 15, 0), Vector3(0.95, 0.95, 0.95), "SpilledBarrel_1")
+	_wagon_parts["wreck"] = {"root": wreck, "cols": []}
+
+	# 没人来救时剩下的：一只掉下来的轮子、折断的车辕、踩扁的镖旗、一只空箱子
+	var rest := Node3D.new()
+	rest.name = "WagonRemains"
+	rest.position = WAGON_WRECK_POS
+	add_child(rest)
+	var wheel := Node3D.new()
+	wheel.position = Vector3(0.25, 0.10, -0.10)
+	wheel.rotation_degrees = Vector3(9.0, 24.0, 5.0)
+	rest.add_child(wheel)
+	for i in range(8): # 平躺的轮圈
+		var a := TAU * i / 8.0
+		_add_box(wheel, Vector3(cos(a) * 0.40, 0.0, sin(a) * 0.40), Vector3(0.09, 0.09, 0.34), mat_wood_red, Vector3(0.0, -rad_to_deg(a), 0.0), "RestRim")
+	for i in range(3):
+		_add_box(wheel, Vector3.ZERO, Vector3(0.76, 0.05, 0.07), mat_wood, Vector3(0.0, 60.0 * i, 0.0), "RestSpoke")
+	_add_box(rest, Vector3(-0.72, 0.06, 0.34), Vector3(1.10, 0.08, 0.09), mat_wood, Vector3(0.0, 28.0, 3.0), "RestShaft")
+	_add_box(rest, Vector3(1.12, 0.05, 0.42), Vector3(0.72, 0.05, 0.24), mat_wood, Vector3(0.0, -36.0, 0.0), "RestPlank")
+	_add_cyl(rest, Vector3(-0.60, 0.07, -0.52), 0.035, 1.50, mat_wood, Vector3(0.0, 14.0, 88.0), "RestBannerPole")
+	_add_box(rest, Vector3(-0.98, 0.05, -0.30), Vector3(0.72, 0.03, 0.42), mat_cloth, Vector3(2.0, 20.0, 3.0), "RestBannerFlag")
+	GlbLoader.instantiate_glb("prop_crate.glb", rest, Vector3(-1.45, 0.02, 0.10), Vector3(-4, -36, 82), Vector3(0.88, 0.88, 0.88), "RestCrate")
+	rest.visible = false
+	_wagon_parts["remains"] = {"root": rest, "cols": []}
 
 
 func _build_bandit_roadblock(mat_wood: Material) -> void:
@@ -494,9 +533,11 @@ func _build_collisions() -> void:
 	_add_box_col(Vector3(WALK_X_MIN - 0.15, 1.40, 1.70), Vector3(0.30, 2.0, 5.80), 0.0, "RoadCapWest")
 
 	# 2. Overturned Escort Wagon & Spilled Crates collision (strictly clear of Zhao at (-2.80, 0.35))
-	_add_box_col(WAGON_WRECK_POS + Vector3(-0.15, 0.60, 0.05), Vector3(2.15, 1.40, 1.35), -16.0, "WagonChassisCol")
-	_add_box_col(WAGON_WRECK_POS + Vector3(1.05, 0.55, 0.68), Vector3(0.54, 1.10, 0.54), 28.0, "SpilledCrate0Col")
-	_add_box_col(WAGON_WRECK_POS + Vector3(-1.35, 0.55, 0.42), Vector3(0.50, 1.10, 0.50), -36.0, "SpilledCrate1Col")
+	(_wagon_parts["wreck"]["cols"] as Array).append(_add_box_col(WAGON_WRECK_POS + Vector3(-0.15, 0.60, 0.05), Vector3(2.15, 1.40, 1.35), -16.0, "WagonChassisCol"))
+	(_wagon_parts["wreck"]["cols"] as Array).append(_add_box_col(WAGON_WRECK_POS + Vector3(1.05, 0.55, 0.68), Vector3(0.54, 1.10, 0.54), 28.0, "SpilledCrate0Col"))
+	(_wagon_parts["wreck"]["cols"] as Array).append(_add_box_col(WAGON_WRECK_POS + Vector3(-1.35, 0.55, 0.42), Vector3(0.50, 1.10, 0.50), -36.0, "SpilledCrate1Col"))
+	(_wagon_parts["remains"]["cols"] as Array).append(_add_box_col(WAGON_WRECK_POS + Vector3(-1.45, 0.45, 0.10), Vector3(0.60, 0.90, 0.60), -36.0, "RestCrateCol"))
+	set_wagon(wagon)
 
 	# 3. Bandit Roadblock barricade collision (disabled once encounter cleared; leaves north path Z in [-0.6, 0.8] open)
 	var rb_main := _add_box_col(ROADBLOCK_POS + Vector3(0.15, 0.65, 0.50), Vector3(0.95, 1.30, 2.35), 6.0, "RoadblockMainCol")
