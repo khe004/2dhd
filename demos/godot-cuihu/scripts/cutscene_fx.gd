@@ -116,7 +116,7 @@ static func _sparks(parent: Node3D, pos: Vector3, color: Color, amount: int, lif
 func fire(id: String, pos: Vector3, size: float, energy: float) -> void:
 	douse(id)
 	var r := _root("Fire_" + id, pos)
-	MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_dorm_in.glb", "WD_Brazier", r, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * size, "Brazier"))
+	MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_dorm_in.glb", "WD_Brazier", r, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * size, "Brazier"), true)
 	var seed_v := float(_fires.size()) * 7.3 + 1.0
 	var tall := Vector2(30.0, 44.0) * PX * 1.25 * size
 	_quad(r, tall, _shader_mat("stage_flame", {"seed": seed_v}), Vector3(0.0, 0.34 * size + tall.y * 0.5, 0.0))
@@ -176,27 +176,29 @@ func ring(pos: Vector3, color: String, size: float, sec: float) -> void:
 
 # ------------------------------------------------------------------ 对撞
 
-## a、b 两人隔空对掌。size 是粗细，镜头远就写大一点。at 是撞在哪：0 贴着 a，1 贴着 b；再写一次就在 sec 秒里推过去
+## a、b 两人隔空对掌。size 是粗细，镜头远就写大一点。at 是撞在哪：0 贴着 a，1 贴着 b；再写一次（人和顺序不变）就在 sec 秒里推过去，颜色和粗细以第一次为准
 func clash(a: CutsceneActor, b: CutsceneActor, colors: Array, at: float, sec: float, size: float = 1.0) -> void:
 	if not _clash.is_empty() and _clash["a"] == a and _clash["b"] == b:
 		_clash.merge({"from": _clash["at"], "goal": at, "t": 0.0, "sec": sec}, true)
 		if sec <= 0.0:
-			_clash["at"] = at
+			settle()
 		return
 	end_clash()
 	var r := _root("Clash", Vector3.ZERO)
 	var ca: Array = COLORS[str(colors[0])]
 	var cb: Array = COLORS[str(colors[1])]
+	var left := ca if a.get_pos().x <= b.get_pos().x else cb
+	var right := cb if left == ca else ca
 	var beams: Array = []
 	for i in range(4): # 每边一粗一细两层，细的快一点、错开一点，看着是气不是带子
 		var c: Array = ca if i % 2 == 0 else cb
 		var m := _shader_mat("stage_qi", {"core_color": c[0], "body_color": c[1], "edge_color": c[2], "seed": 3.0 + i * 5.7})
 		beams.append([_quad(r, Vector2.ONE, m, Vector3.ZERO), m, i % 2 == 0, 1.0 if i < 2 else 0.55])
-	var blast := _shader_mat("stage_burst", {"left_color": ca[1], "right_color": cb[1], "px_count": BLAST * size / PX})
+	var blast := _shader_mat("stage_burst", {"left_color": left[1], "right_color": right[1], "px_count": BLAST * size / PX})
 	var core := _quad(r, Vector2.ONE * BLAST * size, blast, Vector3.ZERO)
 	var sparks := [
-		_sparks(r, Vector3.ZERO, cb[1], 70, 0.8, Vector3(-0.6, 0.5, 0.2), 62.0, Vector2(1.6, 5.0), 4.0, 1.4),
-		_sparks(r, Vector3.ZERO, ca[1], 70, 0.8, Vector3(0.6, 0.5, 0.2), 62.0, Vector2(1.6, 5.0), 4.0, 1.4),
+		_sparks(r, Vector3.ZERO, right[1], 70, 0.8, Vector3(-0.6, 0.5, 0.2), 62.0, Vector2(1.6, 5.0), 4.0, 1.4),
+		_sparks(r, Vector3.ZERO, left[1], 70, 0.8, Vector3(0.6, 0.5, 0.2), 62.0, Vector2(1.6, 5.0), 4.0, 1.4),
 	]
 	var dust := _sparks(r, Vector3.ZERO, Color(0.78, 0.86, 0.94), 60, 0.9, Vector3(1.0, 0.0, 0.0), 180.0, Vector2(3.0, 6.0), 0.0, 1.6)
 	dust.flatness = 0.92 # 地上的浮雪被风推着往外跑
@@ -207,6 +209,16 @@ func clash(a: CutsceneActor, b: CutsceneActor, colors: Array, at: float, sec: fl
 		"la": _light(r, ca[3], 6.5 * size, Vector3.ZERO), "lb": _light(r, cb[3], 6.5 * size, Vector3.ZERO), "lc": _light(r, Color(0.95, 0.96, 1.0), 9.0 * size, Vector3.ZERO, true),
 		"at": at, "from": at, "goal": at, "t": 0.0, "sec": 0.0, "age": 0.0, "wave": 0.0}
 	_pose_clash()
+
+
+## 正在推、正在攒的，一步到位（跳过时用）
+func settle() -> void:
+	for g: Dictionary in _gathers.values():
+		g["t"] = g["sec"]
+	if not _clash.is_empty():
+		_clash["at"] = _clash["goal"]
+		_clash["sec"] = 0.0
+		_pose_clash()
 
 
 func end_clash() -> void:
@@ -241,8 +253,7 @@ func _pose_clash() -> void:
 		var to := from.lerp(meet, grow)
 		var len_x := maxf(absf(to.x - from.x), 0.02)
 		var tall := 0.95 * float(bm[3]) * float(_clash["size"])
-		(mi.mesh as QuadMesh).size = Vector2(len_x, tall)
-		mi.scale.x = 1.0 if bm[2] == (pb.x >= pa.x) else -1.0 # UV.x 从掌心往外走
+		mi.scale = Vector3(len_x if bm[2] == (pb.x >= pa.x) else -len_x, tall, 1.0) # UV.x 从掌心往外走
 		mi.global_position = (from + to) * 0.5 + Vector3(0.0, 0.0, 0.03 if float(bm[3]) < 1.0 else 0.0)
 		(bm[1] as ShaderMaterial).set_shader_parameter("px_count", Vector2(maxf(roundf(len_x / PX), 1.0), roundf(tall / PX)))
 		(bm[1] as ShaderMaterial).set_shader_parameter("power", grow * tight)
@@ -265,6 +276,11 @@ func _pose_clash() -> void:
 
 func advance(delta: float) -> void:
 	_t += delta
+	for id: String in _gathers.keys(): # 人半路撤了，光也跟着撤
+		if not is_instance_valid(_gathers[id]["who"]):
+			release(id)
+	if not _clash.is_empty() and not (is_instance_valid(_clash["a"]) and is_instance_valid(_clash["b"])):
+		end_clash()
 	for f: Dictionary in _fires.values():
 		var s := float(f["seed"])
 		(f["light"] as OmniLight3D).light_energy = float(f["energy"]) * (0.86 + 0.16 * sin(_t * 8.1 + s) + 0.12 * sin(_t * 13.7 + s * 2.0) + 0.06 * sin(_t * 29.0 + s))

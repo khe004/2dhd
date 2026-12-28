@@ -420,7 +420,9 @@ static func _check_fx(main_node: Node, cs: CutscenePlayer, check: Callable) -> v
 	var at := func(dx: float) -> Array: return [p.x + dx, p.z]
 	cs.casts["_fx"] = {"region": (main_node.get("world_router") as WorldRouter).current_region_id, "marks": {}, "actors": {
 		"hero": {"player": true}, "foe": {"sheet": "npc_wudang_disciple", "name": "弟子", "pos": at.call(2.0), "facing": "left"},
-		"crowd": {"sheet": "npc_wudang_disciple", "name": "弟子", "pos": at.call(3.0), "facing": "left", "only": ["_other"]}}}
+		"crowd": {"sheet": "npc_wudang_disciple", "name": "弟子", "pos": at.call(3.0), "facing": "left", "only": ["_other"]},
+		"thug": {"enemy": "wudang_ironarm", "name": "打手", "pos": at.call(4.0), "facing": "left", "only": ["_other"]}}}
+	cs.scenes["_other"] = {"cast": "_fx", "steps": [{"do": "ring", "at": "crowd"}]}
 	cs.scenes["_fx"] = {"cast": "_fx", "steps": [
 		{"do": "face", "who": "hero", "at": "foe"}, {"do": "fire", "id": "a", "at": at.call(-1.0)}, {"do": "fire", "id": "b", "at": at.call(1.0)},
 		{"do": "dim", "to": 0.8, "time": 0.4}, {"do": "gather", "who": "foe", "color": "ice", "time": 0.4}, {"do": "gather", "who": "foe", "off": true},
@@ -429,9 +431,12 @@ static func _check_fx(main_node: Node, cs: CutscenePlayer, check: Callable) -> v
 		{"do": "clash", "who": ["hero", "foe"], "color": ["gold", "ice"], "push": 0.2, "time": 0.4}, {"do": "fire", "id": "b", "off": true},
 		{"do": "choice", "options": [{"label": "收手", "goto": "x"}]}, {"do": "label", "id": "x"}, {"do": "clash"}, {"do": "say", "who": "foe", "text": "……"}]}
 	check.call(cs.validate_data().is_empty(), "fx_steps_are_valid", str(cs.validate_data()))
-	(cs.scenes["_fx"]["steps"] as Array).append_array([{"do": "clash", "who": ["hero"], "color": ["gold"]}, {"do": "gather", "who": "foe", "color": "plaid"}, {"do": "dim", "to": 2}, {"do": "fire", "id": "c"}, {"do": "pose", "who": "crowd", "pose": "kneel"}, {"do": "pose", "who": "hero", "pose": "kneel"}])
+	(cs.scenes["_fx"]["steps"] as Array).append_array([{"do": "clash", "who": ["hero"], "color": ["gold"]}, {"do": "gather", "who": "foe", "color": "plaid"}, {"do": "dim", "to": 2}, {"do": "fire", "id": "c"}, {"do": "pose", "who": "crowd", "pose": "kneel"}, {"do": "pose", "who": "hero", "pose": "kneel"},
+		{"do": "dim"}, {"do": "gather", "who": "foe", "color": ["gold", "ice"]}, {"do": "ring", "at": "crowd"}])
+	cs.casts["_fx"]["actors"]["crowd"]["only"].append("_nowhere")
 	var bad := cs.validate_data()
-	check.call(bad.size() == 6, "validator_catches_bad_fx_steps", str(bad))
+	check.call(bad.size() == 10, "validator_catches_bad_fx_steps", str(bad))
+	cs.casts["_fx"]["actors"]["crowd"]["only"].pop_back()
 	(cs.scenes["_fx"]["steps"] as Array).resize(16)
 
 	var settle := func(sec: float) -> void:
@@ -439,7 +444,7 @@ static func _check_fx(main_node: Node, cs: CutscenePlayer, check: Callable) -> v
 			cs.tick(DT)
 			atmo._process(DT)
 	cs.play("_fx")
-	check.call(not cs.actors.has("crowd"), "extras_only_come_to_their_scene")
+	check.call(not cs.actors.has("crowd") and not cs.actors.has("thug") and not cs.is_cast_standing("_fx"), "extras_only_come_to_their_scene")
 	settle.call(2.2)
 	check.call(cs._waiting == "say" and cs.fx.clash_on() and cs.fx._fires.size() == 2 and atmo.get_cinematic_dim() > 0.75, "fx_keeps_going_while_talking", "dim=%.2f" % atmo.get_cinematic_dim())
 	var beam := (cs.fx._clash["core"] as Node3D).global_position.x
@@ -462,9 +467,40 @@ static func _check_fx(main_node: Node, cs: CutscenePlayer, check: Callable) -> v
 	cs.skip() # 一上来就跳：到选项为止，该亮着的都亮着
 	settle.call(0.1)
 	check.call(cs._waiting == "choice" and cs.fx.clash_on() and cs.fx._fires.size() == 1 and is_equal_approx(float(cs.fx._clash["at"]), 0.2) and atmo.get_cinematic_dim() > 0.75, "skip_lands_on_same_stage")
+	var clean := func() -> bool: return cs.fx.fx_count() == 0 and atmo.get_cinematic_dim() < 0.001 and not cs.is_playing # 当场就要干净，不等它慢慢亮
 	cs.abort()
-	settle.call(2.0)
-	check.call(cs.fx.fx_count() == 0 and atmo.get_cinematic_dim() < 0.001, "abort_cleans_fx")
+	check.call(clean.call(), "abort_cleans_fx_at_once")
+
+	cs.play("_fx")
+	settle.call(2.2)
+	cs._waiting = "battle" # 等真进了战斗才收场的那条路
+	cs._finish()
+	check.call(clean.call(), "battle_starts_without_dim")
+
+	cs.play("_fx")
+	settle.call(2.2)
+	cs.advance()
+	cs.advance()
+	settle.call(0.1)
+	cs.skip() # 正推着的时候跳过
+	check.call(cs._waiting == "choice" and is_equal_approx(float(cs.fx._clash["at"]), 0.2), "skip_mid_push_lands_on_goal", str(cs.fx._clash.get("at")))
+	cs.abort()
+
+	(cs.scenes["_fx"]["steps"] as Array).assign([{"do": "dim", "to": 0.8}, {"do": "dim", "to": 0, "time": 1.4, "async": true}, {"do": "wait", "time": 3.0}])
+	cs.play("_fx")
+	settle.call(0.3)
+	var half := atmo.get_cinematic_dim()
+	cs.skip() # 正亮回来的时候跳过
+	check.call(half > 0.2 and clean.call(), "skip_while_brightening", "跳过前 %.2f" % half)
+
+	(cs.scenes["_fx"]["steps"] as Array).assign([{"do": "dim", "to": 0.8}, {"do": "clash", "who": ["foe", "hero"], "color": ["ice", "gold"]}, {"do": "wait", "time": 9.0}])
+	cs.play("_fx")
+	settle.call(0.3)
+	var blast := cs.fx._clash["blast"] as ShaderMaterial
+	check.call(blast.get_shader_parameter("left_color") == CutsceneFx.COLORS["gold"][1], "clash_colours_follow_where_people_stand")
+	(main_node.get("world_router") as WorldRouter).travel_to("T02_heifeng_road_proto", "from_east", true)
+	check.call(clean.call(), "travel_cleans_fx_at_once")
+	cs.scenes.erase("_other")
 	cs.scenes.erase("_fx")
 	cs.casts.erase("_fx")
 	cs.groups.erase("_fx")

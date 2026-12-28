@@ -417,7 +417,7 @@
         "d_back": { "sheet": "npc_wudang_disciple", "name": "武当弟子", "pos": [5.5, 1.3], "facing": "left", "only": ["wd_bout3_win"] },
         "d_side": { "sheet": "npc_wudang_disciple", "name": "武当弟子", "pos": [5.3, 3.2], "facing": "left", "only": ["wd_bout3_win"] }
       },
-      "marks": { "ring_hero": [-1.4, 3.2], "ring_foe": [1.5, 3.2], "ring": [0.0, 3.2], "shield": [-0.2, 3.2], "clash": [0.65, 3.2], "wide": [0.2, 3.2], "guard": [-1.5, 3.2], "fire_l": [-2.6, 0.2], "fire_r": [2.6, 0.2] }
+      "marks": { "ring_hero": [-1.4, 3.2], "ring_foe": [1.5, 3.2], "ring": [0.0, 3.2], "shield": [-0.2, 3.2], "wide": [0.2, 3.2], "guard": [-1.5, 3.2], "fire_l": [-2.6, 0.2], "fire_r": [2.6, 0.2] }
     },
     "wd_called": {
       "region": "S05_wudang_mountain",

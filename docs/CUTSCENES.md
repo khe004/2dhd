@@ -7,6 +7,7 @@
 | :- | :- |
 | `scripts/cutscene_player.gd` | 流程：触发、一步步执行、跳过、收场、数据检查 |
 | `scripts/cutscene_actor.gd` | 一个角色：站位、朝向、动作、表情气泡 |
+| `scripts/cutscene_fx.gd` | 会动的光影：火盆、聚气、对撞、气浪 |
 | `scripts/cutscene_ui.gd` | 黑边、人物题名、闪白、黑幕、自动和跳过 |
 | `scripts/speech_view.gd` | 对白和选项，和平时对话共用（#81） |
 | `scripts/cutscene_verify.gd` | 门禁 `--verify-cutscene` |
@@ -56,7 +57,7 @@
 | `dim` | `to` `time` | 四周压暗，0 到 0.85，写 0 亮回来；忘了写，收场也会亮回来 |
 | `fire` | `id` `at` `size` `energy` | 摆一个点着的火盆，火光照人照地；`"off": true` 熄掉 |
 | `gather` | `who` `color` `time` | 掌心聚气，光照在身上；`"off": true` 收 |
-| `clash` | `who`（两人）`color`（两种）`push` `time` `size` | 两股气对撞，说话时也不停；`push` 是相撞的地方，0 贴着第一个人，1 贴着第二个人，再写一次就推过去；`size` 是粗细，镜头拉远就写大一点，只有第一次写有用。不写 `who` 就停 |
+| `clash` | `who`（两人）`color`（两种）`push` `time` `size` | 两股气对撞，说话时也不停；`push` 是相撞的地方，0 贴着第一个人，1 贴着第二个人，再写一次就推过去；`size` 是粗细，镜头拉远就写大一点；颜色和粗细以第一次为准，两个人的先后也别换。不写 `who` 就停 |
 | `ring` | `at` `color` `size` `time` | 贴地扩开的一圈气浪 |
 | `flag` `action` | `key` / `action` | 记旗标（进存档），`add` 是在原数上加；执行对话动作，动作会开战（如 `sect:arena_battle:wudang`）就加 `"battle": true`，等真进了战斗再收场 |
 | `if` `goto` `label` | | `if` 可以按 `flag`、`side` 或 `cond` 判断 |
