@@ -17,6 +17,7 @@ signal day_guide_changed(text: String)
 ## 剧情进度变了，NPC 已经换好位置；地图上的站台演员跟着换
 signal world_moved()
 
+const SEASON_IDS := ["SPRING", "SUMMER", "AUTUMN", "WINTER"]
 const CONTENT_PATH := "res://data/sect_content.json"
 const SUPPORTED_SCHEMA := 1
 const PROVIDER := "sect_story"
@@ -595,13 +596,16 @@ func _on_calendar_advanced() -> void:
 		dq.refresh_npc_indicators()
 
 
-## 门派自己的山头跟着年历换季，夜里巡山时天是黑的。屋里不管
+## 门派自己的山头、world_regions.json 里写了 follow_calendar 的城镇跟着年历换季，夜里巡山时天是黑的。屋里不管
 func region_atmosphere(region_id: String) -> Dictionary:
 	var sid := _sect_for_region(region_id)
 	var cal: Dictionary = _game_get("world_calendar", {})
-	if sid == "" or cal.is_empty() or str(router.get_region_data(region_id).get("region_type", "")) == "interior_room":
+	var data: Dictionary = router.get_region_data(region_id)
+	if cal.is_empty() or str(data.get("region_type", "")) == "interior_room":
 		return {}
 	var season := GameStateStore.season_of(cal)
+	if sid == "":
+		return {"season": SEASON_IDS[season], "night": false} if bool(data.get("follow_calendar", false)) else {}
 	if sect_manager != null and sect_manager.is_member(sid):
 		var st := get_story(sid)
 		var stage := int(st["arc_stage"])
@@ -609,7 +613,7 @@ func region_atmosphere(region_id: String) -> Dictionary:
 			season = 3 # 大典那两日总在下雪，来晚了也是春雪未化；了结当天雪还在，歇过一夜才停
 	if side.rain: # 拖到入冬以后才演，这一夜也还是秋雨
 		return {"season": "AUTUMN", "night": true, "weather": "STORM"}
-	return {"season": ["SPRING", "SUMMER", "AUTUMN", "WINTER"][season], "night": field.is_night(sid) or side.night}
+	return {"season": SEASON_IDS[season], "night": field.is_night(sid) or side.night}
 
 
 func _line(sid: String, key: String) -> String:

@@ -54,7 +54,7 @@ static func run(main_node: Node3D) -> void:
 		tree.quit(1)
 		return
 	var water := main_node.get_node("Environment/CuihuWater") as Node3D
-	check.call(not water.visible and not player.t01_native_interacts_enabled and atmo.get_season_name() == "AUTUMN" and str(router.get_region_data(C01)["scene_path"]) == (RegionLuoyangCity as Script).resource_path, "city_replaces_village")
+	check.call(not water.visible and not player.t01_native_interacts_enabled and atmo.get_season_name() == "SPRING" and str(router.get_region_data(C01)["scene_path"]) == (RegionLuoyangCity as Script).resource_path, "city_replaces_village")
 
 	# 出生点：站得住，不紧贴着门，和旧存档换算表对得上
 	var bad: Array[String] = []
@@ -195,7 +195,32 @@ static func run(main_node: Node3D) -> void:
 	player.set_pose(_v3(spawns["from_east_road"]["pos"]), 0, 0)
 	ta.step_simulation(0.1)
 	var leaves := ta.get_leaf_emitter()
-	check.call(yielded and not ta.is_npc_yielding(0) and leaves != null and leaves.emitting and leaves.amount >= 100, "walkers_yield_and_leaves_fall")
+	check.call(yielded and not ta.is_npc_yielding(0) and leaves != null and leaves.amount >= 100, "walkers_yield_and_leaves_ready")
+
+	# 城里跟着年历换季：天色、落叶、摊主的话一起换；城里的光比全游戏那套淡，出了城就还回去
+	var suns: Array[Color] = []
+	var said := {}
+	var by_season: Array[String] = []
+	for k in range(4):
+		_set_season(main_node, k)
+		await _frames(tree)
+		suns.append(main_node.sun_light.light_color)
+		for id: String in LuoyangPoints.SEASON_TEXT:
+			said[city.points._text(id)] = true
+		if atmo.get_season_name() != SectStoryDirector.SEASON_IDS[k] or city.points.season != k or leaves.emitting != (k == 2) or leaves.visible != (k == 2):
+			by_season.append(SectStoryDirector.SEASON_IDS[k])
+	check.call(by_season.is_empty() and said.size() == LuoyangPoints.SEASON_TEXT.size() * 4, "city_follows_calendar", "%s 不同的话 %d 句" % [by_season, said.size()])
+	_set_season(main_node, 2)
+	await _frames(tree)
+	atmo.set_region_season_palette({})
+	var common: Color = main_node.sun_light.light_color
+	atmo.set_region_season_palette(RegionLuoyangCity.SEASON_PALETTE)
+	main_node.call("_enter_battle_immediate")
+	var in_fight: Color = main_node.sun_light.light_color
+	main_node.call("_exit_battle_immediate")
+	await _frames(tree)
+	check.call(in_fight.is_equal_approx(common) and main_node.sun_light.light_color.is_equal_approx(suns[2]), "battle_uses_common_light", "%s 打完 %s" % [in_fight, main_node.sun_light.light_color])
+	check.call(suns[2].b > common.b + 0.15 and suns[2].b < suns[3].b, "autumn_light_not_yellow", "城里 %s，全游戏 %s" % [suns[2], common])
 
 	# 落叶不进倒影，颜色是秋色、没有混进白的，一头一尾透明
 	var white := 0
@@ -302,6 +327,24 @@ static func run(main_node: Node3D) -> void:
 	var again := sv.load_slot("slot_2", true)
 	await _frames(tree)
 	check.call(again == "ok" and player.position.distance_to(mine) < 0.1, "new_save_stays_put", str(player.position))
+	# 夜里下着雨、当时还写死成秋天的存档：读回来季节按年历，夜和雨不变
+	router.travel_to(C01, "plaza", true)
+	_set_season(main_node, 1)
+	atmo.set_atmosphere_from_names("AUTUMN", "PRECIP", true, true)
+	sv.save_slot("slot_2")
+	router.travel_to(T01, "default", true)
+	sv.load_slot("slot_2", true)
+	await _frames(tree)
+	check.call(atmo.get_season_name() == "SUMMER" and atmo.is_dusk and atmo.current_weather == AtmosphereSystem.Weather.PRECIP, "load_keeps_night_and_rain", "%s %s" % [atmo.get_season_name(), atmo.is_dusk])
+	atmo.set_atmosphere_from_names("SUMMER", "CLEAR", false, true)
+	var lit: Array[bool] = []
+	for id: String in ["C01_ly_wuguan_yard", "C01_ly_inn_hall"]:
+		router.travel_to(id, "from_city", true)
+		await _frames(tree)
+		lit.append(not atmo.region_season_palette.is_empty())
+		if id == "C01_ly_wuguan_yard":
+			lit.append(atmo.get_season_name() == "SUMMER")
+	check.call(str(lit) == "[true, true, false]", "yard_follows_season_rooms_do_not", str(lit))
 	var room: Dictionary = WorldRouter.upgrade_world({"region_id": "C01_ly_inn_hall", "spawn_id": "from_city", "pos": [-20.0, 0.0, 1.0]})
 	var broken: Dictionary = WorldRouter.upgrade_world({"region_id": C01, "pos": "x"})
 	check.call(room["pos"] == [-20.0, 0.0, 1.0] and broken["spawn_id"] == "plaza" and broken["pos"] == WorldRouter.LUOYANG_MOVED["plaza"], "only_old_city_saves_move")
@@ -310,7 +353,7 @@ static func run(main_node: Node3D) -> void:
 	# 回翠湖，不漏节点
 	router.travel_to(T01, "default", true)
 	await _frames(tree)
-	check.call(router.active_region_node == null and water.visible and am.get_ambient_target_gain("amb_luoyang_market") == 0.0 and main_node.get_child_count() == children, "back_to_village_no_leak", "%d -> %d" % [children, main_node.get_child_count()])
+	check.call(router.active_region_node == null and water.visible and atmo.region_season_palette.is_empty() and am.get_ambient_target_gain("amb_luoyang_market") == 0.0 and main_node.get_child_count() == children, "back_to_village_no_leak", "%d -> %d" % [children, main_node.get_child_count()])
 	if fails.is_empty():
 		print("[LUOYANG_VERIFY_PASS] All %d luoyang city checks passed!" % passed[0])
 		tree.quit(0)
@@ -375,6 +418,14 @@ static func _fight_keeps_fade(main_node: Node3D, city: RegionLuoyangCity, id: St
 		await tree.process_frame
 		ok = ok and fader.get_fade(id) < before + 0.01
 	return ok and city.is_visible_in_tree() and fader.has_shadow_stand_in(id) == stood and (not stood or fader.shadows_visible_count() > 0)
+
+
+## 把日子拨到某个季节正当中（0 春 1 夏 2 秋 3 冬）
+static func _set_season(main_node: Node3D, season: int) -> void:
+	var cal: Dictionary = main_node.game_state.world_calendar
+	cal["season_index"] = season
+	cal["day"] = GameStateStore.DAYS_PER_MONTH * 2 + 1
+	(main_node.world_router as WorldRouter).refresh_atmosphere()
 
 
 static func _leave_room(main_node: Node3D) -> bool:
