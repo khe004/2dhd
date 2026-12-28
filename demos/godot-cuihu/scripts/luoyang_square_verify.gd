@@ -104,9 +104,12 @@ static func run(main_node: Node3D) -> void:
 		off = maxf(off, absf(step.position.y + (step.mesh as BoxMesh).size.y * 0.5 - RegionLuoyangWestWard.sample_walkable_height(Vector2(0.0, step.position.z))))
 	check.call(off < 0.02, "lane_steps_under_feet", "%.3f" % off)
 	# 西坊南边人行道走到头有石栏，不能踩到广场的草坡上空
-	player.set_pose(Vector3(-32.0, 0.0, 1.8), 0, 0)
+	player.set_pose(Vector3(-30.5, 0.0, 1.8), 0, 0)
 	await WudangWildVerify._walk(main_node, [Vector2(-26.0, 1.8)])
-	check.call(player.position.x < -29.2, "west_pavement_closed", "x=%.2f" % player.position.x)
+	var at_rail := player.position.x > -30.0 and player.position.x < -29.2
+	for x: float in [-28.7, 28.7]: # 两头的草坡上空都不算能站的地方
+		at_rail = at_rail and RegionLuoyangSquare.sample_walkable_height(Vector2(x, 1.8)) < -900.0
+	check.call(at_rail, "pavement_ends_closed", "x=%.2f" % player.position.x)
 	# 台基边上不能直接掉下来
 	var drop := 0.0
 	for e: Array in [[Vector3(13.2, 0.6, -5.5), Vector2(9.4, -5.5), Vector2(9.4, -4.4)], [Vector3(24.0, 0.3, -5.5), Vector2(27.6, -5.5), Vector2(27.6, -4.4)], [Vector3(49.3, 0.6, -5.9), Vector2(55.4, -5.9), Vector2(55.4, -4.2)], [Vector3(11.0, 5.2, -31.0), Vector2(16.6, -31.0), Vector2(16.6, -29.4)], [Vector3(-10.1, 4.45, -30.6), Vector2(-15.0, -30.6), Vector2(-15.0, -29.0)], [Vector3(-35.5, 0.6, -6.3), Vector2(-39.8, -6.3), Vector2(-39.8, -4.8)]]:
@@ -178,12 +181,13 @@ static func run(main_node: Node3D) -> void:
 	check.call(mips.is_empty() and linear == 0, "nearest_no_mipmaps", "linear=%d %s" % [linear, mips])
 	check.call(grain.is_empty(), "pixel_density", "%d 种材质 %s" % [density.size(), grain])
 	region.set_dusk(true)
+	var told := ward.guide.visible # 分块当场就跟着变
 	var lit := region.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy > 1.0) and region._glow.all(func(m: StandardMaterial3D) -> bool: return m.emission_energy_multiplier > 0.5)
 	region.set_dusk(false)
 	var dark := region.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy < 0.01) and region._glow.all(func(m: StandardMaterial3D) -> bool: return m.emission_energy_multiplier < 0.2)
 	for key: String in RegionLuoyangSquare.PAPER: # 门窗用的每种窗纸都要在里面
 		dark = dark and region._glow.any(func(m: StandardMaterial3D) -> bool: return m.resource_name.contains(key))
-	check.call(lit and region._glow.size() >= 4 and dark, "dusk_lights", "lamps=%d glow=%d" % [region.lamp_lights.size(), region._glow.size()])
+	check.call(told and not ward.guide.visible and lit and region._glow.size() >= 4 and dark, "dusk_lights", "lamps=%d glow=%d" % [region.lamp_lights.size(), region._glow.size()])
 	# 走真的昼夜切换：广场和分块要一起亮、一起灭
 	var odd: Array[String] = []
 	for dusk: bool in [true, false]:

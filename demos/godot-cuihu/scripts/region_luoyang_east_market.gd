@@ -82,6 +82,8 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 			return float(s[3]) if p.y >= float(s[2]) + 0.25 else -999.0
 	if p.y < YARD_Z + 0.15 or (p.x < X0 and p.y < -4.6): # 和广场对缝那一截，路牙往北是草地
 		return -999.0
+	if p.y > ROAD_Z.y + 0.2 and p.x < X0 + 0.5:
+		return -999.0 # 南边人行道到石栏为止，外面是广场的草坡
 	for s: Vector2 in DOCK_STAIRS:
 		if absf(p.x - s.x) <= s.y and p.y > EDGE_Z - 0.4 and p.y <= DOCK_FOOT:
 			return 0.0 if p.y <= EDGE_Z else MountainKit.stairs_height(p.y, DOCK_FOOT, QUAY, EDGE_Z, 0.0)
