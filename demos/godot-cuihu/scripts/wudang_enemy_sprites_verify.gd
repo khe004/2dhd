@@ -595,7 +595,7 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 			cols[shen.anim_frame] = true
 			run_w = (shen.sprite_mesh.mesh as QuadMesh).size.x
 		await main_node.get_tree().process_frame
-	check.call(shen.has_gait() and cols.size() >= 9 and (cols.keys().max() as int) > 3 and is_equal_approx(run_w, 96.0 * PlayerController.PIXEL_SIZE), "shen_runs_with_twelve_frames", str(cols.keys()))
+	check.call(shen.has_gait() and cols.size() >= 9 and (cols.keys().max() as int) > 3 and is_equal_approx(run_w, 96.0 * PlayerController.PIXEL_SIZE), "shen_runs_with_twelve_frames", "%s w=%.3f" % [cols.keys(), run_w])
 	check.call(walked[0] and shen.active_sheet == "walk" and shen.anim_frame == 0 and shen.grid_cell == path[2], "shen_stops_standing")
 	main_node.call("_exit_battle_immediate")
 	# 走到一半退出战斗，再开一场照样站好；没有 12 帧的人走完也回到站姿
@@ -625,6 +625,32 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 	song.set_frame(11)
 	check.call(song.has_gait() and is_equal_approx((song.sprite_mesh.mesh as QuadMesh).size.x, 64.0 * PlayerController.PIXEL_SIZE) and song.sprite_mat.get_shader_parameter("grid_size") == Vector2(12.0, 4.0) and (song.sprite_mat.get_shader_parameter("frame_coords") as Vector2).x == 11.0, "song_runs_with_twelve_frames")
 	main_node.call("_exit_battle_immediate")
+	# 门派和村民这批人：走和跑都齐，清虚的拂尘长，每格宽 96
+	var lack: Array[String] = []
+	for who: String in ["npc_wudang_disciple", "wudang_qingxu", "npc_wudang_songhe", "npc_ye_congan", "npc_civ_03", "npc_zhou", "npc_zhao", "npc_luobo", "npc_envoy", "npc_ly_xu"]:
+		var pair := BattleUnit.gait_sheets(who)
+		var w := (96.0 if who.ends_with("qingxu") else 64.0) * 12.0
+		for k: String in ["gait", "run"]:
+			if not pair.has(k) or pair[k][0].get_size() != Vector2(w, 384.0) or pair[k][1].get_size() != Vector2(w, 384.0):
+				lack.append(who + "_" + k)
+			var file := "npc_%s_%s" % [who.trim_prefix("npc_"), k]
+			if not _check_import(file + "_sheet.png.import", false) or not _check_import(file + "_normal.png.import", true):
+				lack.append(file + ".import")
+	check.call(lack.is_empty(), "sect_and_village_walk_and_run", str(lack))
+	var master := CutsceneActor.new()
+	main_node.add_child(master)
+	master.setup_npc("npc_wudang_qingxu_sheet.png", "npc_wudang_qingxu_normal.png")
+	var wide: Array[float] = [master._quad.size.x / PlayerController.PIXEL_SIZE]
+	for run: bool in [false, true]:
+		master.moving = true
+		master.running = run
+		master.apply()
+		wide.append(master._quad.size.x / PlayerController.PIXEL_SIZE)
+	master.moving = false
+	master.apply()
+	wide.append(master._quad.size.x / PlayerController.PIXEL_SIZE)
+	check.call(roundi(wide[1]) == 96 and roundi(wide[2]) == 96 and is_equal_approx(wide[0], wide[3]), "qingxu_whisk_fits", str(wide))
+	master.free()
 	# 老翁没有跑步图，剧情里让他跑就用走路图
 	var elder := CutsceneActor.new()
 	main_node.add_child(elder)
@@ -636,7 +662,7 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 	elder.free()
 	# 走和跑的图：四向各 12 帧，跑和走画法不同，剧情里也用得上
 	var g := BattleUnit.gait_sheets("wudang_shen")
-	check.call(g["gait"][0].get_size() == Vector2(768, 384) and g["run"][0].get_size() == Vector2(1152, 384) and g["gait"][1].get_size() == Vector2(768, 384) and g["run"][1].get_size() == Vector2(1152, 384) and BattleUnit.gait_sheets("wudang_qingxu").is_empty(), "shen_gait_sheets")
+	check.call(g["gait"][0].get_size() == Vector2(768, 384) and g["run"][0].get_size() == Vector2(1152, 384) and g["gait"][1].get_size() == Vector2(768, 384) and g["run"][1].get_size() == Vector2(1152, 384) and BattleUnit.gait_sheets("beast_wolf").is_empty(), "shen_gait_sheets")
 	var actor := CutsceneActor.new()
 	main_node.add_child(actor)
 	actor.setup_npc("npc_wudang_shen_sheet.png", "npc_wudang_shen_normal.png")

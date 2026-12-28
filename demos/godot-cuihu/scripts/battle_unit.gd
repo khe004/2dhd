@@ -625,7 +625,7 @@ func _sheet_cols(sheet_name: String) -> int:
 	return PlayerController.sheet_cols(sheet_name) if is_player else 4
 
 
-## 重要的人另有一轮 12 帧的走和跑（gait 每格 64 宽；run 每格 96 宽，npc_ 开头的 64 宽），没有的返回空
+## 重要的人另有一轮 12 帧的走和跑（gait 每格 64 宽；run 每格 96 宽，npc_ 开头的 64 宽；清虚的拂尘长，两张都是 96 宽），没有的返回空
 static func gait_sheets(variant: String) -> Dictionary:
 	var base := variant.trim_prefix("npc_") # 战斗和剧情数据里写的是 npc_wudang_song
 	for who: String in ["enemy_" + base, "npc_" + base]:

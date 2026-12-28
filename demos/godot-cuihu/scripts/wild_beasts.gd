@@ -20,6 +20,7 @@ var _rng := RandomNumberGenerator.new()
 
 func setup(router: WorldRouter, defs: Array[Dictionary], ground: Callable) -> void:
 	name = "WildBeasts"
+	add_to_group("idle_figures") # 写了 "empty" 的演出把狼也收起来，不然挡在镜头前面
 	_router = router
 	_ground = ground
 	for ed: Dictionary in defs:
@@ -44,6 +45,7 @@ func refresh(now: bool = false) -> void:
 		var here := _router.is_encounter_present(p["def"])
 		var node := p["node"] as Node3D
 		node.visible = here
+		here = here and visible # 演出里整群收起来时不挡路，演完按隔天回来那样等人走开
 		for b: StaticBody3D in node.get_children():
 			var cs := b.get_child(1) as CollisionShape3D
 			var off := not here

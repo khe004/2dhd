@@ -33,6 +33,7 @@ static func run(main_node: Node3D) -> void:
 
 	var beasts := router.dynamic_trigger_root.get_node_or_null("WildBeasts") as WildBeasts
 	check.call(beasts != null and beasts.get_child_count() == 3, "three_packs_on_map")
+	await _check_scene_hides(check, main_node, beasts)
 	for eid: String in FIGHTS:
 		var want: Array = FIGHTS[eid]
 		var pack := beasts.get_node("Beasts_" + eid) as Node3D
@@ -149,6 +150,34 @@ static func run(main_node: Node3D) -> void:
 	else:
 		print("[WILD_BEASTS_VERIFY_FAIL] %d failed: %s" % [fails.size(), fails])
 	tree.quit(0 if fails.is_empty() else 1)
+
+
+## 写了 "empty" 的白天演出：野兽收起来，也不挡路；演完人正好站在狼身上，等人走开再有碰撞
+static func _check_scene_hides(check: Callable, main_node: Node3D, beasts: WildBeasts) -> void:
+	var tree := main_node.get_tree()
+	var cs: CutscenePlayer = main_node.get("cutscene_player")
+	var player: PlayerController = main_node.player
+	var pack := beasts.get_node("Beasts_houshan_wolves") as Node3D
+	var wolf := pack.get_child(0) as StaticBody3D
+	var solid := func(b: Node) -> bool: return not (b.get_child(1) as CollisionShape3D).disabled
+	var was := player.position
+	var before := pack.get_children().all(solid)
+	cs.play("wd_hour_knock")
+	for _i in 3:
+		await tree.process_frame
+	await tree.physics_frame
+	check.call(before and cs.is_playing and not beasts.visible and not pack.get_children().any(solid), "daytime_scene_hides_beasts")
+	cs.abort()
+	player.set_pose(wolf.position, 0, 0)
+	for _i in 3:
+		await tree.process_frame
+	await tree.physics_frame
+	check.call(beasts.visible and pack.visible and not solid.call(wolf), "beast_waits_for_player_to_step_off")
+	player.set_pose(was, 0, 0)
+	for _i in 3:
+		await tree.process_frame
+	await tree.physics_frame
+	check.call(pack.get_children().all(solid), "beasts_solid_again_after_scene")
 
 
 ## 每只：精灵格子按野兽的尺寸来、像素密度不变、脚踩在格子上、有头像、名字对
