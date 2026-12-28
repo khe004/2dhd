@@ -23,7 +23,6 @@ const PLAYABLE_REGIONS := [
 	"T01_watertown_proto",
 	"T02_heifeng_road_proto",
 	"C01_luoyang_city",
-	"C01_luoyang_square", # 重做样板，没有传送点通过来
 	"C01_ly_wuguan_yard",
 	"C01_ly_inn_hall",
 	"C01_ly_shuyuan_hall",
@@ -37,6 +36,14 @@ const PLAYABLE_REGIONS := [
 const MERGED_REGIONS := {
 	"S05_wudang_gate": ["S05_wudang_mountain", RegionWudangGate.AT],
 	"S05_wudang_back": ["S05_wudang_mountain", RegionWudangBack.AT],
+}
+## 洛阳 2026-12 整张重做过，坐标全变了。存档里记着布局版本，旧的按原来在哪条街挪到新图对应的街口
+const LUOYANG_LAYOUT := 2
+const LUOYANG_MOVED := { # 和 world_regions.json 里同名的出生点一致
+	"west_entry": [-33.0, 0.0, -2.9],
+	"east_entry": [31.0, 0.0, -2.9],
+	"north_entry": [0.0, 4.0, -24.5],
+	"plaza": [0.0, -0.45, 4.4],
 }
 ## 武当室内：都继承 InteriorRoom，搭法相同
 const WUDANG_ROOMS := {
@@ -641,6 +648,7 @@ func export_state() -> Dictionary:
 	return {
 		"region_id": current_region_id,
 		"spawn_id": current_spawn_id,
+		"luoyang_layout": LUOYANG_LAYOUT,
 		"visited_regions": visited_regions.keys(),
 		"cleared_encounters": cleared_encounters.keys().filter(func(k: Variant) -> bool: return bool(cleared_encounters[k])),
 	}
@@ -658,6 +666,9 @@ static func upgrade_world(d: Dictionary) -> Dictionary:
 				seen.append(now)
 		out["visited_regions"] = seen
 	var old := str(out.get("region_id", ""))
+	if old == "C01_luoyang_city":
+		_move_into_new_luoyang(out)
+		return out
 	if not MERGED_REGIONS.has(old):
 		return out
 	out["region_id"] = MERGED_REGIONS[old][0]
@@ -666,6 +677,27 @@ static func upgrade_world(d: Dictionary) -> Dictionary:
 		var at: Vector3 = MERGED_REGIONS[old][1]
 		out["pos"] = [float(p[0]) + at.x, float(p[1]) + at.y, float(p[2]) + at.z]
 	return out
+
+
+## 存在旧洛阳里的：先判东西再判北，旧西坊的窄巷比旧北街还靠北
+static func _move_into_new_luoyang(world: Dictionary) -> void:
+	var v: Variant = world.get("luoyang_layout", 1)
+	if (v is float or v is int) and int(v) >= LUOYANG_LAYOUT:
+		return
+	var p: Variant = world.get("pos")
+	var at := Vector2.ZERO
+	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(n: Variant) -> bool: return n is float or n is int):
+		at = Vector2(float(p[0]), float(p[2]))
+	var spot := "plaza"
+	if at.x < -15.0:
+		spot = "west_entry"
+	elif at.x > 15.0:
+		spot = "east_entry"
+	elif at.y < -9.0:
+		spot = "north_entry"
+	world["spawn_id"] = spot
+	world["pos"] = (LUOYANG_MOVED[spot] as Array).duplicate()
+	world["luoyang_layout"] = LUOYANG_LAYOUT
 
 
 ## 大图里分几处地名（world_regions.json 的 areas），返回 pos 所在那处；没分就返回空
@@ -796,30 +828,17 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 	elif target_region_id == "C01_luoyang_city":
 		_set_t01_world_active(false)
 		var c01 := RegionLuoyangCity.new()
+		c01.player = player
 		main_root.add_child(c01)
-		var c01_ctx := c01.build(player)
+		var c01_ctx := c01.build()
 		c01.interaction_triggered.connect(func(pid: String) -> void: region_point_triggered.emit(target_region_id, pid))
 		c01.enter_interior_requested.connect(func(tr: String, ts: String) -> void: travel_to(tr, ts, false))
 		active_region_node = c01
 		active_region_script_ref = c01
-		pending_region_env = c01_ctx.get("env_override", {}) as Dictionary
 		if atmosphere_system != null:
 			atmosphere_system.register_region_materials(c01_ctx["world_materials"], c01_ctx["veg_materials"])
 		if player != null:
 			player.walkable_height_provider = Callable(RegionLuoyangCity, "sample_walkable_height")
-			player.t01_native_interacts_enabled = false
-	elif target_region_id == "C01_luoyang_square":
-		_set_t01_world_active(false)
-		var sq := RegionLuoyangSquare.new()
-		sq.player = player
-		main_root.add_child(sq)
-		var sq_ctx := sq.build()
-		active_region_node = sq
-		active_region_script_ref = sq
-		if atmosphere_system != null:
-			atmosphere_system.register_region_materials(sq_ctx["world_materials"], sq_ctx["veg_materials"])
-		if player != null:
-			player.walkable_height_provider = Callable(RegionLuoyangSquare, "sample_walkable_height")
 			player.t01_native_interacts_enabled = false
 	elif target_region_id in LUOYANG_INTERIOR_REGIONS:
 		_set_t01_world_active(false)

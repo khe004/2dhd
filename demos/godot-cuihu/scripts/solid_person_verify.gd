@@ -61,8 +61,3 @@ static func _ray_hits(tree: SceneTree, player: PlayerController, person: Node3D)
 		if person.is_ancestor_of(body) and body.is_in_group(SolidPerson.GROUP) and (hit["position"] as Vector3).distance_to(mid) >= SolidPerson.RADIUS - 0.02:
 			return true
 	return false
-
-
-## 试房子和街道通不通的时候先把路人收起来，免得正好有人挡在路上
-static func set_street_people(city: RegionLuoyangCity, shown: bool) -> void:
-	(city.town_ambient.get_node("Pedestrians") as Node3D).visible = shown

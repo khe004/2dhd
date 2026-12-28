@@ -2,7 +2,7 @@ class_name RegionLuoyangEastMarket
 extends LuoyangBlock
 
 ## 洛阳东市（看板 #64）：果蔬摊、点心摊、清茗茶楼、通济粮行、古玩摊、青瓷坊、嵩阳门、绸布摊一字排开，南边下几级台阶到漕渠码头。
-## 挂在 region_luoyang_square.gd 下面，本文件用自己的坐标，AT 是在整张洛阳图里的位置。布局来自 assets_build/60_luoyang_layout/layout_data.py 的 EAST。
+## 挂在 region_luoyang_city.gd 下面，本文件用自己的坐标，AT 是在整张洛阳图里的位置。布局来自 assets_build/60_luoyang_layout/layout_data.py 的 EAST。
 
 const EAST_GLB := "lye_market.glb"
 const NORTH_GLB := "lyn_street.glb"
@@ -137,7 +137,7 @@ func build() -> Dictionary:
 func _walkers(specs: Array, y: float) -> TownAmbient:
 	var a := TownAmbient.new()
 	a.specs = specs
-	a.leaves = false # 落叶全城共用一份，跟着主角走，见 region_luoyang_square.gd
+	a.leaves = false # 落叶全城共用一份，跟着主角走，见 region_luoyang_city.gd
 	a.position.y = y
 	add_child(a)
 	a.setup(player)

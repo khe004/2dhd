@@ -4,7 +4,7 @@ extends RefCounted
 ## 看板 #62 样板门禁：--verify-luoyang-square。走得通、门口到得了、镜头看得见人、摊位有摊主、石板上不长草、夜里亮灯、不漏节点。
 ## --measure-square=<份数> 是开窗口测帧数用的：份数大于 1 时在旁边再摆几份，估计整座城的开销。
 
-const REGION := "C01_luoyang_square"
+const REGION := "C01_luoyang_city"
 ## 广场 → 南大街南头 → 回广场 → 上街面 → 东头 → 西头 → 长坡第一个平台
 const WALK := [
 	Vector2(0.0, 7.0), Vector2(0.0, 12.0), Vector2(0.0, 23.0), Vector2(0.0, 12.0), Vector2(0.0, 6.0), Vector2(13.0, 5.4), Vector2(13.0, 0.0), Vector2(27.6, -1.8),
@@ -40,10 +40,10 @@ static func run(main_node: Node3D) -> void:
 	var router: WorldRouter = main_node.world_router
 	var player: PlayerController = main_node.player
 	check.call(router.validate_data().is_empty(), "regions_json_valid", str(router.validate_data()))
-	router.travel_to(REGION, "square", true)
+	router.travel_to(REGION, "plaza", true)
 	await tree.physics_frame
 	await tree.physics_frame
-	var region := router.active_region_node as RegionLuoyangSquare
+	var region := router.active_region_node as RegionLuoyangCity
 	check.call(region != null and router.current_region_id == REGION, "enter")
 	if region == null:
 		tree.quit(1)
@@ -60,7 +60,7 @@ static func run(main_node: Node3D) -> void:
 	# 每一站：站得住、镜头看得见
 	var hidden: Array[Vector2] = []
 	for p: Vector2 in WALK:
-		var y := RegionLuoyangSquare.sample_walkable_height(p)
+		var y := RegionLuoyangCity.sample_walkable_height(p)
 		if y < -900.0:
 			hidden.append(p)
 			continue
@@ -73,7 +73,7 @@ static func run(main_node: Node3D) -> void:
 	var fader := region.get_occluder_fader()
 	for i in range(30): # 往坡上走，走到牌坊真挡住人为止
 		var at := Vector2(0.0, -7.0 - i * 0.25)
-		var behind := Vector3(0.0, RegionLuoyangSquare.sample_walkable_height(at), at.y)
+		var behind := Vector3(0.0, RegionLuoyangCity.sample_walkable_height(at), at.y)
 		region.sync_camera_occlusion(main_node.follow_pose_at(0, behind)["pos"], behind, true)
 		if fader.get_fade("LYS_Paifang") < 0.5:
 			break
@@ -86,7 +86,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(plaque != null and plaque.is_visible_in_tree() and alphas.size() >= 3 and alphas.max() - alphas.min() < 0.02 and alphas.max() < 0.5, "paifang_fades_with_plaque", str(alphas))
 	region.restore_occluders()
 	check.call(hidden.is_empty(), "hero_visible", str(hidden))
-	player.set_pose(Vector3(0.0, RegionLuoyangSquare.SQUARE, 4.4), 0, 0)
+	player.set_pose(Vector3(0.0, RegionLuoyangCity.SQUARE, 4.4), 0, 0)
 	# 路很长，按四倍速走；每一步的时长不变
 	var ticks := Engine.physics_ticks_per_second
 	Engine.physics_ticks_per_second = ticks * 4
@@ -108,7 +108,7 @@ static func run(main_node: Node3D) -> void:
 	await WudangWildVerify._walk(main_node, [Vector2(-26.0, 1.8)])
 	var at_rail := player.position.x > -30.0 and player.position.x < -29.2
 	for x: float in [-28.7, 28.7]: # 两头的草坡上空都不算能站的地方
-		at_rail = at_rail and RegionLuoyangSquare.sample_walkable_height(Vector2(x, 1.8)) < -900.0
+		at_rail = at_rail and RegionLuoyangCity.sample_walkable_height(Vector2(x, 1.8)) < -900.0
 	check.call(at_rail, "pavement_ends_closed", "x=%.2f" % player.position.x)
 	# 台基边上不能直接掉下来
 	var drop := 0.0
@@ -122,7 +122,7 @@ static func run(main_node: Node3D) -> void:
 	for sheet: String in VENDORS:
 		var stall := region.find_child(VENDORS[sheet], true, false) as Node3D
 		var ok := false
-		for f: Array in RegionLuoyangSquare.PEOPLE:
+		for f: Array in RegionLuoyangCity.PEOPLE:
 			ok = ok or (f[0] == sheet and stall != null and (f[1] as Vector3).distance_to(stall.position) < 1.2)
 		if not ok:
 			empty.append(sheet)
@@ -185,7 +185,7 @@ static func run(main_node: Node3D) -> void:
 	var lit := region.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy > 1.0) and region._glow.all(func(m: StandardMaterial3D) -> bool: return m.emission_energy_multiplier > 0.5)
 	region.set_dusk(false)
 	var dark := region.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy < 0.01) and region._glow.all(func(m: StandardMaterial3D) -> bool: return m.emission_energy_multiplier < 0.2)
-	for key: String in RegionLuoyangSquare.PAPER: # 门窗用的每种窗纸都要在里面
+	for key: String in RegionLuoyangCity.PAPER: # 门窗用的每种窗纸都要在里面
 		dark = dark and region._glow.any(func(m: StandardMaterial3D) -> bool: return m.resource_name.contains(key))
 	check.call(told and not ward.guide.visible and lit and region._glow.size() >= 4 and dark, "dusk_lights", "lamps=%d glow=%d" % [region.lamp_lights.size(), region._glow.size()])
 	# 走真的昼夜切换：广场和分块要一起亮、一起灭
@@ -236,13 +236,13 @@ static func run(main_node: Node3D) -> void:
 	main_node._exit_battle_immediate()
 	await tree.process_frame
 	refl.append(water.reflecting)
-	router.travel_to(REGION, "square", true)
+	router.travel_to(REGION, "plaza", true)
 	await tree.process_frame
 	refl.append(not water.reflecting)
 	check.call(not refl.has(false), "reflection_follows_lake", str(refl))
 	router.travel_to("T02_heifeng_road_proto", "from_west", true)
 	await tree.physics_frame
-	router.travel_to(REGION, "square", true)
+	router.travel_to(REGION, "plaza", true)
 	await tree.physics_frame
 	check.call(main_node.get_child_count() == children, "no_leak", "%d -> %d" % [children, main_node.get_child_count()])
 	if fails.is_empty():
@@ -254,7 +254,7 @@ static func run(main_node: Node3D) -> void:
 
 
 ## 还显示着的东西里，有没有挡在镜头和头之间的
-static func _covered(region: RegionLuoyangSquare, cam: Vector3, head: Vector3) -> bool:
+static func _covered(region: RegionLuoyangCity, cam: Vector3, head: Vector3) -> bool:
 	var v := head - cam
 	for part: String in ["Shops", "Props", "Plants", "Stalls", "Dock", "Lane"]:
 		var things: Array[Node] = []
@@ -276,9 +276,9 @@ static func measure(main_node: Node3D, copies: int) -> void:
 	Engine.max_fps = 0
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
 	DisplayServer.window_move_to_foreground() # 窗口被挡住时系统不画，数字是假的
-	main_node.world_router.travel_to(REGION, "square", true)
+	main_node.world_router.travel_to(REGION, "plaza", true)
 	for i in range(1, copies): # 前后左右再摆几份，灯、植物、房子都照算
-		var extra := RegionLuoyangSquare.new()
+		var extra := RegionLuoyangCity.new()
 		extra.player = main_node.player
 		main_node.add_child(extra)
 		extra.build()

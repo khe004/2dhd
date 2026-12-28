@@ -1,422 +1,312 @@
 class_name LuoyangVerify
 extends RefCounted
-## 洛阳城（任务 #12）无头门禁 --verify-luoyang 和截图 --capture-luoyang=<png>[,<视角>]。
-## 洛阳是 WorldRouter 区域 C01：门禁在主场景里切进城，查场景、交互、碰撞、镜头，再走南门出城、从黑风官道西端回城。
+
+## 洛阳城门禁 --verify-luoyang：从黑风官道进出城、21 个交互点、三扇门、集市声、路人、旧存档挪位置、进出战斗、不漏节点。
+## 场景本身（走得通、看得见人、像素密度、灯火）在 luoyang_square_verify.gd，三处内景在 luoyang_interiors_verify.gd。
 
 const C01 := "C01_luoyang_city"
+const T01 := "T01_watertown_proto"
 const T02 := "T02_heifeng_road_proto"
-const AUTUMN := Vector4(0.0, 0.0, 1.0, 0.0)
-## 截图用的全景机位：拉远抬高、焦点带放宽，四座地标同框
-const OVERVIEW_POS := Vector3(-1.5, 9.5, 21.0)
-const OVERVIEW_TARGET := Vector3(0.5, 1.6, -3.5)
-
-
-## 跟随预设（主场景 presets[0]）下侠客站在 hero 时的机位
-static func follow_pose(main_node: Node3D, hero: Vector3) -> Dictionary:
-	return main_node.follow_pose_at(0, hero)
-
-
-static func _snap_follow(main_node: Node3D) -> void:
-	main_node._on_preset_selected(0)
-	main_node._snap_camera_to_preset(0)
-	main_node._update_dof_focus()
-
-
-static func setup_capture(main_node: Node3D, view: String) -> void:
-	var router: WorldRouter = main_node.world_router
-	var player: PlayerController = main_node.player
-	router.travel_to(C01, "from_east_road", true)
-	var city := router.active_region_node as RegionLuoyangCity
-	var spots := {
-		"board": Vector3(-6.4, 0.0, 0.1),
-		"wuguan": Vector3(10.8, 0.0, -1.9),
-		"inn": Vector3(RegionLuoyangCity.INN_X + 0.9, 0.0, -2.0),
-		"south_gate": Vector3(0.0, 0.0, 12.0),
-		"occluded": Vector3(0.3, 0.0, -0.5),
-	}
-	player.set_pose(spots.get(view, Vector3(-1.6, 0.0, 3.4)), 0, 0)
-	_snap_follow(main_node)
-	if view == "board":
-		city.trigger_interaction("notice_board")
-	elif view == "overview":
-		main_node.cam_cur_pos = OVERVIEW_POS
-		main_node.cam_cur_target = OVERVIEW_TARGET
-		main_node.cam_cur_fov = 26.0
-		main_node._apply_camera_immediate()
-		var attrs := main_node.camera.attributes as CameraAttributesPractical
-		var focus := OVERVIEW_POS.distance_to(OVERVIEW_TARGET)
-		attrs.dof_blur_near_distance = focus - 9.0
-		attrs.dof_blur_far_distance = focus + 12.0
-		attrs.dof_blur_amount = 0.12
-	elif view == "north_vista":
-		# (a) 广场向北望远景、北门城楼、北墙敌楼与城外邙山天际线全景
-		player.set_pose(Vector3(-1.0, 0.0, 3.2), 3, 0)
-		main_node.cam_cur_pos = Vector3(1.5, 7.6, 17.5)
-		main_node.cam_cur_target = Vector3(2.0, 5.2, -48.0)
-		main_node.cam_cur_fov = 38.0
-		main_node._apply_camera_immediate()
-		var attrs := main_node.camera.attributes as CameraAttributesPractical
-		attrs.dof_blur_near_distance = 12.0
-		attrs.dof_blur_far_distance = 120.0
-		attrs.dof_blur_amount = 0.06
-	elif view == "south_vista":
-		# (b) 广场向南望南大街新铺面与定鼎门（南门）城楼及嵩山远景全景
-		player.set_pose(Vector3(0.0, 0.0, 4.2), 0, 0)
-		main_node.cam_cur_pos = Vector3(-0.6, 5.6, -2.5)
-		main_node.cam_cur_target = Vector3(0.0, 4.2, 34.0)
-		main_node.cam_cur_fov = 40.0
-		main_node._apply_camera_immediate()
-		var attrs := main_node.camera.attributes as CameraAttributesPractical
-		attrs.dof_blur_near_distance = 6.0
-		attrs.dof_blur_far_distance = 120.0
-		attrs.dof_blur_amount = 0.06
-	elif view == "corner_willow":
-		# (c) 城墙角楼与多样化民居/秋柳调色特写
-		player.set_pose(Vector3(-12.0, 0.0, 1.0), 1, 0)
-		main_node.cam_cur_pos = Vector3(-6.0, 13.5, 16.0)
-		main_node.cam_cur_target = Vector3(-36.0, 6.2, -32.0)
-		main_node.cam_cur_fov = 38.0
-		main_node._apply_camera_immediate()
-		var attrs := main_node.camera.attributes as CameraAttributesPractical
-		attrs.dof_blur_near_distance = 10.0
-		attrs.dof_blur_far_distance = 120.0
-		attrs.dof_blur_amount = 0.05
-	elif view == "follow_sky":
-		# (d) 主角探索跟随视角下新天空与秋雾氛围图（略降俯角抬高地平线）
-		player.set_pose(Vector3(1.5, 0.0, 2.2), 3, 0)
-		main_node.cam_cur_pos = Vector3(3.2, 3.8, 13.2)
-		main_node.cam_cur_target = Vector3(1.2, 3.4, -22.0)
-		main_node.cam_cur_fov = 36.0
-		main_node._apply_camera_immediate()
-		var attrs := main_node.camera.attributes as CameraAttributesPractical
-		attrs.dof_blur_near_distance = 8.0
-		attrs.dof_blur_far_distance = 110.0
-		attrs.dof_blur_amount = 0.08
+const IDS := ["inn", "shuyuan", "notice_board", "wuguan", "cloth_shop", "apothecary", "escort_bureau", "north_gate", "liushanmen", "blacksmith", "stall_fruit", "stall_snack", "teahouse", "stall_curio", "stall_silk", "east_gate_locked", "west_pawnshop", "west_grocer", "west_lane_arch", "west_courtyard", "dark_market_gate"]
+const DOOR_PORTALS := {"inn": "portal_enter_inn", "shuyuan": "portal_enter_shuyuan", "wuguan": "portal_enter_wuguan"}
+const DEV_WORDS := ["暂未开放", "占位", "TODO", "PR", "Phase", "任务"]
+## 旧洛阳里站的地方 -> 新图的出生点、存档列表里的街名
+const OLD_SPOTS := [
+	["plaza", Vector3(-1.2, 0.0, 3.2), "plaza", "中央广场"], ["south_road", Vector3(0.0, 0.0, 12.0), "plaza", "中央广场"],
+	["north_street", Vector3(4.0, 0.0, -25.0), "north_entry", "北街"], ["east_market", Vector3(37.9, 0.0, -1.0), "east_entry", "东市"],
+	["west_street", Vector3(-29.0, 0.0, -0.8), "west_entry", "西坊"], ["dark_market", Vector3(-38.4, 0.0, -24.0), "west_entry", "西坊"],
+]
 
 
 static func run(main_node: Node3D) -> void:
 	var tree := main_node.get_tree()
 	await tree.physics_frame
 	await tree.physics_frame
-
-	var failures: Array[String] = []
-	var stats := {"passed": 0, "total": 0}
+	var fails: Array[String] = []
+	var passed := [0]
 	var check := func(ok: bool, label: String, detail: String = "") -> void:
-		stats["total"] = int(stats["total"]) + 1
 		if ok:
-			stats["passed"] = int(stats["passed"]) + 1
-			print("[LY_OK] %s %s" % [label, detail])
+			passed[0] += 1
+			print("[LUOYANG_OK] %s %s" % [label, detail])
 		else:
-			print("[LY_FAIL] %s %s" % [label, detail])
-			failures.append(label)
-
+			fails.append(label)
+			print("[LUOYANG_FAIL] %s %s" % [label, detail])
 	var player: PlayerController = main_node.player
 	var router: WorldRouter = main_node.world_router
 	var dq: DialogueQuestManager = main_node.dialogue_quest_manager
 	var atmo: AtmosphereSystem = main_node.atmosphere_system
-	var baseline_children := main_node.get_child_count()
-	var baseline_sun_rot: Vector3 = atmo.sun_light.rotation_degrees if atmo.sun_light != null else Vector3.ZERO
-	var baseline_sun_e: float = atmo.sun_light.light_energy if atmo.sun_light != null else 0.0
-	var baseline_sun_col: Color = atmo.sun_light.light_color if atmo.sun_light != null else Color.WHITE
+	var am: AudioManager = main_node.get_node("AudioManager")
+	var sv: SaveManager = main_node.save_manager
+	var children := main_node.get_child_count()
+	check.call(router.validate_data().is_empty(), "regions_json_valid", str(router.validate_data()))
 
-	# 1. 通过 WorldRouter 进城：区域节点、高度表、翠湖场景和水面都让开
-	check.call(router.validate_data().is_empty(), "world_regions_json_valid", str(router.validate_data()))
-	router.travel_to(C01, "from_east_road", true)
-	await tree.physics_frame
-	await tree.process_frame
-	var city := router.active_region_node as RegionLuoyangCity
-	var water := main_node.get_node_or_null("Environment/CuihuWater") as Node3D
-	var arch := main_node.get_node_or_null("Architecture") as Node3D
-	check.call(router.current_region_id == C01 and city != null and city.get_parent() == main_node, "enter_c01_via_world_router", router.current_region_id)
-	check.call(player.walkable_height_provider == Callable(RegionLuoyangCity, "sample_walkable_height") and not player.t01_native_interacts_enabled,
-		"walkable_height_provider_is_luoyang")
-	check.call(arch != null and not arch.visible and water != null and not water.visible, "t01_world_and_water_hidden_in_city")
-	check.call(atmo.get_season_name() == "AUTUMN" and atmo.get_weather_name() == "CLEAR", "atmosphere_autumn_clear", "%s/%s" % [atmo.get_season_name(), atmo.get_weather_name()])
-
-	# 2. 四座地标 + 布告栏 + 古井
-	for id in ["inn", "shuyuan", "paifang", "wuguan", "notice_board", "well"]:
-		var n: Node3D = city.landmark_nodes.get(id)
-		var mi_count := 0
-		if n != null:
-			mi_count = n.find_children("*", "MeshInstance3D", true, false).size()
-		check.call(n != null and mi_count > 0, "landmark_" + id, "meshes=%d" % mi_count)
-
-	# 3. 补景：广场外有民居、城墙和三座城门，且都在可走区外
-	var gates := 0
-	for gname in ["SouthGate", "NorthGate", "EastGate"]:
-		if city.backdrop_root.get_node_or_null(gname) != null:
-			gates += 1
-	var walls := 0
-	var house_in_walk := false
-	for c in city.backdrop_root.get_children():
-		var n3 := c as Node3D
-		if n3 == city.hills_root:
-			continue
-		if str(n3.scene_file_path).contains("ly_wall_seg") or str(n3.name).begins_with("LyWallSeg"):
-			walls += 1
-		if RegionLuoyangCity.sample_walkable_height(Vector2(n3.position.x, n3.position.z)) > -900.0 and not str(n3.name).contains("Gate"):
-			house_in_walk = true
-	check.call(city.backdrop_house_count >= 30 and gates == 3 and walls >= 20 and not house_in_walk, "backdrop_city_dressing",
-		"houses=%d walls=%d gates=%d in_walk=%s" % [city.backdrop_house_count, walls, gates, str(house_in_walk)])
-
-	# 3b. 任务 #17 远景细化专属断言：多样式民居/铺面、角楼、强化城门、远山天际线、秋日天空/雾色/防过曝秋柳
-	var distinct_variants := city.backdrop_variant_counts.size()
-	check.call(distinct_variants >= 5 and city.backdrop_house_count >= 40, "vista_house_shop_variants",
-		"variants=%d counts=%s total=%d" % [distinct_variants, str(city.backdrop_variant_counts), city.backdrop_house_count])
-	var corner_ok := true
-	for tname in ["CornerTower_NW", "CornerTower_NE", "CornerTower_SW", "CornerTower_SE"]:
-		var tn := city.backdrop_root.get_node_or_null(tname) as Node3D
-		if tn == null or RegionLuoyangCity.sample_walkable_height(Vector2(tn.position.x, tn.position.z)) > -900.0:
-			corner_ok = false
-	check.call(corner_ok and city.backdrop_watchtower_count >= 4, "vista_watchtowers_present", "towers=%d" % city.backdrop_watchtower_count)
-	var gate_plaques := 0
-	for pair: Array in [["SouthGate", "SouthGate_Plaque"], ["NorthGate", "NorthGate_Plaque"], ["EastGate", "EastGate_Plaque"]]:
-		var gn := city.backdrop_root.get_node_or_null(str(pair[0]))
-		if gn != null and gn.get_node_or_null(str(pair[1])) != null:
-			gate_plaques += 1
-	check.call(city.backdrop_gate_detail_count == 3 and gate_plaques == 3, "vista_detailed_gates_present",
-		"detailed=%d plaques=%d" % [city.backdrop_gate_detail_count, gate_plaques])
-	var hill_quads := {"N": false, "S": false, "E": false, "W": false}
-	var hill_in_walk := false
-	if city.hills_root != null:
-		for hc in city.hills_root.get_children():
-			var hn := hc as Node3D
-			if hn.position.z < -55.0: hill_quads["N"] = true
-			if hn.position.z > 40.0: hill_quads["S"] = true
-			if hn.position.x > 60.0: hill_quads["E"] = true
-			if hn.position.x < -60.0: hill_quads["W"] = true
-			if RegionLuoyangCity.sample_walkable_height(Vector2(hn.position.x, hn.position.z)) > -900.0:
-				hill_in_walk = true
-	check.call(city.backdrop_hill_count >= 8 and hill_quads["N"] and hill_quads["S"] and hill_quads["E"] and hill_quads["W"] and not hill_in_walk,
-		"vista_distant_hills_skyline", "hills=%d quads=%s in_walk=%s" % [city.backdrop_hill_count, str(hill_quads), str(hill_in_walk)])
-	var w_env := main_node.world_env.environment as Environment
-	check.call(w_env.fog_density < 0.008 and w_env.glow_hdr_threshold >= 1.20 and main_node.camera.far >= 160.0,
-		"vista_autumn_sky_fog_tuned", "fog=%.4f glow_thr=%.2f far=%.1f" % [w_env.fog_density, w_env.glow_hdr_threshold, main_node.camera.far])
-	var exp_sun_col: Color = RegionLuoyangCity.LUOYANG_ENV_OVERRIDE["sun_color"]
-	var exp_sun_e: float = float(RegionLuoyangCity.LUOYANG_ENV_OVERRIDE["sun_energy"])
-	var exp_sun_rot: Vector3 = RegionLuoyangCity.LUOYANG_ENV_OVERRIDE["sun_rot_deg"]
-	var sun_col_ok := atmo.sun_light != null and absf(atmo.sun_light.light_color.r - exp_sun_col.r) < 0.03 and absf(atmo.sun_light.light_color.g - exp_sun_col.g) < 0.03 and absf(atmo.sun_light.light_color.b - exp_sun_col.b) < 0.03
-	var sun_e_ok := atmo.sun_light != null and absf(atmo.sun_light.light_energy - exp_sun_e) < 0.08
-	var sun_rot_ok := atmo.sun_light != null and atmo.sun_light.rotation_degrees.distance_to(exp_sun_rot) < 0.5
-	check.call(sun_col_ok and sun_e_ok and sun_rot_ok, "vista_sun_override_applied",
-		"e=%.3f(exp %.2f) col=%s(exp %s) rot=%s" % [
-			atmo.sun_light.light_energy, exp_sun_e,
-			str(atmo.sun_light.light_color), str(exp_sun_col),
-			str(atmo.sun_light.rotation_degrees)])
-	# 验证战斗模式退让：进城后切入战斗应暂时退回默认光照，退出战斗再恢复洛阳覆盖
-	atmo.set_battle_mode(true)
-	var battle_yield_ok := absf(atmo.sun_light.light_energy - 1.65) < 0.08 and atmo.sun_light.rotation_degrees.distance_to(baseline_sun_rot) < 0.5
-	atmo.set_battle_mode(false)
-	var battle_restore_ok := absf(atmo.sun_light.light_energy - exp_sun_e) < 0.08 and atmo.sun_light.rotation_degrees.distance_to(exp_sun_rot) < 0.5
-	check.call(battle_yield_ok and battle_restore_ok, "vista_env_override_yields_in_battle",
-		"yield=%s restore=%s" % [str(battle_yield_ok), str(battle_restore_ok)])
-	var shared_willow_ok := true
-	for vm in GlbLoader.get_vegetation_materials():
-		if vm != null and vm.resource_name.to_lower().contains("willow_leaves") and not vm.resource_name.contains("_ly_dim"):
-			var c: Color = vm.get_shader_parameter("albedo_color")
-			if c.r < 0.90:
-				shared_willow_ok = false
-	check.call(shared_willow_ok and city._local_willow_mat != null and city.region_veg_mats.has(city._local_willow_mat),
-		"vista_willow_deglare_isolated", "shared_ok=%s local=%s" % [str(shared_willow_ok), str(city._local_willow_mat != null)])
-
-	# 4. 匾额、像素密度、点采样、秋季权重
-	var plaque_found := {}
-	var linear_found := ""
-	for n in city.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		for s in range(mi.mesh.get_surface_count() if mi.mesh != null else 0):
-			var mat := mi.get_active_material(s)
-			if mat != null and mat.resource_name.begins_with("ly_plaque_"):
-				plaque_found[mat.resource_name] = true
-			var sm := mat as StandardMaterial3D
-			if sm != null and sm.albedo_texture != null and sm.texture_filter != BaseMaterial3D.TEXTURE_FILTER_NEAREST:
-				linear_found = sm.resource_name
-	check.call(plaque_found.size() >= 5, "plaque_materials_present", str(plaque_found.keys()))
-	check.call(linear_found == "" and main_node._count_linear_filtered_world_mats(city) == 0, "textures_nearest_filter", linear_found)
-	var report := PixelDensityAudit.collect(city)
-	var bad: Array[String] = []
-	var ly_rows := 0
-	for key: String in report:
-		var e: Dictionary = report[key]
-		if str(e["tex"]).get_file().begins_with("ly_"):
-			ly_rows += 1
-		var ratio := float(e["m_per_px"]) / PixelDensityAudit.TARGET_M_PER_PX
-		if ratio < PixelDensityAudit.MIN_RATIO or ratio > PixelDensityAudit.MAX_RATIO:
-			bad.append("%s=%.2f" % [key, ratio])
-	check.call(ly_rows >= 8 and bad.is_empty(), "pixel_density_in_range", "ly_textures=%d bad=%s" % [ly_rows, str(bad)])
-	var season_ok := not city.region_world_mats.is_empty()
-	for m in city.region_world_mats:
-		if m.get_shader_parameter("season_weights") != AUTUMN:
-			season_ok = false
-	check.call(season_ok and atmo.region_world_materials.size() == city.region_world_mats.size(), "autumn_season_driven_by_atmosphere", "mats=%d" % city.region_world_mats.size())
-
-	# 5. 交互点：对话管理器出 [E] 提示，真实按键打开 / 收起对白
-	for it: Dictionary in RegionLuoyangCity.INTERACTIONS:
-		check.call(city.find_interaction_at(it["pos"]) == str(it["id"]), "interaction_" + str(it["id"]))
-	player.set_pose(Vector3(-6.9, 0.0, -0.2), 0, 0)
-	await tree.process_frame
-	await tree.process_frame
-	var near := dq.get_nearest_interactable()
-	check.call(str(near.get("type", "")) == "region_point" and str(near.get("prompt", "")).contains("布告") and dq._last_prompt_text.contains("布告"),
-		"notice_board_prompt", dq._last_prompt_text)
-	for pt: Array in [["notice_board", Vector3(-6.9, 0.0, -0.2)], ["inn", Vector3(RegionLuoyangCity.INN_X, 0.0, -2.4)], ["wuguan", Vector3(11.5, 0.0, -2.2)]]:
-		player.set_pose(pt[1], 0, 0)
-		await tree.process_frame
-		await tree.process_frame
-		_press_e(main_node)
-		await tree.process_frame
-		var opened: bool = city.is_dialog_open() and city.dialog_lbl.text != "" and city.last_triggered == str(pt[0])
-		var text: String = city.dialog_lbl.text
-		_press_e(main_node)
-		await tree.process_frame
-		check.call(opened and not city.is_dialog_open(), "key_e_opens_dialog_" + str(pt[0]), text.left(16))
-		if str(pt[0]) == "notice_board":
-			check.call(text.contains("黑风寨"), "notice_board_dialog_lists_bounty")
-	player.set_pose(Vector3(-1.2, 0.0, 3.4), 0, 0)
-	await tree.process_frame
-	await tree.process_frame
-	check.call(dq.get_nearest_interactable().is_empty() and dq._last_prompt_text == "", "no_prompt_in_open_plaza")
-	# 6. world_regions.json 契约：脚本路径、出生点在可走区、南门出城口和 T02 西端路碑互通
-	var c01: Dictionary = router.get_region_data(C01)
-	var t02: Dictionary = router.get_region_data(T02)
-	var spawns_walkable := true
-	for sid: String in (c01.get("spawns", {}) as Dictionary):
-		var pa: Array = (c01["spawns"][sid] as Dictionary)["pos"]
-		if RegionLuoyangCity.sample_walkable_height(Vector2(float(pa[0]), float(pa[2]))) < -900.0:
-			spawns_walkable = false
-	var south_portal: Dictionary = {}
-	for pd: Dictionary in c01.get("portals", []):
-		if str(pd["portal_id"]) == "portal_south_gate_to_heifeng":
-			south_portal = pd
-	var west_portal: Dictionary = {}
-	for pd: Dictionary in t02.get("portals", []):
-		if str(pd["target_region"]) == C01:
-			west_portal = pd
-	check.call(str(c01.get("scene_path", "")) == (RegionLuoyangCity as Script).resource_path and spawns_walkable
-		and bool(south_portal.get("enabled", false)) and str(south_portal.get("target_spawn", "")) == "from_west" and (t02["spawns"] as Dictionary).has("from_west")
-		and bool(west_portal.get("enabled", false)) and str(west_portal.get("target_spawn", "")) == "from_east_road",
-		"world_regions_contract", "scene=%s" % str(c01.get("scene_path", "")))
-
-	# 7. 碰撞：从广场朝每座建筑正面走，都会被挡在门口；出生点脚下有地面
-	var space := main_node.get_world_3d().direct_space_state
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(0.0, 5.0, 10.5), Vector3(0.0, -2.0, 10.5), CollisionBuilder.LAYER_LOWER))
-	check.call(not hit.is_empty() and absf((hit["position"] as Vector3).y) < 0.05, "spawn_has_ground", str(hit.get("position", "none")))
-	SolidPersonVerify.set_street_people(city, false)
-	for probe: Array in [["inn", Vector3(RegionLuoyangCity.INN_X, 0.0, -1.5)], ["shuyuan", Vector3(-3.0, 0.0, -1.0)],
-			["wuguan", Vector3(11.5, 0.0, -1.0)], ["notice_board", Vector3(-6.9, 0.0, 0.2)], ["well", Vector3(-0.08, 0.0, 3.0)],
-			["paifang_column", Vector3(5.4, 0.0, -2.0)]]:
-		var reached: Vector3 = await main_node._push_direction(probe[1], Vector2(0.0, -1.0), 180)
-		var front_z := city._front_limit(str(probe[0]).trim_suffix("_column"))
-		var moved := (probe[1] as Vector3).z - reached.z
-		check.call(reached.z > front_z and moved > 0.3, "collision_blocks_" + str(probe[0]), "moved %.2f, stopped z=%.2f limit=%.2f" % [moved, reached.z, front_z])
-	var east: Vector3 = await main_node._push_direction(Vector3(12.0, 0.0, 5.0), Vector2(1.0, 0.0), 240)
-	check.call(east.x < RegionLuoyangCity.PLAZA_MAX.x + 0.1 and east.x > 14.0, "collision_plaza_east_bound", "x=%.2f" % east.x)
-	var free_walk: Vector3 = await main_node._push_direction(Vector3(-8.0, 0.0, 3.0), Vector2(1.0, 0.0), 90)
-	SolidPersonVerify.set_street_people(city, true)
-	check.call(free_walk.x > -5.5, "plaza_open_walkable", "x=%.2f" % free_walk.x)
-
-	# 8. 镜头：跟随预设看向侠客；区域景深覆盖让焦点带够宽
-	player.set_pose(Vector3(-1.2, 0.0, 3.4), 0, 0)
-	_snap_follow(main_node)
-	var cam: Camera3D = main_node.camera
-	var to_player := (player.position + Vector3(0.0, 1.1, 0.0) - cam.global_position).normalized()
-	check.call((-cam.global_transform.basis.z).dot(to_player) > 0.995, "camera_follows_player")
-	var attrs := cam.attributes as CameraAttributesPractical
-	var focus := cam.global_position.distance_to(player.position + Vector3(0.0, 1.1, 0.0))
-	check.call(attrs.dof_blur_far_distance - focus >= RegionLuoyangCity.DOF_MIN_FAR_MARGIN and focus - attrs.dof_blur_near_distance >= RegionLuoyangCity.DOF_MIN_NEAR_MARGIN
-		and attrs.dof_blur_amount <= RegionLuoyangCity.DOF_MAX_AMOUNT, "dof_focus_band_wide_enough",
-		"near=%.1f focus=%.1f far=%.1f amount=%.2f" % [attrs.dof_blur_near_distance, focus, attrs.dof_blur_far_distance, attrs.dof_blur_amount])
-
-	# 9. 被遮挡时的剪影 + 补景不挡镜头
-	var occl := city.scan_occluded_spots(func(h: Vector3) -> Dictionary: return follow_pose(main_node, h), 1.0)
-	var occl_by := {}
-	var house_block := 0
-	for o: Array in occl:
-		occl_by[o[1]] = int(occl_by.get(o[1], 0)) + 1
-		if str(o[1]).begins_with("backdrop:") and not str(o[1]).contains("willow") and not str(o[1]).contains("bamboo"):
-			house_block += 1
-	print("[LY_INFO] occluded_spots=%d by=%s" % [occl.size(), str(occl_by)])
-	check.call(house_block == 0, "backdrop_houses_never_block_camera", "blocked=%d" % house_block)
-	var sm := player.sprite_mat
-	# 停住侠客动画，换一个帧号，等剪影在下一帧自己同步过去
-	player.set_physics_process(false)
-	player.set_process(false)
-	sm.set_shader_parameter("frame_coords", Vector2(2.0, 1.0))
-	await tree.process_frame
-	await tree.process_frame
-	var sil := city.silhouette
-	var synced: bool = sil != null and sm.next_pass == sil.silhouette_mat \
-		and sil.silhouette_mat.get_shader_parameter("frame_coords") == sm.get_shader_parameter("frame_coords") \
-		and sil.silhouette_mat.get_shader_parameter("albedo_tex") == sm.get_shader_parameter("albedo_tex")
-	check.call(synced and sil.silhouette_mat.shader.code.contains("depth_test_inverted"), "hero_occlusion_silhouette", "frame=%s" % str(sil.silhouette_mat.get_shader_parameter("frame_coords")))
-
-	player.set_physics_process(true)
-	player.set_process(true)
-
-	# 10. 战斗切换：区域跟着藏起来再恢复
-	router.set_active_explore_visible(false)
-	var hidden_ok := not city.visible
-	router.set_active_explore_visible(true)
-	check.call(hidden_ok and city.visible, "battle_hide_restore_city")
-
-	# 11. 南门出城 → 黑风官道西端；剪影随区域释放；从 T02 西端路碑回城
-	player.set_pose(Vector3(0.0, 0.0, 12.6), 0, 0)
-	await tree.process_frame
-	var gate := dq.get_nearest_interactable()
-	check.call(str(gate.get("type", "")) == "portal" and str(gate.get("id", "")) == "portal_south_gate_to_heifeng", "south_gate_portal_prompt", str(gate.get("prompt", "")))
-	dq.try_interact_nearby(true)
-	await tree.physics_frame
-	await tree.process_frame
-	var t02_from_west: Array = (t02["spawns"]["from_west"] as Dictionary)["pos"]
-	check.call(router.current_region_id == T02 and player.position.distance_to(Vector3(float(t02_from_west[0]), float(t02_from_west[1]), float(t02_from_west[2]))) < 0.05,
-		"south_gate_travels_to_t02_west_end", "%s %s" % [router.current_region_id, str(player.position)])
-	check.call(sm.next_pass == null and water.visible, "leaving_city_frees_silhouette_and_restores_water")
+	# 从黑风官道西头的路碑进城
+	router.travel_to(T02, "from_west", true)
+	await _frames(tree)
 	player.set_pose(Vector3(-15.70, 0.65, 1.50), 1, 0)
-	await tree.physics_frame
-	await tree.process_frame
+	await _frames(tree)
 	dq.try_interact_nearby(true)
-	await tree.physics_frame
-	await tree.process_frame
-	check.call(router.current_region_id == C01 and router.active_region_node is RegionLuoyangCity and player.position.distance_to(Vector3(0.0, 0.0, 10.5)) < 0.05,
-		"t02_west_signpost_returns_to_city", str(player.position))
+	await _frames(tree)
+	var city := router.active_region_node as RegionLuoyangCity
+	var spawns: Dictionary = router.get_region_data(C01)["spawns"]
+	check.call(router.current_region_id == C01 and city != null and player.position.distance_to(_v3(spawns["from_east_road"]["pos"])) < 0.05, "enter_from_heifeng_road", "%s %s" % [router.current_region_id, player.position])
+	if city == null:
+		tree.quit(1)
+		return
+	var water := main_node.get_node("Environment/CuihuWater") as Node3D
+	check.call(not water.visible and not player.t01_native_interacts_enabled and atmo.get_season_name() == "AUTUMN" and str(router.get_region_data(C01)["scene_path"]) == (RegionLuoyangCity as Script).resource_path, "city_replaces_village")
 
-	# 12. 回翠湖，来回切不漏节点
-	router.travel_to("T01_watertown_proto", "default", true)
-	await tree.process_frame
-	router.travel_to(C01, "plaza", true)
-	await tree.process_frame
-	router.travel_to("T01_watertown_proto", "default", true)
-	await tree.process_frame
-	var sun_restored := atmo.sun_light != null \
-		and atmo.sun_light.rotation_degrees.distance_to(baseline_sun_rot) < 0.5 \
-		and absf(atmo.sun_light.light_energy - baseline_sun_e) < 0.08 \
-		and absf(atmo.sun_light.light_color.r - baseline_sun_col.r) < 0.03 \
-		and absf(atmo.sun_light.light_color.g - baseline_sun_col.g) < 0.03 \
-		and absf(atmo.sun_light.light_color.b - baseline_sun_col.b) < 0.03
-	check.call(router.active_region_node == null and arch.visible and water.visible and main_node.get_child_count() == baseline_children
-		and main_node.world_env.environment.glow_hdr_threshold < 1.1 and main_node.camera.far < 140.0 and sun_restored,
-		"roundtrip_zero_node_leak", "before=%d after=%d glow_thr=%.2f far=%.1f sun_e=%.2f(base %.2f) sun_rot=%s(base %s)" % [
-			baseline_children, main_node.get_child_count(),
-			main_node.world_env.environment.glow_hdr_threshold, main_node.camera.far,
-			atmo.sun_light.light_energy, baseline_sun_e,
-			str(atmo.sun_light.rotation_degrees), str(baseline_sun_rot)])
+	# 出生点：站得住，不紧贴着门，和旧存档换算表对得上
+	var bad: Array[String] = []
+	for sid: String in spawns:
+		var at := _v3(spawns[sid]["pos"])
+		if not sv.can_stand_at(at) or not router.get_nearby_portal(at).is_empty():
+			bad.append(sid)
+	for sid: String in WorldRouter.LUOYANG_MOVED:
+		if not spawns.has(sid) or not _v3(spawns[sid]["pos"]).is_equal_approx(_v3(WorldRouter.LUOYANG_MOVED[sid])):
+			bad.append("moved:" + sid)
+	check.call(bad.is_empty(), "spawns_usable", str(bad))
 
-	if failures.is_empty():
-		print("[LUOYANG_VERIFY_PASS] All %d luoyang city checks passed!" % int(stats["total"]))
+	# 21 个交互点：一个不少，站得到跟前，按 E 说话，再按收起
+	for a: TownAmbient in city.find_children("*", "TownAmbient", true, false):
+		a.set_process(false)
+	var have: Array = LuoyangPoints.POINTS.map(func(p: Dictionary) -> String: return p["id"])
+	var lost := IDS.filter(func(id: String) -> bool: return not have.has(id))
+	check.call(lost.is_empty() and have.size() == IDS.size(), "all_points_kept", "%d 个，缺 %s" % [have.size(), lost])
+	var heard: Array[String] = []
+	var on_point := func(_r: String, id: String) -> void: heard.append(id)
+	router.region_point_triggered.connect(on_point)
+	for p: Dictionary in LuoyangPoints.POINTS:
+		var id: String = p["id"]
+		var stand: Variant = _stand_near(city, sv, p)
+		if stand == null:
+			check.call(false, "point_" + id, "没有能站的地方")
+			continue
+		player.set_pose(stand, 0, 0)
+		await _frames(tree)
+		var near := dq.get_nearest_interactable()
+		var prompt_ok: bool = near.get("type", "") == "region_point" and near.get("id", "") == id and dq._last_prompt_text.contains(p["label"])
+		_press(main_node, KEY_E)
 		await tree.process_frame
+		var said := city.points.text_lbl.text
+		var opened := city.points.is_open() and said.length() >= 10 and heard.has(id) and city.points.enter_btn.visible == DOOR_PORTALS.has(id)
+		_press(main_node, KEY_E)
+		await tree.process_frame
+		var clean := not DEV_WORDS.any(func(w: String) -> bool: return said.contains(w))
+		check.call(prompt_ok and opened and clean and not city.points.is_open(), "point_" + id, "%s %s" % [near.get("prompt", "没有提示"), said.left(14)])
+	router.region_point_triggered.disconnect(on_point)
+	check.call(LuoyangPoints.NOTICE_LINES.any(func(l: String) -> bool: return l.contains("黑风寨")), "notice_board_lists_bounty")
+	# 走开就收起；空地上没有提示
+	player.set_pose(_stand_near(city, sv, LuoyangPoints.POINTS[have.find("cloth_shop")]), 0, 0)
+	await _frames(tree)
+	_press(main_node, KEY_E)
+	await tree.process_frame
+	var was_open: bool = city.points.is_open()
+	player.set_pose(_v3(spawns["plaza"]["pos"]), 0, 0)
+	await _frames(tree)
+	check.call(was_open and not city.points.is_open() and dq.get_nearest_interactable().is_empty() and dq._last_prompt_text == "", "walk_away_closes_dialog")
+
+	# 暗市：夜里换成接引人，传闻轮着说；巷口的话也换
+	var gate_at: Vector3 = _stand_near(city, sv, LuoyangPoints.POINTS[have.find("dark_market_gate")])
+	atmo.set_dusk(true)
+	player.set_pose(gate_at, 0, 0)
+	await _frames(tree)
+	var night_prompt := dq._last_prompt_text
+	var rumors := {}
+	for _i in range(3):
+		city.points.interact("dark_market_gate")
+		rumors[city.points.text_lbl.text] = true
+		city.points.close()
+	city.points.interact("west_lane_arch")
+	var lane_night := city.points.text_lbl.text
+	city.points.close()
+	atmo.set_dusk(false)
+	await _frames(tree)
+	check.call(night_prompt.contains("接引人") and rumors.size() == 3 and lane_night == LuoyangPoints.LANE_NIGHT and dq._last_prompt_text.contains("暗市门扉"), "dark_market_talks_at_night", "%s / %s" % [night_prompt, dq._last_prompt_text])
+
+	# 三扇门：门口按 E 直接进，台阶下说完话按 1 也能进，出来回到门前
+	for id: String in DOOR_PORTALS:
+		var target: String = LuoyangPoints.DOORS[id][0]
+		var portal: Dictionary = router.active_portals.filter(func(d: Dictionary) -> bool: return d["portal_id"] == DOOR_PORTALS[id])[0]
+		player.set_pose(_v3(portal["trigger_pos"]) + Vector3(0.0, 0.0, 0.25), 3, 0)
+		await _frames(tree)
+		var by_door: bool = str(dq.get_nearest_interactable().get("id", "")) == DOOR_PORTALS[id]
+		dq.try_interact_nearby(true)
+		await _frames(tree)
+		by_door = by_door and router.current_region_id == target
+		var back: bool = await _leave_room(main_node)
+		city = router.active_region_node as RegionLuoyangCity
+		var home := _v3(spawns["from_" + id]["pos"])
+		by_door = by_door and back and player.position.distance_to(home) < 0.05
+		player.set_pose(_stand_near(city, sv, LuoyangPoints.POINTS[have.find(id)]), 3, 0)
+		await _frames(tree)
+		_press(main_node, KEY_E)
+		await tree.process_frame
+		_press(main_node, KEY_1)
+		for _i in range(300):
+			await tree.process_frame
+			if router.current_region_id == target and not router.is_transition_busy():
+				break
+		var by_key: bool = router.current_region_id == target
+		await _frames(tree)
+		check.call(am.get_ambient_target_gain("amb_luoyang_market") == 0.0, "market_quiet_inside_" + id)
+		back = await _leave_room(main_node)
+		city = router.active_region_node as RegionLuoyangCity
+		check.call(by_door and by_key and back and player.position.distance_to(home) < 0.05, "door_" + id, "door=%s key=%s at=%s" % [by_door, by_key, player.position])
+
+	# 集市声：东市响，广场小，开打就停
+	var gains: Array[float] = []
+	for at: Vector3 in [Vector3(0.0, -0.45, 4.4), Vector3(49.0, 0.0, -1.8), Vector3(24.4, 4.0, -26.9), Vector3(-46.0, 0.0, -2.2)]:
+		player.set_pose(at, 0, 0)
+		await _frames(tree)
+		gains.append(am.get_ambient_target_gain("amb_luoyang_market"))
+	am.set_battle_mode(true, true)
+	var mute := am.get_ambient_target_gain("amb_luoyang_market")
+	am.set_battle_mode(false, true)
+	check.call(gains[0] > 0.05 and gains[1] > gains[0] + 0.3 and gains[2] < 0.35 and gains[3] < 0.35 and mute == 0.0, "market_noise", "%s mute=%.2f" % [gains, mute])
+
+	# 路人：都在走，碰上主角就停下，让开又接着走；落叶在飘
+	var folk := 0
+	var still: Array[String] = []
+	player.set_pose(_v3(spawns["from_east_road"]["pos"]), 0, 0)
+	for a: TownAmbient in city.find_children("*", "TownAmbient", true, false):
+		a.set_process(false)
+		var from := a.get_npc_positions()
+		for _i in range(12):
+			a.step_simulation(0.1)
+		var to := a.get_npc_positions()
+		for i in range(from.size()):
+			folk += 1
+			if from[i].distance_to(to[i]) < 0.5:
+				still.append("%s_%d" % [a.get_parent().name, i])
+	check.call(folk >= 7 and still.is_empty(), "walkers_walk", "%d 人 %s" % [folk, still])
+	var ta := city.ambient
+	player.set_pose(ta.get_npc_position(0) + Vector3(0.45, 0.0, 0.0), 0, 0)
+	ta.step_simulation(0.05)
+	var yielded := ta.is_npc_yielding(0)
+	var held := ta.get_npc_position(0)
+	for _i in range(5):
+		ta.step_simulation(0.1)
+	yielded = yielded and held.distance_to(ta.get_npc_position(0)) < 0.02
+	player.set_pose(_v3(spawns["from_east_road"]["pos"]), 0, 0)
+	ta.step_simulation(0.1)
+	var leaves := ta.get_leaf_emitter()
+	check.call(yielded and not ta.is_npc_yielding(0) and leaves != null and leaves.emitting and leaves.amount >= 100, "walkers_yield_and_leaves_fall")
+
+	# 在被挡住的地方开打：城藏起来，战斗镜头不许改淡出状态，影子替身也藏；打完不闪
+	var fader := city.get_occluder_fader()
+	var blocked := ""
+	for i in range(30):
+		var z := -7.0 - i * 0.25
+		player.set_pose(Vector3(0.0, RegionLuoyangCity.sample_walkable_height(Vector2(0.0, z)), z), 0, 0)
+		main_node._on_preset_selected(0)
+		main_node._snap_camera_to_preset(0)
+		city.sync_camera_occlusion(main_node.cam_cur_pos, player.position, true)
+		if fader.get_fade("LYS_Paifang") < 0.5:
+			blocked = "LYS_Paifang"
+			break
+	var before := fader.get_fade("LYS_Paifang")
+	main_node.call("_enter_battle_immediate")
+	var kept := blocked != "" and not city.is_visible_in_tree()
+	for _i in range(60):
+		await tree.process_frame
+		kept = kept and is_equal_approx(fader.get_fade("LYS_Paifang"), before) and fader.shadows_visible_count() == 0
+	main_node.call("_exit_battle_immediate")
+	for _i in range(30):
+		await tree.process_frame
+		kept = kept and fader.get_fade("LYS_Paifang") < before + 0.01
+	check.call(kept and city.is_visible_in_tree(), "battle_round_trip_keeps_fade", "%s %.2f" % [blocked, before])
+
+	# 南头出城，真的走过去
+	router.travel_to(C01, "from_east_road", true)
+	await _frames(tree)
+	var walk: Array = await WudangWildVerify._walk(main_node, [Vector2(0.0, 16.0), Vector2(0.0, 23.2)])
+	await _frames(tree)
+	var out := dq.get_nearest_interactable()
+	dq.try_interact_nearby(true)
+	await _frames(tree)
+	check.call(walk[0] == null and str(out.get("id", "")) == "portal_south_gate_to_heifeng" and router.current_region_id == T02 and player.position.distance_to(_v3(router.get_region_data(T02)["spawns"]["from_west"]["pos"])) < 0.05, "leave_by_south_end", "%s %s" % [out.get("prompt", ""), router.current_region_id])
+
+	# 旧洛阳里存的档：挪到新图对应的街口，存档列表写对街名；新档原样读回来，不再挪
+	SaveVerify._wipe()
+	for o: Array in OLD_SPOTS:
+		router.travel_to(C01, "plaza", true)
+		await _frames(tree)
+		sv.save_slot("slot_1")
+		var text := FileAccess.get_file_as_string(sv.slot_path("slot_1"))
+		var d: Dictionary = JSON.parse_string(text)
+		var w: Dictionary = d["system_states"]["world"]
+		w.erase("luoyang_layout")
+		w["pos"] = [o[1].x, o[1].y, o[1].z]
+		w["spawn_id"] = "from_wuguan"
+		SaveVerify._write(sv.slot_path("slot_1"), JSON.stringify(d))
+		var shown := str(sv.describe_slot("slot_1").get("region_name", ""))
+		router.travel_to(T01, "default", true)
+		var res := sv.load_slot("slot_1", true)
+		await _frames(tree)
+		check.call(res == "ok" and router.current_region_id == C01 and router.current_spawn_id == o[2] and player.position.distance_to(_v3(spawns[o[2]]["pos"])) < 0.05 and shown.ends_with("·" + o[3]) and router._shown_area == o[3], "old_save_" + o[0], "%s %s" % [shown, player.position])
+	var mine := Vector3(24.4, 4.0, -26.9)
+	player.set_pose(mine, 0, 0)
+	await _frames(tree)
+	sv.save_slot("slot_2")
+	router.travel_to(T01, "default", true)
+	var again := sv.load_slot("slot_2", true)
+	await _frames(tree)
+	check.call(again == "ok" and player.position.distance_to(mine) < 0.1, "new_save_stays_put", str(player.position))
+	var room: Dictionary = WorldRouter.upgrade_world({"region_id": "C01_ly_inn_hall", "spawn_id": "from_city", "pos": [-20.0, 0.0, 1.0]})
+	var broken: Dictionary = WorldRouter.upgrade_world({"region_id": C01, "pos": "x"})
+	check.call(room["pos"] == [-20.0, 0.0, 1.0] and broken["spawn_id"] == "plaza" and broken["pos"] == WorldRouter.LUOYANG_MOVED["plaza"], "only_old_city_saves_move")
+	SaveVerify._wipe()
+
+	# 回翠湖，不漏节点
+	router.travel_to(T01, "default", true)
+	await _frames(tree)
+	check.call(router.active_region_node == null and water.visible and am.get_ambient_target_gain("amb_luoyang_market") == 0.0 and main_node.get_child_count() == children, "back_to_village_no_leak", "%d -> %d" % [children, main_node.get_child_count()])
+	if fails.is_empty():
+		print("[LUOYANG_VERIFY_PASS] All %d luoyang city checks passed!" % passed[0])
 		tree.quit(0)
 	else:
-		print("[LUOYANG_VERIFY_FAIL] %d/%d passed, failed: %s" % [int(stats["passed"]), int(stats["total"]), str(failures)])
-		await tree.process_frame
+		print("[LUOYANG_VERIFY_FAIL] %s" % str(fails))
 		tree.quit(1)
 
 
-static func _press_e(main_node: Node3D) -> void:
-	var ev := InputEventKey.new()
-	ev.keycode = KEY_E
-	ev.physical_keycode = KEY_E
-	ev.pressed = true
-	main_node.get_viewport().push_input(ev)
-	var up := ev.duplicate() as InputEventKey
-	up.pressed = false
-	main_node.get_viewport().push_input(up)
+static func _v3(a: Array) -> Vector3:
+	return Vector3(float(a[0]), float(a[1]), float(a[2]))
+
+
+static func _frames(tree: SceneTree) -> void:
+	await tree.physics_frame
+	for _i in range(3):
+		await tree.process_frame
+
+
+## 从点往南一步步退，找到第一个站得住、离它最近、又不归门管的地方
+static func _stand_near(city: RegionLuoyangCity, sv: SaveManager, p: Dictionary) -> Variant:
+	for dx: float in [0.0, 0.6, -0.6]:
+		for i in range(8):
+			var q := Vector2(p["pos"].x + dx, p["pos"].z + i * 0.2)
+			var y := RegionLuoyangCity.sample_walkable_height(q)
+			var at := Vector3(q.x, y, q.y)
+			if y > -900.0 and city.points.find_at(at) == p["id"] and sv.can_stand_at(at) and sv.router.get_nearby_portal(at).is_empty():
+				return at
+	return null
+
+
+static func _leave_room(main_node: Node3D) -> bool:
+	var router: WorldRouter = main_node.world_router
+	if router.active_portals.is_empty():
+		return false
+	(main_node.player as PlayerController).set_pose(_v3(router.active_portals[0]["trigger_pos"]) - Vector3(0.0, 0.0, 0.3), 0, 0)
+	await _frames(main_node.get_tree())
+	main_node.dialogue_quest_manager.try_interact_nearby(true)
+	await _frames(main_node.get_tree())
+	return router.current_region_id == C01
+
+
+static func _press(main_node: Node3D, key: Key) -> void:
+	for down: bool in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = key
+		ev.physical_keycode = key
+		ev.pressed = down
+		main_node.get_viewport().push_input(ev)

@@ -119,18 +119,11 @@ var dump_pixel_density_path: String = ""
 var verify_camera_mode: bool = false
 var verify_audio_mode: bool = false
 var verify_dialogue_world_mode: bool = false
-## 洛阳城（任务 #12）：WorldRouter 区域 C01，--luoyang 启动后直接进城（调试捷径），--verify-luoyang 门禁，--capture-luoyang=<png>[,<视角>] 截图
+## 洛阳城（任务 #12）：WorldRouter 区域 C01，--luoyang 启动后直接进城（调试捷径），--verify-luoyang 查进出城、交互点和旧存档，--verify-luoyang-square 查场景；截图用 --capture-follow 的 sq_/nt_/et_/wt_ 机位
 var verify_luoyang_mode: bool = false
-var verify_luoyang_north_mode: bool = false
 var verify_luoyang_interiors_mode: bool = false
-var verify_luoyang_east_mode: bool = false
-var verify_luoyang_west_mode: bool = false
 var start_in_luoyang: bool = false
-var luoyang_capture_view: String = ""
-var luoyang_north_capture_view: String = ""
-var ly_west_capture_view: String = ""
 var ly_int_capture_view: String = ""
-var ly_east_capture_view: String = ""
 var verify_wudang_mode: bool = false
 var verify_wudang_enemy_sprites_mode: bool = false
 var wudang_enemy_capture_view: String = "lineup"
@@ -483,14 +476,8 @@ func _ready() -> void:
 		call_deferred("_run_verify_dialogue_world")
 	elif verify_luoyang_mode:
 		call_deferred("_run_verify_luoyang")
-	elif verify_luoyang_north_mode:
-		call_deferred("_run_verify_luoyang_north")
-	elif verify_luoyang_west_mode:
-		call_deferred("_run_verify_luoyang_west")
 	elif verify_luoyang_interiors_mode:
 		call_deferred("_run_verify_luoyang_interiors")
-	elif verify_luoyang_east_mode:
-		call_deferred("_run_verify_luoyang_east")
 	elif verify_wudang_mode:
 		call_deferred("_run_verify_wudang")
 	elif verify_wudang_enemy_sprites_mode:
@@ -647,29 +634,8 @@ func _parse_cli_capture() -> void:
 			verify_dialogue_world_mode = true
 		elif a == "--verify-luoyang":
 			verify_luoyang_mode = true
-		elif a == "--verify-luoyang-north":
-			verify_luoyang_north_mode = true
-		elif a.begins_with("--capture-luoyang-north="):
-			var lnspec := a.substr("--capture-luoyang-north=".length()).split(",")
-			capture_mode = "luoyang_north"
-			capture_out_path = lnspec[0]
-			luoyang_north_capture_view = lnspec[1] if lnspec.size() > 1 else "overview"
-		elif a == "--verify-luoyang-west":
-			verify_luoyang_west_mode = true
 		elif a == "--verify-luoyang-interiors":
 			verify_luoyang_interiors_mode = true
-		elif a == "--verify-luoyang-east":
-			verify_luoyang_east_mode = true
-		elif a.begins_with("--capture-luoyang-east="):
-			var espec := a.substr("--capture-luoyang-east=".length()).split(",")
-			capture_mode = "luoyang_east"
-			capture_out_path = espec[0]
-			ly_east_capture_view = espec[1] if espec.size() > 1 else "overview"
-		elif a.begins_with("--capture-ly-west="):
-			var wspec := a.substr("--capture-ly-west=".length()).split(",")
-			capture_mode = "ly_west"
-			capture_out_path = wspec[0]
-			ly_west_capture_view = wspec[1] if wspec.size() > 1 else "west_day"
 		elif a.begins_with("--capture-ly-int="):
 			var ispec := a.substr("--capture-ly-int=".length()).split(",")
 			capture_mode = "ly_int"
@@ -678,15 +644,10 @@ func _parse_cli_capture() -> void:
 		elif a.begins_with("--capture-follow="):
 			# --capture-follow=<png>,<站位>[@季节或 dusk]，站位见 follow_capture.gd
 			var fspec := a.substr("--capture-follow=".length()).split(",")
-			capture_mode = "follow_" + (fspec[1] if fspec.size() > 1 else "luoyang_street")
+			capture_mode = "follow_" + (fspec[1] if fspec.size() > 1 else "sq_center")
 			capture_out_path = fspec[0]
 		elif a == "--luoyang":
 			start_in_luoyang = true
-		elif a.begins_with("--capture-luoyang="):
-			var lspec := a.substr("--capture-luoyang=".length()).split(",")
-			capture_mode = "luoyang"
-			capture_out_path = lspec[0]
-			luoyang_capture_view = lspec[1] if lspec.size() > 1 else "plaza"
 		elif a == "--verify-wudang":
 			verify_wudang_mode = true
 		elif a == "--verify-wudang-enemy-sprites":
@@ -1394,16 +1355,8 @@ func _parse_cli_capture() -> void:
 			attrs.dof_blur_near_distance = 2.4
 			attrs.dof_blur_far_distance = 20.0
 			attrs.dof_blur_amount = 0.09
-	elif capture_mode == "luoyang":
-		LuoyangVerify.setup_capture(self, luoyang_capture_view)
-	elif capture_mode == "luoyang_north":
-		LuoyangNorthVerify.setup_capture(self, luoyang_north_capture_view)
-	elif capture_mode == "ly_west":
-		LuoyangWestVerify.setup_capture(self, ly_west_capture_view)
 	elif capture_mode == "ly_int":
 		LuoyangInteriorsVerify.setup_capture(self, ly_int_capture_view)
-	elif capture_mode == "luoyang_east":
-		LuoyangEastVerify.setup_capture(self, ly_east_capture_view)
 	elif capture_mode == "t02_road":
 		# T02 Heifeng Road panorama showing autumn misty cliff & bamboo road, overturned escort wagon, Zhao Biaotou & bandit roadblock
 		dialogue_quest_manager.accept_quest("q_bounty_heifeng_road", false)
@@ -1565,7 +1518,7 @@ func _process(delta: float) -> void:
 			"cinematic_windup", "cinematic_ult_peak", "cinematic_qi_pillar", "cinematic_sweep", "battle_basic_topdown"
 		]:
 			target_frame = 32
-		elif capture_mode == "luoyang" or capture_mode == "luoyang_north" or capture_mode == "ly_west" or capture_mode == "ly_int" or capture_mode == "luoyang_east" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_") or capture_mode.begins_with("save_menu_") or capture_mode.begins_with("follow_"):
+		elif capture_mode == "ly_int" or capture_mode.begins_with("wudang_sect_") or capture_mode.begins_with("sect_panel_") or capture_mode.begins_with("battle_stage_") or capture_mode.begins_with("save_menu_") or capture_mode.begins_with("follow_"):
 			target_frame = 40
 		elif capture_mode.begins_with("ink_ui_") or capture_mode.begins_with("battle_ui_"):
 			target_frame = 40
@@ -3381,20 +3334,8 @@ func _run_verify_luoyang() -> void:
 	await LuoyangVerify.run(self)
 
 
-func _run_verify_luoyang_north() -> void:
-	await LuoyangNorthVerify.run(self)
-
-
-func _run_verify_luoyang_west() -> void:
-	await LuoyangWestVerify.run(self)
-
-
 func _run_verify_luoyang_interiors() -> void:
 	await LuoyangInteriorsVerify.run(self)
-
-
-func _run_verify_luoyang_east() -> void:
-	await LuoyangEastVerify.run(self)
 
 
 func _run_verify_wudang() -> void:
