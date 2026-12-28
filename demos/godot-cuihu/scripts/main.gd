@@ -219,6 +219,7 @@ func _ready() -> void:
 	water_system = WaterSystem.new()
 	water_system.name = "WaterSystem"
 	add_child(water_system)
+	water_system.water_surface = get_node("Environment/CuihuWater") as GeometryInstance3D
 	water_system.setup(water_mat, water_mist_mats, camera, sun_light)
 	water_system.update_boat_pose(boat_node)
 

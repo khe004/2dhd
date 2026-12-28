@@ -68,6 +68,15 @@ const SPOTS := {
 	"sq_slope": ["C01_luoyang_square", "square", Vector3(0.0, 1.3, -10.6), 0],
 	"sq_west": ["C01_luoyang_square", "square", Vector3(-25.0, 0.0, -1.6), 3],
 	"sq_east": ["C01_luoyang_square", "square", Vector3(24.0, 0.0, -1.6), 3],
+	"nt_center": ["C01_luoyang_square", "square", Vector3(0.0, 4.0, -24.5), 3],
+	"nt_escort": ["C01_luoyang_square", "square", Vector3(-8.6, 4.0, -26.7), 3],
+	"nt_yamen": ["C01_luoyang_square", "square", Vector3(10.2, 4.0, -27.2), 3],
+	"nt_west": ["C01_luoyang_square", "square", Vector3(-25.6, 4.45, -26.7), 3],
+	"nt_smith": ["C01_luoyang_square", "square", Vector3(24.4, 4.0, -26.9), 3],
+	"nt_gate": ["C01_luoyang_square", "square", Vector3(0.0, 4.0, -34.0), 3],
+	"ly_talk_xu": ["C01_luoyang_square", "square", Vector3(9.4, 5.2, -31.4), 2, ["许照雪", "六扇门", "npc_ly_xu", "叫什么，从哪儿来，进城做什么。一样一样说，我记得慢。"]],
+	"ly_talk_gu": ["C01_luoyang_square", "square", Vector3(-5.2, 0.0, -3.4), 1, ["顾砚舟", "洛邑书院", "npc_ly_gu", "武当来的？正好，我这本闲书里就缺一个武当弟子，你坐，我请茶。茶钱你出。"]],
+	"ly_talk_pei": ["C01_luoyang_square", "square", Vector3(-9.4, 0.0, -3.4), 2, ["裴先生", "茶楼东家", "npc_ly_pei", "头一回来洛阳？外头风凉，先喝口热的，再说你要找的人。"]],
 	"luoyang_street": ["C01_luoyang_city", "plaza", Vector3(-1.2, 0.0, 3.2), 3],
 	"luoyang_wuguan": ["C01_luoyang_city", "from_wuguan", Vector3(11.0, 0.0, 0.4), 3],
 	"luoyang_north": ["C01_luoyang_city", "plaza", Vector3(4.0, 0.0, -18.0), 3],
@@ -111,7 +120,12 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 		main_node.atmosphere_system.set_atmosphere_from_names("autumn" if look == "dusk" else look, "clear", look == "dusk", true)
 	main_node.player.set_pose(spot[2], spot[3], 0)
 	main_node.hud.set_interact_prompt(false)
-	if spot.size() > 4: # 第五项：和谁说话
+	if spot.size() > 4 and spot[4] is Array: # 剧情还没接上的人：名字、身份、立绘、一句话，只用来看立绘摆位
+		var line: Array = spot[4]
+		var view: SpeechView = main_node.dialogue_quest_manager.speech
+		view.show_speech(line[0], line[1], null, line[2], line[3])
+		view.complete_text()
+	elif spot.size() > 4: # 第五项：和谁说话
 		main_node.dialogue_quest_manager.open_dialogue_for_npc(spot[4])
 	main_node._on_preset_selected(0)
 	main_node._snap_camera_to_preset(0)

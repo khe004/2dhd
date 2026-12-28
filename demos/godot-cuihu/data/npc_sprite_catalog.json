@@ -464,6 +464,308 @@
       "height_px": 68,
       "foot_y": 92,
       "pixel_size_m": 0.0175
+    },
+    {
+      "id": "npc_ly_xu",
+      "dialogue_npc_id": "npc_ly_xu",
+      "name": "许照雪",
+      "title": "六扇门捕快",
+      "faction": "luoyang",
+      "faction_label": "洛阳",
+      "region_hint": "luoyang",
+      "replaces_placeholder": false,
+      "sheet": "npc_ly_xu_sheet.png",
+      "normal": "npc_ly_xu_normal.png",
+      "portrait": "portrait_npc_ly_xu.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 73,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_sheet": "npc_ly_xu_walk_sheet.png",
+      "walk_normal": "npc_ly_xu_walk_normal.png"
+    },
+    {
+      "id": "npc_ly_fan",
+      "dialogue_npc_id": "npc_ly_fan",
+      "name": "樊三娘",
+      "title": "当铺掌眼",
+      "faction": "luoyang",
+      "faction_label": "洛阳",
+      "region_hint": "luoyang",
+      "replaces_placeholder": false,
+      "sheet": "npc_ly_fan_sheet.png",
+      "normal": "npc_ly_fan_normal.png",
+      "portrait": "portrait_npc_ly_fan.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 73,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_sheet": "npc_ly_fan_walk_sheet.png",
+      "walk_normal": "npc_ly_fan_walk_normal.png"
+    },
+    {
+      "id": "npc_ly_gu",
+      "dialogue_npc_id": "npc_ly_gu",
+      "name": "顾砚舟",
+      "title": "书院校书郎",
+      "faction": "luoyang",
+      "faction_label": "洛阳",
+      "region_hint": "luoyang",
+      "replaces_placeholder": false,
+      "sheet": "npc_ly_gu_sheet.png",
+      "normal": "npc_ly_gu_normal.png",
+      "portrait": "portrait_npc_ly_gu.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 77,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_sheet": "npc_ly_gu_walk_sheet.png",
+      "walk_normal": "npc_ly_gu_walk_normal.png"
+    },
+    {
+      "id": "npc_ly_pei",
+      "dialogue_npc_id": "npc_ly_pei",
+      "name": "裴先生",
+      "title": "修桥刻书的商人",
+      "faction": "luoyang",
+      "faction_label": "洛阳",
+      "region_hint": "luoyang",
+      "replaces_placeholder": false,
+      "sheet": "npc_ly_pei_sheet.png",
+      "normal": "npc_ly_pei_normal.png",
+      "portrait": "portrait_npc_ly_pei.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 76,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175,
+      "walk_sheet": "npc_ly_pei_walk_sheet.png",
+      "walk_normal": "npc_ly_pei_walk_normal.png"
+    },
+    {
+      "id": "npc_ly_constable",
+      "dialogue_npc_id": "npc_ly_constable",
+      "name": "捕快",
+      "title": "六扇门当差",
+      "faction": "luoyang",
+      "faction_label": "洛阳",
+      "region_hint": "luoyang",
+      "replaces_placeholder": false,
+      "sheet": "npc_ly_constable_sheet.png",
+      "normal": "npc_ly_constable_normal.png",
+      "portrait": "portrait_npc_ly_constable.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 75,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
+    },
+    {
+      "id": "npc_ly_guard",
+      "dialogue_npc_id": "npc_ly_guard",
+      "name": "守城兵丁",
+      "title": "北邙门",
+      "faction": "luoyang",
+      "faction_label": "洛阳",
+      "region_hint": "luoyang",
+      "replaces_placeholder": false,
+      "sheet": "npc_ly_guard_sheet.png",
+      "normal": "npc_ly_guard_normal.png",
+      "portrait": "portrait_npc_ly_guard.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 75,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
+    },
+    {
+      "id": "npc_ly_smith",
+      "dialogue_npc_id": "npc_ly_smith",
+      "name": "老铁匠",
+      "title": "百炼铁匠铺",
+      "faction": "luoyang",
+      "faction_label": "洛阳",
+      "region_hint": "luoyang",
+      "replaces_placeholder": false,
+      "sheet": "npc_ly_smith_sheet.png",
+      "normal": "npc_ly_smith_normal.png",
+      "portrait": "portrait_npc_ly_smith.png",
+      "sheet_size": [
+        256,
+        384
+      ],
+      "cell_size": [
+        64,
+        96
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "row_order": [
+        "front",
+        "left",
+        "right",
+        "back"
+      ],
+      "idle_cols": [
+        0,
+        1
+      ],
+      "talk_cols": [
+        2,
+        3
+      ],
+      "height_px": 74,
+      "foot_y": 92,
+      "pixel_size_m": 0.0175
     }
   ],
   "citizens": [

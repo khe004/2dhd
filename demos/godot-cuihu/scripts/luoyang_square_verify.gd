@@ -10,6 +10,9 @@ const WALK := [
 	Vector2(0.0, 7.0), Vector2(0.0, 12.0), Vector2(0.0, 23.0), Vector2(0.0, 12.0), Vector2(0.0, 6.0), Vector2(13.0, 5.4), Vector2(13.0, 0.0), Vector2(27.6, -1.8), Vector2(13.2, -2.6), Vector2(13.2, -5.6), Vector2(13.2, -2.6), Vector2(24.0, -2.6), Vector2(24.0, -5.6), Vector2(24.0, -2.6),
 	Vector2(13.2, -2.6), Vector2(0.0, -2.6), Vector2(-9.0, -2.6), Vector2(-9.0, -6.2), Vector2(-9.0, -2.6), Vector2(-20.0, -2.6), Vector2(-20.0, -5.8), Vector2(-20.0, -2.6), Vector2(-27.6, -2.4), Vector2(-13.0, -0.4), Vector2(-13.0, 4.0), Vector2(-4.0, 5.6), Vector2(0.0, 4.0),
 	Vector2(0.0, -2.0), Vector2(0.0, -10.6),
+	# 上到北街：六扇门 → 铁匠铺 → 东头 → 镖局 → 药铺 → 布庄 → 西头 → 北邙门 → 再下坡回广场
+	Vector2(0.0, -21.6), Vector2(0.0, -24.6), Vector2(9.6, -25.4), Vector2(9.6, -31.2), Vector2(9.6, -25.4), Vector2(24.4, -25.6), Vector2(24.4, -30.4), Vector2(24.4, -25.6), Vector2(30.0, -25.6), Vector2(12.0, -25.8), Vector2(-8.6, -26.2), Vector2(-8.6, -30.4), Vector2(-8.6, -26.4),
+	Vector2(-15.6, -25.6), Vector2(-18.4, -25.6), Vector2(-22.4, -26.4), Vector2(-22.4, -30.4), Vector2(-22.4, -26.4), Vector2(-30.4, -26.4), Vector2(-30.4, -30.4), Vector2(-30.4, -26.4), Vector2(-34.8, -26.0), Vector2(-17.0, -25.6), Vector2(0.0, -25.8), Vector2(0.0, -36.8), Vector2(0.0, -24.6), Vector2(0.0, -4.4),
 ]
 const VENDORS := {"npc_ly_vendor_fruit": "LYS_CounterOchre", "npc_ly_vendor_snack": "LYS_CounterRed", "npc_ly_vendor_silk": "LYS_StallBlue"}
 
@@ -39,9 +42,11 @@ static func run(main_node: Node3D) -> void:
 		tree.quit(1)
 		return
 	var children := main_node.get_child_count()
-	region.ambient.set_process(false) # 走路时别让路人挡道
-	for person: Node3D in region.ambient._solids:
-		person.position = Vector3(40.0, 0.0, -2.0)
+	# 走路时别让路人挡道
+	for a: TownAmbient in [region.ambient, (region.parts[0] as RegionLuoyangNorthStreet).ambient]:
+		a.set_process(false)
+		for person: Node3D in a._solids:
+			person.position = Vector3(48.0, 0.0, -2.0)
 	# 每一站：站得住、镜头看得见
 	var hidden: Array[Vector2] = []
 	for p: Vector2 in WALK:
@@ -72,11 +77,21 @@ static func run(main_node: Node3D) -> void:
 	region.get_occluder_fader().restore_all()
 	check.call(hidden.is_empty(), "hero_visible", str(hidden))
 	player.set_pose(Vector3(0.0, RegionLuoyangSquare.SQUARE, 4.4), 0, 0)
+	# 路很长，按四倍速走；每一步的时长不变
+	var ticks := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = ticks * 4
+	Engine.time_scale = 4.0
+	Engine.max_physics_steps_per_frame = 32
 	var got: Array = await WudangWildVerify._walk(main_node, WALK)
+	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = ticks
+	Engine.max_physics_steps_per_frame = 8
+	var lake: GeometryInstance3D = main_node.water_system.water_surface
+	check.call(lake != null and not lake.is_visible_in_tree(), "no_lake_no_reflection_pass")
 	check.call(got[0] == null and float(got[1]) < 0.3, "walk_all", "stuck=%s step=%.2f" % got)
 	# 台基边上不能直接掉下来
 	var drop := 0.0
-	for e: Array in [[Vector3(13.2, 0.6, -5.5), Vector2(9.4, -5.5), Vector2(9.4, -4.4)], [Vector3(24.0, 0.3, -5.5), Vector2(27.6, -5.5), Vector2(27.6, -4.4)]]:
+	for e: Array in [[Vector3(13.2, 0.6, -5.5), Vector2(9.4, -5.5), Vector2(9.4, -4.4)], [Vector3(24.0, 0.3, -5.5), Vector2(27.6, -5.5), Vector2(27.6, -4.4)], [Vector3(11.0, 5.2, -31.0), Vector2(16.6, -31.0), Vector2(16.6, -29.4)], [Vector3(-10.1, 4.45, -30.6), Vector2(-15.0, -30.6), Vector2(-15.0, -29.0)]]:
 		player.set_pose(e[0], 0, 0)
 		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[1]]))[1]))
 		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[2]]))[1]))
@@ -93,29 +108,31 @@ static func run(main_node: Node3D) -> void:
 	check.call(empty.is_empty(), "every_stall_has_vendor", str(empty))
 	# 人不能站进墙和东西里
 	var stuck: Array[String] = []
-	for f: Array in RegionLuoyangSquare.PEOPLE:
-		var foot: Vector3 = f[1]
-		for cs: CollisionShape3D in region.collision_root.find_children("*", "CollisionShape3D", true, false):
-			var near := cs.global_transform.affine_inverse() * (foot + Vector3(0.0, 0.6, 0.0))
-			var gap := INF
-			if cs.shape is BoxShape3D:
-				var half := (cs.shape as BoxShape3D).size * 0.5
-				if absf(near.y) < half.y + 0.5:
-					gap = Vector2(maxf(absf(near.x) - half.x, 0.0), maxf(absf(near.z) - half.z, 0.0)).length()
-			elif cs.shape is CylinderShape3D and Vector2(near.x, near.z).length() > 0.01: # 正中心的是自己
-				var c := cs.shape as CylinderShape3D
-				if absf(near.y) < c.height * 0.5 + 0.5:
-					gap = Vector2(near.x, near.z).length() - c.radius
-			if gap < 0.24:
-				stuck.append("%s %.2f" % [f[0], gap])
+	for block: LuoyangBlock in [region] + region.parts:
+		for f: Array in (block.get("PEOPLE") as Array):
+			var foot: Vector3 = block.to_global(f[1])
+			for cs: CollisionShape3D in block.collision_root.find_children("*", "CollisionShape3D", true, false):
+				var near := cs.global_transform.affine_inverse() * (foot + Vector3(0.0, 0.6, 0.0))
+				var gap := INF
+				if cs.shape is BoxShape3D:
+					var half := (cs.shape as BoxShape3D).size * 0.5
+					if absf(near.y) < half.y + 0.5:
+						gap = Vector2(maxf(absf(near.x) - half.x, 0.0), maxf(absf(near.z) - half.z, 0.0)).length()
+				elif cs.shape is CylinderShape3D and Vector2(near.x, near.z).length() > 0.01: # 正中心的是自己
+					var c := cs.shape as CylinderShape3D
+					if absf(near.y) < c.height * 0.5 + 0.5:
+						gap = Vector2(near.x, near.z).length() - c.radius
+				if gap < 0.24:
+					stuck.append("%s %.2f" % [f[0], gap])
 	check.call(stuck.is_empty(), "people_clear", str(stuck))
 	var weeds: Array[String] = []
-	for n in region.find_children("*", "MultiMeshInstance3D", true, false):
-		for key: String in [CragFlora.ROOTS_META, PlantBeds.ROOTS_META]:
-			if n.has_meta(key):
-				for root: Vector3 in n.get_meta(key):
-					if is_nan(RegionLuoyangSquare.plant_height(Vector2(root.x, root.z))):
-						weeds.append(str(root.snapped(Vector3.ONE * 0.1)))
+	for block: LuoyangBlock in [region] + region.parts:
+		for n in block.find_children("*", "MultiMeshInstance3D", true, false):
+			for key: String in [CragFlora.ROOTS_META, PlantBeds.ROOTS_META]:
+				if block.owns(n) and n.has_meta(key):
+					for root: Vector3 in n.get_meta(key):
+						if is_nan(block.call("plant_height", Vector2(root.x, root.z))):
+							weeds.append(str(root.snapped(Vector3.ONE * 0.1)))
 	check.call(weeds.is_empty(), "no_weeds_on_paving", str(weeds.slice(0, 5)))
 	var grain: Array[String] = []
 	var density := PixelDensityAudit.collect(region)
@@ -124,7 +141,7 @@ static func run(main_node: Node3D) -> void:
 		if k < PixelDensityAudit.MIN_RATIO or k > PixelDensityAudit.MAX_RATIO:
 			grain.append("%s %.2f" % [key, k])
 	var mips: Array[String] = []
-	for where: Array in [["res://assets/models/", "ly_square_"], ["res://assets/textures/", "lys_"]]:
+	for where: Array in [["res://assets/models/", "ly_square_"], ["res://assets/models/", "lyn_street_"], ["res://assets/textures/", "lys_"]]:
 		for png in DirAccess.get_files_at(where[0]):
 			if png.begins_with(where[1]) and png.ends_with(".png.import"):
 				var cfg := ConfigFile.new()
@@ -134,6 +151,11 @@ static func run(main_node: Node3D) -> void:
 	check.call(mips.is_empty() and linear == 0, "nearest_no_mipmaps", "linear=%d %s" % [linear, mips])
 	check.call(grain.is_empty(), "pixel_density", "%d 种材质 %s" % [density.size(), grain])
 	region.set_dusk(true)
+	for block in region.parts: # 分块自己也会亮
+		block.set_dusk(true)
+		grain.append_array([] if block.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy > 1.0) and block._glow.size() >= 3 else ["lamps"])
+		block.set_dusk(false)
+	check.call(grain.is_empty(), "block_dusk_lights", str(grain))
 	var lit := region.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy > 1.0) and region._glow.all(func(m: StandardMaterial3D) -> bool: return m.emission_energy_multiplier > 0.5)
 	region.set_dusk(false)
 	var dark := region.lamp_lights.all(func(l: OmniLight3D) -> bool: return l.light_energy < 0.01) and region._glow.all(func(m: StandardMaterial3D) -> bool: return m.emission_energy_multiplier < 0.2)
@@ -157,8 +179,11 @@ static func run(main_node: Node3D) -> void:
 static func _covered(region: RegionLuoyangSquare, cam: Vector3, head: Vector3) -> bool:
 	var v := head - cam
 	for part: String in ["Shops", "Props", "Plants"]:
-		for n: Node3D in region.get_node(part).get_children():
-			if not n.visible or String(n.name) == "LYS_Paifang" or n is OmniLight3D or (part == "Plants" and not String(n.name).begins_with("LYSTree")):
+		var things := region.get_node(part).get_children()
+		for block: Node3D in region.parts:
+			things.append_array(block.get_node(part).get_children())
+		for n: Node3D in things:
+			if not n.visible or String(n.name) == "LYS_Paifang" or n is OmniLight3D or (part == "Plants" and not String(n.name).contains("Tree_")):
 				continue
 			var e := OccluderFader.build_entry(n.name, n)
 			if not e.is_empty() and OccluderFader.ray_hits_entry(cam, v.normalized(), v.length() - 0.3, e):
@@ -170,14 +195,16 @@ static func measure(main_node: Node3D, copies: int) -> void:
 	var tree := main_node.get_tree()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
+	DisplayServer.window_move_to_foreground() # 窗口被挡住时系统不画，数字是假的
 	main_node.world_router.travel_to(REGION, "square", true)
 	for i in range(1, copies): # 前后左右再摆几份，灯、植物、房子都照算
 		var extra := RegionLuoyangSquare.new()
 		extra.player = main_node.player
 		main_node.add_child(extra)
 		extra.build()
-		extra.position = [Vector3(74.0, 0.0, 0.0), Vector3(-74.0, 0.0, 0.0), Vector3(0.0, 4.0, -46.0), Vector3(74.0, 4.0, -46.0)][(i - 1) % 4]
-	for spot: String in ["sq_center", "sq_inn", "sq_east", "sq_south", "sq_slope", "sq_center@dusk"]:
+		extra.position = [Vector3(74.0, 0.0, 0.0), Vector3(-74.0, 0.0, 0.0), Vector3(74.0, 4.0, -46.0), Vector3(-74.0, 4.0, -46.0)][(i - 1) % 4]
+	for spot: String in ["sq_center", "sq_inn", "sq_east", "sq_south", "sq_slope", "nt_center", "nt_escort", "nt_yamen", "nt_west", "nt_gate", "nt_center@dusk"]:
 		FollowCapture.setup_capture(main_node, spot)
 		for _i in range(60):
 			await tree.process_frame
