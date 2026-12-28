@@ -60,7 +60,7 @@ const WALKERS := [
 ]
 ## 码头上来回扛活的
 const DOCKERS := [
-	{"id": "e_docker", "sheet": "npc_civ_01_sheet.png", "normal": "npc_civ_01_normal.png", "speed": 1.3, "waypoints": [Vector3(-8.0, 0.0, 6.5), Vector3(-26.0, 0.0, 6.5), Vector3(-26.0, 0.0, 6.1), Vector3(-8.0, 0.0, 6.1)]},
+	{"id": "e_docker", "sheet": "npc_civ_01_sheet.png", "normal": "npc_civ_01_normal.png", "speed": 1.3, "waypoints": [Vector3(-8.0, 0.0, 6.65), Vector3(-26.0, 0.0, 6.65), Vector3(-26.0, 0.0, 6.42), Vector3(-8.0, 0.0, 6.42)]},
 ]
 const OCCLUDERS := ["LYETree_*", "LYS_FlagPole*", "LYS_Lamp_*", "SceneSign_lys_flag_*", "SceneSign_lys_plaque_*", "LYE_Stall*", "LYEBoat_*"]
 
@@ -80,7 +80,7 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 			return MountainKit.stairs_height(p.y, step_front(s), 0.0, zf, s[3])
 		if dx <= float(s[6]) + 0.2 and p.y <= zf:
 			return float(s[3]) if p.y >= float(s[2]) + 0.25 else -999.0
-	if p.y < YARD_Z + 0.15:
+	if p.y < YARD_Z + 0.15 or (p.x < X0 and p.y < -4.6): # 和广场对缝那一截，路牙往北是草地
 		return -999.0
 	for s: Vector2 in DOCK_STAIRS:
 		if absf(p.x - s.x) <= s.y and p.y > EDGE_Z - 0.4 and p.y <= DOCK_FOOT:

@@ -65,6 +65,7 @@ const COUNTER_K := 0.8 # 柜台压矮一点，露出后面的摊主
 
 
 var ambient: TownAmbient
+var _dusk := -1
 ## 挂在下面的街区
 var parts: Array[LuoyangBlock] = []
 
@@ -373,8 +374,23 @@ func _build_people() -> void:
 	ambient._leaf_particles.emission_box_extents = Vector3(28.0, 1.8, 15.0)
 
 
-## 落叶全城只有一份，跟着主角走
+## 落叶全城只有一份，跟着主角走；一下子换了地方就重新起一阵，不然头几秒没有叶子
 func _process(delta: float) -> void:
 	super._process(delta)
-	if ambient != null and player != null:
-		ambient._leaf_particles.position = to_local(player.global_position) + Vector3(0.0, 8.2, 1.0)
+	if ambient == null or player == null or not is_visible_in_tree():
+		return
+	var at := to_local(player.global_position) + Vector3(0.0, 8.2, 1.0)
+	var jumped := ambient._leaf_particles.position.distance_to(at) > 12.0
+	ambient._leaf_particles.position = at
+	if jumped:
+		ambient._leaf_particles.restart()
+
+
+## 昼夜一变，分块当场跟着变，不等它们自己的下一帧
+func set_dusk(dusk: bool) -> void:
+	super.set_dusk(dusk)
+	if _dusk == int(dusk):
+		return
+	_dusk = int(dusk)
+	for part in parts:
+		part.set_dusk(dusk)

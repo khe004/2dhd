@@ -49,6 +49,9 @@ static func run(main_node: Node3D) -> void:
 		tree.quit(1)
 		return
 	var children := main_node.get_child_count()
+	var ward := region.parts.filter(func(b: LuoyangBlock) -> bool: return b is RegionLuoyangWestWard)[0] as RegionLuoyangWestWard
+	var guide_home := ward.guide.position
+	check.call(not ward.guide.visible and ward._leaves.all(func(n: Node3D) -> bool: return n.rotation.y == 0.0), "dark_market_shut_on_arrival")
 	# 走路时别让路人挡道
 	for a: TownAmbient in region.find_children("*", "TownAmbient", true, false):
 		a.set_process(false)
@@ -94,9 +97,19 @@ static func run(main_node: Node3D) -> void:
 	Engine.physics_ticks_per_second = ticks
 	Engine.max_physics_steps_per_frame = 8
 	check.call(got[0] == null and float(got[1]) < 0.3, "walk_all", "stuck=%s step=%.2f at=%s" % (got + [player.position]))
+	# 幽巷往下走，脚要踩在画出来的石阶上
+	var off := 0.0
+	for i in range(1, RegionLuoyangWestWard.LANE_STEPS):
+		var step := ward.find_child("LaneStep_%d" % i, true, false) as MeshInstance3D
+		off = maxf(off, absf(step.position.y + (step.mesh as BoxMesh).size.y * 0.5 - RegionLuoyangWestWard.sample_walkable_height(Vector2(0.0, step.position.z))))
+	check.call(off < 0.02, "lane_steps_under_feet", "%.3f" % off)
+	# 西坊南边人行道走到头有石栏，不能踩到广场的草坡上空
+	player.set_pose(Vector3(-32.0, 0.0, 1.8), 0, 0)
+	await WudangWildVerify._walk(main_node, [Vector2(-26.0, 1.8)])
+	check.call(player.position.x < -29.2, "west_pavement_closed", "x=%.2f" % player.position.x)
 	# 台基边上不能直接掉下来
 	var drop := 0.0
-	for e: Array in [[Vector3(13.2, 0.6, -5.5), Vector2(9.4, -5.5), Vector2(9.4, -4.4)], [Vector3(24.0, 0.3, -5.5), Vector2(27.6, -5.5), Vector2(27.6, -4.4)], [Vector3(49.3, 0.6, -5.9), Vector2(55.4, -5.9), Vector2(55.4, -4.2)], [Vector3(11.0, 5.2, -31.0), Vector2(16.6, -31.0), Vector2(16.6, -29.4)], [Vector3(-10.1, 4.45, -30.6), Vector2(-15.0, -30.6), Vector2(-15.0, -29.0)]]:
+	for e: Array in [[Vector3(13.2, 0.6, -5.5), Vector2(9.4, -5.5), Vector2(9.4, -4.4)], [Vector3(24.0, 0.3, -5.5), Vector2(27.6, -5.5), Vector2(27.6, -4.4)], [Vector3(49.3, 0.6, -5.9), Vector2(55.4, -5.9), Vector2(55.4, -4.2)], [Vector3(11.0, 5.2, -31.0), Vector2(16.6, -31.0), Vector2(16.6, -29.4)], [Vector3(-10.1, 4.45, -30.6), Vector2(-15.0, -30.6), Vector2(-15.0, -29.0)], [Vector3(-35.5, 0.6, -6.3), Vector2(-39.8, -6.3), Vector2(-39.8, -4.8)]]:
 		player.set_pose(e[0], 0, 0)
 		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[1]]))[1]))
 		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[2]]))[1]))
@@ -116,10 +129,16 @@ static func run(main_node: Node3D) -> void:
 	check.call(empty.is_empty(), "every_stall_has_vendor", str(empty))
 	# 人不能站进墙和东西里
 	var stuck: Array[String] = []
+	var shapes: Array[Node] = [] # 四块的都算，接缝那边的也不能撞上
 	for block: LuoyangBlock in [region] + region.parts:
-		for f: Array in (block.get("PEOPLE") as Array):
+		shapes.append_array(block.collision_root.find_children("*", "CollisionShape3D", true, false))
+	for block: LuoyangBlock in [region] + region.parts:
+		var folk: Array = (block.get("PEOPLE") as Array).duplicate()
+		if block is RegionLuoyangWestWard:
+			folk.append(["guide", RegionLuoyangWestWard.GUIDE_POS])
+		for f: Array in folk:
 			var foot: Vector3 = block.to_global(f[1])
-			for cs: CollisionShape3D in block.collision_root.find_children("*", "CollisionShape3D", true, false):
+			for cs: CollisionShape3D in shapes:
 				var near := cs.global_transform.affine_inverse() * (foot + Vector3(0.0, 0.6, 0.0))
 				var gap := INF
 				if cs.shape is BoxShape3D:
@@ -178,15 +197,28 @@ static func run(main_node: Node3D) -> void:
 				odd.append("%s dusk=%s" % [block.name, dusk])
 	check.call(odd.is_empty(), "blocks_follow_dusk", str(odd))
 	# 暗市：白天关门没人，入夜开门、亮青灯、接引人出来，人也挡得住
-	var ward := region.parts.filter(func(b: LuoyangBlock) -> bool: return b is RegionLuoyangWestWard)[0] as RegionLuoyangWestWard
-	var market: Array[bool] = []
+	player.set_pose(Vector3(-56.0, RegionLuoyangWestWard.LANE, -16.0), 0, 0)
+	ward.guide.position = guide_home
+	var spot := Vector2(guide_home.x + RegionLuoyangWestWard.AT.x, guide_home.z + RegionLuoyangWestWard.AT.z)
+	var market: Array[bool] = [ward._leaves.size() == 2, ward._ghost_lights.size() == RegionLuoyangWestWard.GHOST_LAMPS.size(), ward._ghost_mats.size() == 2]
 	for dusk: bool in [true, false]:
 		main_node.atmosphere_system.set_dusk(dusk)
 		for _i in range(3):
 			await tree.process_frame
-		market.append(ward.guide.visible == dusk and ward._guide_solid.disabled != dusk)
+		market.append(ward.guide.visible == dusk)
+		market.append(ward._ghost_mats.all(func(m: StandardMaterial3D) -> bool: return (m.emission_energy_multiplier > 1.0) == dusk))
+		player.set_pose(Vector3(-56.0, RegionLuoyangWestWard.LANE, -16.0), 0, 0)
+		await tree.physics_frame
+		market.append(((await WudangWildVerify._walk(main_node, [spot]))[0] == null) != dusk) # 夜里有人挡着走不到，白天走得到
 		market.append(ward._leaves.all(func(n: Node3D) -> bool: return (absf(n.rotation.y) > 0.4) == dusk))
 		market.append(ward._ghost_lights.all(func(l: OmniLight3D) -> bool: return (l.light_energy > 1.0) == dusk))
+	# 白天正站在他的位置上，入夜他现身，主角走得开
+	main_node.atmosphere_system.set_dusk(true)
+	for _i in range(3):
+		await tree.process_frame
+	market.append(ward.guide.visible and (await WudangWildVerify._walk(main_node, [Vector2(-56.0, -16.0)]))[0] == null)
+	main_node.atmosphere_system.set_dusk(false)
+	await tree.process_frame
 	check.call(not market.has(false), "dark_market_night_only", str(market))
 	# 倒影：看不见湖就停；回翠湖恢复；在翠湖开打、打完都还在
 	var water: WaterSystem = main_node.water_system

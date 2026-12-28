@@ -140,6 +140,8 @@ func stairs(x0: float, x1: float, z_bottom: float, y_bottom: float, z_top: float
 	var n := step_count(y_bottom, y_top)
 	var rise := (y_top - y_bottom) / float(n)
 	var tread := (z_bottom - z_top) / float(n)
+	if tread <= 0.0:
+		push_error("MountainKit: 石阶只能向北上升，z_bottom 要比 z_top 大")
 	if tread > 0.49:
 		push_error("MountainKit: 踏面 %.2f m 太深，石块会露缝；把石阶缩短或加高" % tread)
 	var count := maxi(1, int(round((x1 - x0) / STEP_LEN)))

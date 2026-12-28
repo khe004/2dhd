@@ -18,7 +18,9 @@ const GRASS_Z := 4.6
 const GRASS := -0.3
 const LANE := -0.9
 const LANE_X := 2.6
-const LANE_STAIR := Vector2(-8.5, -6.4) # 低的一头、高的一头
+const LANE_TOP := -6.4 # 从这儿往北下六级，最后一级就是巷底
+const LANE_STEPS := 6
+const LANE_TREAD := 0.35
 const LANE_END := -21.6
 const GATE_Z := -22.6
 const WALL_Z := -26.0
@@ -64,7 +66,7 @@ const OCCLUDERS := ["LYWTree_*", "LYS_FlagPole*", "LYS_Lamp_*", "SceneSign_lys_f
 
 var ambient: TownAmbient
 var guide: Node3D
-var _guide_solid: CollisionShape3D
+var _market := -1 # 1 开 0 关，没变就不重设
 var _leaves: Array[Node3D] = []
 var _ghost_mats: Array[StandardMaterial3D] = []
 var _ghost_lights: Array[OmniLight3D] = []
@@ -74,11 +76,9 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 	if p.x < WALK_X.x or p.x > WALK_X.y:
 		return -999.0
 	if absf(p.x) <= LANE_X - 0.2 and p.y < YARD_Z + 0.15:
-		if p.y >= LANE_STAIR.y:
+		if p.y >= LANE_TOP + LANE_TREAD:
 			return 0.0
-		if p.y >= LANE_STAIR.x:
-			return LANE - (p.y - LANE_STAIR.x) / (LANE_STAIR.y - LANE_STAIR.x) * LANE if absf(p.x) <= 2.2 else -999.0
-		return LANE if absf(p.x) <= 2.1 and p.y >= LANE_END else -999.0
+		return lane_height(p.y) if absf(p.x) <= 2.1 and p.y >= LANE_END else -999.0
 	for s: Array in SHOPS:
 		var zf := float(s[2]) + float(s[4])
 		var dx := absf(p.x - float(s[1]))
@@ -86,7 +86,14 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 			return MountainKit.stairs_height(p.y, step_front(s), 0.0, zf, s[3])
 		if dx <= float(s[6]) + 0.2 and p.y <= zf:
 			return float(s[3]) if p.y >= float(s[2]) + 0.25 else -999.0
+	if p.y > ROAD_Z.y + 0.2 and p.x > X1 - 0.5:
+		return -999.0 # 南边人行道到石栏为止，外面是广场的草坡
 	return 0.0 if p.y >= YARD_Z + 0.1 and p.y <= EDGE_Z - 0.35 else -999.0
+
+
+## 巷子台阶的走路高度：连续斜坡，压在每级踏面中点上
+static func lane_height(z: float) -> float:
+	return clampf(((LANE_TOP - z) / LANE_TREAD + 0.5) * LANE / LANE_STEPS, LANE, 0.0)
 
 
 ## 种花草的地方有多高；铺了石板的地方返回 NAN
@@ -124,14 +131,15 @@ func build() -> Dictionary:
 	_build_plants()
 	for i in range(PEOPLE.size()):
 		add_idle_figure("WestFolk_%d" % i, PEOPLE[i][0], PEOPLE[i][1], PEOPLE[i][2])
-	add_idle_figure("DarkMarketGuide", "npc_west_dm_guide", GUIDE_POS, 0)
+	add_idle_figure("DarkMarketGuide", "npc_west_dm_guide", GUIDE_POS, 0, false)
 	guide = get_node("DarkMarketGuide")
-	_guide_solid = collision_root.get_child(collision_root.get_child_count() - 1)
 	ambient = TownAmbient.new()
 	ambient.specs = WALKERS
 	ambient.leaves = false # 落叶全城共用一份，见 region_luoyang_square.gd
 	add_child(ambient)
 	ambient.setup(player)
+	ambient.add_solid(guide) # 人藏起来就不挡，现身时和主角叠着就先让开
+	guide.get_node("Body").position.y = -PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE
 	_light_paper()
 	_set_market(false)
 	return result()
@@ -144,10 +152,10 @@ func set_dusk(dusk: bool) -> void:
 
 ## 暗市：入夜开门、亮青灯、接引人出来；白天反过来
 func _set_market(open: bool) -> void:
-	if guide == null:
+	if guide == null or _market == int(open):
 		return
+	_market = int(open)
 	guide.visible = open
-	_guide_solid.set_deferred("disabled", not open)
 	for i in range(_leaves.size()):
 		_leaves[i].rotation.y = (DOOR_OPEN if i == 0 else -DOOR_OPEN) if open else 0.0
 	for m in _ghost_mats:
@@ -174,6 +182,10 @@ func _build_ground() -> void:
 	# 路南：矮坎、水沟、草坡
 	_ledge(kit, X0, X1, EDGE_Z, -0.6, 0.0, INF)
 	box_col(Vector3((X0 + X1) * 0.5, 0.6, EDGE_Z - 0.1), Vector3(X1 - X0, 1.6, 0.3))
+	# 东头挨着广场的草坡：石栏加挡墙
+	kit.rail(Vector3(X1 - 0.14, 0.02, ROAD_Z.y + 0.3), Vector3(X1 - 0.14, 0.02, EDGE_Z - 0.2))
+	box_col(Vector3(X1 - 0.14, 0.6, 2.75), Vector3(0.3, 1.4, 1.9))
+	_slab(g, "WestSideEnd", X1 - 0.3, X1 + 0.02, ROAD_Z.y + 0.1, EDGE_Z, -0.02, stone, 1.2)
 	box_col(Vector3(WALK_X.x - 0.3, 1.0, -0.5), Vector3(0.4, 2.4, 9.0))
 	_slab(g, "DitchLip", X0, X1, GRASS_Z - 0.12, GRASS_Z + 0.16, GRASS + 0.05, stone, 0.5)
 	_slab(g, "WestGrass", X0, X1, GRASS_Z, 32.0, GRASS, turf, 0.6)
@@ -196,9 +208,10 @@ func _build_ground() -> void:
 		for z: float in ROWS:
 			_slab(g, "Ridge", f.x, f.y, z - 0.34, z + 0.34, GRASS + 0.16, soil)
 	# 巷子
-	_slab(g, "LaneHead", -LANE_X, LANE_X, LANE_STAIR.y, YARD_Z, 0.0, side)
-	kit.stairs(-2.2, 2.2, LANE_STAIR.x, LANE, LANE_STAIR.y, 0.0)
-	_slab(g, "LaneFloor", -LANE_X - 0.1, LANE_X + 0.1, WALL_Z, LANE_STAIR.x + 0.3, LANE, side)
+	_slab(g, "LaneHead", -LANE_X, LANE_X, LANE_TOP, YARD_Z, 0.0, side)
+	for i in range(1, LANE_STEPS): # 往北下，MountainKit.stairs 只会往北上，这里一级一级铺
+		_slab(g, "LaneStep_%d" % i, -LANE_X, LANE_X, LANE_TOP - LANE_TREAD * i, LANE_TOP - LANE_TREAD * (i - 1), LANE / LANE_STEPS * i, stone, 0.5)
+	_slab(g, "LaneFloor", -LANE_X - 0.1, LANE_X + 0.1, WALL_Z, LANE_TOP - LANE_TREAD * (LANE_STEPS - 1), LANE, side)
 	for e: float in [-1.0, 1.0]:
 		box_col(Vector3(e * 2.75, 0.4, -14.6), Vector3(0.7, 3.0, 17.0))
 	box_col(Vector3(0.0, 0.4, LANE_END - 0.4), Vector3(6.0, 3.0, 0.4))
