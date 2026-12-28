@@ -885,7 +885,7 @@
     "dlg_zhao_late_done": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "看见没有，新车！往后我还走那条官道，我就不信了。", "next": ""}}},
     "dlg_zhou_turnin_home": {"speaker_id": "npc_master_zhou", "start_node": "n1", "nodes": {"n1": {"text": "那帮孙子跑了！老赵也回洛阳镖局了，正到处打听你呢，快去找他。", "next": ""}}},
     "dlg_zhou_late": {"speaker_id": "npc_master_zhou", "start_node": "n1", "nodes": {"n1": {"text": "老赵自己走回洛阳镖局了，鞋都走烂了。车没了，人没事。雷彪那王八蛋还堵着道呢！", "choices": [{"label": "我去会会雷彪", "next": "n_road", "action": "ensure_quest:q_bounty_heifeng_road"}, {"label": "暂且告辞", "next": ""}]}, "n_road": {"text": "去，替老赵出了这口气！完了上镖局告诉他一声。他嘴上说没事，饭都吃不下。", "next": ""}}},
-    "dlg_ly_zhou_late": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n_road": {"text": "去，替老赵出了这口气！完了上镖局告诉他一声。他嘴上说没事，饭都吃不下。", "next": ""}, "n1": {"text": "老赵自己走回镖局了，鞋都走烂了。车没了，人没事。雷彪那王八蛋还堵着道呢！", "choices": [{"label": "木桩试手演武（切入战棋）", "next": "", "action": {"trigger_encounter": "enc_wuguan_dummy_spar", "toast": "周铁拳挥手示意：切入木桩演武试手！"}}, {"label": "请教基础拳脚要诀", "next": "n_tip", "action": {"once_flag": "ly_wuguan_tip_claimed", "grant": {"martial_points": 10}, "reward_source": "ly_wuguan_tip", "success_text": "受周铁拳点拨拳脚要诀，武学点 +10！", "already_claimed_text": "周铁拳：「拳脚要诀贵在勤练，去院中木桩多试几趟！」"}}, {"label": "花银两学招", "next": "n_teach"}, {"label": "我去会会雷彪", "next": "n_road", "action": "ensure_quest:q_bounty_heifeng_road"}, {"label": "暂且告辞", "next": ""}]}, "n_teach": {"text": "武馆开门授艺，明码标价。想学哪一样？", "choices": [{"label": "游龙穿云（60 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "dragon_pierce", "cost": {"silver": 60}, "insufficient_text": "银两不够 60 两。", "success_text": "学会招式「游龙穿云」"}}, {"label": "踏雪无痕（80 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "snow_qinggong", "cost": {"silver": 80}, "insufficient_text": "银两不够 80 两。", "success_text": "学会招式「踏雪无痕」"}}, {"label": "先不学了", "next": ""}]}, "n_taught": {"text": "要领都给你了。回去对着木桩多练，别急着使。", "next": ""}, "n_tip": {"text": "扎稳下盘、借势抢侧背击；多对着木桩练招，筋骨自会沉实。", "next": ""}}},
+    "dlg_ly_zhou_late": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n_road": {"text": "去，替老赵出了这口气！完了上镖局告诉他一声。他嘴上说没事，饭都吃不下。", "next": ""}, "n1": {"text": "老赵自己走回镖局了，鞋都走烂了。车没了，人没事。雷彪那王八蛋还堵着道呢！", "choices": [{"label": "找木桩练练手", "next": "", "action": {"trigger_encounter": "enc_wuguan_dummy_spar", "toast": "周铁拳冲木桩一努嘴：去，打给我看看。"}}, {"label": "周师傅，给我说说怎么打", "next": "n_tip", "action": {"once_flag": "ly_wuguan_tip_claimed", "grant": {"martial_points": 10}, "reward_source": "ly_wuguan_tip", "success_text": "周铁拳骂骂咧咧指点了半天，武学点 +10", "already_claimed_text": "周铁拳：「说过一遍了，还说？木桩在院里，自己打去！」"}}, {"label": "花银两学招", "next": "n_teach"}, {"label": "我去会会雷彪", "next": "n_road", "action": "ensure_quest:q_bounty_heifeng_road"}, {"label": "暂且告辞", "next": ""}]}, "n_teach": {"text": "学招给银子，墙上写着价呢，别跟我还价。想学哪样？", "choices": [{"label": "游龙穿云（60 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "dragon_pierce", "cost": {"silver": 60}, "insufficient_text": "银两不够 60 两。", "success_text": "学会招式「游龙穿云」"}}, {"label": "踏雪无痕（80 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "snow_qinggong", "cost": {"silver": 80}, "insufficient_text": "银两不够 80 两。", "success_text": "学会招式「踏雪无痕」"}}, {"label": "先不学了", "next": ""}]}, "n_taught": {"text": "会了？会个屁！回去对着木桩再打一百遍，别出去就给我丢人！", "next": ""}, "n_tip": {"text": "脚站稳喽！别老往人家正脸上送，绕到边上、后头打。去，找木桩练去。", "next": ""}}},
     "dlg_cv_liusao_later": {"speaker_id": "npc_cv_liusao", "start_node": "n1", "nodes": {"n1": {"text": "官道通了就是好！我隔几天就挑两担鱼干去洛阳，回回卖光，城里人就爱这口。", "next": ""}}},
     "dlg_cv_qin_later": {"speaker_id": "npc_cv_qin", "start_node": "n1", "nodes": {"n1": {"text": "那帮穿黑的再没来过。现在打上来的虾都是我自己的，你吃不吃？给你抓一把。", "next": ""}}},
     "dlg_cv_cook_later": {"speaker_id": "npc_cv_cook", "start_node": "n1", "nodes": {"n1": {"text": "楼上坐！周师傅回洛阳了，没人骂我茶泡得淡，我还怪不习惯的。", "next": ""}}},
@@ -904,25 +904,25 @@
       "start_node": "n1",
       "nodes": {
         "n1": {
-          "text": "是你！腿好利索了，我也回馆里了。木桩备着，要练手还是想学点什么？",
+          "text": "哟，是你！你看我这腿，好利索了，踢你都行！来练手的，还是来学招的？",
           "choices": [
             {
-              "label": "木桩试手演武（切入战棋）",
+              "label": "找木桩练练手",
               "next": "",
               "action": {
                 "trigger_encounter": "enc_wuguan_dummy_spar",
-                "toast": "周铁拳挥手示意：切入木桩演武试手！"
+                "toast": "周铁拳冲木桩一努嘴：去，打给我看看。"
               }
             },
             {
-              "label": "请教基础拳脚要诀",
+              "label": "周师傅，给我说说怎么打",
               "next": "n_tip",
               "action": {
                 "once_flag": "ly_wuguan_tip_claimed",
                 "grant": { "martial_points": 10 },
                 "reward_source": "ly_wuguan_tip",
-                "success_text": "受周铁拳点拨拳脚要诀，武学点 +10！",
-                "already_claimed_text": "周铁拳：「拳脚要诀贵在勤练，去院中木桩多试几趟！」"
+                "success_text": "周铁拳骂骂咧咧指点了半天，武学点 +10",
+                "already_claimed_text": "周铁拳：「说过一遍了，还说？木桩在院里，自己打去！」"
               }
             },
             { "label": "花银两学招", "next": "n_teach" },
@@ -930,7 +930,7 @@
           ]
         },
         "n_teach": {
-          "text": "武馆开门授艺，明码标价。想学哪一样？",
+          "text": "学招给银子，墙上写着价呢，别跟我还价。想学哪样？",
           "choices": [
             {
               "label": "游龙穿云（60 两）",
@@ -965,11 +965,11 @@
           ]
         },
         "n_taught": {
-          "text": "要领都给你了。回去对着木桩多练，别急着使。",
+          "text": "会了？会个屁！回去对着木桩再打一百遍，别出去就给我丢人！",
           "next": ""
         },
         "n_tip": {
-          "text": "扎稳下盘、借势抢侧背击；多对着木桩练招，筋骨自会沉实。",
+          "text": "脚站稳喽！别老往人家正脸上送，绕到边上、后头打。去，找木桩练去。",
           "next": ""
         }
       }
@@ -979,25 +979,25 @@
       "start_node": "n1",
       "nodes": {
         "n1": {
-          "text": "是你！老赵的事，我记着呢。木桩备着，要练手，还是想学点什么？",
+          "text": "是你啊！老赵昨天还念叨你呢，烦死我了。来练手的，还是来学招的？",
           "choices": [
             {
-              "label": "木桩试手演武（切入战棋）",
+              "label": "找木桩练练手",
               "next": "",
               "action": {
                 "trigger_encounter": "enc_wuguan_dummy_spar",
-                "toast": "周铁拳挥手示意：切入木桩演武试手！"
+                "toast": "周铁拳冲木桩一努嘴：去，打给我看看。"
               }
             },
             {
-              "label": "请教基础拳脚要诀",
+              "label": "周师傅，给我说说怎么打",
               "next": "n_tip",
               "action": {
                 "once_flag": "ly_wuguan_tip_claimed",
                 "grant": { "martial_points": 10 },
                 "reward_source": "ly_wuguan_tip",
-                "success_text": "受周铁拳点拨拳脚要诀，武学点 +10！",
-                "already_claimed_text": "周铁拳：「拳脚要诀贵在勤练，去院中木桩多试几趟！」"
+                "success_text": "周铁拳骂骂咧咧指点了半天，武学点 +10",
+                "already_claimed_text": "周铁拳：「说过一遍了，还说？木桩在院里，自己打去！」"
               }
             },
             { "label": "花银两学招", "next": "n_teach" },
@@ -1005,7 +1005,7 @@
           ]
         },
         "n_teach": {
-          "text": "武馆开门授艺，明码标价。想学哪一样？",
+          "text": "学招给银子，墙上写着价呢，别跟我还价。想学哪样？",
           "choices": [
             {
               "label": "游龙穿云（60 两）",
@@ -1042,11 +1042,11 @@
           ]
         },
         "n_taught": {
-          "text": "要领都给你了。回去对着木桩多练，别急着使。",
+          "text": "会了？会个屁！回去对着木桩再打一百遍，别出去就给我丢人！",
           "next": ""
         },
         "n_tip": {
-          "text": "扎稳下盘、借势抢侧背击；多对着木桩练招，筋骨自会沉实。",
+          "text": "脚站稳喽！别老往人家正脸上送，绕到边上、后头打。去，找木桩练去。",
           "next": ""
         }
       }
@@ -1055,27 +1055,27 @@
       "speaker_id": "npc_zhou",
       "start_node": "n1",
       "nodes": {
-        "n_road": { "text": "他多半还困在黑风官道上。人要紧，车不要紧。你当心。", "next": "" },
+        "n_road": { "text": "准是还困在黑风官道上！车别管了，把人给我弄回来。你自己也机灵点啊！", "next": "" },
         "n1": {
-          "text": "腿好利索了，我也回馆里了。就是老赵押的那车药，到现在没进城。",
+          "text": "我这腿是好了。老赵那车药到现在没进城，我这几天，饭都不香了。",
           "choices": [
             {
-              "label": "木桩试手演武（切入战棋）",
+              "label": "找木桩练练手",
               "next": "",
               "action": {
                 "trigger_encounter": "enc_wuguan_dummy_spar",
-                "toast": "周铁拳挥手示意：切入木桩演武试手！"
+                "toast": "周铁拳冲木桩一努嘴：去，打给我看看。"
               }
             },
             {
-              "label": "请教基础拳脚要诀",
+              "label": "周师傅，给我说说怎么打",
               "next": "n_tip",
               "action": {
                 "once_flag": "ly_wuguan_tip_claimed",
                 "grant": { "martial_points": 10 },
                 "reward_source": "ly_wuguan_tip",
-                "success_text": "受周铁拳点拨拳脚要诀，武学点 +10！",
-                "already_claimed_text": "周铁拳：「拳脚要诀贵在勤练，去院中木桩多试几趟！」"
+                "success_text": "周铁拳骂骂咧咧指点了半天，武学点 +10",
+                "already_claimed_text": "周铁拳：「说过一遍了，还说？木桩在院里，自己打去！」"
               }
             },
             { "label": "花银两学招", "next": "n_teach" },
@@ -1084,7 +1084,7 @@
           ]
         },
         "n_teach": {
-          "text": "武馆开门授艺，明码标价。想学哪一样？",
+          "text": "学招给银子，墙上写着价呢，别跟我还价。想学哪样？",
           "choices": [
             {
               "label": "游龙穿云（60 两）",
@@ -1119,11 +1119,11 @@
           ]
         },
         "n_taught": {
-          "text": "要领都给你了。回去对着木桩多练，别急着使。",
+          "text": "会了？会个屁！回去对着木桩再打一百遍，别出去就给我丢人！",
           "next": ""
         },
         "n_tip": {
-          "text": "扎稳下盘、借势抢侧背击；多对着木桩练招，筋骨自会沉实。",
+          "text": "脚站稳喽！别老往人家正脸上送，绕到边上、后头打。去，找木桩练去。",
           "next": ""
         }
       }
@@ -1133,7 +1133,7 @@
       "start_node": "n1",
       "nodes": {
         "n1": {
-          "text": "客官里边请！舟车劳顿了吧，要住店歇息还是在大堂喝茶解乏？",
+          "text": "客官里边请！哎哟，看您这鞋上的泥，走了不少路吧？住店还是喝口茶？",
           "choices": [
             {
               "label": "住店歇息（10 两，歇 4 个时辰）",
@@ -1165,23 +1165,23 @@
           ]
         },
         "n_rested": {
-          "text": "已替客官备妥热汤暖榻，一觉醒来神清气爽，时辰也已流转。",
+          "text": "客官醒啦？睡得沉吧，敲了两回门您都没应。灶上给您留着热汤呢。",
           "next": ""
         },
         "n_no_silver": {
-          "text": "客官手头银两不足十两，不妨先在大堂饮杯免费清茶解解乏。",
+          "text": "哎，客官，您这银子不大够啊……没事没事，大堂坐，茶不要钱。",
           "next": ""
         },
         "n_tea": {
-          "text": "一壶洛水清茶奉上！略歇片刻精神好了些，明日还可再来品茶。",
+          "text": "茶来喽！您慢点喝，烫。今儿这壶算我的，明儿再来啊。",
           "next": ""
         },
         "n_tea_limit": {
-          "text": "客官今日已歇过一回免费茶水啦，明日再来，或花十两住店歇息？",
+          "text": "客官，今儿的茶您喝过一壶啦，再喝我可要亏本了。要不，您住一宿？",
           "next": ""
         },
         "n_upstairs": {
-          "text": "二楼雅间眼下正修葺梁木，暂未开放，请客官先在大堂落脚。",
+          "text": "二楼上不去，梁叫虫蛀了，木匠说来，说了半个月了！您先在大堂坐坐。",
           "next": ""
         }
       }
@@ -1191,7 +1191,7 @@
       "start_node": "n1",
       "nodes": {
         "n1": {
-          "text": "欢迎来到洛邑书院。武学深处皆通文理，少侠今日欲诵经还是抄书？",
+          "text": "小点声，里头念书呢。你是来看书的，还是来抄书挣润笔的？",
           "choices": [
             {
               "label": "诵读经史（长学识，每日 2 次）",
@@ -1232,19 +1232,19 @@
           ]
         },
         "n_study": {
-          "text": "书声琅琅、温故知新！潜心研读，学识自会日渐精进。",
+          "text": "看完了？书放回原处，别折角。上回有个人拿饼夹在里头当书签，气得我！",
           "next": ""
         },
         "n_copy": {
-          "text": "字迹工整清雅，这十二两润笔银请收好，明日还可再来。",
+          "text": "我看看……嗯，字还算齐整。银子拿好，明天早点来，晚了没好纸了。",
           "next": ""
         },
         "n_study_limit": {
-          "text": "少侠今日已诵读两回经史，过犹不及，明日再来研习吧。",
+          "text": "还看？眼睛都红了。回去睡一觉，书又不会跑。",
           "next": ""
         },
         "n_copy_limit": {
-          "text": "今日古籍已代抄两回，墨未干透，明日再来润笔吧。",
+          "text": "今天不抄了，那几页墨还没干呢，叠上全糊了。明天来。",
           "next": ""
         }
       }
