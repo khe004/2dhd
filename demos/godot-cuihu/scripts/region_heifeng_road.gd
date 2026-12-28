@@ -36,6 +36,16 @@ const LEDGES := [
 	[[-13.0, -1.35, -12.6, -2.2, -11.9, -2.1, -11.9, -1.3], 0.95],
 	[[9.0, -1.5, 9.2, -2.3, 10.1, -2.2, 10.0, -1.35], 0.92],
 ]
+## 对面山上的黑风寨，隔着一道云谷（镜头在路南边约 22 米，高约 6.6 米）
+const VISTA := [
+	["far", "far_karst_range", Vector3(0.0, -18.0, -84.0), {"dist": 108.0, "tiles": 2.0, "offset": 0.55, "haze": 0.42, "foot_haze": 0.5}],
+	["far", "far_heifeng_fort", Vector3(6.0, -17.0, -56.0), {"dist": 80.0, "haze": 0.12, "foot_haze": 0.55}],
+	["fire", "", Vector3(-12.4, 6.3, -55.5), {"size": 0.7}],
+	["fire", "", Vector3(2.1, 3.9, -55.5), {"size": 0.55}],
+	["far", "wd2_cloud_sea_a_albedo", Vector3(0.0, -9.0, -32.0), {"dist": 56.0, "tiles": 6.0, "offset": 0.2, "haze": 0.25, "foot_haze": 0.2, "drift": 0.002}],
+	["front", "front_bamboo", Vector3(0.0, 1.42, 8.0), {"width": 1.3}],
+	["front", "front_grass", Vector3(0.0, -2.35, 8.0), {"width": 1.32, "hang": false}],
+]
 const GROUND_X := 38.0
 const GROUND_Z_BACK := -14.0
 
@@ -72,6 +82,7 @@ func build() -> Dictionary:
 	_build_terrain_and_riverbank(mat_ground, mat_under)
 	_build_tufts(mat_tuft)
 	_build_cliffs_and_vegetation()
+	add_child(FarVista.create(VISTA, Rect2(WALK_X_MIN, WALK_Z_MIN - 1.0, WALK_X_MAX - WALK_X_MIN, 7.0)))
 	_build_roadside_fences_and_rocks()
 	_build_overturned_escort_wagon(mat_wood, mat_wood_red, mat_cloth)
 	_build_bandit_roadblock(mat_wood)
@@ -291,14 +302,14 @@ func _build_cliffs_and_vegetation() -> void:
 
 	# 1. Towering northern cliff ridge (reusing cliff_kit.glb: Cliff_Left, Cliff_Right, Cliff_Gorge)
 	var cliff_specs := [
-		["Cliff_Left", Vector3(-17.5, -0.25, -7.8), Vector3(0, 10, 0), Vector3(1.25, 1.28, 1.15)],
-		["Cliff_Right", Vector3(-9.8, -0.25, -8.4), Vector3(0, -8, 0), Vector3(1.28, 1.35, 1.18)],
-		["Cliff_Gorge", Vector3(-1.8, -0.20, -8.6), Vector3(0, 6, 0), Vector3(1.25, 1.32, 1.20)],
-		["Cliff_Left", Vector3(6.8, -0.25, -8.2), Vector3(0, -12, 0), Vector3(1.30, 1.30, 1.18)],
-		["Cliff_Right", Vector3(15.2, -0.25, -7.6), Vector3(0, 14, 0), Vector3(1.25, 1.26, 1.15)],
-		["Cliff_Left", Vector3(-14.0, 0.90, -12.0), Vector3(0, 4, 0), Vector3(1.35, 1.35, 1.15)],
-		["Cliff_Right", Vector3(2.4, 0.95, -12.4), Vector3(0, -6, 0), Vector3(1.38, 1.38, 1.15)],
-		["Cliff_Left", Vector3(12.8, 0.85, -11.8), Vector3(0, 10, 0), Vector3(1.32, 1.32, 1.15)],
+		# 路正北的崖壁压矮、拉开口子，看得见对面山上的黑风寨（看板 #127）
+		["Cliff_Left", Vector3(-17.5, -0.25, -7.8), Vector3(0, 10, 0), Vector3(1.25, 0.80, 1.15)],
+		["Cliff_Right", Vector3(-10.6, -0.25, -9.4), Vector3(0, -8, 0), Vector3(1.10, 0.52, 1.10)],
+		["Cliff_Gorge", Vector3(-1.8, -0.20, -9.8), Vector3(0, 6, 0), Vector3(1.10, 0.34, 1.10)],
+		["Cliff_Left", Vector3(6.8, -0.25, -9.4), Vector3(0, -12, 0), Vector3(1.20, 0.48, 1.10)],
+		["Cliff_Right", Vector3(15.2, -0.25, -7.6), Vector3(0, 14, 0), Vector3(1.25, 0.86, 1.15)],
+		["Cliff_Left", Vector3(-20.0, 0.90, -12.0), Vector3(0, 4, 0), Vector3(1.35, 1.15, 1.15)],
+		["Cliff_Left", Vector3(19.8, 0.85, -11.8), Vector3(0, 10, 0), Vector3(1.32, 1.15, 1.15)],
 		# 地面往两头延长后，崖壁也跟着接上，镜头到两端不再看见断口
 		["Cliff_Right", Vector3(-26.0, -0.25, -8.2), Vector3(0, -6, 0), Vector3(1.30, 1.30, 1.18)],
 		["Cliff_Gorge", Vector3(-34.5, -0.25, -8.0), Vector3(0, 8, 0), Vector3(1.28, 1.30, 1.18)],
@@ -316,12 +327,8 @@ func _build_cliffs_and_vegetation() -> void:
 		[Vector3(-12.6, 0.0, -4.6), Vector3(0, -36, 0), Vector3(0.96, 1.00, 0.96)],
 		[Vector3(-18.8, 0.0, -5.6), Vector3(0, 74, 0), Vector3(1.06, 1.10, 1.06)],
 		[Vector3(-7.4, 0.0, -3.9), Vector3(0, -112, 0), Vector3(0.98, 1.02, 0.98)],
-		[Vector3(-5.0, 0.0, -5.8), Vector3(0, 155, 0), Vector3(1.06, 1.10, 1.06)],
-		[Vector3(-3.2, 0.0, -3.8), Vector3(0, 42, 0), Vector3(0.96, 1.00, 0.96)],
 		[Vector3(-9.9, 0.0, -5.2), Vector3(0, -68, 0), Vector3(1.00, 1.04, 1.00)],
 		[Vector3(2.8, 0.0, -3.6), Vector3(0, 128, 0), Vector3(0.98, 1.02, 0.98)],
-		[Vector3(5.0, 0.0, -5.8), Vector3(0, 16, 0), Vector3(1.06, 1.10, 1.06)],
-		[Vector3(7.3, 0.0, -3.8), Vector3(0, -84, 0), Vector3(1.00, 1.04, 1.00)],
 		[Vector3(9.6, 0.0, -5.4), Vector3(0, 62, 0), Vector3(1.04, 1.08, 1.04)],
 		[Vector3(12.0, 0.0, -4.6), Vector3(0, -25, 0), Vector3(0.98, 1.02, 0.98)],
 		[Vector3(14.3, 0.0, -3.6), Vector3(0, 145, 0), Vector3(1.05, 1.09, 1.05)],
@@ -329,8 +336,6 @@ func _build_cliffs_and_vegetation() -> void:
 		[Vector3(18.2, 0.0, -5.7), Vector3(0, 30, 0), Vector3(1.05, 1.09, 1.05)],
 		[Vector3(-22.5, 0.0, -3.4), Vector3(0, 60, 0), Vector3(1.04, 1.08, 1.04)],
 		[Vector3(22.4, 0.0, -3.5), Vector3(0, 95, 0), Vector3(1.03, 1.07, 1.03)],
-		[Vector3(1.3, 0.0, -6.6), Vector3(0, 200, 0), Vector3(1.00, 1.04, 1.00)],
-		[Vector3(-1.0, 0.0, -7.0), Vector3(0, 75, 0), Vector3(1.00, 1.04, 1.00)],
 	]
 	for i in range(bamboo_specs.size()):
 		var b: Array = bamboo_specs[i]

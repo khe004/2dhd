@@ -1,0 +1,123 @@
+class_name FarVistaVerify
+extends RefCounted
+
+## 看板 #127 无头门禁：--verify-far-vista
+## 远景：两张样板图都搭了出来、离镜头不超过可视距离、站在那里天边进得了画面、颜色跟着昼夜走；
+## 前景：只在划定的范围里露、不挡侠客、演出时收起。画面本身另外截图看。
+
+const ROAD := "T02_heifeng_road_proto"
+const WUDANG := "S05_wudang_mountain"
+## [图, 出生点, 站位列表（世界坐标）]
+const PLACES := [
+	[ROAD, "from_east", [Vector3(-12.2, 0.65, 1.7), Vector3(-6.6, 0.65, 2.3), Vector3(3.0, 0.65, 1.6), Vector3(11.0, 0.65, 1.8)]],
+	[WUDANG, "from_moon_gate", [Vector3(53.4, 1.96, -17.0)]],
+]
+
+
+static func run(main_node: Node3D) -> void:
+	var tree := main_node.get_tree()
+	await tree.physics_frame
+	await tree.physics_frame
+	var fails: Array[String] = []
+	var passed := [0]
+	var check := func(ok: bool, label: String, detail: String = "") -> void:
+		if ok:
+			passed[0] += 1
+			print("[FAR_VISTA_OK] %s %s" % [label, detail])
+		else:
+			fails.append(label)
+			print("[FAR_VISTA_FAIL] %s %s" % [label, detail])
+	var router: WorldRouter = main_node.world_router
+	var player: PlayerController = main_node.player
+	var atmo: AtmosphereSystem = main_node.atmosphere_system
+	var ink := main_node.get_node("Environment/DistantInkMountains") as Node3D
+
+	for place: Array in PLACES:
+		var id: String = place[0]
+		router.travel_to(id, place[1], true)
+		await tree.process_frame
+		var found := router.active_region_node.find_children("*", "FarVista", true, false)
+		check.call(found.size() == 1, "vista_built", id)
+		if found.is_empty():
+			continue
+		var vista := found[0] as FarVista
+		check.call(not ink.visible, "old_ink_mountains_out_of_the_way", id)
+		for hero: Vector3 in place[2]:
+			player.set_pose(hero, 0, 0)
+			main_node._on_preset_selected(0)
+			main_node._snap_camera_to_preset(0)
+			vista.sync()
+			var cam: Camera3D = main_node.camera
+			var at := "%s x=%.1f" % [id, hero.x]
+			var top := rad_to_deg(asin(-cam.global_transform.basis.z.y)) + cam.fov * 0.5
+			check.call(top > 1.5, "sky_line_in_frame", "%s 画面上沿仰角 %.1f 度" % [at, top])
+			var deepest := 0.0
+			var last := INF
+			var ordered := true
+			for n: Node in vista.get_children():
+				if n.name.begins_with("Far_"):
+					var d := cam.global_position.z - (n as Node3D).global_position.z
+					deepest = maxf(deepest, d)
+					ordered = ordered and d < last
+					last = d
+			check.call(deepest > 60.0 and deepest < cam.far - 4.0, "layers_inside_camera_range", "%s 最远 %.0f 米" % [at, deepest])
+			check.call(ordered, "far_layers_listed_back_to_front", at)
+			check.call(is_equal_approx(vista.front_weight(hero), 1.0), "front_shown_here", at)
+			check.call(_covered(vista, cam, hero) == 0, "front_never_covers_the_hero", at)
+		var far_mat := (vista.get_node("Far_0") as MeshInstance3D).material_override as ShaderMaterial
+		atmo.set_atmosphere_from_names("autumn", "clear", false, true)
+		vista.sync()
+		var day: Vector3 = far_mat.get_shader_parameter("light")
+		atmo.set_atmosphere_from_names("autumn", "clear", true, true)
+		vista.sync()
+		var night: Vector3 = far_mat.get_shader_parameter("light")
+		check.call(night.length() < day.length() * 0.6, "vista_gets_dark_at_night", "%s 白天 %.2f 夜里 %.2f" % [id, day.length(), night.length()])
+		var cs: CutscenePlayer = main_node.cutscene_player
+		cs.camera_active = true
+		vista.sync()
+		check.call(vista.find_children("Front_*", "", false, false).all(func(n: Node) -> bool: return not (n as Node3D).visible), "front_hidden_in_cutscenes", id)
+		cs.camera_active = false
+		var area := vista.front_area
+		var away := (vista.get_parent() as Node3D).global_position + Vector3(area.position.x - vista.front_ease - 1.0, 0.0, area.get_center().y)
+		check.call(is_zero_approx(vista.front_weight(away)), "front_gone_outside_its_area", id)
+
+	# 打起来以后棋盘照旧用那排水墨山，打完又收起来
+	router.travel_to(ROAD, "from_east", true)
+	main_node.in_battle_mode = true
+	router.set_shared_water_visible(true)
+	var in_battle := ink.visible
+	main_node.in_battle_mode = false
+	router.set_shared_water_visible(true)
+	check.call(in_battle and not ink.visible, "battle_board_keeps_ink_mountains")
+
+	if fails.is_empty():
+		print("[FAR_VISTA_VERIFY_PASS] All %d checks passed!" % passed[0])
+		tree.quit(0)
+	else:
+		print("[FAR_VISTA_VERIFY_FAIL] ", fails)
+		tree.quit(1)
+
+
+## 侠客全身在画面上的那一块，有多少个取样点落在前景不透明的地方
+static func _covered(vista: FarVista, cam: Camera3D, hero: Vector3) -> int:
+	var hits := 0
+	for f: Dictionary in vista._fronts:
+		var node := f["node"] as MeshInstance3D
+		var img := ((node.material_override as ShaderMaterial).get_shader_parameter("albedo_tex") as Texture2D).get_image()
+		if img.is_compressed():
+			img.decompress()
+		var size := (node.mesh as QuadMesh).size
+		for ix in range(-4, 5):
+			for iy in range(0, 9):
+				var p := hero + Vector3(ix * 0.15, iy * 0.17, 0.0)
+				var dir := (p - cam.global_position).normalized()
+				var hit: Variant = Plane(node.global_basis.z, node.global_position).intersects_ray(cam.global_position, dir)
+				if hit == null:
+					continue
+				var q: Vector3 = node.global_transform.affine_inverse() * (hit as Vector3)
+				var uv := Vector2(q.x / size.x + 0.5, 0.5 - q.y / size.y)
+				if uv.x < 0.0 or uv.x >= 1.0 or uv.y < 0.0 or uv.y >= 1.0:
+					continue
+				if img.get_pixel(int(uv.x * img.get_width()), int(uv.y * img.get_height())).a > 0.5:
+					hits += 1
+	return hits
