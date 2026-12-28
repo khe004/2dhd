@@ -16,6 +16,18 @@ ROWS = {"front": 0, "left": 1, "back": 3}
 SCALE, CELL, FEET = 4, (256, 360), 330
 
 
+def with_staff(im: Image.Image, view: str) -> Image.Image:
+    """侧面视频把老翁的短拐杖画成了弯头长杖，三个朝向统一用长杖（staff.png 取自侧面视频）。"""
+    a = np.asarray(im).copy(); s = np.asarray(Image.open(OUT / "staff.png"))
+    if view == "front":
+        hand = a[62:71, 11:21].copy(); a[70:, 13:19] = 0
+        a = np.where(s[..., 3:] > 0, s, a); h = a[62:71, 11:21]; h[hand[..., 3] > 0] = hand[hand[..., 3] > 0]
+    else:
+        s = np.roll(s[:, ::-1], 1, 1); a[70:, 46:51] = 0
+        a = np.where(a[..., 3:] > 0, a, s)
+    return Image.fromarray(a)
+
+
 def figure(name: str, view: str) -> Image.Image:
     if name == "song":  # 宋明远用不带剑的首帧，剑鞘取帧后再贴
         a = np.asarray(Image.open(ROOT / f"assets_build/song_gait/raw/start_{view}.png").convert("RGB")).astype(int)
@@ -25,6 +37,8 @@ def figure(name: str, view: str) -> Image.Image:
         return im.resize((round(im.width * 74 * SCALE / im.height), 74 * SCALE), Image.NEAREST)
     im = Image.open(TEX / f"npc_{name}_sheet.png").convert("RGBA").crop((0, 96 * ROWS[view], 64, 96 * ROWS[view] + 96))
     im.putalpha(im.getchannel("A").point(lambda v: 255 if v > 127 else 0))
+    if name == "ly_elder_man" and view != "left":
+        im = with_staff(im, view)
     im = im.crop(im.getbbox())
     return im.resize((im.width * SCALE, im.height * SCALE), Image.NEAREST)
 
