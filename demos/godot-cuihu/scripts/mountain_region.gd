@@ -203,7 +203,7 @@ static func sword_frame(t: float) -> int:
 
 
 ## 只当布景的弟子：站着呼吸，row 0 朝镜头 1 朝左 2 朝右 3 背面。*_sword 是舞剑，row 0 朝右 1 朝左
-func add_idle_figure(node_name: String, sheet: String, pos: Vector3, row: int) -> void:
+func add_idle_figure(node_name: String, sheet: String, pos: Vector3, row: int, solid: bool = true) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/pixel_sprite_normal.gdshader") as Shader
 	mat.set_shader_parameter("albedo_tex", TextureLoader.load_tex(sheet + "_sheet.png"))
@@ -231,7 +231,8 @@ func add_idle_figure(node_name: String, sheet: String, pos: Vector3, row: int) -
 	idle_mats.append(mat)
 	_idle_rows.append(row)
 	_idle_sword.append(sword)
-	cyl_col(pos, 0.28, 1.6)
+	if solid: # 会来会走的人另挂 SolidPerson
+		cyl_col(pos, 0.28, 1.6)
 
 
 ## 坡太陡的地方不种树：根一边悬空一边埋得很深

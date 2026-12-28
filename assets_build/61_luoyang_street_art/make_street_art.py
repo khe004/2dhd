@@ -49,6 +49,7 @@ def main():
     sheet("goods", "lys_goods", 64, (40, 34, 38, 42)); sheet("sundries", "lys_sundries", 64, (46, 50, 58, 46))
     tiled("road_side", "lys_wall_brick", 256, 256, (118, 112, 99), 1.05, .8, .6, 1.8, 20)
     pane("stud_door", "lys_stud_door", 94, 128, 1.05, .9, .02); pane("medicine", "lys_medicine", 128, 128, 1.15, .9); sheet("north_goods", "lys_north_goods", 64, (62, 60, 58, 34))
+    sheet("market", "lys_market", 64, (62, 60, 60, 50)); sheet("yard", "lys_yard", 64, (28, 34, 32, 40))
     lion()
 
 

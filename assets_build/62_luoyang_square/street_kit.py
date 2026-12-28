@@ -15,7 +15,7 @@ SOUTH_ONLY = ("door", "window", "sdoor", "swin", "paper", "stud", "drawers")
 def done(m, name):
     """同 Mesh.done，另外把新的门窗单片也翻回朝南。"""
     ob = m.done(name); south = hb.v_eng(0, 0, 1)
-    pane = {k for k, s in enumerate(ob.material_slots) if s.material in [M[n] for n in SOUTH_ONLY]}
+    pane = {k for k, s in enumerate(ob.material_slots) if s.material in [M[n] for n in SOUTH_ONLY if n in M]}
     for p in ob.data.polygons:
         if p.material_index in pane and p.normal.dot(south) < 0: p.flip()
     ob.data.update(); return ob

@@ -52,6 +52,13 @@ func _part(root: Node3D, part: String, pos: Vector3, node_name: String = "", yaw
 	return n
 
 
+## 布棚不投影，不然摊主的脸全黑
+func _no_shadow(n: Node3D) -> void:
+	for g: Node in [n] + n.find_children("*", "GeometryInstance3D", true, false):
+		if g is GeometryInstance3D:
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 ## 摆一间铺面：房子、墙，还有台基踏步两边的拦挡：踏步以外的正面不能迈上去，也不能从上面走下来
 func _shop(root: Node3D, s: Array, glb: String = GLB) -> void:
 	var at := Vector3(s[1], s[3], s[2])
