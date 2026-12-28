@@ -149,10 +149,12 @@ func _sync_fronts(cam: Camera3D) -> void:
 		return
 	var cs := _host().get("cutscene_player") as CutscenePlayer
 	var hero := (_host().get("player") as Node3D).position
-	var w := 0.0 if cs != null and cs.camera_active else front_weight(hero)
+	var w := 0.0 if cs != null and cs.is_playing else front_weight(hero)
 	var mid := (get_parent() as Node3D).position.x + front_area.get_center().x
 	var slide := clampf((mid - hero.x) * FRONT_SLIDE, -FRONT_SLIDE_MAX, FRONT_SLIDE_MAX)
 	var view := get_viewport().get_visible_rect().size
+	if view.y < 1.0: # 窗口收起来了
+		return
 	for f in _fronts:
 		var node := f["node"] as MeshInstance3D
 		node.visible = w > 0.01

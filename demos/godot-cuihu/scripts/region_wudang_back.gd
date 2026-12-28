@@ -330,6 +330,8 @@ func _build_nature() -> void:
 		var p := Vector2(rng.randf_range(-33.0, 38.0), rng.randf_range(-36.0, 8.0))
 		if p.x < X_WEST + 1.0 or p.y > WALL_Z or p.x > 30.0 or p.x > -19.0 and p.y > -21.5 or p.x > 12.0 and p.y > -26.0 or p.x < -16.0 and absf(p.y - MOON_POS.z) < 2.5:
 			continue
+		if _open_view(p) > 0.0: # 空出来看远景的地方不种树
+			continue
 		var ok := gentle(p, ground_mesh_height) and absf(p.y - WALL_Z) > 1.2 and (_off_edge(p, 12.6) < 0.05 or p.x > 17.0 and p.y < -26.0)
 		for q in spots:
 			ok = ok and q.distance_to(p) > 3.0
@@ -337,12 +339,7 @@ func _build_nature() -> void:
 			ok = ok and Vector2(r[1], r[2]).distance_to(p) > 4.0
 		for t: Array in TREES:
 			ok = ok and Vector2(t[1], t[2]).distance_to(p) > 2.6
-		if ok and _open_view(p) > 0.0: # 只占位，不种：别处的林子还是原来的样子
-			spots.append(p)
-			rng.randi()
-			rng.randf()
-			rng.randf()
-		elif ok:
+		if ok:
 			plant_tree(root, kinds[rng.randi_range(0, kinds.size() - 1)], p, rng.randf_range(0.0, 360.0), rng.randf_range(0.85, 1.1), "WB_Forest_%02d" % spots.size(), ground_mesh_height)
 			spots.append(p)
 	add_mist(root, Vector3(-14.0, 6.0, -23.0), Vector2(24.0, 8.0), 1.2, 0.7)

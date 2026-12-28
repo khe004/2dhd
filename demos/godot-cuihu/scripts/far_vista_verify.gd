@@ -10,7 +10,7 @@ const WUDANG := "S05_wudang_mountain"
 ## [图, 出生点, 站位列表（世界坐标）]
 const PLACES := [
 	[ROAD, "from_east", [Vector3(-12.2, 0.65, 1.7), Vector3(-6.6, 0.65, 2.3), Vector3(3.0, 0.65, 1.6), Vector3(11.0, 0.65, 1.8)]],
-	[WUDANG, "from_moon_gate", [Vector3(53.4, 1.96, -17.0)]],
+	[WUDANG, "from_moon_gate", [Vector3(53.4, 1.96, -17.0), Vector3(56.5, 1.96, -17.0), Vector3(53.4, 1.96, -12.3)]],
 ]
 
 
@@ -73,22 +73,26 @@ static func run(main_node: Node3D) -> void:
 		var night: Vector3 = far_mat.get_shader_parameter("light")
 		check.call(night.length() < day.length() * 0.6, "vista_gets_dark_at_night", "%s 白天 %.2f 夜里 %.2f" % [id, day.length(), night.length()])
 		var cs: CutscenePlayer = main_node.cutscene_player
-		cs.camera_active = true
+		cs.casts["_fv"] = {"region": id, "actors": {"hero": {"player": true}}, "marks": {}}
+		cs.scenes["_fv"] = {"cast": "_fv", "steps": [{"do": "wait", "time": 9.0}]} # 一个镜头也不切的戏
+		cs.play("_fv")
 		vista.sync()
 		check.call(vista.find_children("Front_*", "", false, false).all(func(n: Node) -> bool: return not (n as Node3D).visible), "front_hidden_in_cutscenes", id)
-		cs.camera_active = false
+		cs.abort()
+		cs.casts.erase("_fv")
+		cs.scenes.erase("_fv")
+		cs.groups.erase("_fv")
 		var area := vista.front_area
 		var away := (vista.get_parent() as Node3D).global_position + Vector3(area.position.x - vista.front_ease - 1.0, 0.0, area.get_center().y)
 		check.call(is_zero_approx(vista.front_weight(away)), "front_gone_outside_its_area", id)
 
 	# 打起来以后棋盘照旧用那排水墨山，打完又收起来
 	router.travel_to(ROAD, "from_east", true)
-	main_node.in_battle_mode = true
-	router.set_shared_water_visible(true)
-	var in_battle := ink.visible
-	main_node.in_battle_mode = false
-	router.set_shared_water_visible(true)
-	check.call(in_battle and not ink.visible, "battle_board_keeps_ink_mountains")
+	var road := router.active_region_node.find_children("*", "FarVista", true, false)[0] as FarVista
+	main_node._enter_battle_immediate(false)
+	var in_battle := ink.visible and not road.is_visible_in_tree()
+	main_node._exit_battle_immediate()
+	check.call(in_battle and not ink.visible and road.is_visible_in_tree(), "battle_board_keeps_ink_mountains")
 
 	if fails.is_empty():
 		print("[FAR_VISTA_VERIFY_PASS] All %d checks passed!" % passed[0])
@@ -118,6 +122,8 @@ static func _covered(vista: FarVista, cam: Camera3D, hero: Vector3) -> int:
 				var uv := Vector2(q.x / size.x + 0.5, 0.5 - q.y / size.y)
 				if uv.x < 0.0 or uv.x >= 1.0 or uv.y < 0.0 or uv.y >= 1.0:
 					continue
+				if float((node.material_override as ShaderMaterial).get_shader_parameter("flip")) < 0.0:
+					uv.x = 1.0 - uv.x - 0.0001
 				if img.get_pixel(int(uv.x * img.get_width()), int(uv.y * img.get_height())).a > 0.5:
 					hits += 1
 	return hits
