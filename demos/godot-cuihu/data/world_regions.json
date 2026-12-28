@@ -136,6 +136,7 @@
     },
     {
       "region_id": "C01_luoyang_city",
+      "follow_calendar": true,
       "display_name": "中原·洛阳城",
       "subtitle": "天下之中 · 客栈 / 书院 / 武馆 / 镖局 / 东市",
       "province": "zhongyuan",
@@ -258,6 +259,7 @@
     },
     {
       "region_id": "C01_ly_wuguan_yard",
+      "follow_calendar": true,
       "display_name": "中州武馆 · 演武院",
       "subtitle": "洛阳内景 · 青石演武院 / 兵器架 / 木桩试手",
       "province": "zhongyuan",

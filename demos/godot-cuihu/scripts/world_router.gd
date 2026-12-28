@@ -806,6 +806,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 	if atmosphere_system != null:
 		atmosphere_system.set_t01_lotus_suppressed(not uses_water)
 	var pending_region_env: Dictionary = {}
+	var season_palette: Dictionary = {}
 	if target_region_id == "T01_watertown_proto":
 		_set_t01_world_active(true)
 		if player != null:
@@ -832,6 +833,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		main_root.add_child(c01)
 		var c01_ctx := c01.build()
 		c01.interaction_triggered.connect(func(pid: String) -> void: region_point_triggered.emit(target_region_id, pid))
+		season_palette = RegionLuoyangCity.SEASON_PALETTE
 		c01.enter_interior_requested.connect(func(tr: String, ts: String) -> void: travel_to(tr, ts, false))
 		active_region_node = c01
 		active_region_script_ref = c01
@@ -842,6 +844,8 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			player.t01_native_interacts_enabled = false
 	elif target_region_id in LUOYANG_INTERIOR_REGIONS:
 		_set_t01_world_active(false)
+		if target_region_id == "C01_ly_wuguan_yard": # 露天的院子，和街上一样的光
+			season_palette = RegionLuoyangCity.SEASON_PALETTE
 		var ly_int := RegionLuoyangInterior.new()
 		main_root.add_child(ly_int)
 		var ictx := ly_int.build(target_region_id, player)
@@ -946,6 +950,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			true
 		)
 	if atmosphere_system != null:
+		atmosphere_system.set_region_season_palette(season_palette)
 		if not pending_region_env.is_empty():
 			atmosphere_system.set_region_env_override(pending_region_env)
 		else:

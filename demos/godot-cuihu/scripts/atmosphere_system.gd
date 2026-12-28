@@ -125,6 +125,8 @@ var region_veg_materials: Array[ShaderMaterial] = []
 var region_shelter_min: Vector3 = Vector3(999.0, 999.0, 999.0)
 var region_shelter_max: Vector3 = Vector3(999.0, 999.0, 999.0)
 var region_env_override: Dictionary = {}
+## 这张图自己的日光、环境光……，每项按春夏秋冬四个颜色写；没写的用全游戏那套。天气、入夜照旧叠在上面，战斗棋盘不用它
+var region_season_palette: Dictionary = {}
 var _saved_env_baseline: Dictionary = {}
 
 # Layer 2 procedural pixel-art weather & seasonal particle systems
@@ -805,6 +807,18 @@ func _apply_lanterns_and_boat() -> void:
 			water_system.update_boat_pose(battle_boat_node)
 
 
+func set_region_season_palette(p: Dictionary) -> void:
+	region_season_palette = p.duplicate()
+	_apply_environment_and_lighting()
+
+
+func _region_color(key: String, common: Color) -> Color:
+	if in_battle_mode or not region_season_palette.has(key):
+		return common
+	var c: Array = region_season_palette[key]
+	return _blend_season_color(c[0], c[1], c[2], c[3])
+
+
 func _blend_season_color(c_sp: Color, c_su: Color, c_au: Color, c_wi: Color) -> Color:
 	return c_sp * _season_weights.x + c_su * _season_weights.y + c_au * _season_weights.z + c_wi * _season_weights.w
 
@@ -822,6 +836,8 @@ func _apply_environment_and_lighting() -> void:
 		Color(1.00, 0.80, 0.52), # Autumn rich golden-amber afternoon
 		Color(0.86, 0.93, 1.00)  # Winter crisp cool winter sun
 	)
+	day_sun_col = _region_color("sun", day_sun_col)
+
 	var day_sun_e := lerpf(1.65, 1.45, winter_f)
 	var dusk_sun_col := _blend_season_color(
 		Color(0.62, 0.66, 0.92),
@@ -829,6 +845,8 @@ func _apply_environment_and_lighting() -> void:
 		Color(0.70, 0.58, 0.76),
 		Color(0.52, 0.66, 0.96)
 	)
+	dusk_sun_col = _region_color("night_sun", dusk_sun_col)
+
 	var dusk_sun_e := lerpf(0.38, 0.44, winter_f)
 
 	var sun_col := day_sun_col.lerp(dusk_sun_col, _dusk_f)
@@ -853,12 +871,15 @@ func _apply_environment_and_lighting() -> void:
 		Color(0.36, 0.45, 0.56),
 		Color(0.44, 0.56, 0.72)
 	)
+	day_sky_top = _region_color("sky_top", day_sky_top)
 	var day_sky_hor := _blend_season_color(
 		Color(0.80, 0.88, 0.86),
 		Color(0.72, 0.80, 0.76),
 		Color(0.84, 0.72, 0.56),
 		Color(0.78, 0.85, 0.92)
 	)
+	day_sky_hor = _region_color("sky_horizon", day_sky_hor)
+
 	var day_gnd_hor := _blend_season_color(
 		Color(0.60, 0.72, 0.66),
 		Color(0.58, 0.68, 0.64),
@@ -897,6 +918,8 @@ func _apply_environment_and_lighting() -> void:
 		Color(0.52, 0.46, 0.38),
 		Color(0.50, 0.60, 0.72)
 	)
+	day_amb = _region_color("ambient", day_amb)
+
 	var dusk_amb := Color(0.16, 0.22, 0.36).lerp(Color(0.18, 0.27, 0.44), winter_f)
 	var amb_col := day_amb.lerp(dusk_amb, _dusk_f)
 	amb_col = amb_col.lerp(Color(0.36, 0.44, 0.50).lerp(Color(0.14, 0.20, 0.30), _dusk_f), overcast * 0.55)
@@ -910,6 +933,8 @@ func _apply_environment_and_lighting() -> void:
 		Color(0.74, 0.66, 0.54),
 		Color(0.72, 0.80, 0.88)
 	)
+	day_fog = _region_color("fog", day_fog)
+
 	var dusk_fog := Color(0.18, 0.22, 0.32).lerp(Color(0.18, 0.26, 0.38), winter_f)
 	var fog_col := day_fog.lerp(dusk_fog, _dusk_f)
 	fog_col = fog_col.lerp(Color(0.56, 0.64, 0.68).lerp(Color(0.14, 0.19, 0.28), _dusk_f), _precip_f * 0.60)

@@ -141,6 +141,18 @@ static func plant_height(p: Vector2) -> float:
 	return 0.0 if p.y > -12.45 else NAN
 
 
+## 洛阳城里的光，顺序是春夏秋冬。石板、台阶占了大半个画面，全游戏那套秋光会把它们染成土黄、把白墙染黄，
+## 春光又偏青。这里整年都往翠湖的夏天靠：太阳暖、影子不发青也不发黄
+const SEASON_PALETTE := {
+	"sun": [Color(1.00, 0.90, 0.75), Color(1.00, 0.89, 0.72), Color(1.00, 0.89, 0.74), Color(0.96, 0.95, 0.95)],
+	"ambient": [Color(0.54, 0.54, 0.50), Color(0.51, 0.53, 0.49), Color(0.53, 0.53, 0.50), Color(0.55, 0.59, 0.66)],
+	"night_sun": [Color(0.62, 0.66, 0.92), Color(0.56, 0.62, 0.88), Color(0.58, 0.62, 0.90), Color(0.52, 0.66, 0.96)],
+	"sky_top": [Color(0.46, 0.55, 0.58), Color(0.43, 0.53, 0.54), Color(0.40, 0.46, 0.53), Color(0.46, 0.55, 0.68)],
+	"sky_horizon": [Color(0.80, 0.80, 0.74), Color(0.76, 0.78, 0.72), Color(0.82, 0.77, 0.68), Color(0.80, 0.85, 0.90)],
+	"fog": [Color(0.72, 0.73, 0.67), Color(0.67, 0.70, 0.64), Color(0.73, 0.69, 0.62), Color(0.73, 0.79, 0.86)],
+}
+
+
 func build() -> Dictionary:
 	begin("Region_C01_LuoyangSquare", "RegionC01SquareCollisions", OCCLUDERS)
 	tree_prefixes = ["LYSTree"]
@@ -418,6 +430,7 @@ func _process(delta: float) -> void:
 	if ambient == null or player == null:
 		return
 	_set_market_level(market_level(player.position))
+	_follow_season()
 	points.follow(player.position, _dusk == 1)
 	if points.is_busy():
 		points.close()
@@ -428,6 +441,16 @@ func _process(delta: float) -> void:
 	ambient._leaf_particles.position = at
 	if jumped:
 		ambient._leaf_particles.restart()
+
+
+## 秋天才落叶（春天的花瓣、冬天的雪是全游戏共用的）；街上人说的话也跟着季节换
+func _follow_season() -> void:
+	var atmo := get_parent().get_node_or_null("AtmosphereSystem") as AtmosphereSystem
+	if atmo == null:
+		return
+	points.season = ["SPRING", "SUMMER", "AUTUMN", "WINTER"].find(atmo.get_season_name())
+	ambient._leaf_particles.emitting = points.season == 2
+	ambient._leaf_particles.visible = points.season == 2 # 已经飘在半空的也一起收
 
 
 ## 昼夜一变，分块当场跟着变，不等它们自己的下一帧
