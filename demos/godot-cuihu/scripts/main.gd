@@ -427,6 +427,8 @@ func _ready() -> void:
 	newbie_village.cutscene = cutscene_player
 	cutscene_player.finished.connect(newbie_village.on_scene_finished)
 	var sect_atmosphere := world_router.atmosphere_provider
+	atmosphere_system.outdoor_season = func() -> int: # 屋里开打，棋盘在屋外：按年历的季节来
+		return AtmosphereSystem.Season[SectStoryDirector.SEASON_IDS[sect_story_director.world_season()]] if str(world_router.get_region_data(world_router.current_region_id).get("region_type", "")) == "interior_room" else -1
 	world_router.atmosphere_provider = func(region_id: String) -> Dictionary:
 		var over := newbie_village.region_atmosphere(region_id)
 		return over if not over.is_empty() or not sect_atmosphere.is_valid() else sect_atmosphere.call(region_id)

@@ -54,6 +54,7 @@ const WUDANG_ROOMS := {
 }
 ## 有水但不用翠湖那片水面的图：水线以下不积雪
 const WATERLINES := {"C01_luoyang_city": RegionLuoyangEastMarket.WATER_Y + 0.1, "C01_ly_south_gate": RegionLuoyangSouthGate.WATER_Y + 0.1}
+const OWN_LEAVES := ["C01_luoyang_city", "C01_ly_south_gate"] # 自己带秋叶的图
 const LUOYANG_INTERIOR_REGIONS := [
 	"C01_ly_wuguan_yard",
 	"C01_ly_inn_hall",
@@ -974,6 +975,8 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		atmo["is_dusk"] = _night_forced or bool(atmo.get("is_dusk", false))
 	if atmosphere_system != null:
 		atmosphere_system.set_region_season_palette(season_palette)
+		atmosphere_system.region_has_own_leaves = target_region_id in OWN_LEAVES
+		atmosphere_system.snap_particles()
 	if atmosphere_system != null and not atmo.is_empty():
 		atmosphere_system.set_atmosphere_from_names(
 			str(atmo.get("season", "SUMMER")),
