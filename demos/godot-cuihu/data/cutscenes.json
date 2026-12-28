@@ -12,10 +12,12 @@
       "region": "T02_heifeng_road_proto",
       "encounter": "enc_bandit_heifeng_squad",
       "scene": "heifeng_robbery",
+      "cond": "escort:waiting",
       "x": [-10.4, 5.8],
       "z": [-2.0, 6.0],
       "pivot_x": -1.6
     },
+    { "id": "heifeng_toll", "region": "T02_heifeng_road_proto", "encounter": "enc_bandit_heifeng_squad", "scene": "heifeng_toll", "cond": "escort:late", "x": [-10.4, 5.8], "z": [-2.0, 6.0], "pivot_x": -1.6 },
     { "id": "wd_fake_manual", "region": "S05_wudang_mountain", "scene": "wd_fake_manual", "cond": "sect:wudang:trial_open", "once": true, "x": [-7, 7], "z": [41.4, 46.6] },
     { "id": "wd_stairs", "region": "S05_wudang_mountain", "scene": "wd_stairs", "cond": ["sect:wudang:trial_open", "!flag:wudang_hidden_trial_steps"], "x": [-3, 3], "z": [33.6, 37.6] },
     { "id": "wd_hurt_boy", "region": "S05_wudang_mountain", "scene": "wd_hurt_boy", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps=ignored"], "x": [-3, 3], "z": [30.6, 35.6] },
@@ -31,7 +33,8 @@
   ],
   "after_battle": {
     "cuihu_scout": { "victory": "cv_scout_beaten", "defeat": "cv_scout_lost" },
-    "enc_bandit_heifeng_squad": { "victory": "heifeng_rescue", "defeat": "heifeng_beaten" },
+    "enc_bandit_heifeng_squad": { "victory": "heifeng_rescue", "defeat": "heifeng_beaten",
+      "when": { "cond": "escort:missed", "victory": "heifeng_toll_won", "defeat": "heifeng_toll_lost" } },
     "wudang_stair_thugs": { "victory": "wd_boy_saved", "defeat": "wd_boy_lost" },
     "wudang_hut_wolves": { "victory": "wd_hour_late", "defeat": "wd_hour_beaten" },
     "wudang_hut_wolves_few": { "victory": "wd_hour_late", "defeat": "wd_hour_beaten" },
@@ -283,9 +286,30 @@
       },
       "marks": {"hero_in": {"east": [-7.4, 2.7], "west": [-10.6, 2.7]}, "hero_out": {"east": [-6.9, 1.6], "west": [-12.4, 2.4]}, "scout_at": [-9.0, 2.7]}
     },
+    "heifeng_toll": {
+      "region": "T02_heifeng_road_proto",
+      "encounter": "enc_bandit_heifeng_squad",
+      "cond": "escort:late",
+      "actors": {
+        "hero": { "player": true },
+        "leibiao": { "enemy": "leibiao", "name": "雷彪", "title": "黑风寨二当家", "portrait": "portrait_heifeng_leibiao.png", "height": 1.52, "pos": [-1.45, 1.05], "facing": "right" },
+        "blade": { "enemy": "blade", "name": "黑风刀客", "title": "黑风寨喽啰", "portrait": "portrait_heifeng_blade.png", "pos": [-3.1, 2.4], "facing": "left" },
+        "spear": { "enemy": "spear", "name": "长枪哨", "title": "黑风寨喽啰", "portrait": "portrait_heifeng_spear.png", "pos": [2.3, 2.7], "facing": "right" }
+      },
+      "marks": {
+        "wagon": [-3.8, 0.6],
+        "hero_in": { "east": [5.2, 1.6], "west": [-9.8, 2.2] },
+        "hero_out": { "east": [9.0, 1.7], "west": [-13.4, 1.9] },
+        "boss_front": { "east": [3.0, 1.5], "west": [-7.4, 2.2] },
+        "blade_front": { "east": [2.0, 0.0], "west": [-6.4, 1.2] },
+        "spear_front": { "east": [1.75, 2.95], "west": [-6.1, 3.0] },
+        "standoff": { "east": [3.7, 1.5], "west": [-8.3, 2.2] }
+      }
+    },
     "heifeng_robbery": {
       "region": "T02_heifeng_road_proto",
       "encounter": "enc_bandit_heifeng_squad",
+      "cond": "escort:waiting",
       "actors": {
         "hero": { "player": true },
         "zhao": { "npc": "npc_escort_zhao", "title": "威远镖局镖头" },
@@ -903,7 +927,7 @@
         { "do": "say", "who": "zhao", "text": "少侠当心！他们三个都见过血，别一个人硬闯！" },
         { "do": "goto", "id": "warned" },
         { "do": "label", "id": "zhao_knows" },
-        { "do": "say", "who": "zhao", "text": "是你，昨天搬箱子那个！别过来，他们都见过血！" },
+        { "do": "say", "who": "zhao", "text": "是你，替我搬箱子的那个！别过来，他们都见过血！" },
         { "do": "label", "id": "warned" },
 
         { "do": "move", "who": "blade", "to": { "east": [[-3.4, 2.4], [-0.4, 0.3], [1.3, 0.2], "blade_front"], "west": "blade_front" }, "run": true, "face": "hero", "async": true },
@@ -1032,6 +1056,110 @@
         { "do": "emote", "who": "zhao", "kind": "laugh" },
         { "do": "say", "who": "zhao", "text": "车我自己能修，天黑前就上路。到了洛阳，威远镖局的门给你开着！" },
         { "do": "end" }
+      ]
+    },
+
+    "heifeng_toll": {
+      "cast": "heifeng_toll",
+      "steps": [
+        { "do": "move", "who": "hero", "to": "hero_in", "async": true },
+        { "do": "camera", "target": "wagon", "dist": 11.0, "pitch": 13, "look_h": 0.6, "time": 1.4 },
+        { "do": "wait", "time": 0.8 },
+        { "do": "emote", "who": { "east": "spear", "west": "blade" }, "kind": "alert", "async": true },
+        { "do": "face", "who": ["leibiao", "blade", "spear"], "at": "hero" },
+        { "do": "move", "who": "blade", "to": { "east": [[-0.4, 0.3], [1.3, 0.2], "blade_front"], "west": "blade_front" }, "speed": 6.2, "run": true, "face": "hero", "async": true },
+        { "do": "move", "who": "spear", "to": { "east": "spear_front", "west": [[1.9, 0.3], [-0.5, 0.3], [-2.4, 2.6], "spear_front"] }, "speed": 6.2, "run": true, "face": "hero", "async": true },
+        { "do": "move", "who": "leibiao", "to": { "east": [[-0.4, 0.3], [1.4, 0.25], "boss_front"], "west": [[-2.6, 2.3], "boss_front"] }, "run": true, "face": "hero", "async": true },
+        { "do": "camera", "target": "standoff", "dist": 9.4, "pitch": 11, "look_h": 0.65, "time": 1.4 },
+        { "do": "pose", "who": "leibiao", "pose": "guard" },
+        { "do": "if", "flag": "cs_heifeng_beaten", "goto": "again" },
+        { "do": "if", "flag": "cs_heifeng_met", "goto": "met" },
+        { "do": "title", "text": "铁臂煞雷彪", "sub": "黑风寨二当家", "time": 2.1 },
+        { "do": "say", "who": "leibiao", "text": "找赶镖的？来晚了。车早拆了，人也滚回洛阳了。" },
+        { "do": "say", "who": "leibiao", "text": "旗上的字认得吧？这条官道姓黑风，过路就得交钱。" },
+        { "do": "flag", "key": "cs_heifeng_met" },
+        { "do": "goto", "id": "pick" },
+        { "do": "label", "id": "met" },
+        { "do": "say", "who": "leibiao", "text": "又转回来了？赶镖的早走了，这儿没你的事。" },
+        { "do": "goto", "id": "pick" },
+        { "do": "label", "id": "again" },
+        { "do": "say", "who": "leibiao", "text": "又是你？上回那顿打，这么快就忘了？" },
+        { "do": "label", "id": "pick" },
+        { "do": "choice", "options": [
+          { "label": "把路让出来", "hint": "动手", "goto": "fight" },
+          { "label": "再等等", "hint": "先退开", "goto": "leave" }
+        ] },
+        { "do": "label", "id": "fight" },
+        { "do": "pose", "who": ["hero", "blade", "spear"], "pose": "guard" },
+        { "do": "sfx", "id": "sfx_sword_slash", "db": -4 },
+        { "do": "emote", "who": "leibiao", "kind": "anger" },
+        { "do": "say", "who": "leibiao", "text": "敬酒不吃！弟兄们，亮家伙！" },
+        { "do": "camera", "target": "standoff", "dist": 6.4, "pitch": 8, "look_h": 0.5, "time": 0.45, "async": true },
+        { "do": "swing", "who": "leibiao" },
+        { "do": "shake", "amp": 0.10, "time": 0.3 },
+        { "do": "flash", "time": 0.3 },
+        { "do": "wait", "time": 0.12 },
+        { "do": "battle", "encounter": "enc_bandit_heifeng_squad" },
+        { "do": "end" },
+        { "do": "label", "id": "leave" },
+        { "do": "pose", "who": "leibiao", "pose": "idle" },
+        { "do": "say", "who": "leibiao", "text": "算你识相。" },
+        { "do": "move", "who": "leibiao", "to": { "east": [[1.4, 0.25], [-0.4, 0.3], "home"], "west": [[-2.6, 2.3], "home"] }, "face": "right", "async": true },
+        { "do": "move", "who": "blade", "to": { "east": [[1.3, 0.2], [-0.4, 0.3], "home"], "west": "home" }, "speed": 3.6, "face": "left", "async": true },
+        { "do": "move", "who": "spear", "to": { "east": "home", "west": [[-2.4, 2.6], [-0.5, 0.3], [1.9, 0.3], "home"] }, "speed": 3.6, "face": "right", "async": true },
+        { "do": "camera", "target": "hero", "dist": 18.0, "pitch": 17, "look_h": 1, "time": 1.4, "track": true, "async": true },
+        { "do": "move", "who": "hero", "to": "hero_out" },
+        { "do": "end", "toast": "准备好了再走近路障。" }
+      ]
+    },
+
+    "heifeng_toll_won": {
+      "cast": "heifeng_toll",
+      "steps": [
+        { "do": "place", "who": "hero", "at": "hero_in" },
+        { "do": "face", "who": "hero", "at": "boss_front" },
+        { "do": "pose", "who": "hero", "pose": "guard" },
+        { "do": "place", "who": "leibiao", "at": "boss_front" },
+        { "do": "place", "who": "blade", "at": "blade_front" },
+        { "do": "place", "who": "spear", "at": "spear_front" },
+        { "do": "pose", "who": "leibiao", "pose": "recover" },
+        { "do": "face", "who": ["leibiao", "blade", "spear"], "at": "hero" },
+        { "do": "camera", "target": "standoff", "dist": 7.6, "pitch": 10, "look_h": 0.62 },
+        { "do": "wait", "time": 0.9 },
+        { "do": "hit", "who": "leibiao" },
+        { "do": "emote", "who": "leibiao", "kind": "sweat" },
+        { "do": "say", "who": "leibiao", "text": "好快的剑……撤，都撤！小子，黑风寨记下你了！" },
+        { "do": "move", "who": "spear", "to": { "east": [[-5.0, 3.1], [-15.2, 3.0]], "west": [[1.9, 3.1], [14.8, 3.0]] }, "run": true, "speed": 5.6, "async": true },
+        { "do": "move", "who": "leibiao", "to": { "east": [[0.5, 2.5], [-6.5, 2.5], [-15.2, 2.2]], "west": [[-5.5, 2.5], [1.0, 2.5], [14.8, 2.3]] }, "run": true, "speed": 4.7, "async": true },
+        { "do": "move", "who": "blade", "to": { "east": [[0.6, 1.95], [-6.5, 1.95], [-15.2, 1.4]], "west": [[-5.4, 1.95], [0.5, 1.95], [14.8, 1.5]] }, "run": true, "speed": 6.2, "async": true },
+        { "do": "camera", "target": "wagon", "dist": 11.0, "pitch": 13, "look_h": 0.6, "time": 1.8 },
+        { "do": "pose", "who": "hero", "pose": "idle" },
+        { "do": "wait", "time": 1.0 },
+        { "do": "hide", "who": ["leibiao", "blade", "spear"] },
+        { "do": "say", "who": "hero", "text": "路通了。赵镖头还在洛阳，该去跟他说一声。" },
+        { "do": "end" }
+      ]
+    },
+
+    "heifeng_toll_lost": {
+      "cast": "heifeng_toll",
+      "steps": [
+        { "do": "fade", "to": 1.0 },
+        { "do": "flag", "key": "cs_heifeng_beaten" },
+        { "do": "place", "who": "hero", "at": "hero_in" },
+        { "do": "place", "who": "leibiao", "at": "boss_front" },
+        { "do": "place", "who": "blade", "at": "blade_front" },
+        { "do": "place", "who": "spear", "at": "spear_front" },
+        { "do": "face", "who": ["leibiao", "blade", "spear"], "at": "hero" },
+        { "do": "face", "who": "hero", "at": "boss_front" },
+        { "do": "camera", "target": "standoff", "dist": 8.4, "pitch": 11, "look_h": 0.62 },
+        { "do": "fade", "to": 0.0, "time": 1.0 },
+        { "do": "emote", "who": "hero", "kind": "sweat" },
+        { "do": "say", "who": "leibiao", "text": "就这点本事，也学人家行侠仗义？滚吧，今天懒得埋你。" },
+        { "do": "say", "who": "hero", "mood": "hurt", "text": "咳……这条路，我还会来。" },
+        { "do": "camera", "target": "hero", "dist": 18.0, "pitch": 17, "look_h": 1, "time": 1.4, "track": true, "async": true },
+        { "do": "move", "who": "hero", "to": "hero_out", "speed": 1.9 },
+        { "do": "end", "toast": "调息片刻，练好功夫再来。走近路障就能再战。" }
       ]
     },
 

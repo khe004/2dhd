@@ -49,6 +49,7 @@ const TEXT := {
 	"inn": "洛水客栈门前：「客官里边请，大堂备有热茶暖榻！」（按 [1] 推门入内，或走近门扉按 [E] 进门）",
 	"cloth_shop": "织锦布庄掌柜：「洛阳丝绸甲天下！新到的靛青云锦、茜红素罗都在架上晾着。只是掌柜的账簿尚未理清，客官且先赏赏绸色，待开张后再来选购吧。」",
 	"escort_bureau": "威远镖局总镖头：「我威远镖局护送往来长安、洛阳的贵重货镖。如今黑风官道匪患未靖，正招好手随镖同行，少侠若有意护镖，待镖队整装后再来细谈。」",
+	"escort_bureau_open": "威远镖局总镖头：「我威远镖局护送往来长安、洛阳的贵重货镖。黑风官道总算太平了，镖队又能出城，正招好手随镖同行。少侠若有意，待镖队整装后再来细谈。」",
 	"liushanmen": "六扇门捕头：「朝廷重地，闲人止步！若少侠想揭榜捉拿要犯或洗去江湖恶名，待衙门公堂整备妥当，自会张榜开衙。」",
 	"apothecary": "回春药铺伙计：「百子柜里备齐了金疮药、行气散与活血膏。今日药材刚入库，尚在炮制分拣，少侠过些时日再来抓药便是。」",
 	"blacksmith": "百炼铁匠铺老铁匠：「炭炉正旺！寻常钢刀、趁手长剑都能打，少侠若有玄铁矿石，改日带来我给你开锋！」",
@@ -107,6 +108,7 @@ const DOORS := {
 }
 
 var night := false
+var road_open := false # 黑风官道打通了没有，由 EscortFate 填
 var season := 0 # 春夏秋冬 0 到 3，区域每帧按眼前的季节填
 var last_triggered := ""
 var panel: PanelContainer
@@ -198,14 +200,17 @@ func interact(point_id: String) -> void:
 func _text(point_id: String) -> String:
 	match point_id:
 		"notice_board":
-			return "\n".join(NOTICE_LINES)
+			return "\n".join(NOTICE_LINES.slice(1) if road_open else NOTICE_LINES) # 雷彪打退了，悬赏就揭掉
+		"escort_bureau":
+			if road_open:
+				return TEXT["escort_bureau_open"]
 		"west_lane_arch":
 			if night:
 				return LANE_NIGHT
 		"dark_market_gate":
 			if not night:
 				return MARKET_DAY
-			_rumor += 1
+			_rumor += 2 if road_open and _rumor % RUMORS.size() == 1 else 1 # 官道通了，第二条就不说了
 			return RUMORS[(_rumor - 1) % RUMORS.size()]
 	if SEASON_TEXT.has(point_id):
 		return SEASON_TEXT[point_id][season]

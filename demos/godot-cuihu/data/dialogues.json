@@ -33,6 +33,7 @@
       "normal_sheet": "npc_ly_townswoman_normal.png",
       "quest_indicator_quest": "",
       "dialogue_routes": [
+        {"provider": "newbie_village"},
         {"when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_cv_liusao_open"},
         {"default": true, "dialogue_id": "dlg_cv_liusao_before"}
       ]
@@ -50,6 +51,7 @@
       "normal_sheet": "npc_ly_elder_man_normal.png",
       "quest_indicator_quest": "",
       "dialogue_routes": [
+        {"provider": "newbie_village"},
         {"when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_cv_qin_open"},
         {"default": true, "dialogue_id": "dlg_cv_qin"}
       ]
@@ -83,6 +85,7 @@
       "normal_sheet": "npc_civ_04_normal.png",
       "quest_indicator_quest": "",
       "dialogue_routes": [
+        {"provider": "newbie_village"},
         {"when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_cv_cook_open"},
         {"default": true, "dialogue_id": "dlg_cv_cook"}
       ]
@@ -200,6 +203,7 @@
       "quest_indicator_quest": "",
       "presence_provider": "newbie_village",
       "dialogue_routes": [
+        {"provider": "newbie_village"},
         { "when_quest": "q_bounty_heifeng_road", "status": "COMPLETED", "dialogue_id": "dlg_ly_zhou_done" },
         { "when_quest": "q_bounty_heifeng_road", "status": "NOT_STARTED", "dialogue_id": "dlg_ly_zhou_worry" },
         { "default": true, "dialogue_id": "dlg_ly_zhou_wuguan" }
@@ -874,6 +878,17 @@
         }
       }
     },
+    "dlg_zhao_home_done": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "是你！车修好了，人也囫囵回来了。这份情，我记一辈子。", "next": "n2"}, "n2": {"text": "官道太平，多亏了你。往后有合适的镖，我头一个去找你。", "next": ""}}},
+    "dlg_zhao_home_turnin": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "可算等着你了！那天走得急，谢礼一直替你留着。", "choices": [{"label": "收下酬谢（交付悬赏）", "next": "n_reward", "action": "complete_quest:q_bounty_heifeng_road"}, {"label": "稍后再说", "next": ""}]}, "n_reward": {"text": "镖局的规矩，有恩当面谢。举荐信收好，威远镖局的门给你开着。", "next": ""}}},
+    "dlg_zhao_late": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "车没保住，我自己走回来的。不怪谁，是我不该连夜赶路。", "choices": [{"label": "我去会会雷彪", "next": "n_go", "action": "ensure_quest:q_bounty_heifeng_road"}, {"label": "你好好养着", "next": ""}]}, "n_go": {"text": "他还占着黑风官道。当心他那双胳膊，硬得跟铁打的一样。", "next": ""}}},
+    "dlg_zhao_late_turnin": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "雷彪退了？好！憋了这些日子的一口气，总算顺了。", "choices": [{"label": "收下酬谢（交付悬赏）", "next": "n_reward", "action": "complete_quest:q_bounty_heifeng_road"}, {"label": "稍后再说", "next": ""}]}, "n_reward": {"text": "车丢了还能再打。路通了，镖局就饿不着。这份谢礼和举荐信，你收好。", "next": ""}}},
+    "dlg_zhao_late_done": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "新车打好了。往后我还走那条官道，不躲。", "next": ""}}},
+    "dlg_zhou_turnin_home": {"speaker_id": "npc_master_zhou", "start_node": "n1", "nodes": {"n1": {"text": "劫匪退了，老赵也回洛阳镖局了。你去那儿找他，他等着谢你。", "next": ""}}},
+    "dlg_zhou_late": {"speaker_id": "npc_master_zhou", "start_node": "n1", "nodes": {"n1": {"text": "老赵自己走回洛阳了，在镖局养着。车没了，人没事。雷彪还占着那条道。", "choices": [{"label": "我去会会雷彪", "next": "n_road", "action": "ensure_quest:q_bounty_heifeng_road"}, {"label": "暂且告辞", "next": ""}]}, "n_road": {"text": "替老赵出口气。打完了去镖局告诉他一声，他嘴上不说，心里惦记着。", "next": ""}}},
+    "dlg_ly_zhou_late": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n_road": {"text": "替老赵出口气。打完了去镖局告诉他一声，他嘴上不说，心里惦记着。", "next": ""}, "n1": {"text": "老赵自己走回来了，在镖局养着。车没了，人没事。雷彪还占着那条道。", "choices": [{"label": "木桩试手演武（切入战棋）", "next": "", "action": {"trigger_encounter": "enc_wuguan_dummy_spar", "toast": "周铁拳挥手示意：切入木桩演武试手！"}}, {"label": "请教基础拳脚要诀", "next": "n_tip", "action": {"once_flag": "ly_wuguan_tip_claimed", "grant": {"martial_points": 10}, "reward_source": "ly_wuguan_tip", "success_text": "受周铁拳点拨拳脚要诀，武学点 +10！", "already_claimed_text": "周铁拳：「拳脚要诀贵在勤练，去院中木桩多试几趟！」"}}, {"label": "花银两学招", "next": "n_teach"}, {"label": "我去会会雷彪", "next": "n_road", "action": "ensure_quest:q_bounty_heifeng_road"}, {"label": "暂且告辞", "next": ""}]}, "n_teach": {"text": "武馆开门授艺，明码标价。想学哪一样？", "choices": [{"label": "游龙穿云（60 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "dragon_pierce", "cost": {"silver": 60}, "insufficient_text": "银两不够 60 两。", "success_text": "学会招式「游龙穿云」"}}, {"label": "踏雪无痕（80 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "snow_qinggong", "cost": {"silver": 80}, "insufficient_text": "银两不够 80 两。", "success_text": "学会招式「踏雪无痕」"}}, {"label": "先不学了", "next": ""}]}, "n_taught": {"text": "要领都给你了。回去对着木桩多练，别急着使。", "next": ""}, "n_tip": {"text": "扎稳下盘、借势抢侧背击；多对着木桩练招，筋骨自会沉实。", "next": ""}}},
+    "dlg_cv_liusao_later": {"speaker_id": "npc_cv_liusao", "start_node": "n1", "nodes": {"n1": {"text": "官道通了就是好！隔三岔五我就挑两担鱼干去洛阳，回回卖个精光。", "next": ""}}},
+    "dlg_cv_qin_later": {"speaker_id": "npc_cv_qin", "start_node": "n1", "nodes": {"n1": {"text": "黑衣裳的再没来过。如今一网虾，一只也少不了我的。", "next": ""}}},
+    "dlg_cv_cook_later": {"speaker_id": "npc_cv_cook", "start_node": "n1", "nodes": {"n1": {"text": "楼上坐。周师傅回洛阳了，没人连要三碟花生，我还怪不习惯的。", "next": ""}}},
     "dlg_zhao_done": {
       "speaker_id": "npc_escort_zhao",
       "start_node": "n1",

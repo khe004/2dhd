@@ -413,6 +413,9 @@ func _ready() -> void:
 	conditions.register("sect?", sect_story_director.check_cond_syntax)
 	conditions.register("newbie", newbie_village.check_cond)
 	conditions.register("newbie?", newbie_village.check_cond_syntax)
+	conditions.register("escort", newbie_village.escort.check_cond)
+	conditions.register("escort?", newbie_village.escort.check_cond_syntax)
+	battle_manager.conditions = conditions
 	sect_story_director.conditions = conditions
 	cutscene_player = CutscenePlayer.new()
 	cutscene_player.conditions = conditions
@@ -809,6 +812,11 @@ func _parse_cli_capture() -> void:
 			WudangSideVerify.run.call_deferred(self)
 		elif a == "--verify-ally":
 			AllyVerify.run.call_deferred(self)
+		elif a == "--verify-escort":
+			EscortVerify.run.call_deferred(self)
+		elif a.begins_with("--capture-escort="):
+			var esspec := a.substr("--capture-escort=".length()).split(",")
+			EscortVerify.capture.call_deferred(self, esspec[0], esspec[1])
 		elif a.begins_with("--capture-ally="):
 			# --capture-ally=<png>,<zhao|dart|breathe|flank|back>
 			var alspec := a.substr("--capture-ally=".length()).split(",")

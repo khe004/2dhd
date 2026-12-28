@@ -36,7 +36,7 @@ const TREES := [
 const LAMPS := [Vector3(-33.0, HIGH, 4.3), Vector3(-20.4, HIGH, 4.3), Vector3(-10.8, 0.0, 4.3), Vector3(-3.4, 0.0, 4.2), Vector3(3.4, 0.0, 4.2), Vector3(16.4, 0.0, 4.3), Vector3(27.0, 0.0, 4.3), Vector3(-2.6, 0.0, -11.4), Vector3(2.6, 0.0, -11.4)]
 ## 站着的人：贴图、位置、朝向（0 朝镜头 1 左 2 右 3 背面）
 const PEOPLE := [
-	["npc_ly_townswoman", Vector3(-32.0, HIGH, -3.3), 3], ["npc_ly_elder_man", Vector3(-21.0, HIGH, -3.2), 3], ["npc_civ_03", Vector3(-19.6, HIGH, -2.4), 1], ["npc_zhao", Vector3(-10.1, 0.0, -2.9), 0], ["npc_civ_01", Vector3(-6.4, 0.0, -2.0), 1],
+	["npc_ly_townswoman", Vector3(-32.0, HIGH, -3.3), 3], ["npc_ly_elder_man", Vector3(-21.0, HIGH, -3.2), 3], ["npc_civ_03", Vector3(-19.6, HIGH, -2.4), 1], ["npc_civ_01", Vector3(-6.4, 0.0, -2.0), 1],
 	["npc_ly_constable", Vector3(7.8, 0.0, -3.6), 0], ["npc_ly_constable", Vector3(14.2, 0.0, -3.6), 0], ["npc_ly_guard", Vector3(-1.5, 0.0, -11.9), 0], ["npc_ly_guard", Vector3(1.5, 0.0, -11.9), 0], ["npc_ly_smith", Vector3(23.6, 0.3, -5.1), 0], ["npc_ly_xu", Vector3(11.0, 1.2, -5.9), 0], ["npc_ly_martial_wanderer", Vector3(26.4, 0.0, -2.6), 3],
 ]
 const WALKERS := [

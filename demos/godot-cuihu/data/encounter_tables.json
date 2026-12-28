@@ -84,6 +84,7 @@
       "allies": [
         {
           "id": "ally_zhao",
+          "cond": "!escort:missed",
           "name": "赵镖头",
           "subtitle": "威远镖局镖头",
           "sprite": "npc_zhao",
