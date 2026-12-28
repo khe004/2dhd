@@ -633,7 +633,24 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 		for k: String in ["gait", "run"]:
 			if not pair.has(k) or pair[k][0].get_size() != Vector2(w, 384.0) or pair[k][1].get_size() != Vector2(w, 384.0):
 				lack.append(who + "_" + k)
+			var file := "npc_%s_%s" % [who.trim_prefix("npc_"), k]
+			if not _check_import(file + "_sheet.png.import", false) or not _check_import(file + "_normal.png.import", true):
+				lack.append(file + ".import")
 	check.call(lack.is_empty(), "sect_and_village_walk_and_run", str(lack))
+	var master := CutsceneActor.new()
+	main_node.add_child(master)
+	master.setup_npc("npc_wudang_qingxu_sheet.png", "npc_wudang_qingxu_normal.png")
+	var wide: Array[float] = [master._quad.size.x / PlayerController.PIXEL_SIZE]
+	for run: bool in [false, true]:
+		master.moving = true
+		master.running = run
+		master.apply()
+		wide.append(master._quad.size.x / PlayerController.PIXEL_SIZE)
+	master.moving = false
+	master.apply()
+	wide.append(master._quad.size.x / PlayerController.PIXEL_SIZE)
+	check.call(roundi(wide[1]) == 96 and roundi(wide[2]) == 96 and is_equal_approx(wide[0], wide[3]), "qingxu_whisk_fits", str(wide))
+	master.free()
 	# 老翁没有跑步图，剧情里让他跑就用走路图
 	var elder := CutsceneActor.new()
 	main_node.add_child(elder)

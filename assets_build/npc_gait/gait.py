@@ -39,10 +39,10 @@ def base(name: str) -> np.ndarray:
 def owner(a: np.ndarray) -> np.ndarray:
     """每个像素归哪一格的人，按连在一起的一整块算，伸过格子线的拂尘也跟着本人。"""
     m = a[..., 1] - np.maximum(a[..., 0], a[..., 2]) < 45; out = np.full(m.shape, -1)
-    lab, _ = ndimage.label(m)
+    lab, _ = ndimage.label(m); h, w = m.shape
     for k, (sy, sx) in enumerate(ndimage.find_objects(lab), 1):
         b = lab[sy, sx] == k
-        if b.sum() > 150: out[sy, sx][b] = (sy.start + sy.stop) // 720 * 5 + (sx.start + sx.stop) // 512
+        if b.sum() > 150: out[sy, sx][b] = int((sy.start + b.nonzero()[0].mean()) * 2 // h) * 5 + int((sx.start + b.nonzero()[1].mean()) * 5 // w)
     return out
 
 
@@ -58,9 +58,10 @@ def cells(clip: str, batch: str = "") -> dict[str, list[np.ndarray]]:
         fr = [np.asarray(Image.open(f"{d}/{start + round(i * period / N):03d}.png").convert("RGB")).astype(int) for i in range(N)]
     own = [owner(f) for f in fr]; out = {}
     for p, name in enumerate(BATCHES[batch] if batch else PEOPLE):
-        w = WIDE.get(name, W); x0, y0 = p % 5 * 256 - (w - W) * K // 2, p // 5 * 360
-        part = [np.pad(f, ((0, 0), (64, 64), (0, 0)), "edge")[y0:y0 + 360, x0 + 64:x0 + 64 + w * K] for f in fr]
-        ms = [np.pad(o == p, ((0, 0), (64, 64)))[y0:y0 + 360, x0 + 64:x0 + 64 + w * K] for o in own]
+        w = WIDE.get(name, W); x0, y0 = p % 5 * 256 - (w - W) * K // 2, p // 5 * 360; e = max(0, w - W) * K // 2
+        part = [np.pad(f, ((0, 0), (e, e), (0, 0)), "edge")[y0:y0 + 360, x0 + e:x0 + e + w * K] for f in fr]
+        ms = [np.pad(o == p, ((0, 0), (e, e)))[y0:y0 + 360, x0 + e:x0 + e + w * K] for o in own]
+        lost = [start + round(i * period / N) for i, m in enumerate(ms) if not m.any()]; assert not lost, f"{clip} 里找不到 {name}，视频第 {lost} 帧"
         ground = int((np.max if clip[0] == "r" else np.median)([np.where(m.any(1))[0][-1] for m in ms])) + 1
         pal = palette(name); got = []
         for a, m in zip(part, ms):
@@ -180,12 +181,12 @@ def main() -> None:
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["gif"]:
-        clip = sys.argv[2]; g = cells(clip); fr = []; Z = 3
+        clip, batch = sys.argv[2], (sys.argv[4:] or [""])[0]; g = cells(clip, batch); fr = []; Z = 3; CW = max(c[0].shape[1] for c in g.values())
         for i in range(N):
-            im = Image.new("RGBA", (5 * W * Z, 2 * H * Z), (104, 120, 108, 255))
-            for p, n in enumerate(PEOPLE):
+            im = Image.new("RGBA", (5 * CW * Z, 2 * H * Z), (104, 120, 108, 255))
+            for p, n in enumerate(g):
                 if clip[0] == "r" and n in NO_RUN: continue
-                im.alpha_composite(Image.fromarray(g[n][i]).resize((W * Z, H * Z), 0), (p % 5 * W * Z, p // 5 * H * Z))
+                im.alpha_composite(Image.fromarray(g[n][i]).resize((g[n][i].shape[1] * Z, H * Z), 0), ((p % 5 * CW + (CW - g[n][i].shape[1]) // 2) * Z, p // 5 * H * Z))
             fr.append(im.convert("RGB"))
         fr[0].save(sys.argv[3], save_all=True, append_images=fr[1:], duration=90 if clip[0] == "w" else 60, loop=0)
     elif sys.argv[1:]:
