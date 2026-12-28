@@ -382,13 +382,13 @@ func _build_plants() -> void:
 	for e: float in [-1.0, 1.0]:
 		beds.fill(Rect2(minf(e * 20.6, e * 40.0), 1.5, 19.4, 7.0), 130, PlantBeds.MEADOW + PlantBeds.SHRUB)
 		beds.fill(Rect2(minf(e * 5.6, e * 34.0), 9.2, 28.4, 6.6), 110, PlantBeds.SHRUB)
-		beds.fill(Rect2(minf(e * 5.6, e * 26.0), 20.4, 20.4, 6.0), 60, PlantBeds.MEADOW)
+		beds.fill(Rect2(minf(e * 5.6, e * 26.0), 20.4, 20.4, 11.0), 120, PlantBeds.MEADOW + PlantBeds.SHRUB) # 从南头进城，脚边就是这一片
 	beds.fill(Rect2(-40.0, -12.2, 80.0, 6.2), 90, PlantBeds.SHADE)
 	beds.commit(root)
 	var skip := func(q: Vector2) -> bool: return is_nan(plant_height(q)) or in_planter(PLANTERS, q)
 	CragFlora.meadow(root, Rect2(-X_END, 1.2, 8.6, 7.4), 0.0, 5.0, 3, skip, 0.2, plant_height)
 	CragFlora.meadow(root, Rect2(20.4, 1.2, 8.6, 7.4), 0.0, 5.0, 4, skip, 0.2, plant_height)
-	CragFlora.meadow(root, Rect2(-36.0, 9.0, 72.0, 16.0), 0.0, 4.0, 5, skip, 0.25, plant_height)
+	CragFlora.meadow(root, Rect2(-36.0, 9.0, 72.0, 22.5), 0.0, 4.0, 5, skip, 0.25, plant_height)
 	CragFlora.meadow(root, Rect2(TERRACE_WEST, -20.4, TERRACE_EAST - TERRACE_WEST, 15.0), 0.0, 3.5, 6, skip, 0.2, plant_height)
 
 
