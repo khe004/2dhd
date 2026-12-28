@@ -86,6 +86,12 @@ func sync() -> void:
 	elif now == "home" and gs.has_flag(FLAG_PACKING):
 		gs.global_flags.erase(FLAG_PACKING)
 	dq.set_quest_text(QUEST, SUMMARY_MISSED if missed() else "", REPORT_HOME if now in ["home", "late"] else {})
+	dress_region()
+
+
+## 官道上的车、洛阳街上的话，按眼下的下落摆好
+func dress_region() -> void:
+	var now := phase()
 	var region: Node = router.active_region_script_ref
 	if region is RegionHeifengRoad:
 		(region as RegionHeifengRoad).set_wagon("wreck" if now in ["waiting", "packing"] else ("remains" if missed() else "gone"))
@@ -109,12 +115,9 @@ func dialogue() -> String:
 	if not phase() in ["home", "late"]:
 		return ""
 	var id := "dlg_zhao_late" if missed() else "dlg_zhao_home"
-	match dq.get_quest_status(QUEST):
-		DialogueQuestManager.QuestStatus.READY_TURNIN:
-			return id + "_turnin"
-		DialogueQuestManager.QuestStatus.COMPLETED:
-			return id + "_done"
-	return id
+	if dq.get_quest_status(QUEST) == DialogueQuestManager.QuestStatus.COMPLETED:
+		return id + "_done"
+	return id + "_turnin" if phase() == "home" else id # 路通了就能领赏，旧档里没接过悬赏也一样
 
 
 ## 演出条件 "escort:late" 等
