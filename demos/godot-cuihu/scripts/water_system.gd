@@ -6,6 +6,10 @@ const LAYER_MAIN_ONLY: int = 2
 const WATER_Y: float = 0.0
 
 var reflection_viewport: SubViewport
+## 用倒影的那片湖面
+var water_surface: GeometryInstance3D
+## 这一刻要不要画倒影
+var reflecting := true
 var reflection_camera: Camera3D
 var water_mat: ShaderMaterial
 var mist_mats: Array[ShaderMaterial] = []
@@ -89,6 +93,12 @@ func _compute_reflection_size() -> Vector2i:
 
 func sync_camera(main_cam: Camera3D) -> void:
 	if reflection_camera == null or main_cam == null:
+		return
+	# 倒影要把整个场景再画一遍。湖面没显示（城里、山上、洞里）就停掉，画面一样，省下一半绘制
+	reflecting = water_surface == null or water_surface.is_visible_in_tree()
+	if not _is_headless: # 无头模式一直不画，门禁看 reflecting
+		reflection_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if reflecting else SubViewport.UPDATE_DISABLED
+	if not reflecting:
 		return
 
 	# Keep reflection buffer aspect-locked to main viewport

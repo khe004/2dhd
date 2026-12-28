@@ -290,7 +290,7 @@ func add_solid(person: Node3D) -> void:
 
 
 func step_simulation(delta: float) -> void:
-	var player_pos := _player.position if _player != null else Vector3(9999.0, 0.0, 9999.0)
+	var player_pos := _player.position - global_position if _player != null else Vector3(9999.0, 0.0, 9999.0)
 	for i in range(_npcs.size()):
 		var npc: Dictionary = _npcs[i]
 		var holder := npc["node"] as Node3D

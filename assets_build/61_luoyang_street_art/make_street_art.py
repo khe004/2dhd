@@ -47,6 +47,17 @@ def main():
     pane("shop_door", "lys_shop_door", 94, 128, 1.12, .95, .025); pane("shop_window", "lys_shop_window", 80, 80, 1.1, .95, .02)
     pane("crate", "lys_crate", 48, 48, 1., .85, .01); pane("notice", "lys_notice", 128, 65, 1., .8)
     sheet("goods", "lys_goods", 64, (40, 34, 38, 42)); sheet("sundries", "lys_sundries", 64, (46, 50, 58, 46))
+    tiled("road_side", "lys_wall_brick", 256, 256, (118, 112, 99), 1.05, .8, .6, 1.8, 20)
+    pane("stud_door", "lys_stud_door", 94, 128, 1.05, .9, .02); pane("medicine", "lys_medicine", 128, 128, 1.15, .9); sheet("north_goods", "lys_north_goods", 64, (62, 60, 58, 34))
+    lion()
+
+
+def lion():
+    """石狮：一行两格，右边一格是左右镜像。"""
+    c = load("lion"); m = np.minimum(c[..., 0], c[..., 2]) - c[..., 1] < 28; ys, xs = np.where(m.sum(1) > 20)[0], np.where(m.sum(0) > 20)[0]
+    c, m = c[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1], m[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]; h = 92; w = round(c.shape[1] * h / c.shape[0]); al = box(m[..., None] * 1., w, h)[..., 0]; rgb = box(c * m[..., None], w, h) / np.maximum(al, 1e-3)[..., None]; al = al > .5
+    A, B = np.full((96, 128, 3), 70.), np.zeros((96, 128), bool); x = (64 - w) // 2; l = (rgb @ LUM)[..., None]; rgb = (l + (rgb - l) * .7) * .92
+    A[4:, x:x + w] = np.where(al[..., None], rgb, 70); B[4:, x:x + w] = al; A[:, 64:], B[:, 64:] = A[:, 63::-1], B[:, 63::-1]; finish(A, "lys_lion", 20, 1.4, B)
 
 
 def silk():

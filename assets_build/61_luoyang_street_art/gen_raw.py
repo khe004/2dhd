@@ -14,6 +14,11 @@ P = {
     "goods": "Four separate piles of market goods arranged in a 2 by 2 grid with wide empty gaps: top left a round bamboo basket heaped with persimmons and pears, top right a stack of folded silk and cotton cloth bolts in muted red blue and ochre, bottom left a stack of round bamboo steamers with white steamed buns on top, bottom right blue-white and celadon porcelain vases and bowls." + KEY,
     "sundries": "Four separate things arranged in a 2 by 2 grid with wide empty gaps: top left a squat dark brown glazed wine jar with a red cloth tied over its mouth, top right a tied sack of grain with an open sack beside it, bottom left a broom and a bamboo dustpan leaning together, bottom right a neat stack of split firewood." + KEY,
     "notice": "A wooden notice board surface covered with overlapping old yellowed paper sheets pasted at slightly different angles, edges torn and curled, only faint grey ink smudges, absolutely no readable writing. Exactly fills the picture." + FLAT,
+    # 北街（#63）
+    "stud_door": "One pair of closed heavy gate doors of an ancient Chinese government office, exactly filling the picture: two tall door leaves side by side, dark vermilion lacquer slightly worn, five rows of round brass studs, one brass lion-head ring knocker on each leaf, thin dark frame. The picture is completely filled by the doors, no wall visible." + FLAT,
+    "medicine": "Medicine cabinet wall of an old Chinese apothecary exactly filling the picture: a dense regular grid of small dark walnut wooden drawers, each with a tiny brass ring pull and a small blank paper label. No writing." + FLAT,
+    "north_goods": "Four separate things arranged in a 2 by 2 grid with wide empty gaps: top left a wooden drying stand with three round shallow bamboo trays of dried herbs and roots one above another, top right a wooden stand with hoes, sickles and kitchen knives hanging from it, bottom left a wooden stand with bolts of cloth standing upright in muted red, blue and ochre, bottom right a heap of charcoal in a low wicker basket with a small shovel." + KEY,
+    "lion": "One ancient Chinese guardian stone lion sitting on a carved square stone pedestal, weathered light grey stone, seen from the front, head slightly turned to the right, dignified, simple shapes." + KEY,
 }
 
 

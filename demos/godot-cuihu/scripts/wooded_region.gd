@@ -55,6 +55,8 @@ func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool 
 func _register_occluders() -> void:
 	for pattern: String in _occluder_patterns:
 		for n: Node3D in find_children(pattern, "Node3D", true, false):
+			if not owns(n):
+				continue
 			var id := String(n.name)
 			if tree_prefixes.any(func(t: String) -> bool: return id.begins_with(t)):
 				var box := AABB()
