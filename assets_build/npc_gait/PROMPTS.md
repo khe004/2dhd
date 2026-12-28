@@ -1,6 +1,6 @@
 # 路人行走视频的提示词
 
-Google Flow，图生视频，16:9，4 秒。一张首帧 10 个人，左侧、正面、背面各一条，右侧由左侧镜像。只做走，不做跑。
+Google Flow，图生视频，16:9，4 秒。一张首帧 10 个人，走和跑各三条：左侧、正面、背面，右侧由左侧镜像。跑和走共用首帧；老翁不用跑，他那格不管。
 左侧这条 2026-12-28 已生成，十人都合格（从第 50 帧起，一轮 28 帧）。
 
 上排：斗笠脚夫（civ_01，换色出 07）、布帽行商（civ_02，换色出 03、04、06）、少年伙计（civ_05）、橙衣妇人、白衣书生。
@@ -22,4 +22,16 @@ Pixel art sprite sheet of ten separate small characters standing in a grid of tw
 
 ```
 Pixel art sprite sheet of ten separate small characters standing in a grid of two rows and five columns. Every character walks in place on its own spot, like on an invisible treadmill, all seen from behind, strict back view the whole time, no face is ever visible. Locked static camera, no zoom, no pan, no cuts. Each character stays exactly in its own grid cell, always the same size, does not move away, never moves across the screen, never touches or overlaps a neighbour. All ten walk at the same steady even rhythm with a clear walk cycle: one heel lifts and that foot steps while the other leg stands, then they swap, left and right legs strictly alternate every step, free arms swing gently opposite to the legs. No hopping, no bouncing, no sliding. The old man walks with his tall curved wooden staff in the same hand, the staff stays the same shape. The old woman keeps holding her basket on the same side, the man in blue with the black hat keeps his sheathed sword at the same hip, the pedlar keeps his bundle on his back. Nobody turns to the side, nobody turns around, nobody talks. Every character keeps exactly the same hat, clothes, colours, proportions and crisp square pixels as in the first frame. Plain flat pure green background, no shadow, no floor, no grid lines, no dust, no text, no effects. All ten full bodies always completely in frame.
+```
+
+## run_front（首帧 raw/start_front.png）
+
+```
+Pixel art sprite sheet of ten separate small characters standing in a grid of two rows and five columns. Every character runs in place on its own spot, like on an invisible treadmill, all facing the viewer, strict front view the whole time. Locked static camera, no zoom, no pan, no cuts. Each character stays exactly in its own grid cell, always the same size, does not come closer, never moves across the screen, never touches or overlaps a neighbour. All ten start running right away and keep the same constant even rhythm with a clear run cycle: knees lift high in front, left and right legs strictly alternate every step, both feet leave the ground for a moment, elbows bent and arms pumping opposite to the legs, robe hems and hat ribbons bounce. The old man keeps his tall curved wooden staff in the same hand. The old woman keeps her basket on the same arm, the man in blue with the black hat keeps his sheathed sword at the same hip. Nobody turns to the side, nobody turns around, eyes open, mouths closed. Every character keeps exactly the same face, hat, clothes, colours, proportions and crisp square pixels as in the first frame. Plain flat pure green background, no shadow, no floor, no grid lines, no dust, no text, no effects. All ten full bodies always completely in frame.
+```
+
+## run_back（首帧 raw/start_back.png）
+
+```
+Pixel art sprite sheet of ten separate small characters standing in a grid of two rows and five columns. Every character runs in place on its own spot, like on an invisible treadmill, all seen from behind, strict back view the whole time, no face is ever visible. Locked static camera, no zoom, no pan, no cuts. Each character stays exactly in its own grid cell, always the same size, does not move away, never moves across the screen, never touches or overlaps a neighbour. All ten start running right away and keep the same constant even rhythm with a clear run cycle: heels kick up high behind, left and right legs strictly alternate every step, both feet leave the ground for a moment, elbows bent and arms pumping opposite to the legs, robe hems and hat ribbons bounce. The old man keeps his tall curved wooden staff in the same hand. The old woman keeps her basket on the same arm, the man in blue with the black hat keeps his sheathed sword at the same hip, the pedlar keeps his bundle on his back. Nobody turns to the side, nobody turns around. Every character keeps exactly the same hat, clothes, colours, proportions and crisp square pixels as in the first frame. Plain flat pure green background, no shadow, no floor, no grid lines, no dust, no text, no effects. All ten full bodies always completely in frame.
 ```
