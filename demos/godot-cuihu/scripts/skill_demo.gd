@@ -25,8 +25,8 @@ static func run(main_node: Node, spec: String) -> void:
 		atmo.set_atmosphere_from_names(arg[3], "clear", false, true)
 		for p in [atmo.spring_petals, atmo.spring_catkins, atmo.autumn_maple_leaves, atmo.snow_particles]:
 			p.visible = p.emitting
-	if sid == "burn":
-		await _run_burn(bm)
+	if sid == "status":
+		await _run_status(bm)
 		tree.quit(0)
 		return
 	if sid == "fx":
@@ -180,8 +180,8 @@ static func _run_fx(bm: BattleManager) -> void:
 	print("[SKILL_DEMO] 音效 ", (bm.get_parent().get("audio_manager") as AudioManager).get_audio_stats()["sfx_counts"])
 
 
-## 只看灼烧：主角和一个刀客身上着火，镜头拉近。--demo-skill=burn,,heifeng_bandits
-static func _run_burn(bm: BattleManager) -> void:
+## 只看状态：主角和一个敌人身上挨个换，镜头拉近。--demo-skill=status,,heifeng_bandits
+static func _run_status(bm: BattleManager) -> void:
 	var tree := bm.get_tree()
 	bm.hero.set_grid_cell(Vector2i(6, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
@@ -194,12 +194,14 @@ static func _run_burn(bm: BattleManager) -> void:
 	bm.stage.recenter_camera()
 	bm.stage.zoom_camera(-1.0)
 	await tree.create_timer(1.0).timeout
-	bm.hero.statuses = {"burn": 3}
-	await tree.create_timer(3.0).timeout
-	rest[0].statuses["burn"] = 3
-	await tree.create_timer(4.0).timeout
-	bm.hero.statuses.clear()
-	await tree.create_timer(1.0).timeout
+	for id: String in ["poison", "frost", "bleed", "taiji", "burn"]:
+		for u: BattleUnit in [bm.hero, rest[0]]:
+			u.taiji = 3 if id == "taiji" else 0
+			u.statuses = {} if id == "taiji" else {id: 3}
+		await tree.create_timer(3.2).timeout
+	rest[0].statuses.clear()
+	bm.hero.statuses = {"burn": 2, "frost": 2, "bleed": 2} # 一个人身上三样：轮流露两样
+	await tree.create_timer(5.4).timeout
 
 
 static func _fx_foe(bm: BattleManager, u: BattleUnit, sid: String) -> void:
