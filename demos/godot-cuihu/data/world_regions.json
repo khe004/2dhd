@@ -22,6 +22,12 @@
         "ambient_id": "amb_lake_cicada"
       },
       "world_map_pos": [0.72, 0.62],
+      "own_vista": true,
+      "camera_follow": {
+        "tall_zones": [
+          { "rect": [-20.5, -17.4, -1.5, -13.2], "ease": 3.5, "rise": 1.0, "back": 1.0, "pitch": -11.0 }
+        ]
+      },
       "spawns": {
         "default": {
           "pos": [0.95, 0.72, 1.25],

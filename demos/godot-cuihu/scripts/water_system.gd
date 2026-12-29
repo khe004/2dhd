@@ -13,7 +13,7 @@ var reflecting := true
 var reflection_camera: Camera3D
 var water_mat: ShaderMaterial
 var mist_mats: Array[ShaderMaterial] = []
-var reflection_scale: float = 0.75
+var reflection_scale: float = 0.5 # 水面本来就有波纹，半尺寸看不出差别，省一半填充
 
 var _last_vp_size: Vector2i = Vector2i.ZERO
 var _is_headless: bool = false
@@ -48,7 +48,7 @@ func setup(
 	reflection_viewport.name = "PlanarReflectionViewport"
 	reflection_viewport.own_world_3d = false
 	reflection_viewport.transparent_bg = false
-	reflection_viewport.msaa_3d = Viewport.MSAA_2X
+	reflection_viewport.msaa_3d = Viewport.MSAA_DISABLED
 	reflection_viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	reflection_viewport.use_taa = false
 	reflection_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
