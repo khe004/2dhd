@@ -165,12 +165,9 @@
 | 126 | 台词去 AI 味：先写台词规矩和人物口气，重写三场样稿给 Kai 看；味道对了再分批改全部现有台词和《四箱药》样句 | Kai 2026-12-28 | P1 | claude | 进行中 | 无 | `claude/project-thread-3qxtuq` | `docs/DIALOGUE_STYLE.md`、`files/2026-12-28-dialogue-samples.md`；第二步才动 `cutscenes.json`、`dialogues.json`、`sect_content.json`、`encounter_tables.json` 的喊话 | 样稿阶段不改游戏数据。#125 正在改赵镖头和翠湖几个人的话，等它合并再改那一批 |
 | 127 | 虚化的远景和前景剪影，先做两张样板：武当悬崖静室看云海道观，黑风官道看对面山上的黑风寨 | Kai 2026-12-28 | P2 | claude（agy 出图） | 已完成 | 无 | `claude/project-thread-i5ubqu` | `far_vista.gd`、`far_vista.gdshader`、`front_silhouette.gdshader`、`region_wudang_back.gd`、`region_heifeng_road.gd`、`world_regions.json`、`world_router.gd`、`assets_build/127_far_vista/` | [PR 113](https://github.com/khe004/2dhd/pull/113)，报告 `files/2026-12-28-far-vista.md`。样板 Kai 点头后再铺到别的图 |
 | 128 | 演出里会动的光影样板：真武大典「黑袍撒寒雾」重排，压暗、火盆、真气对撞、气浪、倒地弟子，做成通用演出步骤 | Kai 2026-12-28 | P2 | claude（agy 出图） | 已完成 | #127 | `claude/project-thread-i5ubqu` | `cutscene_fx.gd`、`cutscene_player.gd`、`cutscene_actor.gd`、`cutscene_verify.gd`、`stage_*.gdshader`、`cutscenes.json`（`wd_bout3_win`）、`assets_build/128_drama/` | [PR 114](https://github.com/khe004/2dhd/pull/114)，Kai 12-28 点头，报告 `files/2026-12-28-cutscene-fx.md` |
-<<<<<<< HEAD
 | 131 | 战斗里能查看敌我双方每个人的详细面板；战斗镜头能移动、能上下转 | Kai 2026-12-28 | P1 | claude | 进行中 | 无 | `claude/project-thread-ipxa1m` | 新增 `battle_inspect_page.gd`、`battle_inspect_info.gd`、`battle_inspect_verify.gd`；改 `battle_stage.gd` 镜头、`battle_hud.gd`、`battle_manager.gd` 按键接线 | 不改战斗规则、数值和场景美术；画面等 Kai 点头 |
 | 132 | 不同武器用不同音效；各种正面、负面状态都有看得见的动画，不夸张 | Kai 2026-12-28 | P1 | claude | 待认领 | #131 | 同一条线，另开 PR | 先清点现有武器、音效和状态，做两三样样板录视频给 Kai | 音效只用自己合成的或许可允许的 |
-=======
 | 129 | 武当的戏照 #128 的样板重排：大典开场、三场擂台、寒毒、守山门、雨夜打狼、师姐的擂台，共 18 场，不动台词 | #128 | P2 | claude | 进行中 | #128 | `claude/project-thread-i5ubqu` | `cutscenes.json`（武当的戏，只动镜头、光、站位）、`cutscene_fx.gd`、`cutscene_player.gd`、`cutscene_verify.gd`、`wudang_story_verify.gd`、`wudang_side_verify.gd`、`docs/CUTSCENES.md` | 报告 `files/2026-12-28-wudang-staging.md`。画面等 Kai 点头。翠湖、黑风官道的戏等 #126 改完台词再排 |
->>>>>>> origin/master
 | 66 | 客栈二楼：一二楼在同一个场景，像剖开的屋子，上楼时镜头跟着抬高 | 25 | P2 | claude | 待认领 | 贴图 #71，先用占位 | - | `region_luoyang_interior.gd`、客栈 GLB、室内镜头 | 内景独立，不用等洛阳街区。改成两层后室内镜头换成 #36 的 C 档 |
 | 71 | 客栈室内贴图：地面、墙、亮窗、栏杆、床、屏风、挂轴、柜台、桌上吃食 | 25 | P2 | gemini | 待认领 | 无 | - | `assets_build/71_inn_interior_art/` | 规格第 6 节。只出图，建模在 #66 |
 
