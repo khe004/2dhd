@@ -72,24 +72,7 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 		_row("射程", "%d 格" % int(sk["range"]))
 	if int(sk["cd"]) > 0:
 		_row("冷却", "%d 回合" % int(sk["cd"]))
-	var lines: Array[String] = []
-	if int(sk["qi_gain"]) > 0:
-		lines.append("出招后回真气 %d" % int(sk["qi_gain"]))
-	if int(sk.get("sword_qi", 0)) > 0:
-		lines.append("打中叠剑气 %d 层" % int(sk["sword_qi"]))
-	if bool(sk.get("detonate", false)):
-		lines.append("引爆剑气，每层 +%d%%" % roundi((BattleManager.SWORD_QI_MULT + float(sk.get("detonate_bonus", 0.0))) * 100.0))
-	if bool(sk.get("taiji", false)) and hero != null and hero.taiji > 0:
-		lines.append("用光太极 %d 层" % hero.taiji)
-	if sk.has("knockback"):
-		lines.append("打退 %d 格%s" % [int(sk["knockback"]), "，引爆绵劲" if sk.has("burst_mianjin") else ""])
-	if sk.has("next_hit"):
-		lines.append("下一招 +%d%%" % roundi(float(sk["next_hit"]) * 100.0))
-	var marks: Dictionary = sk.get("apply", {})
-	for id: String in marks:
-		lines.append("%s %d 层" % [Statuses.INFO[id]["name"], int(marks[id])])
-	lines.append_array(NOTES.get(str(sk["id"]), []))
-	lines.append_array(sk.get("notes", []))
+	var lines := effect_lines(sk, hero)
 	var rule := Wuxing.skill_rule(str(sk["id"]))
 	var short := "" # 五行真气不够：有几点 / 要几点
 	if hero != null and Wuxing.fulfil(hero, str(sk["id"])) < 1.0:
@@ -120,6 +103,29 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 	elif short != "":
 		_line(short, BAD)
 	_end()
+
+
+## 这一招除了威力和消耗之外的好处，一条一句（查看页也用）
+static func effect_lines(sk: Dictionary, hero: BattleUnit) -> Array[String]:
+	var lines: Array[String] = []
+	if int(sk["qi_gain"]) > 0:
+		lines.append("出招后回真气 %d" % int(sk["qi_gain"]))
+	if int(sk.get("sword_qi", 0)) > 0:
+		lines.append("打中叠剑气 %d 层" % int(sk["sword_qi"]))
+	if bool(sk.get("detonate", false)):
+		lines.append("引爆剑气，每层 +%d%%" % roundi((BattleManager.SWORD_QI_MULT + float(sk.get("detonate_bonus", 0.0))) * 100.0))
+	if bool(sk.get("taiji", false)) and hero != null and hero.taiji > 0:
+		lines.append("用光太极 %d 层" % hero.taiji)
+	if sk.has("knockback"):
+		lines.append("打退 %d 格%s" % [int(sk["knockback"]), "，引爆绵劲" if sk.has("burst_mianjin") else ""])
+	if sk.has("next_hit"):
+		lines.append("下一招 +%d%%" % roundi(float(sk["next_hit"]) * 100.0))
+	var marks: Dictionary = sk.get("apply", {})
+	for id: String in marks:
+		lines.append("%s %d 层" % [Statuses.INFO[id]["name"], int(marks[id])])
+	lines.append_array(NOTES.get(str(sk["id"]), []))
+	lines.append_array(sk.get("notes", []))
+	return lines
 
 
 ## 后台内功：点两下换到前台

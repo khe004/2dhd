@@ -31,6 +31,10 @@ const INNER_COLOR := Color("b58ad8")
 const COMBO_FOLLOWUP_MULT := 0.45
 
 # 遭遇（任务 #3）：默认仍是翠湖演武木桩；黑风寨劫匪数据在 data/encounter_tables.json
+const WHEEL_TILT := 3.0 # 滚轮一格镜头转几度
+const TRACKPAD_TILT := 1.6 # 触控板滑一格转几度
+const PINCH_ZOOM := 1.2
+const ZOOM_KEY_SPEED := 0.75 # 按住 Q / E 每秒拉多少，1 是从最近到最远
 const ENCOUNTER_TRAINING := "training"
 const ENCOUNTER_BANDITS := "heifeng_bandits"
 ## 战斗棋盘（任务 #30）：遭遇表的 `stage` 字段取这里的键，没填就是翠湖；除翠湖外第一次用到才搭建
@@ -423,6 +427,7 @@ var hero_qi_style: int = QiAuraVFX.QiStyle.CYAN_LOTUS
 var dof_enabled: bool = true
 
 var _is_dragging_pan: bool = false
+var _cam_by_player: bool = false # 玩家刚动过镜头，还在滑
 var _auto_think_timer: float = 0.0
 var _ult_vfx_nodes: Array[Node3D] = []
 var _fx_tweens: Array[Tween] = []
@@ -526,6 +531,7 @@ func setup(p_camera: Camera3D, p_water: WaterSystem, p_atmo: AtmosphereSystem) -
 	hud.skill_clicked.connect(_on_hud_skill_clicked)
 	hud.skill_hovered.connect(_on_hud_skill_hovered)
 	hud.rest_pressed.connect(action_rest)
+	hud.inspect_pressed.connect(func() -> void: open_inspect(hero))
 	hud.art_front_requested.connect(switch_front_art)
 	hud.restart_pressed.connect(request_restart)
 	hud.retreat_pressed.connect(func(): request_exit_battle(false))
@@ -882,6 +888,7 @@ func request_restart() -> void:
 
 
 func restart_battle(immediate_hero_turn: bool = false) -> void:
+	hud.inspect_page.close()
 	_cast_generation += 1
 	_set_hitstop_state(false)
 	_clear_transient_fx()
@@ -3714,8 +3721,11 @@ func _process(delta: float) -> void:
 		grid.sync_atmosphere(atmosphere_system.is_dusk, 1.0 if is_win else 0.0)
 		stage.sync_dusk_fill(atmosphere_system.is_dusk, is_win)
 
-	# WASD camera panning during battle
-	if not _deterministic_frozen:
+	# WASD 平移，Q / E 按住拉近拉远；查看页开着时镜头不动
+	if not _deterministic_frozen and not is_inspecting():
+		var zoom_dir := float(Input.is_physical_key_pressed(KEY_E)) - float(Input.is_physical_key_pressed(KEY_Q))
+		if zoom_dir != 0.0:
+			_turn_camera(0.0, zoom_dir * ZOOM_KEY_SPEED * delta)
 		var pan_v := Vector2.ZERO
 		if Input.is_action_pressed("move_left"):
 			pan_v.x -= 1.0
@@ -3727,8 +3737,13 @@ func _process(delta: float) -> void:
 			pan_v.y += 1.0
 		if pan_v.length_squared() > 0.001:
 			stage.pan_camera(pan_v.normalized(), delta)
+			_cam_by_player = true
 
 	stage.apply_camera(camera, water_system, delta, _deterministic_frozen, dof_enabled)
+	if _cam_by_player: # 鼠标没动镜头在动，指着的格子也变了
+		_cam_by_player = stage.is_camera_moving()
+		if get_viewport().gui_get_hovered_control() == null:
+			_hover_at(get_viewport().get_mouse_position())
 
 	# Continuous v8.1 animation telemetry capture (camera pitch/Y, ambient dim, hit_flash & knockback!)
 	if phase == Phase.ANIMATING:
@@ -3745,6 +3760,9 @@ func _process(delta: float) -> void:
 	hud.update_unit_overlays(all_units, active_unit, camera)
 
 	if _deterministic_frozen:
+		return
+
+	if is_inspecting(): # 看面板时停住：正在出的招演完，行动条和自动战斗都不走
 		return
 
 	# ATB Tick Loop
@@ -3776,8 +3794,24 @@ func handle_input(event: InputEvent) -> bool:
 	if not is_active:
 		return false
 
+	if is_inspecting(): # 查看页开着，键都归它，别漏给棋盘
+		if event is InputEventKey and event.pressed:
+			if not event.echo or event.keycode in [KEY_UP, KEY_DOWN, KEY_W, KEY_S]: # 按住 Tab 不会开了又关
+				hud.inspect_page.handle_key(event.keycode)
+		_is_dragging_pan = false
+		return true
+
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_TAB:
+				var pointed := get_unit_at_cell(hovered_cell) if hovered_cell != BattleGrid.INVALID_CELL else null
+				open_inspect(pointed)
+				return true
+			KEY_SPACE:
+				if not stage.is_cinematic_active():
+					stage.recenter_camera()
+					_cam_by_player = true
+				return true
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
 				var idx: int = int(event.keycode) - int(KEY_1)
 				select_skill(idx)
@@ -3810,10 +3844,10 @@ func handle_input(event: InputEvent) -> bool:
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			stage.zoom_camera(-0.08)
+			_turn_camera(WHEEL_TILT, 0.0)
 			return true
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			stage.zoom_camera(0.08)
+			_turn_camera(-WHEEL_TILT, 0.0)
 			return true
 		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
 			_is_dragging_pan = mb.pressed
@@ -3833,6 +3867,14 @@ func handle_input(event: InputEvent) -> bool:
 			_handle_board_left_click(mb.position)
 			return true
 
+	elif event is InputEventPanGesture: # 触控板两指上下滑，和滚轮一样
+		_turn_camera(-(event as InputEventPanGesture).delta.y * TRACKPAD_TILT, 0.0)
+		return true
+
+	elif event is InputEventMagnifyGesture: # 触控板两指张开拉近
+		_turn_camera(0.0, (1.0 - (event as InputEventMagnifyGesture).factor) * PINCH_ZOOM)
+		return true
+
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
 		if _is_dragging_pan:
@@ -3840,13 +3882,41 @@ func handle_input(event: InputEvent) -> bool:
 			stage.cam_pan.y = clampf(stage.cam_pan.y - mm.relative.y * 0.018, BattleStage.CAM_PAN_MIN.y, BattleStage.CAM_PAN_MAX.y)
 			return true
 		if get_viewport().gui_get_hovered_control() == null:
-			var picked := grid.pick_cell_from_camera(camera, mm.position)
-			if picked != hovered_cell:
-				hovered_cell = picked
-				_refresh_hover_feedback()
+			_hover_at(mm.position)
 		return false
 
 	return false
+
+
+func _hover_at(screen_pos: Vector2) -> void:
+	var picked := grid.pick_cell_from_camera(camera, screen_pos)
+	if picked != hovered_cell:
+		hovered_cell = picked
+		_refresh_hover_feedback()
+
+
+## 玩家转镜头：tilt 是抬高几度，zoom 是拉远多少
+func _turn_camera(tilt: float, zoom: float) -> void:
+	if stage.is_cinematic_active(): # 出招切镜时不响应
+		return
+	stage.tilt_camera(tilt)
+	stage.zoom_camera(zoom)
+	_cam_by_player = true
+
+
+func is_inspecting() -> bool:
+	return hud != null and hud.inspect_page.visible
+
+
+## 打开查看页，先看 unit；没给就看正要动手的人
+func open_inspect(unit: BattleUnit = null) -> void:
+	if phase in [Phase.INACTIVE, Phase.VICTORY, Phase.DEFEAT] or _transition_busy:
+		return
+	_is_dragging_pan = false # 松手的事件会被页面收走
+	for u: BattleUnit in [unit, active_unit, hero]:
+		if u != null and u.is_alive:
+			hud.inspect_page.open(self, u)
+			return
 
 
 func _handle_board_left_click(screen_pos: Vector2) -> void:
@@ -3872,6 +3942,8 @@ func _handle_board_left_click(screen_pos: Vector2) -> void:
 	else:
 		if not has_moved_this_turn and reachable_cells.has(cell):
 			execute_hero_move(cell)
+		elif get_unit_at_cell(cell) != null: # 点人就看他
+			open_inspect(get_unit_at_cell(cell))
 
 
 func _on_hud_skill_clicked(idx: int) -> void:
@@ -3904,6 +3976,8 @@ func _refresh_hud_all() -> void:
 		hud.update_arts(martial_system.get_primary_art(), martial_system.sub_internal_ids.map(func(id: String) -> InternalArtData: return martial_system.internal_arts_by_id[id]), can_switch_front())
 	hud.update_battle_state(hero, skill_cooldowns, selected_skill_idx, round_number, auto_mode, speed_mult, dummy_counter_mode, qi_label)
 	hud.update_turn_order(compute_turn_order(TURN_ORDER_SLOTS), active_unit)
+	if phase in [Phase.INACTIVE, Phase.VICTORY, Phase.DEFEAT]:
+		hud.inspect_page.close()
 	hud.update_unit_overlays(all_units, active_unit, camera)
 
 
@@ -4661,6 +4735,8 @@ func set_encounter(encounter_id: String) -> void:
 	if encounter_id == current_encounter and not dummies.is_empty():
 		return
 	current_encounter = encounter_id
+	if hud != null: # 旧的人要拆掉
+		hud.inspect_page.close()
 	if stage != null:
 		FrostRim.apply(stage, false)
 	_switch_stage(get_encounter_stage_id(encounter_id))
