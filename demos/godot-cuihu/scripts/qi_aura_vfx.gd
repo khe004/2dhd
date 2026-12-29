@@ -197,6 +197,7 @@ var deterministic_frozen: bool = false
 
 var aura_strength: float = 0.0
 var power: float = 1.0 # 整体浓淡，入门心法调低
+var rest_power: float = 1.0 # 运完功之后再打几折；有斗气球的内功是 0，气光让给球（qi_orb_fx.gd）
 var _target_strength: float = 0.0
 var _fade_rate: float = 5.5
 var qi_phase: float = 0.0
@@ -610,7 +611,7 @@ func set_guard_mode(guard: bool) -> void:
 	if not is_active:
 		return
 	is_guard_mode = guard
-	_target_strength = (GUARD_STRENGTH if guard else CHANNEL_STRENGTH) * power
+	_target_strength = (GUARD_STRENGTH * rest_power if guard else CHANNEL_STRENGTH) * power
 	_fade_rate = 4.6
 
 

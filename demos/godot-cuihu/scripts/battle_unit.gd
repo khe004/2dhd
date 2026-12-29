@@ -36,6 +36,7 @@ var atb: float = 0.0
 
 # 护体真气（#103，规则在 ward.gd）
 signal ward_struck(unit: BattleUnit, event: String) # 护体挨了一下："held" 没破、"break" 打破
+signal healed # 一次回了不少气血或真气
 signal inner_struck(unit: BattleUnit, amount: int)
 var neili: int = 0 # 内力：摧破别人用，也决定自己的护体
 var max_ward: int = 0 # 0 就是没有护体
@@ -785,9 +786,13 @@ func drop_aura(now: bool = false) -> void:
 
 
 func apply_heal(hp_gain: int, qi_gain: int = 0) -> void:
+	var had_hp := hp
+	var had_qi := qi
 	hp = mini(max_hp, hp + roundi(maxi(0, hp_gain) * Statuses.heal_mult(self)))
 	if max_qi > 0:
 		qi = mini(max_qi, qi + roundi(maxi(0, qi_gain) * Statuses.qi_mult(self)))
+	if hp - had_hp > max_hp * BoonFx.HEAL_MIN or qi - had_qi > max_qi * BoonFx.HEAL_MIN:
+		healed.emit()
 
 
 func spawn_afterimage(parent_node: Node3D, world_pos: Vector3, tint: Color = Color(0.42, 0.94, 1.0)) -> void:
@@ -993,6 +998,9 @@ func _ensure_sprite_nodes() -> void:
 	sprite_mat.set_shader_parameter("grid_size", Vector2(4.0, 4.0))
 	sprite_mesh.material_override = sprite_mat
 	add_child(sprite_mesh)
+	add_child(StatusFx.new())
+	add_child(BoonFx.new())
+	add_child(QiOrbFx.new())
 
 
 func _apply_sheet(sheet_name: String, force: bool = false) -> void:
