@@ -32,8 +32,8 @@ void fragment() {
 	}
 	vec3 g = t.rgb * grass_tint * mix(0.8, 1.2, v_inst.g);
 	float luma = dot(g, vec3(0.299, 0.587, 0.114));
-	vec3 g_autumn = mix(vec3(0.050, 0.056, 0.016), vec3(0.36, 0.33, 0.095), clamp(luma * 4.6, 0.0, 1.0));
-	vec3 g_winter = mix(g, vec3(luma) * vec3(1.05, 1.0, 0.88), 0.8);
+	vec3 g_autumn = mix(vec3(0.050, 0.056, 0.016), vec3(0.36, 0.33, 0.135), clamp(luma * 4.6, 0.0, 1.0));
+	vec3 g_winter = mix(g, vec3(luma) * vec3(1.05, 1.02, 0.96), 0.8);
 	vec3 col = g * vec3(1.06, 1.12, 0.82) * season_weights.x + g * season_weights.y + g_autumn * season_weights.z + g_winter * season_weights.w;
 	// 小野花：草尖上零星几个亮点，冬天没有
 	vec2 px = floor(v_cell * vec2(32.0, 16.0));
@@ -41,7 +41,7 @@ void fragment() {
 	if (v_inst.b > 0.5 && px.y < 11.0 && dotv > 0.55 && season_weights.w < 0.5) {
 		col = v_inst.g > 0.5 ? vec3(0.62, 0.47, 0.12) : vec3(0.60, 0.58, 0.50);
 	}
-	col = mix(col, vec3(0.56, 0.62, 0.70), step(v_cell.y, 0.55) * snow_amount * 0.7);
+	col = mix(col, vec3(0.56, 0.62, 0.70), step(v_cell.y, 0.55) * snow_amount * 0.8);
 	ALBEDO = col * mix(1.0, 0.75, wetness);
 	ROUGHNESS = mix(0.92, 0.5, wetness);
 	SPECULAR = 0.15;
