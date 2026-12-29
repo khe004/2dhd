@@ -8,6 +8,6 @@
 - 颜色跟着四季和昼夜变。两张原稿都是 agy 原创，描述在 `PROMPTS.md`。
 - 城里的街道四面是墙和屋顶，看不到天边，这次没动。
 
-1080p 不限帧：官道 111，冬天 109，河岸 110，桥上 118（最后把两层远景往近处挪了一点，没有重量）。
+1080p 不限帧：官道 110，冬天 109，河岸 109，桥上 117。
 
-检查：far-vista 111、luoyang 67、camera 27、pixel-density 84。
+检查：far-vista 111、luoyang 67、luoyang-square 19、village 31、newbie 107、camera 27、pixel-density 84、cutscene 193、seasons 27。
