@@ -471,10 +471,12 @@ func refresh_atmosphere() -> void:
 			atmosphere_system.set_dusk(bool((get_region_data(current_region_id).get("default_atmosphere", {}) as Dictionary).get("is_dusk", false)), true)
 		return
 	var season := int(AtmosphereSystem.Season.get(str(over["season"])))
-	if atmosphere_system.current_season != season:
+	var turned := atmosphere_system.current_season != season
+	if turned:
 		atmosphere_system.set_season(season, true)
-		atmosphere_system.snap_particles() # 新一季的花叶当场就满了，上一季的不能还飘着
 	_force_weather(str(over.get("weather", "")))
+	if turned:
+		atmosphere_system.snap_particles() # 新一季的花叶当场就满了，上一季的不能还飘着
 	var night := bool(over["night"])
 	if night != _night_forced or night and not atmosphere_system.is_dusk: # 读档会直接改天色，和这边记的对不上时也重设
 		_night_forced = night
