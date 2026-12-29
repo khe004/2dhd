@@ -204,7 +204,7 @@ static func _run_orb(bm: BattleManager) -> void:
 	for u: BattleUnit in [bm.hero, rest[0]]:
 		orbs.append(QiOrbFx.new())
 		u.add_child(orbs[-1])
-	var steps := [["纯阳功", ["chunyang"], 6.0], ["太极功", ["taiji"], 6.0], ["两种叠着", ["chunyang", "taiji"], 9.0]]
+	var steps := [["闪动", ["chunyang"], 7.0], ["游走", ["taiji"], 8.0], ["叠着", ["chunyang", "taiji"], 7.0]]
 	for step: Array in steps:
 		for o in orbs:
 			o.styles.assign(step[1])
@@ -234,9 +234,12 @@ static func _run_crowd(bm: BattleManager) -> void:
 		o.styles.assign([looks[i]])
 	print("[CROWD] %d" % folk.size())
 	bm.stage.recenter_camera()
-	await tree.create_timer(6.0).timeout
+	await tree.create_timer(5.0).timeout
 	bm.stage.zoom_camera(-1.0)
 	await tree.create_timer(7.0).timeout
+	for deg: float in [14.0, -28.0]: # 镜头抬高、压低，看球还圆不圆
+		bm.stage.tilt_camera(deg)
+		await tree.create_timer(2.5).timeout
 
 
 const CROWD_CELLS: Array[Vector2i] = [Vector2i(6, 5), Vector2i(8, 5), Vector2i(7, 4), Vector2i(9, 6), Vector2i(5, 6), Vector2i(8, 3), Vector2i(10, 4), Vector2i(7, 6), Vector2i(9, 5)]

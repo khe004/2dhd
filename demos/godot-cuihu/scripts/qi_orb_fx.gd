@@ -8,15 +8,16 @@ extends Node3D
 
 ## beat 是一轮闪动里每一下在第几秒、多亮；period 一轮多长；rise、fade 每一下亮起来、暗下去要多久；low 不闪时留多亮。
 ## beat 空着就是慢慢一涨一落，像呼吸。
+## motion 是两种风格：0 原地闪动；1 亮光在球面上左右、上下游走，roam 是走多快，这时不看 beat。
 const STYLES := {
 	"chunyang": { # 纯阳功：淡金，火丝往上飘，心跳一样一强一弱两下
 		"light": Color(1.0, 0.93, 0.62), "film": Color(0.98, 0.78, 0.32), "second": Color(0.98, 0.78, 0.32),
-		"pattern": 0, "flow": 1.0,
+		"pattern": 0, "flow": 1.0, "motion": 0, "roam": 0.0,
 		"period": 3.0, "beat": [[0.3, 1.0], [1.2, 0.55]], "rise": 0.35, "fade": 0.28, "low": 0.16,
 	},
-	"taiji": { # 太极功：青白，一白一青两股长丝对着绕，像呼吸
+	"taiji": { # 太极功：青白，一白一青两股长丝对着绕，亮光绕着球游走
 		"light": Color(0.90, 1.0, 0.98), "film": Color(0.55, 0.88, 0.86), "second": Color(0.16, 0.52, 0.60),
-		"pattern": 1, "flow": 0.8,
+		"pattern": 1, "flow": 0.8, "motion": 1, "roam": 1.7,
 		"period": 4.0, "beat": [], "rise": 0.0, "fade": 0.0, "low": 0.16,
 	},
 }
@@ -55,7 +56,7 @@ static func look(id: String) -> Dictionary:
 		return STYLES[id]
 	var c: Array = TINTS[id]
 	var s: Dictionary = (STYLES["taiji" if c[3] == 1 else "chunyang"] as Dictionary).duplicate()
-	s.merge({"light": c[0], "film": c[1], "second": c[2], "period": c[4]}, true)
+	s.merge({"light": c[0], "film": c[1], "second": c[2], "period": c[4], "roam": 6.5 / float(c[4])}, true)
 	return s
 
 
@@ -75,6 +76,8 @@ static func flash_at(id: String, t: float) -> float:
 	var period: float = s["period"]
 	var at := fposmod(t, period)
 	var lit := 0.0
+	if int(s["motion"]) == 1:
+		return 0.90 + 0.10 * sin(at / period * TAU)
 	if (s["beat"] as Array).is_empty():
 		lit = 0.5 - 0.5 * cos(at / period * TAU)
 	for b: Array in s["beat"]:
@@ -128,21 +131,25 @@ func _build() -> void:
 		mat.shader = load("res://shaders/qi_orb.gdshader") as Shader
 		mat.set_shader_parameter("radius", tall * SIZE)
 		mat.set_shader_parameter("heart", tall * HEART)
+		mat.set_shader_parameter("grain", BattleUnit.PIXEL_SIZE)
 		# 身前那层要大一圈，气丝会窜到球外
 		_layers.append(StatusFx.add_quad(self, mat, which, Vector2.ONE * ceilf(tall * SIZE * (3.5 if which == 1 else 2.2))))
+		if which < 2:
+			_layers[-1].position.y = tall * HEART * BattleUnit.PIXEL_SIZE # 片子的正中就是球心
 
 
 func _dress() -> void:
-	var p := {"pattern": [], "light": [], "film": [], "second": [], "flow": [], "lit": []}
+	var p := {"pattern": [], "light": [], "film": [], "second": [], "flow": [], "motion": [], "roam": [], "lit": []}
 	var shell := 0.0
 	for i in range(MAX_STACK):
 		var on := i < _shown.size()
 		var s := look(_shown[i] if on else _shown[0])
 		var lit := flash_at(_shown[i], _t) * turn_at(i, _shown.size(), _t) * _seen[i] if on else 0.0
-		shell = maxf(shell, lit)
+		shell = maxf(shell, lit * (0.35 if int(s["motion"]) == 1 else 1.0)) # 游走的薄膜一直淡着，亮的是那团光
 		p["lit"].append(lit)
 		p["pattern"].append(s["pattern"])
-		p["flow"].append(s["flow"])
+		for k: String in ["flow", "motion", "roam"]:
+			p[k].append(s[k])
 		for k: String in ["light", "film", "second"]:
 			var c: Color = s[k]
 			p[k].append(Vector3(c.r, c.g, c.b))
