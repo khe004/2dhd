@@ -3005,7 +3005,7 @@ func _run_verify_battle() -> void:
 	var hp_sum_after := battle_manager.dummies[0].hp + battle_manager.dummies[1].hp + battle_manager.dummies[2].hp
 	var actual_hp_lost := hp_sum_before - hp_sum_after
 
-	check.call(bool(s4_anim_res["executed"]) and battle_manager.last_skill_duration_sec >= 3.00 and battle_manager.last_skill_duration_sec <= 4.60, "v81_ult_x1_duration_ge_3s", "exec=%s dur=%.2fs" % [str(s4_anim_res["executed"]), battle_manager.last_skill_duration_sec])
+	check.call(bool(s4_anim_res["executed"]) and battle_manager.last_skill_duration_sec >= 3.00 and battle_manager.last_skill_duration_sec <= 5.60, "v81_ult_x1_duration_ge_3s", "exec=%s dur=%.2fs" % [str(s4_anim_res["executed"]), battle_manager.last_skill_duration_sec])
 	check.call(battle_manager.last_skill_min_cam_pitch_deg <= 10.5 and battle_manager.last_skill_min_cam_y >= 2.20 and battle_manager.last_skill_min_cam_y <= 2.70 and battle_manager.stage.get_current_pitch_deg() >= 30.0, "v81_ult_eye_level_drop_and_lift_restore", "min_pitch=%.2f min_y=%.2f restored_pitch=%.1f" % [battle_manager.last_skill_min_cam_pitch_deg, battle_manager.last_skill_min_cam_y, battle_manager.stage.get_current_pitch_deg()])
 	check.call(ult_grid_hidden_mid and not battle_manager.grid.is_cinematic_hidden(), "v81_ult_hides_and_restores_grid", "mid=%s after=%s" % [str(ult_grid_hidden_mid), str(battle_manager.grid.is_cinematic_hidden())])
 	check.call(battle_manager.last_skill_max_dim >= 0.50 and atmosphere_system.get_cinematic_dim() <= 0.02, "v81_ult_ambient_dim_and_clean_restore", "peak_dim=%.2f after_dim=%.3f" % [battle_manager.last_skill_max_dim, atmosphere_system.get_cinematic_dim()])

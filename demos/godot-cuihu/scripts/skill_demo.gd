@@ -136,6 +136,9 @@ static func _run_foe(bm: BattleManager, sid: String) -> void:
 
 
 static func _run_ally(bm: BattleManager, sid: String) -> void:
+	if bm.allies.is_empty():
+		push_error("[SKILL_DEMO] 这场没有友方，换一个带友方的遭遇")
+		return
 	var al := bm.allies[0]
 	bm.hero.set_grid_cell(Vector2i(6, 7), true)
 	al.set_grid_cell(Vector2i(6, 5), true)

@@ -191,20 +191,21 @@ static func run(main_node: Node) -> void:
 			t0 = Time.get_ticks_msec()
 			while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
 				slowest = minf(slowest, Engine.time_scale)
-				if Engine.time_scale < 0.2: # 慢放时每人头上只留最后一段的数字，前几段的已经收掉
-					numbers = maxi(numbers, bm.hud.float_text_layer.get_children().filter(func(c: Node) -> bool: return (c.get("text_str") as String).trim_prefix("-").is_valid_int() or "击" in str(c.get("text_str")) and "-" in str(c.get("text_str"))).size())
+				if Engine.time_scale < 0.2: # 慢放时前几段的数字已经收掉
+					for c in bm.hud.float_text_layer.get_children():
+						numbers += int(c.get("is_part"))
 				if how == "cut" and slowest < 0.5:
 					bm.restart_battle(true)
+					check.call(is_equal_approx(Engine.time_scale, 1.0), "slow_motion_%s_restart_resets_at_once" % sid, str(Engine.time_scale))
 					bm.set_simulation_frozen(true)
 					await tree.process_frame
 					break
 				await tree.process_frame
 			await tree.process_frame
-			var slowed := is_equal_approx(slowest, BattleManager.SLOW_SCALE) and is_equal_approx(bm.last_skill_slow_sec, BattleManager.SLOW_SEC / 2.0)
-			check.call(slowed == (how != "miss") and is_equal_approx(Engine.time_scale, 1.0) and not bm.stage.is_cinematic_active(), "slow_motion_%s_%s" % [sid, how], "最慢 %.2f，%.2f 秒" % [slowest, bm.last_skill_slow_sec])
+			var slowed := is_equal_approx(slowest, BattleManager.SLOW_SCALE) and absf(bm.last_skill_slow_sec - BattleManager.SLOW_SEC / 2.0) < 0.1
+			check.call((slowed if how == "hit" else (slowest > 0.9) == (how == "miss")) and is_equal_approx(Engine.time_scale, 1.0) and not bm.stage.is_cinematic_active(), "slow_motion_%s_%s" % [sid, how], "最慢 %.2f，%.2f 秒" % [slowest, bm.last_skill_slow_sec])
 			if how == "hit":
-				var landed := (cast["hits"] as Array).filter(func(h: Dictionary) -> bool: return not bool(h.get("dodged", false))).size()
-				check.call(numbers > 0 and numbers <= landed, "slow_motion_%s_one_number_each" % sid, "%d 个数字，打中 %d 人" % [numbers, landed])
+				check.call(numbers == 0 and int(cast["total_damage"]) > 0, "slow_motion_%s_no_old_numbers" % sid, str(numbers))
 			if how == "cut": # 重开后各回各位，摆回来
 				bm.hero.set_grid_cell(Vector2i(7, 5), true)
 				bm.dummies[0].set_grid_cell(Vector2i(8, 6), true)
@@ -228,6 +229,70 @@ static func run(main_node: Node) -> void:
 	await tree.process_frame
 	await tree.process_frame
 	check.call(had_fx and bm.wudang_vfx.get_child_count() == 0 and not bm.wudang_vfx.is_paused and not bm.hitstop_active and not bm.grid.is_cinematic_hidden() and bm.atmosphere_system.get_cinematic_dim() < 0.01 and not bm.stage.is_cinematic_active(), "mid_cast_exit_cleans_up")
+
+	# 10b. 慢到一半切二倍速，剩下的时间跟着缩；慢到一半撤离或退出，时间当场放回原速；沈青鸢的太极剑留手打出 0 伤也慢放
+	var enc := bm.current_encounter
+	var slow_enough := func() -> bool: return Engine.time_scale < 0.2
+	for how: String in ["switch", "leave", "exit"]:
+		main_node.set("in_battle_mode", false)
+		main_node.call("_enter_battle_immediate", true)
+		bm.set_simulation_frozen(true)
+		bm.set_combat_rng_override(0.99)
+		bm.set_skill_slot(def)
+		ms.learned_skill_ranks["taiji_sword"] = 1
+		bm.hero.set_grid_cell(Vector2i(7, 5), true)
+		bm.dummies[0].set_grid_cell(Vector2i(8, 6), true)
+		reset.call()
+		bm.speed_mult = 1.0
+		bm.execute_hero_skill(slot, bm.hero.grid_cell)
+		t0 = Time.get_ticks_msec()
+		while not slow_enough.call() and Time.get_ticks_msec() - t0 < 10000:
+			await tree.process_frame
+		var was_slow := bool(slow_enough.call())
+		if how == "switch":
+			for i in range(6):
+				await tree.process_frame
+			bm.speed_mult = 2.0
+			while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+				await tree.process_frame
+			check.call(was_slow and bm.last_skill_slow_sec > 0.74 and bm.last_skill_slow_sec < 1.4 and is_equal_approx(Engine.time_scale, 1.0), "slow_motion_follows_speed_switch", "%.2f 秒" % bm.last_skill_slow_sec)
+		elif how == "leave":
+			bm._end_slow() # 撤离按钮先走这一步，再放幕布
+			await tree.process_frame
+			await tree.process_frame
+			check.call(was_slow and is_equal_approx(Engine.time_scale, 1.0), "slow_motion_stops_for_curtain", str(Engine.time_scale))
+		bm.exit_battle_immediate()
+		if how == "exit":
+			check.call(was_slow and is_equal_approx(Engine.time_scale, 1.0), "slow_motion_exit_resets_at_once", str(Engine.time_scale))
+	bm.speed_mult = 2.0
+	bm.set_encounter("wudang_trial_shen")
+	main_node.set("in_battle_mode", false)
+	main_node.call("_enter_battle_immediate", true)
+	bm.set_simulation_frozen(true)
+	bm.set_combat_rng_override(0.99)
+	var shen := bm.dummies[0]
+	bm.hero.set_grid_cell(Vector2i(6, 5), true)
+	shen.set_grid_cell(Vector2i(8, 5), true)
+	shen.enemy_skill_ids.assign(["wd_shen_taiji"])
+	shen.enemy_cooldowns = {"wd_shen_taiji": 0}
+	bm.hero.hp = int(bm.hero.max_hp * 0.1)
+	var hp_kept := bm.hero.hp
+	bm.last_skill_slow_sec = 0.0
+	await bm._execute_bandit_turn(shen, false)
+	check.call(bm.last_skill_slow_sec > 0.7 and bm.hero.hp == hp_kept and is_equal_approx(Engine.time_scale, 1.0), "slow_motion_for_shen_even_when_she_spares", "%.2f 秒，血 %d" % [bm.last_skill_slow_sec, bm.hero.hp])
+	# 收数字只收前几段的伤害，破体这些字留着
+	bm.hud.clear_floating_texts()
+	await tree.process_frame
+	bm.hud.spawn_floating_text(bm.hero.get_head_world_pos(), bm.camera, "破体!", Color.WHITE)
+	bm.hud.spawn_floating_text(bm.hero.get_head_world_pos(), bm.camera, "-40", Color.WHITE, true, false, 2, Vector2.ZERO, 0.0, true)
+	bm.hud.retire_part_numbers()
+	t0 = Time.get_ticks_msec()
+	while bm.hud.float_text_layer.get_child_count() > 1 and Time.get_ticks_msec() - t0 < 2000:
+		await tree.process_frame
+	check.call(bm.hud.float_text_layer.get_child_count() == 1 and str(bm.hud.float_text_layer.get_child(0).get("text_str")) == "破体!", "only_part_numbers_retire")
+	bm.exit_battle_immediate()
+	bm.set_encounter(enc)
+	await tree.process_frame
 
 	# 11. 武学页面里装的招，开战就放进出招格；换回来再开战也跟着换；战斗中不能换
 	ms.reset_to_showcase_state(false)

@@ -158,7 +158,7 @@ static func finish(bm: BattleManager, unit: BattleUnit, skill_id: String, dir: V
 		bm.wudang_vfx.spawn_cotton_burst(bm.enemy_target.position, 0.70, 1.0)
 	var tail := float(show["tail"])
 	if landed and str(show["fx"]) == "taiji": # 绝式和主角一样：慢放完直接切回来
-		if not await bm._slow_finish(true, gen):
+		if not await bm._slow_finish(true, gen) or not bm._bandit_turn_valid(gen, unit):
 			return false
 	elif not await _wait(bm, unit, tail * 0.55, gen):
 		return false

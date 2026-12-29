@@ -220,6 +220,7 @@ class VerticalCalligraphyBanner extends Control:
 # ------------------------------------------------------------------------------
 class StylizedDamagePopup extends Control:
 	var text_str: String = ""
+	var is_part := false # 多段招前几段的伤害
 	var font_size: int = 24
 	var outline_size: int = 7
 	var top_color: Color = Color(1.0, 0.94, 0.72)
@@ -886,7 +887,8 @@ func spawn_floating_text(
 	frozen: bool = false,
 	tier: int = -1,
 	screen_offset: Vector2 = Vector2.ZERO,
-	rot_deg: float = 0.0
+	rot_deg: float = 0.0,
+	part: bool = false
 ) -> void:
 	if float_text_layer == null or cam == null or cam.is_position_behind(world_pos):
 		return
@@ -944,6 +946,7 @@ func spawn_floating_text(
 			dur = 1.24
 
 	var popup := StylizedDamagePopup.new(text, use_font, fsize, outline_sz, top_col, bot_col, rot_deg)
+	popup.is_part = part
 	popup.position = sp - popup.size * 0.5 + Vector2(0.0, -28.0)
 	float_text_layer.add_child(popup)
 
@@ -958,11 +961,13 @@ func spawn_floating_text(
 	tw.tween_callback(popup.queue_free)
 
 
-## 多段招最后一击之前叫一声：前几段的字赶紧淡掉，免得和最后的大数叠在一起
-func retire_floating_texts() -> void:
+## 多段招最后一击之前叫一声：前几段的伤害数字赶紧淡掉，免得和最后的大数叠在一起。破体、内伤这些字不动
+func retire_part_numbers() -> void:
 	if float_text_layer == null:
 		return
-	for c: CanvasItem in float_text_layer.get_children():
+	for c: Node in float_text_layer.get_children():
+		if not (c is StylizedDamagePopup and c.is_part):
+			continue
 		var tw := c.create_tween()
 		_float_tweens.append(tw)
 		tw.tween_property(c, "self_modulate:a", 0.0, 0.10)
