@@ -24,7 +24,7 @@
     { "id": "wd_reveal_fail", "region": "S05_wudang_mountain", "scene": "wd_reveal_fail", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps=ignored"], "once": true, "x": [-7, 7], "z": [17.2, 25.4] },
     { "id": "wd_reveal", "region": "S05_wudang_mountain", "scene": "wd_reveal", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps", "!flag:wudang_hidden_trial_steps=ignored"], "x": [-7, 7], "z": [17.2, 25.4] },
     { "id": "wd_farewell_road", "region": "S05_wudang_mountain", "scene": "wd_farewell_road", "cond": ["flag:wudang_farewell_road", "sect:wudang:insighted"], "x": [-60, 60], "z": [-80, 80] },
-    { "id": "ly_first_sight", "region": "C01_ly_south_gate", "scene": "ly_first_sight", "once": true, "x": [-16, 19.5], "z": [2.0, 13.6] },
+    { "id": "ly_first_sight", "region": "C01_ly_south_gate", "scene": "ly_first_sight", "cond": "!visited:C01_luoyang_city", "once": true, "x": [-16, 19.5], "z": [2.0, 13.6] },
     { "id": "wd_footprints", "region": "S05_wudang_wild", "scene": "wd_footprints", "cond": "sect:wudang:disciple", "once": true, "x": [24.6, 28.4], "z": [-15.2, -11.6] },
     { "id": "wd_knock", "region": "S05_wudang_dorm", "scene": "wd_knock", "cond": ["sect:wudang:rested", "!flag:wudang_morning_sparring_habit"], "x": [-60, 60], "z": [-60, 70] },
     { "id": "wd_pavilion", "region": "S05_wudang_mountain", "scene": "wd_pavilion", "cond": ["sect:wudang:rested", "!flag:wudang_morning_sparring_habit"], "x": [-60, 60], "z": [-60, 70] },

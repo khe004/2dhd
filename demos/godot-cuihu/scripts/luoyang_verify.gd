@@ -57,6 +57,22 @@ static func _south_gate(main_node: Node3D, check: Callable) -> void:
 	# 走到河边，镜头抬起来看城楼；看过就不再演
 	var trig: Dictionary = (cs.triggers as Array).filter(func(t: Dictionary) -> bool: return str(t["scene"]) == "ly_first_sight")[0]
 	player.set_pose(Vector3(0.6, 0.0, 13.0), 3, 0)
+	var seen := cs.seen_flag("ly_first_sight")
+	var before := router.visited_regions.duplicate()
+	router.visited_regions[C01] = true # 进过城的旧存档：从城里往外走，不回头补看
+	var old_save := cs.check_triggers()
+	router.visited_regions.erase(C01)
+	player.set_pose(_v3(spawns["from_road"]["pos"]), 3, 0)
+	var too_soon := cs.check_triggers()
+	player.set_pose(Vector3(0.6, 0.0, 13.0), 3, 0)
+	var opened := cs.check_triggers() and cs.is_playing
+	cs.skip()
+	for _i in range(60):
+		if not cs.is_playing:
+			break
+		cs.tick(1.0 / 30.0)
+	check.call(not old_save and not too_soon and opened and not cs.is_playing and not player.controls_locked and bool(main_node.game_state.get_flag(seen, false)) and not cs.check_triggers(), "first_sight_by_the_moat", str([old_save, too_soon, opened]))
+	router.visited_regions = before
 	cs.play("ly_first_sight")
 	var top := 0.0
 	for _i in range(600):
@@ -71,7 +87,30 @@ static func _south_gate(main_node: Node3D, check: Callable) -> void:
 	var back: Array = await WudangWildVerify._walk(main_node, [Vector2(3.4, 17.2)])
 	await _frames(tree)
 	var south := str(dq.get_nearest_interactable().get("id", ""))
-	check.call(back[0] == null and south == "portal_gate_to_heifeng", "road_south_goes_back", south)
+	dq.try_interact_nearby(true)
+	await _frames(tree)
+	for _i in range(240):
+		if not router._transition_busy:
+			break
+		await tree.process_frame
+	check.call(back[0] == null and south == "portal_gate_to_heifeng" and router.current_region_id == T02, "road_south_goes_back", "%s %s" % [south, router.current_region_id])
+	router.travel_to(GATE, "from_road", true)
+	await _frames(tree)
+	map = router.active_region_node as RegionLuoyangSouthGate
+	map.ambient.step_simulation(0.1)
+	var sunk: Array[String] = []
+	for npc: Dictionary in map.ambient._npcs:
+		var holder := npc["node"] as Node3D
+		if absf(map.sample_walkable_height(Vector2(holder.position.x, holder.position.z)) - holder.position.y) > 0.03:
+			sunk.append("%s %.2f" % [holder.name, holder.position.y])
+	check.call(sunk.is_empty(), "walkers_on_the_ground", str(sunk))
+	var grain: Array[String] = []
+	var density := PixelDensityAudit.collect(map)
+	for key: String in density:
+		var k := float(density[key]["m_per_px"]) / PixelDensityAudit.TARGET_M_PER_PX
+		if k < PixelDensityAudit.MIN_RATIO or k > PixelDensityAudit.MAX_RATIO:
+			grain.append("%s %.2f" % [key, k])
+	check.call(grain.is_empty() and main_node._count_linear_filtered_world_mats(map) == 0, "gate_pixel_density", str(grain))
 	var walk: Array = await WudangWildVerify._walk(main_node, [Vector2(1.8, 12.6), Vector2(2.0, 9.6), Vector2(2.0, 3.0), Vector2(1.2, -4.0), Vector2(1.0, -5.4)])
 	player.use_forced_input = true
 	player.forced_input = Vector2(0.0, -1.0)
