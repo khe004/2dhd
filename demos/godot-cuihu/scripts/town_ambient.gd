@@ -222,7 +222,7 @@ func step_simulation(delta: float) -> void:
 			var step_dir := delta_xz / dist
 			holder.position.x += step_dir.x * move_d
 			holder.position.z += step_dir.y * move_d
-			holder.position.y = 0.0
+			holder.position.y = target.y # 同一段路两头一样高
 
 			var row := _dir_to_row(step_dir)
 			npc["row"] = row

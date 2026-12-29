@@ -416,6 +416,8 @@ func _ready() -> void:
 	conditions.register("newbie?", newbie_village.check_cond_syntax)
 	conditions.register("escort", newbie_village.escort.check_cond)
 	conditions.register("escort?", newbie_village.escort.check_cond_syntax)
+	conditions.register("visited", func(id: String) -> bool: return world_router.visited_regions.has(id))
+	conditions.register("visited?", func(id: String) -> String: return "" if world_router.regions_by_id.has(id) else "没有这张图 " + id)
 	battle_manager.conditions = conditions
 	sect_story_director.conditions = conditions
 	cutscene_player = CutscenePlayer.new()
