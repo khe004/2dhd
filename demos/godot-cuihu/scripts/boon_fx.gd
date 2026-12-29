@@ -31,9 +31,21 @@ var _t := 0.0
 
 func _ready() -> void:
 	unit = get_parent() as BattleUnit
+	add_to_group(StatusFx.GROUP)
 	unit.healed.connect(func() -> void:
 		_heal_left = HEAL_SEC
 		_born["heal"] = _t)
+
+
+## 马上全收掉，不慢慢淡
+func reset() -> void:
+	_heal_left = 0.0
+	_had = {}
+	_born = {}
+	for id: String in _layers:
+		_seen[id] = 0.0
+		for m: MeshInstance3D in _layers[id]:
+			m.visible = false
 
 
 ## 身上现在有哪几样正面状态 -> 几层（几回合）
@@ -60,11 +72,15 @@ func showing() -> String:
 
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	_t += delta
 	_heal_left = maxf(0.0, _heal_left - delta)
 	var on := active(unit)
 	for id: String in on:
 		if int(on[id]) > int(_had.get(id, 0)):
+			_born[id] = _t
+		elif _heal_left > 0.0 and _t - float(_born.get(id, -99.0)) < BRIGHT_SEC: # 架招时也回血：等回血那圈收了再从头展开
 			_born[id] = _t
 	_had = on
 	var now := showing()
@@ -72,6 +88,8 @@ func _process(delta: float) -> void:
 		_layers[now] = [_layer(now, 0), _layer(now, 1), _layer(now, 2)]
 		_seen[now] = 0.0
 	for id: String in _layers:
+		if float(_seen[id]) == 0.0 and id != now:
+			continue
 		var age := _t - float(_born.get(id, 0.0))
 		_seen[id] = move_toward(float(_seen[id]), 1.0 if id == now else 0.0, delta * FADE_SPEED)
 		var settle := lerpf(1.0, REST_STRENGTH, smoothstep(BRIGHT_SEC, BRIGHT_SEC + 1.0, age))

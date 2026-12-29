@@ -52,6 +52,7 @@ static func run(main_node: Node) -> void:
 		if _visible(fx._layers[id]) != 0:
 			bad.append("%s 没收掉" % id)
 	check.call(bad.is_empty(), "each_ailment_shows_and_clears", "%d 种 %s" % [StatusFx.KINDS.size(), bad])
+	bad.clear()
 	for id: String in Statuses.ORDER:
 		if not StatusFx.KINDS.has(id):
 			bad.append(id)
@@ -69,7 +70,8 @@ static func run(main_node: Node) -> void:
 		most = maxi(most, now)
 	check.call(most == StatusFx.SHOWN and seen.size() == 3, "three_ailments_take_turns", "同时 %d，轮到过 %s" % [most, seen.keys()])
 	foe.is_alive = false
-	check.call(StatusFx.active(foe).is_empty(), "fallen_unit_shows_no_ailment")
+	_step(fx, 0.5)
+	check.call(StatusFx.active(foe).is_empty() and _lit(fx) == 0, "fallen_unit_shows_no_ailment")
 	foe.is_alive = true
 	_clear(foe)
 
@@ -100,6 +102,17 @@ static func run(main_node: Node) -> void:
 	check.call(ring.showing() == "heal", "big_heal_lights_ring")
 	_step(ring, BoonFx.HEAL_SEC + 0.1)
 	check.call(ring.showing() == "", "heal_ring_is_brief")
+	bm._apply_guard_stance(foe, {"guard_turns": 2, "heal": 300})
+	_step(ring, 0.5)
+	var first := ring.showing()
+	_step(ring, BoonFx.HEAL_SEC)
+	check.call(first == "heal" and ring.showing() == "guard" and ring._t - float(ring._born["guard"]) < 0.6, "guard_ring_waits_for_heal", "%s 之后 %s" % [first, ring.showing()])
+	foe.apply_heal(300)
+	foe.is_alive = false
+	_step(ring, 0.5)
+	check.call(_lit(ring) == 0, "fallen_unit_has_no_ring")
+	foe.is_alive = true
+	foe.guard_turns = 0
 
 	# ---------- 3. 斗气跟着运功
 	var orb := _find(hero, QiOrbFx) as QiOrbFx
@@ -128,8 +141,63 @@ static func run(main_node: Node) -> void:
 	hero.front_art = InnerArts.CHUNYANG
 	hero.qi_buff_turns = 2
 	hero.is_alive = false
-	check.call(QiOrbFx.active(hero).is_empty(), "fallen_unit_has_no_ball")
+	_step(orb, 1.0)
+	check.call(QiOrbFx.active(hero).is_empty() and _lit(orb) == 0, "fallen_unit_has_no_ball")
 	hero.is_alive = true
+	hero.max_ward = 40
+	hero.ward = 1
+	_step(orb, 1.0)
+	var before := _lit(orb)
+	Ward.strike(hero, 200, 100) # 被打破体，运着的功散掉
+	_step(orb, 1.0)
+	check.call(before == 3 and hero.ward == 0 and _lit(orb) == 0, "ball_goes_with_broken_ward", "%d 层" % before)
+	foe.front_art = InnerArts.TAIJI
+	foe.art_ranks = {InnerArts.TAIJI: 1}
+	foe.qi = foe.max_qi
+	await bm._enemy_channel(foe, true, 0)
+	var theirs := _find(foe, QiOrbFx) as QiOrbFx
+	_step(theirs, 1.0)
+	check.call(theirs.styles == (["taiji"] as Array[String]) and _lit(theirs) == 3, "foe_channels_the_same_ball")
+
+	# ---------- 4. 换内功、重开、退场
+	var ms: MartialMeridianSystem = main_node.get("martial_meridian_system")
+	ms.learn_internal_art(InnerArts.CHUNYANG)
+	ms.learn_internal_art(InnerArts.EMEI)
+	ms.set_primary_internal(InnerArts.CHUNYANG, false)
+	ms.sub_internal_ids.assign([InnerArts.EMEI])
+	bm.restart_battle(true)
+	bm._start_hero_channel()
+	hero.qi_buff_turns = 3
+	_step(orb, 1.0)
+	before = _lit(orb)
+	var swapped := bm.switch_front_art(InnerArts.EMEI)
+	_step(orb, 1.0)
+	check.call(before == 3 and swapped and _lit(orb) == 0, "switching_art_drops_the_ball", "%d 层，换成 %s" % [before, swapped])
+	for leave: bool in [false, true]:
+		foe = bm.dummies[0]
+		foe.statuses = {"burn": 2}
+		foe.max_hp = 1000
+		foe.hp = 100
+		foe.apply_heal(300)
+		foe.front_art = InnerArts.CHUNYANG
+		foe.qi_buff_turns = 2
+		var all: Array[Node] = [_find(foe, StatusFx), _find(foe, BoonFx), _find(foe, QiOrbFx)]
+		for n in all:
+			_step(n, 0.5)
+		var on := all.filter(func(n: Node) -> bool: return _lit(n) > 0).size()
+		if leave:
+			bm.exit_battle_immediate()
+			var t: float = all[2]._t
+			_step(all[2], 0.5)
+			check.call(on == 3 and is_equal_approx(all[2]._t, t), "effects_rest_outside_battle")
+			bm.enter_battle(-1, true)
+		else:
+			bm.restart_battle(true)
+		for n in all:
+			_step(n, 0.05)
+		var left := all.filter(func(n: Node) -> bool: return _lit(n) > 0).size()
+		check.call(on == 3 and left == 0, "nothing_carries_over_%s" % ("reentry" if leave else "restart"), "%d 套亮着，之后剩 %d 套" % [on, left])
+	bm.set_simulation_frozen(true)
 	check.call(int(QiOrbFx.look("chunyang")["motion"]) == 0 and int(QiOrbFx.look("taiji")["motion"]) == 1, "chunyang_flashes_taiji_roams")
 	var low := 9.0
 	var high := 0.0
@@ -139,7 +207,7 @@ static func run(main_node: Node) -> void:
 		high = maxf(high, v)
 	check.call(low < 0.3 and high > 0.95 and high <= 1.0, "flash_dims_and_peaks", "%.2f 到 %.2f" % [low, high])
 
-	# ---------- 4. 叠几种、人多
+	# ---------- 5. 叠几种、人多
 	orb.forced = true
 	orb.styles = ["chunyang", "taiji", "jade", "rose"]
 	_step(orb, 1.0)
@@ -185,6 +253,11 @@ static func _step(n: Node, sec: float) -> void:
 
 static func _visible(layers: Array) -> int:
 	return layers.filter(func(m: MeshInstance3D) -> bool: return m.visible).size()
+
+
+## 这套效果现在亮着几片
+static func _lit(fx: Node) -> int:
+	return fx.get_children().filter(func(m: MeshInstance3D) -> bool: return m.visible).size()
 
 
 static func _give(u: BattleUnit, id: String) -> void:

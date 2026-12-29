@@ -51,6 +51,18 @@ var _stray := 0.0
 var _strength := 0.0
 var _layers: Array[MeshInstance3D] = []
 var _t := 0.0
+var _dressed: Array[String] = [] # 颜色、花纹已经送进着色器的是哪几种
+static var _looks: Dictionary = {}
+
+
+## 马上收掉，不慢慢淡
+func reset() -> void:
+	_shown.clear()
+	_seen.clear()
+	_strength = 0.0
+	_stray = 0.0
+	for m in _layers:
+		m.visible = false
 
 
 ## u 身上这会儿该有哪几种
@@ -69,9 +81,12 @@ static func aura_share(u: BattleUnit) -> float:
 static func look(id: String) -> Dictionary:
 	if STYLES.has(id):
 		return STYLES[id]
+	if _looks.has(id):
+		return _looks[id]
 	var c: Array = TINTS[id]
 	var s: Dictionary = (STYLES["taiji" if c[3] == 1 else "chunyang"] as Dictionary).duplicate()
 	s.merge({"light": c[0], "film": c[1], "second": c[2], "period": c[4], "roam": 6.5 / float(c[4])}, true)
+	_looks[id] = s
 	return s
 
 
@@ -83,6 +98,7 @@ static func crowd_at(n: int) -> float:
 func _enter_tree() -> void:
 	_t = float(get_tree().get_node_count_in_group(GROUP)) * 1.37 # 各亮各的，不一起闪
 	add_to_group(GROUP)
+	add_to_group(StatusFx.GROUP)
 
 
 ## 第 t 秒闪到多亮，0 到 1
@@ -112,6 +128,8 @@ static func turn_at(i: int, n: int, t: float) -> float:
 
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	_t += delta
 	if not forced:
 		styles = active(get_parent() as BattleUnit)
@@ -158,7 +176,11 @@ func _build() -> void:
 
 
 func _dress() -> void:
-	var p := {"pattern": [], "light": [], "film": [], "second": [], "flow": [], "motion": [], "roam": [], "lit": []}
+	var p := {"lit": []}
+	var fresh := _dressed != _shown # 换了样子才重送颜色和花纹
+	if fresh:
+		_dressed = _shown.duplicate()
+		p.merge({"pattern": [], "light": [], "film": [], "second": [], "flow": [], "motion": [], "roam": []})
 	var shell := 0.0
 	for i in range(MAX_STACK):
 		var on := i < _shown.size()
@@ -166,6 +188,8 @@ func _dress() -> void:
 		var lit := flash_at(_shown[i], _t) * turn_at(i, _shown.size(), _t) * _seen[i] if on else 0.0
 		shell = maxf(shell, lit * (0.35 if int(s["motion"]) == 1 else 1.0)) # 游走的薄膜一直淡着，亮的是那团光
 		p["lit"].append(lit)
+		if not fresh:
+			continue
 		p["pattern"].append(s["pattern"])
 		for k: String in ["flow", "motion", "roam"]:
 			p[k].append(s[k])

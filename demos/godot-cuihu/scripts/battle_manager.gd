@@ -933,6 +933,7 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	if hero_hp_pct < 100.0:
 		hero.hp = clampi(roundi(hero.max_hp * hero_hp_pct / 100.0), 1, hero.max_hp)
 	_reset_enemy_units()
+	get_tree().call_group(StatusFx.GROUP, "reset") # 上一局身上的效果不带进来
 	_slip_this_turn = false
 	_light_used = false
 	_ult_used = false

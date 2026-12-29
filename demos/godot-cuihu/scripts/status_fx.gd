@@ -9,6 +9,7 @@ const KINDS := {
 	"ward_broken": 7, "pulse_lock": 8, "mianjin": 9, "inner_wound": 10, "armor_shred": 11,
 }
 const ON_GROUND: Array[String] = ["poison", "frost", "bleed", "root"] # 脚下也有一层的
+const GROUP := "unit_fx" # 三套效果都在这一组，重开时一起收
 const SHOWN := 2
 const TURN_SEC := 1.8 # 超过两样时多久换一次
 const FADE_SPEED := 4.0
@@ -23,6 +24,15 @@ var _t := 0.0
 
 func _ready() -> void:
 	unit = get_parent() as BattleUnit
+	add_to_group(GROUP)
+
+
+## 马上全收掉，不慢慢淡
+func reset() -> void:
+	for id: String in _layers:
+		_seen[id] = 0.0
+		for m: MeshInstance3D in _layers[id]:
+			m.visible = false
 
 
 ## 身上现在有哪几样要画的。只画负面的，正面的在 boon_fx.gd
@@ -47,6 +57,8 @@ static func active(u: BattleUnit) -> Array[String]:
 
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree(): # 出了战斗，人还留着
+		return
 	_t += delta
 	var on := active(unit)
 	if on.size() > SHOWN:
@@ -59,6 +71,8 @@ func _process(delta: float) -> void:
 				_layers[id].append(_layer(id, 2))
 			_seen[id] = 0.0
 	for id: String in _layers:
+		if float(_seen[id]) == 0.0 and not on.has(id):
+			continue
 		_seen[id] = move_toward(float(_seen[id]), 1.0 if on.has(id) else 0.0, delta * FADE_SPEED)
 		for m: MeshInstance3D in _layers[id]:
 			m.visible = float(_seen[id]) > 0.0
