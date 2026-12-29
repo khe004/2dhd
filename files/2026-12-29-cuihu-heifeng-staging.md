@@ -16,6 +16,6 @@
 
 - 镜头比原来远一到五成，人和背景都进画面。听水石和桥头开演时，不相干的村民先收起来。
 - 1920×1080 不限帧，最低：车马场 66，听水石 64，劫镖 90（测的时候别的线程也在跑游戏）。
-- 检查：cutscene 193、newbie 107、escort 32、village 31、dialogue-world 69、wudang-story 125、far-vista 112、luoyang 67、ally 47、battle 102。
+- 检查：cutscene 193、newbie 110、escort 32、village 31、dialogue-world 69、wudang-story 125、far-vista 112、luoyang 67、ally 47、battle 102。
 - 录像用 `--capture-newbie-film=<演出 id>[:west][,<依次选第几项>…]`。
 - 顺手改了 PR 123 审查的三条建议：邙山加宽，走到最东头也不断；补一条进城后景深还原的检查；改正一句注释。

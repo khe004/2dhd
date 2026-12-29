@@ -120,6 +120,19 @@ static func run(main_node: Node) -> void:
 		check.call(fell and not _cut.is_playing and gs.get_flag("cuihu_stand", "") == ["shield", "receipt", "silent"][pick], "knocked_down_%d" % pick)
 		check.call(nv.current_step() == "learn_breath" and not player.carrying and _clock(gs) == NewbieVillage.SHICHEN_DUSK and not player.controls_locked, "sent_to_the_stone_%d" % pick)
 	await _settle(tree)
+	for turn: Array in [["cv_yard", "newbie:delivered"], ["cv_listen", "newbie:learn_breath"]]: # 黑屏里换时辰，压暗和火盆要先收掉
+		var dark := 0.0
+		var lit: Array[String] = []
+		for s: Dictionary in _cut.scenes[turn[0]]["steps"]:
+			if s["do"] == "dim":
+				dark = float(s["to"])
+			elif s["do"] == "fire":
+				lit.erase(str(s["id"]))
+				if not bool(s.get("off", false)):
+					lit.append(str(s["id"]))
+			elif str(s.get("action", "")) == turn[1]:
+				break
+		check.call(is_zero_approx(dark) and lit.is_empty(), "stage_light_off_before_time_jumps", "%s %.2f %s" % [turn[0], dark, lit])
 	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
 	check.call(bool(nv.region_atmosphere(NewbieVillage.REGION_ID)["night"]) and atmo.get_season_name() == "SPRING", "dusk_falls")
 	var at_dusk := _dq.export_state()
@@ -219,6 +232,7 @@ static func run(main_node: Node) -> void:
 	_cut.choose(1)
 	_cut.skip()
 	check.call(not _cut.is_playing and player.position.x > -7.0 and nv.current_step() == "stop_scout", "can_step_back_from_scout")
+	check.call(_dq.active_npc_entries.all(func(e: Dictionary) -> bool: return (e["node"] as Node3D).visible), "villagers_back_after_the_scene")
 	_cut.play("cv_bridge", "west")
 	_cut.skip()
 	_cut.choose(0)
@@ -596,17 +610,20 @@ static func film(main_node: Node, spec: String) -> void:
 		for step: String in steps.slice(0, need):
 			_dq.advance_quest(NewbieVillage.QUEST_ID, step)
 		if arg[0].begins_with("heifeng"):
-			(main_node.get("world_router") as WorldRouter).travel_to("T02_heifeng_road_proto", "", true)
+			(main_node.get("game_state") as GameStateStore).set_flag(EscortFate.FLAG_MISSED, arg[0].begins_with("heifeng_toll"))
+			(main_node.get("world_router") as WorldRouter).travel_to("T02_heifeng_road_proto", "from_" + side, true)
 			await _settle(tree)
 		nv.sync_world()
-		if arg[0] == "cv_yard": # 从走近开演的那条线上起步，不录远路
-			(main_node.get("player") as PlayerController).set_pose(Vector3(-7.6, VillageGround.height(Vector2(-7.6, 1.7)), 1.7), 2, 0)
+		var from: Dictionary = {"cv_yard": Vector2(-7.6, 1.7), "cv_listen": Vector2(-9.6, -4.5), "cv_bridge": Vector2(-7.3, 1.2), "cv_teahouse": Vector2(3.0, -0.7)} # 从走近开演的地方起步，不录远路
+		if from.has(arg[0]):
+			var at: Vector2 = from[arg[0]]
+			(main_node.get("player") as PlayerController).set_pose(Vector3(at.x, 1.4 if arg[0] == "cv_teahouse" else VillageGround.height(at), at.y), 2, 0)
 		_cut.play(arg[0], side)
 	while _cut.is_playing and not bool(main_node.get("in_battle_mode")):
 		_cut.auto_play = true
 		await tree.process_frame
 		if _cut._waiting == "choice":
 			await tree.create_timer(1.6).timeout
-			_cut.choose(mini(picks.pop_front() if not picks.is_empty() else 0, _cut._options.size() - 1))
+			_cut.choose(clampi(picks.pop_front() if not picks.is_empty() else 0, 0, _cut._options.size() - 1))
 	await tree.create_timer(1.6).timeout
 	tree.quit(0)

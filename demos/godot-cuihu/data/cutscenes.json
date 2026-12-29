@@ -266,7 +266,7 @@
         "luobo": {"npc": "npc_luobo", "pos": [-8.8, 1.7], "facing": "left"},
         "scout": {"npc": "npc_heifeng_scout", "moves": "blade", "title": "黑风寨", "portrait": "portrait_heifeng_blade.png", "name": "黑衣人", "pos": [-22.0, 2.1], "facing": "right"}
       },
-      "marks": {"hero_in": [-11.6, 1.7], "cart": [-12.4, 0.2], "zhou_rest": [-17.6, 1.0], "zhao_by_cart": [-9.4, 0.3], "luobo_at": [-12.6, 1.9], "scout_at": [-14.0, 1.9], "scout_far": [-20.0, 2.1], "hero_help": [-11.2, 1.9], "guard": [-12.6, 1.9], "luobo_back": [-10.8, 1.9], "fallen": [-11.6, 1.9], "zhou_up": [-16.0, 1.9], "scout_turn": [-14.4, 1.9], "mid": [-13.0, 1.9], "evening": [-12.6, 1.8], "yard_fire": [-15.1, 0.7]}
+      "marks": {"hero_in": [-11.6, 1.7], "cart": [-12.4, 0.2], "zhou_rest": [-17.6, 1.0], "zhao_by_cart": [-9.4, 0.3], "luobo_at": [-12.6, 1.9], "scout_at": [-14.0, 1.9], "scout_far": [-20.0, 2.1], "hero_help": [-11.2, 1.9], "guard": [-12.6, 1.9], "luobo_back": [-10.4, 1.9], "fallen": [-11.8, 1.95], "zhou_up": [-16.0, 1.9], "scout_turn": [-14.4, 1.9], "mid": [-13.0, 1.9], "evening": [-12.6, 1.8], "yard_fire": [-15.1, 0.7]}
     },
     "cv_stone": {
       "region": "T01_watertown_proto", "empty": true,
@@ -690,7 +690,7 @@
         { "do": "shake", "amp": 0.14, "time": 0.35 },
         { "do": "flash", "time": 0.18, "color": "#ffffff50" },
         {"do": "hit", "who": "hero"},
-        { "do": "hop", "who": "hero", "to": [-11.3, 1.95], "time": 0.3, "height": 0.35 },
+        { "do": "hop", "who": "hero", "to": "fallen", "time": 0.3, "height": 0.35 },
         {"do": "pose", "who": "hero", "pose": "down"},
         { "do": "ring", "at": "hero", "color": "white", "size": 3.0, "time": 0.7 },
         {"do": "sfx", "id": "sfx_hit_light", "db": -6},
@@ -715,7 +715,7 @@
         { "do": "shake", "amp": 0.14, "time": 0.35 },
         { "do": "flash", "time": 0.18, "color": "#ffffff50" },
         {"do": "hit", "who": "hero"},
-        { "do": "hop", "who": "hero", "to": [-11.3, 1.95], "time": 0.3, "height": 0.35 },
+        { "do": "hop", "who": "hero", "to": "fallen", "time": 0.3, "height": 0.35 },
         {"do": "pose", "who": "hero", "pose": "down"},
         { "do": "ring", "at": "hero", "color": "white", "size": 3.0, "time": 0.7 },
         {"do": "sfx", "id": "sfx_hit_light", "db": -6},
@@ -808,6 +808,8 @@
         {"do": "say", "who": "zhou", "text": "行了，天都黑了。小子，有地方睡没有？我家老屋空着，灰大点，凑合一宿吧。"},
         {"do": "say", "who": "zhou", "text": "先去把脸洗洗，跟花猫似的。桥头往北，瀑布底下有块听水石，晕船那位也在那儿。"},
         {"do": "fade", "to": 1, "time": 0.6},
+        { "do": "fire", "id": "yard", "off": true },
+        { "do": "dim", "to": 0, "time": 0 },
         {"do": "action", "action": "newbie:delivered"},
         {"do": "fade", "to": 0, "time": 0.9},
         {"do": "end", "toast": "天色暗下来了。沿桥头的小路往北，去听水石。"}
@@ -850,6 +852,7 @@
         {"do": "say", "who": "envoy", "text": "使剑你得去问周铁拳。他那张嘴不饶人，骂你两句你就听着。"},
         {"do": "fade", "to": 1, "time": 1.2},
         {"do": "pose", "who": "hero", "pose": "idle"},
+        { "do": "dim", "to": 0, "time": 0 },
         {"do": "action", "action": "newbie:learn_breath"},
         {"do": "place", "who": "hero", "at": "zhou_door"},
         {"do": "face", "who": "hero", "at": "down"},
@@ -918,7 +921,7 @@
         { "do": "ring", "at": "hero_in", "color": "white", "size": 4.5, "time": 0.8 },
         {"do": "say", "who": "hero", "text": "昨天那一下我没看清楚。劳驾，再来一回？"},
         {"do": "pose", "who": "scout", "pose": "guard"},
-        { "do": "camera", "target": {"mid": ["hero_in", "scout_at"]}, "dist": 9, "pitch": 7, "look_h": 0.75, "time": 0.45, "async": true },
+        { "do": "camera", "target": {"mid": ["hero_in", "scout_at"]}, "dist": 9.5, "pitch": 14, "look_h": 0.75, "time": 0.45, "async": true },
         { "do": "dim", "to": 0.72, "time": 0.4, "async": true },
         { "do": "wait", "time": 0.35 },
         { "do": "pose", "who": ["hero", "scout"], "pose": "windup" },
@@ -927,7 +930,7 @@
         { "do": "hop", "who": "scout", "to": {"east": [-8.7, 2.7], "west": [-9.3, 2.7]}, "time": 0.2, "height": 0.15, "face": "hero" },
         { "do": "pose", "who": ["hero", "scout"], "pose": "slash" },
         { "do": "sfx", "id": "sfx_parry_block" },
-        { "do": "ring", "at": "scout_at", "color": "white", "size": 7.0, "time": 0.9 },
+        { "do": "ring", "at": { "mid": ["hero", "scout"] }, "color": "white", "size": 7.0, "time": 0.9 },
         { "do": "shake", "amp": 0.12, "time": 0.3 },
         { "do": "wait", "time": 0.45 },
         {"do": "flash", "time": 0.3},
