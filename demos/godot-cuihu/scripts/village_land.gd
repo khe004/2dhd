@@ -21,6 +21,15 @@ const FALL_Z := -13.6
 const LAKE := Rect2(-90.0, -34.0, 180.0, 96.0) # 水面和湖底铺多大
 const LILIES := [Vector2(-11.8, 9.4), Vector2(16.0, 7.6), Vector2(32.6, 14.4), Vector2(35.2, 14.6), Vector2(-30.0, 14.4), Vector2(-3.6, -4.6)]
 
+## 后山土地庙背后的远景（FarVista，看板 #132）：远山、湖乡、水雾
+const VISTA := [
+	["far", "far_karst_range", Vector3(-10.0, -9.0, -88.0), {"dist": 98.0, "tiles": 2.0, "offset": 0.3, "haze": 0.35, "foot_haze": 0.6}],
+	["far", "far_lake_hills", Vector3(-28.0, -10.4, -66.0), {"dist": 76.0, "tiles": 3.0, "offset": 0.0, "haze": 0.08, "foot_haze": 0.4}],
+	["front", "front_bamboo", Vector3(0.0, 2.2, 8.0), {"width": 1.1}],
+	["front", "front_grass", Vector3(0.0, -2.15, 8.0), {"width": 1.32, "hang": false}],
+]
+const VISTA_AREA := Rect2(-21.0, -17.2, 13.5, 4.4)
+
 var fall_mat: ShaderMaterial
 var lily_pads: Node3D # 翠湖原来那片荷塘的两组，新的荷叶荷花加进去，跟着一起换季
 var lily_flowers: Node3D
@@ -40,6 +49,7 @@ func build() -> Dictionary:
 	_build_west()
 	_build_collisions()
 	_build_plants()
+	add_child(FarVista.create(VISTA, VISTA_AREA))
 	var moon := group("VillageMoonlight")
 	for p: Vector2 in MOONLIT:
 		add_light(moon, on_ground(p) + Vector3(0.0, 4.2, 2.0), 11.0)
@@ -366,13 +376,20 @@ func _build_plants() -> void:
 			holder.name = "%s_%d_%d" % [kind.capitalize(), cell.x + 9, cell.y + 9]
 			root.add_child(holder)
 			(cells[cell] as PlantBeds).commit(holder)
+			if kind == "wood" and cell.y <= -2: # z < -16 的林子在坡顶后面，倒影里被坡和近处的树挡住，不进倒影
+				WaterSystem.set_subtree_visual_layer(holder, WaterSystem.LAYER_MAIN_ONLY)
 	for m in root.find_children("Bed_*", "MultiMeshInstance3D", true, false):
 		var id := String(m.name)
 		if id.contains("fern") or id.contains("grass") or id.contains("flower"): # 矮草小花的影子看不出来
 			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if not id.contains("reed"): # 水里照不出矮草，不进倒影，省一遍绘制；芦苇、灌木和树照旧
+				(m as VisualInstance3D).layers = WaterSystem.LAYER_MAIN_ONLY
 	var solid: Array = VillageGround.data["solid"]
 	var paths := VillageGround.paths
 	var skip := func(p: Vector2) -> bool:
+		var h := VillageGround.height(p)
+		if h < 0.0 or [Vector2(0.0, -0.5), Vector2(0.5, 0.0), Vector2(-0.5, 0.0)].any(func(o: Vector2) -> bool: return absf(h - VillageGround.height(p + o)) > 0.8):
+			return true # 土地庙背后挖开的崖壁和崖底
 		if VillageGround.shore(p) < 0.30 or GroundBlend.path_distance(p, paths) < 0.15:
 			return true
 		if Vector2((p.x + 8.5) / 2.05, (p.y + 6.1) / 1.35).length() < 1.0:
@@ -380,7 +397,7 @@ func _build_plants() -> void:
 		return solid.any(func(b: Array) -> bool: return absf(p.x - float(b[0])) < float(b[2]) - 0.3 and absf(p.y - float(b[1])) < float(b[3]) - 0.3)
 	var i := 0
 	for r: Rect2 in [Rect2(-50, -12, 20, 26), Rect2(-30, -12, 18, 22), Rect2(-12, -12, 11, 19), Rect2(-1, -12, 15, 15), Rect2(14, -10, 14, 16), Rect2(28, -10, 16, 24), Rect2(-24, -21, 20, 9), Rect2(-4, -21, 20, 9)]:
-		CragFlora.meadow(root, r, 0.0, 3.4, 10240 + i, skip, 0.2, VillageGround.height)
+		CragFlora.meadow(root, r, 0.0, 3.4, 10240 + i, skip, 0.2, VillageGround.height).layers = WaterSystem.LAYER_MAIN_ONLY
 		i += 1
 	var mist := group("VillageMist")
 	add_mist(mist, Vector3(-20.0, 7.0, -26.0), Vector2(30.0, 7.0), 1.1, 0.7, 0.28)

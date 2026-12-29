@@ -22,6 +22,12 @@
         "ambient_id": "amb_lake_cicada"
       },
       "world_map_pos": [0.72, 0.62],
+      "own_vista": true,
+      "camera_follow": {
+        "tall_zones": [
+          { "rect": [-20.5, -17.4, -1.5, -13.2], "ease": 3.5, "rise": 1.0, "back": 1.0, "pitch": -11.0 }
+        ]
+      },
       "spawns": {
         "default": {
           "pos": [0.95, 0.72, 1.25],
@@ -115,12 +121,12 @@
         },
         {
           "portal_id": "portal_west_worldmap",
-          "target_region": "C01_luoyang_city",
-          "target_spawn": "from_east_road",
+          "target_region": "C01_ly_south_gate",
+          "target_spawn": "from_road",
           "trigger_pos": [-16.0, 0.65, 1.5],
           "trigger_radius": 1.45,
           "enabled": true,
-          "interact_prompt": "西去 · 洛阳城",
+          "interact_prompt": "西去 · 洛阳定鼎门",
           "blocked_message": "官道路碑：西去三十里即达中原洛阳城（Phase 3A 城门开放后通行）。"
         }
       ],
@@ -194,13 +200,13 @@
       "portals": [
         {
           "portal_id": "portal_south_gate_to_heifeng",
-          "target_region": "T02_heifeng_road_proto",
-          "target_spawn": "from_west",
+          "target_region": "C01_ly_south_gate",
+          "target_spawn": "from_city",
           "trigger_pos": [0.0, -1.05, 23.4],
           "trigger_radius": 1.6,
           "trigger_half_x": 1.8,
           "enabled": true,
-          "interact_prompt": "出城 · 黑风官道"
+          "interact_prompt": "出城 · 定鼎门外"
         },
         {
           "portal_id": "portal_enter_wuguan",
@@ -257,6 +263,71 @@
           "rect": [-40, -20.7, 28.2, 8.8]
         }
       ]
+    },
+    {
+      "region_id": "C01_ly_south_gate",
+      "display_name": "中原·洛阳·定鼎门外",
+      "subtitle": "护城河 · 石桥 · 歇脚茶棚",
+      "province": "zhongyuan",
+      "region_type": "hub_city",
+      "sect_id": "",
+      "facilities": [],
+      "is_safe_zone": true,
+      "uses_shared_water": false,
+      "scene_path": "res://scripts/region_luoyang_south_gate.gd",
+      "default_atmosphere": {
+        "season": "AUTUMN",
+        "weather": "CLEAR",
+        "is_dusk": false
+      },
+      "audio_profile": {
+        "bgm_id": "bgm_zhongyuan_zen",
+        "ambient_id": "amb_breeze_pine"
+      },
+      "world_map_pos": [0.43, 0.46],
+      "own_vista": true,
+      "camera_follow": {
+        "tall_zones": [
+          { "rect": [-17.0, 11.5, 20.5, 18.0], "ease": 5.0, "rise": 4.0, "back": 7.5, "pitch": -14.0 }
+        ]
+      },
+      "camera_dof": { "dof_far_margin": 21.0, "dof_far_transition": 22.0 },
+      "spawns": {
+        "from_road": {
+          "pos": [2.8, 0.0, 15.6],
+          "facing": [0, -1]
+        },
+        "from_city": {
+          "pos": [0.0, 0.32, -3.6],
+          "facing": [0, 1]
+        }
+      },
+      "portals": [
+        {
+          "portal_id": "portal_gate_to_city",
+          "target_region": "C01_luoyang_city",
+          "target_spawn": "from_east_road",
+          "trigger_pos": [0.0, 0.32, -6.9],
+          "trigger_radius": 1.3,
+          "trigger_half_x": 1.6,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "进城 · 洛阳"
+        },
+        {
+          "portal_id": "portal_gate_to_heifeng",
+          "target_region": "T02_heifeng_road_proto",
+          "target_spawn": "from_west",
+          "trigger_pos": [3.4, 0.0, 17.4],
+          "trigger_radius": 1.1,
+          "trigger_half_x": 1.4,
+          "enabled": true,
+          "interact_prompt": "南去 · 黑风官道"
+        }
+      ],
+      "encounters": [],
+      "encounter_triggers": [],
+      "npcs": []
     },
     {
       "region_id": "C01_ly_wuguan_yard",

@@ -8,6 +8,7 @@ const EXPECTED := {
 	"T01_watertown_proto": ["sign_heifeng_road", "sign_wudang"],
 	"T02_heifeng_road_proto": ["sign_cuihu_station", "sign_luoyang", "sign_heifeng_flag"],
 	"C01_luoyang_city": [],
+	"C01_ly_south_gate": ["lys_plaque_south", "lys_flag_tea", "sign_luoyang"],
 	"C01_ly_wuguan_yard": ["sign_dummy"],
 	"C01_ly_inn_hall": [],
 	"C01_ly_shuyuan_hall": [],
