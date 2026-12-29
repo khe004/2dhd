@@ -11,3 +11,5 @@
 1080p 不限帧：官道 110，冬天 109，河岸 109，桥上 117。
 
 检查：far-vista 111、luoyang 67、luoyang-square 19、village 31、newbie 107、camera 27、pixel-density 84、cutscene 193、seasons 27。
+
+顺手补了翠湖（#132）复审的两条建议：崖壁东侧也不撒草，离开翠湖后剪影收起的检查写严。

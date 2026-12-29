@@ -46,9 +46,9 @@ const ROOFS := [
 	["LYE_Teahouse", "lye_market.glb", Vector3(18.0, 0.8, -31.0)], ["LYN_Yamen", "lyn_street.glb", Vector3(33.0, 2.2, -31.0)], ["LYN_Smith", "lyn_street.glb", Vector3(6.4, 4.0, -30.0)],
 ]
 const ROOF_TREES := [["fol_maple_full", -8.6, 3.6, -13.6], ["fol_maple_full", -26.4, 3.8, -15.0], ["fol_maple_full", 17.4, 3.8, -14.2], ["fol_maple_full", 26.6, 3.6, -14.8], ["fol_maple_full", -36.0, 3.8, -16.0], ["fol_maple_full", 36.6, 3.8, -16.0]]
-## 远景（看板 #134）：城墙后头是城里的明堂和塔，再远是邙山。近处是垂下来的枝叶
+## 远景（看板 #134）：城墙后头是城里的明堂和塔，再远是邙山。近处是河岸的草
 const VISTA := [
-	["far", "far_mang_hills", Vector3(-14.0, 0.5, -67.0), {"dist": 112.0, "tiles": 2.0, "haze": 0.62, "foot_haze": 0.9}],
+	["far", "far_mang_hills", Vector3(27.8, 0.5, -67.0), {"dist": 112.0, "tiles": 3.0, "haze": 0.62, "foot_haze": 0.9}],
 	["far", "far_luoyang_city", Vector3(1.0, -10.0, -57.0), {"dist": 94.0, "tiles": 2.0, "haze": 0.42, "foot_haze": 0.85}],
 	["front", "front_grass", Vector3(0.0, -2.15, 8.0), {"width": 1.32, "hang": false}],
 ]
