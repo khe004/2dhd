@@ -105,7 +105,7 @@ static func run(main_node: Node3D) -> void:
 		check.call(gone, "front_slides_right_off_the_screen", "%s 还露 %.3f" % [id, vista.front_weight(player.position)])
 
 	# 打起来以后棋盘照旧用那排水墨山，打完远景回来
-	for place: Array in [PLACES[0], PLACES[2]]:
+	for place: Array in [PLACES[0], PLACES[2], PLACES[3]]:
 		var id: String = place[0]
 		var spot: Vector3 = place[2][1]
 		router.travel_to(id, place[1], true)
@@ -124,6 +124,13 @@ static func run(main_node: Node3D) -> void:
 		await tree.process_frame
 		await tree.process_frame
 		check.call(not ink.visible and vista.is_visible_in_tree() and before > 0 and shown.call() == before, "vista_back_after_battle", "%s %d / %d" % [id, shown.call(), before])
+
+	# 翠湖的地一直留在场景里，离开以后剪影要收干净
+	var left := _vistas(main_node)[0].find_children("Front_*", "", false, false)
+	router.travel_to(ROAD, "from_east", true)
+	await tree.process_frame
+	await tree.process_frame
+	check.call(not left.is_empty() and left.all(func(n: Node) -> bool: return not (n as Node3D).is_visible_in_tree()), "front_gone_after_leaving_village")
 
 	for f in DirAccess.get_files_at("res://assets/textures"):
 		if f.ends_with(".import") and (f.begins_with("far_") or f.begins_with("front_")):
