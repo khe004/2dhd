@@ -49,7 +49,7 @@
         },
         {
           "step_id": "report_zhao",
-          "text": "向遇险镖师赵镖头复命领赏",
+          "text": "找赵镖头复命领赏",
           "trigger_type": "complete_action",
           "trigger_target": "npc_escort_zhao"
         }

@@ -122,8 +122,8 @@ var dlg_body_lbl: Label
 const TOAST_LAYER := 30
 var toast_panel: PanelContainer
 var toast_lbl: Label
-const TURNIN_HINT := "劫镖恶徒已退散！请向赵镖头复命交付悬赏。"
-const TURNIN_HINT_CITY := "劫镖恶徒已退散！去洛阳威远镖局，告诉赵镖头一声。"
+const TURNIN_HINT := "劫匪跑了。去找赵镖头复命，领悬赏。"
+const TURNIN_HINT_CITY := "劫匪跑了。去洛阳威远镖局，告诉赵镖头一声。"
 var _toast_timer: float = 0.0
 var _toast_queue: Array[String] = [] # 上一条还没收，后面的排队
 var _toast_held := false # 这一条要让人看完，后来的都排队
@@ -1217,7 +1217,7 @@ func _execute_dialogue_action(action_val: Variant) -> bool:
 		var qid := action_str.substr("complete_quest:".length())
 		complete_quest(qid)
 	elif action_str == "guide_dummy":
-		show_toast("院中木桩已标明：靠近按 E 即可演武热身。")
+		show_toast("木桩在楼下石坪上，走近按 E 动手。")
 		guide_dummy_requested.emit()
 	elif action_str == "mark_world_sects":
 		world_sects_marked = true
@@ -1470,7 +1470,7 @@ func on_region_changed(region_id: String, _spawn_id: String) -> void:
 			var step: Dictionary = steps[idx]
 			if str(step.get("trigger_type", "")) == "enter_region" and str(step.get("trigger_target", "")) == region_id:
 				_advance_quest_step(qid, str(step.get("step_id", "")))
-				show_toast("任务进度更新：已抵达黑风官道，清剿劫镖路障！")
+				show_toast("到黑风官道了。镖车就堵在路障那头。")
 	_refresh_tracker_ui()
 	_refresh_npc_indicators()
 
