@@ -9,6 +9,10 @@ const T01 := "T01_watertown_proto"
 const T02 := "T02_heifeng_road_proto"
 const GATE := "C01_ly_south_gate"
 const IDS := ["inn", "shuyuan", "notice_board", "wuguan", "cloth_shop", "apothecary", "escort_bureau", "north_gate", "liushanmen", "blacksmith", "stall_fruit", "stall_snack", "teahouse", "stall_curio", "stall_silk", "east_gate_locked", "west_pawnshop", "west_grocer", "west_lane_arch", "west_courtyard", "dark_market_gate"]
+## 错落布局之前各家店门口的位置，和往街上走两步的地方
+const OLD_DOORS := [
+	[Vector3(-30.9, 4.75, -30.5), Vector2(-30.4, -26.4)], [Vector3(-21.6, 4.75, -30.5), Vector2(-21.6, -26.4)], [Vector3(-10.1, 4.45, -30.6), Vector2(-10.1, -26.2)],
+]
 const DOOR_PORTALS := {"inn": "portal_enter_inn", "shuyuan": "portal_enter_shuyuan", "wuguan": "portal_enter_wuguan"}
 const DEV_WORDS := ["暂未开放", "占位", "TODO", "PR", "Phase", "任务"]
 ## 旧洛阳里站的地方 -> 新图的出生点、存档列表里的街名
@@ -438,6 +442,22 @@ static func run(main_node: Node3D) -> void:
 	var again := sv.load_slot("slot_2", true)
 	await _frames(tree)
 	check.call(again == "ok" and player.position.distance_to(mine) < 0.1, "new_save_stays_put", str(player.position))
+	# 错落布局之前，停在老店门口存的档：要么原地走得开，要么被送回出生点，不能卡在新的墙和台子里
+	var trapped: Array[String] = []
+	for o: Array in OLD_DOORS:
+		router.travel_to(C01, "plaza", true)
+		await _frames(tree)
+		sv.save_slot("slot_2")
+		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(sv.slot_path("slot_2")))
+		raw["system_states"]["world"]["pos"] = [o[0].x, o[0].y, o[0].z]
+		SaveVerify._write(sv.slot_path("slot_2"), JSON.stringify(raw))
+		router.travel_to(T01, "default", true)
+		var loaded := sv.load_slot("slot_2", true)
+		await _frames(tree)
+		var home := player.position.distance_to(_v3(spawns["plaza"]["pos"])) < 0.1
+		if loaded != "ok" or router.current_region_id != C01 or not (home or (await WudangWildVerify._walk(main_node, [o[1]]))[0] == null):
+			trapped.append("%s -> %s" % [o[0], player.position])
+	check.call(trapped.is_empty(), "old_shop_doors_do_not_trap", str(trapped))
 	# 夜里下着雨、当时还写死成秋天的存档：读回来季节按年历，夜和雨不变
 	router.travel_to(C01, "plaza", true)
 	_set_season(main_node, 1)

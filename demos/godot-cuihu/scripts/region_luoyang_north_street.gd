@@ -13,7 +13,7 @@ const X_END := 52.0
 const HIGH := 0.45 # 西边那段街
 const STEP_X := Vector2(-16.4, -17.4) # 三级台阶：低的一头、高的一头
 const STEP_Z := Vector2(-2.6, 3.4)
-const WALK_X := Vector2(-35.2, 30.4)
+const WALK_X := Vector2(-38.2, 30.4)
 const EDGE_Z := 4.86 # 南边石栏
 const YARD_Z := -5.45
 const WALL_Z := -13.4
@@ -125,7 +125,7 @@ static func _west_plant_height(p: Vector2) -> float:
 			if absf(p.x - float(h[1])) < float(h[4]) and p.y > float(h[2]) - float(h[5]) and p.y < float(h[2]) + 1.2:
 				return NAN
 		return BACK_Y
-	if p.y < BACK_Z + 0.2:
+	if p.y < BACK_Z + 0.2 or p.x < -X_END + 0.3: # 街面的地只铺到 -X_END，后街才更长
 		return NAN
 	if p.y > COURT_WALL_Z - 0.45 and p.y < COURT_WALL_Z + 0.6 and p.x > COURT.position.x - 0.3 and p.x < COURT.end.x + 0.3:
 		return NAN
@@ -220,7 +220,7 @@ func _build_west_ground(g: Node3D, kit: MountainKit, side: Material, turf: Mater
 		kit.rail(Vector3(minf(inner, outer) + 0.13, PODIUM_Y + 0.02, b.y - 0.16), Vector3(maxf(inner, outer) - 0.13, PODIUM_Y + 0.02, b.y - 0.16))
 		_slab(g, "PodiumSide", outer - 0.17, outer + 0.17, a.y - 1.0, b.y, PODIUM_Y + 0.05, stone, 1.2)
 		box_col(Vector3((inner + outer) * 0.5, 0.9, b.y - 0.1), Vector3(absf(outer - inner), 2.0, 0.4))
-		box_col(Vector3(outer, 0.9, (a.y + b.y) * 0.5), Vector3(0.4, 2.0, PODIUM.size.y + 1.0))
+		box_col(Vector3(outer, 0.9, (a.y - 1.0 + b.y) * 0.5), Vector3(0.4, 2.0, PODIUM.size.y + 1.0))
 	kit.stairs(PODIUM_STAIR.x - PODIUM_STAIR.y, PODIUM_STAIR.x + PODIUM_STAIR.y, podium_front(), 0.0, b.y, PODIUM_Y)
 	_slab(g, "PodiumHead", PODIUM_STAIR.x - PODIUM_STAIR.y - 0.4, PODIUM_STAIR.x + PODIUM_STAIR.y + 0.4, b.y - 0.32, b.y, PODIUM_Y, side, 0.4)
 	# 药铺小院的石板
@@ -333,12 +333,13 @@ func _build_props() -> void:
 	for x: float in [-18.3, -16.3]: # 草料棚前的栅栏
 		_part(root, "LYC_Fence", Vector3(x, 0.0 if x > STEP_X.y else HIGH, -5.75), "LYC_Fence_%d" % int(-x), 0.0, Vector3(0.88, 1.0, 1.0), COURT_GLB)
 	# 药铺院里：晒药的架子、竹匾、药缸、假山石
-	for q: Array in [["WB_DryRack", -27.2, -9.3, 0.0, Vector3(2.4, 1.4, 0.7)], ["WB_HerbFrame", -21.4, -9.6, 0.0, Vector3(2.4, 0.8, 1.0)], ["WB_Jar", -22.0, -7.0, 0.0, Vector3(0.9, 1.2, 0.9)]]:
+	for q: Array in [["WB_DryRack", -27.2, -9.3, 0.0, Vector3(2.4, 1.4, 0.7)], ["WB_HerbFrame", -20.95, -9.6, 0.0, Vector3(2.4, 0.8, 1.0)], ["WB_Jar", -22.0, -7.0, 0.0, Vector3(0.9, 1.2, 0.9)]]:
 		MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_back.glb", q[0], root, Vector3(q[1], HIGH, q[2]), Vector3(0.0, q[3], 0.0), Vector3.ONE, "LYNCourtYard_%s" % q[0]), true)
 		box_col(Vector3(q[1], HIGH + 0.6, q[2]), q[4])
 	for q: Array in [["WK_Boulder_A", -20.3, -6.9, 30.0, Vector3(0.76, 1.2, 0.76)], ["WK_Boulder_B", -21.2, -7.3, 80.0, Vector3(0.78, 0.9, 0.78)], ["WK_Boulder_B", -28.1, -7.0, 10.0, Vector3(0.76, 1.0, 0.76)]]:
 		MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_kit.glb", q[0], root, Vector3(q[1], HIGH + 0.2, q[2]), Vector3(0.0, q[3], 0.0), q[4], "LYNCourtRock_%d" % root.get_child_count()))
 	box_col(Vector3(-20.5, HIGH + 0.6, -7.2), Vector3(1.9, 1.4, 1.2))
+	box_col(Vector3(-28.1, HIGH + 0.6, -7.0), Vector3(1.1, 1.2, 1.0))
 	for q: Array in [[Vector3(-6.2, PODIUM_Y, -7.9), "LYN_Rack"], [Vector3(28.0, 0.0, -4.3), "LYN_RackSmith"]]:
 		MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_taiji.glb", "WT_WeaponRack", root, q[0], Vector3.ZERO, Vector3(0.78, 0.86, 0.8), q[1]), true)
 	box_col(Vector3(28.0, 0.7, -4.3), Vector3(2.0, 1.4, 0.6))
@@ -376,7 +377,7 @@ func _build_plants() -> void:
 	for r: Array in PLANTERS:
 		beds.fill(Rect2(r[0], r[2], float(r[1]) - float(r[0]), float(r[3]) - float(r[2])), 9, PlantBeds.SHRUB)
 	beds.fill(Rect2(-44.0, WALL_Z, 88.0, 7.8), 130, PlantBeds.SHADE + PlantBeds.SHRUB)
-	beds.fill(Rect2(BACK_END, BACK_Z, GATE_W - BACK_END, 12.0), 120, PlantBeds.SHADE + PlantBeds.SHRUB)
+	beds.fill(Rect2(-X_END, BACK_Z, GATE_W + X_END, 12.0), 104, PlantBeds.SHADE + PlantBeds.SHRUB)
 	beds.fill(Rect2(COURT.position.x + 0.4, COURT.position.y, COURT.size.x - 0.8, 3.7), 40, PlantBeds.SHRUB)
 	beds.fill(Rect2(BACK_END, -24.0, 55.0, 2.4), 90, PlantBeds.SHRUB + PlantBeds.MEADOW)
 	beds.commit(root)
