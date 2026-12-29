@@ -572,3 +572,41 @@ static func capture(main_node: Node, out_path: String, scene: String, words: Str
 		await tree.process_frame
 	main_node.call("_save_screenshot", out_path)
 	tree.quit(0)
+
+
+## 录像（--capture-newbie-film=<演出 id>[:west][,<依次选第几项>…]）：翠湖和黑风官道的戏，对白自动翻，切进战斗就停
+## godot --path <工程> --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --capture-newbie-film=cv_yard,1
+static func film(main_node: Node, spec: String) -> void:
+	_bind(main_node)
+	var tree := main_node.get_tree()
+	var arg := spec.split(",")
+	var side := "west" if arg[0].ends_with(":west") else "east"
+	arg[0] = arg[0].trim_suffix(":west")
+	var picks := Array(arg.slice(1)).map(func(s: String) -> int: return int(s) - 1)
+	var nv: NewbieVillage = main_node.get("newbie_village")
+	_cut = nv.cutscene
+	_fresh(main_node.get("game_state"), main_node.get("martial_meridian_system"))
+	nv.start_new_game()
+	if arg[0] != "cv_landing":
+		_cut.skip()
+		_cut.choose(0)
+		_cut.skip()
+		var steps: Array[String] = ["land", "carry_crates", "learn_breath", "learn_sword", "hit_dummy", "stop_scout"]
+		var need: int = {"cv_yard": 1, "cv_listen": 2, "cv_teahouse": 3, "cv_bridge": 5, "cv_scout_lost": 5}.get(arg[0], 6)
+		for step: String in steps.slice(0, need):
+			_dq.advance_quest(NewbieVillage.QUEST_ID, step)
+		if arg[0].begins_with("heifeng"):
+			(main_node.get("world_router") as WorldRouter).travel_to("T02_heifeng_road_proto", "", true)
+			await _settle(tree)
+		nv.sync_world()
+		if arg[0] == "cv_yard": # 从走近开演的那条线上起步，不录远路
+			(main_node.get("player") as PlayerController).set_pose(Vector3(-7.6, VillageGround.height(Vector2(-7.6, 1.7)), 1.7), 2, 0)
+		_cut.play(arg[0], side)
+	while _cut.is_playing and not bool(main_node.get("in_battle_mode")):
+		_cut.auto_play = true
+		await tree.process_frame
+		if _cut._waiting == "choice":
+			await tree.create_timer(1.6).timeout
+			_cut.choose(mini(picks.pop_front() if not picks.is_empty() else 0, _cut._options.size() - 1))
+	await tree.create_timer(1.6).timeout
+	tree.quit(0)
