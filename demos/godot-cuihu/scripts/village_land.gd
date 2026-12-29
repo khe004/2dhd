@@ -21,6 +21,15 @@ const FALL_Z := -13.6
 const LAKE := Rect2(-90.0, -34.0, 180.0, 96.0) # 水面和湖底铺多大
 const LILIES := [Vector2(-11.8, 9.4), Vector2(16.0, 7.6), Vector2(32.6, 14.4), Vector2(35.2, 14.6), Vector2(-30.0, 14.4), Vector2(-3.6, -4.6)]
 
+## 后山土地庙背后的远景（FarVista，看板 #132）：远山、湖乡、水雾
+const VISTA := [
+	["far", "far_karst_range", Vector3(-10.0, -9.0, -88.0), {"dist": 98.0, "tiles": 2.0, "offset": 0.3, "haze": 0.35, "foot_haze": 0.6}],
+	["far", "far_lake_hills", Vector3(-28.0, -10.4, -66.0), {"dist": 76.0, "tiles": 3.0, "offset": 0.0, "haze": 0.08, "foot_haze": 0.4}],
+	["front", "front_bamboo", Vector3(0.0, 2.2, 8.0), {"width": 1.1}],
+	["front", "front_grass", Vector3(0.0, -2.15, 8.0), {"width": 1.32, "hang": false}],
+]
+const VISTA_AREA := Rect2(-21.0, -17.2, 13.5, 4.4)
+
 var fall_mat: ShaderMaterial
 var lily_pads: Node3D # 翠湖原来那片荷塘的两组，新的荷叶荷花加进去，跟着一起换季
 var lily_flowers: Node3D
@@ -40,6 +49,7 @@ func build() -> Dictionary:
 	_build_west()
 	_build_collisions()
 	_build_plants()
+	add_child(FarVista.create(VISTA, VISTA_AREA))
 	var moon := group("VillageMoonlight")
 	for p: Vector2 in MOONLIT:
 		add_light(moon, on_ground(p) + Vector3(0.0, 4.2, 2.0), 11.0)

@@ -12,7 +12,15 @@ const PLACES := [
 	[ROAD, "from_east", [Vector3(-12.2, 0.65, 1.7), Vector3(-6.6, 0.65, 2.3), Vector3(3.0, 0.65, 1.6), Vector3(11.0, 0.65, 1.8)]],
 	[WUDANG, "from_moon_gate", [Vector3(53.4, 1.96, -17.0), Vector3(56.5, 1.96, -17.0), Vector3(53.4, 1.96, -12.3)]],
 	["S05_wudang_wild", "from_yard", [Vector3(-19.0, 5.6, -23.0), Vector3(-15.0, 5.6, -23.0)]],
+	["T01_watertown_proto", "default", [Vector3(-14.6, 4.2, -14.4), Vector3(-10.0, 4.2, -15.7)]],
 ]
+
+
+## 翠湖的地留在场景里不拆（village_land），别的图在当前地图节点下
+static func _vistas(main_node: Node3D) -> Array[Node]:
+	var router: WorldRouter = main_node.world_router
+	var root: Node = main_node.get("village_land") if router.current_region_id == "T01_watertown_proto" else router.active_region_node
+	return root.find_children("*", "FarVista", true, false)
 
 
 static func run(main_node: Node3D) -> void:
@@ -37,7 +45,7 @@ static func run(main_node: Node3D) -> void:
 		var id: String = place[0]
 		router.travel_to(id, place[1], true)
 		await tree.process_frame
-		var found := router.active_region_node.find_children("*", "FarVista", true, false)
+		var found := _vistas(main_node)
 		check.call(found.size() == 1, "vista_built", id)
 		if found.is_empty():
 			continue
@@ -102,7 +110,7 @@ static func run(main_node: Node3D) -> void:
 		var spot: Vector3 = place[2][1]
 		router.travel_to(id, place[1], true)
 		await tree.process_frame
-		var vista := router.active_region_node.find_children("*", "FarVista", true, false)[0] as FarVista
+		var vista := _vistas(main_node)[0] as FarVista
 		var fronts := vista.find_children("Front_*", "", false, false)
 		var shown := func() -> int: return fronts.filter(func(n: Node) -> bool: return (n as Node3D).is_visible_in_tree()).size()
 		player.set_pose(spot, 0, 0)

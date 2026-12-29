@@ -8,7 +8,7 @@ H = os.path.dirname(os.path.abspath(__file__))
 OUT = H + "/../../demos/godot-cuihu/assets/textures"
 #        原稿      成品             宽    颜色数  左右怎么收       下缘渐隐占几成
 FAR = [("peaks", "far_wudang_peaks", 1024, 24, "clear", .30), ("peaks2", "far_karst_range", 1024, 16, "wrap", .30),
-       ("fort", "far_heifeng_fort", 1024, 32, "fade", .34)]
+       ("fort", "far_heifeng_fort", 1024, 32, "fade", .34), ("lake", "far_lake_hills", 1024, 24, "wrap", .22)]
 FRONT = [("pinefg", "front_pine", 640), ("bamboofg", "front_bamboo", 640), ("grassfg", "front_grass", 640)]
 
 

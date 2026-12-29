@@ -13,7 +13,7 @@
 
 ## 验证
 
-- 门禁：far-vista 73（加了采参崖坡两个站位）、wudang-wild 36、camera 27、pixel-density 84、wudang-side 206、wudang-gate、wild-beasts 81、seasons 27 通过，其余交给 CI。
+- 门禁：far-vista 74（加了采参崖坡两个站位）、wudang-wild 36、camera 27、pixel-density 84、wudang-side 206、wudang-gate、wild-beasts 81、seasons 27 通过，其余交给 CI。
 - 帧数（1920×1080，Kai 的 Mac，关垂直同步，接上四季后）：上坡路 84、崖坡 111、崖坡冬天 112、山门前冬天 77，最慢一帧 14.2 毫秒。
 
 后山松岭、岔路、寒潭四面是林子和石壁，看不到天边，不加。洛阳、翠湖等四季合并后再做。
