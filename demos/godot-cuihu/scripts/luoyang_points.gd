@@ -11,27 +11,27 @@ signal enter_requested(region_id: String, spawn_id: String)
 const POINTS := [
 	# 中央广场。能进去的三处站在台阶下说话，走到门口才是推门
 	{"id": "inn", "label": "洛水客栈", "verb": "打尖住店", "pos": Vector3(-20.0, 0.0, -3.3), "radius": 1.6},
-	{"id": "shuyuan", "label": "洛邑书院", "verb": "读书识字", "pos": Vector3(-9.0, 0.0, -3.9), "radius": 1.6},
-	{"id": "wuguan", "label": "中州武馆", "verb": "拜师学艺", "pos": Vector3(13.2, 0.0, -3.5), "radius": 1.6},
+	{"id": "shuyuan", "label": "洛邑书院", "verb": "读书识字", "pos": Vector3(-9.0, 0.0, -5.8), "radius": 1.6},
+	{"id": "wuguan", "label": "中州武馆", "verb": "拜师学艺", "pos": Vector3(13.2, 0.0, -7.2), "radius": 1.6},
 	{"id": "notice_board", "label": "布告栏", "verb": "查看布告", "pos": Vector3(5.7, 0.0, -3.8), "radius": 1.3},
 	# 北街
 	{"id": "cloth_shop", "label": "织锦布庄", "verb": "挑选绸缎", "pos": Vector3(-34.0, 4.75, -30.5), "radius": 1.6},
 	{"id": "apothecary", "label": "回春药铺", "verb": "问诊抓药", "pos": Vector3(-23.8, 4.75, -36.1), "radius": 1.6},
 	{"id": "escort_bureau", "label": "威远镖局", "verb": "打听镖事", "pos": Vector3(-10.1, 5.35, -34.6), "radius": 1.8},
-	{"id": "liushanmen", "label": "六扇门衙署", "verb": "查看卷宗", "pos": Vector3(11.0, 5.2, -31.7), "radius": 1.8},
+	{"id": "liushanmen", "label": "六扇门衙署", "verb": "查看卷宗", "pos": Vector3(11.0, 5.2, -36.1), "radius": 1.8},
 	{"id": "blacksmith", "label": "百炼铁匠铺", "verb": "打造兵刃", "pos": Vector3(24.4, 4.3, -30.5), "radius": 1.6},
 	{"id": "north_gate", "label": "北邙门", "verb": "查看城门", "pos": Vector3(0.0, 4.0, -37.7), "radius": 1.8},
 	# 东市
 	{"id": "stall_fruit", "label": "果蔬竹筐摊", "verb": "挑拣鲜果", "pos": Vector3(33.4, 0.0, -3.7), "radius": 1.6},
-	{"id": "stall_snack", "label": "点心蒸笼摊", "verb": "买块茶点", "pos": Vector3(38.4, 0.0, -3.7), "radius": 1.6},
-	{"id": "teahouse", "label": "清茗茶楼", "verb": "品茗听风", "pos": Vector3(49.3, 0.6, -6.3), "radius": 1.8},
+	{"id": "stall_snack", "label": "点心蒸笼摊", "verb": "买块茶点", "pos": Vector3(38.7, 0.0, -6.5), "radius": 1.6},
+	{"id": "teahouse", "label": "清茗茶楼", "verb": "品茗听风", "pos": Vector3(49.3, 0.6, -9.5), "radius": 1.8},
 	{"id": "stall_curio", "label": "字画古玩摊", "verb": "鉴赏古玩", "pos": Vector3(65.8, 0.0, -3.7), "radius": 1.6},
 	{"id": "stall_silk", "label": "绸布香囊摊", "verb": "挑选绸缎", "pos": Vector3(88.2, 0.0, -3.7), "radius": 1.6},
 	{"id": "east_gate_locked", "label": "嵩阳门", "verb": "探看城门", "pos": Vector3(81.0, 0.0, -8.3), "radius": 1.8},
 	# 西坊
-	{"id": "west_pawnshop", "label": "恒通当铺", "verb": "询价典当", "pos": Vector3(-35.5, 0.6, -6.0), "radius": 1.6},
+	{"id": "west_pawnshop", "label": "恒通当铺", "verb": "询价典当", "pos": Vector3(-35.5, 1.05, -9.0), "radius": 1.6},
 	{"id": "west_grocer", "label": "西坊杂货铺", "verb": "采买日用", "pos": Vector3(-46.4, 0.3, -6.0), "radius": 1.6},
-	{"id": "west_courtyard", "label": "西坊民居院门", "verb": "叩门问讯", "pos": Vector3(-67.0, 0.3, -6.0), "radius": 1.6},
+	{"id": "west_courtyard", "label": "西坊民居院门", "verb": "叩门问讯", "pos": Vector3(-67.0, 0.3, -8.6), "radius": 1.6},
 	{"id": "west_lane_arch", "label": "幽巷口", "verb": "驻足观望", "pos": Vector3(-56.0, 0.0, -4.8), "radius": 1.5},
 	{"id": "dark_market_gate", "label": "偏巷暗市门扉", "verb": "探询门路", "pos": Vector3(-56.0, -0.9, -21.2), "radius": 1.9},
 ]

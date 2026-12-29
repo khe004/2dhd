@@ -20,36 +20,43 @@ const WATER_Y := -2.0
 const DOCK_STAIRS := [Vector2(-12.0, 2.0), Vector2(13.0, 2.0)] # 正中 x、半宽
 const DOCK_FOOT := 5.9
 const JETTY := Vector2(0.5, 9.7) # 正中 x、伸到哪儿
-const WALL_Z := -10.7
+const WALL_Z := -10.7 # 城门这一截
+const WALL_BACK := -20.5 # 城门东边的城墙退到这儿；西边让给台地，见 region_luoyang_city.gd
+const GATE_HALF := 4.9
 const GATE_X := 21.0
 const LANE_X := 3.6
 const LANE_END := -9.4
 
 ## 铺面：部件、正中 x、墙面 z、台基顶高、台基宽、踏步半宽、半面宽、进深
 const SHOPS := [
-	["LYE_Teahouse", -10.7, -6.4, 0.6, 1.6, 2.0, 6.3, 5.6],
+	["LYE_Teahouse", -10.7, -9.6, 0.6, 1.6, 2.0, 6.3, 5.6],
 	["LYE_Grain", 0.2, -5.6, 0.15, 0.9, 1.5, 3.2, 4.0],
-	["LYE_Porcelain", 11.4, -5.6, 0.15, 0.9, 1.5, 3.2, 4.0],
+	["LYE_Porcelain", 11.4, -8.8, 0.15, 0.9, 1.5, 3.2, 4.0],
 ]
-## 有棚的摊子：部件、正中 x、摊主、柜台上摆的货（lys_goods 第几格）、名字
+## 门前院子：x0、x1、北沿、南沿、高度。点心摊的小食院、茶楼的露天茶座、瓷器铺晾坯的院子；粮行贴着街
+const COURTS := [[-23.4, -19.2, -9.0, YARD_Z, 0.0], [-17.3, -4.1, -8.0, YARD_Z, 0.0], [7.9, 15.0, -7.9, YARD_Z, 0.0]]
+## 民居：部件、x、墙面 z、占地半宽、哪个文件
+const HOUSES := [["LYS_HouseA", -25.0, -10.4, 4.7, GLB], ["LYC_CottageA", 31.2, -13.4, 2.9, "lyn_court.glb"], ["LYS_HouseB", 39.6, -9.6, 4.4, GLB]]
+## 有棚的摊子：部件、正中 x、摊主、柜台上摆的货（lys_goods 第几格）、名字、z
 const STALLS := [
-	["LYS_StallOchre", -26.6, "npc_ly_vendor_fruit", 0, "LYE_StallFruit"], ["LYS_StallRed", -21.6, "npc_ly_vendor_snack", 2, "LYE_StallSnack"],
-	["LYS_StallBlue", 5.8, "npc_ly_vendor_curio", 3, "LYE_StallCurio"], ["LYS_StallOchre", 28.2, "npc_ly_vendor_silk", 1, "LYE_StallSilk"],
+	["LYS_StallOchre", -26.6, "npc_ly_vendor_fruit", 0, "LYE_StallFruit", STALL_Z], ["LYS_StallRed", -21.3, "npc_ly_vendor_snack", 2, "LYE_StallSnack", -7.4],
+	["LYS_StallBlue", 5.8, "npc_ly_vendor_curio", 3, "LYE_StallCurio", STALL_Z], ["LYS_StallOchre", 28.2, "npc_ly_vendor_silk", 1, "LYE_StallSilk", STALL_Z],
 ]
 const STALL_Z := -4.6
 const PLANTERS := [
 	[-30.8, -29.4, -5.7, -4.9, 0.0], [-18.9, -17.8, -6.6, -5.6, 0.0], [15.3, 16.6, -6.6, -5.5, 0.0], [25.0, 25.9, -7.4, -5.5, 0.0],
+	[-16.9, -15.5, -7.8, -7.0, 0.0], [-5.9, -4.5, -7.8, -7.0, 0.0],
 	[-27.4, -24.0, 2.35, 3.0, 0.0], [-7.6, -4.4, 2.35, 3.0, 0.0], [3.2, 6.4, 2.35, 3.0, 0.0], [18.6, 22.2, 2.35, 3.0, 0.0],
 	[-30.4, -25.2, 3.65, 4.4, QUAY], [-23.4, -16.2, 3.65, 4.4, QUAY], [-8.6, -4.0, 3.65, 4.4, QUAY], [-2.6, 3.4, 3.65, 4.4, QUAY], [4.8, 9.6, 3.65, 4.4, QUAY], [16.4, 22.2, 3.65, 4.4, QUAY], [24.0, 30.2, 3.65, 4.4, QUAY],
 ]
 const TREES := [
-	["fol_maple_full", -30.0, -8.9], ["fol_maple_lean", -18.8, -9.4], ["fol_maple_full", 5.8, -8.4], ["fol_maple_sapling", 16.0, -8.4], ["fol_maple_sapling", 26.6, -8.3], ["fol_maple_full", 30.6, -8.4], ["fol_maple_lean", 41.4, -8.8],
+	["fol_maple_full", -30.0, -8.9], ["fol_maple_lean", -18.8, -9.4], ["fol_maple_full", 5.8, -8.4], ["fol_maple_sapling", 16.0, -8.4], ["fol_maple_sapling", 27.0, -8.6], ["fol_maple_full", 34.6, -10.4], ["fol_maple_lean", 45.4, -9.8], ["fol_maple_full", 28.4, -17.6], ["fol_pine_young", 36.8, -17.0], ["fol_maple_full", 43.0, -17.4], ["fol_maple_sapling", -3.3, -9.2],
 ]
 const LAMPS := [Vector3(-29.4, 0.0, 2.7), Vector3(-20.0, 0.0, 2.7), Vector3(-9.0, 0.0, 2.7), Vector3(9.4, 0.0, 2.7), Vector3(16.4, 0.0, 2.7), Vector3(27.6, 0.0, 2.7), Vector3(17.9, 0.0, -8.6), Vector3(24.1, 0.0, -8.6), Vector3(-15.4, QUAY, 4.5), Vector3(-3.3, QUAY, 4.3), Vector3(23.1, QUAY, 4.3)]
 ## 站着的人：贴图、位置、朝向（0 朝镜头 1 左 2 右 3 背面）
 const PEOPLE := [
-	["npc_ly_vendor_fruit", Vector3(-26.6, 0.1, -5.18), 0], ["npc_ly_vendor_snack", Vector3(-21.6, 0.1, -5.18), 0], ["npc_ly_vendor_curio", Vector3(5.8, 0.1, -5.18), 0], ["npc_ly_vendor_silk", Vector3(28.2, 0.1, -5.18), 0],
-	["npc_civ_02", Vector3(0.9, 0.15, -5.15), 0], ["npc_civ_03", Vector3(11.4, 0.15, -5.15), 0], ["npc_civ_05", Vector3(-9.4, 0.6, -5.15), 0],
+	["npc_ly_vendor_fruit", Vector3(-26.6, 0.1, -5.18), 0], ["npc_ly_vendor_snack", Vector3(-21.3, 0.1, -7.98), 0], ["npc_ly_vendor_curio", Vector3(5.8, 0.1, -5.18), 0], ["npc_ly_vendor_silk", Vector3(28.2, 0.1, -5.18), 0],
+	["npc_civ_02", Vector3(0.9, 0.15, -5.15), 0], ["npc_civ_03", Vector3(11.4, 0.15, -8.35), 0], ["npc_civ_05", Vector3(-9.4, 0.6, -8.35), 0],
 	["npc_ly_guard", Vector3(19.3, 0.0, -8.7), 0], ["npc_ly_guard", Vector3(22.7, 0.0, -8.7), 0],
 	["npc_ly_townswoman", Vector3(-25.9, 0.0, -3.1), 3], ["npc_ly_elder_man", Vector3(6.5, 0.0, -3.1), 3], ["npc_ly_scholar_walker", Vector3(-6.8, 0.0, -3.4), 1], ["npc_ly_martial_wanderer", Vector3(-7.9, 0.0, -3.4), 2],
 	["npc_civ_01", Vector3(-6.2, QUAY, 5.1), 2], ["npc_ly_traveling_merchant", Vector3(-5.1, QUAY, 5.1), 1],
@@ -62,7 +69,7 @@ const WALKERS := [
 const DOCKERS := [
 	{"id": "e_docker", "sheet": "npc_civ_01_sheet.png", "normal": "npc_civ_01_normal.png", "speed": 1.3, "waypoints": [Vector3(-8.0, 0.0, 6.65), Vector3(-26.0, 0.0, 6.65), Vector3(-26.0, 0.0, 6.42), Vector3(-8.0, 0.0, 6.42)]},
 ]
-const OCCLUDERS := ["LYETree_*", "LYS_FlagPole*", "LYS_Lamp_*", "SceneSign_lys_flag_*", "SceneSign_lys_plaque_*", "LYE_Stall*", "LYEBoat_*"]
+const OCCLUDERS := ["LYETree_*", "LYS_FlagPole*", "LYS_Lamp_*", "SceneSign_lys_flag_*", "SceneSign_lys_plaque_*", "LYE_Stall*", "LYEBoat_*", "LYC_*"]
 
 var ambient: TownAmbient
 var dockers: TownAmbient
@@ -80,6 +87,9 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 			return MountainKit.stairs_height(p.y, step_front(s), 0.0, zf, s[3])
 		if dx <= float(s[6]) + 0.2 and p.y <= zf:
 			return float(s[3]) if p.y >= float(s[2]) + 0.25 else -999.0
+	var yard := court_height(COURTS, p) if p.y < YARD_Z + 0.4 else -999.0
+	if yard > -900.0:
+		return yard
 	if p.y < YARD_Z + 0.15 or (p.x < X0 and p.y < -4.6): # 和广场对缝那一截，路牙往北是草地
 		return -999.0
 	if p.y > ROAD_Z.y + 0.2 and p.x < X0 + 0.5:
@@ -101,14 +111,15 @@ static func plant_height(p: Vector2) -> float:
 	for r: Array in PLANTERS:
 		if p.x > float(r[0]) + 0.1 and p.x < float(r[1]) - 0.1 and p.y > float(r[2]) + 0.05 and p.y < float(r[3]) - 0.05:
 			return float(r[4]) + 0.34
-	if p.y > YARD_Z - 0.05 or p.y < WALL_Z + 0.1 or p.x < X0 + 0.1 or absf(p.x - GATE_X) < LANE_X + 0.4:
+	if p.y > YARD_Z - 0.05 or p.y < (WALL_BACK + 0.2 if p.x > GATE_X else -11.5) or in_court(COURTS, p) or p.x < X0 + 0.1 or absf(p.x - GATE_X) < LANE_X + 0.4:
 		return NAN
 	if absf(p.x - GATE_X) < 5.1 and p.y < WALL_Z + 1.0:
 		return NAN # 城门的石墩脚下
-	if (p.x < -19.3 and p.x > -29.0) or (p.x > 31.3 and p.x < 40.6): # 民居
-		return NAN
+	for h: Array in HOUSES:
+		if absf(p.x - float(h[1])) < float(h[3]) and p.y > float(h[2]) - 4.4 and p.y < float(h[2]) + 0.95:
+			return NAN
 	for s: Array in STALLS: # 摊子后面留空，别从摊主头上冒出一丛
-		if absf(p.x - float(s[1])) < 1.7 and p.y > -6.7:
+		if absf(p.x - float(s[1])) < 1.7 and p.y > float(s[5]) - 2.1:
 			return NAN
 	for s: Array in SHOPS:
 		if absf(p.x - float(s[1])) < float(s[6]) + 0.55 and p.y > float(s[2]) - float(s[7]) - 0.4:
@@ -154,7 +165,9 @@ func _build_ground() -> void:
 	_slab(g, "EastRoad", X0, X1, ROAD_Z.x, ROAD_Z.y, 0.0, road)
 	_slab(g, "EastSide", X0, X1, YARD_Z, ROAD_Z.x - 0.24, 0.0, side)
 	_slab(g, "EastSouthSide", X0, X1, ROAD_Z.y + 0.24, EDGE_Z - 0.28, 0.0, side)
-	_slab(g, "EastYard", X0, X1, WALL_Z - 1.4, YARD_Z, -0.01, turf)
+	_slab(g, "EastYard", X0, GATE_X, WALL_Z - 1.4, YARD_Z, -0.01, turf)
+	_slab(g, "EastYardFar", GATE_X, X1, WALL_BACK - 0.4, YARD_Z, -0.01, turf)
+	_pave_courts(g, kit, COURTS, side)
 	for z: float in [ROAD_Z.x - 0.12, ROAD_Z.y + 0.12]:
 		kit.edging([Vector2(X0, z), Vector2(X1, z)], 0.0)
 	# 街面南沿的石栏和挡墙，两处踏步下码头
@@ -208,21 +221,38 @@ func _build_shops() -> void:
 		_shop(root, s, EAST_GLB)
 		add_light(root, Vector3(s[1], float(s[3]) + 2.1, float(s[2]) + (3.4 if s[0] == "LYE_Teahouse" else 2.2)), 8.0)
 	for x: float in [-6.1, -4.3, -1.9, 1.9, 4.3, 6.1]: # 茶楼前廊的柱子
-		cyl_col(Vector3(-10.7 + x, 0.6, -5.2), 0.22, 2.0)
-	add_light(root, Vector3(-10.7, 5.6, -5.2), 7.0)
+		cyl_col(Vector3(-10.7 + x, 0.6, -8.4), 0.22, 2.0)
+	add_light(root, Vector3(-10.7, 5.6, -8.4), 7.0)
 	const TILT := Vector3(-6.0, 0.0, 0.0)
-	SceneSign.board(root, "lys_plaque_teahouse", Vector3(-10.7, 0.6 + 2.80, -4.20), TILT)
+	SceneSign.board(root, "lys_plaque_teahouse", Vector3(-10.7, 0.6 + 2.80, -7.40), TILT)
 	SceneSign.board(root, "lys_plaque_grain", Vector3(0.2, 0.15 + 2.56, -4.62), TILT)
-	SceneSign.board(root, "lys_plaque_porcelain", Vector3(11.4, 0.15 + 2.56, -4.62), TILT)
+	SceneSign.board(root, "lys_plaque_porcelain", Vector3(11.4, 0.15 + 2.56, -7.82), TILT)
 	_part(root, "LYN_Gate", Vector3(GATE_X, 0.0, WALL_Z + 0.3), "", 0.0, Vector3.ONE, NORTH_GLB)
 	SceneSign.board(root, "lys_plaque_east", Vector3(GATE_X, 4.46, WALL_Z + 0.42), Vector3.ZERO)
-	for x: float in [-24.7, -16.7, -8.7, 8.7, 16.7, 24.7]:
-		_part(root, "LYN_Wall", Vector3(GATE_X + x, 0.0, WALL_Z), "LYEWall_%d" % int(x), 0.0, Vector3.ONE, NORTH_GLB)
-	for h: Array in [["LYS_HouseA", -24.2, -7.4], ["LYS_HouseB", 36.0, -7.0]]:
-		_part(root, h[0], Vector3(h[1], 0.0, h[2]), "LYEHouse_%d" % int(h[1]))
-	for l: Array in [[-16.4, 3.5, -4.5], [-13.0, 3.5, -4.5], [-8.4, 3.5, -4.5], [-5.0, 3.5, -4.5], [-2.2, 2.9, -4.75], [2.6, 2.9, -4.75], [9.0, 2.9, -4.75], [13.8, 2.9, -4.75]]:
+	# 城墙在城门两边往北拐：西边贴着台地上去，东边拐个角再往东
+	for q: Array in [[-1.0, -14.7, 0.0], [-1.0, -22.7, 3.9], [-1.0, -30.7, 3.9], [1.0, -14.7, 0.0], [1.0, -16.5, -0.02]]:
+		_part(root, "LYN_Wall", Vector3(GATE_X + float(q[0]) * (GATE_HALF - 0.2), q[2], q[1]), "LYEWall_%d" % root.get_child_count(), 90.0 * float(q[0]), Vector3.ONE, NORTH_GLB)
+	for i in range(3):
+		_part(root, "LYN_Wall", Vector3(GATE_X + GATE_HALF + 3.8 + 8.0 * float(i), 0.0, WALL_BACK), "LYEWall_%dE" % i, 0.0, Vector3.ONE, NORTH_GLB)
+	for h: Array in HOUSES:
+		_part(root, h[0], Vector3(h[1], 0.0, h[2]), "LYEHouse_%d" % int(h[1]), 0.0, Vector3.ONE, h[4])
+	_build_courts(root)
+	for l: Array in [[-16.4, 3.5, -7.7], [-13.0, 3.5, -7.7], [-8.4, 3.5, -7.7], [-5.0, 3.5, -7.7], [-2.2, 2.9, -4.75], [2.6, 2.9, -4.75], [9.0, 2.9, -7.95], [13.8, 2.9, -7.95]]:
 		_part(root, "LYS_Lantern", Vector3(l[0], l[1], l[2]), "LYE_Lantern_%d" % int(l[0] * 10.0))
 	add_light(root, Vector3(GATE_X, 2.8, -8.0), 8.0)
+
+
+## 茶座：四角灯杆、两段栅栏；瓷器铺院里码着大缸和木箱
+func _build_courts(root: Node3D) -> void:
+	for x: float in [-16.7, -4.7]:
+		_part(root, "LYC_LanternPole", Vector3(x, 0.0, -5.9), "LYC_LanternPole_%d" % int(-x), 0.0, Vector3.ONE, "lyn_court.glb")
+		cyl_col(Vector3(x, 0.0, -5.9), 0.4, 2.0)
+		add_light(root, Vector3(x, 2.3, -5.3), 6.0)
+	for x: Vector2 in [Vector2(7.9, 9.7), Vector2(13.1, 15.0)]:
+		_run(root, "LYC_Fence", Vector3(x.x, 0.0, -5.6), Vector3(x.y, 0.0, -5.6))
+	for q: Array in [[8.6, -7.2], [9.5, -7.0], [8.9, -6.3], [14.3, -7.1]]:
+		_wd(root, "wd_back.glb", "WB_Jar", Vector3(q[0], 0.0, q[1]), Vector3(0.9, 1.0, 0.9), float(q[0]) * 40.0)
+	_run(root, "LYC_Fence", Vector3(-23.5, 0.0, -5.7), Vector3(-23.5, 0.0, -9.0)) # 小食院西边一排栅栏，和果摊隔开
 
 
 func _build_stalls() -> void:
@@ -230,11 +260,12 @@ func _build_stalls() -> void:
 	var goods := _sprite_mat("lys_goods")
 	for s: Array in STALLS:
 		var x := float(s[1])
-		_no_shadow(_part(root, s[0], Vector3(x, 0.0, STALL_Z), s[4]))
-		box_col(Vector3(x, 0.6, STALL_Z + 0.15), Vector3(3.2, 1.2, 0.9))
+		var z := float(s[5])
+		_no_shadow(_part(root, s[0], Vector3(x, 0.0, z), s[4]))
+		box_col(Vector3(x, 0.6, z + 0.15), Vector3(3.2, 1.2, 0.9))
 		for dx: float in [-1.18, 1.18]:
-			_cell(root, goods, s[3], Vector3(x + dx, 0.79, STALL_Z + 0.3))
-		add_light(root, Vector3(x, 1.9, STALL_Z + 1.0), 5.0)
+			_cell(root, goods, s[3], Vector3(x + dx, 0.79, z + 0.3))
+		add_light(root, Vector3(x, 1.9, z + 1.0), 5.0)
 
 
 func _build_props() -> void:
@@ -243,17 +274,17 @@ func _build_props() -> void:
 		_part(root, "LYS_FlagPole", Vector3(f[0], 0.0, f[2]), "LYS_FlagPoleE_%d" % int(f[0]))
 		SceneSign.board(root, f[1], Vector3(float(f[0]) + 0.42, 2.40, f[2]))
 		cyl_col(Vector3(f[0], 0.0, f[2]), 0.22, 2.0)
-	for t: float in [-14.8, -4.9]:
-		_part(root, "LYS_Table", Vector3(t, 0.0, -4.1), "LYE_Table_%d" % int(t))
-		box_col(Vector3(t, 0.4, -4.1), Vector3(1.9, 0.8, 1.0))
+	for t: Vector2 in [Vector2(-14.8, -6.1), Vector2(-6.7, -6.2), Vector2(-3.0, -4.1)]:
+		_part(root, "LYS_Table", Vector3(t.x, 0.0, t.y), "LYE_Table_%d" % int(t.x))
+		box_col(Vector3(t.x, 0.4, t.y), Vector3(1.9, 0.8, 1.0))
 	var market := _sprite_mat("lys_market")
-	for q: Array in [[2.6, 0, -4.35], [30.2, 1, -4.5], [-19.4, 2, -4.5], [-2.5, 3, -4.35]]:
+	for q: Array in [[2.6, 0, -4.35], [30.2, 1, -4.5], [-19.4, 2, -4.5], [15.7, 3, -5.0]]:
 		_stand(root, market, q)
 	var goods := _sprite_mat("lys_goods")
-	for q: Array in [[8.8, 3, -4.35], [14.1, 3, -4.35]]:
+	for q: Array in [[10.2, 3, -6.2], [13.4, 3, -6.6]]:
 		_stand(root, goods, q)
-	_part(root, "LYS_Jars", Vector3(15.6, 0.0, -4.6), "LYE_Jars")
-	cyl_col(Vector3(15.6, 0.0, -4.45), 0.62, 0.9)
+	_part(root, "LYS_Jars", Vector3(16.6, 0.0, -4.7), "LYE_Jars")
+	cyl_col(Vector3(16.6, 0.0, -4.55), 0.62, 0.9)
 	for c: Array in [[32.6, -1.6, 0.0], [33.0, 1.0, 180.0]]: # 东头拿两辆大车拦住
 		_part(root, "LYS_Cart", Vector3(c[0], 0.0, c[1]), "LYE_Cart_%d" % int(float(c[1]) * 10.0), c[2])
 	add_lamps(root, LAMPS, "LYS_Lamp")
@@ -295,6 +326,8 @@ func _build_plants() -> void:
 	for r: Array in PLANTERS:
 		beds.fill(Rect2(r[0], r[2], float(r[1]) - float(r[0]), float(r[3]) - float(r[2])), 8 if float(r[1]) - float(r[0]) < 3.5 else 15, PlantBeds.SHRUB)
 	beds.fill(Rect2(X0, WALL_Z, X1 - X0 - 4.0, 5.3), 130, PlantBeds.SHADE + PlantBeds.SHRUB)
+	beds.fill(Rect2(GATE_X, WALL_BACK, 26.0, 9.8), 90, PlantBeds.SHADE + PlantBeds.SHRUB)
 	beds.commit(root)
 	var skip := func(q: Vector2) -> bool: return is_nan(plant_height(q)) or in_planter(PLANTERS, q)
+	CragFlora.meadow(root, Rect2(GATE_X, WALL_BACK, 26.0, 10.0), 0.0, 3.0, 68, skip, 0.2, plant_height)
 	CragFlora.meadow(root, Rect2(X0, WALL_Z, X1 - X0 - 4.0, 5.4), 0.0, 4.0, 64, skip, 0.2, plant_height)

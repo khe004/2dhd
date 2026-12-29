@@ -206,7 +206,7 @@
           "portal_id": "portal_enter_wuguan",
           "target_region": "C01_ly_wuguan_yard",
           "target_spawn": "from_city",
-          "trigger_pos": [13.2, 0.6, -6.1],
+          "trigger_pos": [13.2, 0.6, -10.3],
           "trigger_radius": 1.0,
           "enabled": true,
           "interact_prompt": "推门入内 · 中州武馆演武院"
@@ -224,7 +224,7 @@
           "portal_id": "portal_enter_shuyuan",
           "target_region": "C01_ly_shuyuan_hall",
           "target_spawn": "from_city",
-          "trigger_pos": [-9.0, 0.9, -6.7],
+          "trigger_pos": [-9.0, 0.9, -9.7],
           "trigger_radius": 1.0,
           "enabled": true,
           "interact_prompt": "推门入内 · 洛邑书院讲堂"
