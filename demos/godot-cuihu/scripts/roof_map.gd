@@ -8,7 +8,7 @@ const CELL := 0.125
 const FINE := 0.08 # 部件自己的格子要比 CELL 细，转了角度也不漏
 const ROOF_NAMES := ["roof_tile", "thatch", "awning"]
 ## 翠湖几处布棚、马棚、凉棚的顶和船篷用的是普通木板、布料，桥面、麻袋、渔网也是：离地够高的那些面才算屋顶
-const ROOF_ABOVE := {"cv_board_wood": 1.5, "cv_cloth": 1.5, "cv_mat_wood": 0.9, "wg_thatch": 1.7}
+const ROOF_ABOVE := {"cv_board_wood": 1.5, "cv_cloth": 1.5, "cv_mat_wood": 0.6, "wg_thatch": 1.7}
 const OPEN := -1000.0
 const MARGIN := 0.45 # 离屋面这么近的算屋面自己，瓦垄照样积雪；和 gdshaderinc 里的一致
 

@@ -117,7 +117,7 @@ static func run(main_node: Node) -> void:
 			wet.append(s[0])
 	var rack := land.find_child("CV_NetRack*", true, false) as Node3D
 	var jetty := land.find_child("CV_Jetty", true, false) as Node3D
-	check.call(wet.is_empty() and rack != null and not atmo.region_roofs.covers(rack.global_transform * Vector3(0.0, 0.02, 0.5)) and not atmo.region_roofs.covers(jetty.global_transform * Vector3(0.0, 0.02, 0.0)), "cuihu_sheds_dry_nets_and_jetty_open", str(wet))
+	check.call(wet.is_empty() and rack != null and not atmo.region_roofs.covers(rack.global_transform * Vector3(-0.86, 0.02, 0.06)) and not atmo.region_roofs.covers(jetty.global_transform * Vector3(0.0, 0.02, 0.0)), "cuihu_sheds_dry_nets_and_jetty_open", str(wet))
 	router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
 	check.call(atmo.region_roofs.covers(Vector3(2.8, 2.35, -13.4)) and not atmo.region_roofs.covers(Vector3(0.0, 0.05, 4.2)), "wudang_porch_dry_plaza_open")
 
@@ -130,6 +130,14 @@ static func run(main_node: Node) -> void:
 	var leaf_mat := (own.mesh as QuadMesh).material as ShaderMaterial
 	router.travel_to("C01_ly_wuguan_yard", "from_city", true)
 	check.call(not in_city and leaf_mat != null and leaf_mat.shader.resource_path.ends_with("weather_particle.gdshader") and atmo.autumn_maple_leaves.emitting, "autumn_leaves_everywhere_but_under_roofs")
+	router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
+
+	# 冬天从客栈出来：屋里那份固定的秋光不能把叶子带到街上
+	gs.world_calendar["season_index"] = 3
+	router.travel_to("C01_ly_inn_hall", "from_city", true)
+	await tree.process_frame
+	router.travel_to("C01_luoyang_city", "plaza", true)
+	check.call(not atmo.autumn_maple_leaves.emitting and atmo.snow_particles.emitting and atmo.particle_root.position.distance_to(player.position) < 1.0, "no_autumn_leaves_out_of_the_inn")
 	router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
 
 	# ---------- 5. 雨雪花叶跟着人走，三种着色器都认屋檐

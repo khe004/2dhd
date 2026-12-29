@@ -7,6 +7,7 @@
 | :- | :- |
 | `scripts/cutscene_player.gd` | 流程：触发、一步步执行、跳过、收场、数据检查 |
 | `scripts/cutscene_actor.gd` | 一个角色：站位、朝向、动作、表情气泡 |
+| `scripts/cutscene_fx.gd` | 会动的光影：火盆、聚气、对撞、气浪 |
 | `scripts/cutscene_ui.gd` | 黑边、人物题名、闪白、黑幕、自动和跳过 |
 | `scripts/speech_view.gd` | 对白和选项，和平时对话共用（#81） |
 | `scripts/cutscene_verify.gd` | 门禁 `--verify-cutscene` |
@@ -53,6 +54,11 @@
 | `emote` | `who` `kind` | `alert` `ask` `dots` `anger` `sweat` `laugh` |
 | `title` | `text` `sub` | 人物登场的毛笔题名 |
 | `shake` `flash` `fade` `sfx` `wait` | | 震屏、闪白、黑幕、音效、停顿 |
+| `dim` | `to` `time` | 四周压暗，0 到 0.85，写 0 亮回来；忘了写，收场也会亮回来 |
+| `fire` | `id` `at` `size` `energy` | 摆一个点着的火盆，火光照人照地；`"off": true` 熄掉 |
+| `gather` | `who` `color` `time` | 掌心聚气，光照在身上；`"off": true` 收 |
+| `clash` | `who`（两人）`color`（两种）`push` `time` `size` | 两股气对撞，说话时也不停；`push` 是相撞的地方，0 贴着第一个人，1 贴着第二个人，再写一次就推过去；`size` 是粗细，镜头拉远就写大一点；颜色和粗细以第一次为准，两个人的先后也别换。不写 `who` 就停 |
+| `ring` | `at` `color` `size` `time` | 贴地扩开的一圈气浪 |
 | `flag` `action` | `key` / `action` | 记旗标（进存档），`add` 是在原数上加；执行对话动作，动作会开战（如 `sect:arena_battle:wudang`）就加 `"battle": true`，等真进了战斗再收场 |
 | `if` `goto` `label` | | `if` 可以按 `flag`、`side` 或 `cond` 判断 |
 | `battle` | `encounter` `hp_scale` | 进战斗，这段演出到此为止 |
@@ -69,6 +75,11 @@
 
 步骤默认做完才走下一步，加 `"async": true` 就边做边往下走。
 
+气的颜色：`gold` `ice` `jade` `crimson` `white`。要让光显眼，先 `dim` 到 0.7 以上；火盆在 `dim` 之前就点上。
+被震倒的样子用 `pose`：`kneel` 拄剑跪地、`sprawl` 跌坐捂胸、`brace` 抬臂挡风、`cough` 跪地咳嗽，要有 `<精灵名>_hurt_sheet.png`（现在只有 `npc_wudang_disciple`，照 `assets_build/128_drama/make_hurt.py` 做）。
+演员写 `"only": [演出 id]`，就只在这几段戏里露面，适合给一段戏加群众。
+样板是 `wd_bout3_win`（真武大典，黑袍撒寒雾）。
+
 ## 约定
 
 - 会影响结果的事（旗标、奖励、站位）要写成步骤或 `on_finish`，这样跳过时也会落到同样的结果。
@@ -76,7 +87,7 @@
 - 镜头朝正北，挨着说话的人 z 要一样，否则画面上一高一低。要么就明显一上一下对着。`wd_` 演出由门禁查。
 - 对白框占画面底部约四分之一，近景把 `look_h` 压低一点，人才不会被挡住。
 - 头像写 `portrait: portrait_<名字>.png`（像素头像）。`assets/textures/portraits/bust_<名字>.png` 画好后自动换成半身立绘，裁切参数在 `data/ui_busts.json`。
-- 台词和情节要原创，规则见 `AGENTS.md` 1.1。
+- 台词和情节要原创，规则见 `AGENTS.md` 1.1。写法和人物口气见 [`DIALOGUE_STYLE.md`](DIALOGUE_STYLE.md)。
 
 ## 学武功的小演出（#99）
 
