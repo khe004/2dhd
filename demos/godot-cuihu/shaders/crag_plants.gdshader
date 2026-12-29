@@ -40,8 +40,8 @@ void fragment() {
 	// 花：不是绿的像素，不跟着变黄；冬天谢掉
 	float petal = step(t.g * 1.12, t.r) + step(0.75, t.b / max(t.g, 0.01)) * step(0.30, t.g);
 	petal = clamp(petal, 0.0, 1.0) * (1.0 - step(0.5, season_weights.w));
-	vec3 g_autumn = mix(vec3(0.050, 0.050, 0.016), vec3(0.36, 0.31, 0.095), clamp(luma * 4.2, 0.0, 1.0));
-	vec3 g_winter = mix(g, vec3(luma) * vec3(1.08, 1.0, 0.82), 0.8);
+	vec3 g_autumn = mix(vec3(0.050, 0.050, 0.016), vec3(0.36, 0.315, 0.13), clamp(luma * 4.2, 0.0, 1.0));
+	vec3 g_winter = mix(g, vec3(luma) * vec3(1.06, 1.02, 0.94), 0.8);
 	vec3 col = g * vec3(1.06, 1.12, 0.82) * season_weights.x + g * season_weights.y + g_autumn * season_weights.z + g_winter * season_weights.w;
 	col = mix(col, g, petal);
 	float top_part = step(v_cell.y, v_inst.b > 0.5 ? 0.2 : 0.62);

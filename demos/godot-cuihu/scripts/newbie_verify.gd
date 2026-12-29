@@ -121,7 +121,7 @@ static func run(main_node: Node) -> void:
 		check.call(nv.current_step() == "learn_breath" and not player.carrying and _clock(gs) == NewbieVillage.SHICHEN_DUSK and not player.controls_locked, "sent_to_the_stone_%d" % pick)
 	await _settle(tree)
 	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
-	check.call(bool(nv.region_atmosphere(NewbieVillage.REGION_ID)["night"]) and atmo.get_season_name() == "SUMMER", "dusk_falls")
+	check.call(bool(nv.region_atmosphere(NewbieVillage.REGION_ID)["night"]) and atmo.get_season_name() == "SPRING", "dusk_falls")
 	var at_dusk := _dq.export_state()
 	var envoy := _entry(NewbieVillage.NPC_ENVOY)
 	check.call(not envoy.is_empty() and (envoy["node"] as Node3D).position.x < -7.0, "envoy_waits_on_the_stone")

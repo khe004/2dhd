@@ -303,19 +303,19 @@ static func run(main_node: Node) -> void:
 	_dq.close_dialogue()
 	check.call(page_one.size() == 7 and page_two.size() >= 3 and page_one[0] != page_two[0], "many_arts_turn_pages", str(page_two))
 
-	# ---------- 5. 山上换季：进图、过日子都跟着年历；别处和屋里不动
+	# ---------- 5. 山上换季：进图、过日子都跟着年历；翠湖和山上同一个季节，屋里不动
 	_start()
 	var season := []
 	var said := ""
 	for i in range(12):
-		_router.travel_to("T01_watertown_proto", "default", true)
 		_gs.world_calendar["season_index"] = i / 3
 		_gs.world_calendar["day"] = i % 3 * 30 + 1
 		_sm.sync_day_to_calendar()
+		_router.travel_to("T01_watertown_proto", "default", true)
 		var away := _atmo.current_season
 		_router.travel_to(MT, "from_mountain_gate", true)
 		season.append(_atmo.current_season)
-		said += hud.date_label.text.left(1) if away == AtmosphereSystem.Season.SUMMER else "？"
+		said += hud.date_label.text.left(1) if away == _atmo.current_season else "？"
 	var S := AtmosphereSystem.Season
 	check.call(season == [S.WINTER, S.SPRING, S.SPRING, S.SPRING, S.SUMMER, S.SUMMER, S.SUMMER, S.AUTUMN, S.AUTUMN, S.AUTUMN, S.WINTER, S.WINTER] and said == "冬春春春夏夏夏秋秋秋冬冬", "mountain_follows_the_calendar", "%s %s" % [season, said])
 	_gs.world_calendar.merge({"year": 1, "season_index": 3, "day": 90}, true) # 腊月三十过年

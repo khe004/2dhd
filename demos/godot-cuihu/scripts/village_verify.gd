@@ -51,6 +51,8 @@ static func run(main_node: Node3D) -> void:
 	check.call(density.size() >= 8 and coarse.is_empty() and linear == 0, "pixel_density_and_nearest", "mats=%d off=%s linear=%d" % [density.size(), coarse, linear])
 
 	# 换季
+	main_node.game_state.world_calendar["season_index"] = 3 # 翠湖跟着日历走，日子也要拨到冬天
+	main_node.game_state.world_calendar["day"] = GameStateStore.DAYS_PER_MONTH * 2 + 1
 	atmo.set_atmosphere_from_names("WINTER", "PRECIP", false, true)
 	await tree.process_frame
 	await tree.process_frame

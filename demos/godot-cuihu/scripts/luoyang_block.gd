@@ -27,6 +27,13 @@ func set_dusk(dusk: bool) -> void:
 
 # ---------------------------------------------------------------- 摆东西
 
+## 街面的石板。swept 是冬天扫掉多少雪
+static func street_mat(prefix: String, swept: float) -> ShaderMaterial:
+	var m := MountainKit.world_material(prefix, 3, Color.WHITE)
+	m.set_shader_parameter("snow_swept", swept)
+	return m
+
+
 func _slab(root: Node3D, node_name: String, x0: float, x1: float, z0: float, z1: float, y: float, mat: Material, thick: float = 0.3) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = node_name

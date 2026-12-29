@@ -167,8 +167,8 @@ func _set_market(open: bool) -> void:
 func _build_ground() -> void:
 	var g := group("WestGround")
 	var kit := MountainKit.new(g, collision_root, 65)
-	var road := MountainKit.world_material("lys_road", 3, Color.WHITE)
-	var side := MountainKit.world_material("lys_road_side", 3, Color.WHITE)
+	var road := street_mat("lys_road", 0.54)
+	var side := street_mat("lys_road_side", 0.42)
 	var stone := MountainKit.world_material("stone_block", 3, Color(0.86, 0.85, 0.80))
 	var turf := CragFlora.mountain_ground(GroundBlend.make_material([], 5.0, 0.35))
 	region_world_mats.append(turf)
