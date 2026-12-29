@@ -1571,8 +1571,9 @@ func _save_screenshot(out_path: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# 演武、昼夜、四季、天气、机位、景深都是演示用的键，只有 --demo-controls 才响应（#47、#50）；战斗中 B 仍可撤离
-	if (hud.demo_controls or (in_battle_mode and event is InputEventKey and event.keycode == KEY_B)) and event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_B and not battle_manager.is_inspecting():
+	var inspecting := in_battle_mode and battle_manager.is_inspecting() # 查看页开着，这些键都不响应
+	if not inspecting and (hud.demo_controls or (in_battle_mode and event is InputEventKey and event.keycode == KEY_B)) and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_B:
 			_on_battle_toggled()
 			get_viewport().set_input_as_handled()
 			return

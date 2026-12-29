@@ -310,6 +310,7 @@ func zoom_camera(step: float) -> void:
 	if _cinematic_target_active:
 		return
 	cam_zoom_t = clampf(cam_zoom_t + step, 0.0, 1.0)
+	tilt_camera(0.0) # 换了档位，俯角重新夹一遍
 
 
 func set_focus_closeup(active: bool, world_target: Vector3 = CAM_BASE_TARGET, zoom_delta: float = -0.26, fov_delta: float = -3.8) -> void:

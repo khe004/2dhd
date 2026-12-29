@@ -63,6 +63,7 @@ func open(bm: BattleManager, who: BattleUnit) -> void:
 
 func close() -> void:
 	visible = false
+	unit = null
 
 
 func select(who: BattleUnit) -> void:
@@ -98,15 +99,21 @@ func handle_key(key: Key) -> bool:
 
 func _step(by: int) -> void:
 	var all := roster()
+	if all.is_empty():
+		return
 	select(all[posmod(all.find(unit) + by, all.size())])
 
 
 ## 出到一半的招会接着演完，数变了就重写
 func _process(_delta: float) -> void:
-	if visible and _bm != null and _stamp() != _seen:
-		if not unit.is_alive:
-			unit = _bm.hero
-			move_idx = 0
+	if not visible:
+		return
+	if not unit.is_alive: # 看着看着倒下了
+		if _bm.hero.is_alive:
+			select(_bm.hero)
+		else:
+			close()
+	elif _stamp() != _seen:
 		rebuild()
 
 
@@ -114,7 +121,9 @@ func _stamp() -> int:
 	var v: Array = [_bm.phase, _bm.skill_cooldowns]
 	for u in _bm.all_units:
 		v.append_array([u.is_alive, u.hp, u.qi, u.ward, u.max_ward, u.stamina, u.statuses, u.inner_wound])
-	v.append_array([BattleInspectInfo.states(unit, _bm.hero.atk), unit.enemy_cooldowns, unit.channel_cd])
+	v.append_array([unit.atk, unit.enemy_cooldowns, unit.channel_cd, unit.ward_broken, unit.stun_turns, unit.pulse_locks, unit.mianjin, unit.mianjin_turns,
+		unit.armor_shred_turns, unit.raging, unit.guard_turns, unit.qi_buff_turns, unit.taiji, unit.sword_qi, unit.fist_force, unit.next_hit_bonus,
+		unit.qinggong_buff_turns, unit.move_bonus, unit.next_move_bonus])
 	return v.hash()
 
 

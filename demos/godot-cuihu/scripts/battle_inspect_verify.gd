@@ -33,6 +33,7 @@ static func run(main_node: Node) -> void:
 	_wheel(bm, MOUSE_BUTTON_WHEEL_UP, 3)
 	var up: Dictionary = stage._compute_tactical_camera()
 	check.call(is_equal_approx(stage.cam_tilt, 3.0 * BattleManager.WHEEL_TILT) and up["pos"].y > home["pos"].y + 1.0 and is_equal_approx(stage.cam_zoom_t, 0.5), "wheel_raises_camera", "%.1f deg" % stage.cam_tilt)
+	var was_tilt := 0.0
 	var bad: Array[String] = []
 	for zt: float in [0.0, 0.5, 1.0]:
 		stage.cam_zoom_t = zt
@@ -44,6 +45,16 @@ static func run(main_node: Node) -> void:
 			if absf(deg - want) > 0.5:
 				bad.append("zoom %.1f: %.1f deg, want %.1f" % [zt, deg, want])
 	check.call(bad.is_empty(), "tilt_stays_in_range", str(bad))
+	stage.cam_zoom_t = 0.0
+	stage.cam_tilt = BattleStage.CAM_PITCH_MAX - BattleStage.CAM_PITCH_CLOSE
+	stage.zoom_camera(1.0)
+	check.call(is_equal_approx(stage.cam_tilt, BattleStage.CAM_PITCH_MAX - BattleStage.CAM_PITCH_WIDE), "zoom_reclamps_tilt")
+	stage._cinematic_target_active = true
+	was_tilt = stage.cam_tilt
+	_wheel(bm, MOUSE_BUTTON_WHEEL_DOWN, 2)
+	check.call(stage.cam_tilt == was_tilt, "no_tilt_during_cinematic")
+	stage._cinematic_target_active = false
+	stage.recenter_camera()
 	var pan := InputEventPanGesture.new()
 	pan.delta = Vector2(0, -2)
 	var was := stage.cam_tilt
@@ -85,8 +96,58 @@ static func run(main_node: Node) -> void:
 		_key(bm, KEY_DOWN)
 	check.call(seen.size() == bm.all_units.size() and page.roster().all(func(u: BattleUnit) -> bool: return seen.has(u)), "arrow_walks_everyone", "%d" % seen.size())
 
+	# 重开、换遭遇、撤离、打输都要收起来，不能留着已经拆掉的人
+	var stuck: Array[String] = []
+	for how: String in ["restart", "encounter", "defeat", "exit"]:
+		BattleUIVerify._setup_scene(main_node)
+		page.open(bm, bm.dummies[0])
+		match how:
+			"restart":
+				bm.restart_battle(true)
+			"encounter":
+				bm.set_encounter("houshan_wolves")
+				bm.restart_battle(true)
+			"exit":
+				bm.exit_battle_immediate()
+			"defeat":
+				bm.hero.is_alive = false
+				bm._check_battle_end()
+		await tree.process_frame
+		await tree.process_frame
+		if page.visible or page.unit != null:
+			stuck.append(how)
+	check.call(stuck.is_empty(), "leaving_closes_page", str(stuck))
+	bm.enter_battle(-1, true) # 上面绕过主场景直接退的，这里也直接进回来
+
+	BattleUIVerify._setup_scene(main_node)
+	_key(bm, KEY_TAB)
+	var held := InputEventKey.new()
+	held.keycode = KEY_TAB
+	held.pressed = true
+	held.echo = true
+	bm.handle_input(held)
+	check.call(page.visible, "holding_tab_keeps_page")
+	page.select(bm.dummies[1])
+	bm.dummies[1].is_alive = false
+	await tree.process_frame
+	await tree.process_frame
+	check.call(page.unit == bm.hero, "fallen_unit_falls_back_to_hero")
+	page.close()
+	bm.active_unit = bm.dummies[1]
+	bm.open_inspect()
+	check.call(page.unit == bm.hero, "never_opens_the_dead")
+	page.close()
+
 	# ---------- 3. 开着时行动条不走，关上接着走
+	bm.open_inspect(bm.hero)
 	bm.set_simulation_frozen(false)
+	bm.auto_mode = true
+	bm.phase = BattleManager.Phase.PLAYER_TURN
+	var cell := bm.hero.grid_cell
+	for i in range(30):
+		bm._process(0.05)
+	check.call(bm.phase == BattleManager.Phase.PLAYER_TURN and bm.hero.grid_cell == cell, "auto_battle_waits_while_open")
+	bm.auto_mode = false
 	bm.phase = BattleManager.Phase.ATB_TICK
 	for u in bm.all_units:
 		u.atb = 0.0
@@ -122,10 +183,33 @@ static func run(main_node: Node) -> void:
 	check.call(weak < int(moves[0]["attack"]) and bm.hero.atk == atk, "statuses_change_shown_attack", "%d -> %d" % [moves[0]["attack"], weak])
 	bm.hero.statuses.clear()
 
+	# 攻击力、摧破、绵劲按规则重算一遍
+	bm.set_encounter("wudang_spar_disciple")
+	bm.use_prototype_hero_stats = false
+	bm.enter_battle(-1, true)
+	bm.set_simulation_frozen(true)
+	var foe_u := bm.dummies[0]
+	var off: Array[String] = []
+	var fm := BattleInspectInfo.moves(foe_u, bm)
+	for i in range(foe_u.enemy_skill_ids.size()):
+		var esk := EnemyAI.get_skill(foe_u.enemy_skill_ids[i])
+		if float(esk["mult"]) > 0.0 and (int(fm[i]["attack"]) != roundi(foe_u.atk * float(esk["mult"])) or int(fm[i]["break"]) != Ward.enemy_power(foe_u, esk)):
+			off.append(str(esk["name"]))
+	foe_u.mianjin = 2
+	foe_u.mianjin_turns = 2
+	var said_m := BattleInspectInfo.states(foe_u, bm.hero.atk).filter(func(s: Dictionary) -> bool: return s["name"] == "绵劲")[0]["desc"] as String
+	var hp0 := foe_u.hp
+	var cap0 := foe_u.max_qi
+	bm._tick_ailments(foe_u, true)
+	if not said_m.contains("真气上限少 %d，气血掉 %d" % [cap0 - foe_u.max_qi, hp0 - foe_u.hp]) or cap0 == foe_u.max_qi:
+		off.append("mianjin: %s vs %d %d" % [said_m, cap0 - foe_u.max_qi, hp0 - foe_u.hp])
+	check.call(off.is_empty(), "shown_numbers_match_battle", str(off))
+	bm.use_prototype_hero_stats = true
+
 	# ---------- 5. 每场遭遇的每个人都写得出来，字不出框；身上挂满状态也一样
 	var bust: Array[String] = []
 	var people := 0
-	for enc: String in EnemyAI.load_data()["encounters"]:
+	for enc: String in EnemyAI.load_data()["encounters"].keys() + [BattleManager.ENCOUNTER_TRAINING]:
 		bm.set_encounter(enc)
 		bm.enter_battle(-1, true)
 		bm.set_simulation_frozen(true)
@@ -136,6 +220,8 @@ static func run(main_node: Node) -> void:
 			for u: BattleUnit in bm.all_units:
 				if full:
 					_load_up(u)
+					if not u.rage.is_empty() and not u.raging:
+						BeastMoves._go_mad(u, bm)
 				page.open(bm, u)
 				people += 1
 				var said := _text(page)

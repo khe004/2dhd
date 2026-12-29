@@ -6,7 +6,6 @@ extends RefCounted
 
 const CENTER := Vector2i(7, 8) # 画范围图时假想的站位：盘面中间靠下，朝上出手
 const UP := Vector2i(0, -1)
-const MAX_RADIUS := 6
 
 
 ## 当前数值。每条 [图标, 名称, 数值, 和平时比（1 高了 / -1 低了 / 0 没变）]
@@ -50,7 +49,9 @@ static func states(u: BattleUnit, hero_atk: int) -> Array[Dictionary]:
 		add.call("扣", "chunyang", "扣脉", "%d 层" % u.pulse_locks, "满 %d 层停一回合" % (BattleUnit.PULSE_LOCK * (2 if u.is_boss else 1)), false)
 	if u.mianjin > 0:
 		var dmg := maxi(1, roundi(hero_atk * BattleManager.MIANJIN_MULT * u.mianjin))
-		add.call("绵", "guiyuan", "绵劲", "%d 层" % u.mianjin, "每回合开始受 %d 点%s，还有 %d 回合" % [dmg, "内伤" if InnerInjury.can_wound(u) else "伤害", u.mianjin_turns], false)
+		var hurt := InnerInjury.preview(u, dmg, 1.0) # 和发作时一样分内外
+		var pay := "真气上限少 %d，气血掉 %d" % [hurt["wound"], hurt["outer"]] if int(hurt["wound"]) > 0 else "气血掉 %d" % hurt["outer"]
+		add.call("绵", "guiyuan", "绵劲", "%d 层" % u.mianjin, "每回合开始%s，还有 %d 回合" % [pay, u.mianjin_turns], false)
 	for id: String in Statuses.ORDER:
 		var n := Statuses.layers(u, id)
 		if n > 0:
@@ -65,7 +66,7 @@ static func states(u: BattleUnit, hero_atk: int) -> Array[Dictionary]:
 	if u.guard_turns > 0:
 		add.call("架", "houtu", "架招", "%d 回合" % u.guard_turns, "正面少受 %s，出招多打 %s，侧面和背后照旧" % [CharacterPage._pct(u.guard_front_dr), CharacterPage._pct(u.guard_atk_buff)], true)
 	if u.qi_buff_turns > 0:
-		add.call("运", u.vein if u.vein != "" else "guiyuan", "运功", "%d 回合" % mini(u.qi_buff_turns, InnerArts.BUFF_TURNS), str(InnerArts.channel(u).get("note", "")) + "，破体就散", true)
+		add.call("运", u.vein if u.vein != "" else "guiyuan", "运功", "%d 回合" % mini(u.qi_buff_turns, InnerArts.BUFF_TURNS), channel_effect(InnerArts.channel(u)) + "，破体就散", true)
 	if u.taiji > 0:
 		add.call("极", "guiyuan", "太极", "%d / %d 层" % [u.taiji, u.max_taiji], "少受 %s 伤害" % CharacterPage._pct(InnerArts.TAIJI_TAKE * u.taiji), true)
 	if u.sword_qi > 0:
@@ -79,6 +80,24 @@ static func states(u: BattleUnit, hero_atk: int) -> Array[Dictionary]:
 	if u.move_bonus + u.next_move_bonus > 0:
 		add.call("轻", "xuanyin", "脚下生风", "", "这一回合多走 %d 格" % u.move_bonus if u.move_bonus > 0 else "下一回合多走 %d 格" % u.next_move_bonus, true)
 	return out
+
+
+## 运功那三回合里一直有的好处（起手那一下的不算）
+static func channel_effect(c: Dictionary) -> String:
+	var out := PackedStringArray()
+	if c.has("deal"):
+		out.append("伤害多 %s" % CharacterPage._pct(float(c["deal"]) - 1.0))
+	if c.has("break"):
+		out.append("摧破多 %s" % CharacterPage._pct(float(c["break"]) - 1.0))
+	if c.has("guard"):
+		out.append("对方摧破少 %s" % CharacterPage._pct(1.0 - float(c["guard"])))
+	if c.has("ward_cap"):
+		out.append("护体上限多 %s" % CharacterPage._pct(float(c["ward_cap"])))
+	if c.has("cost_mult"):
+		out.append("出招真气少 %s" % CharacterPage._pct(1.0 - float(c["cost_mult"])))
+	for id: String in c.get("hit", {}):
+		out.append("打中叠%s %d 层" % [Statuses.INFO[id]["name"], int(c["hit"][id])])
+	return "、".join(out)
 
 
 ## n 层状态现在会怎样

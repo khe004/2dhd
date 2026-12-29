@@ -888,6 +888,7 @@ func request_restart() -> void:
 
 
 func restart_battle(immediate_hero_turn: bool = false) -> void:
+	hud.inspect_page.close()
 	_cast_generation += 1
 	_set_hitstop_state(false)
 	_clear_transient_fx()
@@ -3795,7 +3796,8 @@ func handle_input(event: InputEvent) -> bool:
 
 	if is_inspecting(): # 查看页开着，键都归它，别漏给棋盘
 		if event is InputEventKey and event.pressed:
-			hud.inspect_page.handle_key(event.keycode)
+			if not event.echo or event.keycode in [KEY_UP, KEY_DOWN]: # 按住 Tab 不会开了又关
+				hud.inspect_page.handle_key(event.keycode)
 		_is_dragging_pan = false
 		return true
 
@@ -3907,7 +3909,11 @@ func is_inspecting() -> bool:
 func open_inspect(unit: BattleUnit = null) -> void:
 	if phase in [Phase.INACTIVE, Phase.VICTORY, Phase.DEFEAT] or _transition_busy:
 		return
-	hud.inspect_page.open(self, unit if unit != null else (active_unit if active_unit != null else hero))
+	_is_dragging_pan = false # 松手的事件会被页面收走
+	for u: BattleUnit in [unit, active_unit, hero]:
+		if u != null and u.is_alive:
+			hud.inspect_page.open(self, u)
+			return
 
 
 func _handle_board_left_click(screen_pos: Vector2) -> void:
@@ -4726,6 +4732,8 @@ func set_encounter(encounter_id: String) -> void:
 	if encounter_id == current_encounter and not dummies.is_empty():
 		return
 	current_encounter = encounter_id
+	if hud != null: # 旧的人要拆掉
+		hud.inspect_page.close()
 	if stage != null:
 		FrostRim.apply(stage, false)
 	_switch_stage(get_encounter_stage_id(encounter_id))
