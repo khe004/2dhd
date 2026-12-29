@@ -3796,7 +3796,7 @@ func handle_input(event: InputEvent) -> bool:
 
 	if is_inspecting(): # 查看页开着，键都归它，别漏给棋盘
 		if event is InputEventKey and event.pressed:
-			if not event.echo or event.keycode in [KEY_UP, KEY_DOWN]: # 按住 Tab 不会开了又关
+			if not event.echo or event.keycode in [KEY_UP, KEY_DOWN, KEY_W, KEY_S]: # 按住 Tab 不会开了又关
 				hud.inspect_page.handle_key(event.keycode)
 		_is_dragging_pan = false
 		return true
@@ -3808,8 +3808,9 @@ func handle_input(event: InputEvent) -> bool:
 				open_inspect(pointed)
 				return true
 			KEY_SPACE:
-				stage.recenter_camera()
-				_cam_by_player = true
+				if not stage.is_cinematic_active():
+					stage.recenter_camera()
+					_cam_by_player = true
 				return true
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
 				var idx: int = int(event.keycode) - int(KEY_1)
@@ -3896,6 +3897,8 @@ func _hover_at(screen_pos: Vector2) -> void:
 
 ## 玩家转镜头：tilt 是抬高几度，zoom 是拉远多少
 func _turn_camera(tilt: float, zoom: float) -> void:
+	if stage.is_cinematic_active(): # 出招切镜时不响应
+		return
 	stage.tilt_camera(tilt)
 	stage.zoom_camera(zoom)
 	_cam_by_player = true

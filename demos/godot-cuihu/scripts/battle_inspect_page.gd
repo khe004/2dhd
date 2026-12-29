@@ -138,6 +138,10 @@ func rebuild() -> void:
 	_seen = _stamp()
 	moves = BattleInspectInfo.moves(unit, _bm)
 	move_idx = clampi(move_idx, 0, maxi(0, moves.size() - 1))
+	for i in range(moves.size()): # 这一格还空着，先看第一个学会的
+		if not bool(moves[move_idx].get("empty", false)):
+			break
+		move_idx = i
 	super()
 
 

@@ -52,7 +52,8 @@ static func run(main_node: Node) -> void:
 	stage._cinematic_target_active = true
 	was_tilt = stage.cam_tilt
 	_wheel(bm, MOUSE_BUTTON_WHEEL_DOWN, 2)
-	check.call(stage.cam_tilt == was_tilt, "no_tilt_during_cinematic")
+	_key(bm, KEY_SPACE)
+	check.call(stage.cam_tilt == was_tilt, "no_turning_during_cinematic")
 	stage._cinematic_target_active = false
 	stage.recenter_camera()
 	var pan := InputEventPanGesture.new()
@@ -86,8 +87,14 @@ static func run(main_node: Node) -> void:
 	bm._handle_board_left_click(bm.camera.unproject_position(BattleStage.grid_to_world(bm.dummies[1].grid_cell)))
 	check.call(page.visible and page.unit == bm.dummies[1], "clicking_a_person_opens_them")
 	var hits_before := [bm.phase, bm.selected_skill_idx, bm.hero.hp, bm.round_number]
-	for k: Key in [KEY_1, KEY_Z, KEY_R, KEY_X, KEY_B]:
+	var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
+	var sky := [atmo.current_season, atmo.current_weather, atmo.is_dusk]
+	var demo := bool(main_node.get("hud").demo_controls)
+	main_node.get("hud").demo_controls = true
+	for k: Key in [KEY_1, KEY_Z, KEY_R, KEY_X, KEY_B, KEY_L, KEY_C, KEY_T]:
 		SaveVerify._press(main_node, k)
+	main_node.get("hud").demo_controls = demo
+	check.call(sky == [atmo.current_season, atmo.current_weather, atmo.is_dusk], "demo_keys_do_not_leak")
 	_wheel(bm, MOUSE_BUTTON_WHEEL_UP, 1)
 	check.call(page.visible and bm.is_active and hits_before == [bm.phase, bm.selected_skill_idx, bm.hero.hp, bm.round_number] and stage.cam_tilt == 0.0, "keys_do_not_leak_to_battle")
 	var seen: Array[BattleUnit] = []
