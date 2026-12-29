@@ -22,6 +22,12 @@
         "ambient_id": "amb_lake_cicada"
       },
       "world_map_pos": [0.72, 0.62],
+      "own_vista": true,
+      "camera_follow": {
+        "tall_zones": [
+          { "rect": [-20.5, -17.4, -1.5, -13.2], "ease": 3.5, "rise": 1.0, "back": 1.0, "pitch": -11.0 }
+        ]
+      },
       "spawns": {
         "default": {
           "pos": [0.95, 0.72, 1.25],
@@ -279,6 +285,13 @@
         "ambient_id": "amb_breeze_pine"
       },
       "world_map_pos": [0.43, 0.46],
+      "own_vista": true,
+      "camera_follow": {
+        "tall_zones": [
+          { "rect": [-17.0, 11.5, 20.5, 18.0], "ease": 5.0, "rise": 4.0, "back": 7.5, "pitch": -14.0 }
+        ]
+      },
+      "camera_dof": { "dof_far_margin": 21.0, "dof_far_transition": 22.0 },
       "spawns": {
         "from_road": {
           "pos": [2.8, 0.0, 15.6],

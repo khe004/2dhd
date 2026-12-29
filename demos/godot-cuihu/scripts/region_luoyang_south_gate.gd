@@ -46,6 +46,13 @@ const ROOFS := [
 	["LYE_Teahouse", "lye_market.glb", Vector3(18.0, 0.8, -31.0)], ["LYN_Yamen", "lyn_street.glb", Vector3(33.0, 2.2, -31.0)], ["LYN_Smith", "lyn_street.glb", Vector3(6.4, 4.0, -30.0)],
 ]
 const ROOF_TREES := [["fol_maple_full", -8.6, 3.6, -13.6], ["fol_maple_full", -26.4, 3.8, -15.0], ["fol_maple_full", 17.4, 3.8, -14.2], ["fol_maple_full", 26.6, 3.6, -14.8], ["fol_maple_full", -36.0, 3.8, -16.0], ["fol_maple_full", 36.6, 3.8, -16.0]]
+## 远景（看板 #134）：城墙后头是城里的明堂和塔，再远是邙山。近处是垂下来的枝叶
+const VISTA := [
+	["far", "far_mang_hills", Vector3(-14.0, 0.5, -67.0), {"dist": 112.0, "tiles": 2.0, "haze": 0.62, "foot_haze": 0.9}],
+	["far", "far_luoyang_city", Vector3(1.0, -10.0, -57.0), {"dist": 94.0, "tiles": 2.0, "haze": 0.42, "foot_haze": 0.85}],
+	["front", "front_grass", Vector3(0.0, -2.15, 8.0), {"width": 1.32, "hang": false}],
+]
+const VISTA_AREA := Rect2(-16.5, 9.4, 36.5, 8.2) # 只在河南岸露出前景
 ## 站着的人：贴图、位置、朝向（0 朝镜头 1 左 2 右 3 背面）
 const PEOPLE := [
 	["npc_ly_guard", Vector3(-3.3, NORTH, -5.2), 0], ["npc_ly_guard", Vector3(3.3, NORTH, -5.2), 0],
@@ -126,6 +133,7 @@ func build() -> Dictionary:
 	add_child(ambient)
 	ambient.setup(player)
 	_light_paper()
+	add_child(FarVista.create(VISTA, VISTA_AREA))
 	points = LuoyangPoints.new()
 	points.table = POINTS
 	add_child(points)

@@ -48,7 +48,7 @@ const PLANTERS := [
 ]
 const TREES := [
 	["fol_pine_gnarled", -20.6, -7.6], ["fol_maple_sapling", -29.7, -8.6], ["fol_maple_full", -17.0, -13.4], ["fol_maple_lean", -29.9, -14.6], ["fol_maple_full", -40.4, -13.6], ["bamboo_cluster", -4.2, -10.6],
-	["fol_maple_full", -33.4, -23.4], ["fol_pine_young", -19.6, -22.8], ["fol_maple_lean", -12.6, -21.4], ["fol_maple_full", -46.6, -24.0], ["fol_maple_full", -8.0, -25.0], ["fol_maple_full", -22.4, -29.0], ["fol_maple_full", -37.6, -29.0], ["fol_maple_full", -52.6, -23.4], ["bamboo_cluster", 4.3, -10.4], ["fol_maple_full", 18.9, -9.8], ["fol_maple_lean", 30.6, -8.8], ["fol_maple_full", 40.0, -9.4],
+	["fol_maple_full", -33.4, -23.4], ["fol_pine_young", -19.6, -22.8], ["fol_maple_lean", -12.6, -21.4], ["fol_maple_full", -43.5, -24.6], ["fol_maple_full", -8.0, -25.0], ["fol_maple_full", -22.4, -29.0], ["fol_maple_full", -37.6, -29.0], ["fol_maple_full", -52.5, -28.8], ["bamboo_cluster", 4.3, -10.4], ["fol_maple_full", 18.9, -9.8], ["fol_maple_lean", 30.6, -8.8], ["fol_maple_full", 40.0, -9.4],
 ]
 const LAMPS := [Vector3(-33.0, HIGH, 4.3), Vector3(-20.4, HIGH, 4.3), Vector3(-10.8, 0.0, 4.3), Vector3(-3.4, 0.0, 4.2), Vector3(3.4, 0.0, 4.2), Vector3(16.4, 0.0, 4.3), Vector3(27.0, 0.0, 4.3), Vector3(-2.6, 0.0, -11.4), Vector3(2.6, 0.0, -11.4)]
 ## 站着的人：贴图、位置、朝向（0 朝镜头 1 左 2 右 3 背面）
@@ -223,6 +223,7 @@ func _build_west_ground(g: Node3D, kit: MountainKit, side: Material, turf: Mater
 		box_col(Vector3(outer, 0.9, (a.y - 1.0 + b.y) * 0.5), Vector3(0.4, 2.0, PODIUM.size.y + 1.0))
 	kit.stairs(PODIUM_STAIR.x - PODIUM_STAIR.y, PODIUM_STAIR.x + PODIUM_STAIR.y, podium_front(), 0.0, b.y, PODIUM_Y)
 	_slab(g, "PodiumHead", PODIUM_STAIR.x - PODIUM_STAIR.y - 0.4, PODIUM_STAIR.x + PODIUM_STAIR.y + 0.4, b.y - 0.32, b.y, PODIUM_Y, side, 0.4)
+	_slab(g, "ShedYard", STEP_X.y, -15.5, -10.0, -6.5, HIGH - 0.01, turf, 0.7) # 草料棚跨在高低街面中间，把脚下垫平
 	# 药铺小院的石板
 	_slab(g, "CourtPave", COURT.position.x + 1.3, COURT.end.x - 1.9, -10.4, YARD_Z, HIGH + 0.01, side, 0.4)
 	# 后街：高一截，挡土墙上一道石栏
@@ -236,7 +237,7 @@ func _build_west_ground(g: Node3D, kit: MountainKit, side: Material, turf: Mater
 const BACK_HOUSES := [
 	["LYS_Inn", -27.0, -23.4, 0.0, 6.4, 6.4, GLB], ["LYC_CottageB", -40.0, -22.4, 0.0, 2.8, 4.4, COURT_GLB], ["LYS_HouseB", -48.4, -24.0, 0.0, 4.4, 4.6, GLB], ["LYC_CottageA", -16.2, -22.6, 0.0, 2.8, 4.4, COURT_GLB], ["LYS_HouseA", -56.6, -23.0, 0.0, 4.6, 4.6, GLB],
 ]
-const SHED := Vector3(-17.3, 0.0, -7.2)
+const SHED := Vector3(-17.3, HIGH, -7.2)
 const COTTAGE := Vector3(-41.6, HIGH, -6.6)
 
 
@@ -263,7 +264,7 @@ func _build_west(root: Node3D) -> void:
 	# 台阶旁边的草料棚，前面一道木栅栏
 	court.call("LYC_Shed", SHED, 0.0)
 	for h: Array in BACK_HOUSES:
-		_part(root, h[0], Vector3(h[1], BACK_Y + 0.35, h[2]), "LYNBack_%d" % root.get_child_count(), h[3], Vector3.ONE, h[6])
+		_part(root, h[0], Vector3(h[1], BACK_Y + (0.02 if h[0] == "LYC_CottageB" else 0.35), h[2]), "LYNBack_%d" % root.get_child_count(), h[3], Vector3.ONE, h[6]) # CottageB 的檐柱要落地
 	for q: Array in [[-34.4, -18.4], [-20.6, -18.4], [-43.8, -18.4]]:
 		_part(root, "LYC_LanternPole", Vector3(q[0], BACK_Y, q[1]), "LYNBackLamp_%d" % int(q[0]), 0.0, Vector3.ONE, COURT_GLB)
 		add_light(root, Vector3(q[0], BACK_Y + 2.4, float(q[1]) + 0.4), 7.0)

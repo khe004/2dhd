@@ -71,10 +71,22 @@ static func run(main_node: Node3D) -> void:
 	check.call(float(walked[1]) < 0.16, "hill_loop_has_no_jumps", "max step %.3f" % walked[1])
 
 	# 水边、崖边、村外都走不下去
-	for e: Array in [["jetty_end", _at(26.0, 11.0), Vector2(0.0, 1.0)], ["jetty_side", _at(26.0, 7.0), Vector2(1.0, 0.0)], ["ferry_shore", _at(22.0, 3.6), Vector2(0.0, 1.0)], ["yard_shore", _at(-16.0, 4.6), Vector2(0.0, 1.0)], ["pool", _at(-8.0, -6.1), Vector2(1.0, 0.0)], ["log_bridge_side", _at(-3.65, -16.4), Vector2(0.0, 1.0)], ["zhou_house", _at(-25.0, 0.4), Vector2(0.0, -1.0)], ["jetty_crate", _at(27.6, 10.5), Vector2(1.0, 0.0)], ["west_road_end", _at(-43.0, -4.2), Vector2(0.0, -1.0)]]:
+	for e: Array in [["shrine_cliff", _at(-14.6, -15.2), Vector2(0.0, -1.0)], ["log_cliff", _at(-9.0, -15.9), Vector2(0.0, -1.0)], ["jetty_end", _at(26.0, 11.0), Vector2(0.0, 1.0)], ["jetty_side", _at(26.0, 7.0), Vector2(1.0, 0.0)], ["ferry_shore", _at(22.0, 3.6), Vector2(0.0, 1.0)], ["yard_shore", _at(-16.0, 4.6), Vector2(0.0, 1.0)], ["pool", _at(-8.0, -6.1), Vector2(1.0, 0.0)], ["log_bridge_side", _at(-3.65, -16.4), Vector2(0.0, 1.0)], ["zhou_house", _at(-25.0, 0.4), Vector2(0.0, -1.0)], ["jetty_crate", _at(27.6, 10.5), Vector2(1.0, 0.0)], ["west_road_end", _at(-43.0, -4.2), Vector2(0.0, -1.0)]]:
 		var end: Vector3 = await main_node._push_direction(e[1], e[2], 70)
 		var q := Vector2(end.x, end.z)
 		check.call(PlayerController.sample_walkable_height(q) > -900.0 and end.distance_to(e[1]) < (0.9 if e[0] == "jetty_crate" else 3.4), "blocked_" + String(e[0]), str(end))
+
+	# 树和芦苇照在水里，矮草小花不进倒影
+	var bad_layer: Array[String] = []
+	for m in land.find_children("*", "MultiMeshInstance3D", true, false):
+		var id := String(m.name)
+		if not id.begins_with("Bed_"):
+			continue
+		var far_wood := String(m.get_parent().name).begins_with("Wood") and int(String(m.get_parent().name).get_slice("_", 2)) - 9 <= -2 # 坡顶后面的林子
+		var low := far_wood or (id.contains("fern") or id.contains("flower") or id.contains("grass")) and not id.contains("reed")
+		if ((m as VisualInstance3D).layers == WaterSystem.LAYER_MAIN_ONLY) != low:
+			bad_layer.append(id)
+	check.call(bad_layer.is_empty(), "only_low_plants_skip_reflection", str(bad_layer.slice(0, 5)))
 
 	# 出生点站得住
 	for sp: Dictionary in router.get_region_data(HOME)["spawns"].values():

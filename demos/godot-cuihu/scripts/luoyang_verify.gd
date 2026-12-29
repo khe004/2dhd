@@ -12,6 +12,7 @@ const IDS := ["inn", "shuyuan", "notice_board", "wuguan", "cloth_shop", "apothec
 ## 错落布局之前各家店门口的位置，和往街上走两步的地方（镖局门口绕开站着的赵镖头）
 const OLD_DOORS := [
 	[Vector3(-30.9, 4.75, -30.5), Vector2(-30.4, -26.4)], [Vector3(-21.6, 4.75, -30.5), Vector2(-21.6, -26.4)], [Vector3(-10.1, 4.45, -30.6), Vector2(-8.2, -26.4)],
+	[Vector3(-29.2, 4.75, -30.6), Vector2(-28.0, -25.4)], # 老布庄台基东头，现在是晾布架后面的死角
 ]
 const DOOR_PORTALS := {"inn": "portal_enter_inn", "shuyuan": "portal_enter_shuyuan", "wuguan": "portal_enter_wuguan"}
 const DEV_WORDS := ["暂未开放", "占位", "TODO", "PR", "Phase", "任务"]
@@ -449,6 +450,7 @@ static func run(main_node: Node3D) -> void:
 		await _frames(tree)
 		sv.save_slot("slot_2")
 		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(sv.slot_path("slot_2")))
+		raw["system_states"]["world"]["luoyang_layout"] = 2
 		raw["system_states"]["world"]["pos"] = [o[0].x, o[0].y, o[0].z]
 		SaveVerify._write(sv.slot_path("slot_2"), JSON.stringify(raw))
 		router.travel_to(T01, "default", true)
