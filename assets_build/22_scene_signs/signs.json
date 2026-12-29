@@ -72,6 +72,7 @@
     "lys_sign_fu": {"text": "福", "size": [1.12, 1.12], "bg": "#A3402F", "fg": "#E8C672", "border": "#7A2C20"},
     "lys_plaque_north": {"text": "北邙门", "size": [2.10, 0.70], "bg": "#15191C", "fg": "#E2BC5E", "border": "#94713A"},
     "lys_plaque_teahouse": {"text": "清茗茶楼", "size": [3.15, 0.84], "bg": "#15191C", "fg": "#E2BC5E", "border": "#94713A"},
+    "lys_plaque_south": {"text": "定鼎门", "size": [2.45, 0.77], "bg": "#15191C", "fg": "#E2BC5E", "border": "#94713A"},
     "lys_plaque_east": {"text": "嵩阳门", "size": [2.10, 0.70], "bg": "#15191C", "fg": "#E2BC5E", "border": "#94713A"},
     "lys_plaque_grain": {"text": "通济粮行", "size": [2.45, 0.70], "bg": "#15191C", "fg": "#E2BC5E", "border": "#94713A"},
     "lys_plaque_porcelain": {"text": "青瓷坊", "size": [2.10, 0.70], "bg": "#15191C", "fg": "#E2BC5E", "border": "#94713A"},

@@ -171,7 +171,7 @@ static func run(main_node: Node3D) -> void:
 		if k < PixelDensityAudit.MIN_RATIO or k > PixelDensityAudit.MAX_RATIO:
 			grain.append("%s %.2f" % [key, k])
 	var mips: Array[String] = []
-	for where: Array in [["res://assets/models/", "ly_square_"], ["res://assets/models/", "lyn_street_"], ["res://assets/models/", "lye_market_"], ["res://assets/models/", "lyw_ward_"], ["res://assets/textures/", "lys_"]]:
+	for where: Array in [["res://assets/models/", "ly_square_"], ["res://assets/models/", "lyn_street_"], ["res://assets/models/", "lye_market_"], ["res://assets/models/", "lyw_ward_"], ["res://assets/models/", "lysg_south_gate_"], ["res://assets/textures/", "lys_"]]:
 		for png in DirAccess.get_files_at(where[0]):
 			if png.begins_with(where[1]) and png.ends_with(".png.import"):
 				var cfg := ConfigFile.new()

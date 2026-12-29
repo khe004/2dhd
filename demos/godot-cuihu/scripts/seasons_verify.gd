@@ -3,7 +3,7 @@ extends RefCounted
 ## --verify-seasons：全江湖同一个季节；头上有瓦、有棚的地方不落雪、雨和叶子（看板 #124）
 
 const OUTDOOR := {
-	"T01_watertown_proto": "default", "T02_heifeng_road_proto": "from_east", "C01_luoyang_city": "plaza",
+	"T01_watertown_proto": "default", "T02_heifeng_road_proto": "from_east", "C01_luoyang_city": "plaza", "C01_ly_south_gate": "from_road",
 	"C01_ly_wuguan_yard": "from_city", "S05_wudang_mountain": "from_road", "S05_wudang_wild": "from_yard",
 }
 
@@ -144,7 +144,7 @@ static func run(main_node: Node) -> void:
 	var winter: Array = shown.call()
 	gs.world_calendar["season_index"] = 2 # 站着没动，入秋了：藏起来的叶子要能再亮出来
 	router.refresh_atmosphere()
-	check.call(winter == [atmo.snow_particles] and atmo.autumn_maple_leaves.visible and atmo.autumn_maple_leaves.emitting, "hidden_leaves_come_back_in_autumn", str(shown.call()))
+	check.call(winter == [atmo.snow_particles] and shown.call() == [atmo.autumn_maple_leaves] and atmo.autumn_maple_leaves.emitting, "hidden_leaves_come_back_in_autumn", str(shown.call()))
 
 	# ---------- 5. 雨雪花叶跟着人走，三种着色器都认屋檐
 	player.set_pose(Vector3(0.0, -6.7, 49.0), 3, 0)

@@ -4,6 +4,7 @@ extends RefCounted
 ## 剧情条件：演出（cutscenes.json）和门派内容（sect_content.json）里写的 "cond" 都在这里判断。
 ## 一条条件是一个字符串，写成数组就要全部成立；前面加 "!" 取反。
 ## - "flag:<旗标>" 或 "flag:<旗标>=<值>"，"silver:50" 银两够，"morality:10" 善恶够
+## - "visited:<地图 id>" 去过那张图
 ## - 别的系统用 register 接自己的前缀，例如门派的 "sect:wudang:arena"
 
 var _gs: GameStateStore
