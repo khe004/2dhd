@@ -246,7 +246,7 @@ static func run(main_node: Node) -> void:
 		bm.speed_mult = 1.0
 		bm.execute_hero_skill(slot, bm.hero.grid_cell)
 		t0 = Time.get_ticks_msec()
-		while not (bm.last_skill_wave_damage_sum >= bm.last_skill_expected_damage_sum and bm.last_skill_expected_damage_sum > 0 if how == "leave_early" else slow_enough.call()) and Time.get_ticks_msec() - t0 < 10000:
+		while not (bm.last_skill_wave_damage_sum >= bm.last_skill_expected_damage_sum and bm.last_skill_expected_damage_sum > 0 and not bm.hitstop_active if how == "leave_early" else slow_enough.call()) and Time.get_ticks_msec() - t0 < 10000:
 			await tree.process_frame
 		var was_slow := bool(slow_enough.call())
 		if how == "switch":
