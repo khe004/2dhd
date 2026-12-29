@@ -26,6 +26,10 @@ const CAM_BASE_TARGET := Vector3(0.0, 0.72, 0.45)
 const CAM_PAN_MIN := Vector2(-6.0, -4.8)
 const CAM_PAN_MAX := Vector2(6.0, 4.8)
 const CAM_PAN_SPEED := 7.2
+## 玩家自己调的俯仰（看板 #131）：在缩放档位的角度上加减，合起来不出这个范围。
+## 再低，前排的人会叠住后排；再高，竖着的小人会压扁
+const CAM_PITCH_MIN := 23.0
+const CAM_PITCH_MAX := 58.0
 
 # Piecewise zoom anchors: zt=0.0 close-up, zt=0.50 default tactical framing, zt=1.0 full-arena overview
 const CAM_DIST_CLOSE := 10.6
@@ -75,6 +79,7 @@ var lotus_buds_group: Node3D = null
 
 # Dynamic tactical camera state
 var cam_pan: Vector2 = Vector2.ZERO
+var cam_tilt: float = 0.0 # 玩家把镜头抬高（正）或压低（负）了几度
 var cam_zoom_t: float = 0.50 # 0.0 = tight close-up, 0.50 = default 15x11 tactical view showing teahouse eaves + Cuihu lake, 1.0 = wide overview
 var _cam_cur_pos: Vector3 = Vector3(0.0, 12.14, 18.37)
 var _cam_cur_target: Vector3 = CAM_BASE_TARGET
@@ -258,8 +263,7 @@ func _sync_swept_mats() -> void:
 
 
 func reset_camera() -> void:
-	cam_pan = Vector2.ZERO
-	cam_zoom_t = 0.50
+	recenter_camera()
 	_focus_override_active = false
 	_focus_zoom_delta = 0.0
 	_focus_fov_delta = 0.0
@@ -273,6 +277,26 @@ func reset_camera() -> void:
 	_cam_cur_target = desired["target"]
 	_cam_cur_fov = desired["fov"]
 	_current_pitch_deg = _measure_pitch_deg(_cam_cur_pos, _cam_cur_target)
+
+
+## 回到开战时的机位，镜头自己滑过去
+func recenter_camera() -> void:
+	cam_pan = Vector2.ZERO
+	cam_zoom_t = 0.50
+	cam_tilt = 0.0
+
+
+## 镜头上下转 deg 度，正的是抬高往下看
+func tilt_camera(deg: float) -> void:
+	if _cinematic_target_active:
+		return
+	var base := _zoom_lerp(CAM_PITCH_CLOSE, CAM_PITCH_DEFAULT, CAM_PITCH_WIDE, cam_zoom_t)
+	cam_tilt = clampf(cam_tilt + deg, CAM_PITCH_MIN - base, CAM_PITCH_MAX - base)
+
+
+## 镜头还在往目标机位滑
+func is_camera_moving() -> bool:
+	return not _cam_cur_pos.is_equal_approx(_compute_tactical_camera()["pos"])
 
 
 func pan_camera(dir_xz: Vector2, delta: float) -> void:
@@ -459,14 +483,14 @@ func apply_camera(cam: Camera3D, water_system: WaterSystem, delta: float, immedi
 
 func _compute_tactical_camera() -> Dictionary:
 	var zt := clampf(cam_zoom_t + _focus_zoom_delta, 0.0, 1.0)
-	return _compute_tactical_camera_at(zt, _focus_override_active)
+	return _compute_tactical_camera_at(zt, _focus_override_active, cam_tilt)
 
 
-func _compute_tactical_camera_at(zt_in: float, use_focus: bool) -> Dictionary:
+func _compute_tactical_camera_at(zt_in: float, use_focus: bool, tilt: float = 0.0) -> Dictionary:
 	var zt := clampf(zt_in, 0.0, 1.0)
 	var dist := _zoom_lerp(CAM_DIST_CLOSE, CAM_DIST_DEFAULT, CAM_DIST_WIDE, zt)
 	var pitch_deg := _zoom_lerp(CAM_PITCH_CLOSE, CAM_PITCH_DEFAULT, CAM_PITCH_WIDE, zt)
-	var pitch_rad := deg_to_rad(pitch_deg)
+	var pitch_rad := deg_to_rad(clampf(pitch_deg + tilt, CAM_PITCH_MIN, CAM_PITCH_MAX))
 
 	var target_off := _zoom_lerp_vec3(CAM_TARGET_OFF_CLOSE, Vector3.ZERO, CAM_TARGET_OFF_WIDE, zt)
 	var base_t := CAM_BASE_TARGET + target_off + Vector3(cam_pan.x, 0.0, cam_pan.y)

@@ -795,6 +795,11 @@ func _parse_cli_capture() -> void:
 			# --capture-newbie=<png>,<演出 id>,<台词里的几个字>[,选第几项]
 			var nvspec := a.substr("--capture-newbie=".length()).split(",")
 			NewbieVerify.capture.call_deferred(self, nvspec[0], nvspec[1], nvspec[2] if nvspec.size() > 2 else "", int(nvspec[3]) if nvspec.size() > 3 else 0)
+		elif a == "--verify-battle-inspect":
+			BattleInspectVerify.run.call_deferred(self)
+		elif a.begins_with("--capture-battle-inspect="):
+			# --capture-battle-inspect=<png>,<遭遇>,<第几个人|tilt_几度|board>[,第几招|远近]
+			BattleInspectVerify.capture.call_deferred(self, a.substr("--capture-battle-inspect=".length()).split(","))
 		elif a == "--verify-battle-ui":
 			verify_battle_ui_mode = true
 		elif a.begins_with("--capture-battle-ui="):
@@ -1562,7 +1567,7 @@ func _save_screenshot(out_path: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# 演武、昼夜、四季、天气、机位、景深都是演示用的键，只有 --demo-controls 才响应（#47、#50）；战斗中 B 仍可撤离
 	if (hud.demo_controls or (in_battle_mode and event is InputEventKey and event.keycode == KEY_B)) and event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_B:
+		if event.keycode == KEY_B and not battle_manager.is_inspecting():
 			_on_battle_toggled()
 			get_viewport().set_input_as_handled()
 			return
