@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled, fog_disabled;
 // 半边太极外面一圈柔光，不写深度
 #include "res://shaders/taiji_half_shape.gdshaderinc"
 

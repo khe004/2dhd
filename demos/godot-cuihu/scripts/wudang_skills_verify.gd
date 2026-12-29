@@ -171,6 +171,49 @@ static func run(main_node: Node) -> void:
 	bm.speed_mult = 2.0
 	check.call(saw_yang and drops_ok and bm.phase != BattleManager.Phase.ANIMATING and bm.wudang_vfx.get_child_count() == 0, "speed_change_leaves_no_fx", str(bm.wudang_vfx.get_child_count()))
 
+	# 9b. 四门绝式打中后都慢放，二倍速按比例缩短，演完时间放回原速、镜头已经切回来；慢放到一半重开也一样；没打中不慢放
+	for sid: String in ["sword_array_ult", "taiji_sword", "zhenwu_sword", "taiji_fist"]:
+		bm.set_skill_slot(BattleManager.SKILLS[slot] if sid == "sword_array_ult" else BattleManager.WUDANG_SKILLS[sid])
+		ms.learned_skill_ranks[sid] = 1
+		var at := bm.hero.grid_cell if sid == "taiji_sword" else bm.dummies[0].grid_cell
+		for how: String in ["hit", "miss", "cut"]:
+			bm.dummies[0].hp = bm.dummies[0].max_hp
+			bm.dummies[0].is_alive = true
+			bm.dummies[0].visible = true
+			reset.call()
+			for d in bm.dummies:
+				d.dodge_rate = 100.0 if how == "miss" else 0.0
+			bm.set_combat_rng_override(0.0 if how == "miss" else 0.99)
+			bm.last_skill_slow_sec = 0.0
+			var slowest := 1.0
+			var numbers := 0
+			var cast := bm.execute_hero_skill(slot, at)
+			t0 = Time.get_ticks_msec()
+			while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
+				slowest = minf(slowest, Engine.time_scale)
+				if Engine.time_scale < 0.2: # 慢放时每人头上只留最后一段的数字，前几段的已经收掉
+					numbers = maxi(numbers, bm.hud.float_text_layer.get_children().filter(func(c: Node) -> bool: return (c.get("text_str") as String).trim_prefix("-").is_valid_int() or "击" in str(c.get("text_str")) and "-" in str(c.get("text_str"))).size())
+				if how == "cut" and slowest < 0.5:
+					bm.restart_battle(true)
+					bm.set_simulation_frozen(true)
+					await tree.process_frame
+					break
+				await tree.process_frame
+			await tree.process_frame
+			var slowed := is_equal_approx(slowest, BattleManager.SLOW_SCALE) and is_equal_approx(bm.last_skill_slow_sec, BattleManager.SLOW_SEC / 2.0)
+			check.call(slowed == (how != "miss") and is_equal_approx(Engine.time_scale, 1.0) and not bm.stage.is_cinematic_active(), "slow_motion_%s_%s" % [sid, how], "最慢 %.2f，%.2f 秒" % [slowest, bm.last_skill_slow_sec])
+			if how == "hit":
+				var landed := (cast["hits"] as Array).filter(func(h: Dictionary) -> bool: return not bool(h.get("dodged", false))).size()
+				check.call(numbers > 0 and numbers <= landed, "slow_motion_%s_one_number_each" % sid, "%d 个数字，打中 %d 人" % [numbers, landed])
+			if how == "cut": # 重开后各回各位，摆回来
+				bm.hero.set_grid_cell(Vector2i(7, 5), true)
+				bm.dummies[0].set_grid_cell(Vector2i(8, 6), true)
+				bm.dummies[1].set_grid_cell(Vector2i(9, 5), true)
+	for d in bm.dummies:
+		d.dodge_rate = 0.0
+	bm.set_combat_rng_override(0.99)
+	bm.set_skill_slot(def)
+
 	# 10. 演到一半退出战斗：特效、顿帧、棋盘都复原
 	bm.dummies[0].hp = bm.dummies[0].max_hp
 	bm.dummies[0].is_alive = true

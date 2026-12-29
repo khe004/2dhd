@@ -958,6 +958,17 @@ func spawn_floating_text(
 	tw.tween_callback(popup.queue_free)
 
 
+## 多段招最后一击之前叫一声：前几段的字赶紧淡掉，免得和最后的大数叠在一起
+func retire_floating_texts() -> void:
+	if float_text_layer == null:
+		return
+	for c: CanvasItem in float_text_layer.get_children():
+		var tw := c.create_tween()
+		_float_tweens.append(tw)
+		tw.tween_property(c, "self_modulate:a", 0.0, 0.10)
+		tw.tween_callback(c.queue_free)
+
+
 func clear_floating_texts() -> void:
 	if overhead_layer != null:
 		overhead_layer.ward_fx.clear() # 重开时别把上一局的碎片带过来
