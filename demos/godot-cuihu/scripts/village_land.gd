@@ -377,6 +377,7 @@ func _build_plants() -> void:
 			root.add_child(holder)
 			(cells[cell] as PlantBeds).commit(holder)
 	for m in root.find_children("Bed_*", "MultiMeshInstance3D", true, false):
+		(m as VisualInstance3D).layers = WaterSystem.LAYER_MAIN_ONLY # 水里照不出矮草，不进倒影，省一遍绘制
 		var id := String(m.name)
 		if id.contains("fern") or id.contains("grass") or id.contains("flower"): # 矮草小花的影子看不出来
 			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
