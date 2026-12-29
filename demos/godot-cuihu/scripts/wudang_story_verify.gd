@@ -441,6 +441,9 @@ static func settle(wants: Array = []) -> void:
 				break
 			if not _cs.start_queued():
 				_cs.check_triggers()
+	var dim: float = (_main.get("atmosphere_system") as AtmosphereSystem).get_cinematic_dim()
+	if not _cs.is_playing and (_cs.fx.fx_count() > 0 or dim > 0.001): # 戏里的火光、气劲、压暗，收场或进战斗后都得收干净
+		_missing.append("戏收了光影还在：%d 件，压暗 %.2f" % [_cs.fx.fx_count(), dim])
 	for w: String in left:
 		_missing.append("%s（在 %s，锁 %s 战 %s 墨幕 %s 话 %s）" % [w, _player.position, _player.controls_locked, _main.get("in_battle_mode"), _main.call("is_battle_transition_locked"), _dq.is_dialogue_open])
 
