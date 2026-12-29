@@ -153,26 +153,39 @@ void fragment() {
 				a = max(a, in_ * 0.82);
 			}
 		} else if (kind == 6) {
-			// 缠身：三道暗青的劲勒在身上，一松一紧
-			float squeeze = 0.5 + 0.5 * sin(t * 2.2 - front * 5.3 * 2.2);
-			float rx = mix(19.0, 15.5, squeeze);
-			for (int i = 0; i < 3; i++) {
+			// 缠身：几股暗青的劲像活蛇一样乱缠，粗细、斜度、松紧各不相同，时断时续
+			float now = t - front * 5.3; // 前后两层要接得上
+			vec4 ropes[5] = { // 高低、左右倾斜、粗细、快慢（负的是反着绕）
+				vec4(9.0, 5.0, 3.4, 0.9), vec4(17.0, -8.5, 2.1, -1.3), vec4(24.0, 10.0, 3.9, 0.7),
+				vec4(31.0, -4.0, 1.7, 1.6), vec4(21.0, 2.5, 1.4, -2.0)
+			};
+			vec2 w = p + (vec2(fbm(p * 0.075 + vec2(now * 0.30, seed)), fbm(p * 0.060 + vec2(seed + 5.0, now * 0.35))) - 0.5) * vec2(9.0, 15.0);
+			for (int i = 0; i < 5; i++) {
+				vec4 o = ropes[i];
 				float k = float(i);
-				float x = p.x / rx;
-				if (abs(x) < 1.2) {
+				float pull = noise(vec2(now * 0.9, k * 7.3 + seed)); // 各勒各的，不齐
+				float rx = mix(21.0, 14.0, pull) + 2.0 * hash(vec2(k, seed));
+				float x = (w.x - 3.0 * (hash(vec2(k, 4.0)) - 0.5)) / rx;
+				if (abs(x) < 1.25) {
 					float cx = clamp(x, -1.0, 1.0);
 					float half_ = sqrt(max(1.0 - cx * cx, 0.0)) * mix(1.0, -1.0, front);
-					float run = atan(half_, cx) * 4.0 - (t - front * 5.3) * 0.8 + k * 3.0;
-					float mid = 10.0 + 12.0 * k + 4.0 * half_ + 3.5 * cx;
-					float dd = (p.y - mid) / mix(2.6, 3.6, squeeze);
+					float ang = atan(half_, cx);
+					float mid = o.x + (hash(vec2(k, seed + 2.0)) - 0.5) * 5.0 + 5.0 * half_ + o.y * cx + 2.5 * sin(ang * 2.0 + now * o.w + k * 2.0);
+					float along = 0.5 + 0.5 * sin(ang - now * o.w + k * 1.9); // 一头粗一头细，顺着身子游
+					float wide = o.z * mix(0.45, 1.15, along) * mix(0.85, 1.2, noise(vec2(ang * 2.5 - now * o.w, k)));
+					float dd = (w.y - mid) / wide;
 					float over = max(abs(x) - 1.0, 0.0) * rx / 1.8;
-					float body = exp(-dd * dd * 1.3 - over * over) * (0.55 + 0.7 * fbm(vec2(run, p.y * 0.3 + k * 5.0)));
-					float b = smoothstep(0.10, 0.65, body) * 0.84;
-					vec3 c = mix(vec3(0.17, 0.25, 0.17), vec3(0.50, 0.58, 0.34), smoothstep(-0.2, 0.9, dd) * body);
-					col = mix(col, c, b / max(a + b, 0.001));
-					a = max(a, b);
+					float body = exp(-dd * dd * 1.2 - over * over) * smoothstep(0.05, 0.50, along);
+					body *= 0.45 + 0.8 * fbm(vec2(ang * 3.5 - now * o.w * 1.5, w.y * 0.22 + k * 5.0));
+					float b = smoothstep(0.06, 0.75, body) * mix(0.62, 0.84, pull);
+					vec3 c = mix(vec3(0.15, 0.23, 0.17), vec3(0.54, 0.62, 0.38), smoothstep(-0.4, 0.9, dd) * smoothstep(0.20, 0.95, body));
+					col = mix(col, c, b / max(a + b * (1.0 - a), 0.001));
+					a = a + b * (1.0 - a);
 				}
 			}
+			float haze = min(puffs(w, t, front, 0.35, 34.0, 2.0, 7.0), 1.0) * smoothstep(0.42, 0.75, fbm(w * 0.11 + vec2(seed, -t * 0.4))) * 0.45;
+			col = mix(col, vec3(0.26, 0.36, 0.26), haze * (1.0 - a) / max(a + haze * (1.0 - a), 0.001));
+			a = a + haze * (1.0 - a);
 		} else if (kind == 7) {
 			// 破体：护体碎了，淡金的残片一片片剥开、飘远、散掉
 			vec2 c = (p - vec2(0.0, 31.0)) / vec2(23.0, 33.0);
