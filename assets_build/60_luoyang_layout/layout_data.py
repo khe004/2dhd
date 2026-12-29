@@ -85,6 +85,7 @@ SOUTH = {
               "现在是从黑风官道直接落在广场南边，看不到城门。", "人走到门洞下、还没被门顶挡住时就切图。", "城墙挂藤，河边柳树和草丛成片。"],
 }
 
+# 注意：这是开工前的设计图。看板 #133 起街面改成前后错落，铺面和门口的实际位置以 region_luoyang_*.gd 的 SHOPS、COURTS 和 docs/LUOYANG_MAP.md 为准。
 # 下面四块街区里的 portal、route、hero 和北街两头的台阶是分图时留下的，merge() 拼大图时会滤掉，取数以 CITY_ALL 为准
 CITY = {
     "id": "city", "region": "C01_luoyang_city", "title": "中央广场和南大街", "bounds": [-29, 29, -15, 25],

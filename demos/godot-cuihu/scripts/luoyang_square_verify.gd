@@ -19,7 +19,7 @@ const WALK := [
 	Vector2(0.0, -2.0), Vector2(0.0, -10.6),
 	# 上到北街：六扇门 → 铁匠铺 → 东头 → 镖局 → 药铺 → 布庄 → 西头 → 北邙门 → 再下坡回广场
 	Vector2(0.0, -21.6), Vector2(0.0, -24.6), Vector2(9.6, -25.4), Vector2(9.6, -31.6), Vector2(9.6, -35.6), Vector2(9.6, -31.6), Vector2(9.6, -25.4), Vector2(24.4, -25.6), Vector2(24.4, -30.4), Vector2(24.4, -25.6), Vector2(30.0, -25.6), Vector2(30.0, -33.0), Vector2(30.0, -25.6), Vector2(12.0, -25.8), Vector2(-8.6, -26.2), Vector2(-8.6, -32.2), Vector2(-13.4, -32.4), Vector2(-9.6, -32.4), Vector2(-9.6, -34.9), Vector2(-9.6, -26.4),
-	Vector2(-15.6, -25.6), Vector2(-18.4, -25.6), Vector2(-25.4, -26.4), Vector2(-25.4, -32.6), Vector2(-23.8, -34.0), Vector2(-23.8, -36.3), Vector2(-23.8, -34.0), Vector2(-25.4, -32.6), Vector2(-25.4, -26.4), Vector2(-34.0, -26.4), Vector2(-34.0, -30.4), Vector2(-34.0, -26.4), Vector2(-34.8, -26.0), Vector2(-17.0, -25.6), Vector2(0.0, -25.8), Vector2(0.0, -36.8), Vector2(0.0, -24.6), Vector2(0.0, -4.4),
+	Vector2(-15.6, -25.6), Vector2(-18.4, -25.6), Vector2(-25.4, -26.4), Vector2(-25.4, -32.6), Vector2(-23.8, -34.0), Vector2(-23.8, -36.3), Vector2(-23.8, -34.0), Vector2(-25.4, -32.6), Vector2(-25.4, -26.4), Vector2(-34.0, -26.4), Vector2(-34.0, -30.4), Vector2(-34.0, -26.4), Vector2(-37.4, -26.0), Vector2(-17.0, -25.6), Vector2(0.0, -25.8), Vector2(0.0, -36.8), Vector2(0.0, -24.6), Vector2(0.0, -4.4),
 ]
 const VENDORS := {"npc_ly_vendor_fruit": "LYS_CounterOchre", "npc_ly_vendor_snack": "LYS_CounterRed", "npc_ly_vendor_silk": "LYS_StallBlue"}
 
