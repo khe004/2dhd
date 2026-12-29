@@ -336,7 +336,7 @@ func _build_props() -> void:
 	for q: Array in [["WB_DryRack", -27.2, -9.3, 0.0, Vector3(2.4, 1.4, 0.7)], ["WB_HerbFrame", -21.4, -9.6, 0.0, Vector3(2.4, 0.8, 1.0)], ["WB_Jar", -22.0, -7.0, 0.0, Vector3(0.9, 1.2, 0.9)]]:
 		MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_back.glb", q[0], root, Vector3(q[1], HIGH, q[2]), Vector3(0.0, q[3], 0.0), Vector3.ONE, "LYNCourtYard_%s" % q[0]), true)
 		box_col(Vector3(q[1], HIGH + 0.6, q[2]), q[4])
-	for q: Array in [["WK_Boulder_A", -20.3, -6.9, 30.0, Vector3(0.62, 1.25, 0.62)], ["WK_Boulder_B", -21.2, -7.3, 80.0, Vector3(0.7, 0.9, 0.7)], ["WK_Boulder_B", -28.1, -7.0, 10.0, Vector3(0.6, 1.1, 0.6)]]:
+	for q: Array in [["WK_Boulder_A", -20.3, -6.9, 30.0, Vector3(0.76, 1.2, 0.76)], ["WK_Boulder_B", -21.2, -7.3, 80.0, Vector3(0.78, 0.9, 0.78)], ["WK_Boulder_B", -28.1, -7.0, 10.0, Vector3(0.76, 1.0, 0.76)]]:
 		MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_kit.glb", q[0], root, Vector3(q[1], HIGH + 0.2, q[2]), Vector3(0.0, q[3], 0.0), q[4], "LYNCourtRock_%d" % root.get_child_count()))
 	box_col(Vector3(-20.5, HIGH + 0.6, -7.2), Vector3(1.9, 1.4, 1.2))
 	for q: Array in [[Vector3(-6.2, PODIUM_Y, -7.9), "LYN_Rack"], [Vector3(28.0, 0.0, -4.3), "LYN_RackSmith"]]:
@@ -371,7 +371,7 @@ func _build_plants() -> void:
 	for i in range(TREES.size()):
 		var t: Array = TREES[i]
 		var x := float(t[1])
-		plant_tree(root, t[0], Vector2(x, t[2]), fposmod(x * 53.0, 360.0), 0.85 if t[0] == "bamboo_cluster" else (0.62 if t[0] == "fol_pine_gnarled" else 0.9), "LYNTree_%d" % i, func(q: Vector2) -> float: return BACK_Y if q.y < BACK_Z else (HIGH if q.x < STEP_X.y else 0.0))
+		plant_tree(root, t[0], Vector2(x, t[2]), fposmod(x * 53.0, 360.0), 0.85 if t[0] == "bamboo_cluster" else (0.76 if t[0] == "fol_pine_gnarled" else 0.9), "LYNTree_%d" % i, func(q: Vector2) -> float: return BACK_Y if q.y < BACK_Z else (HIGH if q.x < STEP_X.y else 0.0))
 	var beds := PlantBeds.new(63, plant_height)
 	for r: Array in PLANTERS:
 		beds.fill(Rect2(r[0], r[2], float(r[1]) - float(r[0]), float(r[3]) - float(r[2])), 9, PlantBeds.SHRUB)

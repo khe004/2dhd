@@ -37,7 +37,7 @@ const SLOPE_END := -20.7 # 再往北归北街那一块
 const TERRACES := [[-12.5, -16.0, 1.2], [-16.0, -20.5, 2.6]]
 
 ## 坡下靠着台地的民居：从北街往南看，屋顶压在画面底边。都用矮的，不挡街上的人。零件、x、墙面 z、哪个文件
-const SLOPE_HOUSES := [["LYC_CottageA", -33.6, -13.2, "lyn_court.glb"], ["LYC_CottageB", -19.8, -13.0, "lyn_court.glb"], ["LYS_HouseB", -8.6, -13.1, GLB]]
+const SLOPE_HOUSES := [["LYC_CottageA", -33.6, -13.2, "lyn_court.glb"], ["LYC_CottageB", -9.4, -13.1, "lyn_court.glb"]]
 const SLOPE_HOUSE_Y := 1.4
 
 const LAMPS := [
