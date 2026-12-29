@@ -778,6 +778,7 @@ func play_ink_curtain_transition(on_midpoint: Callable, immediate: bool = false)
 		return
 	if _transition_busy:
 		return
+	_end_slow() # 从哪个键撤离都走这里，幕布要按原速合上
 	_transition_busy = true
 
 	var vp_h := 720.0
@@ -837,7 +838,6 @@ func enter_battle(initial_qi_style: int = -1, start_immediately_player_turn: boo
 func request_exit_battle(immediate: bool = false) -> void:
 	if not is_active:
 		return
-	_end_slow()
 	battle_exited.emit()
 	if immediate:
 		exit_battle_immediate()
@@ -1533,6 +1533,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	last_skill_max_dim = atmosphere_system.get_cinematic_dim() if atmosphere_system != null else 0.0
 	last_skill_banner_shown = false
 	last_skill_hitstop_count = 0
+	last_skill_slow_sec = 0.0
 	last_skill_wave_damage_sum = 0
 	last_skill_expected_damage_sum = 0
 	last_skill_peak_hit_flash = 0.0
@@ -1770,6 +1771,8 @@ func _do_hitstop(duration_sec: float, gen: int) -> bool:
 func _slow_beat(sec: float, gen: int) -> bool:
 	if not is_active or _cast_generation != gen:
 		return false
+	if _transition_busy: # 打中那一刻正好在撤离，幕布已经在合，不再慢
+		return true
 	_slow_base = Engine.time_scale
 	_slowing = true
 	last_skill_slow_sec = 0.0

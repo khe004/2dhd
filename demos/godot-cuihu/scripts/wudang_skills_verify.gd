@@ -233,7 +233,7 @@ static func run(main_node: Node) -> void:
 	# 10b. 慢到一半切二倍速，剩下的时间跟着缩；慢到一半撤离或退出，时间当场放回原速；沈青鸢的太极剑留手打出 0 伤也慢放
 	var enc := bm.current_encounter
 	var slow_enough := func() -> bool: return Engine.time_scale < 0.2
-	for how: String in ["switch", "leave", "exit"]:
+	for how: String in ["switch", "leave", "leave_early", "exit"]:
 		main_node.set("in_battle_mode", false)
 		main_node.call("_enter_battle_immediate", true)
 		bm.set_simulation_frozen(true)
@@ -246,7 +246,7 @@ static func run(main_node: Node) -> void:
 		bm.speed_mult = 1.0
 		bm.execute_hero_skill(slot, bm.hero.grid_cell)
 		t0 = Time.get_ticks_msec()
-		while not slow_enough.call() and Time.get_ticks_msec() - t0 < 10000:
+		while not (bm.last_skill_wave_damage_sum >= bm.last_skill_expected_damage_sum and bm.last_skill_expected_damage_sum > 0 if how == "leave_early" else slow_enough.call()) and Time.get_ticks_msec() - t0 < 10000:
 			await tree.process_frame
 		var was_slow := bool(slow_enough.call())
 		if how == "switch":
@@ -256,11 +256,16 @@ static func run(main_node: Node) -> void:
 			while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 15000:
 				await tree.process_frame
 			check.call(was_slow and bm.last_skill_slow_sec > 0.74 and bm.last_skill_slow_sec < 1.4 and is_equal_approx(Engine.time_scale, 1.0), "slow_motion_follows_speed_switch", "%.2f 秒" % bm.last_skill_slow_sec)
-		elif how == "leave":
-			bm._end_slow() # 撤离按钮先走这一步，再放幕布
-			await tree.process_frame
-			await tree.process_frame
-			check.call(was_slow and is_equal_approx(Engine.time_scale, 1.0), "slow_motion_stops_for_curtain", str(Engine.time_scale))
+		elif how.begins_with("leave"): # 走 B 键那条路；一次在慢放里撤，一次在打中、还没开始慢时撤
+			main_node.call("_on_battle_exit_requested")
+			var lowest := Engine.time_scale
+			while bm.is_active and Time.get_ticks_msec() - t0 < 15000:
+				await tree.process_frame
+				lowest = minf(lowest, Engine.time_scale)
+			while bm._transition_busy and Time.get_ticks_msec() - t0 < 15000:
+				await tree.process_frame
+			check.call(was_slow == (how == "leave") and lowest > 0.99 and not bm.is_active and not bm._transition_busy, "curtain_never_slowed_%s" % how, "最慢 %.2f" % lowest)
+			continue
 		bm.exit_battle_immediate()
 		if how == "exit":
 			check.call(was_slow and is_equal_approx(Engine.time_scale, 1.0), "slow_motion_exit_resets_at_once", str(Engine.time_scale))
