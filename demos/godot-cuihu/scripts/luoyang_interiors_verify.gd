@@ -57,7 +57,7 @@ static func setup_capture(main_node: Node3D, view: String) -> void:
 		main_node.battle_manager.setup_capture_scene("battle_move")
 	elif view == "city_door":
 		router.travel_to(C01, "from_wuguan", true)
-		player.set_pose(Vector3(13.2, 0.6, -5.95), 3, 0)
+		player.set_pose(Vector3(13.2, 0.6, -10.15), 3, 0)
 		main_node._on_preset_selected(0)
 		main_node._snap_camera_to_preset(0)
 		main_node._update_dof_focus()
@@ -163,7 +163,7 @@ static func run(main_node: Node3D) -> void:
 	# ==================================================================
 	# PART A: 中州武馆 · 演武院（C01_ly_wuguan_yard）
 	# ==================================================================
-	player.set_pose(Vector3(13.2, 0.6, -5.95), 3, 0)
+	player.set_pose(Vector3(13.2, 0.6, -10.15), 3, 0)
 	await tree.physics_frame
 	await tree.process_frame
 	var wg_door := dq.get_nearest_interactable()
@@ -467,7 +467,7 @@ static func run(main_node: Node3D) -> void:
 	# ==================================================================
 	# PART C: 洛邑书院 · 讲堂（C01_ly_shuyuan_hall）
 	# ==================================================================
-	player.set_pose(Vector3(-9.0, 0.9, -6.5), 3, 0)
+	player.set_pose(Vector3(-9.0, 0.9, -9.5), 3, 0)
 	await tree.physics_frame
 	await tree.process_frame
 	var sy_door := dq.get_nearest_interactable()

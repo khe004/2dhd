@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import json
 import math
-import sys
 import os
 import wave
 from dataclasses import dataclass
@@ -962,79 +961,6 @@ class AssetSpec:
     builder: callable
 
 
-# 兵器声（看板 #136）：剑清亮带颤音，刀沉、带铁片刮擦，拳只有风声和皮肉闷响
-def _whoosh(n, rng, low, high, at, width):
-    t = np.arange(n) / SR
-    return butter_filter(rng.standard_normal(n), "bandpass", (low, high), order=2) * np.exp(-((t - at) / width) ** 2)
-
-
-def _partials(t, freqs, gains, decays):
-    return sum(g * np.sin(2.0 * math.pi * f * t) * np.exp(-t * d) for f, g, d in zip(freqs, gains, decays))
-
-
-def _late(x, sec):
-    """往后推 sec 秒"""
-    k = int(SR * sec)
-    return np.concatenate([np.zeros(k), x])[: x.shape[0]]
-
-
-def _finish_sfx(mono, rms_db, wet):
-    x = apply_linear_reverb(pan_mono(mono, 0.0), wet=wet)
-    return remove_dc_and_normalize(seamless_fade_edges(x, 4.0), target_rms_db=rms_db, peak_ceiling_db=-1.0)
-
-
-def build_sfx_sword_swing() -> np.ndarray:
-    rng = np.random.default_rng(SEED + 601)
-    n = int(SR * 0.42)
-    t = np.arange(n) / SR
-    air = _whoosh(n, rng, 2600.0, 9000.0, 0.09, 0.040)
-    ring = _partials(t, (3120.0, 3148.0, 5230.0), (0.10, 0.09, 0.04), (9.0, 9.0, 14.0)) * (1.0 - np.exp(-t * 60.0))
-    return _finish_sfx(air + ring, -18.0, 0.16)
-
-
-def build_sfx_sword_hit() -> np.ndarray:
-    rng = np.random.default_rng(SEED + 602)
-    n = int(SR * 0.62)
-    t = np.arange(n) / SR
-    slice_ = butter_filter(rng.standard_normal(n), "bandpass", (3200.0, 10500.0), order=2) * np.exp(-t * 46.0)
-    ring = _partials(t, (2217.0, 2236.0, 3951.0, 6020.0), (0.30, 0.26, 0.17, 0.09), (7.0, 7.5, 10.0, 16.0))
-    body = tanggu_hit(190.0, 90.0, 0.62, rng, stick=0.2)
-    return _finish_sfx(slice_ * 0.9 + ring + body * 0.32, -16.5, 0.18)
-
-
-def build_sfx_blade_swing() -> np.ndarray:
-    rng = np.random.default_rng(SEED + 603)
-    n = int(SR * 0.44)
-    air = _whoosh(n, rng, 260.0, 1500.0, 0.13, 0.062) * 1.5 + _whoosh(n, rng, 1500.0, 4200.0, 0.15, 0.045) * 0.5
-    return _finish_sfx(air, -17.0, 0.10)
-
-
-def build_sfx_blade_hit() -> np.ndarray:
-    rng = np.random.default_rng(SEED + 604)
-    n = int(SR * 0.50)
-    t = np.arange(n) / SR
-    chop = butter_filter(rng.standard_normal(n), "bandpass", (700.0, 3600.0), order=2) * np.exp(-t * 34.0)
-    scrape = _late(butter_filter(rng.standard_normal(n), "bandpass", (1800.0, 5200.0), order=2) * np.exp(-t * 26.0), 0.045)
-    clank = _partials(t, (612.0, 987.0, 1433.0, 2090.0), (0.34, 0.26, 0.18, 0.10), (17.0, 20.0, 24.0, 30.0))
-    body = tanggu_hit(150.0, 58.0, 0.50, rng, stick=0.5)
-    return _finish_sfx(chop * 0.85 + scrape * 0.35 + clank + body * 0.75, -14.5, 0.10)
-
-
-def build_sfx_fist_swing() -> np.ndarray:
-    rng = np.random.default_rng(SEED + 605)
-    n = int(SR * 0.26)
-    return _finish_sfx(_whoosh(n, rng, 140.0, 720.0, 0.075, 0.036), -19.0, 0.04)
-
-
-def build_sfx_fist_hit() -> np.ndarray:
-    rng = np.random.default_rng(SEED + 606)
-    n = int(SR * 0.30)
-    t = np.arange(n) / SR
-    slap = butter_filter(rng.standard_normal(n), "bandpass", (500.0, 1900.0), order=2) * np.exp(-t * 85.0)
-    body = tanggu_hit(135.0, 48.0, 0.30, rng, stick=0.15)
-    return _finish_sfx(body + slap * 0.7, -13.5, 0.04)
-
-
 def write_wav_pcm16(path: Path, audio: np.ndarray) -> None:
     clipped = np.clip(audio, -1.0, 1.0)
     pcm = (clipped * 32767.0).astype(np.int16)
@@ -1074,26 +1000,12 @@ def main() -> None:
         AssetSpec("sfx_ui_confirm", "sfx", "sfx/sfx_ui_confirm.wav", False, "Karplus-Strong 古筝 D5-A5 五度双音", "UI 确认（0.26s）", build_sfx_ui_confirm),
         AssetSpec("sfx_battle_enter", "sfx", "sfx/sfx_battle_enter.wav", False, "模态铜锣 + 堂鼓 + 琵琶 A 羽五声扫弦", "演武/开战转场（0.76s）", build_sfx_battle_enter),
         AssetSpec("sfx_victory", "sfx", "sfx/sfx_victory.wav", False, "古筝五声上行琶音 + 高音轻磬收束", "演武获胜短乐句（1.15s）", build_sfx_victory),
-        AssetSpec("sfx_sword_swing", "sfx", "sfx/sfx_sword_swing.wav", False, "高频破风 + 双频拍音剑鸣", "剑：出剑（0.42s）", build_sfx_sword_swing),
-        AssetSpec("sfx_sword_hit", "sfx", "sfx/sfx_sword_hit.wav", False, "高频切割噪声 + 长衰减剑鸣", "剑：刺中（0.62s）", build_sfx_sword_hit),
-        AssetSpec("sfx_blade_swing", "sfx", "sfx/sfx_blade_swing.wav", False, "低频宽厚破风", "刀：抡刀（0.44s）", build_sfx_blade_swing),
-        AssetSpec("sfx_blade_hit", "sfx", "sfx/sfx_blade_hit.wav", False, "中频劈砍噪声 + 短促铁片模态 + 鼓体闷响", "刀：砍中（0.50s）", build_sfx_blade_hit),
-        AssetSpec("sfx_fist_swing", "sfx", "sfx/sfx_fist_swing.wav", False, "低频袖风", "拳掌：出拳（0.26s）", build_sfx_fist_swing),
-        AssetSpec("sfx_fist_hit", "sfx", "sfx/sfx_fist_hit.wav", False, "鼓体闷响 + 皮肉拍击", "拳掌：打中（0.30s）", build_sfx_fist_hit),
     ]
-    only = sys.argv[1:]  # 写了名字就只生成这几个，其余照抄旧清单
-    old = {}
-    if only:
-        old = {a["id"]: a for a in json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))["assets"]}
 
     entries = []
     total_bytes = 0
     print(f"Generating {len(specs)} original CC0-1.0 audio assets -> {AUDIO_ROOT}")
     for sp in specs:
-        if only and sp.asset_id not in only:
-            entries.append(old[sp.asset_id])
-            total_bytes += old[sp.asset_id]["bytes"]
-            continue
         audio = sp.builder()
         assert audio.ndim == 2 and audio.shape[1] == 2, f"{sp.asset_id}: expected stereo (N,2)"
         assert np.all(np.isfinite(audio)), f"{sp.asset_id}: non-finite sample detected"
@@ -1135,11 +1047,6 @@ def main() -> None:
         })
         print(f"  [OK] {sp.filename:36s} {dur:5.2f}s  {size_bytes/1024:6.1f} KB  peak={peak_db:6.2f} dB  rms={rms_db:6.2f} dB  edge={loop_jump:.4f}")
 
-    made = {e["id"] for e in entries}
-    for e in old.values():  # 洛阳市声是另一条脚本做的，留着
-        if e["id"] not in made:
-            entries.append(e)
-            total_bytes += e["bytes"]
     manifest = {
         "schema_version": 1,
         "generator": "assets_build/11_audio_synth/generate_audio.py",

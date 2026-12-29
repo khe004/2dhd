@@ -16,17 +16,19 @@ const BANK := -1.25 # 广场两边和南边的草坡
 const TOP := 4.0
 const X_END := 29.0 # 东头接东市，西头接西坊
 const TERRACE_WEST := -42.0 # 再往西是西坊的院子
-const TERRACE_EAST := 57.5 # 北边的台地一直铺到东市茶楼后面
+const TERRACE_EAST := 77.5 # 北边的台地一直铺到东市城门边的城墙底下
 const WALK_X := 28.4
 const ROAD_Z := Vector2(-3.6, 1.0)
 
 ## 铺面：部件、正中 x、墙面 z、台基高、台基宽、踏步半宽、半面宽、进深
 const SHOPS := [
 	["LYS_Inn", -20.0, -6.4, 0.45, 1.0, 1.6, 5.5, 5.4],
-	["LYS_Academy", -9.0, -7.2, 0.9, 1.6, 1.4, 3.6, 5.0],
-	["LYS_Wuguan", 13.2, -6.6, 0.6, 1.4, 2.0, 5.0, 5.2],
+	["LYS_Academy", -9.0, -10.2, 0.9, 1.6, 1.4, 3.6, 5.0],
+	["LYS_Wuguan", 13.2, -10.8, 0.6, 1.4, 2.0, 5.0, 5.2],
 	["LYS_Tavern", 24.0, -6.2, 0.3, 1.0, 1.6, 3.6, 5.0],
 ]
+## 门前院子：x0、x1、北沿、南沿、高度。书院的竹院、武馆的练武场；客栈和酒肆贴着街，一前一后错开
+const COURTS := [[-12.9, -5.1, -8.6, -5.45, STREET], [7.9, 18.5, -9.4, -5.45, STREET]]
 const SQUARE_STAIRS := [Vector2(-13.0, 1.8), Vector2(0.0, 3.2), Vector2(13.0, 1.8)] # 正中 x、半宽
 const SOUTH_STAIR := Vector2(10.2, 8.8)
 const SLOPE_X := 2.6
@@ -37,7 +39,7 @@ const SLOPE_END := -20.7 # 再往北归北街那一块
 const TERRACES := [[-12.5, -16.0, 1.2], [-16.0, -20.5, 2.6]]
 
 ## 坡下靠着台地的民居：从北街往南看，屋顶压在画面底边。都用矮的，不挡街上的人。零件、x、墙面 z、哪个文件
-const SLOPE_HOUSES := [["LYC_CottageA", -33.6, -13.2, "lyn_court.glb"], ["LYC_CottageA", -9.4, -13.1, "lyn_court.glb"]]
+const SLOPE_HOUSES := [["LYC_CottageA", -28.0, -13.6, "lyn_court.glb"], ["LYC_CottageA", -17.6, -13.4, "lyn_court.glb"]]
 const SLOPE_HOUSE_Y := 1.4
 
 const LAMPS := [
@@ -45,20 +47,21 @@ const LAMPS := [
 	Vector3(-4.2, SQUARE, 7.6), Vector3(4.2, SQUARE, 7.6), Vector3(-4.2, SOUTH, 12.6), Vector3(4.2, SOUTH, 12.6), Vector3(-4.2, SOUTH, 18.4), Vector3(4.2, SOUTH, 18.4),
 ]
 const TREES := [
-	["fol_maple_full", -13.6, -11.0], ["fol_maple_sapling", 5.6, -10.6], ["fol_maple_lean", 19.4, -10.6], ["fol_maple_full", -28.4, -9.8], ["fol_maple_sapling", -4.3, -10.8], ["bamboo_cluster", -4.6, -8.4], 
-	["fol_maple_sapling", -39.4, -14.2], ["fol_maple_lean", -24.6, -14.4], ["fol_maple_sapling", -6.5, -14.4], ["fol_maple_sapling", 6.5, -14.4], ["fol_maple_lean", 26.6, -14.4], ["fol_maple_sapling", 37.0, -14.2],
-	["fol_maple_full", -17.0, -18.4], ["fol_pine_young", -9.4, -18.6], ["fol_maple_full", 10.0, -18.4], ["fol_pine_young", 19.0, -18.6], ["fol_maple_full", 31.0, -18.4], ["fol_maple_full", -30.0, -18.4], ["fol_maple_full", 42.0, -18.0], ["fol_maple_full", 52.4, -18.2], ["fol_maple_lean", 46.0, -14.2], ["fol_maple_full", -39.0, -18.0],
+	["fol_maple_full", -13.6, -11.0], ["fol_maple_sapling", 5.6, -10.6], ["fol_maple_lean", 20.8, -13.6], ["fol_maple_full", -28.4, -9.8], ["fol_maple_sapling", -4.3, -10.8], ["bamboo_cluster", -4.6, -8.4], 
+	["fol_maple_lean", -24.6, -14.4], ["fol_maple_sapling", 6.5, -14.4], ["fol_maple_lean", 26.6, -14.4],
+	["fol_maple_full", -17.0, -18.4], ["fol_pine_young", -9.4, -18.6], ["fol_maple_full", 10.0, -18.4], ["fol_pine_young", 19.0, -18.6], ["fol_maple_full", 31.0, -18.4], ["fol_maple_full", -30.0, -18.4], ["fol_maple_full", 42.0, -18.0], ["fol_maple_full", 52.4, -18.2], ["fol_maple_lean", 40.9, -14.4], ["fol_maple_full", 59.4, -13.6], ["fol_maple_lean", 66.4, -14.4], ["fol_maple_full", 63.0, -18.2], ["fol_maple_full", 72.6, -18.2], ["bamboo_cluster", -12.1, -7.9], ["bamboo_cluster", -5.9, -7.9], ["fol_maple_full", -39.0, -18.0],
 	["fol_willow_weeping", -25.0, 13.4], ["fol_willow_weeping", 25.0, 13.4], ["fol_maple_sapling", -22.4, 3.0], ["fol_maple_sapling", 22.4, 3.0], ["fol_maple_sapling", -27.4, 4.6], ["fol_maple_sapling", 27.4, 4.6], ["fol_maple_sapling", -19.4, 14.4], ["fol_maple_sapling", 19.4, 14.4],
 ]
 ## 街面上的石花坛：x0、x1、z0、z1、脚下高度。靠墙根，不挡路
 const PLANTERS := [
 	[-14.2, -12.9, -6.0, -5.3, STREET], [-5.1, -3.6, -6.6, -5.6, STREET], [6.9, 7.9, -6.6, -5.5, STREET], [18.7, 19.9, -6.4, -5.4, STREET],
+	[-12.7, -11.4, -8.5, -7.3, STREET], [-6.6, -5.3, -8.5, -7.3, STREET],
 	[-18.0, -15.6, 7.6, 8.3, SQUARE], [-12.6, -10.2, 7.6, 8.3, SQUARE], [6.0, 8.4, 7.6, 8.3, SQUARE], [15.2, 17.6, 7.6, 8.3, SQUARE],
 ]
 ## 站着的人：贴图、位置、朝向（0 朝镜头 1 左 2 右 3 背面）
 const PEOPLE := [
 	["npc_ly_elder_woman", Vector3(-9.0, SQUARE, 5.5), 1], ["npc_ly_martial_wanderer", Vector3(-16.6, 0.0, -2.8), 0], ["npc_ly_gu", Vector3(-6.6, 0.0, -3.4), 1], ["npc_ly_pei", Vector3(-7.9, 0.0, -3.4), 2], ["npc_ly_elder_man", Vector3(5.0, 0.0, -3.4), 3],
-	["npc_ly_townswoman", Vector3(-5.6, SQUARE, 3.9), 3], ["npc_ly_traveling_merchant", Vector3(10.4, SQUARE, 6.0), 0], ["npc_civ_05", Vector3(15.6, 0.0, -2.9), 1], ["npc_civ_04", Vector3(24.5, 0.0, -3.7), 2],
+	["npc_ly_townswoman", Vector3(-5.6, SQUARE, 3.9), 3], ["npc_ly_traveling_merchant", Vector3(10.4, SQUARE, 6.0), 0], ["npc_civ_05", Vector3(15.6, 0.0, -2.9), 1], ["npc_civ_01", Vector3(14.7, 0.0, -7.0), 1], ["npc_civ_04", Vector3(24.5, 0.0, -3.7), 2],
 	["npc_ly_vendor_fruit", Vector3(-6.5, SQUARE, 2.02), 0], ["npc_ly_vendor_snack", Vector3(7.0, SQUARE, 2.02), 0], ["npc_ly_vendor_silk", Vector3(-28.6, 0.1, -5.0), 0], ["npc_civ_03", Vector3(8.0, SQUARE, 3.9), 3],
 ]
 ## 走来走去的人，都在街面上（高度 0）
@@ -67,7 +70,7 @@ const WALKERS := [
 	{"id": "constable", "sheet": "npc_ly_constable_sheet.png", "normal": "npc_ly_constable_normal.png", "speed": 1.15, "waypoints": [Vector3(20.0, 0.0, -2.2), Vector3(-24.0, 0.0, -2.2), Vector3(-24.0, 0.0, -1.8), Vector3(20.0, 0.0, -1.8)]},
 	{"id": "scholar", "sheet": "npc_ly_scholar_walker_sheet.png", "normal": "npc_ly_scholar_walker_normal.png", "speed": 0.95, "waypoints": [Vector3(-3.0, 0.0, 0.2), Vector3(18.0, 0.0, 0.2), Vector3(18.0, 0.0, -0.2), Vector3(-3.0, 0.0, -0.2)]},
 ]
-const OCCLUDERS := ["LYSTree_*", "LYS_Paifang*", "LYS_FlagPole*", "LYS_Well*", "LYSHouse_*", "LYS_Lamp_*", "SceneSign_lys_flag_*", "SceneSign_lys_plaque_inn", "SceneSign_lys_plaque_shuyuan", "SceneSign_lys_plaque_wuguan"] # 洛阳匾跟着牌坊淡，不能单独再登记
+const OCCLUDERS := ["LYSTree_*", "LYS_Paifang*", "LYS_FlagPole*", "LYS_Well*", "LYSHouse_*", "LYS_Lamp_*", "LYC_*", "SceneSign_lys_flag_*", "SceneSign_lys_plaque_inn", "SceneSign_lys_plaque_shuyuan", "SceneSign_lys_plaque_wuguan"] # 洛阳匾跟着牌坊淡，不能单独再登记
 const COUNTER_K := 0.8 # 柜台压矮一点，露出后面的摊主
 
 
@@ -103,6 +106,9 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 			return MountainKit.stairs_height(p.y, step_front(s), 0.0, zf, s[3])
 		if absf(p.x - float(s[1])) <= float(s[6]) + 0.2 and p.y <= zf:
 			return float(s[3]) if p.y >= float(s[2]) + 0.25 else -999.0
+	var yard := court_height(COURTS, p) if p.y < -5.0 else -999.0
+	if yard > -900.0:
+		return yard
 	if p.y < -5.3 or absf(p.x) > WALK_X:
 		return -999.0
 	if p.y <= 1.0:
@@ -121,7 +127,7 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 
 ## 种花草的地方有多高；铺了石板的地方返回 NAN
 static func plant_height(p: Vector2) -> float:
-	if (absf(p.x) > X_END - 0.4 and p.y > -12.45) or p.x < TERRACE_WEST + 0.3:
+	if (absf(p.x) > X_END - 0.4 and p.y > -12.45) or p.x < TERRACE_WEST + 0.3 or p.x > TERRACE_EAST - 1.5:
 		return NAN # 东市和西坊自己种
 	for r: Array in PLANTERS:
 		if p.x > float(r[0]) + 0.1 and p.x < float(r[1]) - 0.1 and p.y > float(r[2]) + 0.05 and p.y < float(r[3]) - 0.05:
@@ -132,8 +138,16 @@ static func plant_height(p: Vector2) -> float:
 		return BANK if absf(p.x) > 5.4 or (p.y < 10.1 and absf(p.x) > 3.8) else NAN
 	if p.y > 1.05:
 		return -0.55 if absf(p.x) > 20.3 else NAN
-	if p.y > -5.4 or absf(p.x) < SLOPE_X + 0.5:
+	if p.y > -5.4 or absf(p.x) < SLOPE_X + 0.5 or in_court(COURTS, p):
 		return NAN
+	for block: Array in [[RegionLuoyangEastMarket.SHOPS, RegionLuoyangEastMarket.AT], [RegionLuoyangWestWard.SHOPS, RegionLuoyangWestWard.AT]]:
+		for s: Array in block[0]: # 往后退的铺面，后墙压到台地上
+			if absf(p.x - block[1].x - float(s[1])) < float(s[6]) + 0.7 and p.y > block[1].z + float(s[2]) - float(s[7]) - 1.0:
+				return NAN
+	for h: Array in RegionLuoyangEastMarket.HOUSES:
+		var c := Vector2(h[1], h[2]) + Vector2(RegionLuoyangEastMarket.AT.x, RegionLuoyangEastMarket.AT.z)
+		if absf(p.x - c.x) < float(h[3]) + 0.3 and p.y > c.y - 5.4:
+			return NAN
 	for s: Array in SHOPS:
 		if absf(p.x - float(s[1])) < float(s[6]) + 0.55 and p.y > float(s[2]) - float(s[7]) - 0.4:
 			return NAN
@@ -301,6 +315,7 @@ func _build_ground() -> void:
 	for t: Array in [[-12.3, -16.2, 1.2], [-16.0, -20.7, 2.6]]: # 台地西头的挡土墙
 		_slab(g, "TerraceEnd", TERRACE_WEST - 0.3, TERRACE_WEST, float(t[1]), float(t[0]), float(t[2]) + 0.05, MountainKit.world_material("stone_block", 3, Color(0.86, 0.85, 0.80)), float(t[2]) + 0.2)
 	_slab(g, "SlopeHead", -SLOPE_X - 0.46, SLOPE_X + 0.46, -23.2, -20.7, TOP - 0.004, road, 0.6)
+	_pave_courts(g, kit, COURTS, side)
 	# 铺面的踏步
 	for s: Array in SHOPS:
 		kit.stairs(float(s[1]) - float(s[5]), float(s[1]) + float(s[5]), step_front(s), STREET, float(s[2]) + float(s[4]), s[3])
@@ -314,11 +329,11 @@ func _build_shops() -> void:
 	for s: Array in SHOPS:
 		_shop(root, s)
 	for x: float in [-10.3, -7.7]: # 书院前廊的柱子
-		cyl_col(Vector3(x, 0.9, -6.05), 0.22, 2.0)
+		cyl_col(Vector3(x, 0.9, -9.05), 0.22, 2.0)
 	# 匾额挂在檐口外面
 	SceneSign.board(root, "lys_plaque_inn", Vector3(-20.0, 0.45 + 2.72, -5.2), Vector3(-6.0, 0.0, 0.0))
-	SceneSign.board(root, "lys_plaque_shuyuan", Vector3(-9.0, 0.9 + 2.62, -5.72), Vector3(-6.0, 0.0, 0.0))
-	SceneSign.board(root, "lys_plaque_wuguan", Vector3(13.2, 0.6 + 3.1, -6.1), Vector3(-6.0, 0.0, 0.0))
+	SceneSign.board(root, "lys_plaque_shuyuan", Vector3(-9.0, 0.9 + 2.62, -8.72), Vector3(-6.0, 0.0, 0.0))
+	SceneSign.board(root, "lys_plaque_wuguan", Vector3(13.2, 0.6 + 3.1, -10.3), Vector3(-6.0, 0.0, 0.0))
 	# 匾挂在牌坊下面，跟着一起淡出
 	SceneSign.board(_part(root, "LYS_Paifang", Vector3(0.0, 0.0, -5.4)), "lys_plaque_luoyang", Vector3(0.0, 4.27, 0.14))
 	for px: float in [-3.75, -1.95, 1.95, 3.75]:
@@ -331,16 +346,30 @@ func _build_shops() -> void:
 		_part(root, houses[i][0], Vector3(houses[i][1], houses[i][3], houses[i][2]), "LYSHouse_%d" % i, 0.0, Vector3.ONE, houses[i][4] if houses[i].size() > 4 else GLB)
 
 
+## 书院门口半截木栅栏，武馆临街两段矮墙，场子里摆石锁和木桩
+func _build_courts(root: Node3D) -> void:
+	for x: Vector2 in [Vector2(-12.9, -11.0), Vector2(-7.0, -5.1)]:
+		_run(root, "LYC_Fence", Vector3(x.x, 0.0, -5.7), Vector3(x.y, 0.0, -5.7))
+	for x: Vector2 in [Vector2(7.9, 10.2), Vector2(16.2, 18.5)]:
+		_run(root, "LYC_Wall", Vector3(x.x, 0.0, -5.8), Vector3(x.y, 0.0, -5.8))
+	for x: float in [7.9, 18.5]:
+		_run(root, "LYC_Wall", Vector3(x, 0.0, -6.0), Vector3(x, 0.0, -11.0))
+	for q: Array in [[10.1, -7.3], [16.9, -7.0]]: # 模型往左偏 0.29
+		_wd(root, "cv_village.glb", "CV_Training", Vector3(q[0], 0.0, q[1]), Vector3.ZERO)
+		box_col(Vector3(float(q[0]) - 0.29, 0.35, q[1]), Vector3(2.84, 0.7, 0.84))
+
+
 func _build_props() -> void:
 	var root := group("Props")
+	_build_courts(root)
 	_part(root, "LYS_Notice", Vector3(5.7, 0.0, -5.0))
 	box_col(Vector3(5.7, 1.0, -5.0), Vector3(2.8, 2.0, 0.6))
 	_part(root, "LYS_Well", Vector3(-10.4, SQUARE, 5.3))
 	cyl_col(Vector3(-10.4, SQUARE, 5.3), 1.0, 1.2)
-	MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_taiji.glb", "WT_WeaponRack", root, Vector3(9.5, 0.6, -6.05), Vector3.ZERO, Vector3(0.78, 0.86, 0.8), "LYS_Rack"), true)
+	MountainKit.own_part(GlbLoader.instantiate_kit_part("wd_taiji.glb", "WT_WeaponRack", root, Vector3(9.5, 0.6, -10.25), Vector3.ZERO, Vector3(0.78, 0.86, 0.8), "LYS_Rack"), true)
 	for x: float in [10.55, 15.85]:
-		_part(root, "LYS_DrumStone", Vector3(x, 0.0, -4.5), "LYS_DrumStone_%d" % int(x))
-		box_col(Vector3(x, 0.6, -4.5), Vector3(0.7, 1.2, 0.9))
+		_part(root, "LYS_DrumStone", Vector3(x, 0.0, -5.6), "LYS_DrumStone_%d" % int(x))
+		box_col(Vector3(x, 0.6, -5.6), Vector3(0.7, 1.2, 0.9))
 	for c: Array in [[9.4, 6.9, SQUARE, 0.0], [-18.0, 6.4, SQUARE, 180.0], [-4.35, 21.6, SOUTH, 90.0]]:
 		_part(root, "LYS_Cart", Vector3(c[0], c[2], c[1]), "LYS_Cart_%d" % int(c[1] * 10.0), c[3])
 		box_col(Vector3(c[0], float(c[2]) + 0.6, c[1]), Vector3(2.6, 1.2, 1.1), c[3])
@@ -372,10 +401,10 @@ func _build_props() -> void:
 	# 布棚、灯笼、酒旗
 	_part(root, "LYS_AwningOchre", Vector3(-16.9, 0.45, -6.4), "LYS_AwningInn").scale = Vector3(0.9, 0.92, 0.7)
 	_part(root, "LYS_AwningBlue", Vector3(21.7, 0.3, -6.2), "LYS_AwningTavern").scale = Vector3(0.75, 0.9, 0.75)
-	for l: Array in [[-22.4, 3.0, -5.15], [-17.6, 3.0, -5.15], [-11.3, 3.75, -5.4], [-6.7, 3.75, -5.4], [10.4, 3.9, -5.7], [16.0, 3.9, -5.7], [22.6, 3.0, -5.4], [25.4, 3.0, -5.4], [-3.0, 3.0, -5.25], [3.0, 3.0, -5.25]]:
+	for l: Array in [[-22.4, 3.0, -5.15], [-17.6, 3.0, -5.15], [-11.3, 3.75, -8.4], [-6.7, 3.75, -8.4], [10.4, 3.9, -9.9], [16.0, 3.9, -9.9], [22.6, 3.0, -5.4], [25.4, 3.0, -5.4], [-3.0, 3.0, -5.25], [3.0, 3.0, -5.25]]:
 		_part(root, "LYS_Lantern", Vector3(l[0], l[1], l[2]), "LYS_Lantern_%d" % int(l[0] * 10.0))
-	for x: float in [-20.0, -9.0, 13.2, 24.0]:
-		add_light(root, Vector3(x, 2.5, -4.2), 8.0)
+	for q: Vector2 in [Vector2(-20.0, -4.2), Vector2(-9.0, -7.2), Vector2(13.2, -8.2), Vector2(24.0, -4.2)]:
+		add_light(root, Vector3(q.x, 2.5, q.y), 8.0)
 	add_light(root, Vector3(0.0, 2.6, -4.0), 9.0)
 	add_light(root, Vector3(0.0, 3.6, -10.4), 9.0)
 	add_light(root, Vector3(5.7, 2.0, -3.6), 5.0)
@@ -401,7 +430,7 @@ func _build_plants() -> void:
 		beds.fill(Rect2(r[0], r[2], float(r[1]) - float(r[0]), float(r[3]) - float(r[2])), 7, PlantBeds.SHRUB)
 	for t: Array in TERRACES:
 		for e: float in [-1.0, 1.0]:
-			beds.fill(Rect2(-41.6 if e < 0.0 else 3.2, float(t[1]) + 0.2, 38.4 if e < 0.0 else 53.0, float(t[0]) - float(t[1]) - 0.9), 90 if e < 0.0 else 116, PlantBeds.SHRUB)
+			beds.fill(Rect2(-41.6 if e < 0.0 else 3.2, float(t[1]) + 0.2, 38.4 if e < 0.0 else 72.0, float(t[0]) - float(t[1]) - 0.9), 90 if e < 0.0 else 158, PlantBeds.SHRUB)
 	for e: float in [-1.0, 1.0]:
 		beds.fill(Rect2(minf(e * 20.6, e * 40.0), 1.5, 19.4, 7.0), 130, PlantBeds.MEADOW + PlantBeds.SHRUB)
 		beds.fill(Rect2(minf(e * 5.6, e * 34.0), 9.2, 28.4, 6.6), 110, PlantBeds.SHRUB)

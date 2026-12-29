@@ -106,6 +106,42 @@ func _shop(root: Node3D, s: Array, glb: String = GLB) -> void:
 		box_col(Vector3(float(s[1]) + e * (float(s[5]) + MountainKit.CHEEK_W + w * 0.5), float(s[3]) * 0.5 + 0.7, float(s[2]) + float(s[4]) * 0.5), Vector3(w, float(s[3]) + 1.4, float(s[4])))
 
 
+## 门前院子（铺面往后退出来的那块地）：x0、x1、北沿 z、南沿 z、高度。走得进去，铺石板，不长草
+static func court_height(courts: Array, p: Vector2) -> float:
+	for c: Array in courts:
+		if p.x > float(c[0]) + 0.4 and p.x < float(c[1]) - 0.4 and p.y > float(c[2]) + 0.3 and p.y < float(c[3]) + 0.3:
+			return c[4]
+	return -999.0
+
+
+static func in_court(courts: Array, p: Vector2) -> bool:
+	return courts.any(func(c: Array) -> bool: return p.x > float(c[0]) - 0.15 and p.x < float(c[1]) + 0.15 and p.y > float(c[2]) - 0.1 and p.y < float(c[3]) + 0.1)
+
+
+func _pave_courts(g: Node3D, kit: MountainKit, courts: Array, mat: Material) -> void:
+	for c: Array in courts:
+		_slab(g, "CourtPave", c[0], c[1], c[2], c[3], c[4], mat, 0.4)
+		for x: float in [c[0], c[1]]:
+			kit.edging([Vector2(x, c[2]), Vector2(x, c[3])], c[4])
+
+
+## 一段院墙或者木栅栏，从 a 到 b，按长度分成几截，每截的长短控制在七成到一倍四之间，像素颗粒不走样
+func _run(root: Node3D, part: String, a: Vector3, b: Vector3) -> void:
+	var unit := 3.0 if part == "LYC_Wall" else 2.0
+	var d := b - a
+	var n := maxi(roundi(d.length() / unit), 1)
+	var yaw := rad_to_deg(atan2(-d.z, d.x))
+	for i in range(n):
+		_part(root, part, a + d * ((float(i) + 0.5) / float(n)), "LYC_Run_%d" % root.get_child_count(), yaw, Vector3(d.length() / (unit * float(n)), 1.0, 1.0), "lyn_court.glb")
+	box_col((a + b) * 0.5 + Vector3(0.0, 1.0, 0.0), Vector3(d.length(), 2.4, 0.6 if part == "LYC_Wall" else 0.3), yaw)
+
+
+func _wd(root: Node3D, glb: String, part: String, pos: Vector3, box: Vector3, yaw: float = 0.0, scl: Vector3 = Vector3.ONE) -> void:
+	MountainKit.own_part(GlbLoader.instantiate_kit_part(glb, part, root, pos, Vector3(0.0, yaw, 0.0), scl, "LYYard_%s_%d" % [part, root.get_child_count()]), true)
+	if box != Vector3.ZERO:
+		box_col(pos + Vector3(0.0, box.y * 0.5, 0.0), box, yaw)
+
+
 ## 石砌花坛：x0、x1、z0、z1、脚下高度
 func _planters(root: Node3D, planters: Array) -> void:
 	var stone := MountainKit.world_material("stone_block", 3, Color(0.86, 0.85, 0.80))

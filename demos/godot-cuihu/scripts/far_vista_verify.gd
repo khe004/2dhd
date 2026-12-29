@@ -133,6 +133,15 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 	check.call(not left.is_empty() and left.all(func(n: Node) -> bool: return not (n as Node3D).visible), "front_gone_after_leaving_village")
 
+	# 定鼎门外单独放宽了景深，进城以后要还原
+	var base: float = main_node._preset_dof("dof_far_margin", 0.0)
+	router.travel_to("C01_ly_south_gate", "from_road", true)
+	await tree.process_frame
+	var wide: float = main_node._preset_dof("dof_far_margin", 0.0)
+	router.travel_to("C01_luoyang_city", "", true)
+	await tree.process_frame
+	check.call(wide > base + 5.0 and is_equal_approx(main_node._preset_dof("dof_far_margin", 0.0), base), "gate_focus_stays_outside_the_city", "%.1f / %.1f" % [wide, base])
+
 	for f in DirAccess.get_files_at("res://assets/textures"):
 		if f.ends_with(".import") and (f.begins_with("far_") or f.begins_with("front_")):
 			var conf := FileAccess.get_file_as_string("res://assets/textures/" + f)

@@ -2637,6 +2637,7 @@ func _start_hero_channel() -> void:
 	if hero.qi_aura_vfx != null:
 		var gentle := _is_gentle_channel()
 		hero.qi_aura_vfx.power = GENTLE_AURA if gentle else 1.0
+		hero.qi_aura_vfx.rest_power = QiOrbFx.aura_share(hero)
 		hero.qi_aura_vfx.activate(hero_qi_style, not gentle)
 
 
@@ -5109,6 +5110,7 @@ func _enemy_channel(unit: BattleUnit, instant: bool, gen: int) -> bool:
 	await get_tree().create_timer(0.25 / speed_mult).timeout
 	if not _bandit_turn_valid(gen, unit): return false
 	unit.qi_aura_vfx.power = 0.7
+	unit.qi_aura_vfx.rest_power = QiOrbFx.aura_share(unit)
 	unit.qi_aura_vfx.activate(-1, true)
 	unit.qi_aura_vfx.set_guard_mode(true)
 	stage.trigger_camera_shake(0.06, 0.25)

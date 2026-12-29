@@ -59,13 +59,6 @@ const AUDIO_PATHS := {
 	"sfx_ui_confirm": "res://assets/audio/sfx/sfx_ui_confirm.wav",
 	"sfx_battle_enter": "res://assets/audio/sfx/sfx_battle_enter.wav",
 	"sfx_victory": "res://assets/audio/sfx/sfx_victory.wav",
-	# 各种兵器（WeaponSounds 决定谁用哪个）
-	"sfx_sword_swing": "res://assets/audio/sfx/sfx_sword_swing.wav",
-	"sfx_sword_hit": "res://assets/audio/sfx/sfx_sword_hit.wav",
-	"sfx_blade_swing": "res://assets/audio/sfx/sfx_blade_swing.wav",
-	"sfx_blade_hit": "res://assets/audio/sfx/sfx_blade_hit.wav",
-	"sfx_fist_swing": "res://assets/audio/sfx/sfx_fist_swing.wav",
-	"sfx_fist_hit": "res://assets/audio/sfx/sfx_fist_hit.wav",
 }
 
 const BGM_IDS: Array[String] = [
@@ -97,12 +90,6 @@ const SFX_IDS: Array[String] = [
 	"sfx_ui_confirm",
 	"sfx_battle_enter",
 	"sfx_victory",
-	"sfx_sword_swing",
-	"sfx_sword_hit",
-	"sfx_blade_swing",
-	"sfx_blade_hit",
-	"sfx_fist_swing",
-	"sfx_fist_hit",
 ]
 
 ## 对齐 docs/WORLD_MAP.md 第 4 节：7 大地理板块声景配置表
@@ -238,8 +225,6 @@ var _footstep_cooldown: float = 0.0
 var _last_battle_phase: int = -1
 var _last_hero_hp: int = -1
 var _last_dummy_hps: Dictionary = {}
-var _swinger: BattleUnit = null # 这会儿在出招的人
-var _swing_kind: String = ""
 var _uses_damage_signal: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -751,18 +736,11 @@ func _poll_battle_audio_events() -> void:
 	if _uses_damage_signal:
 		return
 
-	if _swinger != _battle_ref.active_unit:
-		_swinger = null
-	for unit in _battle_ref.all_units:
-		if unit != null and not unit.swung.is_connected(_on_unit_swung):
-			unit.swung.connect(_on_unit_swung)
-
 	# 回退：检测战斗单位 HP 下降触发清脆/沉重打击音效（兼容未来新增任何敌人）
 	if _battle_ref.hero != null:
 		var hhp := _battle_ref.hero.hp
 		if _last_hero_hp >= 0 and hhp < _last_hero_hp:
-			var own := _hit_sound(_battle_ref.hero)
-			play_sfx(own if own != "" else ("sfx_parry_block" if (_last_hero_hp - hhp) < 40 else "sfx_hit_light"), -1.0, 0.06)
+			play_sfx("sfx_parry_block" if (_last_hero_hp - hhp) < 40 else "sfx_hit_light", -1.0, 0.06)
 		_last_hero_hp = hhp
 
 	var skill_id := _battle_ref.last_skill_id
@@ -774,11 +752,7 @@ func _poll_battle_audio_events() -> void:
 		if _last_dummy_hps.has(uid):
 			var prev_hp := int(_last_dummy_hps[uid])
 			if unit.hp < prev_hp:
-				var own := _hit_sound(unit)
-				if own != "":
-					play_sfx(own, 0.0, 0.06)
-				if own == "" or is_heavy:
-					play_sfx("sfx_hit_heavy" if is_heavy else "sfx_hit_light", -0.5 if is_heavy else -1.5, 0.05)
+				play_sfx("sfx_hit_heavy" if is_heavy else "sfx_hit_light", -0.5 if is_heavy else -1.5, 0.05)
 		_last_dummy_hps[uid] = unit.hp
 
 
@@ -810,18 +784,6 @@ func _on_battle_unit_damaged(unit: Variant, amount: int, is_heavy: bool) -> void
 		play_sfx("sfx_parry_block" if amount < 40 else "sfx_hit_light", -1.0, 0.06)
 	else:
 		play_sfx("sfx_hit_heavy" if is_heavy else "sfx_hit_light", -0.5 if is_heavy else -1.5, 0.05)
-
-
-func _on_unit_swung(u: BattleUnit) -> void:
-	_swinger = u
-	_swing_kind = WeaponSounds.kind_of(u)
-	if in_battle_mode and WeaponSounds.SWING.has(_swing_kind):
-		play_sfx(WeaponSounds.SWING[_swing_kind], -3.0, 0.05)
-
-
-## 出招的人打中 target 是什么声音。空串：不是兵器打的（毒发、反震），或这种兵器还没有自己的声音
-func _hit_sound(target: BattleUnit) -> String:
-	return "" if _swinger == null or target == _swinger else str(WeaponSounds.HIT.get(_swing_kind, ""))
 
 
 func _on_ui_skill_clicked(idx: int) -> void:

@@ -36,7 +36,6 @@ var atb: float = 0.0
 
 # 护体真气（#103，规则在 ward.gd）
 signal ward_struck(unit: BattleUnit, event: String) # 护体挨了一下："held" 没破、"break" 打破
-signal swung(unit: BattleUnit) # 起手那一格，比打中早一点
 signal healed # 一次回了不少气血或真气
 signal inner_struck(unit: BattleUnit, amount: int)
 var neili: int = 0 # 内力：摧破别人用，也决定自己的护体
@@ -616,8 +615,6 @@ func set_sheet(sheet_name: String) -> void:
 func set_frame(col_idx: int) -> void:
 	if col_idx != anim_frame:
 		_leave_stance()
-		if col_idx == 1 and (active_sheet == "combat" or WeaponSounds.BARE_SHEETS.has(active_sheet)):
-			swung.emit(self)
 	anim_frame = clampi(col_idx, 0, _sheet_cols(active_sheet) - 1)
 	_apply_frame()
 
@@ -1003,6 +1000,7 @@ func _ensure_sprite_nodes() -> void:
 	add_child(sprite_mesh)
 	add_child(StatusFx.new())
 	add_child(BoonFx.new())
+	add_child(QiOrbFx.new())
 
 
 func _apply_sheet(sheet_name: String, force: bool = false) -> void:

@@ -95,6 +95,11 @@ vec2 strays(vec2 c, float t) {
 	return vec2(best, who);
 }
 
+// 亮光走到脸前时淡一些，不然脸会被盖白
+float face_dim(vec2 c) {
+	return 1.0 - 0.70 * smoothstep(0.52, 0.22, length((c - vec2(0.0, 0.42)) * vec2(1.0, 1.1)));
+}
+
 // 游走的亮光这一处有多亮：一团光在朝着我们的这一面左右来回、上下起伏，后面拖一条渐暗的尾巴。不绕到背后，绕过去就看不见了
 float wander(vec3 at, float t) {
 	float best = 0.0;
@@ -185,7 +190,7 @@ void fragment() {
 			vec2 f = strays(c, t);
 			over(col, a, light[int(f.y)], f.x * 0.95 * stray);
 		}
-		a *= front > 0.5 ? 0.88 : smoothstep(-0.45, 0.05, c.y); // 身后那层的下半截会插进地里，先淡掉，免得切出一道横线
+		a *= front > 0.5 ? 0.88 * face_dim(c) : smoothstep(-0.45, 0.05, c.y); // 身后那层的下半截会插进地里，先淡掉，免得切出一道横线
 	}
 	ALBEDO = pow(col, vec3(2.2)) * (1.0 + 0.35 * shell); // 上面写的是屏幕上看到的颜色
 	ALPHA = a * strength;

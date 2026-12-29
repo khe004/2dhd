@@ -4,7 +4,7 @@ extends Node3D
 ## 斗气：一层薄薄的气泡把人罩住，平时很淡，隔一会儿亮一下（看板 #136）。
 ## 给某门武学、某个门派专属的增益用，泛用的走 boon_fx.gd。
 ## 身上有几种就叠几种，但始终是一个球：花纹轮流亮，再有几根气丝窜到球外。
-## 换样子只改 STYLES：颜色、花纹、闪动的节奏。现在只有样板，还没接到招式上，等 Kai 点头。
+## 换样子只改 STYLES：颜色、花纹、闪动的节奏。哪门内功用哪种在 BY_ART：运起功来就亮，增益散了就收。
 
 ## beat 是一轮闪动里每一下在第几秒、多亮；period 一轮多长；rise、fade 每一下亮起来、暗下去要多久；low 不闪时留多亮。
 ## beat 空着就是慢慢一涨一落，像呼吸。
@@ -31,6 +31,7 @@ const TINTS := {
 	"silver": [Color(1.0, 1.0, 1.0), Color(0.80, 0.84, 0.90), Color(0.56, 0.60, 0.70), 1, 4.1],
 	"indigo": [Color(0.82, 0.84, 1.0), Color(0.36, 0.36, 0.86), Color(0.22, 0.20, 0.60), 0, 3.6],
 }
+const BY_ART := {InnerArts.CHUNYANG: "chunyang", InnerArts.TAIJI: "taiji"} # 前台内功 -> 用哪种
 const GROUP := "qi_orbs"
 const CROWD := 9 # 场上有这么多个球时淡到底
 const CROWD_LOW := 0.78 # 淡到底还剩几成
@@ -42,6 +43,7 @@ const MAX_STACK := 3 # 着色器里就这么多格
 const TURN_SEC := 1.7 # 叠着的时候，每种轮到自己亮多久
 const OFF_TURN := 0.30 # 没轮到的留几成
 
+var forced := false # 录像时自己指定 styles，不看身上的内功
 var styles: Array[String] = [] # 身上有哪几种，空的就收掉
 var _shown: Array[String] = [] # 现在画的是哪几种
 var _seen: Array[float] = [] # 每种现在多浓：后加的慢慢显出来
@@ -49,6 +51,19 @@ var _stray := 0.0
 var _strength := 0.0
 var _layers: Array[MeshInstance3D] = []
 var _t := 0.0
+
+
+## u 身上这会儿该有哪几种
+static func active(u: BattleUnit) -> Array[String]:
+	var out: Array[String] = []
+	if u.is_alive and u.qi_buff_turns > 0 and BY_ART.has(u.front_art):
+		out.append(BY_ART[u.front_art])
+	return out
+
+
+## 运完功之后，原来那层气光留几成：有球的让给球
+static func aura_share(u: BattleUnit) -> float:
+	return 0.0 if BY_ART.has(u.front_art) else 1.0
 
 
 static func look(id: String) -> Dictionary:
@@ -98,6 +113,10 @@ static func turn_at(i: int, n: int, t: float) -> float:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if not forced:
+		styles = active(get_parent() as BattleUnit)
+	if styles.is_empty() and _shown.is_empty() and _strength <= 0.0:
+		return
 	var want: Array[String] = styles.slice(0, MAX_STACK)
 	for i in range(_shown.size() - 1, -1, -1): # 没了的先淡出，淡完再腾出格子
 		var here := want.has(_shown[i])
