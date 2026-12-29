@@ -36,9 +36,9 @@ const SLOPE_END := -20.7 # 再往北归北街那一块
 ## 坡两边的台地：南沿 z、北沿 z、高度
 const TERRACES := [[-12.5, -16.0, 1.2], [-16.0, -20.5, 2.6]]
 
-## 坡下靠着台地的民居：从北街往南看，屋顶压在画面底边。零件、x、墙面 z
-const SLOPE_HOUSES := [["LYS_HouseB", -33.0, -13.1], ["LYS_HouseA", -19.6, -13.0], ["LYS_HouseB", -8.6, -13.1]]
-const SLOPE_HOUSE_Y := 1.75
+## 坡下靠着台地的民居：从北街往南看，屋顶压在画面底边。都用矮的，不挡街上的人。零件、x、墙面 z、哪个文件
+const SLOPE_HOUSES := [["LYC_CottageA", -33.6, -13.2, "lyn_court.glb"], ["LYC_CottageB", -19.8, -13.0, "lyn_court.glb"], ["LYS_HouseB", -8.6, -13.1, GLB]]
+const SLOPE_HOUSE_Y := 1.4
 
 const LAMPS := [
 	Vector3(-24.0, 0.0, 0.3), Vector3(24.0, 0.0, 0.3), Vector3(-4.2, SQUARE, 2.6), Vector3(4.2, SQUARE, 2.6), Vector3(-18.8, SQUARE, 2.6), Vector3(18.8, SQUARE, 2.6),
@@ -326,9 +326,9 @@ func _build_shops() -> void:
 	# 南边和两头的民居，都只当街景
 	var houses := [["LYS_HouseA", -12.0, 19.6, SOUTH], ["LYS_HouseB", 12.0, 19.6, SOUTH]]
 	for h: Array in SLOPE_HOUSES:
-		houses.append([h[0], h[1], h[2], SLOPE_HOUSE_Y])
+		houses.append([h[0], h[1], h[2], SLOPE_HOUSE_Y, h[3]])
 	for i in range(houses.size()):
-		_part(root, houses[i][0], Vector3(houses[i][1], houses[i][3], houses[i][2]), "LYSHouse_%d" % i)
+		_part(root, houses[i][0], Vector3(houses[i][1], houses[i][3], houses[i][2]), "LYSHouse_%d" % i, 0.0, Vector3.ONE, houses[i][4] if houses[i].size() > 4 else GLB)
 
 
 func _build_props() -> void:
