@@ -8,6 +8,7 @@ extends CanvasLayer
 signal skill_clicked(index: int)
 signal skill_hovered(index: int)
 signal rest_pressed()
+signal inspect_pressed()
 signal restart_pressed()
 signal retreat_pressed()
 signal auto_toggled()
@@ -19,6 +20,8 @@ signal weather_cycled()
 signal dusk_toggled()
 signal encounter_cycled()
 signal art_front_requested(art_id: String)
+
+const KEY_HINTS := [["WASD", "移动镜头"], ["滚轮", "上下转"], ["Q E", "远近"], ["空格", "复位"], ["Tab", "查看敌我"]]
 
 
 # ------------------------------------------------------------------------------
@@ -314,6 +317,9 @@ var _art_armed: bool = false # 已经点过一下
 var skill_panel: BattleScrollPanel
 var enemy_panel: BattleScrollPanel
 
+var inspect_page: BattleInspectPage # 敌我详情，Tab 打开（看板 #131）
+var key_hints: Control # 左上角的镜头操作提示
+
 var cast_banner: VerticalCalligraphyBanner
 var _cast_tween: Tween = null
 var _float_tweens: Array[Tween] = []
@@ -351,6 +357,7 @@ func set_battle_visible(vis: bool) -> void:
 	if root != null:
 		root.visible = vis
 	if not vis:
+		inspect_page.close()
 		_hover_back_seal(-1)
 
 
@@ -381,6 +388,10 @@ func _build_ui() -> void:
 	_build_top()
 	_build_demo_row()
 	_build_banners()
+	inspect_page = BattleInspectPage.new()
+	inspect_page.name = "BattleInspectPage"
+	inspect_page.visible = false
+	add_child(inspect_page)
 
 
 ## 贴住屏幕一边或一角的空容器。x、y、w、h 按效果图坐标，相对锚点
@@ -421,6 +432,12 @@ func _build_top() -> void:
 	objective_label = InkUI.label(tl, "", InkUI.rect(306, 8, 226, 66), 23, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_LEFT, 7)
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	objective_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+
+	key_hints = _corner("CameraHints", Vector2(0, 0), 34, 96, 190, 190)
+	InkUI.glow(key_hints, InkUI.rect(-150, -40, 400, 250), Color(0.03, 0.05, 0.04, 0.85)) # 垫一团墨，背后是亮竹子也看得清
+	for i in range(KEY_HINTS.size()):
+		InkUI.label(key_hints, KEY_HINTS[i][0], InkUI.rect(0, i * 32, 74, 30), 22, InkUI.GOLD, false, HORIZONTAL_ALIGNMENT_LEFT, 6)
+		InkUI.label(key_hints, KEY_HINTS[i][1], InkUI.rect(76, i * 32, 114, 30), 22, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_LEFT, 6)
 
 	turn_order_bar = TurnOrderBar.new()
 	turn_order_bar.name = "TurnOrderBar"
@@ -471,6 +488,7 @@ func _build_bottom() -> void:
 	InkUI.place(face, InkUI.rect(24, 24, 124, 124))
 	InkUI.image(hero, "ink/diamond_frame", InkUI.rect(0, 0, 172, 172), InkUI.GOLD)
 	_build_art_seals(hero)
+	InkUI.seal(InkUI.hit_area(hero, InkUI.rect(-8, -14, 74, 48), func() -> void: inspect_pressed.emit(), "看敌我双方的详情（Tab）"), "查看", 2, 4, 24)
 	hero_name_label = InkUI.label(hero, "", InkUI.rect(182, 6, 170, 46), 36, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_LEFT, 6)
 	hero_buff_label = InkUI.label(hero, "", InkUI.rect(334, -4, 166, 60), 20, InkUI.BRIGHT_GOLD, false, HORIZONTAL_ALIGNMENT_RIGHT, 6)
 	hero_buff_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -680,6 +698,11 @@ func set_tooltip_skill(idx: int) -> void:
 
 
 func _refresh_skill_panel() -> void:
+	_show_skill_panel()
+	key_hints.visible = not skill_panel.visible # 同一块地方，看招式时让开
+
+
+func _show_skill_panel() -> void:
 	var idx := _hover_idx if _hover_idx >= 0 else _selected_idx
 	var cost := int(_cost_of.call(_selected_idx)) if _selected_idx >= 0 else 0
 	var light := _selected_idx >= 0 and _skills_ref[_selected_idx].has("stamina_cost")
