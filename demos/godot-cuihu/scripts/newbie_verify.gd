@@ -125,7 +125,7 @@ static func run(main_node: Node) -> void:
 		var lit: Array[String] = []
 		for s: Dictionary in _cut.scenes[turn[0]]["steps"]:
 			if s["do"] == "dim":
-				dark = float(s["to"])
+				dark = float(s["to"]) + float(s.get("time", 0.0)) * float(is_zero_approx(float(s["to"]))) # 黑屏里要一下子收掉，慢慢收不算
 			elif s["do"] == "fire":
 				lit.erase(str(s["id"]))
 				if not bool(s.get("off", false)):
@@ -611,10 +611,15 @@ static func film(main_node: Node, spec: String) -> void:
 			_dq.advance_quest(NewbieVillage.QUEST_ID, step)
 		if arg[0].begins_with("heifeng"):
 			(main_node.get("game_state") as GameStateStore).set_flag(EscortFate.FLAG_MISSED, arg[0].begins_with("heifeng_toll"))
-			(main_node.get("world_router") as WorldRouter).travel_to("T02_heifeng_road_proto", "from_" + side, true)
+			if arg[0].begins_with("heifeng_toll"): # 错过镖车是出村以后的事，赵镖头才会回洛阳
+				_dq.complete_quest(NewbieVillage.QUEST_ID, false)
+			var road := main_node.get("world_router") as WorldRouter
+			road.travel_to("T02_heifeng_road_proto", "from_" + side, true)
+			if arg[0] in ["heifeng_rescue", "heifeng_toll_won"]:
+				road.active_region_script_ref.call("set_encounter_cleared", "enc_bandit_heifeng_squad", true)
 			await _settle(tree)
 		nv.sync_world()
-		var from: Dictionary = {"cv_yard": Vector2(-7.6, 1.7), "cv_listen": Vector2(-9.6, -4.5), "cv_bridge": Vector2(-7.3, 1.2), "cv_teahouse": Vector2(3.0, -0.7)} # 从走近开演的地方起步，不录远路
+		var from: Dictionary = {"cv_yard": Vector2(-7.6, 1.7), "cv_listen": Vector2(-9.6, -4.5), "cv_bridge": Vector2(-10.8, 1.4) if side == "west" else Vector2(-7.3, 1.2), "cv_teahouse": Vector2(3.0, -0.7)} # 从走近开演的地方起步，不录远路
 		if from.has(arg[0]):
 			var at: Vector2 = from[arg[0]]
 			(main_node.get("player") as PlayerController).set_pose(Vector3(at.x, 1.4 if arg[0] == "cv_teahouse" else VillageGround.height(at), at.y), 2, 0)
