@@ -113,7 +113,7 @@ static func run(main_node: Node) -> void:
 	check.call(_dq.active_dialogue_id == "dlg_zhao_home_turnin" and _dq.select_choice(0) and _dq.get_quest_status(BOUNTY) == Q.COMPLETED, "turn_in_at_the_bureau")
 	_dq.close_dialogue()
 	var city := _router.active_region_node as RegionLuoyangCity
-	check.call(city.points.road_open and not city.points._text("notice_board").contains("雷彪") and city.points._text("escort_bureau").contains("太平") and range(6).all(func(_i: int) -> bool: return _night_rumor(city.points).find("黑风官道") < 0), "city_talk_follows")
+	check.call(city.points.road_open and not city.points._text("notice_board").contains("雷彪") and city.points._text("escort_bureau").contains("总算通了") and range(6).all(func(_i: int) -> bool: return _night_rumor(city.points).find("黑风官道") < 0), "city_talk_follows")
 	check.call(not RegionLuoyangNorthStreet.PEOPLE.any(func(f: Array) -> bool: return f[0] == "npc_zhao"), "only_one_of_him")
 
 	# ---------- 2. 刚救下：人还在修车；离开官道再回来，或者过一夜，就上路了
