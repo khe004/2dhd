@@ -71,7 +71,6 @@ var ambient: TownAmbient
 var _dusk := -1
 ## 挂在下面的街区
 var parts: Array[LuoyangBlock] = []
-var _atmo: AtmosphereSystem = null
 var points: LuoyangPoints
 
 
@@ -425,36 +424,16 @@ func _build_people() -> void:
 	ambient._leaf_particles.emission_box_extents = Vector3(28.0, 1.8, 15.0)
 
 
-## 每帧：集市声、对白；落叶全城只有一份，跟着主角走；一下子换了地方就重新起一阵，不然头几秒没有叶子
+## 每帧：集市声、对白、落叶
 func _process(delta: float) -> void:
 	super._process(delta)
 	if ambient == null or player == null:
 		return
 	_set_market_level(market_level(player.position))
-	points.follow(player.position, _dusk == 1, _season())
+	points.follow(player.position, _dusk == 1, season_now())
 	if points.is_busy():
 		points.close()
-	if not is_visible_in_tree():
-		return
-	# 秋天才落叶（春天的花瓣、冬天的雪是全游戏共用的）
-	var fall := ambient._leaf_particles
-	var started := points.season == 2 and not fall.visible
-	fall.visible = points.season == 2
-	if not fall.visible:
-		fall.emitting = false
-		return
-	var at := to_local(player.global_position) + Vector3(0.0, 8.2, 1.0)
-	started = started or fall.position.distance_to(at) > 12.0
-	fall.position = at
-	if started:
-		fall.restart()
-
-
-## 眼前的季节：春夏秋冬 0 到 3
-func _season() -> int:
-	if _atmo == null:
-		_atmo = get_parent().get_node_or_null("AtmosphereSystem") as AtmosphereSystem
-	return 2 if _atmo == null else SectStoryDirector.SEASON_IDS.find(_atmo.get_season_name())
+	follow_leaves(ambient)
 
 
 ## 昼夜一变，分块当场跟着变，不等它们自己的下一帧
@@ -464,6 +443,6 @@ func set_dusk(dusk: bool) -> void:
 		return
 	_dusk = int(dusk)
 	if points != null and player != null:
-		points.follow(player.position, dusk, _season())
+		points.follow(player.position, dusk, season_now())
 	for part in parts:
 		part.set_dusk(dusk)

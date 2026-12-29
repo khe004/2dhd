@@ -24,6 +24,7 @@
     { "id": "wd_reveal_fail", "region": "S05_wudang_mountain", "scene": "wd_reveal_fail", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps=ignored"], "once": true, "x": [-7, 7], "z": [17.2, 25.4] },
     { "id": "wd_reveal", "region": "S05_wudang_mountain", "scene": "wd_reveal", "cond": ["sect:wudang:trial_open", "flag:wudang_hidden_trial_steps", "!flag:wudang_hidden_trial_steps=ignored"], "x": [-7, 7], "z": [17.2, 25.4] },
     { "id": "wd_farewell_road", "region": "S05_wudang_mountain", "scene": "wd_farewell_road", "cond": ["flag:wudang_farewell_road", "sect:wudang:insighted"], "x": [-60, 60], "z": [-80, 80] },
+    { "id": "ly_first_sight", "region": "C01_ly_south_gate", "scene": "ly_first_sight", "cond": "!visited:C01_luoyang_city", "once": true, "x": [-16, 19.5], "z": [2.0, 13.6] },
     { "id": "wd_footprints", "region": "S05_wudang_wild", "scene": "wd_footprints", "cond": "sect:wudang:disciple", "once": true, "x": [24.6, 28.4], "z": [-15.2, -11.6] },
     { "id": "wd_knock", "region": "S05_wudang_dorm", "scene": "wd_knock", "cond": ["sect:wudang:rested", "!flag:wudang_morning_sparring_habit"], "x": [-60, 60], "z": [-60, 70] },
     { "id": "wd_pavilion", "region": "S05_wudang_mountain", "scene": "wd_pavilion", "cond": ["sect:wudang:rested", "!flag:wudang_morning_sparring_habit"], "x": [-60, 60], "z": [-60, 70] },
@@ -50,6 +51,13 @@
         "shen": {"npc": "npc_wudang_shen", "moves": "wudang_shen", "height": 1.36, "pos": [-5.3, 3.4], "facing": "right"}
       },
       "marks": {"hide": [-10.6, 3.4], "near": [-7.4, 3.4]}
+    },
+    "ly_first_sight": {
+      "region": "C01_ly_south_gate",
+      "actors": {
+        "hero": {"player": true}
+      },
+      "marks": {"arch": [0.0, -6.0]}
     },
     "wd_ring_bed": {
       "region": "S05_wudang_dorm",
@@ -2774,6 +2782,18 @@
         {"do": "fade", "to": 1, "time": 0.7},
         {"do": "action", "action": "sect:side_done:wudang:night"},
         {"do": "travel", "region": "S05_wudang_dorm", "spawn": "from_yard", "scene": "wd_ring_bed"}
+      ]
+    },
+    "ly_first_sight": {
+      "cast": "ly_first_sight",
+      "steps": [
+        {"do": "face", "who": "hero", "at": "up"},
+        {"do": "camera", "target": "arch", "dist": 22, "pitch": 6, "look_h": 3.6, "time": 1.8},
+        {"do": "camera", "target": "arch", "dist": 38, "pitch": 1.5, "look_h": 8.3, "time": 2.6, "async": true},
+        {"do": "wait", "time": 1.2},
+        {"do": "title", "text": "洛阳", "sub": "定鼎门外", "time": 3.0},
+        {"do": "wait", "time": 0.6},
+        {"do": "end"}
       ]
     },
     "wd_ring_bed": {

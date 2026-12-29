@@ -61,6 +61,13 @@ const SPOTS := {
 	"wudang_slope": ["S05_wudang_mountain", "from_taiji_plaza", Vector3(2.0, -2.7, 27.8), 1],
 	"wudang_paifang": ["S05_wudang_mountain", "from_taiji_plaza", Vector3(0.0, -5.6, 36.5), 3],
 	"wudang_east": ["S05_wudang_mountain", "from_taiji_plaza", Vector3(10.0, 0.04, 2.4), 2],
+	"sg_bridge": ["C01_ly_south_gate", "from_road", Vector3(0.0, 0.32, 4.6), 3],
+	"sg_sight": ["C01_ly_south_gate", "from_road", Vector3(0.6, 0.0, 12.6), 3, "scene:ly_first_sight:4.6"],
+	"sg_road": ["C01_ly_south_gate", "from_road", Vector3(2.8, 0.0, 15.6), 3],
+	"sg_gate": ["C01_ly_south_gate", "from_city", Vector3(0.0, 0.32, -2.4), 3],
+	"sg_tea": ["C01_ly_south_gate", "from_city", Vector3(-10.4, 0.32, -1.4), 3],
+	"sg_carts": ["C01_ly_south_gate", "from_city", Vector3(12.0, 0.32, -0.6), 3],
+	"sg_bank": ["C01_ly_south_gate", "from_road", Vector3(-8.0, 0.0, 13.4), 1],
 	"sq_center": ["C01_luoyang_city", "plaza", Vector3(0.0, -0.45, 4.4), 3],
 	"sq_gate": ["C01_luoyang_city", "from_east_road", Vector3(0.0, -1.05, 21.4), 3],
 	"sq_inn": ["C01_luoyang_city", "plaza", Vector3(-14.0, 0.0, -2.0), 3],
@@ -125,6 +132,7 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 		push_error("--capture-follow 没有这个站位：" + spot_id)
 		return
 	var spot: Array = SPOTS[spot_id]
+	main_node.cutscene_player.abort() # 上一个站位的演出
 	if spot[0] != main_node.world_router.current_region_id:
 		main_node.world_router.travel_to(spot[0], spot[1], true)
 	if spec.contains("@"):
@@ -139,6 +147,7 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 			main_node.hud.refresh_status()
 		main_node.atmosphere_system.set_atmosphere_from_names(look if look != "" else main_node.atmosphere_system.get_season_name(), "precip" if spec.contains("@rain") else "clear", dark, true)
 	main_node.player.set_pose(spot[2], spot[3], 0)
+	main_node.atmosphere_system.snap_particles() # 不留上一季还没落完的
 	main_node.hud.set_interact_prompt(false)
 	main_node.newbie_village.escort.announce()
 	main_node.dialogue_quest_manager.clear_toast() # 拨日子带出来的消息别挡画面
@@ -147,6 +156,11 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 		var view: SpeechView = main_node.dialogue_quest_manager.speech
 		view.show_speech(line[0], line[1], null, line[2], line[3])
 		view.complete_text()
+	elif spot.size() > 4 and str(spot[4]).begins_with("scene:"): # 演到第几秒：scene:<演出>:<秒>
+		main_node.cutscene_player.play(str(spot[4]).get_slice(":", 1))
+		for _i in range(roundi(float(str(spot[4]).get_slice(":", 2)) * 30.0)):
+			main_node.cutscene_player.tick(1.0 / 30.0)
+		return
 	elif spot.size() > 4: # 第五项：和谁说话
 		main_node.dialogue_quest_manager.open_dialogue_for_npc(spot[4])
 	main_node._on_preset_selected(0)

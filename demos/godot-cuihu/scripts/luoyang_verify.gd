@@ -7,6 +7,7 @@ extends RefCounted
 const C01 := "C01_luoyang_city"
 const T01 := "T01_watertown_proto"
 const T02 := "T02_heifeng_road_proto"
+const GATE := "C01_ly_south_gate"
 const IDS := ["inn", "shuyuan", "notice_board", "wuguan", "cloth_shop", "apothecary", "escort_bureau", "north_gate", "liushanmen", "blacksmith", "stall_fruit", "stall_snack", "teahouse", "stall_curio", "stall_silk", "east_gate_locked", "west_pawnshop", "west_grocer", "west_lane_arch", "west_courtyard", "dark_market_gate"]
 const DOOR_PORTALS := {"inn": "portal_enter_inn", "shuyuan": "portal_enter_shuyuan", "wuguan": "portal_enter_wuguan"}
 const DEV_WORDS := ["暂未开放", "占位", "TODO", "PR", "Phase", "任务"]
@@ -16,6 +17,115 @@ const OLD_SPOTS := [
 	["north_street", Vector3(4.0, 0.0, -25.0), "north_entry", "北街"], ["east_market", Vector3(37.9, 0.0, -1.0), "east_entry", "东市"],
 	["west_street", Vector3(-29.0, 0.0, -0.8), "west_entry", "西坊"], ["dark_market", Vector3(-38.4, 0.0, -24.0), "west_entry", "西坊"],
 ]
+
+
+## 定鼎门外（看板 #62）：从官道过来，三个人都搭得上话，头一回看见城楼只演一次，过桥走进门洞就进城；原路也回得去
+static func _south_gate(main_node: Node3D, check: Callable) -> void:
+	var tree := main_node.get_tree()
+	var player: PlayerController = main_node.player
+	var router: WorldRouter = main_node.world_router
+	var dq: DialogueQuestManager = main_node.dialogue_quest_manager
+	var cs: CutscenePlayer = main_node.cutscene_player
+	var map := router.active_region_node as RegionLuoyangSouthGate
+	var spawns: Dictionary = router.get_region_data(GATE)["spawns"]
+	check.call(router.current_region_id == GATE and map != null and player.position.distance_to(_v3(spawns["from_road"]["pos"])) < 0.05, "road_leads_to_the_gate", router.current_region_id)
+	if map == null:
+		return
+	var bad: Array[String] = []
+	for sid: String in spawns:
+		var at := _v3(spawns[sid]["pos"])
+		if not main_node.save_manager.can_stand_at(at) or not router.get_nearby_portal(at).is_empty():
+			bad.append(sid)
+	for p: Dictionary in RegionLuoyangSouthGate.POINTS:
+		var c: Vector3 = p["pos"]
+		var near := false
+		for k in range(16):
+			var spot := c + Vector3(sin(TAU * k / 16.0), 0.0, cos(TAU * k / 16.0)) * float(p["radius"]) * 0.8
+			if main_node.save_manager.can_stand_at(spot) and str(map.get_nearby_point(spot).get("id", "")) == str(p["id"]):
+				near = true
+				player.set_pose(spot, 3, 0)
+				break
+		await _frames(tree)
+		dq.try_interact_nearby(true)
+		var line: String = LuoyangPoints.TEXT.get(p["id"], "")
+		if not near or not map.points.is_open() or line == "" or line.length() > 60 or DEV_WORDS.any(func(w: String) -> bool: return line.contains(w)):
+			bad.append(str(p["id"]))
+		map.points.close()
+	check.call(bad.is_empty(), "gate_people_can_be_reached", str(bad))
+	check.call(main_node.atmosphere_system.region_roofs.covers(RegionLuoyangSouthGate.SHED + Vector3(0.0, 0.05, 0.0)) and not main_node.atmosphere_system.region_roofs.covers(Vector3(0.0, RegionLuoyangSouthGate.NORTH + 0.05, 0.0)), "tea_shed_keeps_the_snow_off")
+
+	# 走到河边，镜头抬起来看城楼；看过就不再演
+	var trig: Dictionary = (cs.triggers as Array).filter(func(t: Dictionary) -> bool: return str(t["scene"]) == "ly_first_sight")[0]
+	player.set_pose(Vector3(0.6, 0.0, 13.0), 3, 0)
+	var seen := cs.seen_flag("ly_first_sight")
+	var before := router.visited_regions.duplicate()
+	router.visited_regions[C01] = true # 进过城的旧存档：从城里往外走，不回头补看
+	var old_save := cs.check_triggers()
+	router.visited_regions.erase(C01)
+	player.set_pose(_v3(spawns["from_road"]["pos"]), 3, 0)
+	var too_soon := cs.check_triggers()
+	player.set_pose(Vector3(0.6, 0.0, 13.0), 3, 0)
+	var opened := cs.check_triggers() and cs.is_playing
+	cs.skip()
+	for _i in range(60):
+		if not cs.is_playing:
+			break
+		cs.tick(1.0 / 30.0)
+	check.call(not old_save and not too_soon and opened and not cs.is_playing and not player.controls_locked and bool(main_node.game_state.get_flag(seen, false)) and not cs.check_triggers(), "first_sight_by_the_moat", str([old_save, too_soon, opened]))
+	router.visited_regions = before
+	cs.play("ly_first_sight")
+	var top := 0.0
+	for _i in range(600):
+		if not cs.is_playing:
+			break
+		cs.tick(1.0 / 30.0)
+		top = maxf(top, (cs.camera_pose()["target"] as Vector3).y)
+	check.call(top > 7.0 and not cs.is_playing and not player.controls_locked and bool(trig["once"]) and bool(main_node.game_state.get_flag(cs.seen_flag("ly_first_sight"), false)), "first_sight_looks_up_once", "看到 %.1f 米高" % top)
+
+	player.set_pose(_v3(spawns["from_road"]["pos"]), 3, 0)
+	await _frames(tree)
+	var back: Array = await WudangWildVerify._walk(main_node, [Vector2(3.4, 17.2)])
+	await _frames(tree)
+	var south := str(dq.get_nearest_interactable().get("id", ""))
+	dq.try_interact_nearby(true)
+	await _frames(tree)
+	for _i in range(240):
+		if not router._transition_busy:
+			break
+		await tree.process_frame
+	check.call(back[0] == null and south == "portal_gate_to_heifeng" and router.current_region_id == T02, "road_south_goes_back", "%s %s" % [south, router.current_region_id])
+	router.travel_to(GATE, "from_road", true)
+	await _frames(tree)
+	map = router.active_region_node as RegionLuoyangSouthGate
+	map.ambient.step_simulation(0.1)
+	var sunk: Array[String] = []
+	for npc: Dictionary in map.ambient._npcs:
+		var holder := npc["node"] as Node3D
+		if absf(map.sample_walkable_height(Vector2(holder.position.x, holder.position.z)) - holder.position.y) > 0.03:
+			sunk.append("%s %.2f" % [holder.name, holder.position.y])
+	check.call(sunk.is_empty(), "walkers_on_the_ground", str(sunk))
+	var grain: Array[String] = []
+	var density := PixelDensityAudit.collect(map)
+	for key: String in density:
+		var k := float(density[key]["m_per_px"]) / PixelDensityAudit.TARGET_M_PER_PX
+		if k < PixelDensityAudit.MIN_RATIO or k > PixelDensityAudit.MAX_RATIO:
+			grain.append("%s %.2f" % [key, k])
+	check.call(grain.is_empty() and main_node._count_linear_filtered_world_mats(map) == 0, "gate_pixel_density", str(grain))
+	var walk: Array = await WudangWildVerify._walk(main_node, [Vector2(1.8, 12.6), Vector2(2.0, 9.6), Vector2(2.0, 3.0), Vector2(1.2, -4.0), Vector2(1.0, -5.4)])
+	player.use_forced_input = true
+	player.forced_input = Vector2(0.0, -1.0)
+	for _i in range(240):
+		if router.current_region_id != GATE:
+			break
+		await tree.physics_frame
+	player.forced_input = Vector2.ZERO
+	player.use_forced_input = false
+	for _i in range(240):
+		if not router._transition_busy:
+			break
+		await tree.process_frame
+	await _frames(tree)
+	check.call(walk[0] == null and float(walk[1]) < 0.09 and router.current_region_id == C01, "over_the_bridge_into_the_city", "%s 最大一步 %.3f %s" % [walk[0], walk[1], router.current_region_id])
 
 
 static func run(main_node: Node3D) -> void:
@@ -47,6 +157,7 @@ static func run(main_node: Node3D) -> void:
 	await _frames(tree)
 	dq.try_interact_nearby(true)
 	await _frames(tree)
+	await _south_gate(main_node, check)
 	var city := router.active_region_node as RegionLuoyangCity
 	var spawns: Dictionary = router.get_region_data(C01)["spawns"]
 	check.call(router.current_region_id == C01 and city != null and player.position.distance_to(_v3(spawns["from_east_road"]["pos"])) < 0.05, "enter_from_heifeng_road", "%s %s" % [router.current_region_id, player.position])
@@ -299,7 +410,7 @@ static func run(main_node: Node3D) -> void:
 	var out := dq.get_nearest_interactable()
 	dq.try_interact_nearby(true)
 	await _frames(tree)
-	check.call(walk[0] == null and str(out.get("id", "")) == "portal_south_gate_to_heifeng" and router.current_region_id == T02 and player.position.distance_to(_v3(router.get_region_data(T02)["spawns"]["from_west"]["pos"])) < 0.05, "leave_by_south_end", "%s %s" % [out.get("prompt", ""), router.current_region_id])
+	check.call(walk[0] == null and str(out.get("id", "")) == "portal_south_gate_to_heifeng" and router.current_region_id == GATE and player.position.distance_to(_v3(router.get_region_data(GATE)["spawns"]["from_city"]["pos"])) < 0.05, "leave_by_south_end", "%s %s" % [out.get("prompt", ""), router.current_region_id])
 
 	# 旧洛阳里存的档：挪到新图对应的街口，存档列表写对街名；新档原样读回来，不再挪
 	SaveVerify._wipe()
