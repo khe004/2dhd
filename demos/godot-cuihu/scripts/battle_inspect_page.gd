@@ -340,7 +340,7 @@ func _fill_moves(root: Control) -> void:
 			InkUI.label(b, _short(m)[0], InkUI.rect(0, 0, CELL, CELL), 44, m["color"], true, HORIZONTAL_ALIGNMENT_CENTER)
 		if m["left"] > 0:
 			InkUI.label(b, str(m["left"]), InkUI.rect(0, 0, CELL, CELL), 44, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER, 10)
-		InkUI.label(b, _short(m), InkUI.rect(-6, CELL - 4, CELL + 12, 30), 20, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_CENTER, 6)
+		InkUI.label(b, _short(m), InkUI.rect(-6, CELL - 4, CELL + 12, 30), 20 if _short(m).length() < 5 else 17, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_CENTER, 6)
 	_detail = _column(root, "move", InkUI.rect(MOVE_X, TOP + 196, MOVE_W, BOTTOM - TOP - 196))
 	_show_move(move_idx)
 

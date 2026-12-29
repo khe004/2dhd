@@ -220,9 +220,10 @@ static func _check_fits(page: BattleInspectPage, tag: String, bad: Array[String]
 			bad.append("%s too wide: %s" % [tag, l.text])
 
 
-## 实机截图，参数见 main.gd
+## 实机截图，参数见 main.gd。<png> 写成 fps 就不存图，量 300 帧的帧率
 static func capture(main_node: Node, spec: PackedStringArray) -> void:
 	var tree := main_node.get_tree()
+	main_node.set_process_unhandled_input(false) # 截图时别人在敲键盘，不能漏进来
 	await tree.process_frame
 	await tree.process_frame
 	var bm: BattleManager = main_node.get("battle_manager")
@@ -244,5 +245,16 @@ static func capture(main_node: Node, spec: PackedStringArray) -> void:
 	bm.stage.apply_camera(bm.camera, bm.water_system, 0.0, true, bm.dof_enabled)
 	for i in range(40):
 		await tree.process_frame
+	if spec[0] == "fps":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0
+		for i in range(60):
+			await tree.process_frame
+		var from := Time.get_ticks_usec()
+		for i in range(300):
+			await tree.process_frame
+		print("[BATTLE_FPS] %s %s fps=%.0f" % [spec[1], spec[2], 300.0e6 / float(Time.get_ticks_usec() - from)])
+		tree.quit(0)
+		return
 	main_node.call("_save_screenshot", spec[0])
 	tree.quit(0)
