@@ -87,7 +87,7 @@
 - 镜头朝正北，挨着说话的人 z 要一样，否则画面上一高一低。要么就明显一上一下对着。`wd_` 演出由门禁查。
 - 对白框占画面底部约四分之一，近景把 `look_h` 压低一点，人才不会被挡住。
 - 头像写 `portrait: portrait_<名字>.png`（像素头像）。`assets/textures/portraits/bust_<名字>.png` 画好后自动换成半身立绘，裁切参数在 `data/ui_busts.json`。
-- 台词和情节要原创，规则见 `AGENTS.md` 1.1。
+- 台词和情节要原创，规则见 `AGENTS.md` 1.1。写法和人物口气见 [`DIALOGUE_STYLE.md`](DIALOGUE_STYLE.md)。
 
 ## 学武功的小演出（#99）
 
