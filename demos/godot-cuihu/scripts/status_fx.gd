@@ -1,10 +1,14 @@
 class_name StatusFx
 extends Node3D
 
-## 身上带着状态时，裹在身上的效果（看板 #136）。挂在 BattleUnit 底下，自己看它的状态。
+## 身上带着负面状态时，裹在身上的效果（看板 #136）。挂在 BattleUnit 底下，自己看它的状态。
 ## 最多同时画两样；再多就轮流换，免得盖住人。
 
-const KINDS := {"burn": 0, "poison": 1, "frost": 2, "bleed": 3, "taiji": 4}
+const KINDS := {
+	"burn": 0, "poison": 1, "frost": 2, "bleed": 3, "slack": 4, "root": 5, "coil": 6,
+	"ward_broken": 7, "pulse_lock": 8, "mianjin": 9, "inner_wound": 10, "armor_shred": 11,
+}
+const ON_GROUND: Array[String] = ["poison", "frost", "bleed", "root"] # 脚下也有一层的
 const SHOWN := 2
 const TURN_SEC := 1.8 # 超过两样时多久换一次
 const FADE_SPEED := 4.0
@@ -21,15 +25,24 @@ func _ready() -> void:
 	unit = get_parent() as BattleUnit
 
 
+## 身上现在有哪几样要画的。只画负面的，太极这些正面的等 Kai 定了样子再加
 static func active(u: BattleUnit) -> Array[String]:
 	var out: Array[String] = []
 	if not u.is_alive:
 		return out
-	if u.taiji > 0:
-		out.append("taiji")
 	for id: String in Statuses.ORDER:
-		if KINDS.has(id) and Statuses.layers(u, id) > 0:
+		if Statuses.layers(u, id) > 0:
 			out.append(id)
+	if u.ward_broken > 0:
+		out.append("ward_broken")
+	if u.pulse_locks > 0 or u.stun_turns > 0:
+		out.append("pulse_lock")
+	if u.mianjin > 0:
+		out.append("mianjin")
+	if u.inner_wound > 0:
+		out.append("inner_wound")
+	if u.armor_shred_turns > 0:
+		out.append("armor_shred")
 	return out
 
 
@@ -41,7 +54,9 @@ func _process(delta: float) -> void:
 		on = [on[first], on[(first + 1) % on.size()]] as Array[String]
 	for id in on:
 		if not _layers.has(id):
-			_layers[id] = [_layer(id, 0), _layer(id, 1)] if id == "burn" else [_layer(id, 0), _layer(id, 1), _layer(id, 2)]
+			_layers[id] = [_layer(id, 0), _layer(id, 1)]
+			if ON_GROUND.has(id):
+				_layers[id].append(_layer(id, 2))
 			_seen[id] = 0.0
 	for id: String in _layers:
 		_seen[id] = move_toward(float(_seen[id]), 1.0 if on.has(id) else 0.0, delta * FADE_SPEED)

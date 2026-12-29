@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
 
-// 中毒、寒霜、流血、太极（看板 #136）。和灼烧（status_flame）一个质感：柔边、半透明，前后两层裹着人，脸露在外面。
+// 灼烧以外的负面状态（看板 #136）。和灼烧（status_flame）一个质感：柔边、半透明，前后两层裹着人，脸露在外面。
 // layer：0 身后，1 身前，2 贴地。
 
-uniform int kind = 1; // 1 中毒 2 寒霜 3 流血 4 太极
+uniform int kind = 1; // 1 中毒 2 寒霜 3 流血 4 卸劲 5 封步 6 缠身 7 破体 8 扣脉 9 绵劲 10 内伤 11 破甲
 uniform int layer = 1;
 uniform vec2 px = vec2(80.0, 88.0); // 这一层有多少个像素
 uniform float strength : hint_range(0.0, 1.0) = 1.0;
@@ -128,37 +128,129 @@ void fragment() {
 			float m = motes(p * vec2(1.7, 1.0), t, 5.0, 0.62, 1.75, -1.0, 32.0, 2.6);
 			col = mix(col, vec3(0.50, 0.03, 0.04), smoothstep(0.1, 0.5, m));
 			a = max(a, smoothstep(0.05, 0.9, m) * 0.85);
-		} else {
-			// 太极：一白一青两股气绕着身子转，转到身后就被人挡住
-			for (int i = 0; i < 2; i++) {
+		} else if (kind == 4) {
+			// 卸劲：灰白的力气顺着手臂往下泄，拖成一缕一缕
+			vec2 w = p + (vec2(fbm(p * 0.05 + vec2(0.0, t * 0.35)), 0.5) - 0.5) * 16.0;
+			float d = puffs(vec2(w.x, 46.0 - w.y), t, front, 0.45, 40.0, 2.0, 8.0);
+			float f = min(d, 1.1) * smoothstep(0.34, 0.70, fbm(vec2(w.x * 0.20 + seed, w.y * 0.045 + t * 0.95)));
+			a = smoothstep(0.03, 0.55, f) * mix(0.76, 0.62, front);
+			col = mix(vec3(0.80, 0.80, 0.82), vec3(0.46, 0.46, 0.51), smoothstep(0.10, 0.75, f));
+		} else if (kind == 5) {
+			// 封步：脚边翻起土块，黄尘压着腿不散
+			vec2 w = p + (vec2(fbm(p * 0.05 + vec2(t * 0.3, 0.0)), fbm(p * 0.05 + vec2(4.0, t * 0.25))) - 0.5) * 16.0;
+			float d = puffs(w, t, front, 0.36, 17.0, 7.0, 8.5);
+			float f = min(d, 1.2) * smoothstep(0.30, 0.70, fbm(vec2(w.x * 0.09 + seed, w.y * 0.14 - t * 0.35)));
+			a = smoothstep(0.03, 0.70, f) * mix(0.76, 0.58, front);
+			col = mix(vec3(0.82, 0.70, 0.48), vec3(0.50, 0.38, 0.23), smoothstep(0.10, 0.80, f));
+			for (int i = 0; i < 5; i++) { // 围成一圈，两头高中间低，大小不一
+				float k = float(i) + front * 13.0;
+				float x0 = mix(-23.0, 21.0, (float(i) + 1.1 * hash(vec2(k, seed))) / 5.0);
+				vec2 at = vec2(x0, mix(2.0 + 4.5 * x0 * x0 / 500.0, 9.0 - 4.5 * x0 * x0 / 500.0, 1.0 - front) + 2.0 * hash(vec2(k, 6.0)));
+				vec2 d2 = (p - at) / vec2(mix(1.8, 5.2, hash(vec2(k, 2.0))), mix(1.8, 5.5, hash(vec2(k, seed + 1.0))));
+				float bump = length(d2) + (noise(p * 0.45 + k) - 0.5) * 0.5;
+				float in_ = 1.0 - smoothstep(0.60, 1.10, bump);
+				col = mix(col, mix(vec3(0.30, 0.22, 0.14), vec3(0.66, 0.53, 0.34), clamp(d2.y * 0.8 - d2.x * 0.3, 0.0, 1.0)), in_);
+				a = max(a, in_ * 0.82);
+			}
+		} else if (kind == 6) {
+			// 缠身：三道暗青的劲勒在身上，一松一紧
+			float squeeze = 0.5 + 0.5 * sin(t * 2.2 - front * 5.3 * 2.2);
+			float rx = mix(19.0, 15.5, squeeze);
+			for (int i = 0; i < 3; i++) {
 				float k = float(i);
-				float rx = 25.0;
-				float ry = 6.5;
 				float x = p.x / rx;
-				if (abs(x) < 1.12) {
+				if (abs(x) < 1.2) {
 					float cx = clamp(x, -1.0, 1.0);
 					float half_ = sqrt(max(1.0 - cx * cx, 0.0)) * mix(1.0, -1.0, front);
-					float ang = atan(half_, cx);
-					float behind = fract((ang - t * 2.3 - k * PI) / TAU); // 0 尾巴尖，1 头
-					float mid = 24.0 + ry * half_ + 7.0 * sin(ang + k * PI) * 0.6 + (fbm(vec2(ang * 1.6, t * 0.9 + k * 7.0)) - 0.5) * 7.0;
-					float wide = mix(1.0, 3.6, smoothstep(0.1, 0.9, behind)) * (1.0 + 0.7 * abs(cx));
-					float dd = (p.y - mid) / wide;
-					float over = max(abs(x) - 1.0, 0.0) * rx / 2.4;
-					float body = exp(-dd * dd * 1.5 - over * over) * smoothstep(0.12, 0.75, behind) * (1.0 - smoothstep(0.96, 1.0, behind));
-					body *= 0.25 + 1.05 * smoothstep(0.28, 0.70, fbm(vec2(ang * 3.4 + t * 1.6, p.y * 0.34 + k * 5.0)));
-					vec3 c = (i == 0) ? mix(vec3(0.72, 0.88, 0.96), vec3(0.98, 1.0, 1.0), body) : mix(vec3(0.50, 0.70, 0.80), vec3(0.22, 0.42, 0.55), body);
-					float b = smoothstep(0.02, 0.80, body) * mix(0.82, 0.70, front);
+					float run = atan(half_, cx) * 4.0 - (t - front * 5.3) * 0.8 + k * 3.0;
+					float mid = 10.0 + 12.0 * k + 4.0 * half_ + 3.5 * cx;
+					float dd = (p.y - mid) / mix(2.6, 3.6, squeeze);
+					float over = max(abs(x) - 1.0, 0.0) * rx / 1.8;
+					float body = exp(-dd * dd * 1.3 - over * over) * (0.55 + 0.7 * fbm(vec2(run, p.y * 0.3 + k * 5.0)));
+					float b = smoothstep(0.10, 0.65, body) * 0.84;
+					vec3 c = mix(vec3(0.17, 0.25, 0.17), vec3(0.50, 0.58, 0.34), smoothstep(-0.2, 0.9, dd) * body);
 					col = mix(col, c, b / max(a + b, 0.001));
 					a = max(a, b);
 				}
 			}
-			float m = motes(p, t, 3.0, 0.30, 1.0, 1.0, 52.0, 2.2);
-			col = mix(col, vec3(0.90, 0.98, 1.0), m);
-			a = max(a, m * 0.7);
+		} else if (kind == 7) {
+			// 破体：护体碎了，淡金的残片一片片剥开、飘远、散掉
+			vec2 c = (p - vec2(0.0, 31.0)) / vec2(23.0, 33.0);
+			float e = length(c) + (fbm(p * 0.12) - 0.5) * 0.16;
+			float turn = atan(c.y, c.x) / TAU * 11.0 + 0.8 * (fbm(p * 0.07 + 3.0) - 0.5);
+			float k = mod(floor(turn), 11.0) + front * 17.0;
+			float life = t * 0.42 + hash(vec2(k, seed)) * 5.0;
+			float g = fract(life);
+			float gap = abs(fract(turn) - 0.5) * 2.0;
+			float d = (e - 0.92 - 0.42 * g * g) / mix(0.09, 0.05, g);
+			float f = exp(-d * d) * smoothstep(1.0, 0.55, gap + g * 0.5) * smoothstep(0.0, 0.12, g) * (1.0 - smoothstep(0.55, 1.0, g));
+			f *= 0.6 + 0.6 * noise(p * 0.35 + k);
+			float haze = exp(-pow((e - 0.95) / 0.22, 2.0)) * smoothstep(0.40, 0.75, fbm(p * 0.08 + vec2(t * 0.3, -t * 0.4))) * 0.35;
+			a = max(smoothstep(0.04, 0.55, f) * 0.92, haze);
+			col = mix(vec3(0.86, 0.68, 0.36), vec3(1.0, 0.94, 0.74), smoothstep(0.15, 0.80, f));
+		} else if (kind == 8) {
+			// 扣脉：几处穴道被扣住，暗紫的劲一跳一跳，中间有细丝连着
+			vec2 dots[5] = { vec2(-13.0, 38.0), vec2(-8.0, 23.0), vec2(2.0, 32.0), vec2(9.0, 21.0), vec2(14.0, 36.0) };
+			vec2 w = p + (vec2(fbm(p * 0.13 + vec2(0.0, t * 0.8)), fbm(p * 0.13 + vec2(6.0, -t * 0.8))) - 0.5) * 7.0;
+			float f = 0.0;
+			float core = 0.0;
+			for (int i = 0; i < 5; i++) {
+				float beat = pow(0.5 + 0.5 * sin(t * 4.2 - float(i) * 1.1), 4.0);
+				float r2 = dot(w - dots[i], w - dots[i]);
+				f = max(f, exp(-r2 / mix(7.0, 18.0, beat)) * mix(0.55, 1.0, beat));
+				core = max(core, exp(-r2 / 2.5) * beat * 0.55);
+				if (i > 0) {
+					vec2 ab = dots[i] - dots[i - 1];
+					float h = clamp(dot(w - dots[i - 1], ab) / dot(ab, ab), 0.0, 1.0);
+					float ds = length(w - dots[i - 1] - ab * h);
+					f = max(f, exp(-ds * ds / 2.2) * (0.35 + 0.60 * noise(vec2(h * 5.0 - t * 3.0, float(i)))));
+				}
+			}
+			a = smoothstep(0.08, 0.80, f) * mix(0.55, 0.88, front);
+			col = mix(vec3(0.38, 0.17, 0.46), vec3(0.58, 0.32, 0.68), smoothstep(0.3, 0.9, f));
+			col = mix(col, vec3(0.96, 0.82, 1.0), core);
+		} else if (kind == 9) {
+			// 绵劲：青灰的劲在身子里一圈圈荡开
+			vec2 c = p - vec2(0.0, 27.0) + (vec2(fbm(p * 0.07 + vec2(t * 0.3, 0.0)), fbm(p * 0.07 + vec2(3.0, t * 0.3))) - 0.5) * 10.0;
+			float r = length(c * vec2(1.0, 0.85));
+			float f = 0.0;
+			for (int i = 0; i < 3; i++) {
+				float g = fract((t - front * 5.3) * 0.40 + float(i) / 3.0);
+				float d = (r - 4.0 - 26.0 * g) / mix(1.5, 3.2, g);
+				f += exp(-d * d) * smoothstep(0.0, 0.15, g) * pow(1.0 - g, 0.8);
+			}
+			f *= 0.35 + 0.95 * smoothstep(0.30, 0.70, fbm(vec2(atan(c.y, c.x) * 1.5 + seed, r * 0.08 - t * 0.6)));
+			a = smoothstep(0.03, 0.75, f) * mix(0.66, 0.50, front);
+			col = mix(vec3(0.24, 0.44, 0.44), vec3(0.52, 0.72, 0.68), smoothstep(0.10, 0.80, f));
+		} else if (kind == 10) {
+			// 内伤：胸口一团瘀紫，跟着心跳涨缩，往外渗几丝
+			float beat = pow(0.5 + 0.5 * sin((t - front * 5.3) * 3.0), 3.0);
+			vec2 w = p + (vec2(fbm(p * 0.09 + vec2(0.0, -t * 0.4)), fbm(p * 0.09 + vec2(5.0, -t * 0.45))) - 0.5) * 15.0;
+			vec2 c = w - vec2(1.0, 31.0);
+			float rad = mix(mix(14.0, 7.5, front), mix(18.0, 10.5, front), beat);
+			float f = exp(-dot(c, c) / (rad * rad)) * (0.35 + 0.95 * smoothstep(0.28, 0.68, fbm(w * 0.12 + vec2(seed, -t * 0.5))));
+			a = smoothstep(0.08, 0.75, f) * mix(0.55, 0.80, beat);
+			col = mix(vec3(0.58, 0.34, 0.54), vec3(0.27, 0.10, 0.29), smoothstep(0.15, 0.75, f));
+		} else {
+			// 破甲：身上裂出几道冷光，铁锈色的碎屑往下掉
+			float crack = 1.0 - smoothstep(0.0, 0.055, abs(noise(p * 0.17 + seed * 3.0) - 0.5));
+			vec2 c = (p - vec2(0.0, 27.0)) / vec2(12.0, 15.0);
+			crack *= (1.0 - smoothstep(0.6, 1.0, length(c))) * front * (0.35 + 0.65 * smoothstep(0.45, 0.65, noise(vec2(p.y * 0.08 - t * 1.1, seed))));
+			float d = puffs(vec2(p.x, 36.0 - p.y), t, front, 0.5, 30.0, 4.0, 6.5) * smoothstep(0.36, 0.70, fbm(p * 0.13 + vec2(0.0, t * 0.8)));
+			a = smoothstep(0.03, 0.6, d) * 0.50;
+			col = vec3(0.60, 0.44, 0.32);
+			float m = motes(p, t, 7.0, 0.55, 1.7, -1.0, 38.0, 1.3);
+			float m2 = motes(vec2(-p.x, p.y), t + 3.7, 5.0, 0.70, 1.3, -1.0, 34.0, 1.3);
+			m = max(m, m2);
+			float glint = pow(0.5 + 0.5 * sin(t * 7.0 + floor(p.x / 7.0) * 2.1), 3.0);
+			col = mix(col, mix(vec3(0.50, 0.32, 0.20), vec3(0.95, 0.92, 0.84), glint), smoothstep(0.1, 0.5, m));
+			a = max(a, smoothstep(0.08, 0.6, m) * 0.95);
+			col = mix(col, vec3(0.88, 0.93, 0.98), crack);
+			a = max(a, crack * 0.6);
 		}
 		a *= smoothstep(-0.5, 3.5, p.y) * smoothstep(px.x * 0.5, px.x * 0.5 - 6.0, abs(p.x));
 		if (front > 0.5) {
-			a *= 1.0 - smoothstep(30.0, 46.0, p.y); // 身前那层只到胸口
+			a *= 1.0 - smoothstep(kind < 6 ? 30.0 : 40.0, kind < 6 ? 46.0 : 50.0, p.y); // 身前那层不盖脸
 		}
 	} else {
 		vec2 c = (p / px - 0.5) * 2.0;
@@ -177,13 +269,11 @@ void fragment() {
 			float still = fbm(p * 0.10 + seed + 4.0);
 			a = smoothstep(0.0, 0.18, still * 1.1 - 0.05 - r) * 0.70;
 			col = mix(vec3(0.46, 0.06, 0.05), vec3(0.26, 0.02, 0.03), smoothstep(0.1, 0.4, still * 1.1 - r));
-		} else {
-			float ang = atan(c.y, c.x);
-			float behind = fract((ang - t * 1.3) / TAU * 2.0);
-			float one = step(0.5, fract((ang - t * 1.3) / TAU));
-			float d = (r - 0.66 + (n - 0.5) * 0.18) / 0.13;
-			a = exp(-d * d) * smoothstep(0.05, 0.9, behind) * (1.0 - smoothstep(0.94, 1.0, behind)) * 0.55;
-			col = mix(vec3(0.90, 0.97, 1.0), vec3(0.28, 0.52, 0.68), one);
+		} else { // 封步：脚下一圈裂开的土
+			float still = fbm(p * 0.10 + seed);
+			float vein = 1.0 - smoothstep(0.0, 0.05, abs(noise(p * 0.17 + seed) - 0.5));
+			a = smoothstep(0.0, 0.30, still + 0.34 - r) * mix(0.46, 0.85, vein);
+			col = mix(vec3(0.60, 0.47, 0.30), vec3(0.20, 0.14, 0.09), vein);
 		}
 		a *= edge;
 	}

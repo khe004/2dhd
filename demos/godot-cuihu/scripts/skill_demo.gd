@@ -143,12 +143,9 @@ static func _run_fx(bm: BattleManager) -> void:
 		others[i].statuses[ids[i]] = 3
 		bm.hud.spawn_floating_text(others[i].get_head_world_pos(), bm.camera, str(Statuses.INFO[ids[i]]["name"]), Color.WHITE, true)
 		await tree.create_timer(0.7).timeout
-	bm.hero.taiji = 3
-	bm.hud.spawn_floating_text(bm.hero.get_head_world_pos(), bm.camera, "太极", Color.WHITE, true)
 	await tree.create_timer(2.6).timeout
 	for u in others: # 一个人身上三样：轮流露两样
 		u.statuses.clear()
-	bm.hero.taiji = 0
 	bm.hero.statuses = {"burn": 2, "frost": 2, "bleed": 2}
 	await tree.create_timer(3.6).timeout
 	bm.hero.statuses.clear()
@@ -180,6 +177,12 @@ static func _run_fx(bm: BattleManager) -> void:
 	print("[SKILL_DEMO] 音效 ", (bm.get_parent().get("audio_manager") as AudioManager).get_audio_stats()["sfx_counts"])
 
 
+const STATUS_NAMES := {
+	"slack": "卸劲", "root": "封步", "coil": "缠身", "ward_broken": "破体",
+	"pulse_lock": "扣脉", "mianjin": "绵劲", "inner_wound": "内伤", "armor_shred": "破甲",
+}
+
+
 ## 只看状态：主角和一个敌人身上挨个换，镜头拉近。--demo-skill=status,,heifeng_bandits
 static func _run_status(bm: BattleManager) -> void:
 	var tree := bm.get_tree()
@@ -194,14 +197,17 @@ static func _run_status(bm: BattleManager) -> void:
 	bm.stage.recenter_camera()
 	bm.stage.zoom_camera(-1.0)
 	await tree.create_timer(1.0).timeout
-	for id: String in ["poison", "frost", "bleed", "taiji", "burn"]:
+	for id: String in ["slack", "root", "coil", "ward_broken", "pulse_lock", "mianjin", "inner_wound", "armor_shred"]:
 		for u: BattleUnit in [bm.hero, rest[0]]:
-			u.taiji = 3 if id == "taiji" else 0
-			u.statuses = {} if id == "taiji" else {id: 3}
+			u.statuses = {id: 3} if Statuses.INFO.has(id) else {}
+			u.ward_broken = 1 if id == "ward_broken" else 0
+			u.pulse_locks = 1 if id == "pulse_lock" else 0
+			u.mianjin = 2 if id == "mianjin" else 0
+			u.mianjin_turns = u.mianjin
+			u.inner_wound = 20 if id == "inner_wound" else 0
+			u.armor_shred_turns = 2 if id == "armor_shred" else 0
+		bm.hud.spawn_floating_text(bm.hero.get_head_world_pos(), bm.camera, STATUS_NAMES[id], Color.WHITE, true)
 		await tree.create_timer(3.2).timeout
-	rest[0].statuses.clear()
-	bm.hero.statuses = {"burn": 2, "frost": 2, "bleed": 2} # 一个人身上三样：轮流露两样
-	await tree.create_timer(5.4).timeout
 
 
 static func _fx_foe(bm: BattleManager, u: BattleUnit, sid: String) -> void:
