@@ -1,10 +1,11 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
 
-// 正面状态（看板 #136）：形式统一，都是脚下一圈光环加身边漂浮的东西，靠颜色和漂浮物认是哪一种。
+// 泛用的正面状态（看板 #136）：形式统一，都是脚下一圈光环加身边漂浮的东西，靠颜色和漂浮物认是哪一种。
+// 某门武学专属的增益不走这里，走斗气（qi_orb.gdshader）。
 // layer：0 身后，1 身前，2 贴地的光环。
 
-uniform int kind = 0; // 0 架招：金圈、菱晶 1 回血回气：绿圈、叶片 2 轻身：青白圈、气带 3 太极：白青两股气 4 剑气：竖着的小剑影 5 拳劲：一圈圈荡开的劲 6 蓄势：往上顶的尖 7 发狂：红火星
+uniform int kind = 0; // 0 架招：金圈、菱晶 1 回血回气：绿圈、叶片 2 轻身：青白圈、气带
 uniform int layer = 1;
 uniform vec2 px = vec2(96.0, 96.0);
 uniform float strength : hint_range(0.0, 1.0) = 1.0;
@@ -96,19 +97,12 @@ void fragment() {
 			over(col, a, mix(deep, pale, 0.55 + 0.45 * abs(b.y)), b.x * mix(0.88, 0.76, front));
 			vec2 b2 = ribbon(p, 14.0, 5.0, vec2(26.0, 6.0), 2.2, 3.7, 2.4, 0.40);
 			over(col, a, pale, b2.x * 0.60);
-		} else if (kind == 3) {
-			for (int i = 0; i < 2; i++) {
-				float k = float(i);
-				vec2 b = ribbon(p, 25.0 + 3.0 * sin(TIME * 0.9 + k * 3.0), mix(6.0, -6.0, k), vec2(29.0, 7.5), 4.6, 2.2, k * PI, 0.46);
-				vec3 ink = mix(vec3(0.42, 0.68, 0.78), vec3(0.12, 0.30, 0.42), clamp(b.x, 0.0, 1.0));
-				over(col, a, (i == 0) ? vec3(0.97, 1.0, 1.0) : ink, b.x * 0.82);
-			}
 		}
-		// 漂上来的小东西：架招是菱晶，回血是叶片，轻身和太极只有几点光
-		int count = (kind == 2 || kind == 3) ? 4 : (kind == 1 ? 9 : (kind == 7 ? 10 : 7));
+		// 漂上来的小东西：架招是菱晶，回血是叶片，轻身只有几点光
+		int count = kind == 0 ? 7 : (kind == 1 ? 9 : 4);
 		for (int i = 0; i < count; i++) {
 			float k = float(i) + front * 23.0;
-			float life = TIME * (0.30 + 0.16 * hash(vec2(k, 2.0))) * (kind == 7 ? 2.2 : 1.0) + hash(vec2(k, 5.0)) * 9.0;
+			float life = TIME * (0.30 + 0.16 * hash(vec2(k, 2.0))) + hash(vec2(k, 5.0)) * 9.0;
 			float n = floor(life);
 			float g = life - n;
 			float r1 = hash(vec2(k + 0.5, n * 0.37 + seed));
@@ -133,26 +127,6 @@ void fragment() {
 				float in_ = (1.0 - smoothstep(0.75, 1.25, e)) * step(abs(q.x), size);
 				over(col, a, deep, exp(-dot(d, d) / (size * size)) * 0.30 * show);
 				over(col, a, mix(deep, pale, clamp(0.75 + 0.35 * sign(q.y), 0.0, 1.0)), in_ * 0.92 * show);
-			} else if (kind == 4) {
-				float tall = mix(6.0, 10.0, hash(vec2(k, n + 8.0)));
-				float blade = abs(d.x) / 1.5 + abs(d.y) / tall; // 剑身
-				float guard = max(abs(d.x) / 2.6, abs(d.y + tall * 0.55) / 0.8); // 护手
-				over(col, a, deep, exp(-d.x * d.x / 9.0 - d.y * d.y / (tall * tall * 0.6)) * 0.34 * show);
-				over(col, a, mix(pale, deep, 0.35 * step(0.0, d.x)), (1.0 - smoothstep(0.80, 1.25, min(blade, guard))) * 0.95 * show);
-			} else if (kind == 5) {
-				float size = mix(2.0, 8.5, g) * mix(0.8, 1.2, hash(vec2(k, n + 8.0)));
-				float e = (length(d * vec2(1.0, 1.35)) - size) / mix(1.3, 0.8, g);
-				over(col, a, mix(deep, pale, 0.35 + 0.65 * (1.0 - g)), exp(-e * e) * (0.45 + 0.55 * noise(d * 0.35 + k)) * show);
-			} else if (kind == 6) {
-				float size = mix(3.0, 5.6, hash(vec2(k, n + 8.0)));
-				float e = abs(d.y + abs(d.x) * 0.85 - size * 0.4) / 1.5;
-				float in_ = (1.0 - smoothstep(0.65, 1.20, e)) * (1.0 - smoothstep(size - 0.6, size + 0.6, abs(d.x)));
-				over(col, a, deep, exp(-dot(d, d) / (size * size)) * 0.30 * show);
-				over(col, a, pale, in_ * 0.95 * show);
-			} else if (kind == 7) {
-				vec2 e = vec2(d.x + sin(d.y * 0.6 + life * 9.0) * 0.8, d.y < 0.0 ? d.y * 0.32 : d.y * 0.9);
-				float in_ = exp(-dot(e, e) / 2.6);
-				over(col, a, mix(deep, pale, smoothstep(0.35, 0.9, in_)), smoothstep(0.08, 0.6, in_) * 0.95 * show);
 			} else {
 				over(col, a, pale, exp(-dot(d, d) / 1.9) * 0.9 * show);
 			}

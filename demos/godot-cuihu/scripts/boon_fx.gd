@@ -1,20 +1,15 @@
 class_name BoonFx
 extends Node3D
 
-## 正面状态：脚下一圈光环，身边漂着东西（看板 #136）。形式都一样，靠颜色和漂浮物认。挂在 BattleUnit 底下。
+## 泛用的正面状态：脚下一圈光环，身边漂着东西（看板 #136）。形式都一样，靠颜色和漂浮物认。挂在 BattleUnit 底下。
 ## 刚得到或又加了一层时亮足，过几秒收成淡的一圈。同时有几样就轮流亮，一次只有一圈。
-## 运功自己有一套气光（qi_aura_vfx.gd），不归这里。
+## 太极、剑气这些某门武学专属的不走光环，运功也自有气光（qi_aura_vfx.gd）。
 
-const KINDS := {"guard": 0, "heal": 1, "qinggong": 2, "taiji": 3, "sword_qi": 4, "fist_force": 5, "charge": 6, "rage": 7}
+const KINDS := {"guard": 0, "heal": 1, "qinggong": 2}
 const COLORS := { # [亮的, 深的]，屏幕上看到的颜色
 	"guard": [Color(1.0, 0.95, 0.76), Color(0.87, 0.68, 0.32)],
 	"heal": [Color(0.86, 1.0, 0.90), Color(0.33, 0.74, 0.50)],
 	"qinggong": [Color(0.90, 1.0, 0.99), Color(0.36, 0.74, 0.76)],
-	"taiji": [Color(0.95, 0.99, 1.0), Color(0.28, 0.52, 0.66)],
-	"sword_qi": [Color(0.90, 0.94, 1.0), Color(0.42, 0.50, 0.86)],
-	"fist_force": [Color(1.0, 0.90, 0.74), Color(0.74, 0.48, 0.26)],
-	"charge": [Color(1.0, 0.88, 0.62), Color(0.95, 0.50, 0.20)],
-	"rage": [Color(1.0, 0.72, 0.56), Color(0.80, 0.16, 0.12)],
 }
 const BODY_PX := Vector2(96.0, 96.0)
 const RING_PX := Vector2(96.0, 96.0)
@@ -46,20 +41,10 @@ static func active(u: BattleUnit) -> Dictionary:
 	var out := {}
 	if not u.is_alive:
 		return out
-	if u.taiji > 0:
-		out["taiji"] = u.taiji
 	if u.guard_turns > 0:
 		out["guard"] = u.guard_turns
 	if u.qinggong_buff_turns > 0:
 		out["qinggong"] = u.qinggong_buff_turns
-	if u.sword_qi > 0:
-		out["sword_qi"] = u.sword_qi
-	if u.fist_force > 0:
-		out["fist_force"] = u.fist_force
-	if u.next_hit_bonus > 0.0:
-		out["charge"] = 1
-	if u.raging:
-		out["rage"] = 1
 	return out
 
 
