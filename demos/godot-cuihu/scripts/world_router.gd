@@ -958,7 +958,6 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 	if atmosphere_system != null:
 		atmosphere_system.set_region_season_palette(season_palette)
 		atmosphere_system.region_has_own_leaves = target_region_id in OWN_LEAVES
-		atmosphere_system.snap_particles()
 	if atmosphere_system != null and not atmo.is_empty():
 		atmosphere_system.set_atmosphere_from_names(
 			str(atmo.get("season", "SUMMER")),
@@ -971,6 +970,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			atmosphere_system.set_region_env_override(pending_region_env)
 		else:
 			atmosphere_system.clear_region_env_override()
+		atmosphere_system.snap_particles() # 季节、天气都定了再清，上一张图的叶子和雪不带过来
 
 	# 6. Sync HUD header & snap explore follow camera immediately
 	sync_to_player_spot()

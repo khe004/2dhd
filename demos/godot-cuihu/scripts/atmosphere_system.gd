@@ -245,6 +245,7 @@ func register_region_materials(
 func clear_region_materials() -> void:
 	region_world_materials.clear()
 	region_veg_materials.clear()
+	_room_season = -1
 	region_shelter_min = Vector3(999.0, 999.0, 999.0)
 	region_shelter_max = Vector3(999.0, 999.0, 999.0)
 	clear_region_env_override()
@@ -563,8 +564,10 @@ func _weather_center() -> Vector3:
 func snap_particles() -> void:
 	particle_root.position = _weather_center()
 	for e in [rain_particles, snow_particles, spring_petals, spring_catkins, autumn_maple_leaves]:
-		if e != null and e.emitting:
+		if e != null: # restart 会顺手打开，停着的清完再关上
+			var on: bool = e.emitting
 			e.restart()
+			e.emitting = on
 
 
 func _process(delta: float) -> void:
