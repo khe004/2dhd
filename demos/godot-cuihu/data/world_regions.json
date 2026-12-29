@@ -552,7 +552,7 @@
             "ease": 6.0,
             "rise": 0.0,
             "back": 0.0,
-            "pitch": -2.0
+            "pitch": -8.0
           },
           { "rect": [48.0, -22.0, 60.0, -11.0], "ease": 4.0, "rise": 2.0, "back": 2.0, "pitch": -11.0 }
         ]
@@ -701,11 +701,13 @@
       "default_atmosphere": { "season": "SUMMER", "weather": "CLEAR", "is_dusk": false },
       "audio_profile": { "bgm_id": "bgm_jingxiang_tao", "ambient_id": "amb_waterfall_pine" },
       "world_map_pos": [0.51, 0.54],
+      "own_vista": true,
       "camera_follow": {
         "target_clamp_x": [-26.0, 31.0],
         "target_clamp_z": [-25.0, 10.0],
         "tall_zones": [
-          { "rect": [-9.0, -22.0, 12.0, -12.0], "ease": 5.0, "rise": 1.6, "back": 4.0 }
+          { "rect": [-9.0, -22.0, 12.0, -12.0], "ease": 5.0, "rise": 1.6, "back": 4.0 },
+          { "rect": [-25.0, -27.0, -13.0, -20.8], "ease": 4.0, "rise": 2.0, "back": 2.0, "pitch": -11.0 }
         ]
       },
       "spawns": {

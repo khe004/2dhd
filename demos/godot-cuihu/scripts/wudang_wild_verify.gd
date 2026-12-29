@@ -108,7 +108,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(float(walked[1]) < 0.12, "loop_has_no_jumps", "max step %.3f" % walked[1])
 	for b: Array in WildGround.BRIDGES:
 		check.call(absf(WildGround.walk_height(Vector2(b[0], b[1])) - float(b[2])) < 0.02 and WildGround.water_at(Vector2(b[0], b[1])).x < 0.0, "bridge_spans_water_%d" % int(b[0]))
-	for e: Array in [["pool", Vector3(1.5, 1.3, -18.6), Vector2(0.0, -1.0)], ["stream_west", Vector3(8.0, 1.4, -14.6), Vector2(1.0, 0.0)], ["stream_east", Vector3(20.0, 3.5, -8.0), Vector2(-1.0, 0.0)], ["log_bridge_side", Vector3(15.0, 1.95, -18.0), Vector2(0.0, 1.0)], ["slab_bridge_side", Vector3(16.3, 2.0, 3.0), Vector2(0.0, -1.0)], ["ledge", Vector3(-18.0, 5.6, -22.6), Vector2(0.0, 1.0)]]:
+	for e: Array in [["herb_cliff", Vector3(-19.0, 5.6, -24.6), Vector2(0.0, -1.0)], ["pool", Vector3(1.5, 1.3, -18.6), Vector2(0.0, -1.0)], ["stream_west", Vector3(8.0, 1.4, -14.6), Vector2(1.0, 0.0)], ["stream_east", Vector3(20.0, 3.5, -8.0), Vector2(-1.0, 0.0)], ["log_bridge_side", Vector3(15.0, 1.95, -18.0), Vector2(0.0, 1.0)], ["slab_bridge_side", Vector3(16.3, 2.0, 3.0), Vector2(0.0, -1.0)], ["ledge", Vector3(-18.0, 5.6, -22.6), Vector2(0.0, 1.0)]]:
 		var end: Vector3 = await main_node._push_direction(e[1], e[2], 70)
 		check.call(router.current_region_id == REGION and WildGround.walk_height(Vector2(end.x, end.z)) > -900.0 and (absf(end.x - 15.0) < 3.0 or WildGround.water_at(Vector2(end.x, end.z)).x > 0.5) and end.distance_to(e[1]) < 5.5, "blocked_" + String(e[0]), str(end))
 
