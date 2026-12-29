@@ -481,8 +481,8 @@ static func run(main_node: Node3D) -> void:
 			walls.append(Rect2(at.x + float(s[1]) - float(s[6]), at.z + float(s[2]) - float(s[7]), 2.0 * float(s[6]), s[7]).grow(0.2))
 		for list: String in ["HOUSES", "SLOPE_HOUSES", "BACK_HOUSES", "EAST_BACK"]:
 			for h: Array in consts.get(list, []):
-				var half: float = {"LYS_HouseA": 4.0, "LYS_HouseB": 3.6}.get(h[0], 2.4 if str(h[0]).begins_with("LYC_") else 5.0)
-				walls.append(Rect2(at.x + float(h[1]) - half, at.z + float(h[2]) - 4.0, 2.0 * half, 4.0).grow(0.2))
+				var size: Vector2 = {"LYS_Inn": Vector2(5.9, 5.8), "LYS_Wuguan": Vector2(5.4, 5.5), "LYS_HouseA": Vector2(4.0, 4.0), "LYS_HouseB": Vector2(3.6, 4.0)}.get(h[0], Vector2(2.4, 4.0))
+				walls.append(Rect2(at.x + float(h[1]) - size.x, at.z + float(h[2]) - size.y, 2.0 * size.x, size.y).grow(0.2))
 		for t: Array in consts["TREES"]:
 			trees.append([t[0], Vector2(at.x + float(t[1]), at.z + float(t[2]))])
 	for t: Array in trees:

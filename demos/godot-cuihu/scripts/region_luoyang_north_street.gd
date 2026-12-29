@@ -53,7 +53,7 @@ const PLANTERS := [
 ]
 const TREES := [
 	["fol_pine_gnarled", -20.6, -7.6], ["fol_maple_sapling", -29.7, -8.6], ["fol_maple_full", -17.0, -13.4], ["fol_maple_lean", -29.9, -14.6], ["fol_maple_full", -40.4, -13.6], ["bamboo_cluster", -4.2, -10.6],
-	["fol_maple_full", -33.4, -23.4], ["fol_pine_young", -19.6, -22.8], ["fol_maple_lean", -12.6, -21.4], ["fol_maple_full", -43.5, -24.6], ["fol_maple_full", -8.0, -25.0], ["fol_maple_full", -22.4, -29.0], ["fol_maple_full", -37.6, -29.0], ["fol_maple_full", -52.5, -28.8], ["fol_pine_gnarled", 18.9, -9.2], ["fol_maple_lean", 35.6, -8.4], ["fol_maple_full", 41.0, -9.4], ["fol_maple_full", 20.6, -13.6], ["bamboo_cluster", 28.4, -13.4],
+	["fol_maple_full", -33.4, -23.4], ["fol_pine_young", -19.6, -22.8], ["fol_maple_lean", -12.6, -21.4], ["fol_maple_full", -43.5, -24.6], ["fol_maple_full", -8.0, -25.0], ["fol_maple_full", -20.3, -29.0], ["fol_maple_full", -37.6, -29.0], ["fol_maple_full", -52.5, -28.8], ["fol_pine_gnarled", 18.9, -9.2], ["fol_maple_lean", 35.6, -8.4], ["fol_maple_full", 41.0, -9.4], ["fol_maple_full", 20.6, -13.6], ["bamboo_cluster", 28.4, -13.4],
 	["fol_pine_young", 5.8, -20.8], ["fol_maple_full", 18.0, -22.0], ["fol_maple_full", 26.4, -24.6], ["fol_maple_lean", 34.4, -21.8], ["fol_maple_full", 45.6, -23.6],
 ]
 const LAMPS := [Vector3(-33.0, HIGH, 4.3), Vector3(-20.4, HIGH, 4.3), Vector3(-10.8, 0.0, 4.3), Vector3(-3.4, 0.0, 4.2), Vector3(3.4, 0.0, 4.2), Vector3(16.4, 0.0, 4.3), Vector3(27.0, 0.0, 4.3), Vector3(-2.6, 0.0, -11.4), Vector3(2.6, 0.0, -11.4)]
@@ -302,7 +302,7 @@ func _build_west(root: Node3D) -> void:
 	# 城墙退到后街后面，在城门西边拐个角
 	for i in range(7):
 		_part(root, "LYN_Wall", Vector3(GATE_W - 3.8 - 8.0 * float(i), BACK_Y, BACK_WALL_Z), "LYNWall_%dW" % i, 0.0, Vector3.ONE, NORTH_GLB)
-	for z: float in [-17.4, -25.4, -29.0]:
+	for z: float in [-17.4, -25.4, -29.015]:
 		_part(root, "LYN_Wall", Vector3(GATE_W + (0.2 if z > -28.0 else 0.215), 0.0 if z > -28.0 else -0.02, z), "LYNWall_R%d" % int(-z), -90.0, Vector3.ONE, NORTH_GLB)
 
 
@@ -312,7 +312,7 @@ func _build_east(root: Node3D) -> void:
 		_part(root, h[0], Vector3(h[1], BACK_Y + (0.02 if h[0] == "LYC_CottageB" else 0.35), h[2]), "LYNBack_%d" % root.get_child_count(), h[3], Vector3.ONE, h[6])
 	for i in range(9):
 		_part(root, "LYN_Wall", Vector3(GATE_E + 3.8 + 8.0 * float(i), BACK_Y, BACK_WALL_Z), "LYNWall_%dE" % i, 0.0, Vector3.ONE, NORTH_GLB)
-	for z: float in [-17.4, -25.4, -29.0]:
+	for z: float in [-17.4, -25.4, -29.015]:
 		_part(root, "LYN_Wall", Vector3(GATE_E - (0.2 if z > -28.0 else 0.215), 0.0 if z > -28.0 else -0.02, z), "LYNWall_RE%d" % int(-z), 90.0, Vector3.ONE, NORTH_GLB)
 	_run(root, "LYC_Wall", Vector3(4.9, 0.0, -5.8), Vector3(7.0, 0.0, -5.8))
 	_run(root, "LYC_Wall", Vector3(15.0, 0.0, -5.8), Vector3(17.1, 0.0, -5.8))

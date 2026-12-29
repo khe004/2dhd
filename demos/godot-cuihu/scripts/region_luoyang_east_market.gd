@@ -230,7 +230,7 @@ func _build_shops() -> void:
 	_part(root, "LYN_Gate", Vector3(GATE_X, 0.0, WALL_Z + 0.3), "", 0.0, Vector3.ONE, NORTH_GLB)
 	SceneSign.board(root, "lys_plaque_east", Vector3(GATE_X, 4.46, WALL_Z + 0.42), Vector3.ZERO)
 	# 城墙在城门两边往北拐：西边贴着台地上去，东边拐个角再往东
-	for q: Array in [[-1.0, -14.7, 0.0], [-0.997, -16.5, -0.02], [-1.0, -22.7, 3.9], [-1.0, -30.7, 3.9], [1.0, -14.7, 0.0], [0.997, -16.5, -0.02]]:
+	for q: Array in [[-1.0, -14.7, 0.0], [-0.997, -16.515, -0.02], [-1.0, -22.7, 3.9], [-1.0, -30.7, 3.9], [1.0, -14.7, 0.0], [0.997, -16.515, -0.02]]:
 		_part(root, "LYN_Wall", Vector3(GATE_X + float(q[0]) * (GATE_HALF - 0.2), q[2], q[1]), "LYEWall_%d" % root.get_child_count(), 90.0 * signf(q[0]), Vector3.ONE, NORTH_GLB)
 	for i in range(3):
 		_part(root, "LYN_Wall", Vector3(GATE_X + GATE_HALF + 3.8 + 8.0 * float(i), 0.0, WALL_BACK), "LYEWall_%dE" % i, 0.0, Vector3.ONE, NORTH_GLB)
