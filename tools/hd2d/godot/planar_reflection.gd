@@ -21,7 +21,7 @@ const LAYER_ABOVE_WATER: int = 1
 const LAYER_MAIN_ONLY: int = 2
 
 @export var water_y: float = 0.0
-@export_range(0.25, 1.0) var reflection_scale: float = 0.75
+@export_range(0.25, 1.0) var reflection_scale: float = 0.5
 
 var reflection_viewport: SubViewport
 var reflection_camera: Camera3D
@@ -49,7 +49,7 @@ func setup(p_water_mat: ShaderMaterial, main_cam: Camera3D) -> void:
 	reflection_viewport = SubViewport.new()
 	reflection_viewport.name = "PlanarReflectionViewport"
 	reflection_viewport.own_world_3d = false  # 共享主世界：灯光、天空、雾、昼夜自动同步
-	reflection_viewport.msaa_3d = Viewport.MSAA_2X
+	reflection_viewport.msaa_3d = Viewport.MSAA_DISABLED
 	reflection_viewport.use_taa = false
 	reflection_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
 	reflection_viewport.render_target_update_mode = (

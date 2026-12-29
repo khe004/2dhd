@@ -4,7 +4,7 @@ extends RefCounted
 ## 看板 #98 无头门禁：--verify-breath。地图上的人和野兽站着都在呼吸，战斗里等待的人在呼吸，一动手一迈步就停；狼和老虎会踱步，踱到哪儿都站得住。
 ## 录像：--demo-motion=<站位>|battle:<遭遇>|walk[:站位]|run[:站位]|street:<路人 id>,<秒>，配 --write-movie，站位名见 follow_capture.gd
 
-const REGIONS := ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_inn_hall", "C01_ly_shuyuan_hall", "S05_wudang_mountain", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm", "S05_wudang_wild"]
+const REGIONS := ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_south_gate", "C01_ly_inn_hall", "C01_ly_shuyuan_hall", "S05_wudang_mountain", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm", "S05_wudang_wild"]
 const FIGHTS := ["wudang_trial_shen", "wudang_spar_song", "houshan_python", "houshan_wolves"]
 
 

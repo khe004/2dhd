@@ -168,6 +168,17 @@ for line in (LOOP, SPUR):                      # 陡的地方垫石板
         acc = 0.; x, z = b_[0] + U(-.1, .1), b_[1] + U(-.05, .05)
         if abs(x - FALL_X) > 3.2: stones.append([rnd.choice(["WK_Slab_A", "WK_Slab_B", "WK_Slab_C"]), round(x, 2), round(at(H, x, z) + .05, 2), round(z, 2), round(math.degrees(math.atan2(b_[0] - a[0], b_[1] - a[1])) + U(-12, 12)), round(U(1.0, 1.4), 2), 1.4, round(U(.55, .72), 2)])
 
+# 后山土地庙背后敞开（看板 #132）：过了崖沿直落下去，往北看得见湖和远山。草木石头先按原样种完再拿掉，别处一棵不变
+def opened(x, z): return ss(-24.5 - .5 * np.maximum(0, -18 - z), -22 - .5 * np.maximum(0, -18 - z), x) * (1 - ss(-8.6, -6.9, x)) * (1 - ss(-19.8, -18.0, z))
+H = H + (-8 - H) * opened(X, Z)
+level = lambda x, z: all(opened(x + a, z + c) == 0 for a in (-.6, .6) for c in (-.6, .6))
+for kind in plants: plants[kind] = [q for q in plants[kind] if level(q[1], q[2]) and not (kind != "bed" and -24 < q[1] < -7 and q[2] < -16.2)]
+stones = [q for q in stones if level(q[1], q[3])]
+MOVED = {(-13.6, -20.6): (-9.2, -22.6, 8.4, 3.6, 5.3, 82), (-9.6, -26): (-8.6, -30.8, 9, 4, 7.6, 84)}   # 挡在口子上的两块崖壁挪到溪沟这边，贴着陡坡；第五个数先写顶面高度
+MOVED = {k: (*r[:4], r[4] - at(H, r[0], r[1]), r[5]) for k, r in MOVED.items()}
+ROCKS = [MOVED.get(r[:2], r) for r in ROCKS]
+# 溪沟西边那面陡坡光秃秃的，贴一排高低不一的崖壁，一块比一块高
+ROCKS += [(x, z, w, d, top - at(H, x, z), r) for x, z, w, d, top, r in [(-8.0, -19.6, 3.4, 2.6, 4.6, 20), (-8.3, -26.6, 6.0, 3.4, 7.0, 78), (-7.8, -34.6, 7.0, 4.0, 9.4, 86)]]
 pts = lambda line, half, tol=.16: simplify([(x, z, half) for x, z in line], tol)
 
 
