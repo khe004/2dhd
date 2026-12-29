@@ -387,7 +387,8 @@ func _build_plants() -> void:
 	var solid: Array = VillageGround.data["solid"]
 	var paths := VillageGround.paths
 	var skip := func(p: Vector2) -> bool:
-		if VillageGround.height(p) < 0.0 or absf(VillageGround.height(p) - VillageGround.height(p + Vector2(0.0, -0.5))) > 0.8:
+		var h := VillageGround.height(p)
+		if h < 0.0 or [Vector2(0.0, -0.5), Vector2(0.5, 0.0), Vector2(-0.5, 0.0)].any(func(o: Vector2) -> bool: return absf(h - VillageGround.height(p + o)) > 0.8):
 			return true # 土地庙背后挖开的崖壁和崖底
 		if VillageGround.shore(p) < 0.30 or GroundBlend.path_distance(p, paths) < 0.15:
 			return true

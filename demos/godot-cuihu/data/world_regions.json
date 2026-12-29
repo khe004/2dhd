@@ -285,6 +285,13 @@
         "ambient_id": "amb_breeze_pine"
       },
       "world_map_pos": [0.43, 0.46],
+      "own_vista": true,
+      "camera_follow": {
+        "tall_zones": [
+          { "rect": [-17.0, 11.5, 20.5, 18.0], "ease": 5.0, "rise": 4.0, "back": 7.5, "pitch": -14.0 }
+        ]
+      },
+      "camera_dof": { "dof_far_margin": 21.0, "dof_far_transition": 22.0 },
       "spawns": {
         "from_road": {
           "pos": [2.8, 0.0, 15.6],
