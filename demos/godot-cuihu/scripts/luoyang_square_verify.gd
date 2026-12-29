@@ -112,7 +112,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(at_rail, "pavement_ends_closed", "x=%.2f" % player.position.x)
 	# 台基边上不能直接掉下来
 	var drop := 0.0
-	for e: Array in [[Vector3(13.2, 0.6, -9.9), Vector2(9.0, -9.9), Vector2(9.0, -8.5)], [Vector3(24.0, 0.3, -5.5), Vector2(27.6, -5.5), Vector2(27.6, -4.4)], [Vector3(49.3, 0.6, -9.1), Vector2(55.2, -9.1), Vector2(55.2, -7.4)], [Vector3(11.0, 5.2, -35.4), Vector2(16.6, -35.4), Vector2(16.6, -33.6)], [Vector3(-10.1, 5.35, -34.6), Vector2(-15.0, -34.6), Vector2(-15.0, -33.0)], [Vector3(-11.0, 4.9, -32.2), Vector2(-13.4, -31.8), Vector2(-13.4, -29.0)], [Vector3(-35.5, 1.05, -9.2), Vector2(-39.2, -9.2), Vector2(-39.2, -7.6)]]:
+	for e: Array in [[Vector3(13.2, 0.6, -9.9), Vector2(9.0, -9.9), Vector2(9.0, -8.5)], [Vector3(24.0, 0.3, -5.5), Vector2(27.6, -5.5), Vector2(27.6, -4.4)], [Vector3(49.3, 0.6, -9.1), Vector2(55.2, -9.1), Vector2(55.2, -7.4)], [Vector3(11.0, 5.2, -35.4), Vector2(16.6, -35.4), Vector2(16.6, -33.6)], [Vector3(-10.1, 5.35, -34.6), Vector2(-15.0, -34.6), Vector2(-15.0, -33.0)], [Vector3(-11.0, 4.9, -32.2), Vector2(-13.4, -31.8), Vector2(-13.4, -29.0)], [Vector3(-35.5, 0.9, -9.2), Vector2(-39.2, -9.2), Vector2(-39.2, -7.6)]]:
 		player.set_pose(e[0], 0, 0)
 		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[1]]))[1]))
 		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[2]]))[1]))

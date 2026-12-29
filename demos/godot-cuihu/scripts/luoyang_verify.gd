@@ -11,9 +11,10 @@ const GATE := "C01_ly_south_gate"
 const IDS := ["inn", "shuyuan", "notice_board", "wuguan", "cloth_shop", "apothecary", "escort_bureau", "north_gate", "liushanmen", "blacksmith", "stall_fruit", "stall_snack", "teahouse", "stall_curio", "stall_silk", "east_gate_locked", "west_pawnshop", "west_grocer", "west_lane_arch", "west_courtyard", "dark_market_gate"]
 ## 错落布局之前各家店门口的位置，和往街上走两步的地方（镖局门口绕开站着的赵镖头）
 const OLD_DOORS := [
-	[Vector3(-30.9, 4.75, -30.5), Vector2(-30.4, -26.4)], [Vector3(-21.6, 4.75, -30.5), Vector2(-21.6, -26.4)], [Vector3(-10.1, 4.45, -30.6), Vector2(-8.2, -26.4)],
-	[Vector3(11.0, 5.2, -31.7), Vector2(9.6, -27.0)], [Vector3(-9.0, 0.9, -6.7), Vector2(-9.0, -2.4)], [Vector3(13.2, 0.6, -6.1), Vector2(12.4, -2.4)], [Vector3(49.3, 0.6, -6.3), Vector2(48.4, -2.6)],
-	[Vector3(71.4, 0.15, -6.0), Vector2(71.4, -2.6)], [Vector3(-35.5, 0.6, -6.0), Vector2(-36.4, -2.8)], [Vector3(-67.0, 0.3, -6.0), Vector2(-65.4, -2.8)],
+	[Vector3(-30.9, 4.75, -30.5), Vector2(-30.4, -26.4)], [Vector3(-21.6, 4.75, -30.5), Vector2(-19.8, -26.0)], [Vector3(-10.1, 4.45, -30.6), Vector2(-8.2, -26.4)],
+	[Vector3(11.0, 5.2, -31.7), Vector2(9.6, -27.0)], [Vector3(-9.0, 0.9, -6.7), Vector2(-10.4, -1.8)], [Vector3(13.2, 0.6, -6.1), Vector2(12.4, -2.4)], [Vector3(49.3, 0.6, -6.3), Vector2(48.4, -2.6)],
+	[Vector3(71.4, 0.15, -6.0), Vector2(70.0, -2.0)], [Vector3(-35.5, 0.6, -6.0), Vector2(-36.4, -2.8)], [Vector3(-67.0, 0.3, -6.0), Vector2(-65.4, -2.8)],
+	[Vector3(-29.2, 4.75, -30.6), Vector2(-28.0, -25.4)], # 老布庄台基东头，现在是晾布架后面的死角
 ]
 const DOOR_PORTALS := {"inn": "portal_enter_inn", "shuyuan": "portal_enter_shuyuan", "wuguan": "portal_enter_wuguan"}
 const DEV_WORDS := ["暂未开放", "占位", "TODO", "PR", "Phase", "任务"]
@@ -444,22 +445,28 @@ static func run(main_node: Node3D) -> void:
 	var again := sv.load_slot("slot_2", true)
 	await _frames(tree)
 	check.call(again == "ok" and player.position.distance_to(mine) < 0.1, "new_save_stays_put", str(player.position))
-	# 错落布局之前，停在老店门口存的档：要么原地走得开，要么被送回出生点，不能卡在新的墙和台子里
+	# 错落布局之前，停在老店门口存的档：挪到门前街面上，走得开，不能卡在新的墙和台子里
 	var trapped: Array[String] = []
 	for o: Array in OLD_DOORS:
 		router.travel_to(C01, "plaza", true)
 		await _frames(tree)
 		sv.save_slot("slot_2")
 		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(sv.slot_path("slot_2")))
+		raw["system_states"]["world"]["luoyang_layout"] = 2
 		raw["system_states"]["world"]["pos"] = [o[0].x, o[0].y, o[0].z]
 		SaveVerify._write(sv.slot_path("slot_2"), JSON.stringify(raw))
 		router.travel_to(T01, "default", true)
 		var loaded := sv.load_slot("slot_2", true)
 		await _frames(tree)
-		var home := player.position.distance_to(_v3(spawns["plaza"]["pos"])) < 0.1
-		if loaded != "ok" or router.current_region_id != C01 or not (home or (await WudangWildVerify._walk(main_node, [o[1]]))[0] == null):
+		var street := absf(player.position.z - (-26.4 if o[0].z < -20.0 else -2.4)) < 0.1 and absf(player.position.x - o[0].x) < 0.1
+		if loaded != "ok" or router.current_region_id != C01 or not street or (await WudangWildVerify._walk(main_node, [o[1]]))[0] != null:
 			trapped.append("%s -> %s" % [o[0], player.position])
 	check.call(trapped.is_empty(), "old_shop_doors_do_not_trap", str(trapped))
+	var kept := true # 街面、长坡、幽巷、城门前没动过，不该挪
+	for at: Array in [[24.4, 4.0, -26.9], [0.0, 1.3, -10.6], [-56.0, -0.9, -16.0], [81.0, 0.0, -8.0], [0.0, 4.0, -34.0], [48.0, -1.2, 5.6]]:
+		var moved: Dictionary = WorldRouter.upgrade_world({"region_id": C01, "spawn_id": "plaza", "pos": at, "luoyang_layout": 2})
+		kept = kept and moved["pos"] == at and int(moved["luoyang_layout"]) == WorldRouter.LUOYANG_LAYOUT
+	check.call(kept, "unmoved_spots_stay")
 	# 夜里下着雨、当时还写死成秋天的存档：读回来季节按年历，夜和雨不变
 	router.travel_to(C01, "plaza", true)
 	_set_season(main_node, 1)

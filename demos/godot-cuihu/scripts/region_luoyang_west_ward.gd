@@ -30,7 +30,7 @@ const NORTH_Z := -19.5
 
 ## 铺面：部件、正中 x、墙面 z、台基顶高、台基宽、踏步半宽、半面宽、进深
 const SHOPS := [
-	["LYW_Pawn", 20.5, -8.6, 1.05, 1.2, 1.6, 3.9, 5.0],
+	["LYW_Pawn", 20.5, -8.6, 0.9, 1.2, 1.6, 3.9, 5.0],
 	["LYW_Grocer", 9.6, -5.6, 0.3, 1.0, 1.6, 3.8, 5.0],
 	["LYW_Yard", -11.0, -8.2, 0.3, 1.0, 1.6, 3.9, 3.2],
 ]
@@ -52,7 +52,7 @@ const TREES := [
 const LAMPS := [Vector3(-20.2, 0.0, 3.0), Vector3(-7.6, 0.0, 3.0), Vector3(4.8, 0.0, 3.0), Vector3(18.5, 0.0, 3.0)]
 ## 站着的人：贴图、位置、朝向（0 朝镜头 1 左 2 右 3 背面）
 const PEOPLE := [
-	["npc_ly_fan", Vector3(21.5, 1.05, -7.95), 0], ["npc_civ_02", Vector3(9.6, 0.3, -5.0), 0], ["npc_civ_05", Vector3(10.4, 0.0, -2.9), 3],
+	["npc_ly_fan", Vector3(21.5, 0.9, -7.95), 0], ["npc_civ_02", Vector3(9.6, 0.3, -5.0), 0], ["npc_civ_05", Vector3(10.4, 0.0, -2.9), 3],
 	["npc_ly_elder_woman", Vector3(-20.6, 0.0, -3.5), 2], ["npc_ly_townswoman", Vector3(-12.1, 0.0, -2.9), 2], ["npc_civ_04", Vector3(-11.0, 0.0, -2.9), 1], ["npc_ly_elder_man", Vector3(-6.0, 0.0, 2.2), 0],
 ]
 const WALKERS := [
@@ -235,13 +235,13 @@ func _build_shops() -> void:
 		_shop(root, s, WARD_GLB)
 		add_light(root, Vector3(s[1], float(s[3]) + 2.1, float(s[2]) + 2.2), 7.5)
 	const TILT := Vector3(-6.0, 0.0, 0.0)
-	SceneSign.board(root, "lys_plaque_pawn", Vector3(20.5, 1.05 + 2.74, -7.54), TILT)
+	SceneSign.board(root, "lys_plaque_pawn", Vector3(20.5, 0.9 + 2.74, -7.54), TILT)
 	SceneSign.board(root, "lys_plaque_grocer", Vector3(9.6, 0.3 + 2.70, -4.44), TILT)
 	for i in range(HOUSES.size()):
 		_part(root, HOUSES[i][0], Vector3(HOUSES[i][1], 0.0, HOUSES[i][2]), "LYWHouse_%d" % i)
 	for i in range(6):
 		_part(root, "LYN_Wall", Vector3(-0.4 - 8.0 * i, 0.0, WALL_Z), "LYWWall_%d" % i, 0.0, Vector3.ONE, NORTH_GLB)
-	for l: Array in [[17.6, 3.8, -7.75], [23.4, 3.8, -7.75], [6.4, 3.0, -4.7], [12.8, 3.0, -4.7], [-12.0, 2.75, -7.6], [-10.0, 2.75, -7.6]]:
+	for l: Array in [[17.6, 3.65, -7.75], [23.4, 3.65, -7.75], [6.4, 3.0, -4.7], [12.8, 3.0, -4.7], [-12.0, 2.75, -7.6], [-10.0, 2.75, -7.6]]:
 		_part(root, "LYS_Lantern", Vector3(l[0], l[1], l[2]), "LYW_Lantern_%d" % int(l[0] * 10.0))
 
 

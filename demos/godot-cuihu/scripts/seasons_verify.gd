@@ -89,10 +89,10 @@ static func run(main_node: Node) -> void:
 					leaks.append("%s %s" % [s[0], p])
 		for s: Array in consts.get("STALLS", []):
 			n += 1
-			if not roofs.covers(at + Vector3(float(s[1]), 0.8, RegionLuoyangEastMarket.STALL_Z)):
+			if not roofs.covers(at + Vector3(float(s[1]), 0.8, float(s[5]))):
 				leaks.append(str(s[0]))
 	check.call(leaks.is_empty() and n > 30, "shops_and_stalls_stay_dry", "%d 处 %s" % [n, leaks])
-	var tea := Vector3(49.3, 0.65, -6.3)
+	var tea := Vector3(49.3, 0.65, -9.5)
 	check.call(roofs.covers(tea) and roofs.covers(tea + Vector3(0.0, 2.0, 0.0)) and not roofs.covers(Vector3(49.3, 0.0, -1.8)) and not roofs.covers(tea + Vector3(0.0, 30.0, 0.0)), "teahouse_dry_street_open")
 	var open := 0
 	for i in range(roofs.data.size()): # 屋面自己要能积雪
