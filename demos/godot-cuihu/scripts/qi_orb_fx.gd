@@ -57,6 +57,7 @@ static var _looks: Dictionary = {}
 
 ## 马上收掉，不慢慢淡
 func reset() -> void:
+	styles.clear()
 	_shown.clear()
 	_seen.clear()
 	_strength = 0.0
@@ -148,7 +149,7 @@ func _process(delta: float) -> void:
 			_seen.append(0.0)
 	var lively := 0
 	for o in get_tree().get_nodes_in_group(GROUP):
-		if not (o as QiOrbFx).styles.is_empty():
+		if (o as QiOrbFx).is_visible_in_tree() and not (o as QiOrbFx).styles.is_empty():
 			lively += 1
 	_strength = move_toward(_strength, 0.0 if want.is_empty() else crowd_at(lively), delta * FADE_SPEED)
 	_stray = move_toward(_stray, 1.0 if want.size() > 1 else 0.0, delta * FADE_SPEED)

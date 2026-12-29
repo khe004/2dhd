@@ -154,10 +154,10 @@ static func run(main_node: Node) -> void:
 	foe.front_art = InnerArts.TAIJI
 	foe.art_ranks = {InnerArts.TAIJI: 1}
 	foe.qi = foe.max_qi
-	await bm._enemy_channel(foe, true, 0)
+	await bm._enemy_channel(foe, false, bm._cast_generation)
 	var theirs := _find(foe, QiOrbFx) as QiOrbFx
 	_step(theirs, 1.0)
-	check.call(theirs.styles == (["taiji"] as Array[String]) and _lit(theirs) == 3, "foe_channels_the_same_ball")
+	check.call(theirs.styles == (["taiji"] as Array[String]) and _lit(theirs) == 3 and is_zero_approx(foe.qi_aura_vfx._target_strength), "foe_channels_the_same_ball")
 
 	# ---------- 4. 换内功、重开、退场
 	var ms: MartialMeridianSystem = main_node.get("martial_meridian_system")
