@@ -157,10 +157,13 @@ static func finish(bm: BattleManager, unit: BattleUnit, skill_id: String, dir: V
 	if landed and str(show["fx"]) == "cotton":
 		bm.wudang_vfx.spawn_cotton_burst(bm.enemy_target.position, 0.70, 1.0)
 	var tail := float(show["tail"])
-	if not await _wait(bm, unit, tail * 0.55, gen):
+	if landed and str(show["fx"]) == "taiji": # 绝式和主角一样：慢放完直接切回来
+		if not await bm._slow_finish(true, gen) or not bm._bandit_turn_valid(gen, unit):
+			return false
+	elif not await _wait(bm, unit, tail * 0.55, gen):
 		return false
 	unit.set_frame(3)
-	if show.has("cam"):
+	if show.has("cam") and bm.stage.is_cinematic_active():
 		if bm.atmosphere_system != null:
 			bm.atmosphere_system.set_cinematic_dim(0.0, false, 3.4)
 		bm.stage.exit_cinematic_camera(minf(0.42, tail * 0.45) / bm.speed_mult) # 收势等多久就退多久，别拖到下一回合

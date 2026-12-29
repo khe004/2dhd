@@ -41,6 +41,10 @@ static func run(main_node: Node, spec: String) -> void:
 		await _run_status(bm)
 		tree.quit(0)
 		return
+	if sid.begins_with("ally:"): # 帮手出一招：ally:escort_blade,,heifeng_bandits
+		await _run_ally(bm, sid.trim_prefix("ally:"))
+		tree.quit(0)
+		return
 	if sid.begins_with("foe:"):
 		await _run_foe(bm, sid.trim_prefix("foe:"))
 		tree.quit(0)
@@ -129,6 +133,25 @@ static func _run_foe(bm: BattleManager, sid: String) -> void:
 	print("[SKILL_DEMO] foe %s 实际出招 %s，伤害 %d" % [sid, bm.last_enemy_plan.get("skill_id", ""), bm.hero.max_hp - bm.hero.hp])
 	for i in range(30):
 		await bm.get_tree().process_frame
+
+
+static func _run_ally(bm: BattleManager, sid: String) -> void:
+	if bm.allies.is_empty():
+		push_error("[SKILL_DEMO] 这场没有友方，换一个带友方的遭遇")
+		return
+	var al := bm.allies[0]
+	bm.hero.set_grid_cell(Vector2i(6, 7), true)
+	al.set_grid_cell(Vector2i(6, 5), true)
+	al.set_facing_dir(Vector2i(1, 0))
+	for i in range(bm.dummies.size()):
+		bm.dummies[i].set_grid_cell(Vector2i(8 + i, 5 + i), true)
+		bm.dummies[i].set_facing_dir(Vector2i(-1, 0))
+	al.enemy_skill_ids.assign([sid])
+	al.enemy_cooldowns = {sid: 0}
+	await bm.get_tree().create_timer(2.0).timeout
+	await bm._execute_bandit_turn(al, false)
+	print("[SKILL_DEMO] ally %s 实际出招 %s" % [sid, bm.last_enemy_plan.get("skill_id", "")])
+	await bm.get_tree().create_timer(1.0).timeout
 
 
 const STATUS_NAMES := {

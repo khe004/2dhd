@@ -445,6 +445,11 @@ var last_skill_min_cam_y: float = 99.0
 var last_skill_grid_was_hidden: bool = false
 var last_skill_max_dim: float = 0.0
 var last_skill_banner_shown: bool = false
+const SLOW_SCALE := 0.16 # 绝式打中后慢放到原速的几成
+const SLOW_SEC := 1.5 # 一倍速下慢放多久
+var _slowing := false
+var _slow_base := 1.0
+var last_skill_slow_sec: float = 0.0 # 上一招慢放了多久，检查用
 var last_skill_hitstop_count: int = 0
 var last_skill_wave_damage_sum: int = 0
 var last_skill_expected_damage_sum: int = 0
@@ -773,6 +778,7 @@ func play_ink_curtain_transition(on_midpoint: Callable, immediate: bool = false)
 		return
 	if _transition_busy:
 		return
+	_end_slow() # 从哪个键撤离都走这里，幕布要按原速合上
 	_transition_busy = true
 
 	var vp_h := 720.0
@@ -839,6 +845,7 @@ func request_exit_battle(immediate: bool = false) -> void:
 
 func exit_battle_immediate() -> void:
 	_cast_generation += 1
+	_end_slow()
 	_set_hitstop_state(false)
 	is_active = false
 	phase = Phase.INACTIVE
@@ -890,6 +897,7 @@ func request_restart() -> void:
 func restart_battle(immediate_hero_turn: bool = false) -> void:
 	hud.inspect_page.close()
 	_cast_generation += 1
+	_end_slow()
 	_set_hitstop_state(false)
 	_clear_transient_fx()
 	if battle_sword_vfx != null:
@@ -1525,6 +1533,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	last_skill_max_dim = atmosphere_system.get_cinematic_dim() if atmosphere_system != null else 0.0
 	last_skill_banner_shown = false
 	last_skill_hitstop_count = 0
+	last_skill_slow_sec = 0.0
 	last_skill_wave_damage_sum = 0
 	last_skill_expected_damage_sum = 0
 	last_skill_peak_hit_flash = 0.0
@@ -1754,6 +1763,52 @@ func _do_hitstop(duration_sec: float, gen: int) -> bool:
 			return false
 		elapsed += get_process_delta_time()
 	_set_hitstop_state(false)
+	return true
+
+
+## 绝式打中之后的慢放：全场一起慢下来，最后一小段再缓缓放回原速。sec 是一倍速下慢放占多少真实时间，
+## 二倍速按比例缩短。中途退出战斗也会把时间放回去
+func _slow_beat(sec: float, gen: int) -> bool:
+	if not is_active or _cast_generation != gen:
+		return false
+	if _transition_busy: # 打中那一刻正好在撤离，幕布已经在合，不再慢
+		return true
+	_slow_base = Engine.time_scale
+	_slowing = true
+	last_skill_slow_sec = 0.0
+	var elapsed := 0.0
+	while elapsed < sec: # 按当下的倍速累计，慢到一半切倍速也对得上
+		Engine.time_scale = _slow_base * lerpf(SLOW_SCALE, 1.0, smoothstep(0.72, 1.0, elapsed / sec))
+		await get_tree().process_frame
+		if not is_active or _cast_generation != gen: # 退出和重开那边已经放回原速，这里不能再动，可能又开了一场
+			return false
+		if not _slowing: # 正在撤离，幕布要按原速合上
+			return true
+		var real := get_process_delta_time() * _slow_base / Engine.time_scale
+		last_skill_slow_sec += real
+		elapsed += real * speed_mult
+	_end_slow()
+	return true
+
+
+## 时间马上放回原速。退出、重开、换遭遇、撤离都要叫，不能等慢放自己醒来
+func _end_slow() -> void:
+	if _slowing:
+		_slowing = false
+		Engine.time_scale = _slow_base
+
+
+func _exit_tree() -> void:
+	_end_slow()
+
+
+## 绝式收尾：打中后让招式先冲出去一点，再慢放，然后直接切回俯视，余波接着散。没打中人就不慢放
+func _slow_finish(landed: bool, gen: int) -> bool:
+	if not await _wait_scaled(0.14 if landed else 0.45, gen): return false
+	if landed and not await _slow_beat(SLOW_SEC, gen): return false
+	if atmosphere_system != null:
+		atmosphere_system.set_cinematic_dim(0.0, false, 3.2)
+	stage.exit_cinematic_camera(0.08, true)
 	return true
 
 
@@ -2341,14 +2396,14 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 		var crit_pfx := "暴击 " if bool(entry.get("crit", false)) else ""
 		var prefix := "背击 " if str(rel["type"]) == "BACK" else ("侧击 " if str(rel["type"]) == "SIDE" else "")
 		var off := Vector2(-24.0 + float(idx) * 20.0, -12.0 - float(idx % 2) * 18.0)
-		hud.spawn_floating_text(u.get_head_world_pos(), camera, "%s%s%d" % [crit_pfx, prefix, d1], Color(1.00, 0.84, 0.24), true, false, 3, off, -3.5 + float(idx) * 2.5)
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, "%s%s%d" % [crit_pfx, prefix, d1], Color(1.00, 0.84, 0.24), true, false, 3, off, -3.5 + float(idx) * 2.5, true)
 
 	if not plan.is_empty():
 		if not await _do_hitstop(0.08, gen): return
 	if not await _wait_scaled(0.55, gen): return
 
 	# === ACT 3 (1.85 - 2.65s): 6.8m Spinning Horizontal Shockwave Disc + Dome + Waves 2 & 3 Chase! ===
-	battle_cinematic_vfx.spawn_ult_act3_shockwave_disc(target_world, pal, 1.05 / speed_mult, false)
+	battle_cinematic_vfx.spawn_ult_act3_shockwave_disc(target_world, pal, 1.55 / speed_mult, false)
 	stage.trigger_camera_shake(0.26, 0.35, strike_dir)
 	if not await _wait_scaled(0.09, gen): return
 
@@ -2362,13 +2417,14 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 			entry["defeated"] = true
 		last_skill_wave_damage_sum += d2
 		var off := Vector2(28.0 + float(idx) * 16.0, -34.0 + float(idx % 2) * 14.0)
-		hud.spawn_floating_text(u.get_head_world_pos(), camera, "%d" % d2, Color(1.00, 0.62, 0.16), true, false, 4, off, 3.0 - float(idx) * 2.0)
+		hud.spawn_floating_text(u.get_head_world_pos(), camera, "%d" % d2, Color(1.00, 0.62, 0.16), true, false, 4, off, 3.0 - float(idx) * 2.0, true)
 
 	if not plan.is_empty():
 		if not await _do_hitstop(0.06, gen): return
 	if not await _wait_scaled(0.28, gen): return
 
 	# Wave 3 Final Finisher Burst (46px vermilion-orange + conserved remainder!)
+	hud.retire_part_numbers()
 	stage.trigger_camera_shake(0.32, 0.38, strike_dir)
 	for idx in range(plan.size()):
 		var entry := plan[idx]
@@ -2394,19 +2450,15 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 	if not plan.is_empty():
 		if not await _do_hitstop(0.07, gen): return
 	grid.sync_unit_facing_markers(all_units)
-	if not await _wait_scaled(0.30, gen): return
+	if not await _slow_finish(not plan.is_empty(), gen): return
 
-	# === ACT 4 (2.65 - 3.30s): Embers dissipate, dim restores, smooth 0.48s camera lift back! ===
+	# === ACT 4: 切回俯视，余烬散掉 ===
 	hero.set_frame(3)
 	hero.set_lunge_offset(Vector3.ZERO)
-	if atmosphere_system != null:
-		atmosphere_system.set_cinematic_dim(0.0, false, 2.8)
-	if not await _wait_scaled(0.17, gen): return
+	if not await _wait_scaled(0.40, gen): return
 	hero.set_sheet("walk")
 	hero.set_frame(0)
-
-	stage.exit_cinematic_camera(0.48 / speed_mult)
-	await _wait_scaled(0.48, gen)
+	await _wait_scaled(0.10, gen)
 
 
 # ------------------------------------------------------------------------------
@@ -2423,7 +2475,7 @@ func _animate_snow_qinggong(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 
 
 # ------------------------------------------------------------------------------
-# 武当·太极剑（绝式）：约 4.3 秒。俯视铺开太极图 → 平视、全场压暗，三人高的阳鱼剑气扫出来，
+# 武当·太极剑（绝式）：约 4.4 秒。俯视铺开太极图 → 平视、全场压暗，三人高的阳鱼剑气扫出来，
 # 剑圈往里收（带近）→ 阴鱼合上来成一个整太极 → 一剑震开，剑气铺满半个画面
 # ------------------------------------------------------------------------------
 func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
@@ -2462,7 +2514,7 @@ func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: D
 	# 定：亮相，半边太极立在身后
 	hero.set_facing_dir(face0)
 	hero.set_frame(1)
-	if not await _wait_scaled(0.45, gen): return
+	if not await _wait_scaled(0.28, gen): return
 
 	# 合：阴鱼从外面合上来，成一个整太极
 	wudang_vfx.spawn_taiji_half(hero.position, false, 0.32)
@@ -2478,24 +2530,22 @@ func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: D
 	if atmosphere_system != null:
 		atmosphere_system.trigger_qi_gust(2.20)
 	stage.trigger_camera_shake(0.42, 0.50)
+	hud.retire_part_numbers()
 	for e in plan:
 		_apply_taiji_hit(e, false, summary)
 	_show_dodges(dodged) # 等剑气到了才躲
 	if not plan.is_empty():
 		_settle_sword_qi(skills[skill_idx], 0)
 	if not plan.is_empty():
-		if not await _do_hitstop(0.12, gen): return
+		if not await _do_hitstop(0.08, gen): return
 	grid.sync_unit_facing_markers(all_units)
-	if not await _wait_scaled(0.80, gen): return
+	if not await _slow_finish(not plan.is_empty(), gen): return
 
 	hero.set_frame(3)
-	if atmosphere_system != null:
-		atmosphere_system.set_cinematic_dim(0.0, false, 3.2)
-	if not await _wait_scaled(0.25, gen): return
+	if not await _wait_scaled(0.45, gen): return
 	hero.set_sheet("walk")
 	hero.set_frame(0)
-	stage.exit_cinematic_camera(0.45 / speed_mult)
-	await _wait_scaled(0.45, gen)
+	await _wait_scaled(0.10, gen)
 
 
 ## 太极剑两段伤害：先往里带（35%，不会打死人），再往外震（余数，两段加起来等于预估）
@@ -2540,7 +2590,7 @@ func _apply_part(u: BattleUnit, dmg: int, from: Vector3, knock: float, offset: V
 		return
 	u.apply_damage(dmg, false, from, knock)
 	last_skill_wave_damage_sum += dmg
-	hud.spawn_floating_text(u.get_head_world_pos(), camera, "-%d" % dmg, Color(0.96, 0.96, 0.92), true, false, 2, offset)
+	hud.spawn_floating_text(u.get_head_world_pos(), camera, "-%d" % dmg, Color(0.96, 0.96, 0.92), true, false, 2, offset, 0.0, true)
 
 
 ## 最后一段（单段招式就是全部）：掉血、写方位和暴击、记账、击破和追击
@@ -2796,23 +2846,21 @@ func _animate_zhenwu_sword(skill_idx: int, use_target: Vector2i, aoe_cells: Arra
 	if atmosphere_system != null:
 		atmosphere_system.trigger_qi_gust(2.40)
 	stage.trigger_camera_shake(0.50, 0.60, Vector3.DOWN)
+	hud.retire_part_numbers()
 	for e in plan:
 		_apply_last_part(e, int(e["total"]) - int(e["d1"]), 0.32, 3, summary)
 	_show_dodges(dodged)
 	if not plan.is_empty():
 		_settle_sword_qi(skills[skill_idx], 0)
-		if not await _do_hitstop(0.14, gen): return
+		if not await _do_hitstop(0.10, gen): return
 	grid.sync_unit_facing_markers(all_units)
-	if not await _wait_scaled(1.05, gen): return
+	if not await _slow_finish(not plan.is_empty(), gen): return
 
 	hero.set_frame(3)
-	if atmosphere_system != null:
-		atmosphere_system.set_cinematic_dim(0.0, false, 3.0)
-	if not await _wait_scaled(0.22, gen): return
+	if not await _wait_scaled(0.45, gen): return
 	hero.set_sheet("walk")
 	hero.set_frame(0)
-	stage.exit_cinematic_camera(0.45 / speed_mult)
-	await _wait_scaled(0.45, gen)
+	await _wait_scaled(0.10, gen)
 
 
 # ------------------------------------------------------------------------------
@@ -3275,18 +3323,17 @@ func _animate_taiji_fist(skill_idx: int, use_target: Vector2i, aoe_cells: Array[
 	if atmosphere_system != null:
 		atmosphere_system.trigger_qi_gust(2.40)
 	stage.trigger_camera_shake(0.42, 0.50)
+	hud.retire_part_numbers()
 	for e in plan:
 		_apply_last_part(e, int(e["total"]) - int(e["d1"]) / 3 * 3, 0.30, 3, summary)
 	_show_dodges(dodged)
 	if not plan.is_empty():
 		if not await _do_hitstop(0.12, gen): return
 	grid.sync_unit_facing_markers(all_units)
-	if not await _wait_scaled(0.55, gen): return
-	if atmosphere_system != null:
-		atmosphere_system.set_cinematic_dim(0.0, false, 3.0)
+	if not await _slow_finish(not plan.is_empty(), gen): return # 这一招推出去时镜头已经抬回来了，只慢放
 	hero.set_lunge_offset(Vector3.ZERO)
 	hero.set_frame(3)
-	if not await _wait_scaled(0.25, gen): return
+	if not await _wait_scaled(0.40, gen): return
 	_stand_up()
 	await _wait_scaled(0.15, gen)
 
@@ -3976,7 +4023,7 @@ func _refresh_hud_all() -> void:
 		hud.skill_slots[i].blocked_text = "缺剑" if is_sword_missing(i) else ""
 	if martial_system != null:
 		hud.update_arts(martial_system.get_primary_art(), martial_system.sub_internal_ids.map(func(id: String) -> InternalArtData: return martial_system.internal_arts_by_id[id]), can_switch_front())
-	hud.update_battle_state(hero, skill_cooldowns, selected_skill_idx, round_number, auto_mode, speed_mult, dummy_counter_mode, qi_label)
+	hud.update_battle_state(hero, skill_cooldowns, -1 if phase == Phase.ANIMATING else selected_skill_idx, round_number, auto_mode, speed_mult, dummy_counter_mode, qi_label)
 	hud.update_turn_order(compute_turn_order(TURN_ORDER_SLOTS), active_unit)
 	if phase in [Phase.INACTIVE, Phase.VICTORY, Phase.DEFEAT]:
 		hud.inspect_page.close()
@@ -4745,6 +4792,7 @@ func set_encounter(encounter_id: String) -> void:
 	FrostRim.apply(stage, bool(EnemyAI.get_encounter(encounter_id).get("frost_rim", false)))
 	# 先让进行中的敌方 / 主角动画协程作废，再释放旧单位
 	_cast_generation += 1
+	_end_slow()
 	_set_hitstop_state(false)
 	active_unit = null
 	enemy_target = null
@@ -4977,13 +5025,17 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 			var aoe: Array[Vector2i] = plan["aoe"]
 			if plan["leap_to"] == BattleGrid.INVALID_CELL and unit.grid_cell != plan["move_to"]: # 没走成，按站的地方重算
 				aoe = EnemyAI.throw_cells(sk, unit.grid_cell, tgt_dir, get_occupied_cells(unit)) if shape == "THROW" else EnemyAI.compute_shape_cells(shape, unit.grid_cell, tgt_dir)
+			var landed := false # 留手时打中也可能是 0 伤，不能看伤害
 			for foe in get_foes(unit): # 一招扫到几个就打几个；result 只记盯上的那个
 				if foe != target and aoe.has(foe.grid_cell):
-					_resolve_bandit_hit(unit, foe, sid, sk, tgt_dir, {})
+					var other := {}
+					_resolve_bandit_hit(unit, foe, sid, sk, tgt_dir, other)
+					landed = landed or not bool(other["dodged"])
 			if aoe.has(target.grid_cell) and target.is_alive:
 				_resolve_bandit_hit(unit, target, sid, sk, tgt_dir, result)
+				landed = landed or not bool(result["dodged"])
 			if shown:
-				if not await EnemySkillShow.finish(self, unit, sid, tgt_dir, int(result["damage"]) > 0, gen): return result
+				if not await EnemySkillShow.finish(self, unit, sid, tgt_dir, landed, gen): return result
 			elif not instant:
 				await get_tree().create_timer(0.26 / speed_mult).timeout
 				if not _bandit_turn_valid(gen, unit): return result
