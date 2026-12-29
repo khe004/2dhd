@@ -25,6 +25,10 @@ static func run(main_node: Node, spec: String) -> void:
 		atmo.set_atmosphere_from_names(arg[3], "clear", false, true)
 		for p in [atmo.spring_petals, atmo.spring_catkins, atmo.autumn_maple_leaves, atmo.snow_particles]:
 			p.visible = p.emitting
+	if sid == "burn":
+		await _run_burn(bm)
+		tree.quit(0)
+		return
 	if sid == "fx":
 		await _run_fx(bm)
 		tree.quit(0)
@@ -174,6 +178,28 @@ static func _run_fx(bm: BattleManager) -> void:
 	smith.face_toward_cell(bm.hero.grid_cell)
 	await _fx_foe(bm, smith, "iron_arm_cleave")
 	print("[SKILL_DEMO] 音效 ", (bm.get_parent().get("audio_manager") as AudioManager).get_audio_stats()["sfx_counts"])
+
+
+## 只看灼烧：主角和一个刀客身上着火，镜头拉近。--demo-skill=burn,,heifeng_bandits
+static func _run_burn(bm: BattleManager) -> void:
+	var tree := bm.get_tree()
+	bm.hero.set_grid_cell(Vector2i(6, 5), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	var rest: Array[BattleUnit] = []
+	rest.append_array(bm.dummies)
+	rest.append_array(bm.allies)
+	for i in range(rest.size()):
+		rest[i].set_grid_cell(Vector2i(9, 5) if i == 0 else Vector2i(10 + i, 2), true)
+		rest[i].face_toward_cell(bm.hero.grid_cell)
+	bm.stage.recenter_camera()
+	bm.stage.zoom_camera(-1.0)
+	await tree.create_timer(1.0).timeout
+	bm.hero.statuses = {"burn": 3}
+	await tree.create_timer(3.0).timeout
+	rest[0].statuses["burn"] = 3
+	await tree.create_timer(4.0).timeout
+	bm.hero.statuses.clear()
+	await tree.create_timer(1.0).timeout
 
 
 static func _fx_foe(bm: BattleManager, u: BattleUnit, sid: String) -> void:

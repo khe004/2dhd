@@ -10,9 +10,10 @@ const TURN_SEC := 1.8 # 超过两样时多久换一次
 const FADE_SPEED := 4.0
 const BODY_PX := Vector2(64.0, 48.0)
 const GROUND_PX := Vector2(60.0, 60.0)
+const FLAME_PX := Vector2(80.0, 88.0)
 
 var unit: BattleUnit
-var _layers: Dictionary = {} # 状态 -> [立着的, 贴地的]
+var _layers: Dictionary = {} # 状态 -> 这个状态的几层
 var _seen: Dictionary = {} # 状态 -> 现在多浓
 var _t := 0.0
 
@@ -41,7 +42,7 @@ func _process(delta: float) -> void:
 		on = [on[first], on[(first + 1) % on.size()]] as Array[String]
 	for id in on:
 		if not _layers.has(id):
-			_layers[id] = [_layer(id, true), _layer(id, false)]
+			_layers[id] = [_flame(false), _flame(true)] if id == "burn" else [_layer(id, true), _layer(id, false)]
 			_seen[id] = 0.0
 	for id: String in _layers:
 		_seen[id] = move_toward(float(_seen[id]), 1.0 if on.has(id) else 0.0, delta * FADE_SPEED)
@@ -61,15 +62,35 @@ func _layer(id: String, upright: bool) -> MeshInstance3D:
 	mat.set_shader_parameter("px", grain)
 	mat.set_shader_parameter("seed", float(unit.get_instance_id() % 97))
 	mat.render_priority = 2 if upright else 1
-	var m := MeshInstance3D.new()
-	m.mesh = q
-	m.material_override = mat
-	m.layers = WaterSystem.LAYER_ABOVE_WATER
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := _mesh(q, mat)
 	if upright:
 		m.position.y = q.size.y * 0.5
 	else:
 		m.rotation.x = -PI * 0.5
 		m.position.y = 0.035
+	return m
+
+
+## 灼烧单独一套柔边的火：身后一层、身前一层，把人裹在中间
+func _flame(front: bool) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = FLAME_PX * BattleUnit.PIXEL_SIZE
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/status_flame.gdshader") as Shader
+	mat.set_shader_parameter("front", 1.0 if front else 0.0)
+	mat.set_shader_parameter("px", FLAME_PX)
+	mat.set_shader_parameter("seed", float(unit.get_instance_id() % 97))
+	mat.render_priority = 2 if front else -1
+	var m := _mesh(q, mat)
+	m.position.y = q.size.y * 0.5
+	return m
+
+
+func _mesh(q: QuadMesh, mat: ShaderMaterial) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = q
+	m.material_override = mat
+	m.layers = WaterSystem.LAYER_ABOVE_WATER
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 	return m
