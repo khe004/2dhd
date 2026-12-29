@@ -800,6 +800,8 @@ func _parse_cli_capture() -> void:
 			# --capture-newbie=<png>,<演出 id>,<台词里的几个字>[,选第几项]
 			var nvspec := a.substr("--capture-newbie=".length()).split(",")
 			NewbieVerify.capture.call_deferred(self, nvspec[0], nvspec[1], nvspec[2] if nvspec.size() > 2 else "", int(nvspec[3]) if nvspec.size() > 3 else 0)
+		elif a.begins_with("--capture-newbie-film="):
+			NewbieVerify.film.call_deferred(self, a.substr("--capture-newbie-film=".length()))
 		elif a == "--verify-battle-inspect":
 			BattleInspectVerify.run.call_deferred(self)
 		elif a.begins_with("--capture-battle-inspect="):

@@ -84,7 +84,7 @@ static func run(main_node: Node) -> void:
 	_run_to(cs, "say")
 	check.call(cs.camera_active and cs.ui.view.visible and cs.ui.view.name_lbl.text == "黑风刀客", "first_line_after_camera_move", cs.ui.view.name_lbl.text)
 	var pose := cs.camera_pose()
-	check.call(absf((pose["pos"] as Vector3).distance_to(pose["target"]) - 11.0) < 0.05, "camera_reaches_shot", str(pose))
+	check.call(absf((pose["pos"] as Vector3).distance_to(pose["target"]) - 13.0) < 0.05, "camera_reaches_shot", str(pose))
 	await tree.process_frame
 	check.call((main_node.get("cam_cur_pos") as Vector3).is_equal_approx(cs.camera_pose()["pos"]), "main_camera_follows_scene")
 	check.call(player.position.distance_to(Vector3(5.2, 0.65, 1.6)) < 0.05 and not (cs.actors["hero"] as CutsceneActor).moving, "hero_reaches_mark", str(player.position))
