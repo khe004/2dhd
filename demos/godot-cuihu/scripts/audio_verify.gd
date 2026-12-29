@@ -147,7 +147,7 @@ static func run(audio: AudioManager, tree: SceneTree) -> int:
 	for _k in range(25):
 		audio.play_sfx("sfx_sword_slash")
 	var post_child_count := audio.get_child_count()
-	checks.append(["all 11 core SFX/UI trigger cleanly", sfx_all_ok])
+	checks.append(["all %d core SFX/UI trigger cleanly" % AudioManager.SFX_IDS.size(), sfx_all_ok])
 	checks.append(["bounded player pool zero leak (%d -> %d children)" % [base_child_count, post_child_count], post_child_count == base_child_count])
 
 	# 7b. UI unhover 防误触 & 精确伤害信号回调路由

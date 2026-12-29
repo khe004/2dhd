@@ -25,6 +25,10 @@ static func run(main_node: Node, spec: String) -> void:
 		atmo.set_atmosphere_from_names(arg[3], "clear", false, true)
 		for p in [atmo.spring_petals, atmo.spring_catkins, atmo.autumn_maple_leaves, atmo.snow_particles]:
 			p.visible = p.emitting
+	if sid == "fx":
+		await _run_fx(bm)
+		tree.quit(0)
+		return
 	if sid.begins_with("foe:"):
 		await _run_foe(bm, sid.trim_prefix("foe:"))
 		tree.quit(0)
@@ -111,3 +115,73 @@ static func _run_foe(bm: BattleManager, sid: String) -> void:
 	print("[SKILL_DEMO] foe %s 实际出招 %s，伤害 %d" % [sid, bm.last_enemy_plan.get("skill_id", ""), bm.hero.max_hp - bm.hero.hp])
 	for i in range(30):
 		await bm.get_tree().process_frame
+
+
+## 状态效果和兵器声的样板（看板 #132）：先挨个亮状态，再剑、刀、拳各打两下
+## --demo-skill=fx,,heifeng_bandits
+static func _run_fx(bm: BattleManager) -> void:
+	var tree := bm.get_tree()
+	var cells: Array[Vector2i] = [Vector2i(9, 4), Vector2i(9, 6), Vector2i(5, 4), Vector2i(5, 6)]
+	bm.hero.set_grid_cell(Vector2i(7, 5), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	var others: Array[BattleUnit] = []
+	others.append_array(bm.dummies)
+	others.append_array(bm.allies)
+	for i in range(others.size()):
+		others[i].set_grid_cell(cells[i], true)
+		others[i].face_toward_cell(bm.hero.grid_cell)
+	bm.stage.recenter_camera()
+	bm.stage.zoom_camera(-1.0)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index(AudioManager.BUS_BGM), true) # 关了配乐才听得清兵器声
+	await tree.create_timer(0.8).timeout
+	var ids: Array[String] = ["burn", "poison", "frost", "bleed"]
+	for i in range(others.size()):
+		others[i].statuses[ids[i]] = 3
+		bm.hud.spawn_floating_text(others[i].get_head_world_pos(), bm.camera, str(Statuses.INFO[ids[i]]["name"]), Color.WHITE, true)
+		await tree.create_timer(0.7).timeout
+	bm.hero.taiji = 3
+	bm.hud.spawn_floating_text(bm.hero.get_head_world_pos(), bm.camera, "太极", Color.WHITE, true)
+	await tree.create_timer(2.6).timeout
+	for u in others: # 一个人身上三样：轮流露两样
+		u.statuses.clear()
+	bm.hero.taiji = 0
+	bm.hero.statuses = {"burn": 2, "frost": 2, "bleed": 2}
+	await tree.create_timer(3.6).timeout
+	bm.hero.statuses.clear()
+
+	var foe: BattleUnit = null
+	var smith: BattleUnit = null
+	for u in bm.dummies:
+		if u.sprite_variant == "blade":
+			foe = u
+		elif u.sprite_variant == "leibiao":
+			smith = u
+	foe.max_hp = 9999
+	foe.hp = 9999
+	bm.hero.max_hp = 9999
+	bm.hero.hp = 9999
+	foe.set_grid_cell(Vector2i(8, 5), true)
+	foe.face_toward_cell(bm.hero.grid_cell)
+	for i in range(2):
+		bm._begin_hero_turn()
+		bm.execute_hero_skill(0, foe.grid_cell)
+		while bm.phase == BattleManager.Phase.ANIMATING:
+			await tree.process_frame
+		await tree.create_timer(0.7).timeout
+	await _fx_foe(bm, foe, "bandit_slash")
+	foe.set_grid_cell(Vector2i(10, 7), true)
+	smith.set_grid_cell(Vector2i(8, 5), true)
+	smith.face_toward_cell(bm.hero.grid_cell)
+	await _fx_foe(bm, smith, "iron_arm_cleave")
+	print("[SKILL_DEMO] 音效 ", (bm.get_parent().get("audio_manager") as AudioManager).get_audio_stats()["sfx_counts"])
+
+
+static func _fx_foe(bm: BattleManager, u: BattleUnit, sid: String) -> void:
+	u.enemy_skill_ids.assign([sid])
+	u.base_move = 0
+	u.channel_cd = 99 # 不运功，只出招
+	for i in range(2):
+		u.enemy_cooldowns = {sid: 0}
+		u.qi = u.max_qi
+		await bm._execute_bandit_turn(u, false)
+		await bm.get_tree().create_timer(0.7).timeout
