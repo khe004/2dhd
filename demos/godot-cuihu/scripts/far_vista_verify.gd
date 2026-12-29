@@ -11,6 +11,7 @@ const WUDANG := "S05_wudang_mountain"
 const PLACES := [
 	[ROAD, "from_east", [Vector3(-12.2, 0.65, 1.7), Vector3(-6.6, 0.65, 2.3), Vector3(3.0, 0.65, 1.6), Vector3(11.0, 0.65, 1.8)]],
 	[WUDANG, "from_moon_gate", [Vector3(53.4, 1.96, -17.0), Vector3(56.5, 1.96, -17.0), Vector3(53.4, 1.96, -12.3)]],
+	["S05_wudang_wild", "from_yard", [Vector3(-19.0, 5.6, -23.0), Vector3(-15.0, 5.6, -23.0)]],
 ]
 
 

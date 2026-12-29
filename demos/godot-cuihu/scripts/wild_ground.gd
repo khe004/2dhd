@@ -33,6 +33,7 @@ const POOL_Y := 0.75
 ## 溪水：x、z、水面高度
 const STREAM := [[8.0, -25.0, 0.75], [12.6, -22.4, 0.72], [15.0, -18.0, 0.68], [14.6, -10.0, 0.58], [17.0, -4.0, 0.50], [16.3, 3.0, 0.42], [18.6, 9.0, 0.34], [18.0, 26.0, 0.2]]
 const STREAM_HALF := 1.15
+const ABYSS := -9.0
 
 static var _h := PackedFloat32Array()
 static var _d := PackedFloat32Array()
@@ -68,6 +69,13 @@ static func _hills(p: Vector2) -> float:
 	return maxf(0.0, -29.5 - p.y) * 0.50 + maxf(0.0, -33.0 - p.x) * 0.42 + maxf(0.0, p.x - 37.0) * 0.40 - maxf(0.0, p.y - 16.0) * 0.10
 
 
+## 采参崖坡北边敞开：过了崖沿直落到云里，看得见远山（region_wudang_wild.gd 的 VISTA）
+static func open_view(p: Vector2) -> float:
+	var rim := smoothstep(-29.5, -27.5, p.x) * (1.0 - smoothstep(-12.5, -10.0, p.x)) * (1.0 - smoothstep(-28.8, -26.6, p.y))
+	var behind := smoothstep(-38.0, -34.0, p.x) * (1.0 - smoothstep(-12.0, 0.0, p.x)) * (1.0 - smoothstep(-33.0, -30.5, p.y)) # 两边石壁背后也落下去
+	return maxf(rim, behind)
+
+
 static func _build() -> void:
 	var segs: Array[PackedFloat32Array] = []
 	for t: Array in TRAILS:
@@ -98,6 +106,7 @@ static func _build() -> void:
 				sw += k
 				sh += k * float(a[4])
 			var y := sh / sw + smoothstep(0.4, 6.0, near) * _wave(p) + _hills(p)
+			y = lerpf(y, ABYSS, open_view(p) * smoothstep(0.3, 1.2, near))
 			var wet := water_at(p)
 			y = minf(y, lerpf(wet.y - 0.8, y, smoothstep(-0.7, 1.7, wet.x)))
 			near = maxf(near, 0.8 - wet.x) # 水边留一步，走不下去
