@@ -36,6 +36,10 @@ const SLOPE_END := -20.7 # 再往北归北街那一块
 ## 坡两边的台地：南沿 z、北沿 z、高度
 const TERRACES := [[-12.5, -16.0, 1.2], [-16.0, -20.5, 2.6]]
 
+## 坡下靠着台地的民居：从北街往南看，屋顶压在画面底边。零件、x、墙面 z
+const SLOPE_HOUSES := [["LYS_HouseB", -33.0, -13.1], ["LYS_HouseA", -19.6, -13.0], ["LYS_HouseB", -8.6, -13.1]]
+const SLOPE_HOUSE_Y := 1.75
+
 const LAMPS := [
 	Vector3(-24.0, 0.0, 0.3), Vector3(24.0, 0.0, 0.3), Vector3(-4.2, SQUARE, 2.6), Vector3(4.2, SQUARE, 2.6), Vector3(-18.8, SQUARE, 2.6), Vector3(18.8, SQUARE, 2.6),
 	Vector3(-4.2, SQUARE, 7.6), Vector3(4.2, SQUARE, 7.6), Vector3(-4.2, SOUTH, 12.6), Vector3(4.2, SOUTH, 12.6), Vector3(-4.2, SOUTH, 18.4), Vector3(4.2, SOUTH, 18.4),
@@ -135,6 +139,9 @@ static func plant_height(p: Vector2) -> float:
 			return NAN
 	if p.x > -30.6 and p.x < -26.0 and p.y > -7.6:
 		return NAN # 布摊后面留空，别从摊主头上冒出一丛
+	for h: Array in SLOPE_HOUSES:
+		if absf(p.x - float(h[1])) < 4.7 and p.y < float(h[2]) + 0.6 and p.y > float(h[2]) - 4.4:
+			return NAN
 	for t: Array in TERRACES:
 		if p.y < float(t[0]) - 0.55 and p.y > float(t[1]) + 0.02:
 			return float(t[2])
@@ -318,6 +325,8 @@ func _build_shops() -> void:
 		box_col(Vector3(px, 1.0, -5.4), Vector3(0.68, 2.0, 1.0))
 	# 南边和两头的民居，都只当街景
 	var houses := [["LYS_HouseA", -12.0, 19.6, SOUTH], ["LYS_HouseB", 12.0, 19.6, SOUTH]]
+	for h: Array in SLOPE_HOUSES:
+		houses.append([h[0], h[1], h[2], SLOPE_HOUSE_Y])
 	for i in range(houses.size()):
 		_part(root, houses[i][0], Vector3(houses[i][1], houses[i][3], houses[i][2]), "LYSHouse_%d" % i)
 
