@@ -29,6 +29,10 @@ static func run(main_node: Node, spec: String) -> void:
 		await _run_orb(bm)
 		tree.quit(0)
 		return
+	if sid == "crowd":
+		await _run_crowd(bm)
+		tree.quit(0)
+		return
 	if sid == "boon":
 		await _run_boon(bm)
 		tree.quit(0)
@@ -206,6 +210,36 @@ static func _run_orb(bm: BattleManager) -> void:
 			o.styles.assign(step[1])
 		bm.hud.spawn_floating_text(bm.hero.get_head_world_pos(), bm.camera, step[0], Color.WHITE, true)
 		await tree.create_timer(step[2]).timeout
+
+
+## 人多、每人一个球、颜色各不相同的样板；人不够就从别的遭遇借几个来站着。--demo-skill=crowd,,heifeng_bandits
+static func _run_crowd(bm: BattleManager) -> void:
+	var tree := bm.get_tree()
+	var folk: Array[BattleUnit] = [bm.hero]
+	folk.append_array(bm.allies)
+	folk.append_array(bm.dummies)
+	for enc: String in ["wudang_spar_array", "wudang_ring_shen", "wudang_spar_song"]:
+		for cfg: Dictionary in EnemyAI.get_encounter(enc).get("units", []):
+			if folk.size() < CROWD_CELLS.size():
+				var b := BattleUnit.new()
+				bm.units_root.add_child(b)
+				b.setup_bandit(cfg)
+				folk.append(b)
+	var looks: Array[String] = ["chunyang", "jade", "azure", "rose", "violet", "ember", "taiji", "indigo", "silver"]
+	for i in range(folk.size()):
+		folk[i].set_grid_cell(CROWD_CELLS[i], true)
+		folk[i].face_toward_cell(Vector2i(8, 5) if i > 0 else Vector2i(9, 5))
+		var o := QiOrbFx.new()
+		folk[i].add_child(o)
+		o.styles.assign([looks[i]])
+	print("[CROWD] %d" % folk.size())
+	bm.stage.recenter_camera()
+	await tree.create_timer(6.0).timeout
+	bm.stage.zoom_camera(-1.0)
+	await tree.create_timer(7.0).timeout
+
+
+const CROWD_CELLS: Array[Vector2i] = [Vector2i(6, 5), Vector2i(8, 5), Vector2i(7, 4), Vector2i(9, 6), Vector2i(5, 6), Vector2i(8, 3), Vector2i(10, 4), Vector2i(7, 6), Vector2i(9, 5)]
 
 
 ## 只看泛用的正面状态。--demo-skill=boon,,heifeng_bandits

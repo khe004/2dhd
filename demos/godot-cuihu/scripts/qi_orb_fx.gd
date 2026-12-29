@@ -20,6 +20,19 @@ const STYLES := {
 		"period": 4.0, "beat": [], "rise": 0.0, "fade": 0.0, "low": 0.16,
 	},
 }
+## 只为看颜色备的几种，先不定归哪门武学：亮边、薄膜、另一股丝、花纹、一轮几秒
+const TINTS := {
+	"jade": [Color(0.86, 1.0, 0.74), Color(0.42, 0.80, 0.36), Color(0.22, 0.58, 0.30), 0, 3.4],
+	"azure": [Color(0.80, 0.92, 1.0), Color(0.32, 0.58, 0.95), Color(0.20, 0.36, 0.85), 0, 3.1],
+	"violet": [Color(0.94, 0.84, 1.0), Color(0.66, 0.42, 0.92), Color(0.46, 0.24, 0.76), 1, 4.4],
+	"rose": [Color(1.0, 0.86, 0.92), Color(0.95, 0.46, 0.66), Color(0.80, 0.26, 0.48), 1, 3.7],
+	"ember": [Color(1.0, 0.86, 0.66), Color(0.96, 0.44, 0.20), Color(0.80, 0.24, 0.12), 0, 2.8],
+	"silver": [Color(1.0, 1.0, 1.0), Color(0.80, 0.84, 0.90), Color(0.56, 0.60, 0.70), 1, 4.1],
+	"indigo": [Color(0.82, 0.84, 1.0), Color(0.36, 0.36, 0.86), Color(0.22, 0.20, 0.60), 0, 3.6],
+}
+const GROUP := "qi_orbs"
+const CROWD := 9 # 场上有这么多个球时淡到底
+const CROWD_LOW := 0.78 # 淡到底还剩几成
 const SIZE := 0.53 # 球的半径、球心高度是头顶血条那么高的几成：刚好把人罩住，下半截没进地里
 const HEART := 0.43
 const MIN_TALL := 62.0 # 矮的野兽身子长，球不能再小
@@ -37,9 +50,28 @@ var _layers: Array[MeshInstance3D] = []
 var _t := 0.0
 
 
+static func look(id: String) -> Dictionary:
+	if STYLES.has(id):
+		return STYLES[id]
+	var c: Array = TINTS[id]
+	var s: Dictionary = (STYLES["taiji" if c[3] == 1 else "chunyang"] as Dictionary).duplicate()
+	s.merge({"light": c[0], "film": c[1], "second": c[2], "period": c[4]}, true)
+	return s
+
+
+## 场上有 n 个球时，每个剩几成：人越多越淡，不然叠成一片
+static func crowd_at(n: int) -> float:
+	return lerpf(1.0, CROWD_LOW, clampf(float(n - 2) / float(CROWD - 2), 0.0, 1.0))
+
+
+func _enter_tree() -> void:
+	_t = float(get_tree().get_node_count_in_group(GROUP)) * 1.37 # 各亮各的，不一起闪
+	add_to_group(GROUP)
+
+
 ## 第 t 秒闪到多亮，0 到 1
 static func flash_at(id: String, t: float) -> float:
-	var s: Dictionary = STYLES[id]
+	var s := look(id)
 	var period: float = s["period"]
 	var at := fposmod(t, period)
 	var lit := 0.0
@@ -74,7 +106,11 @@ func _process(delta: float) -> void:
 		if not _shown.has(id) and _shown.size() < MAX_STACK:
 			_shown.append(id)
 			_seen.append(0.0)
-	_strength = move_toward(_strength, 0.0 if want.is_empty() else 1.0, delta * FADE_SPEED)
+	var lively := 0
+	for o in get_tree().get_nodes_in_group(GROUP):
+		if not (o as QiOrbFx).styles.is_empty():
+			lively += 1
+	_strength = move_toward(_strength, 0.0 if want.is_empty() else crowd_at(lively), delta * FADE_SPEED)
 	_stray = move_toward(_stray, 1.0 if want.size() > 1 else 0.0, delta * FADE_SPEED)
 	if _layers.is_empty() and not _shown.is_empty():
 		_build()
@@ -101,7 +137,7 @@ func _dress() -> void:
 	var shell := 0.0
 	for i in range(MAX_STACK):
 		var on := i < _shown.size()
-		var s: Dictionary = STYLES[_shown[i] if on else _shown[0]]
+		var s := look(_shown[i] if on else _shown[0])
 		var lit := flash_at(_shown[i], _t) * turn_at(i, _shown.size(), _t) * _seen[i] if on else 0.0
 		shell = maxf(shell, lit)
 		p["lit"].append(lit)
