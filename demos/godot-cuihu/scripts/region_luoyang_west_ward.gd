@@ -30,13 +30,15 @@ const NORTH_Z := -19.5
 
 ## 铺面：部件、正中 x、墙面 z、台基顶高、台基宽、踏步半宽、半面宽、进深
 const SHOPS := [
-	["LYW_Pawn", 20.5, -5.6, 0.6, 1.0, 1.6, 3.9, 5.0],
+	["LYW_Pawn", 20.5, -8.6, 0.85, 1.0, 1.6, 3.9, 5.0],
 	["LYW_Grocer", 9.6, -5.6, 0.3, 1.0, 1.6, 3.8, 5.0],
-	["LYW_Yard", -11.0, -5.6, 0.3, 1.0, 1.6, 3.9, 3.2],
+	["LYW_Yard", -11.0, -8.2, 0.3, 1.0, 1.6, 3.9, 3.2],
 ]
-const HOUSES := [["LYS_HouseB", -22.4, -8.8], ["LYS_HouseA", -11.0, -12.4], ["LYS_HouseB", 9.0, -14.6], ["LYS_HouseA", -33.0, -7.2], ["LYS_HouseB", -42.4, -7.6]]
+## 门前院子：x0、x1、北沿、南沿、高度。当铺高台前的墙院、民居门口的井台；杂货铺贴着街
+const COURTS := [[15.8, 25.2, -7.6, YARD_Z, 0.0], [-15.4, -6.6, -7.2, YARD_Z, 0.0]]
+const HOUSES := [["LYS_HouseB", -22.4, -8.8], ["LYS_HouseA", -11.0, -13.6], ["LYS_HouseB", 9.0, -14.6], ["LYS_HouseA", -33.0, -7.2], ["LYS_HouseB", -42.4, -7.6]]
 const PLANTERS := [
-	[-4.6, -3.4, -6.4, -5.5, 0.0], [3.5, 4.8, -6.4, -5.5, 0.0], [14.2, 15.8, -6.0, -5.2, 0.0], [-17.4, -16.0, -6.2, -5.4, 0.0], [25.1, 26.4, -6.4, -5.5, 0.0],
+	[-4.6, -3.4, -6.4, -5.5, 0.0], [3.5, 4.8, -6.4, -5.5, 0.0], [14.0, 15.3, -6.0, -5.2, 0.0], [-17.4, -16.0, -6.2, -5.4, 0.0], [25.7, 26.6, -6.4, -5.5, 0.0], [16.2, 18.0, -7.2, -6.0, 0.0], [23.0, 24.8, -7.2, -6.0, 0.0], [-15.1, -13.6, -7.0, -5.8, 0.0],
 	[-25.4, -21.6, 2.65, 3.35, 0.0], [-18.8, -14.8, 2.65, 3.35, 0.0], [-13.0, -9.2, 2.65, 3.35, 0.0], [-3.8, -0.8, 2.65, 3.35, 0.0], [0.8, 3.6, 2.65, 3.35, 0.0], [12.2, 16.6, 2.65, 3.35, 0.0], [20.4, 25.0, 2.65, 3.35, 0.0],
 	[-2.55, -2.05, -12.6, -10.8, LANE], [2.05, 2.55, -16.4, -14.4, LANE], [-2.55, -2.05, -20.2, -18.2, LANE],
 ]
@@ -44,13 +46,13 @@ const PLANTERS := [
 const FIELDS := [Vector2(-24.0, -15.4), Vector2(7.6, 16.6)]
 const ROWS := [6.3, 7.5, 8.7]
 const TREES := [
-	["fol_maple_full", -16.8, -7.4], ["bamboo_cluster", 4.5, -8.8], ["fol_maple_sapling", -4.6, -8.4], ["fol_maple_lean", 15.0, -8.6], ["fol_maple_full", 26.0, -8.8], ["fol_maple_full", -5.4, -14.4], ["fol_pine_young", 4.6, -13.0], ["fol_maple_lean", -17.6, -14.6],
+	["fol_maple_full", -16.8, -7.4], ["bamboo_cluster", 4.5, -8.8], ["fol_maple_sapling", -4.6, -8.4], ["fol_maple_lean", 15.0, -8.6], ["fol_maple_full", 26.4, -8.8], ["fol_maple_sapling", -14.4, -6.4], ["fol_maple_full", -5.4, -14.4], ["fol_pine_young", 4.6, -13.0], ["fol_maple_lean", -17.6, -14.6],
 	["fol_maple_full", -7.4, -20.6], ["bamboo_cluster", -4.6, -22.4], ["fol_maple_full", -15.0, -21.0], ["fol_maple_full", -27.6, -14.0], ["fol_maple_full", -38.0, -10.4], ["fol_willow_weeping", -29.6, 6.6],
 ]
 const LAMPS := [Vector3(-20.2, 0.0, 3.0), Vector3(-7.6, 0.0, 3.0), Vector3(4.8, 0.0, 3.0), Vector3(18.5, 0.0, 3.0)]
 ## 站着的人：贴图、位置、朝向（0 朝镜头 1 左 2 右 3 背面）
 const PEOPLE := [
-	["npc_ly_fan", Vector3(21.5, 0.6, -4.95), 0], ["npc_civ_02", Vector3(9.6, 0.3, -5.0), 0], ["npc_civ_05", Vector3(10.4, 0.0, -2.9), 3],
+	["npc_ly_fan", Vector3(21.5, 0.85, -7.95), 0], ["npc_civ_02", Vector3(9.6, 0.3, -5.0), 0], ["npc_civ_05", Vector3(10.4, 0.0, -2.9), 3],
 	["npc_ly_elder_woman", Vector3(-20.6, 0.0, -3.5), 2], ["npc_ly_townswoman", Vector3(-12.1, 0.0, -2.9), 2], ["npc_civ_04", Vector3(-11.0, 0.0, -2.9), 1], ["npc_ly_elder_man", Vector3(-6.0, 0.0, 2.2), 0],
 ]
 const WALKERS := [
@@ -62,7 +64,7 @@ const GHOST_LAMPS := [[Vector3(-2.28, 0.55, -10.0), 90.0], [Vector3(2.28, 0.55, 
 const GUIDE_POS := Vector3(1.15, LANE, -20.2)
 const GHOST := Color(0.46, 0.92, 0.86)
 const DOOR_OPEN := 0.62
-const OCCLUDERS := ["LYWTree_*", "LYS_FlagPole*", "LYS_Lamp_*", "SceneSign_lys_flag_*", "SceneSign_lys_plaque_*", "LYW_Laundry", "LYW_Pillar_*"]
+const OCCLUDERS := ["LYWTree_*", "LYS_FlagPole*", "LYS_Lamp_*", "SceneSign_lys_flag_*", "SceneSign_lys_plaque_*", "LYW_Laundry", "LYW_Pillar_*", "LYC_*", "LYYard_WB_Well*"]
 
 var ambient: TownAmbient
 var guide: Node3D
@@ -86,6 +88,9 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 			return MountainKit.stairs_height(p.y, step_front(s), 0.0, zf, s[3])
 		if dx <= float(s[6]) + 0.2 and p.y <= zf:
 			return float(s[3]) if p.y >= float(s[2]) + 0.25 else -999.0
+	var yard := court_height(COURTS, p) if p.y < YARD_Z + 0.4 else -999.0
+	if yard > -900.0:
+		return yard
 	if p.y > ROAD_Z.y + 0.2 and p.x > X1 - 0.5:
 		return -999.0 # 南边人行道到石栏为止，外面是广场的草坡
 	return 0.0 if p.y >= YARD_Z + 0.1 and p.y <= EDGE_Z - 0.35 else -999.0
@@ -108,7 +113,7 @@ static func plant_height(p: Vector2) -> float:
 			if p.x > f.x - 0.3 and p.x < f.y + 0.3 and p.y > ROWS[0] - 0.6 and p.y < ROWS[2] + 0.6:
 				return NAN
 		return GRASS
-	if p.y > YARD_Z - 0.05 or p.y < WALL_Z + 0.1 or (absf(p.x) < 3.3 and p.y > -24.4):
+	if p.y > YARD_Z - 0.05 or in_court(COURTS, p) or p.y < WALL_Z + 0.1 or (absf(p.x) < 3.3 and p.y > -24.4):
 		return NAN
 	if (p.x > BACK_X - 0.2 and p.y < -11.4) or (p.x > NORTH_X - 0.4 and p.y < NORTH_Z + 0.2):
 		return NAN
@@ -179,6 +184,7 @@ func _build_ground() -> void:
 		kit.edging([Vector2(X0, z), Vector2(X1, z)], 0.0)
 	for e: Vector2 in [Vector2(X0, -LANE_X - 0.1), Vector2(LANE_X + 0.1, X1)]: # 院子和街面一样高，中间的巷子往下沉
 		_slab(g, "WestYard", e.x, e.y, WALL_Z - 0.6, YARD_Z, -0.01, turf, 1.2)
+	_pave_courts(g, kit, COURTS, side)
 	# 路南：矮坎、水沟、草坡
 	_ledge(kit, X0, X1, EDGE_Z, -0.6, 0.0, INF)
 	box_col(Vector3((X0 + X1) * 0.5, 0.6, EDGE_Z - 0.1), Vector3(X1 - X0, 1.6, 0.3))
@@ -229,14 +235,23 @@ func _build_shops() -> void:
 		_shop(root, s, WARD_GLB)
 		add_light(root, Vector3(s[1], float(s[3]) + 2.1, float(s[2]) + 2.2), 7.5)
 	const TILT := Vector3(-6.0, 0.0, 0.0)
-	SceneSign.board(root, "lys_plaque_pawn", Vector3(20.5, 0.6 + 2.74, -4.54), TILT)
+	SceneSign.board(root, "lys_plaque_pawn", Vector3(20.5, 0.85 + 2.74, -7.54), TILT)
 	SceneSign.board(root, "lys_plaque_grocer", Vector3(9.6, 0.3 + 2.70, -4.44), TILT)
 	for i in range(HOUSES.size()):
 		_part(root, HOUSES[i][0], Vector3(HOUSES[i][1], 0.0, HOUSES[i][2]), "LYWHouse_%d" % i)
 	for i in range(6):
 		_part(root, "LYN_Wall", Vector3(-0.4 - 8.0 * i, 0.0, WALL_Z), "LYWWall_%d" % i, 0.0, Vector3.ONE, NORTH_GLB)
-	for l: Array in [[17.6, 3.35, -4.75], [23.4, 3.35, -4.75], [6.4, 3.0, -4.7], [12.8, 3.0, -4.7], [-12.0, 2.75, -5.0], [-10.0, 2.75, -5.0]]:
+	for l: Array in [[17.6, 3.6, -7.75], [23.4, 3.6, -7.75], [6.4, 3.0, -4.7], [12.8, 3.0, -4.7], [-12.0, 2.75, -7.6], [-10.0, 2.75, -7.6]]:
 		_part(root, "LYS_Lantern", Vector3(l[0], l[1], l[2]), "LYW_Lantern_%d" % int(l[0] * 10.0))
+
+
+## 当铺临街两段高墙，民居门口一口井
+func _build_courts(root: Node3D) -> void:
+	for x: Vector2 in [Vector2(15.8, 18.1), Vector2(22.9, 25.2)]:
+		_run(root, "LYC_Wall", Vector3(x.x, 0.0, -4.85), Vector3(x.y, 0.0, -4.85))
+	for x: float in [15.8, 25.2]:
+		_run(root, "LYC_Wall", Vector3(x, 0.0, -5.0), Vector3(x, 0.0, -8.6))
+	_wd(root, "wd_back.glb", "WB_Well", Vector3(-8.0, 0.0, -5.7), Vector3(1.9, 1.4, 1.4))
 
 
 func _build_lane() -> void:
@@ -281,7 +296,8 @@ func _build_lane() -> void:
 
 func _build_props() -> void:
 	var root := group("Props")
-	for f: Array in [[25.0, "lys_flag_pawn", -4.3], [14.6, "lys_flag_grocer", -4.3], [-4.6, "lys_flag_lane", -4.3]]:
+	_build_courts(root)
+	for f: Array in [[23.3, "lys_flag_pawn", -4.1], [14.6, "lys_flag_grocer", -4.3], [-4.6, "lys_flag_lane", -4.3]]:
 		_part(root, "LYS_FlagPole", Vector3(f[0], 0.0, f[2]), "LYS_FlagPoleW_%d" % int(f[0]))
 		SceneSign.board(root, f[1], Vector3(float(f[0]) + (0.48 if f[1] == "lys_flag_pawn" else 0.42), 2.40, f[2]))
 		cyl_col(Vector3(f[0], 0.0, f[2]), 0.22, 2.0)
@@ -320,7 +336,9 @@ func _build_plants() -> void:
 	for i in range(TREES.size()):
 		var x := float(TREES[i][1])
 		var ground := GRASS if float(TREES[i][2]) > 0.0 else 0.0
-		plant_tree(root, TREES[i][0], Vector2(x, TREES[i][2]), fposmod(x * 53.0, 360.0), 0.85 if TREES[i][0] == "bamboo_cluster" else 0.9, "LYWTree_%d" % i, func(_q: Vector2) -> float: return ground)
+		plant_tree(root, TREES[i][0], Vector2(x, TREES[i][2]), fposmod(x * 53.0, 360.0), 0.85 if TREES[i][0] == "bamboo_cluster" else 0.9, "LYWTree_%d" % i, func(q: Vector2) -> float:
+			var h := plant_height(q)
+			return ground if is_nan(h) else h)
 	var beds := PlantBeds.new(65, plant_height)
 	for r: Array in PLANTERS:
 		beds.fill(Rect2(r[0], r[2], float(r[1]) - float(r[0]), float(r[3]) - float(r[2])), 10 if float(r[1]) - float(r[0]) > 2.0 else 6, PlantBeds.SHRUB)
