@@ -51,6 +51,7 @@ const WUDANG_ROOMS := {
 	"S05_wudang_hall": "res://scripts/region_wudang_hall.gd",
 	"S05_wudang_dorm": "res://scripts/region_wudang_dorm.gd",
 }
+const OWN_LEAVES := ["C01_luoyang_city"] # 自己带秋叶的图
 const LUOYANG_INTERIOR_REGIONS := [
 	"C01_ly_wuguan_yard",
 	"C01_ly_inn_hall",
@@ -923,6 +924,11 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			player.walkable_height_provider = Callable(room_script, "sample_walkable_height")
 			player.t01_native_interacts_enabled = false
 
+	if active_region_node != null and atmosphere_system != null:
+		atmosphere_system.at_cuihu = false
+		atmosphere_system.region_snow_floor = AtmosphereSystem.SNOW_FLOOR if uses_water else (RegionLuoyangEastMarket.WATER_Y + 0.1 if target_region_id == "C01_luoyang_city" else -1000.0)
+		atmosphere_system.set_region_roofs(RoofMap.scan([active_region_node]))
+
 	# 3. Rebuild portals & encounter trigger areas for target region
 	_auto_portal_armed = false
 	_rebuild_active_region_triggers(target_region_id)
@@ -951,6 +957,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		atmo["is_dusk"] = _night_forced or bool(atmo.get("is_dusk", false))
 	if atmosphere_system != null:
 		atmosphere_system.set_region_season_palette(season_palette)
+		atmosphere_system.region_has_own_leaves = target_region_id in OWN_LEAVES
 	if atmosphere_system != null and not atmo.is_empty():
 		atmosphere_system.set_atmosphere_from_names(
 			str(atmo.get("season", "SUMMER")),
@@ -963,6 +970,7 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 			atmosphere_system.set_region_env_override(pending_region_env)
 		else:
 			atmosphere_system.clear_region_env_override()
+		atmosphere_system.snap_particles() # 季节、天气都定了再清，上一张图的叶子和雪不带过来
 
 	# 6. Sync HUD header & snap explore follow camera immediately
 	sync_to_player_spot()
@@ -984,6 +992,9 @@ func _unload_active_dynamic_region() -> void:
 
 
 ## 翠湖自己的地面和湖底，和官道、战斗棋盘共用的那套湖底、远山两者只显示一个；湖面在翠湖要铺得更大
+var _village_roofs: RoofMap = null # 翠湖一直在内存里，只扫一次
+
+
 func _show_village(vis: bool) -> void:
 	var land := main_root.get("village_land") as VillageLand
 	if land == null:
@@ -1003,6 +1014,11 @@ func _show_village(vis: bool) -> void:
 	if vis and atmosphere_system != null:
 		var mats: Dictionary = main_root.get("village_mats")
 		atmosphere_system.register_region_materials(mats["world_materials"], mats["veg_materials"])
+		if _village_roofs == null:
+			_village_roofs = RoofMap.scan([land, main_root.get_node("Architecture")])
+		atmosphere_system.at_cuihu = true
+		atmosphere_system.region_snow_floor = AtmosphereSystem.SNOW_FLOOR
+		atmosphere_system.set_region_roofs(_village_roofs)
 
 
 func _set_t01_world_active(active: bool) -> void:

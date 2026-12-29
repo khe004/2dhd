@@ -147,8 +147,8 @@ func _walkers(specs: Array, y: float) -> TownAmbient:
 func _build_ground() -> void:
 	var g := group("EastGround")
 	var kit := MountainKit.new(g, collision_root, 64)
-	var road := MountainKit.world_material("lys_road", 3, Color.WHITE)
-	var side := MountainKit.world_material("lys_road_side", 3, Color.WHITE)
+	var road := street_mat("lys_road", 0.54)
+	var side := street_mat("lys_road_side", 0.42)
 	var turf := CragFlora.mountain_ground(GroundBlend.make_material([], 5.0, 0.35))
 	region_world_mats.append(turf)
 	_slab(g, "EastRoad", X0, X1, ROAD_Z.x, ROAD_Z.y, 0.0, road)

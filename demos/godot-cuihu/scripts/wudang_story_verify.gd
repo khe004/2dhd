@@ -441,6 +441,9 @@ static func settle(wants: Array = []) -> void:
 				break
 			if not _cs.start_queued():
 				_cs.check_triggers()
+	var dim: float = (_main.get("atmosphere_system") as AtmosphereSystem).get_cinematic_dim()
+	if not _cs.is_playing and (_cs.fx.fx_count() > 0 or dim > 0.001): # 戏里的火光、气劲、压暗，收场或进战斗后都得收干净
+		_missing.append("戏收了光影还在：%d 件，压暗 %.2f" % [_cs.fx.fx_count(), dim])
 	for w: String in left:
 		_missing.append("%s（在 %s，锁 %s 战 %s 墨幕 %s 话 %s）" % [w, _player.position, _player.controls_locked, _main.get("in_battle_mode"), _main.call("is_battle_transition_locked"), _dq.is_dialogue_open])
 
@@ -669,8 +672,8 @@ static func film(main_node: Node, spec: String) -> void:
 	_gs.set_flag("wudang_morning_sparring_habit", true)
 	_sm.grant_renown(SID, 60)
 	_sm.try_promote(SID)
-	var ring := {"wd_ring_night": 0, "wd_old_register": 1, "wd_roof": 3} # 《没有她名字的擂台》从哪一步录起
-	var hour := {"wd_hour_out": 0, "wd_hour_rain": 1, "wd_hour_tea": 2} # 《半个时辰》
+	var ring := {"wd_ring_night": 0, "wd_old_register": 1, "wd_roof": 3, "wd_ring_open": 3, "wd_ring_lost": 3} # 《没有她名字的擂台》从哪一步录起
+	var hour := {"wd_hour_out": 0, "wd_hour_rain": 1, "wd_hour_wolves": 1, "wd_hour_tea": 2} # 《半个时辰》
 	if ring.has(arg[0]):
 		_gs.world_calendar.merge({"season_index": 2, "day": 45}, true)
 		_dir.get_story(SID)["side"] = {"ring_name": {"step": ring[arg[0]], "done": []}}
@@ -681,7 +684,7 @@ static func film(main_node: Node, spec: String) -> void:
 		_dir.get_story(SID)["side"] = {"ring_name": {"step": 4, "done": []}, "half_hour": {"step": hour[arg[0]], "done": []}}
 		_gs.set_flag("wudang_ye_message", true)
 		_dir.side.night = arg[0] != "wd_hour_tea"
-		_dir.side.rain = arg[0] == "wd_hour_rain"
+		_dir.side.rain = arg[0] in ["wd_hour_rain", "wd_hour_wolves"]
 		_router.encounters_off = true
 	elif LIGHT.has(arg[0]):
 		var when: Array = LIGHT[arg[0]]

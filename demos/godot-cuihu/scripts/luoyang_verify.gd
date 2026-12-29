@@ -212,15 +212,15 @@ static func run(main_node: Node3D) -> void:
 	check.call(by_season.is_empty() and said.size() == LuoyangPoints.SEASON_TEXT.size() * 4, "city_follows_calendar", "%s 不同的话 %d 句" % [by_season, said.size()])
 	_set_season(main_node, 2)
 	await _frames(tree)
-	atmo.set_region_season_palette({})
-	var common: Color = main_node.sun_light.light_color
-	atmo.set_region_season_palette(RegionLuoyangCity.SEASON_PALETTE)
 	main_node.call("_enter_battle_immediate")
 	var in_fight: Color = main_node.sun_light.light_color
 	main_node.call("_exit_battle_immediate")
 	await _frames(tree)
-	check.call(in_fight.is_equal_approx(common) and main_node.sun_light.light_color.is_equal_approx(suns[2]), "battle_uses_common_light", "%s 打完 %s" % [in_fight, main_node.sun_light.light_color])
-	check.call(suns[2].b > common.b + 0.15 and suns[2].b < suns[3].b, "autumn_light_not_yellow", "城里 %s，全游戏 %s" % [suns[2], common])
+	check.call(in_fight.is_equal_approx(suns[2]) and main_node.sun_light.light_color.is_equal_approx(suns[2]), "battle_keeps_the_city_light", "%s 打完 %s" % [in_fight, main_node.sun_light.light_color])
+	atmo.set_region_season_palette({})
+	var common: Color = main_node.sun_light.light_color
+	atmo.set_region_season_palette(RegionLuoyangCity.SEASON_PALETTE)
+	check.call(minf(suns[2].b, common.b) > 0.70 and suns[2].b < suns[3].b, "autumn_light_not_yellow", "城里 %s，全游戏 %s" % [suns[2], common])
 
 	# 落叶不进倒影，颜色是秋色、没有混进白的，一头一尾透明
 	var white := 0

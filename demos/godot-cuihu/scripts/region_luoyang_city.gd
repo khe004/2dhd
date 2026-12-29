@@ -230,8 +230,8 @@ func sync_camera_occlusion(cam_pos: Vector3, hero_pos: Vector3, immediate: bool 
 func _build_ground() -> void:
 	var g := group("Ground")
 	var kit := MountainKit.new(g, collision_root, 23)
-	var road := MountainKit.world_material("lys_road", 3, Color.WHITE)
-	var side := MountainKit.world_material("lys_road_side", 3, Color.WHITE)
+	var road := street_mat("lys_road", 0.54)
+	var side := street_mat("lys_road_side", 0.42)
 	var turf := CragFlora.mountain_ground(GroundBlend.make_material([], 5.0, 0.35))
 	region_world_mats.append(turf)
 	# 街面：中间石板路，北边一条青砖人行道

@@ -118,16 +118,11 @@ func _build_autumn_leaves() -> void:
 	var quad := QuadMesh.new()
 	# 8x8 像素贴图对应 0.14m = 0.0175 m/px (1.00x)；缩放范围 0.75x..1.35x（上限 <= 1.40x）
 	quad.size = Vector2(0.14, 0.14)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.albedo_texture = _leaf_tex
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	mat.alpha_scissor_threshold = 0.5
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var mat := ShaderMaterial.new() # 和雨雪同一个着色器，落到屋檐上就没了
+	mat.shader = load("res://shaders/weather_particle.gdshader") as Shader
+	mat.set_shader_parameter("particle_tex", _leaf_tex)
+	mat.set_shader_parameter("shelter_min", AtmosphereSystem.NO_BOX)
+	mat.set_shader_parameter("shelter_max", AtmosphereSystem.NO_BOX)
 	quad.material = mat
 	_leaf_particles.mesh = quad
 

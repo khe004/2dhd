@@ -280,7 +280,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(router.current_region_id == "T01_watertown_proto" and router.active_region_node == null, "returned_to_t01_and_freed_wudang_node")
 	check.call(main_node.get_node_or_null("Region_S05_WudangMountain") == null and atmo.region_world_materials == main_node.village_mats["world_materials"], "wudang_cleanup_zero_node_and_mat_leak")
 	check.call(main_node.get_child_count() == baseline_children, "roundtrip_zero_child_count_leak", "before=%d after=%d" % [baseline_children, main_node.get_child_count()])
-	check.call(atmo.get_season_name() == "SUMMER" and atmo.get_weather_name() == "CLEAR", "t01_atmosphere_restored_after_wudang")
+	check.call(atmo.get_season_name() == SectStoryDirector.SEASON_IDS[GameStateStore.season_of(main_node.game_state.world_calendar)] and atmo.get_weather_name() == "CLEAR", "t01_atmosphere_restored_after_wudang")
 
 	if failures.is_empty():
 		print("[WD_VERIFY_PASS] All %d wudang checks passed!" % int(stats["passed"]))
