@@ -13,6 +13,7 @@ const PLACES := [
 	[WUDANG, "from_moon_gate", [Vector3(53.4, 1.96, -17.0), Vector3(56.5, 1.96, -17.0), Vector3(53.4, 1.96, -12.3)]],
 	["S05_wudang_wild", "from_yard", [Vector3(-19.0, 5.6, -23.0), Vector3(-15.0, 5.6, -23.0)]],
 	["T01_watertown_proto", "default", [Vector3(-14.6, 4.2, -14.4), Vector3(-10.0, 4.2, -15.7)]],
+	["C01_ly_south_gate", "from_road", [Vector3(2.8, 0.0, 15.6), Vector3(-8.0, 0.0, 13.4)]],
 ]
 
 
@@ -130,7 +131,7 @@ static func run(main_node: Node3D) -> void:
 	router.travel_to(ROAD, "from_east", true)
 	await tree.process_frame
 	await tree.process_frame
-	check.call(not left.is_empty() and left.all(func(n: Node) -> bool: return not (n as Node3D).is_visible_in_tree()), "front_gone_after_leaving_village")
+	check.call(not left.is_empty() and left.all(func(n: Node) -> bool: return not (n as Node3D).visible), "front_gone_after_leaving_village")
 
 	for f in DirAccess.get_files_at("res://assets/textures"):
 		if f.ends_with(".import") and (f.begins_with("far_") or f.begins_with("front_")):
