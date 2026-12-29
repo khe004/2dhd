@@ -146,6 +146,8 @@ static func survey(root: Node) -> Dictionary:
 	var plants := 0
 	var floating: Array[String] = []
 	for n in root.find_children("*", "Node3D", true, false):
+		if String(n.name).begins_with("LYSGRoofTree_"): # 定鼎门城墙后面故意垫高、只露树冠的
+			continue
 		if not n.has_meta(GlbLoader.SOURCE_META) or not plants().has(n.get_meta(GlbLoader.SOURCE_META)):
 			continue
 		var only: Array = plants()[n.get_meta(GlbLoader.SOURCE_META)]
