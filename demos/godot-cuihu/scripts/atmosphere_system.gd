@@ -1563,8 +1563,9 @@ func _sync_particle_emitters() -> void:
 			else:
 				golden_motes_mat.albedo_color = Color(1.00, 0.88, 0.52, 0.85)
 	for e in [rain_particles, snow_particles, spring_petals, spring_catkins, autumn_maple_leaves]:
-		if e != null and e.emitting:
+		if e != null and e.emitting and not e.visible:
 			e.visible = true
+			e.restart() # 藏着的时候粒子是冻住的，不重启会在老地方闪一下
 
 
 func _apply_particles_dynamic() -> void:
