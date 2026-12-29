@@ -32,6 +32,13 @@ static func run(main_node: Node) -> void:
 	var boss: BattleUnit = _bm.dummies[0]
 	check.call(_bm.allies.size() == 1 and zhao.is_friend() and not zhao.is_player and zhao.grid_cell.x > boss.grid_cell.x and hero.grid_cell.x < boss.grid_cell.x, "zhao_stands_behind_the_bandits", str(zhao.grid_cell))
 	check.call(zhao.max_ward > 0 and _bm.get_foes(zhao).size() == 3 and _bm.get_foes(boss) == [hero, zhao], "sides_are_right")
+	var bare: Array[String] = [] # 上场的人都得有自己的架势，不能拿平时站着的图顶
+	for enc: Dictionary in (EnemyAI.load_data()["encounters"] as Dictionary).values():
+		for u: Dictionary in enc.get("units", []) + enc.get("allies", []):
+			var who := str(u.get("sprite", ""))
+			if who.begins_with("npc_") and not BattleUnit.has_own_combat_sheet(who):
+				bare.append(who)
+	check.call(bare.is_empty(), "every_fighter_has_a_stance", str(bare))
 	_bm._refresh_hud_all()
 	var ids := _bm.hud.turn_order_bar.entries.filter(func(e: Dictionary) -> bool: return bool(e["is_player"])).map(func(e: Dictionary) -> String: return str(e["id"]))
 	check.call(ids.has("ally_zhao") and ids.has("hero"), "zhao_in_turn_bar_as_friend", str(ids))
