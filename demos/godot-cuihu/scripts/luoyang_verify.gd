@@ -466,6 +466,9 @@ static func run(main_node: Node3D) -> void:
 	for at: Array in [[24.4, 4.0, -26.9], [0.0, 1.3, -10.6], [-56.0, -0.9, -16.0], [81.0, 0.0, -8.0], [0.0, 4.0, -34.0], [48.0, -1.2, 5.6]]:
 		var moved: Dictionary = WorldRouter.upgrade_world({"region_id": C01, "spawn_id": "plaza", "pos": at, "luoyang_layout": 2})
 		kept = kept and moved["pos"] == at and int(moved["luoyang_layout"]) == WorldRouter.LUOYANG_LAYOUT
+	for o: Array in OLD_DOORS: # 样板街那一版的存档也一样挪
+		var old: Dictionary = WorldRouter.upgrade_world({"region_id": C01, "spawn_id": "plaza", "pos": [o[0].x, o[0].y, o[0].z], "luoyang_layout": 3})
+		kept = kept and absf(float(old["pos"][2]) - (-26.4 if o[0].z < -20.0 else -2.4)) < 0.01
 	check.call(kept, "unmoved_spots_stay")
 	# 夜里下着雨、当时还写死成秋天的存档：读回来季节按年历，夜和雨不变
 	router.travel_to(C01, "plaza", true)

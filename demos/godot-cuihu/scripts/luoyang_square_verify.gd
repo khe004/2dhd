@@ -18,7 +18,7 @@ const WALK := [
 	Vector2(-65.0, -3.0), Vector2(-67.0, -5.6), Vector2(-67.0, -8.5), Vector2(-67.0, -5.6), Vector2(-68.6, -3.0), Vector2(-75.0, -2.6), Vector2(-82.0, -1.0), Vector2(-70.0, 0.6), Vector2(-57.0, 0.6), Vector2(-43.0, 0.6), Vector2(-29.0, -0.4), Vector2(-13.0, -0.4), Vector2(-13.0, 4.0), Vector2(-4.0, 5.6), Vector2(0.0, 4.0),
 	Vector2(0.0, -2.0), Vector2(0.0, -10.6),
 	# 上到北街：六扇门 → 铁匠铺 → 东头 → 镖局 → 药铺 → 布庄 → 西头 → 北邙门 → 再下坡回广场
-	Vector2(0.0, -21.6), Vector2(0.0, -24.6), Vector2(9.6, -25.4), Vector2(9.6, -31.6), Vector2(9.6, -35.6), Vector2(9.6, -31.6), Vector2(9.6, -25.4), Vector2(24.4, -25.6), Vector2(24.4, -30.4), Vector2(24.4, -25.6), Vector2(30.0, -25.6), Vector2(30.0, -33.0), Vector2(30.0, -25.6), Vector2(12.0, -25.8), Vector2(-8.6, -26.2), Vector2(-8.6, -32.2), Vector2(-13.4, -32.4), Vector2(-9.6, -32.4), Vector2(-9.6, -34.9), Vector2(-9.6, -26.4),
+	Vector2(0.0, -21.6), Vector2(0.0, -24.6), Vector2(9.6, -25.4), Vector2(9.6, -31.6), Vector2(9.6, -35.6), Vector2(9.6, -31.6), Vector2(9.6, -25.4), Vector2(24.4, -25.6), Vector2(24.4, -30.4), Vector2(24.4, -25.6), Vector2(30.0, -25.6), Vector2(30.0, -32.2), Vector2(31.6, -32.5), Vector2(30.0, -32.2), Vector2(30.0, -25.6), Vector2(12.0, -25.8), Vector2(-8.6, -26.2), Vector2(-8.6, -32.2), Vector2(-13.4, -32.4), Vector2(-9.6, -32.4), Vector2(-9.6, -34.9), Vector2(-9.6, -26.4),
 	Vector2(-15.6, -25.6), Vector2(-18.4, -25.6), Vector2(-25.4, -26.4), Vector2(-25.4, -32.6), Vector2(-23.8, -34.0), Vector2(-23.8, -36.3), Vector2(-23.8, -34.0), Vector2(-25.4, -32.6), Vector2(-25.4, -26.4), Vector2(-34.0, -26.4), Vector2(-34.0, -30.4), Vector2(-34.0, -26.4), Vector2(-37.4, -26.0), Vector2(-17.0, -25.6), Vector2(0.0, -25.8), Vector2(0.0, -36.8), Vector2(0.0, -24.6), Vector2(0.0, -4.4),
 ]
 const VENDORS := {"npc_ly_vendor_fruit": "LYS_CounterOchre", "npc_ly_vendor_snack": "LYS_CounterRed", "npc_ly_vendor_silk": "LYS_StallBlue"}
@@ -112,7 +112,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(at_rail, "pavement_ends_closed", "x=%.2f" % player.position.x)
 	# 台基边上不能直接掉下来
 	var drop := 0.0
-	for e: Array in [[Vector3(13.2, 0.6, -9.9), Vector2(9.0, -9.9), Vector2(9.0, -8.5)], [Vector3(24.0, 0.3, -5.5), Vector2(27.6, -5.5), Vector2(27.6, -4.4)], [Vector3(49.3, 0.6, -9.1), Vector2(55.2, -9.1), Vector2(55.2, -7.4)], [Vector3(11.0, 5.2, -35.4), Vector2(16.6, -35.4), Vector2(16.6, -33.6)], [Vector3(-10.1, 5.35, -34.6), Vector2(-15.0, -34.6), Vector2(-15.0, -33.0)], [Vector3(-11.0, 4.9, -32.2), Vector2(-13.4, -31.8), Vector2(-13.4, -29.0)], [Vector3(-35.5, 0.9, -9.2), Vector2(-39.2, -9.2), Vector2(-39.2, -7.6)]]:
+	for e: Array in [[Vector3(13.2, 0.6, -9.9), Vector2(9.0, -9.9), Vector2(9.0, -8.5)], [Vector3(24.0, 0.3, -5.5), Vector2(27.6, -5.5), Vector2(27.6, -4.4)], [Vector3(49.3, 0.6, -9.1), Vector2(55.2, -9.1), Vector2(55.2, -7.4)], [Vector3(11.0, 5.2, -35.4), Vector2(16.6, -35.4), Vector2(16.6, -33.6)], [Vector3(-10.1, 5.35, -34.6), Vector2(-15.0, -34.6), Vector2(-15.0, -33.0)], [Vector3(-11.0, 4.9, -32.2), Vector2(-13.4, -31.8), Vector2(-13.4, -29.0)], [Vector3(-35.5, 0.85, -9.2), Vector2(-39.2, -9.2), Vector2(-39.2, -7.6)]]:
 		player.set_pose(e[0], 0, 0)
 		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[1]]))[1]))
 		drop = maxf(drop, float((await WudangWildVerify._walk(main_node, [e[2]]))[1]))

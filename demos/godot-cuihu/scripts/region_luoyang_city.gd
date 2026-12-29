@@ -16,7 +16,7 @@ const BANK := -1.25 # 广场两边和南边的草坡
 const TOP := 4.0
 const X_END := 29.0 # 东头接东市，西头接西坊
 const TERRACE_WEST := -42.0 # 再往西是西坊的院子
-const TERRACE_EAST := 76.0 # 北边的台地一直铺到东市城门边
+const TERRACE_EAST := 77.5 # 北边的台地一直铺到东市城门边的城墙底下
 const WALK_X := 28.4
 const ROAD_Z := Vector2(-3.6, 1.0)
 
@@ -47,8 +47,8 @@ const LAMPS := [
 	Vector3(-4.2, SQUARE, 7.6), Vector3(4.2, SQUARE, 7.6), Vector3(-4.2, SOUTH, 12.6), Vector3(4.2, SOUTH, 12.6), Vector3(-4.2, SOUTH, 18.4), Vector3(4.2, SOUTH, 18.4),
 ]
 const TREES := [
-	["fol_maple_full", -13.6, -11.0], ["fol_maple_sapling", 5.6, -10.6], ["fol_maple_lean", 20.3, -11.0], ["fol_maple_full", -28.4, -9.8], ["fol_maple_sapling", -4.3, -10.8], ["bamboo_cluster", -4.6, -8.4], 
-	["fol_maple_sapling", -39.4, -14.2], ["fol_maple_lean", -24.6, -14.4], ["fol_maple_sapling", -6.5, -14.4], ["fol_maple_sapling", 6.5, -14.4], ["fol_maple_lean", 26.6, -14.4],
+	["fol_maple_full", -13.6, -11.0], ["fol_maple_sapling", 5.6, -10.6], ["fol_maple_lean", 20.8, -13.6], ["fol_maple_full", -28.4, -9.8], ["fol_maple_sapling", -4.3, -10.8], ["bamboo_cluster", -4.6, -8.4], 
+	["fol_maple_sapling", -39.4, -14.2], ["fol_maple_lean", -24.6, -14.4], ["fol_maple_sapling", 6.5, -14.4], ["fol_maple_lean", 26.6, -14.4],
 	["fol_maple_full", -17.0, -18.4], ["fol_pine_young", -9.4, -18.6], ["fol_maple_full", 10.0, -18.4], ["fol_pine_young", 19.0, -18.6], ["fol_maple_full", 31.0, -18.4], ["fol_maple_full", -30.0, -18.4], ["fol_maple_full", 42.0, -18.0], ["fol_maple_full", 52.4, -18.2], ["fol_maple_lean", 40.9, -14.4], ["fol_maple_full", 59.4, -13.6], ["fol_maple_lean", 66.4, -14.4], ["fol_maple_full", 63.0, -18.2], ["fol_maple_full", 72.6, -18.2], ["bamboo_cluster", -12.1, -7.9], ["bamboo_cluster", -5.9, -7.9], ["fol_maple_full", -39.0, -18.0],
 	["fol_willow_weeping", -25.0, 13.4], ["fol_willow_weeping", 25.0, 13.4], ["fol_maple_sapling", -22.4, 3.0], ["fol_maple_sapling", 22.4, 3.0], ["fol_maple_sapling", -27.4, 4.6], ["fol_maple_sapling", 27.4, 4.6], ["fol_maple_sapling", -19.4, 14.4], ["fol_maple_sapling", 19.4, 14.4],
 ]
@@ -144,6 +144,10 @@ static func plant_height(p: Vector2) -> float:
 		for s: Array in block[0]: # 往后退的铺面，后墙压到台地上
 			if absf(p.x - block[1].x - float(s[1])) < float(s[6]) + 0.7 and p.y > block[1].z + float(s[2]) - float(s[7]) - 1.0:
 				return NAN
+	for h: Array in RegionLuoyangEastMarket.HOUSES:
+		var c := Vector2(h[1], h[2]) + Vector2(RegionLuoyangEastMarket.AT.x, RegionLuoyangEastMarket.AT.z)
+		if absf(p.x - c.x) < float(h[3]) + 0.3 and p.y > c.y - 5.4:
+			return NAN
 	for s: Array in SHOPS:
 		if absf(p.x - float(s[1])) < float(s[6]) + 0.55 and p.y > float(s[2]) - float(s[7]) - 0.4:
 			return NAN
@@ -350,8 +354,9 @@ func _build_courts(root: Node3D) -> void:
 		_run(root, "LYC_Wall", Vector3(x.x, 0.0, -5.8), Vector3(x.y, 0.0, -5.8))
 	for x: float in [7.9, 18.5]:
 		_run(root, "LYC_Wall", Vector3(x, 0.0, -6.0), Vector3(x, 0.0, -11.0))
-	for q: Array in [[9.7, -7.4], [17.0, -8.5]]:
-		_wd(root, "cv_village.glb", "CV_Training", Vector3(q[0], 0.0, q[1]), Vector3(2.6, 0.7, 0.8))
+	for q: Array in [[10.1, -7.3], [16.9, -7.0]]: # 模型往左偏 0.29
+		_wd(root, "cv_village.glb", "CV_Training", Vector3(q[0], 0.0, q[1]), Vector3.ZERO)
+		box_col(Vector3(float(q[0]) - 0.29, 0.35, q[1]), Vector3(2.84, 0.7, 0.84))
 
 
 func _build_props() -> void:

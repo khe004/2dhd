@@ -29,7 +29,7 @@ const POINTS := [
 	{"id": "stall_silk", "label": "绸布香囊摊", "verb": "挑选绸缎", "pos": Vector3(88.2, 0.0, -3.7), "radius": 1.6},
 	{"id": "east_gate_locked", "label": "嵩阳门", "verb": "探看城门", "pos": Vector3(81.0, 0.0, -8.3), "radius": 1.8},
 	# 西坊
-	{"id": "west_pawnshop", "label": "恒通当铺", "verb": "询价典当", "pos": Vector3(-35.5, 0.9, -9.0), "radius": 1.6},
+	{"id": "west_pawnshop", "label": "恒通当铺", "verb": "询价典当", "pos": Vector3(-35.5, 0.85, -9.0), "radius": 1.6},
 	{"id": "west_grocer", "label": "西坊杂货铺", "verb": "采买日用", "pos": Vector3(-46.4, 0.3, -6.0), "radius": 1.6},
 	{"id": "west_courtyard", "label": "西坊民居院门", "verb": "叩门问讯", "pos": Vector3(-67.0, 0.3, -8.6), "radius": 1.6},
 	{"id": "west_lane_arch", "label": "幽巷口", "verb": "驻足观望", "pos": Vector3(-56.0, 0.0, -4.8), "radius": 1.5},

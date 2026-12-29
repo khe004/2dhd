@@ -727,7 +727,7 @@ static func _step_off_moved_shops(world: Dictionary, p: Variant) -> void:
 	var z := float(p[2])
 	if x > -40.0 and x < 31.0 and absf(x) > 3.5 and z < -28.0 and z > -40.0:
 		world["pos"] = [x, 4.45 if x < -17.0 else 4.0, -26.4]
-	elif z < -4.9 and z > -10.0 and absf(x) > 3.2 and absf(x + 56.0) > 3.0 and absf(x - 81.0) > 3.7:
+	elif z < -4.4 and z > -10.0 and absf(x) > 3.2 and absf(x + 56.0) > 3.0 and absf(x - 81.0) > 3.7:
 		world["pos"] = [x, 0.0, -2.4]
 
 

@@ -35,7 +35,7 @@ const BACK_WALL_Z := -31.0
 const BACK_END := -60.0
 const GATE_W := -4.9 # 城门西边
 const GATE_E := 4.9 # 城门东边。两边的城墙都退到 BACK_WALL_Z，只有城门还在 WALL_Z
-const BACK_EAST := 76.0 # 东头一直铺到东市城门背后
+const BACK_EAST := 77.5 # 东头一直铺到东市城门边的城墙底下
 
 ## 铺面：部件、正中 x、墙面 z、台基顶高、台基宽、踏步半宽、半面宽、进深、门前街面高
 const SHOPS := [
@@ -93,7 +93,7 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 		return PODIUM_Y
 	if COURT.grow_individual(-0.5, 0.0, -0.5, -0.35).has_point(p) or (absf(p.x - MOON_X) < 0.7 and p.y > COURT.position.y and p.y < YARD_Z + 0.2):
 		return HIGH
-	if p.x < WALK_X.y and p.y < YARD_Z + 0.4:
+	if p.y < YARD_Z + 0.16:
 		var yard := court_height(COURTS, p)
 		if yard > -900.0:
 			return yard
@@ -126,7 +126,7 @@ static func plant_height(p: Vector2) -> float:
 			if absf(p.x - float(h[1])) < float(h[4]) and p.y > float(h[2]) - float(h[5]) and p.y < float(h[2]) + 1.2:
 				return NAN
 		return BACK_Y
-	if p.y < BACK_Z + 0.2:
+	if p.y < BACK_Z + 0.2 or (absf(p.x - SMITH_SHED.x) < 2.3 and p.y < SMITH_SHED.z + 0.9 and p.y > SMITH_SHED.z - 3.0):
 		return NAN
 	for s: Array in SHOPS:
 		if absf(p.x - float(s[1])) < float(s[6]) + 0.55 and p.y > float(s[2]) - float(s[7]) - 0.4:
@@ -267,6 +267,7 @@ const BACK_HOUSES := [
 const EAST_BACK := [
 	["LYS_Wuguan", 11.0, -24.6, 0.0, 6.4, 6.4, GLB], ["LYC_CottageA", 22.6, -21.4, 0.0, 2.8, 4.4, COURT_GLB], ["LYS_HouseB", 31.4, -24.4, 0.0, 4.4, 4.6, GLB], ["LYC_CottageB", 39.8, -21.6, 0.0, 2.8, 4.4, COURT_GLB], ["LYS_HouseA", 51.0, -23.6, 0.0, 4.6, 4.6, GLB],
 ]
+const SMITH_SHED := Vector3(31.8, 0.0, -9.4) # 铁匠铺料场的草棚
 const SHED := Vector3(-17.3, HIGH, -7.2)
 const COTTAGE := Vector3(-41.6, HIGH, -6.6)
 
@@ -317,7 +318,7 @@ func _build_east(root: Node3D) -> void:
 	_run(root, "LYC_Wall", Vector3(15.0, 0.0, -5.8), Vector3(17.1, 0.0, -5.8))
 	for x: float in [4.9, 17.1]:
 		_run(root, "LYC_Wall", Vector3(x, 0.0, -6.0), Vector3(x, 0.0, -11.6))
-	_part(root, "LYC_Shed", Vector3(31.8, 0.0, -9.4), "LYC_ShedSmith", 0.0, Vector3.ONE, COURT_GLB)
+	_part(root, "LYC_Shed", SMITH_SHED, "LYC_ShedSmith", 0.0, Vector3.ONE, COURT_GLB)
 	box_col(Vector3(31.8, 1.2, -9.9), Vector3(3.7, 2.4, 1.6))
 	_run(root, "LYC_Fence", Vector3(34.4, 0.0, -5.6), Vector3(34.4, 0.0, -9.6))
 	_run(root, "LYC_Fence", Vector3(31.6, 0.0, -5.6), Vector3(34.4, 0.0, -5.6))
