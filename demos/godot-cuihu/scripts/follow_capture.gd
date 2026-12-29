@@ -145,6 +145,7 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 			main_node.world_router.refresh_atmosphere()
 			main_node.hud.refresh_status()
 		main_node.atmosphere_system.set_atmosphere_from_names(look if look != "" else main_node.atmosphere_system.get_season_name(), "precip" if spec.contains("@rain") else "clear", dark, true)
+		main_node.atmosphere_system.snap_particles() # 不留上一季还没落完的
 	main_node.player.set_pose(spot[2], spot[3], 0)
 	main_node.hud.set_interact_prompt(false)
 	main_node.newbie_village.escort.announce()
