@@ -564,10 +564,11 @@ func _weather_center() -> Vector3:
 func snap_particles() -> void:
 	particle_root.position = _weather_center()
 	for e in [rain_particles, snow_particles, spring_petals, spring_catkins, autumn_maple_leaves]:
-		if e != null: # restart 会顺手打开，停着的清完再关上
-			var on: bool = e.emitting
+		if e == null:
+			continue
+		e.visible = e.emitting # 停着的不能 restart：预热会先喷满一屏。藏起来，再开的时候 _sync_particle_emitters 会亮出来
+		if e.emitting:
 			e.restart()
-			e.emitting = on
 
 
 func _process(delta: float) -> void:
@@ -1561,6 +1562,9 @@ func _sync_particle_emitters() -> void:
 				golden_motes_mat.albedo_color = Color(0.92, 1.00, 0.44, 0.95)
 			else:
 				golden_motes_mat.albedo_color = Color(1.00, 0.88, 0.52, 0.85)
+	for e in [rain_particles, snow_particles, spring_petals, spring_catkins, autumn_maple_leaves]:
+		if e != null and e.emitting:
+			e.visible = true
 
 
 func _apply_particles_dynamic() -> void:
