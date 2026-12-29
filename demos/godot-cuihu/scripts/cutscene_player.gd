@@ -804,7 +804,7 @@ func _run_step(s: Dictionary) -> void:
 			if bool(s.get("off", false)):
 				fx.douse(str(s["id"]))
 			else:
-				fx.fire(str(s["id"]), _point(s["at"]), float(s.get("size", 1.0)), float(s.get("energy", 2.6)))
+				fx.fire(str(s["id"]), _point(s["at"]), float(s.get("size", 1.0)), float(s.get("energy", 2.6)), bool(s.get("shadow", true)))
 		"gather":
 			for a in _who(s):
 				if bool(s.get("off", false)):

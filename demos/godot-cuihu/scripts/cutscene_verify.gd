@@ -104,7 +104,7 @@ static func run(main_node: Node) -> void:
 			clipped = cs.ui.view.text_lbl.text
 	check.call(cs._waiting == "choice" and cs.ui.view.choice_rows.size() == 3, "reaches_three_choices", "ticks=%d" % guard)
 	check.call(clipped == "", "lines_fit_box", clipped)
-	check.call(cs.ui.view.visible and cs.ui.view.text_lbl.text.contains("把命搁这儿"), "last_line_stays_with_choices")
+	check.call(cs.ui.view.visible and cs.ui.view.text_lbl.text.contains("可别招我"), "last_line_stays_with_choices")
 	var played := _positions(cs)
 	_press(main_node, KEY_ESCAPE)
 	check.call(cs._waiting == "choice" and not menu.is_open, "esc_does_not_skip_choice")
@@ -148,7 +148,7 @@ static func run(main_node: Node) -> void:
 	player.set_pose(Vector3(5.5, 0.65, 1.7), 1, 0)
 	cs.check_triggers()
 	_run_to(cs, "say")
-	check.call(cs.ui.view.text_lbl.text.contains("又转回来"), "second_visit_short_version", cs.ui.view.text_lbl.text)
+	check.call(cs.ui.view.text_lbl.text.contains("又错回来"), "second_visit_short_version", cs.ui.view.text_lbl.text)
 	_press(main_node, KEY_A)
 	var before_auto := cs.step_index
 	for i in range(400):
@@ -156,7 +156,7 @@ static func run(main_node: Node) -> void:
 			break
 		cs.tick(DT)
 	check.call(cs.auto_play and cs._waiting == "choice" and cs.step_index > before_auto, "auto_stops_at_choice")
-	check.call(cs.ui.view.visible and cs.ui.view.choice_rows.size() == cs._options.size() and cs.ui.view.text_lbl.text.contains("又转回来"), "choices_after_goto_are_on_screen")
+	check.call(cs.ui.view.visible and cs.ui.view.choice_rows.size() == cs._options.size() and cs.ui.view.text_lbl.text.contains("又错回来"), "choices_after_goto_are_on_screen")
 	cs.toggle_auto()
 	cs.abort()
 	# 同一段用手按，两种再来的说法都要能走到选项、停手后选得中
@@ -200,7 +200,7 @@ static func run(main_node: Node) -> void:
 	cs.check_triggers()
 	cs.tick(DT)
 	_press(main_node, KEY_ESCAPE)
-	check.call(cs._waiting == "choice" and bool(gs.get_flag("cs_heifeng_met", false)) and cs.ui.view.text_lbl.text.contains("把命搁这儿"), "skip_stops_at_choice")
+	check.call(cs._waiting == "choice" and bool(gs.get_flag("cs_heifeng_met", false)) and cs.ui.view.text_lbl.text.contains("可别招我"), "skip_stops_at_choice")
 	var worst := 0.0
 	var now := _positions(cs)
 	for id: String in played:
@@ -222,7 +222,7 @@ static func run(main_node: Node) -> void:
 	player.set_pose(Vector3(5.5, 0.65, 1.7), 1, 0)
 	cs.check_triggers()
 	cs.skip()
-	check.call(cs._waiting == "choice" and cs._options.size() == 2 and cs.ui.view.text_lbl.text.contains("又是你"), "rematch_line_and_no_second_bluff", str(cs._options.size()))
+	check.call(cs._waiting == "choice" and cs._options.size() == 2 and cs.ui.view.text_lbl.text.contains("还来？"), "rematch_line_and_no_second_bluff", str(cs._options.size()))
 
 	# ---------- 8. 正面打赢：收尾、当面交付悬赏、路障和劫匪都撤
 	var silver := gs.silver
@@ -428,7 +428,7 @@ static func _check_fx(main_node: Node, cs: CutscenePlayer, check: Callable) -> v
 		"thug": {"enemy": "wudang_ironarm", "name": "打手", "pos": at.call(4.0), "facing": "left", "only": ["_other"]}}}
 	cs.scenes["_other"] = {"cast": "_fx", "steps": [{"do": "ring", "at": "crowd"}]}
 	cs.scenes["_fx"] = {"cast": "_fx", "steps": [
-		{"do": "face", "who": "hero", "at": "foe"}, {"do": "fire", "id": "a", "at": at.call(-1.0)}, {"do": "fire", "id": "b", "at": at.call(1.0)},
+		{"do": "face", "who": "hero", "at": "foe"}, {"do": "fire", "id": "a", "at": at.call(-1.0)}, {"do": "fire", "id": "b", "at": at.call(1.0), "shadow": false},
 		{"do": "dim", "to": 0.8, "time": 0.4}, {"do": "gather", "who": "foe", "color": "ice", "time": 0.4}, {"do": "gather", "who": "foe", "off": true},
 		{"do": "ring", "at": "foe", "color": "ice"}, {"do": "pose", "who": "foe", "pose": "kneel"},
 		{"do": "clash", "who": ["hero", "foe"], "color": ["gold", "ice"], "push": 0.5}, {"do": "say", "who": "foe", "text": "……"},
@@ -451,6 +451,7 @@ static func _check_fx(main_node: Node, cs: CutscenePlayer, check: Callable) -> v
 	check.call(not cs.actors.has("crowd") and not cs.actors.has("thug") and not cs.is_cast_standing("_fx"), "extras_only_come_to_their_scene")
 	settle.call(2.2)
 	check.call(cs._waiting == "say" and cs.fx.clash_on() and cs.fx._fires.size() == 2 and atmo.get_cinematic_dim() > 0.75, "fx_keeps_going_while_talking", "dim=%.2f" % atmo.get_cinematic_dim())
+	check.call((cs.fx._fires["a"]["light"] as Light3D).shadow_enabled and not (cs.fx._fires["b"]["light"] as Light3D).shadow_enabled, "fire_shadow_can_be_off")
 	var beam := (cs.fx._clash["core"] as Node3D).global_position.x
 	settle.call(0.2)
 	check.call((cs.fx._clash["core"] as Node3D).global_position.x != beam and cs.fx._clash["lc"].light_energy > 0.0, "clash_light_moves")
