@@ -110,7 +110,7 @@ const SPOTS := {
 	"et_dock": ["C01_luoyang_city", "plaza", Vector3(60.2, -1.2, 5.0), 0],
 	"et_boats": ["C01_luoyang_city", "plaza", Vector3(74.0, -1.2, 5.4), 3],
 	"et_quay": ["C01_luoyang_city", "plaza", Vector3(44.0, -1.2, 5.2), 0],
-	"ly_talk_xu": ["C01_luoyang_city", "plaza", Vector3(9.4, 5.2, -31.4), 2, ["许照雪", "六扇门", "npc_ly_xu", "叫什么，从哪儿来，进城做什么。一样一样说，我记得慢。"]],
+	"ly_talk_xu": ["C01_luoyang_city", "plaza", Vector3(9.4, 5.2, -35.8), 2, ["许照雪", "六扇门", "npc_ly_xu", "叫什么，从哪儿来，进城做什么。一样一样说，我记得慢。"]],
 	"ly_talk_gu": ["C01_luoyang_city", "plaza", Vector3(-5.2, 0.0, -3.4), 1, ["顾砚舟", "洛邑书院", "npc_ly_gu", "武当来的？正好，我这本闲书里就缺一个武当弟子，你坐，我请茶。茶钱你出。"]],
 	"ly_talk_pei": ["C01_luoyang_city", "plaza", Vector3(-9.4, 0.0, -3.4), 2, ["裴先生", "刻书商人", "npc_ly_pei", "头一回来洛阳？外头风凉，先喝口热的，再说你要找的人。"]],
 	"heifeng_road": ["T02_heifeng_road_proto", "from_east", Vector3(3.0, 0.65, 1.6), 1],

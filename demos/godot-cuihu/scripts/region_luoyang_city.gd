@@ -48,7 +48,7 @@ const LAMPS := [
 ]
 const TREES := [
 	["fol_maple_full", -13.6, -11.0], ["fol_maple_sapling", 5.6, -10.6], ["fol_maple_lean", 20.8, -13.6], ["fol_maple_full", -28.4, -9.8], ["fol_maple_sapling", -4.3, -10.8], ["bamboo_cluster", -4.6, -8.4], 
-	["fol_maple_sapling", -39.4, -14.2], ["fol_maple_lean", -24.6, -14.4], ["fol_maple_sapling", 6.5, -14.4], ["fol_maple_lean", 26.6, -14.4],
+	["fol_maple_lean", -24.6, -14.4], ["fol_maple_sapling", 6.5, -14.4], ["fol_maple_lean", 26.6, -14.4],
 	["fol_maple_full", -17.0, -18.4], ["fol_pine_young", -9.4, -18.6], ["fol_maple_full", 10.0, -18.4], ["fol_pine_young", 19.0, -18.6], ["fol_maple_full", 31.0, -18.4], ["fol_maple_full", -30.0, -18.4], ["fol_maple_full", 42.0, -18.0], ["fol_maple_full", 52.4, -18.2], ["fol_maple_lean", 40.9, -14.4], ["fol_maple_full", 59.4, -13.6], ["fol_maple_lean", 66.4, -14.4], ["fol_maple_full", 63.0, -18.2], ["fol_maple_full", 72.6, -18.2], ["bamboo_cluster", -12.1, -7.9], ["bamboo_cluster", -5.9, -7.9], ["fol_maple_full", -39.0, -18.0],
 	["fol_willow_weeping", -25.0, 13.4], ["fol_willow_weeping", 25.0, 13.4], ["fol_maple_sapling", -22.4, 3.0], ["fol_maple_sapling", 22.4, 3.0], ["fol_maple_sapling", -27.4, 4.6], ["fol_maple_sapling", 27.4, 4.6], ["fol_maple_sapling", -19.4, 14.4], ["fol_maple_sapling", 19.4, 14.4],
 ]
@@ -127,7 +127,7 @@ static func sample_walkable_height(p: Vector2, _is_upper_layer: bool = false) ->
 
 ## 种花草的地方有多高；铺了石板的地方返回 NAN
 static func plant_height(p: Vector2) -> float:
-	if (absf(p.x) > X_END - 0.4 and p.y > -12.45) or p.x < TERRACE_WEST + 0.3:
+	if (absf(p.x) > X_END - 0.4 and p.y > -12.45) or p.x < TERRACE_WEST + 0.3 or p.x > TERRACE_EAST - 1.5:
 		return NAN # 东市和西坊自己种
 	for r: Array in PLANTERS:
 		if p.x > float(r[0]) + 0.1 and p.x < float(r[1]) - 0.1 and p.y > float(r[2]) + 0.05 and p.y < float(r[3]) - 0.05:

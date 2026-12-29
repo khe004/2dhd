@@ -50,7 +50,7 @@ const PLANTERS := [
 	[-30.4, -25.2, 3.65, 4.4, QUAY], [-23.4, -16.2, 3.65, 4.4, QUAY], [-8.6, -4.0, 3.65, 4.4, QUAY], [-2.6, 3.4, 3.65, 4.4, QUAY], [4.8, 9.6, 3.65, 4.4, QUAY], [16.4, 22.2, 3.65, 4.4, QUAY], [24.0, 30.2, 3.65, 4.4, QUAY],
 ]
 const TREES := [
-	["fol_maple_full", -30.0, -8.9], ["fol_maple_lean", -18.8, -9.4], ["fol_maple_full", 5.8, -8.4], ["fol_maple_sapling", 16.0, -8.4], ["fol_maple_sapling", 27.0, -8.6], ["fol_maple_full", 34.6, -10.4], ["fol_maple_lean", 45.4, -9.8], ["fol_maple_full", 28.4, -17.6], ["fol_pine_young", 36.8, -17.0], ["fol_maple_full", 43.0, -17.4],
+	["fol_maple_full", -30.0, -8.9], ["fol_maple_lean", -18.8, -9.4], ["fol_maple_full", 5.8, -8.4], ["fol_maple_sapling", 16.0, -8.4], ["fol_maple_sapling", 27.0, -8.6], ["fol_maple_full", 34.6, -10.4], ["fol_maple_lean", 45.4, -9.8], ["fol_maple_full", 27.4, -17.8], ["fol_pine_young", 36.8, -17.0], ["fol_maple_full", 43.0, -17.4],
 ]
 const LAMPS := [Vector3(-29.4, 0.0, 2.7), Vector3(-20.0, 0.0, 2.7), Vector3(-9.0, 0.0, 2.7), Vector3(9.4, 0.0, 2.7), Vector3(16.4, 0.0, 2.7), Vector3(27.6, 0.0, 2.7), Vector3(17.9, 0.0, -8.6), Vector3(24.1, 0.0, -8.6), Vector3(-15.4, QUAY, 4.5), Vector3(-3.3, QUAY, 4.3), Vector3(23.1, QUAY, 4.3)]
 ## 站着的人：贴图、位置、朝向（0 朝镜头 1 左 2 右 3 背面）
@@ -230,8 +230,8 @@ func _build_shops() -> void:
 	_part(root, "LYN_Gate", Vector3(GATE_X, 0.0, WALL_Z + 0.3), "", 0.0, Vector3.ONE, NORTH_GLB)
 	SceneSign.board(root, "lys_plaque_east", Vector3(GATE_X, 4.46, WALL_Z + 0.42), Vector3.ZERO)
 	# 城墙在城门两边往北拐：西边贴着台地上去，东边拐个角再往东
-	for q: Array in [[-1.0, -14.7, 0.0], [-1.0, -16.5, -0.02], [-1.0, -22.7, 3.9], [-1.0, -30.7, 3.9], [1.0, -14.7, 0.0], [1.0, -16.5, -0.02]]:
-		_part(root, "LYN_Wall", Vector3(GATE_X + float(q[0]) * (GATE_HALF - 0.2), q[2], q[1]), "LYEWall_%d" % root.get_child_count(), 90.0 * float(q[0]), Vector3.ONE, NORTH_GLB)
+	for q: Array in [[-1.0, -14.7, 0.0], [-0.997, -16.5, -0.02], [-1.0, -22.7, 3.9], [-1.0, -30.7, 3.9], [1.0, -14.7, 0.0], [0.997, -16.5, -0.02]]:
+		_part(root, "LYN_Wall", Vector3(GATE_X + float(q[0]) * (GATE_HALF - 0.2), q[2], q[1]), "LYEWall_%d" % root.get_child_count(), 90.0 * signf(q[0]), Vector3.ONE, NORTH_GLB)
 	for i in range(3):
 		_part(root, "LYN_Wall", Vector3(GATE_X + GATE_HALF + 3.8 + 8.0 * float(i), 0.0, WALL_BACK), "LYEWall_%dE" % i, 0.0, Vector3.ONE, NORTH_GLB)
 	for h: Array in HOUSES:

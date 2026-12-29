@@ -470,6 +470,24 @@ static func run(main_node: Node3D) -> void:
 		var old: Dictionary = WorldRouter.upgrade_world({"region_id": C01, "spawn_id": "plaza", "pos": [o[0].x, o[0].y, o[0].z], "luoyang_layout": 3})
 		kept = kept and absf(float(old["pos"][2]) - (-26.4 if o[0].z < -20.0 else -2.4)) < 0.01
 	check.call(kept, "unmoved_spots_stay")
+	# 铺面往后退，原来屋后的树容易留在屋里：四个街区的树都不许落在铺面和民居的墙里
+	var inside: Array[String] = []
+	var walls: Array[Rect2] = []
+	var trees: Array[Array] = []
+	for block: GDScript in [RegionLuoyangCity, RegionLuoyangEastMarket, RegionLuoyangNorthStreet, RegionLuoyangWestWard]:
+		var consts := block.get_script_constant_map()
+		var at: Vector3 = consts["AT"] if consts.has("AT") else Vector3.ZERO
+		for s: Array in consts["SHOPS"]:
+			walls.append(Rect2(at.x + float(s[1]) - float(s[6]), at.z + float(s[2]) - float(s[7]), 2.0 * float(s[6]), s[7]).grow(0.2))
+		for h: Array in consts.get("HOUSES", []):
+			var half := 2.6 if str(h[0]).begins_with("LYC_") else 3.8
+			walls.append(Rect2(at.x + float(h[1]) - half, at.z + float(h[2]) - 4.0, 2.0 * half, 4.0).grow(0.2))
+		for t: Array in consts["TREES"]:
+			trees.append([t[0], Vector2(at.x + float(t[1]), at.z + float(t[2]))])
+	for t: Array in trees:
+		if walls.any(func(w: Rect2) -> bool: return w.has_point(t[1])):
+			inside.append("%s %s" % [t[0], t[1]])
+	check.call(inside.is_empty() and trees.size() > 60 and walls.size() > 15, "no_trees_inside_buildings", "%d 棵 %d 间 %s" % [trees.size(), walls.size(), inside])
 	# 夜里下着雨、当时还写死成秋天的存档：读回来季节按年历，夜和雨不变
 	router.travel_to(C01, "plaza", true)
 	_set_season(main_node, 1)

@@ -115,7 +115,7 @@ static func plant_height(p: Vector2) -> float:
 			return float(r[4]) + 0.34
 	if p.x < GATE_W:
 		return _west_plant_height(p)
-	if p.y > YARD_Z - 0.05 or p.y < BACK_WALL_Z + 0.2 or absf(p.x) < 3.5 or in_court(COURTS, p):
+	if p.y > YARD_Z - 0.05 or p.y < BACK_WALL_Z + 0.2 or p.x > BACK_EAST - 1.4 or absf(p.x) < 3.5 or in_court(COURTS, p):
 		return NAN
 	if p.x < GATE_E + 0.5 and p.y < WALL_Z + 0.6:
 		return NAN # 城门和拐角的城墙脚下
@@ -321,7 +321,7 @@ func _build_east(root: Node3D) -> void:
 	_part(root, "LYC_Shed", SMITH_SHED, "LYC_ShedSmith", 0.0, Vector3.ONE, COURT_GLB)
 	box_col(Vector3(31.8, 1.2, -9.9), Vector3(3.7, 2.4, 1.6))
 	_run(root, "LYC_Fence", Vector3(34.4, 0.0, -5.6), Vector3(34.4, 0.0, -9.6))
-	_run(root, "LYC_Fence", Vector3(31.6, 0.0, -5.6), Vector3(34.4, 0.0, -5.6))
+	_run(root, "LYC_Fence", Vector3(30.6, 0.0, -5.6), Vector3(34.4, 0.0, -5.6))
 	_wd(root, "wd_back.glb", "WB_Firewood", Vector3(33.2, 0.0, -7.2), Vector3(1.8, 1.0, 0.7))
 	_wd(root, "wd_back.glb", "WB_Jar", Vector3(29.6, 0.0, -8.6), Vector3(0.9, 1.0, 0.9))
 

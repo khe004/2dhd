@@ -125,7 +125,7 @@ func _pave_courts(g: Node3D, kit: MountainKit, courts: Array, mat: Material) -> 
 			kit.edging([Vector2(x, c[2]), Vector2(x, c[3])], c[4])
 
 
-## 一段院墙或者木栅栏，从 a 到 b，按长度分成几截，每截最多压缩、拉长两成，砖缝不走样
+## 一段院墙或者木栅栏，从 a 到 b，按长度分成几截，每截的长短控制在七成到一倍四之间，像素颗粒不走样
 func _run(root: Node3D, part: String, a: Vector3, b: Vector3) -> void:
 	var unit := 3.0 if part == "LYC_Wall" else 2.0
 	var d := b - a
