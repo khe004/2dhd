@@ -1,7 +1,7 @@
 class_name WeaponSounds
 extends RefCounted
 
-## 谁手里是什么兵器，出招和打中各是什么声音（看板 #132）。没录专门声音的先用原来那套。
+## 谁手里是什么兵器，出招和打中各是什么声音（看板 #136）。没录专门声音的先用原来那套。
 
 const BARE_SHEETS: Array[String] = ["fist", "palm", "claw", "iron", "taiji_a", "taiji_b"]
 const KIND_BY_SPRITE := {

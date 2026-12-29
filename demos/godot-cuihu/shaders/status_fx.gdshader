@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
 
-// 状态效果（看板 #132）：脚下一圈加下半身一层，按人物的像素颗粒画。
+// 状态效果（看板 #136）：脚下一圈加下半身一层，按人物的像素颗粒画。
 // upright = 1 是立在身前的那层，0 是贴地的那层。
 
 uniform int kind = 0; // 0 灼烧 1 中毒 2 寒霜 3 流血 4 太极

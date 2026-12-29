@@ -962,7 +962,7 @@ class AssetSpec:
     builder: callable
 
 
-# 兵器声（看板 #132）：剑清亮带颤音，刀沉、带铁片刮擦，拳只有风声和皮肉闷响
+# 兵器声（看板 #136）：剑清亮带颤音，刀沉、带铁片刮擦，拳只有风声和皮肉闷响
 def _whoosh(n, rng, low, high, at, width):
     t = np.arange(n) / SR
     return butter_filter(rng.standard_normal(n), "bandpass", (low, high), order=2) * np.exp(-((t - at) / width) ** 2)

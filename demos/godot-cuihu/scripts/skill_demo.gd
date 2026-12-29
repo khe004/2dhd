@@ -117,7 +117,7 @@ static func _run_foe(bm: BattleManager, sid: String) -> void:
 		await bm.get_tree().process_frame
 
 
-## 状态效果和兵器声的样板（看板 #132）：先挨个亮状态，再剑、刀、拳各打两下
+## 状态效果和兵器声的样板（看板 #136）：先挨个亮状态，再剑、刀、拳各打两下
 ## --demo-skill=fx,,heifeng_bandits
 static func _run_fx(bm: BattleManager) -> void:
 	var tree := bm.get_tree()

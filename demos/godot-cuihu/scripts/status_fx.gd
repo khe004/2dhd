@@ -1,7 +1,7 @@
 class_name StatusFx
 extends Node3D
 
-## 身上带着状态时，脚下和下半身一直有的效果（看板 #132）。挂在 BattleUnit 底下，自己看它的状态。
+## 身上带着状态时，脚下和下半身一直有的效果（看板 #136）。挂在 BattleUnit 底下，自己看它的状态。
 ## 最多同时画两样；再多就轮流换，免得盖住人。
 
 const KINDS := {"burn": 0, "poison": 1, "frost": 2, "bleed": 3, "taiji": 4}
