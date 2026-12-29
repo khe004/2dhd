@@ -479,15 +479,16 @@ static func run(main_node: Node3D) -> void:
 		var at: Vector3 = consts["AT"] if consts.has("AT") else Vector3.ZERO
 		for s: Array in consts["SHOPS"]:
 			walls.append(Rect2(at.x + float(s[1]) - float(s[6]), at.z + float(s[2]) - float(s[7]), 2.0 * float(s[6]), s[7]).grow(0.2))
-		for h: Array in consts.get("HOUSES", []):
-			var half := 2.6 if str(h[0]).begins_with("LYC_") else 3.8
-			walls.append(Rect2(at.x + float(h[1]) - half, at.z + float(h[2]) - 4.0, 2.0 * half, 4.0).grow(0.2))
+		for list: String in ["HOUSES", "SLOPE_HOUSES", "BACK_HOUSES", "EAST_BACK"]:
+			for h: Array in consts.get(list, []):
+				var half: float = {"LYS_HouseA": 4.0, "LYS_HouseB": 3.6}.get(h[0], 2.4 if str(h[0]).begins_with("LYC_") else 5.0)
+				walls.append(Rect2(at.x + float(h[1]) - half, at.z + float(h[2]) - 4.0, 2.0 * half, 4.0).grow(0.2))
 		for t: Array in consts["TREES"]:
 			trees.append([t[0], Vector2(at.x + float(t[1]), at.z + float(t[2]))])
 	for t: Array in trees:
 		if walls.any(func(w: Rect2) -> bool: return w.has_point(t[1])):
 			inside.append("%s %s" % [t[0], t[1]])
-	check.call(inside.is_empty() and trees.size() > 60 and walls.size() > 15, "no_trees_inside_buildings", "%d 棵 %d 间 %s" % [trees.size(), walls.size(), inside])
+	check.call(inside.is_empty() and trees.size() > 60 and walls.size() > 30, "no_trees_inside_buildings", "%d 棵 %d 间 %s" % [trees.size(), walls.size(), inside])
 	# 夜里下着雨、当时还写死成秋天的存档：读回来季节按年历，夜和雨不变
 	router.travel_to(C01, "plaza", true)
 	_set_season(main_node, 1)

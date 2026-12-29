@@ -303,7 +303,7 @@ func _build_west(root: Node3D) -> void:
 	for i in range(7):
 		_part(root, "LYN_Wall", Vector3(GATE_W - 3.8 - 8.0 * float(i), BACK_Y, BACK_WALL_Z), "LYNWall_%dW" % i, 0.0, Vector3.ONE, NORTH_GLB)
 	for z: float in [-17.4, -25.4, -29.0]:
-		_part(root, "LYN_Wall", Vector3(GATE_W + 0.2, 0.0 if z > -20.0 else 0.02, z), "LYNWall_R%d" % int(-z), -90.0, Vector3.ONE, NORTH_GLB)
+		_part(root, "LYN_Wall", Vector3(GATE_W + (0.2 if z > -28.0 else 0.215), 0.0 if z > -28.0 else -0.02, z), "LYNWall_R%d" % int(-z), -90.0, Vector3.ONE, NORTH_GLB)
 
 
 ## 东半段：六扇门退到院子后面，临街两道矮墙；铁匠铺贴着街，东边留一块料场
@@ -313,7 +313,7 @@ func _build_east(root: Node3D) -> void:
 	for i in range(9):
 		_part(root, "LYN_Wall", Vector3(GATE_E + 3.8 + 8.0 * float(i), BACK_Y, BACK_WALL_Z), "LYNWall_%dE" % i, 0.0, Vector3.ONE, NORTH_GLB)
 	for z: float in [-17.4, -25.4, -29.0]:
-		_part(root, "LYN_Wall", Vector3(GATE_E - 0.2, 0.0 if z > -20.0 else 0.02, z), "LYNWall_RE%d" % int(-z), 90.0, Vector3.ONE, NORTH_GLB)
+		_part(root, "LYN_Wall", Vector3(GATE_E - (0.2 if z > -28.0 else 0.215), 0.0 if z > -28.0 else -0.02, z), "LYNWall_RE%d" % int(-z), 90.0, Vector3.ONE, NORTH_GLB)
 	_run(root, "LYC_Wall", Vector3(4.9, 0.0, -5.8), Vector3(7.0, 0.0, -5.8))
 	_run(root, "LYC_Wall", Vector3(15.0, 0.0, -5.8), Vector3(17.1, 0.0, -5.8))
 	for x: float in [4.9, 17.1]:
