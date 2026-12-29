@@ -384,7 +384,7 @@ func _build_undergrowth() -> void:
 			(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# 能走的地方长草，只空出踩出来的路
 	var paths := WildGround.dirt_paths()
-	var skip := func(p: Vector2) -> bool: return WildGround.water_at(p).x < 0.4 or GroundBlend.path_distance(p, paths) < 0.2 or _near_rock(p, -0.2)
+	var skip := func(p: Vector2) -> bool: return WildGround.water_at(p).x < 0.4 or GroundBlend.path_distance(p, paths) < 0.2 or _near_rock(p, -0.2) or WildGround.open_view(p) > 0.0
 	var n := 0
 	for m: Array in [
 		[Rect2(-34.0, -14.0, 24.0, 15.0), 3.6, 0.12], [Rect2(-10.0, -5.0, 24.0, 17.0), 4.0, 0.25], [Rect2(-10.0, -21.0, 25.0, 16.0), 3.2, 0.2],

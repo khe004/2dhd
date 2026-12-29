@@ -96,22 +96,26 @@ static func run(main_node: Node3D) -> void:
 			gone = gone and node.visible and absf(y) - (node.mesh as QuadMesh).size.y * 0.5 > (f["at"] as Vector3).z * tan(deg_to_rad(cam_now.fov) * 0.5) * 0.9
 		check.call(gone, "front_slides_right_off_the_screen", "%s 还露 %.3f" % [id, vista.front_weight(player.position)])
 
-	# 打起来以后棋盘照旧用那排水墨山，打完又收起来
-	router.travel_to(ROAD, "from_east", true)
-	var road := router.active_region_node.find_children("*", "FarVista", true, false)[0] as FarVista
-	var fronts := road.find_children("Front_*", "", false, false)
-	var shown := func() -> int: return fronts.filter(func(n: Node) -> bool: return (n as Node3D).is_visible_in_tree()).size()
-	player.set_pose(PLACES[0][2][1], 0, 0)
-	road.sync()
-	var before: int = shown.call()
-	main_node._enter_battle_immediate(false)
-	await tree.process_frame
-	check.call(ink.visible and not road.is_visible_in_tree() and shown.call() == 0, "battle_board_keeps_ink_mountains")
-	main_node._exit_battle_immediate()
-	player.set_pose(PLACES[0][2][1], 0, 0)
-	await tree.process_frame
-	await tree.process_frame
-	check.call(not ink.visible and road.is_visible_in_tree() and before > 0 and shown.call() == before, "vista_back_after_battle", "%d / %d" % [shown.call(), before])
+	# 打起来以后棋盘照旧用那排水墨山，打完远景回来
+	for place: Array in [PLACES[0], PLACES[2]]:
+		var id: String = place[0]
+		var spot: Vector3 = place[2][1]
+		router.travel_to(id, place[1], true)
+		await tree.process_frame
+		var vista := router.active_region_node.find_children("*", "FarVista", true, false)[0] as FarVista
+		var fronts := vista.find_children("Front_*", "", false, false)
+		var shown := func() -> int: return fronts.filter(func(n: Node) -> bool: return (n as Node3D).is_visible_in_tree()).size()
+		player.set_pose(spot, 0, 0)
+		vista.sync()
+		var before: int = shown.call()
+		main_node._enter_battle_immediate(false)
+		await tree.process_frame
+		check.call(ink.visible and not vista.is_visible_in_tree() and shown.call() == 0, "battle_board_as_before", id)
+		main_node._exit_battle_immediate()
+		player.set_pose(spot, 0, 0)
+		await tree.process_frame
+		await tree.process_frame
+		check.call(not ink.visible and vista.is_visible_in_tree() and before > 0 and shown.call() == before, "vista_back_after_battle", "%s %d / %d" % [id, shown.call(), before])
 
 	for f in DirAccess.get_files_at("res://assets/textures"):
 		if f.ends_with(".import") and (f.begins_with("far_") or f.begins_with("front_")):
