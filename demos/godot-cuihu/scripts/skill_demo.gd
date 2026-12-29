@@ -25,6 +25,10 @@ static func run(main_node: Node, spec: String) -> void:
 		atmo.set_atmosphere_from_names(arg[3], "clear", false, true)
 		for p in [atmo.spring_petals, atmo.spring_catkins, atmo.autumn_maple_leaves, atmo.snow_particles]:
 			p.visible = p.emitting
+	if sid == "boon":
+		await _run_boon(bm)
+		tree.quit(0)
+		return
 	if sid == "status":
 		await _run_status(bm)
 		tree.quit(0)
@@ -181,6 +185,40 @@ const STATUS_NAMES := {
 	"slack": "卸劲", "root": "封步", "coil": "缠身", "ward_broken": "破体",
 	"pulse_lock": "扣脉", "mianjin": "绵劲", "inner_wound": "内伤", "armor_shred": "破甲",
 }
+
+
+## 只看正面状态。--demo-skill=boon,,heifeng_bandits
+static func _run_boon(bm: BattleManager) -> void:
+	var tree := bm.get_tree()
+	bm.hero.set_grid_cell(Vector2i(6, 5), true)
+	bm.hero.set_facing_dir(Vector2i(1, 0))
+	var rest: Array[BattleUnit] = []
+	rest.append_array(bm.dummies)
+	rest.append_array(bm.allies)
+	for i in range(rest.size()):
+		rest[i].set_grid_cell(Vector2i(9, 5) if i == 0 else Vector2i(10 + i, 2), true)
+		rest[i].face_toward_cell(bm.hero.grid_cell)
+	bm.stage.recenter_camera()
+	bm.stage.zoom_camera(-1.0)
+	await tree.create_timer(1.0).timeout
+	for id: String in BOON_NAMES:
+		for u: BattleUnit in [bm.hero, rest[0]]:
+			u.guard_turns = 2 if id == "guard" else 0
+			u.qinggong_buff_turns = 2 if id == "qinggong" else 0
+			u.taiji = 3 if id == "taiji" else 0
+			u.sword_qi = 3 if id == "sword_qi" else 0
+			u.fist_force = 3 if id == "fist_force" else 0
+			u.next_hit_bonus = 0.3 if id == "charge" else 0.0
+			u.raging = id == "rage"
+			if id == "heal":
+				u.hp = u.max_hp / 2
+				u.apply_heal(u.max_hp / 4)
+		bm.hud.spawn_floating_text(bm.hero.get_head_world_pos(), bm.camera, BOON_NAMES[id], Color.WHITE, true)
+		await tree.create_timer(3.6).timeout
+
+
+const BOON_NAMES := {"guard": "架招", "heal": "回血", "qinggong": "轻身", "taiji": "太极",
+	"sword_qi": "剑气", "fist_force": "拳劲", "charge": "蓄势", "rage": "发狂"}
 
 
 ## 只看状态：主角和一个敌人身上挨个换，镜头拉近。--demo-skill=status,,heifeng_bandits

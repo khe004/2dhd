@@ -25,7 +25,7 @@ func _ready() -> void:
 	unit = get_parent() as BattleUnit
 
 
-## 身上现在有哪几样要画的。只画负面的，太极这些正面的等 Kai 定了样子再加
+## 身上现在有哪几样要画的。只画负面的，正面的在 boon_fx.gd
 static func active(u: BattleUnit) -> Array[String]:
 	var out: Array[String] = []
 	if not u.is_alive:
@@ -65,11 +65,7 @@ func _process(delta: float) -> void:
 			(m.material_override as ShaderMaterial).set_shader_parameter("strength", _seen[id])
 
 
-## which：0 身后，1 身前，2 贴地
 func _layer(id: String, which: int) -> MeshInstance3D:
-	var q := QuadMesh.new()
-	var grain := GROUND_PX if which == 2 else BODY_PX
-	q.size = grain * BattleUnit.PIXEL_SIZE
 	var mat := ShaderMaterial.new()
 	if id == "burn":
 		mat.shader = load("res://shaders/status_flame.gdshader") as Shader
@@ -77,9 +73,16 @@ func _layer(id: String, which: int) -> MeshInstance3D:
 	else:
 		mat.shader = load("res://shaders/status_fx.gdshader") as Shader
 		mat.set_shader_parameter("kind", KINDS[id])
-		mat.set_shader_parameter("layer", which)
+	return add_quad(self, mat, which, GROUND_PX if which == 2 else BODY_PX)
+
+
+## 摆一层。which：0 身后，1 身前，2 贴地；grain 是这一层有多少个像素，颗粒和人物一样大
+static func add_quad(holder: Node3D, mat: ShaderMaterial, which: int, grain: Vector2) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = grain * BattleUnit.PIXEL_SIZE
+	mat.set_shader_parameter("layer", which)
 	mat.set_shader_parameter("px", grain)
-	mat.set_shader_parameter("seed", float(unit.get_instance_id() % 97))
+	mat.set_shader_parameter("seed", float(holder.get_parent().get_instance_id() % 97))
 	mat.render_priority = [-1, 2, -2][which]
 	var m := MeshInstance3D.new()
 	m.mesh = q
@@ -91,5 +94,5 @@ func _layer(id: String, which: int) -> MeshInstance3D:
 		m.position.y = 0.035
 	else:
 		m.position.y = q.size.y * 0.5
-	add_child(m)
+	holder.add_child(m)
 	return m
