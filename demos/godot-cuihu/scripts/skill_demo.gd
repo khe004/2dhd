@@ -191,7 +191,7 @@ const STATUS_NAMES := {
 }
 
 
-## 斗气样板：主角和一个敌人先后换两种样子。--demo-skill=orb,,heifeng_bandits
+## 斗气样板：主角和一个敌人先各来一种，再两种叠着。--demo-skill=orb,,heifeng_bandits
 static func _run_orb(bm: BattleManager) -> void:
 	var tree := bm.get_tree()
 	var rest := _line_up(bm)
@@ -200,11 +200,12 @@ static func _run_orb(bm: BattleManager) -> void:
 	for u: BattleUnit in [bm.hero, rest[0]]:
 		orbs.append(QiOrbFx.new())
 		u.add_child(orbs[-1])
-	for id: String in ["chunyang", "taiji"]:
+	var steps := [["纯阳功", ["chunyang"], 6.0], ["太极功", ["taiji"], 6.0], ["两种叠着", ["chunyang", "taiji"], 9.0]]
+	for step: Array in steps:
 		for o in orbs:
-			o.style = id
-		bm.hud.spawn_floating_text(bm.hero.get_head_world_pos(), bm.camera, {"chunyang": "纯阳功", "taiji": "太极功"}[id], Color.WHITE, true)
-		await tree.create_timer(7.0).timeout
+			o.styles.assign(step[1])
+		bm.hud.spawn_floating_text(bm.hero.get_head_world_pos(), bm.camera, step[0], Color.WHITE, true)
+		await tree.create_timer(step[2]).timeout
 
 
 ## 只看泛用的正面状态。--demo-skill=boon,,heifeng_bandits
