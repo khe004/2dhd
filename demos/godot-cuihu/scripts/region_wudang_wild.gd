@@ -15,7 +15,7 @@ const BARRIER_POS := Vector3(31.0, 2.5, 8.9)
 ## 岩壁和大石头：x、z、宽、深、顶面高度、转角。宽到 7 米以上用高崖，3 米以上用矮崖，其余是散石
 const PRINTS_ROCK := 27 # ROCKS 里脚印石壁是第几块
 const ROCKS := [
-	[-30.0, -28.8, 9.0, 4.4, 11.5, 8.0], [-21.0, -29.6, 11.0, 4.6, 12.0, -6.0], [-11.6, -30.6, 8.5, 5.0, 10.6, 10.0], [-5.2, -32.4, 8.4, 4.6, 9.6, -8.0], [9.0, -32.4, 8.4, 4.6, 9.2, 6.0], [2.0, -33.4, 8.4, 5.2, 8.6, 0.0],
+	[-30.0, -28.8, 9.0, 4.4, 11.5, 8.0], [-25.2, -27.0, 2.4, 1.7, 6.5, -6.0], [-8.6, -30.2, 7.0, 5.0, 10.0, 10.0], [-5.2, -32.4, 8.4, 4.6, 9.6, -8.0], [9.0, -32.4, 8.4, 4.6, 9.2, 6.0], [2.0, -33.4, 8.4, 5.2, 8.6, 0.0],
 	[16.4, -30.6, 8.0, 5.0, 8.6, -12.0], [25.0, -22.4, 7.4, 4.0, 7.0, 6.0], [35.4, -18.6, 7.0, 4.2, 7.4, -10.0],
 	[-35.6, -8.0, 4.4, 7.0, 6.8, 80.0], [-32.6, -20.6, 4.2, 5.6, 7.6, 95.0], [-10.0, -26.6, 3.4, 2.6, 5.4, 20.0],
 	[-14.6, -11.9, 2.6, 1.8, 3.8, 15.0], [9.9, -11.6, 2.4, 1.6, 2.2, -20.0], [19.0, -13.4, 2.4, 1.7, 3.6, 30.0], [-3.9, 5.6, 1.7, 1.3, 2.8, 0.0], [-7.0, -21.4, 2.2, 1.6, 2.2, 40.0], [9.6, -21.6, 2.0, 1.5, 1.7, 10.0],
@@ -37,6 +37,17 @@ const HERBS := [
 	[2, 35.4, -5.2], [2, 21.4, -5.4], [2, 29.8, -13.6],
 ]
 const MOONLIT := [Vector2(0.0, 4.0), Vector2(-10.0, 0.0), Vector2(-22.0, -6.5), Vector2(-28.0, -15.5), Vector2(-18.5, -23.0), Vector2(-7.0, -18.5), Vector2(1.5, -16.0), Vector2(0.4, -6.0), Vector2(15.0, -18.0), Vector2(26.0, -7.6), Vector2(17.0, 3.0), Vector2(31.4, 5.0)]
+## 采参崖坡北边的远景（FarVista，看板 #130）：淡山、云海、峰顶道观
+const VISTA := [
+	["far", "far_karst_range", Vector3(-15.0, -9.6, -108.0), {"dist": 109.0, "tiles": 2.0, "offset": 0.55, "haze": 0.30, "foot_haze": 0.6}],
+	["far", "wd2_cloud_sea_a_albedo", Vector3(-17.0, -4.6, -90.0), {"dist": 91.0, "tiles": 5.0, "offset": 0.6, "haze": 0.30, "foot_haze": 0.1, "drift": 0.0012}],
+	["far", "far_wudang_peaks", Vector3(-20.0, -18.0, -74.0), {"dist": 75.0, "haze": 0.06, "foot_haze": 0.5}],
+	["far", "wd2_cloud_sea_a_albedo", Vector3(-17.0, -5.6, -60.0), {"dist": 61.0, "tiles": 6.0, "offset": 0.2, "haze": 0.12, "foot_haze": 0.1, "drift": 0.002}],
+	["far", "wd2_cloud_sea_a_albedo", Vector3(-13.0, -3.6, -46.0), {"dist": 47.0, "tiles": 7.0, "offset": 0.4, "haze": 0.0, "foot_haze": 0.1, "drift": 0.003}],
+	["front", "front_pine", Vector3(1.2, 0.66, 8.0), {"width": 0.5, "pin": 1.0, "flip": true}],
+	["front", "front_grass", Vector3(0.0, -2.15, 8.0), {"width": 1.32, "hang": false}],
+]
+const VISTA_AREA := Rect2(-26.0, -27.0, 15.0, 7.0)
 const OCCLUDERS := ["WW_Gate", "WW_Hut", "WW_HutFront", "WW_HutDoor", "WW_HideRack", "WWTree_*", "WWEdge_*", "SceneSign_*"]
 
 
@@ -52,6 +63,7 @@ func build() -> Dictionary:
 	_build_rocks()
 	_build_props()
 	_build_water()
+	add_child(FarVista.create(VISTA, VISTA_AREA))
 	_build_forest()
 	_build_undergrowth()
 	_build_herbs()
@@ -306,7 +318,7 @@ func _build_forest() -> void:
 			var id: String = kinds[zone][rng.randi_range(0, (kinds[zone] as Array).size() - 1)]
 			var yaw := rng.randf_range(0.0, 360.0)
 			var scl := rng.randf_range(0.88, 1.18)
-			if p.y > 18.0 or p.y < -44.0 or p.x > WildGround.X1 - 1.0 or WildGround.off_walk(p) < 1.5 or WildGround.water_at(p).x < 1.7 or _near_rock(p, 0.5) or not gentle(p, WildGround.height, 1.3):
+			if p.y > 18.0 or p.y < -44.0 or WildGround.open_view(p) > 0.0 or p.x > WildGround.X1 - 1.0 or WildGround.off_walk(p) < 1.5 or WildGround.water_at(p).x < 1.7 or _near_rock(p, 0.5) or not gentle(p, WildGround.height, 1.3):
 				continue
 			if absf(p.x) < 5.0 and p.y > 5.0 or absf(p.x - 32.0) < 2.6 and p.y > 5.0:
 				continue
@@ -351,7 +363,7 @@ func _build_undergrowth() -> void:
 			var pick := rng.randi()
 			var yaw := rng.randf_range(0.0, TAU)
 			var off := WildGround.off_walk(p)
-			if off < 0.45 or p.y > 17.0 or p.y < -40.0 or absf(p.x) > 43.0 or r > (0.85 if off < 5.0 else 0.6):
+			if off < 0.45 or WildGround.open_view(p) > 0.35 or p.y > 17.0 or p.y < -40.0 or absf(p.x) > 43.0 or r > (0.85 if off < 5.0 else 0.6):
 				continue
 			var wet := WildGround.water_at(p).x
 			if wet < 0.35 or _near_rock(p, 0.0) or p.distance_to(Vector2(HUT_POS.x, HUT_POS.z)) < 2.7 or absf(p.y - GATE_POS.z) < 0.5 and absf(p.x) < 7.5 or p.y > 8.0 and GroundBlend.path_distance(p, WildGround.FAR_TRAILS) < 0.3 or p.distance_to(Vector2(29.9, -14.6)) < 1.3 or p.distance_to(Vector2(36.6, -13.0)) < 1.3 or p.distance_to(Vector2(BARRIER_POS.x, BARRIER_POS.z)) < 1.6:
@@ -372,7 +384,7 @@ func _build_undergrowth() -> void:
 			(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# 能走的地方长草，只空出踩出来的路
 	var paths := WildGround.dirt_paths()
-	var skip := func(p: Vector2) -> bool: return WildGround.water_at(p).x < 0.4 or GroundBlend.path_distance(p, paths) < 0.2 or _near_rock(p, -0.2)
+	var skip := func(p: Vector2) -> bool: return WildGround.water_at(p).x < 0.4 or GroundBlend.path_distance(p, paths) < 0.2 or _near_rock(p, -0.2) or WildGround.open_view(p) > 0.0
 	var n := 0
 	for m: Array in [
 		[Rect2(-34.0, -14.0, 24.0, 15.0), 3.6, 0.12], [Rect2(-10.0, -5.0, 24.0, 17.0), 4.0, 0.25], [Rect2(-10.0, -21.0, 25.0, 16.0), 3.2, 0.2],

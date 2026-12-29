@@ -148,7 +148,7 @@ static func run(main_node: Node) -> void:
 		await tree.process_frame
 	check.call(not dq.is_npc_spawned(SENIOR), "senior_not_in_plaza_before_hidden_trial")
 	dq.open_dialogue_for_npc(GATE)
-	check.call(dq.active_dialogue_id.begins_with("rt_sect_") and _all_pages(dq).contains("上山路上"), "gatekeeper_points_up_the_mountain", _all_pages(dq))
+	check.call(dq.active_dialogue_id.begins_with("rt_sect_") and _all_pages(dq).contains("从牌坊往上走"), "gatekeeper_points_up_the_mountain", _all_pages(dq))
 	dq.close_dialogue()
 	dir.handle_action("sect:trial_duel:" + SID)
 	await tree.process_frame
@@ -188,7 +188,7 @@ static func run(main_node: Node) -> void:
 	dq.open_dialogue_for_npc(ENFORCER)
 	var duty := _all_pages(dq)
 	var today := sm.dispatch_dailies(SID)
-	check.call(duty.contains("挑两件办妥") and today.size() == 3 and not today.has("wd_jingxiang_errand"), "enforcer_dispatches_outer_dailies", str(today))
+	check.call(duty.contains("挑两件，办完就行") and today.size() == 3 and not today.has("wd_jingxiang_errand"), "enforcer_dispatches_outer_dailies", str(today))
 	dq.close_dialogue()
 	sm.get_state(SID)["dailies_today"] = ["wd_alchemy_watch", "wd_taiji_sparring"] # 固定两件，下面好核对（派差轮换由 --verify-wudang-play 管）
 	await _travel(main_node, router, ALCHEMY, "from_yard")
@@ -234,7 +234,7 @@ static func run(main_node: Node) -> void:
 	dir.interact_facility(ALCHEMY, "alchemy_room")
 	check.call(dq.toast_lbl.text.contains("思过") and not dq.is_dialogue_open, "facilities_blocked_while_confined", dq.toast_lbl.text)
 	dq.open_dialogue_for_npc(STEWARD)
-	check.call(_all_pages(dq).contains("不许你进丹房"), "steward_mentions_suspension")
+	check.call(_all_pages(dq).contains("不让你进丹房"), "steward_mentions_suspension")
 	dq.close_dialogue()
 	dir.rest_one_day(SID, true)
 	check.call(not sm.is_confined(SID), "confinement_served_in_meditation_room")
@@ -348,7 +348,7 @@ static func run(main_node: Node) -> void:
 	dq.open_dialogue_for_npc(ENFORCER)
 	var enf_txt := _all_pages(dq)
 	dq.close_dialogue()
-	check.call(stw_txt.contains("师弟回山") and not stw_txt.contains("施主") and enf_txt.contains("已出师"), "graduate_treated_as_alumnus_not_outsider", stw_txt + enf_txt)
+	check.call(stw_txt.contains("师弟回来啦") and not stw_txt.contains("施主") and enf_txt.contains("出师了"), "graduate_treated_as_alumnus_not_outsider", stw_txt + enf_txt)
 
 	# ---------- 11. 读档：回到剧情开始前（在籍内门、剧情未开）
 	var ok_load := gs.import_save_slot(SaveSlotData.from_dict(snap), ms)
@@ -409,7 +409,7 @@ static func run(main_node: Node) -> void:
 	sm.betray(SID, "renounce") # 旧存档和犯死律还会走到这一步
 	check.call(sm.get_state(SID)["status"] == SectManager.STATUS_BETRAYED and bool(sm.get_state(SID)["hunted"]), "traitor_is_still_hunted")
 	dq.open_dialogue_for_npc(GATE)
-	check.call(_all_pages(dq).contains("叛门"), "gatekeeper_recognises_traitor")
+	check.call(_all_pages(dq).contains("你还敢回来"), "gatekeeper_recognises_traitor")
 	dq.close_dialogue()
 	var wrong_vein := sm.atone(SID, "forfeit_art", "art_tuna_basic")
 	check.call(str(wrong_vein.get("reason", "")) == "art_not_sect_vein", "forfeit_must_be_sect_vein_art", str(wrong_vein))
@@ -454,7 +454,7 @@ static func run(main_node: Node) -> void:
 	await _travel(main_node, router, "T02_heifeng_road_proto", "from_east")
 	var amb := _all_pages(dq)
 	check.call(dq.active_portrait_file == "portrait_dlg_wudang_enforcer.png", "hunt_ambush_shows_enforcer_portrait", dq.active_portrait_file)
-	check.call(dq.is_dialogue_open and amb.contains("叛徒") and _find_choice(dq, "拔剑") >= 0 and _find_choice(dq, "赎罪银") >= 0 and _find_choice(dq, "逃走") < 0, "hunt_ambush_in_wild_region", amb)
+	check.call(dq.is_dialogue_open and amb.contains("可算找着你了") and _find_choice(dq, "拔剑") >= 0 and _find_choice(dq, "赎罪银") >= 0 and _find_choice(dq, "逃走") < 0, "hunt_ambush_in_wild_region", amb)
 	var actors := dir._ambush_actors
 	var hero_x := (main_node.get("player") as PlayerController).position.x
 	var blocking := actors != null and actors.get_child_count() == 2 and actors.is_visible_in_tree()
@@ -480,7 +480,7 @@ static func run(main_node: Node) -> void:
 	var hidden_restart := bm.hud._restart_buttons.all(func(b: Control) -> bool: return not b.visible)
 	check.call(bm.hero.hp == 100 and bm.encounter_locked and hidden_restart and bm.hud._restart_buttons.size() == 2, "story_battle_cannot_restart", "hp=%d" % bm.hero.hp)
 	await _finish_battle(main_node, bm, true)
-	check.call(_all_pages(dq).contains("罢休") and int(dir.get_story(SID)["hunt_wins"]) == 1 and bool(sm.get_state(SID)["hunted"]), "hunt_first_win_repels_but_hunt_continues")
+	check.call(_all_pages(dq).contains("看你往哪儿跑") and int(dir.get_story(SID)["hunt_wins"]) == 1 and bool(sm.get_state(SID)["hunted"]), "hunt_first_win_repels_but_hunt_continues")
 	var seen_after := actors.is_visible_in_tree() and actors.get_child_count() == 2
 	dq.close_dialogue()
 	check.call(seen_after and actors.get_child_count() == 0, "ambush_actors_leave_after_last_words")
@@ -511,7 +511,7 @@ static func run(main_node: Node) -> void:
 	await tree.process_frame
 	await tree.process_frame
 	await _finish_battle(main_node, bm, true)
-	check.call(_all_pages(dq).contains("不再追你") and not bool(sm.get_state(SID)["hunted"]) and not bool(gs.get_flag("sect_wudang_hunting", true)) and sm.get_state(SID)["status"] == SectManager.STATUS_BETRAYED, "hunt_called_off_after_two_wins")
+	check.call(_all_pages(dq).contains("不追了") and not bool(sm.get_state(SID)["hunted"]) and not bool(gs.get_flag("sect_wudang_hunting", true)) and sm.get_state(SID)["status"] == SectManager.STATUS_BETRAYED, "hunt_called_off_after_two_wins")
 	dq.close_dialogue()
 	var hsave := dir.export_state()
 	dir.reset_story()

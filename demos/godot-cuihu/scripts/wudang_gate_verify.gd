@@ -98,13 +98,16 @@ static func run(main_node: Node3D) -> void:
 			if by != "":
 				hidden.append("%.1f,%d:%s" % [px, gz, by])
 	check.call(spots > 100 and hidden.size() <= 3, "hero_visible_everywhere", "spots=%d hidden=%s" % [spots, hidden])
-	# 刚过牌坊往里走：横梁变淡但不消失，退回门前又变回来
+	# 过了牌坊往上走，横梁要压到人了：变淡但不消失，退回门前又变回来（镜头低，刚过门时人在门洞里，不用淡）
 	var gate := region.find_child("WG_Paifang", true, false) as Node3D
-	var past := AT + Vector3(0.0, RegionWudangGate.stair_y(-5.5), -5.5)
+	var past := AT + Vector3(0.0, RegionWudangGate.stair_y(-7.0), -7.0)
 	whole.sync_camera_occlusion(main_node.follow_pose_at(0, past)["pos"], past)
 	var plaque := region.find_child("SceneSign_sign_wudang_gate", true, false) as Node3D
 	var both_shown := gate.visible and plaque.visible
 	var faded := region.get_occluder_fader().get_fade("WG_Paifang")
+	var under := AT + Vector3(0.0, RegionWudangGate.stair_y(-5.5), -5.5)
+	whole.sync_camera_occlusion(main_node.follow_pose_at(0, under)["pos"], under)
+	check.call(region.get_occluder_fader().get_fade("WG_Paifang") == 1.0, "paifang_stays_while_hero_shows_through_it")
 	var front := AT + Vector3(0.0, 0.09, 3.0)
 	whole.sync_camera_occlusion(main_node.follow_pose_at(0, front)["pos"], front)
 	check.call(both_shown and is_equal_approx(faded, 0.35) and region.get_occluder_fader().get_fade("WG_Paifang") == 1.0, "paifang_thins_after_passing", "%.2f" % faded)
