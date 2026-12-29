@@ -137,6 +137,7 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 		push_error("--capture-follow 没有这个站位：" + spot_id)
 		return
 	var spot: Array = SPOTS[spot_id]
+	main_node.cutscene_player.abort() # 上一个站位的演出
 	if spot[0] != main_node.world_router.current_region_id:
 		main_node.world_router.travel_to(spot[0], spot[1], true)
 	if spec.contains("@"):
@@ -150,8 +151,8 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 			main_node.world_router.refresh_atmosphere()
 			main_node.hud.refresh_status()
 		main_node.atmosphere_system.set_atmosphere_from_names(look if look != "" else main_node.atmosphere_system.get_season_name(), "precip" if spec.contains("@rain") else "clear", dark, true)
-		main_node.atmosphere_system.snap_particles() # 不留上一季还没落完的
 	main_node.player.set_pose(spot[2], spot[3], 0)
+	main_node.atmosphere_system.snap_particles() # 不留上一季还没落完的
 	main_node.hud.set_interact_prompt(false)
 	main_node.newbie_village.escort.announce()
 	main_node.dialogue_quest_manager.clear_toast() # 拨日子带出来的消息别挡画面

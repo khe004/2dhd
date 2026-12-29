@@ -178,7 +178,7 @@ static func run(main_node: Node) -> void:
 		_dir.rest_one_day(SID, true)
 		await settle()
 		check.call(_played == (["wd_knock", "wd_pavilion"] if indoors else ["wd_pavilion"]) and _gs.has_flag("wudang_morning_sparring_habit") and _router.current_region_id == MT, "pavilion_practice_%s" % indoors, str(_played))
-		check.call(_said.any(func(t: String) -> bool: return t.begins_with("石小满，快起来")), "sister_calls_hero_by_name_%s" % indoors)
+		check.call(_said.any(func(t: String) -> bool: return t.begins_with("石小满！起来")), "sister_calls_hero_by_name_%s" % indoors)
 		check.call(_dir.check_cond(SID + ":member") and not _player.controls_locked and _player.position.distance_to(Vector3(0.0, 0.04, 6.0)) < 0.3, "back_in_the_plaza_%s" % indoors, str(_player.position))
 
 	# ---------- 4b. 后山松岭的脚印石壁：门里的人走近才看出门道
@@ -251,7 +251,7 @@ static func run(main_node: Node) -> void:
 				check.call(hp == base + (25 if healed else 0), "%s_break_%d_hp" % [id, i + 1], "%d%%" % hp)
 				check.call(bool(_dir.get_story(SID)["arena_edge"]) == not healed, "%s_break_%d_edge" % [id, i + 1])
 		check.call(_played.has("wd_gate") == won[2] and _bm._stages.values().all(func(s: Node) -> bool: return not s.has_node(FrostRim.NODE)), "%s_gate_only_after_a_win" % id)
-		ends[id] = [_sm.get_fortune(SID), _played.back(), int(_dir.get_story(SID)["arc_stage"]), _said.has("武当声望日隆") or _said.any(func(t: String) -> bool: return t.contains("丹泉浊去"))]
+		ends[id] = [_sm.get_fortune(SID), _played.back(), int(_dir.get_story(SID)["arc_stage"]), _said.has("武当声望日隆") or _said.any(func(t: String) -> bool: return t.contains("真传玉牌你拿着"))]
 		check.call(_played.slice(-2) == (["wd_verdict", "wd_chestnuts"] if id in ["catch", "trace"] else [_played[-2], "wd_verdict"]) and int(_dir.get_story(SID)["arc_stage"]) == SectStoryDirector.ARC_DONE and _gs.inventory_items.has("「衡」字乌木筹") == won[2], "%s_verdict_closes_the_ceremony" % id, str(ends[id]))
 		check.call(not _cs.is_cast_standing("wd_bouts") and _dq.npc_region("npc_wudang_song") == MT, "%s_everyone_goes_home" % id)
 		if id == "catch":
@@ -441,6 +441,9 @@ static func settle(wants: Array = []) -> void:
 				break
 			if not _cs.start_queued():
 				_cs.check_triggers()
+	var dim: float = (_main.get("atmosphere_system") as AtmosphereSystem).get_cinematic_dim()
+	if not _cs.is_playing and (_cs.fx.fx_count() > 0 or dim > 0.001): # 戏里的火光、气劲、压暗，收场或进战斗后都得收干净
+		_missing.append("戏收了光影还在：%d 件，压暗 %.2f" % [_cs.fx.fx_count(), dim])
 	for w: String in left:
 		_missing.append("%s（在 %s，锁 %s 战 %s 墨幕 %s 话 %s）" % [w, _player.position, _player.controls_locked, _main.get("in_battle_mode"), _main.call("is_battle_transition_locked"), _dq.is_dialogue_open])
 
@@ -669,8 +672,8 @@ static func film(main_node: Node, spec: String) -> void:
 	_gs.set_flag("wudang_morning_sparring_habit", true)
 	_sm.grant_renown(SID, 60)
 	_sm.try_promote(SID)
-	var ring := {"wd_ring_night": 0, "wd_old_register": 1, "wd_roof": 3} # 《没有她名字的擂台》从哪一步录起
-	var hour := {"wd_hour_out": 0, "wd_hour_rain": 1, "wd_hour_tea": 2} # 《半个时辰》
+	var ring := {"wd_ring_night": 0, "wd_old_register": 1, "wd_roof": 3, "wd_ring_open": 3, "wd_ring_lost": 3} # 《没有她名字的擂台》从哪一步录起
+	var hour := {"wd_hour_out": 0, "wd_hour_rain": 1, "wd_hour_wolves": 1, "wd_hour_tea": 2} # 《半个时辰》
 	if ring.has(arg[0]):
 		_gs.world_calendar.merge({"season_index": 2, "day": 45}, true)
 		_dir.get_story(SID)["side"] = {"ring_name": {"step": ring[arg[0]], "done": []}}
@@ -681,7 +684,7 @@ static func film(main_node: Node, spec: String) -> void:
 		_dir.get_story(SID)["side"] = {"ring_name": {"step": 4, "done": []}, "half_hour": {"step": hour[arg[0]], "done": []}}
 		_gs.set_flag("wudang_ye_message", true)
 		_dir.side.night = arg[0] != "wd_hour_tea"
-		_dir.side.rain = arg[0] == "wd_hour_rain"
+		_dir.side.rain = arg[0] in ["wd_hour_rain", "wd_hour_wolves"]
 		_router.encounters_off = true
 	elif LIGHT.has(arg[0]):
 		var when: Array = LIGHT[arg[0]]

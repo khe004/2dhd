@@ -160,7 +160,7 @@ func validate_data() -> Array[String]:
 	var errs: Array[String] = []
 	if schema_version != 3:
 		errs.append("world_regions.json schema_version expected 3, got %d" % schema_version)
-	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "S05_wudang_mountain", "S05_wudang_wild", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"]:
+	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_south_gate", "S05_wudang_mountain", "S05_wudang_wild", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"]:
 		if not regions_by_id.has(req_id):
 			errs.append("world_regions.json missing required region: " + req_id)
 	for rid in regions_by_id.keys():
@@ -473,6 +473,7 @@ func refresh_atmosphere() -> void:
 	var season := int(AtmosphereSystem.Season.get(str(over["season"])))
 	if atmosphere_system.current_season != season:
 		atmosphere_system.set_season(season, true)
+		atmosphere_system.snap_particles() # 新一季的花叶当场就满了，上一季的不能还飘着
 	_force_weather(str(over.get("weather", "")))
 	var night := bool(over["night"])
 	if night != _night_forced or night and not atmosphere_system.is_dusk: # 读档会直接改天色，和这边记的对不上时也重设

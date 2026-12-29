@@ -23,6 +23,8 @@ static func in_planter(planters: Array, q: Vector2) -> bool:
 
 func set_dusk(dusk: bool) -> void:
 	super.set_dusk(dusk)
+	if dusk_now == int(dusk):
+		return
 	dusk_now = int(dusk)
 	for m in _glow:
 		m.emission_energy_multiplier = (2.0 if m.resource_name.contains("lantern") else 1.7) if dusk else (0.12 if m.resource_name.contains("lantern") else 0.0)

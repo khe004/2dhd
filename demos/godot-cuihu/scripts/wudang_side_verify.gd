@@ -85,7 +85,7 @@ static func run(main_node: Node) -> void:
 		check.call(await _talk("npc_wudang_shen", ["上屋顶喝酒"]), "ask_her_out_" + tag)
 		await W.settle(["你也认"])
 		check.call(W._played.slice(-2) == ["wd_roof", "wd_ring_open"] and W._in("wudang_ring_shen") and side.night, "roof_then_the_ring_" + tag, str(W._played.slice(-3)))
-		check.call(W._said.any(func(t: String) -> bool: return t.contains("说了实话")) == win and W._said.any(func(t: String) -> bool: return t.contains("野猪，要用")) != win, "he_remembers_what_you_said_" + tag)
+		check.call(W._said.any(func(t: String) -> bool: return t.contains("他就跟我说了")) == win and W._said.any(func(t: String) -> bool: return t.contains("野猪呢？")) != win, "he_remembers_what_you_said_" + tag)
 		var love := int(_gs.get_flag("wudang_shen_affection", 0))
 		await W.end_battle(win)
 		check.call(W._played.back() == ("wd_ring_won" if win else "wd_ring_lost") and side.is_done(SID, RING) and not side.night and not W._player.controls_locked and int(_gs.get_flag("wudang_shen_affection", 0)) == love + 7, "either_way_it_ends_well_" + tag, str(W._played.back()))
@@ -112,9 +112,9 @@ static func run(main_node: Node) -> void:
 			W._cs.play(id, "east")
 			await W.settle({"wd_fireside": [], "wd_bout3_win": ["是香客", "拿下"], "wd_gate": ["是香客", "拿下", "往左看"]}[id])
 			said[id] = W._said.duplicate()
-		var echo: Array = [["wd_fireside", "还没打够"], ["wd_bout3_win", "名册掉了"], ["wd_gate", "他左边有我"], ["wd_gate", "一刻都没晚"], ["wd_gate", "又起风了"]]
+		var echo: Array = [["wd_fireside", "胳膊疼了三天"], ["wd_bout3_win", "那张名册"], ["wd_gate", "算我一个"], ["wd_gate", "鞋都掉了"], ["wd_gate", "越擦越红"]]
 		check.call(echo.all(func(e: Array) -> bool: return (said[e[0]] as Array).any(func(t: String) -> bool: return t.contains(e[1])) == did), "ceremony_echoes_%s" % did, str(echo.map(func(e: Array) -> int: return (said[e[0]] as Array).size())))
-		check.call((said["wd_fireside"] as Array).any(func(t: String) -> bool: return t.contains("你就不想上去")) != did, "fireside_talk_changes_%s" % did)
+		check.call((said["wd_fireside"] as Array).any(func(t: String) -> bool: return t.contains("你自己就不想")) != did, "fireside_talk_changes_%s" % did)
 
 	await _half_hour(check)
 	await _sneak_out(check)
@@ -222,13 +222,13 @@ static func _half_hour(check: Callable) -> void:
 		await W.end_battle(rush)
 		await _until(func() -> bool: return _dir._today() > day and not W._player.controls_locked)
 		check.call(W._played.has("wd_hour_beaten") != rush and W._played.slice(-2) == ["wd_hour_late", "wd_hour_bed2"] and int(side.progress(SID, HOUR)["step"]) == 2, "late_either_way_" + tag, str(W._played.slice(-3)))
-		check.call(not side.rain and not side.night and atmo.current_weather != AtmosphereSystem.Weather.STORM and W._said.any(func(t: String) -> bool: return t == "又是半个时辰。"), "the_rain_stops_" + tag)
+		check.call(not side.rain and not side.night and atmo.current_weather != AtmosphereSystem.Weather.STORM and W._said.any(func(t: String) -> bool: return t.contains("又是半个时辰")), "the_rain_stops_" + tag)
 		# 送茶、敲门
 		await W.go(ALCHEMY, "from_yard")
 		check.call(await _talk("npc_wudang_songhe", ["大师兄去哪了"]), "ask_where_he_is_" + tag)
 		await W.settle()
 		check.call(W._played.slice(-2) == ["wd_hour_tea", "wd_hour_knock"] and side.is_done(SID, HOUR) and not W._player.controls_locked, "he_knocks_" + tag, str(W._played.slice(-2)))
-		check.call(W._said.any(func(t: String) -> bool: return t.contains("托我捎句话")) == rush, "message_is_remembered_" + tag)
+		check.call(W._said.any(func(t: String) -> bool: return t.contains("这回你别打岔")) == rush, "message_is_remembered_" + tag)
 		var door := (W._router.active_region_script_ref as Node).find_child("WW_HutDoor", true, false) as Node3D
 		check.call(door != null and absf(door.rotation.y) < 0.01, "door_is_shut_again_" + tag)
 
@@ -454,6 +454,28 @@ static func _no_leftovers(check: Callable) -> void:
 		if bool(W._main.get("in_battle_mode")):
 			W._main.call("_exit_battle_immediate")
 		check.call(most > 0 and W._cs.stage.get_child_count() == 0 and W._cs.stage._items.is_empty() and W._cs.stage._ropes.is_empty() and W._cs.stage._walkers.is_empty() and _held() == 0, "skipping_cleans_up_" + id, "最多 %d 件，剩 %d" % [most, W._cs.stage.get_child_count() + _held()])
+	# 火光和压暗正亮着的时候跳过：一场跳到收场，一场跳进战斗
+	for id: String in ["wd_ring_won", "wd_hour_wolves"]:
+		await _member(2, 40)
+		await W.go(str(W._cs.casts[W._cs.scenes[id]["cast"]]["region"]), "from_yard" if id == "wd_hour_wolves" else "from_mountain")
+		W._cs.abort()
+		W._cs.play(id)
+		var lit := 0
+		for i in range(2000):
+			W._cs.tick(DT)
+			lit = maxi(lit, W._cs.fx.fx_count())
+			if W._cs._waiting == "say":
+				W._cs.advance()
+			elif lit > 0 and i > 240:
+				break
+		var mid := W._cs.is_playing and W._cs.scene_id == id
+		W._cs.skip()
+		await W.settle()
+		var fight := bool(W._main.get("in_battle_mode"))
+		var dim := (W._main.get("atmosphere_system") as AtmosphereSystem).get_cinematic_dim()
+		check.call(mid and lit > 0 and W._cs.fx.fx_count() == 0 and dim < 0.001 and not W._cs.is_playing and fight == (id == "wd_hour_wolves") and (fight or not W._player.controls_locked), "skipping_puts_out_the_lights_" + id, "最多 %d 件，剩 %d，压暗 %.2f，中途 %s 战 %s 演 %s 锁 %s" % [lit, W._cs.fx.fx_count(), dim, mid, fight, W._cs.is_playing, W._player.controls_locked])
+		if fight:
+			W._main.call("_exit_battle_immediate")
 	W._skip = false
 
 	# 飞过去的东西这一帧就从原处起；半路收起来也不报错
