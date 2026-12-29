@@ -454,6 +454,28 @@ static func _no_leftovers(check: Callable) -> void:
 		if bool(W._main.get("in_battle_mode")):
 			W._main.call("_exit_battle_immediate")
 		check.call(most > 0 and W._cs.stage.get_child_count() == 0 and W._cs.stage._items.is_empty() and W._cs.stage._ropes.is_empty() and W._cs.stage._walkers.is_empty() and _held() == 0, "skipping_cleans_up_" + id, "最多 %d 件，剩 %d" % [most, W._cs.stage.get_child_count() + _held()])
+	# 火光和压暗正亮着的时候跳过：一场跳到收场，一场跳进战斗
+	for id: String in ["wd_ring_won", "wd_hour_wolves"]:
+		await _member(2, 40)
+		await W.go(str(W._cs.casts[W._cs.scenes[id]["cast"]]["region"]), "from_yard" if id == "wd_hour_wolves" else "from_mountain")
+		W._cs.abort()
+		W._cs.play(id)
+		var lit := 0
+		for i in range(2000):
+			W._cs.tick(DT)
+			lit = maxi(lit, W._cs.fx.fx_count())
+			if W._cs._waiting == "say":
+				W._cs.advance()
+			elif lit > 0 and i > 240:
+				break
+		var mid := W._cs.is_playing and W._cs.scene_id == id
+		W._cs.skip()
+		await W.settle()
+		var fight := bool(W._main.get("in_battle_mode"))
+		var dim := (W._main.get("atmosphere_system") as AtmosphereSystem).get_cinematic_dim()
+		check.call(mid and lit > 0 and W._cs.fx.fx_count() == 0 and dim < 0.001 and not W._cs.is_playing and fight == (id == "wd_hour_wolves") and (fight or not W._player.controls_locked), "skipping_puts_out_the_lights_" + id, "最多 %d 件，剩 %d，压暗 %.2f，中途 %s 战 %s 演 %s 锁 %s" % [lit, W._cs.fx.fx_count(), dim, mid, fight, W._cs.is_playing, W._player.controls_locked])
+		if fight:
+			W._main.call("_exit_battle_immediate")
 	W._skip = false
 
 	# 飞过去的东西这一帧就从原处起；半路收起来也不报错
