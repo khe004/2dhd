@@ -288,7 +288,7 @@ func recenter_camera() -> void:
 
 ## 镜头上下转 deg 度，正的是抬高往下看
 func tilt_camera(deg: float) -> void:
-	if _cinematic_target_active:
+	if is_cinematic_active():
 		return
 	var base := _zoom_lerp(CAM_PITCH_CLOSE, CAM_PITCH_DEFAULT, CAM_PITCH_WIDE, cam_zoom_t)
 	cam_tilt = clampf(cam_tilt + deg, CAM_PITCH_MIN - base, CAM_PITCH_MAX - base)
@@ -307,7 +307,7 @@ func pan_camera(dir_xz: Vector2, delta: float) -> void:
 
 
 func zoom_camera(step: float) -> void:
-	if _cinematic_target_active:
+	if is_cinematic_active():
 		return
 	cam_zoom_t = clampf(cam_zoom_t + step, 0.0, 1.0)
 	tilt_camera(0.0) # 换了档位，俯角重新夹一遍

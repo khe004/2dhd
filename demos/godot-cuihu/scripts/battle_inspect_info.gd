@@ -66,7 +66,7 @@ static func states(u: BattleUnit, hero_atk: int) -> Array[Dictionary]:
 	if u.guard_turns > 0:
 		add.call("架", "houtu", "架招", "%d 回合" % u.guard_turns, "正面少受 %s，出招多打 %s，侧面和背后照旧" % [CharacterPage._pct(u.guard_front_dr), CharacterPage._pct(u.guard_atk_buff)], true)
 	if u.qi_buff_turns > 0:
-		add.call("运", u.vein if u.vein != "" else "guiyuan", "运功", "%d 回合" % mini(u.qi_buff_turns, InnerArts.BUFF_TURNS), channel_effect(InnerArts.channel(u)) + "，破体就散", true)
+		add.call("运", u.vein if u.vein != "" else "guiyuan", "运功", "%d 回合" % mini(u.qi_buff_turns, InnerArts.BUFF_TURNS), channel_effect(u) + "，破体就散", true)
 	if u.taiji > 0:
 		add.call("极", "guiyuan", "太极", "%d / %d 层" % [u.taiji, u.max_taiji], "少受 %s 伤害" % CharacterPage._pct(InnerArts.TAIJI_TAKE * u.taiji), true)
 	if u.sword_qi > 0:
@@ -83,7 +83,8 @@ static func states(u: BattleUnit, hero_atk: int) -> Array[Dictionary]:
 
 
 ## 运功那三回合里一直有的好处（起手那一下的不算）
-static func channel_effect(c: Dictionary) -> String:
+static func channel_effect(u: BattleUnit) -> String:
+	var c := InnerArts.channel(u)
 	var out := PackedStringArray()
 	if c.has("deal"):
 		out.append("伤害多 %s" % CharacterPage._pct(float(c["deal"]) - 1.0))
@@ -97,6 +98,8 @@ static func channel_effect(c: Dictionary) -> String:
 		out.append("出招真气少 %s" % CharacterPage._pct(1.0 - float(c["cost_mult"])))
 	for id: String in c.get("hit", {}):
 		out.append("打中叠%s %d 层" % [Statuses.INFO[id]["name"], int(c["hit"][id])])
+	if InnerArts.fronts(u, InnerArts.LUOHAN, 10):
+		out.append("不吃卸劲和封步")
 	return "、".join(out)
 
 
