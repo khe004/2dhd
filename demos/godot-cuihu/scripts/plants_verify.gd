@@ -15,7 +15,7 @@ const PLANTS := {
 	"ly_west_old_tree.glb": [],
 }
 const REGIONS := [
-	"T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_wuguan_yard",
+	"T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_south_gate", "C01_ly_wuguan_yard",
 	"C01_ly_inn_hall", "C01_ly_shuyuan_hall", "S05_wudang_mountain", "S05_wudang_wild", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm",
 ]
 const CATALOG := "res://data/foliage_catalog.json"
@@ -146,6 +146,8 @@ static func survey(root: Node) -> Dictionary:
 	var plants := 0
 	var floating: Array[String] = []
 	for n in root.find_children("*", "Node3D", true, false):
+		if String(n.name).begins_with("LYSGRoofTree_"): # 定鼎门城墙后面故意垫高、只露树冠的
+			continue
 		if not n.has_meta(GlbLoader.SOURCE_META) or not plants().has(n.get_meta(GlbLoader.SOURCE_META)):
 			continue
 		var only: Array = plants()[n.get_meta(GlbLoader.SOURCE_META)]

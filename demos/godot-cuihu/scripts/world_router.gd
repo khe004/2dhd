@@ -39,7 +39,7 @@ const MERGED_REGIONS := {
 	"S05_wudang_back": ["S05_wudang_mountain", RegionWudangBack.AT],
 }
 ## 洛阳 2026-12 整张重做过，坐标全变了。存档里记着布局版本，旧的按原来在哪条街挪到新图对应的街口
-const LUOYANG_LAYOUT := 2
+const LUOYANG_LAYOUT := 3 # 2 是全城合成一张图，3 是北街西半段前后错落
 const LUOYANG_MOVED := { # 和 world_regions.json 里同名的出生点一致
 	"west_entry": [-33.0, 0.0, -2.9],
 	"east_entry": [31.0, 0.0, -2.9],
@@ -471,10 +471,12 @@ func refresh_atmosphere() -> void:
 			atmosphere_system.set_dusk(bool((get_region_data(current_region_id).get("default_atmosphere", {}) as Dictionary).get("is_dusk", false)), true)
 		return
 	var season := int(AtmosphereSystem.Season.get(str(over["season"])))
-	if atmosphere_system.current_season != season:
+	var turned := atmosphere_system.current_season != season
+	if turned:
 		atmosphere_system.set_season(season, true)
-		atmosphere_system.snap_particles() # 新一季的花叶当场就满了，上一季的不能还飘着
 	_force_weather(str(over.get("weather", "")))
+	if turned:
+		atmosphere_system.snap_particles() # 新一季的花叶当场就满了，上一季的不能还飘着
 	var night := bool(over["night"])
 	if night != _night_forced or night and not atmosphere_system.is_dusk: # 读档会直接改天色，和这边记的对不上时也重设
 		_night_forced = night
@@ -697,6 +699,10 @@ static func _move_into_new_luoyang(world: Dictionary) -> void:
 	if (v is float or v is int) and int(v) >= LUOYANG_LAYOUT:
 		return
 	var p: Variant = world.get("pos")
+	if (v is float or v is int) and int(v) == 2:
+		_step_off_moved_shops(world, p)
+		world["luoyang_layout"] = LUOYANG_LAYOUT
+		return
 	var at := Vector2.ZERO
 	if p is Array and (p as Array).size() == 3 and (p as Array).all(func(n: Variant) -> bool: return n is float or n is int):
 		at = Vector2(float(p[0]), float(p[2]))
@@ -710,6 +716,15 @@ static func _move_into_new_luoyang(world: Dictionary) -> void:
 	world["spawn_id"] = spot
 	world["pos"] = (LUOYANG_MOVED[spot] as Array).duplicate()
 	world["luoyang_layout"] = LUOYANG_LAYOUT
+
+
+## 北街西半段的铺面挪过位置：停在旧门口、旧台基上的，挪到门前街面上，免得落进新的墙和摆设中间；站不下时读档会送回出生点
+static func _step_off_moved_shops(world: Dictionary, p: Variant) -> void:
+	if not (p is Array and (p as Array).size() == 3 and (p as Array).all(func(n: Variant) -> bool: return n is float or n is int)):
+		return
+	var x := float(p[0])
+	if x > -40.0 and x < -3.5 and float(p[2]) < -28.0 and float(p[2]) > -40.0:
+		world["pos"] = [x, 4.45 if x < -17.0 else 4.0, -26.4]
 
 
 ## 大图里分几处地名（world_regions.json 的 areas），返回 pos 所在那处；没分就返回空

@@ -15,9 +15,9 @@ const POINTS := [
 	{"id": "wuguan", "label": "中州武馆", "verb": "拜师学艺", "pos": Vector3(13.2, 0.0, -3.5), "radius": 1.6},
 	{"id": "notice_board", "label": "布告栏", "verb": "查看布告", "pos": Vector3(5.7, 0.0, -3.8), "radius": 1.3},
 	# 北街
-	{"id": "cloth_shop", "label": "织锦布庄", "verb": "挑选绸缎", "pos": Vector3(-30.9, 4.75, -30.5), "radius": 1.6},
-	{"id": "apothecary", "label": "回春药铺", "verb": "问诊抓药", "pos": Vector3(-21.6, 4.75, -30.5), "radius": 1.6},
-	{"id": "escort_bureau", "label": "威远镖局", "verb": "打听镖事", "pos": Vector3(-10.1, 4.45, -30.6), "radius": 1.8},
+	{"id": "cloth_shop", "label": "织锦布庄", "verb": "挑选绸缎", "pos": Vector3(-34.0, 4.75, -30.5), "radius": 1.6},
+	{"id": "apothecary", "label": "回春药铺", "verb": "问诊抓药", "pos": Vector3(-23.8, 4.75, -36.1), "radius": 1.6},
+	{"id": "escort_bureau", "label": "威远镖局", "verb": "打听镖事", "pos": Vector3(-10.1, 5.35, -34.6), "radius": 1.8},
 	{"id": "liushanmen", "label": "六扇门衙署", "verb": "查看卷宗", "pos": Vector3(11.0, 5.2, -31.7), "radius": 1.8},
 	{"id": "blacksmith", "label": "百炼铁匠铺", "verb": "打造兵刃", "pos": Vector3(24.4, 4.3, -30.5), "radius": 1.6},
 	{"id": "north_gate", "label": "北邙门", "verb": "查看城门", "pos": Vector3(0.0, 4.0, -37.7), "radius": 1.8},

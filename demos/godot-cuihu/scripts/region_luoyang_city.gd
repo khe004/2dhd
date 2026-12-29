@@ -36,13 +36,17 @@ const SLOPE_END := -20.7 # 再往北归北街那一块
 ## 坡两边的台地：南沿 z、北沿 z、高度
 const TERRACES := [[-12.5, -16.0, 1.2], [-16.0, -20.5, 2.6]]
 
+## 坡下靠着台地的民居：从北街往南看，屋顶压在画面底边。都用矮的，不挡街上的人。零件、x、墙面 z、哪个文件
+const SLOPE_HOUSES := [["LYC_CottageA", -33.6, -13.2, "lyn_court.glb"], ["LYC_CottageA", -9.4, -13.1, "lyn_court.glb"]]
+const SLOPE_HOUSE_Y := 1.4
+
 const LAMPS := [
 	Vector3(-24.0, 0.0, 0.3), Vector3(24.0, 0.0, 0.3), Vector3(-4.2, SQUARE, 2.6), Vector3(4.2, SQUARE, 2.6), Vector3(-18.8, SQUARE, 2.6), Vector3(18.8, SQUARE, 2.6),
 	Vector3(-4.2, SQUARE, 7.6), Vector3(4.2, SQUARE, 7.6), Vector3(-4.2, SOUTH, 12.6), Vector3(4.2, SOUTH, 12.6), Vector3(-4.2, SOUTH, 18.4), Vector3(4.2, SOUTH, 18.4),
 ]
 const TREES := [
 	["fol_maple_full", -13.6, -11.0], ["fol_maple_sapling", 5.6, -10.6], ["fol_maple_lean", 19.4, -10.6], ["fol_maple_full", -28.4, -9.8], ["fol_maple_sapling", -4.3, -10.8], ["bamboo_cluster", -4.6, -8.4], 
-	["fol_maple_sapling", -34.0, -14.2], ["fol_maple_lean", -24.6, -14.4], ["fol_maple_sapling", -6.5, -14.4], ["fol_maple_sapling", 6.5, -14.4], ["fol_maple_lean", 26.6, -14.4], ["fol_maple_sapling", 37.0, -14.2],
+	["fol_maple_sapling", -39.4, -14.2], ["fol_maple_lean", -24.6, -14.4], ["fol_maple_sapling", -6.5, -14.4], ["fol_maple_sapling", 6.5, -14.4], ["fol_maple_lean", 26.6, -14.4], ["fol_maple_sapling", 37.0, -14.2],
 	["fol_maple_full", -17.0, -18.4], ["fol_pine_young", -9.4, -18.6], ["fol_maple_full", 10.0, -18.4], ["fol_pine_young", 19.0, -18.6], ["fol_maple_full", 31.0, -18.4], ["fol_maple_full", -30.0, -18.4], ["fol_maple_full", 42.0, -18.0], ["fol_maple_full", 52.4, -18.2], ["fol_maple_lean", 46.0, -14.2], ["fol_maple_full", -39.0, -18.0],
 	["fol_willow_weeping", -25.0, 13.4], ["fol_willow_weeping", 25.0, 13.4], ["fol_maple_sapling", -22.4, 3.0], ["fol_maple_sapling", 22.4, 3.0], ["fol_maple_sapling", -27.4, 4.6], ["fol_maple_sapling", 27.4, 4.6], ["fol_maple_sapling", -19.4, 14.4], ["fol_maple_sapling", 19.4, 14.4],
 ]
@@ -135,6 +139,9 @@ static func plant_height(p: Vector2) -> float:
 			return NAN
 	if p.x > -30.6 and p.x < -26.0 and p.y > -7.6:
 		return NAN # 布摊后面留空，别从摊主头上冒出一丛
+	for h: Array in SLOPE_HOUSES:
+		if absf(p.x - float(h[1])) < 4.7 and p.y < float(h[2]) + 0.6 and p.y > float(h[2]) - 4.4:
+			return NAN
 	for t: Array in TERRACES:
 		if p.y < float(t[0]) - 0.55 and p.y > float(t[1]) + 0.02:
 			return float(t[2])
@@ -318,8 +325,10 @@ func _build_shops() -> void:
 		box_col(Vector3(px, 1.0, -5.4), Vector3(0.68, 2.0, 1.0))
 	# 南边和两头的民居，都只当街景
 	var houses := [["LYS_HouseA", -12.0, 19.6, SOUTH], ["LYS_HouseB", 12.0, 19.6, SOUTH]]
+	for h: Array in SLOPE_HOUSES:
+		houses.append([h[0], h[1], h[2], SLOPE_HOUSE_Y, h[3]])
 	for i in range(houses.size()):
-		_part(root, houses[i][0], Vector3(houses[i][1], houses[i][3], houses[i][2]), "LYSHouse_%d" % i)
+		_part(root, houses[i][0], Vector3(houses[i][1], houses[i][3], houses[i][2]), "LYSHouse_%d" % i, 0.0, Vector3.ONE, houses[i][4] if houses[i].size() > 4 else GLB)
 
 
 func _build_props() -> void:
