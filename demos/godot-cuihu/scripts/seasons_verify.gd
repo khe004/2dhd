@@ -137,8 +137,14 @@ static func run(main_node: Node) -> void:
 	router.travel_to("C01_ly_inn_hall", "from_city", true)
 	await tree.process_frame
 	router.travel_to("C01_luoyang_city", "plaza", true)
-	check.call(not atmo.autumn_maple_leaves.emitting and atmo.snow_particles.emitting and atmo.particle_root.position.distance_to(player.position) < 1.0, "no_autumn_leaves_out_of_the_inn")
+	var shown := func() -> Array: # 眼前看得见的那几样，停着的不能留在画面上
+		return [atmo.rain_particles, atmo.snow_particles, atmo.spring_petals, atmo.spring_catkins, atmo.autumn_maple_leaves].filter(func(e: Node3D) -> bool: return e.visible)
+	check.call(shown.call() == [atmo.snow_particles] and atmo.snow_particles.emitting and atmo.particle_root.position.distance_to(player.position) < 1.0, "no_autumn_leaves_out_of_the_inn", str(shown.call()))
 	router.travel_to("S05_wudang_mountain", "from_taiji_plaza", true)
+	var winter: Array = shown.call()
+	gs.world_calendar["season_index"] = 2 # 站着没动，入秋了：藏起来的叶子要能再亮出来
+	router.refresh_atmosphere()
+	check.call(winter == [atmo.snow_particles] and atmo.autumn_maple_leaves.visible and atmo.autumn_maple_leaves.emitting, "hidden_leaves_come_back_in_autumn", str(shown.call()))
 
 	# ---------- 5. 雨雪花叶跟着人走，三种着色器都认屋檐
 	player.set_pose(Vector3(0.0, -6.7, 49.0), 3, 0)
