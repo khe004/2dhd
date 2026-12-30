@@ -42,6 +42,7 @@ const AUDIO_PATHS := {
 	"bgm_cuihu": "res://assets/audio/bgm/bgm_cuihu.ogg",
 	"bgm_wudang": "res://assets/audio/bgm/bgm_wudang.ogg",
 	"bgm_luoyang": "res://assets/audio/bgm/bgm_luoyang.ogg",
+	"bgm_battle": "res://assets/audio/bgm/bgm_battle.ogg",
 	# Ambient
 	"amb_lake_water": "res://assets/audio/ambient/amb_lake_water.ogg",
 	"amb_summer_cicada": "res://assets/audio/ambient/amb_summer_cicada.ogg",
@@ -72,6 +73,7 @@ const BGM_IDS: Array[String] = [
 	"bgm_cuihu",
 	"bgm_wudang",
 	"bgm_luoyang",
+	"bgm_battle",
 ]
 
 const AMBIENT_IDS: Array[String] = [
@@ -107,7 +109,7 @@ const PROVINCE_PROFILES := {
 		"ready": true,
 		"fallback": "jiangnan",
 		"bgm_explore": "bgm_jiangnan_explore",
-		"bgm_battle": "bgm_battle_guzheng_pipa",
+		"bgm_battle": "bgm_battle",
 		"base_ambient": {
 			"amb_lake_water": 0.58,
 			"amb_breeze_pine": 0.24,
@@ -130,7 +132,7 @@ const PROVINCE_PROFILES := {
 		"ready": true,
 		"fallback": "zhongyuan",
 		"bgm_explore": "bgm_zhongyuan_explore",
-		"bgm_battle": "bgm_battle_guzheng_pipa",
+		"bgm_battle": "bgm_battle",
 		"base_ambient": {
 			"amb_breeze_pine": 0.46,
 			"amb_zhongyuan_bell": 0.52,
@@ -153,35 +155,35 @@ const PROVINCE_PROFILES := {
 		"ready": false,
 		"fallback": "zhongyuan",
 		"bgm_explore": "bgm_guanzhong_xiao_zheng",
-		"bgm_battle": "bgm_battle_guzheng_pipa",
+		"bgm_battle": "bgm_battle",
 	},
 	"jingxiang": {
 		"display_name": "荆襄江汉",
 		"ready": false,
 		"fallback": "jiangnan",
 		"bgm_explore": "bgm_jingxiang_tao",
-		"bgm_battle": "bgm_battle_guzheng_pipa",
+		"bgm_battle": "bgm_battle",
 	},
 	"bashu": {
 		"display_name": "巴蜀天府",
 		"ready": false,
 		"fallback": "jiangnan",
 		"bgm_explore": "bgm_bashu_bamboo",
-		"bgm_battle": "bgm_battle_guzheng_pipa",
+		"bgm_battle": "bgm_battle",
 	},
 	"nanling": {
 		"display_name": "南岭苗疆",
 		"ready": false,
 		"fallback": "jiangnan",
 		"bgm_explore": "bgm_nanling_mist",
-		"bgm_battle": "bgm_battle_guzheng_pipa",
+		"bgm_battle": "bgm_battle",
 	},
 	"xiyu": {
 		"display_name": "西域雪原",
 		"ready": false,
 		"fallback": "zhongyuan",
 		"bgm_explore": "bgm_xiyu_snow",
-		"bgm_battle": "bgm_battle_guzheng_pipa",
+		"bgm_battle": "bgm_battle",
 	},
 }
 
@@ -482,7 +484,7 @@ func set_battle_mode(active: bool, immediate: bool = false) -> void:
 		var prof: Dictionary = PROVINCE_PROFILES[resolved_region_id]
 		if _current_bgm_id == _explore_bgm_id():
 			_explore_bgm_resume = {"id": _current_bgm_id, "pos": _bgm_players[_bgm_active_idx].get_playback_position()}
-		_transition_bgm(str(prof.get("bgm_battle", "bgm_battle_guzheng_pipa")), immediate, 0.72)
+		_transition_bgm(str(prof.get("bgm_battle", "bgm_battle")), immediate, 0.72)
 	else:
 		# 打完接着刚才的地方放，不从头来
 		var target := _explore_bgm_id()

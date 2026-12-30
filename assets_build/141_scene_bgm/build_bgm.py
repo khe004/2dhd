@@ -38,6 +38,21 @@ def loudness(x: np.ndarray) -> tuple[float, float]:
     return (float(re.search(r"I:\s+(-?[\d.]+)", tail)[1]), float(re.search(r"Peak:\s+(-?[\d.]+)", tail)[1]))
 
 
+def limit(x: np.ndarray, ceiling: float) -> np.ndarray:
+    """前视限幅：只压住个别鼓点的峰值，前后各 5 毫秒平滑，不改整体动态。"""
+    need = np.minimum(1.0, ceiling / np.maximum(np.abs(x).max(1), 1e-9))
+    reach = round(0.005 * SR)
+    low = np.pad(need, reach, mode="edge")
+    span = 1
+    while span < 2 * reach + 1:  # 滑动最小值，窗口逐次加倍
+        step = min(span, 2 * reach + 1 - span)
+        low = np.minimum(low[:-step], low[step:])
+        span += step
+    kernel = np.hanning(2 * reach + 3)[1:-1]
+    smooth = np.convolve(np.pad(low, reach, mode="edge"), kernel / kernel.sum(), "valid")
+    return x * np.minimum(smooth, need)[:, None]
+
+
 def features(mono: np.ndarray, sr: int, hop: int, n: int = 4096) -> np.ndarray:
     count = (len(mono) - n) // hop
     win = np.hanning(n)
@@ -100,8 +115,13 @@ def build(source_dir: Path, only: str) -> None:
         if a - s >= head:  # 从头循环的曲子开头不能淡入，不然每圈都会陷一下
             out[:head] *= np.linspace(0, 1, head)[:, None]
         lufs, peak = loudness(out)
-        gain = min(t["lufs"] - lufs, PEAK_DBTP - peak)
-        out *= 10 ** (gain / 20)
+        gain = t["lufs"] - lufs
+        if t.get("limit"):
+            out = limit(out * 10 ** (gain / 20), 10 ** ((PEAK_DBTP - 0.3) / 20))
+        else:
+            gain = min(gain, PEAK_DBTP - peak)
+            out *= 10 ** (gain / 20)
+        lufs, peak = loudness(out)
         ogg = AUDIO / "bgm" / (t["id"] + ".ogg")
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-",
@@ -128,8 +148,8 @@ def build(source_dir: Path, only: str) -> None:
         assets = [x for x in manifest["assets"] if x["id"] != t["id"]]
         at = max(i for i, x in enumerate(assets) if x["category"] == "bgm") + 1
         manifest["assets"] = assets[:at] + [entry] + assets[at:]
-        print("%s  %.1f 秒，循环起点 %.4f 秒，%.1f LUFS，%d KB" % (
-            t["id"], len(out) / SR, entry["loop_offset_sec"], lufs + gain, entry["bytes"] // 1024))
+        print("%s  %.1f 秒，循环起点 %.4f 秒，%.1f LUFS，真峰值 %.1f dBTP，%d KB" % (
+            t["id"], len(out) / SR, entry["loop_offset_sec"], lufs, peak, entry["bytes"] // 1024))
     manifest["license"] = "逐条见 assets[].license：程序合成的是 CC0-1.0，配乐里 Lyria 4 生成的单独注明"
     manifest["asset_count"] = len(manifest["assets"])
     manifest["total_bytes"] = sum(x["bytes"] for x in manifest["assets"])
