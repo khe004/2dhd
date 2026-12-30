@@ -556,6 +556,8 @@ func _physics_process(_delta: float) -> void:
 	if pd.is_empty() or not bool(pd.get("auto", false)):
 		_auto_portal_armed = true
 		return
+	if active_region_script_ref != null and active_region_script_ref.has_method("passes_by") and bool(active_region_script_ref.call("passes_by", pd)):
+		return
 	if not _auto_portal_armed or player.controls_locked or bool(main_root.get("in_battle_mode")):
 		return
 	_auto_portal_armed = false
@@ -600,6 +602,8 @@ func interact_portal(portal: Dictionary, immediate: bool = false) -> bool:
 		return true
 	var target_r := str(portal.get("target_region", ""))
 	var target_s := str(portal.get("target_spawn", "default"))
+	if portal.has("days") and not _transition_busy: # 坐船也要花日子
+		main_root.game_state.advance_day(int(portal["days"]))
 	return travel_to(target_r, target_s, immediate)
 
 

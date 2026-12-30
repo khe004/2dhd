@@ -2,13 +2,15 @@
   "_说明": "江湖大地图的布局（看板 #67）。x 往东、z 往南，单位米，全图 360×220。改完跑 assets_build/67_world_map/bake_world_map.py，再开游戏。",
   "size": [360, 220],
   "metres_per_day": 20,
-  "built": [124, 50, 262, 138],
+  "built": [110, 50, 326, 162],
+  "cuts": [[0, 0, 147, 118], [294.6, 0, 360, 220], [120, 100, 152, 137.6]],
+  "narrows": [[224.6, 113.5, 231.6, 118.4, 0.75]],
   "places": [
     {"id": "luoyang", "name": "洛阳", "pos": [168, 84], "r": 10, "kind": "city", "region": "C01_ly_south_gate", "spawn": "from_road", "door": [168, 91.5], "note": "走到城门进城"},
     {"id": "heifeng", "name": "黑风官道", "pos": [226, 114.5], "r": 3.5, "kind": "pass", "region": "T02_heifeng_road_proto", "spawn": "from_west", "door": [224.6, 114.3], "note": "两山夹一条道"},
-    {"id": "cuihu", "name": "翠湖", "pos": [300, 141], "r": 7, "kind": "village", "region": "T01_watertown_proto", "door": [294, 140], "note": "从黑风官道往东走"},
-    {"id": "wudang", "name": "武当", "pos": [138, 133], "r": 6, "kind": "sect", "region": "S05_wudang_mountain", "door": [138, 139], "note": "从翠湖渡口坐船去"},
-    {"id": "xiangyang", "name": "襄阳渡", "pos": [180, 139], "r": 5, "kind": "ferry"},
+    {"id": "cuihu", "name": "翠湖", "pos": [300, 141], "r": 7, "kind": "village", "region": "T01_watertown_proto", "door": [293, 139.4], "note": "从黑风官道往东走"},
+    {"id": "wudang", "name": "武当", "pos": [138, 131.8], "r": 6, "kind": "sect", "hill": 3.0, "region": "S05_wudang_mountain", "door": [138, 138.6], "note": "过了襄阳渡往西，或者从翠湖坐船"},
+    {"id": "xiangyang", "name": "襄阳渡", "pos": [180, 139], "r": 5, "kind": "ferry", "door": [178.6, 140.2], "note": "从洛阳往南，过了江就是"},
     {"id": "yaocun", "name": "药村", "pos": [122, 145], "r": 4, "kind": "village"},
     {"id": "shaolin", "name": "少林", "pos": [206, 76], "r": 5, "kind": "sect", "hill": 3},
     {"id": "gaibang", "name": "丐帮总舵", "pos": [246, 86], "r": 4, "kind": "village"},
@@ -27,15 +29,15 @@
   ],
   "roads": [
     {"id": "ly_hf", "open": true, "pts": [[168, 90.5], [168.6, 93.5], [172, 96.6], [179, 98.2], [186, 97.6], [193, 100], [200, 103.6], [207, 104.2], [213, 107.4], [218.6, 111.6], [224.6, 114.3], [231, 116.6]]},
-    {"id": "hf_cv", "open": false, "pts": [[231, 116.6], [239, 119], [246, 122], [264, 130], [282, 136], [300, 141]]},
+    {"id": "hf_cv", "open": true, "pts": [[231, 116.6], [239, 119], [246, 122], [264, 130], [282, 136], [300, 141]]},
     {"id": "ly_xy", "open": true, "pts": [[172, 96.6], [170.4, 102], [171.4, 108], [167.6, 115], [168.6, 121]]},
-    {"id": "xy_s", "open": false, "pts": [[168.6, 121], [172, 128], [180, 139]]},
+    {"id": "xy_s", "open": true, "pts": [[168.6, 121], [172, 128], [180, 139]]},
     {"id": "ly_w", "open": true, "pts": [[168.6, 93.5], [162, 95.6], [155.6, 94], [149, 91.6]]},
     {"id": "ca_e", "open": false, "pts": [[149, 91.6], [140, 88], [132, 84], [122, 85], [106, 88], [92, 86]]},
     {"id": "hf_sl", "open": true, "pts": [[186, 97.6], [190, 92.6], [196, 89.6]]},
     {"id": "sl_n", "open": false, "pts": [[196, 89.6], [202, 85], [206, 80]]},
     {"id": "sl_gb", "open": false, "pts": [[202, 85], [220, 90], [246, 86]]},
-    {"id": "xy_wd", "open": false, "pts": [[180, 139], [168, 142], [156, 141], [146, 143], [138, 140], [138, 133]]},
+    {"id": "xy_wd", "open": true, "pts": [[180, 139], [168, 142], [156, 141], [146, 143], [138, 140], [138, 133]]},
     {"id": "wd_yc", "open": false, "pts": [[146, 143], [134, 147], [122, 145]]},
     {"id": "hs", "open": false, "pts": [[122, 85], [122, 78]]},
     {"id": "ca_qz", "open": false, "pts": [[92, 86], [90, 100], [86, 110]]},
@@ -72,16 +74,24 @@
     {"w": 8, "h": 4, "pts": [[250, 104], [268, 112], [284, 120]]},
     {"w": 8, "h": 3.6, "pts": [[238, 138], [256, 142], [270, 142]]}
   ],
+  "ferry": {"a": [172.0, 128.3], "b": [178.0, 138.1]},
   "travellers": [
     {"id": "peddler", "sprite": "npc_ly_traveling_merchant", "speed": 1.15, "road": "ly_hf", "from": 6, "to": 50},
     {"id": "porter_a", "sprite": "npc_civ_03", "speed": 1.35, "road": "ly_hf", "from": 40, "to": 4},
     {"id": "porter_b", "sprite": "npc_civ_05", "speed": 1.35, "road": "ly_hf", "from": 38.6, "to": 2.6},
     {"id": "scholar", "sprite": "npc_ly_scholar_walker", "speed": 1.0, "road": "ly_xy", "from": 3, "to": 24},
     {"id": "farmer", "sprite": "npc_civ_02", "speed": 1.1, "road": "ly_w", "from": 2, "to": 18},
-    {"id": "guard", "sprite": "npc_ly_constable", "speed": 1.4, "road": "ly_hf", "from": 12, "to": 30}
+    {"id": "guard", "sprite": "npc_ly_constable", "speed": 1.4, "road": "ly_hf", "from": 12, "to": 30},
+    {"id": "east_merchant", "sprite": "npc_ly_traveling_merchant", "speed": 1.1, "road": "hf_cv", "from": 8, "to": 58},
+    {"id": "fisher", "sprite": "npc_civ_04", "speed": 1.2, "road": "hf_cv", "from": 60, "to": 36},
+    {"id": "villager", "sprite": "npc_civ_07", "speed": 1.05, "road": "hf_cv", "from": 44, "to": 14},
+    {"id": "pilgrim", "sprite": "npc_ly_elder_man", "speed": 0.8, "road": "xy_wd", "from": 6, "to": 38},
+    {"id": "disciple", "sprite": "npc_wudang_disciple", "speed": 1.4, "road": "xy_wd", "from": 40, "to": 10}
   ],
   "bands": [
     {"id": "road_bandits", "encounter": "road_bandits", "name": "拦路的山贼", "units": ["blade", "spear"], "home": [207.5, 107.6], "range": 5.0, "notice": 5.0, "back_days": 8},
-    {"id": "meadow_wolves", "encounter": "road_wolves", "name": "野狼", "units": ["beast_wolf", "beast_wolf"], "home": [202.8, 97.8], "range": 3.0, "notice": 4.0, "back_days": 5}
+    {"id": "meadow_wolves", "encounter": "road_wolves", "name": "野狼", "units": ["beast_wolf", "beast_wolf"], "home": [202.8, 97.8], "range": 3.0, "notice": 4.0, "back_days": 5},
+    {"id": "east_robbers", "encounter": "road_robbers", "name": "黑风寨的散匪", "units": ["blade", "spear", "blade"], "home": [262.5, 126.0], "range": 3.0, "notice": 5.0, "back_days": 8},
+    {"id": "river_tiger", "encounter": "road_tiger", "name": "下山的老虎", "units": ["beast_tiger"], "home": [150.0, 147.0], "range": 2.6, "notice": 4.2, "back_days": 10}
   ]
 }

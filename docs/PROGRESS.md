@@ -183,7 +183,7 @@
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :- | :--- | :--- |
-| 67 | 能走的江湖大地图：缩小的山川，从城门、山门走出去就站在上面，走路算日子，行人和敌人看得见、能绕开，按 `M` 看全图。第一段先做洛阳到黑风官道，Kai 点头再铺满 | 3 | P1 | claude | 进行中 | #52 | `claude/walkable-world-map` | 新增 `region_world_map.gd`、`world_map_*.gd`、`data/world_map.json`；改 `world_router.gd`、`world_regions.json`、`menu_icon_bar.gd`、`menu_pages.gd`、`main.gd` 只加接线 | **Kai 2026-12-29 定**：直接做能走的，不做点选版。规划见 [江湖大地图：规划](https://claude.ai/artifact/6oJ73DkzEiTLhGyXSAHyEs)。第一段做好了，PR #129 等 Kai 看截图 |
+| 67 | 能走的江湖大地图：缩小的山川，从城门、山门走出去就站在上面，走路算日子，行人和敌人看得见、能绕开，按 `M` 看全图。第一段先做洛阳到黑风官道，Kai 点头再铺满 | 3 | P1 | claude | 进行中 | #52 | `claude/world-map-cuihu-wudang` | 新增 `region_world_map.gd`、`world_map_*.gd`、`data/world_map.json`；改 `world_router.gd`、`world_regions.json`、`menu_icon_bar.gd`、`menu_pages.gd`、`main.gd` 只加接线 | **Kai 2026-12-29 定**：直接做能走的，不做点选版。规划见 [江湖大地图：规划](https://claude.ai/artifact/6oJ73DkzEiTLhGyXSAHyEs)。第一段 [PR #129](https://github.com/khe004/2dhd/pull/129) Kai 12-29 同意；第二段接上翠湖和武当，等 Kai 看截图 |
 | 68 | 大地图美术：水墨山川底图、五种地点图标、当前位置、云雾遮罩、菜单图标。#67 已先用脚本画了一版顶上，要更好看再换 | 3 | P2 | gemini | 待认领 | 无 | - | `demos/godot-cuihu/assets/ui/map/`、`assets/ui/icons/menu_map.png` | 规格第 7 节。底图不写字 |
 
 **排在后面**（开工时再编号）

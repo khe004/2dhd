@@ -325,7 +325,7 @@ static func run(main_node: Node) -> void:
 	await _settle(tree)
 	check.call(not _dq.is_npc_spawned(NewbieVillage.NPC_ZHOU), "zhou_no_longer_in_cuihu")
 	router.interact_portal(_portal(router, "portal_to_heifeng"), true)
-	check.call(router.current_region_id == "T02_heifeng_road_proto", "road_opens")
+	check.call(router.current_region_id == "W00_world_map", "road_opens")
 	router.travel_to(NewbieVillage.REGION_ID, "default", true)
 
 	# ---------- 7. 后面的招式在哪学

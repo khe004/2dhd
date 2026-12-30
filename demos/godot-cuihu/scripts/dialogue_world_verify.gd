@@ -136,7 +136,8 @@ static func run(main_node: Node3D) -> void:
 	var near_portal := dq.get_nearest_interactable()
 	check.call(str(near_portal.get("type", "")) == "portal" and str(near_portal.get("id", "")) == "portal_to_heifeng", "t01_west_portal_proximity_detected", str(near_portal.get("prompt", "")))
 
-	check.call(dq.try_interact_nearby(true), "portal_triggers_travel_to_t02")
+	check.call(dq.try_interact_nearby(true) and router.current_region_id == "W00_world_map", "portal_leads_to_the_world_map") # 出村先上大路，走到山口再进官道
+	router.travel_to("T02_heifeng_road_proto", "from_east", true)
 	await tree.physics_frame
 	await tree.process_frame
 
@@ -284,7 +285,8 @@ static func run(main_node: Node3D) -> void:
 	await tree.process_frame
 	var near_ret := dq.get_nearest_interactable()
 	check.call(str(near_ret.get("id", "")) == "portal_return_hub", "t02_east_return_portal_detected")
-	check.call(dq.try_interact_nearby(true), "portal_returns_to_t01")
+	check.call(dq.try_interact_nearby(true) and router.current_region_id == "W00_world_map", "portal_returns_to_the_world_map")
+	router.travel_to("T01_watertown_proto", "from_west_road", true)
 	await tree.physics_frame
 	await tree.process_frame
 

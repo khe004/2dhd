@@ -6,7 +6,7 @@ extends InkPage
 
 const MAP := Rect2(264, 156, 1400, 855.6) # 底图在画布上的位置（1920×1080 的设计尺寸）
 const PER_M := 1400.0 / 360.0
-const OPEN := ["luoyang", "heifeng", "cuihu", "wudang"]
+const OPEN := ["luoyang", "heifeng", "cuihu", "wudang", "xiangyang"]
 const CLOUD := Color(0.93, 0.92, 0.87, 0.96)
 
 var router: WorldRouter
@@ -38,7 +38,9 @@ func trip() -> WorldMapTrip:
 
 func been_to(p: Dictionary) -> bool:
 	var r := str(p.get("region", ""))
-	return r != "" and router.visited_regions.keys().any(func(v: String) -> bool: return WorldMapLand.place_of_region(v).get("id", "") == p["id"])
+	if r == "": # 没有小图的地方，走到跟前就算去过
+		return router.main_root.game_state.has_flag(WorldMapTrip.SEEN + str(p["id"]))
+	return router.visited_regions.keys().any(func(v: String) -> bool: return WorldMapLand.place_of_region(v).get("id", "") == p["id"])
 
 
 static func scaled(r: Rect2) -> Rect2:
