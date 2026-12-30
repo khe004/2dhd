@@ -610,6 +610,8 @@ func _feet_offset_px() -> float:
 func set_sheet(sheet_name: String) -> void:
 	if sheet_name == "palm" and not _bare_hands.has("palm"):
 		sheet_name = "combat"
+	if sheet_name == "thrust" and not has_thrust_sheet():
+		sheet_name = "combat"
 	_leave_stance() # 走位也用 walk 表，表名没变也要先收架势
 	_apply_sheet(sheet_name, false)
 
@@ -626,7 +628,7 @@ func set_frame(col_idx: int) -> void:
 	_apply_frame()
 
 
-## 主角的走和跑一轮 12 帧，师姐的跑也是，其余的表都是 4 列
+## 主角的走和跑一轮 12 帧，师姐的跑也是；主角的直刺 6 帧；其余的表都是 4 列
 func _sheet_cols(sheet_name: String) -> int:
 	if _has_gait and sheet_name == "run":
 		return PlayerController.RUN_COLS

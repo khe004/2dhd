@@ -24,9 +24,47 @@ DYES = [((74, 21, 128), (62, 40, 36)), ((106, 34, 176), (96, 62, 50)), ((138, 54
 BELT = {"side": [(58, 72, 80, 87), (268, 292, 78, 85), (56, 76, 190, 196), (184, 204, 190, 196), (300, 312, 189, 196)]}  # 腰带也被染紫了的地方
 SPECKS = {"side": [(100, 112, 84, 86)]}  # 剑下面多出来的碎点
 
+GREEN, STEEL = (0, 255, 0), [(232, 224, 214), (184, 174, 164), (146, 168, 160)]
+# 原稿里正面和背面的剑斜着刺向旁边，对手却在正前方。这里把剑（背面刺出那帧连胳膊）转到正前方，坐标是草稿的格子：
+# 要转的一块 (x0, x1, y0, y1)、绕哪一点、转到哪一点、逆时针转几度；要擦掉的旧剑；新剑从哪起、朝几度、多长、多宽
+AIM = {"back": [
+    ((294, 315, 163, 183), (297, 177), (300, 178), 54, (313, 333, 154, 168), (301, 165), 104, 18, 2),  # 刺出：胳膊和剑都朝里，朝里伸的看着短
+    (None, None, None, 0, (189, 206, 158, 176), (188, 174), 78, 17, 2),  # 蹬地
+    ((186, 197, 83, 94), (189, 87), (189, 87), 85, (195, 220, 87, 101), (190, 82), 66, 18, 2)],  # 下压
+    "front": [(None, None, None, 0, (90, 115, 192, 205), (87, 197), -87, 17, 3)]}  # 刺出
+SHIFT = {"back": {2: -4, 3: -8, 4: -4}}  # 往里刺时人往左让几格，剑才落在对手身上，不从旁边擦过去
+
+
+def aim(view: str, a: np.ndarray) -> np.ndarray:
+    a = a.copy()
+    for box, at, to, turn, wipe, tip, deg, length, wide in AIM.get(view, []):
+        old = a.copy(); solid = (old != GREEN).any(2)
+        x0, x1, y0, y1 = wipe
+        m = np.zeros_like(solid); m[y0:y1, x0:x1] = True
+        if view == "front": m &= old.min(2) > 95  # 旧剑底下就是腿，只擦亮的
+        a[m] = GREEN; solid &= ~m
+        if box:
+            x0, x1, y0, y1 = box
+            arm = np.zeros_like(solid); arm[y0:y1, x0:x1] = solid[y0:y1, x0:x1]
+            r, g, b = (old[..., i].astype(int) for i in range(3))
+            if x0 == 294: arm[:, :300] &= ((b > g + 40) & (r > g + 25))[:, :300] | ((b > r + 80) & (g > r + 30))[:, :300]
+            a[arm] = GREEN; c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+            for y in range(to[1] - 30, to[1] + 30):
+                for x in range(to[0] - 30, to[0] + 30):
+                    dx, dy = x - to[0], (y - to[1]) / (0.75 if x0 == 294 else 1.0)
+                    u, v = round(at[0] + dx * c - dy * s), round(at[1] + dx * s + dy * c)
+                    if arm[v, u] and (a[y, x] == GREEN).all(): a[y, x] = old[v, u]  # 只画在空处，胳膊在头后面
+        ux, uy = np.cos(np.radians(deg)), -np.sin(np.radians(deg))
+        for k in range(int(round(length * abs(uy)))):
+            y = tip[1] + (k if uy > 0 else -k); x = int(round(tip[0] + k * ux / abs(uy)))
+            for i in range(1 if k >= length * abs(uy) - 2 else wide):
+                if view == "front" or (a[y, x + i] == GREEN).all(): a[y, x + i] = STEEL[i]
+    return a
+
 
 def cut(view: str, pal: np.ndarray) -> list[np.ndarray]:
-    a = np.asarray(Image.open(HERE / f"raw/{view}_rough.png").convert("RGB"))[2::4, 2::4].astype(int)
+    a = np.asarray(Image.open(HERE / f"raw/{view}_rough.png").convert("RGB"))[2::4, 2::4]
+    a = aim(view, a).astype(int)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     on = ~((g > 150) & (g > r + 60) & (g > b + 60))
     for x0, x1, y0, y1 in SPECKS.get(view, []): on[y0:y1, x0:x1] = False
@@ -66,13 +104,16 @@ def main():
         stance = old[row * H:row * H + H, STANCE * OLD_W:STANCE * OLD_W + OLD_W]
         stand = feet(stance, mid) + (W - OLD_W) // 2  # 站在架势那一帧的位置上，接进接出不跳
         for i, f in enumerate(cut(view, pal)):
-            x, y = stand - feet(f, mid), FOOT + 1 - f.shape[0]
+            x, y = stand - feet(f, mid) + SHIFT.get(view, {}).get(i, 0), FOOT + 1 - f.shape[0]
             assert x >= 2 and x + f.shape[1] <= W - 2 and y >= 2, f"{view} 第 {i + 1} 帧出格"
             out[row * H + y:row * H + y + f.shape[0], i * W + x:i * W + x + f.shape[1]] = f
     for i in range(N):
         out[H:2 * H, i * W:i * W + W] = out[2 * H:3 * H, i * W:i * W + W][:, ::-1]
     Image.fromarray(out).save(TEX / "swordsman_thrust_sheet.png", optimize=True)
-    Image.fromarray(pbs.generate_tangent_normal_sheet_rgba(out, cell_w=W)).save(TEX / "swordsman_thrust_normal.png", optimize=True)
+    pbs.COLS = N  # 它默认一行四格，不改的话后两帧没有法线
+    normal = pbs.generate_tangent_normal_sheet_rgba(out, cell_w=W)
+    assert ((normal[..., 3] > 0) == (out[..., 3] > 0)).all(), "法线和贴图对不上"
+    Image.fromarray(normal).save(TEX / "swordsman_thrust_normal.png", optimize=True)
     print("颜色", len(np.unique(out[out[..., 3] > 0][:, :3], axis=0)), "尺寸", out.shape[1], out.shape[0])
     if len(sys.argv) > 1:
         im = Image.fromarray(out).resize((N * W * 2, 4 * H * 2), 0)
