@@ -2,7 +2,8 @@ class_name SkillDemo
 extends RefCounted
 
 ## 出招录像：--demo-skill=<招式 id>[,心法 id][,遭遇 id][,季节]
-## 录对手的招写 foe:<敌人招式 id>,,<遭遇 id>，由第一个对手出招；按顺序出招的对手写 foe:all 连着录
+## 录对手的招写 foe:<敌人招式 id>,,<遭遇 id>，由第一个对手出招；按顺序出招的对手写 foe:all 连着录；
+## 对手朝左出招，后面加 :right、:back、:front 换方向，例如 foe:wd_liangyi_sweep:back
 ## godot --path <工程> --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --demo-skill=taiji_sword
 
 static func run(main_node: Node, spec: String) -> void:
@@ -63,7 +64,8 @@ static func run(main_node: Node, spec: String) -> void:
 		tree.quit(0)
 		return
 	if sid.begins_with("foe:"):
-		await _run_foe(bm, sid.trim_prefix("foe:"))
+		var ways: Dictionary = {"back": Vector2i.UP, "front": Vector2i.DOWN, "right": Vector2i.RIGHT}
+		await _run_foe(bm, sid.get_slice(":", 1), ways.get(sid.get_slice(":", 2), Vector2i.LEFT))
 		tree.quit(0)
 		return
 	var slot := 5
@@ -120,12 +122,12 @@ static func run(main_node: Node, spec: String) -> void:
 	tree.quit(0)
 
 
-static func _run_foe(bm: BattleManager, sid: String) -> void:
+static func _run_foe(bm: BattleManager, sid: String, d: Vector2i) -> void:
 	var foe := bm.dummies[0]
 	bm.hero.set_grid_cell(Vector2i(6, 5), true)
-	foe.set_grid_cell(Vector2i(8, 5), true) # 隔一格、只让走一步，正好停在面前
-	foe.set_facing_dir(Vector2i(-1, 0))
-	bm.hero.set_facing_dir(Vector2i(1, 0))
+	foe.set_grid_cell(Vector2i(6, 5) - d * 2, true) # 隔一格、只让走一步，正好停在面前
+	foe.set_facing_dir(d)
+	bm.hero.set_facing_dir(-d)
 	for i in range(1, bm.dummies.size()):
 		bm.dummies[i].set_grid_cell(Vector2i(11, 3 + i * 2), true)
 	foe.base_move = 1
