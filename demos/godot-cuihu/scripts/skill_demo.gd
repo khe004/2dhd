@@ -20,6 +20,8 @@ static func run(main_node: Node, spec: String) -> void:
 	main_node.call("_enter_battle_immediate", true)
 	bm.set_simulation_frozen(true)
 	bm.set_combat_rng_override(0.99) # 不闪避、不暴击
+	if OS.has_environment("DEMO_NO_DOF"): # 云端用软件渲染，景深会把整张画面糊掉
+		bm.dof_enabled = false
 	if arg.size() > 3: # 第四项是季节，例如 winter；切季前还飘着的叶子藏起来
 		var atmo: AtmosphereSystem = main_node.get("atmosphere_system")
 		atmo.set_atmosphere_from_names(arg[3], "clear", false, true)
@@ -35,6 +37,10 @@ static func run(main_node: Node, spec: String) -> void:
 		return
 	if sid == "boon":
 		await _run_boon(bm)
+		tree.quit(0)
+		return
+	if sid == "thrust":
+		await _run_thrust(bm)
 		tree.quit(0)
 		return
 	if sid == "tilt":
@@ -253,6 +259,32 @@ static func _line_up(bm: BattleManager) -> Array[BattleUnit]:
 	bm.stage.recenter_camera()
 	bm.stage.zoom_camera(-1.0)
 	return rest
+
+
+## 只看青锋直刺：镜头拉近，右、左、朝镜头、朝里各刺一次。--demo-skill=thrust,,heifeng_bandits
+static func _run_thrust(bm: BattleManager) -> void:
+	var tree := bm.get_tree()
+	var foe := bm.dummies[0]
+	for u: BattleUnit in bm.all_units:
+		if u != bm.hero and u != foe:
+			u.set_grid_cell(Vector2i(bm.all_units.find(u), 0), true)
+	bm.stage.zoom_camera(-0.5)
+	for d: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+		bm.hero.set_grid_cell(Vector2i(7, 5), true)
+		foe.set_grid_cell(Vector2i(7, 5) + d, true)
+		foe.set_facing_dir(-d)
+		bm.hero.set_facing_dir(d)
+		foe.hp = foe.max_hp
+		bm.stage.set_focus_closeup(true, bm.hero.position, 0.0)
+		bm._begin_hero_turn()
+		bm.grid.clear_all_tiles()
+		bm.hero.set_sheet("combat")
+		bm.hero.set_frame(1)
+		for i in range(12):
+			await tree.process_frame
+		bm.execute_hero_skill(0, bm.hero.grid_cell + d)
+		while bm.phase == BattleManager.Phase.ANIMATING:
+			await tree.process_frame
 
 
 ## 镜头从最低转到最高再转回来，身上带着火和斗气。--demo-skill=tilt,,heifeng_bandits

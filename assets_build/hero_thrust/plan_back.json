@@ -1,0 +1,57 @@
+{
+ "sprite": "hero_back.png",
+ "who": "a young wandering swordsman with a big head and a small body, about two and a half heads tall: messy black hair in a high ponytail with a dark ribbon, a thick grey-green scarf, an olive-grey sleeveless vest with brown edges over a cream robe with cream sleeves, brown leather bracers, a brown belt with a small beige pouch, dark charcoal trousers, brown boots, a slender straight double-edged steel sword, and its empty brown scabbard hanging at the belt behind him",
+ "view": "seen from behind and a little from above, facing AWAY from the viewer",
+ "limbs": "two arms and two legs: his right arm, on the RIGHT side of the picture (cream sleeve, brown bracer), holds the sword; his left arm, on the left side of the picture, is free",
+ "keep": "one sword, always in his right hand; the blade is straight and slender; only the sleeve is dyed, belt and sash stay plain dark brown leather; he is about two and a half heads tall with short legs, never taller; no slash arc, no glow, no dust; the face is never seen, only the back of the head with the ponytail and the ribbon; the empty brown scabbard lies slanting across his back in every drawing, from the upper right to the lower left",
+ "measure": [
+  8,
+  5,
+  32,
+  27
+ ],
+ "marks": {
+  "sleeve of the sword arm": {
+   "area": [
+    29,
+    32,
+    37,
+    44
+   ]
+  },
+  "hand of the sword arm": {
+   "area": [
+    37,
+    43,
+    44,
+    49
+   ],
+   "hand": "a bare fist that grips the handle of the sword, fingers side by side, the thumb over them"
+  }
+ },
+ "moves": {
+  "thrust": {
+   "what": "one straight sword thrust AWAY FROM THE VIEWER, into the depth of the picture, out of a low fighting stance, and back into it",
+   "keys": [
+    "it gathers: both feet stay where they are, wide apart, the knees bend; {hand of the sword arm} has drawn the handle back to the hip on the right side of the picture, the blade points away from the viewer and up, so it is seen shortened beside the body; the free arm is held before the chest, only its elbow is seen on the left",
+    "the end of the wind-up: he sits lowest, the shoulder of the sword arm has come back towards the viewer; {hand of the sword arm} is far back beside the hip on the right side of the picture, near the viewer, the elbow sticks out to the right; the blade points away and up, seen shortened, beside the arm; the free arm is held before the chest, only its elbow is seen on the left",
+    "he shoots forward, away from the viewer: the leg on the left side of the picture steps away, its foot lifted just above the ground and higher in the picture than the other foot; {hand of the sword arm} drives forward past the ribs with the elbow still bent, the blade points away and up; the ponytail flies back towards the viewer",
+    "the thrust, the strongest drawing: a long low lunge away from the viewer, the leg on the right side of the picture stretched back towards the viewer, its foot lowest in the picture, the other knee deeply bent farther away, that foot higher in the picture; {hand of the sword arm} is stretched fully away at the height of the shoulder on the right side of the picture, beside the head, the blade goes from it up the picture and a little to the right in one line with the arm; the free arm is stretched out and down on the left, the hand open; ponytail and ribbon fly to the side",
+    "the end of the blow: the feet stand as in the lunge, the chest comes a little more upright; {hand of the sword arm} has sunk to the height of the belt on the right side of the picture, the blade points to the right and down; the free arm is sinking on the left; the ponytail falls back down",
+    "he comes back: the feet stand wide apart side by side again, both knees bent; {hand of the sword arm} is beside the hip on the right side of the picture, the blade points up and to the right; the free arm hangs bent on the left"
+   ],
+   "order": "sprite:6 a1:6 a2:10 a3:2 a4:10 a5:6 a6:6 sprite:6",
+   "events": {
+    "hit": "a4"
+   }
+  }
+ },
+ "sheets": {
+  "k": {
+   "keys": "thrust"
+  },
+  "a": {
+   "fit": "k"
+  }
+ }
+}

@@ -226,6 +226,31 @@ static func run(main_node: Node) -> void:
 			bent += 1
 	check.call(bent == 0, "ball_is_round_and_centred")
 
+	# ---------- 青锋直刺：六帧按顺序放完，收招后换回原来的表
+	hero.set_grid_cell(Vector2i(7, 5), true)
+	foe.set_grid_cell(Vector2i(8, 5), true)
+	foe.hp = foe.max_hp
+	bm._begin_hero_turn()
+	var played: Array[int] = []
+	var cast := bm.execute_hero_skill(0, Vector2i(8, 5))
+	var give_up := Time.get_ticks_msec() + 10000
+	while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() < give_up:
+		if hero.active_sheet == "thrust" and (played.is_empty() or played[-1] != hero.anim_frame):
+			played.append(hero.anim_frame)
+			if not is_equal_approx((hero.sprite_mesh.mesh as QuadMesh).size.x, PlayerController.CELL_W_THRUST * BattleUnit.PIXEL_SIZE):
+				played.append(-1)
+		await tree.process_frame
+	check.call(bool(cast["executed"]) and bm.phase != BattleManager.Phase.ANIMATING and played == ([0, 1, 2, 3, 4, 5] as Array[int]) and hero.active_sheet != "thrust", "thrust_plays_six_frames_in_order", str(played))
+	foe.set_sheet("thrust")
+	check.call(not foe.has_thrust_sheet() and foe.active_sheet == "combat", "only_hero_has_thrust_sheet", foe.active_sheet)
+	var relief := TextureLoader.load_tex("swordsman_thrust_normal.png").get_image()
+	var flat: Array[Vector2i] = []
+	var cell := Vector2i(int(PlayerController.CELL_W_THRUST), 96)
+	for r in range(4):
+		for c in range(PlayerController.THRUST_COLS):
+			if relief.get_region(Rect2i(Vector2i(c, r) * cell, cell)).get_used_rect().size == Vector2i.ZERO:
+				flat.append(Vector2i(c, r))
+	check.call(relief.get_size() == cell * Vector2i(PlayerController.THRUST_COLS, 4) and flat.is_empty(), "thrust_normals_fill_every_cell", str(flat))
 	if failures.is_empty():
 		print("[BATTLE_FX_VERIFY_PASS] All %d battle fx checks passed!" % stats["passed"])
 		tree.quit(0)

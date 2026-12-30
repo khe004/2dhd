@@ -1,0 +1,66 @@
+{
+ "sprite": "hero.png",
+ "who": "a young wandering swordsman with a big head and a small body, about two and a half heads tall: messy black hair in a high ponytail with a dark ribbon, a thick grey-green scarf, an olive-grey sleeveless vest with brown edges over a cream robe with cream sleeves, brown leather bracers, a brown belt with a small beige pouch, dark charcoal trousers, brown boots, a slender straight double-edged steel sword, and its empty brown scabbard hanging at the belt behind him",
+ "view": "seen exactly from the side, facing RIGHT",
+ "limbs": "two arms and two legs: the nearer arm (cream sleeve, brown bracer) holds the sword; the farther arm is mostly hidden behind the chest; the nearer leg is the rear one, on the left, the farther leg is the front one, on the right",
+ "keep": "one sword, always in the hand of the nearer arm; the blade is straight and as long as his head with the ponytail is wide, the same length in all drawings; the empty scabbard stays at the belt, behind him; he is about two and a half heads tall with short legs, never taller; a serious face with the mouth closed; no slash arc, no glow, no dust",
+ "measure": [
+  15,
+  4,
+  39,
+  27
+ ],
+ "marks": {
+  "sleeve of the nearer arm": {
+   "area": [
+    16,
+    31,
+    27,
+    47
+   ]
+  },
+  "hand of the nearer arm": {
+   "area": [
+    31,
+    42,
+    39,
+    49
+   ],
+   "hand": "a bare fist that grips the handle of the sword, fingers side by side, the thumb over them"
+  }
+ },
+ "moves": {
+  "thrust": {
+   "what": "one straight sword thrust to the RIGHT out of a low fighting stance, and back into it",
+   "keys": [
+    "it gathers: both feet stay where they are, the weight goes onto the rear leg on the left; {hand of the nearer arm} has drawn the handle back to the belly, the blade is level and points to the right; the hand of the farther arm lies on the wrist of the nearer one",
+    "the end of the wind-up: he sits low on the bent rear leg, the front leg is nearly straight with only the heel on the ground and the toes up, the chest leans back to the left; {hand of the nearer arm} is far back beside the rear hip with the elbow behind the back, the blade is close to the body, passes in front of the belt and points to the right and a little down; the hand of the farther arm is held flat before the chest; the eyes look to the right",
+    "he shoots forward: the rear leg pushes off and is almost straight, the front foot is just above the ground, reaching to the right; the chest leans to the right; {hand of the nearer arm} drives forward from the waist with the elbow still a little bent, the blade is level and points to the right; the ponytail streams back to the left",
+    "the thrust, the longest line of all: a very long low lunge, the front knee deeply bent over the front foot, the rear leg stretched straight to the left with the foot on the ground; {hand of the nearer arm} is stretched out fully to the right at the height of the shoulder, arm and blade are one straight level line; the farther arm is stretched back to the left and a little down, the hand open; ponytail and scarf end fly to the left",
+    "the end of the blow: both feet stand as in a long lunge, the chest comes a little more upright; {hand of the nearer arm} is still far to the right but has sunk to the height of the belt, the blade points to the right and down towards the ground; the farther arm is sinking behind him on the left; the ponytail swings back down",
+    "he comes back: the front foot has been drawn back to a stance of middle width, both knees bent, the weight between the feet; {hand of the nearer arm} is before the belt, the blade points to the right and a little up; the hand of the farther arm is coming to the handle"
+   ],
+   "order": "sprite:6 a1:6 a2:10 a3:2 a4:10 a5:6 a6:6 sprite:6",
+   "events": {
+    "hit": "a4"
+   },
+   "room": [
+    130,
+    84
+   ]
+  }
+ },
+ "sheets": {
+  "k": {
+   "keys": "thrust"
+  },
+  "a": {
+   "fit": "k",
+   "wrong": {
+    "a3": "the belt and sash around the waist have turned violet; they are plain dark brown leather, only the sleeve is violet",
+    "a4": "the belt and sash around the waist have turned violet; they are plain dark brown leather, only the sleeve is violet; the blade is as long and as thin as in the other drawings",
+    "a5": "the belt and sash around the waist have turned violet; they are plain dark brown leather, only the sleeve is violet"
+   }
+  }
+ }
+}
