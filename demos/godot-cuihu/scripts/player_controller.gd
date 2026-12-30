@@ -22,6 +22,8 @@ const CELL_W_STD := 64.0
 const CELL_W_RUN := 96.0
 const CELL_W_CHANNEL := 80.0
 const CELL_W_COMBAT := 128.0
+const CELL_W_THRUST := 160.0 # 刺出去那一帧连剑有 93 像素宽，128 放不下
+const THRUST_COLS := 6
 const CELL_H := 96.0
 # Feet bottom anchored at y=92 (bottom edge 93px, 45px below cell center 48px)
 const FEET_OFFSET_PX := 45.0
@@ -996,6 +998,8 @@ static func sheet_cols(sheet_name: String) -> int:
 			return WALK_COLS
 		"run":
 			return RUN_COLS
+		"thrust":
+			return THRUST_COLS
 	return 4
 
 

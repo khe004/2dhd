@@ -139,6 +139,8 @@ var _tex_run: Texture2D
 var _norm_run: Texture2D
 var _tex_combat: Texture2D
 var _norm_combat: Texture2D
+var _tex_thrust: Texture2D # 青锋直刺的六帧，只有主角有
+var _norm_thrust: Texture2D
 var _tex_channel: Texture2D
 var _bare_hands: Dictionary = {} # 空手的拳掌："fist"、"palm"、"claw"…… -> [贴图, 法线]
 var _norm_channel: Texture2D
@@ -207,6 +209,8 @@ func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
 	_norm_channel = TextureLoader.load_tex("swordsman_channel_normal.png")
 	for k: String in ["fist", "palm", "claw", "iron", "taiji_a", "taiji_b"]:
 		_bare_hands[k] = [TextureLoader.load_tex("swordsman_%s_sheet.png" % k), TextureLoader.load_tex("swordsman_%s_normal.png" % k)]
+	_tex_thrust = TextureLoader.load_tex("swordsman_thrust_sheet.png")
+	_norm_thrust = TextureLoader.load_tex("swordsman_thrust_normal.png")
 
 	_ensure_sprite_nodes()
 	_apply_sheet("walk", true)
@@ -608,6 +612,11 @@ func set_sheet(sheet_name: String) -> void:
 		sheet_name = "combat"
 	_leave_stance() # 走位也用 walk 表，表名没变也要先收架势
 	_apply_sheet(sheet_name, false)
+
+
+## 有没有六帧的直刺；别人出这一招还用四列的出招表
+func has_thrust_sheet() -> bool:
+	return is_player and _tex_thrust != null
 
 
 func set_frame(col_idx: int) -> void:
@@ -1033,6 +1042,10 @@ func _show_sheet(sheet_name: String) -> void:
 			alb = _tex_combat
 			nrm = _norm_combat
 			cell_w = 64.0 if _npc_sheet and not _npc_combat else 128.0
+		"thrust":
+			alb = _tex_thrust
+			nrm = _norm_thrust
+			cell_w = PlayerController.CELL_W_THRUST
 		"fist", "palm", "claw", "iron", "taiji_a", "taiji_b":
 			alb = _bare_hands[sheet_name][0]
 			nrm = _bare_hands[sheet_name][1]

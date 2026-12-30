@@ -2005,22 +2005,24 @@ func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i
 
 
 # ------------------------------------------------------------------------------
-# Skill 1: 青锋直刺 (Basic Thrust) — ~0.48s crisp top-down strike, NO eye-level cut!
+# Skill 1: 青锋直刺 (Basic Thrust) — ~0.65s crisp top-down strike, NO eye-level cut!
 # ------------------------------------------------------------------------------
 func _animate_basic_thrust(skill_idx: int, use_dir: Vector2i, _use_target: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
 	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
 	var qi_ov := _get_sword_qi_override()
 
-	hero.set_sheet("combat")
-	hero.set_frame(0)
-	hero.set_lunge_offset(fwd * 0.16)
-	if not await _wait_scaled(0.05, gen): return
-	hero.set_frame(1)
-	hero.set_lunge_offset(fwd * 0.38)
-	if not await _wait_scaled(0.05, gen): return
+	# 主角有六帧：收剑、蓄力、蹬地、刺出、下压、收回。没有的人还用出招表的四列
+	var six := hero.has_thrust_sheet()
+	var windup: Array = [[0, 0.0, 0.07], [1, -0.06, 0.13], [2, 0.10, 0.03]] if six else [[0, 0.16, 0.05], [1, 0.38, 0.05]] # 帧、往前探多少、停多久
+	hero.set_sheet("thrust" if six else "combat")
+	for w: Array in windup:
+		hero.set_frame(int(w[0]))
+		hero.set_lunge_offset(fwd * float(w[1]))
+		if not await _wait_scaled(float(w[2]), gen): return
 
 	# Impact frame: swift slash + pure-white flash + 0.05s Hit-Stop + 0.18m knockback + 24px text!
-	hero.set_frame(2)
+	hero.set_frame(3 if six else 2)
+	hero.set_lunge_offset(fwd * (0.20 if six else 0.38)) # 六帧的弓步自己就往前送了，再探就穿到对手身后
 	battle_sword_vfx.trigger_slash(hero.position + fwd * 0.25, hero.facing_row, 0, qi_ov)
 
 	var targets := _collect_aoe_targets(aoe_cells, hero.grid_cell)
@@ -2070,9 +2072,13 @@ func _animate_basic_thrust(skill_idx: int, use_dir: Vector2i, _use_target: Vecto
 		if not await _do_hitstop(0.05, gen): return
 
 	if not await _wait_scaled(0.16, gen): return
-	hero.set_frame(3)
-	hero.set_lunge_offset(fwd * 0.12)
-	if not await _wait_scaled(0.11, gen): return
+	hero.set_frame(4 if six else 3)
+	hero.set_lunge_offset(fwd * (0.16 if six else 0.12))
+	if not await _wait_scaled(0.09 if six else 0.11, gen): return
+	if six:
+		hero.set_frame(5)
+		hero.set_lunge_offset(fwd * 0.06)
+		if not await _wait_scaled(0.08, gen): return
 	hero.set_lunge_offset(Vector3.ZERO)
 	hero.set_sheet("walk")
 	hero.set_frame(0)
