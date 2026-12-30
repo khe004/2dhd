@@ -519,7 +519,8 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 				if pic.get_region(Rect2i(i % 6 * 160, i / 6 * 96, 160, 96)).get_used_rect().size == Vector2i.ZERO:
 					holes.append([n, i])
 		check.call(holes.is_empty(), v + "_has_a_full_sweep_sheet", str(holes))
-	for c: Array in [["wudang_trial_shen", "wd_yunshou", "palm"], ["wudang_trial_shen", "wd_shen_liuyun", "combat"], ["wudang_trial_shen", "wd_shen_liangyi", "sweep"], ["wudang_trial_shen", "wd_shen_taiji", "sweep"], ["wudang_spar_song", "wd_liangyi_sweep", "sweep"], ["wudang_grad_qingxu", "wd_taiji_guard", "palm"], ["wudang_grad_qingxu", "wd_taiji_sweep", "sweep"]]:
+	for c: Array in [["wudang_trial_shen", "wd_yunshou", "palm"], ["wudang_trial_shen", "wd_shen_liuyun", "combat"], ["wudang_trial_shen", "wd_shen_liangyi", "sweep"], ["wudang_trial_shen", "wd_shen_taiji", "sweep"], ["wudang_spar_song", "wd_liangyi_sweep", "sweep"], ["wudang_grad_qingxu", "wd_taiji_guard", "palm"], ["wudang_grad_qingxu", "wd_taiji_sweep", "sweep"],
+		["wudang_spar_array", "wd_liangyi_sweep", "sweep"], ["wudang_hunt_squad", "hunt_liangyi_array", "sweep"], ["wudang_spar_song", "wd_liangyi_sweep", "combat"]]: # 最后一个拿掉六帧的扫，要退回四列
 		var dmg: Array[int] = []
 		var after: Array = []
 		var sheets := {}
@@ -532,6 +533,9 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 			var foe := bm.dummies[0]
 			foe.set_grid_cell(bm.hero.grid_cell + Vector2i(2, 0), true)
 			foe.base_move = 1
+			foe.channel_cd = 9 # 别先去运功
+			if c[2] == "combat":
+				foe._sword_moves.clear()
 			foe.enemy_skill_ids.assign([c[1]])
 			foe.enemy_cooldowns = {c[1]: 0}
 			foe.qi = foe.max_qi
