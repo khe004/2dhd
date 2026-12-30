@@ -10,6 +10,7 @@ uniform float normal_depth : hint_range(0.0, 2.5) = 1.05;
 uniform float roughness_val : hint_range(0.0, 1.0) = 0.85;
 uniform float specular_val : hint_range(0.0, 1.0) = 0.12;
 uniform bool invert_normal_y = false;
+uniform float feet_offset = 0.7875; // 图的中心离脚底多高（米）
 uniform float shadow_push = 0.35; // metres; about half a body width
 
 // Layer D: 1px Pixel-Aligned Pulsing HDR Qi Contour Rim Glow (strictly clamped inside active cell!)
@@ -45,7 +46,11 @@ void vertex() {
 		// Sun shadow pass: this quad faces the sun and crosses the camera-facing one on the
 		// character's centre line, so half the body would shade itself. Push the caster away along the ray:
 		// the shadow on the ground stays where it is.
-		MODELVIEW_MATRIX[3].z -= shadow_push * sy;
+		// 战斗里镜头抬高时人会被补高（sy 比 sx 大），影子不跟着变长：按原来的高矮、脚底不动来投。
+		billboard_model[1] = vec4(up * min(sx, sy), 0.0);
+		billboard_model[3].y -= feet_offset * max(sy - sx, 0.0);
+		MODELVIEW_MATRIX = VIEW_MATRIX * billboard_model;
+		MODELVIEW_MATRIX[3].z -= shadow_push * min(sx, sy);
 	}
 	MODELVIEW_NORMAL_MATRIX = mat3(VIEW_MATRIX) * mat3(right, up, forward);
 

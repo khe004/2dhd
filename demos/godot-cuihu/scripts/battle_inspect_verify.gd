@@ -73,6 +73,51 @@ static func run(main_node: Node) -> void:
 	bm.enter_battle(-1, true)
 	check.call(stage.cam_tilt == 0.0, "new_battle_resets_tilt")
 
+	# 镜头抬到最高，人在画面上的高矮和平常差不多，不能压扁；平常和压低时一点不动
+	var folk: Array[BattleUnit] = []
+	folk.append_array(bm.all_units)
+	var plain := folk.map(_tall_on_screen.bind(bm))
+	check.call(folk.all(func(u: BattleUnit) -> bool: return is_equal_approx(u.scale.y, 1.0)), "normal_height_at_default_angle")
+	for tilt: float in [90.0, -90.0]:
+		stage.tilt_camera(tilt)
+		stage.apply_camera(bm.camera, bm.water_system, 0.0, true, bm.dof_enabled)
+		await main_node.get_tree().process_frame
+		await main_node.get_tree().process_frame
+		var off: Array[String] = []
+		for i in range(folk.size()):
+			var ratio: float = _tall_on_screen(folk[i], bm) / plain[i]
+			if tilt > 0.0 and absf(ratio - 1.0) > 0.12 or tilt < 0.0 and not is_equal_approx(folk[i].scale.y, 1.0):
+				off.append("%s %.2f" % [folk[i].name, ratio])
+		check.call(off.is_empty(), "not_squashed_from_above" if tilt > 0.0 else "low_angle_untouched", str(off))
+	# 抬高时第一次运功，斗气球按本来的身高做；马上重开，当场就回到平常高矮
+	stage.tilt_camera(90.0)
+	stage.apply_camera(bm.camera, bm.water_system, 0.0, true, bm.dof_enabled)
+	await main_node.get_tree().process_frame
+	await main_node.get_tree().process_frame
+	var raised := bm.hero.scale.y
+	var orb := QiOrbFx.new()
+	bm.hero.add_child(orb)
+	orb._build()
+	var heart: float = orb._layers[0].position.y
+	bm.enter_battle(-1, true)
+	check.call(raised > 1.3 and is_equal_approx(bm.hero.scale.y, 1.0), "new_battle_resets_height_at_once", "%.2f 到 %.2f" % [raised, bm.hero.scale.y])
+	var fresh := QiOrbFx.new()
+	bm.hero.add_child(fresh)
+	fresh._build()
+	check.call(is_equal_approx(heart, fresh._layers[0].position.y), "orb_size_ignores_camera", "%.3f / %.3f" % [heart, fresh._layers[0].position.y])
+	orb.queue_free()
+	fresh.queue_free()
+	# 观礼的众人也补高，脚底不动
+	var arena := BattleStageWudang.new()
+	arena._cam_cur_pos = Vector3(0, 18, 12)
+	arena._current_pitch_deg = 55.0
+	var viewer := MeshInstance3D.new()
+	arena._spectators.append([viewer, 0.72])
+	arena.stretch_figures()
+	check.call(viewer.scale.y > 1.2 and is_equal_approx(viewer.position.y - PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE * viewer.scale.y, 0.72), "spectators_stand_on_their_feet", "%.2f" % viewer.scale.y)
+	viewer.free()
+	arena.free()
+
 	# ---------- 2. 打开、关上
 	BattleUIVerify._setup_scene(main_node)
 	bm.hovered_cell = bm.dummies[0].grid_cell
@@ -351,3 +396,8 @@ static func capture(main_node: Node, spec: PackedStringArray) -> void:
 		return
 	main_node.call("_save_screenshot", spec[0])
 	tree.quit(0)
+
+
+## 从脚底到头顶在画面上占多少像素，乘上离镜头多远，免得把远近也算进去
+static func _tall_on_screen(u: BattleUnit, bm: BattleManager) -> float:
+	return bm.camera.unproject_position(u.position).distance_to(bm.camera.unproject_position(u.get_head_world_pos())) * bm.camera.position.distance_to(u.position)

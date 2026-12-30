@@ -34,7 +34,7 @@ void vertex() {
 	vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), fwd));
 	vec4 at = MODEL_MATRIX[3];
 	at.xyz += fwd * mix(-0.10, 0.12, front);
-	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(right, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(fwd, 0.0), at);
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(right, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(fwd, 0.0), at);
 }
 
 void fragment() {
