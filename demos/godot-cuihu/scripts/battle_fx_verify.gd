@@ -237,42 +237,55 @@ static func run(main_node: Node) -> void:
 	while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() < give_up:
 		if hero.active_sheet == "thrust" and (played.is_empty() or played[-1] != hero.anim_frame):
 			played.append(hero.anim_frame)
-			if not is_equal_approx((hero.sprite_mesh.mesh as QuadMesh).size.x, PlayerController.CELL_W_THRUST * BattleUnit.PIXEL_SIZE):
+			if not is_equal_approx((hero.sprite_mesh.mesh as QuadMesh).size.x, PlayerController.CELL_W_SWORD * BattleUnit.PIXEL_SIZE):
 				played.append(-1)
 		await tree.process_frame
 	check.call(bool(cast["executed"]) and bm.phase != BattleManager.Phase.ANIMATING and played == ([0, 1, 2, 3, 4, 5] as Array[int]) and hero.active_sheet != "thrust", "thrust_plays_six_frames_in_order", str(played))
-	# 太乙剑、流云剑、游龙穿云也用这六帧，打中前后都不能露出别的出招表
-	var pierce: Dictionary = {}
+	# 其余八招剑法各用刺、扫、运剑里的一张，打中前后都不能露出别的出招表
+	var own: Dictionary = {}
 	for sk: Dictionary in bm.skills:
-		if str(sk["id"]) == "dragon_pierce":
-			pierce = sk
-	for row: Array in [[BattleManager.WUDANG_SKILLS["taiyi_sword"], [0, 2, 3, 5]], [BattleManager.WUDANG_SKILLS["liuyun_sword"], [0, 1, 2, 3, 4, 5]], [pierce, [0, 1, 2, 3, 4, 5]]]:
-		var def: Dictionary = row[0]
+		own[str(sk["id"])] = sk
+	bm.set_combat_rng_override(0.99) # 不闪避、不暴击，每招都打中
+	for row: Array in [
+		["taiyi_sword", "thrust", [0, 2, 3, 5]], ["liuyun_sword", "thrust", [0, 1, 2, 3, 4, 5]], ["dragon_pierce", "thrust", [0, 1, 2, 3, 4, 5]],
+		["liangyi_sword", "sweep", [0, 1, 2, 3, 4, 3, 5]], ["cuihu_sweep", "sweep", [0, 1, 2, 3, 4, 3, 5]],
+		["sword_array_ult", "form", [0, 1, 3, 4, 5]], ["taiji_sword", "form", [0, 1, 2, 1, 3, 4, 5]], ["zhenwu_sword", "form", [0, 1, 3, 4, 5]],
+	]:
+		var def: Dictionary = BattleManager.WUDANG_SKILLS.get(row[0], own.get(row[0], {}))
 		bm.set_skill_slot(def)
+		bm.skill_cooldowns.fill(0)
+		foe.set_grid_cell(Vector2i(8, 5), true)
 		foe.hp = foe.max_hp
+		hero.sword_qi = 0
 		hero.qi = hero.max_qi
 		bm._begin_hero_turn()
 		var seen_cols: Array[int] = []
+		var wide := true
 		var strays := 0
 		var sent := bm.execute_hero_skill(int(def["index"]), Vector2i(8, 5))
-		give_up = Time.get_ticks_msec() + 10000
+		give_up = Time.get_ticks_msec() + 20000
 		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() < give_up:
-			if hero.active_sheet == "thrust" and (seen_cols.is_empty() or seen_cols[-1] != hero.anim_frame):
-				seen_cols.append(hero.anim_frame)
-			elif hero.active_sheet == "combat":
+			if hero.active_sheet == row[1]:
+				wide = wide and is_equal_approx((hero.sprite_mesh.mesh as QuadMesh).size.x, PlayerController.CELL_W_SWORD * BattleUnit.PIXEL_SIZE)
+				if seen_cols.is_empty() or seen_cols[-1] != hero.anim_frame:
+					seen_cols.append(hero.anim_frame)
+			elif hero.active_sheet != "walk":
 				strays += 1
 			await tree.process_frame
-		check.call(bool(sent["executed"]) and strays == 0 and str(seen_cols) == str(row[1]) and hero.active_sheet == "walk" and bm.phase != BattleManager.Phase.ANIMATING, "%s_shares_thrust_frames" % def["id"], str(seen_cols))
-	foe.set_sheet("thrust")
-	check.call(not foe.has_thrust_sheet() and foe.active_sheet == "combat", "only_hero_has_thrust_sheet", foe.active_sheet)
-	var relief := TextureLoader.load_tex("swordsman_thrust_normal.png").get_image()
-	var flat: Array[Vector2i] = []
-	var cell := Vector2i(int(PlayerController.CELL_W_THRUST), 96)
-	for r in range(4):
-		for c in range(PlayerController.THRUST_COLS):
-			if relief.get_region(Rect2i(Vector2i(c, r) * cell, cell)).get_used_rect().size == Vector2i.ZERO:
-				flat.append(Vector2i(c, r))
-	check.call(relief.get_size() == cell * Vector2i(PlayerController.THRUST_COLS, 4) and flat.is_empty(), "thrust_normals_fill_every_cell", str(flat))
+		check.call(bool(sent["executed"]) and foe.is_alive and foe.hp < foe.max_hp and strays == 0 and wide and str(seen_cols) == str(row[2]) and hero.active_sheet == "walk" and bm.phase != BattleManager.Phase.ANIMATING, "%s_uses_%s_frames" % [row[0], row[1]], str(seen_cols))
+	bm.clear_combat_rng_hooks()
+	var cell := Vector2i(int(PlayerController.CELL_W_SWORD), 96)
+	for k: String in BattleUnit.SWORD_SHEETS:
+		foe.set_sheet(k)
+		check.call(hero.has_sword_sheet(k) and not foe.has_sword_sheet(k) and foe.active_sheet == "combat", "only_hero_has_%s_sheet" % k, foe.active_sheet)
+		for part: String in ["sheet", "normal"]:
+			var pic := TextureLoader.load_tex("swordsman_%s_%s.png" % [k, part]).get_image()
+			var empty: Array[Vector2i] = []
+			for r in range(4):
+				for c in range(PlayerController.SWORD_COLS):
+					if pic.get_region(Rect2i(Vector2i(c, r) * cell, cell)).get_used_rect().size == Vector2i.ZERO:
+						empty.append(Vector2i(c, r))
+			check.call(pic.get_size() == cell * Vector2i(PlayerController.SWORD_COLS, 4) and empty.is_empty(), "%s_%s_fills_every_cell" % [k, part], str(empty))
 	if failures.is_empty():
 		print("[BATTLE_FX_VERIFY_PASS] All %d battle fx checks passed!" % stats["passed"])
 		tree.quit(0)

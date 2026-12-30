@@ -2004,6 +2004,10 @@ func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i
 		_refresh_hud_all()
 
 
+## 横扫打中那一下往镜头挪一点，剑才画在同一排的敌人前面
+const SWEEP_NEAR := Vector3(0.0, 0.0, 0.12)
+
+
 ## 按拍子换帧：每拍是 [第几帧, 往前探多少米, 停几秒]，中途战斗没了返回 false
 func _play_beats(beats: Array, fwd: Vector3, gen: int) -> bool:
 	for b: Array in beats:
@@ -2021,7 +2025,7 @@ func _animate_basic_thrust(skill_idx: int, use_dir: Vector2i, _use_target: Vecto
 	var qi_ov := _get_sword_qi_override()
 
 	# 主角有六帧：收剑、蓄力、蹬地、刺出、下压、收回。没有的人还用出招表的四列
-	var six := hero.has_thrust_sheet()
+	var six := hero.has_sword_sheet("thrust")
 	var windup: Array = [[0, 0.0, 0.07], [1, -0.06, 0.13], [2, 0.10, 0.03]] if six else [[0, 0.16, 0.05], [1, 0.38, 0.05]] # 帧、往前探多少、停多久
 	hero.set_sheet("thrust" if six else "combat")
 	if not await _play_beats(windup, fwd, gen): return
@@ -2183,14 +2187,12 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 		atmosphere_system.set_cinematic_dim(0.42, false, 3.2)
 
 	# 0.45s dramatic slow-mo windup charge
-	hero.set_sheet("combat")
+	hero.set_sheet("sweep")
 	hero.set_frame(0)
 	battle_cinematic_vfx.spawn_pierce_windup(hero.position, fwd, pal, 0.46 / speed_mult, false)
 	if atmosphere_system != null:
 		atmosphere_system.trigger_qi_gust(1.25)
-	if not await _wait_scaled(0.20, gen): return
-	hero.set_frame(1)
-	if not await _wait_scaled(0.25, gen): return
+	if not await _play_beats([[0, -0.05, 0.20], [1, -0.12, 0.21], [2, 0.06, 0.04]], fwd, gen): return
 
 	# Precompute conserved 2-stage damage per target (55% + 45% = exact total!)
 	var targets := _collect_aoe_targets(aoe_cells, hero.grid_cell)
@@ -2211,8 +2213,8 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 		plan.append({"unit": u, "total": total_d, "d1": d1, "d2": d2, "rel": res["relation"], "crit": bool(res["crit"]), "defeated": false})
 
 	# Hit 1: Massive 4.8m dual-layered crescent tidal sword wave!
-	hero.set_frame(2)
-	hero.set_lunge_offset(fwd * 0.38)
+	hero.set_frame(3)
+	hero.set_lunge_offset(fwd * 0.18 + SWEEP_NEAR)
 	battle_sword_vfx.trigger_slash(hero.position + fwd * 0.15, hero.facing_row, 0, qi_ov)
 	battle_cinematic_vfx.spawn_cuihu_sweep_wave(hero.position, fwd, pal, 0, 0.85 / speed_mult, false)
 	stage.trigger_camera_shake(0.22, 0.30, fwd)
@@ -2234,7 +2236,10 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 
 	if not plan.is_empty():
 		if not await _do_hitstop(0.07, gen): return
-	if not await _wait_scaled(0.18, gen): return
+	if not await _wait_scaled(0.11, gen): return
+	if not await _play_beats([[4, 0.14, 0.07]], fwd, gen): return # 剑抡过了头，再反手扫回来
+	hero.set_frame(3)
+	hero.set_lunge_offset(fwd * 0.20 + SWEEP_NEAR)
 
 	# Hit 2 (+0.18s): Secondary backhand crescent detonation!
 	battle_sword_vfx.trigger_slash(hero.position + fwd * 0.65, hero.facing_row, 1, qi_ov)
@@ -2264,7 +2269,7 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 
 	grid.sync_unit_facing_markers(all_units)
 	if not await _wait_scaled(0.42, gen): return
-	hero.set_frame(3)
+	hero.set_frame(5)
 	hero.set_lunge_offset(Vector3.ZERO)
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.0, false, 3.6)
@@ -2371,7 +2376,7 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 		atmosphere_system.set_cinematic_dim(0.32, false, 1.8)
 		atmosphere_system.trigger_qi_gust(1.35)
 
-	hero.set_sheet("combat")
+	hero.set_sheet("form")
 	hero.set_frame(0)
 	battle_cinematic_vfx.spawn_ult_act1_windup(hero.position, pal, 1.08 / speed_mult, false)
 	if not await _wait_scaled(0.28, gen): return
@@ -2379,8 +2384,8 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 	if not await _wait_scaled(0.77, gen): return
 
 	# === ACT 2 (1.05 - 1.85s): Dim 0.62 + 7 Sky-Sword Pillars + Full-Screen Sword-Lightning + Wave 1 ===
-	hero.set_frame(2)
-	hero.set_lunge_offset(strike_dir * 0.40)
+	hero.set_frame(3)
+	hero.set_lunge_offset(strike_dir * 0.20)
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.62, false, 4.8)
 		atmosphere_system.trigger_qi_gust(1.90)
@@ -2462,9 +2467,7 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 	if not await _slow_finish(not plan.is_empty(), gen): return
 
 	# === ACT 4: 切回俯视，余烬散掉 ===
-	hero.set_frame(3)
-	hero.set_lunge_offset(Vector3.ZERO)
-	if not await _wait_scaled(0.40, gen): return
+	if not await _play_beats([[4, 0.0, 0.20], [5, 0.0, 0.20]], Vector3.ZERO, gen): return
 	hero.set_sheet("walk")
 	hero.set_frame(0)
 	await _wait_scaled(0.10, gen)
@@ -2493,7 +2496,7 @@ func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: D
 
 	# 起：还在俯视，脚下沿圆周画出太极图，罩住周身一圈
 	var face0 := hero.facing_dir
-	hero.set_sheet("combat")
+	hero.set_sheet("form")
 	hero.set_frame(0)
 	wudang_vfx.spawn_taiji_disc(hero.position, 0.60, 3.10)
 	if atmosphere_system != null:
@@ -2532,7 +2535,7 @@ func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: D
 	if not await _wait_scaled(0.20, gen): return
 
 	# 放：一剑震开
-	hero.set_frame(2)
+	hero.set_frame(3)
 	wudang_vfx.spawn_sword_rings(hero.position, 0.85, false, 1.5)
 	wudang_vfx.release_taiji_halves(0.90)
 	wudang_vfx.spawn_release_burst(hero.position, 1.10)
@@ -2550,8 +2553,7 @@ func _animate_taiji_sword(skill_idx: int, aoe_cells: Array[Vector2i], summary: D
 	grid.sync_unit_facing_markers(all_units)
 	if not await _slow_finish(not plan.is_empty(), gen): return
 
-	hero.set_frame(3)
-	if not await _wait_scaled(0.45, gen): return
+	if not await _play_beats([[4, 0.0, 0.25], [5, 0.0, 0.20]], Vector3.ZERO, gen): return
 	hero.set_sheet("walk")
 	hero.set_frame(0)
 	await _wait_scaled(0.10, gen)
@@ -2819,7 +2821,7 @@ func _animate_zhenwu_sword(skill_idx: int, use_target: Vector2i, aoe_cells: Arra
 	var plan := _plan_hits(skill_idx, aoe_cells, summary, dodged, 0.30)
 
 	hero.face_toward_cell(use_target)
-	hero.set_sheet("combat")
+	hero.set_sheet("form")
 	hero.set_frame(0)
 	wudang_vfx.spawn_dipper(center, true, 0.62, 1.30)
 	if atmosphere_system != null:
@@ -2840,7 +2842,7 @@ func _animate_zhenwu_sword(skill_idx: int, use_target: Vector2i, aoe_cells: Arra
 	if not await _wait_scaled(0.80, gen): return
 
 	# 星光先落
-	hero.set_frame(2)
+	hero.set_frame(3)
 	wudang_vfx.spawn_star_fall(center, 0.62)
 	if not await _wait_scaled(0.26, gen): return
 	for e in plan:
@@ -2865,8 +2867,7 @@ func _animate_zhenwu_sword(skill_idx: int, use_target: Vector2i, aoe_cells: Arra
 	grid.sync_unit_facing_markers(all_units)
 	if not await _slow_finish(not plan.is_empty(), gen): return
 
-	hero.set_frame(3)
-	if not await _wait_scaled(0.45, gen): return
+	if not await _play_beats([[4, 0.0, 0.25], [5, 0.0, 0.20]], Vector3.ZERO, gen): return
 	hero.set_sheet("walk")
 	hero.set_frame(0)
 	await _wait_scaled(0.10, gen)
@@ -3001,16 +3002,12 @@ func _animate_liangyi_sword(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[
 	stage.enter_cinematic_camera(hero.position + fwd * 1.3, 10.0, 10.4, 32.0, 0.35 / speed_mult, 0.0, 1.45, 0.20)
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.42, false, 3.6)
-	hero.set_sheet("combat")
-	hero.set_frame(0)
-	hero.set_lunge_offset(fwd * -0.14)
-	if not await _wait_scaled(0.32, gen): return
-	hero.set_frame(1)
-	if not await _wait_scaled(0.10, gen): return
+	hero.set_sheet("sweep")
+	if not await _play_beats([[0, -0.05, 0.16], [1, -0.12, 0.22], [2, 0.06, 0.04]], fwd, gen): return
 
 	# 第一剑，赤
-	hero.set_frame(2)
-	hero.set_lunge_offset(fwd * 0.34)
+	hero.set_frame(3)
+	hero.set_lunge_offset(fwd * 0.16 + SWEEP_NEAR)
 	wudang_vfx.spawn_liangyi_slash(center, true, 1.35)
 	if not await _wait_scaled(0.14, gen): return
 	for e in plan:
@@ -3021,12 +3018,11 @@ func _animate_liangyi_sword(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[
 	if not plan.is_empty():
 		if not await _do_hitstop(0.05, gen): return
 	if not await _wait_scaled(0.16, gen): return
-	hero.set_frame(1)
-	if not await _wait_scaled(0.10, gen): return
+	if not await _play_beats([[4, 0.12, 0.10]], fwd, gen): return # 剑抡过了头，再反手扫回来
 
 	# 第二剑，蓝，反着交叉过去
-	hero.set_frame(2)
-	hero.set_lunge_offset(fwd * 0.50)
+	hero.set_frame(3)
+	hero.set_lunge_offset(fwd * 0.22 + SWEEP_NEAR)
 	wudang_vfx.spawn_liangyi_slash(center, false, 1.15)
 	if atmosphere_system != null:
 		atmosphere_system.trigger_qi_gust(1.30)
@@ -3042,8 +3038,8 @@ func _animate_liangyi_sword(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[
 	grid.sync_unit_facing_markers(all_units)
 	if not await _wait_scaled(0.55, gen): return
 
-	hero.set_frame(3)
-	hero.set_lunge_offset(fwd * 0.12)
+	hero.set_frame(5)
+	hero.set_lunge_offset(fwd * 0.08)
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.0, false, 3.6)
 	stage.exit_cinematic_camera(0.38 / speed_mult)

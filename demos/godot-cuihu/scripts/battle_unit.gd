@@ -139,8 +139,8 @@ var _tex_run: Texture2D
 var _norm_run: Texture2D
 var _tex_combat: Texture2D
 var _norm_combat: Texture2D
-var _tex_thrust: Texture2D # 青锋直刺的六帧，只有主角有
-var _norm_thrust: Texture2D
+const SWORD_SHEETS: Array[String] = ["thrust", "sweep", "form"] # 刺、扫、运剑，各六帧，只有主角有
+var _sword_moves: Dictionary = {} # 上面三张 -> [贴图, 法线]
 var _tex_channel: Texture2D
 var _bare_hands: Dictionary = {} # 空手的拳掌："fist"、"palm"、"claw"…… -> [贴图, 法线]
 var _norm_channel: Texture2D
@@ -209,8 +209,8 @@ func setup_hero(start_cell: Vector2i, initial_qi_style: int = 0) -> void:
 	_norm_channel = TextureLoader.load_tex("swordsman_channel_normal.png")
 	for k: String in ["fist", "palm", "claw", "iron", "taiji_a", "taiji_b"]:
 		_bare_hands[k] = [TextureLoader.load_tex("swordsman_%s_sheet.png" % k), TextureLoader.load_tex("swordsman_%s_normal.png" % k)]
-	_tex_thrust = TextureLoader.load_tex("swordsman_thrust_sheet.png")
-	_norm_thrust = TextureLoader.load_tex("swordsman_thrust_normal.png")
+	for k: String in SWORD_SHEETS:
+		_sword_moves[k] = [TextureLoader.load_tex("swordsman_%s_sheet.png" % k), TextureLoader.load_tex("swordsman_%s_normal.png" % k)]
 
 	_ensure_sprite_nodes()
 	_apply_sheet("walk", true)
@@ -610,15 +610,15 @@ func _feet_offset_px() -> float:
 func set_sheet(sheet_name: String) -> void:
 	if sheet_name == "palm" and not _bare_hands.has("palm"):
 		sheet_name = "combat"
-	if sheet_name == "thrust" and not has_thrust_sheet():
+	if sheet_name in SWORD_SHEETS and not has_sword_sheet(sheet_name):
 		sheet_name = "combat"
 	_leave_stance() # 走位也用 walk 表，表名没变也要先收架势
 	_apply_sheet(sheet_name, false)
 
 
-## 有没有六帧的直刺；别人出这一招还用四列的出招表
-func has_thrust_sheet() -> bool:
-	return is_player and _tex_thrust != null
+## 有没有这张六帧的剑招（SWORD_SHEETS）；别人还用四列的出招表
+func has_sword_sheet(sheet_name: String) -> bool:
+	return is_player and _sword_moves.has(sheet_name) and _sword_moves[sheet_name][0] != null
 
 
 func set_frame(col_idx: int) -> void:
@@ -628,7 +628,7 @@ func set_frame(col_idx: int) -> void:
 	_apply_frame()
 
 
-## 主角的走和跑一轮 12 帧，师姐的跑也是；主角的直刺 6 帧；其余的表都是 4 列
+## 主角的走和跑一轮 12 帧，师姐的跑也是；主角的刺、扫、运剑 6 帧；其余的表都是 4 列
 func _sheet_cols(sheet_name: String) -> int:
 	if _has_gait and sheet_name == "run":
 		return PlayerController.RUN_COLS
@@ -1044,10 +1044,10 @@ func _show_sheet(sheet_name: String) -> void:
 			alb = _tex_combat
 			nrm = _norm_combat
 			cell_w = 64.0 if _npc_sheet and not _npc_combat else 128.0
-		"thrust":
-			alb = _tex_thrust
-			nrm = _norm_thrust
-			cell_w = PlayerController.CELL_W_THRUST
+		"thrust", "sweep", "form":
+			alb = _sword_moves[sheet_name][0]
+			nrm = _sword_moves[sheet_name][1]
+			cell_w = PlayerController.CELL_W_SWORD
 		"fist", "palm", "claw", "iron", "taiji_a", "taiji_b":
 			alb = _bare_hands[sheet_name][0]
 			nrm = _bare_hands[sheet_name][1]

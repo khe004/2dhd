@@ -43,8 +43,11 @@ static func run(main_node: Node, spec: String) -> void:
 		await _run_thrust(bm)
 		tree.quit(0)
 		return
-	if sid == "stabs" or sid == "stabs_back":
-		await _run_stabs(bm, ms, Vector2i.UP if sid == "stabs_back" else Vector2i.RIGHT)
+	if sid.get_slice("_", 0) in ["stabs", "swings"]:
+		var stabs: Array[String] = ["basic_thrust", "taiyi_sword", "liuyun_sword", "dragon_pierce"]
+		var swings: Array[String] = ["liangyi_sword", "cuihu_sweep", "taiji_sword", "zhenwu_sword", "sword_array_ult"]
+		var ways: Dictionary = {"back": Vector2i.UP, "front": Vector2i.DOWN, "left": Vector2i.LEFT}
+		await _run_arts(bm, ms, stabs if sid.begins_with("stabs") else swings, ways.get(sid.get_slice("_", 1), Vector2i.RIGHT))
 		tree.quit(0)
 		return
 	if sid == "tilt":
@@ -265,19 +268,23 @@ static func _line_up(bm: BattleManager) -> Array[BattleUnit]:
 	return rest
 
 
-## 共用直刺那六帧的几招挨着放，好比较：--demo-skill=stabs,,heifeng_bandits（朝右）或 stabs_back（朝里）
-static func _run_stabs(bm: BattleManager, ms: MartialMeridianSystem, d: Vector2i) -> void:
+## 主角的几招剑法挨着放：--demo-skill=stabs,,heifeng_bandits 是用“刺”的四招，swings 是用“扫”和“运剑”的五招；
+## 后面加 _back、_front、_left 换方向，不加朝右
+static func _run_arts(bm: BattleManager, ms: MartialMeridianSystem, sids: Array[String], d: Vector2i) -> void:
 	var tree := bm.get_tree()
 	for u: BattleUnit in bm.all_units:
 		if u != bm.hero:
 			u.set_grid_cell(Vector2i(bm.all_units.find(u), 0), true)
 	bm.hero.set_grid_cell(Vector2i(6, 5), true)
-	for i in range(2):
-		bm.dummies[i].set_grid_cell(Vector2i(6, 5) + d * (i + 1), true)
+	for i in range(mini(2, bm.dummies.size())):
+		var at := d * (i + 1)
+		if d.x == 0 and sids[0] == "liangyi_sword": # 扫的范围宽，敌人站两边，别挡住主角
+			at = d + Vector2i(1 - 2 * i, 0)
+		bm.dummies[i].set_grid_cell(Vector2i(6, 5) + at, true)
 		bm.dummies[i].set_facing_dir(-d)
 	bm.stage.zoom_camera(-0.5)
 	var basic: Array = bm.skills.duplicate()
-	for sid: String in ["basic_thrust", "taiyi_sword", "liuyun_sword", "dragon_pierce"]:
+	for sid: String in sids:
 		var def: Dictionary = BattleManager.WUDANG_SKILLS.get(sid, {})
 		for sk: Dictionary in basic:
 			if str(sk["id"]) == sid:
@@ -288,6 +295,7 @@ static func _run_stabs(bm: BattleManager, ms: MartialMeridianSystem, d: Vector2i
 		for foe: BattleUnit in bm.dummies:
 			foe.hp = foe.max_hp
 		bm.hero.qi = bm.hero.max_qi
+		bm.skill_cooldowns.fill(0)
 		bm.stage.set_focus_closeup(true, bm.hero.position + Vector3(d.x, 0.0, d.y) * 0.8, 0.0)
 		bm._begin_hero_turn()
 		bm.grid.clear_all_tiles()
@@ -298,7 +306,7 @@ static func _run_stabs(bm: BattleManager, ms: MartialMeridianSystem, d: Vector2i
 		for i in range(14):
 			await tree.process_frame
 		var cast := bm.execute_hero_skill(slot, bm.hero.grid_cell + d)
-		print("[STAB] ", sid, " ", cast["executed"])
+		print("[ART] ", sid, " ", cast["executed"])
 		while bm.phase == BattleManager.Phase.ANIMATING:
 			await tree.process_frame
 

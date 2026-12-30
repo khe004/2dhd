@@ -1,0 +1,57 @@
+{
+ "sprite": "hero_back.png",
+ "who": "a young wandering swordsman with a big head and a small body, about two and a half heads tall: messy black hair in a high ponytail with a dark ribbon, a thick grey-green scarf, an olive-grey sleeveless vest with brown edges over a cream robe with cream sleeves, brown leather bracers, a brown belt with a small beige pouch, dark charcoal trousers, brown boots, a slender straight double-edged steel sword, and its empty brown scabbard hanging at the belt behind him",
+ "view": "seen from behind and a little from above, facing AWAY from the viewer",
+ "limbs": "two arms and two legs: his right arm, on the RIGHT side of the picture (cream sleeve, brown bracer), holds the sword; his left arm, on the left side of the picture, is free",
+ "keep": "one sword, always in his right hand, the arm with the violet sleeve, in all six drawings; the other hand never holds the sword; the blade is straight and slender; only the sleeve is dyed, belt and sash stay plain dark brown leather; he is about two and a half heads tall with short legs, never taller; no slash arc, no glow, no dust; the face is never seen, only the back of the head with the ponytail and the ribbon; the empty brown scabbard lies slanting across his back in every drawing, from the upper right to the lower left",
+ "measure": [
+  8,
+  5,
+  32,
+  27
+ ],
+ "marks": {
+  "sleeve of the sword arm": {
+   "area": [
+    29,
+    32,
+    37,
+    44
+   ]
+  },
+  "hand of the sword arm": {
+   "area": [
+    37,
+    43,
+    44,
+    49
+   ],
+   "hand": "a bare fist that grips the handle of the sword, fingers side by side, the thumb over them"
+  }
+ },
+ "moves": {
+  "sweep": {
+   "what": "one wide level sword sweep from the RIGHT side of the picture, through the space beyond him, round to the LEFT side of the picture, that cuts everything before him, out of a low fighting stance, and back into it",
+   "keys": [
+    "it gathers: both feet stay where they are, wide apart; the chest begins to turn; {hand of the sword arm} has gone back beside the hip on the right side of the picture, the blade points to the right and a little down; of the free arm only the elbow is seen on the left",
+    "the end of the wind-up: he sits low; {hand of the sword arm} is far out on the right side of the picture at the height of the shoulder, the arm almost straight, the blade points to the right and a little up; the free arm is held out to the left side of the picture, the palm open",
+    "the swing begins, the hips lead: {hand of the sword arm} comes round beside the ribs on the right side of the picture, the elbow bent; the blade lags behind the hand and points up and to the right; the free arm swings back",
+    "the sweep, the strongest drawing: a very wide, very low squat with both knees bent and both feet flat; {hand of the sword arm} is swung away from the viewer at the height of the shoulder, close beside the head on the right, the arm grows out of the shoulder without a gap; the blade goes from the hand up the picture and to the left, above the head and beyond it, never drawn over the hair; the free arm, with an EMPTY hand, is thrown out on the left, lower than the shoulder; ponytail and ribbon fly to the right",
+    "the swing runs out: the feet stand as in the squat, he rises a little; the sword arm has gone round before the chest and is hidden by his body, only the blade is seen: it comes out beyond the shoulder on the left side of the picture and points up and to the left; the free arm sinks on the left",
+    "he comes back: the feet stand wide apart side by side again, both knees bent; {hand of the sword arm} is beside the hip on the right side of the picture, the blade points up and to the right; the free arm hangs bent on the left"
+   ],
+   "order": "sprite:6 a1:6 a2:10 a3:4 a4:10 a5:6 a6:6 sprite:6",
+   "events": {
+    "hit": "a4"
+   }
+  }
+ },
+ "sheets": {
+  "k": {
+   "keys": "sweep"
+  },
+  "a": {
+   "fit": "k"
+  }
+ }
+}
