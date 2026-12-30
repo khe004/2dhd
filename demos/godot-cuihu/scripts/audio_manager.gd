@@ -41,6 +41,7 @@ const AUDIO_PATHS := {
 	# 各场景自己的曲子（Kai 用 Lyria 4 生成，处理脚本在 assets_build/141_scene_bgm）
 	"bgm_cuihu": "res://assets/audio/bgm/bgm_cuihu.ogg",
 	"bgm_wudang": "res://assets/audio/bgm/bgm_wudang.ogg",
+	"bgm_luoyang": "res://assets/audio/bgm/bgm_luoyang.ogg",
 	# Ambient
 	"amb_lake_water": "res://assets/audio/ambient/amb_lake_water.ogg",
 	"amb_summer_cicada": "res://assets/audio/ambient/amb_summer_cicada.ogg",
@@ -70,6 +71,7 @@ const BGM_IDS: Array[String] = [
 	"bgm_battle_guzheng_pipa",
 	"bgm_cuihu",
 	"bgm_wudang",
+	"bgm_luoyang",
 ]
 
 const AMBIENT_IDS: Array[String] = [

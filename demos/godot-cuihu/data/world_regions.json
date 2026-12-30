@@ -159,7 +159,7 @@
         "is_dusk": false
       },
       "audio_profile": {
-        "bgm_id": "bgm_zhongyuan_zen",
+        "bgm_id": "bgm_luoyang",
         "ambient_id": "amb_city_market"
       },
       "world_map_pos": [0.42, 0.44],
@@ -281,7 +281,7 @@
         "is_dusk": false
       },
       "audio_profile": {
-        "bgm_id": "bgm_zhongyuan_zen",
+        "bgm_id": "bgm_luoyang",
         "ambient_id": "amb_breeze_pine"
       },
       "world_map_pos": [0.43, 0.46],
@@ -346,7 +346,7 @@
         "is_dusk": false
       },
       "audio_profile": {
-        "bgm_id": "bgm_zhongyuan_explore",
+        "bgm_id": "bgm_luoyang",
         "ambient_id": "amb_breeze_pine"
       },
       "world_map_pos": [0.43, 0.43],
@@ -404,7 +404,7 @@
         "is_dusk": false
       },
       "audio_profile": {
-        "bgm_id": "bgm_zhongyuan_explore",
+        "bgm_id": "bgm_luoyang",
         "ambient_id": "amb_zhongyuan_bell"
       },
       "world_map_pos": [0.41, 0.43],
@@ -462,7 +462,7 @@
         "is_dusk": false
       },
       "audio_profile": {
-        "bgm_id": "bgm_zhongyuan_explore",
+        "bgm_id": "bgm_luoyang",
         "ambient_id": "amb_zhongyuan_bell"
       },
       "world_map_pos": [0.42, 0.43],

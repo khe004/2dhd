@@ -276,6 +276,8 @@ static func run(main_node: Node3D) -> void:
 		city = router.active_region_node as RegionLuoyangCity
 		check.call(by_door and by_key and back and player.position.distance_to(home) < 0.05, "door_" + id, "door=%s key=%s at=%s" % [by_door, by_key, player.position])
 
+	var bgm := str(am.get_audio_stats()["current_bgm"])
+	check.call(bgm == "bgm_luoyang", "luoyang_plays_its_own_track", bgm)
 	# 集市声：东市响，广场小，开打就停
 	var gains: Array[float] = []
 	for at: Vector3 in [Vector3(0.0, -0.45, 4.4), Vector3(49.0, 0.0, -1.8), Vector3(24.4, 4.0, -26.9), Vector3(-46.0, 0.0, -2.2)]:
