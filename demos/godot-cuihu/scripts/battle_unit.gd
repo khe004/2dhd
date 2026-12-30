@@ -508,7 +508,7 @@ func get_short_name() -> String:
 	return unit_name.substr(maxi(0, unit_name.length() - 2), 2)
 
 
-## 劫匪倒地：侧倒后隐去（木桩仍用第 3 列碎裂帧）
+## 劫匪倒地：停一会儿隐去（木桩仍用第 3 列碎裂帧）
 func play_defeat_fall(instant: bool = false) -> void:
 	if unit_kind != "bandit" or sprite_mesh == null:
 		return
@@ -523,9 +523,7 @@ func play_defeat_fall(instant: bool = false) -> void:
 		tw.tween_interval(0.9)
 		tw.tween_callback(func(): visible = false)
 		return
-	var side := -1.0 if facing_dir.x >= 0 else 1.0
-	tw.tween_property(sprite_mesh, "rotation:z", side * deg_to_rad(78.0), 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_interval(0.45)
+	tw.tween_interval(0.77) # 人像总是立着正对镜头，转它看不出来，只留着站一会儿
 	tw.tween_callback(func(): visible = false)
 
 
@@ -1048,9 +1046,9 @@ func _show_sheet(sheet_name: String) -> void:
 		var q := sprite_mesh.mesh as QuadMesh
 		if q != null:
 			q.size = (_beast_cell if is_beast else Vector2(cell_w, CELL_H)) * PIXEL_SIZE
-		sprite_mat.set_shader_parameter("feet_offset", _feet_offset_px() * PIXEL_SIZE)
 		sprite_mesh.position = Vector3(_lunge_offset.x, _feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y, _lunge_offset.z)
 	if sprite_mat != null:
+		sprite_mat.set_shader_parameter("feet_offset", _feet_offset_px() * PIXEL_SIZE)
 		if alb != null:
 			sprite_mat.set_shader_parameter("albedo_tex", alb)
 		if nrm != null:

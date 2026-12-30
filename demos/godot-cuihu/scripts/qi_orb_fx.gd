@@ -163,7 +163,8 @@ func _process(delta: float) -> void:
 
 func _build() -> void:
 	var unit := get_parent() as BattleUnit
-	var tall := maxf(MIN_TALL, (unit.get_head_world_pos().y - unit.position.y) / BattleUnit.PIXEL_SIZE)
+	# 镜头抬高时人被补高了，球挂在人身上会跟着抬，这里按本来的身高做
+	var tall := maxf(MIN_TALL, (unit.get_head_world_pos().y - unit.position.y) / unit.scale.y / BattleUnit.PIXEL_SIZE)
 	for which in range(3):
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://shaders/qi_orb.gdshader") as Shader

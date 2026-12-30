@@ -827,6 +827,7 @@ func enter_battle(initial_qi_style: int = -1, start_immediately_player_turn: boo
 		atmosphere_system.set_battle_mode(true)
 	hud.set_battle_visible(true)
 	stage.reset_camera()
+	_sync_figure_stretch() # 上一场镜头可能抬着，开场飘的字要按新机位算高低
 	restart_battle(start_immediately_player_turn)
 	stage.apply_camera(camera, water_system, 0.0, true, dof_enabled)
 	sync_atmosphere_hud()
@@ -3789,10 +3790,7 @@ func _process(delta: float) -> void:
 			_cam_by_player = true
 
 	stage.apply_camera(camera, water_system, delta, _deterministic_frozen, dof_enabled)
-	for u in units_root.get_children():
-		if u is BattleUnit:
-			u.scale.y = stage.figure_stretch(u.position) # 镜头抬高时把人补高，不然看着像压扁的纸片
-	stage.stretch_figures()
+	_sync_figure_stretch()
 	if _cam_by_player: # 鼠标没动镜头在动，指着的格子也变了
 		_cam_by_player = stage.is_camera_moving()
 		if get_viewport().gui_get_hovered_control() == null:
@@ -3946,6 +3944,14 @@ func _hover_at(screen_pos: Vector2) -> void:
 	if picked != hovered_cell:
 		hovered_cell = picked
 		_refresh_hover_feedback()
+
+
+## 镜头抬高时把人补高，不然看着像压扁的纸片
+func _sync_figure_stretch() -> void:
+	for u in units_root.get_children():
+		if u is BattleUnit:
+			u.scale.y = stage.figure_stretch(u.position)
+	stage.stretch_figures()
 
 
 ## 玩家转镜头：tilt 是抬高几度，zoom 是拉远多少
@@ -4850,6 +4856,7 @@ func _switch_stage(stage_id: String) -> void:
 	if is_active:
 		stage.set_stage_active(true)
 		stage.reset_camera()
+		_sync_figure_stretch()
 		if atmosphere_system != null:
 			atmosphere_system.battle_roofs = _roofs_of(stage)
 			atmosphere_system.set_battle_mode(true)

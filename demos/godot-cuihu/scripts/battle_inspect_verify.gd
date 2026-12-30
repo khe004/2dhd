@@ -89,9 +89,34 @@ static func run(main_node: Node) -> void:
 			if tilt > 0.0 and absf(ratio - 1.0) > 0.12 or tilt < 0.0 and not is_equal_approx(folk[i].scale.y, 1.0):
 				off.append("%s %.2f" % [folk[i].name, ratio])
 		check.call(off.is_empty(), "not_squashed_from_above" if tilt > 0.0 else "low_angle_untouched", str(off))
-	stage.recenter_camera()
+	# 抬高时第一次运功，斗气球按本来的身高做；马上重开，当场就回到平常高矮
+	stage.tilt_camera(90.0)
 	stage.apply_camera(bm.camera, bm.water_system, 0.0, true, bm.dof_enabled)
 	await main_node.get_tree().process_frame
+	await main_node.get_tree().process_frame
+	var raised := bm.hero.scale.y
+	var orb := QiOrbFx.new()
+	bm.hero.add_child(orb)
+	orb._build()
+	var heart: float = orb._layers[0].position.y
+	bm.enter_battle(-1, true)
+	check.call(raised > 1.3 and is_equal_approx(bm.hero.scale.y, 1.0), "new_battle_resets_height_at_once", "%.2f 到 %.2f" % [raised, bm.hero.scale.y])
+	var fresh := QiOrbFx.new()
+	bm.hero.add_child(fresh)
+	fresh._build()
+	check.call(is_equal_approx(heart, fresh._layers[0].position.y), "orb_size_ignores_camera", "%.3f / %.3f" % [heart, fresh._layers[0].position.y])
+	orb.queue_free()
+	fresh.queue_free()
+	# 观礼的众人也补高，脚底不动
+	var arena := BattleStageWudang.new()
+	arena._cam_cur_pos = Vector3(0, 18, 12)
+	arena._current_pitch_deg = 55.0
+	var viewer := MeshInstance3D.new()
+	arena._spectators.append([viewer, 0.72])
+	arena.stretch_figures()
+	check.call(viewer.scale.y > 1.2 and is_equal_approx(viewer.position.y - PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE * viewer.scale.y, 0.72), "spectators_stand_on_their_feet", "%.2f" % viewer.scale.y)
+	viewer.free()
+	arena.free()
 
 	# ---------- 2. 打开、关上
 	BattleUIVerify._setup_scene(main_node)
