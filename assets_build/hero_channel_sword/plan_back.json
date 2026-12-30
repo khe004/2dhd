@@ -1,0 +1,57 @@
+{
+ "sprite": "hero_back.png",
+ "who": "a young wandering swordsman with a big head and a small body, about two and a half heads tall: messy black hair in a high ponytail with a dark ribbon, a thick grey-green scarf, an olive-grey sleeveless vest with brown edges over a cream robe with cream sleeves, brown leather bracers, a brown belt with a small beige pouch, dark charcoal trousers, brown boots, a slender straight double-edged steel sword, and its empty brown scabbard hanging at the belt behind him",
+ "view": "seen from behind and a little from above, facing AWAY from the viewer",
+ "limbs": "two arms and two legs: his right arm, on the RIGHT side of the picture (cream sleeve, brown bracer), holds the sword; his left arm, on the left side of the picture, is free",
+ "keep": "one sword, always in his right hand, the arm with the violet sleeve, in all six drawings; the other hand never holds the sword; the blade is straight and slender; only the sleeve is dyed, belt and sash stay plain dark brown leather; he is about two and a half heads tall with short legs, never taller; no slash arc, no glow, no dust; the face is never seen, only the back of the head with the ponytail and the ribbon; the empty brown scabbard lies slanting across his back in every drawing, from the upper right to the lower left",
+ "measure": [
+  8,
+  5,
+  32,
+  27
+ ],
+ "marks": {
+  "sleeve of the sword arm": {
+   "area": [
+    29,
+    32,
+    37,
+    44
+   ]
+  },
+  "hand of the sword arm": {
+   "area": [
+    37,
+    43,
+    44,
+    49
+   ],
+   "hand": "a bare fist that grips the handle of the sword, fingers side by side, the thumb over them"
+  }
+ },
+ "moves": {
+  "channel": {
+   "what": "a slow, solemn sword form that gathers inner strength and lets it go, like tai chi: he salutes with the sword, raises it to the sky and holds it, draws a great circle, releases the strength with both arms wide open, and comes to rest",
+   "keys": [
+    "the salute: he stands upright, both knees only a little bent, the feet close together; the elbow of the sword arm is seen on the right side of the picture, {hand of the sword arm} is beside the chest on the right, the blade stands exactly upright beside the head on the right, the tip above his head; of the free arm only the elbow is seen on the left",
+    "the sword is raised, a drawing that will be held for long: he stands tall, the feet a little apart; {hand of the sword arm} is stretched straight up above the shoulder on the right side of the picture, beside the head, the blade points straight up to the sky in one line with the arm; of the free arm only the elbow is seen on the left; hair and ribbon float up a little",
+    "the great circle: he sinks into a wide stance; {hand of the sword arm} has come down in a curve to the right side of the picture at the height of the shoulder, the arm rounded, the blade points up and to the right; the free arm is rounded on the left side of the picture, the palm open upwards, as if he held a great ball",
+    "the release, the strongest drawing: a very wide and low squat, the back upright; {hand of the sword arm} is pushed down and out to the right side of the picture at the height of the belt, the arm straight, the blade goes on down and to the right, the tip near the ground; the free arm, with an EMPTY hand, is thrown up and out to the left side of the picture, open; both arms make one long slanting line; ponytail and ribbon fly up",
+    "the strength ebbs away: he rises from the squat, the knees still bent; {hand of the sword arm} sinks beside the hip on the right side of the picture, the blade points down and to the right; of the free arm only the elbow is seen on the left",
+    "he comes to rest: the feet stand wide apart side by side again, both knees bent; {hand of the sword arm} is beside the hip on the right side of the picture, the blade points up and to the right; the free arm hangs bent on the left"
+   ],
+   "order": "sprite:6 a1:6 a2:10 a3:4 a4:10 a5:6 a6:6 sprite:6",
+   "events": {
+    "hit": "a4"
+   }
+  }
+ },
+ "sheets": {
+  "k": {
+   "keys": "channel"
+  },
+  "a": {
+   "fit": "k"
+  }
+ }
+}
