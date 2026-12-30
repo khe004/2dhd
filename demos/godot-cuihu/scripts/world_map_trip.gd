@@ -108,14 +108,15 @@ func walk(metres: float) -> void:
 
 # ---------------------------------------------------------------- 自动赶路
 
-## 到 id 这个地方要过几天；没有路返回 -1。门口一米来宽就算到了
+## 到 id 这个地方要过几天；没有路返回 -1。门口一米来宽就算到了，坐渡船那一段不算走路
 func days_to(id: String) -> int:
 	var p := route_to(id)
 	if p.size() < 2:
 		return -1
 	var len := 0.0
 	for i in range(1, p.size()):
-		len += p[i].distance_to(p[i - 1])
+		if WorldMapLand.off_water(p[i]) >= 0.6 and WorldMapLand.off_water(p[i - 1]) >= 0.6:
+			len += p[i].distance_to(p[i - 1])
 	return maxi(0, floori((walked_of(router.main_root.game_state) + len - 1.2) / float(WorldMapLand.config["metres_per_day"])))
 
 
@@ -169,6 +170,8 @@ func _steer(delta: float, step: float) -> void:
 			while path.size() > 1 and (WorldMapLand.off_water(path[0]) < 0.6 or path[0].distance_to(over) > path[1].distance_to(over)):
 				path.remove_at(0)
 			player.use_forced_input = false
+			player.forced_input = Vector2.ZERO
+			player.forced_sprint = false
 		return
 	while not path.is_empty() and here.distance_to(path[0]) < ARRIVE:
 		path.remove_at(0)

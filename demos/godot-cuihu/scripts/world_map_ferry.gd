@@ -109,6 +109,11 @@ func board() -> bool:
 var _start := Vector2.ZERO
 
 
+## 这一趟从哪个岸边上的船
+func left_bank() -> Vector2:
+	return land[_from]
+
+
 func ride_seconds() -> float:
 	return BOARD_SEC * 2.0 + berth[0].distance_to(berth[1]) / SPEED
 
@@ -164,6 +169,7 @@ func _land(to: int) -> void:
 
 
 func _exit_tree() -> void:
-	if riding and is_instance_valid(player): # 半路读档
+	if riding and is_instance_valid(player): # 半路换了地图；墨幕还没拉开的话，锁由 WorldRouter 放
 		riding = false
-		player.controls_locked = false
+		if not router.is_transition_busy():
+			player.controls_locked = false

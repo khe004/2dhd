@@ -166,9 +166,9 @@ static func _weave() -> AStar2D:
 			n += 1
 	for id: String in open_roads(): # 岔路口：每条路的两头接到别的路上最近的一点
 		var line: PackedVector2Array = roads[id]
-		for tip: Vector2 in [line[0], line[-1]]:
+		for tip: int in [0, line.size() - 1]:
 			var others := open_roads().filter(func(o: String) -> bool: return o != id)
-			var near := nearest_on_road(tip, others)
+			var near := nearest_on_road(line[tip], others)
 			if float(near["d"]) < 2.0:
-				net.connect_points(net.get_closest_point(tip), int(first[near["road"]]) + int(near["i"]))
+				net.connect_points(int(first[id]) + tip, int(first[near["road"]]) + int(near["i"]))
 	return net

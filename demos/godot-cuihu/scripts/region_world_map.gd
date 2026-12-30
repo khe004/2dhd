@@ -80,7 +80,10 @@ func get_nearby_point(p: Vector3) -> Dictionary:
 
 
 func interact_point(point_id: String) -> bool:
-	return point_id == WorldMapFerry.POINT_ID and ferry.board()
+	if point_id != WorldMapFerry.POINT_ID:
+		return false
+	trip.stop() # 自己按键上船，就不再自动赶路，不然一靠岸又往回跑
+	return ferry.board()
 
 
 ## 自动赶路穿过已经走通的山口，不进小图

@@ -602,7 +602,7 @@ func interact_portal(portal: Dictionary, immediate: bool = false) -> bool:
 		return true
 	var target_r := str(portal.get("target_region", ""))
 	var target_s := str(portal.get("target_spawn", "default"))
-	if portal.has("days") and not _transition_busy: # 坐船也要花日子
+	if portal.has("days") and not _transition_busy and target_r in PLAYABLE_REGIONS: # 坐船也要花日子
 		main_root.game_state.advance_day(int(portal["days"]))
 	return travel_to(target_r, target_s, immediate)
 

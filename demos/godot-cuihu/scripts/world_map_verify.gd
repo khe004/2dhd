@@ -285,11 +285,45 @@ static func run(main_node: Node3D) -> void:
 	var offered := str(dq.get_nearest_interactable().get("id", "")) == WorldMapFerry.POINT_ID
 	dq.try_interact_nearby(true)
 	var aboard := map.ferry.riding and player.controls_locked
+	for _i in range(90):
+		await tree.physics_frame
+	var mid: Array = sv.build_slot("slot_1").system_states[SaveManager.WORLD_KEY]["pos"]
+	check.call(map.ferry.riding and WorldMapLand.off_water(_hero(player)) < 0.0 and not sv.can_save() and not main_node.menu_pages.can_open() and Vector2(mid[0], mid[2]).distance_to(map.ferry.land[1]) < 0.1, "no_saving_or_menus_on_the_water", str([map.ferry.riding, sv.can_save(), mid]))
 	for _i in range(60 * 10):
 		if not map.ferry.riding:
 			break
 		await tree.physics_frame
 	check.call(offered and aboard and _hero(player).distance_to(map.ferry.land[0]) < 0.1 and not player.controls_locked and WorldMapLand.can_walk(_hero(player)) and map.ferry.side == 0, "ferry_crosses_the_river", str([offered, aboard, player.position]))
+	# 自动赶路快到渡口时自己按了 [E]：过了江就停下，不会又坐回来
+	player.set_pose(_at(map.ferry.land[1] + Vector2(1.2, 0.3)), 3, 0)
+	map.ferry.wait_near_hero()
+	await _settle(tree)
+	map.trip.go_to("luoyang")
+	await tree.physics_frame
+	var by_hand := map.interact_point(WorldMapFerry.POINT_ID)
+	var let_go := map.trip.goal == "" and not player.use_forced_input
+	for _i in range(60 * 8):
+		await tree.physics_frame
+	check.call(by_hand and let_go and not map.ferry.riding and map.ferry.side == 0 and _hero(player).distance_to(map.ferry.land[0]) < 0.1 and sv.can_save(), "boarding_by_hand_ends_auto_walk", str([by_hand, let_go, map.ferry.side, player.position]))
+	# 从江南点洛阳：自己上船，到了城门口
+	player.set_pose(_at(map.ferry.land[1] + Vector2(1.2, 0.3)), 3, 0)
+	map.ferry.wait_near_hero()
+	await _settle(tree)
+	router.encounters_off = true
+	map.folk.refresh_bands()
+	map.trip.go_to("luoyang")
+	var north := false
+	for _i in range(60 * 50):
+		if router.current_region_id != MAP or router.is_transition_busy():
+			break
+		await tree.physics_frame
+		north = north or map.ferry.riding
+	await _arrive(tree, router)
+	check.call(north and router.current_region_id == GATE and not player.controls_locked, "auto_walk_goes_north_too", router.current_region_id)
+	router.travel_to(MAP, "from_wudang", true)
+	await _settle(tree)
+	map = router.active_region_node as RegionWorldMap
+	router.encounters_off = false
 	player.set_pose(_at(Vector2(182.2, 139.9)), 2, 0)
 	await _settle(tree)
 	var sailed := EscortFate.day_of(gs.world_calendar)
@@ -302,6 +336,14 @@ static func run(main_node: Node3D) -> void:
 	await _arrive(tree, router)
 	map = router.active_region_node as RegionWorldMap
 	check.call(router.current_region_id == MAP and _hero(player).distance_to(Vector2(289.8, 138.6)) < 0.6, "cuihu_leads_to_the_road", str(player.position))
+
+	# ---------- 5g0. 山口两头的入口把路堵严了，贴着边也绕不过去；路网接得上；野兽的格子没拿错
+	var leaks: Array[String] = []
+	for id: String in ["portal_map_heifeng", "portal_map_heifeng_east"]:
+		if _slips_past(router, id):
+			leaks.append(id)
+	check.call(leaks.is_empty(), "no_way_round_the_pass", str(leaks))
+	check.call(WorldMapFolk._beast_cell("road_tiger", "beast_tiger") == [160, 128] and WorldMapFolk._beast_cell("road_wolves", "beast_wolf") == [128, 112], "beasts_use_their_own_cells")
 
 	# ---------- 5g. 黑风官道没走通，赶路到山口就得进去；拦路的打跑了，下回直接穿过去
 	router.encounters_off = true
@@ -402,3 +444,28 @@ static func _arrive(tree: SceneTree, router: WorldRouter) -> void:
 			break
 		await tree.process_frame
 	await _settle(tree)
+
+
+## 不碰到这个入口的圈，能不能从山口西边走到东边（每 0.2 米一格铺开找）
+static func _slips_past(router: WorldRouter, portal_id: String) -> bool:
+	var ring := {}
+	for p: Dictionary in router.get_region_data(MAP)["portals"]:
+		if p["portal_id"] == portal_id:
+			ring = p
+	var at := Vector2(ring["trigger_pos"][0], ring["trigger_pos"][2])
+	var start := Vector2i(1108, 565) # (221.6, 113.0)
+	var seen := {start: true}
+	var todo: Array[Vector2i] = [start]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		var here := Vector2(c) * 0.2
+		if here.distance_to(Vector2(234.6, 117.6)) < 0.5:
+			return true
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n := c + d
+			var p := Vector2(n) * 0.2
+			if seen.has(n) or p.x < 215.0 or p.x > 240.0 or p.distance_to(at) < float(ring["trigger_radius"]) or not WorldMapLand.can_walk(p):
+				continue
+			seen[n] = true
+			todo.append(n)
+	return seen.size() < 20 # 起点就走不动，等于没查

@@ -45,7 +45,7 @@ func setup(p_map: Node3D, p_player: PlayerController, p_router: WorldRouter) -> 
 			var a := _new_actor("%s_%d" % [d["id"], i])
 			var sprite := str(d["units"][i])
 			if sprite.begins_with("beast_"):
-				a.def = {"cell": BEAST_CELL, "height": 0.95}
+				a.def = {"cell": _beast_cell(str(d["encounter"]), sprite), "height": 0.95}
 				a.row = 1
 				a.scale.y = 1.0 # 四条腿的本来就矮，不用拉高
 			a.setup_enemy(sprite)
@@ -56,6 +56,14 @@ func setup(p_map: Node3D, p_player: PlayerController, p_router: WorldRouter) -> 
 	for w in walkers:
 		_place_walker(w)
 	refresh_bands()
+
+
+## 野兽一格多大记在遭遇表里：狼 128×112，老虎 160×128
+static func _beast_cell(encounter: String, sprite: String) -> Array:
+	for u: Dictionary in EnemyAI.get_encounter(encounter).get("units", []):
+		if str(u.get("sprite", "")) == sprite and u.has("sheet_cell"):
+			return [int(u["sheet_cell"][0]), int(u["sheet_cell"][1])]
+	return BEAST_CELL
 
 
 func _new_actor(id: String) -> CutsceneActor:
