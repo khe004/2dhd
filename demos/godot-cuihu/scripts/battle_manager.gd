@@ -2236,7 +2236,8 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 
 	if not plan.is_empty():
 		if not await _do_hitstop(0.07, gen): return
-	if not await _play_beats([[3, 0.18, 0.11], [4, 0.14, 0.07]], fwd, gen): return # 剑抡过了头，再反手扫回来
+	if not await _wait_scaled(0.11, gen): return
+	if not await _play_beats([[4, 0.14, 0.07]], fwd, gen): return # 剑抡过了头，再反手扫回来
 	hero.set_frame(3)
 	hero.set_lunge_offset(fwd * 0.20 + SWEEP_NEAR)
 

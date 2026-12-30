@@ -245,6 +245,7 @@ static func run(main_node: Node) -> void:
 	var own: Dictionary = {}
 	for sk: Dictionary in bm.skills:
 		own[str(sk["id"])] = sk
+	bm.set_combat_rng_override(0.99) # 不闪避、不暴击，每招都打中
 	for row: Array in [
 		["taiyi_sword", "thrust", [0, 2, 3, 5]], ["liuyun_sword", "thrust", [0, 1, 2, 3, 4, 5]], ["dragon_pierce", "thrust", [0, 1, 2, 3, 4, 5]],
 		["liangyi_sword", "sweep", [0, 1, 2, 3, 4, 3, 5]], ["cuihu_sweep", "sweep", [0, 1, 2, 3, 4, 3, 5]],
@@ -255,31 +256,36 @@ static func run(main_node: Node) -> void:
 		bm.skill_cooldowns.fill(0)
 		foe.set_grid_cell(Vector2i(8, 5), true)
 		foe.hp = foe.max_hp
+		hero.sword_qi = 0
 		hero.qi = hero.max_qi
 		bm._begin_hero_turn()
 		var seen_cols: Array[int] = []
+		var wide := true
 		var strays := 0
 		var sent := bm.execute_hero_skill(int(def["index"]), Vector2i(8, 5))
 		give_up = Time.get_ticks_msec() + 20000
 		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() < give_up:
 			if hero.active_sheet == row[1]:
+				wide = wide and is_equal_approx((hero.sprite_mesh.mesh as QuadMesh).size.x, PlayerController.CELL_W_SWORD * BattleUnit.PIXEL_SIZE)
 				if seen_cols.is_empty() or seen_cols[-1] != hero.anim_frame:
 					seen_cols.append(hero.anim_frame)
 			elif hero.active_sheet != "walk":
 				strays += 1
 			await tree.process_frame
-		check.call(bool(sent["executed"]) and strays == 0 and str(seen_cols) == str(row[2]) and hero.active_sheet == "walk" and bm.phase != BattleManager.Phase.ANIMATING, "%s_uses_%s_frames" % [row[0], row[1]], str(seen_cols))
-	foe.set_sheet("thrust")
-	check.call(not foe.has_sword_sheet("thrust") and foe.active_sheet == "combat", "only_hero_has_thrust_sheet", foe.active_sheet)
+		check.call(bool(sent["executed"]) and foe.is_alive and foe.hp < foe.max_hp and strays == 0 and wide and str(seen_cols) == str(row[2]) and hero.active_sheet == "walk" and bm.phase != BattleManager.Phase.ANIMATING, "%s_uses_%s_frames" % [row[0], row[1]], str(seen_cols))
+	bm.clear_combat_rng_hooks()
 	var cell := Vector2i(int(PlayerController.CELL_W_SWORD), 96)
 	for k: String in BattleUnit.SWORD_SHEETS:
-		var relief := TextureLoader.load_tex("swordsman_%s_normal.png" % k).get_image()
-		var flat: Array[Vector2i] = []
-		for r in range(4):
-			for c in range(PlayerController.SWORD_COLS):
-				if relief.get_region(Rect2i(Vector2i(c, r) * cell, cell)).get_used_rect().size == Vector2i.ZERO:
-					flat.append(Vector2i(c, r))
-		check.call(relief.get_size() == cell * Vector2i(PlayerController.SWORD_COLS, 4) and flat.is_empty(), "%s_normals_fill_every_cell" % k, str(flat))
+		foe.set_sheet(k)
+		check.call(hero.has_sword_sheet(k) and not foe.has_sword_sheet(k) and foe.active_sheet == "combat", "only_hero_has_%s_sheet" % k, foe.active_sheet)
+		for part: String in ["sheet", "normal"]:
+			var pic := TextureLoader.load_tex("swordsman_%s_%s.png" % [k, part]).get_image()
+			var empty: Array[Vector2i] = []
+			for r in range(4):
+				for c in range(PlayerController.SWORD_COLS):
+					if pic.get_region(Rect2i(Vector2i(c, r) * cell, cell)).get_used_rect().size == Vector2i.ZERO:
+						empty.append(Vector2i(c, r))
+			check.call(pic.get_size() == cell * Vector2i(PlayerController.SWORD_COLS, 4) and empty.is_empty(), "%s_%s_fills_every_cell" % [k, part], str(empty))
 	if failures.is_empty():
 		print("[BATTLE_FX_VERIFY_PASS] All %d battle fx checks passed!" % stats["passed"])
 		tree.quit(0)

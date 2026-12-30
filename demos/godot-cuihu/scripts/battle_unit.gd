@@ -618,7 +618,7 @@ func set_sheet(sheet_name: String) -> void:
 
 ## 有没有这张六帧的剑招（SWORD_SHEETS）；别人还用四列的出招表
 func has_sword_sheet(sheet_name: String) -> bool:
-	return is_player and _sword_moves.has(sheet_name)
+	return is_player and _sword_moves.has(sheet_name) and _sword_moves[sheet_name][0] != null
 
 
 func set_frame(col_idx: int) -> void:

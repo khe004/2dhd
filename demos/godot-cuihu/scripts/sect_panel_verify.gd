@@ -138,12 +138,21 @@ static func run(main_node: Node) -> void:
 	dir.resolve_verdict(SID, "catch")
 	t = await _read(tree, panel)
 	check.call(t.contains("已落定，门派气运昌盛") and not t.contains("气运昌盛才能到"), "arc_resolved_prosper_shown", t)
+	pages.open("character")
+	t = await _read(tree, pages.character_page)
+	check.call(t.contains("武当派 · ") and not t.contains("散人") and t.contains("武\n当\n派") and not t.contains("散\n人") and _fits(pages.character_page), "character_page_shows_member_sect", t)
+	pages.open("sect")
 
 	# ---------- 7. 出师 / 叛门 / 衰落封顶
 	sm.try_promote(SID)
 	sm.graduate(SID, true)
 	t = await _read(tree, panel)
 	check.call(t.contains("出师弟子") and t.contains("特权照旧保留") and _fits(panel), "graduated_view", t)
+	pages.open("character")
+	t = await _read(tree, pages.character_page)
+	check.call(t.contains("武当派 · 出师弟子") and not t.contains("散人") and t.contains("武\n当\n派") and not t.contains("散\n人") and _fits(pages.character_page), "character_page_shows_graduated_sect", t)
+	sm.states["tangmen"]["status"] = SectManager.STATUS_MEMBER
+	check.call(sm.home_sect_id() == "tangmen", "current_sect_beats_graduated_one", sm.home_sect_id())
 	pages.close()
 	_fresh(gs, sm, dir, ms)
 	gs.set_morality(15)
@@ -156,6 +165,11 @@ static func run(main_node: Node) -> void:
 	t = await _read(tree, panel)
 	check.call(t.contains("叛出师门") and t.contains("追杀") and panel.stage.find_child("Runner", true, false) == null, "betrayed_hunted_view", t)
 	check.call(t.contains("已失资格") and t.contains("已无缘出师") and _fits(panel), "betrayed_privileges_forfeited", t)
+	pages.open("character")
+	t = await _read(tree, pages.character_page)
+	check.call(t.contains("江湖散人") and t.contains("散\n人") and not t.contains("武当派 · "), "character_page_drops_betrayed_sect", t)
+	sm.states[SID]["status"] = SectManager.STATUS_EXPELLED
+	check.call(sm.home_sect_id() == "", "expelled_has_no_home_sect", sm.home_sect_id())
 	pages.close()
 
 	# ---------- 8. 和对话 / 战斗互锁（审查 M3）
