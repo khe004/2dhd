@@ -122,7 +122,7 @@ def feet(a: np.ndarray, mid: bool) -> int:
     return int(round((xs.min() + xs.max()) / 2)) if mid else int(xs.min())
 
 
-def main():
+def build(name: str, preview: str = ""):
     old = np.asarray(Image.open(TEX / "swordsman_combat_sheet.png").convert("RGBA"))
     pal = np.unique(old[old[..., 3] > 0][:, :3], axis=0).astype(int)
     out = np.zeros((4 * H, N * W, 4), np.uint8)
@@ -132,19 +132,19 @@ def main():
         stand = feet(stance, mid) + (W - OLD_W) // 2  # 站在架势那一帧的位置上，接进接出不跳
         for i, f in enumerate(cut(view, pal)):
             x, y = stand - feet(f, mid) + SHIFT.get(view, {}).get(i, 0), FOOT + 1 - f.shape[0]
-            assert x >= 2 and x + f.shape[1] <= W - 2 and y >= 2, f"{view} 第 {i + 1} 帧出格"
+            assert x >= 2 and x + f.shape[1] <= W - 2 and y >= 2, f"{view} 第 {i + 1} 帧出格 {x} {x + f.shape[1]} {y}"
             out[row * H + y:row * H + y + f.shape[0], i * W + x:i * W + x + f.shape[1]] = f
     for i in range(N):
         out[H:2 * H, i * W:i * W + W] = out[2 * H:3 * H, i * W:i * W + W][:, ::-1]
-    Image.fromarray(out).save(TEX / "swordsman_thrust_sheet.png", optimize=True)
+    Image.fromarray(out).save(TEX / f"swordsman_{name}_sheet.png", optimize=True)
     pbs.COLS = N  # 它默认一行四格，不改的话后两帧没有法线
     normal = pbs.generate_tangent_normal_sheet_rgba(out, cell_w=W)
     assert ((normal[..., 3] > 0) == (out[..., 3] > 0)).all(), "法线和贴图对不上"
-    Image.fromarray(normal).save(TEX / "swordsman_thrust_normal.png", optimize=True)
+    Image.fromarray(normal).save(TEX / f"swordsman_{name}_normal.png", optimize=True)
     print("颜色", len(np.unique(out[out[..., 3] > 0][:, :3], axis=0)), "尺寸", out.shape[1], out.shape[0])
-    if len(sys.argv) > 1:
+    if preview:
         im = Image.fromarray(out).resize((N * W * 2, 4 * H * 2), 0)
-        b = Image.new("RGB", im.size, (116, 128, 112)); b.paste(im, (0, 0), im); b.save(sys.argv[1])
+        b = Image.new("RGB", im.size, (116, 128, 112)); b.paste(im, (0, 0), im); b.save(preview)
 
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": build("thrust", *sys.argv[1:2])
