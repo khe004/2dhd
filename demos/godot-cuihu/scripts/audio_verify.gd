@@ -25,15 +25,19 @@ static func run(audio: AudioManager, tree: SceneTree) -> int:
 
 	audio.initialize()
 	var base_child_count := audio.get_child_count()
+	checks.append(["new game starts on the first map's own track", str(audio.get_audio_stats()["current_bgm"]) == "bgm_cuihu"])
 
 	# 1. 清单与文件体积 / 加载校验
 	var manifest_ok := FileAccess.file_exists(AudioManager.MANIFEST_PATH)
 	var manifest_count := 0
+	var loop_offsets := {}
 	if manifest_ok:
 		var raw := FileAccess.get_file_as_string(AudioManager.MANIFEST_PATH)
 		var parsed = JSON.parse_string(raw)
 		if parsed is Dictionary:
 			manifest_count = int((parsed as Dictionary).get("asset_count", 0))
+			for entry: Dictionary in (parsed as Dictionary).get("assets", []):
+				loop_offsets[str(entry.get("id", ""))] = float(entry.get("loop_offset_sec", 0.0))
 	var expected_count: int = AudioManager.AUDIO_PATHS.size()
 	checks.append(["audio_manifest.json exists with %d entries (%d)" % [expected_count, manifest_count], manifest_ok and manifest_count == expected_count])
 
@@ -41,6 +45,7 @@ static func run(audio: AudioManager, tree: SceneTree) -> int:
 	var oversize_files := 0
 	var bad_streams := 0
 	var bad_loop_flags := 0
+	var bad_loop_offsets := 0
 	var total_bytes := 0
 	var max_bytes := 0
 	for id_var in AudioManager.AUDIO_PATHS.keys():
@@ -65,11 +70,14 @@ static func run(audio: AudioManager, tree: SceneTree) -> int:
 		var expects_loop: bool = (id in AudioManager.BGM_IDS) or (id in AudioManager.AMBIENT_IDS)
 		if expects_loop and not (stream is AudioStreamOggVorbis and (stream as AudioStreamOggVorbis).loop):
 			bad_loop_flags += 1
+		elif expects_loop and absf((stream as AudioStreamOggVorbis).loop_offset - float(loop_offsets.get(id, 0.0))) > 0.001:
+			bad_loop_offsets += 1
 	print("[AUDIO_INFO] verified %d assets, total %.2f MB, max file %.1f KB" % [AudioManager.AUDIO_PATHS.size(), float(total_bytes) / 1048576.0, float(max_bytes) / 1024.0])
 	checks.append(["all %d audio files exist in res://assets/audio/" % expected_count, missing_files == 0])
 	checks.append(["all audio files strictly < 5MB (max %.1f KB)" % (float(max_bytes) / 1024.0), oversize_files == 0 and max_bytes > 0])
 	checks.append(["all audio streams load cleanly with duration > 0.05s", bad_streams == 0])
 	checks.append(["all BGM/ambient stems are OGG Vorbis with loop=true", bad_loop_flags == 0])
+	checks.append(["loop offsets match audio_manifest.json", bad_loop_offsets == 0])
 
 	# 2. AudioBus 分层检查
 	var buses_ok := true
@@ -134,6 +142,23 @@ static func run(audio: AudioManager, tree: SceneTree) -> int:
 	checks.append(["exiting battle restores regional explore BGM (zhongyuan)", str(audio.get_audio_stats()["current_bgm"]) == "bgm_zhongyuan_explore"])
 	audio.set_region("jiangnan", true)
 	checks.append(["WORLD_MAP audio_profile dict hook accepted", _test_world_map_profile_hook(audio)])
+
+	# 7. 地图自己的曲子：进图就放，打完接着刚才的地方放，换到没有专属曲子的地图放地区曲
+	var cuihu := {"province": "jiangnan", "bgm_id": "bgm_cuihu"}
+	audio.apply_region_audio_profile(cuihu, true)
+	var switches := int(audio.get_audio_stats()["bgm_switches"])
+	audio.apply_region_audio_profile(cuihu, false)
+	var own: bool = str(audio.get_audio_stats()["current_bgm"]) == "bgm_cuihu" and int(audio.get_audio_stats()["bgm_switches"]) == switches
+	checks.append(["map track plays and re-entering does not restart it", own])
+	await tree.create_timer(0.6).timeout
+	var before := float(audio.get_audio_stats()["bgm_position"])
+	audio.set_battle_mode(true, true)
+	audio.set_battle_mode(false, true)
+	await tree.process_frame
+	var after := float(audio.get_audio_stats()["bgm_position"])
+	checks.append(["leaving battle resumes the map track (%.2fs -> %.2fs)" % [before, after], before > 0.2 and after >= before - 0.1 and str(audio.get_audio_stats()["current_bgm"]) == "bgm_cuihu"])
+	audio.apply_region_audio_profile({"province": "jiangnan", "bgm_id": "bgm_not_made_yet"}, true)
+	checks.append(["map without its own file falls back to the province track", str(audio.get_audio_stats()["current_bgm"]) == "bgm_jiangnan_explore"])
 
 	# 7. 核心 SFX / UI 播放与零节点泄漏验证
 	var sfx_all_ok := true
