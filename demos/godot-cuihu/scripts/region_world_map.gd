@@ -195,7 +195,7 @@ func _build_pass() -> void:
 	mini.put("ly_watchtower", WorldMapLand.on_ground(Vector2(221.2, 111.0)) - Vector3(0, 0.05, 0), 12.0, 0.17)
 	mini.put("ly_paifang", WorldMapLand.on_ground(Vector2(224.9, 114.4)) - Vector3(0, 0.05, 0), 66.0, 0.36)
 	mini.commit(root, "HeifengGate")
-	SceneSign.post(root, "sign_heifeng_road", WorldMapLand.on_ground(Vector2(220.6, 111.4)), 0.75)
+	SceneSign.post(root, "sign_heifeng_road", WorldMapLand.on_ground(Vector2(219.0, 110.6)), 0.75)
 
 
 func _build_road_ends() -> void:
