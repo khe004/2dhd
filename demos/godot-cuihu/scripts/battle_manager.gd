@@ -3789,6 +3789,10 @@ func _process(delta: float) -> void:
 			_cam_by_player = true
 
 	stage.apply_camera(camera, water_system, delta, _deterministic_frozen, dof_enabled)
+	for u in units_root.get_children():
+		if u is BattleUnit:
+			u.scale.y = stage.figure_stretch(u.position) # 镜头抬高时把人补高，不然看着像压扁的纸片
+	stage.stretch_figures()
 	if _cam_by_player: # 鼠标没动镜头在动，指着的格子也变了
 		_cam_by_player = stage.is_camera_moving()
 		if get_viewport().gui_get_hovered_control() == null:
