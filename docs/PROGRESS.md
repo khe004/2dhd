@@ -182,7 +182,7 @@
 
 | # | 任务 | 意见 | 优先级 | 负责人 | 状态 | 依赖 | 分支 | 范围 | PR / 备注 |
 | :- | :--- | :- | :- | :- | :- | :- | :- | :--- | :--- |
-| 67 | 点选版大地图：按 `M` 或走到出口打开，点地点前往，上线后撤掉翠湖直通武当的临时入口 | 3 | P2 | claude | 待认领 | #52（武当山门的落脚点） | - | 新增大地图页面和路线数据、`world_router.gd`、`world_regions.json`、右上角图标栏 | **Kai 已定**：最终要能走的，先做点选版，所以地点和路线数据按能走的来设计。`M` 键已由 #47 留好；底图和图标等 #68，先用占位 |
+| 67 | 能走的江湖大地图：缩小的山川，从城门、山门走出去就站在上面，走路算日子，行人和敌人看得见、能绕开，按 `M` 看全图。第一段先做洛阳到黑风官道，Kai 点头再铺满 | 3 | P1 | claude | 进行中 | #52 | `claude/walkable-world-map` | 新增 `region_world_map.gd`、`world_map_*.gd`、`data/world_map.json`；改 `world_router.gd`、`world_regions.json`、`menu_icon_bar.gd`、`menu_pages.gd`、`main.gd` 只加接线 | **Kai 2026-12-29 定**：直接做能走的，不做点选版。规划见 [江湖大地图：规划](https://claude.ai/artifact/6oJ73DkzEiTLhGyXSAHyEs) |
 | 68 | 大地图美术：水墨山川底图、五种地点图标、当前位置、云雾遮罩、菜单图标 | 3 | P2 | gemini | 待认领 | 无 | - | `demos/godot-cuihu/assets/ui/map/`、`assets/ui/icons/menu_map.png` | 规格第 7 节。底图不写字 |
 
 **排在后面**（开工时再编号）
