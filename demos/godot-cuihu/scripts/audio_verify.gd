@@ -137,7 +137,7 @@ static func run(audio: AudioManager, tree: SceneTree) -> int:
 	# 6. 探索 ↔ 战斗 BGM 切换与地域恢复
 	audio.set_region("zhongyuan", true)
 	audio.set_battle_mode(true, true)
-	checks.append(["battle mode switches to bgm_battle_guzheng_pipa", str(audio.get_audio_stats()["current_bgm"]) == "bgm_battle_guzheng_pipa"])
+	checks.append(["battle mode switches to bgm_battle", str(audio.get_audio_stats()["current_bgm"]) == "bgm_battle"])
 	audio.set_battle_mode(false, true)
 	checks.append(["exiting battle restores regional explore BGM (zhongyuan)", str(audio.get_audio_stats()["current_bgm"]) == "bgm_zhongyuan_explore"])
 	audio.set_region("jiangnan", true)
@@ -165,7 +165,7 @@ static func run(audio: AudioManager, tree: SceneTree) -> int:
 	checks.append(["repeated battle calls keep the resume position", float(audio.get_audio_stats()["bgm_position"]) >= before - 0.1])
 	audio.set_battle_mode(true, true)
 	audio.apply_region_audio_profile({"province": "zhongyuan", "bgm_id": ""}, true)
-	var still_battle: bool = str(audio.get_audio_stats()["current_bgm"]) == "bgm_battle_guzheng_pipa"
+	var still_battle: bool = str(audio.get_audio_stats()["current_bgm"]) == "bgm_battle"
 	audio.set_battle_mode(false, true)
 	await tree.process_frame
 	checks.append(["map change during battle plays the new map's track from the top", still_battle and str(audio.get_audio_stats()["current_bgm"]) == "bgm_zhongyuan_explore" and float(audio.get_audio_stats()["bgm_position"]) < before - 0.1])
