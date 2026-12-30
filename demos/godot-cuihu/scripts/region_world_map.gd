@@ -3,7 +3,7 @@ extends Node3D
 
 ## 能走的江湖大地图（区域 W00_world_map，看板 #67）。缩小的山川，人还是平常大小：走到城门、山口就进那张小图，
 ## 从小图的大门出来又站回这里。地形和道路见 WorldMapLand，行人和山贼见 WorldMapFolk，走路算日子、自动赶路见 WorldMapTrip。
-## 眼下只铺了洛阳到黑风官道一段，再远的地方罩在云里。
+## 眼下铺了洛阳、黑风官道、翠湖、襄阳渡和武当，小镇见 WorldMapTowns，过江的渡船见 WorldMapFerry；再远的地方罩在云里。
 
 const WATER_Y := -0.28
 const CHUNK := 31.0
@@ -22,11 +22,13 @@ const PASS_ROCKS := [
 	[226.6, 119.4, 2.6, 1.7, 60.0], [229.6, 120.2, 3.0, 2.0, 10.0], [223.4, 119.0, 1.8, 1.2, -40.0], [232.4, 119.8, 3.2, 2.4, 100.0],
 ]
 ## 路走到头的地方横一道木栅：位置、朝向
-const BARRIERS := [[Vector2(149.4, 91.8), 70.0], [Vector2(168.6, 120.6), 4.0], [Vector2(195.4, 89.9), 62.0]]
+const BARRIERS := [[Vector2(149.4, 91.8), 70.0], [Vector2(195.4, 89.9), 62.0], [Vector2(139.4, 146.7), 74.0]]
 ## 云：把还没开的地方罩住。x、z、铺开的半径
 const CLOUDS := [
-	[136.0, 88.0, 7.0], [134.0, 104.0, 8.0], [132.0, 72.0, 8.0], [207.0, 75.0, 7.0], [220.0, 80.0, 8.0], [238.0, 92.0, 9.0], [246.0, 108.0, 8.0],
-	[241.0, 121.0, 6.0], [250.0, 130.0, 8.0], [172.0, 134.0, 6.5], [190.0, 134.0, 7.0], [154.0, 130.0, 7.0], [186.0, 60.0, 8.0], [160.0, 60.0, 8.0], [212.0, 134.0, 7.0], [231.0, 136.0, 7.0],
+	[136.0, 88.0, 7.0], [134.0, 104.0, 8.0], [132.0, 72.0, 8.0], [207.0, 75.0, 7.0], [220.0, 80.0, 8.0], [238.0, 92.0, 9.0], [186.0, 60.0, 8.0], [160.0, 60.0, 8.0],
+	[254.0, 98.0, 8.0], [272.0, 102.0, 8.0], [290.0, 108.0, 8.0], [308.0, 116.0, 8.0], [320.0, 128.0, 7.0], [322.0, 142.0, 6.0], # 翠湖北边、姑苏
+	[122.0, 146.0, 7.0], [124.0, 134.0, 6.0], [120.0, 156.0, 8.0], [118.0, 118.0, 8.0], # 药村一带
+	[210.0, 142.0, 7.0], [214.0, 154.0, 8.0], [232.0, 158.0, 8.0], [252.0, 161.0, 8.0], [200.0, 160.0, 8.0], [150.0, 162.0, 7.0], [172.0, 162.0, 7.0], # 南边
 ]
 
 var player: PlayerController
@@ -35,6 +37,7 @@ var world_mats: Array[ShaderMaterial] = []
 var veg_mats: Array[ShaderMaterial] = []
 var folk: WorldMapFolk
 var trip: WorldMapTrip
+var ferry: WorldMapFerry
 var _cloud_mats: Array[ShaderMaterial] = []
 
 
@@ -49,12 +52,16 @@ func build() -> Dictionary:
 	_build_water()
 	_build_city()
 	_build_pass()
+	WorldMapTowns.build(self)
 	_build_road_ends()
 	_build_plants()
 	_build_clouds()
 	folk = WorldMapFolk.new()
 	add_child(folk)
 	folk.setup(self, player, router)
+	ferry = WorldMapFerry.new()
+	add_child(ferry)
+	ferry.setup(self, player, router)
 	trip = WorldMapTrip.new()
 	add_child(trip)
 	trip.setup(self, player, router)
@@ -62,6 +69,26 @@ func build() -> Dictionary:
 	for m: ShaderMaterial in MiniModels.materials() + MountainKit.all_materials():
 		(veg_mats if MiniModels.is_plant(m) else world_mats).append(m)
 	return {"world_materials": world_mats, "veg_materials": veg_mats}
+
+
+## 站在渡口岸边：[E] 坐渡船
+func get_nearby_point(p: Vector3) -> Dictionary:
+	var bank := ferry.bank_at(Vector2(p.x, p.z))
+	if bank < 0 or ferry.riding:
+		return {}
+	return {"id": WorldMapFerry.POINT_ID, "pos": WorldMapLand.on_ground(ferry.land[bank]), "prompt": "坐渡船 · 过江"}
+
+
+func interact_point(point_id: String) -> bool:
+	if point_id != WorldMapFerry.POINT_ID:
+		return false
+	trip.stop() # 自己按键上船，就不再自动赶路，不然一靠岸又往回跑
+	return ferry.board()
+
+
+## 自动赶路穿过已经走通的山口，不进小图
+func passes_by(portal: Dictionary) -> bool:
+	return trip != null and trip.passes_by(portal)
 
 
 # ---------------------------------------------------------------- 地
@@ -208,7 +235,7 @@ func _build_road_ends() -> void:
 
 ## 树种在 p 会不会挡住人：正北（画面上方）几米内有能走的地方就算
 static func hides_walkers(p: Vector2, tall: float) -> bool:
-	var reach := tall * 1.35
+	var reach := (tall + maxf(0.0, WorldMapLand.height(p) - 0.9)) * 1.35 # 长在坡上的更挡人
 	var s := 0.0
 	while s <= reach:
 		if WorldMapLand.off_walk(p - Vector2(0.0, s)) < 0.1:
@@ -232,6 +259,8 @@ func _build_plants() -> void:
 			var pick := rng.randf()
 			var size := rng.randf_range(0.8, 1.25)
 			var yaw := rng.randf_range(0.0, 360.0)
+			if WorldMapTowns.is_taken(p):
+				continue
 			var thick := WorldMapLand.forest(p)
 			var wet := WorldMapLand.off_water(p)
 			if WorldMapLand.off_walk(p) > 0.25 and WorldMapLand.off_road(p) > 1.5 and wet > 0.7 and roll > 0.80 - 0.10 * thick: # 空地上散着矮树丛
@@ -244,7 +273,7 @@ func _build_plants() -> void:
 			if wet < 4.0:
 				id = "fol_willow_weeping" if pick < 0.88 else "fol_maple_full"
 				k = 0.31
-			elif p.x > 205.0 or WorldMapLand.height(p) > 2.6: # 黑风岭和山上多松杉
+			elif p.x > 205.0 and p.x < 262.0 or p.x < 156.0 and p.y > 120.0 or WorldMapLand.height(p) > 2.6: # 黑风岭和山上多松杉
 				id = "fol_fir_slender" if pick < 0.35 else "fol_pine_tall" if pick < 0.75 else "fol_pine_young"
 			else:
 				id = "fol_maple_full" if pick < 0.13 else "fol_pine_young" if pick < 0.40 else "fol_willow_weeping" if pick < 0.68 else "fol_pine_tall"
@@ -266,11 +295,12 @@ func _build_plants() -> void:
 	veg_mats.append(tuft)
 	var root := _group("Grass")
 	var grow := func(p: Vector2) -> float:
-		if WorldMapLand.off_road(p) < 1.15 or WorldMapLand.off_water(p) < 0.8 or WorldMapLand.rock(p) > 0.45 or absf(p.x - 168.0) < 7.9 and p.y > 77.4 and p.y < 90.6:
+		if WorldMapLand.off_road(p) < 1.15 or WorldMapLand.off_water(p) < 0.8 or WorldMapLand.rock(p) > 0.45 or absf(p.x - 168.0) < 7.9 and p.y > 77.4 and p.y < 90.6 or WorldMapTowns.is_taken(p):
 			return NAN
 		return WorldMapLand.height(p) - 0.02
 	var n := 0
-	for r: Rect2 in [Rect2(138, 78, 24, 34), Rect2(162, 89, 24, 36), Rect2(186, 78, 24, 36), Rect2(210, 92, 28, 34)]:
+	for r: Rect2 in [Rect2(138, 78, 24, 34), Rect2(162, 89, 24, 36), Rect2(186, 78, 24, 36), Rect2(210, 92, 28, 34),
+		Rect2(238, 108, 26, 34), Rect2(264, 114, 24, 34), Rect2(288, 126, 24, 20), Rect2(128, 128, 26, 26), Rect2(154, 136, 24, 18), Rect2(178, 136, 16, 16), Rect2(162, 125, 24, 8)]:
 		GroundBlend.scatter_tufts(root, r, 0.0, [], int(r.get_area() * 2.6), tuft, 6710 + n, 0.16, Rect2(), grow)
 		n += 1
 
@@ -291,7 +321,7 @@ func _build_meadow(rng: RandomNumberGenerator, area: Rect2) -> void:
 			var lush := smoothstep(-0.35, 0.45, noise.get_noise_2dv(p))
 			var c := _place_pos("luoyang")
 			var in_city := absf(p.x - c.x) < CITY_HALF.x + 0.9 and p.y > c.y - CITY_HALF.y - 0.9 and p.y < c.y + CITY_HALF.y + 0.9
-			if WorldMapLand.off_road(p) < 1.45 or WorldMapLand.off_water(p) < 0.5 or WorldMapLand.off_walk(p) > 16.0 or in_city or roll > 0.10 + 0.62 * lush:
+			if WorldMapLand.off_road(p) < 1.45 or WorldMapLand.off_water(p) < 0.5 or WorldMapLand.off_walk(p) > 16.0 or in_city or WorldMapTowns.is_taken(p) or roll > 0.10 + 0.62 * lush:
 				continue
 			if WorldMapLand.rock(p) > 0.55 and pick > 0.3:
 				continue

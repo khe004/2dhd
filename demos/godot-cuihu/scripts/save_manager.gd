@@ -165,6 +165,8 @@ func _copy_slot(from_id: String, to_id: String) -> bool:
 func can_save() -> bool:
 	if _loading or router.is_transition_busy() or dq.is_dialogue_open:
 		return false
+	if _river_bank() != Vector3.INF:
+		return false # 坐渡船过江，人在水上
 	var cs: CutscenePlayer = main_root.get("cutscene_player")
 	if cs != null and cs.is_playing:
 		return false
@@ -175,6 +177,12 @@ func can_save() -> bool:
 	if dc != null and dc.is_playing():
 		return false # 过夜过场里存读都不行，否则那一天会算到别的存档头上
 	return not bool(main_root.get("in_battle_mode")) and not bool(main_root.call("is_battle_transition_locked"))
+
+
+## 正在大地图上坐渡船的话，返回上船的那个岸边；没坐船返回 INF
+func _river_bank() -> Vector3:
+	var land := router.active_region_node as RegionWorldMap if is_instance_valid(router.active_region_node) else null
+	return WorldMapLand.on_ground(land.ferry.left_bank()) if land != null and land.ferry != null and land.ferry.riding else Vector3.INF
 
 
 # ------------------------------------------------------------------ 存
@@ -213,6 +221,8 @@ func _export_world() -> Dictionary:
 		facing = int(main_root.get("_saved_explore_facing"))
 	elif player.state == PlayerController.State.SIT:
 		pos = player.safe_stand_pos
+	elif _river_bank() != Vector3.INF: # 在江心直接关窗口：记成还没上船
+		pos = _river_bank()
 	var d := router.export_state()
 	d["schema_version"] = WORLD_SCHEMA
 	d["pos"] = [pos.x, pos.y, pos.z]

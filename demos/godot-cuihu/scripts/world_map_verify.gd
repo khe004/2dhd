@@ -1,12 +1,15 @@
 class_name WorldMapVerify
 extends RefCounted
 
-## 江湖大地图门禁（看板 #67）：洛阳和黑风官道两头走得通、出了小图站回原处；走够路过一天；山贼看得见、躲得开、
+## 江湖大地图门禁（看板 #67）：洛阳、黑风官道、翠湖、武当四处走得通，渡船能坐、出了小图站回原处；走够路过一天；山贼看得见、躲得开、
 ## 碰上就打、打赢几天不来；M 页认得地方，点一下自己走过去；路上没有树挡人；小模型的像素不比人细。
 
 const MAP := "W00_world_map"
 const GATE := "C01_ly_south_gate"
 const PASS := "T02_heifeng_road_proto"
+const CUIHU := "T01_watertown_proto"
+const WUDANG := "S05_wudang_mountain"
+const ROADBLOCK := "enc_bandit_heifeng_squad"
 
 
 static func run(main_node: Node3D) -> void:
@@ -49,8 +52,8 @@ static func run(main_node: Node3D) -> void:
 	pages.map_page.pick("luoyang")
 	var refused := map.trip.goal == "" and pages.is_open and pages.map_page.note.text.contains("还没去过")
 	router.visited_regions[GATE] = true
-	pages.map_page.pick("wudang")
-	var far := map.trip.goal == "" and pages.map_page.note.text.contains("翠湖")
+	pages.map_page.pick("xiangyang")
+	var far := map.trip.goal == "" and pages.map_page.note.text.contains("还没去过")
 	pages.map_page.pick("shaolin")
 	var cloudy := map.trip.goal == "" and pages.map_page.note.text.contains("云雾")
 	var promised := map.trip.days_to("luoyang")
@@ -80,11 +83,11 @@ static func run(main_node: Node3D) -> void:
 	map = router.active_region_node as RegionWorldMap
 	check.call(router.current_region_id == MAP and _hero(player).distance_to(Vector2(168.0, 93.6)) < 0.5, "city_leads_to_the_road", str(player.position))
 
-	# ---------- 4. 走不进城墙、水里、山里；三条没开的岔路有话说
+	# ---------- 4. 走不进城墙、水里、山里；没开的岔路有话说
 	var blocked := 0
-	for p: Vector2 in [Vector2(168, 84), Vector2(162, 87), Vector2(168, 70), Vector2(226, 104)]:
+	for p: Vector2 in [Vector2(168, 84), Vector2(162, 87), Vector2(168, 70), Vector2(226, 104), Vector2(175, 133), Vector2(300, 137), Vector2(138, 132)]:
 		blocked += 0 if WorldMapLand.can_walk(p) else 1
-	check.call(blocked == 4, "walls_water_and_cliffs_stop_you", str(blocked))
+	check.call(blocked == 7, "walls_water_and_cliffs_stop_you", str(blocked))
 	var said: Array[String] = []
 	var on_blocked := func(_id: String, msg: String) -> void: said.append(msg)
 	router.portal_blocked.connect(on_blocked)
@@ -244,6 +247,171 @@ static func run(main_node: Node3D) -> void:
 	check.call(CuihuHUD._cn_day(100) == "一百" and CuihuHUD._cn_day(103) == "一百零三" and CuihuHUD._cn_day(112) == "一百一十二" and CuihuHUD._cn_day(12) == "十二", "counts_past_a_hundred_days")
 	check.call(map.veg_mats.has(CragFlora.material()) and map.veg_mats.any(func(m: ShaderMaterial) -> bool: return m.shader.resource_path.ends_with("ground_tuft.gdshader")), "cliff_grass_follows_the_seasons")
 
+	# ---------- 5e. 洛阳一路走到武当：到了江边自己上船，过江接着走，路过的日子和图上说的对得上
+	router.travel_to(MAP, "from_luoyang", true)
+	await _settle(tree)
+	map = router.active_region_node as RegionWorldMap
+	router.encounters_off = true
+	map.folk.refresh_bands()
+	for id: String in [WUDANG, CUIHU, PASS, GATE]:
+		router.visited_regions[id] = true
+	gs.set_flag(WorldMapTrip.WALKED, 0.0, false)
+	gs.global_flags.erase(WorldMapTrip.SEEN + "xiangyang")
+	var days_w := map.trip.days_to("wudang")
+	var left := EscortFate.day_of(gs.world_calendar)
+	var set_out := map.trip.go_to("wudang")
+	var rode := [0, 0.0]
+	for _i in range(60 * 50):
+		if router.current_region_id != MAP or router.is_transition_busy():
+			break
+		await tree.physics_frame
+		if map.ferry.riding:
+			rode[0] += 1
+			rode[1] = maxf(rode[1], absf(player.position.y - map.ferry.boat.position.y))
+	left = EscortFate.day_of(gs.world_calendar) - left
+	await _arrive(tree, router)
+	check.call(set_out and rode[0] > 60 and rode[1] < 1.5 and router.current_region_id == WUDANG and not player.controls_locked and not player.use_forced_input, "ferry_and_road_reach_wudang", str([set_out, rode, router.current_region_id]))
+	check.call(absi(days_w - left) <= 1 and days_w >= 3 and gs.has_flag(WorldMapTrip.SEEN + "xiangyang"), "wudang_takes_days", "图上说 %d 天，走了 %d 天" % [days_w, left])
+
+	# ---------- 5f. 武当下山、翠湖出村都站到大路上；渡口按 [E] 过江；客船三天到翠湖
+	await main_node._push_direction(RegionWudangGate.AT + Vector3(4.2, 0.0, 16.2), Vector2(0.0, 1.0), 90)
+	await _arrive(tree, router)
+	map = router.active_region_node as RegionWorldMap
+	check.call(router.current_region_id == MAP and _hero(player).distance_to(Vector2(138.6, 140.9)) < 2.5, "wudang_leads_to_the_road", str(player.position))
+	router.encounters_off = false # 夜里跟着人走时不认渡口，这里放开
+	player.set_pose(_at(map.ferry.land[1]), 3, 0)
+	map.ferry.wait_near_hero()
+	await _settle(tree)
+	var offered := str(dq.get_nearest_interactable().get("id", "")) == WorldMapFerry.POINT_ID
+	dq.try_interact_nearby(true)
+	var aboard := map.ferry.riding and player.controls_locked
+	for _i in range(90):
+		await tree.physics_frame
+	sv._write_slot("slot_1")
+	var mid: Array = sv.build_slot("slot_1").system_states[SaveManager.WORLD_KEY]["pos"]
+	check.call(map.ferry.riding and WorldMapLand.off_water(_hero(player)) < 0.0 and not sv.can_save() and not main_node.menu_pages.can_open() and Vector2(mid[0], mid[2]).distance_to(map.ferry.land[1]) < 0.1, "no_saving_or_menus_on_the_water", str([map.ferry.riding, sv.can_save(), mid]))
+	for _i in range(60 * 10):
+		if not map.ferry.riding:
+			break
+		await tree.physics_frame
+	check.call(offered and aboard and _hero(player).distance_to(map.ferry.land[0]) < 0.1 and not player.controls_locked and WorldMapLand.can_walk(_hero(player)) and map.ferry.side == 0, "ferry_crosses_the_river", str([offered, aboard, player.position]))
+	# 江心直接关窗口留下的档，读回来站在上船的岸边，船也在这一岸
+	var resumed := sv.load_slot("slot_1", true) == "ok"
+	await _settle(tree)
+	map = router.active_region_node as RegionWorldMap
+	check.call(resumed and _hero(player).distance_to(map.ferry.land[1]) < 0.1 and map.ferry.side == 1 and not player.controls_locked, "closing_mid_river_resumes_on_the_bank", str([resumed, player.position]))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(sv.slot_path("slot_1")))
+	# 站在岸边点同一岸的地方，不会被船送到对岸：落脚点和靠水的几步都试
+	router.encounters_off = true
+	map.folk.refresh_bands()
+	var ferried: Array[String] = []
+	var tried := 0
+	for bank in range(2):
+		for off: Vector2 in [Vector2.ZERO, Vector2(0.6, 0.0), Vector2(-0.6, 0.0), Vector2(0.0, 0.6), Vector2(1.3, 0.0), Vector2(1.5, 0.0), Vector2(-0.5, -0.45), Vector2(-1.2, -0.4)]: # 后四个离得最近的路点在水里
+			var foot: Vector2 = map.ferry.land[bank] + off
+			if not WorldMapLand.can_walk(foot):
+				continue
+			tried += 1
+			player.set_pose(_at(foot), 3, 0)
+			map.ferry.wait_near_hero()
+			await tree.physics_frame
+			map.trip.go_to(["luoyang", "wudang"][bank])
+			var began := _hero(player)
+			for _i in range(45):
+				await tree.physics_frame
+			if map.ferry.riding or _hero(player).distance_to(began) < 0.5:
+				ferried.append(str([bank, off]))
+				while map.ferry.riding:
+					await tree.physics_frame
+			map.trip.stop()
+	check.call(tried >= 6 and ferried.is_empty(), "same_bank_trips_stay_ashore", str([tried, ferried]))
+	router.encounters_off = false
+	# 自动赶路快到渡口时自己按了 [E]：过了江就停下，不会又坐回来
+	player.set_pose(_at(map.ferry.land[1] + Vector2(1.2, 0.3)), 3, 0)
+	map.ferry.wait_near_hero()
+	await _settle(tree)
+	map.trip.go_to("luoyang")
+	await tree.physics_frame
+	var by_hand := map.interact_point(WorldMapFerry.POINT_ID)
+	var let_go := map.trip.goal == "" and not player.use_forced_input
+	for _i in range(60 * 8):
+		await tree.physics_frame
+	check.call(by_hand and let_go and not map.ferry.riding and map.ferry.side == 0 and _hero(player).distance_to(map.ferry.land[0]) < 0.1 and sv.can_save(), "boarding_by_hand_ends_auto_walk", str([by_hand, let_go, map.ferry.side, player.position]))
+	# 从江南点洛阳：自己上船，到了城门口
+	player.set_pose(_at(map.ferry.land[1] + Vector2(1.2, 0.3)), 3, 0)
+	map.ferry.wait_near_hero()
+	await _settle(tree)
+	router.encounters_off = true
+	map.folk.refresh_bands()
+	map.trip.go_to("luoyang")
+	var north := false
+	for _i in range(60 * 50):
+		if router.current_region_id != MAP or router.is_transition_busy():
+			break
+		await tree.physics_frame
+		north = north or map.ferry.riding
+	await _arrive(tree, router)
+	check.call(north and router.current_region_id == GATE and not player.controls_locked, "auto_walk_goes_north_too", router.current_region_id)
+	router.travel_to(MAP, "from_wudang", true)
+	await _settle(tree)
+	map = router.active_region_node as RegionWorldMap
+	router.encounters_off = false
+	player.set_pose(_at(Vector2(182.2, 139.9)), 2, 0)
+	await _settle(tree)
+	var sailed := EscortFate.day_of(gs.world_calendar)
+	dq.try_interact_nearby(true)
+	await _arrive(tree, router)
+	check.call(router.current_region_id == CUIHU and EscortFate.day_of(gs.world_calendar) - sailed == 3, "boat_to_cuihu_takes_three_days", router.current_region_id)
+	var by_boat: Array = (router.get_region_data(CUIHU)["portals"] as Array).filter(func(p: Dictionary) -> bool: return p["portal_id"] == "portal_to_wudang")
+	sailed = EscortFate.day_of(gs.world_calendar)
+	router.interact_portal(by_boat[0], true)
+	await _settle(tree)
+	check.call(router.current_region_id == WUDANG and EscortFate.day_of(gs.world_calendar) - sailed == 3, "boat_to_wudang_takes_three_days", router.current_region_id)
+	router.travel_to(CUIHU, "default", true)
+	await _settle(tree)
+	player.set_pose(Vector3(-43.0, 0.67, -3.2), 3, 0)
+	await _settle(tree)
+	dq.try_interact_nearby(true)
+	await _arrive(tree, router)
+	map = router.active_region_node as RegionWorldMap
+	check.call(router.current_region_id == MAP and _hero(player).distance_to(Vector2(289.8, 138.6)) < 0.6, "cuihu_leads_to_the_road", str(player.position))
+
+	# ---------- 5g0. 山口两头的入口把路堵严了，贴着边也绕不过去；路网接得上；野兽的格子没拿错
+	var leaks: Array[String] = []
+	for id: String in ["portal_map_heifeng", "portal_map_heifeng_east"]:
+		if _slips_past(router, id):
+			leaks.append(id)
+	check.call(leaks.is_empty(), "no_way_round_the_pass", str(leaks))
+	check.call(WorldMapFolk._beast_cell("road_tiger", "beast_tiger") == [160, 128] and WorldMapFolk._beast_cell("road_wolves", "beast_wolf") == [128, 112], "beasts_use_their_own_cells")
+
+	# ---------- 5g. 黑风官道没走通，赶路到山口就得进去；拦路的打跑了，下回直接穿过去
+	router.encounters_off = true
+	map.folk.refresh_bands()
+	router.cleared_encounters.erase(ROADBLOCK)
+	map.trip.go_to("luoyang")
+	for _i in range(60 * 30):
+		if router.current_region_id != MAP or router.is_transition_busy():
+			break
+		await tree.physics_frame
+	await _arrive(tree, router)
+	var held := router.current_region_id == PASS and player.position.x > 0.0
+	router.cleared_encounters[ROADBLOCK] = true
+	router.travel_to(MAP, "from_heifeng_east", true)
+	await _settle(tree)
+	map = router.active_region_node as RegionWorldMap
+	map.trip.go_to("luoyang")
+	for _i in range(60 * 30):
+		if router.current_region_id != MAP or router.is_transition_busy():
+			break
+		await tree.physics_frame
+	await _arrive(tree, router)
+	check.call(held and router.current_region_id == GATE, "open_pass_lets_you_through", str([held, router.current_region_id]))
+	router.travel_to(MAP, "from_luoyang", true)
+	await _settle(tree)
+	map = router.active_region_node as RegionWorldMap
+	router.encounters_off = false
+	map.folk.refresh_bands()
+
 	# ---------- 6. 行人都在路上走；路和空地不会被南边的树挡住
 	var strayed: Array[String] = []
 	for _i in range(200):
@@ -315,3 +483,28 @@ static func _arrive(tree: SceneTree, router: WorldRouter) -> void:
 			break
 		await tree.process_frame
 	await _settle(tree)
+
+
+## 不碰到这个入口的圈，能不能从山口西边走到东边（每 0.2 米一格铺开找）
+static func _slips_past(router: WorldRouter, portal_id: String) -> bool:
+	var ring := {}
+	for p: Dictionary in router.get_region_data(MAP)["portals"]:
+		if p["portal_id"] == portal_id:
+			ring = p
+	var at := Vector2(ring["trigger_pos"][0], ring["trigger_pos"][2])
+	var start := Vector2i(1108, 565) # (221.6, 113.0)
+	var seen := {start: true}
+	var todo: Array[Vector2i] = [start]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		var here := Vector2(c) * 0.2
+		if here.distance_to(Vector2(234.6, 117.6)) < 0.5:
+			return true
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n := c + d
+			var p := Vector2(n) * 0.2
+			if seen.has(n) or p.x < 215.0 or p.x > 240.0 or p.distance_to(at) < float(ring["trigger_radius"]) or not WorldMapLand.can_walk(p):
+				continue
+			seen[n] = true
+			todo.append(n)
+	return seen.size() < 20 # 起点就走不动，等于没查

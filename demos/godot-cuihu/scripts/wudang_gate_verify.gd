@@ -154,7 +154,9 @@ static func run(main_node: Node3D) -> void:
 	check.call(router.current_region_id == REGION and up.z < 25.0 and absf(up.y - RegionWudangLinks.LAND_Y) < 0.05, "stairs_lead_to_landing", str(up))
 	await main_node._push_direction(AT + Vector3(4.2, 0.0, 16.2), Vector2(0.0, 1.0), 90)
 	await _settle(tree, router)
-	check.call(router.current_region_id == "T01_watertown_proto", "walk_out_returns_to_cuihu", router.current_region_id)
+	check.call(router.current_region_id == "W00_world_map", "walk_out_to_the_world_map", router.current_region_id)
+	router.travel_to("T01_watertown_proto", "from_wudang", true)
+	await _settle(tree, router)
 	check.call(main_node.get_child_count() == children and main_node.atmosphere_system.region_world_materials == main_node.village_mats["world_materials"], "no_leak_after_round_trip", "%d -> %d" % [children, main_node.get_child_count()])
 	check.call((env.get_node("CuihuWater") as Node3D).visible, "cuihu_water_back")
 

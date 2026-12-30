@@ -86,7 +86,7 @@ flowchart TB
 
 - 区域 `W00_world_map`：缩小的山川，人还是平常大小。全图 360×220 米，走 20 米过一天，季节跟日历走。
 - 布局只写在 `data/world_map.json`（地点、路、河、山、行人、山贼）。改完跑 `assets_build/67_world_map/bake_world_map.py`，地形、道路和 `M` 键底图一起重出，图上和脚下一一对应。
-- 眼下铺了洛阳到黑风官道一段（`built` 是铺了地面的范围）。接一处新地方：把它的路改成 `open`，扩 `built`，在 `world_regions.json` 给 `W00_world_map` 加出生点和传送点，再把小图的大门指过来，并把地点加进 `MapPage.OPEN`。
+- 眼下铺了洛阳、黑风官道、翠湖、襄阳渡和武当（`built` 是铺了地面的范围，`cuts` 是铺了地但不让走的地方，`narrows` 是窄道）。小镇摆在 `world_map_towns.gd`；过江的渡船见 `world_map_ferry.gd`，两岸落脚点写在 `ferry`。接一处新地方：把它的路改成 `open`，扩 `built`，在 `world_regions.json` 给 `W00_world_map` 加出生点和传送点，再把小图的大门指过来，并把地点加进 `MapPage.OPEN`。
 - 小房子和树用 `MiniModels` 摆：模型缩到三成，贴图同样收小，像素和人一样粗。路的南边 3 米内不种高树，免得挡人。
 - 山贼、野狼写在 `bands`：`notice` 米内看见主角就追，走着会被追上，跑得掉；打赢以后 `back_days` 天不在。
 

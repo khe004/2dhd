@@ -45,12 +45,12 @@
       "portals": [
         {
           "portal_id": "portal_to_heifeng",
-          "target_region": "T02_heifeng_road_proto",
-          "target_spawn": "from_east",
+          "target_region": "W00_world_map",
+          "target_spawn": "from_cuihu",
           "trigger_pos": [-43.0, 0.67, -3.3],
           "trigger_radius": 1.45,
           "enabled": true,
-          "interact_prompt": "前往 黑风官道"
+          "interact_prompt": "往西 · 上大路"
         },
         {
           "portal_id": "portal_to_wudang",
@@ -59,8 +59,9 @@
           "trigger_pos": [25.3, 0.74, 10.9],
           "trigger_radius": 1.15,
           "enabled": true,
+          "days": 3,
           "requires": "sects_marked",
-          "interact_prompt": "上船 · 前往武当山"
+          "interact_prompt": "上船 · 前往武当山（水路三天）"
         },
         {
           "portal_id": "portal_pier_fasttravel",
@@ -112,12 +113,12 @@
       "portals": [
         {
           "portal_id": "portal_return_hub",
-          "target_region": "T01_watertown_proto",
-          "target_spawn": "from_west_road",
+          "target_region": "W00_world_map",
+          "target_spawn": "from_heifeng_east",
           "trigger_pos": [16.0, 0.65, 1.8],
           "trigger_radius": 1.45,
           "enabled": true,
-          "interact_prompt": "返回 翠湖驿站"
+          "interact_prompt": "往东 · 上大路"
         },
         {
           "portal_id": "portal_west_worldmap",
@@ -625,14 +626,14 @@
         },
         {
           "portal_id": "portal_wudang_gate_exit",
-          "target_region": "T01_watertown_proto",
+          "target_region": "W00_world_map",
           "target_spawn": "from_wudang",
           "trigger_pos": [4.4, -6.8, 60.4],
           "trigger_radius": 0.9,
           "trigger_half_x": 1.9,
           "auto": true,
           "enabled": true,
-          "interact_prompt": "下山 · 返回翠湖驿站"
+          "interact_prompt": "下山 · 上大路"
         },
         {
           "portal_id": "portal_wudang_alchemy_door",
@@ -1039,6 +1040,18 @@
         "from_heifeng": {
           "pos": [221.6, 0.87, 112.9],
           "facing": [-1, 0]
+        },
+        "from_heifeng_east": {
+          "pos": [234.6, 0.74, 117.7],
+          "facing": [1, 0]
+        },
+        "from_cuihu": {
+          "pos": [289.8, 0.68, 138.6],
+          "facing": [-1, 0]
+        },
+        "from_wudang": {
+          "pos": [138.6, 0.83, 140.9],
+          "facing": [0, 1]
         }
       },
       "portals": [
@@ -1056,22 +1069,62 @@
           "portal_id": "portal_map_heifeng",
           "target_region": "T02_heifeng_road_proto",
           "target_spawn": "from_west",
-          "trigger_pos": [224.6, 0.84, 114.3],
-          "trigger_radius": 1.1,
+          "trigger_pos": [224.6, 0.84, 114.7],
+          "trigger_radius": 1.6,
           "auto": true,
           "enabled": true,
           "interact_prompt": "黑风官道"
         },
         {
-          "portal_id": "portal_map_south",
+          "portal_id": "portal_map_heifeng_east",
+          "target_region": "T02_heifeng_road_proto",
+          "target_spawn": "from_east",
+          "trigger_pos": [231.8, 0.82, 116.8],
+          "trigger_radius": 1.6,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "黑风官道"
+        },
+        {
+          "portal_id": "portal_map_cuihu",
+          "target_region": "T01_watertown_proto",
+          "target_spawn": "from_west_road",
+          "trigger_pos": [293.0, 0.66, 139.4],
+          "trigger_radius": 1.1,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "翠湖"
+        },
+        {
+          "portal_id": "portal_map_wudang",
           "target_region": "S05_wudang_mountain",
           "target_spawn": "from_road",
-          "trigger_pos": [168.6, 0.71, 119.6],
+          "trigger_pos": [138.1, 1.15, 138.7],
+          "trigger_radius": 1.1,
+          "auto": true,
+          "enabled": true,
+          "interact_prompt": "武当山"
+        },
+        {
+          "portal_id": "portal_map_boat_cuihu",
+          "target_region": "T01_watertown_proto",
+          "target_spawn": "from_wudang",
+          "trigger_pos": [182.2, 0.26, 139.9],
+          "trigger_radius": 1.2,
+          "enabled": true,
+          "days": 3,
+          "interact_prompt": "搭客船 · 顺流去翠湖（水路三天）"
+        },
+        {
+          "portal_id": "portal_map_yaocun",
+          "target_region": "S05_wudang_mountain",
+          "target_spawn": "from_road",
+          "trigger_pos": [140.4, 0.67, 146.2],
           "trigger_radius": 1.1,
           "auto": true,
           "enabled": false,
-          "interact_prompt": "往南 · 渡口",
-          "blocked_message": "渡口涨水，船都停了。往南的路先走不通。"
+          "interact_prompt": "往西 · 药村",
+          "blocked_message": "山道塌了一截，药村的人用木栅封了路，眼下过不去。"
         },
         {
           "portal_id": "portal_map_west",

@@ -119,14 +119,17 @@ def terrain(cfg, roads, step=1.0):
     walk = od < 2.6 + 4.2 * smooth(.38, .68, fbm(x * .12 + 31, z * .12 + 5))
     for cx, cz, cr in cfg["clearings"]:
         walk |= np.hypot(x - cx, z - cz) < cr
-    walk &= (wt > 1.2) & (slope < .62) & (x > cfg["built"][0] + 23)
+    walk &= (wt > 1.2) & (slope < .62)
+    for x0, z0, x1, z1 in cfg["cuts"]:  # 眼下不让走的地方：没开的路口、镇子里面
+        walk &= ~((x > x0) & (x < x1) & (z > z0) & (z < z1))
+    for x0, z0, x1, z1, half in cfg["narrows"]:  # 两边是山石的窄道
+        walk &= ~((x > x0) & (x < x1) & (z > z0) & (z < z1) & (rd > half))
     city = next(p for p in cfg["places"] if p["id"] == "luoyang")["pos"]
     walk &= ~((np.abs(x - city[0]) < 8.4) & (z > city[1] - 7.4) & (z < city[1] + 6.4))
     walk |= (np.abs(x - city[0]) < 1.2) & (z >= city[1] + 6.4) & (z < city[1] + 12)
-    end = next(p for p in cfg["places"] if p["id"] == "heifeng")["door"]
-    walk &= x < end[0] + 1.6
     label, _ = ndimage.label(walk)
-    walk = label == label[int(round((city[1] + 10) / step)), int(round(city[0] / step))]
+    seeds = [(city[0], city[1] + 10)] + [p["door"] for p in cfg["places"] if p["id"] == "xiangyang"]  # 江北、江南各一片
+    walk = np.isin(label, [label[int(round(sz / step)), int(round(sx / step))] for sx, sz in seeds])
     off = ndimage.distance_transform_edt(~walk) * step
     n = fbm(x * .11 + 5, z * .11)
     forest = np.clip(smooth(.44, .60, n) * .85 + smooth(.5, 2.6, m) * .75 + smooth(2, 7, off) * .25, 0, 1)

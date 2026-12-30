@@ -6,11 +6,12 @@ extends Node
 
 const ARRIVE := 0.55
 const STUCK_SEC := 1.2
+const SEEN := "wm_seen_" # 没有小图的地方（襄阳渡），走到跟前记一笔
 const WALKED := "wm_walked" # 不足一天的路记在存档里，进出小图、读档都接得上
 
 static var days := 0 # 这一趟走了几天
 
-var map: Node3D
+var map: RegionWorldMap
 var player: PlayerController
 var router: WorldRouter
 var path := PackedVector2Array()
@@ -21,7 +22,7 @@ var _text: Label
 var _layer: CanvasLayer
 
 
-func setup(p_map: Node3D, p_player: PlayerController, p_router: WorldRouter) -> void:
+func setup(p_map: RegionWorldMap, p_player: PlayerController, p_router: WorldRouter) -> void:
 	name = "Trip"
 	map = p_map
 	player = p_player
@@ -67,10 +68,24 @@ func _physics_process(delta: float) -> void:
 		return
 	var step := Vector2(player.position.x - _last.x, player.position.z - _last.z).length()
 	_last = player.position
+	_note_places()
 	if step < 1.0 and not player.controls_locked: # 出生、读档时的一跳不算走路
 		walk(step)
-	if goal != "":
+	if map.ferry.riding: # 在船上，到岸接着走
+		_stuck = 0.0
+	elif goal != "":
 		_steer(delta, step)
+
+
+## 没有小图的地方，走到跟前就算去过，以后在图上点得了
+func _note_places() -> void:
+	var gs: GameStateStore = router.main_root.game_state
+	for p: Dictionary in WorldMapLand.config["places"]:
+		if p.has("region") or not p.has("door"):
+			continue
+		var door := Vector2(p["door"][0], p["door"][1])
+		if door.distance_to(Vector2(player.position.x, player.position.z)) < 4.0 and not gs.has_flag(SEEN + str(p["id"])):
+			gs.set_flag(SEEN + str(p["id"]))
 
 
 static func walked_of(gs: GameStateStore) -> float:
@@ -93,14 +108,15 @@ func walk(metres: float) -> void:
 
 # ---------------------------------------------------------------- 自动赶路
 
-## 到 id 这个地方要过几天；没有路返回 -1。门口一米来宽就算到了
+## 到 id 这个地方要过几天；没有路返回 -1。门口一米来宽就算到了，坐渡船那一段不算走路
 func days_to(id: String) -> int:
 	var p := route_to(id)
-	if p.size() < 2:
+	if p.is_empty():
 		return -1
 	var len := 0.0
 	for i in range(1, p.size()):
-		len += p[i].distance_to(p[i - 1])
+		if WorldMapLand.off_water(p[i]) >= 0.6 and WorldMapLand.off_water(p[i - 1]) >= 0.6:
+			len += p[i].distance_to(p[i - 1])
 	return maxi(0, floori((walked_of(router.main_root.game_state) + len - 1.2) / float(WorldMapLand.config["metres_per_day"])))
 
 
@@ -111,16 +127,31 @@ func route_to(id: String) -> PackedVector2Array:
 	if p.is_empty() or p[-1].distance_to(door) > 4.0:
 		return PackedVector2Array()
 	p.append(door)
-	return p
+	return _keep_ashore(p)
+
+
+## 站在渡口边上，最近的路点可能已经在水里；要去的地方就在这一岸的话，把开头这几个水点去掉，免得白坐一趟船
+func _keep_ashore(p: PackedVector2Array) -> PackedVector2Array:
+	var i := 0
+	while i < p.size() - 1 and WorldMapLand.off_water(p[i]) < 0.6:
+		i += 1
+	return p.slice(i) if i > 0 and map.ferry.side_of(p[i]) == map.ferry.side_of(Vector2(player.position.x, player.position.z)) else p
 
 
 func go_to(id: String) -> bool:
 	path = route_to(id)
-	if path.size() < 2:
+	if path.is_empty():
 		return false
 	goal = id
 	_stuck = 0.0
 	return true
+
+
+## 赶去别处时路过的山口：小图去过、拦路的打跑了，就直接穿过去
+func passes_by(portal: Dictionary) -> bool:
+	var target := str(portal.get("target_region", ""))
+	return goal != "" and target != str(WorldMapLand.place(goal).get("region", "")) and router.visited_regions.has(target) \
+		and (router.get_region_data(target).get("encounters", []) as Array).all(func(e: String) -> bool: return router.is_encounter_cleared(e))
 
 
 func stop() -> void:
@@ -137,10 +168,19 @@ func stop() -> void:
 func _steer(delta: float, step: float) -> void:
 	_stuck = _stuck + delta if step < 0.01 else 0.0
 	var pressed := ["move_left", "move_right", "move_up", "move_down"].any(func(a: String) -> bool: return Input.is_action_pressed(a))
-	if pressed or player.controls_locked or _stuck > STUCK_SEC or (map as RegionWorldMap).folk.is_chased():
+	if pressed or player.controls_locked or _stuck > STUCK_SEC or map.folk.is_chased():
 		stop()
 		return
 	var here := Vector2(player.position.x, player.position.z)
+	if not path.is_empty() and WorldMapLand.off_water(path[0]) < 0.6 and map.ferry.bank_at(here) >= 0: # 前头是江，上船；到了对岸从岸边接着走
+		var over: Vector2 = map.ferry.land[1 - map.ferry.bank_at(here)]
+		if map.ferry.board():
+			while path.size() > 1 and (WorldMapLand.off_water(path[0]) < 0.6 or path[0].distance_to(over) > path[1].distance_to(over)):
+				path.remove_at(0)
+			player.use_forced_input = false
+			player.forced_input = Vector2.ZERO
+			player.forced_sprint = false
+		return
 	while not path.is_empty() and here.distance_to(path[0]) < ARRIVE:
 		path.remove_at(0)
 	if path.is_empty():
