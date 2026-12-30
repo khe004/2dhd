@@ -220,5 +220,7 @@ func _place_band(b: Dictionary, step: Vector2, moved: bool) -> void:
 		a.position = WorldMapLand.on_ground(b["pos"] + side)
 		a.moving = moved
 		a.running = b["state"] == "chase"
+		if a.scale.y == 1.0: # 野兽只用侧面：俯着看，正背面像立着的人
+			step.y = 0.0
 		if step != Vector2.ZERO:
 			a.face_dir(step)

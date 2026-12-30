@@ -81,13 +81,13 @@ func _place_mark(root: Control, p: Dictionary, is_here: bool) -> void:
 	var opened := id in OPEN
 	var title := str(p["name"])
 	var w := maxf(120.0, 36.0 * title.length() + 20.0)
-	var b := InkUI.hit_area(root, Rect2((c - Vector2(w * 0.5, 40)) * InkUI.U, Vector2(w, 80) * InkUI.U), pick.bind(id))
+	var b := InkUI.hit_area(root, Rect2((c - Vector2(w * 0.5, 66)) * InkUI.U, Vector2(w, 72) * InkUI.U), pick.bind(id))
 	b.mouse_entered.connect(func() -> void: note.text = describe(id))
 	b.mouse_exited.connect(func() -> void: note.text = _note_text())
 	place_btns[id] = b
 	if opened:
 		var seal := InkUI.seal(b, title, 0, 0, 30.0, false, been_to(p))
-		seal.position = Vector2((w - 30.0 * (title.length() + 0.8)) * 0.5, 38.0) * InkUI.U
+		seal.position = Vector2((w - 30.0 * (title.length() + 0.8)) * 0.5, 2.0) * InkUI.U # 印章在地点上方，底下留给主角的标记
 		b.mouse_entered.connect(func() -> void: b.modulate = Color(1.2, 1.2, 1.2))
 		b.mouse_exited.connect(func() -> void: b.modulate = Color.WHITE)
 	else:

@@ -72,7 +72,7 @@ void fragment() {
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float rocky = step(0.60, COLOR.b + (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.35 + (speck - 0.5) * 0.10);
 	vec2 rock_uv = wn.y > 0.72 ? v_wp.xz : (abs(wn.x) > abs(wn.z) ? vec2(v_wp.z, -v_wp.y) : vec2(v_wp.x, -v_wp.y));
-	vec3 stone = texture(rock_tex, rock_uv * rock_uv_scale).rgb * vec3(0.90, 0.88, 0.76) * mix(0.78, 1.02, broad);
+	vec3 stone = texture(rock_tex, rock_uv * rock_uv_scale).rgb * vec3(0.74, 0.73, 0.62) * mix(0.74, 1.04, broad);
 
 	vec3 col = mix(grass, d, dirt);
 	col = mix(col, stone, rocky);
