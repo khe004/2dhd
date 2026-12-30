@@ -2004,6 +2004,10 @@ func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i
 		_refresh_hud_all()
 
 
+## 横扫打中那一下往镜头挪一点，剑才画在同一排的敌人前面
+const SWEEP_NEAR := Vector3(0.0, 0.0, 0.12)
+
+
 ## 按拍子换帧：每拍是 [第几帧, 往前探多少米, 停几秒]，中途战斗没了返回 false
 func _play_beats(beats: Array, fwd: Vector3, gen: int) -> bool:
 	for b: Array in beats:
@@ -2210,7 +2214,7 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 
 	# Hit 1: Massive 4.8m dual-layered crescent tidal sword wave!
 	hero.set_frame(3)
-	hero.set_lunge_offset(fwd * 0.18)
+	hero.set_lunge_offset(fwd * 0.18 + SWEEP_NEAR)
 	battle_sword_vfx.trigger_slash(hero.position + fwd * 0.15, hero.facing_row, 0, qi_ov)
 	battle_cinematic_vfx.spawn_cuihu_sweep_wave(hero.position, fwd, pal, 0, 0.85 / speed_mult, false)
 	stage.trigger_camera_shake(0.22, 0.30, fwd)
@@ -2234,7 +2238,7 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 		if not await _do_hitstop(0.07, gen): return
 	if not await _play_beats([[3, 0.18, 0.11], [4, 0.14, 0.07]], fwd, gen): return # 剑抡过了头，再反手扫回来
 	hero.set_frame(3)
-	hero.set_lunge_offset(fwd * 0.20)
+	hero.set_lunge_offset(fwd * 0.20 + SWEEP_NEAR)
 
 	# Hit 2 (+0.18s): Secondary backhand crescent detonation!
 	battle_sword_vfx.trigger_slash(hero.position + fwd * 0.65, hero.facing_row, 1, qi_ov)
@@ -3002,7 +3006,7 @@ func _animate_liangyi_sword(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[
 
 	# 第一剑，赤
 	hero.set_frame(3)
-	hero.set_lunge_offset(fwd * 0.16)
+	hero.set_lunge_offset(fwd * 0.16 + SWEEP_NEAR)
 	wudang_vfx.spawn_liangyi_slash(center, true, 1.35)
 	if not await _wait_scaled(0.14, gen): return
 	for e in plan:
@@ -3017,7 +3021,7 @@ func _animate_liangyi_sword(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[
 
 	# 第二剑，蓝，反着交叉过去
 	hero.set_frame(3)
-	hero.set_lunge_offset(fwd * 0.22)
+	hero.set_lunge_offset(fwd * 0.22 + SWEEP_NEAR)
 	wudang_vfx.spawn_liangyi_slash(center, false, 1.15)
 	if atmosphere_system != null:
 		atmosphere_system.trigger_qi_gust(1.30)

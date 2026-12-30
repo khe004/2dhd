@@ -277,7 +277,10 @@ static func _run_arts(bm: BattleManager, ms: MartialMeridianSystem, sids: Array[
 			u.set_grid_cell(Vector2i(bm.all_units.find(u), 0), true)
 	bm.hero.set_grid_cell(Vector2i(6, 5), true)
 	for i in range(mini(2, bm.dummies.size())):
-		bm.dummies[i].set_grid_cell(Vector2i(6, 5) + d * (i + 1), true)
+		var at := d * (i + 1)
+		if d.x == 0 and sids[0] == "liangyi_sword": # 扫的范围宽，敌人站两边，别挡住主角
+			at = d + Vector2i(1 - 2 * i, 0)
+		bm.dummies[i].set_grid_cell(Vector2i(6, 5) + at, true)
 		bm.dummies[i].set_facing_dir(-d)
 	bm.stage.zoom_camera(-0.5)
 	var basic: Array = bm.skills.duplicate()
