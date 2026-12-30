@@ -43,6 +43,10 @@ static func run(main_node: Node, spec: String) -> void:
 		await _run_thrust(bm)
 		tree.quit(0)
 		return
+	if sid == "stabs" or sid == "stabs_back":
+		await _run_stabs(bm, ms, Vector2i.UP if sid == "stabs_back" else Vector2i.RIGHT)
+		tree.quit(0)
+		return
 	if sid == "tilt":
 		await _run_tilt(bm)
 		tree.quit(0)
@@ -259,6 +263,44 @@ static func _line_up(bm: BattleManager) -> Array[BattleUnit]:
 	bm.stage.recenter_camera()
 	bm.stage.zoom_camera(-1.0)
 	return rest
+
+
+## 共用直刺那六帧的几招挨着放，好比较：--demo-skill=stabs,,heifeng_bandits（朝右）或 stabs_back（朝里）
+static func _run_stabs(bm: BattleManager, ms: MartialMeridianSystem, d: Vector2i) -> void:
+	var tree := bm.get_tree()
+	for u: BattleUnit in bm.all_units:
+		if u != bm.hero:
+			u.set_grid_cell(Vector2i(bm.all_units.find(u), 0), true)
+	bm.hero.set_grid_cell(Vector2i(6, 5), true)
+	for i in range(2):
+		bm.dummies[i].set_grid_cell(Vector2i(6, 5) + d * (i + 1), true)
+		bm.dummies[i].set_facing_dir(-d)
+	bm.stage.zoom_camera(-0.5)
+	var basic: Array = bm.skills.duplicate()
+	for sid: String in ["basic_thrust", "taiyi_sword", "liuyun_sword", "dragon_pierce"]:
+		var def: Dictionary = BattleManager.WUDANG_SKILLS.get(sid, {})
+		for sk: Dictionary in basic:
+			if str(sk["id"]) == sid:
+				def = sk
+		ms.learn_skill(sid)
+		bm.set_skill_slot(def)
+		var slot := int(def["index"])
+		for foe: BattleUnit in bm.dummies:
+			foe.hp = foe.max_hp
+		bm.hero.qi = bm.hero.max_qi
+		bm.stage.set_focus_closeup(true, bm.hero.position + Vector3(d.x, 0.0, d.y) * 0.8, 0.0)
+		bm._begin_hero_turn()
+		bm.grid.clear_all_tiles()
+		bm.hero.set_facing_dir(d)
+		bm.hero.set_sheet("combat")
+		bm.hero.set_frame(1)
+		bm.hud.spawn_floating_text(bm.hero.get_head_world_pos() + Vector3(0.0, 0.5, 0.0), bm.camera, str(def["name"]), Color.WHITE, true)
+		for i in range(14):
+			await tree.process_frame
+		var cast := bm.execute_hero_skill(slot, bm.hero.grid_cell + d)
+		print("[STAB] ", sid, " ", cast["executed"])
+		while bm.phase == BattleManager.Phase.ANIMATING:
+			await tree.process_frame
 
 
 ## 只看青锋直刺：镜头拉近，右、左、朝镜头、朝里各刺一次。--demo-skill=thrust,,heifeng_bandits
