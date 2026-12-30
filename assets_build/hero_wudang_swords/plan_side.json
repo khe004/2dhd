@@ -1,0 +1,80 @@
+{
+ "sprite": "hero.png",
+ "who": "a young wandering swordsman with a big head and a small body, about two and a half heads tall: messy black hair in a high ponytail with a dark ribbon, a thick grey-green scarf, an olive-grey sleeveless vest with brown edges over a cream robe with cream sleeves, brown leather bracers, a brown belt with a small beige pouch, dark charcoal trousers, brown boots, a slender straight double-edged steel sword, and its empty brown scabbard hanging at the belt behind him",
+ "view": "seen exactly from the side, facing RIGHT",
+ "limbs": "two arms and two legs: the nearer arm (cream sleeve, brown bracer) holds the sword; the farther arm is mostly hidden behind the chest; the nearer leg is the rear one, on the left, the farther leg is the front one, on the right",
+ "keep": "one sword, always in the hand of the nearer arm; the blade is straight and as long as his head with the ponytail is wide, the same length in all drawings; the empty scabbard stays at the belt, behind him; he is about two and a half heads tall with short legs, never taller; a serious face with the mouth closed; no slash arc, no glow, no dust",
+ "measure": [
+  15,
+  4,
+  39,
+  27
+ ],
+ "marks": {
+  "sleeve of the nearer arm": {
+   "area": [
+    16,
+    31,
+    27,
+    47
+   ]
+  },
+  "hand of the nearer arm": {
+   "area": [
+    31,
+    42,
+    39,
+    49
+   ],
+   "hand": "a bare fist that grips the handle of the sword, fingers side by side, the thumb over them"
+  }
+ },
+ "moves": {
+  "taiyi": {
+   "what": "one light sword touch to the RIGHT with the very tip of the blade, calm and upright like tai chi: the sword draws a small circle before the body, then the tip pecks forward, and he comes back",
+   "keys": [
+    "it begins: he stands up from the low stance, both knees only a little bent, the feet close to each other; {hand of the nearer arm} is before the belt, the blade points to the right and a little down; the farther hand rests on the wrist of the nearer one",
+    "the circle, going up: the weight is on the rear leg on the left, the front foot touches the ground only with the toes; {hand of the nearer arm} is before the chest, the elbow bent and low, the blade stands almost upright before the body, the tip up; the farther hand is held flat before the chest",
+    "the circle, closing: he has sunk a little on the rear leg, the chest leans back very slightly; {hand of the nearer arm} is beside the shoulder at the height of the chin, the elbow raised, the blade points to the right and slants a little down; the eyes look along the blade to the right",
+    "the touch, the strongest drawing: a short high step to the right, the body upright and tall, the front knee slightly bent, the rear leg almost straight with the heel off the ground; {hand of the nearer arm} is stretched out fully to the right at the height of the shoulder, arm and blade are one straight line to the right, the tip only a little lower than the hand; the farther arm is stretched back and up to the left behind the head, first and middle finger pointing, the other fingers closed; the ponytail swings to the left",
+    "the tip springs back: the feet stand as in the touch; the elbow has bent, {hand of the nearer arm} is before the chest, the blade points to the right and up; the farther arm sinks behind him on the left; the ponytail falls back",
+    "he comes back: a stance of middle width, both knees bent; {hand of the nearer arm} is before the belt, the blade points to the right and a little up; the farther hand is coming to the handle"
+   ],
+   "order": "sprite:6 a1:6 a2:10 a3:2 a4:10 a5:6 a6:6 sprite:6",
+   "events": {
+    "hit": "a4"
+   },
+   "room": [
+    130,
+    84
+   ]
+  },
+  "liuyun": {
+   "what": "one long flowing sword stroke to the RIGHT, like a cloud that is pulled along: the sword is swept back in a wide curve, then he glides far forward and pierces through, the blade flows on upwards, and he comes back",
+   "keys": [
+    "it begins: the weight goes back onto the rear leg on the left, the chest turns a little; {hand of the nearer arm} sinks beside the rear hip, the blade points down and to the left, behind him; the farther arm is stretched to the right at the height of the chest, the palm open",
+    "the end of the wind-up, coiled like a spring: he sits very low on the rear leg, the front leg stretched to the right with the foot flat; {hand of the nearer arm} is far back on the left at the height of the shoulder, the arm almost straight, the blade points back to the left and a little up; the farther hand is held before the chest; the eyes look to the right over the shoulder",
+    "he glides forward: both feet just above the ground, the rear leg stretched to the left, the front knee drawn up; the body leans far to the right; {hand of the nearer arm} comes past the waist, the blade is level and points to the right; ponytail and scarf end stream back to the left",
+    "the stroke, the longest line of all: he has landed in a very long low lunge, the chest almost lies on the front thigh; {hand of the nearer arm} is stretched out fully to the right at the height of the chest, arm and blade are one straight level line; the farther arm is stretched back to the left and up, in one line with the sword arm, the hand open; ponytail and scarf end fly level to the left",
+    "the blade flows on: the feet stand as in the lunge, the chest comes upright; {hand of the nearer arm} has risen in a curve to the height of the head on the right, the arm a little bent, the blade points up and to the right; the farther arm sinks behind him on the left; the ponytail swings down",
+    "he comes back: the front foot has been drawn back to a stance of middle width, both knees bent; {hand of the nearer arm} sinks before the chest, the blade stands almost upright and leans a little to the right; the farther hand is coming to the handle"
+   ],
+   "order": "sprite:6 a1:6 a2:10 a3:2 a4:10 a5:6 a6:6 sprite:6",
+   "events": {
+    "hit": "a4"
+   },
+   "room": [
+    130,
+    84
+   ]
+  }
+ },
+ "sheets": {
+  "taiyi": {
+   "keys": "taiyi"
+  },
+  "liuyun": {
+   "keys": "liuyun"
+  }
+ }
+}
