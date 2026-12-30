@@ -141,6 +141,9 @@ static func _run_foe(bm: BattleManager, sid: String, d: Vector2i) -> void:
 			print("[SKILL_DEMO] foe %s 主角剩 %d/%d" % [bm.last_enemy_plan.get("skill_id", ""), bm.hero.hp, bm.hero.max_hp])
 		await bm.get_tree().create_timer(1.6).timeout
 		return
+	foe.channel_cd = 9 # 别先去运功
+	bm.stage.zoom_camera(-0.5)
+	bm.stage.set_focus_closeup(true, bm.hero.position - Vector3(d.x, 0.0, d.y) * 0.8, 0.0)
 	foe.enemy_skill_ids.assign([sid])
 	foe.enemy_cooldowns = {sid: 0}
 	foe.qi = foe.max_qi
