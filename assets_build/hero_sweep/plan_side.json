@@ -1,0 +1,58 @@
+{
+ "sprite": "hero.png",
+ "who": "a young wandering swordsman with a big head and a small body, about two and a half heads tall: messy black hair in a high ponytail with a dark ribbon, a thick grey-green scarf, an olive-grey sleeveless vest with brown edges over a cream robe with cream sleeves, brown leather bracers, a brown belt with a small beige pouch, dark charcoal trousers, brown boots, a slender straight double-edged steel sword, and its empty brown scabbard hanging at the belt behind him",
+ "view": "seen exactly from the side, facing RIGHT",
+ "limbs": "two arms and two legs: the nearer arm (cream sleeve, brown bracer) holds the sword; the farther arm is mostly hidden behind the chest; the nearer leg is the rear one, on the left, the farther leg is the front one, on the right",
+ "keep": "one sword, always in the hand of the nearer arm; the blade is straight and as long as his head with the ponytail is wide, the same length in all drawings; the empty scabbard stays at the belt, behind him; he is about two and a half heads tall with short legs, never taller; a serious face with the mouth closed; no slash arc, no glow, no dust",
+ "measure": [
+  15,
+  4,
+  39,
+  27
+ ],
+ "marks": {
+  "sleeve of the nearer arm": {
+   "area": [
+    16,
+    31,
+    27,
+    47
+   ]
+  },
+  "hand of the nearer arm": {
+   "area": [
+    31,
+    42,
+    39,
+    49
+   ],
+   "hand": "a bare fist that grips the handle of the sword, fingers side by side, the thumb over them"
+  }
+ },
+ "moves": {
+  "sweep": {
+   "what": "one wide level sword sweep from the LEFT, behind him, round to the RIGHT, in front of him, that cuts everything before him, out of a low fighting stance, and back into it",
+   "keys": [
+    "it gathers: both feet stay where they are, the weight goes onto the rear leg on the left, the chest begins to turn towards the viewer; {hand of the nearer arm} has gone back beside the rear hip, the blade points to the left and a little down, behind him; the farther hand is held flat before the chest",
+    "the end of the wind-up: he sits low on the bent rear leg, the front leg is nearly straight with the foot flat; the chest is turned towards the viewer and leans to the left; {hand of the nearer arm} is far back on the left at the height of the shoulder, the arm almost straight, the blade points to the left and a little up; the farther arm is stretched to the right at the height of the chest, the palm open; the eyes look to the right",
+    "the swing begins, the hips lead: the front foot has stepped farther to the right, the weight moves onto it; {hand of the nearer arm} comes round before the belt, the elbow bent; the blade lags behind the hand, it is level at the height of the belt, crosses in front of the body and still points to the left; the farther arm swings back; the ponytail still hangs to the left",
+    "the sweep, the strongest drawing: a very wide, very low squat with both knees bent and both feet flat, NOT a lunge; the chest is turned towards the viewer; {hand of the nearer arm} is swung out fully to the right at the height of the belt, lower than the shoulder, the arm slants down; the blade goes on from the hand to the right, almost level, at the height of the thigh; the farther arm has swung out to the left behind him, the hand open; ponytail and scarf end are thrown to the left",
+    "the swing runs out: the feet stand as in the squat, he rises a little; the chest has turned past the right and away from the viewer, so that part of his back is seen; {hand of the nearer arm} has gone on round to the farther side at the height of the shoulder on the right, the blade points up and to the right; the ponytail swings round after him",
+    "he comes back: the front foot has been drawn back to a stance of middle width, both knees bent, the weight between the feet; {hand of the nearer arm} is before the belt, the blade points to the right and a little up; the hand of the farther arm is coming to the handle"
+   ],
+   "order": "sprite:6 a1:6 a2:10 a3:2 a4:10 a5:6 a6:6 sprite:6",
+   "events": {
+    "hit": "a4"
+   },
+   "room": [
+    130,
+    84
+   ]
+  }
+ },
+ "sheets": {
+  "k": {
+   "keys": "sweep"
+  }
+ }
+}
