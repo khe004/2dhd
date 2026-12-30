@@ -2004,6 +2004,15 @@ func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i
 		_refresh_hud_all()
 
 
+## 按拍子换帧：每拍是 [第几帧, 往前探多少米, 停几秒]，中途战斗没了返回 false
+func _play_beats(beats: Array, fwd: Vector3, gen: int) -> bool:
+	for b: Array in beats:
+		hero.set_frame(int(b[0]))
+		hero.set_lunge_offset(fwd * float(b[1]))
+		if not await _wait_scaled(float(b[2]), gen): return false
+	return true
+
+
 # ------------------------------------------------------------------------------
 # Skill 1: 青锋直刺 (Basic Thrust) — ~0.65s crisp top-down strike, NO eye-level cut!
 # ------------------------------------------------------------------------------
@@ -2015,10 +2024,7 @@ func _animate_basic_thrust(skill_idx: int, use_dir: Vector2i, _use_target: Vecto
 	var six := hero.has_thrust_sheet()
 	var windup: Array = [[0, 0.0, 0.07], [1, -0.06, 0.13], [2, 0.10, 0.03]] if six else [[0, 0.16, 0.05], [1, 0.38, 0.05]] # 帧、往前探多少、停多久
 	hero.set_sheet("thrust" if six else "combat")
-	for w: Array in windup:
-		hero.set_frame(int(w[0]))
-		hero.set_lunge_offset(fwd * float(w[1]))
-		if not await _wait_scaled(float(w[2]), gen): return
+	if not await _play_beats(windup, fwd, gen): return
 
 	# Impact frame: swift slash + pure-white flash + 0.05s Hit-Stop + 0.18m knockback + 24px text!
 	hero.set_frame(3 if six else 2)
@@ -2100,16 +2106,13 @@ func _animate_dragon_pierce(skill_idx: int, use_dir: Vector2i, _use_target: Vect
 		atmosphere_system.set_cinematic_dim(0.38, false, 3.6)
 
 	# 0.28s slow-mo sword-tip star gather windup
-	hero.set_sheet("combat")
-	hero.set_frame(0)
+	hero.set_sheet("thrust")
 	battle_cinematic_vfx.spawn_pierce_windup(hero.position, fwd, pal, 0.32 / speed_mult, false)
-	if not await _wait_scaled(0.14, gen): return
-	hero.set_frame(1)
-	if not await _wait_scaled(0.16, gen): return
+	if not await _play_beats([[0, -0.04, 0.08], [1, -0.12, 0.18], [2, 0.08, 0.04]], fwd, gen): return
 
 	# Launch giant spiraling dragon-flame lance + 3 penetration shock rings!
-	hero.set_frame(2)
-	hero.set_lunge_offset(fwd * 0.44)
+	hero.set_frame(3)
+	hero.set_lunge_offset(fwd * 0.22)
 	battle_sword_vfx.trigger_slash(hero.position + fwd * 0.20, hero.facing_row, 1, qi_ov)
 	battle_cinematic_vfx.spawn_dragon_pierce_beam(hero.position, fwd, pal, 0.78 / speed_mult, false)
 	if atmosphere_system != null:
@@ -2153,11 +2156,10 @@ func _animate_dragon_pierce(skill_idx: int, use_dir: Vector2i, _use_target: Vect
 
 	grid.sync_unit_facing_markers(all_units)
 	if not await _wait_scaled(0.46, gen): return
-	hero.set_frame(3)
-	hero.set_lunge_offset(Vector3.ZERO)
 	if atmosphere_system != null:
 		atmosphere_system.set_cinematic_dim(0.0, false, 3.8)
-	if not await _wait_scaled(0.18, gen): return
+	if not await _play_beats([[4, 0.12, 0.09], [5, 0.04, 0.09]], fwd, gen): return
+	hero.set_lunge_offset(Vector3.ZERO)
 	hero.set_sheet("walk")
 	hero.set_frame(0)
 
@@ -2933,15 +2935,10 @@ func _animate_tiyun_zong(use_target: Vector2i, gen: int) -> void:
 # ------------------------------------------------------------------------------
 func _animate_taiyi_sword(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
 	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
-	hero.set_sheet("combat")
-	hero.set_frame(0)
+	hero.set_sheet("thrust") # 和青锋直刺同一套动作：不沉腰蓄力，抬手就点，点完就收
+	if not await _play_beats([[0, 0.02, 0.07], [2, 0.05, 0.05]], fwd, gen): return
+	hero.set_frame(3)
 	hero.set_lunge_offset(fwd * 0.12)
-	if not await _wait_scaled(0.07, gen): return
-	hero.set_frame(1)
-	hero.set_lunge_offset(fwd * 0.36)
-	if not await _wait_scaled(0.06, gen): return
-
-	hero.set_frame(2)
 	wudang_vfx.spawn_taiyi_flower(hero.position, fwd, 0.50)
 	var dodged: Array[BattleUnit] = []
 	var plan := _plan_hits(skill_idx, aoe_cells, summary, dodged)
@@ -2955,9 +2952,7 @@ func _animate_taiyi_sword(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[Ve
 		if not await _do_hitstop(0.05, gen): return
 	grid.sync_unit_facing_markers(all_units)
 	if not await _wait_scaled(0.24, gen): return
-	hero.set_frame(3)
-	hero.set_lunge_offset(fwd * 0.10)
-	if not await _wait_scaled(0.14, gen): return
+	if not await _play_beats([[5, 0.03, 0.14]], fwd, gen): return
 	hero.set_lunge_offset(Vector3.ZERO)
 	hero.set_sheet("walk")
 	hero.set_frame(0)
@@ -2969,15 +2964,10 @@ func _animate_taiyi_sword(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[Ve
 # ------------------------------------------------------------------------------
 func _animate_liuyun_sword(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[Vector2i], summary: Dictionary, gen: int) -> void:
 	var fwd := Vector3(float(use_dir.x), 0.0, float(use_dir.y)).normalized()
-	hero.set_sheet("combat")
-	hero.set_frame(0)
-	hero.set_lunge_offset(fwd * -0.12)
-	if not await _wait_scaled(0.18, gen): return
-	hero.set_frame(1)
-	if not await _wait_scaled(0.08, gen): return
-
-	hero.set_frame(2)
-	hero.set_lunge_offset(fwd * 0.46)
+	hero.set_sheet("thrust") # 和青锋直刺同一套动作：沉得久，滑得远，收得慢
+	if not await _play_beats([[0, -0.06, 0.08], [1, -0.14, 0.18], [2, 0.08, 0.05]], fwd, gen): return
+	hero.set_frame(3)
+	hero.set_lunge_offset(fwd * 0.22)
 	wudang_vfx.spawn_liuyun_cloud(hero.position, fwd, 0.95)
 	if not await _wait_scaled(0.14, gen): return # 云走到了再掉血
 	var dodged: Array[BattleUnit] = []
@@ -2991,9 +2981,7 @@ func _animate_liuyun_sword(skill_idx: int, use_dir: Vector2i, aoe_cells: Array[V
 		if not await _do_hitstop(0.06, gen): return
 	grid.sync_unit_facing_markers(all_units)
 	if not await _wait_scaled(0.42, gen): return
-	hero.set_frame(3)
-	hero.set_lunge_offset(fwd * 0.14)
-	if not await _wait_scaled(0.26, gen): return
+	if not await _play_beats([[4, 0.14, 0.12], [5, 0.06, 0.14]], fwd, gen): return
 	hero.set_lunge_offset(Vector3.ZERO)
 	hero.set_sheet("walk")
 	hero.set_frame(0)

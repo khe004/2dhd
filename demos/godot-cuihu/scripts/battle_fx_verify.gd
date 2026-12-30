@@ -241,6 +241,28 @@ static func run(main_node: Node) -> void:
 				played.append(-1)
 		await tree.process_frame
 	check.call(bool(cast["executed"]) and bm.phase != BattleManager.Phase.ANIMATING and played == ([0, 1, 2, 3, 4, 5] as Array[int]) and hero.active_sheet != "thrust", "thrust_plays_six_frames_in_order", str(played))
+	# 太乙剑、流云剑、游龙穿云也用这六帧，打中前后都不能露出别的出招表
+	var pierce: Dictionary = {}
+	for sk: Dictionary in bm.skills:
+		if str(sk["id"]) == "dragon_pierce":
+			pierce = sk
+	for row: Array in [[BattleManager.WUDANG_SKILLS["taiyi_sword"], [0, 2, 3, 5]], [BattleManager.WUDANG_SKILLS["liuyun_sword"], [0, 1, 2, 3, 4, 5]], [pierce, [0, 1, 2, 3, 4, 5]]]:
+		var def: Dictionary = row[0]
+		bm.set_skill_slot(def)
+		foe.hp = foe.max_hp
+		hero.qi = hero.max_qi
+		bm._begin_hero_turn()
+		var seen_cols: Array[int] = []
+		var strays := 0
+		var sent := bm.execute_hero_skill(int(def["index"]), Vector2i(8, 5))
+		give_up = Time.get_ticks_msec() + 10000
+		while bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() < give_up:
+			if hero.active_sheet == "thrust" and (seen_cols.is_empty() or seen_cols[-1] != hero.anim_frame):
+				seen_cols.append(hero.anim_frame)
+			elif hero.active_sheet == "combat":
+				strays += 1
+			await tree.process_frame
+		check.call(bool(sent["executed"]) and strays == 0 and str(seen_cols) == str(row[1]) and hero.active_sheet == "walk" and bm.phase != BattleManager.Phase.ANIMATING, "%s_shares_thrust_frames" % def["id"], str(seen_cols))
 	foe.set_sheet("thrust")
 	check.call(not foe.has_thrust_sheet() and foe.active_sheet == "combat", "only_hero_has_thrust_sheet", foe.active_sheet)
 	var relief := TextureLoader.load_tex("swordsman_thrust_normal.png").get_image()
