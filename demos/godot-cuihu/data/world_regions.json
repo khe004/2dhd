@@ -18,7 +18,7 @@
         "is_dusk": false
       },
       "audio_profile": {
-        "bgm_id": "bgm_jiangnan_silk",
+        "bgm_id": "bgm_cuihu",
         "ambient_id": "amb_lake_cicada"
       },
       "world_map_pos": [0.72, 0.62],

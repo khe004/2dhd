@@ -341,6 +341,7 @@ func _ready() -> void:
 	world_router.daily_usage = game_state.get_daily_usage_count
 	world_router.encounter_triggered.connect(_on_world_encounter_triggered)
 	world_router.region_changed.connect(_on_world_region_changed)
+	_apply_region_audio(world_router.current_region_id, true) # 开局不切图，不会发 region_changed
 	world_router.wuguan_spar_requested.connect(_on_wuguan_spar_requested)
 	world_router.interior_toast_requested.connect(func(msg: String): dialogue_quest_manager.show_toast(msg))
 	dialogue_quest_manager.encounter_requested.connect(_on_dialogue_encounter_requested)
@@ -1850,7 +1851,11 @@ func _set_explore_world_visible(vis: bool) -> void:
 
 
 func _on_world_region_changed(region_id: String, _spawn_id: String) -> void:
-	# 衔接任务 #4（音频系统）：T01↔T02 切图时按区域 audio_profile / province 自动切换江南/中原声景
+	_apply_region_audio(region_id, verify_dialogue_world_mode or capture_mode != "")
+
+
+## 按区域的 audio_profile / province 切换配乐和环境声
+func _apply_region_audio(region_id: String, immediate: bool) -> void:
 	if audio_manager == null or world_router == null:
 		return
 	var r := world_router.get_region_data(region_id)
@@ -1859,7 +1864,7 @@ func _on_world_region_changed(region_id: String, _spawn_id: String) -> void:
 	var ap: Dictionary = (r.get("audio_profile", {}) as Dictionary).duplicate()
 	if not ap.has("province"):
 		ap["province"] = str(r.get("province", "jiangnan"))
-	audio_manager.apply_region_audio_profile(ap, verify_dialogue_world_mode or capture_mode != "")
+	audio_manager.apply_region_audio_profile(ap, immediate)
 
 
 func is_battle_transition_locked() -> bool:

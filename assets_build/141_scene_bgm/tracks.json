@@ -1,0 +1,15 @@
+{
+  "_说明": "每首一行。start 是开头剪掉的秒数，loop_a / loop_b 是原稿里的循环起点和终点：第一遍从 start 放到 loop_b，之后在 loop_a 到 loop_b 之间循环。",
+  "tracks": [
+    {
+      "id": "bgm_cuihu",
+      "source": "01-翠湖-Lakeside_Village.mp3",
+      "start": 1.99,
+      "loop_a": 18.005,
+      "loop_b": 123.605,
+      "fade": 0.2,
+      "lufs": -16.0,
+      "description": "翠湖探索配乐（75 BPM，江南丝竹）"
+    }
+  ]
+}

@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "generator": "assets_build/11_audio_synth/generate_audio.py",
-  "license": "CC0-1.0 (100% original procedural synthesis; zero third-party copyrighted audio)",
+  "license": "逐条见 assets[].license：程序合成的是 CC0-1.0，配乐里 Lyria 4 生成的单独注明",
   "seed": 20261220,
   "sample_rate": 44100,
-  "asset_count": 22,
-  "total_bytes": 2444375,
+  "asset_count": 23,
+  "total_bytes": 4610284,
   "assets": [
     {
       "id": "bgm_jiangnan_explore",
@@ -60,6 +60,24 @@
       "algorithm": "琵琶快板轮指 + 古筝五声扫弦 + 堂鼓梆子律动",
       "description": "古筝琵琶战斗配乐（A 羽五声，120 BPM，20.0s）",
       "license": "CC0-1.0 (Project Original Physical-Modeling Synthesis)"
+    },
+    {
+      "id": "bgm_cuihu",
+      "category": "bgm",
+      "res_path": "res://assets/audio/bgm/bgm_cuihu.ogg",
+      "filename": "bgm/bgm_cuihu.ogg",
+      "format": "OGG",
+      "loop": true,
+      "loop_offset_sec": 16.015,
+      "sample_rate": 48000,
+      "channels": 2,
+      "duration_sec": 121.615,
+      "bytes": 2165909,
+      "peak_dbfs": -1.52,
+      "rms_dbfs": -18.05,
+      "algorithm": "assets_build/141_scene_bgm/build_bgm.py：剪头尾、对齐循环点、统一响度",
+      "description": "翠湖探索配乐（75 BPM，江南丝竹）",
+      "license": "Kai 用 Google Lyria 4 生成（AI 生成，不属于本项目的 CC0 合成素材）"
     },
     {
       "id": "amb_lake_water",
