@@ -505,6 +505,18 @@ func active_sect_id() -> String:
 	return ""
 
 
+## 玩家报得出口的师门：在籍的优先，没有就看出师的（出师不算离开师门）；叛出、被逐的不算，返回空串。
+## 出师过好几派时按 sect_order 取第一个
+func home_sect_id() -> String:
+	var active := active_sect_id()
+	if active != "":
+		return active
+	for sid in sect_order:
+		if states[sid]["status"] == STATUS_GRADUATED:
+			return sid
+	return ""
+
+
 ## 同门换师：换到本门另一位师父名下，不算叛师
 func change_master(sect_id: String, master_id: String) -> bool:
 	if not is_member(sect_id):

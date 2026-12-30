@@ -101,7 +101,7 @@ func _fill_portrait(root: Control) -> void:
 	var hero := InkUI.image(root, "", InkUI.rect(600, 122, 720, 960))
 	hero.texture = load(PORTRAIT_DIR + "bust_hero_swordsman.png") as Texture2D
 	InkUI.vertical_label(root, game_state.character_name, 528, 214, 66, Color("f3ead2"), true, 12)
-	var sid := sects.active_sect_id() if sects != null else ""
+	var sid := sects.home_sect_id() if sects != null else ""
 	InkUI.seal(root, "散人" if sid == "" else sects.get_sect(sid).display_name, 618, 232, 29, true)
 
 
@@ -173,10 +173,12 @@ func _fact(root: Control, key: String, text: String, x: float, y: float, w: floa
 
 
 func _sect_text() -> String:
-	var sid := sects.active_sect_id() if sects != null else ""
+	var sid := sects.home_sect_id() if sects != null else ""
 	if sid == "":
 		return "江湖散人"
 	var s := sects.get_sect(sid)
+	if not sects.is_member(sid):
+		return s.display_name + " · 出师弟子"
 	var idx := s.rank_index(sects.get_rank(sid))
 	return s.display_name + ("" if idx < 0 else " · " + str(s.ranks[idx].get("label", "")))
 
