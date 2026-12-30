@@ -307,7 +307,7 @@ static func run(main_node: Node3D) -> void:
 	var ferried: Array[String] = []
 	var tried := 0
 	for bank in range(2):
-		for off: Vector2 in [Vector2.ZERO, Vector2(0.6, 0.0), Vector2(-0.6, 0.0), Vector2(0.0, 0.6), Vector2(0.0, -0.6), Vector2(0.4, -0.7), Vector2(-0.4, 0.7)]:
+		for off: Vector2 in [Vector2.ZERO, Vector2(0.6, 0.0), Vector2(-0.6, 0.0), Vector2(0.0, 0.6), Vector2(1.3, 0.0), Vector2(1.5, 0.0), Vector2(-0.5, -0.45), Vector2(-1.2, -0.4)]: # 后四个离得最近的路点在水里
 			var foot: Vector2 = map.ferry.land[bank] + off
 			if not WorldMapLand.can_walk(foot):
 				continue
