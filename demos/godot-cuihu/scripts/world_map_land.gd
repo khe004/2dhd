@@ -15,6 +15,7 @@ static var config: Dictionary = {}
 static var roads: Dictionary = {} # id -> PackedVector2Array，一米一个点
 static var _bytes := PackedByteArray()
 static var _w := 0
+static var _net: AStar2D = null # 开放的路连成的网，头一次问路时搭
 static var _h := 0
 
 
@@ -144,9 +145,15 @@ static func open_roads() -> Array:
 
 ## 顺着开放的路从 a 走到 b 的一串点；路和路在交叉口相接。走不通返回空
 static func route(a: Vector2, b: Vector2) -> PackedVector2Array:
+	if _net == null:
+		_net = _weave()
+	var start := _net.get_closest_point(a)
+	var goal := _net.get_closest_point(b)
+	return _net.get_point_path(start, goal) if start >= 0 and goal >= 0 else PackedVector2Array()
+
+
+static func _weave() -> AStar2D:
 	var net := AStar2D.new()
-	var start := -1
-	var goal := -1
 	var n := 0
 	for id: String in open_roads():
 		var line: PackedVector2Array = roads[id]
@@ -159,6 +166,4 @@ static func route(a: Vector2, b: Vector2) -> PackedVector2Array:
 		for j in range(i + 2, n):
 			if net.get_point_position(i).distance_squared_to(net.get_point_position(j)) < 0.7:
 				net.connect_points(i, j)
-	start = net.get_closest_point(a)
-	goal = net.get_closest_point(b)
-	return net.get_point_path(start, goal) if start >= 0 and goal >= 0 else PackedVector2Array()
+	return net

@@ -111,11 +111,17 @@ func _process(delta: float) -> void:
 		tick(delta)
 
 
+## 主角动不了、正在切图或者进出战斗，山贼就别动
+func is_frozen() -> bool:
+	var main := router.main_root
+	return player == null or player.controls_locked or router.is_transition_busy() or bool(main.in_battle_mode) or main.is_battle_transition_locked()
+
+
 func tick(delta: float) -> void:
 	for w in walkers:
 		_tick_walker(w, delta)
-	var frozen := player == null or player.controls_locked or router.is_transition_busy()
 	for b in bands:
+		var frozen := is_frozen() # 前一伙刚开打，后一伙就得停下，每伙都重看一遍
 		if b["state"] == "gone":
 			if not is_gone(b) and not router.encounters_off and _hero().distance_to(b["home"]) > 16.0: # 回来也别当着面冒出来
 				refresh_bands()
@@ -193,6 +199,9 @@ func _tick_band(b: Dictionary, delta: float) -> void:
 				b["state"] = "home"
 				b["grace"] = 2.0
 				(b["actors"][0] as CutsceneActor).show_emote("dots", 1.4)
+		"fight": # 仗没打起来，或者打完没收到结果，就当放你一马
+			b["state"] = "home"
+			b["grace"] = GRACE_SEC
 		"home":
 			step = pos.direction_to(home) * HOME_SPEED
 			if pos.distance_to(home) < 0.4:
@@ -220,7 +229,6 @@ func _place_band(b: Dictionary, step: Vector2, moved: bool) -> void:
 		a.position = WorldMapLand.on_ground(b["pos"] + side)
 		a.moving = moved
 		a.running = b["state"] == "chase"
-		if a.scale.y == 1.0: # 野兽只用侧面：俯着看，正背面像立着的人
-			step.y = 0.0
-		if step != Vector2.ZERO:
-			a.face_dir(step)
+		var look := Vector2(step.x, 0.0) if a.scale.y == 1.0 else step # 野兽只用侧面：俯着看，正背面像立着的人
+		if look != Vector2.ZERO:
+			a.face_dir(look)

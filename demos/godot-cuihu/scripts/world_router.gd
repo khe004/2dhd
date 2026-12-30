@@ -161,7 +161,7 @@ func validate_data() -> Array[String]:
 	var errs: Array[String] = []
 	if schema_version != 3:
 		errs.append("world_regions.json schema_version expected 3, got %d" % schema_version)
-	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_south_gate", "S05_wudang_mountain", "S05_wudang_wild", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"]:
+	for req_id in ["W00_world_map", "T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_south_gate", "S05_wudang_mountain", "S05_wudang_wild", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"]:
 		if not regions_by_id.has(req_id):
 			errs.append("world_regions.json missing required region: " + req_id)
 	for rid in regions_by_id.keys():
@@ -1125,6 +1125,8 @@ func refresh_beasts() -> void:
 	var beasts := dynamic_trigger_root.get_node_or_null("WildBeasts") as WildBeasts if is_instance_valid(dynamic_trigger_root) else null
 	if beasts != null:
 		beasts.refresh(true)
+	if active_region_node is RegionWorldMap:
+		(active_region_node as RegionWorldMap).folk.refresh_bands()
 
 
 func set_active_explore_visible(vis: bool) -> void:

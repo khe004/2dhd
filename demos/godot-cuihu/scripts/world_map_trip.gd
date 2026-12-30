@@ -6,8 +6,8 @@ extends Node
 
 const ARRIVE := 0.55
 const STUCK_SEC := 1.2
+const WALKED := "wm_walked" # 不足一天的路记在存档里，进出小图、读档都接得上
 
-static var walked := 0.0 # 不足一天的路，进出小图不清零
 static var days := 0 # 这一趟走了几天
 
 var map: Node3D
@@ -56,30 +56,38 @@ func _stretch_hero(k: float) -> void:
 
 func _process(_delta: float) -> void:
 	var on := map.is_visible_in_tree()
-	_layer.visible = on and router.main_root.hud.visible and not router.main_root.menu_pages.is_open
+	_layer.visible = on and router.main_root.hud.root_panel.visible and not router.main_root.menu_pages.is_open
 	_stretch_hero(WorldMapFolk.STRETCH if on else 1.0) # 换动作会重设高度，每帧都摆一次
 
 
 func _physics_process(delta: float) -> void:
 	if not map.is_visible_in_tree():
+		stop()
 		_last = player.position
 		return
 	var step := Vector2(player.position.x - _last.x, player.position.z - _last.z).length()
 	_last = player.position
-	if step < 1.0: # 出生、读档时的一跳不算走路
+	if step < 1.0 and not player.controls_locked: # 出生、读档时的一跳不算走路
 		walk(step)
 	if goal != "":
 		_steer(delta, step)
 
 
+static func walked_of(gs: GameStateStore) -> float:
+	return float(gs.get_flag(WALKED, 0.0))
+
+
 func walk(metres: float) -> void:
-	walked += metres
+	var gs: GameStateStore = router.main_root.game_state
+	var walked := walked_of(gs) + metres
 	var per_day := float(WorldMapLand.config["metres_per_day"])
 	while walked >= per_day:
 		walked -= per_day
 		days += 1
-		router.main_root.game_state.advance_day(1)
+		gs.set_flag(WALKED, walked, false)
+		gs.advance_day(1)
 		refresh_text()
+	gs.set_flag(WALKED, walked, false)
 
 
 # ---------------------------------------------------------------- 自动赶路
@@ -92,7 +100,7 @@ func days_to(id: String) -> int:
 	var len := 0.0
 	for i in range(1, p.size()):
 		len += p[i].distance_to(p[i - 1])
-	return floori((walked + len - 1.2) / float(WorldMapLand.config["metres_per_day"]))
+	return maxi(0, floori((walked_of(router.main_root.game_state) + len - 1.2) / float(WorldMapLand.config["metres_per_day"])))
 
 
 func route_to(id: String) -> PackedVector2Array:

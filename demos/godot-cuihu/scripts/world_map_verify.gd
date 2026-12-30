@@ -42,7 +42,7 @@ static func run(main_node: Node3D) -> void:
 	router.encounters_off = true # 这一趟先不管山贼
 	map.folk.refresh_bands()
 	var day0 := EscortFate.day_of(gs.world_calendar)
-	WorldMapTrip.walked = 0.0
+	gs.set_flag(WorldMapTrip.WALKED, 0.0, false)
 	router.visited_regions.erase(GATE)
 	router.visited_regions.erase("C01_luoyang_city")
 	pages.open("map")
@@ -159,6 +159,80 @@ static func run(main_node: Node3D) -> void:
 			gs.advance_day(1)
 			map.folk.tick(0.05)
 			check.call(asked and fought and back and away and str(b["state"]) == "patrol" and gs.has_flag(flag), "winning_clears_the_road_for_days_" + str(b["id"]), str([asked, fought, back, away, b["state"]]))
+
+	# ---------- 5b. 两伙一起扑上来只打一场，另一伙不会僵在原地；仗没打起来也缓得过来
+	await _unlocked(main_node)
+	player.controls_locked = false
+	map.folk.refresh_bands()
+	var spot := Vector2(186.0, 97.4)
+	player.set_pose(_at(spot), 2, 0)
+	for b: Dictionary in map.folk.bands:
+		b["pos"] = spot + Vector2(0.4, 0.0)
+		b["state"] = "chase"
+		b["grace"] = 0.0
+	map.folk.tick(0.02)
+	var fighting := map.folk.bands.filter(func(b: Dictionary) -> bool: return str(b["state"]) == "fight").size()
+	for _i in range(600):
+		if main_node.in_battle_mode:
+			break
+		await tree.process_frame
+	main_node.battle_manager.phase = BattleManager.Phase.DEFEAT
+	main_node._exit_battle_immediate()
+	player.set_pose(_at(Vector2(180.0, 96.8)), 2, 0)
+	await _unlocked(main_node)
+	player.controls_locked = false
+	map.folk.bands[0]["state"] = "fight" # 当作没收到打完的消息
+	map.folk.tick(0.02)
+	map.folk.tick(0.02)
+	check.call(fighting == 1 and not map.folk.is_chased(), "two_bands_make_one_fight", "%d %s" % [fighting, map.folk.bands.map(func(b: Dictionary) -> String: return b["state"])])
+
+	# ---------- 5c. 打跑了再存档，换个新进度再读回来，人还是不在；不足一天的路也接得上
+	var sv: SaveManager = main_node.save_manager
+	sv.save_dir = "user://saves_verify_world_map"
+	sv.autosave_enabled = false
+	gs.set_flag(WorldMapFolk.gone_flag("road_bandits"), map.folk.today())
+	map.folk.refresh_bands()
+	gs.set_flag(WorldMapTrip.WALKED, 7.5, false)
+	var stood := player.position
+	var saved := sv.save_slot("slot_1")
+	gs.global_flags.clear()
+	router.travel_to(GATE, "from_road", true)
+	await _settle(tree)
+	var loaded := sv.load_slot("slot_1", true) == "ok"
+	await _settle(tree)
+	map = router.active_region_node as RegionWorldMap
+	check.call(saved and loaded and map != null and str(map.folk.bands[0]["state"]) == "gone" and player.position.distance_to(stood) < 0.1 and absf(WorldMapTrip.walked_of(gs) - 7.5) < 0.05, "loading_keeps_the_road_clear", str([saved, loaded, map.folk.bands[0]["state"] if map != null else "", WorldMapTrip.walked_of(gs)]))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(sv.slot_path("slot_1")))
+
+	# ---------- 5d. 自动赶路随时停得下来；站在城门跟前点，也是当天就到
+	router.encounters_off = true
+	map.folk.refresh_bands()
+	router.visited_regions[GATE] = true
+	var went := map.trip.go_to("luoyang")
+	for _i in range(20):
+		await tree.physics_frame
+	var ran := player.use_forced_input
+	Input.action_press("move_right")
+	for _i in range(3):
+		await tree.physics_frame
+	Input.action_release("move_right")
+	var stopped := map.trip.goal == "" and not player.use_forced_input
+	map.trip.go_to("luoyang")
+	for _i in range(3):
+		await tree.physics_frame
+	map.visible = false
+	for _i in range(3):
+		await tree.physics_frame
+	var dropped := map.trip.goal == "" and not player.use_forced_input
+	map.visible = true
+	check.call(went and ran and stopped and dropped, "auto_walk_lets_go", str([went, ran, stopped, dropped]))
+	gs.set_flag(WorldMapTrip.WALKED, 0.0, false)
+	player.set_pose(_at(Vector2(168.0, 92.6)), 3, 0)
+	check.call(map.trip.days_to("luoyang") == 0, "next_to_the_gate_is_today", str(map.trip.days_to("luoyang")))
+	router.encounters_off = false
+	map.folk.refresh_bands()
+	check.call(CuihuHUD._cn_day(100) == "一百" and CuihuHUD._cn_day(103) == "一百零三" and CuihuHUD._cn_day(112) == "一百一十二" and CuihuHUD._cn_day(12) == "十二", "counts_past_a_hundred_days")
+	check.call(map.veg_mats.has(CragFlora.material()) and map.veg_mats.any(func(m: ShaderMaterial) -> bool: return m.shader.resource_path.ends_with("ground_tuft.gdshader")), "cliff_grass_follows_the_seasons")
 
 	# ---------- 6. 行人都在路上走；路和空地不会被南边的树挡住
 	var strayed: Array[String] = []

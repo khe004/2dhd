@@ -58,6 +58,7 @@ func build() -> Dictionary:
 	trip = WorldMapTrip.new()
 	add_child(trip)
 	trip.setup(self, player, router)
+	veg_mats.append_array(CragFlora.world_materials())
 	for m: ShaderMaterial in MiniModels.materials() + MountainKit.all_materials():
 		(veg_mats if MiniModels.is_plant(m) else world_mats).append(m)
 	return {"world_materials": world_mats, "veg_materials": veg_mats}
@@ -180,8 +181,6 @@ func _build_city() -> void:
 
 func _build_pass() -> void:
 	var root := _group("HeifengPass")
-	var body := StaticBody3D.new()
-	root.add_child(body)
 	var kit := MountainKit.new(root, null, 67)
 	for i in range(PASS_ROCKS.size()):
 		var r: Array = PASS_ROCKS[i]
@@ -264,7 +263,7 @@ func _build_plants() -> void:
 	_build_meadow(rng, area)
 	# 矮草和小花：按原来的像素大小长，离路越近越密
 	var tuft := GroundBlend.make_tuft_material()
-	world_mats.append(tuft)
+	veg_mats.append(tuft)
 	var root := _group("Grass")
 	var grow := func(p: Vector2) -> float:
 		if WorldMapLand.off_road(p) < 1.15 or WorldMapLand.off_water(p) < 0.8 or WorldMapLand.rock(p) > 0.45 or absf(p.x - 168.0) < 7.9 and p.y > 77.4 and p.y < 90.6:
