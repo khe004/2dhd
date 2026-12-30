@@ -10,6 +10,16 @@
       "fade": 0.2,
       "lufs": -16.0,
       "description": "翠湖探索配乐（75 BPM，江南丝竹）"
+    },
+    {
+      "id": "bgm_wudang",
+      "source": "02-武当-Wudang_Temple.mp3",
+      "start": 0.84,
+      "loop_a": 48.91,
+      "loop_b": 158.625,
+      "fade": 0.2,
+      "lufs": -16.0,
+      "description": "武当探索配乐（古琴、洞箫，清逸淡远）"
     }
   ]
 }

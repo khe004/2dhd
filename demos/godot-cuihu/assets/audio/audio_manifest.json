@@ -4,8 +4,8 @@
   "license": "逐条见 assets[].license：程序合成的是 CC0-1.0，配乐里 Lyria 4 生成的单独注明",
   "seed": 20261220,
   "sample_rate": 44100,
-  "asset_count": 23,
-  "total_bytes": 4610284,
+  "asset_count": 24,
+  "total_bytes": 6999330,
   "assets": [
     {
       "id": "bgm_jiangnan_explore",
@@ -77,6 +77,24 @@
       "rms_dbfs": -18.05,
       "algorithm": "assets_build/141_scene_bgm/build_bgm.py：剪头尾、对齐循环点、统一响度",
       "description": "翠湖探索配乐（75 BPM，江南丝竹）",
+      "license": "Kai 用 Google Lyria 4 生成（AI 生成，不属于本项目的 CC0 合成素材）"
+    },
+    {
+      "id": "bgm_wudang",
+      "category": "bgm",
+      "res_path": "res://assets/audio/bgm/bgm_wudang.ogg",
+      "filename": "bgm/bgm_wudang.ogg",
+      "format": "OGG",
+      "loop": true,
+      "loop_offset_sec": 48.07,
+      "sample_rate": 48000,
+      "channels": 2,
+      "duration_sec": 157.785,
+      "bytes": 2389046,
+      "peak_dbfs": -1.52,
+      "rms_dbfs": -17.73,
+      "algorithm": "assets_build/141_scene_bgm/build_bgm.py：剪头尾、对齐循环点、统一响度",
+      "description": "武当探索配乐（古琴、洞箫，清逸淡远）",
       "license": "Kai 用 Google Lyria 4 生成（AI 生成，不属于本项目的 CC0 合成素材）"
     },
     {

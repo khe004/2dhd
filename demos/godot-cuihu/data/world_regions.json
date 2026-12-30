@@ -535,7 +535,7 @@
         "is_dusk": false
       },
       "audio_profile": {
-        "bgm_id": "bgm_jingxiang_tao",
+        "bgm_id": "bgm_wudang",
         "ambient_id": "amb_waterfall_pine"
       },
       "world_map_pos": [0.5, 0.56],
@@ -712,7 +712,7 @@
       "uses_shared_water": false,
       "scene_path": "res://scripts/region_wudang_wild.gd",
       "default_atmosphere": { "season": "SUMMER", "weather": "CLEAR", "is_dusk": false },
-      "audio_profile": { "bgm_id": "bgm_jingxiang_tao", "ambient_id": "amb_waterfall_pine" },
+      "audio_profile": { "bgm_id": "bgm_wudang", "ambient_id": "amb_waterfall_pine" },
       "world_map_pos": [0.51, 0.54],
       "own_vista": true,
       "camera_follow": {
@@ -783,7 +783,7 @@
       "uses_shared_water": false,
       "scene_path": "res://scripts/region_wudang_alchemy.gd",
       "default_atmosphere": { "season": "SUMMER", "weather": "CLEAR", "is_dusk": false },
-      "audio_profile": { "bgm_id": "bgm_jingxiang_tao", "ambient_id": "amb_waterfall_pine" },
+      "audio_profile": { "bgm_id": "bgm_wudang", "ambient_id": "amb_waterfall_pine" },
       "world_map_pos": [0.51, 0.55],
       "camera_follow": { "dist": 17.5, "pitch": 16.0, "yaw": 0.0, "look_h": 2.0, "fov": 27.0, "target_clamp_x": [-1.6, 1.6], "target_clamp_z": [-1.4, 1.6] },
       "camera_dof": { "dof_amount": 0.08, "dof_near_margin": 10.0, "dof_far_margin": 12.0, "dof_near_transition": 6.0, "dof_far_transition": 16.0 },
@@ -825,7 +825,7 @@
         "is_dusk": false
       },
       "audio_profile": {
-        "bgm_id": "bgm_jingxiang_tao",
+        "bgm_id": "bgm_wudang",
         "ambient_id": "amb_waterfall_pine"
       },
       "world_map_pos": [
@@ -908,7 +908,7 @@
         "is_dusk": false
       },
       "audio_profile": {
-        "bgm_id": "bgm_jingxiang_tao",
+        "bgm_id": "bgm_wudang",
         "ambient_id": "amb_waterfall_pine"
       },
       "world_map_pos": [

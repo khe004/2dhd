@@ -90,7 +90,7 @@ def build(source_dir: Path, only: str) -> None:
         src = decode(source_dir / t["source"])
         s, a, b, n = (round(t[k] * SR) for k in ("start", "loop_a", "loop_b", "fade"))
         if not (0 <= s <= a < b <= len(src) and 0 <= n <= min(a, b - a)):
-            sys.exit("%s：循环点不合理，要满足 0 <= start <= loop_a < loop_b <= 原稿长度，fade 不能超过 loop_a" % t["id"])
+            sys.exit("%s：循环点不合理，要满足 0 <= start <= loop_a < loop_b <= 原稿长度，fade 在 0 到 min(loop_a, loop_b - loop_a) 之间" % t["id"])
         # 结尾最后 fade 秒换成循环起点之前的那一段，跳回去时就接着原来的演奏往下走
         out = src[s:b].copy()
         if n > 0:
