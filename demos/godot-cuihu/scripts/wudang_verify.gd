@@ -81,6 +81,8 @@ static func run(main_node: Node3D) -> void:
 	check.call(atmo.get_season_name() == "SPRING" and atmo.get_weather_name() == "CLEAR", "wudang_default_spring_clear", "%s/%s" % [atmo.get_season_name(), atmo.get_weather_name()])
 	if main_node.audio_manager != null:
 		check.call(main_node.audio_manager.resolved_region_id != "", "wudang_audio_fallback_no_error", main_node.audio_manager.resolved_region_id)
+		var bgm := str(main_node.audio_manager.get_audio_stats()["current_bgm"])
+		check.call(bgm == "bgm_wudang", "wudang_plays_its_own_track", bgm)
 
 	# 4. Dry shelter exclusion box registered on AtmosphereSystem for Yuxu Hall
 	check.call(atmo.region_shelter_min.distance_to(RegionWudangMountain.SHELTER_MIN) < 0.05 and atmo.region_shelter_max.distance_to(RegionWudangMountain.SHELTER_MAX) < 0.05, "wudang_yuxu_shelter_box_active")

@@ -10,6 +10,26 @@
       "fade": 0.2,
       "lufs": -16.0,
       "description": "翠湖探索配乐（75 BPM，江南丝竹）"
+    },
+    {
+      "id": "bgm_wudang",
+      "source": "02-武当-Wudang_Temple.mp3",
+      "start": 0.84,
+      "loop_a": 48.91,
+      "loop_b": 158.625,
+      "fade": 0.2,
+      "lufs": -16.0,
+      "description": "武当探索配乐（古琴、洞箫，清逸淡远）"
+    },
+    {
+      "id": "bgm_luoyang",
+      "source": "03-洛阳-Ancient_Capital.mp3",
+      "start": 0.0,
+      "loop_a": 9.975,
+      "loop_b": 119.975,
+      "fade": 0.2,
+      "lufs": -16.0,
+      "description": "洛阳城探索配乐（扬琴、古筝，街市热闹）"
     }
   ]
 }
