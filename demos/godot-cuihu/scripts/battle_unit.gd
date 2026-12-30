@@ -508,7 +508,7 @@ func get_short_name() -> String:
 	return unit_name.substr(maxi(0, unit_name.length() - 2), 2)
 
 
-## 劫匪倒地：侧倒后隐去（木桩仍用第 3 列碎裂帧）
+## 劫匪倒地：停一会儿隐去（木桩仍用第 3 列碎裂帧）
 func play_defeat_fall(instant: bool = false) -> void:
 	if unit_kind != "bandit" or sprite_mesh == null:
 		return
@@ -523,9 +523,7 @@ func play_defeat_fall(instant: bool = false) -> void:
 		tw.tween_interval(0.9)
 		tw.tween_callback(func(): visible = false)
 		return
-	var side := -1.0 if facing_dir.x >= 0 else 1.0
-	tw.tween_property(sprite_mesh, "rotation:z", side * deg_to_rad(78.0), 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_interval(0.45)
+	tw.tween_interval(0.77) # 人像总是立着正对镜头，转它看不出来，只留着站一会儿
 	tw.tween_callback(func(): visible = false)
 
 
@@ -804,7 +802,8 @@ func spawn_afterimage(parent_node: Node3D, world_pos: Vector3, tint: Color = Col
 	var w := PlayerController.CELL_W_RUN if active_sheet == "run" else 64.0
 	q.size = Vector2(w * PIXEL_SIZE, CELL_H * PIXEL_SIZE)
 	ghost.mesh = q
-	ghost.position = world_pos + Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE, 0.0)
+	ghost.position = world_pos + Vector3(0.0, FEET_OFFSET_PX * PIXEL_SIZE * scale.y, 0.0)
+	ghost.scale.y = scale.y
 	ghost.layers = WaterSystem.LAYER_ABOVE_WATER
 	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -822,7 +821,7 @@ func spawn_afterimage(parent_node: Node3D, world_pos: Vector3, tint: Color = Col
 
 	var tw := ghost.create_tween()
 	var wr_mat: WeakRef = weakref(gmat)
-	tw.tween_property(ghost, "scale", Vector3(1.12, 1.04, 1.12), 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ghost, "scale", Vector3(1.12, 1.04 * scale.y, 1.12), 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_method(func(v: float):
 		var m: Object = wr_mat.get_ref()
 		if m != null:
@@ -833,14 +832,14 @@ func spawn_afterimage(parent_node: Node3D, world_pos: Vector3, tint: Color = Col
 
 func get_head_world_pos() -> Vector3:
 	if is_beast:
-		return position + Vector3(0.0, (_beast_head_px + 11.0) * PIXEL_SIZE, 0.0)
-	return position + Vector3(0.0, 1.48 * _base_scale.y, 0.0)
+		return position + Vector3(0.0, (_beast_head_px + 11.0) * PIXEL_SIZE * scale.y, 0.0)
+	return position + Vector3(0.0, 1.48 * _base_scale.y * scale.y, 0.0)
 
 
 func get_center_world_pos() -> Vector3:
 	if is_beast:
-		return position + Vector3(0.0, _beast_head_px * 0.55 * PIXEL_SIZE, 0.0)
-	return position + Vector3(0.0, 0.78 * _base_scale.y, 0.0)
+		return position + Vector3(0.0, _beast_head_px * 0.55 * PIXEL_SIZE * scale.y, 0.0)
+	return position + Vector3(0.0, 0.78 * _base_scale.y * scale.y, 0.0)
 
 
 func set_stance(sheet_name: String, col: int) -> void:
@@ -1049,6 +1048,7 @@ func _show_sheet(sheet_name: String) -> void:
 			q.size = (_beast_cell if is_beast else Vector2(cell_w, CELL_H)) * PIXEL_SIZE
 		sprite_mesh.position = Vector3(_lunge_offset.x, _feet_offset_px() * PIXEL_SIZE * _base_scale.y + _lunge_offset.y, _lunge_offset.z)
 	if sprite_mat != null:
+		sprite_mat.set_shader_parameter("feet_offset", _feet_offset_px() * PIXEL_SIZE)
 		if alb != null:
 			sprite_mat.set_shader_parameter("albedo_tex", alb)
 		if nrm != null:

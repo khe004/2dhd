@@ -22,6 +22,7 @@ const CLIFF_TINT_WINTER := Color(1.15, 1.25, 1.32)
 var cloud_mats: Array[ShaderMaterial] = []
 var cloud_floor_mat: StandardMaterial3D
 var spectator_mats: Array[ShaderMaterial] = []
+var _spectators: Array[Array] = [] # [图，站的高度]
 var side_grass_mat: ShaderMaterial
 var side_cliff_mat: ShaderMaterial
 var _spectator_rows: Array[int] = []
@@ -320,8 +321,17 @@ func _build_spectators() -> void:
 		mi.layers = WaterSystem.LAYER_ABOVE_WATER
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		root.add_child(mi)
+		_spectators.append([mi, (c[1] as Vector3).y])
 		spectator_mats.append(mat)
 		_spectator_rows.append(int(c[2]))
+
+
+func stretch_figures() -> void:
+	for s: Array in _spectators:
+		var mi: MeshInstance3D = s[0]
+		var stretch := figure_stretch(Vector3(mi.position.x, float(s[1]), mi.position.z))
+		mi.scale.y = stretch
+		mi.position.y = float(s[1]) + PlayerController.FEET_OFFSET_PX * PlayerController.PIXEL_SIZE * stretch
 
 
 ## BattleManager 每帧调用；云海是无光照材质，要自己跟着昼夜变色

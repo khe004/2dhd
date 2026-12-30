@@ -75,7 +75,7 @@
       "bytes": 2165909,
       "peak_dbfs": -1.52,
       "rms_dbfs": -18.05,
-      "algorithm": "assets_build/139_scene_bgm/build_bgm.py：剪头尾、对齐循环点、统一响度",
+      "algorithm": "assets_build/141_scene_bgm/build_bgm.py：剪头尾、对齐循环点、统一响度",
       "description": "翠湖探索配乐（75 BPM，江南丝竹）",
       "license": "Kai 用 Google Lyria 4 生成（AI 生成，不属于本项目的 CC0 合成素材）"
     },

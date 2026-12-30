@@ -1047,10 +1047,9 @@ def main() -> None:
         })
         print(f"  [OK] {sp.filename:36s} {dur:5.2f}s  {size_bytes/1024:6.1f} KB  peak={peak_db:6.2f} dB  rms={rms_db:6.2f} dB  edge={loop_jump:.4f}")
 
-    # 配乐里不是本脚本合成的（assets_build/139_scene_bgm 出的）原样留着
+    # 配乐里不是本脚本合成的（assets_build/141_scene_bgm 出的）原样留着
     if MANIFEST_PATH.exists():
-        made = {e["id"] for e in entries}
-        kept = [e for e in json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))["assets"] if e["id"] not in made and "139_scene_bgm" in e["algorithm"]]
+        kept = [e for e in json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))["assets"] if "141_scene_bgm" in e["algorithm"]]
         entries += kept
         total_bytes += sum(e["bytes"] for e in kept)
 

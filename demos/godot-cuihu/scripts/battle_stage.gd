@@ -378,6 +378,20 @@ func get_cinematic_blend() -> float:
 	return _cinematic_blend
 
 
+## 人是立着的一张图，镜头抬高就会被压扁。比平常高出多少，就把人往上补多少，画面上高矮不变；比平常低不用补。
+## 站在 at 的人补多少：远处的人看过去角度平些，补得少
+func figure_stretch(at: Vector3) -> float:
+	var raised := deg_to_rad(maxf(0.0, _current_pitch_deg - CAM_PITCH_DEFAULT))
+	var to_cam := _cam_cur_pos - at
+	var look := atan2(to_cam.y, Vector2(to_cam.x, to_cam.z).length())
+	return maxf(1.0, cos(look - raised) / maxf(cos(look), 0.2))
+
+
+## 布景里也有立着的人（武当观礼的众人），由各个场地自己补
+func stretch_figures() -> void:
+	pass
+
+
 func get_current_pitch_deg() -> float:
 	return _current_pitch_deg
 

@@ -38,7 +38,7 @@ const AUDIO_PATHS := {
 	"bgm_jiangnan_explore": "res://assets/audio/bgm/bgm_jiangnan_explore.ogg",
 	"bgm_zhongyuan_explore": "res://assets/audio/bgm/bgm_zhongyuan_explore.ogg",
 	"bgm_battle_guzheng_pipa": "res://assets/audio/bgm/bgm_battle_guzheng_pipa.ogg",
-	# 各场景自己的曲子（Kai 用 Lyria 4 生成，处理脚本在 assets_build/139_scene_bgm）
+	# 各场景自己的曲子（Kai 用 Lyria 4 生成，处理脚本在 assets_build/141_scene_bgm）
 	"bgm_cuihu": "res://assets/audio/bgm/bgm_cuihu.ogg",
 	# Ambient
 	"amb_lake_water": "res://assets/audio/ambient/amb_lake_water.ogg",
@@ -356,6 +356,9 @@ func attach_scene_refs(
 			_battle_ref.battle_entered.connect(_on_battle_entered)
 		if not _battle_ref.battle_exited.is_connected(_on_battle_exited):
 			_battle_ref.battle_exited.connect(_on_battle_exited)
+		# 按 B 撤离、剧情直接收场不发 battle_exited，只发 battle_closed
+		if not _battle_ref.battle_closed.is_connected(_on_battle_exited):
+			_battle_ref.battle_closed.connect(_on_battle_exited)
 		# 优先订阅精确伤害信号（避免回血/中毒/护盾误触发挨打音效）；未发射该信号时自动回退 HP 轮询
 		if _battle_ref.has_signal("unit_damaged"):
 			_uses_damage_signal = true
@@ -421,8 +424,7 @@ func resolve_region_id(region_id: String) -> String:
 
 func set_region(region_id: String, immediate: bool = false, map_bgm_id: String = "") -> void:
 	initialize()
-	_map_bgm_id = map_bgm_id if _streams.has(map_bgm_id) else ""
-	_explore_bgm_resume = {}
+	_map_bgm_id = map_bgm_id if map_bgm_id in BGM_IDS and _streams.has(map_bgm_id) else ""
 	var prev_resolved := resolved_region_id
 	current_region_id = region_id.strip_edges().to_lower()
 	if not PROVINCE_PROFILES.has(current_region_id):
@@ -438,7 +440,8 @@ func set_region(region_id: String, immediate: bool = false, map_bgm_id: String =
 
 func apply_region_audio_profile(audio_profile: Dictionary, immediate: bool = false) -> void:
 	## 兼容 docs/WORLD_MAP.md 第 5.1 节 JSON schema（audio_profile: {bgm_id, ambient_id, province}）
-	set_region(str(audio_profile.get("province", current_region_id)), immediate, str(audio_profile.get("bgm_id", "")))
+	var prov := str(audio_profile.get("province", ""))
+	set_region(prov if prov != "" else current_region_id, immediate, str(audio_profile.get("bgm_id", "")))
 
 
 ## 走地图时该放的曲子：地图自己有就放自己的，没有就放所在地区的

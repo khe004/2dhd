@@ -37,6 +37,10 @@ static func run(main_node: Node, spec: String) -> void:
 		await _run_boon(bm)
 		tree.quit(0)
 		return
+	if sid == "tilt":
+		await _run_tilt(bm)
+		tree.quit(0)
+		return
 	if sid == "status":
 		await _run_status(bm)
 		tree.quit(0)
@@ -249,6 +253,24 @@ static func _line_up(bm: BattleManager) -> Array[BattleUnit]:
 	bm.stage.recenter_camera()
 	bm.stage.zoom_camera(-1.0)
 	return rest
+
+
+## 镜头从最低转到最高再转回来，身上带着火和斗气。--demo-skill=tilt,,heifeng_bandits
+static func _run_tilt(bm: BattleManager) -> void:
+	var tree := bm.get_tree()
+	var rest := _line_up(bm)
+	bm.stage.zoom_camera(0.35)
+	bm.hero.qi_buff_turns = 3
+	rest[0].statuses = {"burn": 3}
+	await tree.create_timer(1.0).timeout
+	for leg: Array in [[1.0, 26.0], [-1.0, 36.0], [1.0, 10.0]]: # [往哪边转，转几度]
+		var left: float = leg[1]
+		while left > 0.0:
+			await tree.process_frame
+			var deg := minf(left, 11.0 * bm.get_process_delta_time())
+			bm.stage.tilt_camera(deg * float(leg[0]))
+			left -= deg
+		await tree.create_timer(1.2).timeout
 
 
 ## 只看状态：主角和一个敌人身上挨个换，镜头拉近。--demo-skill=status,,heifeng_bandits

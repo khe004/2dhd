@@ -83,18 +83,22 @@ def find(path: Path) -> None:
 def build(source_dir: Path, only: str) -> None:
     manifest_path = AUDIO / "audio_manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    for t in json.loads((HERE / "tracks.json").read_text(encoding="utf-8"))["tracks"]:
-        if only and t["id"] != only:
-            continue
+    tracks = [t for t in json.loads((HERE / "tracks.json").read_text(encoding="utf-8"))["tracks"] if only in ("", t["id"])]
+    if not tracks:
+        sys.exit("tracks.json 里没有 %s" % only)
+    for t in tracks:
         src = decode(source_dir / t["source"])
         s, a, b, n = (round(t[k] * SR) for k in ("start", "loop_a", "loop_b", "fade"))
+        if not (0 <= s <= a < b <= len(src) and 0 <= n <= min(a, b - a)):
+            sys.exit("%s：循环点不合理，要满足 0 <= start <= loop_a < loop_b <= 原稿长度，fade 不能超过 loop_a" % t["id"])
         # 结尾最后 fade 秒换成循环起点之前的那一段，跳回去时就接着原来的演奏往下走
         out = src[s:b].copy()
-        mix = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, n))[:, None]
-        tail, lead = src[b - n:b], src[a - n:a]
-        out[-n:] = tail * (1 - mix) + lead * mix
+        if n > 0:
+            mix = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, n))[:, None]
+            out[-n:] = src[b - n:b] * (1 - mix) + src[a - n:a] * mix
         head = round(0.01 * SR)
-        out[:head] *= np.linspace(0, 1, head)[:, None]
+        if a - s >= head:  # 从头循环的曲子开头不能淡入，不然每圈都会陷一下
+            out[:head] *= np.linspace(0, 1, head)[:, None]
         lufs, peak = loudness(out)
         gain = min(t["lufs"] - lufs, PEAK_DBTP - peak)
         out *= 10 ** (gain / 20)
@@ -108,6 +112,7 @@ def build(source_dir: Path, only: str) -> None:
         if imp.exists():
             text = re.sub(r"(?m)^loop=.*$", "loop=true", imp.read_text(encoding="utf-8"))
             imp.write_text(re.sub(r"(?m)^loop_offset=.*$", "loop_offset=%s" % loop_offset, text), encoding="utf-8")
+            print("  循环起点写进了 .import，记得再跑一次 godot --headless --import")
         else:
             print("  新曲子：先跑一次 godot --headless --import 生成 .import，再重跑本脚本写入循环起点")
         entry = {
@@ -117,7 +122,7 @@ def build(source_dir: Path, only: str) -> None:
             "sample_rate": SR, "channels": 2, "duration_sec": round(len(out) / SR, 3), "bytes": ogg.stat().st_size,
             "peak_dbfs": round(20 * np.log10(np.abs(out).max()), 2),
             "rms_dbfs": round(20 * np.log10(np.sqrt((out ** 2).mean())), 2),
-            "algorithm": "assets_build/139_scene_bgm/build_bgm.py：剪头尾、对齐循环点、统一响度",
+            "algorithm": "assets_build/141_scene_bgm/build_bgm.py：剪头尾、对齐循环点、统一响度",
             "description": t["description"], "license": SOURCE_NOTE,
         }
         assets = [x for x in manifest["assets"] if x["id"] != t["id"]]

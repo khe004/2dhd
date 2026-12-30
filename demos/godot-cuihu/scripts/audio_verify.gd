@@ -157,10 +157,31 @@ static func run(audio: AudioManager, tree: SceneTree) -> int:
 	await tree.process_frame
 	var after := float(audio.get_audio_stats()["bgm_position"])
 	checks.append(["leaving battle resumes the map track (%.2fs -> %.2fs)" % [before, after], before > 0.2 and after >= before - 0.1 and str(audio.get_audio_stats()["current_bgm"]) == "bgm_cuihu"])
+	# 战斗中重复通知不丢位置；战斗中换了图，出来放新图的曲子
+	audio.set_battle_mode(true, false)
+	audio.set_battle_mode(true, true)
+	audio.set_battle_mode(false, false)
+	await tree.process_frame
+	checks.append(["repeated battle calls keep the resume position", float(audio.get_audio_stats()["bgm_position"]) >= before - 0.1])
+	audio.set_battle_mode(true, true)
+	audio.apply_region_audio_profile({"province": "zhongyuan", "bgm_id": ""}, true)
+	var still_battle: bool = str(audio.get_audio_stats()["current_bgm"]) == "bgm_battle_guzheng_pipa"
+	audio.set_battle_mode(false, true)
+	await tree.process_frame
+	checks.append(["map change during battle plays the new map's track from the top", still_battle and str(audio.get_audio_stats()["current_bgm"]) == "bgm_zhongyuan_explore" and float(audio.get_audio_stats()["bgm_position"]) < before - 0.1])
+	var battle := audio.get_parent().get_node_or_null("BattleManager") as BattleManager
+	if battle == null:
+		checks.append(["BattleManager found", false])
+	else:
+		audio.set_battle_mode(true, true)
+		battle.battle_closed.emit() # 按 B 撤离只发这个信号
+		checks.append(["battle_closed alone also ends battle music", not audio.in_battle_mode])
+	audio.apply_region_audio_profile({"province": "jiangnan", "bgm_id": "amb_lake_water"}, true)
+	checks.append(["ambient id is not accepted as map track", str(audio.get_audio_stats()["current_bgm"]) == "bgm_jiangnan_explore"])
 	audio.apply_region_audio_profile({"province": "jiangnan", "bgm_id": "bgm_not_made_yet"}, true)
 	checks.append(["map without its own file falls back to the province track", str(audio.get_audio_stats()["current_bgm"]) == "bgm_jiangnan_explore"])
 
-	# 7. 核心 SFX / UI 播放与零节点泄漏验证
+	# 8. 核心 SFX / UI 播放与零节点泄漏验证
 	var sfx_all_ok := true
 	for sid in AudioManager.SFX_IDS:
 		if sid.begins_with("sfx_ui_"):
@@ -193,7 +214,7 @@ static func run(audio: AudioManager, tree: SceneTree) -> int:
 	var light_after_sig := int(audio.get_audio_stats()["sfx_counts"].get("sfx_hit_light", 0))
 	checks.append(["unit_damaged signal handler routes heavy/light & ignores 0", heavy_after_zero == heavy_before and heavy_after_sig == heavy_before + 1 and light_after_sig == light_before + 1])
 
-	# 8. 静音开关校验
+	# 9. 静音开关校验
 	var initial_mute := audio.is_muted()
 	var after_toggle := audio.toggle_mute()
 	var bus_muted := AudioServer.is_bus_mute(AudioServer.get_bus_index(AudioManager.BUS_MASTER))
