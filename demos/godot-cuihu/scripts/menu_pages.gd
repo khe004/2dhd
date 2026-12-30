@@ -1,14 +1,14 @@
 class_name MenuPages
 extends Node
 
-## 六个全屏页面的总开关（看板 #47、#82）：图标栏、快捷键、谁开谁关、开着时锁住操作，都在这里。
+## 七个全屏页面的总开关（看板 #47、#82）：图标栏、快捷键、谁开谁关、开着时锁住操作，都在这里。
 ## 页面本身是 InkPage 的子类，互相切换时不关背景。
 
 signal page_changed(page_id: String) # 空串表示已关
 signal new_game_chosen() # 启动时选了「开始新的一局」
 
 const KEY_TO_ENTRY := {
-	KEY_P: "character", KEY_N: "meridian", KEY_K: "martial", KEY_G: "sect", KEY_O: "quest", KEY_ESCAPE: "system",
+	KEY_P: "character", KEY_N: "meridian", KEY_K: "martial", KEY_G: "sect", KEY_O: "quest", KEY_M: "map", KEY_ESCAPE: "system",
 }
 
 var saves: SaveManager
@@ -27,6 +27,7 @@ var meridian_page := MeridianPage.new()
 var martial_page := MartialPage.new()
 var sect_page := SectPage.new()
 var quest_page := QuestPage.new()
+var map_page := MapPage.new()
 var system_page := SystemPage.new()
 var auto_lbl: Label # 右下角的「已自动存档」
 
@@ -46,9 +47,10 @@ func setup(p_saves: SaveManager, p_dq: DialogueQuestManager, p_player: PlayerCon
 	martial_page.setup(gs, ms, dq)
 	sect_page.setup(sm, director, dq)
 	quest_page.setup(dq, character_page)
+	map_page.setup(saves.router, player)
 	system_page.setup(saves, audio)
 	pages = {"character": character_page, "meridian": meridian_page, "martial": martial_page,
-		"sect": sect_page, "quest": quest_page, "system": system_page}
+		"sect": sect_page, "quest": quest_page, "map": map_page, "system": system_page}
 
 	ui_layer = CanvasLayer.new()
 	ui_layer.name = "MenuPagesLayer"

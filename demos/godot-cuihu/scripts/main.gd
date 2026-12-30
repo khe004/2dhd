@@ -385,7 +385,7 @@ func _ready() -> void:
 	save_manager.setup(self, player, world_router, atmosphere_system, game_state, martial_meridian_system,
 		dialogue_quest_manager, sect_manager, sect_story_director)
 
-	# #47、#82 右上角图标栏和六个全屏页面：人物、经脉、武学、门派、任务、系统（存读档）
+	# #47、#82 右上角图标栏和七个全屏页面：人物、经脉、武学、门派、任务、地图、系统（存读档）
 	menu_pages = MenuPages.new()
 	menu_pages.name = "MenuPages"
 	add_child(menu_pages)
@@ -829,6 +829,8 @@ func _parse_cli_capture() -> void:
 			AllyVerify.run.call_deferred(self)
 		elif a == "--verify-seasons":
 			SeasonsVerify.run.call_deferred(self)
+		elif a == "--verify-world-map":
+			WorldMapVerify.run.call_deferred(self)
 		elif a == "--verify-escort":
 			EscortVerify.run.call_deferred(self)
 		elif a.begins_with("--capture-escort="):
@@ -858,7 +860,7 @@ func _parse_cli_capture() -> void:
 		elif a == "--verify-ink-ui":
 			verify_ink_ui_mode = true
 		elif a.begins_with("--capture-ink-ui="):
-			# --capture-ink-ui=<png>,<hud|character|meridian|ren|du|yang|yin|dai|chong|martial|skills|quest|places|system|start>
+			# --capture-ink-ui=<png>,<hud|character|meridian|ren|du|yang|yin|dai|chong|martial|skills|quest|places|map|system|start>
 			var ikspec := a.substr("--capture-ink-ui=".length()).split(",")
 			capture_out_path = ikspec[0]
 			capture_mode = "ink_ui_" + (ikspec[1] if ikspec.size() > 1 else "hud")

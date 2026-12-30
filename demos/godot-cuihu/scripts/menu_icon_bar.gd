@@ -2,7 +2,7 @@ class_name MenuIconBar
 extends Control
 
 ## 右上角的菱形图标栏。主界面和全屏页面各放一条，点击只发 requested，由 MenuPages 决定开什么。
-## 还没做的功能（大地图）不放图标；做好后在 ENTRIES 里加一行。
+## 还没做的功能不放图标；做好后在 ENTRIES 里加一行。
 
 signal requested(entry_id: String)
 
@@ -12,6 +12,7 @@ const ENTRIES := [
 	{"id": "martial", "key": "K", "name": "武学", "art": "icons/menu_book"},
 	{"id": "sect", "key": "G", "name": "门派", "art": "icons/menu_gate"},
 	{"id": "quest", "key": "O", "name": "任务", "art": "icons/menu_quest"},
+	{"id": "map", "key": "M", "name": "地图", "art": "icons/menu_map"},
 	{"id": "system", "key": "Esc", "name": "系统", "art": "icons/menu_esc"},
 ]
 const STEP := 114.0

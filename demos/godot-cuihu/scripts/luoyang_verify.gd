@@ -100,7 +100,7 @@ static func _south_gate(main_node: Node3D, check: Callable) -> void:
 		if not router._transition_busy:
 			break
 		await tree.process_frame
-	check.call(back[0] == null and south == "portal_gate_to_heifeng" and router.current_region_id == T02, "road_south_goes_back", "%s %s" % [south, router.current_region_id])
+	check.call(back[0] == null and south == "portal_gate_to_road" and router.current_region_id == "W00_world_map", "road_south_goes_to_world_map", "%s %s" % [south, router.current_region_id])
 	router.travel_to(GATE, "from_road", true)
 	await _frames(tree)
 	map = router.active_region_node as RegionLuoyangSouthGate
@@ -157,13 +157,23 @@ static func run(main_node: Node3D) -> void:
 	var children := main_node.get_child_count()
 	check.call(router.validate_data().is_empty(), "regions_json_valid", str(router.validate_data()))
 
-	# 从黑风官道西头的路碑进城
+	# 从黑风官道西头上大路，走到大地图上的城门口
 	router.travel_to(T02, "from_west", true)
 	await _frames(tree)
 	player.set_pose(Vector3(-15.70, 0.65, 1.50), 1, 0)
 	await _frames(tree)
 	dq.try_interact_nearby(true)
 	await _frames(tree)
+	var on_road := router.current_region_id == "W00_world_map"
+	router.travel_to("W00_world_map", "from_luoyang", true)
+	await _frames(tree)
+	player.set_pose(Vector3(168.0, 0.6, 91.5), 3, 0)
+	await _frames(tree)
+	for _i in range(240):
+		if not router._transition_busy:
+			break
+		await tree.process_frame
+	check.call(on_road and router.current_region_id == GATE, "world_map_between_the_pass_and_the_city", str(on_road))
 	await _south_gate(main_node, check)
 	var city := router.active_region_node as RegionLuoyangCity
 	var spawns: Dictionary = router.get_region_data(C01)["spawns"]

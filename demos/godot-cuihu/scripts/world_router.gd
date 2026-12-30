@@ -24,6 +24,7 @@ const PLAYABLE_REGIONS := [
 	"T02_heifeng_road_proto",
 	"C01_luoyang_city",
 	"C01_ly_south_gate",
+	"W00_world_map",
 	"C01_ly_wuguan_yard",
 	"C01_ly_inn_hall",
 	"C01_ly_shuyuan_hall",
@@ -53,7 +54,7 @@ const WUDANG_ROOMS := {
 	"S05_wudang_dorm": "res://scripts/region_wudang_dorm.gd",
 }
 ## 有水但不用翠湖那片水面的图：水线以下不积雪
-const WATERLINES := {"C01_luoyang_city": RegionLuoyangEastMarket.WATER_Y + 0.1, "C01_ly_south_gate": RegionLuoyangSouthGate.WATER_Y + 0.1}
+const WATERLINES := {"C01_luoyang_city": RegionLuoyangEastMarket.WATER_Y + 0.1, "C01_ly_south_gate": RegionLuoyangSouthGate.WATER_Y + 0.1, "W00_world_map": RegionWorldMap.WATER_Y + 0.1}
 const OWN_LEAVES := ["C01_luoyang_city", "C01_ly_south_gate"] # 自己带秋叶的图
 const LUOYANG_INTERIOR_REGIONS := [
 	"C01_ly_wuguan_yard",
@@ -160,7 +161,7 @@ func validate_data() -> Array[String]:
 	var errs: Array[String] = []
 	if schema_version != 3:
 		errs.append("world_regions.json schema_version expected 3, got %d" % schema_version)
-	for req_id in ["T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_south_gate", "S05_wudang_mountain", "S05_wudang_wild", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"]:
+	for req_id in ["W00_world_map", "T01_watertown_proto", "T02_heifeng_road_proto", "C01_luoyang_city", "C01_ly_south_gate", "S05_wudang_mountain", "S05_wudang_wild", "S05_wudang_alchemy", "S05_wudang_hall", "S05_wudang_dorm"]:
 		if not regions_by_id.has(req_id):
 			errs.append("world_regions.json missing required region: " + req_id)
 	for rid in regions_by_id.keys():
@@ -888,6 +889,20 @@ func _execute_region_switch(target_region_id: String, spawn_id: String) -> void:
 		if player != null:
 			player.walkable_height_provider = Callable(RegionLuoyangSouthGate, "sample_walkable_height")
 			player.t01_native_interacts_enabled = false
+	elif target_region_id == "W00_world_map":
+		_set_t01_world_active(false)
+		var wm := RegionWorldMap.new()
+		wm.player = player
+		wm.router = self
+		main_root.add_child(wm)
+		var wm_ctx := wm.build()
+		active_region_node = wm
+		active_region_script_ref = wm
+		if atmosphere_system != null:
+			atmosphere_system.register_region_materials(wm_ctx["world_materials"], wm_ctx["veg_materials"])
+		if player != null:
+			player.walkable_height_provider = Callable(RegionWorldMap, "sample_walkable_height")
+			player.t01_native_interacts_enabled = false
 	elif target_region_id in LUOYANG_INTERIOR_REGIONS:
 		_set_t01_world_active(false)
 		if target_region_id == "C01_ly_wuguan_yard": # 露天的院子，和街上一样的光
@@ -1110,6 +1125,8 @@ func refresh_beasts() -> void:
 	var beasts := dynamic_trigger_root.get_node_or_null("WildBeasts") as WildBeasts if is_instance_valid(dynamic_trigger_root) else null
 	if beasts != null:
 		beasts.refresh(true)
+	if active_region_node is RegionWorldMap:
+		(active_region_node as RegionWorldMap).folk.refresh_bands()
 
 
 func set_active_explore_visible(vis: bool) -> void:
