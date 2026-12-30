@@ -1047,10 +1047,16 @@ def main() -> None:
         })
         print(f"  [OK] {sp.filename:36s} {dur:5.2f}s  {size_bytes/1024:6.1f} KB  peak={peak_db:6.2f} dB  rms={rms_db:6.2f} dB  edge={loop_jump:.4f}")
 
+    # 配乐里不是本脚本合成的（assets_build/141_scene_bgm 出的）原样留着
+    if MANIFEST_PATH.exists():
+        kept = [e for e in json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))["assets"] if "141_scene_bgm" in e["algorithm"]]
+        entries += kept
+        total_bytes += sum(e["bytes"] for e in kept)
+
     manifest = {
         "schema_version": 1,
         "generator": "assets_build/11_audio_synth/generate_audio.py",
-        "license": "CC0-1.0 (100% original procedural synthesis; zero third-party copyrighted audio)",
+        "license": "逐条见 assets[].license：程序合成的是 CC0-1.0，配乐里 Lyria 4 生成的单独注明",
         "seed": SEED,
         "sample_rate": SR,
         "asset_count": len(entries),

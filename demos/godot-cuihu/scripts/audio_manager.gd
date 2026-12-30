@@ -38,6 +38,10 @@ const AUDIO_PATHS := {
 	"bgm_jiangnan_explore": "res://assets/audio/bgm/bgm_jiangnan_explore.ogg",
 	"bgm_zhongyuan_explore": "res://assets/audio/bgm/bgm_zhongyuan_explore.ogg",
 	"bgm_battle_guzheng_pipa": "res://assets/audio/bgm/bgm_battle_guzheng_pipa.ogg",
+	# 各场景自己的曲子（Kai 用 Lyria 4 生成，处理脚本在 assets_build/141_scene_bgm）
+	"bgm_cuihu": "res://assets/audio/bgm/bgm_cuihu.ogg",
+	"bgm_wudang": "res://assets/audio/bgm/bgm_wudang.ogg",
+	"bgm_luoyang": "res://assets/audio/bgm/bgm_luoyang.ogg",
 	# Ambient
 	"amb_lake_water": "res://assets/audio/ambient/amb_lake_water.ogg",
 	"amb_summer_cicada": "res://assets/audio/ambient/amb_summer_cicada.ogg",
@@ -65,6 +69,9 @@ const BGM_IDS: Array[String] = [
 	"bgm_jiangnan_explore",
 	"bgm_zhongyuan_explore",
 	"bgm_battle_guzheng_pipa",
+	"bgm_cuihu",
+	"bgm_wudang",
+	"bgm_luoyang",
 ]
 
 const AMBIENT_IDS: Array[String] = [
@@ -190,6 +197,8 @@ var _bgm_fading: bool = false
 var _bgm_fade_elapsed: float = 0.0
 var _bgm_fade_duration: float = BGM_CROSSFADE_SEC
 var _current_bgm_id: String = ""
+var _map_bgm_id: String = ""  # 当前地图自己的曲子，空着就放地区的
+var _explore_bgm_resume: Dictionary = {}  # 开打时探索曲放到哪了：{id, pos}
 
 # 环境声层播放器与平滑权重
 var _ambient_players: Dictionary = {}
@@ -351,6 +360,9 @@ func attach_scene_refs(
 			_battle_ref.battle_entered.connect(_on_battle_entered)
 		if not _battle_ref.battle_exited.is_connected(_on_battle_exited):
 			_battle_ref.battle_exited.connect(_on_battle_exited)
+		# 按 B 撤离、剧情直接收场不发 battle_exited，只发 battle_closed
+		if not _battle_ref.battle_closed.is_connected(_on_battle_exited):
+			_battle_ref.battle_closed.connect(_on_battle_exited)
 		# 优先订阅精确伤害信号（避免回血/中毒/护盾误触发挨打音效）；未发射该信号时自动回退 HP 轮询
 		if _battle_ref.has_signal("unit_damaged"):
 			_uses_damage_signal = true
@@ -414,8 +426,9 @@ func resolve_region_id(region_id: String) -> String:
 	return str(prof.get("fallback", "jiangnan"))
 
 
-func set_region(region_id: String, immediate: bool = false) -> void:
+func set_region(region_id: String, immediate: bool = false, map_bgm_id: String = "") -> void:
 	initialize()
+	_map_bgm_id = map_bgm_id if map_bgm_id in BGM_IDS and _streams.has(map_bgm_id) else ""
 	var prev_resolved := resolved_region_id
 	current_region_id = region_id.strip_edges().to_lower()
 	if not PROVINCE_PROFILES.has(current_region_id):
@@ -425,20 +438,21 @@ func set_region(region_id: String, immediate: bool = false) -> void:
 		_region_switch_count += 1
 	_recompute_ambient_targets(immediate)
 	if not in_battle_mode:
-		var prof: Dictionary = PROVINCE_PROFILES[resolved_region_id]
-		var target_bgm: String = str(prof.get("bgm_explore", "bgm_jiangnan_explore"))
-		_transition_bgm(target_bgm, immediate)
+		_transition_bgm(_explore_bgm_id(), immediate)
 	region_changed.emit(resolved_region_id)
 
 
 func apply_region_audio_profile(audio_profile: Dictionary, immediate: bool = false) -> void:
 	## 兼容 docs/WORLD_MAP.md 第 5.1 节 JSON schema（audio_profile: {bgm_id, ambient_id, province}）
-	var prov := str(audio_profile.get("province", current_region_id))
-	if prov != "":
-		set_region(prov, immediate)
-	var bgm_id := str(audio_profile.get("bgm_id", ""))
-	if bgm_id != "" and _streams.has(bgm_id) and not in_battle_mode:
-		_transition_bgm(bgm_id, immediate)
+	var prov := str(audio_profile.get("province", ""))
+	set_region(prov if prov != "" else current_region_id, immediate, str(audio_profile.get("bgm_id", "")))
+
+
+## 走地图时该放的曲子：地图自己有就放自己的，没有就放所在地区的
+func _explore_bgm_id() -> String:
+	if _map_bgm_id != "":
+		return _map_bgm_id
+	return str((PROVINCE_PROFILES[resolved_region_id] as Dictionary).get("bgm_explore", "bgm_jiangnan_explore"))
 
 
 func sync_atmosphere(season: int, weather: int, is_dusk: bool, immediate: bool = false) -> void:
@@ -464,9 +478,17 @@ func set_battle_mode(active: bool, immediate: bool = false) -> void:
 	if in_battle_mode == active and not immediate:
 		return
 	in_battle_mode = active
-	var prof: Dictionary = PROVINCE_PROFILES[resolved_region_id]
-	var target_bgm: String = str(prof.get("bgm_battle", "bgm_battle_guzheng_pipa")) if active else str(prof.get("bgm_explore", "bgm_jiangnan_explore"))
-	_transition_bgm(target_bgm, immediate, 0.72 if active else 1.25)
+	if active:
+		var prof: Dictionary = PROVINCE_PROFILES[resolved_region_id]
+		if _current_bgm_id == _explore_bgm_id():
+			_explore_bgm_resume = {"id": _current_bgm_id, "pos": _bgm_players[_bgm_active_idx].get_playback_position()}
+		_transition_bgm(str(prof.get("bgm_battle", "bgm_battle_guzheng_pipa")), immediate, 0.72)
+	else:
+		# 打完接着刚才的地方放，不从头来
+		var target := _explore_bgm_id()
+		var from := float(_explore_bgm_resume.get("pos", 0.0)) if str(_explore_bgm_resume.get("id", "")) == target else 0.0
+		_explore_bgm_resume = {}
+		_transition_bgm(target, immediate, 1.25, from)
 	_recompute_ambient_targets(immediate)
 
 
@@ -535,7 +557,7 @@ func _recompute_ambient_targets(immediate: bool = false) -> void:
 		_apply_ambient_volumes()
 
 
-func _transition_bgm(bgm_id: String, immediate: bool = false, duration_sec: float = BGM_CROSSFADE_SEC) -> void:
+func _transition_bgm(bgm_id: String, immediate: bool = false, duration_sec: float = BGM_CROSSFADE_SEC, from_sec: float = 0.0) -> void:
 	if bgm_id == _current_bgm_id and not immediate:
 		return
 	if not _streams.has(bgm_id):
@@ -544,7 +566,7 @@ func _transition_bgm(bgm_id: String, immediate: bool = false, duration_sec: floa
 	var next_idx := 1 - _bgm_active_idx
 	var next_p := _bgm_players[next_idx]
 	next_p.stream = stream
-	next_p.play(0.0)
+	next_p.play(from_sec)
 
 	_current_bgm_id = bgm_id
 	_bgm_switch_count += 1
@@ -824,6 +846,7 @@ func get_audio_stats() -> Dictionary:
 		"current_region": current_region_id,
 		"resolved_region": resolved_region_id,
 		"current_bgm": _current_bgm_id,
+		"bgm_position": _bgm_players[_bgm_active_idx].get_playback_position(),
 		"in_battle_mode": in_battle_mode,
 		"muted": is_muted(),
 		"bgm_switches": _bgm_switch_count,
