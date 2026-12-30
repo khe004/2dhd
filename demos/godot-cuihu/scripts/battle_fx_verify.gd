@@ -240,7 +240,7 @@ static func run(main_node: Node) -> void:
 			if not is_equal_approx((hero.sprite_mesh.mesh as QuadMesh).size.x, PlayerController.CELL_W_THRUST * BattleUnit.PIXEL_SIZE):
 				played.append(-1)
 		await tree.process_frame
-	check.call(bool(cast["executed"]) and played == ([0, 1, 2, 3, 4, 5] as Array[int]) and hero.active_sheet != "thrust", "thrust_plays_six_frames_in_order", str(played))
+	check.call(bool(cast["executed"]) and bm.phase != BattleManager.Phase.ANIMATING and played == ([0, 1, 2, 3, 4, 5] as Array[int]) and hero.active_sheet != "thrust", "thrust_plays_six_frames_in_order", str(played))
 	foe.set_sheet("thrust")
 	check.call(not foe.has_thrust_sheet() and foe.active_sheet == "combat", "only_hero_has_thrust_sheet", foe.active_sheet)
 	var relief := TextureLoader.load_tex("swordsman_thrust_normal.png").get_image()
