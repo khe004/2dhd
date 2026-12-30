@@ -4,8 +4,8 @@
   "license": "逐条见 assets[].license：程序合成的是 CC0-1.0，配乐里 Lyria 4 生成的单独注明",
   "seed": 20261220,
   "sample_rate": 44100,
-  "asset_count": 25,
-  "total_bytes": 9149216,
+  "asset_count": 26,
+  "total_bytes": 11128724,
   "assets": [
     {
       "id": "bgm_jiangnan_explore",
@@ -113,6 +113,24 @@
       "rms_dbfs": -18.22,
       "algorithm": "assets_build/141_scene_bgm/build_bgm.py：剪头尾、对齐循环点、统一响度",
       "description": "洛阳城探索配乐（扬琴、古筝，街市热闹）",
+      "license": "Kai 用 Google Lyria 4 生成（AI 生成，不属于本项目的 CC0 合成素材）"
+    },
+    {
+      "id": "bgm_battle",
+      "category": "bgm",
+      "res_path": "res://assets/audio/bgm/bgm_battle.ogg",
+      "filename": "bgm/bgm_battle.ogg",
+      "format": "OGG",
+      "loop": true,
+      "loop_offset_sec": 25.91,
+      "sample_rate": 48000,
+      "channels": 2,
+      "duration_sec": 106.91,
+      "bytes": 1979508,
+      "peak_dbfs": -1.8,
+      "rms_dbfs": -15.71,
+      "algorithm": "assets_build/141_scene_bgm/build_bgm.py：剪头尾、对齐循环点、统一响度",
+      "description": "普通战斗配乐（160 BPM，民乐加管弦和重鼓）",
       "license": "Kai 用 Google Lyria 4 生成（AI 生成，不属于本项目的 CC0 合成素材）"
     },
     {

@@ -30,6 +30,17 @@
       "fade": 0.2,
       "lufs": -16.0,
       "description": "洛阳城探索配乐（扬琴、古筝，街市热闹）"
+    },
+    {
+      "id": "bgm_battle",
+      "source": "04-普通战斗-Blade_of_Destiny.mp3",
+      "start": 0.48,
+      "loop_a": 26.39,
+      "loop_b": 107.39,
+      "fade": 0.1,
+      "lufs": -13.5,
+      "limit": true,
+      "description": "普通战斗配乐（160 BPM，民乐加管弦和重鼓）"
     }
   ]
 }
