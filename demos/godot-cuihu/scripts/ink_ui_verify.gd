@@ -2,7 +2,7 @@ class_name InkUIVerify
 extends RefCounted
 
 ## 看板 #47、#82 无头门禁：--verify-ink-ui
-## 图标栏和快捷键能开关六个全屏页面；人物、经脉、武学、任务、系统页显示的数和规则一致（门派页见 --verify-sect-panel）；
+## 图标栏和快捷键能开关七个全屏页面；人物、经脉、武学、任务、系统页显示的数和规则一致（门派页见 --verify-sect-panel）；
 ## 占位图都在、换图不用改代码；演示用的按键在正式界面里不响应。
 
 
@@ -34,7 +34,7 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 1. 主界面：演示控件收起，左上状态、右上图标
 	check.call(not hud.demo_root.visible and not hud.demo_controls and not player.demo_controls, "demo_controls_hidden_by_default")
-	check.call(hud.icon_bar.buttons.keys() == ["character", "meridian", "martial", "sect", "quest", "system"], "icon_bar_lists_built_features_only", str(hud.icon_bar.buttons.keys()))
+	check.call(hud.icon_bar.buttons.keys() == ["character", "meridian", "martial", "sect", "quest", "map", "system"], "icon_bar_lists_built_features_only", str(hud.icon_bar.buttons.keys()))
 	var vp := main_node.get_viewport().get_visible_rect()
 	dq.show_toast("学会了「绵掌」")
 	await _settle(tree)
@@ -469,6 +469,11 @@ static func setup_capture(main_node: Node, view: String) -> void:
 		ms.allocate_meridian_node(mid, false)
 	dq.accept_quest("q_bounty_heifeng_road", false)
 	dq.world_sects_marked = true
+	if view == "map": # 站在大路上看，去过洛阳和黑风官道
+		main_node.world_router.travel_to("T02_heifeng_road_proto", "from_west", true)
+		main_node.world_router.travel_to("C01_ly_south_gate", "from_road", true)
+		main_node.world_router.travel_to("W00_world_map", "from_luoyang", true)
+		main_node.player.set_pose(Vector3(186.0, 0.66, 97.8), 2, 0)
 	if view == "hud":
 		return
 	main_node.get_viewport().disable_3d = true # 页面盖满全屏，截图时不必渲染后面的场景

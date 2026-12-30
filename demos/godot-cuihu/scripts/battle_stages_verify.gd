@@ -29,6 +29,8 @@ const EXPECT := {
 	"houshan_python": "houshan_pool",
 	"houshan_wolves": "houshan_pines",
 	"wudang_ferry_thugs": "wild_road",
+	"road_bandits": "wild_road",
+	"road_wolves": "wild_road",
 }
 const UNIT_TOP := 1.65 # 角色头顶离地高度，算遮挡用
 
