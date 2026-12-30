@@ -278,6 +278,8 @@ func _refresh_stamina() -> void:
 
 static func _cn_day(n: int) -> String:
 	const D := ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"]
+	if n >= 1000:
+		return str(n)
 	if n >= 100: # 大地图上一趟走得久
 		var rest := n % 100
 		return str(D[floori(n / 100.0) % 10]) + "百" + ("零" if rest > 0 and rest < 10 else "一" if rest >= 10 and rest < 20 else "") + _cn_day(rest)

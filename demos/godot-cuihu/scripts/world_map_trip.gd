@@ -87,6 +87,7 @@ func walk(metres: float) -> void:
 		gs.set_flag(WALKED, walked, false)
 		gs.advance_day(1)
 		refresh_text()
+		router.refresh_atmosphere() # 走着走着换了季，草木、落叶落雪当场跟上
 	gs.set_flag(WALKED, walked, false)
 
 

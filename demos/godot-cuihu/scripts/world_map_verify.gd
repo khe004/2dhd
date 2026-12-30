@@ -231,6 +231,16 @@ static func run(main_node: Node3D) -> void:
 	check.call(map.trip.days_to("luoyang") == 0, "next_to_the_gate_is_today", str(map.trip.days_to("luoyang")))
 	router.encounters_off = false
 	map.folk.refresh_bands()
+	var was: Dictionary = gs.world_calendar.duplicate(true)
+	gs.world_calendar["season_index"] = 1 # 四月三十，再过一天就入夏
+	gs.world_calendar["day"] = GameStateStore.DAYS_PER_MONTH
+	router.refresh_atmosphere()
+	var before: String = main_node.atmosphere_system.get_season_name()
+	map.trip.walk(20.0)
+	var after: String = main_node.atmosphere_system.get_season_name()
+	check.call(before == "SPRING" and after == "SUMMER", "seasons_turn_while_walking", "%s -> %s" % [before, after])
+	gs.world_calendar = was
+	router.refresh_atmosphere()
 	check.call(CuihuHUD._cn_day(100) == "一百" and CuihuHUD._cn_day(103) == "一百零三" and CuihuHUD._cn_day(112) == "一百一十二" and CuihuHUD._cn_day(12) == "十二", "counts_past_a_hundred_days")
 	check.call(map.veg_mats.has(CragFlora.material()) and map.veg_mats.any(func(m: ShaderMaterial) -> bool: return m.shader.resource_path.ends_with("ground_tuft.gdshader")), "cliff_grass_follows_the_seasons")
 
