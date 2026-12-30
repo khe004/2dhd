@@ -111,7 +111,7 @@ func walk(metres: float) -> void:
 ## 到 id 这个地方要过几天；没有路返回 -1。门口一米来宽就算到了，坐渡船那一段不算走路
 func days_to(id: String) -> int:
 	var p := route_to(id)
-	if p.size() < 2:
+	if p.is_empty():
 		return -1
 	var len := 0.0
 	for i in range(1, p.size()):
@@ -127,12 +127,20 @@ func route_to(id: String) -> PackedVector2Array:
 	if p.is_empty() or p[-1].distance_to(door) > 4.0:
 		return PackedVector2Array()
 	p.append(door)
-	return p
+	return _keep_ashore(p)
+
+
+## 站在渡口边上，最近的路点可能已经在水里；要去的地方就在这一岸的话，把开头这几个水点去掉，免得白坐一趟船
+func _keep_ashore(p: PackedVector2Array) -> PackedVector2Array:
+	var i := 0
+	while i < p.size() - 1 and WorldMapLand.off_water(p[i]) < 0.6:
+		i += 1
+	return p.slice(i) if i > 0 and map.ferry.side_of(p[i]) == map.ferry.side_of(Vector2(player.position.x, player.position.z)) else p
 
 
 func go_to(id: String) -> bool:
 	path = route_to(id)
-	if path.size() < 2:
+	if path.is_empty():
 		return false
 	goal = id
 	_stuck = 0.0

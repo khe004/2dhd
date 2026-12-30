@@ -56,10 +56,15 @@ func setup(p_map: Node3D, p_player: PlayerController, p_router: WorldRouter) -> 
 
 ## 船到主角这一岸等着：刚到大地图、读档之后
 func wait_near_hero() -> void:
-	side = 0 if _hero().distance_to(land[0]) <= _hero().distance_to(land[1]) else 1
+	side = side_of(_hero())
 	_float_at(berth[side])
 	_face(land[side] - berth[side])
 	boatman.position = _stern()
+
+
+## 离哪一岸的渡口近
+func side_of(p: Vector2) -> int:
+	return 0 if p.distance_to(land[0]) <= p.distance_to(land[1]) else 1
 
 
 func _hero() -> Vector2:

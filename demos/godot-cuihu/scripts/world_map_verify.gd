@@ -287,6 +287,7 @@ static func run(main_node: Node3D) -> void:
 	var aboard := map.ferry.riding and player.controls_locked
 	for _i in range(90):
 		await tree.physics_frame
+	sv._write_slot("slot_1")
 	var mid: Array = sv.build_slot("slot_1").system_states[SaveManager.WORLD_KEY]["pos"]
 	check.call(map.ferry.riding and WorldMapLand.off_water(_hero(player)) < 0.0 and not sv.can_save() and not main_node.menu_pages.can_open() and Vector2(mid[0], mid[2]).distance_to(map.ferry.land[1]) < 0.1, "no_saving_or_menus_on_the_water", str([map.ferry.riding, sv.can_save(), mid]))
 	for _i in range(60 * 10):
@@ -294,6 +295,37 @@ static func run(main_node: Node3D) -> void:
 			break
 		await tree.physics_frame
 	check.call(offered and aboard and _hero(player).distance_to(map.ferry.land[0]) < 0.1 and not player.controls_locked and WorldMapLand.can_walk(_hero(player)) and map.ferry.side == 0, "ferry_crosses_the_river", str([offered, aboard, player.position]))
+	# 江心直接关窗口留下的档，读回来站在上船的岸边，船也在这一岸
+	var resumed := sv.load_slot("slot_1", true) == "ok"
+	await _settle(tree)
+	map = router.active_region_node as RegionWorldMap
+	check.call(resumed and _hero(player).distance_to(map.ferry.land[1]) < 0.1 and map.ferry.side == 1 and not player.controls_locked, "closing_mid_river_resumes_on_the_bank", str([resumed, player.position]))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(sv.slot_path("slot_1")))
+	# 站在岸边点同一岸的地方，不会被船送到对岸：落脚点和靠水的几步都试
+	router.encounters_off = true
+	map.folk.refresh_bands()
+	var ferried: Array[String] = []
+	var tried := 0
+	for bank in range(2):
+		for off: Vector2 in [Vector2.ZERO, Vector2(0.6, 0.0), Vector2(-0.6, 0.0), Vector2(0.0, 0.6), Vector2(0.0, -0.6), Vector2(0.4, -0.7), Vector2(-0.4, 0.7)]:
+			var foot: Vector2 = map.ferry.land[bank] + off
+			if not WorldMapLand.can_walk(foot):
+				continue
+			tried += 1
+			player.set_pose(_at(foot), 3, 0)
+			map.ferry.wait_near_hero()
+			await tree.physics_frame
+			map.trip.go_to(["luoyang", "wudang"][bank])
+			var began := _hero(player)
+			for _i in range(45):
+				await tree.physics_frame
+			if map.ferry.riding or _hero(player).distance_to(began) < 0.5:
+				ferried.append(str([bank, off]))
+				while map.ferry.riding:
+					await tree.physics_frame
+			map.trip.stop()
+	check.call(tried >= 6 and ferried.is_empty(), "same_bank_trips_stay_ashore", str([tried, ferried]))
+	router.encounters_off = false
 	# 自动赶路快到渡口时自己按了 [E]：过了江就停下，不会又坐回来
 	player.set_pose(_at(map.ferry.land[1] + Vector2(1.2, 0.3)), 3, 0)
 	map.ferry.wait_near_hero()
@@ -330,6 +362,13 @@ static func run(main_node: Node3D) -> void:
 	dq.try_interact_nearby(true)
 	await _arrive(tree, router)
 	check.call(router.current_region_id == CUIHU and EscortFate.day_of(gs.world_calendar) - sailed == 3, "boat_to_cuihu_takes_three_days", router.current_region_id)
+	var by_boat: Array = (router.get_region_data(CUIHU)["portals"] as Array).filter(func(p: Dictionary) -> bool: return p["portal_id"] == "portal_to_wudang")
+	sailed = EscortFate.day_of(gs.world_calendar)
+	router.interact_portal(by_boat[0], true)
+	await _settle(tree)
+	check.call(router.current_region_id == WUDANG and EscortFate.day_of(gs.world_calendar) - sailed == 3, "boat_to_wudang_takes_three_days", router.current_region_id)
+	router.travel_to(CUIHU, "default", true)
+	await _settle(tree)
 	player.set_pose(Vector3(-43.0, 0.67, -3.2), 3, 0)
 	await _settle(tree)
 	dq.try_interact_nearby(true)
