@@ -790,11 +790,25 @@ static func run(main_node: Node) -> void:
 	# 演到一半换地图：收干净，学会了还是要说
 	cs.auto_trigger = true
 	_dq.clear_toast()
+	var drill := router.active_region_node.find_children("WT_Drill_*", "MeshInstance3D", true, false)
+	var shown := func() -> int: return drill.filter(func(n: Node) -> bool: return (n as Node3D).visible).size()
+	var drill_seen: Array[int] = [shown.call()] # 练剑的弟子会挡镜头：演时让开，跳过、打断都要回来
 	_dir._play_lesson(gain)
 	await _frames(3)
+	drill_seen.append(shown.call())
+	cs.skip()
+	await _frames(3)
+	drill_seen.append(shown.call())
+	_dq.close_dialogue()
+	_dq.clear_toast()
+	_dir._play_lesson(gain)
+	await _frames(3)
+	drill_seen.append(shown.call())
 	var mid := cs.is_playing
 	cs.abort()
 	await _frames(2)
+	drill_seen.append(shown.call())
+	check.call(drill_seen == ([12, 0, 12, 0, 12] as Array[int]), "drill_makes_way_for_lesson", str(drill_seen))
 	check.call(mid and not cs.is_playing and not _main.player.controls_locked and not cs.scenes.has(CutscenePlayer.ONCE_ID) and _dq.toast_lbl.text.contains("鹤云步"), "aborted_lesson_cleans_up_and_tells")
 	# 话没说完就读档：旧的演出不留
 	_dir._lesson_show = gain
