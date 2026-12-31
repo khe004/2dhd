@@ -216,7 +216,7 @@ const WUDANG_SKILLS: Dictionary = {
 		"index": 3, "key": "4", "id": "zhenwu_sword", "name": "真武荡魔剑", "short_name": "荡魔剑",
 		"tag": "远处 3×3", "icon": "icon_skill_4_ult.png",
 		"qi_cost": 100, "qi_gain": 0, "cd": 6, "range": 3,
-		"target_mode": "GROUND_CELL", "aoe_type": "SQUARE_3X3", "mult": 2.30, "ends_turn": true, "detonate": true, "wuji_deal": 0.10,
+		"target_mode": "GROUND_CELL", "aoe_type": "SQUARE_3X3", "mult": 2.30, "ends_turn": true, "detonate": true, "wuji_deal": 0.20,
 		"desc": "北斗亮起，一剑从天而落，打远处 3×3 一片，引爆攒下的剑气，无极一次打光。",
 		"mini_aoe": [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3]], "mini_origin": [2, 2],
 	},
@@ -272,7 +272,7 @@ const WUDANG_SKILLS: Dictionary = {
 		"index": 3, "key": "4", "id": "taiji_fist", "name": "太极拳", "short_name": "太极拳",
 		"tag": "远处 · 一大圈 21 格", "icon": "icon_skill_4_ult.png",
 		"qi_cost": 90, "qi_gain": 0, "cd": 5, "range": 3,
-		"target_mode": "GROUND_CELL", "aoe_type": "DISC_5X5", "mult": 1.90, "ends_turn": true, "cinematic": 3.10, "taiji": true, "taiji_deal": 0.03,
+		"target_mode": "GROUND_CELL", "aoe_type": "DISC_5X5", "mult": 1.90, "ends_turn": true, "cinematic": 3.10, "taiji": true, "taiji_deal": 0.07,
 		"desc": "推出一轮太极，在远处的地上飞旋，连磨带甩，打一大圈 21 格。太极用掉几层，就化成几层无极。",
 		"mini_aoe": [[1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [1, 4], [2, 4], [3, 4]], "mini_origin": [2, 2],
 	},
@@ -288,6 +288,7 @@ const BARE_FIST: Dictionary = {
 	"mini_aoe": [[2, 1]], "mini_origin": [2, 2],
 }
 
+const AUTO_GUIYUAN := 0.12 # 自动战斗：一层归元当几成攻击看
 const AUTO_LEAP_GAIN := 1.15 # 自动战斗：跳过去比走过去多打一成半才用轻功
 const GENTLE_AURA := 0.38 # 护体气的浓淡，1 是平常
 const MIANJIN_MULT := 0.20 # 绵劲每层每回合掉血，按主角攻击算
@@ -3763,6 +3764,7 @@ func _best_auto_attack(from_cells: Array[Vector2i]) -> Dictionary:
 
 func _score_aoe(skill_idx: int, from_cell: Vector2i, aoe: Array[Vector2i]) -> float:
 	var total := 0.0
+	var marked := false
 	_auto_opens = false
 	_crowd = _count_foes(aoe) if skills[skill_idx].has("crowd_bonus") else 0
 	for c in aoe:
@@ -3776,6 +3778,10 @@ func _score_aoe(skill_idx: int, from_cell: Vector2i, aoe: Array[Vector2i]) -> fl
 			total += float(est["wound"]) * u.max_hp / maxi(1, InnerInjury.full_qi(u)) / InnerInjury.RATE * 0.6 # 内伤折成气血，按六成看
 			if est["ward"] == "held": # 打不破也算磨掉了一截护体
 				total += float(est["raw"]) * 0.35 * float(est["break_power"]) / float(u.ward)
+			marked = marked or Statuses.layers(u, "burn") + Statuses.layers(u, "slack") > 0
+	if total > 0.0: # 归元没满时，能攒的招高看一点
+		var gain := WudangTriad.gain_of(skills[skill_idx], Wuxing.skill_vein(hero, str(skills[skill_idx]["id"])), marked)
+		total += hero.atk * AUTO_GUIYUAN * mini(gain, WudangTriad.MAX_GUIYUAN - hero.guiyuan)
 	return total
 
 

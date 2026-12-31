@@ -143,7 +143,7 @@ static func run(main_node: Node) -> void:
 	foe = _bm.dummies[0]
 	check.call(hero.max_taiji == 5 and hero.taiji == 1, "taiji_opens_with_a_layer", "%d/%d" % [hero.taiji, hero.max_taiji])
 	hero.taiji = 5
-	check.call(is_equal_approx(InnerArts.take_mult(hero), 0.75) and InnerArts.reflects(hero), "full_taiji_softens_and_returns")
+	check.call(is_equal_approx(InnerArts.take_mult(hero), 0.70) and InnerArts.reflect_slacks(hero), "full_taiji_softens_and_slacks")
 	_leave()
 	_front(ms, InnerArts.HOUTU, 5)
 	_enter("wudang_spar_song")
