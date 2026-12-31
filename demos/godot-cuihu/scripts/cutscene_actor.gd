@@ -178,7 +178,7 @@ func add_art_sheets(stem: String) -> void:
 	if ResourceLoader.exists("res://assets/textures/%s_sheet.png" % walk):
 		_tex["step"] = [TextureLoader.load_tex(walk + "_sheet.png"), TextureLoader.load_tex(walk + "_normal.png")]
 	_tex.merge(BattleUnit.gait_sheets(stem.trim_prefix("npc_")))
-	for k: String in ["combat", "palm"]:
+	for k: String in ["combat", "palm", "sweep"]:
 		for s: String in [stem, stem.replace("npc_", "enemy_")]:
 			var file := "%s_%s_sheet.png" % [s, k]
 			if not _tex.has("art_" + k) and ResourceLoader.exists("res://assets/textures/" + file):
@@ -323,14 +323,21 @@ func apply() -> void:
 	elif pose == "art":
 		sheet = _art_sheet
 		col = _art_col
-		if player == null and not (sheet == "run" and _tex.has("run")): # 师姐的轻功用自己的跑步图；别人只有掌法和剑法两张，借最接近的
-			if ArtShow.PALM_COLS.has(sheet):
-				col = ArtShow.PALM_COLS[sheet][col]
-			col = col % 4
-			sheet = "art_combat" if sheet == "combat" and _tex.has("art_combat") else "art_palm"
+		if player == null and not (sheet == "run" and _tex.has("run")): # 师姐的轻功用自己的跑步图；别人只有掌法、剑法和六帧的扫，借最接近的
+			var act := _art_col # 四列里 1、2 是出手
+			if ArtShow.SWORD_TO_COMBAT.has(sheet):
+				var own := ArtShow.sword_for_others(sheet, col, _tex.has("art_sweep"))
+				sheet = own[0]
+				col = own[1]
+				act = col
+			if sheet != "art_sweep":
+				if ArtShow.PALM_COLS.has(sheet):
+					col = ArtShow.PALM_COLS[sheet][col]
+				col = col % 4
+				sheet = "art_combat" if sheet == "combat" and _tex.has("art_combat") else "art_palm"
 			if _art_sheet == "walk" or not _tex.has(sheet):
 				sheet = "walk"
-				col = 3 if _has_talk_cols and _art_sheet != "walk" and _art_col in [1, 2] else 0
+				col = 3 if _has_talk_cols and _art_sheet != "walk" and act in [1, 2] else 0
 	elif pose == "sit" and player != null: # 盘腿吐纳
 		sheet = "channel"
 		col = int(_anim_t * 4.0) % 4
@@ -370,7 +377,7 @@ func apply() -> void:
 		var pair: Array = _tex[sheet]
 		_mat.set_shader_parameter("albedo_tex", pair[0])
 		_mat.set_shader_parameter("normal_tex", pair[1])
-		var cols := PlayerController.GAIT_FRAMES if sheet in ["gait", "run"] else 4
+		var cols := PlayerController.GAIT_FRAMES if sheet in ["gait", "run"] else PlayerController.SWORD_COLS if sheet == "art_sweep" else 4
 		_mat.set_shader_parameter("grid_size", Vector2(float(cols), 2.0 if sheet == "hurt" else 4.0))
 		_quad.size = Vector2((pair[0] as Texture2D).get_width() / float(cols), _cell_h) * PlayerController.PIXEL_SIZE
 	_mat.set_shader_parameter("frame_coords", Vector2(float(col), float(row) if sheet != "hurt" else (1.0 if row == 1 else 0.0)))

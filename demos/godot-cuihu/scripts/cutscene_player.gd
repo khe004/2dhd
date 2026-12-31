@@ -1154,6 +1154,12 @@ func _perform_art(a: CutsceneActor, art: String, is_async: bool) -> void:
 		_art_vfx.clear_all(), "tick": show.tick})
 
 
+## 挡镜头的人先藏起来，收场时（演完、跳过、被打断）自动放回来
+func hide_until_end(n: Node3D) -> void:
+	n.visible = false
+	_hidden_npcs.append(n)
+
+
 ## 临时编的一段演出（学武功时师徒各打一手）：不记旗标，演完就丢
 func play_once(scene: Dictionary, cast: Dictionary, on_done: Callable) -> bool:
 	if not auto_trigger or not can_start():
