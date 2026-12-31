@@ -114,8 +114,14 @@ static func effect_lines(sk: Dictionary, hero: BattleUnit) -> Array[String]:
 		lines.append("打中叠剑气 %d 层" % int(sk["sword_qi"]))
 	if bool(sk.get("detonate", false)):
 		lines.append("引爆剑气，每层 +%d%%" % roundi((BattleManager.SWORD_QI_MULT + float(sk.get("detonate_bonus", 0.0))) * 100.0))
-	if bool(sk.get("taiji", false)) and hero != null and hero.taiji > 0:
-		lines.append("用光太极 %d 层" % hero.taiji)
+	if int(sk.get("guiyuan", 0)) > 0:
+		lines.append("打中攒归元 %d 层" % int(sk["guiyuan"]))
+	if bool(sk.get("taiji", false)):
+		lines.append("太极变无极，每层 +%d%%" % roundi((InnerArts.TAIJI_DEAL + float(sk.get("taiji_deal", 0.0))) * 100.0))
+	if sk.has("wuji_deal"):
+		lines.append("用光无极，每层再 +%d%%" % roundi(float(sk["wuji_deal"]) * 100.0))
+	if sk.has("land_guiyuan"):
+		lines.append("身边每个敌人，归元 1 层")
 	if sk.has("knockback"):
 		lines.append("打退 %d 格%s" % [int(sk["knockback"]), "，引爆绵劲" if sk.has("burst_mianjin") else ""])
 	if sk.has("next_hit"):
@@ -150,8 +156,12 @@ func show_enemy(u: BattleUnit) -> void:
 		marks.append("筋脉扣死")
 	elif u.pulse_locks > 0:
 		marks.append("扣脉 %d" % u.pulse_locks)
+	if u.guiyuan > 0:
+		marks.append("归元 %d" % u.guiyuan)
 	if u.taiji > 0:
 		marks.append("太极 %d" % u.taiji)
+	if u.wuji > 0:
+		marks.append("无极 %d" % u.wuji)
 	for id: String in Statuses.ORDER:
 		if Statuses.layers(u, id) > 0:
 			marks.append("%s %d" % [Statuses.INFO[id]["name"], Statuses.layers(u, id)])

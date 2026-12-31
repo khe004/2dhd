@@ -7,7 +7,7 @@ extends InkPage
 const HAND := [DialogueQuestManager.QuestStatus.ACTIVE, DialogueQuestManager.QuestStatus.READY_TURNIN]
 const PATH_TOP := 250.0
 const PATH_LEN := 620.0
-const VEIN_KEYS := {"纯阳": "chunyang", "归元": "guiyuan", "金刚": "jingang", "惊雷": "jinglei", "玄阴": "xuanyin"}
+const VEIN_KEYS := {"纯阳": "chunyang", "混元": "guiyuan", "金刚": "jingang", "惊雷": "jinglei", "玄阴": "xuanyin"}
 
 var dq: DialogueQuestManager
 var icons: CharacterPage # 物品图标表在人物页

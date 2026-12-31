@@ -143,8 +143,8 @@ const VEIN_PRESETS: Dictionary = {
 	"guiyuan": {
 		"id": "vein_guiyuan",
 		"vein_id": "guiyuan",
-		"name": "归元 · 素白玉",
-		"hud_label": "V 归元玉气",
+		"name": "混元 · 素白玉",
+		"hud_label": "V 混元玉气",
 		"fallback_style": QiStyle.CYAN_LOTUS,
 		"core": Color(0.96, 0.97, 0.93),
 		"mid": Color(0.70, 0.80, 0.74),
