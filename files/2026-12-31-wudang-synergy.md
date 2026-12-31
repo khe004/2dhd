@@ -1,4 +1,4 @@
-# 武当武学的联动（看板 #147）
+# 武当武学的联动（看板 #150）
 
 武当的路数定成借力打力：归元收，太极化，无极发。规则写在 `demos/godot-cuihu/scripts/wudang_triad.gd`，说明和各招用处见 [武当派武功表](../docs/WUDANG_MARTIAL_ARTS.md)。
 

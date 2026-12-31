@@ -1,7 +1,7 @@
 class_name TriadVerify
 extends RefCounted
 
-## 看板 #147 无头门禁：--verify-triad。归元、太极、无极（规则在 wudang_triad.gd）：
+## 看板 #150 无头门禁：--verify-triad。归元、太极、无极（规则在 wudang_triad.gd）：
 ## 挡伤回气、挨打化太极、反震、无极震一圈、各招的联动，主角和对手都一样；最后用自动出招比四套武当打法。
 
 const SONG := "wudang_spar_song"
