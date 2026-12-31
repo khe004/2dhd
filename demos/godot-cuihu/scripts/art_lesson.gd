@@ -125,7 +125,7 @@ static func _watch_spot(player: PlayerController, others: Array[Vector3], at: Ve
 	return Vector3.INF
 
 
-## 录像：--demo-lesson=<npc 或空>,<武功>；--demo-lesson=scene,<演出 id> 录一段剧情演出，对白自动翻
+## 录像：--demo-lesson=<npc 或空>,<武功>[,clear]，clear 藏起挡镜头的练剑弟子；--demo-lesson=scene,<演出 id> 录一段剧情演出，对白自动翻
 static func demo(main_node: Node, spec: String) -> void:
 	var arg := spec.split(",")
 	var cs: CutscenePlayer = main_node.get("cutscene_player")
@@ -153,6 +153,9 @@ static func demo(main_node: Node, spec: String) -> void:
 	(main_node.get("sect_story_director") as SectStoryDirector).sync_world()
 	cs.auto_trigger = true
 	await main_node.get_tree().create_timer(1.0).timeout
+	if arg.size() > 2 and arg[2] == "clear": # 广场上练剑的弟子会挡在前面，录动作时先藏起来
+		for d: Node in main_node.find_children("WT_Drill_*", "Node3D", true, false):
+			(d as Node3D).visible = false
 	var name_of := (main_node.get("martial_meridian_system") as MartialMeridianSystem).display_name_of(arg[1])
 	if not play(cs, player, dq, arg[0], arg[1], "学会了「%s」" % name_of):
 		push_error("演出没开成")

@@ -674,6 +674,41 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 	wide.append(master._quad.size.x / PlayerController.PIXEL_SIZE)
 	check.call(roundi(wide[1]) == 96 and roundi(wide[2]) == 96 and is_equal_approx(wide[0], wide[3]), "qingxu_whisk_fits", str(wide))
 	master.free()
+	# 学剑法的演示（ArtShow）：主角用六帧的刺、扫、运剑；师父有“扫”的用扫，刺退回四列，没有扫的全退回四列
+	var hero_actor := CutsceneActor.new()
+	main_node.add_child(hero_actor)
+	hero_actor.setup_player(main_node.get("player") as PlayerController)
+	for who: String in ["npc_wudang_song", "npc_wudang_qingxu", "npc_wudang_song_no_sweep"]:
+		var teacher := CutsceneActor.new()
+		main_node.add_child(teacher)
+		var stem := who.trim_suffix("_no_sweep")
+		teacher.setup_npc(stem + "_sheet.png", stem + "_normal.png")
+		teacher.add_art_sheets(stem)
+		if who.ends_with("_no_sweep"):
+			teacher._tex.erase("art_sweep")
+		var bad: Array[String] = []
+		for sword: Array in [["taiyi_sword", "thrust", [0, 2, 3, 5], [0, 1, 2, 3], []], ["liuyun_sword", "thrust", [0, 1, 2, 3, 4, 5], [0, 1, 1, 2, 2, 3], []],
+			["liangyi_sword", "sweep", [0, 1, 2, 3, 4, 3, 5], [0, 1, 1, 2, 1, 2, 3], [0, 1, 2, 3, 4, 3, 5]],
+			["taiji_sword", "form", [0, 1, 2, 1, 1, 3, 4, 5], [0, 1, 2, 1, 1, 2, 2, 3], [0, 1, 3, 1, 1, 3, 4, 5]],
+			["zhenwu_sword", "form", [0, 1, 1, 1, 3, 3, 3, 4, 5], [0, 1, 1, 1, 2, 2, 2, 2, 3], [0, 1, 1, 1, 3, 3, 3, 4, 5]]]:
+			var by_sweep := teacher._tex.has("art_sweep") and not (sword[4] as Array).is_empty()
+			var pose_cols: Array = sword[4] if by_sweep else sword[3]
+			var beats: Array = ArtShow.SHOWS[sword[0]]["beats"]
+			var hero_cols := []
+			var teacher_cols := []
+			for b: Array in beats:
+				hero_actor.show_art(str(sword[1]), int(b[2]))
+				hero_cols.append(roundi((hero_actor._mat.get_shader_parameter("frame_coords") as Vector2).x))
+				teacher.show_art(str(sword[1]), int(b[2]))
+				teacher_cols.append(roundi((teacher._mat.get_shader_parameter("frame_coords") as Vector2).x))
+			var grid_x := (teacher._mat.get_shader_parameter("grid_size") as Vector2).x
+			var cell := roundi(teacher._quad.size.x / PlayerController.PIXEL_SIZE)
+			if beats[0][1] != sword[1] or hero_cols != sword[2] or hero_actor.player.active_sheet != sword[1] or teacher_cols != pose_cols or teacher._sheet != ("art_sweep" if by_sweep else "art_combat") or grid_x != (6.0 if by_sweep else 4.0) or by_sweep and cell != 160:
+				bad.append("%s %s %s %s %d" % [sword[0], hero_cols, teacher_cols, teacher._sheet, cell])
+		check.call(bad.is_empty(), "sword_lesson_poses_%s" % who, str(bad))
+		teacher.free()
+	hero_actor.set_pose("idle")
+	hero_actor.free()
 	# 老翁没有跑步图，剧情里让他跑就用走路图
 	var elder := CutsceneActor.new()
 	main_node.add_child(elder)
