@@ -15,6 +15,7 @@ const CHUNYANG := "art_wudang_chunyang"
 const TAIJI := "art_wudang_taiji"
 const DANDING := "art_quanzhen_danding"
 const YIJIN := "art_yijin_xisuijing"
+const BAICHUAN := JianghuArts.BAICHUAN
 const XUANYIN := "art_xuanyin" # 只有对手会
 
 const BUFF_TURNS := 3
@@ -41,6 +42,7 @@ const CHANNEL := {
 	TAIJI: {"guard": 0.70, "ward": 0.40, "taiji": 2, "tag": "心法 · 守势", "note": "护体回四成，太极 2 层"},
 	DANDING: {"deal": 1.15, "break": 1.15, "tag": "心法 · 攻势", "note": "伤害、摧破 +15%"},
 	YIJIN: {"mend": 0.30, "once": true, "tag": "心法 · 护体", "note": "破体也能聚起三成护体"},
+	BAICHUAN: {"qi": NOURISH_QI, "cd": 3, "cool": 1, "tag": "心法 · 养气", "note": "别的招冷却少一回合"},
 	XUANYIN: {"hit": {"frost": 1}, "tag": "心法 · 寒劲", "note": "打中叠寒霜"},
 }
 const PLAIN := {"deal": 1.25, "tag": "心法 · 增伤", "note": "出招增伤 25%"} # 孤立测试没有内功时
@@ -55,6 +57,7 @@ const PERKS := {
 	EMEI: [[4, "运功", "清掉自己 2 层负面状态"], [7, "常驻", "每回合回 10 真气"], [10, "常驻", "真气过半时少受一成伤害"]],
 	CHUNYANG: [[4, "运功", "身边一圈敌人各叠 2 层灼烧"], [7, "常驻", "火行招式伤害 +10%"], [10, "常驻", "打中灼烧的敌人，回 10 真气"]],
 	TAIJI: [[4, "常驻", "开打自带 1 层太极"], [7, "常驻", "太极上限变 5 层"], [10, "常驻", "太极叠满时挨打，还回两成伤害"]],
+	BAICHUAN: [[4, "运功", "多回 15 真气"], [7, "常驻", "每门江湖武学再多加 1% 伤害"], [10, "常驻", "五格全是江湖武学，出招真气少两成"]],
 	DANDING: [[4, "常驻", "调息多回三成"], [7, "常驻", "绝式少耗两成真气"], [10, "常驻", "每场第一次绝式不耗真气"]],
 	YIJIN: [[4, "运功", "清光自己的负面状态"], [7, "常驻", "破体少一回合"], [10, "常驻", "每场一次，气血见底时不倒，回三成"]],
 }
@@ -118,7 +121,7 @@ static func channel_def(art: String, rank: int) -> Dictionary:
 		notes.append(str(c["note"]))
 	var out := {"tag": c["tag"], "range": 0, "qi_cost": 0 if c.has("qi") else COST, "qi_gain": 0, "cd": int(c.get("cd", 4)), "notes": notes}
 	if c.has("qi"):
-		out["qi_gain"] = int(c["qi"]) + (15 if art in [TUNA, TAIHUA] and rank >= 5 else 0)
+		out["qi_gain"] = int(c["qi"]) + (15 if (art in [TUNA, TAIHUA] and rank >= 5) or (art == BAICHUAN and rank >= 4) else 0)
 	elif not c.has("once"):
 		notes.append("持续三回合")
 	return out

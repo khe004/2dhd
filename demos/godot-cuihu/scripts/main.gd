@@ -364,6 +364,7 @@ func _ready() -> void:
 	add_child(sect_manager)
 	sect_manager.load_data()
 	sect_manager.bind_player(game_state, martial_meridian_system)
+	battle_manager.hero_has_no_sect = func() -> bool: return sect_manager.home_sect_id() == ""
 
 	# #15 门派内容：拜师考核、日常小抉择、门派剧情与出师（data/sect_content.json），门派进度挂进存档（#23）
 	sect_story_director = SectStoryDirector.new()

@@ -118,6 +118,12 @@ static func effect_lines(sk: Dictionary, hero: BattleUnit) -> Array[String]:
 		lines.append("用光太极 %d 层" % hero.taiji)
 	if sk.has("knockback"):
 		lines.append("打退 %d 格%s" % [int(sk["knockback"]), "，引爆绵劲" if sk.has("burst_mianjin") else ""])
+	if sk.has("wall_stun"):
+		lines.append("撞上墙或人，停一回合")
+	if sk.has("ward_crush"):
+		lines.append("护体越满越重，最多 +%d%%" % roundi(float(sk["ward_crush"]) * 100.0))
+	if sk.has("hit_ward"):
+		lines.append("打中一人，护体回 %d%%" % roundi(float(sk["hit_ward"]) * 100.0))
 	if sk.has("next_hit"):
 		lines.append("下一招 +%d%%" % roundi(float(sk["next_hit"]) * 100.0))
 	var marks: Dictionary = sk.get("apply", {})
