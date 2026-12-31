@@ -69,7 +69,7 @@ func setup(p_saves: SaveManager, p_dq: DialogueQuestManager, p_player: PlayerCon
 	hud.menu_requested.connect(toggle)
 	hud.bind_status(gs, ms)
 	system_page.loading.connect(_on_loading)
-	saves.slot_loaded.connect(close.unbind(1))
+	saves.slot_loaded.connect(_on_slot_loaded.unbind(1))
 	saves.slot_saved.connect(func(_id: String, is_auto: bool) -> void:
 		if is_auto:
 			_flash_auto("已自动存档")
@@ -192,6 +192,18 @@ static func _key_of(kev: InputEventKey) -> Key:
 
 
 ## 一次操作会连着发好几个信号，攒到这一帧末尾只重建一次
+## 旧存档的穴位退过点：墨幕散了直接带到经脉页，免得忘了重点就去打架
+func _on_slot_loaded() -> void:
+	close()
+	if not martial.points_refunded:
+		return
+	martial.points_refunded = false
+	meridian_page.notice = "经脉改过了，点过的穴位都已退回，请重新点一遍"
+	while not can_open(): # 墨幕还没散，或者一读进来就在说话
+		await get_tree().process_frame
+	open("meridian")
+
+
 func _on_data_changed() -> void:
 	if is_open and not _dirty:
 		_dirty = true

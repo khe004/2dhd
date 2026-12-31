@@ -9,7 +9,6 @@ extends Resource
 @export var vein_id: String = "guiyuan" # jingang | jinglei | xuanyin | chunyang | houtu | guiyuan
 @export var tier: String = "fan"        # fan | liang | shang | jue | zongshi
 @export var tier_label: String = "凡品"
-@export var meridian_pts_per_break: int = 1 # 每升两重给一次
 @export var max_rank: int = 10
 @export var knowledge_req: int = 1
 @export var base_mp_cost: int = 40

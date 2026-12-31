@@ -1466,9 +1466,9 @@ func _parse_cli_capture() -> void:
 		martial_meridian_system.upgrade_internal_art("art_wudang_chunyang", 3)
 		martial_meridian_system.upgrade_internal_art("art_emei_shierzhuang", 3)
 		martial_meridian_system.apply_preset(0, false)
-		martial_meridian_system.allocate_meridian_node("ren", false)
-		martial_meridian_system.allocate_meridian_node("du", false)
-		martial_meridian_system.allocate_meridian_node("yin", false)
+		martial_meridian_system.press_node("ren", 0)
+		martial_meridian_system.press_node("du", 0)
+		martial_meridian_system.press_node("yin", 0)
 		menu_pages.open("meridian")
 		_snap_camera_to_preset(0)
 	elif capture_mode == "growth_vein_jingang" or capture_mode == "growth_vein_guiyuan":

@@ -23,7 +23,7 @@ static func run(main_node: Node) -> void:
 			failures.append(label)
 			push_error("[STAMINA_FAIL] %s %s" % [label, detail])
 
-	# 1. 上限：身法、轻功重数、带脉第三穴
+	# 1. 上限：身法、轻功重数
 	gs.reset_to_new_game(false)
 	ms.reset_to_showcase_state(false)
 	gs.pill_attr_bonuses["agility"] = 4
@@ -33,9 +33,8 @@ static func run(main_node: Node) -> void:
 	var sid := ms.equipped_in_slot(MartialMeridianSystem.QINGGONG_SLOT)
 	var cap := gs.max_stamina
 	ms.learned_skill_ranks[sid] = 3
-	for _i in range(3):
-		ms.allocate_meridian_node("dai")
-	check.call(gs.max_stamina == cap + 6 + 20, "cap_grows_with_rank_and_dai", str(gs.max_stamina))
+	ms.growth_changed.emit()
+	check.call(gs.max_stamina == cap + 6, "cap_grows_with_rank", str(gs.max_stamina))
 	var base := int(BattleManager.skill_def(sid)["stamina_cost"])
 	check.call(ms.stamina_cost(sid, base) == base - 2 and ms.stamina_cost(sid, 6) == 5, "practice_saves_stamina")
 	for id: String in ms.skills_for_slot(MartialMeridianSystem.QINGGONG_SLOT):

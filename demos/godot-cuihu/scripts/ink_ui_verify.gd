@@ -168,6 +168,11 @@ static func run(main_node: Node) -> void:
 	check.call(not mp.in_detail and _overflow(mp.stage) == "", "overview_text_fits", _overflow(mp.stage))
 	for mid in MartialMeridianSystem.MERIDIAN_ORDER:
 		mp.meridian_id = mid
+		mp.rebuild()
+		await _settle(tree)
+		check.call(mp.words_bottom <= 614.0, "overview_%s_words_clear_the_points" % mid, str(mp.words_bottom))
+	for mid in MartialMeridianSystem.MERIDIAN_ORDER:
+		mp.meridian_id = mid
 		mp.enter()
 		await _settle(tree)
 		var web := mp.stage.find_child("Node_0", true, false).get_parent() as Control
@@ -175,36 +180,39 @@ static func run(main_node: Node) -> void:
 		for i in range(mp.nodes().size()):
 			var hit := mp.stage.find_child("Node_%d" % i, true, false) as Control
 			ok = ok and hit != null and vp.encloses(hit.get_global_rect()) and web != null
-		for i in [3, 4]:
+		for i in [0, 4, 6, 9]:
 			mp.node_index = i
 			mp.rebuild()
 			await _settle(tree)
-			ok = ok and mp.gate_bottom > 0.0 and mp.gate_bottom <= 526.0
+			ok = ok and mp.words_bottom > 0.0 and mp.words_bottom <= 452.0
 		check.call(ok and _overflow(mp.stage) == "", "detail_%s_nodes_and_text_fit" % mid, _overflow(mp.stage))
 	mp.meridian_id = "ren"
 	mp.enter()
 	await _settle(tree)
 	var before := ms.get_available_meridian_points()
-	var cost := int((mp.nodes()[0] as Dictionary)["cost"])
+	var cost := ms.click_cost("ren", 0, 0)
 	mp.action_btn.pressed.emit()
 	await _settle(tree)
-	check.call(ms.get_meridian_unlocked_count("ren") == 1 and ms.get_available_meridian_points() == before - cost and mp.node_index == 1, "open_node_spends_points")
-	mp.pick_node(3)
+	check.call(ms.node_level("ren", 0) == 1 and ms.get_available_meridian_points() == before - cost and mp.node_index == 0 and _text(mp.stage).contains("已点"), "open_node_spends_points")
+	mp.pick_node(0)
 	await _settle(tree)
-	check.call(mp.action_btn.disabled and _text(mp.stage).contains("先打通"), "locked_node_says_what_comes_first")
+	check.call(ms.node_level("ren", 0) == 2, "click_the_picked_node_to_press_it")
+	mp.pick_node(4)
+	await _settle(tree)
+	check.call(mp.action_btn.disabled and _text(mp.stage).contains("先圆满"), "locked_node_says_what_comes_first")
 	mp.open_node()
-	check.call(ms.get_meridian_unlocked_count("ren") == 1, "locked_node_cannot_open")
+	check.call(ms.node_level("ren", 4) == 0, "locked_node_cannot_open")
 	mp.wash_btn.pressed.emit()
 	await _settle(tree)
-	check.call(ms.get_meridian_unlocked_count("ren") == 0 and ms.get_available_meridian_points() == before, "wash_refunds_everything")
+	check.call(ms.get_meridian_spent_points("ren") == 0 and ms.get_available_meridian_points() == before, "wash_refunds_everything")
 	_press(main_node, KEY_RIGHT)
 	await _settle(tree)
 	check.call(mp.meridian_id == "du" and mp.in_detail, "right_arrow_next_meridian")
 	_press(main_node, KEY_ESCAPE)
 	await _settle(tree)
 	check.call(pages.is_open and not mp.in_detail, "esc_goes_back_to_overview_first")
-	ms.allocate_meridian_node("ren", false)
-	ms.allocate_meridian_node("du", false)
+	ms.press_node("ren", 0)
+	ms.press_node("du", 0)
 	mp.rebuild()
 	mp.wash_all_btn.pressed.emit()
 	mp.wash_all()
@@ -465,8 +473,18 @@ static func setup_capture(main_node: Node, view: String) -> void:
 	for i in range(3):
 		ms.upgrade_internal_art(ms.primary_internal_id, 9)
 	ms.reset_all_meridians(false)
-	for mid: String in ["ren", "ren", "ren", "du", "du", "yang", "yin", "chong"]:
-		ms.allocate_meridian_node(mid, false)
+	ms.bonus_meridian_points = 400
+	ms.learned_internal_ranks["art_tuna_basic"] = 7
+	MeridianVerify.open_path(ms, "ren", 4)
+	for i: int in [0, 0, 1, 1, 2, 2, 5, 5, 5, 6, 7]:
+		ms.press_node("ren", i)
+	for pair: Array in [["du", 0], ["du", 1], ["yang", 0], ["yang", 0], ["yang", 0], ["yin", 0], ["chong", 0]]:
+		ms.press_node(pair[0], pair[1])
+	if view != "ren" and MartialMeridianSystem.MERIDIAN_ORDER.has(view):
+		ms.bonus_meridian_points = 1500
+		MeridianVerify.open_path(ms, view, 6)
+		MeridianVerify.open_path(ms, view, 4)
+		ms.press_node(view, 7)
 	dq.accept_quest("q_bounty_heifeng_road", false)
 	dq.world_sects_marked = true
 	if view == "map": # 站在大路上看，去过洛阳和黑风官道

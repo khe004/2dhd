@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "_comment": "看板 #10 五行内力、心法、招式与六大经脉配置（规格见 WORLDVIEW.md 4.1 与 SYSTEMS_PLAN.md 2.4）。所有名称均取自公版古籍、传统武术或本项目原创，零版权风险。",
-  "tier_meridian_points": {
-    "fan": { "label": "凡品", "points_per_break": 1, "color_hex": "#A8A496" },
-    "liang": { "label": "良品", "points_per_break": 1, "color_hex": "#5E8B6A" },
-    "shang": { "label": "上品", "points_per_break": 2, "color_hex": "#4B7596" },
-    "jue": { "label": "绝品", "points_per_break": 2, "color_hex": "#8B5A8E" },
-    "zongshi": { "label": "宗师", "points_per_break": 3, "color_hex": "#B47A32" }
+  "tiers": {
+    "fan": { "label": "凡品", "color_hex": "#A8A496" },
+    "liang": { "label": "良品", "color_hex": "#5E8B6A" },
+    "shang": { "label": "上品", "color_hex": "#4B7596" },
+    "jue": { "label": "绝品", "color_hex": "#8B5A8E" },
+    "zongshi": { "label": "宗师", "color_hex": "#B47A32" }
   },
   "conflict_qi_cost_step": 0.08,
   "veins": [
@@ -231,7 +231,7 @@
       "source_note": "本项目原型原创招式"
     },
     {
-      "skill_id": "sword_array_ult", "gate_meridian": "chong",
+      "skill_id": "sword_array_ult", "gate_meridian": "yang",
       "display_name": "翠湖剑阵",
       "weapon_type": "sword",
       "vein_id": "chunyang",
@@ -316,7 +316,7 @@
       "source_note": "公版剑法通用名，招式效果为本项目原创"
     },
     {
-      "skill_id": "liangyi_sword", "gate_meridian": "chong",
+      "skill_id": "liangyi_sword", "gate_meridian": "ren",
       "display_name": "两仪剑",
       "weapon_type": "sword",
       "vein_id": "guiyuan",
@@ -475,7 +475,7 @@
       "source_note": "公版武功通用名，招式效果为本项目原创"
     },
     {
-      "skill_id": "iron_palm", "gate_meridian": "du",
+      "skill_id": "iron_palm", "gate_meridian": "yang",
       "display_name": "震山铁掌",
       "weapon_type": "fist",
       "vein_id": "chunyang",
@@ -493,83 +493,140 @@
       "source_note": "公版武功通用名，招式效果为本项目原创"
     }
   ],
+  "meridian_rules": {
+    "_comment": "经脉点的来路和关口都在这里改，每个穴三次各要几点写在穴上（costs）。art_points 是一门心法从一重到十重每重各给几点，只算给得最多的 art_count 门；story_points 是升内门、办完大典、观摩祖师像，story_cap 是大事封顶；art_rank / mixed_rank 是大穴要的同行心法、混元心法重数，0 是混元顶不了；spent_for_rank4 是上品以上招式升四重要这条脉投进几点，升七重要圆满一个大穴。",
+    "art_points": [15, 16, 17, 18, 19, 21, 22, 23, 24, 25],
+    "art_count": 4,
+    "story_cap": 200,
+    "story_points": { "inner": 30, "arc": 40, "insight": 40 },
+    "gates": { "major": { "art_rank": 5, "mixed_rank": 7 }, "final": { "art_rank": 8, "mixed_rank": 0 } },
+    "spent_for_rank4": 90
+  },
   "meridians": [
     {
       "meridian_id": "ren", "vein_id": "guiyuan",
       "name": "任脉",
-      "focus": "力道 · 根骨",
-      "summary": "增幅外功攻击与气血，大穴强化外功招式倍率",
+      "focus": "攻击 · 气血",
+      "summary": "长攻击和气血。大穴让出招有变化，真气少时也撑得住",
       "nodes": [
-        { "node_id": "ren_1", "name": "气海", "cost": 1, "is_major": false, "bonuses": { "atk": 6, "max_hp": 35 } },
-        { "node_id": "ren_2", "name": "关元", "cost": 2, "is_major": false, "bonuses": { "atk": 8, "max_hp": 50 } },
-        { "node_id": "ren_3", "name": "中脘", "cost": 2, "is_major": false, "bonuses": { "atk": 10, "max_hp": 60 } },
-        { "node_id": "ren_4", "name": "膻中", "cost": 3, "is_major": true, "bonuses": { "atk": 14, "max_hp": 80, "skill_mult_bonus": 0.06 } },
-        { "node_id": "ren_5", "name": "承浆", "cost": 4, "is_major": true, "bonuses": { "atk": 18, "max_hp": 110, "skill_mult_bonus": 0.04 } }
+        { "node_id": "ren_1", "name": "照海", "kind": "small", "after": -1, "costs": [5, 9, 13], "bonuses": {"atk": 1} },
+        { "node_id": "ren_2", "name": "关元", "kind": "small", "after": 0, "costs": [6, 10, 14], "bonuses": {"max_hp": 10} },
+        { "node_id": "ren_3", "name": "中脘", "kind": "small", "after": 1, "costs": [7, 11, 15], "bonuses": {"atk": 1} },
+        { "node_id": "ren_4", "name": "云门", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"atk": 1} },
+        { "node_id": "ren_5", "name": "列缺", "kind": "major", "after": 3, "costs": [15, 30, 60], "bonuses": {"atk": 2},
+          "perk": { "id": "switch", "name": "换招", "text": "这一招和上回合用的不同，伤害 +8%", "bonuses": {} } },
+        { "node_id": "ren_6", "name": "中府", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"max_hp": 10} },
+        { "node_id": "ren_7", "name": "尺泽", "kind": "major", "after": 5, "costs": [15, 30, 60], "bonuses": {"max_hp": 20},
+          "perk": { "id": "thrift", "name": "守中", "text": "真气不到三成时，出招少耗三成", "bonuses": {} } },
+        { "node_id": "ren_8", "name": "膻中", "kind": "small", "after": 2, "costs": [8, 12, 16], "bonuses": {"max_hp": 10} },
+        { "node_id": "ren_9", "name": "天突", "kind": "small", "after": 7, "costs": [10, 14, 20], "bonuses": {"atk": 1} },
+        { "node_id": "ren_10", "name": "承浆", "kind": "final", "after": 8, "costs": [20, 40, 100], "bonuses": {"atk": 2},
+          "perk": { "id": "allflow", "name": "归一", "text": "别行招式缺的五行真气补上一半，招式伤害 +5%", "bonuses": {"skill_mult_bonus": 0.05} } }
       ]
     },
     {
       "meridian_id": "du", "vein_id": "houtu",
       "name": "督脉",
-      "focus": "气血 · 防御",
-      "summary": "厚植护甲与气血，大穴提升正面受击减伤",
+      "focus": "防御 · 气血",
+      "summary": "长防御和气血。大穴让人站得稳，护体回得快",
       "nodes": [
-        { "node_id": "du_1", "name": "命门", "cost": 1, "is_major": false, "bonuses": { "def": 5, "max_hp": 45 } },
-        { "node_id": "du_2", "name": "阳关", "cost": 2, "is_major": false, "bonuses": { "def": 7, "max_hp": 60 } },
-        { "node_id": "du_3", "name": "大椎", "cost": 2, "is_major": false, "bonuses": { "def": 9, "max_hp": 75 } },
-        { "node_id": "du_4", "name": "百会", "cost": 3, "is_major": true, "bonuses": { "def": 12, "max_hp": 100, "front_dr_bonus": 0.10 } },
-        { "node_id": "du_5", "name": "风府", "cost": 4, "is_major": true, "bonuses": { "def": 15, "max_hp": 130 } }
+        { "node_id": "du_1", "name": "委中", "kind": "small", "after": -1, "costs": [5, 9, 13], "bonuses": {"def": 1} },
+        { "node_id": "du_2", "name": "长强", "kind": "small", "after": 0, "costs": [6, 10, 14], "bonuses": {"max_hp": 10} },
+        { "node_id": "du_3", "name": "命门", "kind": "small", "after": 1, "costs": [7, 11, 15], "bonuses": {"def": 1} },
+        { "node_id": "du_4", "name": "天宗", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"def": 1} },
+        { "node_id": "du_5", "name": "劳宫", "kind": "major", "after": 3, "costs": [15, 30, 60], "bonuses": {"def": 2},
+          "perk": { "id": "rock", "name": "磐石", "text": "这回合没走动，到下回合前少受 10% 伤害", "bonuses": {} } },
+        { "node_id": "du_6", "name": "肩贞", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"max_hp": 10} },
+        { "node_id": "du_7", "name": "后溪", "kind": "major", "after": 5, "costs": [15, 30, 60], "bonuses": {"max_hp": 20},
+          "perk": { "id": "mountain", "name": "镇岳", "text": "护体每回合多回 5%", "bonuses": {"ward_regen": 0.05} } },
+        { "node_id": "du_8", "name": "至阳", "kind": "small", "after": 2, "costs": [8, 12, 16], "bonuses": {"max_hp": 10} },
+        { "node_id": "du_9", "name": "大椎", "kind": "small", "after": 7, "costs": [10, 14, 20], "bonuses": {"def": 1} },
+        { "node_id": "du_10", "name": "百会", "kind": "final", "after": 8, "costs": [20, 40, 100], "bonuses": {"def": 2},
+          "perk": { "id": "unbroken", "name": "不破", "text": "每场头一次要破体时，护体留下一成，不算破", "bonuses": {} } }
       ]
     },
     {
       "meridian_id": "yang", "vein_id": "chunyang",
       "name": "阳脉",
-      "focus": "暴击 · 爆发",
-      "summary": "提升暴击、初始 ATB 与破防增效",
+      "focus": "暴击 · 攻击",
+      "summary": "长暴击和攻击。大穴专挑带伤、破体的人下手",
       "nodes": [
-        { "node_id": "yang_1", "name": "曲池", "cost": 1, "is_major": false, "bonuses": { "crit_rate": 0.03, "init_atb": 25 } },
-        { "node_id": "yang_2", "name": "合谷", "cost": 2, "is_major": false, "bonuses": { "crit_rate": 0.04, "atk": 6 } },
-        { "node_id": "yang_3", "name": "外关", "cost": 2, "is_major": false, "bonuses": { "crit_rate": 0.04, "crit_damage_mult": 0.08 } },
-        { "node_id": "yang_4", "name": "肩井", "cost": 3, "is_major": true, "bonuses": { "crit_rate": 0.06, "init_atb": 45, "atk": 10, "crit_atb_bonus": 120 } },
-        { "node_id": "yang_5", "name": "足三里", "cost": 4, "is_major": true, "bonuses": { "crit_damage_mult": 0.12, "atk": 12 } }
+        { "node_id": "yang_1", "name": "解溪", "kind": "small", "after": -1, "costs": [5, 9, 13], "bonuses": {"crit_rate": 0.005} },
+        { "node_id": "yang_2", "name": "足三里", "kind": "small", "after": 0, "costs": [6, 10, 14], "bonuses": {"atk": 1} },
+        { "node_id": "yang_3", "name": "环跳", "kind": "small", "after": 1, "costs": [7, 11, 15], "bonuses": {"crit_rate": 0.005} },
+        { "node_id": "yang_4", "name": "阳陵泉", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"crit_rate": 0.005} },
+        { "node_id": "yang_5", "name": "冲阳", "kind": "major", "after": 3, "costs": [15, 30, 60], "bonuses": {"crit_rate": 0.01},
+          "perk": { "id": "press", "name": "趁势", "text": "打身上有灼烧的人，暴击 +15%", "bonuses": {} } },
+        { "node_id": "yang_6", "name": "曲池", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"atk": 1} },
+        { "node_id": "yang_7", "name": "合谷", "kind": "major", "after": 5, "costs": [15, 30, 60], "bonuses": {"atk": 2},
+          "perk": { "id": "opening", "name": "开门", "text": "打破体的人，伤害 +12%", "bonuses": {} } },
+        { "node_id": "yang_8", "name": "胆俞", "kind": "small", "after": 2, "costs": [8, 12, 16], "bonuses": {"atk": 1} },
+        { "node_id": "yang_9", "name": "肩井", "kind": "small", "after": 7, "costs": [10, 14, 20], "bonuses": {"crit_rate": 0.005} },
+        { "node_id": "yang_10", "name": "太阳", "kind": "final", "after": 8, "costs": [20, 40, 100], "bonuses": {"crit_rate": 0.01},
+          "perk": { "id": "chain", "name": "连环", "text": "打出暴击，这一招少冷却一回合", "bonuses": {} } }
       ]
     },
     {
       "meridian_id": "yin", "vein_id": "xuanyin",
       "name": "阴脉",
-      "focus": "真气 · 续航",
-      "summary": "提升真气上限、集气速度与招式减耗",
+      "focus": "真气 · 身速",
+      "summary": "长真气和身速。大穴省真气，也把用掉的真气化成护体",
       "nodes": [
-        { "node_id": "yin_1", "name": "太渊", "cost": 1, "is_major": false, "bonuses": { "max_qi": 25, "spd": 3 } },
-        { "node_id": "yin_2", "name": "内关", "cost": 2, "is_major": false, "bonuses": { "max_qi": 35, "spd": 4 } },
-        { "node_id": "yin_3", "name": "神门", "cost": 2, "is_major": false, "bonuses": { "max_qi": 40, "qi_cost_reduction": 0.05 } },
-        { "node_id": "yin_4", "name": "太溪", "cost": 3, "is_major": true, "bonuses": { "max_qi": 55, "spd": 6, "qi_cost_reduction": 0.10 } },
-        { "node_id": "yin_5", "name": "三阴交", "cost": 4, "is_major": true, "bonuses": { "max_qi": 70, "spd": 8 } }
+        { "node_id": "yin_1", "name": "太溪", "kind": "small", "after": -1, "costs": [5, 9, 13], "bonuses": {"max_qi": 5} },
+        { "node_id": "yin_2", "name": "血海", "kind": "small", "after": 0, "costs": [6, 10, 14], "bonuses": {"spd": 1} },
+        { "node_id": "yin_3", "name": "大赫", "kind": "small", "after": 1, "costs": [7, 11, 15], "bonuses": {"max_qi": 5} },
+        { "node_id": "yin_4", "name": "极泉", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"max_qi": 5} },
+        { "node_id": "yin_5", "name": "神门", "kind": "major", "after": 3, "costs": [15, 30, 60], "bonuses": {"max_qi": 10},
+          "perk": { "id": "endure", "name": "绵长", "text": "出招少耗一成真气", "bonuses": {"qi_cost_reduction": 0.1} } },
+        { "node_id": "yin_6", "name": "少海", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"spd": 1} },
+        { "node_id": "yin_7", "name": "内关", "kind": "major", "after": 5, "costs": [15, 30, 60], "bonuses": {"spd": 2},
+          "perk": { "id": "tide", "name": "回潮", "text": "调息多回 40 真气", "bonuses": {} } },
+        { "node_id": "yin_8", "name": "期门", "kind": "small", "after": 2, "costs": [8, 12, 16], "bonuses": {"spd": 1} },
+        { "node_id": "yin_9", "name": "俞府", "kind": "small", "after": 7, "costs": [10, 14, 20], "bonuses": {"max_qi": 5} },
+        { "node_id": "yin_10", "name": "廉泉", "kind": "final", "after": 8, "costs": [20, 40, 100], "bonuses": {"max_qi": 10},
+          "perk": { "id": "surge", "name": "潮生", "text": "出招每用掉 100 真气，护体回 5%", "bonuses": {} } }
       ]
     },
     {
       "meridian_id": "dai", "vein_id": "jinglei",
       "name": "带脉",
-      "focus": "闪避 · 轻功",
-      "summary": "增强身法闪避与精力，贯通大穴可获移速 +1",
+      "focus": "闪避 · 身速",
+      "summary": "长闪避和身速。大穴走得远，脱得开身",
       "nodes": [
-        { "node_id": "dai_1", "name": "五枢", "cost": 1, "is_major": false, "bonuses": { "dodge_rate": 0.03, "spd": 4 } },
-        { "node_id": "dai_2", "name": "维道", "cost": 2, "is_major": false, "bonuses": { "dodge_rate": 0.04, "spd": 5 } },
-        { "node_id": "dai_3", "name": "带脉", "cost": 2, "is_major": false, "bonuses": { "max_stamina": 20, "dodge_rate": 0.05, "spd": 6 } },
-        { "node_id": "dai_4", "name": "居髎", "cost": 3, "is_major": true, "bonuses": { "base_move": 1, "dodge_rate": 0.04 } },
-        { "node_id": "dai_5", "name": "环跳", "cost": 4, "is_major": true, "bonuses": { "spd": 9, "dodge_rate": 0.06 } }
+        { "node_id": "dai_1", "name": "足临泣", "kind": "small", "after": -1, "costs": [5, 9, 13], "bonuses": {"dodge_rate": 0.005} },
+        { "node_id": "dai_2", "name": "膝阳关", "kind": "small", "after": 0, "costs": [6, 10, 14], "bonuses": {"spd": 1} },
+        { "node_id": "dai_3", "name": "带脉", "kind": "small", "after": 1, "costs": [7, 11, 15], "bonuses": {"dodge_rate": 0.005} },
+        { "node_id": "dai_4", "name": "风市", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"dodge_rate": 0.005} },
+        { "node_id": "dai_5", "name": "申脉", "kind": "major", "after": 3, "costs": [15, 30, 60], "bonuses": {"dodge_rate": 0.01},
+          "perk": { "id": "light", "name": "轻身", "text": "每回合多走 1 格", "bonuses": {"base_move": 1} } },
+        { "node_id": "dai_6", "name": "天井", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"spd": 1} },
+        { "node_id": "dai_7", "name": "外关", "kind": "major", "after": 5, "costs": [15, 30, 60], "bonuses": {"spd": 2},
+          "perk": { "id": "slip", "name": "脱身", "text": "用过轻功，到下回合前闪避 +20%", "bonuses": {} } },
+        { "node_id": "dai_8", "name": "章门", "kind": "small", "after": 2, "costs": [8, 12, 16], "bonuses": {"spd": 1} },
+        { "node_id": "dai_9", "name": "渊腋", "kind": "small", "after": 7, "costs": [10, 14, 20], "bonuses": {"dodge_rate": 0.005} },
+        { "node_id": "dai_10", "name": "阳池", "kind": "final", "after": 8, "costs": [20, 40, 100], "bonuses": {"dodge_rate": 0.01},
+          "perk": { "id": "traceless", "name": "无踪", "text": "轻功少冷却一回合，走开时不受贴身牵制", "bonuses": {} } }
       ]
     },
     {
       "meridian_id": "chong", "vein_id": "jingang",
       "name": "冲脉",
-      "focus": "连击 · 追击",
-      "summary": "提升连击率、身速与击杀返 ATB 势能",
+      "focus": "追击 · 攻击",
+      "summary": "长追击和攻击。大穴打倒了人接着来，硬护体也冲得开",
       "nodes": [
-        { "node_id": "chong_1", "name": "公孙", "cost": 1, "is_major": false, "bonuses": { "combo_rate": 0.04, "spd": 3 } },
-        { "node_id": "chong_2", "name": "气冲", "cost": 2, "is_major": false, "bonuses": { "combo_rate": 0.05, "atk": 5 } },
-        { "node_id": "chong_3", "name": "横骨", "cost": 2, "is_major": false, "bonuses": { "combo_rate": 0.06, "spd": 5 } },
-        { "node_id": "chong_4", "name": "幽门", "cost": 3, "is_major": true, "bonuses": { "combo_rate": 0.08, "atk": 9, "kill_atb_refund": 350 } },
-        { "node_id": "chong_5", "name": "四满", "cost": 4, "is_major": true, "bonuses": { "combo_rate": 0.10, "spd": 7, "atk": 10 } }
+        { "node_id": "chong_1", "name": "公孙", "kind": "small", "after": -1, "costs": [5, 9, 13], "bonuses": {"combo_rate": 0.01} },
+        { "node_id": "chong_2", "name": "阴陵泉", "kind": "small", "after": 0, "costs": [6, 10, 14], "bonuses": {"atk": 1} },
+        { "node_id": "chong_3", "name": "气冲", "kind": "small", "after": 1, "costs": [7, 11, 15], "bonuses": {"combo_rate": 0.01} },
+        { "node_id": "chong_4", "name": "曲泽", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"combo_rate": 0.01} },
+        { "node_id": "chong_5", "name": "大陵", "kind": "major", "after": 3, "costs": [15, 30, 60], "bonuses": {"combo_rate": 0.02},
+          "perk": { "id": "chase", "name": "追风", "text": "打倒一个人，下回合提前三成五", "bonuses": {"kill_atb_refund": 350} } },
+        { "node_id": "chong_6", "name": "孔最", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"atk": 1} },
+        { "node_id": "chong_7", "name": "鱼际", "kind": "major", "after": 5, "costs": [15, 30, 60], "bonuses": {"atk": 2},
+          "perk": { "id": "siege", "name": "破阵", "text": "摧破 +15%", "bonuses": {} } },
+        { "node_id": "chong_8", "name": "四满", "kind": "small", "after": 2, "costs": [8, 12, 16], "bonuses": {"atk": 1} },
+        { "node_id": "chong_9", "name": "幽门", "kind": "small", "after": 7, "costs": [10, 14, 20], "bonuses": {"combo_rate": 0.01} },
+        { "node_id": "chong_10", "name": "印堂", "kind": "final", "after": 8, "costs": [20, 40, 100], "bonuses": {"combo_rate": 0.02},
+          "perk": { "id": "follow", "name": "穿云", "text": "追击打中，也叠上这一招的状态", "bonuses": {} } }
       ]
     }
   ]

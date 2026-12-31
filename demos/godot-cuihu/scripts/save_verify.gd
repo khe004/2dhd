@@ -99,7 +99,8 @@ static func run(main_node: Node) -> void:
 	var grown: Dictionary = raw_old["martial_meridian"]
 	grown.erase("growth_version")
 	grown["bonus_meridian_points"] = 0
-	grown["meridian_unlocked_counts"]["ren"] = 3
+	grown.erase("meridian_levels")
+	grown["meridian_unlocked_counts"] = {"ren": 3}
 	var f := FileAccess.open(sv.slot_path("slot_3"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(raw_old))
 	f.close()
@@ -107,7 +108,7 @@ static func run(main_node: Node) -> void:
 	var loaded_old := sv.load_slot("slot_3", true)
 	await main_node.get_tree().process_frame
 	await main_node.get_tree().process_frame
-	check.call(loaded_old == "ok" and ms.get_meridian_spent_points() == 0 and ms.bonus_meridian_points == 1 and not sv._dirty and not sv._touched, "old_save_gets_gifts_without_touching_autosave", "%s 赠点 %d 花掉 %d" % [loaded_old, ms.bonus_meridian_points, ms.get_meridian_spent_points()])
+	check.call(loaded_old == "ok" and ms.get_meridian_spent_points() == 0 and ms.bonus_meridian_points == int(ms.rules["story_points"]["inner"]) and not sv._dirty and not sv._touched, "old_save_gets_gifts_without_touching_autosave", "%s 赠点 %d 花掉 %d" % [loaded_old, ms.bonus_meridian_points, ms.get_meridian_spent_points()])
 	sv.load_slot("slot_1", true)
 	check.call(not player.controls_locked, "player_can_move_after_load")
 
