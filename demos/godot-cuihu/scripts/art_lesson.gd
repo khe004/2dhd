@@ -14,6 +14,7 @@ static var _master_bodies: Array[RID] = [] # 师父自己会走开，不算挡�
 static func play(cs: CutscenePlayer, player: PlayerController, dq: DialogueQuestManager, npc_id: String, art: String, toast: String, on_done: Callable = Callable()) -> bool:
 	if cs == null or not ArtShow.has_show(art):
 		return false
+	var drill := _clear_drill(cs)
 	var has_master := false
 	var at := player.position
 	_master_bodies.clear()
@@ -73,7 +74,21 @@ static func play(cs: CutscenePlayer, player: PlayerController, dq: DialogueQuest
 			{"do": "wait", "time": 0.20},
 		])
 	steps.append({"do": "end", "toast": toast})
-	return cs.play_once({"steps": steps}, {"region": "", "actors": actors, "marks": marks}, on_done)
+	var began := cs.play_once({"steps": steps}, {"region": "", "actors": actors, "marks": marks}, on_done)
+	for f: Node3D in drill:
+		if began:
+			cs.hide_until_end(f) # 演完、跳过、被打断都会放回来
+		else:
+			f.visible = true
+	return began
+
+
+## 广场上练剑的弟子正好挡在镜头前：演的时候先让开，演完回来
+static func _clear_drill(cs: CutscenePlayer) -> Array[Node]:
+	var out := cs.get_parent().find_children("WT_Drill_*", "MeshInstance3D", true, false).filter(func(n: Node) -> bool: return (n as Node3D).visible)
+	for n: Node in out:
+		(n as Node3D).visible = false
+	return out
 
 
 ## 附近站着的别的人，站位和出招都让开
