@@ -561,7 +561,7 @@
       "source_note": "公版拳法“靠”的通用叫法，招式效果为本项目原创"
     },
     {
-      "skill_id": "kaibei_hand", "gate_meridian": "du",
+      "skill_id": "kaibei_hand", "gate_meridian": "chong",
       "display_name": "开碑手",
       "weapon_type": "fist",
       "vein_id": "jingang",
