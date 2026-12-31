@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "npcs": [
-    {"npc_id": "npc_ly_pei", "name": "裴先生", "title": "修桥刻书的商人", "region_id": "C01_luoyang_city", "pos": [-7.9, 0.0, -3.4], "facing_row": 2, "require_upper": false, "interact_radius": 1.3, "sprite_sheet": "npc_ly_pei_sheet.png", "normal_sheet": "npc_ly_pei_normal.png", "quest_indicator_quest": "", "dialogue_routes": [{"provider": "jianghu"}, {"default": true, "dialogue_id": "dlg_ly_pei"}]},
+    {"npc_id": "npc_ly_pei", "name": "裴先生", "title": "修桥刻书的商人", "region_id": "C01_luoyang_city", "pos": [-7.95, 0.0, -3.9], "facing_row": 2, "require_upper": false, "interact_radius": 1.3, "sprite_sheet": "npc_ly_pei_sheet.png", "normal_sheet": "npc_ly_pei_normal.png", "quest_indicator_quest": "", "dialogue_routes": [{"provider": "jianghu"}, {"default": true, "dialogue_id": "dlg_ly_pei"}]},
     {"npc_id": "npc_ly_tiebi", "name": "铁臂散修", "title": "江湖散修", "region_id": "C01_ly_south_gate", "pos": [10.2, 0.0, 12.7], "facing_row": 0, "require_upper": false, "interact_radius": 1.5, "sprite_sheet": "enemy_wudang_ironarm_walk_sheet.png", "normal_sheet": "enemy_wudang_ironarm_walk_normal.png", "quest_indicator_quest": "", "portrait": "portrait_dlg_wudang_ironarm.png", "dialogue_routes": [{"provider": "jianghu"}, {"default": true, "dialogue_id": "dlg_ly_tiebi"}]},
     {
       "npc_id": "npc_luobo",

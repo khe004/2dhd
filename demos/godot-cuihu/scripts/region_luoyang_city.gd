@@ -60,7 +60,7 @@ const PLANTERS := [
 ]
 ## 站着的人：贴图、位置、朝向（0 朝镜头 1 左 2 右 3 背面）
 const PEOPLE := [
-	["npc_ly_elder_woman", Vector3(-9.0, SQUARE, 5.5), 1], ["npc_ly_martial_wanderer", Vector3(-16.6, 0.0, -2.8), 0], ["npc_ly_gu", Vector3(-6.6, 0.0, -3.4), 1], ["npc_ly_elder_man", Vector3(5.0, 0.0, -3.4), 3],
+	["npc_ly_elder_woman", Vector3(-9.0, SQUARE, 5.5), 1], ["npc_ly_martial_wanderer", Vector3(-16.6, 0.0, -2.8), 0], ["npc_ly_gu", Vector3(-5.25, 0.0, -3.9), 1], ["npc_ly_elder_man", Vector3(5.0, 0.0, -3.4), 3],
 	["npc_ly_townswoman", Vector3(-5.6, SQUARE, 3.9), 3], ["npc_ly_traveling_merchant", Vector3(10.4, SQUARE, 6.0), 0], ["npc_civ_05", Vector3(15.6, 0.0, -2.9), 1], ["npc_civ_01", Vector3(14.7, 0.0, -7.0), 1], ["npc_civ_04", Vector3(24.5, 0.0, -3.7), 2],
 	["npc_ly_vendor_fruit", Vector3(-6.5, SQUARE, 2.02), 0], ["npc_ly_vendor_snack", Vector3(7.0, SQUARE, 2.02), 0], ["npc_ly_vendor_silk", Vector3(-28.6, 0.1, -5.0), 0], ["npc_civ_03", Vector3(8.0, SQUARE, 3.9), 3],
 ]
@@ -379,7 +379,7 @@ func _build_props() -> void:
 	for c: Array in [[12.6, 7.1, SQUARE], [-14.0, 7.0, SQUARE], [4.4, 20.6, SOUTH], [-26.4, -4.7, 0.0]]:
 		_part(root, "LYS_Crates", Vector3(c[0], c[2], c[1]), "LYS_Crates_%d" % int(c[0] * 10.0))
 		box_col(Vector3(c[0], float(c[2]) + 0.6, c[1]), Vector3(1.5, 1.2, 0.8))
-	for t: Array in [[-17.0, -5.05, 0.0], [26.0, -4.6, 0.0]]:
+	for t: Array in [[-17.0, -5.05, 0.0], [26.0, -4.6, 0.0], [-6.6, -4.7, 0.0]]: # 最后一张是顾先生的棋桌，裴先生坐对面
 		_part(root, "LYS_Table", Vector3(t[0], t[2], float(t[1]) + 0.7), "LYS_Table_%d" % int(t[0]))
 		box_col(Vector3(t[0], 0.4, float(t[1]) + 0.7), Vector3(1.9, 0.8, 1.0))
 	# 有棚的摊子放在街的西头；广场上的只用矮柜台，不挡街面上的人
