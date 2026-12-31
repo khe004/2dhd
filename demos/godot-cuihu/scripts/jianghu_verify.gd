@@ -37,6 +37,7 @@ static func run(main_node: Node) -> void:
 	_check_moves(check)
 	_check_teachers(check)
 	_check_errands(check)
+	await _check_spar(check)
 	if failures.is_empty():
 		print("[JIANGHU_VERIFY_PASS] All %d jianghu checks passed!" % passed[0])
 		tree.quit(0)
@@ -279,3 +280,50 @@ static func _check_errands(check: Callable) -> void:
 	check.call(_ms.is_learned("art_houtu") and _dq.get_quest_status(QUESTS[1]) == DialogueQuestManager.QuestStatus.COMPLETED, "zhao_gives_houtu")
 	_talk("npc_escort_zhao", [])
 	check.call(not _has_choice("npc_escort_zhao", "帮忙") and _has_choice("npc_zhou", "学招"), "everyone_goes_back_to_normal")
+
+
+# ------------------------------------------------------------------ 和铁臂散修搭把手
+
+static func _check_spar(check: Callable) -> void:
+	# 从对话里点进去，打赢回来，他就肯教
+	_reset()
+	_ms.reset_to_showcase_state(false)
+	for id: String in _ms.learned_skill_ranks.keys():
+		if id == "tiebi_kao":
+			_ms.learned_skill_ranks.erase(id)
+	_talk("npc_ly_tiebi", ["搭把手"])
+	for _i in range(600):
+		if _main.get("in_battle_mode"):
+			break
+		await _main.get_tree().process_frame
+	var fighting: bool = _main.get("in_battle_mode") and _bm.current_encounter == "jianghu_spar_tiebi"
+	check.call(fighting, "talk_leads_to_the_spar", _bm.current_encounter)
+	if fighting:
+		NewbieVerify._bind(_main)
+		_bm.set_simulation_frozen(true)
+		_bm.phase = BattleManager.Phase.ATB_TICK
+		var won := NewbieVerify._simulate()
+		WardVerify._leave()
+		check.call(won and _dq.resolve_dialogue_id_for_npc("npc_ly_tiebi") == "dlg_ly_tiebi_teach", "winning_the_spar_counts", _dq.resolve_dialogue_id_for_npc("npc_ly_tiebi"))
+	# 刚到洛阳的本事打得过，也不是白送；换上江湖武学更顺手
+	_bm.set_combat_rng_override(-1.0)
+	for kit: String in ["newbie", "jianghu"]:
+		_reset()
+		(_main.get("newbie_village") as NewbieVillage).grant_basics()
+		if kit == "jianghu":
+			for id: String in ["tongbei_fist", "xiewan_hand", JianghuArts.BAICHUAN]:
+				_ms.learn(id)
+			_ms.equip_skill("tongbei_fist")
+			_ms.equip_skill("xiewan_hand")
+			_ms.add_sub_internal(JianghuArts.BAICHUAN)
+		var wins := 0
+		var left := 0
+		for i in range(20):
+			WardVerify._enter("jianghu_spar_tiebi")
+			_bm.phase = BattleManager.Phase.ATB_TICK
+			NewbieVerify._shuffle_opening(2000 + i)
+			if NewbieVerify._simulate():
+				wins += 1
+				left += _bm.hero.hp * 100 / _bm.hero.max_hp
+			WardVerify._leave()
+		check.call(wins >= 12 and left / maxi(1, wins) <= 90, "spar_is_a_fair_fight_%s" % kit, "%d/20 胜，赢时剩 %d%% 气血" % [wins, left / maxi(1, wins)])

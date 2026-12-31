@@ -192,6 +192,8 @@ static func setup_capture(main_node: Node3D, spec: String) -> void:
 	main_node._on_preset_selected(0)
 	main_node._snap_camera_to_preset(0)
 	main_node._update_dof_focus()
+	if OS.has_environment("DEMO_NO_DOF"): # 同 skill_demo.gd：云端软件渲染，景深会糊掉整张
+		main_node._apply_dof(false)
 	var region: Node = main_node.world_router.active_region_node
 	if region == null and spot[0] == "T01_watertown_proto":
 		region = main_node.village_land
