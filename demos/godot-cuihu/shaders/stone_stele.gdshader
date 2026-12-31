@@ -48,6 +48,15 @@ void fragment() {
 	float hand = pu.x < 0.0 || pu.x > 1.0 || pu.y < 0.0 || pu.y > 1.0 ? 0.0 : step(0.5, texture(palm_tex, pu).a);
 	vec3 seam = mix(vec3(0.05, 0.045, 0.04), glow * 1.5, heat); // 光灭了只剩黑缝
 	col = mix(col, glow * 0.75, halo * 0.45 * heat);
-	col = mix(col, seam, max(line, hand * palm * (0.55 + 0.45 * n)));
+	col = mix(col, seam, line);
+	// 掌印是陷进去的：印子里头亮，外面一圈压暗，手指才分得清
+	vec2 px = 0.05 / palm_m;
+	float near = 0.0;
+	for (int i = 0; i < 8; i++) {
+		vec2 q = pu + px * vec2(cos(float(i) * 0.785), sin(float(i) * 0.785));
+		near = max(near, step(0.5, texture(palm_tex, clamp(q, 0.0, 1.0)).a));
+	}
+	col = mix(col, stone * 0.28, near * (1.0 - hand) * palm);
+	col = mix(col, mix(stone * 0.25, glow * (1.15 + 0.5 * n), heat), hand * palm);
 	ALBEDO = col;
 }

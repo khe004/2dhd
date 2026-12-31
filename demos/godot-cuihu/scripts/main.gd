@@ -33,6 +33,7 @@ var sect_manager: SectManager
 var sect_story_director: SectStoryDirector
 var save_manager: SaveManager
 var newbie_village: NewbieVillage
+var jianghu_lessons: JianghuLessons
 var menu_pages: MenuPages
 var cutscene_player: CutscenePlayer
 
@@ -420,6 +421,13 @@ func _ready() -> void:
 	conditions.register("escort?", newbie_village.escort.check_cond_syntax)
 	conditions.register("visited", func(id: String) -> bool: return world_router.visited_regions.has(id))
 	conditions.register("visited?", func(id: String) -> String: return "" if world_router.regions_by_id.has(id) else "没有这张图 " + id)
+	jianghu_lessons = JianghuLessons.new()
+	jianghu_lessons.name = "JianghuLessons"
+	add_child(jianghu_lessons)
+	jianghu_lessons.setup(dialogue_quest_manager, martial_meridian_system, game_state)
+	conditions.register("jianghu", jianghu_lessons.check_cond)
+	conditions.register("jianghu?", jianghu_lessons.check_cond_syntax)
+	dialogue_quest_manager.conditions = conditions
 	battle_manager.conditions = conditions
 	sect_story_director.conditions = conditions
 	cutscene_player = CutscenePlayer.new()
@@ -830,6 +838,8 @@ func _parse_cli_capture() -> void:
 			AllyVerify.run.call_deferred(self)
 		elif a == "--verify-seasons":
 			SeasonsVerify.run.call_deferred(self)
+		elif a == "--verify-jianghu":
+			JianghuVerify.run.call_deferred(self)
 		elif a == "--verify-world-map":
 			WorldMapVerify.run.call_deferred(self)
 		elif a == "--verify-escort":

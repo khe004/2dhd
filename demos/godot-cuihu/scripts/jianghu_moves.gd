@@ -8,6 +8,7 @@ extends RefCounted
 const STELE_SHADER := preload("res://shaders/stone_stele.gdshader")
 const STELE := Vector2(2.9, 4.6) # 石碑多大（米）
 const STELE_HIT := Vector2(0.5, 0.40) # 掌印在碑上的位置，比人头高，不让对手挡住
+const PALM_TEX := preload("res://assets/textures/fx_stele_palm.png") # 五指分开的掌印
 const STELE_PALM := 1.75 # 掌印多宽（米）
 const HEMP := Color(0.84, 0.72, 0.52) # 通背拳，麻布黄
 const TEA := Color(0.62, 0.78, 0.70) # 卸腕散手，淡茶青
@@ -387,7 +388,7 @@ static func spawn_stele(fx: WudangSkillVFX, spot: Vector3, rise: float) -> Node3
 	var mat := ShaderMaterial.new()
 	mat.shader = STELE_SHADER
 	mat.render_priority = 1
-	for kv: Array in [["size_m", STELE], ["hit_at", STELE_HIT], ["glow", GILT], ["palm_tex", WudangSkillVFX.PALM_TEX], ["palm_m", Vector2(1.0, 1.0 / WudangSkillVFX.PALM_TEX.get_size().aspect()) * STELE_PALM], ["heat", 1.0], ["palm", 0.0], ["crack", 0.0], ["dissolve", 0.0]]:
+	for kv: Array in [["size_m", STELE], ["hit_at", STELE_HIT], ["glow", GILT], ["palm_tex", PALM_TEX], ["palm_m", Vector2(1.0, 1.0 / PALM_TEX.get_size().aspect()) * STELE_PALM], ["heat", 1.0], ["palm", 0.0], ["crack", 0.0], ["dissolve", 0.0]]:
 		mat.set_shader_parameter(kv[0], kv[1])
 	root.set_meta("mat", mat)
 	var body := Node3D.new()

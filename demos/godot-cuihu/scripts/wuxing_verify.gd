@@ -35,11 +35,11 @@ static func run(main_node: Node) -> void:
 	for sid: String in BattleManager.WUDANG_SKILLS:
 		if float(BattleManager.WUDANG_SKILLS[sid]["mult"]) > 0.0:
 			wudang.append(str(Wuxing.skill_rule(sid)[0]))
-	for sk: Dictionary in BattleManager.SKILLS + BattleManager.WUDANG_SKILLS.values() + [BattleManager.BARE_FIST]:
+	for sk: Dictionary in BattleManager.SKILLS + BattleManager.WUDANG_SKILLS.values() + JianghuArts.SKILLS.values() + [BattleManager.BARE_FIST]:
 		if float(sk["mult"]) > 0.0 and Wuxing.skill_rule(str(sk["id"]))[0] == "":
 			plain.append(str(sk["id"]))
 	plain.sort()
-	check.call(plain == ["bare_fist", "basic_thrust", "wudang_fist"], "only_plain_moves_have_no_element", str(plain))
+	check.call(plain == ["bare_fist", "basic_thrust", "tongbei_fist", "wudang_fist"], "only_plain_moves_have_no_element", str(plain))
 	check.call(wudang.all(func(v: String) -> bool: return v in ["chunyang", "guiyuan", ""]), "wudang_is_fire_and_mixed", str(wudang))
 	var lost: Array[String] = []
 	for enc: Dictionary in (EnemyAI.load_data()["encounters"] as Dictionary).values():
