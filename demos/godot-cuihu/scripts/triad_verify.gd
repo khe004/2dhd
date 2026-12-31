@@ -159,7 +159,7 @@ static func run(main_node: Node) -> void:
 		["iron_palm", [0, 1, 3], {}, [0, 1, 0]],
 		["taiyi_sword", [1, 1, 1], {}, [1, 1, 1]],
 		["qi_channel", [0, 3, 0], {}, [0, 0, 3]],
-		["qi_channel", [0, 0, 0], {}, [0, 0, 2]],
+		["qi_channel", [0, 0, 0], {}, [0, 0, 1]],
 	]
 	for row: Array in rows:
 		var hit := _cast(str(row[0]), row[1], row[2])

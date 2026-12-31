@@ -28,7 +28,7 @@ const REST_STAMINA := 15
 const TAIJI_TAKE := 0.06 # 每层太极少受多少伤害
 const TAIJI_DEAL := 0.08 # 太极剑每层多加多少，太极拳再多一点
 
-## 前台运功：cost 真气、qi 回多少、cd、next 下一招加伤；
+## 前台运功：cost 真气、qi 回多少、cd、next 下一招加伤、note 和 more 是说明；
 ## 三回合增益：deal 伤害、break 摧破、guard 对方摧破你时打几折、cost_mult 出招真气
 const CHANNEL := {
 	TUNA: {"qi": NOURISH_QI, "cd": 3, "next": 0.25, "tag": "心法 · 养气", "note": "下一招 +25%"},
@@ -36,8 +36,8 @@ const CHANNEL := {
 	LUOHAN: {"break": 1.30, "tag": "心法 · 摧破", "note": "摧破 +30%"},
 	HOUTU: {"ward_cap": 0.50, "tag": "心法 · 护体", "note": "护体上限 +50%"},
 	EMEI: {"cost_mult": 0.50, "tag": "心法 · 省真气", "note": "出招真气减半"},
-	CHUNYANG: {"deal": 1.25, "wuji": 2, "tag": "心法 · 增伤", "note": "出招增伤 25%，太极化无极，至少 2 层"},
-	TAIJI: {"guard": 0.70, "ward": 0.40, "guiyuan": 2, "taiji": 2, "tag": "心法 · 守势", "note": "护体回四成，归元 2 层，太极 2 层"},
+	CHUNYANG: {"deal": 1.25, "wuji": 1, "tag": "心法 · 增伤", "note": "出招增伤 25%", "more": "太极化无极，至少 1 层"},
+	TAIJI: {"guard": 0.70, "ward": 0.40, "guiyuan": 2, "taiji": 2, "tag": "心法 · 守势", "note": "护体回四成", "more": "归元 2 层，太极 2 层"},
 	DANDING: {"deal": 1.15, "break": 1.15, "tag": "心法 · 攻势", "note": "伤害、摧破 +15%"},
 	YIJIN: {"mend": 0.30, "once": true, "tag": "心法 · 护体", "note": "破体也能聚起三成护体"},
 	XUANYIN: {"hit": {"frost": 1}, "tag": "心法 · 寒劲", "note": "打中叠寒霜"},
@@ -115,6 +115,8 @@ static func channel_def(art: String, rank: int) -> Dictionary:
 	var notes: Array[String] = ["气血 +%d" % HEAL]
 	if c.has("note"):
 		notes.append(str(c["note"]))
+	if c.has("more"):
+		notes.append(str(c["more"]))
 	var out := {"tag": c["tag"], "range": 0, "qi_cost": 0 if c.has("qi") else COST, "qi_gain": 0, "cd": int(c.get("cd", 4)), "notes": notes}
 	if c.has("qi"):
 		out["qi_gain"] = int(c["qi"]) + (15 if art in [TUNA, TAIHUA] and rank >= 5 else 0)
@@ -170,7 +172,7 @@ static func start_channel(u: BattleUnit, ring: Array[BattleUnit]) -> void:
 	WudangTriad.add_taiji(u, int(c.get("taiji", 0)))
 	if c.has("wuji"):
 		WudangTriad.turn_to_wuji(u)
-		u.wuji = maxi(int(c["wuji"]), u.wuji) # 手里没有太极，也起两层
+		u.wuji = maxi(int(c["wuji"]), u.wuji) # 手里没有太极，也起一层
 	if fronts(u, EMEI, 4):
 		Statuses.cleanse(u, 2)
 	if fronts(u, YIJIN, 4):

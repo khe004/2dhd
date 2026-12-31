@@ -12,7 +12,6 @@ const NOTES := {
 	"snow_qinggong": ["移动 +2，两回合"],
 	"heyun_step": ["能越过敌人"],
 	"tiyun_zong": ["能越过敌人"],
-	"cotton_palm": ["绵劲 1 层"],
 	"tiger_claw": ["扣脉满两层停一回合"],
 }
 
@@ -88,7 +87,7 @@ func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, 
 		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(g)
 		var n := rows + lines.size()
-		var side := 100.0 if n < 5 else (76.0 if n < 7 else 48.0) # 字多了小图让出位置，免得竖幅伸到棋盘上
+		var side := 100.0 if n < 5 else (76.0 if n < 7 else (48.0 if n < 8 else 36.0)) # 字多了小图让出位置，免得竖幅伸到棋盘上
 		InkUI.place(g, InkUI.rect((W - side) * 0.5, _y + 4.0, side, side))
 		_y += side + 5.0
 	for l in lines:
@@ -110,25 +109,32 @@ static func effect_lines(sk: Dictionary, hero: BattleUnit) -> Array[String]:
 	var lines: Array[String] = []
 	if int(sk["qi_gain"]) > 0:
 		lines.append("出招后回真气 %d" % int(sk["qi_gain"]))
-	if int(sk.get("sword_qi", 0)) > 0:
-		lines.append("打中叠剑气 %d 层" % int(sk["sword_qi"]))
+	var gains := PackedStringArray() # 打中以后自己攒的
+	for g: Array in [["sword_qi", "剑气"], ["guiyuan", "归元"]]:
+		if int(sk.get(g[0], 0)) > 0:
+			gains.append("%s %d 层" % [g[1], int(sk[g[0]])])
+	if not gains.is_empty():
+		lines.append(("打中攒" if gains.size() == 1 else "") + "，".join(gains))
 	if bool(sk.get("detonate", false)):
 		lines.append("引爆剑气，每层 +%d%%" % roundi((BattleManager.SWORD_QI_MULT + float(sk.get("detonate_bonus", 0.0))) * 100.0))
-	if int(sk.get("guiyuan", 0)) > 0:
-		lines.append("打中攒归元 %d 层" % int(sk["guiyuan"]))
 	if bool(sk.get("taiji", false)):
-		lines.append("太极变无极，每层 +%d%%" % roundi((InnerArts.TAIJI_DEAL + float(sk.get("taiji_deal", 0.0))) * 100.0))
+		lines.append("用光太极，每层 +%d%%" % roundi((InnerArts.TAIJI_DEAL + float(sk.get("taiji_deal", 0.0))) * 100.0))
 	if sk.has("wuji_deal"):
-		lines.append("用光无极，每层再 +%d%%" % roundi(float(sk["wuji_deal"]) * 100.0))
+		lines.append("用光无极，每层 +%d%%" % roundi(float(sk["wuji_deal"]) * 100.0))
 	if sk.has("land_guiyuan"):
-		lines.append("身边每个敌人，归元 1 层")
+		lines.append("落在敌人身边攒归元")
 	if sk.has("knockback"):
 		lines.append("打退 %d 格%s" % [int(sk["knockback"]), "，引爆绵劲" if sk.has("burst_mianjin") else ""])
 	if sk.has("next_hit"):
 		lines.append("下一招 +%d%%" % roundi(float(sk["next_hit"]) * 100.0))
 	var marks: Dictionary = sk.get("apply", {})
+	var names := PackedStringArray()
+	if int(sk.get("mianjin", 0)) > 0:
+		names.append("绵劲 %d 层" % int(sk["mianjin"]))
 	for id: String in marks:
-		lines.append("%s %d 层" % [Statuses.INFO[id]["name"], int(marks[id])])
+		names.append("%s %d 层" % [Statuses.INFO[id]["name"], int(marks[id])])
+	for i in range(0, names.size(), 2): # 一行放两样
+		lines.append("，".join(names.slice(i, i + 2)))
 	lines.append_array(NOTES.get(str(sk["id"]), []))
 	lines.append_array(sk.get("notes", []))
 	return lines
