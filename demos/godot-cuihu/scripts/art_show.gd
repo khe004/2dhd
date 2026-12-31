@@ -172,4 +172,4 @@ func _spawn(fx: String) -> void:
 			vfx.spawn_step_cloud(here + Vector3(0.0, 0.0, -0.05), 0.75, 1.0)
 		"breaths":
 			vfx.spawn_two_breaths(_base, 1.6)
-	on_sfx.call("sfx_sword_slash" if _sheet == "combat" and fx in ["flower", "cloud", "red", "blue", "release", "big_impact"] else "")
+	on_sfx.call("sfx_sword_slash" if SWORD_TO_COMBAT.has(_sheet) and fx in ["flower", "cloud", "red", "blue", "release", "big_impact"] else "")

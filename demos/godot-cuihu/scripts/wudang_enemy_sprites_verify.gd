@@ -674,41 +674,61 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 	wide.append(master._quad.size.x / PlayerController.PIXEL_SIZE)
 	check.call(roundi(wide[1]) == 96 and roundi(wide[2]) == 96 and is_equal_approx(wide[0], wide[3]), "qingxu_whisk_fits", str(wide))
 	master.free()
-	# 学剑法的演示（ArtShow）：主角用六帧的刺、扫、运剑；师父有“扫”的用扫，刺退回四列，没有扫的全退回四列
-	var hero_actor := CutsceneActor.new()
-	main_node.add_child(hero_actor)
-	hero_actor.setup_player(main_node.get("player") as PlayerController)
-	for who: String in ["npc_wudang_song", "npc_wudang_qingxu", "npc_wudang_song_no_sweep"]:
-		var teacher := CutsceneActor.new()
-		main_node.add_child(teacher)
-		var stem := who.trim_suffix("_no_sweep")
-		teacher.setup_npc(stem + "_sheet.png", stem + "_normal.png")
-		teacher.add_art_sheets(stem)
-		if who.ends_with("_no_sweep"):
-			teacher._tex.erase("art_sweep")
+	# 学剑法的演示，照 ArtShow 从头演到尾：主角用六帧的刺、扫、运剑；师父有“扫”的用扫，刺退回四列，没有扫的全退回四列
+	var show_vfx := WudangSkillVFX.new()
+	main_node.add_child(show_vfx)
+	for who: String in ["hero", "npc_wudang_song", "npc_wudang_qingxu", "npc_wudang_song_no_sweep"]:
+		var doer := CutsceneActor.new()
+		main_node.add_child(doer)
+		var hero_does := who == "hero"
+		if hero_does:
+			doer.setup_player(main_node.get("player") as PlayerController)
+		else:
+			var stem := who.trim_suffix("_no_sweep")
+			doer.setup_npc(stem + "_sheet.png", stem + "_normal.png")
+			doer.add_art_sheets(stem)
+			if who.ends_with("_no_sweep"):
+				doer._tex.erase("art_sweep")
 		var bad: Array[String] = []
-		for sword: Array in [["taiyi_sword", "thrust", [0, 2, 3, 5], [0, 1, 2, 3], []], ["liuyun_sword", "thrust", [0, 1, 2, 3, 4, 5], [0, 1, 1, 2, 2, 3], []],
-			["liangyi_sword", "sweep", [0, 1, 2, 3, 4, 3, 5], [0, 1, 1, 2, 1, 2, 3], [0, 1, 2, 3, 4, 3, 5]],
-			["taiji_sword", "form", [0, 1, 2, 1, 1, 3, 4, 5], [0, 1, 2, 1, 1, 2, 2, 3], [0, 1, 3, 1, 1, 3, 4, 5]],
-			["zhenwu_sword", "form", [0, 1, 1, 1, 3, 3, 3, 4, 5], [0, 1, 1, 1, 2, 2, 2, 2, 3], [0, 1, 1, 1, 3, 3, 3, 4, 5]]]:
-			var by_sweep := teacher._tex.has("art_sweep") and not (sword[4] as Array).is_empty()
-			var pose_cols: Array = sword[4] if by_sweep else sword[3]
-			var beats: Array = ArtShow.SHOWS[sword[0]]["beats"]
-			var hero_cols := []
-			var teacher_cols := []
-			for b: Array in beats:
-				hero_actor.show_art(str(sword[1]), int(b[2]))
-				hero_cols.append(roundi((hero_actor._mat.get_shader_parameter("frame_coords") as Vector2).x))
-				teacher.show_art(str(sword[1]), int(b[2]))
-				teacher_cols.append(roundi((teacher._mat.get_shader_parameter("frame_coords") as Vector2).x))
-			var grid_x := (teacher._mat.get_shader_parameter("grid_size") as Vector2).x
-			var cell := roundi(teacher._quad.size.x / PlayerController.PIXEL_SIZE)
-			if beats[0][1] != sword[1] or hero_cols != sword[2] or hero_actor.player.active_sheet != sword[1] or teacher_cols != pose_cols or teacher._sheet != ("art_sweep" if by_sweep else "art_combat") or grid_x != (6.0 if by_sweep else 4.0) or by_sweep and cell != 160:
-				bad.append("%s %s %s %s %d" % [sword[0], hero_cols, teacher_cols, teacher._sheet, cell])
-		check.call(bad.is_empty(), "sword_lesson_poses_%s" % who, str(bad))
-		teacher.free()
-	hero_actor.set_pose("idle")
-	hero_actor.free()
+		# 武功、主角的表、主角每拍的列、四列出招表每拍的列、用自己的扫时每拍的列、几声剑
+		for sword: Array in [["taiyi_sword", "thrust", [0, 2, 3, 5], [0, 1, 2, 3], [], 1], ["liuyun_sword", "thrust", [0, 1, 2, 3, 4, 5], [0, 1, 1, 2, 2, 3], [], 1],
+			["liangyi_sword", "sweep", [0, 1, 2, 3, 4, 3, 5], [0, 1, 1, 2, 1, 2, 3], [0, 1, 2, 3, 4, 3, 5], 2],
+			["taiji_sword", "form", [0, 1, 2, 1, 1, 3, 4, 5], [0, 1, 2, 1, 1, 2, 2, 3], [0, 1, 3, 1, 1, 3, 4, 5], 1],
+			["zhenwu_sword", "form", [0, 1, 1, 1, 3, 3, 3, 4, 5], [0, 1, 1, 1, 2, 2, 2, 2, 3], [0, 1, 1, 1, 3, 3, 3, 4, 5], 1]]:
+			var by_sweep := not hero_does and doer._tex.has("art_sweep") and not (sword[4] as Array).is_empty()
+			var pose_cols: Array = sword[2] if hero_does else sword[4] if by_sweep else sword[3]
+			var pose_sheet := str(sword[1]) if hero_does else "art_sweep" if by_sweep else "art_combat"
+			var cell := 160 if hero_does or by_sweep else 128
+			var sounds: Array[String] = []
+			var show := ArtShow.new()
+			show.vfx = show_vfx
+			show.on_shake = func(_amp: float) -> void: pass
+			show.on_sfx = func(id: String) -> void:
+				if id != "":
+					sounds.append(id)
+			show.start(doer, sword[0])
+			var beat_cols := []
+			var looks := {}
+			var over := false
+			for i in range(1200):
+				var before := show._next
+				over = show.tick(0.005)
+				if show._next == before:
+					continue
+				beat_cols.append(roundi((doer._mat.get_shader_parameter("frame_coords") as Vector2).x))
+				var quad := (doer.player.sprite_mesh.mesh as QuadMesh) if hero_does else doer._quad
+				looks["%s %d %d" % [doer.player.active_sheet if hero_does else doer._sheet, roundi((doer._mat.get_shader_parameter("grid_size") as Vector2).x), roundi(quad.size.x / PlayerController.PIXEL_SIZE)]] = true
+				if over:
+					break
+			while not over:
+				over = show.tick(0.05)
+			show_vfx.clear_all()
+			var stand := (doer.player.active_sheet if hero_does else doer._sheet) == "walk"
+			if beat_cols != pose_cols or looks.keys() != ["%s %d %d" % [pose_sheet, 6 if cell == 160 else 4, cell]] or sounds.size() != int(sword[5]) or not stand:
+				bad.append("%s %s %s %d声 %s" % [sword[0], beat_cols, looks.keys(), sounds.size(), stand])
+		check.call(bad.is_empty(), "sword_lesson_%s" % who, str(bad))
+		doer.free()
+	show_vfx.free()
 	# 老翁没有跑步图，剧情里让他跑就用走路图
 	var elder := CutsceneActor.new()
 	main_node.add_child(elder)

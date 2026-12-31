@@ -324,10 +324,12 @@ func apply() -> void:
 		sheet = _art_sheet
 		col = _art_col
 		if player == null and not (sheet == "run" and _tex.has("run")): # 师姐的轻功用自己的跑步图；别人只有掌法、剑法和六帧的扫，借最接近的
+			var act := _art_col # 四列里 1、2 是出手
 			if ArtShow.SWORD_TO_COMBAT.has(sheet):
 				var own := ArtShow.sword_for_others(sheet, col, _tex.has("art_sweep"))
 				sheet = own[0]
 				col = own[1]
+				act = col
 			if sheet != "art_sweep":
 				if ArtShow.PALM_COLS.has(sheet):
 					col = ArtShow.PALM_COLS[sheet][col]
@@ -335,7 +337,7 @@ func apply() -> void:
 				sheet = "art_combat" if sheet == "combat" and _tex.has("art_combat") else "art_palm"
 			if _art_sheet == "walk" or not _tex.has(sheet):
 				sheet = "walk"
-				col = 3 if _has_talk_cols and _art_sheet != "walk" and _art_col in [1, 2] else 0
+				col = 3 if _has_talk_cols and _art_sheet != "walk" and act in [1, 2] else 0
 	elif pose == "sit" and player != null: # 盘腿吐纳
 		sheet = "channel"
 		col = int(_anim_t * 4.0) % 4
