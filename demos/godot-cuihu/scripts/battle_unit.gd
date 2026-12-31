@@ -139,7 +139,7 @@ var _tex_run: Texture2D
 var _norm_run: Texture2D
 var _tex_combat: Texture2D
 var _norm_combat: Texture2D
-const SWORD_SHEETS: Array[String] = ["thrust", "sweep", "form"] # 刺、扫、运剑，各六帧，只有主角有
+const SWORD_SHEETS: Array[String] = ["thrust", "sweep", "form"] # 刺、扫、运剑，各六帧；三张都有的只有主角，武当几个人有“扫”
 var _sword_moves: Dictionary = {} # 上面三张 -> [贴图, 法线]
 var _tex_channel: Texture2D
 var _bare_hands: Dictionary = {} # 空手的拳掌："fist"、"palm"、"claw"…… -> [贴图, 法线]
@@ -361,6 +361,9 @@ func setup_bandit(cfg: Dictionary) -> void:
 	var palm := (sprite_variant if _npc_sheet else "enemy_" + sprite_variant) + "_palm"
 	if ResourceLoader.exists("res://assets/textures/%s_sheet.png" % palm):
 		_bare_hands["palm"] = [TextureLoader.load_tex(palm + "_sheet.png"), TextureLoader.load_tex(palm + "_normal.png")]
+	var sweep := str(spaths["combat_sheet"]).trim_suffix("_combat_sheet.png") + "_sweep"
+	if ResourceLoader.exists("res://assets/textures/%s_sheet.png" % sweep):
+		_sword_moves["sweep"] = [TextureLoader.load_tex(sweep + "_sheet.png"), TextureLoader.load_tex(sweep + "_normal.png")]
 
 	_ensure_sprite_nodes()
 	if is_beast:
@@ -398,6 +401,7 @@ func _clear_enemy_state() -> void:
 	_npc_combat = false
 	_has_gait = false
 	_bare_hands.erase("palm")
+	_sword_moves.clear()
 	is_beast = false
 	ai_role = ""
 	stance = []
@@ -618,7 +622,7 @@ func set_sheet(sheet_name: String) -> void:
 
 ## 有没有这张六帧的剑招（SWORD_SHEETS）；别人还用四列的出招表
 func has_sword_sheet(sheet_name: String) -> bool:
-	return is_player and _sword_moves.has(sheet_name) and _sword_moves[sheet_name][0] != null
+	return _sword_moves.has(sheet_name) and _sword_moves[sheet_name][0] != null
 
 
 func set_frame(col_idx: int) -> void:
@@ -628,11 +632,11 @@ func set_frame(col_idx: int) -> void:
 	_apply_frame()
 
 
-## 主角的走和跑一轮 12 帧，师姐的跑也是；主角的刺、扫、运剑 6 帧；其余的表都是 4 列
+## 主角的走和跑一轮 12 帧，师姐的跑也是；刺、扫、运剑 6 帧；其余的表都是 4 列
 func _sheet_cols(sheet_name: String) -> int:
 	if _has_gait and sheet_name == "run":
 		return PlayerController.RUN_COLS
-	return PlayerController.sheet_cols(sheet_name) if is_player else 4
+	return PlayerController.sheet_cols(sheet_name) if is_player or sheet_name in SWORD_SHEETS else 4
 
 
 ## 重要的人另有一轮 12 帧的走和跑（gait 每格 64 宽；run 每格 96 宽，npc_ 开头的 64 宽；清虚的拂尘长，两张都是 96 宽），没有的返回空

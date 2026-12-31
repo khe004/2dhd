@@ -506,10 +506,25 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 				var tex := load(TEX_DIR + "%s_%s_%s.png" % [v, t, n]) as Texture2D
 				ok = ok and tex != null and tex.get_size() == Vector2(512, 384) and _check_import("%s_%s_%s.png.import" % [v, t, n], n == "normal")
 		check.call(ok, v + "_has_combat_and_palm_sheets")
-	for c: Array in [["wudang_trial_shen", "wd_yunshou", "palm"], ["wudang_trial_shen", "wd_shen_liuyun", "combat"], ["wudang_trial_shen", "wd_shen_liangyi", "combat"], ["wudang_trial_shen", "wd_shen_taiji", "combat"], ["wudang_spar_song", "wd_liangyi_sweep", "combat"], ["wudang_grad_qingxu", "wd_taiji_guard", "palm"]]:
+	for v: String in ["npc_wudang_song", "npc_wudang_disciple", "enemy_wudang_shen", "enemy_wudang_qingxu", "enemy_wudang_enforcer"]:
+		var holes: Array = []
+		for n: String in ["sheet", "normal"]:
+			var file := "%s_sweep_%s.png" % [v, n]
+			var tex := load(TEX_DIR + file) as Texture2D if ResourceLoader.exists(TEX_DIR + file) else null
+			if tex == null or tex.get_size() != Vector2(960, 384) or not _check_import(file + ".import", n == "normal"):
+				holes.append(file)
+				continue
+			var pic := tex.get_image()
+			for i in range(24):
+				if pic.get_region(Rect2i(i % 6 * 160, i / 6 * 96, 160, 96)).get_used_rect().size == Vector2i.ZERO:
+					holes.append([n, i])
+		check.call(holes.is_empty(), v + "_has_a_full_sweep_sheet", str(holes))
+	for c: Array in [["wudang_trial_shen", "wd_yunshou", "palm"], ["wudang_trial_shen", "wd_shen_liuyun", "combat"], ["wudang_trial_shen", "wd_shen_liangyi", "sweep"], ["wudang_trial_shen", "wd_shen_taiji", "sweep"], ["wudang_spar_song", "wd_liangyi_sweep", "sweep"], ["wudang_grad_qingxu", "wd_taiji_guard", "palm"], ["wudang_grad_qingxu", "wd_taiji_sweep", "sweep"],
+		["wudang_spar_array", "wd_liangyi_sweep", "sweep"], ["wudang_hunt_squad", "hunt_liangyi_array", "sweep"], ["wudang_spar_song", "wd_liangyi_sweep", "combat"]]: # 最后一个拿掉六帧的扫，要退回四列
 		var dmg: Array[int] = []
 		var after: Array = []
 		var sheets := {}
+		var cols: Array[int] = [] # 扫的六帧按什么顺序放的
 		var fx := 0
 		for instant: bool in [true, false]:
 			main_node.call("request_encounter_battle", c[0], true)
@@ -518,6 +533,9 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 			var foe := bm.dummies[0]
 			foe.set_grid_cell(bm.hero.grid_cell + Vector2i(2, 0), true)
 			foe.base_move = 1
+			foe.channel_cd = 9 # 别先去运功
+			if c[2] == "combat":
+				foe._sword_moves.clear()
 			foe.enemy_skill_ids.assign([c[1]])
 			foe.enemy_cooldowns = {c[1]: 0}
 			foe.qi = foe.max_qi
@@ -535,6 +553,8 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 				var t0 := Time.get_ticks_msec()
 				while not done[0] and Time.get_ticks_msec() - t0 < 12000:
 					sheets[foe.active_sheet] = true
+					if foe.active_sheet == "sweep" and (cols.is_empty() or cols[-1] != foe.anim_frame):
+						cols.append(foe.anim_frame)
 					fx = maxi(fx, bm.wudang_vfx.get_child_count())
 					cut = cut or bm.stage.is_cinematic_active() and bm.atmosphere_system.get_cinematic_dim() > 0.05
 					await main_node.get_tree().process_frame
@@ -547,6 +567,9 @@ static func _check_skill_shows(check: Callable, main_node: Node3D, bm: BattleMan
 			bm.set_combat_rng_override(-1.0)
 			main_node.call("_exit_battle_immediate")
 		check.call(sheets.has(c[2]) and fx > 0, "%s_uses_%s_and_vfx" % [c[1], c[2]], "%s fx=%d" % [sheets.keys(), fx])
+		if c[2] == "sweep":
+			var want_cols: Array = {"liangyi": [0, 1, 2, 3, 4, 3, 5], "rings": [0, 1, 2, 3, 5], "taiji": [0, 1, 2, 3, 5]}[EnemySkillShow.SHOWS[c[1]]["fx"]]
+			check.call(str(cols) == str(want_cols) and not sheets.has("combat"), "%s_sweep_frames_in_order" % c[1], str(cols))
 		check.call(dmg[0] == dmg[1], "%s_same_damage_as_instant" % c[1], str(dmg))
 		check.call(after[0] == after[1], "%s_same_self_effect_as_instant" % c[1], str(after))
 	# 第三招压暗切镜的当口退出战斗：镜头和天色都要还回来
