@@ -71,6 +71,20 @@ const TABLE := {
 		[7, "打中叠 2 层流血", {"apply": {"bleed": 2}}],
 		[10, "打流血的敌人，伤害 +20%", {"bleed_bonus": 0.20}],
 	],
+	"tongbei_fist": [[5, "装着就有：拳掌伤害 +5%", {"worn": {"fist": 0.05}}]],
+	"xiewan_hand": [
+		[5, "打中一人，护体回一成", {"hit_ward": 0.10}],
+		[10, "打中再叠 1 层卸劲", {"apply": {"slack": 1}}],
+	],
+	"tiebi_kao": [
+		[5, "撞上墙或人，再叠 2 层封步", {"wall_root": 2}],
+		[10, "撞退两格变三格", {"knockback": 1}],
+	],
+	"kaibei_hand": [
+		[4, "冷却少一回合", {"cd": -1}],
+		[7, "打中叠 2 层流血", {"apply": {"bleed": 2}}],
+		[10, "护体满时，多四成变多六成", {"ward_crush": 0.20}],
+	],
 	"tiyun_zong": [
 		[4, "5 格变 6 格", {"range": 1}],
 		[7, "落地后这回合不受贴身牵制", {"slip": 1}],
@@ -110,7 +124,7 @@ static func worn(loadout: Array[Dictionary]) -> Dictionary:
 ## 装着的招给 skill_id 加多少伤害
 static func worn_bonus(w: Dictionary, skill_id: String) -> float:
 	var kind := weapon_of(skill_id)
-	var b := float(w.get(kind, 0.0))
+	var b := float(w.get(kind, 0.0)) + float(w.get("all", 0.0))
 	if kind == "sword" and BattleManager.WUDANG_SKILLS.has(skill_id):
 		b += float(w.get("wudang_sword", 0.0))
 	return b

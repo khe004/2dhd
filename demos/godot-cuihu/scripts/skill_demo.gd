@@ -69,8 +69,8 @@ static func run(main_node: Node, spec: String) -> void:
 		tree.quit(0)
 		return
 	var slot := 5
-	if BattleManager.WUDANG_SKILLS.has(sid):
-		var def: Dictionary = BattleManager.WUDANG_SKILLS[sid]
+	if BattleManager.WUDANG_SKILLS.has(sid) or JianghuArts.SKILLS.has(sid):
+		var def: Dictionary = BattleManager.skill_def(sid)
 		slot = int(def["index"])
 		bm.set_skill_slot(def)
 		ms.learn_skill(sid)
@@ -87,6 +87,10 @@ static func run(main_node: Node, spec: String) -> void:
 		cells = [Vector2i(8, 5), Vector2i(9, 6), Vector2i(9, 4), Vector2i(8, 4), Vector2i(5, 3), Vector2i(5, 7)]
 	elif mode == "GROUND_CELL":
 		cells = [Vector2i(8, 5), Vector2i(10, 6), Vector2i(9, 4)]
+	elif sid in ["tongbei_fist", "tiebi_kao"]: # 前后站两个人：通背拳一拳打两个，铁臂靠撞到后面那个身上
+		cells = [Vector2i(8, 5), Vector2i(9 if sid == "tongbei_fist" else 10, 5), Vector2i(5, 3), Vector2i(5, 7)]
+	elif JianghuArts.SKILLS.has(sid):
+		cells = [Vector2i(8, 5), Vector2i(10, 3), Vector2i(10, 7), Vector2i(5, 3), Vector2i(5, 7)]
 	elif mode == "EMPTY_CELL":
 		cells = [Vector2i(8, 5), Vector2i(10, 7), Vector2i(4, 3)]
 	for i in range(bm.dummies.size()):

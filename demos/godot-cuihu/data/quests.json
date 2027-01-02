@@ -82,6 +82,8 @@
         "morality_delta": 0,
         "item": "江湖门派堪舆图"
       }
-    }
+    },
+    {"quest_id": "q_jh_zhou", "title": "[江湖] 替周铁拳跑腿", "category": "江湖", "giver_npc": "npc_zhou", "turnin_npc": "npc_zhou", "hidden_until_started": true, "summary": "周铁拳要招徒弟，告示得请学正重写。他还惦记着落在翠湖的一坛药酒。", "steps": [{"step_id": "ask_scholar", "text": "去洛邑书院，找学正拿招徒告示", "trigger_type": "jianghu", "trigger_target": "npc_luoyang_scholar"}, {"step_id": "bring_notice", "text": "把告示拿回中州武馆", "trigger_type": "jianghu", "trigger_target": "npc_zhou"}, {"step_id": "ask_jar", "text": "去翠湖渡口，找罗伯要回药酒", "trigger_type": "jianghu", "trigger_target": "npc_luobo"}, {"step_id": "report", "text": "把药酒带回中州武馆", "trigger_type": "jianghu", "trigger_target": "npc_zhou"}], "rewards": {"martial_points": 10, "silver": 0, "morality_delta": 0, "item": ""}},
+    {"quest_id": "q_jh_zhao", "title": "[江湖] 赵镖头的人情", "category": "江湖", "giver_npc": "npc_escort_zhao", "turnin_npc": "npc_escort_zhao", "hidden_until_started": true, "summary": "赵镖头想给周铁拳送坛酒，又不好意思跟客栈掌柜开口要车钱，都托给你了。", "steps": [{"step_id": "give_wine", "text": "把酒送到中州武馆，交给周铁拳", "trigger_type": "jianghu", "trigger_target": "npc_zhou"}, {"step_id": "ask_debt", "text": "去洛水客栈，问掌柜要车钱", "trigger_type": "jianghu", "trigger_target": "npc_luoyang_innkeeper"}, {"step_id": "report", "text": "回威远镖局，把车钱交给赵镖头", "trigger_type": "jianghu", "trigger_target": "npc_escort_zhao"}], "rewards": {"martial_points": 10, "silver": 0, "morality_delta": 0, "item": ""}}
   ]
 }

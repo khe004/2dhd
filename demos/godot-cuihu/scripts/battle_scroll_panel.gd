@@ -54,7 +54,7 @@ static func create(parent: Node, art: String, x: float, y: float) -> BattleScrol
 func show_skill(sk: Dictionary, cost: int, mult: float, cooldown: int, qi: int, no_sword: bool = false, break_power: int = 0, hero: BattleUnit = null) -> void:
 	_begin()
 	var aoe_type := str(sk["aoe_type"])
-	_head(str(sk["name"]), str(sk["tag"]), BattleSkillSlot.color_of(int(sk["index"])).lerp(Color.WHITE, 0.35), 40)
+	_head(str(sk["name"]), str(sk["tag"]), BattleSkillSlot.color_of(int(sk["index"])).lerp(Color.WHITE, 0.35), 40 if str(sk["name"]).length() <= 5 else 32)
 	if hero != null and hero.neili > 0 and mult > 0.0:
 		_element(Wuxing.skill_vein(hero, str(sk["id"])), Wuxing.fulfil(hero, str(sk["id"])))
 	if mult > 0.0:
@@ -118,6 +118,10 @@ static func effect_lines(sk: Dictionary, hero: BattleUnit) -> Array[String]:
 		lines.append("用光太极 %d 层" % hero.taiji)
 	if sk.has("knockback"):
 		lines.append("打退 %d 格%s" % [int(sk["knockback"]), "，引爆绵劲" if sk.has("burst_mianjin") else ""])
+	if sk.has("wall_stun"):
+		lines.append("撞上墙或人，停一回合")
+	if sk.has("ward_crush"):
+		lines.append("护体满时伤害 +%d%%" % roundi(float(sk["ward_crush"]) * 100.0))
 	if sk.has("next_hit"):
 		lines.append("下一招 +%d%%" % roundi(float(sk["next_hit"]) * 100.0))
 	var marks: Dictionary = sk.get("apply", {})
@@ -147,7 +151,7 @@ func show_enemy(u: BattleUnit) -> void:
 	if u.mianjin > 0:
 		marks.append("绵劲 %d" % u.mianjin)
 	if u.stun_turns > 0:
-		marks.append("筋脉扣死")
+		marks.append("撞晕" if u.stun_by_wall else "筋脉扣死")
 	elif u.pulse_locks > 0:
 		marks.append("扣脉 %d" % u.pulse_locks)
 	if u.taiji > 0:

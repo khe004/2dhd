@@ -10,6 +10,7 @@ const SHARE := {
 	"dragon_pierce": 0.10, "liuyun_sword": 0.10, "cotton_palm": 0.70, "tiger_claw": 0.20,
 	"cuihu_sweep": 0.20, "liangyi_sword": 0.20, "iron_palm": 0.30,
 	"sword_array_ult": 0.10, "taiji_sword": 0.30, "zhenwu_sword": 0.10, "taiji_fist": 0.40,
+	"tongbei_fist": 0.10, "xiewan_hand": 0.20, "tiebi_kao": 0.20, "kaibei_hand": 0.30,
 }
 const ENEMY_SHARE := 0.10 # 对手的招式没写 inner 时
 const RATE := 2.0 # 伤掉一成气血的力道，换成内伤压两成真气

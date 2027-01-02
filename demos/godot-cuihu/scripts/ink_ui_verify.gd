@@ -328,7 +328,7 @@ static func _check_martial(check: Callable, main_node: Node, pages: MenuPages, g
 	# 换招：绝式那格换成太极剑，只动那一格；存进搭配、换回来再套用都对
 	m.pick_slot(3)
 	await _settle(tree)
-	check.call(m.skill_id == "sword_array_ult" and m.equip_btn.disabled and m.stage.find_children("Skill_*", "Button", true, false).size() == 4, "slot_lists_only_its_own_moves")
+	check.call(m.skill_id == "sword_array_ult" and m.equip_btn.disabled and m.stage.find_children("Skill_*", "Button", true, false).size() == 5, "slot_lists_only_its_own_moves")
 	m.pick_skill("taiji_sword")
 	await _settle(tree)
 	var others := ms.equipped_skill_ids.filter(func(s: String) -> bool: return ms.slot_of(s) != 3)
@@ -477,13 +477,18 @@ static func setup_capture(main_node: Node, view: String) -> void:
 	if view == "hud":
 		return
 	main_node.get_viewport().disable_3d = true # 页面盖满全屏，截图时不必渲染后面的场景
-	pages.open({"skills": "martial", "ult": "martial", "places": "quest"}.get(view, view if pages.pages.has(view) else "meridian"))
-	if view in ["skills", "ult", "places"]:
+	pages.open({"skills": "martial", "ult": "martial", "kaibei": "martial", "baichuan": "martial", "places": "quest"}.get(view, view if pages.pages.has(view) else "meridian"))
+	if view in ["skills", "ult", "kaibei", "places"]:
 		pages.page().set_tab(1)
 	if view == "ult": # 装着武当剑法，正看绝式那一格
 		for sid: String in ["taiyi_sword", "liuyun_sword", "liangyi_sword"]:
 			ms.equip_skill(sid)
 		pages.martial_page.pick_skill("taiji_sword")
+	if view == "kaibei":
+		pages.martial_page.pick_skill("kaibei_hand")
+	if view == "baichuan":
+		ms.learn(JianghuArts.BAICHUAN)
+		pages.martial_page.pick_art(JianghuArts.BAICHUAN)
 	if MartialMeridianSystem.MERIDIAN_ORDER.has(view):
 		pages.meridian_page.meridian_id = view
 		pages.meridian_page.enter()

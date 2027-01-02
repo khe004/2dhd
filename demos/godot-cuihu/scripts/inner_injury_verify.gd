@@ -30,7 +30,7 @@ static func run(main_node: Node) -> void:
 
 	# 1. 每招都写了内伤占几成
 	var missing: Array[String] = []
-	for sk: Dictionary in BattleManager.SKILLS + BattleManager.WUDANG_SKILLS.values() + [BattleManager.BARE_FIST]:
+	for sk: Dictionary in BattleManager.SKILLS + BattleManager.WUDANG_SKILLS.values() + JianghuArts.SKILLS.values() + [BattleManager.BARE_FIST]:
 		if float(sk["mult"]) > 0.0 and not InnerInjury.SHARE.has(sk["id"]):
 			missing.append(str(sk["id"]))
 	check.call(missing.is_empty(), "every_attack_has_a_share", str(missing))
