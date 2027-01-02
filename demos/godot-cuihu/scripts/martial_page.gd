@@ -17,6 +17,7 @@ var game_state: GameStateStore
 var martial: MartialMeridianSystem
 var dq: DialogueQuestManager
 
+var rank_cap_text: Callable = Callable() # 武功 id -> 为什么练不上去（SectGuest.cap_text）
 var art_id: String = ""
 var skill_id: String = "basic_thrust" # 选中的格子里一招都没学会时是空串
 var slot_idx: int = 0
@@ -272,7 +273,7 @@ func _fill_arts(root: Control) -> void:
 	words_bottom = _perks(r, InnerArts.PERKS.get(art_id, []).map(func(p: Array) -> Array: return [p[0], "%s：%s" % [p[1], p[2]]]), rank, y + 8.0)
 	var cost := martial.get_upgrade_cost_internal(art_id)
 	var points := martial.points_at_rank(art, rank + 1)
-	_upgrade_block(r, cost, art.knowledge_req, "，得 %d 经脉点" % points if points > 0 else "", 596)
+	_upgrade_block(r, cost, art.knowledge_req, "，得 %d 经脉点" % points if points > 0 else "", 596, "", _capped(art_id, rank))
 	var is_main := martial.primary_internal_id == art_id
 	var is_sub := martial.sub_internal_ids.has(art_id)
 	primary_btn = InkUI.text_button(r, "主修中" if is_main else "设为主修", InkUI.rect(60, 742, 150, 48), 27, InkUI.GOLD, make_primary)
@@ -367,10 +368,15 @@ func _perks(r: Control, perks: Array, rank: int, y: float) -> float:
 	return y
 
 
+## 门派里做客学来的，练到上限就说为什么；没到上限返回空串
+func _capped(id: String, rank: int) -> String:
+	return rank_cap_text.call(id) if rank_cap_text.is_valid() and rank >= martial.cap_of(id) else ""
+
+
 ## 升重的花费和按钮。升不了时说清差什么
-func _upgrade_block(r: Control, cost: int, knowledge: int, gain: String, y: float, gate: String = "") -> void:
+func _upgrade_block(r: Control, cost: int, knowledge: int, gain: String, y: float, gate: String = "", capped: String = "") -> void:
 	var have := martial.martial_points
-	var msg := "已练到顶"
+	var msg := "已练到顶" if capped == "" else capped
 	var ok := false
 	if cost > 0:
 		msg = "升下一重 %d 武学点%s" % [cost, gain]
@@ -382,7 +388,7 @@ func _upgrade_block(r: Control, cost: int, knowledge: int, gain: String, y: floa
 		elif have < cost:
 			msg = "升下一重要 %d 武学点，还差 %d" % [cost, cost - have]
 	InkUI.label(r, msg, InkUI.rect(-10, y, 480, 44), 27, InkUI.PAPER if ok or cost <= 0 else Color("f09a7c"), false, HORIZONTAL_ALIGNMENT_CENTER)
-	upgrade_btn = InkUI.brush_button(r, "圆满" if cost <= 0 else "升重", InkUI.rect(78, y + 52, 310, 78), 40, upgrade)
+	upgrade_btn = InkUI.brush_button(r, "圆满" if cost <= 0 and capped == "" else "升重", InkUI.rect(78, y + 52, 310, 78), 40, upgrade)
 	upgrade_btn.disabled = not ok
 
 
@@ -455,7 +461,7 @@ func _fill_skills(root: Control) -> void:
 		now = "第%s重，经脉不畅，只使得出第%s重" % [TIER_CN[rank], TIER_CN[used]]
 	InkUI.label(r, now, InkUI.rect(-10, 552, 480, 44), 27, InkUI.GOLD if used == rank else Color("f09a7c"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	var gate := martial.rank_gate(skill_id)
-	_upgrade_block(r, martial.get_upgrade_cost_skill(skill_id), sk.knowledge_req, "", 596, "" if gate.is_empty() else _gate_hint(gate))
+	_upgrade_block(r, martial.get_upgrade_cost_skill(skill_id), sk.knowledge_req, "", 596, "" if gate.is_empty() else _gate_hint(gate), _capped(skill_id, rank))
 	_equip_button(r, slot)
 
 

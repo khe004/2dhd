@@ -176,7 +176,7 @@ static func run(main_node: Node) -> void:
 	check.call(sm_d.graduate("wudang", true)["ok"] and sm_d.get_state("wudang")["status"] == "graduated", "decline_line_can_graduate")
 	check.call(sm_d.is_privilege_available("wudang", "shop_basic"), "graduate_keeps_privileges")
 	sm_d.pass_trial("tangmen")
-	check.call(sm_d.join_sect("tangmen")["ok"], "graduate_may_join_another_sect")
+	check.call((sm_d.join_sect("tangmen")["reasons"] as Array).has("member_of_other_sect"), "graduate_keeps_one_master")
 
 	check.call(sm.resolve_arc("wudang", "prosper") and sm.get_renown_cap("wudang") == 100, "prosper_unlocks_cap_100")
 	var gained := sm.grant_renown("wudang", 4)

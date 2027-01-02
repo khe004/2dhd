@@ -464,7 +464,7 @@ func check_join(sect_id: String) -> Dictionary:
 		reasons.append("gender_restricted")
 	if s.trial_required and not st["trial_passed"]:
 		reasons.append("trial_not_passed")
-	var other := active_sect_id()
+	var other := home_sect_id() # 出师的也算有师父，别派只能去做客
 	if other != "" and other != sect_id:
 		reasons.append("member_of_other_sect")
 	return {"ok": reasons.is_empty(), "reasons": reasons}
@@ -850,7 +850,7 @@ func check_graduation(sect_id: String) -> Dictionary:
 	return {"ok": true, "reason": "ok"}
 
 
-## 出师大考结果：通过则合法下山，保留全部所学，可再拜他派兼学
+## 出师大考结果：通过则合法下山，保留全部所学。一辈子只有一个师门，往后去别派只能做客（SectGuest）
 func graduate(sect_id: String, exam_passed: bool) -> Dictionary:
 	var chk := check_graduation(sect_id)
 	if not chk["ok"]:

@@ -83,11 +83,30 @@ func _fill_unaffiliated(root: Control) -> void:
 		InkUI.label(l, "可入山" if ok else (_join_reason(sid, str(enter.get("reason", ""))) if known else "山门还没寻到"), InkUI.rect(160, y, 260, 52), 26, OK if ok else (BAD if known else MUTED), false, HORIZONTAL_ALIGNMENT_RIGHT)
 		y += 60.0
 	var r := right_panel(root)
+	for sid in director.content_order:
+		if director.guest.is_guest(sid):
+			_fill_guest(r, sid)
+			return
 	heading(r, "怎么拜师", 0)
 	y = InkUI.paragraph(r, "你还没有拜入任何门派。去山门走一趟，过了考核就能拜师。", 0, 68, 456, 29, Color("d5cfbf"))
 	InkUI.rule(r, 0, y + 24, 460)
 	heading(r, "拜师以后", y + 46)
 	InkUI.paragraph(r, "每月有两件差事可做，攒够声望就能升位阶、学本门武功。散人不受门规约束，江湖自有公道。", 0, y + 114, 456, 29, Color("d5cfbf"))
+
+
+## 在哪一派做客：交情怎么样，能学什么、还差什么
+func _fill_guest(r: Control, sid: String) -> void:
+	var g := director.guest
+	heading(r, "在%s做客" % sects.get_sect(sid).display_name, 0)
+	InkUI.label(r, "客卿" if g.check_word(sid, "keqing") else "散人", InkUI.rect(0, 64, 200, 44), 29, InkUI.GOLD)
+	InkUI.label(r, "声望 %d / %d" % [int(g.state(sid)["renown"]), g.renown_cap(sid)], InkUI.rect(160, 64, 300, 44), 29, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	InkUI.rule(r, 0, 120, 460)
+	var y := 136.0
+	for row: Array in g.art_rows(sid):
+		InkUI.label(r, str(row[0]), InkUI.rect(0, y, 220, 44), 28)
+		InkUI.label(r, str(row[1]), InkUI.rect(180, y, 280, 44), 25, OK if bool(row[2]) else MUTED, false, HORIZONTAL_ALIGNMENT_RIGHT)
+		y += 50.0
+	InkUI.paragraph(r, "每个月能帮两件忙。想学武功，先打赢教的人。", 0, y + 14, 456, 26, Color("d5cfbf"))
 
 
 # ------------------------------------------------------------------ 山路：声望
