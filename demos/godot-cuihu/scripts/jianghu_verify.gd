@@ -35,6 +35,7 @@ static func run(main_node: Node) -> void:
 	_bm.set_combat_rng_override(0.99)
 	_check_rules(check)
 	_check_moves(check)
+	await _check_animated(check)
 	_check_teachers(check)
 	_check_errands(check)
 	await _check_spar(check)
@@ -168,6 +169,73 @@ static func _check_moves(check: Callable) -> void:
 	WardVerify._leave()
 
 
+## 四招真演一遍：伤害一分不差，特效都在第一层、演完收干净；撞晕的跳过一回合，也不说成扣脉
+static func _check_animated(check: Callable) -> void:
+	var tree := _main.get_tree()
+	_gs.reset_to_new_game(false)
+	_ms.reset_to_showcase_state(false)
+	for sid: String in JianghuArts.SKILLS:
+		_ms.learn(sid)
+		_ms.equip_skill(sid)
+	WardVerify._enter("wudang_spar_song")
+	var foe := _bm.dummies[0]
+	for sid: String in JianghuArts.SKILLS:
+		var idx := _slot(sid)
+		_ready_foe(foe)
+		WardVerify._face(foe)
+		var hp := foe.hp
+		var est := int(_bm.estimate_damage(_bm.hero, foe, idx, _bm.hero.grid_cell)["damage"])
+		_bm.execute_hero_skill(idx, foe.grid_cell, Vector2i(1, 0), false)
+		var saw := false
+		var layers := true
+		var t0 := Time.get_ticks_msec()
+		while _bm.phase == BattleManager.Phase.ANIMATING and Time.get_ticks_msec() - t0 < 20000:
+			for n: VisualInstance3D in _bm.wudang_vfx.find_children("*", "VisualInstance3D", true, false):
+				saw = true
+				layers = layers and (n is Light3D or n.layers == WaterSystem.LAYER_ABOVE_WATER)
+			await tree.process_frame
+		for _i in range(240):
+			if _bm.wudang_vfx.get_child_count() == 0:
+				break
+			await tree.process_frame
+		check.call(hp - foe.hp == est and saw and layers and _bm.phase != BattleManager.Phase.ANIMATING and _bm.wudang_vfx.get_child_count() == 0, "%s_plays_and_cleans_up" % sid, "%d / %d，剩 %d 个特效" % [hp - foe.hp, est, _bm.wudang_vfx.get_child_count()])
+
+	_ready_foe(foe)
+	WardVerify._face(foe)
+	_bm.hero.set_grid_cell(Vector2i(7, 5), true)
+	foe.set_grid_cell(Vector2i(8, 5), true)
+	foe.stun_turns = 1
+	foe.stun_by_wall = true
+	var said := str(BattleInspectInfo.states(foe, _bm.hero.atk))
+	var hero_hp := _bm.hero.hp
+	_bm._execute_dummy_turn(foe, true)
+	check.call(said.contains("撞晕") and not said.contains("扣死") and not StatusFx.active(foe).has("pulse_lock") and foe.stun_turns == 0 and _bm.hero.hp == hero_hp, "wall_stun_skips_a_turn", said)
+	WardVerify._leave()
+
+	# 百川诀十重：装满五格省两成真气；入了师门加得少；没佩剑，剑法不算装着
+	_ms.learn(JianghuArts.BAICHUAN)
+	_ms.learned_internal_ranks[JianghuArts.BAICHUAN] = 10
+	_ms.set_primary_internal(JianghuArts.BAICHUAN, false)
+	for sid: String in ["xiewan_hand", "tiebi_kao", "kaibei_hand", "snow_qinggong", "basic_thrust"]:
+		_ms.learn(sid)
+		_ms.equip_skill(sid)
+	var deal := {}
+	for how: String in ["散人", "没佩剑", "武当"]:
+		var sword: Variant = _gs.equipment_slots.get("weapon")
+		if how == "没佩剑":
+			_gs.equipment_slots["weapon"] = ""
+		var loner := _bm.hero_has_no_sect
+		if how == "武当":
+			_bm.hero_has_no_sect = func() -> bool: return false
+		WardVerify._enter("wudang_spar_song")
+		var k := _slot("kaibei_hand")
+		deal[how] = [float(_bm.hero.worn_perks.get("all", 0.0)), float(_bm.get_effective_skill_qi_cost(k)) / (float(_bm.skills[k]["qi_cost"]) * _bm.hero.qi_cost_mult)]
+		WardVerify._leave()
+		_gs.equipment_slots["weapon"] = sword
+		_bm.hero_has_no_sect = loner
+	check.call(deal["散人"][1] < 0.85 and deal["没佩剑"][1] > 0.95 and deal["没佩剑"][0] < deal["散人"][0] and deal["武当"][0] < deal["散人"][0] and deal["武当"][1] < 0.85, "baichuan_in_a_real_fight", str(deal))
+
+
 # ------------------------------------------------------------------ 师父
 
 ## 走一遍对话：到了选项就按 picks 里的字挑，没写的停在那儿。返回看到的每一页
@@ -274,6 +342,9 @@ static func _check_errands(check: Callable) -> void:
 	check.call(_dq.resolve_dialogue_id_for_npc("npc_escort_zhao") == "dlg_zhao_home_done", "zhao_is_home", _dq.resolve_dialogue_id_for_npc("npc_escort_zhao"))
 	_talk("npc_escort_zhao", ["帮忙", "交给我"])
 	_talk("npc_zhou", [])
+	var half: Dictionary = JSON.parse_string(JSON.stringify(_dq.export_state())) # 酒买了、账没清，存一次
+	_dq.import_state({})
+	_dq.import_state(half)
 	_talk("npc_luoyang_innkeeper", [])
 	check.call(_dq.get_active_step_id(QUESTS[1]) == "report" and _has_choice("npc_luoyang_innkeeper", "住店"), "wine_and_debt_are_done", _dq.get_active_step_id(QUESTS[1]))
 	_talk("npc_escort_zhao", [])
@@ -291,6 +362,20 @@ static func _check_spar(check: Callable) -> void:
 	for id: String in _ms.learned_skill_ranks.keys():
 		if id == "tiebi_kao":
 			_ms.learned_skill_ranks.erase(id)
+	# 先输一场：不算学成，还能再来
+	WardVerify._enter("jianghu_spar_tiebi")
+	_bm.hero.hp = 1
+	_bm.hero.ward = 0
+	_bm.phase = BattleManager.Phase.ATB_TICK
+	_bm._execute_bandit_turn(_bm.dummies[0], true)
+	for _i in range(200):
+		if _bm.phase == BattleManager.Phase.DEFEAT:
+			break
+		_bm.hero.set_grid_cell(_bm.dummies[0].grid_cell - Vector2i(1, 0), true)
+		_bm._execute_bandit_turn(_bm.dummies[0], true)
+	var lost := _bm.phase == BattleManager.Phase.DEFEAT
+	WardVerify._leave()
+	check.call(lost and _dq.resolve_dialogue_id_for_npc("npc_ly_tiebi") == "dlg_ly_tiebi" and _has_choice("npc_ly_tiebi", "搭把手") and not _dq.player.controls_locked, "losing_the_spar_teaches_nothing", "%s %s" % [lost, _dq.resolve_dialogue_id_for_npc("npc_ly_tiebi")])
 	_talk("npc_ly_tiebi", ["搭把手"])
 	for _i in range(600):
 		if _main.get("in_battle_mode"):

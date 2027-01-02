@@ -58,6 +58,7 @@ var mianjin: int = 0 # 绵劲：自己回合开始时每层掉一次血
 var mianjin_turns: int = 0
 var pulse_locks: int = 0 # 虎爪手的扣脉层数，满了换成 stun_turns
 var stun_turns: int = 0
+var stun_by_wall: bool = false # 是撞晕的，不是筋脉扣死
 var next_hit_bonus: float = 0.0 # 鹤云步、吐纳诀：下一招加伤
 var qinggong_buff_turns: int = 0 # +2 movement range
 var next_move_bonus: int = 0 # 下一回合多走几格
@@ -395,6 +396,7 @@ func _clear_enemy_state() -> void:
 	mianjin_turns = 0
 	pulse_locks = 0
 	stun_turns = 0
+	stun_by_wall = false
 	Ward.setup(self, 0, 0)
 	min_hp = 0
 	_npc_sheet = false

@@ -45,7 +45,7 @@ static func active(u: BattleUnit) -> Array[String]:
 			out.append(id)
 	if u.ward_broken > 0:
 		out.append("ward_broken")
-	if u.pulse_locks > 0 or u.stun_turns > 0:
+	if u.pulse_locks > 0 or u.stun_turns > 0 and not u.stun_by_wall:
 		out.append("pulse_lock")
 	if u.mianjin > 0:
 		out.append("mianjin")

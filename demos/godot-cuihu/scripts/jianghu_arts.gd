@@ -58,7 +58,7 @@ static func is_jianghu(skill_id: String) -> bool:
 static func crush_mult(sk: Dictionary, defender: BattleUnit) -> float:
 	if defender == null or not sk.has("ward_crush") or defender.max_ward <= 0 or defender.ward_broken > 0:
 		return 1.0
-	return 1.0 + float(sk["ward_crush"]) * float(defender.ward) / float(defender.max_ward)
+	return 1.0 + float(sk["ward_crush"]) * clampf(float(defender.ward) / float(defender.max_ward), 0.0, 1.0)
 
 
 ## 百川诀的常驻：装着几门江湖武学，什么招都多打一点。并进 worn_perks，"all" 是加伤，"cost" 是省真气
