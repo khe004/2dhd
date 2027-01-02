@@ -13,6 +13,9 @@ const T01 := "T01_watertown_proto"
 const EXPECT := {
 	"training": "cuihu",
 	"heifeng_bandits": "wild_road",
+	"jianghu_spar_zhou": "wild_road",
+	"jianghu_spar_zhou_full": "wild_road",
+	"jianghu_spar_zhao": "wild_road",
 	"wudang_arena_tiebi": "wudang_arena",
 	"wudang_arena_shuangdao": "wudang_arena",
 	"wudang_arena_heipao": "wudang_arena",

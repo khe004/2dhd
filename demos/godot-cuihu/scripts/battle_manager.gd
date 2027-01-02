@@ -5103,15 +5103,19 @@ func _resolve_bandit_hit(unit: BattleUnit, target: BattleUnit, sid: String, sk: 
 	result["dodged"] = false
 	result["front_dr"] = float(est.get("front_dr", 0.0))
 
-	# 猛虎跳斩：击退 1 格，身后受阻改为追加撞击伤
+	# 一格一格退；没退满就被挡住，追加撞击伤
 	var kb := int(sk.get("knockback", 0))
 	if kb > 0:
-		var dest := target.grid_cell + dir * kb
+		var dest := target.grid_cell
 		var occ := get_occupied_cells(target)
-		if BattleStage.is_in_bounds(dest) and not occ.has(dest):
+		var gone := 0
+		while gone < kb and BattleStage.is_in_bounds(dest + dir) and not occ.has(dest + dir):
+			dest += dir
+			gone += 1
+		if gone > 0:
 			target.set_grid_cell(dest, true)
 			result["knockback"] = true
-		else:
+		if gone < kb:
 			var extra := int(round(float(est.get("base", 0.0)) * float(sk.get("blocked_bonus", 0.15))))
 			dmg += extra
 			result["blocked"] = true

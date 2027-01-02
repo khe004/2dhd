@@ -37,7 +37,8 @@ jobs:
           chmod +x ~/godot/godot
 
       - name: Run all headless gates
-        run: CHECK_JOBS=3 GODOT=~/godot/godot scripts/run_checks.sh
+        # wudang-side 单跑就要七分多钟，慢的机器上会超过默认的 600 秒
+        run: CHECK_TIMEOUT=1000 CHECK_JOBS=3 GODOT=~/godot/godot scripts/run_checks.sh
 
       - name: Upload logs
         if: always()

@@ -329,27 +329,26 @@ static func run(main_node: Node) -> void:
 	router.travel_to(NewbieVillage.REGION_ID, "default", true)
 
 	# ---------- 7. 后面的招式在哪学
-	gs.silver = 59
-	check.call(not _dq._execute_dialogue_action(_learn_action("dlg_ly_zhou_wuguan", "dragon_pierce")) and gs.silver == 59, "luoyang_needs_silver")
-	gs.silver = 200
-	_dq._execute_dialogue_action(_learn_action("dlg_ly_zhou_wuguan", "dragon_pierce"))
-	_dq._execute_dialogue_action(_learn_action("dlg_ly_zhou_wuguan", "snow_qinggong"))
+	gs.silver = 19
+	check.call(not _dq._execute_dialogue_action(_learn_action("dlg_ly_zhou_wuguan", "tongbei_fist")) and gs.silver == 19, "luoyang_needs_silver")
+	gs.silver = 80
+	_dq._execute_dialogue_action(_learn_action("dlg_ly_zhou_wuguan", "tongbei_fist"))
+	_dq._execute_dialogue_action(_learn_action("dlg_ly_zhou_wuguan", "tongbei_fist"))
+	check.call(ms.is_learned("tongbei_fist") and gs.silver == 60, "no_double_charge")
+	for sid: String in ["dragon_pierce", "snow_qinggong"]: # 打赢他才教，不收钱
+		_dq._execute_dialogue_action(_learn_action("dlg_jh_zhou_light_win", sid))
 	check.call(ms.is_learned("dragon_pierce") and ms.is_learned("snow_qinggong") and gs.silver == 60, "luoyang_teaches_two_moves")
-	_dq._execute_dialogue_action(_learn_action("dlg_ly_zhou_wuguan", "snow_qinggong"))
-	check.call(gs.silver == 60, "no_double_charge")
-	gs.martial_points = 380
+	gs.martial_points = 80
 	gs.knowledge_level = 2
-	_dq.open_dialogue("npc_zhou", "dlg_zhou_done")
-	_dq.active_dialogue_node_id = "n_teach"
-	_dq._render_current_dialogue_node()
+	_dq.open_dialogue("npc_zhou", "dlg_jh_zhou_full_win")
 	var greyed := _dq.active_dialogue_choices.filter(func(c: Dictionary) -> bool: return bool(c.get("disabled", false))).map(func(c: Dictionary) -> String: return str(c["hint"]))
 	check.call(greyed == ["学识要到 3"], "zhou_greys_what_you_cannot_learn", str(greyed))
 	_dq.close_dialogue()
 	_dq._execute_dialogue_action(_learn_action("dlg_zhou_done", "cuihu_sweep"))
-	check.call(not _dq._execute_dialogue_action(_learn_action("dlg_zhou_done", "sword_array_ult")) and gs.martial_points == 300, "sword_array_needs_knowledge")
+	check.call(not _dq._execute_dialogue_action(_learn_action("dlg_jh_zhou_full_win", "sword_array_ult")) and gs.martial_points == 0, "sword_array_needs_knowledge")
 	gs.knowledge_level = 3
-	_dq._execute_dialogue_action(_learn_action("dlg_zhou_done", "sword_array_ult"))
-	check.call(ms.learned_skill_ranks.size() == 6 and gs.martial_points == 0, "all_six_moves_reachable")
+	_dq._execute_dialogue_action(_learn_action("dlg_jh_zhou_full_win", "sword_array_ult"))
+	check.call(ms.learned_skill_ranks.size() == 7, "all_seven_moves_reachable")
 
 	_dq.open_dialogue("npc_zhou", "dlg_ly_zhou_wuguan")
 	_dq.speech.complete_text()
@@ -448,9 +447,10 @@ static func _press(main_node: Node, key: Key) -> void:
 
 
 static func _learn_action(dialogue_id: String, move_id: String) -> Dictionary:
-	for ch: Dictionary in _dq.dialogues_by_id[dialogue_id]["nodes"]["n_teach"]["choices"]:
-		if ch.get("action") is Dictionary and str(ch["action"].get("learn", "")) == move_id:
-			return ch["action"]
+	for node: Dictionary in _dq.dialogues_by_id[dialogue_id]["nodes"].values():
+		for ch: Dictionary in node.get("choices", []):
+			if ch.get("action") is Dictionary and str(ch["action"].get("learn", "")) == move_id:
+				return ch["action"]
 	return {}
 
 

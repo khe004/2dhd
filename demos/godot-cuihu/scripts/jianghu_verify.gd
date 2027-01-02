@@ -38,6 +38,7 @@ static func run(main_node: Node) -> void:
 	await _check_animated(check)
 	_check_teachers(check)
 	_check_errands(check)
+	await _check_duels(check)
 	await _check_spar(check)
 	if failures.is_empty():
 		print("[JIANGHU_VERIFY_PASS] All %d jianghu checks passed!" % passed[0])
@@ -295,10 +296,10 @@ static func _check_teachers(check: Callable) -> void:
 			missing.append(did)
 	check.call(missing.is_empty(), "zhou_always_teaches_tongbei", str(missing))
 	_gs.silver = 19
-	_talk("npc_zhou", ["花银两学招", "通背拳"])
+	_talk("npc_zhou", ["学招", "通背拳"])
 	var poor := not _ms.is_learned("tongbei_fist")
 	_gs.silver = 25
-	_talk("npc_zhou", ["花银两学招", "通背拳"])
+	_talk("npc_zhou", ["学招", "通背拳"])
 	check.call(poor and _ms.is_learned("tongbei_fist") and _gs.silver == 5, "tongbei_costs_twenty", "剩 %d 两" % _gs.silver)
 	# 卸腕散手：坐下喝茶
 	_talk("npc_ly_pei", ["赶路"])
@@ -352,7 +353,7 @@ static func _check_errands(check: Callable) -> void:
 		_gs.global_flags.clear()
 		_gs.import_save_slot(slot, _ms) # 撒没撒谎也要记得住
 		var seen := _talk("npc_zhou", [])
-		check.call(_ms.is_learned("kaibei_hand") and _dq.get_quest_status(QUESTS[0]) == DialogueQuestManager.QuestStatus.COMPLETED and str(seen).contains("dlg_jh_zhou_done_" + name), "zhou_teaches_kaibei_%s" % name, str(seen))
+		check.call(not _ms.is_learned("kaibei_hand") and _dq.get_quest_status(QUESTS[0]) == DialogueQuestManager.QuestStatus.COMPLETED and str(seen).contains("dlg_jh_zhou_done_" + name), "zhou_sees_the_jar_%s" % name, str(seen))
 	(_main.get("world_router") as WorldRouter).visited_regions["C01_luoyang_city"] = true # 进过城，周铁拳才算回来了
 	# 赵镖头：回了洛阳才托人，酒和车钱都办妥了给厚土诀
 	check.call(_dq.resolve_dialogue_id_for_npc("npc_escort_zhao") == "dlg_zhao_home_done", "zhao_is_home", _dq.resolve_dialogue_id_for_npc("npc_escort_zhao"))
@@ -364,9 +365,141 @@ static func _check_errands(check: Callable) -> void:
 	_talk("npc_luoyang_innkeeper", [])
 	check.call(_dq.get_active_step_id(QUESTS[1]) == "report" and _has_choice("npc_luoyang_innkeeper", "住店"), "wine_and_debt_are_done", _dq.get_active_step_id(QUESTS[1]))
 	_talk("npc_escort_zhao", [])
-	check.call(_ms.is_learned("art_houtu") and _dq.get_quest_status(QUESTS[1]) == DialogueQuestManager.QuestStatus.COMPLETED, "zhao_gives_houtu")
-	_talk("npc_escort_zhao", [])
+	check.call(not _ms.is_learned("art_houtu") and _has_choice("npc_escort_zhao", "接你的刀") and _dq.get_quest_status(QUESTS[1]) == DialogueQuestManager.QuestStatus.COMPLETED, "zhao_wants_to_see_first")
 	check.call(not _has_choice("npc_escort_zhao", "帮忙") and _has_choice("npc_zhou", "学招"), "everyone_goes_back_to_normal")
+
+
+# ------------------------------------------------------------------ 打赢主人才教
+
+## 一场切磋从对话里点进去，直接判输赢，退出来等他开口；返回他说的那一段
+static func _spar(npc: String, picks: Array, enc: String, win: bool, curtain: bool = false) -> String:
+	if not picks.is_empty(): # 空的是已经在对话里点了「再来」
+		_talk(npc, picks)
+	for _i in range(600):
+		if bool(_main.get("in_battle_mode")) and not bool(_main.call("is_battle_transition_locked")):
+			break
+		await _main.get_tree().process_frame
+	if _bm.current_encounter != enc:
+		return "没打起来：" + _bm.current_encounter
+	_bm.phase = BattleManager.Phase.VICTORY if win else BattleManager.Phase.DEFEAT
+	if curtain: # 走真的退场，墨幕拉完他才开口
+		_main.call("_on_battle_exit_requested")
+		for _i in range(600):
+			await _main.get_tree().process_frame
+			if _dq.is_dialogue_open:
+				break
+	else:
+		_main.call("_exit_battle_immediate")
+		for _i in range(10):
+			await _main.get_tree().process_frame
+	return _dq.active_dialogue_id if _dq.is_dialogue_open else "没开口"
+
+
+## 对话已经开着，按字挑一个选项，挑完关掉
+static func _pick(label: String) -> bool:
+	while _dq.is_dialogue_open and _dq.active_dialogue_choices.is_empty():
+		_dq.advance_dialogue()
+	var at := _dq.active_dialogue_choices.find_custom(func(c: Dictionary) -> bool: return str(c["label"]).contains(label))
+	var ok := at >= 0 and _dq.select_choice(at)
+	_dq.close_dialogue()
+	return ok
+
+
+static func _check_duels(check: Callable) -> void:
+	NewbieVerify._bind(_main)
+	_reset()
+	(_main.get("world_router") as WorldRouter).visited_regions["C01_luoyang_city"] = true
+	_gs.silver = 500
+	check.call(not _talk("npc_zhou", ["学招", "游龙穿云、踏雪", "改天"]).is_empty() and not _ms.is_learned("dragon_pierce"), "good_moves_are_not_for_sale")
+	var lost: String = await _spar("npc_zhou", ["学招", "游龙穿云、踏雪", "外头打"], "jianghu_spar_zhou", false)
+	check.call(lost == "dlg_jh_zhou_light_lose" and _pick("站") and not _dq.player.controls_locked, "lose_and_come_back", lost)
+	# 输了当场点「再来」，接着就能打
+	lost = await _spar("npc_zhou", ["学招", "游龙穿云、踏雪", "外头打"], "jianghu_spar_zhou", false, true)
+	check.call(lost == "dlg_jh_zhou_light_lose" and not bool(_main.call("is_battle_transition_locked")), "he_talks_after_the_curtain", lost)
+	_pick("再来")
+	var won: String = await _spar("npc_zhou", [], "jianghu_spar_zhou", true, true)
+	check.call(won == "dlg_jh_zhou_light_win" and _pick("游龙") and _ms.is_learned("dragon_pierce") and _gs.silver == 500, "win_then_learn_for_free", won)
+	_talk("npc_zhou", ["学招", "踏雪无痕"])
+	check.call(_ms.is_learned("snow_qinggong"), "the_other_one_waits")
+	# 压箱底的：官道太平了才谈；开碑手还要先跑完腿
+	_dq.accept_quest("q_bounty_heifeng_road", false)
+	_dq.complete_quest("q_bounty_heifeng_road", false)
+	won = await _spar("npc_zhou", ["学招", "压箱底", "周师傅"], "jianghu_spar_zhou_full", true)
+	check.call(won == "dlg_jh_zhou_full_win" and _pick("开碑手呢") and not _ms.is_learned("kaibei_hand"), "kaibei_waits_for_the_errand", won)
+	_gs.knowledge_level = 3
+	_talk("npc_zhou", ["学招", "翠湖剑阵"])
+	for step: String in ["ask_scholar", "bring_notice", "ask_jar"]:
+		if _dq.get_quest_status(QUESTS[0]) == DialogueQuestManager.QuestStatus.NOT_STARTED:
+			_dq.accept_quest(QUESTS[0], false)
+		_dq.advance_quest(QUESTS[0], step)
+	_dq.complete_quest(QUESTS[0], false)
+	_talk("npc_zhou", ["学招", "开碑手"])
+	check.call(_ms.is_learned("sword_array_ult") and _ms.is_learned("kaibei_hand"), "then_he_teaches_everything")
+	check.call(not _has_choice("npc_zhou", "压箱底"), "nothing_left_to_win")
+	# 赵镖头：接得住他的刀，书归你
+	_dq.accept_quest(QUESTS[1], false)
+	for step: String in ["give_wine", "ask_debt"]:
+		_dq.advance_quest(QUESTS[1], step)
+	_dq.complete_quest(QUESTS[1], false)
+	lost = await _spar("npc_escort_zhao", ["接你的刀", "镖头，请"], "jianghu_spar_zhao", false)
+	check.call(lost == "dlg_jh_zhao_lose" and _pick("改日") and not _ms.is_learned("art_houtu"), "zhao_pours_a_drink", lost)
+	won = await _spar("npc_escort_zhao", ["接你的刀", "镖头，请"], "jianghu_spar_zhao", true)
+	_dq.close_dialogue() # 没听完就走开
+	check.call(won == "dlg_jh_zhao_win" and not _ms.is_learned("art_houtu"), "walk_off_before_the_book", won)
+	var kept := _gs.export_save_slot("slot_1", _ms)
+	_gs.global_flags.clear()
+	_gs.import_save_slot(kept, _ms)
+	_talk("npc_escort_zhao", [])
+	check.call(_ms.is_learned("art_houtu"), "zhao_hands_over_the_book", won)
+	_dq.close_dialogue()
+	check.call(not _has_choice("npc_escort_zhao", "接你的刀"), "book_is_given_once")
+	# 读档以后，上一局没说完的话不带过来
+	var jl: JianghuLessons = _main.get("jianghu_lessons")
+	jl._after = ["npc_zhou", "dlg_jh_zhou_light_lose"]
+	(_main.get("save_manager") as SaveManager).slot_loaded.emit("slot_1")
+	jl.on_curtain_finished()
+	check.call(not _dq.is_dialogue_open, "loading_forgets_the_old_duel")
+	# 空着的格子说得清找谁学
+	var page: MartialPage = MartialPage.new()
+	page.dq = _dq
+	page.martial = _ms
+	var hints := PackedStringArray()
+	for sid: String in _ms.skills_by_id:
+		var h := page.learn_hint(sid)
+		if h.contains("要。") or h.contains("，。"):
+			hints.append(sid + h)
+	check.call(hints.is_empty() and page.learn_hint("dragon_pierce").contains("打赢"), "hints_read_well", str(hints))
+	page.free()
+	_check_shove(check)
+	# 武功越好，主人越难打：同一身本事，赢得一场比一场吃力
+	_bm.set_combat_rng_override(-1.0)
+	var left := PackedInt32Array()
+	for row: Array in [["jianghu_spar_zhou", 2], ["jianghu_spar_tiebi", 4], ["jianghu_spar_zhao", 5], ["jianghu_spar_zhou_full", 7]]:
+		for at: int in [int(row[1]), 7]:
+			_reset()
+			(_main.get("newbie_village") as NewbieVillage).grant_basics()
+			_gs.equip_item("weapon", GameStateStore.PRACTICE_SWORD)
+			for sid: String in ["tongbei_fist", "xiewan_hand", "dragon_pierce", "snow_qinggong"] if at > 2 else ["basic_thrust"]:
+				_ms.learn(sid)
+				_ms.equip_skill(sid)
+				_ms.learned_skill_ranks[sid] = at
+			_ms.learned_internal_ranks["art_tuna_basic"] = at
+			var wins := 0
+			var hp := 0
+			for i in range(20):
+				WardVerify._enter(row[0])
+				_bm.phase = BattleManager.Phase.ATB_TICK
+				NewbieVerify._shuffle_opening(4000 + i)
+				if NewbieVerify._simulate():
+					wins += 1
+					hp += _bm.hero.hp * 100 / _bm.hero.max_hp
+				WardVerify._leave()
+			if at == int(row[1]):
+				check.call(wins >= 8 and hp / maxi(1, wins) <= 90, "fair_fight_%s" % row[0], "%d 重：%d/20 胜，赢时剩 %d%% 气血" % [at, wins, hp / maxi(1, wins)])
+			if at == 7:
+				left.append(hp / 20)
+	_bm.set_combat_rng_override(0.99)
+	check.call(left[0] > left[1] and left[1] > left[2] and left[2] > left[3], "better_arts_have_stronger_owners", str(left))
 
 
 # ------------------------------------------------------------------ 和铁臂散修搭把手
@@ -428,3 +561,21 @@ static func _check_spar(check: Callable) -> void:
 				left += _bm.hero.hp * 100 / _bm.hero.max_hp
 			WardVerify._leave()
 		check.call(wins >= 12 and left / maxi(1, wins) <= 90, "spar_is_a_fair_fight_%s" % kit, "%d/20 胜，赢时剩 %d%% 气血" % [wins, left / maxi(1, wins)])
+
+
+## 贴身靠退两格：一格一格退，只剩一格就退一格再撞上
+static func _check_shove(check: Callable) -> void:
+	_bm.set_encounter("jianghu_spar_zhou_full")
+	_bm.restart_battle(true)
+	_bm.set_simulation_frozen(true)
+	var foe := _bm.dummies[0]
+	var sk := EnemyAI.get_skill("zhou_kao")
+	var got := []
+	for x: int in [4, 1, 0]:
+		_bm.hero.set_grid_cell(Vector2i(x, 5), true)
+		foe.set_grid_cell(Vector2i(x + 1, 5), true)
+		var hit := {}
+		_bm._resolve_bandit_hit(foe, _bm.hero, "zhou_kao", sk, Vector2i(-1, 0), hit)
+		got.append([_bm.hero.grid_cell.x, bool(hit.get("blocked", false))])
+	_bm.set_simulation_frozen(false)
+	check.call(got == [[2, false], [0, true], [0, true]], "shoved_one_cell_at_a_time", str(got))

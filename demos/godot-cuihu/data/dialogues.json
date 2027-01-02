@@ -764,42 +764,7 @@
             }
           ]
         },
-        "n_teach": {
-          "text": "横扫好学。剑阵得念过书才听得明白，我当年听我师父讲，睡着了两回。",
-          "choices": [
-            {
-              "label": "翠湖横扫（80 武学点）",
-              "next": "n_taught",
-              "fail_next": "n_teach",
-              "action": {
-                "learn": "cuihu_sweep",
-                "cost": {
-                  "martial_points": 80
-                },
-                "insufficient_text": "武学点不够 80，先去历练历练。",
-                "success_text": "学会招式「翠湖横扫」"
-              }
-            },
-            {
-              "label": "翠湖剑阵（300 武学点，学识 Lv.3）",
-              "next": "n_taught",
-              "fail_next": "n_teach",
-              "action": {
-                "learn": "sword_array_ult",
-                "cost": {
-                  "martial_points": 300
-                },
-                "insufficient_text": "武学点不够 300，这招急不得。",
-                "success_text": "学会招式「翠湖剑阵」",
-                "require_knowledge": 3
-              }
-            },
-            {
-              "label": "先不学了",
-              "next": ""
-            }
-          ]
-        },
+        "n_teach": {"text": "横扫好学，现在就教。剑阵不行，你打得赢我再说。等我回了洛阳，上武馆找我！", "choices": [{"label": "翠湖横扫（80 武学点）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "cuihu_sweep", "cost": {"martial_points": 80}, "insufficient_text": "武学点不够 80，先去历练历练。", "success_text": "学会招式「翠湖横扫」"}}, {"label": "先不学了", "next": ""}]},
         "n_taught": {
           "text": "路数就是这么个路数，剩下的自己练去，别来烦我。",
           "next": ""
@@ -888,14 +853,14 @@
         }
       }
     },
-    "dlg_zhao_home_done": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n_errand": {"text": "倒是有两件小事。这坛酒，劳你捎给老周。我自己去，他又要骂我乱花钱。", "next": "n_errand2"}, "n_errand2": {"text": "还有洛水客栈，欠着我一趟车钱。我脸皮薄，开不了这个口，你帮我问一声？", "choices": [{"label": "都交给我", "next": "n_errand_go", "action": "accept_quest:q_jh_zhao"}, {"label": "改日吧", "next": "n_errand_no"}]}, "n_errand_go": {"text": "哎，多谢多谢！酒拿稳了，别磕着。回头我也有样东西给你。", "next": ""}, "n_errand_no": {"text": "不急不急，你先忙你的。", "next": ""}, "n1": {"text": "是你啊！快坐快坐！你看，车修好了，我这胳膊腿也都在！", "next": "n2"}, "n2": {"text": "现在官道上可太平了。往后有好镖，我头一个找你，价钱好商量。", "next": "", "choices": [{"label": "镖头，有事要我帮忙吗", "next": "n_errand", "if": "jianghu:zhao_offer"}, {"label": "我先走了", "next": "", "if": "jianghu:zhao_offer"}]}}},
+    "dlg_zhao_home_done": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n_errand": {"text": "倒是有两件小事。这坛酒，劳你捎给老周。我自己去，他又要骂我乱花钱。", "next": "n_errand2"}, "n_errand2": {"text": "还有洛水客栈，欠着我一趟车钱。我脸皮薄，开不了这个口，你帮我问一声？", "choices": [{"label": "都交给我", "next": "n_errand_go", "action": "accept_quest:q_jh_zhao"}, {"label": "改日吧", "next": "n_errand_no"}]}, "n_errand_go": {"text": "哎，多谢多谢！酒拿稳了，别磕着。回头我也有样东西给你。", "next": ""}, "n_errand_no": {"text": "不急不急，你先忙你的。", "next": ""}, "n1": {"text": "是你啊！快坐快坐！你看，车修好了，我这胳膊腿也都在！", "next": "n2"}, "n2": {"text": "现在官道上可太平了。往后有好镖，我头一个找你，价钱好商量。", "next": "", "choices": [{"label": "镖头，有事要我帮忙吗", "next": "n_errand", "if": "jianghu:zhao_offer"}, {"label": "镖头，我来接你的刀", "next": "n_spar", "if": ["jianghu:errand_zhao", "jianghu:new:art_houtu"]}, {"label": "我先走了", "next": "", "if": "jianghu:zhao_open"}]}, "n_spar": {"text": "成啊！我这刀可不长眼，你看着点。老周要是问起来，就说是你先动的手。", "choices": [{"label": "镖头，请", "next": "", "action": {"trigger_encounter": "jianghu_spar_zhao", "toast": "赵镖头解下刀，试了试刀口。"}}, {"label": "我先歇口气", "next": ""}]}}},
     "dlg_zhao_home_turnin": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "可算等着你了！那天走得急，该给你的还没给呢，我这几天净惦记这事了。", "choices": [{"label": "收下酬谢（交付悬赏）", "next": "n_reward", "action": "complete_quest:q_bounty_heifeng_road"}, {"label": "稍后再说", "next": ""}]}, "n_reward": {"text": "拿着拿着。信也收好，往后来镖局就跟回家一样，有酒！", "next": ""}}},
     "dlg_zhao_late": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "车没了。人家看我榨不出油水，把我轰出来了，我走回来的。怪我，非要赶那趟夜路。", "choices": [{"label": "我去会会雷彪", "next": "n_go", "action": "ensure_quest:q_bounty_heifeng_road"}, {"label": "你好好养着", "next": ""}]}, "n_go": {"text": "他还在黑风官道上。你小心他那两条胳膊，我的镖打上去，叮当响！", "next": ""}}},
     "dlg_zhao_late_turnin": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "雷彪跑了？哈哈哈，好！今儿晚上我可得多吃两碗饭！", "choices": [{"label": "收下酬谢（交付悬赏）", "next": "n_reward", "action": "complete_quest:q_bounty_heifeng_road"}, {"label": "稍后再说", "next": ""}]}, "n_reward": {"text": "车没了再打一辆就是，路通了就有买卖做。银子和信你拿着，不许推！", "next": ""}}},
-    "dlg_zhao_late_done": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n_errand": {"text": "倒是有两件小事。这坛酒，劳你捎给老周。我自己去，他又要骂我乱花钱。", "next": "n_errand2"}, "n_errand2": {"text": "还有洛水客栈，欠着我一趟车钱。我脸皮薄，开不了这个口，你帮我问一声？", "choices": [{"label": "都交给我", "next": "n_errand_go", "action": "accept_quest:q_jh_zhao"}, {"label": "改日吧", "next": "n_errand_no"}]}, "n_errand_go": {"text": "哎，多谢多谢！酒拿稳了，别磕着。回头我也有样东西给你。", "next": ""}, "n_errand_no": {"text": "不急不急，你先忙你的。", "next": ""}, "n1": {"text": "看见没有，新车！往后我还走那条官道，我就不信了。", "next": "", "choices": [{"label": "镖头，有事要我帮忙吗", "next": "n_errand", "if": "jianghu:zhao_offer"}, {"label": "我先走了", "next": "", "if": "jianghu:zhao_offer"}]}}},
+    "dlg_zhao_late_done": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n_errand": {"text": "倒是有两件小事。这坛酒，劳你捎给老周。我自己去，他又要骂我乱花钱。", "next": "n_errand2"}, "n_errand2": {"text": "还有洛水客栈，欠着我一趟车钱。我脸皮薄，开不了这个口，你帮我问一声？", "choices": [{"label": "都交给我", "next": "n_errand_go", "action": "accept_quest:q_jh_zhao"}, {"label": "改日吧", "next": "n_errand_no"}]}, "n_errand_go": {"text": "哎，多谢多谢！酒拿稳了，别磕着。回头我也有样东西给你。", "next": ""}, "n_errand_no": {"text": "不急不急，你先忙你的。", "next": ""}, "n1": {"text": "看见没有，新车！往后我还走那条官道，我就不信了。", "next": "", "choices": [{"label": "镖头，有事要我帮忙吗", "next": "n_errand", "if": "jianghu:zhao_offer"}, {"label": "镖头，我来接你的刀", "next": "n_spar", "if": ["jianghu:errand_zhao", "jianghu:new:art_houtu"]}, {"label": "我先走了", "next": "", "if": "jianghu:zhao_open"}]}, "n_spar": {"text": "成啊！我这刀可不长眼，你看着点。老周要是问起来，就说是你先动的手。", "choices": [{"label": "镖头，请", "next": "", "action": {"trigger_encounter": "jianghu_spar_zhao", "toast": "赵镖头解下刀，试了试刀口。"}}, {"label": "我先歇口气", "next": ""}]}}},
     "dlg_zhou_turnin_home": {"speaker_id": "npc_master_zhou", "start_node": "n1", "nodes": {"n1": {"text": "那帮孙子跑了！老赵也回洛阳镖局了，正到处打听你呢，快去找他。", "next": ""}}},
     "dlg_zhou_late": {"speaker_id": "npc_master_zhou", "start_node": "n1", "nodes": {"n1": {"text": "老赵自己走回洛阳镖局了，鞋都走烂了。车没了，人没事。雷彪那王八蛋还堵着道呢！", "choices": [{"label": "我去会会雷彪", "next": "n_road", "action": "ensure_quest:q_bounty_heifeng_road"}, {"label": "暂且告辞", "next": ""}]}, "n_road": {"text": "去，替老赵出了这口气！完了上镖局告诉他一声。他嘴上说没事，饭都吃不下。", "next": ""}}},
-    "dlg_ly_zhou_late": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n_road": {"text": "去，替老赵出了这口气！完了上镖局告诉他一声。他嘴上说没事，饭都吃不下。", "next": ""}, "n1": {"text": "老赵自己走回镖局了，鞋都走烂了。车没了，人没事。雷彪那王八蛋还堵着道呢！", "choices": [{"label": "找木桩练练手", "next": "", "action": {"trigger_encounter": "enc_wuguan_dummy_spar", "toast": "周铁拳冲木桩一努嘴：去，打给我看看。"}}, {"label": "周师傅，给我说说怎么打", "next": "n_tip", "action": {"once_flag": "ly_wuguan_tip_claimed", "grant": {"martial_points": 10}, "reward_source": "ly_wuguan_tip", "success_text": "周铁拳骂骂咧咧指点了半天，武学点 +10", "already_claimed_text": "周铁拳：「说过一遍了，还说？木桩在院里，自己打去！」"}}, {"label": "花银两学招", "next": "n_teach"}, {"label": "我去会会雷彪", "next": "n_road", "action": "ensure_quest:q_bounty_heifeng_road"}, {"label": "暂且告辞", "next": ""}]}, "n_teach": {"text": "学招给银子，墙上写着价呢，别跟我还价。想学哪样？", "choices": [{"label": "游龙穿云（60 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "dragon_pierce", "cost": {"silver": 60}, "insufficient_text": "银两不够 60 两。", "success_text": "学会招式「游龙穿云」"}}, {"label": "踏雪无痕（80 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "snow_qinggong", "cost": {"silver": 80}, "insufficient_text": "银两不够 80 两。", "success_text": "学会招式「踏雪无痕」"}}, {"label": "通背拳（20 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "tongbei_fist", "cost": {"silver": 20}, "insufficient_text": "银两不够 20 两。", "success_text": "学会招式「通背拳」"}}, {"label": "先不学了", "next": ""}]}, "n_taught": {"text": "会了？会个屁！回去对着木桩再打一百遍，别出去就给我丢人！", "next": ""}, "n_tip": {"text": "脚站稳喽！别老往人家正脸上送，绕到边上、后头打。去，找木桩练去。", "next": ""}}},
+    "dlg_ly_zhou_late": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n_road": {"text": "去，替老赵出了这口气！完了上镖局告诉他一声。他嘴上说没事，饭都吃不下。", "next": ""}, "n1": {"text": "老赵自己走回镖局了，鞋都走烂了。车没了，人没事。雷彪那王八蛋还堵着道呢！", "choices": [{"label": "找木桩练练手", "next": "", "action": {"trigger_encounter": "enc_wuguan_dummy_spar", "toast": "周铁拳冲木桩一努嘴：去，打给我看看。"}}, {"label": "周师傅，给我说说怎么打", "next": "n_tip", "action": {"once_flag": "ly_wuguan_tip_claimed", "grant": {"martial_points": 10}, "reward_source": "ly_wuguan_tip", "success_text": "周铁拳骂骂咧咧指点了半天，武学点 +10", "already_claimed_text": "周铁拳：「说过一遍了，还说？木桩在院里，自己打去！」"}}, {"label": "周师傅，我想学招", "next": "n_teach"}, {"label": "我去会会雷彪", "next": "n_road", "action": "ensure_quest:q_bounty_heifeng_road"}, {"label": "暂且告辞", "next": ""}]}, "n_teach": {"text": "墙上写了价的，给银子就教。没写价的不卖，打赢我再说！", "choices": [{"label": "通背拳（20 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "tongbei_fist", "cost": {"silver": 20}, "insufficient_text": "银两不够 20 两。", "success_text": "学会招式「通背拳」"}, "if": "jianghu:new:tongbei_fist"}, {"label": "游龙穿云、踏雪无痕（先赢他）", "next": "n_light", "if": ["!flag:jianghu_spar_zhou_first_win", "jianghu:light_left"]}, {"label": "游龙穿云", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "dragon_pierce", "success_text": "学会招式「游龙穿云」"}, "if": ["flag:jianghu_spar_zhou_first_win", "jianghu:new:dragon_pierce"]}, {"label": "踏雪无痕", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "snow_qinggong", "success_text": "学会招式「踏雪无痕」"}, "if": ["flag:jianghu_spar_zhou_first_win", "jianghu:new:snow_qinggong"]}, {"label": "先不学了", "next": ""}]}, "n_light": {"text": "想学这两样？赢我一场！我让你一只手，输了可别哭。", "choices": [{"label": "走，外头打", "next": "", "action": {"trigger_encounter": "jianghu_spar_zhou", "toast": "周铁拳把左手往背后一别，领着你出了城。"}}, {"label": "改天再打", "next": ""}]}, "n_taught": {"text": "会了？会个屁！回去对着木桩再打一百遍，别出去就给我丢人！", "next": ""}, "n_tip": {"text": "脚站稳喽！别老往人家正脸上送，绕到边上、后头打。去，找木桩练去。", "next": ""}}},
     "dlg_cv_liusao_later": {"speaker_id": "npc_cv_liusao", "start_node": "n1", "nodes": {"n1": {"text": "官道通了就是好！我隔几天就挑两担鱼干去洛阳，回回卖光，城里人就爱这口。", "next": ""}}},
     "dlg_cv_qin_later": {"speaker_id": "npc_cv_qin", "start_node": "n1", "nodes": {"n1": {"text": "那帮穿黑的再没来过。现在打上来的虾都是我自己的，你吃不吃？给你抓一把。", "next": ""}}},
     "dlg_cv_cook_later": {"speaker_id": "npc_cv_cook", "start_node": "n1", "nodes": {"n1": {"text": "楼上坐！周师傅回洛阳了，没人骂我茶泡得淡，我还怪不习惯的。", "next": ""}}},
@@ -935,46 +900,11 @@
                 "already_claimed_text": "周铁拳：「说过一遍了，还说？木桩在院里，自己打去！」"
               }
             },
-            { "label": "花银两学招", "next": "n_teach" },
+            { "label": "周师傅，我想学招", "next": "n_teach" },
             { "label": "暂且告辞", "next": "" }
           ]
         },
-        "n_teach": {
-          "text": "学招给银子，墙上写着价呢，别跟我还价。想学哪样？",
-          "choices": [
-            {
-              "label": "游龙穿云（60 两）",
-              "next": "n_taught",
-              "fail_next": "n_teach",
-              "action": {
-                "learn": "dragon_pierce",
-                "cost": {
-                  "silver": 60
-                },
-                "insufficient_text": "银两不够 60 两。",
-                "success_text": "学会招式「游龙穿云」"
-              }
-            },
-            {
-              "label": "踏雪无痕（80 两）",
-              "next": "n_taught",
-              "fail_next": "n_teach",
-              "action": {
-                "learn": "snow_qinggong",
-                "cost": {
-                  "silver": 80
-                },
-                "insufficient_text": "银两不够 80 两。",
-                "success_text": "学会招式「踏雪无痕」"
-              }
-            },
-            {"label": "通背拳（20 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "tongbei_fist", "cost": {"silver": 20}, "insufficient_text": "银两不够 20 两。", "success_text": "学会招式「通背拳」"}},
-            {
-              "label": "先不学了",
-              "next": ""
-            }
-          ]
-        },
+        "n_teach": {"text": "墙上写了价的，给银子就教。没写价的不卖，打赢我再说！", "choices": [{"label": "通背拳（20 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "tongbei_fist", "cost": {"silver": 20}, "insufficient_text": "银两不够 20 两。", "success_text": "学会招式「通背拳」"}, "if": "jianghu:new:tongbei_fist"}, {"label": "游龙穿云、踏雪无痕（先赢他）", "next": "n_light", "if": ["!flag:jianghu_spar_zhou_first_win", "jianghu:light_left"]}, {"label": "游龙穿云", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "dragon_pierce", "success_text": "学会招式「游龙穿云」"}, "if": ["flag:jianghu_spar_zhou_first_win", "jianghu:new:dragon_pierce"]}, {"label": "踏雪无痕", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "snow_qinggong", "success_text": "学会招式「踏雪无痕」"}, "if": ["flag:jianghu_spar_zhou_first_win", "jianghu:new:snow_qinggong"]}, {"label": "先不学了", "next": ""}]}, "n_light": {"text": "想学这两样？赢我一场！我让你一只手，输了可别哭。", "choices": [{"label": "走，外头打", "next": "", "action": {"trigger_encounter": "jianghu_spar_zhou", "toast": "周铁拳把左手往背后一别，领着你出了城。"}}, {"label": "改天再打", "next": ""}]},
         "n_taught": {
           "text": "会了？会个屁！回去对着木桩再打一百遍，别出去就给我丢人！",
           "next": ""
@@ -1013,49 +943,12 @@
                 "already_claimed_text": "周铁拳：「说过一遍了，还说？木桩在院里，自己打去！」"
               }
             },
-            { "label": "花银两学招", "next": "n_teach" },
+            { "label": "周师傅，我想学招", "next": "n_teach" },
             {"label": "师傅，有要跑腿的活吗", "next": "n_errand", "if": "jianghu:zhou_offer"},
             { "label": "暂且告辞", "next": "" }
           ]
         },
-        "n_teach": {
-          "text": "学招给银子，墙上写着价呢，别跟我还价。想学哪样？",
-          "choices": [
-            {
-              "label": "游龙穿云（60 两）",
-              "next": "n_taught",
-              "fail_next": "n_teach",
-              "action": {
-                "learn": "dragon_pierce",
-                "cost": {
-                  "silver": 60
-                },
-                "insufficient_text": "银两不够 60 两。",
-                "success_text": "学会招式「游龙穿云」"
-              }
-            },
-            {
-              "label": "踏雪无痕（80 两）",
-              "next": "n_taught",
-              "fail_next": "n_teach",
-              "action": {
-                "learn": "snow_qinggong",
-                "cost": {
-                  "silver": 80
-                },
-                "insufficient_text": "银两不够 80 两。",
-                "success_text": "学会招式「踏雪无痕」"
-              }
-            },
-            {"label": "翠湖横扫（80 武学点）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "cuihu_sweep", "cost": {"martial_points": 80}, "insufficient_text": "武学点不够 80，先去历练历练。", "success_text": "学会招式「翠湖横扫」"}},
-            {"label": "翠湖剑阵（300 武学点，学识 Lv.3）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "sword_array_ult", "cost": {"martial_points": 300}, "insufficient_text": "武学点不够 300，这招急不得。", "success_text": "学会招式「翠湖剑阵」", "require_knowledge": 3}},
-            {"label": "通背拳（20 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "tongbei_fist", "cost": {"silver": 20}, "insufficient_text": "银两不够 20 两。", "success_text": "学会招式「通背拳」"}},
-            {
-              "label": "先不学了",
-              "next": ""
-            }
-          ]
-        },
+        "n_teach": {"text": "墙上写了价的，给银子就教。没写价的不卖，打赢我再说！", "choices": [{"label": "通背拳（20 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "tongbei_fist", "cost": {"silver": 20}, "insufficient_text": "银两不够 20 两。", "success_text": "学会招式「通背拳」"}, "if": "jianghu:new:tongbei_fist"}, {"label": "翠湖横扫（80 武学点）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "cuihu_sweep", "cost": {"martial_points": 80}, "insufficient_text": "武学点不够 80，先去历练历练。", "success_text": "学会招式「翠湖横扫」"}, "if": "jianghu:new:cuihu_sweep"}, {"label": "游龙穿云、踏雪无痕（先赢他）", "next": "n_light", "if": ["!flag:jianghu_spar_zhou_first_win", "jianghu:light_left"]}, {"label": "游龙穿云", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "dragon_pierce", "success_text": "学会招式「游龙穿云」"}, "if": ["flag:jianghu_spar_zhou_first_win", "jianghu:new:dragon_pierce"]}, {"label": "踏雪无痕", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "snow_qinggong", "success_text": "学会招式「踏雪无痕」"}, "if": ["flag:jianghu_spar_zhou_first_win", "jianghu:new:snow_qinggong"]}, {"label": "压箱底的（先赢他真打一场）", "next": "n_full", "if": ["!flag:jianghu_spar_zhou_full_first_win", "jianghu:full_left"]}, {"label": "开碑手", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "kaibei_hand", "success_text": "学会招式「开碑手」"}, "if": ["flag:jianghu_spar_zhou_full_first_win", "jianghu:errand_zhou", "jianghu:new:kaibei_hand"]}, {"label": "翠湖剑阵", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "sword_array_ult", "require_knowledge": 3, "success_text": "学会招式「翠湖剑阵」"}, "if": ["flag:jianghu_spar_zhou_full_first_win", "jianghu:new:sword_array_ult"]}, {"label": "先不学了", "next": ""}]}, "n_light": {"text": "想学这两样？赢我一场！我让你一只手，输了可别哭。", "choices": [{"label": "走，外头打", "next": "", "action": {"trigger_encounter": "jianghu_spar_zhou", "toast": "周铁拳把左手往背后一别，领着你出了城。"}}, {"label": "改天再打", "next": ""}]}, "n_full": {"text": "这几手啊？那我可不让手了！鼻子打歪了，你别上老赵那儿告状去。", "choices": [{"label": "周师傅，请", "next": "", "action": {"trigger_encounter": "jianghu_spar_zhou_full", "toast": "周铁拳把外衣一脱，脖子扭得咔咔响。"}}, {"label": "改天再打", "next": ""}]},
         "n_taught": {
           "text": "会了？会个屁！回去对着木桩再打一百遍，别出去就给我丢人！",
           "next": ""
@@ -1093,47 +986,12 @@
                 "already_claimed_text": "周铁拳：「说过一遍了，还说？木桩在院里，自己打去！」"
               }
             },
-            { "label": "花银两学招", "next": "n_teach" },
+            { "label": "周师傅，我想学招", "next": "n_teach" },
             {"label": "我回官道上找老赵", "next": "n_road", "action": "accept_quest:q_bounty_heifeng_road"},
             { "label": "暂且告辞", "next": "" }
           ]
         },
-        "n_teach": {
-          "text": "学招给银子，墙上写着价呢，别跟我还价。想学哪样？",
-          "choices": [
-            {
-              "label": "游龙穿云（60 两）",
-              "next": "n_taught",
-              "fail_next": "n_teach",
-              "action": {
-                "learn": "dragon_pierce",
-                "cost": {
-                  "silver": 60
-                },
-                "insufficient_text": "银两不够 60 两。",
-                "success_text": "学会招式「游龙穿云」"
-              }
-            },
-            {
-              "label": "踏雪无痕（80 两）",
-              "next": "n_taught",
-              "fail_next": "n_teach",
-              "action": {
-                "learn": "snow_qinggong",
-                "cost": {
-                  "silver": 80
-                },
-                "insufficient_text": "银两不够 80 两。",
-                "success_text": "学会招式「踏雪无痕」"
-              }
-            },
-            {"label": "通背拳（20 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "tongbei_fist", "cost": {"silver": 20}, "insufficient_text": "银两不够 20 两。", "success_text": "学会招式「通背拳」"}},
-            {
-              "label": "先不学了",
-              "next": ""
-            }
-          ]
-        },
+        "n_teach": {"text": "墙上写了价的，给银子就教。没写价的不卖，打赢我再说！", "choices": [{"label": "通背拳（20 两）", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "tongbei_fist", "cost": {"silver": 20}, "insufficient_text": "银两不够 20 两。", "success_text": "学会招式「通背拳」"}, "if": "jianghu:new:tongbei_fist"}, {"label": "游龙穿云、踏雪无痕（先赢他）", "next": "n_light", "if": ["!flag:jianghu_spar_zhou_first_win", "jianghu:light_left"]}, {"label": "游龙穿云", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "dragon_pierce", "success_text": "学会招式「游龙穿云」"}, "if": ["flag:jianghu_spar_zhou_first_win", "jianghu:new:dragon_pierce"]}, {"label": "踏雪无痕", "next": "n_taught", "fail_next": "n_teach", "action": {"learn": "snow_qinggong", "success_text": "学会招式「踏雪无痕」"}, "if": ["flag:jianghu_spar_zhou_first_win", "jianghu:new:snow_qinggong"]}, {"label": "先不学了", "next": ""}]}, "n_light": {"text": "想学这两样？赢我一场！我让你一只手，输了可别哭。", "choices": [{"label": "走，外头打", "next": "", "action": {"trigger_encounter": "jianghu_spar_zhou", "toast": "周铁拳把左手往背后一别，领着你出了城。"}}, {"label": "改天再打", "next": ""}]},
         "n_taught": {
           "text": "会了？会个屁！回去对着木桩再打一百遍，别出去就给我丢人！",
           "next": ""
@@ -1268,13 +1126,20 @@
       }
     },
     "dlg_jh_scholar_notice": {"speaker_id": "npc_luoyang_scholar", "start_node": "n1", "nodes": {"n1": {"text": "周师傅叫你来的？写好了写好了。他那句“怕疼的别来”，我给改成了八行字。", "next": "n2"}, "n2": {"text": "你念给他听，念慢点。有两个字他准不认得，又要拍桌子。", "next": "", "action": "jianghu:step:q_jh_zhou:ask_scholar"}}},
+    "dlg_jh_zhou_light_win": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n1": {"text": "哎！哎！停停停！行，你小子手挺黑啊。我说话算话，要学哪样？", "choices": [{"label": "游龙穿云", "next": "n_taught", "fail_next": "n1", "action": {"learn": "dragon_pierce", "success_text": "学会招式「游龙穿云」"}, "if": "jianghu:new:dragon_pierce"}, {"label": "踏雪无痕", "next": "n_taught", "fail_next": "n1", "action": {"learn": "snow_qinggong", "success_text": "学会招式「踏雪无痕」"}, "if": "jianghu:new:snow_qinggong"}, {"label": "先不学了", "next": ""}]}, "n_taught": {"text": "会了？会个屁！回去再打一百遍，别出去就给我丢人！", "next": ""}}},
+    "dlg_jh_zhou_light_lose": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n1": {"text": "一只手都打不过？回去站桩去！站不满一个时辰别来见我。", "choices": [{"label": "再来", "next": "", "action": {"trigger_encounter": "jianghu_spar_zhou", "toast": "周铁拳把左手往背后一别，领着你出了城。"}}, {"label": "我这就去站", "next": ""}]}}},
+    "dlg_jh_zhou_full_win": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n1": {"text": "哈哈哈！痛快！多少年没叫人撂倒过了！快扶我一把，扶起来就教你！", "choices": [{"label": "开碑手", "next": "n_taught", "fail_next": "n1", "action": {"learn": "kaibei_hand", "success_text": "学会招式「开碑手」"}, "if": ["jianghu:errand_zhou", "jianghu:new:kaibei_hand"]}, {"label": "开碑手呢？", "next": "n_errand", "if": ["!jianghu:errand_zhou", "jianghu:new:kaibei_hand"]}, {"label": "翠湖剑阵", "next": "n_taught", "fail_next": "n1", "action": {"learn": "sword_array_ult", "require_knowledge": 3, "success_text": "学会招式「翠湖剑阵」"}, "if": "jianghu:new:sword_array_ult"}, {"label": "先不学了", "next": ""}]}, "n_errand": {"text": "急什么！我这儿还有两趟腿没人跑呢，你先替我跑了，回头就教。", "next": ""}, "n_taught": {"text": "会了？会个屁！回去再打一百遍，别出去就给我丢人！", "next": ""}}},
+    "dlg_jh_zhou_full_lose": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n1": {"text": "起来起来，别装死！你下盘还成，就是手慢。再练练，我又跑不了。", "choices": [{"label": "再来", "next": "", "action": {"trigger_encounter": "jianghu_spar_zhou_full", "toast": "周铁拳把外衣一脱，脖子扭得咔咔响。"}}, {"label": "等我练好了再来", "next": ""}]}}},
+    "dlg_jh_zhao_book": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "哎，你走那么快干什么！书还在我这儿呢！……给。", "next": "n2", "action": {"learn": "art_houtu", "success_text": "学会内功「厚土诀」"}}, "n2": {"text": "我早背熟了，留着也是垫桌脚。有看不明白的字，来问我。", "next": ""}}},
+    "dlg_jh_zhao_win": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "哎哟，收着点收着点！我明天还得押货呢！……给，书归你了。", "next": "n2", "action": {"learn": "art_houtu", "success_text": "学会内功「厚土诀」"}}, "n2": {"text": "我早背熟了，留着也是垫桌脚。有看不明白的字，来问我。", "next": ""}}},
+    "dlg_jh_zhao_lose": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "没伤着吧？我瞧瞧。怪我，打着打着就当真了。来，先喝口酒。", "choices": [{"label": "镖头，再来一回", "next": "", "action": {"trigger_encounter": "jianghu_spar_zhao", "toast": "赵镖头解下刀，试了试刀口。"}}, {"label": "改日再来", "next": ""}]}}},
     "dlg_jh_zhou_notice": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n1": {"text": "写的什么玩意儿？八行！谁站门口看八行？四个字就够了，来学打架！", "next": "n2"}, "n2": {"text": "算了，先贴上。还有个事，我那坛药酒落在翠湖了，准在罗伯那儿。给我要回来！", "next": "", "action": "jianghu:step:q_jh_zhou:bring_notice"}}},
     "dlg_jh_luobo_jar": {"speaker_id": "npc_luobo", "start_node": "n1", "nodes": {"n1": {"text": "药酒？哎哟，在在在。我这腰疼，就抹了一点，真就一点。", "next": "n2"}, "n2": {"text": "……半坛。你可别跟老周说啊。要不你就说，路上颠洒了？", "next": "", "choices": [{"label": "行，就说颠洒了", "next": "n_yes", "action": "jianghu:jar_lie"}, {"label": "我可不替你瞒", "next": "n_no", "action": "jianghu:jar_truth"}]}, "n_yes": {"text": "哎，好孩子！坛子抱稳喽，别真给我洒了。", "next": ""}, "n_no": {"text": "那你就直说吧。他骂他的，反正我耳背。", "next": ""}}},
-    "dlg_jh_zhou_done_lie": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n1": {"text": "颠洒了？放屁！坛口一股船舱的味儿，准是罗老头抹的！", "next": "n2"}, "n2": {"text": "站好！看我手。脚底下不动，劲打脚后跟上来，就这一下，看清没有？", "next": "n3"}, "n3": {"text": "没看清？那就再看一遍！这招我轻易不教人，你给我练出个样来！", "next": "", "action": "jianghu:finish:q_jh_zhou"}}},
-    "dlg_jh_zhou_done_truth": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n1": {"text": "半坛？这老东西，腰疼不会说啊？下回你给他捎坛新的去！", "next": "n2"}, "n2": {"text": "站好！看我手。脚底下不动，劲打脚后跟上来，就这一下，看清没有？", "next": "n3"}, "n3": {"text": "没看清？那就再看一遍！这招我轻易不教人，你给我练出个样来！", "next": "", "action": "jianghu:finish:q_jh_zhou"}}},
+    "dlg_jh_zhou_done_lie": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n1": {"text": "颠洒了？放屁！坛口一股船舱的味儿，准是罗老头抹的！", "next": "n2"}, "n2": {"text": "站好！开碑手，看我手。脚底下不动，劲打脚后跟上来，看清没有？", "next": "n3"}, "n3": {"text": "没看清就对了！谁能真打赢我，我掰着手教谁。不服？随时来！", "next": "", "action": "jianghu:finish:q_jh_zhou"}}},
+    "dlg_jh_zhou_done_truth": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n1": {"text": "半坛？这老东西，腰疼不会说啊？下回你给他捎坛新的去！", "next": "n2"}, "n2": {"text": "站好！开碑手，看我手。脚底下不动，劲打脚后跟上来，看清没有？", "next": "n3"}, "n3": {"text": "没看清就对了！谁能真打赢我，我掰着手教谁。不服？随时来！", "next": "", "action": "jianghu:finish:q_jh_zhou"}}},
     "dlg_jh_zhou_wine": {"speaker_id": "npc_zhou", "start_node": "n1", "nodes": {"n1": {"text": "老赵送的？钱多烧的！搁那儿，别碰，晚上我自己喝。", "next": "n2"}, "n2": {"text": "你问问他，胳膊抬不抬得起来？抬不起来就少搬货，伙计是养着看的？", "next": "", "action": "jianghu:step:q_jh_zhao:give_wine"}}},
     "dlg_jh_inn_debt": {"speaker_id": "npc_luoyang_innkeeper", "start_node": "n1", "nodes": {"n1": {"text": "哎哟，赵镖头那趟车钱！您瞧我这记性，不是不给，是真忘了。", "next": "n2"}, "n2": {"text": "三十两，您点点。那坛醋我可没赖账啊，那是他自己路上磕碎的！", "next": "", "action": "jianghu:step:q_jh_zhao:ask_debt"}}},
-    "dlg_jh_zhao_done": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "要回来了？哎呀，我跑了三趟，每回都是喝碗茶就回来了。来来，坐。", "next": "n2"}, "n2": {"text": "老周怎么说？叫我少搬货？嘿，他这是心疼我，你别说我知道。", "next": "n3"}, "n3": {"text": "这本《厚土诀》归你了。走镖的都练它，脚底下稳。我早背熟了，留着也是垫桌脚。", "next": "", "action": "jianghu:finish:q_jh_zhao"}}},
+    "dlg_jh_zhao_done": {"speaker_id": "npc_escort_zhao", "start_node": "n1", "nodes": {"n1": {"text": "要回来了？哎呀，我跑了三趟，每回都是喝碗茶就回来了。来来，坐。", "next": "n2"}, "n2": {"text": "老周怎么说？叫我少搬货？嘿，他这是心疼我，你别说我知道。", "next": "n3", "action": "jianghu:finish:q_jh_zhao"}, "n3": {"text": "我这儿有本《厚土诀》，走镖的都练它。可光看书没用，你得先接得住我的刀。", "choices": [{"label": "镖头，请", "next": "", "action": {"trigger_encounter": "jianghu_spar_zhao", "toast": "赵镖头解下刀，试了试刀口。"}}, {"label": "我先歇口气", "next": ""}]}}},
     "dlg_ly_pei": {"speaker_id": "npc_ly_pei", "start_node": "n1", "nodes": {"n1": {"text": "来，坐，吃了没有？这茶刚沏的，烫嘴，先放一放。", "next": "", "choices": [{"label": "坐下喝碗茶", "next": "n2"}, {"label": "不了，我还赶路", "next": "n_bye"}]}, "n2": {"text": "我年轻时在码头跟人抢船，叫人一把攥住手腕，疼得直喊娘。", "next": "n3"}, "n3": {"text": "后来有个卖鱼的大姐看不下去，教了我一手。来，你攥住我，使劲。", "choices": [{"label": "攥住他的手腕", "next": "n4", "action": {"learn": "xiewan_hand", "success_text": "学会招式「市井卸腕散手」"}}]}, "n4": {"text": "哎，松了吧？就这么一下。那大姐收了我三条鱼钱，我可不收你的。喝茶。", "next": ""}, "n_bye": {"text": "那路上当心。茶给你留着，凉了我再沏。", "next": ""}}},
     "dlg_ly_pei_again": {"speaker_id": "npc_ly_pei", "start_node": "n1", "nodes": {"n1": {"text": "来了？坐。顾先生这盘棋又要输了，他还不认，你别出声。", "next": ""}}},
     "dlg_ly_tiebi": {"speaker_id": "npc_ly_tiebi", "start_node": "n1", "nodes": {"n1": {"text": "看什么看？没见过胳膊粗的？有胆子就来搭把手，谁输谁请吃面！", "next": "", "choices": [{"label": "来，搭把手", "next": "", "action": {"trigger_encounter": "jianghu_spar_tiebi", "toast": "铁臂散修把袖子一撸，走到路中间站定。"}}, {"label": "不了，我怕疼", "next": ""}]}}},
