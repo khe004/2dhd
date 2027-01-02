@@ -90,6 +90,27 @@ static func _guest() -> Dictionary:
 	return _dir.guest.state(SID)
 
 
+## 录像用：摆到某段演出该有的进度（wudang_story_verify.gd 的 film）
+static func set_stage(dir: SectStoryDirector, ms: MartialMeridianSystem, gs: GameStateStore, scene: String) -> void:
+	var g := dir.guest.state(SID)
+	g.merge({"visiting": true, "renown": 60}, true)
+	gs.equip_item("weapon", GameStateStore.PRACTICE_SWORD)
+	gs.world_calendar.merge({"season_index": 0, "day": 40}, true)
+	if scene.begins_with("guest_snow"):
+		dir.guest.snow = true
+		dir.side.night = true
+		return
+	if scene == "guest_token":
+		return
+	g["keqing"] = true
+	for art: String in ["taiyi_sword", "cotton_palm"]:
+		ms.learn(art)
+		ms.learned_skill_ranks[art] = 7
+		g["arts"][art] = "taught"
+	if scene == "guest_reunion":
+		g["ferry"] = SectGuest.Ferry.PICKED
+
+
 static func _make_keqing() -> void:
 	_guest().merge({"renown": 60, "keqing": true}, true)
 
@@ -417,6 +438,5 @@ static func _check_balance(check: Callable) -> void:
 			if NewbieVerify._simulate():
 				wins += 1
 				left += _bm.hero.hp * 100 / _bm.hero.max_hp
-			print("DBG ", row[0], " hero ", _bm.hero.hp, "/", _bm.hero.max_hp, " atk ", _bm.hero.atk, " foes ", _bm.dummies.map(func(u: BattleUnit) -> int: return u.hp))
 			WardVerify._leave()
 		check.call(wins >= int(20 * float(row[2])) and left / maxi(1, wins) <= 92, "fair_fight_%s" % row[0], "%d/20 胜，赢时剩 %d%% 气血" % [wins, left / maxi(1, wins)])
