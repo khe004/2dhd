@@ -3089,6 +3089,7 @@ func _apply_hit_effects(sk: Dictionary, u: BattleUnit, instant: bool) -> void:
 		if u.pulse_locks >= BattleUnit.PULSE_LOCK * (2 if u.is_boss else 1):
 			u.pulse_locks = 0
 			u.stun_turns = 1
+			u.stun_by_wall = false
 			hud.spawn_floating_text(head, camera, "筋脉扣死了！", Color(1.00, 0.66, 0.30), true, false, 2)
 		else:
 			hud.spawn_floating_text(head, camera, "扣脉 %d 层" % u.pulse_locks, Color(1.00, 0.72, 0.40), false, false, 1)
@@ -3100,6 +3101,7 @@ func _apply_hit_effects(sk: Dictionary, u: BattleUnit, instant: bool) -> void:
 			if not BattleStage.is_in_bounds(next) or occ.has(next):
 				_mark(u, {"root": int(sk.get("wall_root", 0)) + (1 if sk.has("wall_stun") and u.is_boss else 0)}) # 首领撞不晕，只封步
 				if sk.has("wall_stun") and not u.is_boss:
+					u.stun_by_wall = u.stun_turns == 0 # 已经扣死的还算扣死
 					u.stun_turns = maxi(u.stun_turns, int(sk["wall_stun"]))
 					hud.spawn_floating_text(head, camera, "撞晕了！", Color(1.00, 0.72, 0.40), true, false, 2)
 				break
@@ -3145,7 +3147,7 @@ func _tick_ailments(u: BattleUnit, instant: bool) -> bool:
 	if u.stun_turns > 0:
 		u.stun_turns -= 1
 		hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.30, 0.0), camera, "动弹不得", Color(1.00, 0.72, 0.40), true, false, 1)
-		if not instant:
+		if not instant and not u.stun_by_wall:
 			wudang_vfx.spawn_claw_grip(u.position, 0.22, 0.75)
 		return true
 	return false
@@ -3634,7 +3636,9 @@ func _sync_loadout() -> void:
 		if skills[i] != def:
 			set_skill_slot(def)
 	hero.worn_perks = MovePerks.worn(skills)
-	hero.worn_perks.merge(JianghuArts.worn(hero, martial_system.equipped_skill_ids, hero_has_no_sect.is_valid() and bool(hero_has_no_sect.call())))
+	var usable: Array[String] = []
+	usable.assign(martial_system.equipped_skill_ids.filter(func(id: String) -> bool: return not martial_system.is_sword_missing(id))) # 没佩剑，剑法不算装着
+	hero.worn_perks.merge(JianghuArts.worn(hero, usable, hero_has_no_sect.is_valid() and bool(hero_has_no_sect.call())))
 	hero.max_sword_qi = BattleUnit.MAX_SWORD_QI + int(hero.worn_perks.get("sword_qi_cap", 0))
 
 

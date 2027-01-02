@@ -145,10 +145,8 @@ static func _tiebi(bm: BattleManager, idx: int, fwd: Vector3, cells: Array[Vecto
 	var from := {}
 	for e in plan:
 		from[e["unit"]] = (e["unit"] as BattleUnit).grid_cell
-	var stunned := false
 	for e in plan:
 		bm._apply_last_part(e, int(e["total"]), 0.0, 3, summary)
-		stunned = stunned or (e["unit"] as BattleUnit).stun_turns > 0
 	bm._show_dodges(dodged)
 	if not plan.is_empty():
 		if not await bm._do_hitstop(0.10, gen): return

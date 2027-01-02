@@ -151,7 +151,7 @@ func show_enemy(u: BattleUnit) -> void:
 	if u.mianjin > 0:
 		marks.append("绵劲 %d" % u.mianjin)
 	if u.stun_turns > 0:
-		marks.append("筋脉扣死")
+		marks.append("撞晕" if u.stun_by_wall else "筋脉扣死")
 	elif u.pulse_locks > 0:
 		marks.append("扣脉 %d" % u.pulse_locks)
 	if u.taiji > 0:
