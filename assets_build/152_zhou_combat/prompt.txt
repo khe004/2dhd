@@ -1,0 +1,15 @@
+Generate exactly one image with your built-in image generation tool. Do not run shell commands and do not copy files. Stay in this turn until the image is finished.
+
+Two reference images are attached by path: person.png is the character, layout.png is only for the grid and the poses.
+
+Image: a pixel-art battle sprite sheet of ONE man, the boxing teacher from person.png. Keep exactly his look: dark brown hair in a topknot, short beard and moustache, brown short robe with crossed collar, pale cloth belt, dark bracers, grey trousers, dark shoes. Same face, same head-to-body proportion (big head, short body) as person.png. Bare hands, no weapon, no headband, never shirtless.
+
+Grid: 4 columns by 4 rows, 16 full-body figures, evenly spaced, wide empty gaps, every figure the same scale, nothing cut off.
+Rows from top: facing the viewer, facing left, facing right, back to the viewer.
+Columns from left:
+1. standing guard, feet apart, both fists raised in front of the chest.
+2. low bow stance, body sunk, one fist pulled back to the waist, the other forearm guarding the face.
+3. deep lunge, one arm fully stretched in a straight punch with a closed fist; in the left row it points left, in the right row it points right.
+4. low side stance after the punch, open palm pressing down and forward, other fist at the waist.
+
+Style: square pixels, dark outline, low saturation, flat lighting, same as person.png. Plain solid #FF00FF background. No shadow, no motion trail, no glow, no text, no grid lines.
