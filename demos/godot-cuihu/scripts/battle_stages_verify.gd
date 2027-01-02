@@ -31,7 +31,7 @@ const EXPECT := {
 	"guest_spar_shen": "wudang_arena",
 	"guest_snow_wolves": "houshan_pines",
 	"guest_snow_robbers": "wudang_arena",
-	"guest_boat_thugs": "wild_road",
+	"guest_boat_thugs": "wudang_arena",
 	"guest_qingxu_five": "wudang_arena",
 	"guest_qingxu_full": "wudang_arena",
 	"wudang_ferry_thugs": "wild_road",
@@ -79,6 +79,11 @@ static func run(main_node: Node) -> void:
 	var t0 := Time.get_ticks_msec()
 	bm.set_encounter("wudang_arena_tiebi")
 	var build_ms := Time.get_ticks_msec() - t0
+	var crowd := bm.stage.find_child("WudangSpectators", true, false).get_children()
+	bm.set_encounter("guest_snow_robbers")
+	var gone := crowd.all(func(n: Node) -> bool: return not (n as Node3D).visible)
+	bm.set_encounter("wudang_arena_tiebi")
+	check.call(gone and crowd.size() == 6 and crowd.all(func(n: Node) -> bool: return (n as Node3D).visible), "crowd_sleeps_at_night")
 	bm.set_encounter(BattleManager.ENCOUNTER_TRAINING)
 	check.call(main_node.request_encounter_battle("wudang_arena_tiebi", true), "arena_battle_starts", "first build %d ms" % build_ms)
 	var arena := bm.stage

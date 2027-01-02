@@ -58,7 +58,7 @@ static func run(main_node: Node) -> void:
 	_check_lessons(check)
 	_check_caps(check)
 	_check_manual(check)
-	_check_join(check)
+	await _check_join(check)
 	for branch in ["search", "guard"]:
 		await _check_snow(check, branch)
 		await _check_rescue(check, branch)
@@ -309,10 +309,10 @@ static func _check_join(check: Callable) -> void:
 	_talk("gatekeeper", ["正经拜师"])
 	_gs.set_morality(30)
 	_sm.pass_trial(SID)
-	_dir.try_join(SID)
 	_ms.learn("cotton_palm")
 	_ms.learned_skill_ranks["cotton_palm"] = 5
-	_dir._check_manuals()
+	_dir.try_join(SID)
+	await _tree.process_frame
 	check.call(_sm.is_member(SID) and _gs.inventory_items.has(item) and _ms.is_learned("iron_palm"), "joining_gets_the_manual_back")
 
 

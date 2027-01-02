@@ -569,7 +569,8 @@ func _teach(sid: String, npc: String, art: String, got: Dictionary, role: String
 	if not bool(got["ok"]):
 		return
 	var show := dir._can_show_lesson(art)
-	dir._redirect(npc, got["pages"], _menu(sid, role) if not show and not ask_more(sid, role).is_empty() else [])
+	var more := [] if show else ask_more(sid, role)
+	dir._redirect(npc, got["pages"], more[1] if not more.is_empty() else [])
 	if show:
 		dir._lesson_show = {"npc": npc, "sid": sid, "art": art, "gain": str(got["gain"])}
 	else:
