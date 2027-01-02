@@ -1603,13 +1603,14 @@ func refresh_day_guide() -> void:
 func _sync_meridian_gifts() -> void:
 	if martial == null or not martial.has_method("sync_story_points"):
 		return
+	var pts: Dictionary = (martial as MartialMeridianSystem).rules["story_points"]
 	var total := 0
 	for sid in content_order:
 		if _status(sid) == SectManager.STATUS_NONE:
 			continue
-		total += int(sect_manager._rank_at_least(sid, "inner"))
-		total += 2 * int(sect_manager.get_state(sid)["arc_resolved"])
-		total += 2 * int(str(get_story(sid)["insight"]) != "")
+		total += int(pts["inner"]) * int(sect_manager._rank_at_least(sid, "inner"))
+		total += int(pts["arc"]) * int(sect_manager.get_state(sid)["arc_resolved"])
+		total += int(pts["insight"]) * int(str(get_story(sid)["insight"]) != "")
 	martial.call("sync_story_points", total)
 
 

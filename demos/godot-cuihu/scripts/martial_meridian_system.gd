@@ -4,8 +4,9 @@ extends Node
 ## 武学点、五脉内力、1 主 3 副心法槽、六大经脉无损洗点与 3 槽流派预设（看板 #10）
 ## 规格见 WORLDVIEW.md 4.1 & SYSTEMS_PLAN.md 2.4 / 3 / 5.1：
 ## - 无传统人物经验升级：武学点 -> 招式/心法重数 (1-10重)
-## - 经脉点（看板 #111）：只有心法升到二、四、六、八、十重时给，按品阶 1/1/2/2/3；门派大事另送几点。招式不给
-## - 六脉各归一行。第四、第五穴要运转着同一行的心法；上品以上的招式升四重、七重，要先通对应经脉的第三、第四穴
+## - 经脉点（看板 #149）：心法每一重都给，只算给得最多的四门；门派大事另送，两样都有封顶。招式不给
+## - 六脉各归一行，每条十个穴连成分叉的线，一穴点三次圆满。点过一次就能往后走；大穴要前一穴圆满，还要运转着同一行的心法，圆满才有特效
+## - 上品以上的招式升四重，要自己那条脉投够点数；升七重，要那条脉圆满一个大穴。价钱、点数、关口都在数据的 meridian_rules 里
 ## - 五行内力：金刚金、惊雷木、玄阴水、纯阳火、厚土土、归元混元（生克规则在 wuxing.gd，看板 #105）
 ## - 六大经脉（任/督/阳/阴/带/冲）非战斗随时 0 消耗无损洗点，经脉点严格守恒
 ## - 3 槽一键流派预设（心法 + 6 招技能 + 六脉加点），非战斗一键切换
@@ -19,13 +20,13 @@ const MAX_SUB_INTERNALS := 3
 const LOADOUT_SLOTS := 6
 const PRESET_SLOT_COUNT := 3
 const MAX_RANK := 10
-const POINT_RANK_STEP := 2 # 心法每两重给一次经脉点
-const GATE_RANKS := {3: [5, 7], 4: [8, 0]} # 第四、五穴（从 0 数）：要同一行心法几重；归元混元几重也能顶，0 是顶不了
-const SKILL_GATES := {4: 2, 7: 3} # 上品以上招式升到四重、七重，要先通第几穴（从 0 数）
+const NODE_FULL := 3 # 一穴点几次圆满
+const SPENT_GATE_RANK := 4 # 上品以上招式升到这一重，要这条脉投够点数
+const MAJOR_GATE_RANK := 7 # 升到这一重，要这条脉圆满一个大穴
 const QINGGONG_SLOT := 4
 const BASE_STAMINA := 100
 const MIN_STAMINA_COST := 5
-const SAVE_VERSION := 2 # 2：经脉点改了来路，旧存档的穴位全退回来重点
+const SAVE_VERSION := 3 # 3：经脉重做（看板 #149），旧存档的穴位全退回来重点
 const COMPREHENSION_DISCOUNT := 0.02 # 悟性每多一点，升重少花的武学点
 const MAX_DISCOUNT := 0.20
 const INTERNAL_RANK_STEP := 0.14 # 心法每升一重，加成多一成四
@@ -46,7 +47,8 @@ static var conflict_qi_cost_step: float = 0.08
 
 # 已加载的配置与强类型 Resource 字典
 var schema_version: int = 0
-var tier_meridian_points: Dictionary = {} # tier_id -> {label, points_per_break, color_hex}
+var tiers: Dictionary = {} # tier_id -> {label, color_hex}
+var rules: Dictionary = {} # 数据里的 meridian_rules
 var veins_by_id: Dictionary = {}          # vein_id -> Dictionary
 var internal_arts_by_id: Dictionary = {}  # art_id -> InternalArtData
 var internal_art_order: Array[String] = []
@@ -79,15 +81,9 @@ var primary_internal_id: String = "" # 空串 = 还没学过任何心法
 var sub_internal_ids: Array[String] = []
 var equipped_skill_ids: Array[String] = [] # 每格最多一招，按格子排
 
-# 六大经脉已打通穴位数（meridian_id -> unlocked node count 0..5）
-var meridian_unlocked_counts: Dictionary = {
-	"ren": 0,
-	"du": 0,
-	"yang": 0,
-	"yin": 0,
-	"dai": 0,
-	"chong": 0,
-}
+# 每个穴点了几次（meridian_id -> Array[int]，顺序同数据里的 nodes）
+var meridian_levels: Dictionary = {}
+var points_refunded: bool = false # 刚读进来的旧存档退过穴位，要提醒玩家重点一遍
 
 # 3 槽一键流派预设
 var presets: Array[MeridianProfile] = []
@@ -119,7 +115,8 @@ func get_game_state() -> GameStateStore:
 
 
 func load_data() -> bool:
-	tier_meridian_points.clear()
+	tiers.clear()
+	rules.clear()
 	veins_by_id.clear()
 	internal_arts_by_id.clear()
 	internal_art_order.clear()
@@ -138,9 +135,8 @@ func load_data() -> bool:
 	var raw: Dictionary = raw_v
 	schema_version = int(raw.get("schema_version", 0))
 
-	var tmap: Dictionary = raw.get("tier_meridian_points", {})
-	for tk in tmap.keys():
-		tier_meridian_points[str(tk)] = (tmap[tk] as Dictionary).duplicate(true)
+	tiers = (raw.get("tiers", {}) as Dictionary).duplicate(true)
+	rules = (raw.get("meridian_rules", {}) as Dictionary).duplicate(true)
 
 	conflict_qi_cost_step = float(raw.get("conflict_qi_cost_step", 0.08))
 
@@ -159,9 +155,8 @@ func load_data() -> bool:
 			res.display_name = str(ad.get("display_name", res.art_id))
 			res.vein_id = str(ad.get("vein_id", "guiyuan"))
 			res.tier = str(ad.get("tier", "fan"))
-			var tinfo: Dictionary = tier_meridian_points.get(res.tier, {"label": "凡品", "points_per_break": 1})
+			var tinfo: Dictionary = tiers.get(res.tier, {"label": "凡品"})
 			res.tier_label = str(tinfo.get("label", "凡品"))
-			res.meridian_pts_per_break = int(tinfo.get("points_per_break", 1))
 			res.max_rank = int(ad.get("max_rank", MAX_RANK))
 			res.knowledge_req = int(ad.get("knowledge_req", 1))
 			res.base_mp_cost = int(ad.get("base_mp_cost", 40))
@@ -183,7 +178,7 @@ func load_data() -> bool:
 			sres.vein_id = str(sd.get("vein_id", ""))
 			sres.neili_req = int(sd.get("neili_req", 0))
 			sres.tier = str(sd.get("tier", "fan"))
-			var stinfo: Dictionary = tier_meridian_points.get(sres.tier, {"label": "凡品"})
+			var stinfo: Dictionary = tiers.get(sres.tier, {"label": "凡品"})
 			sres.tier_label = str(stinfo.get("label", "凡品"))
 			sres.gate_meridian = str(sd.get("gate_meridian", ""))
 			sres.max_rank = int(sd.get("max_rank", MAX_RANK))
@@ -216,10 +211,10 @@ func validate_data() -> Array[String]:
 		errs.append("martial_meridians.json schema_version expected 1, got %d" % schema_version)
 
 	for tk: String in ["fan", "liang", "shang", "jue", "zongshi"]:
-		if not tier_meridian_points.has(tk):
+		if not tiers.has(tk):
 			errs.append("missing tier: " + tk)
-		elif int((tier_meridian_points[tk] as Dictionary).get("points_per_break", 0)) <= 0:
-			errs.append("tier %s gives no meridian points" % tk)
+	if (rules.get("art_points", []) as Array).size() != MAX_RANK:
+		errs.append("meridian_rules.art_points must list %d ranks" % MAX_RANK)
 
 	for vid in VEIN_ORDER:
 		if not veins_by_id.has(vid):
@@ -248,7 +243,7 @@ func validate_data() -> Array[String]:
 			errs.append("skill %s missing source_note" % sid)
 		if (sk.vein_id == "") != (sk.neili_req == 0) or (sk.vein_id != "" and not veins_by_id.has(sk.vein_id)):
 			errs.append("skill %s has a bad element: %s %d" % [sid, sk.vein_id, sk.neili_req])
-		if (sk.tier in ["fan", "liang"]) != (sk.gate_meridian == "") or (sk.gate_meridian != "" and not meridians_by_id.has(sk.gate_meridian)):
+		if (sk.tier in ["fan", "liang"]) != (sk.gate_meridian == "") or (sk.gate_meridian != "" and (not meridians_by_id.has(sk.gate_meridian) or (sk.vein_id != "" and str(meridians_by_id[sk.gate_meridian]["vein_id"]) != sk.vein_id))):
 			errs.append("skill %s has a bad gate meridian: %s" % [sid, sk.gate_meridian])
 		if sk.battle_skill_index < 0 or sk.battle_skill_index >= LOADOUT_SLOTS or int(BattleManager.skill_def(sid).get("index", -1)) != sk.battle_skill_index:
 			errs.append("skill %s has no battle data for slot %d" % [sid, sk.battle_skill_index])
@@ -260,8 +255,17 @@ func validate_data() -> Array[String]:
 			var nodes: Array = (meridians_by_id[mid] as Dictionary).get("nodes", [])
 			if not veins_by_id.has(str((meridians_by_id[mid] as Dictionary).get("vein_id", ""))):
 				errs.append("meridian %s has no element" % mid)
-			if nodes.size() < 5:
-				errs.append("meridian %s has fewer than 5 acupoints" % mid)
+			if nodes.size() != 10:
+				errs.append("meridian %s must have 10 acupoints" % mid)
+			for i in range(nodes.size()):
+				var nd: Dictionary = nodes[i]
+				var kind := str(nd.get("kind", ""))
+				if int(nd["after"]) >= i or (i > 0) != (int(nd["after"]) >= 0): # 只能接在前面的穴后头，退点才能从后往前退
+					errs.append("%s comes after a later node" % nd["node_id"])
+				if (nd.get("costs", []) as Array).size() != NODE_FULL:
+					errs.append("%s needs %d costs" % [nd["node_id"], NODE_FULL])
+				if (kind == "small") == nd.has("perk"):
+					errs.append("%s: only big nodes carry a perk" % nd["node_id"])
 
 	return errs
 
@@ -274,8 +278,8 @@ func reset_to_starter_state(emit_sig: bool = true) -> void:
 	primary_internal_id = ""
 	sub_internal_ids.clear()
 	equipped_skill_ids.clear()
-	for mid in MERIDIAN_ORDER:
-		meridian_unlocked_counts[mid] = 0
+	_clear_nodes()
+	points_refunded = false
 	has_player_modified_growth = false
 	_init_blank_presets()
 	if emit_sig:
@@ -292,7 +296,7 @@ func reset_to_showcase_state(emit_sig: bool = true) -> void:
 		learned_skill_ranks[sid] = 1
 	primary_internal_id = "art_wudang_chunyang"
 	sub_internal_ids = ["art_tuna_basic"]
-	bonus_meridian_points = 40
+	bonus_meridian_points = 400
 	equipped_skill_ids.clear()
 	_tidy_loadout()
 	_init_showcase_presets()
@@ -317,7 +321,7 @@ func _init_showcase_presets() -> void:
 			"primary_internal_id": "art_wudang_chunyang",
 			"sub_internal_ids": ["art_tuna_basic", "art_taihua_yangqi"],
 			"equipped_skill_ids": equipped_skill_ids.duplicate(),
-			"meridian_allocations": {"ren": 2, "du": 1, "yang": 2, "yin": 0, "dai": 0, "chong": 0},
+			"meridian_levels": {"ren": [3, 1], "yang": [3, 3]},
 		},
 		{
 			"slot_index": 1,
@@ -325,7 +329,7 @@ func _init_showcase_presets() -> void:
 			"primary_internal_id": "art_emei_shierzhuang",
 			"sub_internal_ids": ["art_tuna_basic", "art_luohan_jingang"],
 			"equipped_skill_ids": equipped_skill_ids.duplicate(),
-			"meridian_allocations": {"ren": 0, "du": 1, "yang": 0, "yin": 2, "dai": 2, "chong": 0},
+			"meridian_levels": {"yin": [3, 3], "dai": [3, 1]},
 		},
 		{
 			"slot_index": 2,
@@ -333,7 +337,7 @@ func _init_showcase_presets() -> void:
 			"primary_internal_id": "art_luohan_jingang",
 			"sub_internal_ids": ["art_tuna_basic", "art_wudang_chunyang"],
 			"equipped_skill_ids": equipped_skill_ids.duplicate(),
-			"meridian_allocations": {"ren": 2, "du": 2, "yang": 0, "yin": 0, "dai": 0, "chong": 1},
+			"meridian_levels": {"du": [3, 3], "chong": [3, 1]},
 		},
 	]
 	for d in defs:
@@ -490,7 +494,7 @@ func get_internal_art_vein(art_id: String) -> String:
 
 
 ## 自废心法（叛师赎罪等剧情用）：删掉这门心法的修为；它若是主修，副挂第一门（没有副挂就按心法表顺序取
-## 下一门已学心法）顶上主修；废功后经脉点不够时，从末位经脉起逐个退还穴位，保证经脉点守恒。
+## 下一门已学心法）顶上主修；废功后经脉点不够时，从末位经脉起一次一次退回穴位，保证经脉点守恒。
 ## 只剩最后一门心法时不允许废。
 func forget_internal_art(art_id: String, in_battle: bool = false) -> Dictionary:
 	if in_battle:
@@ -516,18 +520,7 @@ func forget_internal_art(art_id: String, in_battle: bool = false) -> Dictionary:
 		primary_internal_id = nxt
 		primary_changed = true
 	_scrub_art_from_presets(art_id)
-	var refunded_nodes := 0
-	while get_available_meridian_points() < 0:
-		var undone := false
-		for i in range(MERIDIAN_ORDER.size() - 1, -1, -1):
-			var mid: String = MERIDIAN_ORDER[i]
-			if get_meridian_unlocked_count(mid) > 0:
-				meridian_unlocked_counts[mid] = get_meridian_unlocked_count(mid) - 1
-				refunded_nodes += 1
-				undone = true
-				break
-		if not undone:
-			break
+	var refunded_clicks := _trim_to_points()
 	has_player_modified_growth = true
 	if primary_changed:
 		primary_vein_changed.emit(get_primary_vein_id(), primary_internal_id)
@@ -538,7 +531,7 @@ func forget_internal_art(art_id: String, in_battle: bool = false) -> Dictionary:
 		"old_rank": old_rank,
 		"primary_internal_id": primary_internal_id,
 		"primary_changed": primary_changed,
-		"refunded_meridian_nodes": refunded_nodes,
+		"refunded_meridian_clicks": refunded_clicks,
 	}
 
 
@@ -617,6 +610,7 @@ func upgrade_internal_art(art_id: String, knowledge_level: int = 10) -> Dictiona
 			return {"ok": false, "reason": "insufficient_martial_points", "cost": cost, "have": gs.martial_points}
 	else:
 		_fallback_martial_points -= cost
+	var had := get_total_meridian_points_earned()
 	learned_internal_ranks[art_id] = cur + 1
 	has_player_modified_growth = true
 	growth_changed.emit()
@@ -625,7 +619,7 @@ func upgrade_internal_art(art_id: String, knowledge_level: int = 10) -> Dictiona
 		"art_id": art_id,
 		"new_rank": cur + 1,
 		"mp_spent": cost,
-		"meridian_pts_gained": points_at_rank(art, cur + 1),
+		"meridian_pts_gained": get_total_meridian_points_earned() - had,
 	}
 
 
@@ -681,13 +675,41 @@ func raise_rank(art_or_skill_id: String) -> bool:
 	return true
 
 
-## 心法升到这一重给几点经脉点
-func points_at_rank(art: InternalArtData, rank: int) -> int:
-	return art.meridian_pts_per_break if rank % POINT_RANK_STEP == 0 else 0
+## 这门心法再升一重，经脉点总数会多几点。排不进前几门的，升了也不多给
+func points_gain(art_id: String) -> int:
+	var ranks := learned_internal_ranks.duplicate()
+	ranks[art_id] = get_internal_rank(art_id) + 1
+	return _art_points(ranks) - _art_points(learned_internal_ranks)
 
 
-## 门派大事该送的总点数。只涨不跌：叛了师门，已经打通的穴位也不收回
+## 给得最多的几门心法加起来几点。一局封顶多少见 max_points
+func _art_points(ranks: Dictionary) -> int:
+	var each: Array[int] = []
+	for aid: String in ranks:
+		if internal_arts_by_id.has(aid):
+			each.append(_points_through(int(ranks[aid])))
+	each.sort()
+	each.reverse()
+	var total := 0
+	for n in each.slice(0, int(rules["art_count"])):
+		total += n
+	return total
+
+
+func _points_through(rank: int) -> int:
+	var total := 0
+	for n: Variant in (rules["art_points"] as Array).slice(0, rank):
+		total += int(n)
+	return total
+
+
+func max_points() -> int:
+	return int(rules["art_count"]) * _points_through(MAX_RANK) + int(rules["story_cap"])
+
+
+## 门派大事该送的总点数，有封顶。只涨不跌：叛了师门，已经点过的穴位也不收回
 func sync_story_points(total: int) -> void:
+	total = mini(total, int(rules["story_cap"]))
 	if total > bonus_meridian_points:
 		bonus_meridian_points = total
 		growth_changed.emit()
@@ -695,29 +717,17 @@ func sync_story_points(total: int) -> void:
 
 ## 总经脉点由已学心法的重数加上赠点直接算出来，不另外记账
 func get_total_meridian_points_earned() -> int:
-	var total := bonus_meridian_points
-	for aid in learned_internal_ranks.keys():
-		var art := internal_arts_by_id.get(aid) as InternalArtData
-		if art != null:
-			total += floori(get_internal_rank(aid) / float(POINT_RANK_STEP)) * art.meridian_pts_per_break
-	return total
+	return bonus_meridian_points + _art_points(learned_internal_ranks)
 
 
 func get_meridian_spent_points(meridian_id: String = "") -> int:
-	if meridian_id != "":
-		if not meridians_by_id.has(meridian_id):
-			return 0
-		var md: Dictionary = meridians_by_id[meridian_id]
-		var nodes: Array = md.get("nodes", [])
-		var cnt := clampi(int(meridian_unlocked_counts.get(meridian_id, 0)), 0, nodes.size())
-		var s := 0
-		for i in range(cnt):
-			s += int((nodes[i] as Dictionary).get("cost", 1))
-		return s
-	var sum_all := 0
+	var sum := 0
 	for mid in MERIDIAN_ORDER:
-		sum_all += get_meridian_spent_points(mid)
-	return sum_all
+		if meridian_id in ["", mid]:
+			for i in range(node_count(mid)):
+				for k in range(node_level(mid, i)):
+					sum += click_cost(mid, i, k)
+	return sum
 
 
 func get_available_meridian_points() -> int:
@@ -854,34 +864,75 @@ func compute_internal_harmony() -> Dictionary:
 
 
 # ------------------------------------------------------------------ 六大经脉穴位加点与 0 消耗无损洗点
-func get_meridian_unlocked_count(meridian_id: String) -> int:
-	return int(meridian_unlocked_counts.get(meridian_id, 0))
+func _nodes(meridian_id: String) -> Array:
+	return (meridians_by_id[meridian_id] as Dictionary)["nodes"]
 
 
-func get_meridian_next_node(meridian_id: String) -> Dictionary:
-	if not meridians_by_id.has(meridian_id):
-		return {}
-	var nodes: Array = (meridians_by_id[meridian_id] as Dictionary).get("nodes", [])
-	var cnt := get_meridian_unlocked_count(meridian_id)
-	if cnt >= nodes.size():
-		return {}
-	return (nodes[cnt] as Dictionary).duplicate(true)
+func node_count(meridian_id: String) -> int:
+	return _nodes(meridian_id).size()
 
 
-## 精力上限：轻功每升一重 +3，身法 10 点以上每点 +2，带脉第三穴另给
+## 这一穴点了几次，0 到 NODE_FULL
+func node_level(meridian_id: String, index: int) -> int:
+	return int((meridian_levels[meridian_id] as Array)[index])
+
+
+func is_node_full(meridian_id: String, index: int) -> bool:
+	return node_level(meridian_id, index) >= NODE_FULL
+
+
+## 第几次（从 0 数）点这一穴要几点
+func click_cost(meridian_id: String, index: int, click: int) -> int:
+	return int(_nodes(meridian_id)[index]["costs"][click])
+
+
+## 点满一条脉要几点
+func full_cost(meridian_id: String) -> int:
+	var sum := 0
+	for i in range(node_count(meridian_id)):
+		for k in range(NODE_FULL):
+			sum += click_cost(meridian_id, i, k)
+	return sum
+
+
+func _clear_nodes(meridian_id: String = "") -> void:
+	for mid in MERIDIAN_ORDER:
+		if meridian_id in ["", mid]:
+			var empty: Array[int] = []
+			empty.resize(node_count(mid))
+			empty.fill(0)
+			meridian_levels[mid] = empty
+
+
+## 点数不够撑住现在的穴位时，从最后一条脉的最后一穴往回退。返回退了几次
+func _trim_to_points() -> int:
+	var clicks := 0
+	while get_available_meridian_points() < 0:
+		clicks += 1
+		_undo_last_click()
+	return clicks
+
+
+func _undo_last_click() -> void:
+	for m in range(MERIDIAN_ORDER.size() - 1, -1, -1):
+		var levels: Array = meridian_levels[MERIDIAN_ORDER[m]]
+		for i in range(levels.size() - 1, -1, -1):
+			if int(levels[i]) > 0:
+				levels[i] = int(levels[i]) - 1
+				return
+
+
+## 精力上限：轻功每升一重 +3，身法 10 点以上每点 +2
 func max_stamina() -> int:
 	var gs := get_game_state()
 	var cap := BASE_STAMINA + 3 * maxi(0, effective_skill_rank(equipped_in_slot(QINGGONG_SLOT)) - 1)
 	cap += 2 * gs.get_attr_growth_above_base("agility") if gs != null else 0
-	var dai: Array = (meridians_by_id["dai"] as Dictionary)["nodes"]
-	for i in range(get_active_node_count("dai")):
-		cap += int(((dai[i] as Dictionary)["bonuses"] as Dictionary).get("max_stamina", 0))
 	return cap
 
 
 func _sync_max_stamina() -> void:
 	var gs := get_game_state()
-	if gs != null and meridians_by_id.has("dai"):
+	if gs != null:
 		gs.set_max_stamina(max_stamina())
 
 
@@ -899,33 +950,63 @@ func running_rank(vein: String) -> int:
 	return best
 
 
-## 这一穴要的心法：{} 是没要求，否则 {vein, rank, mixed, met}
+## 大穴要的心法：{} 是没要求，否则 {vein, rank, mixed, met}
 func node_gate(meridian_id: String, index: int) -> Dictionary:
-	if not GATE_RANKS.has(index):
+	var need: Dictionary = (rules["gates"] as Dictionary).get(str(_nodes(meridian_id)[index]["kind"]), {})
+	if need.is_empty():
 		return {}
 	var vein := str((meridians_by_id[meridian_id] as Dictionary)["vein_id"])
-	var need: Array = GATE_RANKS[index]
-	var mixed := int(need[1]) if vein != Wuxing.MIXED else 0
-	return {"vein": vein, "rank": int(need[0]), "mixed": mixed,
-		"met": running_rank(vein) >= int(need[0]) or (mixed > 0 and running_rank(Wuxing.MIXED) >= mixed)}
+	var rank := int(need["art_rank"])
+	var mixed := int(need["mixed_rank"]) if vein != Wuxing.MIXED else 0
+	return {"vein": vein, "rank": rank, "mixed": mixed,
+		"met": running_rank(vein) >= rank or (mixed > 0 and running_rank(Wuxing.MIXED) >= mixed)}
 
 
-## 真正起作用的穴位数。心法换下去了，靠它冲开的穴就先歇着，点数不丢，换回来照旧
-func get_active_node_count(meridian_id: String) -> int:
-	var n := get_meridian_unlocked_count(meridian_id)
-	for i in range(n):
-		if not bool(node_gate(meridian_id, i).get("met", true)):
-			return i
-	return n
+## 这一穴在起作用。心法换下去了，靠它冲开的大穴就先歇着，点数不丢，换回来照旧
+func is_node_awake(meridian_id: String, index: int) -> bool:
+	return node_level(meridian_id, index) > 0 and bool(node_gate(meridian_id, index).get("met", true))
 
 
-## 这一招升下一重卡在哪一穴：{} 是没卡，否则 {meridian_id, node}
+## 圆满、正起作用的大穴特效（id），meridian_id 不给就是六条脉全算
+func active_perks(meridian_id: String = "") -> Array[String]:
+	var out: Array[String] = []
+	for mid in MERIDIAN_ORDER:
+		if meridian_id in ["", mid]:
+			for i in range(node_count(mid)):
+				if _nodes(mid)[i].has("perk") and is_node_full(mid, i) and is_node_awake(mid, i):
+					out.append(str(_nodes(mid)[i]["perk"]["id"]))
+	return out
+
+
+## 这条脉现在一共加了多少，歇着的不算
+func meridian_bonuses(meridian_id: String) -> Dictionary:
+	var out := {}
+	for i in range(node_count(meridian_id)):
+		if not is_node_awake(meridian_id, i):
+			continue
+		var nd: Dictionary = _nodes(meridian_id)[i]
+		# 大穴的第三次不加属性，给的是特效
+		var times := mini(node_level(meridian_id, i), NODE_FULL - 1 if nd.has("perk") else NODE_FULL)
+		for k: String in nd["bonuses"]:
+			out[k] = float(out.get(k, 0.0)) + float(nd["bonuses"][k]) * times
+		if nd.has("perk") and is_node_full(meridian_id, i):
+			for k: String in nd["perk"]["bonuses"]:
+				out[k] = float(out.get(k, 0.0)) + float(nd["perk"]["bonuses"][k])
+	return out
+
+
+## 这条脉够不够让招式升到这一重（只看关口那两重）
+func _gate_open(meridian_id: String, at: int) -> bool:
+	return get_meridian_spent_points(meridian_id) >= int(rules["spent_for_rank4"]) if at == SPENT_GATE_RANK else not active_perks(meridian_id).is_empty()
+
+
+## 这一招升下一重卡在哪：{} 是没卡，否则 {meridian_id, at}，at 是四重还是七重那一关
 func rank_gate(skill_id: String) -> Dictionary:
 	var sk: SkillData = skills_by_id[skill_id]
 	var next := get_skill_rank(skill_id) + 1
-	for at: int in SKILL_GATES:
-		if sk.gate_meridian != "" and next >= at and get_active_node_count(sk.gate_meridian) <= int(SKILL_GATES[at]):
-			return {"meridian_id": sk.gate_meridian, "node": int(SKILL_GATES[at])}
+	for at: int in [SPENT_GATE_RANK, MAJOR_GATE_RANK]:
+		if sk.gate_meridian != "" and next >= at and not _gate_open(sk.gate_meridian, at):
+			return {"meridian_id": sk.gate_meridian, "at": at}
 	return {}
 
 
@@ -935,8 +1016,8 @@ func effective_skill_rank(skill_id: String) -> int:
 	var sk := skills_by_id.get(skill_id) as SkillData
 	if sk == null or sk.gate_meridian == "":
 		return rank
-	for at: int in SKILL_GATES:
-		if get_active_node_count(sk.gate_meridian) <= int(SKILL_GATES[at]):
+	for at: int in [SPENT_GATE_RANK, MAJOR_GATE_RANK]:
+		if not _gate_open(sk.gate_meridian, at):
 			return mini(rank, at - 1)
 	return rank
 
@@ -947,56 +1028,57 @@ func skill_rank_mult(skill_id: String) -> float:
 	return 1.0 if sk == null else 1.0 + sk.rank_mult_step * maxi(0, effective_skill_rank(skill_id) - 1)
 
 
-func allocate_meridian_node(meridian_id: String, in_battle: bool = false) -> Dictionary:
+## 这一穴现在为什么点不了："" 是能点。"full" 圆满了、"after" 前一穴没点到、"art" 心法不够、"points" 点数不够
+func node_block(meridian_id: String, index: int) -> String:
+	if is_node_full(meridian_id, index):
+		return "full"
+	var nd: Dictionary = _nodes(meridian_id)[index]
+	var after := int(nd["after"])
+	if after >= 0 and node_level(meridian_id, after) < (NODE_FULL if nd.has("perk") else 1):
+		return "after"
+	if not bool(node_gate(meridian_id, index).get("met", true)):
+		return "art"
+	return "points" if click_cost(meridian_id, index, node_level(meridian_id, index)) > get_available_meridian_points() else ""
+
+
+## 点一次
+func press_node(meridian_id: String, index: int, in_battle: bool = false) -> Dictionary:
 	if in_battle:
 		return {"ok": false, "reason": "in_battle_locked"}
-	if not meridians_by_id.has(meridian_id):
-		return {"ok": false, "reason": "unknown_meridian"}
-	var nodes: Array = (meridians_by_id[meridian_id] as Dictionary).get("nodes", [])
-	var cnt := get_meridian_unlocked_count(meridian_id)
-	if cnt >= nodes.size():
-		return {"ok": false, "reason": "meridian_maxed"}
-	var nxt: Dictionary = nodes[cnt]
-	var cost := int(nxt.get("cost", 1))
-	var avail := get_available_meridian_points()
-	if avail < cost:
-		return {"ok": false, "reason": "insufficient_meridian_points", "cost": cost, "available": avail}
-	if not bool(node_gate(meridian_id, cnt).get("met", true)):
-		return {"ok": false, "reason": "internal_art_too_low"}
-
-	meridian_unlocked_counts[meridian_id] = cnt + 1
+	var why := node_block(meridian_id, index)
+	if why != "":
+		return {"ok": false, "reason": why}
+	meridian_levels[meridian_id][index] = node_level(meridian_id, index) + 1
 	has_player_modified_growth = true
 	growth_changed.emit()
-	return {
-		"ok": true,
-		"meridian_id": meridian_id,
-		"unlocked_count": cnt + 1,
-		"node_name": str(nxt.get("name", "")),
-		"cost": cost,
-		"available_after": get_available_meridian_points(),
-	}
+	return {"ok": true, "level": node_level(meridian_id, index)}
 
 
-func deallocate_meridian_node(meridian_id: String, in_battle: bool = false) -> Dictionary:
+## 退回一条脉用掉的全部点数（无损）
+func wash_meridian(meridian_id: String, in_battle: bool = false) -> Dictionary:
 	if in_battle:
-		return {"ok": false, "reason": "in_battle_locked"}
-	if not meridians_by_id.has(meridian_id):
-		return {"ok": false, "reason": "unknown_meridian"}
-	var cnt := get_meridian_unlocked_count(meridian_id)
-	if cnt <= 0:
-		return {"ok": false, "reason": "already_zero"}
-	var nodes: Array = (meridians_by_id[meridian_id] as Dictionary).get("nodes", [])
-	var refunded := int((nodes[cnt - 1] as Dictionary).get("cost", 1))
-	meridian_unlocked_counts[meridian_id] = cnt - 1
+		return {"ok": false, "reason": "in_battle_locked", "refunded": 0}
+	var spent := get_meridian_spent_points(meridian_id)
+	_clear_nodes(meridian_id)
 	has_player_modified_growth = true
 	growth_changed.emit()
-	return {
-		"ok": true,
-		"meridian_id": meridian_id,
-		"unlocked_count": cnt - 1,
-		"refunded": refunded,
-		"available_after": get_available_meridian_points(),
-	}
+	return {"ok": true, "refunded": spent}
+
+
+## 照着一份点法重新点，点数不够、心法不够的就停在那一穴。asleep_too：心法不够的大穴也照点，让它歇着（读档用）
+func _replay(levels: Dictionary, asleep_too: bool = false) -> int:
+	_clear_nodes()
+	var clicks := 0
+	for mid in MERIDIAN_ORDER:
+		var want: Array = levels[mid] if levels.get(mid) is Array else []
+		for i in range(mini(want.size(), node_count(mid))):
+			for _k in range(clampi(int(want[i]) if want[i] is int or want[i] is float else 0, 0, NODE_FULL)):
+				var why := node_block(mid, i)
+				if why != "" and not (why == "art" and asleep_too):
+					break
+				meridian_levels[mid][i] = node_level(mid, i) + 1
+				clicks += 1
+	return clicks - _trim_to_points()
 
 
 ## 非战斗随时 0 消耗无损洗点（经脉点严格守恒，银两消耗=0，损耗=0）
@@ -1004,8 +1086,7 @@ func reset_all_meridians(in_battle: bool = false) -> Dictionary:
 	if in_battle:
 		return {"ok": false, "reason": "in_battle_locked", "refunded": 0}
 	var spent_before := get_meridian_spent_points()
-	for mid in MERIDIAN_ORDER:
-		meridian_unlocked_counts[mid] = 0
+	_clear_nodes()
 	has_player_modified_growth = true
 	growth_changed.emit()
 	return {
@@ -1041,10 +1122,7 @@ func save_preset(slot_index: int, custom_name: String = "", equipment_snapshot: 
 	for k in equipped_skill_ids:
 		sks.append(str(k))
 	prof.equipped_skill_ids = sks
-	var alloc := {}
-	for mid in MERIDIAN_ORDER:
-		alloc[mid] = get_meridian_unlocked_count(mid)
-	prof.meridian_allocations = alloc
+	prof.meridian_levels = meridian_levels.duplicate(true)
 	prof.equipment_snapshot = equipment_snapshot.duplicate(true)
 
 	presets[slot_index] = prof
@@ -1085,20 +1163,7 @@ func apply_preset(slot_index: int, in_battle: bool = false) -> Dictionary:
 			_tidy_loadout()
 
 	# 3. 0 消耗清空六脉并严格在可用点数范围内回放预设穴位（守恒不超支）
-	for mid in MERIDIAN_ORDER:
-		meridian_unlocked_counts[mid] = 0
-	var applied_nodes := 0
-	for mid in MERIDIAN_ORDER:
-		var want_cnt := maxi(0, int(prof.meridian_allocations.get(mid, 0)))
-		for _step in range(want_cnt):
-			var nxt := get_meridian_next_node(mid)
-			if nxt.is_empty():
-				break
-			var cost := int(nxt.get("cost", 1))
-			if get_available_meridian_points() < cost or not bool(node_gate(mid, get_meridian_unlocked_count(mid)).get("met", true)):
-				break
-			meridian_unlocked_counts[mid] = int(meridian_unlocked_counts[mid]) + 1
-			applied_nodes += 1
+	var applied_clicks := _replay(prof.meridian_levels)
 
 	active_preset_index = slot_index
 	has_player_modified_growth = true
@@ -1111,7 +1176,7 @@ func apply_preset(slot_index: int, in_battle: bool = false) -> Dictionary:
 		"preset_name": prof.preset_name,
 		"primary_internal_id": primary_internal_id,
 		"primary_vein": get_primary_vein_id(),
-		"applied_nodes": applied_nodes,
+		"applied_clicks": applied_clicks,
 		"available_meridian_points": get_available_meridian_points(),
 	}
 
@@ -1133,7 +1198,6 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 	var skill_mult_bonus := 0.0
 	var front_dr_bonus := 0.0
 	var qi_cost_reduction := 0.0
-	var crit_atb_bonus := 0
 	var kill_atb_refund := 0
 
 	# 1. 先天四维成长增量（超出基础 10 点的每点增益；带脉未点前闪避恒为 0 保底零回归）
@@ -1146,7 +1210,7 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 		max_qi += d_con * 8
 		def_stat += d_con * 2
 		spd += d_agi * 3
-		if get_active_node_count("dai") > 0:
+		if node_level("dai", 0) > 0:
 			dodge_rate += float(d_agi) * 0.008
 
 	# 2. 1 主修（100% 权重）+ 3 副挂心法（60% 权重），按重数线性成长
@@ -1159,6 +1223,7 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 
 	var neili_by_vein := {}
 	var ward_pct := 0.0
+	var ward_regen := 0.0
 	for entry in art_entries:
 		var aid := str(entry["id"])
 		var w := float(entry["weight"])
@@ -1177,29 +1242,22 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 		qi_cost_reduction += float(b.get("qi_cost_reduction", 0.0)) * scale
 		ward_pct += float(b.get("ward_pct", 0.0)) * scale
 
-	# 3. 六大经脉已打通穴位汇总
+	# 3. 六大经脉的穴位汇总
 	for mid in MERIDIAN_ORDER:
-		if not meridians_by_id.has(mid):
-			continue
-		var nodes: Array = (meridians_by_id[mid] as Dictionary).get("nodes", [])
-		for i in range(get_active_node_count(mid)):
-			var b: Dictionary = (nodes[i] as Dictionary).get("bonuses", {})
-			max_hp += int(b.get("max_hp", 0))
-			max_qi += int(b.get("max_qi", 0))
-			atk += int(b.get("atk", 0))
-			def_stat += int(b.get("def", 0))
-			spd += int(b.get("spd", 0))
-			base_move += int(b.get("base_move", 0))
-			init_atb += float(b.get("init_atb", 0.0))
-			crit_rate += float(b.get("crit_rate", 0.0))
-			crit_damage_mult += float(b.get("crit_damage_mult", 0.0))
-			dodge_rate += float(b.get("dodge_rate", 0.0))
-			combo_rate += float(b.get("combo_rate", 0.0))
-			skill_mult_bonus += float(b.get("skill_mult_bonus", 0.0))
-			front_dr_bonus += float(b.get("front_dr_bonus", 0.0))
-			qi_cost_reduction += float(b.get("qi_cost_reduction", 0.0))
-			crit_atb_bonus = maxi(crit_atb_bonus, int(b.get("crit_atb_bonus", 0)))
-			kill_atb_refund = maxi(kill_atb_refund, int(b.get("kill_atb_refund", 0)))
+		var b := meridian_bonuses(mid)
+		max_hp += roundi(b.get("max_hp", 0.0))
+		max_qi += roundi(b.get("max_qi", 0.0))
+		atk += roundi(b.get("atk", 0.0))
+		def_stat += roundi(b.get("def", 0.0))
+		spd += roundi(b.get("spd", 0.0))
+		base_move += roundi(b.get("base_move", 0.0))
+		crit_rate += float(b.get("crit_rate", 0.0))
+		dodge_rate += float(b.get("dodge_rate", 0.0))
+		combo_rate += float(b.get("combo_rate", 0.0))
+		skill_mult_bonus += float(b.get("skill_mult_bonus", 0.0))
+		qi_cost_reduction += float(b.get("qi_cost_reduction", 0.0))
+		ward_regen += float(b.get("ward_regen", 0.0))
+		kill_atb_refund += roundi(b.get("kill_atb_refund", 0.0))
 
 	# 4. 跨脉冲突耗气惩罚 vs 归元调和与阴脉减耗
 	var harmony := compute_internal_harmony()
@@ -1213,7 +1271,7 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 		"neili_by_vein": neili_by_vein,
 		"max_ward": roundi(float(neili["value"]) * (1.0 + ward_pct)),
 		"vein": str(neili["vein"]),
-		"ward_regen": Ward.REGEN + Ward.REGEN_PER_CON * float(con),
+		"ward_regen": Ward.REGEN + ward_regen + Ward.REGEN_PER_CON * float(con),
 		"max_hp": max_hp,
 		"max_qi": max_qi,
 		"atk": atk,
@@ -1228,7 +1286,6 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 		"skill_mult_bonus": skill_mult_bonus,
 		"front_dr_bonus": clampf(front_dr_bonus, 0.0, 0.40),
 		"qi_cost_mult": qi_cost_mult,
-		"crit_atb_bonus": crit_atb_bonus,
 		"kill_atb_refund": kill_atb_refund,
 		"harmony": harmony,
 	}
@@ -1263,7 +1320,7 @@ func apply_to_battle_unit(unit: BattleUnit, p_game_state: GameStateStore = null)
 	for sid: String in learned_skill_ranks:
 		unit.rank_mults[sid] = skill_rank_mult(sid)
 	unit.front_dr_bonus = float(stats["front_dr_bonus"])
-	unit.crit_atb_bonus = float(stats["crit_atb_bonus"])
+	unit.meridian_perks = active_perks()
 	unit.kill_atb_refund = float(stats["kill_atb_refund"])
 	return stats
 
@@ -1290,7 +1347,7 @@ func export_state() -> Dictionary:
 		"primary_internal_id": primary_internal_id,
 		"sub_internal_ids": sub_internal_ids.duplicate(),
 		"equipped_skill_ids": equipped_skill_ids.duplicate(),
-		"meridian_unlocked_counts": meridian_unlocked_counts.duplicate(true),
+		"meridian_levels": meridian_levels.duplicate(true),
 		"presets": preset_dicts,
 		"active_preset_index": active_preset_index,
 		"has_player_modified_growth": has_player_modified_growth,
@@ -1346,26 +1403,15 @@ func import_state(raw: Dictionary) -> bool:
 			equipped_skill_ids.append(str(k))
 	_tidy_loadout()
 
-	for mid in MERIDIAN_ORDER:
-		meridian_unlocked_counts[mid] = 0
-	if not old_points and raw.get("meridian_unlocked_counts") is Dictionary:
-		var mc: Dictionary = raw["meridian_unlocked_counts"]
-		for mid in MERIDIAN_ORDER:
-			var want := maxi(0, int(mc.get(mid, 0)))
-			for _i in range(want):
-				var nxt := get_meridian_next_node(mid)
-				if nxt.is_empty():
-					break
-				if get_available_meridian_points() < int(nxt.get("cost", 1)):
-					break
-				meridian_unlocked_counts[mid] = int(meridian_unlocked_counts[mid]) + 1
+	points_refunded = old_points and _had_old_nodes(raw)
+	_clear_nodes()
+	if not old_points and raw.get("meridian_levels") is Dictionary:
+		_replay(raw["meridian_levels"], true)
 
 	presets.clear()
 	for pd in raw.get("presets", []):
 		if pd is Dictionary:
 			presets.append(MeridianProfile.from_dict(pd as Dictionary))
-			if old_points:
-				presets[-1].meridian_allocations = {}
 	if presets.size() < PRESET_SLOT_COUNT:
 		_init_blank_presets()
 
@@ -1376,3 +1422,9 @@ func import_state(raw: Dictionary) -> bool:
 	primary_vein_changed.emit(get_primary_vein_id(), primary_internal_id)
 	growth_changed.emit()
 	return true
+
+
+## 旧存档点过穴位没有
+static func _had_old_nodes(raw: Dictionary) -> bool:
+	var counts: Variant = raw.get("meridian_unlocked_counts")
+	return counts is Dictionary and (counts as Dictionary).values().any(func(n: Variant) -> bool: return (n is int or n is float) and int(n) > 0)

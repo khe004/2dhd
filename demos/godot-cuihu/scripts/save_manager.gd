@@ -28,7 +28,7 @@ const SLOT_LABELS := {
 const WORLD_KEY := "world"
 const WORLD_SCHEMA := 1
 ## 键不固定、值必须是数字的字段
-const NUMBER_MAPS: Array[String] = ["counts", "learned_internal_ranks", "learned_skill_ranks", "meridian_unlocked_counts", "meridian_allocations"]
+const NUMBER_MAPS: Array[String] = ["counts", "learned_internal_ranks", "learned_skill_ranks"]
 
 var save_dir: String = GameStateStore.SAVE_DIR_DEFAULT
 ## 门禁和截图模式下关掉，免得测试数据写进玩家的存档

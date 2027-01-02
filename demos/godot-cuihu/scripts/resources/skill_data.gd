@@ -10,7 +10,7 @@ extends Resource
 @export var neili_req: int = 0 # 要多少这一行的真气，不够就减威力
 @export var tier: String = "fan"
 @export var tier_label: String = "凡品"
-@export var gate_meridian: String = "" # 上品以上：升四重、七重要先通这条脉的第三、第四穴
+@export var gate_meridian: String = "" # 上品以上：升四重要这条脉投够点数，升七重要圆满一个大穴。跟着招式自己的五行走，轻功是带脉
 @export var max_rank: int = 10
 @export var knowledge_req: int = 1
 @export var base_mp_cost: int = 35
