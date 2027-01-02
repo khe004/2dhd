@@ -374,6 +374,7 @@ func _ready() -> void:
 	sect_story_director.load_content()
 	sect_story_director.bind(sect_manager, dialogue_quest_manager, game_state, world_router, martial_meridian_system)
 	sect_story_director.battle_requester = request_sect_encounter
+	martial_meridian_system.rank_cap = sect_story_director.guest.cap_of
 	encounter_finished.connect(sect_story_director.on_encounter_finished)
 	hud.is_late_night = func() -> bool: return sect_story_director.field.is_night(sect_story_director._sect_for_region(world_router.current_region_id)) or sect_story_director.side.night
 	sect_story_director.day_guide_changed.connect(hud.set_day_guide)
@@ -392,6 +393,7 @@ func _ready() -> void:
 	menu_pages.name = "MenuPages"
 	add_child(menu_pages)
 	menu_pages.setup(save_manager, dialogue_quest_manager, player, hud, game_state, martial_meridian_system, sect_manager, sect_story_director, audio_manager)
+	menu_pages.martial_page.rank_cap_text = sect_story_director.guest.cap_text
 	dialogue_quest_manager.martial_system = martial_meridian_system
 
 	# #38 翠湖新手村：从零学心法、剑法，打过木桩和探子才出村
@@ -838,6 +840,8 @@ func _parse_cli_capture() -> void:
 			AllyVerify.run.call_deferred(self)
 		elif a == "--verify-seasons":
 			SeasonsVerify.run.call_deferred(self)
+		elif a == "--verify-guest":
+			SectGuestVerify.run.call_deferred(self)
 		elif a == "--verify-jianghu":
 			JianghuVerify.run.call_deferred(self)
 		elif a == "--verify-world-map":

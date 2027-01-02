@@ -88,6 +88,7 @@ var _ambush_actors: HuntAmbushActors = null # 站在路上拦人的追兵（任�
 var field: SectFieldDuty = null # 巡山、打水这些要真走一趟的差事（任务 #101）
 var month_events: SectMonthEvents = null # 每月一桩的同门小事（任务 #101、#109）
 var side: SectSideStory = null # 师姐师兄的支线（任务 #108）
+var guest: SectGuest = null # 散修在山上做客（看板 #151）
 var _rt_counter: int = 0
 var _rt_ids: Array[String] = []
 var _speaker_override: String = ""
@@ -102,6 +103,7 @@ func _init() -> void:
 	add_child(field)
 	month_events = SectMonthEvents.new(self)
 	side = SectSideStory.new(self)
+	guest = SectGuest.new(self)
 
 
 func load_content(path: String = CONTENT_PATH) -> bool:
@@ -161,6 +163,7 @@ func _clear_runtime() -> void:
 		_release_controls()
 	_queued_fight = Callable()
 	side.clear_runtime()
+	guest.snow = false
 	_world_dirty = true
 	_quiz.clear()
 	_lesson_show = {}
@@ -204,6 +207,7 @@ func _new_story() -> Dictionary:
 		"events_seen": [], # 见过的同门小事
 		"month_event_day": -1, # 最近一次了结同门小事的日子，一月一桩
 		"side": {}, # 支线走到第几步（SectSideStory）
+		"guest": SectGuest.new_state(), # 没拜师、在山上做客（SectGuest）
 		"free_pill_day": -1,
 		"hunt_last_day": -1, # 追杀伏击最近一次的日子（一天最多一次）
 		"hunt_wins": 0, # 打退追兵的次数，够数执法堂就不追了
@@ -367,6 +371,7 @@ func validate_data() -> Array[String]:
 				if bad != "":
 					errs.append("%s: folk %s %s" % [pre, npc, bad])
 		_walk_text(c, pre, errs)
+	errs.append_array(guest.validate())
 	return errs
 
 
@@ -535,6 +540,7 @@ func bind(p_sect_manager: SectManager, p_dq: DialogueQuestManager, p_game_state:
 		dq.register_route_provider(PROVIDER, provide_dialogue)
 		dq.register_indicator_provider(PROVIDER, provide_indicator)
 		dq.register_action_handler(ACTION_PREFIX, handle_action)
+		dq.register_action_handler(SectGuest.PREFIX, guest.handle)
 		dq.side_task_provider = side_tasks
 		if not dq.dialogue_closed.is_connected(_on_dialogue_closed):
 			dq.dialogue_closed.connect(_on_dialogue_closed)
@@ -615,6 +621,8 @@ func region_atmosphere(region_id: String) -> Dictionary:
 	var sid := _sect_for_region(region_id)
 	if sid == "":
 		return {"season": SEASON_IDS[world_season()], "night": false}
+	if side.night and guest.snow: # 封山那一夜，什么时候演都在下雪
+		return {"season": "WINTER", "night": true}
 	if side.rain: # 拖到入冬以后才演，这一夜也还是秋雨
 		return {"season": "AUTUMN", "night": true, "weather": "STORM"}
 	return {"season": SEASON_IDS[world_season()], "night": field.is_night(sid) or side.night}
@@ -733,6 +741,7 @@ func check_cond(rest: String) -> bool:
 	var stage := int(st.get("arc_stage", ARC_NONE)) if sect_manager.is_member(sid) else -1
 	var newcomer: bool = _status(sid) == SectManager.STATUS_NONE and sect_manager.active_sect_id() == "" and sect_manager.can_enter(sid)["ok"]
 	var passed := bool(sst.get("trial_passed", false))
+	var applying := newcomer and not guest.is_guest(sid) and not guest.has_master() # 想拜师、也还能拜师的
 	for op in [">=", "="]:
 		if what.contains(op):
 			var n: int = {"clues": (st["clues"] as Array).size(), "wins": int(st["arena_wins"]), "bout": int(st["arena_bout"]), "month": GameStateStore.month_of(_game_get("world_calendar", {}))}.get(what.get_slice(op, 0), -1)
@@ -744,13 +753,15 @@ func check_cond(rest: String) -> bool:
 		return side.is_started(sid, what.trim_prefix("side_"))
 	if what.begins_with("clue_"): # 某一处线索查过没有
 		return (st["clues"] as Array).has(what.trim_prefix("clue_"))
+	if what in SectGuest.WORDS:
+		return guest.check_word(sid, what)
 	match what:
 		"trial_open": # 还没过暗考
-			return newcomer and not passed and not bool(st["trial_questions_passed"])
+			return applying and not passed and not bool(st["trial_questions_passed"])
 		"trial_duel": # 只差试剑
-			return newcomer and not passed and bool(st["trial_questions_passed"])
+			return applying and not passed and bool(st["trial_questions_passed"])
 		"trial_passed": # 等着去拜师
-			return newcomer and passed
+			return applying and passed
 		"visitor":
 			return newcomer
 		"member":
@@ -791,7 +802,7 @@ const COND_WORDS := ["trial_open", "trial_duel", "trial_passed", "visitor", "mem
 ## 门禁用：条件写得对不对，对就返回空串
 func check_cond_syntax(rest: String) -> String:
 	var what := rest.get_slice(":", 1)
-	var known := content.has(rest.get_slice(":", 0)) and (what in COND_WORDS or RegEx.create_from_string("^((clues|wins|bout|month)(>=|=)\\d+|(clue|side|side_done)_[a-z_]+)$").search(what) != null)
+	var known := content.has(rest.get_slice(":", 0)) and (what in COND_WORDS or what in SectGuest.WORDS or RegEx.create_from_string("^((clues|wins|bout|month)(>=|=)\\d+|(clue|side|side_done)_[a-z_]+)$").search(what) != null)
 	if known and what.begins_with("side_") and side._story(rest.get_slice(":", 0), what.trim_prefix("side_").trim_prefix("done_")).is_empty():
 		return "没有这条支线 sect:" + rest
 	return "" if known else "认不出条件 sect:" + rest
@@ -919,6 +930,11 @@ func _play_lesson(show: Dictionary) -> void:
 			return
 		var sid := str(show["sid"])
 		var role := str((npc_roles.get(npc, {}) as Dictionary).get("role", ""))
+		if guest.is_guest(sid):
+			var ask := guest.ask_more(sid, role)
+			if not ask.is_empty():
+				dq.open_dialogue(npc, _make_dialogue(npc, ask[0], ask[1]))
+			return
 		var pages: Array = _lesson_review(sid, str(show["art"]))
 		var more := _can_learn_any(sid, role)
 		if more:
@@ -971,6 +987,8 @@ func provide_dialogue(npc_id: String) -> String:
 		return _folk_dialogue(npc_id)
 	var info: Dictionary = npc_roles[npc_id]
 	var sid := str(info["sect_id"])
+	if guest.is_guest(sid):
+		return guest.dialogue(sid, npc_id, str(info["role"]))
 	match str(info["role"]):
 		"gatekeeper":
 			return _gatekeeper_dialogue(sid, npc_id)
@@ -1012,6 +1030,8 @@ func provide_indicator(npc_id: String) -> String:
 		return ""
 	var info: Dictionary = npc_roles[npc_id]
 	var sid := str(info["sect_id"])
+	if guest.is_guest(sid):
+		return guest.indicator(sid, str(info["role"]))
 	var st := get_story(sid)
 	var status := _status(sid)
 	# 大典线索没查齐，问号压过平日的叹号
@@ -1094,9 +1114,11 @@ func _gatekeeper_dialogue(sid: String, npc: String) -> String:
 	var other := sect_manager.active_sect_id()
 	if other != "" and other != sid:
 		return _make_dialogue(npc, [_line(sid, "gate_other_sect")])
+	if guest.has_master():
+		return _make_dialogue(npc, [str(guest.cfg(sid).get("has_master_line", _line(sid, "gate_other_sect")))], guest.offer(sid))
 	if bool(sst.get("trial_passed", false)):
 		return _make_dialogue(npc, [_line(sid, "gate_trial_passed")])
-	return _make_dialogue(npc, [_line(sid, "gate_greet"), str(_trial_step(sid).get("gate_line", ""))])
+	return _make_dialogue(npc, [_line(sid, "gate_greet"), str(_trial_step(sid).get("gate_line", ""))], guest.offer(sid))
 
 
 ## 上山暗考走到哪一步了：第一条成立的算数，给守山弟子的话和今日指引用
@@ -1289,8 +1311,8 @@ func interact_facility(region_id: String, facility_id: String) -> bool:
 	if facility_id == str(rest.get("facility", "")):
 		return rest_one_day(sid)
 	if (rest.get("beds", {}) as Dictionary).has(facility_id):
-		# 床铺只给自家弟子睡；思过的人得去静室面壁
-		if not _status(sid) in [SectManager.STATUS_MEMBER, SectManager.STATUS_GRADUATED]:
+		# 床铺给自家弟子和做客的人睡；思过的人得去静室面壁
+		if not _is_disciple(sid) and not guest.is_guest(sid):
 			_toast(_line(sid, "facility_locked"))
 			return true
 		if sect_manager.is_confined(sid):
@@ -1362,7 +1384,7 @@ func _rest_days(sid: String, bed: String = "") -> int:
 	if bed != "":
 		return 1
 	var to_next := sect_manager.month_start() - _today()
-	if sect_manager.is_confined(sid) or _status(sid) == SectManager.STATUS_GRADUATED:
+	if sect_manager.is_confined(sid) or _status(sid) == SectManager.STATUS_GRADUATED or guest.is_guest(sid):
 		return to_next
 	if not sect_manager.is_member(sid) or int(sect_manager.get_state(sid).get("joined_day", 0)) == _today() or int(get_story(sid)["arc_stage"]) in ARC_DAYS:
 		return 1
@@ -1446,7 +1468,7 @@ func rest_one_day(sid: String, confirmed: bool = false, bed: String = "", art: S
 			return _open_facility_dialogue(str(rest["label"]), {"pages": [str(rest["undone_line"]) % left if lost else str(rest["free_ask"])], "choices": choices})
 	if art != "" and not (_can_read(sid, bed) if art == READ else _can_seclude(sid, bed) and _seclude_arts(sid).has(art)):
 		return false
-	if side.on_rest(sid, bed, art): # 夜里有事，演完再睡
+	if guest.on_rest(sid) or side.on_rest(sid, bed, art): # 夜里有事，演完再睡
 		return true
 	if day_curtain.is_valid():
 		day_curtain.call(_pass_night.bind(sid, bed, span, art), span)
@@ -1485,7 +1507,7 @@ func _pass_night(sid: String, bed: String = "", days: int = 1, art: String = "")
 
 func _worked_this_month(sid: String) -> bool:
 	var sst := sect_manager.get_state(sid)
-	return sect_manager.is_member(sid) and _this_month(int(sst.get("dispatch_day", -1))) and not (sst.get("dailies_done", []) as Array).is_empty()
+	return guest.worked(sid) or sect_manager.is_member(sid) and _this_month(int(sst.get("dispatch_day", -1))) and not (sst.get("dailies_done", []) as Array).is_empty()
 
 
 func _to_morning_after(days: int) -> void:
@@ -1516,6 +1538,10 @@ func day_hint(region_id: String) -> String:
 	match _status(sid):
 		SectManager.STATUS_NONE:
 			if not sect_manager.can_enter(sid)["ok"] or sect_manager.active_sect_id() != "":
+				return ""
+			if guest.is_guest(sid):
+				return guest.hint(sid)
+			if guest.has_master():
 				return ""
 			if bool(sst.get("trial_passed", false)):
 				return str(g.get("join", ""))
@@ -1586,6 +1612,7 @@ func _sync_meridian_gifts() -> void:
 	var total := 0
 	for sid in content_order:
 		if _status(sid) == SectManager.STATUS_NONE:
+			total += guest.meridian_gifts(sid, pts)
 			continue
 		total += int(pts["inner"]) * int(sect_manager._rank_at_least(sid, "inner"))
 		total += int(pts["arc"]) * int(sect_manager.get_state(sid)["arc_resolved"])
@@ -1839,8 +1866,11 @@ func _learned_text(art: String) -> String:
 
 ## 剧情里直接学会一门。已经会了、或者不是门里人就返回 false
 func _grant_art(sid: String, art: String) -> bool:
-	if art == "" or martial == null or not _is_disciple(sid) or martial.is_learned(art) or not martial.learn(art):
+	var visiting := guest.can_grant(sid, art)
+	if art == "" or martial == null or not _is_disciple(sid) and not visiting or martial.is_learned(art) or not martial.learn(art):
 		return false
+	if visiting:
+		guest.note_art(sid, art)
 	_emit(sid, "lesson_learned", {"art": art})
 	return true
 
@@ -1877,7 +1907,7 @@ func _open_chest(sid: String, fid: String) -> bool:
 	var st := get_story(sid)
 	if (st["chests"] as Array).has(fid):
 		return false
-	if not _is_disciple(sid):
+	if not _is_disciple(sid) and not guest.is_guest(sid):
 		_toast(str(ch["locked_line"]))
 		return true
 	for ed in router.active_encounters if router != null else []:
@@ -1900,6 +1930,8 @@ func _open_chest(sid: String, fid: String) -> bool:
 			_lesson_show = {"npc": "", "sid": sid, "art": str(m["art"]), "gain": _learned_text(str(m["art"]))}
 		else:
 			pages.append_array([str(m["line"]), _learned_text(str(m["art"]))])
+	if guest.is_guest(sid):
+		_queue_toast(str(guest.cfg(sid)["manual"]["keep_toast"]))
 	return _open_facility_dialogue(str(ch["label"]), {"pages": pages})
 
 
@@ -2200,6 +2232,8 @@ func _finish_duel(won: bool) -> void:
 		beaten.append(str(d["encounter"]))
 	var insight := _learn_from_win(sid, str(d["encounter"])) if won else {}
 	match str(d["kind"]):
+		"guest":
+			guest.finish_duel(sid, npc, str(d["encounter"]), won)
 		"trial":
 			var tr := finish_trial_duel(sid, won)
 			if _play_scene(_duel_cfg(sid, "trial"), "win_scene" if bool(tr["ok"]) else "lose_scene"):
@@ -2364,6 +2398,7 @@ func _join_reason_text(sid: String, reasons: Array) -> String:
 func try_join(sid: String) -> Dictionary:
 	var res := sect_manager.join_sect(sid)
 	if bool(res.get("ok", false)):
+		guest.on_joined(sid)
 		_emit(sid, "joined", {})
 		var pages: Array[String] = [_line(sid, "master_join_ok")]
 		var art_id := str(content[sid].get("join_art_id", ""))
@@ -3290,6 +3325,7 @@ func import_state(d: Dictionary) -> bool:
 		st["events_seen"] = (seen_ev as Array).filter(func(x: Variant) -> bool: return x is String) if seen_ev is Array else []
 		st["field"] = field.import_state(str(sid), r.get("field"))
 		st["side"] = side.import_state(str(sid), r.get("side"))
+		st["guest"] = guest.import_state(str(sid), r.get("guest"))
 		var clock := SectManager.to_int(d.get("clock", 1), 1)
 		if clock < STORY_CLOCK:
 			_upgrade_clock(st, SectManager.DAYS_PER_XUN if clock == 2 else 1)

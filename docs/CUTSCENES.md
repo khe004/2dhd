@@ -26,7 +26,7 @@
 - `unless_flag`：有了这个旗标就关。`if_flag`：有了这个旗标才开。
 - `once`（只有触发器能写）：演完一次就关。每段演出演完都会记 `cs_seen_<演出 id>`，也能拿来当上面两个旗标用。
 
-- `cond`：条件字符串，或一串条件（全部成立才开），前面加 `!` 取反。`flag:<旗标>`、`flag:<旗标>=<值>`、`silver:50`、`morality:10`，以及门派进度 `sect:<门派>:<词>`（`trial_open`、`rested`、`arc_day`、`arena`、`clues>=2` 等，全部见 `sect_story_director.gd` 的 `COND_WORDS`）。`if` 步骤和选项也能写 `cond`。
+- `cond`：条件字符串，或一串条件（全部成立才开），前面加 `!` 取反。`flag:<旗标>`、`flag:<旗标>=<值>`、`silver:50`、`morality:10`，以及门派进度 `sect:<门派>:<词>`（`trial_open`、`rested`、`arc_day`、`arena`、`clues>=2` 等，全部见 `sect_story_director.gd` 的 `COND_WORDS`；在门派里做客的散修另有 `guest`、`insider`（弟子或客人都算）、`keqing` 等，见 `sect_guest.gd` 的 `WORDS`）。`if` 步骤和选项也能写 `cond`。
 
 从对话里开演：在 `dialogues.json` 的选项或节点上写 `"action": "cutscene:<演出 id>"`，对话关掉后就开始；这时要是开着行卷之类的面板，就等面板关掉。
 

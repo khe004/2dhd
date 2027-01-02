@@ -1,0 +1,218 @@
+{
+  "_comment": "散修在门派里做客（看板 #151）：规则在 scripts/sect_guest.gd。jobs 一人一月一件，一个月总共帮两件；lessons 先打赢教的人再学",
+  "schema_version": 1,
+  "sects": {
+    "wudang": {
+      "renown_cap": 80,
+      "jobs_per_month": 2,
+      "first_win": 6,
+      "keqing_at": 60,
+      "pick_rank": 7,
+      "grades": { "best": { "renown": 5, "silver": 8 }, "ok": { "renown": 4, "silver": 5 }, "fail": { "renown": 1, "silver": 0 } },
+      "places": { "gatekeeper": "山门找守山弟子", "master": "玉虚宫大殿找掌教", "enforcer": "太极广场找宋明远", "steward": "丹房找松鹤", "senior": "太极广场找沈青鸢" },
+      "stay_label": "不拜师，想在山上住几天",
+      "stay_line": "住几天？成啊，弟子房有空铺。就一样，后头正缺人手，你可别光吃饭不干活！",
+      "has_master_line": "施主是出过师的人？那不能再拜了。你想住几天，倒是有空铺。",
+      "stay_toast": "在武当做客了。弟子房可以歇脚，悬崖静室可以坐到下个月",
+      "join_label": "还是想正经拜师",
+      "join_line": "想通啦？那我可不能给你开后门。下去，从牌坊重新往上走！",
+      "ask_label": "请教武功",
+      "ask_line": {
+        "gatekeeper": "跟我学？行啊，先过两招。我可是守山的，别小瞧人！",
+        "enforcer": "想学，先跟我打。赢了再说。",
+        "steward": "跟我学？别别别，我可不跟你打！你帮我理药材，我把绵掌教你，成不成？",
+        "senior": "想学啊？打赢我就教。打不赢嘛，叫三声好师姐，我再考虑考虑！",
+        "master": "坐。今天想问哪一样？"
+      },
+      "ready_line": {
+        "gatekeeper": "行啊，想学哪招？看好了啊，我可就打一遍！",
+        "enforcer": "说。学哪门。",
+        "steward": "你想学哪样呀？我慢慢教，你别急啊，我一急就忘词。",
+        "senior": "说吧说吧，学哪样？趁我这会儿高兴！",
+        "master": "坐。今天想问哪一样？"
+      },
+      "poor_line": "这个一时半会儿学不会。回去把底子打厚点，再来。",
+      "jobs_done_hint": "这个月帮够了，下个月再来",
+      "greet": {
+        "gatekeeper": [ { "cond": "sect:wudang:keqing", "line": "客卿回来啦！昨晚那锅红薯给你留了俩，在灶台边上，还热着。" }, { "line": "住得惯吧？通铺上打呼噜那个不是我，是方青。" } ],
+        "enforcer": [ { "cond": "sect:wudang:keqing", "line": "牌子带着。夜里上山，给他们看。" }, { "line": "是你。有事说事。" } ],
+        "steward": [ { "cond": "sect:wudang:keqing", "line": "你来啦你来啦！我脚早好了，你看，能跳！那天的事你别再跟人说了啊！" }, { "line": "施主坐！凳子上那包是糖，不是药，你可以吃一块。就一块啊。" } ],
+        "senior": [ { "cond": "sect:wudang:keqing", "line": "哟，客卿大人！来来来，正好没人陪我打。" }, { "line": "又是你啊。昨天那一架不算，地上有水，我滑了一下！" } ],
+        "master": [ { "cond": "sect:wudang:keqing", "line": "来了？自己倒茶。壶嘴磕掉一块，倒的时候慢着点。" }, { "line": "在山上住得怎么样？被子薄了跟你宋师兄说，他管库房。" } ]
+      },
+      "jobs": {
+        "gatekeeper": {
+          "label": "帮着守会儿山门",
+          "scenes": [
+            {
+              "prompt": "我去后头扒两口饭，你替我站会儿。哎，那边来了个牵驴的，非要把驴骑上山！",
+              "options": [
+                { "label": "把驴拴在牌坊边，替他看着", "grade": "best", "line": "驴没丢？他下山还塞了你一把枣？早知道我不去吃饭了。" },
+                { "label": "跟他讲山上台阶多，驴上不去", "grade": "ok", "line": "讲了半天，他自己走上去了。行，也算拦住了。" },
+                { "label": "让他骑上去", "grade": "fail", "line": "驴在解剑石那儿拉了一地！谁放上去的？……得，我去扫。" }
+              ]
+            },
+            {
+              "prompt": "这儿有封信，送信的说是给掌教的，又说不急，又说今天得到。你说我是送还是不送？",
+              "options": [
+                { "label": "我跑一趟大殿", "grade": "best", "line": "真是急信？幸亏你跑得快。掌教还问你是谁呢。" },
+                { "label": "先放着，等换班一起带上去", "grade": "ok", "line": "晚了一个时辰，掌教没说什么。下回还是当场送吧。" },
+                { "label": "拆开看看急不急", "grade": "fail", "line": "你拆了？你真拆了？完了完了，这事可别说是我让你干的！" }
+              ]
+            }
+          ]
+        },
+        "enforcer": {
+          "label": "看看有什么要帮手的",
+          "scenes": [
+            {
+              "prompt": "后院柴火塌了。你去码一遍，别再塌。",
+              "options": [
+                { "label": "先垫两根粗的在底下，再往上码", "grade": "best", "line": "嗯。晃了两下，没塌。" },
+                { "label": "照原样码回去", "grade": "ok", "line": "凑合。下个月多半还得塌。" },
+                { "label": "往墙根一堆，看着整齐就行", "grade": "fail", "line": "又塌了。……算了，我来。" }
+              ]
+            },
+            {
+              "prompt": "木剑断了一筐。能修的修，不能修的烧了。",
+              "options": [
+                { "label": "一把一把试，裂了的单独放", "grade": "best", "line": "分得清楚。这把是青鸢砍断的吧。她说是自己断的。" },
+                { "label": "看着还行的都缠上布", "grade": "ok", "line": "能用。有两把里头裂了，我挑出来了。" },
+                { "label": "全劈了当柴", "grade": "fail", "line": "……全劈了？明天他们拿什么练。" }
+              ]
+            }
+          ]
+        },
+        "steward": {
+          "label": "帮着理药材",
+          "herbs": true,
+          "scenes": [
+            {
+              "prompt": "这一筐当归和独活混一块儿了！我闻得鼻子都麻了，你帮我分分，长得太像了啊！",
+              "options": [
+                { "label": "掰断了一根一根闻", "grade": "best", "line": "全分对了！你鼻子怎么这么灵？我尝了半天，舌头到现在还是苦的。" },
+                { "label": "按粗细分两堆", "grade": "ok", "line": "差不多差不多，就错了三根。三根没事，吧？" },
+                { "label": "先倒一起晒，晒干再说", "grade": "fail", "line": "晒干更分不出来了啊！完了完了，这一筐我得挑到半夜。" }
+              ]
+            },
+            {
+              "prompt": "药柜里闹耗子，咬了三包山药！阿炭说要下药，可药柜里下药，万一拿错了呢？",
+              "options": [
+                { "label": "把药搬开，找洞堵上", "grade": "best", "line": "洞在这儿啊！里头还有我上个月丢的半块饼！" },
+                { "label": "药包全吊到梁上去", "grade": "ok", "line": "吊是吊上去了，就是我够不着。下回拿药还得喊你。" },
+                { "label": "撒点耗子药", "grade": "fail", "line": "你真撒啦？那我得把这一柜全扔了，宋师兄非骂死我不可！" }
+              ]
+            }
+          ]
+        },
+        "senior": {
+          "label": "陪她带新来的练剑",
+          "scenes": [
+            {
+              "prompt": "那边两个新来的，木剑都拿反了。我一说话他俩就哭，你去，你长得没我凶！",
+              "options": [
+                { "label": "拿根树枝，蹲下来慢慢比划", "grade": "best", "line": "行啊你，还给逗笑了。我怎么一教他们就哭呢？我又没骂人！" },
+                { "label": "照着样子练一遍给他们看", "grade": "ok", "line": "拿是拿对了，脚还是乱的。没事，我小时候也乱。" },
+                { "label": "告诉他们，练不好不许吃饭", "grade": "fail", "line": "哭得更凶了！你怎么比我还会吓唬人啊？" }
+              ]
+            },
+            {
+              "prompt": "我的剑挂松树上了。你别问怎么上去的，你就说，你帮不帮我够下来吧！",
+              "options": [
+                { "label": "爬上去解开剑穗，递给她", "grade": "best", "line": "剑穗也没断！够意思。这事大师兄要是问，就说是风刮的啊。" },
+                { "label": "拿竹竿捅下来", "grade": "ok", "line": "哎哟，磕了个豁口。没事没事，我拿泥抹抹。" },
+                { "label": "去喊宋师兄来", "grade": "fail", "line": "你喊他干什么呀！完了，又得抄门规，你陪我抄！" }
+              ]
+            }
+          ]
+        }
+      },
+      "lessons": [
+        {
+          "npc": "gatekeeper", "learn": "wudang_fist", "at": 20, "cost": 0, "tier": "outer", "beat": "wudang_spar_disciple",
+          "beat_ask": "来，过两招", "beat_line": "先打赢我再说！我天天站门口，也憋得慌。",
+          "win_line": "哎哟，轻点轻点！服了服了。长拳是吧？来，我从头打给你看。", "lose_line": "嘿嘿，没想到吧？守山的也会两下子。歇会儿再来。",
+          "line": "武当长拳。别看它笨，我靠这个拦过一头牛。看好啊，我慢慢打。"
+        },
+        {
+          "npc": "enforcer", "learn": "taiyi_sword", "at": 20, "cost": 40, "tier": "outer", "beat": "wudang_spar_song",
+          "beat_ask": "请宋师兄指教", "beat_line": "剑法不白教。赢了我，再学。",
+          "win_line": "……是我输了。两门，太乙、流云，你要学，我教。", "lose_line": "右边空了。回去想想，再来。",
+          "line": "太乙剑。就点一下。别砍。"
+        },
+        { "npc": "enforcer", "learn": "liuyun_sword", "at": 20, "cost": 40, "tier": "outer", "beat": "wudang_spar_song", "line": "流云剑。手松开。再松。" },
+        {
+          "npc": "steward", "learn": "cotton_palm", "at": 20, "cost": 0, "tier": "outer", "herbs": 3, "herbs_line": "先帮我理三回药材嘛！手没轻重真学不了，上回有人一掌下去，药罐子全碎了！",
+          "line": "就跟搓药丸一样！你按这儿，按我胸口，对，慢慢推，慢点慢点！"
+        },
+        {
+          "npc": "senior", "learn": "heyun_step", "at": 60, "cost": 0, "tier": "inner", "keqing": true, "beat": "guest_spar_shen",
+          "beat_ask": "来，打一架", "beat_line": "先打！打赢了我，鹤云步白送，梯云纵也能商量。",
+          "win_line": "啊啊啊就差一点！行行行，愿赌服输，教你教你。不许出去说啊！", "lose_line": "哈哈，又是我赢！叫师姐，叫一声我给你倒茶。",
+          "line": "你看过仙鹤飞没有？先往下一蹲，嗖就上去了！落地那下顺手给他一剑。"
+        },
+        {
+          "npc": "senior", "learn": "tiyun_zong", "at": 60, "cost": 120, "tier": "inner", "keqing": true, "beat": "guest_spar_shen",
+          "cond": "flag:cs_seen_wd_footprints", "cond_hint": "先看后山松岭的石壁", "cond_line": "后山松岭有面石壁，上头一溜脚印。你先去看看，看明白了再来问我。",
+          "line": "石壁你找着啦？看好啊，提着气，别拿脚使劲蹬，一蹬就掉下来！"
+        },
+        {
+          "npc": "enforcer", "learn": "liangyi_sword", "at": 60, "cost": 0, "tier": "inner", "keqing": true, "beat": "wudang_spar_array",
+          "beat_ask": "摆剑阵，我来破", "beat_line": "这门讲不了。两把剑一起上，你自己看。",
+          "win_line": "破了。看明白没有。", "lose_line": "光盯着一把，另一把就到了。喘口气。",
+          "line": "你破过剑阵，这招你看得懂。左手带过来，右手送回去。"
+        },
+        { "npc": "master", "learn": "art_wudang_chunyang", "at": 60, "cost": 0, "tier": "inner", "keqing": true, "line": "纯阳功啊，早晚各一遍，喘气别数数，一数就乱。头几天肚子咕咕叫，那是饿的，不是练成了。" },
+        {
+          "npc": "master", "learn": "iron_palm", "at": 60, "cost": 0, "tier": "inner", "keqing": true, "manual": true,
+          "line": "你还回来的那半本，后半本在贫道脑子里呢。来，手别绷着，落下去那一下才硬。"
+        }
+      ],
+      "win_arts": { "tiger_claw": 40 },
+      "manual": {
+        "item": "半本铁掌谱", "art": "iron_palm", "renown": 10,
+        "label": "这半本铁掌谱，是后山潭边捡的",
+        "line": "哎呀，这本还在？贫道找了它十来年，还当叫老鼠啃了。你自己没留着？……好，好。",
+        "keep_toast": "书是武当的。还给清虚道长，或者自己照着练，都行。自己练最多到第四重",
+        "join_toast": "清虚道长把那半本铁掌谱又塞给了你"
+      },
+      "snow": {
+        "region": "S05_wudang_mountain", "spawn": "from_mountain", "scene": "guest_snow", "night": true,
+        "toast": "清虚道长给了你客卿的牌子。武当的真传，可以跟他们请教了"
+      },
+      "ferry": {
+        "label": "山门口那个卖鱼的老艄公……",
+        "pages": [
+          "竹篙？他拿竹篙把人转了个圈，自己脚底下没动？",
+          "……那是他。三十年前，他把山上的剑教给了自己妹夫，妹夫拿去跟人争码头，伤了人。",
+          "那年贫道还在灶上烧火，就知道往他包袱里塞了俩馒头。他腰怎么样？还疼不疼？",
+          "他说没脸替山上给，那就贫道来给。你接贫道五招，接得住，挑一门去学。"
+        ],
+        "fight_label": "请道长赐招", "later_label": "我先缓口气",
+        "again": "歇好了？还是五招，不多要你的。",
+        "encounter": "guest_qingxu_five",
+        "win_line": "五招接住了，鞋都没掉。说说看，想学哪一门？可就一门啊，挑了就不换了。", "lose_line": "不急，你刚才是不是没吃饭？先去灶上吃点。",
+        "pick_line": "想好了没有？只能挑一门。拿不准就再想想，贫道又不下山。",
+        "later_pick": "再想想",
+        "picks": [
+          { "learn": "taiji_sword", "line": "跟打拳一样，就是手里多把剑。你看贫道，贫道慢点使。" },
+          { "learn": "taiji_fist", "line": "他推你，你就让，别顶。让着让着一转身，他自己就过去了。慢慢来。" },
+          { "learn": "art_wudang_taiji", "line": "别憋气，气顺着走，走一圈就回来。走岔了就停下，打个嗝再走。" },
+          {
+            "learn": "zhenwu_sword", "inner": 2, "beat": "guest_qingxu_full", "scene": "guest_vigil", "scene_label": "我去祖师像前坐一夜",
+            "ask": "真武荡魔剑。您别让着我", "line": "这一门重。贫道得瞧瞧你拿不拿得动，这回可不数招了，打到有人认输。",
+            "win_line": "哎哟，贫道这腰……行了，你赢了。今晚去祖师像前坐着，多穿点。", "lose_line": "还差一点。这剑拿不稳要伤着自己，再练练。"
+          }
+        ]
+      },
+      "guide": {
+        "snow": "天阴下来了。今晚去弟子房歇下吧",
+        "boat": "山门口来了个卖鱼的老艄公，去瞧瞧",
+        "told": "去玉虚宫大殿，跟清虚道长说说老艄公",
+        "pick": "去玉虚宫大殿，挑一门武功",
+        "jobs": "这个月还能帮 %d 件忙，%s",
+        "rest": "这个月帮够了，去悬崖静室坐到下个月"
+      }
+    }
+  }
+}

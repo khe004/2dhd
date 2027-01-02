@@ -89,6 +89,7 @@ var points_refunded: bool = false # 刚读进来的旧存档退过穴位，要�
 var presets: Array[MeridianProfile] = []
 var active_preset_index: int = 0
 var has_player_modified_growth: bool = false
+var rank_cap: Callable = Callable() # 武功 id -> 最高能练到几重
 
 
 func _init() -> void:
@@ -555,12 +556,17 @@ func get_skill_rank(skill_id: String) -> int:
 	return int(learned_skill_ranks.get(skill_id, 0))
 
 
+## 这门武功最高能练到几重，门派里做客学来的有上限（SectGuest.cap_of，main 接上）
+func cap_of(art_or_skill_id: String) -> int:
+	return int(rank_cap.call(art_or_skill_id)) if rank_cap.is_valid() else 99
+
+
 func get_upgrade_cost_internal(art_id: String) -> int:
 	var art := internal_arts_by_id.get(art_id) as InternalArtData
 	if art == null:
 		return 0
 	var cur := get_internal_rank(art_id)
-	if cur <= 0 or cur >= art.max_rank:
+	if cur <= 0 or cur >= mini(art.max_rank, cap_of(art_id)):
 		return 0
 	return _discounted(art.base_mp_cost * cur)
 
@@ -570,7 +576,7 @@ func get_upgrade_cost_skill(skill_id: String) -> int:
 	if sk == null:
 		return 0
 	var cur := get_skill_rank(skill_id)
-	if cur <= 0 or cur >= sk.max_rank:
+	if cur <= 0 or cur >= mini(sk.max_rank, cap_of(skill_id)):
 		return 0
 	return _discounted(sk.base_mp_cost * cur)
 
@@ -589,7 +595,7 @@ func upgrade_internal_art(art_id: String, knowledge_level: int = 10) -> Dictiona
 	var cur := get_internal_rank(art_id)
 	if cur <= 0:
 		return {"ok": false, "reason": "not_learned"}
-	if cur >= art.max_rank:
+	if cur >= mini(art.max_rank, cap_of(art_id)):
 		return {"ok": false, "reason": "max_rank"}
 	if knowledge_level < art.knowledge_req:
 		return {"ok": false, "reason": "knowledge_too_low", "required": art.knowledge_req}
@@ -624,7 +630,7 @@ func upgrade_skill(skill_id: String, knowledge_level: int = 10) -> Dictionary:
 	var cur := get_skill_rank(skill_id)
 	if cur <= 0:
 		return {"ok": false, "reason": "not_learned"}
-	if cur >= sk.max_rank:
+	if cur >= mini(sk.max_rank, cap_of(skill_id)):
 		return {"ok": false, "reason": "max_rank"}
 	if knowledge_level < sk.knowledge_req:
 		return {"ok": false, "reason": "knowledge_too_low", "required": sk.knowledge_req}
@@ -655,8 +661,8 @@ func upgrade_skill(skill_id: String, knowledge_level: int = 10) -> Dictionary:
 ## 不花武学点升一重（闭关参悟，任务 #109）：没学会、到顶了、对应的穴位没通都不升
 func can_raise(art_or_skill_id: String) -> bool:
 	if learned_internal_ranks.has(art_or_skill_id):
-		return get_internal_rank(art_or_skill_id) < (internal_arts_by_id[art_or_skill_id] as InternalArtData).max_rank
-	return learned_skill_ranks.has(art_or_skill_id) and get_skill_rank(art_or_skill_id) < (skills_by_id[art_or_skill_id] as SkillData).max_rank and rank_gate(art_or_skill_id).is_empty()
+		return get_internal_rank(art_or_skill_id) < mini((internal_arts_by_id[art_or_skill_id] as InternalArtData).max_rank, cap_of(art_or_skill_id))
+	return learned_skill_ranks.has(art_or_skill_id) and get_skill_rank(art_or_skill_id) < mini((skills_by_id[art_or_skill_id] as SkillData).max_rank, cap_of(art_or_skill_id)) and rank_gate(art_or_skill_id).is_empty()
 
 
 func raise_rank(art_or_skill_id: String) -> bool:

@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROJ="$ROOT/demos/godot-cuihu"
 GODOT="${GODOT:-$(command -v godot || echo /opt/homebrew/bin/godot)}"
 CHECK_TIMEOUT="${CHECK_TIMEOUT:-600}"
-ALL_CHECKS=(collision actions atmosphere qi-aura battle pixel-density camera audio dialogue-world luoyang luoyang-square luoyang-interiors wudang npc-sprites citizen-sprites meridian sect-loop wudang-sect wudang-enemy-sprites sect-panel battle-stages save scene-signs ink-ui dialogue-ui battle-ui battle-inspect battle-fx foliage-lib portraits cutscene plants newbie escort seasons village mountain-kit wudang-gate wudang-back wudang-wild wild-beasts breath wudang-alchemy wudang-rooms wudang-play wudang-time wudang-story wudang-skills equipment ward wuxing ally stamina statuses wudang-side inner-injury far-vista world-map jianghu)
+ALL_CHECKS=(collision actions atmosphere qi-aura battle pixel-density camera audio dialogue-world luoyang luoyang-square luoyang-interiors wudang npc-sprites citizen-sprites meridian sect-loop wudang-sect wudang-enemy-sprites sect-panel battle-stages save scene-signs ink-ui dialogue-ui battle-ui battle-inspect battle-fx foliage-lib portraits cutscene plants newbie escort seasons village mountain-kit wudang-gate wudang-back wudang-wild wild-beasts breath wudang-alchemy wudang-rooms wudang-play wudang-time wudang-story wudang-skills equipment ward wuxing ally stamina statuses wudang-side inner-injury far-vista world-map jianghu guest)
 CHECKS=("${@:-${ALL_CHECKS[@]}}")
 LOG_DIR="${LOG_DIR:-$ROOT/.check-logs}"
 mkdir -p "$LOG_DIR"

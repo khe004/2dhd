@@ -665,16 +665,25 @@ static func film(main_node: Node, spec: String) -> void:
 	var picks := Array(arg.slice(1)).map(func(s: String) -> int: return int(s) - 1)
 	var tree := main_node.get_tree()
 	bind(main_node)
+	if OS.has_environment("DEMO_NO_DOF"): # 同 skill_demo.gd：云端软件渲染，景深会糊掉整张
+		_main.set("dof_enabled", false)
+		_main.call("_apply_dof", false)
 	_cs.auto_trigger = true
 	await fresh()
-	join()
-	WudangSectVerify._old_hand(_sm)
-	_gs.set_flag("wudang_morning_sparring_habit", true)
-	_sm.grant_renown(SID, 60)
-	_sm.try_promote(SID)
+	var visiting := arg[0].begins_with("guest_") # 散修的戏：没拜师
+	if visiting:
+		SectGuestVerify.set_stage(_dir, _main.get("martial_meridian_system"), _gs, arg[0])
+	else:
+		join()
+		WudangSectVerify._old_hand(_sm)
+		_gs.set_flag("wudang_morning_sparring_habit", true)
+		_sm.grant_renown(SID, 60)
+		_sm.try_promote(SID)
 	var ring := {"wd_ring_night": 0, "wd_old_register": 1, "wd_roof": 3, "wd_ring_open": 3, "wd_ring_lost": 3} # 《没有她名字的擂台》从哪一步录起
 	var hour := {"wd_hour_out": 0, "wd_hour_rain": 1, "wd_hour_wolves": 1, "wd_hour_tea": 2} # 《半个时辰》
-	if ring.has(arg[0]):
+	if visiting:
+		pass
+	elif ring.has(arg[0]):
 		_gs.world_calendar.merge({"season_index": 2, "day": 45}, true)
 		_dir.get_story(SID)["side"] = {"ring_name": {"step": ring[arg[0]], "done": []}}
 		_gs.set_flag("wudang_gong_truth", true)
@@ -730,7 +739,8 @@ static func film(main_node: Node, spec: String) -> void:
 			foe.qi = foe.max_qi
 			await _bm._execute_bandit_turn(foe, false)
 			await tree.create_timer(0.6).timeout
-			foe.apply_damage(99999, true, _bm.hero.position)
+			for d: BattleUnit in _bm.dummies:
+				d.apply_damage(99999, true, _bm.hero.position)
 			_bm._check_battle_end()
 			await tree.create_timer(1.6).timeout
 			_main.call("_exit_battle_immediate")
