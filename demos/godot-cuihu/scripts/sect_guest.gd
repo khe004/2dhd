@@ -136,7 +136,7 @@ func cap_text(art: String) -> String:
 	return ""
 
 
-## 不经人教的武功，做客的人能不能学：老虎身上悟的要声望够，剑阵里看会的要是客卿，谱子要没还回去
+## 不经人教的武功，做客的人能不能学：老虎身上悟的要声望够，谱子要没还回去
 func can_grant(sid: String, art: String) -> bool:
 	if not is_guest(sid):
 		return false
@@ -351,8 +351,10 @@ func _match_of(sid: String, enc: String) -> Dictionary:
 	return {}
 
 
-## 打开菜单时先说缺什么；没什么缺的就问想学哪门
+## 打开菜单时：有现在就能学的，问学哪门；没有就说缺什么
 func _ask_pages(sid: String, role: String) -> Array:
+	if _lessons(sid, role).any(func(l: Dictionary) -> bool: return block(sid, l).is_empty()):
+		return [str(cfg(sid)["ready_line"][role])]
 	for l: Dictionary in _lessons(sid, role):
 		var line := str(block(sid, l).get("line", ""))
 		if line != "":
@@ -521,7 +523,7 @@ func handle(action: String) -> void:
 		"ask":
 			dir._redirect(npc, _ask_pages(sid, role), _menu(sid, role))
 		"learn":
-			_teach(sid, npc, arg, learn(sid, role, arg))
+			_teach(sid, npc, arg, learn(sid, role, arg), role)
 		"match":
 			if _can_match(sid, arg):
 				dir._fight_when_ready(dir.start_duel.bind("guest", sid, arg, npc))
@@ -563,11 +565,12 @@ func handle(action: String) -> void:
 
 
 ## 学会以后照师父教徒弟那样演一遍；演不成就只说话
-func _teach(sid: String, npc: String, art: String, got: Dictionary) -> void:
+func _teach(sid: String, npc: String, art: String, got: Dictionary, role: String = "") -> void:
 	if not bool(got["ok"]):
 		return
-	dir._redirect(npc, got["pages"])
-	if dir._can_show_lesson(art):
+	var show := dir._can_show_lesson(art)
+	dir._redirect(npc, got["pages"], _menu(sid, role) if not show and not ask_more(sid, role).is_empty() else [])
+	if show:
 		dir._lesson_show = {"npc": npc, "sid": sid, "art": art, "gain": str(got["gain"])}
 	else:
 		dir._queue_toast(str(got["gain"]))
@@ -633,6 +636,7 @@ func on_joined(sid: String) -> void:
 	if bool(state(sid)["returned"]) and not dir.martial.is_learned(str(m["art"])):
 		dir.game_state.call("add_item", str(m["item"]))
 		dir._queue_toast(str(m["join_toast"]))
+		dir._check_manuals.call_deferred()
 	dir.get_story(sid)["guest"] = new_state()
 	var more := had - dir.sect_manager.get_renown(sid)
 	if more > 0:
@@ -675,8 +679,8 @@ func validate() -> Array[String]:
 			continue
 		var roles: Dictionary = dir.content[sid]["roles"]
 		for role: String in roles:
-			if (c["greet"].get(role, []) as Array).is_empty() or str(c["ask_line"].get(role, "")) == "" or str(c["places"].get(role, "")) == "":
-				errs.append("sect_guest %s: %s needs greet, ask_line and places" % [sid, role])
+			if (c["greet"].get(role, []) as Array).is_empty() or str(c["ask_line"].get(role, "")) == "" or str(c["ready_line"].get(role, "")) == "" or str(c["places"].get(role, "")) == "":
+				errs.append("sect_guest %s: %s needs greet, ask_line, ready_line and places" % [sid, role])
 		for role: String in c["jobs"]:
 			for s: Dictionary in c["jobs"][role]["scenes"]:
 				var grades: Array = (s["options"] as Array).map(func(o: Dictionary) -> String: return str(o["grade"]))

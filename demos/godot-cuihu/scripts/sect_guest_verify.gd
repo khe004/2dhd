@@ -204,7 +204,8 @@ static func _check_lessons(check: Callable) -> void:
 	check.call(int(_guest()["renown"]) == 26 and (_guest()["wins"] as Array).has("wudang_spar_song"), "first_win_counts_once", str(_guest()["renown"]))
 	_duel("enforcer", "wudang_spar_song", true)
 	var mp := _gs.martial_points
-	_talk("enforcer", ["请教武功", "太乙剑"])
+	var more := _talk("enforcer", ["请教武功", "太乙剑"])
+	check.call(more.contains("学哪门") and not more.contains("先跟我打") and more.contains("太乙剑。就点一下") and more.count("流云剑") >= 2, "he_asks_what_else", more)
 	_talk("enforcer", ["请教武功", "流云剑"])
 	check.call(int(_guest()["renown"]) == 26 and _ms.is_learned("taiyi_sword") and _ms.is_learned("liuyun_sword") and mp - _gs.martial_points == 80, "winner_learns_both", "花了 %d" % (mp - _gs.martial_points))
 	check.call(_talk("steward", ["请教武功"]).contains("理药材 0/3"), "songhe_wants_help_instead")
@@ -252,10 +253,15 @@ static func _check_caps(check: Callable) -> void:
 	_guest()["arts"]["art_wudang_chunyang"] = "taught"
 	_dir._sync_meridian_gifts()
 	var gift := _ms.bonus_meridian_points
+	_guest()["ferry"] = SectGuest.Ferry.PICKED
+	_dir._sync_meridian_gifts()
+	check.call(_ms.bonus_meridian_points == gift + int(_ms.rules["story_points"]["insight"]), "so_does_the_chosen_art")
+	_guest()["ferry"] = SectGuest.Ferry.NONE
 	check.call(_ms.can_raise("art_wudang_chunyang") and gift == int(_ms.rules["story_points"]["inner"]), "keqing_gets_meridian_points", str(gift))
 	check.call(_ms.can_raise("taiyi_sword") and _dir.guest.cap_of("taiyi_sword") == 10, "a_lone_keqing_has_no_ceiling")
 	_sm.states["tangmen"]["status"] = SectManager.STATUS_GRADUATED
 	check.call(not _ms.can_raise("taiyi_sword") and _ms.get_upgrade_cost_skill("taiyi_sword") == 0 and str(_ms.upgrade_skill("taiyi_sword")["reason"]) == "max_rank" and _dir.guest.cap_text("taiyi_sword") != "", "someone_elses_disciple_stops_at_seven")
+	check.call(_dir.guest.meridian_gifts(SID, _ms.rules["story_points"]) == 0, "no_gifts_for_someone_elses_disciple")
 	check.call(not _ms.can_raise("art_wudang_chunyang") and _ms.get_upgrade_cost_internal("art_wudang_chunyang") == 0, "inner_arts_stop_too")
 	var pages: MenuPages = _main.get("menu_pages")
 	pages.open("sect")
@@ -412,6 +418,10 @@ static func _check_ferry(check: Callable) -> void:
 	check.call(int(_guest()["ferry"]) == SectGuest.Ferry.PROVED, "five_moves_taken")
 	await _tree.process_frame
 	_dq.close_dialogue()
+	_guest()["ferry"] = SectGuest.Ferry.MET
+	var again := _talk("master", ["老艄公"])
+	check.call(again.contains("歇好了") and not again.contains("三十年前"), "he_tells_it_once", again)
+	_guest()["ferry"] = SectGuest.Ferry.PROVED
 	# 四门都看得见；学识不够的灰着
 	_gs.knowledge_level = 8
 	var menu := _talk("master", ["挑一门"])

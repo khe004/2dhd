@@ -4809,6 +4809,8 @@ func set_encounter(encounter_id: String) -> void:
 		FrostRim.apply(stage, false)
 	_switch_stage(get_encounter_stage_id(encounter_id))
 	FrostRim.apply(stage, bool(EnemyAI.get_encounter(encounter_id).get("frost_rim", false)))
+	if stage is BattleStageWudang:
+		(stage as BattleStageWudang).show_crowd(bool(EnemyAI.get_encounter(encounter_id).get("crowd", true)))
 	# 先让进行中的敌方 / 主角动画协程作废，再释放旧单位
 	_cast_generation += 1
 	_end_slow()

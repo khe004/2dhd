@@ -30,7 +30,7 @@ const EXPECT := {
 	"houshan_wolves": "houshan_pines",
 	"guest_spar_shen": "wudang_arena",
 	"guest_snow_wolves": "houshan_pines",
-	"guest_snow_robbers": "wild_road",
+	"guest_snow_robbers": "wudang_arena",
 	"guest_boat_thugs": "wild_road",
 	"guest_qingxu_five": "wudang_arena",
 	"guest_qingxu_full": "wudang_arena",

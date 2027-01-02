@@ -326,6 +326,12 @@ func _build_spectators() -> void:
 		_spectator_rows.append(int(c[2]))
 
 
+## 半夜打的仗没人在边上看
+func show_crowd(on: bool) -> void:
+	for s: Array in _spectators:
+		(s[0] as Node3D).visible = on
+
+
 func stretch_figures() -> void:
 	for s: Array in _spectators:
 		var mi: MeshInstance3D = s[0]
