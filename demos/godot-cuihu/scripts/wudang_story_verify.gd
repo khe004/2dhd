@@ -739,7 +739,8 @@ static func film(main_node: Node, spec: String) -> void:
 			foe.qi = foe.max_qi
 			await _bm._execute_bandit_turn(foe, false)
 			await tree.create_timer(0.6).timeout
-			foe.apply_damage(99999, true, _bm.hero.position)
+			for d: BattleUnit in _bm.dummies:
+				d.apply_damage(99999, true, _bm.hero.position)
 			_bm._check_battle_end()
 			await tree.create_timer(1.6).timeout
 			_main.call("_exit_battle_immediate")
