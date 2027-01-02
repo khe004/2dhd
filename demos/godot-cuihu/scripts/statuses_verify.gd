@@ -409,10 +409,9 @@ static func capture(main_node: Node, dir: String) -> void:
 	await WardVerify._shot(tree, dir + "/statuses-2-enemy-channel.png", 0.75)
 	_leave()
 	ms.learned_skill_ranks["zhenwu_sword"] = 7
-	ms.bonus_meridian_points = 40
+	ms.bonus_meridian_points = 400
 	ms.learned_internal_ranks[InnerArts.CHUNYANG] = 8
-	for _i in range(4):
-		ms.allocate_meridian_node("yang")
+	MeridianVerify.open_path(ms, "yang", 4)
 	var pages := main_node.get("menu_pages") as MenuPages
 	pages.open("martial")
 	await WardVerify._shot(tree, dir + "/statuses-3-art.png", 0.8)

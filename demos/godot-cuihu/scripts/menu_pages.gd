@@ -33,6 +33,7 @@ var auto_lbl: Label # 右下角的「已自动存档」
 
 var _auto_tween: Tween
 var _dirty: bool = false
+var _loads: int = 0 # 读过几次档，等墨幕的那一次过时了就作废
 
 
 func setup(p_saves: SaveManager, p_dq: DialogueQuestManager, p_player: PlayerController, p_hud: CuihuHUD, gs: GameStateStore,
@@ -69,7 +70,7 @@ func setup(p_saves: SaveManager, p_dq: DialogueQuestManager, p_player: PlayerCon
 	hud.menu_requested.connect(toggle)
 	hud.bind_status(gs, ms)
 	system_page.loading.connect(_on_loading)
-	saves.slot_loaded.connect(close.unbind(1))
+	saves.slot_loaded.connect(_on_slot_loaded.unbind(1))
 	saves.slot_saved.connect(func(_id: String, is_auto: bool) -> void:
 		if is_auto:
 			_flash_auto("已自动存档")
@@ -146,6 +147,7 @@ func close() -> void:
 		return
 	var was_start := system_page.start_mode
 	system_page.start_mode = false
+	meridian_page.notice = ""
 	is_open = false
 	current = ""
 	ui_layer.visible = false
@@ -189,6 +191,23 @@ func _unhandled_input(event: InputEvent) -> void:
 
 static func _key_of(kev: InputEventKey) -> Key:
 	return kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
+
+
+## 旧存档的穴位退过点：墨幕散了直接带到经脉页，免得忘了重点就去打架
+func _on_slot_loaded() -> void:
+	_loads += 1
+	var mine := _loads
+	close()
+	meridian_page.notice = ""
+	if not martial.points_refunded:
+		return
+	martial.points_refunded = false
+	meridian_page.notice = "经脉改过了，点过的穴位都已退回，请重新点一遍"
+	while not can_open(): # 墨幕还没散，或者一读进来就在说话
+		await get_tree().process_frame
+		if mine != _loads or not is_inside_tree(): # 等的时候又读了别的档
+			return
+	open("meridian")
 
 
 ## 一次操作会连着发好几个信号，攒到这一帧末尾只重建一次

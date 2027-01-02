@@ -88,14 +88,14 @@ static func preview(target: BattleUnit, power: int, raw_damage: int) -> Dictiona
 	elif target.ward_broken > 0:
 		state = "broken"
 	elif power >= target.ward:
-		state = "break"
+		state = "held" if MeridianPerks.holds(target) else "break"
 	var dmg := maxi(1, roundi(float(raw_damage) * HELD_MULT)) if state == "held" else raw_damage
 	return {"state": state, "damage": dmg}
 
 
 ## 能不能打出全额伤害：这一下打破，或者已经破着
 static func opens(target: BattleUnit, power: int) -> bool:
-	return target.max_ward <= 0 or target.ward_broken > 0 or power >= target.ward
+	return str(preview(target, power, 1)["state"]) != "held"
 
 
 ## 真打上去：扣护体、记破体，返回最后的伤害。护体条和飘字等 apply_damage 那一刻才变
@@ -103,8 +103,13 @@ static func strike(target: BattleUnit, power: int, raw_damage: int) -> int:
 	var r := preview(target, power, raw_damage)
 	match str(r["state"]):
 		"held":
-			target.ward -= power
-			target.ward_event = "held"
+			if power >= target.ward: # 大穴「不破」，只顶一次
+				target.unbroken_used = true
+				target.ward = maxi(1, roundi(target.max_ward * MeridianPerks.UNBROKEN_LEFT))
+				target.ward_event = "unbroken"
+			else:
+				target.ward -= power
+				target.ward_event = "held"
 		"break":
 			target.ward = 0
 			target.ward_broken = InnerArts.broken_turns(target)
