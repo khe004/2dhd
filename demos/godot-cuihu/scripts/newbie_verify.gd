@@ -447,9 +447,10 @@ static func _press(main_node: Node, key: Key) -> void:
 
 
 static func _learn_action(dialogue_id: String, move_id: String) -> Dictionary:
-	for ch: Dictionary in _dq.dialogues_by_id[dialogue_id]["nodes"]["n_teach"]["choices"]:
-		if ch.get("action") is Dictionary and str(ch["action"].get("learn", "")) == move_id:
-			return ch["action"]
+	for node: Dictionary in _dq.dialogues_by_id[dialogue_id]["nodes"].values():
+		for ch: Dictionary in node.get("choices", []):
+			if ch.get("action") is Dictionary and str(ch["action"].get("learn", "")) == move_id:
+				return ch["action"]
 	return {}
 
 
