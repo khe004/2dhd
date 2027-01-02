@@ -552,7 +552,7 @@ func learn_hint(sid: String) -> String:
 					need.append("%d 两银子" % int(cost["silver"]))
 				if (act as Dictionary).has("require_knowledge"):
 					need.append("学识 %d" % int(act["require_knowledge"]))
-				return "%s的%s肯教，要%s。" % [_place_of(npc), npc.get("name", ""), "、".join(need)]
+				return "%s的%s肯教%s。" % [_place_of(npc), npc.get("name", ""), "" if need.is_empty() else "，要" + "、".join(need)]
 	return "还不知道谁会教这一招。"
 
 

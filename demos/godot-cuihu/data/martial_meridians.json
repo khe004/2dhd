@@ -225,6 +225,7 @@
       "qi_cost": 35,
       "mult_base": 1.32,
       "rank_mult_step": 0.03,
+      "learn_hint": "洛阳武馆的周铁拳让你一只手，打赢他就教，不收钱。",
       "description": "一剑贯穿前方 3 格，对厚甲的敌人也管用。",
       "source_note": "本项目原创剑招"
     },
@@ -259,6 +260,7 @@
       "qi_cost": 90,
       "mult_base": 1.95,
       "rank_mult_step": 0.03,
+      "learn_hint": "官道太平以后，真打赢洛阳武馆的周铁拳，他就教，要学识 3。",
       "description": "绝式。五剑齐落，九宫格里的敌人连中三下。",
       "source_note": "本项目原型原创绝式"
     },
@@ -275,6 +277,7 @@
       "qi_cost": 0,
       "mult_base": 0.0,
       "rank_mult_step": 0.0,
+      "learn_hint": "洛阳武馆的周铁拳让你一只手，打赢他就教，不收钱。",
       "description": "跃出 4 格，落地还能出招，适合绕到背后。",
       "source_note": "公版古诗词踏雪意象轻功名"
     },

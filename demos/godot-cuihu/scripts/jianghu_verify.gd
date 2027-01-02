@@ -372,8 +372,9 @@ static func _check_errands(check: Callable) -> void:
 # ------------------------------------------------------------------ 打赢主人才教
 
 ## 一场切磋从对话里点进去，直接判输赢，退出来等他开口；返回他说的那一段
-static func _spar(npc: String, picks: Array, enc: String, win: bool) -> String:
-	_talk(npc, picks)
+static func _spar(npc: String, picks: Array, enc: String, win: bool, curtain: bool = false) -> String:
+	if not picks.is_empty(): # 空的是已经在对话里点了「再来」
+		_talk(npc, picks)
 	for _i in range(600):
 		if bool(_main.get("in_battle_mode")) and not bool(_main.call("is_battle_transition_locked")):
 			break
@@ -381,9 +382,16 @@ static func _spar(npc: String, picks: Array, enc: String, win: bool) -> String:
 	if _bm.current_encounter != enc:
 		return "没打起来：" + _bm.current_encounter
 	_bm.phase = BattleManager.Phase.VICTORY if win else BattleManager.Phase.DEFEAT
-	_main.call("_exit_battle_immediate")
-	for _i in range(10):
-		await _main.get_tree().process_frame
+	if curtain: # 走真的退场，墨幕拉完他才开口
+		_main.call("_on_battle_exit_requested")
+		for _i in range(600):
+			await _main.get_tree().process_frame
+			if _dq.is_dialogue_open:
+				break
+	else:
+		_main.call("_exit_battle_immediate")
+		for _i in range(10):
+			await _main.get_tree().process_frame
 	return _dq.active_dialogue_id if _dq.is_dialogue_open else "没开口"
 
 
@@ -405,7 +413,11 @@ static func _check_duels(check: Callable) -> void:
 	check.call(not _talk("npc_zhou", ["学招", "游龙穿云、踏雪", "改天"]).is_empty() and not _ms.is_learned("dragon_pierce"), "good_moves_are_not_for_sale")
 	var lost: String = await _spar("npc_zhou", ["学招", "游龙穿云、踏雪", "外头打"], "jianghu_spar_zhou", false)
 	check.call(lost == "dlg_jh_zhou_light_lose" and _pick("站") and not _dq.player.controls_locked, "lose_and_come_back", lost)
-	var won: String = await _spar("npc_zhou", ["学招", "游龙穿云、踏雪", "外头打"], "jianghu_spar_zhou", true)
+	# 输了当场点「再来」，接着就能打
+	lost = await _spar("npc_zhou", ["学招", "游龙穿云、踏雪", "外头打"], "jianghu_spar_zhou", false, true)
+	check.call(lost == "dlg_jh_zhou_light_lose" and not bool(_main.call("is_battle_transition_locked")), "he_talks_after_the_curtain", lost)
+	_pick("再来")
+	var won: String = await _spar("npc_zhou", [], "jianghu_spar_zhou", true, true)
 	check.call(won == "dlg_jh_zhou_light_win" and _pick("游龙") and _ms.is_learned("dragon_pierce") and _gs.silver == 500, "win_then_learn_for_free", won)
 	_talk("npc_zhou", ["学招", "踏雪无痕"])
 	check.call(_ms.is_learned("snow_qinggong"), "the_other_one_waits")
@@ -432,10 +444,33 @@ static func _check_duels(check: Callable) -> void:
 	lost = await _spar("npc_escort_zhao", ["接你的刀", "镖头，请"], "jianghu_spar_zhao", false)
 	check.call(lost == "dlg_jh_zhao_lose" and _pick("改日") and not _ms.is_learned("art_houtu"), "zhao_pours_a_drink", lost)
 	won = await _spar("npc_escort_zhao", ["接你的刀", "镖头，请"], "jianghu_spar_zhao", true)
-	_dq.advance_dialogue()
-	check.call(won == "dlg_jh_zhao_win" and _ms.is_learned("art_houtu"), "zhao_hands_over_the_book", won)
+	_dq.close_dialogue() # 没听完就走开
+	check.call(won == "dlg_jh_zhao_win" and not _ms.is_learned("art_houtu"), "walk_off_before_the_book", won)
+	var kept := _gs.export_save_slot("slot_1", _ms)
+	_gs.global_flags.clear()
+	_gs.import_save_slot(kept, _ms)
+	_talk("npc_escort_zhao", [])
+	check.call(_ms.is_learned("art_houtu"), "zhao_hands_over_the_book", won)
 	_dq.close_dialogue()
 	check.call(not _has_choice("npc_escort_zhao", "接你的刀"), "book_is_given_once")
+	# 读档以后，上一局没说完的话不带过来
+	var jl: JianghuLessons = _main.get("jianghu_lessons")
+	jl._after = ["npc_zhou", "dlg_jh_zhou_light_lose"]
+	(_main.get("save_manager") as SaveManager).slot_loaded.emit("slot_1")
+	jl.on_curtain_finished()
+	check.call(not _dq.is_dialogue_open, "loading_forgets_the_old_duel")
+	# 空着的格子说得清找谁学
+	var page: MartialPage = MartialPage.new()
+	page.dq = _dq
+	page.martial = _ms
+	var hints := PackedStringArray()
+	for sid: String in _ms.skills_by_id:
+		var h := page.learn_hint(sid)
+		if h.contains("要。") or h.contains("，。"):
+			hints.append(sid + h)
+	check.call(hints.is_empty() and page.learn_hint("dragon_pierce").contains("打赢"), "hints_read_well", str(hints))
+	page.free()
+	_check_shove(check)
 	# 武功越好，主人越难打：同一身本事，赢得一场比一场吃力
 	_bm.set_combat_rng_override(-1.0)
 	var left := PackedInt32Array()
@@ -526,3 +561,21 @@ static func _check_spar(check: Callable) -> void:
 				left += _bm.hero.hp * 100 / _bm.hero.max_hp
 			WardVerify._leave()
 		check.call(wins >= 12 and left / maxi(1, wins) <= 90, "spar_is_a_fair_fight_%s" % kit, "%d/20 胜，赢时剩 %d%% 气血" % [wins, left / maxi(1, wins)])
+
+
+## 贴身靠退两格：一格一格退，只剩一格就退一格再撞上
+static func _check_shove(check: Callable) -> void:
+	_bm.set_encounter("jianghu_spar_zhou_full")
+	_bm.restart_battle(true)
+	_bm.set_simulation_frozen(true)
+	var foe := _bm.dummies[0]
+	var sk := EnemyAI.get_skill("zhou_kao")
+	var got := []
+	for x: int in [4, 1, 0]:
+		_bm.hero.set_grid_cell(Vector2i(x, 5), true)
+		foe.set_grid_cell(Vector2i(x + 1, 5), true)
+		var hit := {}
+		_bm._resolve_bandit_hit(foe, _bm.hero, "zhou_kao", sk, Vector2i(-1, 0), hit)
+		got.append([_bm.hero.grid_cell.x, bool(hit.get("blocked", false))])
+	_bm.set_simulation_frozen(false)
+	check.call(got == [[2, false], [0, true], [0, true]], "shoved_one_cell_at_a_time", str(got))

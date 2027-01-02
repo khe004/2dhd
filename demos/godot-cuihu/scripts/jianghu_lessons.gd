@@ -10,6 +10,7 @@ const QUEST_ZHOU := "q_jh_zhou"
 const QUEST_ZHAO := "q_jh_zhao"
 const FLAG_JAR_LIE := "jianghu_jar_lie" # 替罗伯瞒了那半坛药酒
 const FLAG_SPAR_WON := "jianghu_spar_tiebi_first_win"
+const FLAG_ZHAO_WON := "jianghu_spar_zhao_first_win"
 const FLAG_ARENA_WON := "wudang_arena_tiebi_first_win"
 const CONDS := ["zhou_offer", "zhao_offer", "errand_zhou", "errand_zhao", "zhao_open", "light_left", "full_left"] # 另有 new:<武功>，还没学会
 ## 打完接着说哪一段：[找谁, 赢了, 输了]
@@ -59,6 +60,9 @@ func dialogue_for(npc_id: String) -> String:
 			if gs.get_flag(FLAG_SPAR_WON, false):
 				return "dlg_ly_tiebi_teach"
 			return "dlg_ly_tiebi_met" if gs.get_flag(FLAG_ARENA_WON, false) else ""
+		"npc_escort_zhao": # 赢了没听他把话说完，书还在他那儿
+			if gs.get_flag(FLAG_ZHAO_WON, false) and not ms.is_learned("art_houtu"):
+				return "dlg_jh_zhao_book"
 	var step := _step_with(npc_id)
 	if step.is_empty():
 		return ""
@@ -139,6 +143,11 @@ func on_encounter_finished(encounter_id: String, victory: bool) -> void:
 		dq.player.controls_locked = true
 	else:
 		on_curtain_finished.call_deferred()
+
+
+## 读档、开新局：上一局没说完的话不带过去
+func forget() -> void:
+	_after = []
 
 
 func on_curtain_finished() -> void:

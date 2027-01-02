@@ -425,7 +425,7 @@ func _ready() -> void:
 	jianghu_lessons.name = "JianghuLessons"
 	add_child(jianghu_lessons)
 	jianghu_lessons.setup(dialogue_quest_manager, martial_meridian_system, game_state)
-	jianghu_lessons.transition_busy = battle_manager.is_transition_busy
+	jianghu_lessons.transition_busy = is_battle_transition_locked
 	encounter_finished.connect(jianghu_lessons.on_encounter_finished)
 	battle_manager.curtain_finished.connect(jianghu_lessons.on_curtain_finished)
 	conditions.register("jianghu", jianghu_lessons.check_cond)
@@ -456,6 +456,7 @@ func _ready() -> void:
 	sect_story_director.story_busy = func() -> bool: return cutscene_player.is_playing or in_battle_mode or is_battle_transition_locked() or world_router.is_transition_busy()
 	sect_story_director.world_moved.connect(cutscene_player.refresh_cast)
 	cutscene_player.world_sync = sect_story_director.sync_world
+	save_manager.slot_loaded.connect(func(_slot: String) -> void: jianghu_lessons.forget())
 	save_manager.slot_loaded.connect(func(_slot: String) -> void: sect_story_director.sync_world()) # 趁读档的墨幕还黑着
 
 	# #58 过夜过场：排在各面板后面加，过场里的按键由它先收走。门禁里节点照建，默认不接，免得每次过夜都等四秒
@@ -622,6 +623,7 @@ func _launch_game() -> void:
 
 
 func _begin_new_game() -> void:
+	jianghu_lessons.forget()
 	if start_in_luoyang:
 		newbie_village.grant_basics()
 		world_router.travel_to("C01_luoyang_city", "from_east_road", true)
