@@ -44,7 +44,7 @@ static func states(u: BattleUnit, hero_atk: int) -> Array[Dictionary]:
 	if u.ward_broken > 0:
 		add.call("破", "jingang", "破体", "%d 回合" % u.ward_broken, "没有护体，挨打吃全额伤害，也拦不住人", false)
 	if u.stun_turns > 0:
-		add.call("扣", "chunyang", "筋脉扣死", "", "下一回合动不了", false)
+		add.call("晕" if u.stun_by_wall else "扣", "jingang" if u.stun_by_wall else "chunyang", "撞晕" if u.stun_by_wall else "筋脉扣死", "", "下一回合动不了", false)
 	elif u.pulse_locks > 0:
 		add.call("扣", "chunyang", "扣脉", "%d 层" % u.pulse_locks, "满 %d 层停一回合" % (BattleUnit.PULSE_LOCK * (2 if u.is_boss else 1)), false)
 	if u.mianjin > 0:

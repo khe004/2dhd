@@ -184,6 +184,7 @@
         "repeat_toast": "木桩不会还手，只当切磋练手。"
       }
     },
+    "jianghu_spar_tiebi": {"victory_rewards": {"source": "jianghu_spar_tiebi", "first_victory_flag": "jianghu_spar_tiebi_first_win", "first_victory": {"martial_points": 10, "toast": "赢了铁臂散修，武学点 +10。他好像有话要说"}}, "name": "定鼎门外·搭把手", "short_label": "铁臂散修", "stage_title": "定鼎门外 · 官道边", "objective": "点到为止", "stage": "wild_road", "victory_text": "铁臂散修甩着胳膊认输", "defeat_text": "点到为止 · 你输了这一场", "repeatable": true, "yield_hp_pct": 25, "units": [{"id": "jh_tiebi", "art": "art_houtu", "art_rank": 4, "name": "铁臂散修", "subtitle": "江湖散修", "sprite": "wudang_ironarm", "portrait_region": [13, 11, 38, 38], "cell": [8, 5], "facing": [-1, 0], "hp": 520, "vein": "houtu", "neili": 100, "ward": 48, "qi": 140, "atk": 104, "def": 46, "spd": 108, "move": 3, "init_atb": 420, "role": "boss_bruiser", "rim_strength": 0.18, "rim_color": [0.78, 0.62, 0.4], "skills": ["arena_iron_guard", "arena_iron_rush", "arena_iron_fist"]}]},
     "wudang_arena_tiebi": {
       "victory_rewards": {"source": "wudang_arena_tiebi", "first_victory_flag": "wudang_arena_tiebi_first_win", "first_victory": {"martial_points": 20, "toast": "头一回胜过铁臂散修，武学点 +20"}},
       "name": "真武大典·铁臂散修",

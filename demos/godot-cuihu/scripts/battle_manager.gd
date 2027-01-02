@@ -359,6 +359,7 @@ var water_system: WaterSystem
 var atmosphere_system: AtmosphereSystem
 var game_state: GameStateStore = null
 var martial_system: MartialMeridianSystem = null
+var hero_has_no_sect: Callable # 主角是不是散修，main.gd 接上；百川诀要问
 ## 只给战斗规则门禁用：主角按原型白值（气血 1200 等）开打，不套四维、心法和经脉
 var use_prototype_hero_stats: bool = false
 
@@ -696,7 +697,7 @@ func get_effective_skill_qi_cost(skill_idx: int) -> int:
 		return base_cost
 	var k := hero.qi_cost_mult
 	if skill_idx < 4:
-		k *= float(InnerArts.buff(hero, "cost_mult", 1.0)) * MeridianPerks.cost_mult(hero)
+		k *= float(InnerArts.buff(hero, "cost_mult", 1.0)) * float(hero.worn_perks.get("cost", 1.0)) * MeridianPerks.cost_mult(hero)
 	if skill_idx == 3 and InnerArts.knows(hero, InnerArts.DANDING, 7):
 		k *= 0.8
 		if not _ult_used and InnerArts.knows(hero, InnerArts.DANDING, 10):
@@ -1233,7 +1234,8 @@ static func power_mult(attacker: BattleUnit, sk: Dictionary, defender: BattleUni
 		m *= 1.0 + float(sk.get("bleed_bonus", 0.0))
 	if crowd >= 3:
 		m *= 1.0 + float(sk.get("crowd_bonus", 0.0))
-	return m * MeridianPerks.deal_mult(attacker, sid, defender) * (1.0 + MovePerks.worn_bonus(attacker.worn_perks, sid)) * Wuxing.fulfil(attacker, sid)
+	m *= JianghuArts.crush_mult(sk, defender) * MeridianPerks.deal_mult(attacker, sid, defender)
+	return m * (1.0 + MovePerks.worn_bonus(attacker.worn_perks, sid)) * Wuxing.fulfil(attacker, sid)
 
 
 ## 罩住几个敌人
@@ -1564,7 +1566,7 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 			hold_s = float(sk["cinematic"]) / speed_mult
 		hud.show_cast_banner(banner_title, banner_accent, false, hold_s)
 		last_skill_banner_shown = true
-	elif skill_id in ["snow_qinggong", "heyun_step", "tiyun_zong", "liuyun_sword", "cotton_palm", "tiger_claw"]:
+	elif skill_id in ["snow_qinggong", "heyun_step", "tiyun_zong", "liuyun_sword", "cotton_palm", "tiger_claw"] or sk.has("banner"):
 		grid.clear_all_tiles()
 		hud.show_cast_banner(str(sk["name"]), _get_skill_accent_color(skill_id), false, 0.72 / speed_mult)
 		last_skill_banner_shown = true
@@ -1647,7 +1649,7 @@ func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 			atmosphere_system.trigger_qi_gust(1.50)
 
 	# Compute & apply directional + meridian damage (crit / dodge / combo / kill ATB) to every alive enemy inside AOE
-	var is_heavy := skill_id in ["cuihu_sweep", "sword_array_ult", "dragon_pierce", "taiji_sword", "zhenwu_sword", "liangyi_sword", "iron_palm", "taiji_fist"]
+	var is_heavy := skill_id in ["cuihu_sweep", "sword_array_ult", "dragon_pierce", "taiji_sword", "zhenwu_sword", "liangyi_sword", "iron_palm", "taiji_fist"] or sk.has("heavy")
 	for cell in aoe_cells:
 		var target_u := get_unit_at_cell(cell)
 		if target_u == null or target_u.is_friend():
@@ -1712,7 +1714,7 @@ func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 			_try_resolve_single_combo_followup(skill_idx, target_u, base_dmg, hit_entry, summary)
 		_apply_hit_effects(sk, target_u, true)
 
-	if skill_id in ["basic_thrust", "taiyi_sword", "wudang_fist", "bare_fist"]:
+	if skill_id in ["basic_thrust", "taiyi_sword", "wudang_fist", "bare_fist", "tongbei_fist"]:
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "+%d 真气" % last_qi_gain, Color(0.40, 0.90, 1.00), false, false, 0)
 	if (summary["hits"] as Array).any(func(h: Dictionary) -> bool: return not bool(h["dodged"])):
 		_settle_sword_qi(sk, int(sk.get("sword_qi", 0)))
@@ -1961,6 +1963,9 @@ func _animate_skill_cast(skill_idx: int, use_dir: Vector2i, use_target: Vector2i
 			await _animate_taiji_fist(skill_idx, use_target, aoe_cells, summary, gen)
 		"snow_qinggong":
 			await _animate_snow_qinggong(skill_idx, use_dir, use_target, aoe_cells, summary, gen)
+		_:
+			if JianghuArts.SKILLS.has(skill_id):
+				await JianghuMoves.play(self, skill_id, use_dir, aoe_cells, summary, gen)
 
 	if not is_active or _cast_generation != gen:
 		return
@@ -2678,6 +2683,10 @@ func _is_gentle_channel() -> bool:
 
 func _start_hero_channel() -> void:
 	_channel(hero, last_qi_gain)
+	var cool := int(InnerArts.channel(hero).get("cool", 0)) # 百川诀：别的招都转快一回合
+	if cool > 0 and not Statuses.is_frozen(hero):
+		for i in range(5):
+			skill_cooldowns[i] = maxi(0, skill_cooldowns[i] - cool)
 	if hero.qi_aura_vfx != null:
 		var gentle := _is_gentle_channel()
 		hero.qi_aura_vfx.power = GENTLE_AURA if gentle else 1.0
@@ -3061,7 +3070,12 @@ func _apply_hit_effects(sk: Dictionary, u: BattleUnit, instant: bool) -> void:
 		for i in range(int(sk["knockback"])): # 一格一格退，撞到人或墙就停
 			var next := dest + hero.facing_dir
 			if not BattleStage.is_in_bounds(next) or occ.has(next):
-				_mark(u, {"root": int(sk.get("wall_root", 0))})
+				_mark(u, {"root": int(sk.get("wall_root", 0)) + (1 if sk.has("wall_stun") and u.is_boss else 0)}) # 首领撞不晕，只封步
+				if sk.has("wall_stun") and not u.is_boss:
+					if u.stun_turns == 0: # 已经扣死的还算扣死，已经撞晕的还算撞晕
+						u.stun_by_wall = true
+					u.stun_turns = maxi(u.stun_turns, int(sk["wall_stun"]))
+					hud.spawn_floating_text(head, camera, "撞晕了！", Color(1.00, 0.72, 0.40), true, false, 2)
 				break
 			dest = next
 		if dest != u.grid_cell:
@@ -3084,6 +3098,7 @@ func _stack_palm(sk: Dictionary, u: BattleUnit) -> void:
 		if u.pulse_locks >= BattleUnit.PULSE_LOCK * (2 if u.is_boss else 1):
 			u.pulse_locks = 0
 			u.stun_turns = 1
+			u.stun_by_wall = false
 			hud.spawn_floating_text(head, camera, "筋脉扣死了！", Color(1.00, 0.66, 0.30), true, false, 2)
 		else:
 			hud.spawn_floating_text(head, camera, "扣脉 %d 层" % u.pulse_locks, Color(1.00, 0.72, 0.40), false, false, 1)
@@ -3122,8 +3137,10 @@ func _tick_ailments(u: BattleUnit, instant: bool) -> bool:
 	if u.stun_turns > 0:
 		u.stun_turns -= 1
 		hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.30, 0.0), camera, "动弹不得", Color(1.00, 0.72, 0.40), true, false, 1)
-		if not instant:
+		if not instant and not u.stun_by_wall:
 			wudang_vfx.spawn_claw_grip(u.position, 0.22, 0.75)
+		if u.stun_turns == 0:
+			u.stun_by_wall = false
 		return true
 	return false
 
@@ -3615,6 +3632,9 @@ func _sync_loadout() -> void:
 		if skills[i] != def:
 			set_skill_slot(def)
 	hero.worn_perks = MovePerks.worn(skills)
+	var usable: Array[String] = []
+	usable.assign(martial_system.equipped_skill_ids.filter(func(id: String) -> bool: return not martial_system.is_sword_missing(id))) # 没佩剑，剑法不算装着
+	hero.worn_perks.merge(JianghuArts.worn(hero, usable, hero_has_no_sect.is_valid() and bool(hero_has_no_sect.call())))
 	hero.max_sword_qi = BattleUnit.MAX_SWORD_QI + int(hero.worn_perks.get("sword_qi_cap", 0))
 
 
@@ -3622,6 +3642,8 @@ func _sync_loadout() -> void:
 static func skill_def(skill_id: String) -> Dictionary:
 	if WUDANG_SKILLS.has(skill_id):
 		return WUDANG_SKILLS[skill_id]
+	if JianghuArts.SKILLS.has(skill_id):
+		return JianghuArts.SKILLS[skill_id]
 	for sk in SKILLS:
 		if str(sk["id"]) == skill_id:
 			return sk
@@ -4641,6 +4663,10 @@ static func _get_skill_accent_color(skill_id: String) -> Color:
 		"tiger_claw": return Color(1.00, 0.62, 0.26)
 		"taiji_fist": return Color(0.84, 0.82, 1.00)
 		"iron_palm": return Color(1.00, 0.52, 0.24)
+		"tongbei_fist": return Color(0.90, 0.78, 0.56)
+		"xiewan_hand": return Color(0.76, 0.90, 0.84)
+		"tiebi_kao": return Color(0.90, 0.66, 0.34)
+		"kaibei_hand": return Color(1.00, 0.86, 0.52)
 		"qi_channel": return Color(1.00, 0.86, 0.42)
 	return Color(0.95, 0.92, 0.84)
 

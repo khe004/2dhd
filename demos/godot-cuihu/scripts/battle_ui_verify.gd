@@ -134,8 +134,9 @@ static func run(main_node: Node) -> void:
 	var longest := BattleManager.WUDANG_SKILLS.duplicate()
 	for aid: String in InnerArts.CHANNEL:
 		longest[aid] = BattleManager.skill_def("qi_channel").merged(InnerArts.channel_def(aid, 10), true)
-	for sid: String in BattleManager.WUDANG_SKILLS: # 练满了字最多
-		longest[sid + "_10"] = MovePerks.apply(BattleManager.WUDANG_SKILLS[sid], 10)
+	var moves := BattleManager.WUDANG_SKILLS.merged(JianghuArts.SKILLS)
+	for sid: String in moves: # 练满了字最多
+		longest[sid + "_10"] = MovePerks.apply(moves[sid], 10)
 	bm.hero.taiji = 3
 	var keep: Dictionary = bm.hero.neili_by_vein
 	var keep_neili := bm.hero.neili

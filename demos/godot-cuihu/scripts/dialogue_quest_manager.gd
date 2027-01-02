@@ -38,6 +38,7 @@ var quests_schema_version: int = 0
 var _quest_text: Dictionary = {} # 换过字的任务原来写的：[summary, 每一步的 text]
 var npcs_by_id: Dictionary = {}
 var npc_catalog_by_id: Dictionary = {} # maps both catalog id & dialogue_npc_id -> entry dict
+var conditions: StoryConditions = null # 选项写了 "if" 的，条件成立才出现
 var npc_portrait_by_id: Dictionary = {} # maps both catalog id & dialogue_npc_id -> portrait filename
 var dialogues_by_id: Dictionary = {}
 var quests_by_id: Dictionary = {}
@@ -396,6 +397,9 @@ func validate_dialogue_dict(did: String, d: Dictionary) -> Array[String]:
 			errs.append("dialogue %s.%s next points to missing node %s" % [did, nid, nxt])
 		for ch in node.get("choices", []):
 			var cd: Dictionary = ch
+			var cond_err := conditions.check_syntax(cd["if"]) if cd.has("if") and conditions != null else ""
+			if cond_err != "":
+				errs.append("dialogue %s.%s choice '%s' %s" % [did, nid, str(cd.get("label", "")), cond_err])
 			var cnxt := str(cd.get("next", ""))
 			if cnxt != "" and not nodes.has(cnxt):
 				errs.append("dialogue %s.%s choice '%s' points to missing node %s" % [did, nid, str(cd.get("label", "")), cnxt])
@@ -671,12 +675,13 @@ func _refresh_npc_indicators() -> void:
 				txt = "！"
 				col = Color(0.96, 0.62, 0.34)
 		var ind_provider := str(nd.get("indicator_provider", ""))
-		if ind_provider != "":
-			var icb: Callable = indicator_providers.get(ind_provider, Callable())
+		for provider: String in ind_provider.split(",", false): # 可以写几个，前面的先说了算
+			var icb: Callable = indicator_providers.get(provider, Callable())
 			var from_provider := str(icb.call(npc_id)) if icb.is_valid() else ""
 			if from_provider != "":
 				txt = "" if from_provider == INDICATOR_HIDDEN else from_provider
 				col = Color(0.98, 0.84, 0.34) if txt == "！" else Color(0.86, 0.90, 0.92)
+				break
 		ind.text = txt
 		ind.modulate = col
 		ind.visible = txt != "" and not is_dialogue_open and ui_layer.visible
@@ -1037,6 +1042,8 @@ func _render_current_dialogue_node() -> void:
 	speech.show_speech(str(spk.get("name", speaker_id)), str(spk.get("title", "")), portrait, active_portrait_file, str(node.get("text", "")))
 	active_dialogue_choices.clear()
 	for c: Dictionary in node.get("choices", []):
+		if c.has("if") and (conditions == null or not conditions.test(c["if"])):
+			continue
 		var why := _choice_block(c)
 		active_dialogue_choices.append(c if why == "" else c.merged({"disabled": true, "hint": why}, true))
 	if not active_dialogue_choices.is_empty():

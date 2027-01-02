@@ -24,9 +24,10 @@ const BREAK_COEFF := {
 	"dragon_pierce": 0.50, "liuyun_sword": 0.40, "cotton_palm": 0.50, "tiger_claw": 0.90,
 	"cuihu_sweep": 0.60, "liangyi_sword": 0.60, "iron_palm": 1.20,
 	"sword_array_ult": 0.70, "taiji_sword": 0.90, "zhenwu_sword": 0.50, "taiji_fist": 1.10,
+	"tongbei_fist": 0.45, "xiewan_hand": 0.40, "tiebi_kao": 0.90, "kaibei_hand": 1.60,
 }
 ## 拳劲：拳掌每打中一次攒一层，每层让拳掌摧破多一成；一回合没用拳掌掉一层
-const FISTS: Array[String] = ["bare_fist", "wudang_fist", "cotton_palm", "tiger_claw", "iron_palm", "taiji_fist"]
+const FISTS: Array[String] = ["bare_fist", "wudang_fist", "cotton_palm", "tiger_claw", "iron_palm", "taiji_fist", "tongbei_fist", "xiewan_hand", "tiebi_kao", "kaibei_hand"]
 const FIST_BREAK := 0.10
 const MAX_FIST_FORCE := 5
 const ENEMY_BREAK := 0.50

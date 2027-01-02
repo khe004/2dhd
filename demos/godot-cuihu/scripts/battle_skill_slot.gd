@@ -106,13 +106,13 @@ func _build(sk: Dictionary) -> void:
 	InkUI.label(key, str(sk["key"]), InkUI.rect(0, 0, 32, 32), 21, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_CENTER)
 
 	seal = WuxingSeal.create(_body, "", 112, 30, 34)
-	_name = InkUI.label(_body, str(sk["name"]), InkUI.rect(0, 112, W, 34), 29, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_CENTER, 8)
+	_name = InkUI.label(_body, _label_of(sk), InkUI.rect(0, 112, W, 34), 29, InkUI.CREAM, true, HORIZONTAL_ALIGNMENT_CENTER, 8)
 	_hint = InkUI.label(_body, "", InkUI.rect(0, 144, W, 28), 21, Color("9fd0dc"), false, HORIZONTAL_ALIGNMENT_CENTER, 6)
 
 
 ## 换招式：还没画图标的招式先用这一格默认的图标
 func set_skill(sk: Dictionary) -> void:
-	_name.text = str(sk["name"])
+	_name.text = _label_of(sk)
 	var id := str(sk.get("glyph", sk["id"]))
 	_glyph.texture = InkUI.tex("skills/" + id) if ResourceLoader.exists("res://assets/ui/skills/%s.png" % id) else _default_glyph
 
@@ -167,3 +167,9 @@ func _refresh() -> void:
 	seal.modulate = Color.WHITE if ok else Color(0.6, 0.6, 0.6)
 	_halo.visible = is_selected and ok
 	_frame.modulate.a = 1.0 if is_learned else 0.35
+
+
+## 格子下面最多放五个字，再长就写简称，不然压到旁边那格
+static func _label_of(sk: Dictionary) -> String:
+	var full := str(sk["name"])
+	return full if full.length() <= 5 else str(sk.get("short_name", full))

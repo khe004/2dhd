@@ -121,7 +121,7 @@ func _stamp() -> int:
 	var v: Array = [_bm.phase, _bm.skill_cooldowns]
 	for u in _bm.all_units:
 		v.append_array([u.is_alive, u.hp, u.qi, u.ward, u.max_ward, u.stamina, u.statuses, u.inner_wound])
-	v.append_array([unit.atk, unit.enemy_cooldowns, unit.channel_cd, unit.ward_broken, unit.stun_turns, unit.pulse_locks, unit.mianjin, unit.mianjin_turns,
+	v.append_array([unit.atk, unit.enemy_cooldowns, unit.channel_cd, unit.ward_broken, unit.stun_turns, unit.stun_by_wall, unit.pulse_locks, unit.mianjin, unit.mianjin_turns,
 		unit.armor_shred_turns, unit.raging, unit.guard_turns, unit.qi_buff_turns, unit.taiji, unit.sword_qi, unit.fist_force, unit.next_hit_bonus,
 		unit.qinggong_buff_turns, unit.move_bonus, unit.next_move_bonus])
 	return v.hash()

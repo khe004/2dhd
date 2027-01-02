@@ -40,7 +40,7 @@ static func run(main_node: Node) -> void:
 
 	# 2. 每招都有摧破系数，每个对手都有内力和护体
 	var no_coeff: Array[String] = []
-	for sk: Dictionary in BattleManager.SKILLS + BattleManager.WUDANG_SKILLS.values() + [BattleManager.BARE_FIST]:
+	for sk: Dictionary in BattleManager.SKILLS + BattleManager.WUDANG_SKILLS.values() + JianghuArts.SKILLS.values() + [BattleManager.BARE_FIST]:
 		if float(sk["mult"]) > 0.0 and not Ward.BREAK_COEFF.has(sk["id"]):
 			no_coeff.append(str(sk["id"]))
 	check.call(no_coeff.is_empty(), "every_attack_has_break_coeff", str(no_coeff))
