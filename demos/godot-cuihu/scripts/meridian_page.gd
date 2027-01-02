@@ -170,6 +170,9 @@ func open_node() -> void:
 func _process(delta: float) -> void:
 	if _hold < 0.0:
 		return
+	if not action_btn.get_global_rect().has_point(action_btn.get_global_mouse_position()): # 拖开了就是不想点
+		_hold = -1.0
+		return
 	if not is_visible_in_tree() or not in_detail or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or not can_open_node():
 		_hold = -1.0
 		return

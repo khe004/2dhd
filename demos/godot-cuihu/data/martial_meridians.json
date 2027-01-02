@@ -626,7 +626,7 @@
         { "node_id": "chong_8", "name": "四满", "kind": "small", "after": 2, "costs": [8, 12, 16], "bonuses": {"atk": 1} },
         { "node_id": "chong_9", "name": "幽门", "kind": "small", "after": 7, "costs": [10, 14, 20], "bonuses": {"combo_rate": 0.01} },
         { "node_id": "chong_10", "name": "印堂", "kind": "final", "after": 8, "costs": [20, 40, 100], "bonuses": {"combo_rate": 0.02},
-          "perk": { "id": "follow", "name": "穿云", "text": "追击打中，也叠上这一招的状态", "bonuses": {} } }
+          "perk": { "id": "follow", "name": "穿云", "text": "追击也叠这一招的状态，不带状态的叠 1 层流血", "bonuses": {} } }
       ]
     }
   ]

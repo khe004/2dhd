@@ -71,6 +71,13 @@ static func run(ms: MartialMeridianSystem, bm: BattleManager, check: Callable) -
 	bm.has_moved_this_turn = true
 	bm.action_rest()
 	check.call(not hero.steady, "perk_rock_needs_standing_still")
+	bm._begin_hero_turn()
+	hero.stamina = hero.max_stamina
+	bm.skill_cooldowns[4] = 0
+	bm.execute_hero_skill(4, Vector2i(6, 7), Vector2i.ZERO, true)
+	var lit := bm._light_this_turn
+	bm.action_rest()
+	check.call(lit and not hero.steady, "perk_rock_not_after_qinggong")
 
 	_fight(["unbroken"])
 	Ward.strike(hero, hero.max_ward * 2, 100)
@@ -106,6 +113,22 @@ static func run(ms: MartialMeridianSystem, bm: BattleManager, check: Callable) -
 		left.append(bm.skill_cooldowns[3])
 	bm.set_combat_rng_override(0.99)
 	check.call(left[1] == left[0] - 1, "perk_chain", str(left))
+	# 动画那条路自己记账，单独走一遍：横扫和剑阵
+	bm.speed_mult = 2.0
+	for pair: Array in [[2, "cuihu_sweep"], [3, "sword_array_ult"]]:
+		foe = _fight(["chain"])
+		bm.set_skill_slot(BattleManager.skill_def(pair[1]))
+		hero.crit_rate = 1.0
+		bm.set_combat_rng_override(0.5)
+		hero.qi = hero.max_qi
+		bm.execute_hero_skill(pair[0], Vector2i(7, 5), Vector2i(1, 0))
+		for i in range(1200):
+			await bm.get_tree().process_frame
+			if bm.phase != BattleManager.Phase.ANIMATING:
+				break
+		check.call(bm.phase != BattleManager.Phase.ANIMATING and bm.skill_cooldowns[pair[0]] == int(bm.skills[pair[0]]["cd"]) - 1, "perk_chain_animated_%s" % pair[1], str(bm.skill_cooldowns))
+	bm.speed_mult = 1.0
+	bm.set_combat_rng_override(0.99)
 
 	_fight([])
 	hero.qi = 0
@@ -150,6 +173,7 @@ static func run(ms: MartialMeridianSystem, bm: BattleManager, check: Callable) -
 		burns.append(Statuses.layers(foe, "burn"))
 	bm.clear_combat_rng_hooks()
 	check.call(burns == [1, 2], "perk_follow", str(burns))
+	check.call(MeridianPerks.follow_marks({}) == {"bleed": 1} and MeridianPerks.follow_marks({"pulse": 1}).is_empty(), "perk_follow_bleeds_when_the_move_has_nothing")
 
 	# 战斗里的字和数据表对得上：十八个特效，每个不是加属性就是在 MeridianPerks 里
 	var code := FileAccess.get_file_as_string("res://scripts/meridian_perks.gd") + FileAccess.get_file_as_string("res://scripts/battle_manager.gd") + FileAccess.get_file_as_string("res://scripts/inner_arts.gd")

@@ -678,7 +678,8 @@ func _try_resolve_single_combo_followup(skill_idx: int, target_u: BattleUnit, ba
 		hud.spawn_floating_text(target_u.get_head_world_pos() + Vector3(0.0, 0.42, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
 		_try_award_kill_atb_refund(summary)
 	elif MeridianPerks.has(hero, "follow"):
-		_mark(target_u, sk.get("apply", {}))
+		_mark(target_u, MeridianPerks.follow_marks(sk))
+		_stack_palm(sk, target_u)
 
 
 ## 防御保底 25% 精确公式（SYSTEMS_PLAN.md 2.3 痛点 a）：
@@ -2234,6 +2235,7 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 		last_skill_wave_damage_sum += d2
 		summary["total_damage"] = int(summary["total_damage"]) + int(entry["total"])
 		(summary["hits"] as Array).append({
+			"crit": bool(entry["crit"]), "dodged": false,
 			"unit_id": u.unit_id, "damage": int(entry["total"]),
 			"relation": str((entry["rel"] as Dictionary)["type"]),
 			"mult": float((entry["rel"] as Dictionary)["mult"]),
@@ -2428,6 +2430,7 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 		last_skill_wave_damage_sum += d3
 		summary["total_damage"] = int(summary["total_damage"]) + int(entry["total"])
 		(summary["hits"] as Array).append({
+			"crit": bool(entry["crit"]), "dodged": false,
 			"unit_id": u.unit_id, "damage": int(entry["total"]),
 			"relation": str((entry["rel"] as Dictionary)["type"]),
 			"mult": float((entry["rel"] as Dictionary)["mult"]),
@@ -3051,18 +3054,7 @@ func _apply_hit_effects(sk: Dictionary, u: BattleUnit, instant: bool) -> void:
 		for id: String in sk["back_apply"]:
 			marks[id] = int(marks.get(id, 0)) + int(sk["back_apply"][id])
 	_mark(u, marks)
-	if int(sk.get("mianjin", 0)) > 0:
-		u.mianjin = mini(BattleUnit.MAX_MIANJIN, u.mianjin + int(sk["mianjin"]))
-		u.mianjin_turns = MIANJIN_TURNS + int(sk.get("mianjin_turns", 0))
-		hud.spawn_floating_text(head, camera, "绵劲 %d 层" % u.mianjin, Color(0.78, 0.96, 1.00), false, false, 1)
-	if int(sk.get("pulse", 0)) > 0:
-		u.pulse_locks += BattleUnit.PULSE_LOCK if sk.has("broken_lock") and u.ward_broken > 0 else int(sk["pulse"])
-		if u.pulse_locks >= BattleUnit.PULSE_LOCK * (2 if u.is_boss else 1):
-			u.pulse_locks = 0
-			u.stun_turns = 1
-			hud.spawn_floating_text(head, camera, "筋脉扣死了！", Color(1.00, 0.66, 0.30), true, false, 2)
-		else:
-			hud.spawn_floating_text(head, camera, "扣脉 %d 层" % u.pulse_locks, Color(1.00, 0.72, 0.40), false, false, 1)
+	_stack_palm(sk, u)
 	if int(sk.get("knockback", 0)) > 0:
 		var occ := get_occupied_cells(u)
 		var dest := u.grid_cell
@@ -3078,6 +3070,23 @@ func _apply_hit_effects(sk: Dictionary, u: BattleUnit, instant: bool) -> void:
 				var tw := u.create_tween()
 				_fx_tweens.append(tw)
 				tw.tween_property(u, "position", BattleStage.grid_to_world(dest), 0.20 / speed_mult).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+
+
+## 拳掌的绵劲和扣脉
+func _stack_palm(sk: Dictionary, u: BattleUnit) -> void:
+	var head := u.get_head_world_pos() + Vector3(0.0, 1.0, 0.0)
+	if int(sk.get("mianjin", 0)) > 0:
+		u.mianjin = mini(BattleUnit.MAX_MIANJIN, u.mianjin + int(sk["mianjin"]))
+		u.mianjin_turns = MIANJIN_TURNS + int(sk.get("mianjin_turns", 0))
+		hud.spawn_floating_text(head, camera, "绵劲 %d 层" % u.mianjin, Color(0.78, 0.96, 1.00), false, false, 1)
+	if int(sk.get("pulse", 0)) > 0:
+		u.pulse_locks += BattleUnit.PULSE_LOCK if sk.has("broken_lock") and u.ward_broken > 0 else int(sk["pulse"])
+		if u.pulse_locks >= BattleUnit.PULSE_LOCK * (2 if u.is_boss else 1):
+			u.pulse_locks = 0
+			u.stun_turns = 1
+			hud.spawn_floating_text(head, camera, "筋脉扣死了！", Color(1.00, 0.66, 0.30), true, false, 2)
+		else:
+			hud.spawn_floating_text(head, camera, "扣脉 %d 层" % u.pulse_locks, Color(1.00, 0.72, 0.40), false, false, 1)
 
 
 ## 给人叠状态，跳字。marks：状态 id -> 层数

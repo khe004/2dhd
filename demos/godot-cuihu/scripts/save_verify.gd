@@ -109,7 +109,10 @@ static func run(main_node: Node) -> void:
 	await main_node.get_tree().process_frame
 	await main_node.get_tree().process_frame
 	check.call(loaded_old == "ok" and ms.get_meridian_spent_points() == 0 and ms.bonus_meridian_points == int(ms.rules["story_points"]["inner"]) and not sv._dirty and not sv._touched, "old_save_gets_gifts_without_touching_autosave", "%s 赠点 %d 花掉 %d" % [loaded_old, ms.bonus_meridian_points, ms.get_meridian_spent_points()])
+	var ink := main_node.get("menu_pages") as MenuPages
+	check.call(ink.meridian_page.notice != "", "old_save_tells_the_player")
 	sv.load_slot("slot_1", true)
+	check.call(ink.meridian_page.notice == "", "notice_stays_out_of_other_saves")
 	check.call(not player.controls_locked, "player_can_move_after_load")
 
 	# ---------- 4. 清过的劫匪不会复活，读档后仍能交任务

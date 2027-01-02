@@ -466,7 +466,7 @@ static func run(main_node: Node3D) -> void:
 	check.call(bool(sub3["ok"]) and ms.sub_internal_ids.size() == 3 and not bool(sub4["ok"]) and str(sub4["reason"]) == "sub_slots_full", "max_3_sub_internal_slots_enforced")
 
 	# ------------------------------------------------------------------ 7. Six Meridians Allocation + Non-Combat 0-Cost Lossless Reset
-	ms.learned_internal_ranks["art_tuna_basic"] = 7 # 混元七重顶木行的第四穴
+	ms.learned_internal_ranks["art_tuna_basic"] = 7 # 混元七重顶木行的大穴
 	var total_pts_before_alloc := ms.get_total_meridian_points_earned()
 	var base_stats := ms.compute_derived_stats(gs)
 	for mid in MartialMeridianSystem.MERIDIAN_ORDER:
@@ -677,7 +677,7 @@ static func run(main_node: Node3D) -> void:
 	ms.sub_internal_ids = ["art_tuna_basic"]
 	ms.bonus_meridian_points = 400
 	ms.learned_internal_ranks["art_wudang_chunyang"] = 8
-	ms.learned_internal_ranks["art_tuna_basic"] = 7 # 混元七重顶得了别的脉的第四穴
+	ms.learned_internal_ranks["art_tuna_basic"] = 7 # 混元七重顶得了别的脉的大穴
 
 	# (1) front_dr_bonus: reduces FRONT damage, leaves SIDE/BACK intact, coordinates with guard_turns capped <= 0.70
 	bm.set_encounter(BattleManager.ENCOUNTER_BANDITS)
@@ -888,7 +888,7 @@ static func run(main_node: Node3D) -> void:
 		"meridian_chong_kill_atb_350_once_per_turn_enforced",
 		"refund=%.1f hero_atb=%.1f" % [float(s_double_kill.get("kill_atb_refund", 0.0)), bm.hero.atb]
 	)
-	MeridianPerksVerify.run(ms, bm, check)
+	await MeridianPerksVerify.run(ms, bm, check)
 	bm.clear_combat_rng_hooks()
 	bm.set_simulation_frozen(false)
 	# Restore a Du allocation for Section 12 lock check

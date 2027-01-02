@@ -87,6 +87,12 @@ static func end_turn(u: BattleUnit, moved: bool) -> void:
 	u.steady = has(u, "rock") and not moved
 
 
+## 穿云：追击叠什么。招式自己不带状态的，叠 1 层流血
+static func follow_marks(sk: Dictionary) -> Dictionary:
+	var own: Dictionary = sk.get("apply", {})
+	return {"bleed": 1} if own.is_empty() and not sk.has("mianjin") and not sk.has("pulse") else own
+
+
 static func landed(u: BattleUnit) -> void:
 	if has(u, "slip"):
 		u.evade_bonus = SLIP_DODGE
