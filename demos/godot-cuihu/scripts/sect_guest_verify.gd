@@ -61,6 +61,7 @@ static func run(main_node: Node) -> void:
 	_check_join(check)
 	for branch in ["search", "guard"]:
 		await _check_snow(check, branch)
+		await _check_rescue(check, branch)
 	await _check_ferry(check)
 	_check_save(check)
 	_check_balance(check)
@@ -221,7 +222,11 @@ static func _check_lessons(check: Callable) -> void:
 	_gs.knowledge_level = 3
 	check.call(_talk("master", ["请教武功"]).contains("纯阳功") and _talk("senior", ["请教武功"]).contains("打一架"), "keqing_opens_the_rest")
 	_duel("enforcer", "wudang_spar_array", true)
-	check.call(_ms.is_learned("liangyi_sword"), "array_still_teaches_itself")
+	check.call(not _ms.is_learned("liangyi_sword") and _talk("enforcer", ["请教武功"]).contains("学识要到 4"), "array_first_then_ask")
+	_gs.knowledge_level = 4
+	_talk("enforcer", ["请教武功", "两仪剑"])
+	check.call(_ms.is_learned("liangyi_sword"), "then_he_explains_it")
+	_gs.knowledge_level = 3
 	_duel("senior", "guest_spar_shen", true)
 	_talk("senior", ["请教武功", "鹤云步"])
 	_gs.set_flag("cs_seen_wd_footprints", true)
@@ -240,10 +245,25 @@ static func _check_caps(check: Callable) -> void:
 	_guest()["arts"]["taiyi_sword"] = "taught"
 	_ms.learn("taiyi_sword")
 	_ms.learned_skill_ranks["taiyi_sword"] = 7
+	check.call(not _ms.can_raise("taiyi_sword") and _dir.guest.cap_text("taiyi_sword").contains("客卿"), "a_guest_stops_at_seven_for_now", _dir.guest.cap_text("taiyi_sword"))
 	_make_keqing()
+	_ms.learn("art_wudang_chunyang")
+	_ms.learned_internal_ranks["art_wudang_chunyang"] = 7
+	_guest()["arts"]["art_wudang_chunyang"] = "taught"
+	_dir._sync_meridian_gifts()
+	var gift := _ms.bonus_meridian_points
+	check.call(_ms.can_raise("art_wudang_chunyang") and gift == int(_ms.rules["story_points"]["inner"]), "keqing_gets_meridian_points", str(gift))
 	check.call(_ms.can_raise("taiyi_sword") and _dir.guest.cap_of("taiyi_sword") == 10, "a_lone_keqing_has_no_ceiling")
 	_sm.states["tangmen"]["status"] = SectManager.STATUS_GRADUATED
 	check.call(not _ms.can_raise("taiyi_sword") and _ms.get_upgrade_cost_skill("taiyi_sword") == 0 and str(_ms.upgrade_skill("taiyi_sword")["reason"]) == "max_rank" and _dir.guest.cap_text("taiyi_sword") != "", "someone_elses_disciple_stops_at_seven")
+	check.call(not _ms.can_raise("art_wudang_chunyang") and _ms.get_upgrade_cost_internal("art_wudang_chunyang") == 0, "inner_arts_stop_too")
+	var pages: MenuPages = _main.get("menu_pages")
+	pages.open("sect")
+	var words := PackedStringArray()
+	for l: Node in pages.sect_page.find_children("*", "Label", true, false):
+		words.append((l as Label).text)
+	pages.close()
+	check.call(" ".join(words).contains("做客"), "sect_page_shows_where_you_stay", " ".join(words).left(160))
 	_guest()["arts"]["taiyi_sword"] = "chosen"
 	check.call(_ms.can_raise("taiyi_sword"), "the_chosen_art_goes_all_the_way")
 	check.call(_dir.guest.cap_of("tongbei_fist") == 10, "jianghu_arts_are_free")
@@ -274,6 +294,20 @@ static func _check_join(check: Callable) -> void:
 	_sm.pass_trial(SID)
 	var ok := bool(_dir.try_join(SID)["ok"])
 	check.call(ok and _sm.get_renown(SID) == SectGuest.JOIN_CARRY and (_guest()["arts"] as Dictionary).is_empty() and not _dir.guest.is_guest(SID) and _dir.guest.cap_of("taiyi_sword") == 10, "joining_carries_the_goodwill", "%s 声望 %d" % [ok, _sm.get_renown(SID)])
+	# 铁掌谱还了、还没学，再拜师：谱子回到手里，弟子那条路还走得通
+	_reset()
+	var item := str(_dir.guest.cfg(SID)["manual"]["item"])
+	_gs.add_item(item)
+	_talk("master", ["铁掌谱"])
+	check.call(not _gs.inventory_items.has(item), "manual_is_gone")
+	_talk("gatekeeper", ["正经拜师"])
+	_gs.set_morality(30)
+	_sm.pass_trial(SID)
+	_dir.try_join(SID)
+	_ms.learn("cotton_palm")
+	_ms.learned_skill_ranks["cotton_palm"] = 5
+	_dir._check_manuals()
+	check.call(_sm.is_member(SID) and _gs.inventory_items.has(item) and _ms.is_learned("iron_palm"), "joining_gets_the_manual_back")
 
 
 # ------------------------------------------------------------------ 剧情
@@ -312,10 +346,22 @@ static func _run_story(picks: Array, wins: Array, limit: int = 4000) -> void:
 			_cp.skip()
 
 
+## 输了喊人来救，也能走到天亮
+static func _check_rescue(check: Callable, branch: String) -> void:
+	_reset()
+	_cp.auto_trigger = true
+	_guest()["renown"] = 60
+	_router.travel_to("S05_wudang_dorm", "from_yard", true)
+	_dir.rest_one_day(SID, true, "disciple_dorm")
+	await _run_story(["后山", "喊人"] if branch == "search" else ["守门", "你来"], [false])
+	check.call(_dir.check_cond("wudang:keqing") and not _dir.guest.snow, "someone_comes_to_help_%s" % branch, str(_played))
+
+
 static func _check_snow(check: Callable, branch: String) -> void:
 	_reset()
 	_cp.auto_trigger = true
 	_guest()["renown"] = 60
+	_gs.modify_stamina(-60)
 	_router.travel_to("S05_wudang_dorm", "from_yard", true)
 	_played.clear()
 	check.call(_dir.day_hint(YARD).contains("弟子房"), "guide_says_sleep_%s" % branch)
@@ -325,7 +371,13 @@ static func _check_snow(check: Callable, branch: String) -> void:
 	await _run_story(["后山" if branch == "search" else "守门", "还能打", "再来", "喊人"] if branch == "search" else ["守门", "再来"], [false, true])
 	var want: Array = ["guest_snow", "guest_snow_wood", "guest_snow_bit", "guest_snow_found", "guest_token"] if branch == "search" else ["guest_snow", "guest_snow_gate", "guest_snow_pushed", "guest_snow_held", "guest_token"]
 	check.call(_played == want, "snow_night_plays_through_%s" % branch, str(_played))
-	check.call(_dir.check_cond("wudang:keqing") and not _dir.side.night and not _dir.guest.snow and _router.current_region_id == "S05_wudang_hall" and not _dq.player.controls_locked, "token_in_the_morning_%s" % branch)
+	check.call(_dir.check_cond("wudang:keqing") and not _dir.side.night and not _dir.guest.snow and _router.current_region_id == "S05_wudang_hall" and not _dq.player.controls_locked and _gs.stamina == _gs.max_stamina, "token_in_the_morning_%s" % branch)
+	# 这一夜断在半路：天亮就不下雪了
+	_dir.guest.snow = true
+	_dir.side._set_night(true)
+	var w: Dictionary = (_main.get("save_manager") as SaveManager)._export_world()
+	_dir.side._set_night(false)
+	check.call(not _dir.guest.snow and str(w["season"]) != str(AtmosphereSystem.Season.WINTER), "snow_ends_with_the_night_%s" % branch, str(w["season"]))
 
 
 static func _check_ferry(check: Callable) -> void:
@@ -347,6 +399,7 @@ static func _check_ferry(check: Callable) -> void:
 		check.call(_played[-1] == "guest_boatman_won" and int(_guest()["ferry"]) == SectGuest.Ferry.MET, "boatman_story_%s" % ("won" if how == "赢" else "lost"), str(_played))
 	var said := _talk("master", ["老艄公", "赐招"])
 	check.call(said.contains("三十年前"), "tell_qingxu", said)
+	check.call(bool(_guest()["heard"]), "he_remembers_telling")
 	for _i in range(300):
 		if bool(_main.get("in_battle_mode")):
 			break
@@ -374,7 +427,10 @@ static func _check_ferry(check: Callable) -> void:
 	_duel("master", "guest_qingxu_full", true)
 	check.call(_ms.is_learned("zhenwu_sword") and int(_guest()["ferry"]) == SectGuest.Ferry.PICKED and _dir.guest.cap_of("zhenwu_sword") == 10, "win_then_zhenwu")
 	await _tree.process_frame
-	_dq.close_dialogue()
+	check.call(_dq.is_dialogue_open, "he_sends_you_to_the_statue")
+	_dq.close_dialogue() # 没听完就走开，还能再去
+	_gs.set_flag("cs_seen_guest_vigil", false)
+	check.call(_talk("master").contains("坐一夜"), "vigil_can_wait")
 	_played.clear()
 	_router.travel_to("S05_wudang_hall", "from_yard", true)
 	_cp.play("guest_vigil")
@@ -396,7 +452,7 @@ static func _check_ferry(check: Callable) -> void:
 static func _check_save(check: Callable) -> void:
 	_reset()
 	_make_keqing()
-	_guest().merge({"herbs": 2, "ferry": SectGuest.Ferry.PROVED, "jobs": {"steward": 3}, "job_count": {"steward": 5}, "wins": ["wudang_spar_song"], "arts": {"taiyi_sword": "taught", "iron_palm": "self"}}, true)
+	_guest().merge({"herbs": 2, "ferry": SectGuest.Ferry.PROVED, "jobs": {"steward": 3}, "job_count": {"steward": 5}, "heard": true, "wins": ["wudang_spar_song"], "arts": {"taiyi_sword": "taught", "iron_palm": "self"}}, true)
 	var was := _guest().duplicate(true)
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(_dir.export_state()))
 	_dir.reset_story()

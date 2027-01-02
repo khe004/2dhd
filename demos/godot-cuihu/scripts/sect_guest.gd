@@ -6,7 +6,7 @@ extends RefCounted
 ## - 武功都要先打赢教的人（松鹤不打架，帮他理药材）。外门的声望 20，真传要先当上客卿
 ## - 声望到 60，在山上过夜时演《封山那一夜》，演完是客卿
 ## - 一门练到七重，老艄公来卖鱼；跟掌教说了，接他五招，能挑一门绝学，只有一回
-## - 重数：拜过别派的学到七重，散修当了客卿能到十重；自己照谱子练的只到四重
+## - 重数：客人学到七重，散修当了客卿能到十重，拜过别派的一直是七重；自己照谱子练的只到四重
 ## 进度存在门派剧情状态的 guest 里。真拜了师，这些就都不算了，只把声望带过去
 
 const PATH := "res://data/sect_guest.json"
@@ -47,6 +47,7 @@ static func new_state() -> Dictionary:
 		"wins": [], # 头一回打赢、涨过声望的
 		"ferry": Ferry.NONE,
 		"returned": false, # 铁掌谱还回去了
+		"heard": false, # 听清虚讲过老艄公的事
 	}
 
 
@@ -131,7 +132,7 @@ func cap_text(art: String) -> String:
 		RANK_SELF:
 			return "没人指点，自己练到这儿就上不去了"
 		RANK_OUTSIDER:
-			return "不是武当弟子，只能练到这一重"
+			return "不是武当弟子，只能练到这一重" if has_master() else "当上客卿，才能接着往上练"
 	return ""
 
 
@@ -255,6 +256,10 @@ func _story_choices(sid: String, role: String) -> Array:
 			out.append(dir._choice(str(cfg(sid)["ferry"]["label"]), PREFIX + "boat:" + sid))
 		Ferry.PROVED:
 			out.append(dir._choice("挑一门武功", PREFIX + "picks:" + sid))
+		Ferry.PICKED: # 赢了那场没接着去祖师像前，随时能去
+			for p: Dictionary in cfg(sid)["ferry"]["picks"]:
+				if p.has("scene") and str(st["arts"].get(str(p["learn"]), "")) == "chosen" and not bool(dir.game_state.call("get_flag", "cs_seen_" + str(p["scene"]), false)):
+					out.append(dir._choice(str(p["scene_label"]), "cutscene:" + str(p["scene"])))
 	return out
 
 
@@ -383,7 +388,7 @@ func finish_duel(sid: String, npc: String, enc: String, won: bool) -> void:
 	dir._emit(sid, "guest_duel", {"encounter": enc, "won": won})
 	if l.has("scene"): # 打赢掌教的那一场，接着去祖师像前
 		if won and _pick(sid, str(l["learn"])):
-			dir._open_after_battle(sid, npc, [str(l["win_line"])], [dir._choice("我这就去", "cutscene:" + str(l["scene"]))])
+			dir._open_after_battle(sid, npc, [str(l["win_line"])], [dir._choice("我这就去", "cutscene:" + str(l["scene"]))], "", dir._learned_text(str(l["learn"])))
 		else:
 			dir._open_after_battle(sid, npc, [str(l["lose_line"])], [dir._choice("再来一回", PREFIX + "pick:%s:%s" % [sid, l["learn"]]), dir._choice("改日再来")])
 		return
@@ -414,6 +419,8 @@ func give_token(sid: String) -> void:
 	snow = false
 	dir.side.end_night()
 	dir._to_morning_after(1)
+	if dir.game_state.has_method("modify_stamina"): # 睡下去才演的这一夜，天亮了气力照样回满
+		dir.game_state.call("modify_stamina", int(dir._game_get("max_stamina", 100)))
 	dir._queue_toast(str(cfg(sid)["snow"]["toast"]))
 	dir._emit(sid, "guest_keqing", {})
 
@@ -532,7 +539,9 @@ func handle(action: String) -> void:
 		"boat":
 			if int(state(sid)["ferry"]) == Ferry.MET:
 				var f: Dictionary = c["ferry"]
-				dir._redirect(npc, f["pages"], [dir._choice(str(f["fight_label"]), PREFIX + "five:" + sid), dir._choice(str(f["later_label"]))])
+				var told := bool(state(sid)["heard"])
+				state(sid)["heard"] = true
+				dir._redirect(npc, [str(f["again"])] if told else f["pages"], [dir._choice(str(f["fight_label"]), PREFIX + "five:" + sid), dir._choice(str(f["later_label"]))])
 		"five":
 			if int(state(sid)["ferry"]) == Ferry.MET:
 				dir._fight_when_ready(dir.start_duel.bind("guest", sid, str(c["ferry"]["encounter"]), npc))
@@ -562,6 +571,20 @@ func _teach(sid: String, npc: String, art: String, got: Dictionary) -> void:
 		dir._lesson_show = {"npc": npc, "sid": sid, "art": art, "gain": str(got["gain"])}
 	else:
 		dir._queue_toast(str(got["gain"]))
+
+
+## 学完一门，这个人还有能教的，接着问：[说的话, 选项]，没有就是空的
+func ask_more(sid: String, role: String) -> Array:
+	if not _lessons(sid, role).any(func(l: Dictionary) -> bool: return block(sid, l).is_empty()):
+		return []
+	return [_ask_pages(sid, role), _menu(sid, role)]
+
+
+## 客卿、绝学也送经脉点，只给没有师门的散修；拜了师的按弟子算
+func meridian_gifts(sid: String, pts: Dictionary) -> int:
+	if not content.has(sid) or has_master():
+		return 0
+	return int(pts["inner"]) * int(bool(state(sid)["keqing"])) + int(pts["insight"]) * int(int(state(sid)["ferry"]) == Ferry.PICKED)
 
 
 # ------------------------------------------------------------------ 指引
@@ -601,11 +624,15 @@ func art_rows(sid: String) -> Array:
 
 # ------------------------------------------------------------------ 拜师、存档、检查
 
-## 拜了师：声望带一部分过去，做客时的账清掉
+## 拜了师：声望带一部分过去，做客时的账清掉。铁掌谱还了、还没学的，再交给他自己参
 func on_joined(sid: String) -> void:
 	if not content.has(sid):
 		return
 	var had := mini(JOIN_CARRY, int(state(sid)["renown"]))
+	var m: Dictionary = cfg(sid)["manual"]
+	if bool(state(sid)["returned"]) and not dir.martial.is_learned(str(m["art"])):
+		dir.game_state.call("add_item", str(m["item"]))
+		dir._queue_toast(str(m["join_toast"]))
 	dir.get_story(sid)["guest"] = new_state()
 	var more := had - dir.sect_manager.get_renown(sid)
 	if more > 0:
@@ -617,7 +644,7 @@ func import_state(sid: String, raw: Variant) -> Dictionary:
 	if not raw is Dictionary or not content.has(sid):
 		return out
 	var r: Dictionary = raw
-	for key: String in ["visiting", "keqing", "returned"]:
+	for key: String in ["visiting", "keqing", "returned", "heard"]:
 		out[key] = SectManager.to_bool(r.get(key, false))
 	out["renown"] = clampi(SectManager.to_int(r.get("renown", 0), 0), 0, int(cfg(sid)["renown_cap"]))
 	out["herbs"] = maxi(0, SectManager.to_int(r.get("herbs", 0), 0))

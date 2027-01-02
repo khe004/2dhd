@@ -930,6 +930,11 @@ func _play_lesson(show: Dictionary) -> void:
 			return
 		var sid := str(show["sid"])
 		var role := str((npc_roles.get(npc, {}) as Dictionary).get("role", ""))
+		if guest.is_guest(sid):
+			var ask := guest.ask_more(sid, role)
+			if not ask.is_empty():
+				dq.open_dialogue(npc, _make_dialogue(npc, ask[0], ask[1]))
+			return
 		var pages: Array = _lesson_review(sid, str(show["art"]))
 		var more := _can_learn_any(sid, role)
 		if more:
@@ -1607,6 +1612,7 @@ func _sync_meridian_gifts() -> void:
 	var total := 0
 	for sid in content_order:
 		if _status(sid) == SectManager.STATUS_NONE:
+			total += guest.meridian_gifts(sid, pts)
 			continue
 		total += int(pts["inner"]) * int(sect_manager._rank_at_least(sid, "inner"))
 		total += int(pts["arc"]) * int(sect_manager.get_state(sid)["arc_resolved"])

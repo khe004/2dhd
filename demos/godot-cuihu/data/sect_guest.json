@@ -161,12 +161,13 @@
           "line": "你还回来的那半本，后半本在贫道脑子里呢。来，手别绷着，落下去那一下才硬。"
         }
       ],
-      "win_arts": { "tiger_claw": 40, "liangyi_sword": 0 },
+      "win_arts": { "tiger_claw": 40 },
       "manual": {
         "item": "半本铁掌谱", "art": "iron_palm", "renown": 10,
         "label": "这半本铁掌谱，是后山潭边捡的",
         "line": "哎呀，这本还在？贫道找了它十来年，还当叫老鼠啃了。你自己没留着？……好，好。",
-        "keep_toast": "书是武当的。还给清虚道长，或者自己照着练，都行。自己练最多到第四重"
+        "keep_toast": "书是武当的。还给清虚道长，或者自己照着练，都行。自己练最多到第四重",
+        "join_toast": "清虚道长把那半本铁掌谱又塞给了你"
       },
       "snow": {
         "region": "S05_wudang_mountain", "spawn": "from_mountain", "scene": "guest_snow", "night": true,
@@ -191,7 +192,7 @@
           { "learn": "taiji_fist", "line": "他推你，你就让，别顶。让着让着一转身，他自己就过去了。慢慢来。" },
           { "learn": "art_wudang_taiji", "line": "别憋气，气顺着走，走一圈就回来。走岔了就停下，打个嗝再走。" },
           {
-            "learn": "zhenwu_sword", "inner": 2, "beat": "guest_qingxu_full", "scene": "guest_vigil",
+            "learn": "zhenwu_sword", "inner": 2, "beat": "guest_qingxu_full", "scene": "guest_vigil", "scene_label": "我去祖师像前坐一夜",
             "ask": "真武荡魔剑。您别让着我", "line": "这一门重。贫道得瞧瞧你拿不拿得动，这回可不数招了，打到有人认输。",
             "win_line": "哎哟，贫道这腰……行了，你赢了。今晚去祖师像前坐着，多穿点。", "lose_line": "还差一点。这剑拿不稳要伤着自己，再练练。"
           }

@@ -218,8 +218,9 @@ func _play(sid: String, step: Dictionary) -> bool:
 
 
 func _set_night(on: bool) -> void:
-	if night != on or not on and rain:
+	if night != on or not on and (rain or dir.guest.snow):
 		night = on
+		dir.guest.snow = dir.guest.snow and on
 		rain = rain and on
 		dir.router.encounters_off = on
 		dir.router.refresh_atmosphere()

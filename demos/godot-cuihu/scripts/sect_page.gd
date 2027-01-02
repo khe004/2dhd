@@ -64,7 +64,12 @@ func _fill(root: Control) -> void:
 	InkUI.vertical_label(root, s.display_name, 526, 176, 88, InkUI.INK)
 	InkUI.seal(root, _rank_label(s, str(st.get("rank", ""))) if status == SectManager.STATUS_MEMBER else str(STATUS_LABELS.get(status, status)), 644, 178, 28, true)
 	_fill_left(left_panel(root), sid, s, st, status)
-	_fill_right(right_panel(root), sid, s, st, status)
+	var r := right_panel(root)
+	for host in director.content_order: # 出了师的人，眼下在哪一派做客
+		if director.guest.is_guest(host):
+			_fill_guest(r, host)
+			return
+	_fill_right(r, sid, s, st, status)
 
 
 # ------------------------------------------------------------------ 散人
@@ -98,7 +103,7 @@ func _fill_unaffiliated(root: Control) -> void:
 func _fill_guest(r: Control, sid: String) -> void:
 	var g := director.guest
 	heading(r, "在%s做客" % sects.get_sect(sid).display_name, 0)
-	InkUI.label(r, "客卿" if g.check_word(sid, "keqing") else "散人", InkUI.rect(0, 64, 200, 44), 29, InkUI.GOLD)
+	InkUI.label(r, "客卿" if g.check_word(sid, "keqing") else "客人" if g.has_master() else "散人", InkUI.rect(0, 64, 200, 44), 29, InkUI.GOLD)
 	InkUI.label(r, "声望 %d / %d" % [int(g.state(sid)["renown"]), g.renown_cap(sid)], InkUI.rect(160, 64, 300, 44), 29, InkUI.PAPER, false, HORIZONTAL_ALIGNMENT_RIGHT)
 	InkUI.rule(r, 0, 120, 460)
 	var y := 136.0
