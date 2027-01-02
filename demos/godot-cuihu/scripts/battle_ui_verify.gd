@@ -254,7 +254,7 @@ static func run(main_node: Node) -> void:
 		names.append(str(sk["name"]))
 	for sk: Dictionary in (EnemyAI.load_data()["enemy_skills"] as Dictionary).values():
 		names.append(str(sk["name"]))
-	names.append("归元 · 素白玉") # 以前中间空一大块的写法
+	names.append("混元 · 素白玉") # 以前中间空一大块的写法
 	var broken: Array[String] = []
 	var banner_h := hud.cast_banner.size.y
 	for nm in names:

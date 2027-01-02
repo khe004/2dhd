@@ -15,7 +15,7 @@ uniform float heart = 36.0; // 球心离脚多高
 // 一个球里最多叠三种，每种一格：花纹、颜色、走多快、这一刻多亮。球壳和亮边只有一个，颜色跟着正亮的那种走。
 const int SLOTS = 3;
 uniform int count = 1;
-uniform int pattern[SLOTS]; // 0 往上飘的火丝 1 两股对绕的长丝
+uniform int pattern[SLOTS]; // 0 往上飘的火丝 1 两股对绕的长丝 2 归元：一层白气从外往里收 3 太极：黑白两股气慢慢转 4 无极：亮环从身边往外荡
 uniform vec3 light[SLOTS]; // 亮边、流光
 uniform vec3 film[SLOTS]; // 薄膜
 uniform vec3 second[SLOTS]; // 另一股丝
@@ -164,7 +164,37 @@ void fragment() {
 			}
 			edge = max(edge, lit[i] * here);
 			float on = body * outer * lit[i] * here;
-			if (pattern[i] == 0) {
+			if (pattern[i] == 2) {
+				// 一圈圈淡白的气往里收，越靠边越厚
+				float w = r + (noise(c * 2.6 + vec2(0.0, s * 0.25)) - 0.5) * 0.34;
+				float ring = 0.5 + 0.5 * sin(w * 15.0 + s * 1.5);
+				float soft = smoothstep(0.25, 0.95, r) * body;
+				over(col, a, film[i], soft * lit[i] * front * (0.10 + 0.24 * ring * ring));
+				over(col, a, light[i], smoothstep(0.80, 1.0, ring) * smoothstep(0.35, 0.65, noise(c * 3.1 + vec2(s * 0.2, 5.0))) * soft * lit[i] * front * 0.55);
+			} else if (pattern[i] == 3) {
+				// 黑白两股气：转着的两条弯臂，一白一墨，头粗尾细，中间空着不挡人
+				float turn = around + s * 0.55 + (1.0 - r) * 2.3 + (noise(c * 2.2 + s * 0.15) - 0.5) * 0.55;
+				float gap = smoothstep(0.34, 0.62, r) * body;
+				for (int k = 0; k < 2; k++) {
+					float at_ = fract((turn + float(k) * PI) / TAU); // 0 是头，往后是尾
+					float mid = mix(0.80, 0.62, at_ * 1.6);
+					float wide = mix((k == 0) ? 0.17 : 0.21, 0.04, clamp(at_ * 1.9, 0.0, 1.0));
+					float arm = smoothstep(wide, wide * 0.25, abs(r - mid)) * smoothstep(0.0, 0.05, at_) * smoothstep(0.55, 0.30, at_);
+					arm *= mix((k == 0) ? 0.45 : 0.75, 1.0, noise(vec2(at_ * 16.0 - s, r * 9.0 + float(k) * 7.0)));
+					over(col, a, (k == 0) ? light[i] : second[i], arm * gap * lit[i] * front * ((k == 0) ? 0.76 : 1.0));
+				}
+			} else if (pattern[i] == 4) {
+				// 亮环从球边往外荡，荡出去就散；身边一圈是震得到的地方
+				for (int k = 0; k < 2; k++) {
+					float g = fract(s * 0.42 + float(k) * 0.5);
+					float to = mix(0.86, 1.52, sqrt(g)) + (noise(vec2(cos(around), sin(around)) * 2.4 + vec2(s * 0.6, float(k) * 5.0)) - 0.5) * 0.10;
+					float d = (r - to) / mix(0.030, 0.075, g);
+					float broken = smoothstep(0.30, 0.62, noise(vec2(cos(around), sin(around)) * 3.4 + vec2(s * 0.3, float(k) * 3.0)));
+					float ring = exp(-d * d) * (1.0 - g) * smoothstep(0.0, 0.12, g) * mix(0.25, 1.0, broken);
+					over(col, a, light[i], ring * lit[i] * front * 0.85);
+					over(col, a, film[i], smoothstep(to - 0.22, to, r) * smoothstep(to + 0.02, to, r) * (1.0 - g) * lit[i] * front * 0.20);
+				}
+			} else if (pattern[i] == 0) {
 				vec2 q = vec2(lon * 2.3 + sin(lat * 3.0 + s * 0.7) * 0.35, lat * 1.0 - s * 0.75 + front * 9.0);
 				float f = thread(q, 0.86, 0.50) + 0.6 * thread(q * 1.7 + 5.0, 0.88, 0.56);
 				over(col, a, film[i], thread(q, 0.30, 0.42) * on * 0.36); // 丝旁边带着一团气，气才是主角

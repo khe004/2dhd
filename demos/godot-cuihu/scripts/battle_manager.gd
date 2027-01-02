@@ -199,8 +199,8 @@ const WUDANG_SKILLS: Dictionary = {
 		"index": 2, "key": "3", "id": "liangyi_sword", "name": "两仪剑", "short_name": "两仪剑",
 		"tag": "身前 3×2 · 两连击", "icon": "icon_skill_3_sweep.png",
 		"qi_cost": 55, "qi_gain": 0, "cd": 3, "range": 2,
-		"target_mode": "CARDINAL_DIR", "aoe_type": "FAN_3X2", "mult": 1.45, "ends_turn": true, "sword_qi": 2,
-		"desc": "一赤一蓝两剑交叉斩过身前 6 格，每一剑叠 1 层剑气。",
+		"target_mode": "CARDINAL_DIR", "aoe_type": "FAN_3X2", "mult": 1.45, "ends_turn": true, "sword_qi": 2, "guiyuan": 2, "apply": {"burn": 1, "slack": 1},
+		"desc": "一赤一蓝两剑交叉斩过身前 6 格，每一剑叠 1 层剑气。赤剑灼烧，蓝剑卸劲，自己攒 2 层归元。",
 		"mini_aoe": [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2]], "mini_origin": [2, 3],
 	},
 	"taiji_sword": {
@@ -208,7 +208,7 @@ const WUDANG_SKILLS: Dictionary = {
 		"tag": "周身一圈 8 格", "icon": "icon_skill_4_ult.png",
 		"qi_cost": 80, "qi_gain": 0, "cd": 4, "range": 1,
 		"target_mode": "SELF", "aoe_type": "RING_1", "mult": 1.80, "ends_turn": true, "detonate": true, "taiji": true,
-		"desc": "剑走圆圈，先把周身一圈的敌人带近，再一剑震开，引爆攒下的剑气。",
+		"desc": "剑走圆圈，先把周身一圈的敌人带近，再一剑震开，引爆攒下的剑气。太极用掉几层，就化成几层无极。",
 		"mini_aoe": [[1, 1], [2, 1], [3, 1], [1, 2], [3, 2], [1, 3], [2, 3], [3, 3]],
 		"mini_origin": [2, 2],
 	},
@@ -216,16 +216,16 @@ const WUDANG_SKILLS: Dictionary = {
 		"index": 3, "key": "4", "id": "zhenwu_sword", "name": "真武荡魔剑", "short_name": "荡魔剑",
 		"tag": "远处 3×3", "icon": "icon_skill_4_ult.png",
 		"qi_cost": 100, "qi_gain": 0, "cd": 6, "range": 3,
-		"target_mode": "GROUND_CELL", "aoe_type": "SQUARE_3X3", "mult": 2.30, "ends_turn": true, "detonate": true,
-		"desc": "北斗亮起，一剑从天而落，打远处 3×3 一片，引爆攒下的剑气。",
+		"target_mode": "GROUND_CELL", "aoe_type": "SQUARE_3X3", "mult": 2.30, "ends_turn": true, "detonate": true, "wuji_deal": 0.20,
+		"desc": "北斗亮起，一剑从天而落，打远处 3×3 一片，引爆攒下的剑气，无极一次打光。",
 		"mini_aoe": [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3]], "mini_origin": [2, 2],
 	},
 	"heyun_step": {
 		"index": 4, "key": "5", "id": "heyun_step", "name": "鹤云步", "short_name": "鹤云步",
 		"tag": "轻功 · 不耗行动", "icon": "icon_skill_5_qinggong.png",
 		"qi_cost": 0, "stamina_cost": 20, "qi_gain": 0, "cd": 2, "range": 3,
-		"target_mode": "EMPTY_CELL", "aoe_type": "QINGGONG", "mult": 0.0, "ends_turn": false, "next_hit": 0.25,
-		"desc": "掠出 3 格，落地后的下一招打得更重。",
+		"target_mode": "EMPTY_CELL", "aoe_type": "QINGGONG", "mult": 0.0, "ends_turn": false, "next_hit": 0.25, "land_guiyuan": 2,
+		"desc": "掠出 3 格，落地后的下一招打得更重。落在敌人身边，攒归元。",
 		"mini_aoe": [[2, 0], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [2, 4]], "mini_origin": [2, 2],
 	},
 	"tiyun_zong": {
@@ -240,16 +240,16 @@ const WUDANG_SKILLS: Dictionary = {
 		"index": 0, "key": "1", "id": "wudang_fist", "name": "武当长拳", "short_name": "长拳",
 		"tag": "单体 · 回气 · 击退", "icon": "icon_skill_1_basic.png",
 		"qi_cost": 0, "qi_gain": 25, "cd": 0, "range": 1, "knockback": 1,
-		"target_mode": "CARDINAL_DIR", "aoe_type": "SINGLE", "mult": 1.00, "ends_turn": true,
-		"desc": "一拳打实，回真气 25，把人打退 1 格。",
+		"target_mode": "CARDINAL_DIR", "aoe_type": "SINGLE", "mult": 1.00, "ends_turn": true, "guiyuan": 1,
+		"desc": "一拳打实，回真气 25，把人打退 1 格，自己攒 1 层归元。",
 		"mini_aoe": [[2, 1]], "mini_origin": [2, 2],
 	},
 	"cotton_palm": {
 		"index": 1, "key": "2", "id": "cotton_palm", "name": "绵掌", "short_name": "绵掌",
 		"tag": "单体 · 绵劲", "icon": "icon_skill_2_pierce.png",
-		"qi_cost": 25, "qi_gain": 0, "cd": 1, "range": 1, "mianjin": 1,
+		"qi_cost": 25, "qi_gain": 0, "cd": 1, "range": 1, "mianjin": 1, "guiyuan": 1, "apply": {"slack": 1},
 		"target_mode": "CARDINAL_DIR", "aoe_type": "SINGLE", "mult": 0.90, "ends_turn": true,
-		"desc": "三掌叠成一掌，打进 1 层绵劲，对手每回合都被它伤一次。",
+		"desc": "三掌叠成一掌，打进 1 层绵劲、1 层卸劲，自己攒 1 层归元。",
 		"mini_aoe": [[2, 1]], "mini_origin": [2, 2],
 	},
 	"tiger_claw": {
@@ -263,17 +263,17 @@ const WUDANG_SKILLS: Dictionary = {
 	"iron_palm": {
 		"index": 2, "key": "3", "id": "iron_palm", "name": "震山铁掌", "short_name": "震山铁掌",
 		"tag": "身前 3×2 · 引爆绵劲", "icon": "icon_skill_3_sweep.png",
-		"qi_cost": 60, "qi_gain": 0, "cd": 3, "range": 2, "knockback": 2, "burst_mianjin": true,
+		"qi_cost": 60, "qi_gain": 0, "cd": 3, "range": 2, "knockback": 2, "burst_mianjin": true, "wuji_deal": 0.10,
 		"target_mode": "CARDINAL_DIR", "aoe_type": "BLOCK_3X2", "mult": 1.50, "ends_turn": true, "cinematic": 1.50,
-		"desc": "一掌拍在身前 6 格，打退两格；对手身上的绵劲全部引爆，一层多三成劲。",
+		"desc": "一掌拍在身前 6 格，打退两格；对手身上的绵劲全部引爆，一层多三成劲。无极一次打光。",
 		"mini_aoe": [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2]], "mini_origin": [2, 3],
 	},
 	"taiji_fist": {
 		"index": 3, "key": "4", "id": "taiji_fist", "name": "太极拳", "short_name": "太极拳",
 		"tag": "远处 · 一大圈 21 格", "icon": "icon_skill_4_ult.png",
 		"qi_cost": 90, "qi_gain": 0, "cd": 5, "range": 3,
-		"target_mode": "GROUND_CELL", "aoe_type": "DISC_5X5", "mult": 1.90, "ends_turn": true, "cinematic": 3.10, "taiji": true,
-		"desc": "推出一轮太极，在远处的地上飞旋，连磨带甩，打一大圈 21 格。",
+		"target_mode": "GROUND_CELL", "aoe_type": "DISC_5X5", "mult": 1.90, "ends_turn": true, "cinematic": 3.10, "taiji": true, "taiji_deal": 0.07,
+		"desc": "推出一轮太极，在远处的地上飞旋，连磨带甩，打一大圈 21 格。太极用掉几层，就化成几层无极。",
 		"mini_aoe": [[1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [1, 4], [2, 4], [3, 4]], "mini_origin": [2, 2],
 	},
 }
@@ -288,6 +288,7 @@ const BARE_FIST: Dictionary = {
 	"mini_aoe": [[2, 1]], "mini_origin": [2, 2],
 }
 
+const AUTO_GUIYUAN := 0.12 # 自动战斗：一层归元当几成攻击看
 const AUTO_LEAP_GAIN := 1.15 # 自动战斗：跳过去比走过去多打一成半才用轻功
 const GENTLE_AURA := 0.38 # 护体气的浓淡，1 是平常
 const MIANJIN_MULT := 0.20 # 绵劲每层每回合掉血，按主角攻击算
@@ -468,7 +469,7 @@ var last_skill_combo_damage: int = 0
 var last_enemy_hit_dodged: bool = false
 
 # 招式特效要记的事（#114）
-var _cast_before: Dictionary = {} # 出手前：哪些人在灼烧、破体、太极叠满
+var _cast_before: Dictionary = {} # 出手前：哪些人在灼烧、有灼烧或卸劲、破体，各有几层太极和无极
 var last_qi_gain: int = 0 # 刚出的这一招回了多少真气
 var _crowd: int = 0 # 这一招罩住几个敌人
 var _auto_opens: bool = false # 自动战斗刚算的这一招能不能打出全额伤害
@@ -613,7 +614,7 @@ func _resolve_hero_hit_damage(skill_idx: int, target_u: BattleUnit) -> Dictionar
 	if is_crit:
 		crit_mult = maxf(1.0, hero.crit_damage_mult)
 		final_dmg = maxi(1, int(round(float(base_dmg) * crit_mult)))
-	final_dmg = Ward.strike(target_u, int(est["break_power"]), final_dmg)
+	final_dmg = WudangTriad.strike(target_u, int(est["break_power"]), final_dmg)
 	final_dmg = InnerInjury.strike(target_u, final_dmg, float(est["inner_share"]))
 	return {
 		"damage": final_dmg,
@@ -670,7 +671,7 @@ func _try_resolve_single_combo_followup(skill_idx: int, target_u: BattleUnit, ba
 	if not _roll_combat_chance("combo", hero.combo_rate, hero, target_u):
 		return
 	var combo_dmg := maxi(1, int(round(float(base_dmg) * COMBO_FOLLOWUP_MULT)))
-	combo_dmg = Ward.strike(target_u, roundi(Ward.skill_power(hero, str(sk["id"]), target_u) * COMBO_FOLLOWUP_MULT), combo_dmg)
+	combo_dmg = WudangTriad.strike(target_u, roundi(Ward.skill_power(hero, str(sk["id"]), target_u) * COMBO_FOLLOWUP_MULT), combo_dmg)
 	combo_dmg = InnerInjury.strike(target_u, combo_dmg, float(InnerInjury.SHARE.get(str(sk["id"]), 0.0)))
 	var combo_defeated := target_u.apply_damage(combo_dmg, false, hero.position, 0.16)
 	hit_entry["combo_triggered"] = true
@@ -1241,8 +1242,7 @@ static func power_mult(attacker: BattleUnit, sk: Dictionary, defender: BattleUni
 		m += (SWORD_QI_MULT + float(sk.get("detonate_bonus", 0.0))) * attacker.sword_qi
 	if defender != null and bool(sk.get("burst_mianjin", false)):
 		m += (IRON_MIANJIN_MULT + float(sk.get("mianjin_bonus", 0.0))) * defender.mianjin
-	if bool(sk.get("taiji", false)):
-		m *= 1.0 + (InnerArts.TAIJI_DEAL + float(sk.get("taiji_deal", 0.0))) * attacker.taiji
+	m *= WudangTriad.spend_mult(attacker, sk)
 	if defender != null and Statuses.layers(defender, "bleed") > 0:
 		m *= 1.0 + float(sk.get("bleed_bonus", 0.0))
 	if crowd >= 3:
@@ -1279,7 +1279,8 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 	var power := Ward.skill_power(attacker, str(sk["id"]), defender)
 	var warded := Ward.preview(defender, power, total)
 	var share := float(InnerInjury.SHARE.get(str(sk["id"]), 0.0))
-	var split := InnerInjury.preview(defender, int(warded["damage"]), share)
+	var blocked := WudangTriad.preview_block(defender, defender.guiyuan, int(warded["damage"]))
+	var split := InnerInjury.preview(defender, int(blocked["damage"]), share)
 	return {
 		"damage": int(split["outer"]),
 		"wound": int(split["wound"]),
@@ -1500,14 +1501,15 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	_light_used = _light_used or skill_idx == 4
 	_ult_used = _ult_used or skill_idx == 3
 	_crowd = _count_foes(aoe_cells)
-	_cast_before = {"burning": [], "broken": [], "full": []}
+	_cast_before = {"burning": [], "marked": [], "broken": [], "held": {}}
 	for foe in get_foes(hero):
 		if Statuses.layers(foe, "burn") > 0:
 			_cast_before["burning"].append(foe.unit_id)
+		if Statuses.layers(foe, "burn") + Statuses.layers(foe, "slack") > 0:
+			_cast_before["marked"].append(foe.unit_id)
 		if foe.ward_broken > 0:
 			_cast_before["broken"].append(foe.unit_id)
-		if InnerArts.reflects(foe):
-			_cast_before["full"].append(foe.unit_id)
+		_cast_before["held"][foe.unit_id] = _held_layers(foe, hero, 0.0)
 	if mode == "CARDINAL_DIR": # 打哪边就朝哪边，击退也按这个方向
 		hero.set_facing_dir(use_dir)
 	elif use_target != hero.grid_cell:
@@ -2647,8 +2649,7 @@ func _finish_cast(sk: Dictionary, summary: Dictionary) -> void:
 	if float(sk["mult"]) <= 0.0:
 		return
 	hero.next_hit_bonus = 0.0
-	if bool(sk.get("taiji", false)) and hero.taiji > 0:
-		hero.taiji = mini(hero.taiji, int(sk.get("taiji_keep", 0)))
+	WudangTriad.spend(hero, sk)
 	var hits: Array = (summary["hits"] as Array).filter(func(h: Dictionary) -> bool: return not bool(h.get("dodged", false)))
 	hero.fist_used = hero.fist_used or Ward.FISTS.has(str(sk["id"])) # 被闪开也算用过，只是不往上攒
 	if hits.is_empty():
@@ -2668,18 +2669,44 @@ func _finish_cast(sk: Dictionary, summary: Dictionary) -> void:
 		hero.ward = mini(hero.max_ward, hero.ward + roundi(hero.max_ward * float(sk["hit_ward"]) * hits.size()))
 		hero.ward_shown = hero.ward
 	hero.next_move_bonus = maxi(hero.next_move_bonus, int(sk.get("next_move", 0)))
+	WudangTriad.add_guiyuan(hero, WudangTriad.gain_of(sk, Wuxing.skill_vein(hero, str(sk["id"])), struck.call("marked")))
+	var outer := 1.0 - float(InnerInjury.SHARE.get(str(sk["id"]), 0.0))
 	for h: Dictionary in hits:
-		if (_cast_before["full"] as Array).has(h["unit_id"]):
-			_reflect(hero, int(h["damage"]))
+		var foe := _unit_by_id(str(h["unit_id"]))
+		var held: Dictionary = (_cast_before["held"] as Dictionary).get(h["unit_id"], {})
+		if foe != null and foe.is_alive and not held.is_empty():
+			held["force"] = int(h.get("base_damage", h["damage"])) * outer * (hero.crit_damage_mult if bool(h.get("crit", false)) else 1.0)
+			_answer_hit(foe, hero, held, Ward.skill_power(hero, str(sk["id"])))
 
 
-## 太极叠满的人还手：打他的人吃回两成，不会因此倒下
-func _reflect(attacker: BattleUnit, dealt: int) -> void:
-	var back := mini(attacker.hp - 1, roundi(dealt * InnerArts.REFLECT))
-	if back <= 0:
+## 挨打之前手里有什么。force 是打来的外伤；打退以后就不挨着了，所以要先记
+func _held_layers(u: BattleUnit, attacker: BattleUnit, force: float) -> Dictionary:
+	return {"taiji": u.taiji if WudangTriad.is_near(u, attacker) else 0, "wuji": u.wuji, "force": force}
+
+
+## 挨完一下还手：太极把力道还给贴身打来的人，无极震伤身边一圈，然后转层。
+## 还回去的不会再被还回来，也不会把人打倒。power 是打来那一招不带生克的摧破
+func _answer_hit(u: BattleUnit, attacker: BattleUnit, held: Dictionary, power: int) -> void:
+	if not u.is_alive:
 		return
-	attacker.apply_damage(back, false, attacker.position, 0.0)
-	hud.spawn_floating_text(attacker.get_head_world_pos() + Vector3(0.0, 0.30, 0.0), camera, "反震 -%d" % back, Wuxing.COLORS["guiyuan"], true, false, 1)
+	var layers := int(held["taiji"])
+	var back := WudangTriad.reflect_damage(layers, float(held["force"]))
+	if back > 0 and attacker.is_alive and attacker.hp > 1:
+		back = mini(attacker.hp - 1, Ward.strike(attacker, WudangTriad.reflect_break(layers, power), back))
+		attacker.apply_damage(back, false, attacker.position, 0.0)
+		hud.spawn_floating_text(attacker.get_head_world_pos() + Vector3(0.0, 0.30, 0.0), camera, "反震 -%d" % back, Wuxing.COLORS["guiyuan"], true, false, 1)
+		if InnerArts.reflect_slacks(u):
+			_mark(attacker, {"slack": 1})
+	if int(held["wuji"]) > 0 and not u.wuji_burst:
+		u.wuji_burst = true
+		u.wuji -= 1
+		for foe in get_foes(u):
+			if not foe.is_alive or foe.hp <= 1 or not WudangTriad.is_near(u, foe):
+				continue
+			var hurt := mini(foe.hp - 1, WudangTriad.burst_damage(foe))
+			foe.apply_damage(hurt, false, u.position, 0.12)
+			hud.spawn_floating_text(foe.get_head_world_pos() + Vector3(0.0, 0.60, 0.0), camera, "无极 -%d" % hurt, Wuxing.COLORS["guiyuan"], true, false, 1)
+	WudangTriad.after_hit(u)
 
 
 func _unit_by_id(id: String) -> BattleUnit:
@@ -2803,6 +2830,9 @@ func _after_landing() -> void:
 	if sk.has("next_hit"):
 		hero.next_hit_bonus = maxf(hero.next_hit_bonus, float(sk["next_hit"]))
 		hud.spawn_floating_text(hero.get_head_world_pos(), camera, "下一招 +%d%%" % roundi(hero.next_hit_bonus * 100.0), Color(0.70, 0.88, 1.00))
+	if sk.has("land_guiyuan"):
+		var near := get_foes(hero).filter(func(f: BattleUnit) -> bool: return WudangTriad.is_near(hero, f)).size()
+		WudangTriad.add_guiyuan(hero, mini(near, int(sk["land_guiyuan"])))
 	hero.next_move_bonus = maxi(hero.next_move_bonus, int(sk.get("next_move", 0)))
 	Statuses.cleanse(hero, int(sk.get("cleanse", 0)))
 	_slip_this_turn = _slip_this_turn or sk.has("slip")
@@ -3065,8 +3095,9 @@ func _apply_hit_effects(sk: Dictionary, u: BattleUnit, instant: bool) -> void:
 		u.mianjin_turns = 0
 	if not u.is_alive: # 打死了也要引爆绵劲，别的就不用留了
 		return
-	InnerArts.feed_taiji(u)
 	var marks: Dictionary = (sk.get("apply", {}) as Dictionary).duplicate()
+	if hero.wuji > 0 and Wuxing.skill_vein(hero, str(sk["id"])) == "chunyang": # 带着无极，火行招打中就烧
+		marks["burn"] = int(marks.get("burn", 0)) + 1
 	if sk.has("back_apply") and str(BattleUnit.compute_attack_relation(hero.grid_cell, u.grid_cell, u.facing_dir)["type"]) == "BACK":
 		for id: String in sk["back_apply"]:
 			marks[id] = int(marks.get(id, 0)) + int(sk["back_apply"][id])
@@ -3493,14 +3524,12 @@ func _execute_dummy_turn(dummy: BattleUnit, instant: bool = false) -> void:
 		else:
 			last_enemy_hit_dodged = false
 			dmg = maxi(1, roundi(dmg * InnerArts.deal_mult(dummy, dummy.vein) * InnerArts.take_mult(hero)))
-			var full := InnerArts.reflects(hero)
-			dmg = Ward.strike(hero, roundi(hero.max_ward * 0.25), dmg) # 木桩没有内力，按四下打破算
+			var held := _held_layers(hero, dummy, dmg)
+			dmg = WudangTriad.strike(hero, roundi(hero.max_ward * 0.25), dmg) # 木桩没有内力，按四下打破算
 			hero.apply_damage(dmg, dist <= 1, dummy.position)
-			InnerArts.feed_taiji(hero)
-			if full and hero.is_alive:
-				_reflect(dummy, dmg)
 			stage.trigger_camera_shake(0.08, 0.20)
 			hud.spawn_floating_text(hero.get_head_world_pos(), camera, "-%d" % dmg, Color(1.00, 0.36, 0.28), true)
+			_answer_hit(hero, dummy, held, 0)
 
 		if not instant:
 			await get_tree().create_timer(0.24 / speed_mult).timeout
@@ -3735,6 +3764,7 @@ func _best_auto_attack(from_cells: Array[Vector2i]) -> Dictionary:
 
 func _score_aoe(skill_idx: int, from_cell: Vector2i, aoe: Array[Vector2i]) -> float:
 	var total := 0.0
+	var marked := false
 	_auto_opens = false
 	_crowd = _count_foes(aoe) if skills[skill_idx].has("crowd_bonus") else 0
 	for c in aoe:
@@ -3748,6 +3778,10 @@ func _score_aoe(skill_idx: int, from_cell: Vector2i, aoe: Array[Vector2i]) -> fl
 			total += float(est["wound"]) * u.max_hp / maxi(1, InnerInjury.full_qi(u)) / InnerInjury.RATE * 0.6 # 内伤折成气血，按六成看
 			if est["ward"] == "held": # 打不破也算磨掉了一截护体
 				total += float(est["raw"]) * 0.35 * float(est["break_power"]) / float(u.ward)
+			marked = marked or Statuses.layers(u, "burn") + Statuses.layers(u, "slack") > 0
+	if total > 0.0: # 归元没满时，能攒的招高看一点
+		var gain := WudangTriad.gain_of(skills[skill_idx], Wuxing.skill_vein(hero, str(skills[skill_idx]["id"])), marked)
+		total += hero.atk * AUTO_GUIYUAN * mini(gain, WudangTriad.MAX_GUIYUAN - hero.guiyuan)
 	return total
 
 
@@ -5026,6 +5060,7 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 			var aoe: Array[Vector2i] = plan["aoe"]
 			if plan["leap_to"] == BattleGrid.INVALID_CELL and unit.grid_cell != plan["move_to"]: # 没走成，按站的地方重算
 				aoe = EnemyAI.throw_cells(sk, unit.grid_cell, tgt_dir, get_occupied_cells(unit)) if shape == "THROW" else EnemyAI.compute_shape_cells(shape, unit.grid_cell, tgt_dir)
+			var marked := get_foes(unit).any(func(f: BattleUnit) -> bool: return aoe.has(f.grid_cell) and Statuses.layers(f, "burn") + Statuses.layers(f, "slack") > 0)
 			var landed := false # 留手时打中也可能是 0 伤，不能看伤害
 			for foe in get_foes(unit): # 一招扫到几个就打几个；result 只记盯上的那个
 				if foe != target and aoe.has(foe.grid_cell):
@@ -5035,6 +5070,8 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 			if aoe.has(target.grid_cell) and target.is_alive:
 				_resolve_bandit_hit(unit, target, sid, sk, tgt_dir, result)
 				landed = landed or not bool(result["dodged"])
+			if landed and unit.vein == Wuxing.MIXED:
+				WudangTriad.add_guiyuan(unit, WudangTriad.gain_of(sk, unit.vein, marked))
 			if shown:
 				if not await EnemySkillShow.finish(self, unit, sid, tgt_dir, landed, gen): return result
 			elif not instant:
@@ -5047,6 +5084,7 @@ func _execute_bandit_turn(unit: BattleUnit, instant: bool = false) -> Dictionary
 	unit.atb = 0.0
 	if sid != "" and sid != EnemyAI.REST and sid != EnemyAI.CHANNEL:
 		unit.next_hit_bonus = 0.0
+		WudangTriad.spend(unit, EnemyAI.get_skill(sid))
 	_end_unit_turn(unit)
 	enemy_target = null
 	if unit.is_ally: # 友方身上的破甲和主角一样，自己回合结束时扣
@@ -5098,8 +5136,11 @@ func _resolve_bandit_hit(unit: BattleUnit, target: BattleUnit, sid: String, sk: 
 			result["blocked"] = true
 			hud.spawn_floating_text(target.get_head_world_pos() + Vector3(0.0, 0.36, 0.0), camera, "撞击!", Color(1.0, 0.56, 0.30))
 
-	dmg = Ward.strike(target, Ward.enemy_power(unit, sk, target), dmg)
-	dmg = InnerInjury.strike(target, dmg, InnerInjury.enemy_share(sk) if unit.front_art != "" else float(sk.get("inner", 0.0)))
+	var power := Ward.enemy_power(unit, sk)
+	var share := InnerInjury.enemy_share(sk) if unit.front_art != "" else float(sk.get("inner", 0.0))
+	var held := _held_layers(target, unit, dmg * (1.0 - share))
+	dmg = WudangTriad.strike(target, Ward.enemy_power(unit, sk, target), dmg)
+	dmg = InnerInjury.strike(target, dmg, share)
 	var kept := target.min_hp # 切磋的对手本来就锁着血，打完要还回去
 	var spare := float(sk.get("spare_pct", 0.0))
 	if spare > 0.0: # 留手：这一招打不倒人，至少给对方留这么多气血
@@ -5129,14 +5170,11 @@ func _resolve_bandit_hit(unit: BattleUnit, target: BattleUnit, sid: String, sk: 
 		hud.spawn_floating_text(target.get_head_world_pos() + Vector3(0.0, 0.62, 0.0), camera, "破甲", Color(0.95, 0.66, 0.40))
 	# 招式和运功带的状态（锁步刺的封步、刀客的流血……）
 	if target.is_alive:
-		var full := InnerArts.reflects(target)
-		InnerArts.feed_taiji(target)
 		_mark(target, sk.get("apply", {}))
 		if BeastMoves.coiled(target) and (sk.get("apply", {}) as Dictionary).has(BeastMoves.COIL):
 			target.coiled_by = unit
 		_mark(target, InnerArts.buff(unit, "hit", {}))
-		if full:
-			_reflect(unit, dmg)
+		_answer_hit(target, unit, held, power)
 
 	if not target.is_alive and not target.is_player:
 		hud.spawn_floating_text(target.get_head_world_pos() + Vector3(0.0, 0.44, 0.0), camera, "退下歇口气" if target.is_ally else "击破!", Color(1.00, 0.88, 0.36), true, false, 2)

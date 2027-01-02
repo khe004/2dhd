@@ -25,11 +25,10 @@ const REST_QI := 60
 const REST_HP := 60
 const REST_WARD := 0.15
 const REST_STAMINA := 15
-const TAIJI_TAKE := 0.05 # 每层太极少受多少伤害
-const TAIJI_DEAL := 0.10 # 太极剑、太极拳每层多加多少
-const REFLECT := 0.20
+const TAIJI_TAKE := 0.06 # 每层太极少受多少伤害
+const TAIJI_DEAL := 0.08 # 太极剑每层多加多少，太极拳再多一点
 
-## 前台运功：cost 真气、qi 回多少、cd、next 下一招加伤；
+## 前台运功：cost 真气、qi 回多少、cd、next 下一招加伤、note 和 more 是说明；
 ## 三回合增益：deal 伤害、break 摧破、guard 对方摧破你时打几折、cost_mult 出招真气
 const CHANNEL := {
 	TUNA: {"qi": NOURISH_QI, "cd": 3, "next": 0.25, "tag": "心法 · 养气", "note": "下一招 +25%"},
@@ -37,8 +36,8 @@ const CHANNEL := {
 	LUOHAN: {"break": 1.30, "tag": "心法 · 摧破", "note": "摧破 +30%"},
 	HOUTU: {"ward_cap": 0.50, "tag": "心法 · 护体", "note": "护体上限 +50%"},
 	EMEI: {"cost_mult": 0.50, "tag": "心法 · 省真气", "note": "出招真气减半"},
-	CHUNYANG: {"deal": 1.25, "tag": "心法 · 增伤", "note": "出招增伤 25%"},
-	TAIJI: {"guard": 0.70, "ward": 0.40, "taiji": 2, "tag": "心法 · 守势", "note": "护体回四成，太极 2 层"},
+	CHUNYANG: {"deal": 1.25, "wuji": 1, "tag": "心法 · 增伤", "note": "出招增伤 25%", "more": "太极化无极，至少 1 层"},
+	TAIJI: {"guard": 0.70, "ward": 0.40, "guiyuan": 2, "taiji": 2, "tag": "心法 · 守势", "note": "护体回四成", "more": "归元 2 层，太极 2 层"},
 	DANDING: {"deal": 1.15, "break": 1.15, "tag": "心法 · 攻势", "note": "伤害、摧破 +15%"},
 	YIJIN: {"mend": 0.30, "once": true, "tag": "心法 · 护体", "note": "破体也能聚起三成护体"},
 	XUANYIN: {"hit": {"frost": 1}, "tag": "心法 · 寒劲", "note": "打中叠寒霜"},
@@ -54,7 +53,7 @@ const PERKS := {
 	HOUTU: [[5, "运功", "再叠身边敌人 1 层封步"], [10, "常驻", "调息多回一成半护体"]],
 	EMEI: [[4, "运功", "清掉自己 2 层负面状态"], [7, "常驻", "每回合回 10 真气"], [10, "常驻", "真气过半时少受一成伤害"]],
 	CHUNYANG: [[4, "运功", "身边一圈敌人各叠 2 层灼烧"], [7, "常驻", "火行招式伤害 +10%"], [10, "常驻", "打中灼烧的敌人，回 10 真气"]],
-	TAIJI: [[4, "常驻", "开打自带 1 层太极"], [7, "常驻", "太极上限变 5 层"], [10, "常驻", "太极叠满时挨打，还回两成伤害"]],
+	TAIJI: [[4, "常驻", "开打自带 1 层太极"], [7, "常驻", "太极上限变 5 层"], [10, "常驻", "被太极反震到的人，叠 1 层卸劲"]],
 	DANDING: [[4, "常驻", "调息多回三成"], [7, "常驻", "绝式少耗两成真气"], [10, "常驻", "每场第一次绝式不耗真气"]],
 	YIJIN: [[4, "运功", "清光自己的负面状态"], [7, "常驻", "破体少一回合"], [10, "常驻", "每场一次，气血见底时不倒，回三成"]],
 }
@@ -116,6 +115,8 @@ static func channel_def(art: String, rank: int) -> Dictionary:
 	var notes: Array[String] = ["气血 +%d" % HEAL]
 	if c.has("note"):
 		notes.append(str(c["note"]))
+	if c.has("more"):
+		notes.append(str(c["more"]))
 	var out := {"tag": c["tag"], "range": 0, "qi_cost": 0 if c.has("qi") else COST, "qi_gain": 0, "cd": int(c.get("cd", 4)), "notes": notes}
 	if c.has("qi"):
 		out["qi_gain"] = int(c["qi"]) + (15 if art in [TUNA, TAIHUA] and rank >= 5 else 0)
@@ -167,7 +168,11 @@ static func start_channel(u: BattleUnit, ring: Array[BattleUnit]) -> void:
 		u.ward_broken = 0
 		u.ward = mini(u.max_ward, u.ward + roundi(u.max_ward * float(c["mend"])))
 	u.ward_shown = u.ward
-	u.taiji = mini(u.max_taiji, u.taiji + int(c.get("taiji", 0)))
+	WudangTriad.add_guiyuan(u, int(c.get("guiyuan", 0)))
+	WudangTriad.add_taiji(u, int(c.get("taiji", 0)))
+	if c.has("wuji"):
+		WudangTriad.turn_to_wuji(u)
+		u.wuji = maxi(int(c["wuji"]), u.wuji) # 手里没有太极，也起一层
 	if fronts(u, EMEI, 4):
 		Statuses.cleanse(u, 2)
 	if fronts(u, YIJIN, 4):
@@ -190,6 +195,7 @@ static func end_buff(u: BattleUnit) -> void:
 
 static func begin_turn(u: BattleUnit) -> void:
 	u.taiji_fed = false
+	WudangTriad.begin_turn(u)
 	u.qi = mini(u.max_qi, u.qi + roundi(((5 if knows(u, TAIHUA, 10) else 0) + (10 if knows(u, EMEI, 7) else 0)) * Statuses.qi_mult(u)))
 	if u.channel_cd > 0 and not Statuses.is_frozen(u):
 		u.channel_cd -= 1
@@ -219,15 +225,16 @@ static func rest(u: BattleUnit) -> Dictionary:
 	return {"hp": u.hp - hp, "qi": u.qi - qi}
 
 
-## 挨了一下：练太极功的每回合攒 1 层
+## 挨了一下：练太极功的，没有归元也每回合攒 1 层
 static func feed_taiji(u: BattleUnit) -> void:
 	if not u.taiji_fed and u.is_alive and knows(u, TAIJI, 1):
 		u.taiji_fed = true
-		u.taiji = mini(u.max_taiji, u.taiji + 1)
+		WudangTriad.add_taiji(u, 1)
 
 
-static func reflects(u: BattleUnit) -> bool:
-	return u.taiji >= u.max_taiji and knows(u, TAIJI, 10)
+## 反震到的人叠一层卸劲
+static func reflect_slacks(u: BattleUnit) -> bool:
+	return knows(u, TAIJI, 10)
 
 
 static func is_immune(u: BattleUnit, status: String) -> bool:
@@ -244,7 +251,7 @@ static func second_wind(u: BattleUnit) -> bool:
 
 ## 打出去的伤害乘多少（vein 是这一招的五行）
 static func deal_mult(u: BattleUnit, vein: String) -> float:
-	var m := float(buff(u, "deal", 1.0)) * Statuses.deal_mult(u)
+	var m := float(buff(u, "deal", 1.0)) * Statuses.deal_mult(u) * WudangTriad.deal_mult(u)
 	return m * (1.10 if vein == "chunyang" and knows(u, CHUNYANG, 7) else 1.0)
 
 

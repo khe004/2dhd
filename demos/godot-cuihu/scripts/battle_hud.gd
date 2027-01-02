@@ -642,8 +642,12 @@ func update_battle_state(
 		buffs.append("剑气 %d" % hero.sword_qi)
 	if hero.fist_force > 0:
 		buffs.append("拳劲 %d" % hero.fist_force)
+	if hero.guiyuan > 0:
+		buffs.append("归元 %d" % hero.guiyuan)
 	if hero.taiji > 0:
 		buffs.append("太极 %d" % hero.taiji)
+	if hero.wuji > 0:
+		buffs.append("无极 %d" % hero.wuji)
 	if hero.qi_buff_turns > 0:
 		buffs.append("运功 %d" % mini(hero.qi_buff_turns, InnerArts.BUFF_TURNS))
 	if hero.next_hit_bonus > 0.0:
@@ -1012,6 +1016,10 @@ static func _marks_of(u: BattleUnit) -> Array:
 		out.append(["扣", "chunyang", u.pulse_locks])
 	if u.raging:
 		out.append(["狂", "chunyang", 1])
+	if u.guiyuan > 0:
+		out.append(["归", "guiyuan", u.guiyuan])
 	if u.taiji > 0:
-		out.append(["极", "guiyuan", u.taiji])
+		out.append(["太", "guiyuan", u.taiji])
+	if u.wuji > 0:
+		out.append(["无", "guiyuan", u.wuji])
 	return out

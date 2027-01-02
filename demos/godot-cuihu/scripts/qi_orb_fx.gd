@@ -20,6 +20,21 @@ const STYLES := {
 		"pattern": 1, "flow": 0.8, "motion": 1, "roam": 1.7,
 		"period": 4.0, "beat": [], "rise": 0.0, "fade": 0.0, "low": 0.16,
 	},
+	"triad_guiyuan": { # 归元：素白一层，往里收，像慢慢吸气
+		"light": Color(1.0, 1.0, 0.97), "film": Color(0.86, 0.91, 0.92), "second": Color(0.86, 0.91, 0.92),
+		"pattern": 2, "flow": 1.0, "motion": 0, "roam": 0.0,
+		"period": 4.6, "beat": [], "rise": 0.0, "fade": 0.0, "low": 0.55,
+	},
+	"triad_taiji": { # 太极：一白一墨两股气慢慢转
+		"light": Color(1.0, 1.0, 0.97), "film": Color(0.72, 0.78, 0.80), "second": Color(0.07, 0.09, 0.11),
+		"pattern": 3, "flow": 1.0, "motion": 0, "roam": 0.0,
+		"period": 5.2, "beat": [], "rise": 0.0, "fade": 0.0, "low": 0.75,
+	},
+	"triad_wuji": { # 无极：亮环一圈圈往外荡
+		"light": Color(0.96, 0.98, 1.0), "film": Color(0.66, 0.80, 0.92), "second": Color(0.66, 0.80, 0.92),
+		"pattern": 4, "flow": 1.0, "motion": 0, "roam": 0.0,
+		"period": 2.4, "beat": [], "rise": 0.0, "fade": 0.0, "low": 0.70,
+	},
 }
 ## 只为看颜色备的几种，先不定归哪门武学：亮边、薄膜、另一股丝、花纹、一轮几秒
 const TINTS := {

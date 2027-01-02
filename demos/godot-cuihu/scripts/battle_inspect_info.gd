@@ -67,8 +67,13 @@ static func states(u: BattleUnit, hero_atk: int) -> Array[Dictionary]:
 		add.call("架", "houtu", "架招", "%d 回合" % u.guard_turns, "正面少受 %s，出招多打 %s，侧面和背后照旧" % [CharacterPage._pct(u.guard_front_dr), CharacterPage._pct(u.guard_atk_buff)], true)
 	if u.qi_buff_turns > 0:
 		add.call("运", u.vein if u.vein != "" else "guiyuan", "运功", "%d 回合" % mini(u.qi_buff_turns, InnerArts.BUFF_TURNS), channel_effect(u) + "，破体就散", true)
+	if u.guiyuan > 0:
+		var does := "挡下 %s 伤害，每挡 %d 点耗 1 真气" % [CharacterPage._pct(WudangTriad.BLOCK * u.guiyuan), int(WudangTriad.DAMAGE_PER_QI)] if WudangTriad.has_qi(u) else "真气不到三成，每回合回 %s" % CharacterPage._pct(WudangTriad.REGAIN)
+		add.call("归", "guiyuan", "归元", "%d / %d 层" % [u.guiyuan, WudangTriad.MAX_GUIYUAN], does + "。挨一下，一层化成太极", true)
 	if u.taiji > 0:
-		add.call("极", "guiyuan", "太极", "%d / %d 层" % [u.taiji, u.max_taiji], "少受 %s 伤害" % CharacterPage._pct(InnerArts.TAIJI_TAKE * u.taiji), true)
+		add.call("太", "guiyuan", "太极", "%d / %d 层" % [u.taiji, u.max_taiji], "少受 %s 伤害，贴身打来的力道还回去 %s" % [CharacterPage._pct(InnerArts.TAIJI_TAKE * u.taiji), CharacterPage._pct(WudangTriad.REFLECT * u.taiji)], true)
+	if u.wuji > 0:
+		add.call("无", "guiyuan", "无极", "%d / %d 层" % [u.wuji, WudangTriad.MAX_WUJI], "出招多打 %s。挨打时用一层，震掉身边每人 %s 气血" % [CharacterPage._pct(WudangTriad.WUJI_DEAL * u.wuji), CharacterPage._pct(WudangTriad.BURST)], true)
 	if u.sword_qi > 0:
 		add.call("剑", "jinglei", "剑气", "%d / %d 层" % [u.sword_qi, u.max_sword_qi], "武当绝式出手时引爆，每层威力 +%s" % CharacterPage._pct(BattleManager.SWORD_QI_MULT), true)
 	if u.fist_force > 0:
@@ -192,7 +197,7 @@ static func _enemy_move(sid: String, u: BattleUnit, i: int) -> Dictionary:
 		"attack": 0, "break": 0, "inner": 0.0, "desc": "", "lines": lines, "perks": [], "rank": 0, "blocked": "",
 	}
 	if mult > 0.0:
-		m["attack"] = roundi(u.atk * mult * u.get_atk_buff_mult() * InnerArts.deal_mult(u, u.vein) * (1.0 + u.next_hit_bonus))
+		m["attack"] = roundi(u.atk * mult * WudangTriad.spend_mult(u, sk) * u.get_atk_buff_mult() * InnerArts.deal_mult(u, u.vein) * (1.0 + u.next_hit_bonus))
 		m["break"] = Ward.enemy_power(u, sk)
 		m["inner"] = InnerInjury.enemy_share(sk) if u.front_art != "" else float(sk.get("inner", 0.0))
 	match str(sk["shape"]):
@@ -224,6 +229,10 @@ static func _enemy_move(sid: String, u: BattleUnit, i: int) -> Dictionary:
 		lines.append("气血不到 %s 才会用" % CharacterPage._pct(float(sk["hp_threshold"])))
 	if sk.has("spare_pct"):
 		lines.append("留手，打不倒人")
+	if int(sk.get("guiyuan", 0)) > 0 and u.vein == Wuxing.MIXED:
+		lines.append("打中攒归元 %d 层" % int(sk["guiyuan"]))
+	if bool(sk.get("taiji", false)):
+		lines.append("用光太极，每层威力 +%s，变成无极" % CharacterPage._pct(InnerArts.TAIJI_DEAL))
 	var marks: Dictionary = sk.get("apply", {})
 	for id: String in marks:
 		lines.append("打中叠%s %d 层" % [Statuses.INFO[id]["name"], int(marks[id])])

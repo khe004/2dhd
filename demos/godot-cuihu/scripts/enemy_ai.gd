@@ -151,7 +151,7 @@ static func estimate_enemy_damage(attacker: BattleUnit, defender: BattleUnit, sk
 	if mult <= 0.0:
 		return {"damage": 0, "relation": rel, "front_dr": 0.0}
 	var def_eff := float(defender.get_effective_def()) * DEF_COEFF
-	var base := maxf(MIN_DAMAGE, float(attacker.atk) * mult * attacker.get_atk_buff_mult() - def_eff) * InnerArts.deal_mult(attacker, attacker.vein) * (1.0 + attacker.next_hit_bonus) * InnerArts.take_mult(defender)
+	var base := maxf(MIN_DAMAGE, float(attacker.atk) * mult * WudangTriad.spend_mult(attacker, sk) * attacker.get_atk_buff_mult() - def_eff) * InnerArts.deal_mult(attacker, attacker.vein) * (1.0 + attacker.next_hit_bonus) * InnerArts.take_mult(defender)
 	var rel_type := str(rel["type"])
 	var total := apply_guard_reduction(defender, rel_type, base, float(rel["mult"]))
 	var front_dr := defender.get_effective_front_dr() if rel_type == "FRONT" else 0.0

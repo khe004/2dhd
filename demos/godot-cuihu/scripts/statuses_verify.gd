@@ -143,7 +143,7 @@ static func run(main_node: Node) -> void:
 	foe = _bm.dummies[0]
 	check.call(hero.max_taiji == 5 and hero.taiji == 1, "taiji_opens_with_a_layer", "%d/%d" % [hero.taiji, hero.max_taiji])
 	hero.taiji = 5
-	check.call(is_equal_approx(InnerArts.take_mult(hero), 0.75) and InnerArts.reflects(hero), "full_taiji_softens_and_returns")
+	check.call(is_equal_approx(InnerArts.take_mult(hero), 0.70) and InnerArts.reflect_slacks(hero), "full_taiji_softens_and_slacks")
 	_leave()
 	_front(ms, InnerArts.HOUTU, 5)
 	_enter("wudang_spar_song")
@@ -166,7 +166,7 @@ static func run(main_node: Node) -> void:
 
 	# ---------- 4. 招式各重特效：每条都有字，改的那几项战斗里都认得
 	var known := ["apply", "worn", "broken_sword_qi", "next_move", "mianjin_turns", "back_apply", "crowd_bonus", "next_hit", "behind_cd", "cleanse", "sword_qi", "full_cd", "cd", "taiji_deal", "taiji_keep", "range", "detonate_bonus", "broken_lock", "knockback", "wall_root", "mianjin_bonus", "hit_ward", "bleed_bonus", "slip", "first_free"]
-	var code := FileAccess.get_file_as_string("res://scripts/battle_manager.gd")
+	var code := FileAccess.get_file_as_string("res://scripts/battle_manager.gd") + FileAccess.get_file_as_string("res://scripts/wudang_triad.gd")
 	var bad: Array[String] = []
 	for sid: String in MovePerks.TABLE:
 		if BattleManager.skill_def(sid).is_empty():

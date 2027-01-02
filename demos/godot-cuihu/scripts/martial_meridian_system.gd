@@ -800,9 +800,9 @@ func remove_sub_internal(art_id: String, in_battle: bool = false) -> Dictionary:
 	return {"ok": true, "sub_internal_ids": sub_internal_ids.duplicate()}
 
 
-## 校验 1 主 + 3 副跨脉冲突与归元调和：
+## 校验 1 主 + 3 副跨脉冲突与混元调和：
 ## - 若任意副挂脉系与主修脉系（或副挂之间）五行相克，产生冲突数；
-## - 若已装备归元脉心法（主修或副挂皆可），归元调和完全化解耗气惩罚！
+## - 若已装备归元脉心法（主修或副挂皆可），混元调和完全化解耗气惩罚！
 func compute_internal_harmony() -> Dictionary:
 	var p_art := get_primary_art()
 	var p_vein := p_art.vein_id if p_art != null else "guiyuan"
@@ -830,7 +830,7 @@ func compute_internal_harmony() -> Dictionary:
 	if raw_conflicts > 0:
 		if has_guiyuan:
 			status = "harmonized"
-			label = "归元调和（化解 %d 处跨脉冲突）" % raw_conflicts
+			label = "混元调和（化解 %d 处跨脉冲突）" % raw_conflicts
 			penalty = 0.0
 		else:
 			status = "conflict"
@@ -1195,7 +1195,7 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 			crit_atb_bonus = maxi(crit_atb_bonus, int(b.get("crit_atb_bonus", 0)))
 			kill_atb_refund = maxi(kill_atb_refund, int(b.get("kill_atb_refund", 0)))
 
-	# 4. 跨脉冲突耗气惩罚 vs 归元调和与阴脉减耗
+	# 4. 跨脉冲突耗气惩罚 vs 混元调和与阴脉减耗
 	var harmony := compute_internal_harmony()
 	var qi_cost_mult := clampf(1.0 + float(harmony["qi_cost_penalty"]) - qi_cost_reduction, 0.70, 1.40)
 

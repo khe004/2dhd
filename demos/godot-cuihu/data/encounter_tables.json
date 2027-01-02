@@ -453,7 +453,7 @@
       {"id": "houshan_tiger", "rage": {"at": 50, "atk": 1.38, "spd": 1.35, "def": 0.7, "move": 1, "swap": {"tiger_pounce": "tiger_frenzy"}}, "name": "老虎", "subtitle": "险林霸主", "sprite": "beast_tiger", "sheet_cell": [160, 128], "head_px": 92, "portrait_region": [58, 34, 44, 44], "cell": [9, 5], "facing": [-1, 0], "hp": 990, "vein": "jingang", "neili": 72, "ward": 48, "qi": 100, "atk": 150, "def": 46, "spd": 112, "move": 4, "init_atb": 340, "role": "boss_bruiser", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["tiger_pounce", "tiger_swipe", "beast_bite"]}
     ]},
     "houshan_python": {"name": "寒潭·巨蟒", "short_label": "巨蟒", "stage_title": "武当后山 · 寒潭", "stage": "houshan_pool", "victory_text": "巨蟒没了声息", "defeat_text": "不敌巨蟒 · 且退回去调息", "repeatable": true, "victory_rewards": {"source": "houshan_python", "daily_key": "houshan_python_daily", "daily_limit": 1, "first_victory_flag": "houshan_python_first_win", "first_victory": {"martial_points": 30, "silver": 0, "morality": 0, "toast": "寒潭的巨蟒伏诛，潭边可以走人了。武学点 +30"}, "repeat_toast": "今天潭边已经清静了。"}, "units": [
-      {"id": "houshan_python", "name": "巨蟒", "subtitle": "寒潭老蟒", "sprite": "beast_python", "sheet_cell": [160, 112], "head_px": 100, "portrait_region": [58, 15, 40, 40], "cell": [8, 4], "facing": [-1, 0], "hp": 990, "vein": "xuanyin", "neili": 72, "ward": 68, "qi": 100, "atk": 138, "def": 45, "spd": 100, "move": 3, "init_atb": 300, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["python_lash", "python_strike", "python_coil"]}
+      {"id": "houshan_python", "name": "巨蟒", "subtitle": "寒潭老蟒", "sprite": "beast_python", "sheet_cell": [160, 112], "head_px": 100, "portrait_region": [58, 15, 40, 40], "cell": [8, 4], "facing": [-1, 0], "hp": 990, "vein": "xuanyin", "neili": 72, "ward": 68, "qi": 100, "atk": 148, "def": 45, "spd": 100, "move": 3, "init_atb": 300, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["python_lash", "python_strike", "python_coil"]}
     ]},
     "houshan_wolves": {"name": "松岭·狼群", "short_label": "狼群", "stage_title": "武当后山 · 松岭", "stage": "houshan_pines", "victory_text": "狼群散入松林", "defeat_text": "不敌狼群 · 且退回去调息", "repeatable": true, "victory_rewards": {"source": "houshan_wolves", "daily_key": "houshan_wolves_daily", "daily_limit": 1, "first_victory_flag": "houshan_wolves_first_win", "first_victory": {"martial_points": 30, "silver": 0, "morality": 0, "toast": "松岭的狼群散了，猎户棚又能住人了。武学点 +30"}, "repeat_toast": "今天松岭已经清静了。"}, "units": [
       {"id": "wolf_alpha", "name": "头狼", "subtitle": "松岭狼群", "sprite": "beast_wolf_alpha", "sheet_cell": [128, 112], "head_px": 72, "portrait_region": [41, 33, 38, 38], "cell": [9, 5], "facing": [-1, 0], "hp": 420, "vein": "jinglei", "neili": 72, "ward": 48, "qi": 100, "atk": 118, "def": 26, "spd": 120, "move": 5, "init_atb": 360, "role": "aggressive_melee", "rim_strength": 0.0, "rim_color": [0.8, 0.8, 0.8], "skills": ["wolf_leap", "beast_bite"]},
@@ -608,15 +608,15 @@
     "arena_frost_palm": {"name": "寒霜掌", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "LINE_2", "inner": 0.6, "mult": 1.1, "heavy": false},
     "arena_frost_pin": {"name": "玄冰锁步", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "REACH_2", "mult": 1.15, "apply": {"root": 1}, "heavy": false},
     "arena_frost_sweep": {"name": "霜天横扫", "qi_cost": 45, "qi_gain": 0, "cd": 3, "shape": "ROW_3", "inner": 0.3, "mult": 1.35, "heavy": true},
-    "wd_sword_point": {"name": "太极剑·点剑", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "SINGLE", "mult": 1.0, "heavy": false},
-    "wd_yunshou": {"name": "云手", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "SINGLE", "inner": 0.5, "mult": 1.2, "knockback": 1, "heavy": false},
+    "wd_sword_point": {"name": "太极剑·点剑", "guiyuan": 1, "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "SINGLE", "mult": 1.0, "heavy": false},
+    "wd_yunshou": {"name": "云手", "guiyuan": 1, "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "SINGLE", "inner": 0.5, "mult": 1.2, "knockback": 1, "heavy": false},
     "wd_shen_liuyun": {"name": "第一招·流云剑", "call": "看好了，流云剑！", "qi_cost": 0, "qi_gain": 0, "cd": 0, "shape": "LINE_2", "mult": 1.0, "heavy": false},
-    "wd_shen_liangyi": {"name": "第二招·两仪剑", "call": "还站着？两仪剑！", "qi_cost": 0, "qi_gain": 0, "cd": 0, "shape": "ROW_3", "inner": 0.2, "mult": 1.2, "heavy": true},
-    "wd_shen_taiji": {"name": "第三招·太极剑", "call": "小心身后！", "qi_cost": 0, "qi_gain": 0, "cd": 0, "shape": "ROW_3", "inner": 0.3, "mult": 1.3, "leap_behind": true, "spare_pct": 15, "heavy": true},
-    "wd_white_snake": {"name": "太极剑·白蛇吐信", "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "LINE_2", "mult": 1.0, "heavy": false},
+    "wd_shen_liangyi": {"name": "第二招·两仪剑", "guiyuan": 2, "call": "还站着？两仪剑！", "qi_cost": 0, "qi_gain": 0, "cd": 0, "shape": "ROW_3", "inner": 0.2, "mult": 1.2, "heavy": true},
+    "wd_shen_taiji": {"name": "第三招·太极剑", "taiji": true, "call": "小心身后！", "qi_cost": 0, "qi_gain": 0, "cd": 0, "shape": "ROW_3", "inner": 0.3, "mult": 1.3, "leap_behind": true, "spare_pct": 15, "heavy": true},
+    "wd_white_snake": {"name": "太极剑·白蛇吐信", "guiyuan": 1, "qi_cost": 0, "qi_gain": 20, "cd": 0, "shape": "LINE_2", "mult": 1.0, "heavy": false},
     "wd_lock_point": {"name": "踏罡锁步", "qi_cost": 30, "qi_gain": 0, "cd": 2, "shape": "REACH_2", "mult": 1.1, "apply": {"root": 1}, "heavy": false},
-    "wd_liangyi_sweep": {"name": "两仪剑·分阴阳", "qi_cost": 40, "qi_gain": 0, "cd": 3, "shape": "ROW_3", "inner": 0.2, "mult": 1.2, "heavy": true},
-    "wd_taiji_sweep": {"name": "太极剑·大魁星", "qi_cost": 40, "qi_gain": 0, "cd": 2, "shape": "ROW_3", "inner": 0.3, "mult": 1.25, "heavy": true},
+    "wd_liangyi_sweep": {"name": "两仪剑·分阴阳", "guiyuan": 2, "qi_cost": 40, "qi_gain": 0, "cd": 3, "shape": "ROW_3", "inner": 0.2, "mult": 1.2, "heavy": true},
+    "wd_taiji_sweep": {"name": "太极剑·大魁星", "taiji": true, "qi_cost": 40, "qi_gain": 0, "cd": 2, "shape": "ROW_3", "inner": 0.3, "mult": 1.25, "heavy": true},
     "wd_taiji_guard": {"name": "太极圈", "qi_cost": 40, "qi_gain": 0, "cd": 4, "shape": "SELF", "mult": 0.0, "guard_turns": 2, "heal": 90, "atk_buff": 0.1, "front_dr": 0.35, "hp_threshold": 0.7, "heavy": false}
   }
 }

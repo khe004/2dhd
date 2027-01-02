@@ -28,6 +28,10 @@ static func run(main_node: Node, spec: String) -> void:
 		atmo.set_atmosphere_from_names(arg[3], "clear", false, true)
 		for p in [atmo.spring_petals, atmo.spring_catkins, atmo.autumn_maple_leaves, atmo.snow_particles]:
 			p.visible = p.emitting
+	if sid == "triad":
+		await _run_triad(bm)
+		tree.quit(0)
+		return
 	if sid == "orb":
 		await _run_orb(bm)
 		tree.quit(0)
@@ -197,6 +201,23 @@ static func _run_orb(bm: BattleManager) -> void:
 			o.styles.assign(step[1])
 		bm.hud.spawn_floating_text(bm.hero.get_head_world_pos(), bm.camera, step[0], Color.WHITE, true)
 		await tree.create_timer(step[2]).timeout
+
+
+## 归元、太极、无极的样板：各来一段，再三种叠着。--demo-skill=triad,,heifeng_bandits
+static func _run_triad(bm: BattleManager) -> void:
+	var tree := bm.get_tree()
+	var rest := _line_up(bm)
+	await tree.create_timer(0.8).timeout
+	var orbs: Array[QiOrbFx] = [_orb_of(bm.hero), _orb_of(rest[0])]
+	bm.grid.clear_all_tiles()
+	rest[0].set_grid_cell(Vector2i(8, 5), true)
+	for step: Array in [["归元", ["triad_guiyuan"]], ["太极", ["triad_taiji"]], ["无极", ["triad_wuji"]], ["三种叠着", ["triad_guiyuan", "triad_taiji", "triad_wuji"]]]:
+		if OS.has_environment("DEMO_ONLY") and step[0] != OS.get_environment("DEMO_ONLY"):
+			continue
+		for o in orbs:
+			o.styles.assign(step[1])
+		bm.hud.spawn_floating_text(bm.hero.get_head_world_pos(), bm.camera, step[0], Color.WHITE, true)
+		await tree.create_timer(4.0).timeout
 
 
 ## 这个人身上的斗气，改成由录像指定样子

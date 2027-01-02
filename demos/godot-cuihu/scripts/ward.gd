@@ -108,6 +108,7 @@ static func strike(target: BattleUnit, power: int, raw_damage: int) -> int:
 			target.ward = 0
 			target.ward_broken = InnerArts.broken_turns(target)
 			InnerArts.end_buff(target) # 破体，运着的功也散了
+			WudangTriad.shatter(target)
 			target.ward_event = "break"
 	return int(r["damage"])
 

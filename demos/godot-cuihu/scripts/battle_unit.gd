@@ -84,6 +84,10 @@ var taiji: int = 0 # 太极：太极功运功、挨打时攒，太极剑、太�
 var max_taiji: int = 3
 var taiji_fed: bool = false # 这一回合已经攒过了
 var second_wind_used: bool = false
+var guiyuan: int = 0 # 归元、无极（#150，规则在 wudang_triad.gd）
+var guiyuan_turned: int = 0 # 这一回合已经有几层归元化成太极
+var wuji: int = 0
+var wuji_burst: bool = false # 这一回合震过了
 
 # 敌方（任务 #3）：招式、冷却、AI 职业与架招 / 减益
 var enemy_skill_ids: Array[String] = []
@@ -429,6 +433,7 @@ func _clear_enemy_state() -> void:
 	max_taiji = 3
 	taiji_fed = false
 	second_wind_used = false
+	WudangTriad.clear(self)
 	next_hit_bonus = 0.0
 	sword_qi = 0
 	max_sword_qi = MAX_SWORD_QI
