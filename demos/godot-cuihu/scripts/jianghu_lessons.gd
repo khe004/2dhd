@@ -1,7 +1,7 @@
 class_name JianghuLessons
 extends Node
 
-## 江湖武学从哪儿学：周铁拳、裴先生、铁臂散修、书院旧稿、赵镖头。
+## 江湖武学从哪儿学：周铁拳、裴先生、铁臂散修、书院旧稿、赵镖头。好武功不卖，打赢主人才教，越好的越难打。
 ## 台词在 dialogues.json，跑腿的事在 quests.json；这里只管该说哪一段、跑到哪一步、最后学到什么。
 ## 进度全在任务状态和旗标里，存档格式不用改
 
@@ -11,8 +11,13 @@ const QUEST_ZHAO := "q_jh_zhao"
 const FLAG_JAR_LIE := "jianghu_jar_lie" # 替罗伯瞒了那半坛药酒
 const FLAG_SPAR_WON := "jianghu_spar_tiebi_first_win"
 const FLAG_ARENA_WON := "wudang_arena_tiebi_first_win"
-const REWARD := {QUEST_ZHOU: "kaibei_hand", QUEST_ZHAO: "art_houtu"}
-const CONDS := ["zhou_offer", "zhao_offer"]
+const CONDS := ["zhou_offer", "zhao_offer", "errand_zhou", "errand_zhao", "zhao_open", "light_left", "full_left"] # 另有 new:<武功>，还没学会
+## 打完接着说哪一段：[找谁, 赢了, 输了]
+const DUELS := {
+	"jianghu_spar_zhou": ["npc_zhou", "dlg_jh_zhou_light_win", "dlg_jh_zhou_light_lose"],
+	"jianghu_spar_zhou_full": ["npc_zhou", "dlg_jh_zhou_full_win", "dlg_jh_zhou_full_lose"],
+	"jianghu_spar_zhao": ["npc_escort_zhao", "dlg_jh_zhao_win", "dlg_jh_zhao_lose"],
+}
 ## 任务走到哪一步，找谁，说哪一段
 const STEPS := {
 	QUEST_ZHOU: {
@@ -31,6 +36,8 @@ const STEPS := {
 var dq: DialogueQuestManager
 var ms: MartialMeridianSystem
 var gs: GameStateStore
+var transition_busy: Callable = Callable() # 进出战斗的墨幕还没拉完
+var _after: Array = [] # 墨幕拉完要说的：[找谁, 哪一段]
 
 
 func setup(p_dq: DialogueQuestManager, p_ms: MartialMeridianSystem, p_gs: GameStateStore) -> void:
@@ -75,7 +82,19 @@ func _indicator_for(npc_id: String) -> String:
 
 func check_cond(rest: String) -> bool:
 	var fresh := DialogueQuestManager.QuestStatus.NOT_STARTED
+	if rest.begins_with("new:"):
+		return not ms.is_learned(rest.substr(4))
 	match rest:
+		"errand_zhou":
+			return _errand_done(QUEST_ZHOU)
+		"errand_zhao":
+			return _errand_done(QUEST_ZHAO)
+		"zhao_open":
+			return check_cond("zhao_offer") or _errand_done(QUEST_ZHAO) and not ms.is_learned("art_houtu")
+		"light_left":
+			return not (ms.is_learned("dragon_pierce") and ms.is_learned("snow_qinggong"))
+		"full_left":
+			return not (ms.is_learned("kaibei_hand") and ms.is_learned("sword_array_ult"))
 		"zhou_offer":
 			return dq.get_quest_status(QUEST_ZHOU) == fresh
 		"zhao_offer": # 要捎酒给周铁拳，他得已经在洛阳
@@ -83,7 +102,13 @@ func check_cond(rest: String) -> bool:
 	return false
 
 
+func _errand_done(qid: String) -> bool:
+	return dq.get_quest_status(qid) == DialogueQuestManager.QuestStatus.COMPLETED
+
+
 func check_cond_syntax(rest: String) -> String:
+	if rest.begins_with("new:"):
+		return "" if ms.skills_by_id.has(rest.substr(4)) or ms.internal_arts_by_id.has(rest.substr(4)) else "没有这门武功 " + rest
 	return "" if rest in CONDS else "没有这种江湖条件 " + rest
 
 
@@ -100,11 +125,26 @@ func _on_action(action: String) -> void:
 
 
 func _finish(qid: String) -> void:
-	if not dq.complete_quest(qid, false):
+	if dq.complete_quest(qid, false):
+		dq.show_toast("武学点 +%d" % int(dq.quests_by_id[qid]["rewards"]["martial_points"]))
+
+
+## 切磋完回到场景里接着说话。等墨幕拉完再开口，马上点「再来」才不会撞上没结束的转场
+func on_encounter_finished(encounter_id: String, victory: bool) -> void:
+	if not DUELS.has(encounter_id):
 		return
-	var id: String = REWARD[qid]
-	var points := int(dq.quests_by_id[qid]["rewards"]["martial_points"])
-	if ms.learn(id):
-		dq.show_toast("学会%s「%s」 · 武学点 +%d" % ["内功" if ms.internal_arts_by_id.has(id) else "招式", ms.display_name_of(id), points])
-	else: # 早就会了
-		dq.show_toast("武学点 +%d" % points)
+	var d: Array = DUELS[encounter_id]
+	_after = [d[0], d[1 if victory else 2]]
+	if transition_busy.is_valid() and bool(transition_busy.call()):
+		dq.player.controls_locked = true
+	else:
+		on_curtain_finished.call_deferred()
+
+
+func on_curtain_finished() -> void:
+	if _after.is_empty():
+		return
+	var said := _after
+	_after = []
+	if not dq.open_dialogue(said[0], said[1]):
+		dq.player.controls_locked = false

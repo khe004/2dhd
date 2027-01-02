@@ -425,6 +425,9 @@ func _ready() -> void:
 	jianghu_lessons.name = "JianghuLessons"
 	add_child(jianghu_lessons)
 	jianghu_lessons.setup(dialogue_quest_manager, martial_meridian_system, game_state)
+	jianghu_lessons.transition_busy = battle_manager.is_transition_busy
+	encounter_finished.connect(jianghu_lessons.on_encounter_finished)
+	battle_manager.curtain_finished.connect(jianghu_lessons.on_curtain_finished)
 	conditions.register("jianghu", jianghu_lessons.check_cond)
 	conditions.register("jianghu?", jianghu_lessons.check_cond_syntax)
 	dialogue_quest_manager.conditions = conditions
