@@ -888,6 +888,7 @@ static func run(main_node: Node3D) -> void:
 		"meridian_chong_kill_atb_350_once_per_turn_enforced",
 		"refund=%.1f hero_atb=%.1f" % [float(s_double_kill.get("kill_atb_refund", 0.0)), bm.hero.atb]
 	)
+	MeridianPerksVerify.run(ms, bm, check)
 	bm.clear_combat_rng_hooks()
 	bm.set_simulation_frozen(false)
 	# Restore a Du allocation for Section 12 lock check

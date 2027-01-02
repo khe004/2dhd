@@ -109,7 +109,12 @@ var stamina: int = 0 # 施展轻功用，只有主角有
 var max_stamina: int = 0
 var rank_mults: Dictionary = {} # 招式 id -> 重数带来的威力倍数，敌人没有
 var front_dr_bonus: float = 0.0
-var crit_atb_bonus: float = 0.0    # 阳脉大穴：暴击额外 +120 ATB
+var meridian_perks: Array[String] = [] # 圆满的大穴特效，规则在 meridian_perks.gd，只有主角有
+var last_move_id: String = "" # 上一次出手用的哪一招
+var steady: bool = false # 磐石：上回合没走动
+var unbroken_used: bool = false # 不破：这场用过了
+var surge_qi: int = 0 # 潮生：攒了多少用掉的真气
+var evade_bonus: float = 0.0 # 脱身：用过轻功多出来的闪避
 var kill_atb_refund: float = 0.0   # 冲脉大穴：击杀返 350 ATB（每回合限 1 次）
 var sprite_variant: String = ""
 var is_beast: bool = false # 四条腿的和蛇：格子比人宽，走路和出招同一种格子，出招表第 4 列是倒地
@@ -443,7 +448,12 @@ func _clear_enemy_state() -> void:
 	skill_mult_bonus = 0.0
 	rank_mults.clear()
 	front_dr_bonus = 0.0
-	crit_atb_bonus = 0.0
+	meridian_perks.clear()
+	last_move_id = ""
+	steady = false
+	unbroken_used = false
+	surge_qi = 0
+	evade_bonus = 0.0
 	kill_atb_refund = 0.0
 	if _fall_tween != null and _fall_tween.is_valid():
 		_fall_tween.kill()
@@ -539,6 +549,10 @@ func get_effective_move_range() -> int:
 	if BeastMoves.coiled(self):
 		return 0
 	return maxi(1, base_move + move_bonus + (2 if qinggong_buff_turns > 0 else 0) - Statuses.layers(self, "root"))
+
+
+func get_dodge_rate() -> float:
+	return dodge_rate + evade_bonus
 
 
 ## 下一招算上运功增益、下一招加成，要多打多少

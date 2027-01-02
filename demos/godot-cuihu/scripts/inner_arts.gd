@@ -209,7 +209,7 @@ static func rest(u: BattleUnit) -> Dictionary:
 	var hp := u.hp
 	var qi := u.qi
 	InnerInjury.heal(u, InnerInjury.REST_HEAL * k)
-	u.apply_heal(roundi(REST_HP * k), roundi(REST_QI * k))
+	u.apply_heal(roundi(REST_HP * k), roundi(REST_QI * k) + (MeridianPerks.TIDE_QI if MeridianPerks.has(u, "tide") else 0))
 	if u.max_ward > 0 and u.ward_broken == 0:
 		u.ward = mini(u.max_ward, u.ward + roundi(u.max_ward * (REST_WARD * k + (0.15 if knows(u, HOUTU, 10) else 0.0))))
 		u.ward_shown = u.ward
@@ -250,13 +250,13 @@ static func deal_mult(u: BattleUnit, vein: String) -> float:
 
 ## 受到的伤害乘多少
 static func take_mult(u: BattleUnit) -> float:
-	var m := 1.0 - TAIJI_TAKE * u.taiji
+	var m := (1.0 - TAIJI_TAKE * u.taiji) * MeridianPerks.take_mult(u)
 	return m * (0.90 if knows(u, EMEI, 10) and u.qi * 2 > u.max_qi else 1.0)
 
 
 ## 摧破乘多少：出招人的增益 × 挨打人的守势
 static func break_mult(u: BattleUnit, target: BattleUnit) -> float:
-	return float(buff(u, "break", 1.0)) * (float(buff(target, "guard", 1.0)) if target != null else 1.0)
+	return MeridianPerks.break_mult(u) * float(buff(u, "break", 1.0)) * (float(buff(target, "guard", 1.0)) if target != null else 1.0)
 
 
 static func broken_turns(u: BattleUnit) -> int:

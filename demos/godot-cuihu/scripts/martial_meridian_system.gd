@@ -1192,7 +1192,6 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 	var skill_mult_bonus := 0.0
 	var front_dr_bonus := 0.0
 	var qi_cost_reduction := 0.0
-	var crit_atb_bonus := 0
 	var kill_atb_refund := 0
 
 	# 1. 先天四维成长增量（超出基础 10 点的每点增益；带脉未点前闪避恒为 0 保底零回归）
@@ -1281,7 +1280,6 @@ func compute_derived_stats(p_game_state: GameStateStore = null) -> Dictionary:
 		"skill_mult_bonus": skill_mult_bonus,
 		"front_dr_bonus": clampf(front_dr_bonus, 0.0, 0.40),
 		"qi_cost_mult": qi_cost_mult,
-		"crit_atb_bonus": crit_atb_bonus,
 		"kill_atb_refund": kill_atb_refund,
 		"harmony": harmony,
 	}
@@ -1316,7 +1314,7 @@ func apply_to_battle_unit(unit: BattleUnit, p_game_state: GameStateStore = null)
 	for sid: String in learned_skill_ranks:
 		unit.rank_mults[sid] = skill_rank_mult(sid)
 	unit.front_dr_bonus = float(stats["front_dr_bonus"])
-	unit.crit_atb_bonus = float(stats["crit_atb_bonus"])
+	unit.meridian_perks = active_perks()
 	unit.kill_atb_refund = float(stats["kill_atb_refund"])
 	return stats
 

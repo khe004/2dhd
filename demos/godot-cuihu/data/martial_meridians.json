@@ -514,7 +514,7 @@
         { "node_id": "ren_3", "name": "中脘", "kind": "small", "after": 1, "costs": [7, 11, 15], "bonuses": {"atk": 1} },
         { "node_id": "ren_4", "name": "云门", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"atk": 1} },
         { "node_id": "ren_5", "name": "列缺", "kind": "major", "after": 3, "costs": [15, 30, 60], "bonuses": {"atk": 2},
-          "perk": { "id": "switch", "name": "换招", "text": "这一招和上回合用的不同，伤害 +8%", "bonuses": {} } },
+          "perk": { "id": "switch", "name": "换招", "text": "和上一招不同的招，伤害 +8%", "bonuses": {} } },
         { "node_id": "ren_6", "name": "中府", "kind": "small", "after": 2, "costs": [7, 9, 11], "bonuses": {"max_hp": 10} },
         { "node_id": "ren_7", "name": "尺泽", "kind": "major", "after": 5, "costs": [15, 30, 60], "bonuses": {"max_hp": 20},
           "perk": { "id": "thrift", "name": "守中", "text": "真气不到三成时，出招少耗三成", "bonuses": {} } },
