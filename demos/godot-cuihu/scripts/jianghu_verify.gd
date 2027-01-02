@@ -209,7 +209,20 @@ static func _check_animated(check: Callable) -> void:
 	var said := str(BattleInspectInfo.states(foe, _bm.hero.atk))
 	var hero_hp := _bm.hero.hp
 	_bm._execute_dummy_turn(foe, true)
-	check.call(said.contains("撞晕") and not said.contains("扣死") and not StatusFx.active(foe).has("pulse_lock") and foe.stun_turns == 0 and _bm.hero.hp == hero_hp, "wall_stun_skips_a_turn", said)
+	check.call(said.contains("撞晕") and not said.contains("扣死") and not StatusFx.active(foe).has("pulse_lock") and foe.stun_turns == 0 and not foe.stun_by_wall and _bm.hero.hp == hero_hp, "wall_stun_skips_a_turn", said)
+	var twice: Array[bool] = []
+	for before: Array in [[1, true], [1, false], [0, false]]: # 已经撞晕 / 已经扣死 / 好好的，再撞一次墙
+		foe.stun_turns = before[0]
+		foe.stun_by_wall = before[1]
+		foe.hp = foe.max_hp
+		_bm._begin_hero_turn()
+		_bm.skill_cooldowns.fill(0)
+		_bm.hero.qi = _bm.hero.max_qi
+		_bm.hero.set_grid_cell(Vector2i(BattleStage.COLS - 2, 5), true)
+		foe.set_grid_cell(Vector2i(BattleStage.COLS - 1, 5), true)
+		_bm.execute_hero_skill(_slot("tiebi_kao"), foe.grid_cell, Vector2i(1, 0), true)
+		twice.append(foe.stun_turns > 0 and foe.stun_by_wall)
+	check.call(twice == [true, false, true], "second_wall_keeps_the_first_cause", str(twice))
 	WardVerify._leave()
 
 	# 百川诀十重：装满五格省两成真气；入了师门加得少；没佩剑，剑法不算装着
@@ -335,6 +348,9 @@ static func _check_errands(check: Callable) -> void:
 		_dq.import_state(saved)
 		check.call(_dq.get_active_step_id(QUESTS[0]) == "ask_jar", "errand_survives_a_save_%s" % name, _dq.get_active_step_id(QUESTS[0]))
 		_talk("npc_luobo", ["颠洒" if lie else "不替你瞒"])
+		var slot := _gs.export_save_slot("slot_1", _ms)
+		_gs.global_flags.clear()
+		_gs.import_save_slot(slot, _ms) # 撒没撒谎也要记得住
 		var seen := _talk("npc_zhou", [])
 		check.call(_ms.is_learned("kaibei_hand") and _dq.get_quest_status(QUESTS[0]) == DialogueQuestManager.QuestStatus.COMPLETED and str(seen).contains("dlg_jh_zhou_done_" + name), "zhou_teaches_kaibei_%s" % name, str(seen))
 	(_main.get("world_router") as WorldRouter).visited_regions["C01_luoyang_city"] = true # 进过城，周铁拳才算回来了
@@ -363,7 +379,7 @@ static func _check_spar(check: Callable) -> void:
 		if id == "tiebi_kao":
 			_ms.learned_skill_ranks.erase(id)
 	# 先输一场：不算学成，还能再来
-	WardVerify._enter("jianghu_spar_tiebi")
+	_main.call("request_encounter_battle", "jianghu_spar_tiebi", true)
 	_bm.hero.hp = 1
 	_bm.hero.ward = 0
 	_bm.phase = BattleManager.Phase.ATB_TICK

@@ -3101,7 +3101,8 @@ func _apply_hit_effects(sk: Dictionary, u: BattleUnit, instant: bool) -> void:
 			if not BattleStage.is_in_bounds(next) or occ.has(next):
 				_mark(u, {"root": int(sk.get("wall_root", 0)) + (1 if sk.has("wall_stun") and u.is_boss else 0)}) # 首领撞不晕，只封步
 				if sk.has("wall_stun") and not u.is_boss:
-					u.stun_by_wall = u.stun_turns == 0 # 已经扣死的还算扣死
+					if u.stun_turns == 0: # 已经扣死的还算扣死，已经撞晕的还算撞晕
+						u.stun_by_wall = true
 					u.stun_turns = maxi(u.stun_turns, int(sk["wall_stun"]))
 					hud.spawn_floating_text(head, camera, "撞晕了！", Color(1.00, 0.72, 0.40), true, false, 2)
 				break
@@ -3149,6 +3150,8 @@ func _tick_ailments(u: BattleUnit, instant: bool) -> bool:
 		hud.spawn_floating_text(u.get_head_world_pos() + Vector3(0.0, 0.30, 0.0), camera, "动弹不得", Color(1.00, 0.72, 0.40), true, false, 1)
 		if not instant and not u.stun_by_wall:
 			wudang_vfx.spawn_claw_grip(u.position, 0.22, 0.75)
+		if u.stun_turns == 0:
+			u.stun_by_wall = false
 		return true
 	return false
 
