@@ -65,7 +65,7 @@ static func fulfil(u: BattleUnit, skill_id: String) -> float:
 	var rule := skill_rule(skill_id)
 	if int(rule[1]) <= 0 or u.neili <= 0:
 		return 1.0
-	return clampf(line(u.neili_by_vein, str(rule[0])) / float(rule[1]), MIN_FULFIL, 1.0)
+	return MeridianPerks.fulfil(u, str(rule[0]), clampf(line(u.neili_by_vein, str(rule[0])) / float(rule[1]), MIN_FULFIL, 1.0))
 
 
 static func matchup(attack_vein: String, ward_vein: String) -> float:

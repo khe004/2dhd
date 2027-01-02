@@ -7,7 +7,7 @@ extends RefCounted
 ##  2. 5 种自由出身初始化（先天四维/起行城镇/行囊/自定义姓名性别/不限入派/单套精灵与装备不改外观）
 ##  3. 善恶 5 档边界称号与双门槛校验（entry_min_morality / join_min_morality）、5 处世立场、年历、全局 Flag
 ##  4. JSON + Resource (SaveSlotData) 存档读写往返一致性与清理
-##  5. 经脉点只从心法每两重来；第四第五穴、上品招式四重七重的关卡；旧存档退点
+##  5. 经脉点从心法每一重来、只算最高的四门、有封顶；一穴点三次，大穴的关口，上品招式四重七重的关口；旧存档退点
 ##  6. 五行相克的环、混元中立 + QiAuraVFX 各脉斗气映射
 ##  7. 1 主 3 副心法槽防重复/上限与跨脉互克耗气增加 + 副挂归元调和消除惩罚
 ##  8. 六脉穴位加点、BattleUnit 派生属性同步与非战斗 0 消耗无损洗点守恒
@@ -235,59 +235,105 @@ static func run(main_node: Node3D) -> void:
 	gs.set_flag("luoyang_reputation", 42)
 	check.call(gs.has_flag("wudang_trial_passed") and int(gs.get_flag("luoyang_reputation", 0)) == 42, "global_flags_read_write")
 
-	# ------------------------------------------------------------------ 4. 经脉点只从心法每两重来，招式升重和关卡
+	# ------------------------------------------------------------------ 4. 经脉点只从心法来，招式升重和关口
 	ms.reset_to_showcase_state(false)
 	gs.knowledge_level = 10
 	ms.bonus_meridian_points = 0
-	check.call(ms.get_total_meridian_points_earned() == 0, "fresh_arts_give_no_points")
-	ms.learn_internal_art("art_quanzhen_danding", 1)
-	ms.learn_internal_art("art_yijin_xisuijing", 1)
+	var per: Array = ms.rules["art_points"]
+	var top := int(ms.rules["art_count"])
+	check.call(ms.learned_internal_ranks.size() > top and ms.get_total_meridian_points_earned() == int(per[0]) * top, "only_the_best_arts_give_points", str(ms.get_total_meridian_points_earned()))
 	ms.add_martial_points(20000)
-	for pair: Array in [["art_tuna_basic", 1], ["art_luohan_jingang", 1], ["art_wudang_chunyang", 2], ["art_quanzhen_danding", 2], ["art_yijin_xisuijing", 3]]:
-		var got: Array[int] = []
-		for _i in range(3):
-			var had := ms.get_total_meridian_points_earned()
-			var up := ms.upgrade_internal_art(pair[0], gs.knowledge_level)
-			got.append(ms.get_total_meridian_points_earned() - had if int(up.get("meridian_pts_gained", -1)) == ms.get_total_meridian_points_earned() - had else -99)
-		check.call(got[0] == int(pair[1]) and got[1] == 0 and got[2] == int(pair[1]), "points_every_two_ranks_" + str(pair[0]), str(got))
+	var had := ms.get_total_meridian_points_earned()
+	var said := ms.points_gain("art_wudang_chunyang")
+	var up := ms.upgrade_internal_art("art_wudang_chunyang", 10)
+	check.call(ms.get_total_meridian_points_earned() - had == int(per[1]) and int(up["meridian_pts_gained"]) == int(per[1]) and said == int(per[1]), "each_rank_gives_points", str(up))
+	for aid: String in ms.internal_arts_by_id:
+		ms.learned_internal_ranks[aid] = 10
+	ms.sync_story_points(999)
+	check.call(ms.get_total_meridian_points_earned() == ms.max_points() and ms.points_gain("art_houtu") == 0, "everything_learned_stops_at_the_cap", str(ms.max_points()))
+	var whole := 0
+	for mid in MartialMeridianSystem.MERIDIAN_ORDER:
+		whole += ms.full_cost(mid)
+	check.call(ms.max_points() * 3 <= whole and ms.max_points() * 4 >= whole, "a_game_fills_under_a_third", "%d / %d" % [ms.max_points(), whole])
+	ms.reset_to_showcase_state(false)
+	ms.bonus_meridian_points = 0
 	var sk_pts := ms.get_total_meridian_points_earned()
 	check.call(bool(ms.upgrade_skill("dragon_pierce", 10)["ok"]) and ms.get_total_meridian_points_earned() == sk_pts, "skill_ranks_give_no_points")
 	ms.sync_story_points(3)
 	ms.sync_story_points(1)
 	check.call(ms.bonus_meridian_points == 3, "story_points_never_shrink")
 
-	# 第四、第五穴要同一行的心法；混元七重能顶第四穴
-	ms.bonus_meridian_points = 60
+	# 一穴点三次；点过一次就能往后走，大穴要前一穴圆满
+	ms.bonus_meridian_points = 1500
 	ms.set_primary_internal("art_wudang_chunyang")
 	ms.sub_internal_ids = ["art_tuna_basic"]
-	ms.learned_internal_ranks["art_wudang_chunyang"] = 4
-	for _i in range(3):
-		ms.allocate_meridian_node("yang")
-	check.call(str(ms.allocate_meridian_node("yang").get("reason", "")) == "internal_art_too_low", "fourth_node_needs_rank5_fire")
-	ms.learned_internal_ranks["art_tuna_basic"] = 7
-	check.call(bool(ms.node_gate("yang", 3)["met"]) and not bool(ms.node_gate("yang", 4)["met"]) and bool(ms.allocate_meridian_node("yang")["ok"]), "mixed_rank7_stands_in_for_fourth_only")
-	ms.learned_internal_ranks["art_tuna_basic"] = 1
-	var idle := ms.get_active_node_count("yang")
-	var idle_crit := float(ms.compute_derived_stats(gs)["crit_rate"])
 	ms.learned_internal_ranks["art_wudang_chunyang"] = 5
-	check.call(idle == 3 and ms.get_active_node_count("yang") == 4 and ms.get_meridian_unlocked_count("yang") == 4 and float(ms.compute_derived_stats(gs)["crit_rate"]) > idle_crit + 0.05, "node_sleeps_and_wakes_with_its_art")
+	check.call(ms.node_block("yang", 1) == "after" and str(ms.press_node("yang", 1)["reason"]) == "after", "nodes_open_in_order")
+	ms.press_node("yang", 0)
+	check.call(ms.node_block("yang", 1) == "" and ms.get_meridian_spent_points("yang") == ms.click_cost("yang", 0, 0), "one_click_is_enough_to_go_on")
+	for i: int in [1, 2, 3, 5, 7]:
+		ms.press_node("yang", i)
+	check.call(ms.node_block("yang", 4) == "after", "big_node_needs_the_one_before_full")
+	ms.press_node("yang", 3)
+	ms.press_node("yang", 3)
+	check.call(ms.node_block("yang", 3) == "full" and ms.node_block("yang", 4) == "", "three_clicks_fill_a_node")
 
-	# 上品招式：四重要第三穴，七重要第四穴；洗掉以后重数还在，先按关口前那一重
+	# 大穴头两次加属性，第三次给特效；心法换下去就歇着
+	ms.press_node("yang", 4)
+	ms.press_node("yang", 4)
+	var two := ms.meridian_bonuses("yang")
+	check.call(ms.active_perks("yang").is_empty(), "no_perk_before_full")
+	ms.press_node("yang", 4)
+	check.call(ms.active_perks("yang") == (["press"] as Array[String]) and ms.meridian_bonuses("yang") == two, "third_click_gives_the_perk", str(two))
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 4
+	var asleep := ms.active_perks("yang").is_empty() and float(ms.meridian_bonuses("yang")["crit_rate"]) < float(two["crit_rate"])
+	ms.learned_internal_ranks["art_tuna_basic"] = 7
+	check.call(asleep and ms.active_perks("yang").size() == 1 and ms.is_node_full("yang", 4), "big_node_sleeps_and_mixed_rank7_wakes_it")
+	open_path(ms, "yang", 8)
+	ms.press_node("yang", 8)
+	check.call(ms.node_block("yang", 9) == "art" and str(ms.press_node("yang", 9)["reason"]) == "art", "mixed_cannot_open_the_last_node")
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 8
+	check.call(open_path(ms, "yang", 9) and ms.active_perks("yang") == (["press", "chain"] as Array[String]), "rank8_opens_the_last_node", str(ms.active_perks("yang")))
 	ms.reset_all_meridians()
+	for mid in MartialMeridianSystem.MERIDIAN_ORDER: # 每条脉走哪一边冲大穴都一样贵
+		ms.reset_all_meridians()
+		var path_ok := open_path(ms, mid, 4)
+		var cost_a := ms.get_meridian_spent_points()
+		ms.reset_all_meridians()
+		check.call(path_ok and open_path(ms, mid, 6) and ms.get_meridian_spent_points() == cost_a and ms.active_perks().size() == 1, "either_branch_costs_the_same_" + mid, str(cost_a))
+	ms.reset_all_meridians()
+	ms.bonus_meridian_points = 0
+	var broke := ms.get_available_meridian_points()
+	for i in range(3):
+		for _k in range(3):
+			ms.press_node("du", i)
+	for i: int in [3, 5, 7, 8]:
+		for _k in range(3):
+			ms.press_node("du", i)
+	check.call(ms.get_available_meridian_points() >= 0 and ms.get_available_meridian_points() < broke and ms.check_meridian_conservation(), "never_spends_more_than_there_is", str(ms.get_available_meridian_points()))
+	ms.bonus_meridian_points = 1500
+
+	# 上品招式：四重要这条脉投够点数，七重要圆满一个大穴；洗掉以后重数还在，先按关口前那一重
+	ms.reset_all_meridians()
+	ms.learned_internal_ranks["art_tuna_basic"] = 1
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 5
 	ms.learned_skill_ranks["tiger_claw"] = 3
 	var stuck := str(ms.upgrade_skill("tiger_claw", 10).get("reason", ""))
-	for _i in range(3):
-		ms.allocate_meridian_node("yang")
+	for i in range(3):
+		for _k in range(3):
+			ms.press_node("yang", i)
+	check.call(ms.get_meridian_spent_points("yang") == int(ms.rules["spent_for_rank4"]), "three_full_nodes_reach_the_rank4_gate")
 	var opened_up: bool = ms.upgrade_skill("tiger_claw", 10)["ok"]
 	ms.learned_skill_ranks["tiger_claw"] = 6
 	var stuck7 := str(ms.upgrade_skill("tiger_claw", 10).get("reason", ""))
 	check.call(stuck == "meridian_closed" and opened_up and stuck7 == "meridian_closed" and ms.effective_skill_rank("tiger_claw") == 6, "high_tier_moves_stop_at_closed_nodes")
 	check.call(not ms.can_raise("tiger_claw") and not ms.raise_rank("tiger_claw") and ms.can_raise("basic_thrust"), "seclusion_stops_at_closed_nodes")
+	open_path(ms, "yang", 6)
+	check.call(ms.can_raise("tiger_claw"), "one_full_big_node_opens_rank7")
 	ms.learned_skill_ranks["tiger_claw"] = 3
 	ms.reset_all_meridians()
-	check.call(not ms.raise_rank("tiger_claw") and ms.get_skill_rank("tiger_claw") == 3, "seclusion_cannot_skip_the_third_node")
+	check.call(not ms.raise_rank("tiger_claw") and ms.get_skill_rank("tiger_claw") == 3, "seclusion_cannot_skip_the_first_gate")
 	ms.learned_skill_ranks["tiger_claw"] = 6
-	ms.reset_all_meridians()
 	check.call(ms.get_skill_rank("tiger_claw") == 6 and ms.effective_skill_rank("tiger_claw") == 3 and ms.rank_gate("dragon_pierce").is_empty(), "washing_keeps_rank_but_caps_power")
 
 	# 重数真的加威力：十重多两三成
@@ -303,16 +349,33 @@ static func run(main_node: Node3D) -> void:
 		main_node.call("_exit_battle_immediate")
 	check.call(hits[1] > hits[0] * 1.1, "rank_counts_in_battle", str(hits))
 
-	# 切流派：心法不够的穴位不能跟着点开
-	ms.learned_internal_ranks["art_wudang_chunyang"] = 5
-	for _i in range(4):
-		ms.allocate_meridian_node("yang")
+	# 切流派：心法不够的大穴不能跟着点开
+	open_path(ms, "yang", 4)
 	ms.save_preset(1)
 	ms.learned_internal_ranks["art_wudang_chunyang"] = 4
 	ms.apply_preset(1)
-	check.call(ms.get_meridian_unlocked_count("yang") == 3, "preset_stops_at_closed_node", str(ms.get_meridian_unlocked_count("yang")))
+	check.call(ms.node_level("yang", 3) == 3 and ms.node_level("yang", 4) == 0, "preset_stops_at_closed_node", str(ms.meridian_levels["yang"]))
 	ms.reset_all_meridians()
 	ms.learned_internal_ranks["art_wudang_chunyang"] = 5
+
+	# 读档照原样：心法换下去、正歇着的大穴也留着
+	open_path(ms, "yang", 4)
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 4
+	var kept := ms.meridian_levels.duplicate(true)
+	ms.import_state(JSON.parse_string(JSON.stringify(ms.export_state())))
+	check.call(ms.meridian_levels == kept and not ms.points_refunded, "loading_keeps_sleeping_nodes", str(ms.meridian_levels["yang"]))
+	# 废掉心法，点数不够撑了：从后面退，剩下的还是一条通的线
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 10
+	ms.bonus_meridian_points = 0
+	ms.reset_all_meridians()
+	open_path(ms, "yang", 4)
+	var lost := ms.forget_internal_art("art_wudang_chunyang")
+	var line_ok := range(1, 10).all(func(i: int) -> bool: return ms.node_level("yang", i) == 0 or ms.node_level("yang", int(ms.meridians_by_id["yang"]["nodes"][i]["after"])) > 0)
+	check.call(int(lost["refunded_meridian_clicks"]) > 0 and ms.check_meridian_conservation() and line_ok, "forgetting_an_art_backs_out_from_the_end", str(ms.meridian_levels["yang"]))
+	ms.learned_internal_ranks["art_wudang_chunyang"] = 5
+	ms.set_primary_internal("art_wudang_chunyang")
+	ms.bonus_meridian_points = 1500
+	ms.reset_all_meridians()
 
 	# 悟性省武学点，最多两成
 	var costs: Array[int] = []
@@ -324,13 +387,18 @@ static func run(main_node: Node3D) -> void:
 	check.call(costs[0] == 300 and costs[1] == 270 and costs[2] == 240, "comprehension_saves_points", str(costs))
 
 	# 旧存档：重数和武学点照旧，穴位全退
-	ms.allocate_meridian_node("ren")
+	ms.press_node("ren", 0)
 	ms.save_preset(0)
 	var old_save := ms.export_state()
-	old_save.erase("growth_version")
+	old_save["growth_version"] = 2
+	old_save.erase("meridian_levels")
+	old_save["meridian_unlocked_counts"] = {"ren": 3, "du": 1}
+	for pd: Dictionary in old_save["presets"]:
+		pd.erase("meridian_levels")
+		pd["meridian_allocations"] = {"ren": 3}
 	var ranks_before := ms.learned_internal_ranks.duplicate()
 	ms.import_state(old_save)
-	check.call(ms.get_meridian_spent_points() == 0 and ms.learned_internal_ranks == ranks_before and ms.martial_points == int(old_save["martial_points"]) and ms.presets[0].meridian_allocations.is_empty() and ms.check_meridian_conservation(), "old_save_refunds_every_node")
+	check.call(ms.get_meridian_spent_points() == 0 and ms.learned_internal_ranks == ranks_before and ms.martial_points == int(old_save["martial_points"]) and ms.presets[0].meridian_levels.is_empty() and ms.points_refunded and ms.check_meridian_conservation(), "old_save_refunds_every_node")
 	# 运功没有自己的重数：升不了、闭关悟不了，旧存档花掉的武学点退回来，只退一次
 	ms.learn_skill("qi_channel")
 	check.call(ms.get_upgrade_cost_skill("qi_channel") == 0 and not bool(ms.upgrade_skill("qi_channel")["ok"]) and not ms.can_raise("qi_channel"), "channel_has_no_rank_of_its_own")
@@ -398,16 +466,16 @@ static func run(main_node: Node3D) -> void:
 	check.call(bool(sub3["ok"]) and ms.sub_internal_ids.size() == 3 and not bool(sub4["ok"]) and str(sub4["reason"]) == "sub_slots_full", "max_3_sub_internal_slots_enforced")
 
 	# ------------------------------------------------------------------ 7. Six Meridians Allocation + Non-Combat 0-Cost Lossless Reset
-	ms.learned_internal_ranks["art_tuna_basic"] = 7 # 混元七重顶木行的第四穴
+	ms.learned_internal_ranks["art_tuna_basic"] = 7 # 混元七重顶木行的大穴
 	var total_pts_before_alloc := ms.get_total_meridian_points_earned()
 	var base_stats := ms.compute_derived_stats(gs)
 	for mid in MartialMeridianSystem.MERIDIAN_ORDER:
-		var a_res := ms.allocate_meridian_node(mid, false)
+		for i in range(2): # 头两穴，两种属性都点到
+			ms.press_node(mid, i)
+		var a_res := ms.press_node(mid, 2, false)
 		check.call(bool(a_res["ok"]), "meridian_allocate_" + mid, str(a_res))
-	# Invest 4 nodes in dai (带脉) to unlock base_move +1!
-	ms.allocate_meridian_node("dai", false)
-	ms.allocate_meridian_node("dai", false)
-	ms.allocate_meridian_node("dai", false)
+	# 带脉头一个大穴「轻身」圆满：多走一格
+	open_path(ms, "dai", 4)
 	var grown_stats := ms.compute_derived_stats(gs)
 	check.call(
 		int(grown_stats["atk"]) > int(base_stats["atk"])
@@ -439,42 +507,33 @@ static func run(main_node: Node3D) -> void:
 	# Configure Slot 0 (Chunyang + Ren 3 / Yang 2)
 	ms.set_primary_internal("art_wudang_chunyang", false)
 	ms.sub_internal_ids = ["art_tuna_basic"]
-	ms.allocate_meridian_node("ren", false)
-	ms.allocate_meridian_node("ren", false)
-	ms.allocate_meridian_node("ren", false)
-	ms.allocate_meridian_node("yang", false)
-	ms.allocate_meridian_node("yang", false)
+	open_path(ms, "ren", 2)
+	open_path(ms, "yang", 1)
 	ms.save_preset(0, "测试纯阳爆发")
 
 	# Configure Slot 1 (Xuanyin + Yin 3 / Dai 2)
 	ms.reset_all_meridians(false)
 	ms.set_primary_internal("art_emei_shierzhuang", false)
 	ms.sub_internal_ids = ["art_tuna_basic", "art_taihua_yangqi"]
-	ms.allocate_meridian_node("yin", false)
-	ms.allocate_meridian_node("yin", false)
-	ms.allocate_meridian_node("yin", false)
-	ms.allocate_meridian_node("dai", false)
-	ms.allocate_meridian_node("dai", false)
+	open_path(ms, "yin", 2)
+	open_path(ms, "dai", 1)
 	ms.save_preset(1, "测试玄阴灵动")
 
 	# Configure Slot 2 (Jingang + Du 3 / Chong 2)
 	ms.reset_all_meridians(false)
 	ms.set_primary_internal("art_luohan_jingang", false)
 	ms.sub_internal_ids = ["art_quanzhen_danding"]
-	ms.allocate_meridian_node("du", false)
-	ms.allocate_meridian_node("du", false)
-	ms.allocate_meridian_node("du", false)
-	ms.allocate_meridian_node("chong", false)
-	ms.allocate_meridian_node("chong", false)
+	open_path(ms, "du", 2)
+	open_path(ms, "chong", 1)
 	ms.save_preset(2, "测试金刚铁壁")
 
 	# Switch 2 -> 0 -> 1 -> 2 and assert full fidelity + strict conservation
 	var sw0 := ms.apply_preset(0, false)
-	var ok_sw0 := bool(sw0["ok"]) and ms.primary_internal_id == "art_wudang_chunyang" and ms.get_meridian_unlocked_count("ren") == 3 and ms.get_meridian_unlocked_count("yang") == 2 and ms.get_meridian_unlocked_count("du") == 0 and ms.check_meridian_conservation()
+	var ok_sw0 := bool(sw0["ok"]) and ms.primary_internal_id == "art_wudang_chunyang" and ms.node_level("ren", 2) == 3 and ms.node_level("yang", 1) == 3 and ms.node_level("du", 0) == 0 and ms.check_meridian_conservation()
 	var sw1 := ms.apply_preset(1, false)
-	var ok_sw1 := bool(sw1["ok"]) and ms.primary_internal_id == "art_emei_shierzhuang" and ms.sub_internal_ids.size() == 2 and ms.get_meridian_unlocked_count("yin") == 3 and ms.get_meridian_unlocked_count("dai") == 2 and ms.check_meridian_conservation()
+	var ok_sw1 := bool(sw1["ok"]) and ms.primary_internal_id == "art_emei_shierzhuang" and ms.sub_internal_ids.size() == 2 and ms.node_level("yin", 2) == 3 and ms.node_level("dai", 1) == 3 and ms.check_meridian_conservation()
 	var sw2 := ms.apply_preset(2, false)
-	var ok_sw2 := bool(sw2["ok"]) and ms.primary_internal_id == "art_luohan_jingang" and ms.get_meridian_unlocked_count("du") == 3 and ms.get_meridian_unlocked_count("chong") == 2 and ms.check_meridian_conservation()
+	var ok_sw2 := bool(sw2["ok"]) and ms.primary_internal_id == "art_luohan_jingang" and ms.node_level("du", 2) == 3 and ms.node_level("chong", 1) == 3 and ms.check_meridian_conservation()
 	check.call(ok_sw0 and ok_sw1 and ok_sw2, "three_slot_presets_full_roundtrip_and_conservation")
 
 	# ------------------------------------------------------------------ 9. Attribute Pill Career Tolerance Cap Defense (5x100%, 5x50%, cap 10, +2 privilege)
@@ -522,7 +581,7 @@ static func run(main_node: Node3D) -> void:
 	var snap_str := gs.get_attr("strength")
 	var snap_mp := ms.martial_points
 	var snap_pri := ms.primary_internal_id
-	var snap_du := ms.get_meridian_unlocked_count("du")
+	var snap_du := ms.node_level("du", 2)
 	var snap_cal := gs.get_calendar_text()
 
 	var sv_j := gs.save_to_json(tmp_json, ms, "verify_json")
@@ -548,7 +607,7 @@ static func run(main_node: Node3D) -> void:
 		and gs.get_attr("strength") == snap_str
 		and ms.martial_points == snap_mp
 		and ms.primary_internal_id == snap_pri
-		and ms.get_meridian_unlocked_count("du") == snap_du
+		and ms.node_level("du", 2) == snap_du
 		and gs.get_calendar_text() == snap_cal
 		and gs.get_pill_career_cap() == 12
 		and ms.check_meridian_conservation()
@@ -566,7 +625,7 @@ static func run(main_node: Node3D) -> void:
 		and gs.morality == snap_morality
 		and gs.get_attr("strength") == snap_str
 		and ms.primary_internal_id == snap_pri
-		and ms.get_meridian_unlocked_count("du") == snap_du
+		and ms.node_level("du", 2) == snap_du
 		and ms.check_meridian_conservation()
 	)
 	check.call(res_rt_ok, "resource_save_load_roundtrip_exact")
@@ -616,11 +675,11 @@ static func run(main_node: Node3D) -> void:
 	ms.reset_all_meridians(false)
 	ms.set_primary_internal("art_wudang_chunyang", false)
 	ms.sub_internal_ids = ["art_tuna_basic"]
-	ms.bonus_meridian_points = 40
+	ms.bonus_meridian_points = 400
 	ms.learned_internal_ranks["art_wudang_chunyang"] = 8
-	ms.learned_internal_ranks["art_tuna_basic"] = 7 # 混元七重顶得了别的脉的第四穴
+	ms.learned_internal_ranks["art_tuna_basic"] = 7 # 混元七重顶得了别的脉的大穴
 
-	# (1) 督脉 front_dr_bonus: reduces FRONT damage, leaves SIDE/BACK intact, coordinates with guard_turns capped <= 0.70
+	# (1) front_dr_bonus: reduces FRONT damage, leaves SIDE/BACK intact, coordinates with guard_turns capped <= 0.70
 	bm.set_encounter(BattleManager.ENCOUNTER_BANDITS)
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
@@ -633,10 +692,8 @@ static func run(main_node: Node3D) -> void:
 	lb.set_facing_dir(Vector2i(-1, 0))
 	var du_before_dr := bm.hero.front_dr_bonus
 	var front_est_no_du := EnemyAI.estimate_enemy_damage(lb, bm.hero, "iron_arm_cleave", lb.grid_cell)
-	# Unlock 督脉 4 nodes (百会 -> front_dr_bonus = +0.10)
-	for _du_i in range(4):
-		ms.allocate_meridian_node("du", false)
 	bm.apply_hero_growth_stats()
+	bm.hero.front_dr_bonus = 0.10
 	bm.hero.set_grid_cell(Vector2i(6, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
 	var du_after_dr := bm.hero.front_dr_bonus
@@ -677,7 +734,7 @@ static func run(main_node: Node3D) -> void:
 		and hp_pre_du_hit - bm.hero.hp == du_outer
 		and absf(stacked_dr_45 - 0.45) < 0.001
 		and absf(stacked_dr_cap - BattleUnit.MAX_FRONT_DR) < 0.001,
-		"meridian_du_front_dr_and_guard_cap70_settled",
+		"front_dr_and_guard_cap70_settled",
 		"dr=%.2f base=%.2f front %d->%d side=%d/%d stack=%.2f cap=%.2f" % [du_after_dr, iso_front_base, iso_front_0, iso_front_1, iso_side_0, iso_side_1, stacked_dr_45, stacked_dr_cap]
 	)
 
@@ -698,9 +755,7 @@ static func run(main_node: Node3D) -> void:
 	bm._resolve_bandit_hit(lb, bm.hero, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_no_dai)
 	var uninvested_never_dodged := (absf(dodge_rate_uninvested) < 0.0001 and not bool(hit_no_dai.get("dodged", false)) and bm.hero.hp < hp_no_dai)
 
-	# Invest 4 nodes in 带脉 (dai_1..dai_4 -> dodge_rate >= 0.16)
-	for _dai_i in range(4):
-		ms.allocate_meridian_node("dai", false)
+	open_path(ms, "dai", 4)
 	bm.apply_hero_growth_stats()
 	bm.hero.set_grid_cell(Vector2i(6, 5), true)
 	bm.hero.set_facing_dir(Vector2i(1, 0))
@@ -721,7 +776,7 @@ static func run(main_node: Node3D) -> void:
 	bm._resolve_bandit_hit(lb, bm.hero, "iron_arm_cleave", EnemyAI.get_skill("iron_arm_cleave"), Vector2i(-1, 0), hit_high_roll)
 	check.call(
 		uninvested_never_dodged
-		and dodge_rate_invested >= 0.16
+		and dodge_rate_invested >= 0.04
 		and bool(hit_dodged.get("dodged", false))
 		and int(hit_dodged["damage"]) == 0
 		and bm.hero.hp < hp_pre_dodge # high-roll hit landed
@@ -731,7 +786,7 @@ static func run(main_node: Node3D) -> void:
 		"dr0=%.2f dr1=%.2f dodged=%s popup=%s" % [dodge_rate_uninvested, dodge_rate_invested, str(hit_dodged.get("dodged", false)), str(dodge_popup_found)]
 	)
 
-	# (3) 阳脉 crit_rate & crit_damage_mult & 大穴 +120 ATB on crit
+	# (3) 阳脉 crit_rate
 	bm.set_encounter(BattleManager.ENCOUNTER_TRAINING)
 	ms.reset_all_meridians(false)
 	bm.restart_battle(true)
@@ -746,14 +801,11 @@ static func run(main_node: Node3D) -> void:
 	var hit_no_yang: Dictionary = (s_no_yang["hits"] as Array)[0]
 	var no_yang_ok := (
 		absf(bm.hero.crit_rate) < 0.0001
-		and absf(bm.hero.crit_atb_bonus) < 0.0001
 		and not bool(hit_no_yang["crit"])
 		and absf(bm.hero.atb) < 0.01
 	)
 
-	# Invest all 5 nodes in 阳脉 (crit_rate=0.17, crit_damage_mult=1.70, crit_atb_bonus=120)
-	for _yang_i in range(5):
-		ms.allocate_meridian_node("yang", false)
+	open_path(ms, "yang", 4)
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
 	bm.apply_hero_growth_stats()
@@ -770,14 +822,11 @@ static func run(main_node: Node3D) -> void:
 	var expected_crit_dmg := int(round(float(hit_with_yang["base_damage"]) * bm.hero.crit_damage_mult))
 	check.call(
 		no_yang_ok
-		and bm.hero.crit_rate >= 0.169
-		and bm.hero.crit_damage_mult >= 1.699
-		and absf(bm.hero.crit_atb_bonus - 120.0) < 0.01
+		and bm.hero.crit_rate >= 0.04
 		and bool(hit_with_yang["crit"])
 		and int(hit_with_yang["damage"]) == expected_crit_dmg
-		and int(hit_with_yang["damage"]) > int(hit_with_yang["base_damage"])
-		and absf(bm.hero.atb - 120.0) < 0.01,
-		"meridian_yang_crit_mult_and_major_plus120_atb_settled",
+		and int(hit_with_yang["damage"]) > int(hit_with_yang["base_damage"]),
+		"meridian_yang_crit_settled",
 		"base=%d crit=%d mult=%.2f atb=%.1f" % [int(hit_with_yang["base_damage"]), int(hit_with_yang["damage"]), bm.hero.crit_damage_mult, bm.hero.atb]
 	)
 
@@ -795,9 +844,7 @@ static func run(main_node: Node3D) -> void:
 	var hit_no_chong: Dictionary = (s_no_chong["hits"] as Array)[0]
 	var no_chong_ok := (absf(bm.hero.combo_rate) < 0.0001 and not bool(hit_no_chong["combo_triggered"]) and int(hit_no_chong["combo_damage"]) == 0)
 
-	# Invest 4 nodes in 冲脉 (chong_1..chong_4 幽门 -> combo_rate=0.23, kill_atb_refund=350)
-	for _chong_i in range(4):
-		ms.allocate_meridian_node("chong", false)
+	open_path(ms, "chong", 4) # 追风：打倒一个人返 350 集气
 	bm.restart_battle(true)
 	bm.set_simulation_frozen(true)
 	bm.apply_hero_growth_stats()
@@ -814,7 +861,7 @@ static func run(main_node: Node3D) -> void:
 	var exp_combo_dmg := int(round(float(hit_combo["base_damage"]) * BattleManager.COMBO_FOLLOWUP_MULT))
 	var combo_ok := (
 		no_chong_ok
-		and bm.hero.combo_rate >= 0.229
+		and bm.hero.combo_rate >= 0.08
 		and absf(bm.hero.kill_atb_refund - 350.0) < 0.01
 		and bool(hit_combo["combo_triggered"])
 		and int(hit_combo["combo_damage"]) == exp_combo_dmg
@@ -841,22 +888,23 @@ static func run(main_node: Node3D) -> void:
 		"meridian_chong_kill_atb_350_once_per_turn_enforced",
 		"refund=%.1f hero_atb=%.1f" % [float(s_double_kill.get("kill_atb_refund", 0.0)), bm.hero.atb]
 	)
+	await MeridianPerksVerify.run(ms, bm, check)
 	bm.clear_combat_rng_hooks()
 	bm.set_simulation_frozen(false)
 	# Restore a Du allocation for Section 12 lock check
-	ms.allocate_meridian_node("du", false)
+	ms.press_node("du", 0)
 
 	# ------------------------------------------------------------------ 12. In-Battle Meridian Reset & Preset Lock Protection
-	var du_before_lock := ms.get_meridian_unlocked_count("du")
+	var du_before_lock := ms.node_level("du", 0)
 	var reset_in_battle := ms.reset_all_meridians(main_node.in_battle_mode)
 	var preset_in_battle := ms.apply_preset(0, main_node.in_battle_mode)
-	var alloc_in_battle := ms.allocate_meridian_node("ren", main_node.in_battle_mode)
+	var alloc_in_battle := ms.press_node("ren", 0, main_node.in_battle_mode)
 	var page_opened := pages.open("meridian") or pages.open("martial")
 	check.call(
 		not bool(reset_in_battle["ok"]) and str(reset_in_battle["reason"]) == "in_battle_locked"
 		and not bool(preset_in_battle["ok"]) and str(preset_in_battle["reason"]) == "in_battle_locked"
 		and not bool(alloc_in_battle["ok"]) and str(alloc_in_battle["reason"]) == "in_battle_locked"
-		and ms.get_meridian_unlocked_count("du") == du_before_lock
+		and ms.node_level("du", 0) == du_before_lock
 		and not page_opened,
 		"in_battle_locks_meridian_reset_alloc_and_preset_switch"
 	)
@@ -888,3 +936,17 @@ static func run(main_node: Node3D) -> void:
 static func _settle(tree: SceneTree) -> void:
 	await tree.process_frame
 	await tree.process_frame
+
+
+## 用最少的点数把这一穴点圆满：路上的小穴点一次，大穴前面那一穴点满。点数、心法不够就停下，返回 false
+static func open_path(ms: MartialMeridianSystem, mid: String, node: int) -> bool:
+	var nds: Array = ms.meridians_by_id[mid]["nodes"]
+	var way: Array[int] = [node]
+	while int(nds[way[0]]["after"]) >= 0:
+		way.push_front(int(nds[way[0]]["after"]))
+	for k in range(way.size()):
+		var full: bool = way[k] == node or nds[way[k + 1]].has("perk")
+		while ms.node_level(mid, way[k]) < (MartialMeridianSystem.NODE_FULL if full else 1):
+			if not bool(ms.press_node(mid, way[k])["ok"]):
+				return false
+	return true

@@ -462,8 +462,6 @@ var combat_rng_override: float = -1.0
 var combat_rng_hook: Callable = Callable()
 var _hero_pending_atb_refund: float = 0.0
 var _kill_atb_refund_used_this_turn: bool = false
-var _crit_atb_awarded_this_cast: bool = false
-var last_skill_crit_atb_gain: float = 0.0
 var last_skill_kill_atb_refund: float = 0.0
 var last_skill_combo_damage: int = 0
 var last_enemy_hit_dodged: bool = false
@@ -473,6 +471,7 @@ var _cast_before: Dictionary = {} # 出手前：哪些人在灼烧、破体、�
 var last_qi_gain: int = 0 # 刚出的这一招回了多少真气
 var _crowd: int = 0 # 这一招罩住几个敌人
 var _auto_opens: bool = false # 自动战斗刚算的这一招能不能打出全额伤害
+var _light_this_turn: bool = false # 这回合用过轻功
 var _slip_this_turn: bool = false # 梯云纵七重：这回合走路不受贴身牵制
 var _light_used: bool = false # 这场用过轻功了
 var _ult_used: bool = false
@@ -599,7 +598,7 @@ func _roll_combat_chance(kind: String, chance: float, attacker: BattleUnit, defe
 func _resolve_hero_hit_damage(skill_idx: int, target_u: BattleUnit) -> Dictionary:
 	var est := estimate_damage(hero, target_u, skill_idx, hero.grid_cell)
 	var base_dmg := int(est["raw"]) # 没算护体的伤害，暴击和追击都从它起算
-	if _roll_combat_chance("dodge", target_u.dodge_rate, hero, target_u):
+	if _roll_combat_chance("dodge", target_u.get_dodge_rate(), hero, target_u):
 		return {
 			"damage": 0,
 			"base_damage": base_dmg,
@@ -608,7 +607,7 @@ func _resolve_hero_hit_damage(skill_idx: int, target_u: BattleUnit) -> Dictionar
 			"crit_mult": 1.0,
 			"relation": est["relation"],
 		}
-	var is_crit := _roll_combat_chance("crit", hero.crit_rate, hero, target_u)
+	var is_crit := _roll_combat_chance("crit", float(est["crit_rate"]), hero, target_u)
 	var final_dmg := base_dmg
 	var crit_mult := 1.0
 	if is_crit:
@@ -624,24 +623,6 @@ func _resolve_hero_hit_damage(skill_idx: int, target_u: BattleUnit) -> Dictionar
 		"crit_mult": crit_mult,
 		"relation": est["relation"],
 	}
-
-
-func _try_award_crit_atb_bonus(summary: Dictionary) -> void:
-	if hero == null or hero.crit_atb_bonus <= 0.0 or _crit_atb_awarded_this_cast:
-		return
-	_crit_atb_awarded_this_cast = true
-	_hero_pending_atb_refund = minf(BattleUnit.ATB_MAX - 1.0, _hero_pending_atb_refund + hero.crit_atb_bonus)
-	summary["crit_atb_gain"] = float(summary.get("crit_atb_gain", 0.0)) + hero.crit_atb_bonus
-	last_skill_crit_atb_gain += hero.crit_atb_bonus
-	hud.spawn_floating_text(
-		hero.get_head_world_pos() + Vector3(0.0, 0.30, 0.0),
-		camera,
-		"阳脉暴击 +%d ATB" % int(round(hero.crit_atb_bonus)),
-		Color(1.00, 0.76, 0.28),
-		true,
-		false,
-		1
-	)
 
 
 func _try_award_kill_atb_refund(summary: Dictionary) -> void:
@@ -697,6 +678,9 @@ func _try_resolve_single_combo_followup(skill_idx: int, target_u: BattleUnit, ba
 	if combo_defeated:
 		hud.spawn_floating_text(target_u.get_head_world_pos() + Vector3(0.0, 0.42, 0.0), camera, "击破!", Color(1.00, 0.88, 0.36), true, false, 2)
 		_try_award_kill_atb_refund(summary)
+	elif MeridianPerks.has(hero, "follow"):
+		_mark(target_u, MeridianPerks.follow_marks(sk))
+		_stack_palm(sk, target_u)
 
 
 ## 防御保底 25% 精确公式（SYSTEMS_PLAN.md 2.3 痛点 a）：
@@ -713,7 +697,7 @@ func get_effective_skill_qi_cost(skill_idx: int) -> int:
 		return base_cost
 	var k := hero.qi_cost_mult
 	if skill_idx < 4:
-		k *= float(InnerArts.buff(hero, "cost_mult", 1.0)) * float(hero.worn_perks.get("cost", 1.0))
+		k *= float(InnerArts.buff(hero, "cost_mult", 1.0)) * float(hero.worn_perks.get("cost", 1.0)) * MeridianPerks.cost_mult(hero)
 	if skill_idx == 3 and InnerArts.knows(hero, InnerArts.DANDING, 7):
 		k *= 0.8
 		if not _ult_used and InnerArts.knows(hero, InnerArts.DANDING, 10):
@@ -927,8 +911,6 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	_auto_think_timer = 0.0
 	_hero_pending_atb_refund = 0.0
 	_kill_atb_refund_used_this_turn = false
-	_crit_atb_awarded_this_cast = false
-	last_skill_crit_atb_gain = 0.0
 	last_skill_kill_atb_refund = 0.0
 	last_skill_combo_damage = 0
 	last_enemy_hit_dodged = false
@@ -946,6 +928,7 @@ func restart_battle(immediate_hero_turn: bool = false) -> void:
 	get_tree().call_group(StatusFx.GROUP, "reset") # 上一局身上的效果不带进来
 	_slip_this_turn = false
 	_light_used = false
+	_light_this_turn = false
 	_ult_used = false
 	_sync_loadout()
 	InnerArts.open_battle(hero)
@@ -982,7 +965,7 @@ func get_occupied_cells(exclude_unit: BattleUnit = null) -> Dictionary:
 ## 被对手贴身盯着的格子：从这些格子走开要多花行动力（轻功是跳过去的，不受限）
 func get_pressed_cells(mover: BattleUnit) -> Dictionary:
 	var cells := {}
-	if mover.is_player and _slip_this_turn:
+	if mover.is_player and (_slip_this_turn or MeridianPerks.has(mover, "traceless")):
 		return cells
 	for u in all_units:
 		if u != null and u.is_friend() != mover.is_friend() and Ward.can_block(u):
@@ -998,8 +981,10 @@ func get_foes(u: BattleUnit) -> Array[BattleUnit]:
 
 ## 护体挨了一下：没破只闪一下护体条，打破才飘字
 func _on_ward_struck(u: BattleUnit, event: String) -> void:
-	hud.play_ward_hit(u.unit_id, event)
+	hud.play_ward_hit(u.unit_id, "held" if event == "unbroken" else event)
 	var head := u.get_head_world_pos() + Vector3(0.0, 0.72, 0.0)
+	if event == "unbroken":
+		hud.spawn_floating_text(head, camera, "不破!", Wuxing.COLORS["houtu"], true, false, 2, Vector2(-46.0, 0.0))
 	if event == "break":
 		_sync_aura(u)
 		hud.spawn_floating_text(head, camera, "破体!", Color(1.00, 0.90, 0.62), true, false, 2, Vector2(-46.0, 0.0))
@@ -1042,11 +1027,12 @@ func _begin_hero_turn() -> void:
 	selected_skill_idx = -1
 	_hero_pending_atb_refund = 0.0
 	_kill_atb_refund_used_this_turn = false
-	_crit_atb_awarded_this_cast = false
 	has_cast_this_turn = false
 	hero.stamina = mini(hero.max_stamina, hero.stamina + STAMINA_PER_TURN)
 
 	_slip_this_turn = false
+	_light_this_turn = false
+	MeridianPerks.begin_turn(hero)
 	InnerArts.begin_turn(hero)
 	hero.move_bonus = hero.next_move_bonus
 	hero.next_move_bonus = 0
@@ -1248,7 +1234,7 @@ static func power_mult(attacker: BattleUnit, sk: Dictionary, defender: BattleUni
 		m *= 1.0 + float(sk.get("bleed_bonus", 0.0))
 	if crowd >= 3:
 		m *= 1.0 + float(sk.get("crowd_bonus", 0.0))
-	m *= JianghuArts.crush_mult(sk, defender)
+	m *= JianghuArts.crush_mult(sk, defender) * MeridianPerks.deal_mult(attacker, sid, defender)
 	return m * (1.0 + MovePerks.worn_bonus(attacker.worn_perks, sid)) * Wuxing.fulfil(attacker, sid)
 
 
@@ -1294,9 +1280,9 @@ func estimate_damage(attacker: BattleUnit, defender: BattleUnit, skill_idx: int,
 		"front_dr": front_dr,
 		"effective_def": eff_def,
 		"matchup": Wuxing.matchup(Wuxing.skill_vein(attacker, str(sk["id"])), defender.vein) if defender.ward > 0 else 1.0,
-		"crit_rate": attacker.crit_rate,
+		"crit_rate": attacker.crit_rate + MeridianPerks.crit_bonus(attacker, defender),
 		"crit_damage_mult": attacker.crit_damage_mult,
-		"dodge_rate": defender.dodge_rate,
+		"dodge_rate": defender.get_dodge_rate(),
 		"combo_rate": attacker.combo_rate,
 	}
 
@@ -1500,6 +1486,11 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	hero.stamina -= get_stamina_cost(skill_idx)
 	skill_cooldowns[skill_idx] = int(sk["cd"])
 	_light_used = _light_used or skill_idx == 4
+	_light_this_turn = _light_this_turn or skill_idx == 4
+	if skill_idx < 4:
+		var surged := MeridianPerks.spend_qi(hero, cost)
+		if surged > 0:
+			hud.spawn_floating_text(hero.get_head_world_pos() + Vector3(0.0, 0.30, 0.0), camera, "潮生 护体 +%d" % surged, Wuxing.COLORS["xuanyin"], false, false, 1)
 	_ult_used = _ult_used or skill_idx == 3
 	_crowd = _count_foes(aoe_cells)
 	_cast_before = {"burning": [], "broken": [], "full": []}
@@ -1541,8 +1532,6 @@ func execute_hero_skill(skill_idx: int, target_cell: Vector2i, dir_override: Vec
 	last_skill_expected_damage_sum = 0
 	last_skill_peak_hit_flash = 0.0
 	last_skill_peak_knockback_dist = 0.0
-	_crit_atb_awarded_this_cast = false
-	last_skill_crit_atb_gain = 0.0
 	last_skill_kill_atb_refund = 0.0
 	last_skill_combo_damage = 0
 
@@ -1687,8 +1676,6 @@ func _resolve_skill_effects(skill_idx: int, use_dir: Vector2i, use_target: Vecto
 		var base_dmg: int = int(res["base_damage"])
 		var is_crit: bool = bool(res["crit"])
 		var defeated := target_u.apply_damage(dmg, is_heavy or is_crit or str(rel["type"]) == "BACK", hero.position)
-		if is_crit:
-			_try_award_crit_atb_bonus(summary)
 
 		summary["total_damage"] = int(summary["total_damage"]) + dmg
 		var hit_entry := {
@@ -2059,8 +2046,6 @@ func _animate_basic_thrust(skill_idx: int, use_dir: Vector2i, _use_target: Vecto
 		var is_crit: bool = bool(res["crit"])
 		var is_back := str(rel["type"]) == "BACK"
 		var defeated := u.apply_damage(dmg, is_back or is_crit, hero.position, 0.22 if (is_back or is_crit) else 0.19)
-		if is_crit:
-			_try_award_crit_atb_bonus(summary)
 		last_skill_expected_damage_sum += dmg
 		last_skill_wave_damage_sum += dmg
 		summary["total_damage"] = int(summary["total_damage"]) + dmg
@@ -2143,8 +2128,6 @@ func _animate_dragon_pierce(skill_idx: int, use_dir: Vector2i, _use_target: Vect
 		var dmg: int = int(res["damage"])
 		var is_crit: bool = bool(res["crit"])
 		var defeated := u.apply_damage(dmg, true, hero.position, 0.25)
-		if is_crit:
-			_try_award_crit_atb_bonus(summary)
 		last_skill_expected_damage_sum += dmg
 		last_skill_wave_damage_sum += dmg
 		summary["total_damage"] = int(summary["total_damage"]) + dmg
@@ -2231,8 +2214,6 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 		var def1 := u.apply_damage(d1, true, hero.position, 0.25)
 		if def1:
 			entry["defeated"] = true
-		if bool(entry.get("crit", false)):
-			_try_award_crit_atb_bonus(summary)
 		last_skill_wave_damage_sum += d1
 		var crit_tag := "暴击! " if bool(entry.get("crit", false)) else ""
 		var ftxt := ("%s背击! -%d" % [crit_tag, d1]) if str(rel["type"]) == "BACK" else (("%s侧击 -%d" % [crit_tag, d1]) if str(rel["type"]) == "SIDE" else "%s-%d" % [crit_tag, d1])
@@ -2259,6 +2240,7 @@ func _animate_cuihu_sweep(skill_idx: int, use_dir: Vector2i, _use_target: Vector
 		last_skill_wave_damage_sum += d2
 		summary["total_damage"] = int(summary["total_damage"]) + int(entry["total"])
 		(summary["hits"] as Array).append({
+			"crit": bool(entry["crit"]), "dodged": false,
 			"unit_id": u.unit_id, "damage": int(entry["total"]),
 			"relation": str((entry["rel"] as Dictionary)["type"]),
 			"mult": float((entry["rel"] as Dictionary)["mult"]),
@@ -2409,8 +2391,6 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 		var def1 := u.apply_damage(d1, true, hero.position, 0.30)
 		if def1:
 			entry["defeated"] = true
-		if bool(entry.get("crit", false)):
-			_try_award_crit_atb_bonus(summary)
 		last_skill_wave_damage_sum += d1
 		var crit_pfx := "暴击 " if bool(entry.get("crit", false)) else ""
 		var prefix := "背击 " if str(rel["type"]) == "BACK" else ("侧击 " if str(rel["type"]) == "SIDE" else "")
@@ -2455,6 +2435,7 @@ func _animate_sword_array_ult(skill_idx: int, _use_dir: Vector2i, use_target: Ve
 		last_skill_wave_damage_sum += d3
 		summary["total_damage"] = int(summary["total_damage"]) + int(entry["total"])
 		(summary["hits"] as Array).append({
+			"crit": bool(entry["crit"]), "dodged": false,
 			"unit_id": u.unit_id, "damage": int(entry["total"]),
 			"relation": str((entry["rel"] as Dictionary)["type"]),
 			"mult": float((entry["rel"] as Dictionary)["mult"]),
@@ -2618,8 +2599,6 @@ func _apply_last_part(e: Dictionary, dmg: int, knock: float, tier: int, summary:
 	last_skill_wave_damage_sum += dmg
 	var tag := "背击暴击! " if crit and rel == "BACK" else ("暴击! " if crit else ("背击! " if rel == "BACK" else ("侧击 " if rel == "SIDE" else "")))
 	hud.spawn_floating_text(u.get_head_world_pos(), camera, "%s-%d" % [tag, dmg], Color(1.00, 0.84, 0.28), tier >= 2 or crit, false, tier, Vector2(18, -22) if tier >= 2 else Vector2.ZERO)
-	if crit:
-		_try_award_crit_atb_bonus(summary)
 	summary["total_damage"] = int(summary["total_damage"]) + int(e["total"])
 	var entry := {
 		"unit_id": u.unit_id, "damage": int(e["total"]), "base_damage": int(e["base"]), "relation": rel,
@@ -2652,6 +2631,9 @@ func _finish_cast(sk: Dictionary, summary: Dictionary) -> void:
 	if float(sk["mult"]) <= 0.0:
 		return
 	hero.next_hit_bonus = 0.0
+	hero.last_move_id = str(sk["id"])
+	if MeridianPerks.has(hero, "chain") and (summary["hits"] as Array).any(func(h: Dictionary) -> bool: return bool(h.get("crit", false))):
+		skill_cooldowns[int(sk["index"])] = maxi(0, skill_cooldowns[int(sk["index"])] - 1)
 	if bool(sk.get("taiji", false)) and hero.taiji > 0:
 		hero.taiji = mini(hero.taiji, int(sk.get("taiji_keep", 0)))
 	var hits: Array = (summary["hits"] as Array).filter(func(h: Dictionary) -> bool: return not bool(h.get("dodged", false)))
@@ -2815,6 +2797,7 @@ func _after_landing() -> void:
 	hero.next_move_bonus = maxi(hero.next_move_bonus, int(sk.get("next_move", 0)))
 	Statuses.cleanse(hero, int(sk.get("cleanse", 0)))
 	_slip_this_turn = _slip_this_turn or sk.has("slip")
+	MeridianPerks.landed(hero)
 	BeastMoves.slip(hero, self)
 	if sk.has("behind_cd") and get_foes(hero).any(func(f: BattleUnit) -> bool: return f.grid_cell - f.facing_dir == hero.grid_cell):
 		skill_cooldowns[4] = maxi(0, skill_cooldowns[4] - int(sk["behind_cd"]))
@@ -3080,19 +3063,7 @@ func _apply_hit_effects(sk: Dictionary, u: BattleUnit, instant: bool) -> void:
 		for id: String in sk["back_apply"]:
 			marks[id] = int(marks.get(id, 0)) + int(sk["back_apply"][id])
 	_mark(u, marks)
-	if int(sk.get("mianjin", 0)) > 0:
-		u.mianjin = mini(BattleUnit.MAX_MIANJIN, u.mianjin + int(sk["mianjin"]))
-		u.mianjin_turns = MIANJIN_TURNS + int(sk.get("mianjin_turns", 0))
-		hud.spawn_floating_text(head, camera, "绵劲 %d 层" % u.mianjin, Color(0.78, 0.96, 1.00), false, false, 1)
-	if int(sk.get("pulse", 0)) > 0:
-		u.pulse_locks += BattleUnit.PULSE_LOCK if sk.has("broken_lock") and u.ward_broken > 0 else int(sk["pulse"])
-		if u.pulse_locks >= BattleUnit.PULSE_LOCK * (2 if u.is_boss else 1):
-			u.pulse_locks = 0
-			u.stun_turns = 1
-			u.stun_by_wall = false
-			hud.spawn_floating_text(head, camera, "筋脉扣死了！", Color(1.00, 0.66, 0.30), true, false, 2)
-		else:
-			hud.spawn_floating_text(head, camera, "扣脉 %d 层" % u.pulse_locks, Color(1.00, 0.72, 0.40), false, false, 1)
+	_stack_palm(sk, u)
 	if int(sk.get("knockback", 0)) > 0:
 		var occ := get_occupied_cells(u)
 		var dest := u.grid_cell
@@ -3113,6 +3084,24 @@ func _apply_hit_effects(sk: Dictionary, u: BattleUnit, instant: bool) -> void:
 				var tw := u.create_tween()
 				_fx_tweens.append(tw)
 				tw.tween_property(u, "position", BattleStage.grid_to_world(dest), 0.20 / speed_mult).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+
+
+## 拳掌的绵劲和扣脉
+func _stack_palm(sk: Dictionary, u: BattleUnit) -> void:
+	var head := u.get_head_world_pos() + Vector3(0.0, 1.0, 0.0)
+	if int(sk.get("mianjin", 0)) > 0:
+		u.mianjin = mini(BattleUnit.MAX_MIANJIN, u.mianjin + int(sk["mianjin"]))
+		u.mianjin_turns = MIANJIN_TURNS + int(sk.get("mianjin_turns", 0))
+		hud.spawn_floating_text(head, camera, "绵劲 %d 层" % u.mianjin, Color(0.78, 0.96, 1.00), false, false, 1)
+	if int(sk.get("pulse", 0)) > 0:
+		u.pulse_locks += BattleUnit.PULSE_LOCK if sk.has("broken_lock") and u.ward_broken > 0 else int(sk["pulse"])
+		if u.pulse_locks >= BattleUnit.PULSE_LOCK * (2 if u.is_boss else 1):
+			u.pulse_locks = 0
+			u.stun_turns = 1
+			u.stun_by_wall = false
+			hud.spawn_floating_text(head, camera, "筋脉扣死了！", Color(1.00, 0.66, 0.30), true, false, 2)
+		else:
+			hud.spawn_floating_text(head, camera, "扣脉 %d 层" % u.pulse_locks, Color(1.00, 0.72, 0.40), false, false, 1)
 
 
 ## 给人叠状态，跳字。marks：状态 id -> 层数
@@ -3450,6 +3439,7 @@ func _restore_front_art() -> void:
 func _finish_hero_turn() -> void:
 	hero.atb = clampf(_hero_pending_atb_refund, 0.0, BattleUnit.ATB_MAX - 1.0)
 	_hero_pending_atb_refund = 0.0
+	MeridianPerks.end_turn(hero, has_moved_this_turn or _light_this_turn)
 	_end_unit_turn(hero)
 	if hero.armor_shred_turns > 0:
 		hero.armor_shred_turns -= 1
@@ -3504,7 +3494,7 @@ func _execute_dummy_turn(dummy: BattleUnit, instant: bool = false) -> void:
 			if not is_active: return
 			dummy.set_lunge_offset(Vector3.ZERO)
 
-		if _roll_combat_chance("dodge", hero.dodge_rate, dummy, hero):
+		if _roll_combat_chance("dodge", hero.get_dodge_rate(), dummy, hero):
 			last_enemy_hit_dodged = true
 			hud.spawn_floating_text(hero.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
 		else:
@@ -3630,6 +3620,9 @@ func _sync_loadout() -> void:
 			def = skill_def("wudang_fist") if martial_system.learned_skill_ranks.has("wudang_fist") else BARE_FIST
 		if not use_prototype_hero_stats:
 			def = MovePerks.apply(def, martial_system.effective_skill_rank(str(def["id"])))
+		if i == 4 and MeridianPerks.has(hero, "traceless") and int(def.get("cd", 0)) > 0:
+			def = def.duplicate()
+			def["cd"] = int(def["cd"]) - 1
 		if i == 5:
 			def = def.duplicate()
 			def.merge(InnerArts.channel_def(hero.front_art, int(hero.art_ranks.get(hero.front_art, 0))), true)
@@ -5097,7 +5090,7 @@ func _resolve_bandit_hit(unit: BattleUnit, target: BattleUnit, sid: String, sk: 
 	var heavy := bool(sk.get("heavy", false)) or rel_t == "BACK"
 
 	# 带脉身法闪避判定（未点带脉时 dodge_rate == 0.0，100% 零回归）
-	if _roll_combat_chance("dodge", target.dodge_rate, unit, target):
+	if _roll_combat_chance("dodge", target.get_dodge_rate(), unit, target):
 		last_enemy_hit_dodged = true
 		hud.spawn_floating_text(target.get_head_world_pos(), camera, "闪避!", Color(0.56, 0.96, 0.90), true, false, 2)
 		result["damage"] = 0

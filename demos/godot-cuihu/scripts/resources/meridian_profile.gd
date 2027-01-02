@@ -8,7 +8,7 @@ extends Resource
 @export var primary_internal_id: String = ""
 @export var sub_internal_ids: PackedStringArray = PackedStringArray()
 @export var equipped_skill_ids: PackedStringArray = PackedStringArray()
-@export var meridian_allocations: Dictionary = {}
+@export var meridian_levels: Dictionary = {} # 同 MartialMeridianSystem.meridian_levels
 @export var equipment_snapshot: Dictionary = {}
 
 
@@ -19,16 +19,13 @@ func to_dict() -> Dictionary:
 	var sks: Array[String] = []
 	for k in equipped_skill_ids:
 		sks.append(str(k))
-	var alloc_copy := {}
-	for m_id in meridian_allocations.keys():
-		alloc_copy[str(m_id)] = int(meridian_allocations[m_id])
 	return {
 		"slot_index": slot_index,
 		"preset_name": preset_name,
 		"primary_internal_id": primary_internal_id,
 		"sub_internal_ids": subs,
 		"equipped_skill_ids": sks,
-		"meridian_allocations": alloc_copy,
+		"meridian_levels": meridian_levels.duplicate(true),
 		"equipment_snapshot": equipment_snapshot.duplicate(true),
 	}
 
@@ -46,12 +43,8 @@ static func from_dict(raw: Dictionary) -> MeridianProfile:
 	for k in raw.get("equipped_skill_ids", []):
 		sks.append(str(k))
 	p.equipped_skill_ids = sks
-	var alloc := {}
-	if raw.get("meridian_allocations") is Dictionary:
-		var src: Dictionary = raw["meridian_allocations"]
-		for m_id in src.keys():
-			alloc[str(m_id)] = int(src[m_id])
-	p.meridian_allocations = alloc
+	if raw.get("meridian_levels") is Dictionary: # 经脉重做以前的预设没有这一项，穴位就空着
+		p.meridian_levels = (raw["meridian_levels"] as Dictionary).duplicate(true)
 	if raw.get("equipment_snapshot") is Dictionary:
 		p.equipment_snapshot = (raw["equipment_snapshot"] as Dictionary).duplicate(true)
 	return p

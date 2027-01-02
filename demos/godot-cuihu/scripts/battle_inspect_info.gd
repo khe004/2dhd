@@ -29,7 +29,7 @@ static func stats(u: BattleUnit) -> Array:
 	if u.is_player: # 只有主角会暴击、闪避、追击
 		out.append(["burst", "暴击", CharacterPage._pct(u.crit_rate), 0])
 		out.append(["burst", "暴击伤害", CharacterPage._pct(u.crit_damage_mult), 0])
-		out.append(["swirl", "闪避", CharacterPage._pct(u.dodge_rate), 0])
+		out.append(["swirl", "闪避", CharacterPage._pct(u.get_dodge_rate()), signi(roundi(u.evade_bonus * 100.0))])
 		if u.combo_rate > 0.0:
 			out.append(["twin", "追击", CharacterPage._pct(u.combo_rate), 0])
 	return out
@@ -73,6 +73,10 @@ static func states(u: BattleUnit, hero_atk: int) -> Array[Dictionary]:
 		add.call("剑", "jinglei", "剑气", "%d / %d 层" % [u.sword_qi, u.max_sword_qi], "武当绝式出手时引爆，每层威力 +%s" % CharacterPage._pct(BattleManager.SWORD_QI_MULT), true)
 	if u.fist_force > 0:
 		add.call("劲", "houtu", "拳劲", "%d / %d 层" % [u.fist_force, Ward.MAX_FIST_FORCE], "拳掌摧破 +%s，一回合不用拳掌掉一层" % CharacterPage._pct(Ward.FIST_BREAK * u.fist_force), true)
+	if u.steady:
+		add.call("磐", "houtu", "磐石", "", "上回合没走动，少受 %s 伤害" % CharacterPage._pct(1.0 - MeridianPerks.ROCK_TAKE), true)
+	if u.evade_bonus > 0.0:
+		add.call("脱", "jinglei", "脱身", "", "用过轻功，闪避多 %s" % CharacterPage._pct(u.evade_bonus), true)
 	if u.next_hit_bonus > 0.0:
 		add.call("蓄", "chunyang", "蓄势", "", "下一招多打 %s" % CharacterPage._pct(u.next_hit_bonus), true)
 	if u.qinggong_buff_turns > 0:

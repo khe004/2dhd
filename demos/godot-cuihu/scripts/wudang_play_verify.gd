@@ -1033,6 +1033,9 @@ static func _kit(stage: String) -> void:
 		_ms.upgrade_internal_art("art_wudang_chunyang")
 		_ms.upgrade_skill("basic_thrust")
 	_gs.set_martial_points(0)
+	# 手里的经脉点也点上：升内门 30，办完大典、观摩祖师像再各 40，冲阳脉头一个大穴
+	_ms.bonus_meridian_points = {"outer": 0, "inner": 30, "graduate": 110}[stage] as int
+	MeridianVerify.open_path(_ms, "yang", 4)
 
 
 static func _bind(main_node: Node) -> void:

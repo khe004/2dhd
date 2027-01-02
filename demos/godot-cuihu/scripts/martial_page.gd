@@ -271,7 +271,7 @@ func _fill_arts(root: Control) -> void:
 	y = InkUI.paragraph(r, "运功：%s%s。" % ["，".join(PackedStringArray(act["notes"])), "，真气 +%d" % int(act["qi_gain"]) if int(act["qi_gain"]) > 0 else ""], 0, y + 18, 456, 26, Color("d5cfbf"))
 	words_bottom = _perks(r, InnerArts.PERKS.get(art_id, []).map(func(p: Array) -> Array: return [p[0], "%s：%s" % [p[1], p[2]]]), rank, y + 8.0)
 	var cost := martial.get_upgrade_cost_internal(art_id)
-	var points := martial.points_at_rank(art, rank + 1)
+	var points := martial.points_gain(art_id) if cost > 0 else 0
 	_upgrade_block(r, cost, art.knowledge_req, "，得 %d 经脉点" % points if points > 0 else "", 596)
 	var is_main := martial.primary_internal_id == art_id
 	var is_sub := martial.sub_internal_ids.has(art_id)
@@ -349,13 +349,16 @@ func _title(r: Control, text: String, seal_text: String, bright: bool) -> void:
 	InkUI.seal(r, seal_text, 0, 86, 27, false, bright)
 
 
-## 「任脉「中脘」」：招式升重卡住的那一穴
+## 招式升重卡在哪：四重要那条脉投够点数，七重要圆满一个大穴
 func _gate_hint(gate: Dictionary) -> String:
-	var m: Dictionary = martial.meridians_by_id[gate["meridian_id"]]
-	var where := "%s「%s」" % [m["name"], m["nodes"][int(gate["node"])]["name"]]
-	if martial.get_meridian_unlocked_count(gate["meridian_id"]) > int(gate["node"]): # 通是通了，心法不合歇着
-		return "%s歇着，先换回同行的心法" % where
-	return "先打通%s，才能再升" % where
+	var mid := str(gate["meridian_id"])
+	var where := str(martial.meridians_by_id[mid]["name"])
+	if int(gate["at"]) == MartialMeridianSystem.SPENT_GATE_RANK:
+		return "%s点够 %d 点，才能再升（现有 %d）" % [where, int(martial.rules["spent_for_rank4"]), martial.get_meridian_spent_points(mid)]
+	for i in range(martial.node_count(mid)):
+		if martial.meridians_by_id[mid]["nodes"][i].has("perk") and martial.is_node_full(mid, i): # 圆满过，心法不合歇着
+			return "%s的大穴歇着，先换回同行的心法" % where
+	return "%s圆满一个大穴，才能再升" % where
 
 
 ## 各重特效：练到了的亮，没练到的暗。返回写到哪
